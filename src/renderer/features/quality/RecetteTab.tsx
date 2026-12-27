@@ -38,6 +38,7 @@ import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, ProjectContext } from '../types';
@@ -532,13 +533,13 @@ export function RecetteView(p: {
         </p>
       )}
       {nothingYet && writable && emptyTypes.length > 0 && (
-        <div className="quality-inline">
+        <PageActions>
           {emptyTypes.map((t, i) => (
             <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
               + {t.label}
             </Button>
           ))}
-        </div>
+        </PageActions>
       )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}

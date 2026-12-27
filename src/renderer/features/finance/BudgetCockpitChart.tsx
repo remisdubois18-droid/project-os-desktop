@@ -9,6 +9,7 @@ import { Chart } from '../../components/chart/Chart';
 
 export function BudgetCockpitChart({ summary }: { summary: BudgetSummary }) {
   const model = budgetCockpitChartModel(summary);
-  if (model.categories.length === 0) return null;
+  // Rien à dessiner quand tout est à zéro : les chiffres de l'encart le disent déjà.
+  if (!model.series.some((s) => s.values.some((v) => v))) return null;
   return <Chart model={model} name="budget-tableau-de-bord" height={150} compact />;
 }

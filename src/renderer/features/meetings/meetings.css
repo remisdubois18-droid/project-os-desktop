@@ -3,7 +3,6 @@
 .meetings-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
 .meetings-list { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px; }
 .meetings-list h3 { font-size: var(--size-body); margin: 14px 0 6px; }
-.meetings-schedule-btn { width: 100%; justify-content: center; }
 .meetings-rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .meetings-row { width: 100%; display: grid; gap: 3px; justify-items: start; text-align: left; background: none; border: 1px solid transparent; border-radius: 6px; padding: 7px 8px; font: inherit; color: inherit; cursor: pointer; }
 .meetings-row:hover { background: var(--surface-2); }

@@ -16,6 +16,7 @@ import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { PageActions } from '../../components/page-actions';
 import type { ProjectContext } from '../types';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { loadTeamCalendar } from './views/use-plan-days';
@@ -324,9 +325,11 @@ export function BaselinesTab({ ctx }: { ctx: ProjectContext }) {
         <div className="section-header">
           <h2 id="baselines-title" className="sr-only">Références du projet</h2>
           {projectWritable(ctx.project, 'pilotage') && (
-            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCapturing(true)}>
-              Créer une référence…
-            </Button>
+            <PageActions>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCapturing(true)}>
+                Créer une référence…
+              </Button>
+            </PageActions>
           )}
         </div>
         <p className="small muted">

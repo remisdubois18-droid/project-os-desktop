@@ -61,6 +61,7 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { isPresentationName } from '../../components/viewer/viewer-text';
+import { PageActions } from '../../components/page-actions';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
@@ -934,9 +935,11 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="reports-toolbar">
         <h2 className="sr-only">Points d’avancement</h2>
         {writable && !creating && (
-          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-            Nouveau point
-          </Button>
+          <PageActions>
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
+              Nouveau point
+            </Button>
+          </PageActions>
         )}
       </div>
       <p className="small muted" role="note">

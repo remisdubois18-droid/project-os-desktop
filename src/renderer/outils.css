@@ -9,6 +9,12 @@
 .project-heading > .project-tab-title { order: -1; color: var(--text); font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.25; }
 .project-heading:has(> .project-tab-title) > h1 { margin: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
 .project-header .project-meta { margin-top: 6px; }
+/* Gestes de la rubrique (D-646) : à droite de son titre, sur toutes les rubriques. */
+.page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.page-actions:empty { display: none; }
+.project-header > .page-actions { flex: none; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+.project-header > .create-group { margin-left: auto; }
+.project-header > .page-actions:not(:empty) + .create-group { margin-left: 0; }
 .project-meta > .badge:first-child { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }
 .project-meta .phase-stepper { border-color: transparent; }
 
@@ -150,6 +156,7 @@
 .sheet > details.form-section { padding: 12px 0; border-top: 1px solid var(--border); }
 .sheet > details.form-section + details.form-section { margin-top: 0; }
 .phases-tab > .card > .cockpit-list { margin-bottom: 12px; }
+.phases-tab .cockpit-entry[data-expected-document] { gap: 4px; padding: 4px 0; }
 .phases-tab > .card > .btn + .muted, .phases-tab > .card > p > .btn + .muted { margin-left: 8px; }
 .phases-tab > .card > .muted + .title-with-help { margin-top: 18px; }
 .phases-tab .title-with-help, .sheet-layout .title-with-help { margin-bottom: 8px; }

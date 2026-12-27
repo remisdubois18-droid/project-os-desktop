@@ -221,7 +221,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
               <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
-                  className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? 'closed' : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
+                  className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? `closed is-${cat}` : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}
                   style={{ borderLeftColor: colorOf?.(i) }}
                   onClick={() => onOpen(i)}
                   {...move.chipProps(i)}
@@ -232,7 +232,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   {blocked.has(i.id) && <span className="blocked-word" data-blocked="true"><Sign kind="blocked" />{blocked.get(i.id)} </span>}
                   {late.has(i.id) && (
                     <span className={blocked.has(i.id) ? 'sr-only' : 'overdue-word'} data-overdue="true">
-                      <LateWords due={iso} who={assigneeOf(def, i)} today={today} />{' '}
+                      <LateWords due={iso} who={assigneeOf(def, i)} today={today} short />{' '}
                     </span>
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
