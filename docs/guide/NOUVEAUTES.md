@@ -11,6 +11,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
 - En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée ou un modèle de schéma.
 
+### Documents
+
+- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
+
 ## 0.10.2
 
 ### Studio
@@ -30,10 +34,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Tâches, listes et fiches
 
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
-
-### Documents
-
-- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
 
 ### Réunions
 
