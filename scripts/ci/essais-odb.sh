@@ -3,7 +3,8 @@
 #
 # Le lecteur n'accepte que Debian 13 avec LibreOffice Base 25.2 et Bubblewrap 0.12.0 : l'ouvrier GitHub (Ubuntu 24.04) ne convient
 # pas, et ces 24 essais y étaient ignorés. scripts/odb/preuve-debian13.sh fabrique cette racine depuis des archives Debian à
-# versions et empreintes figées ; les essais y tournent sous un compte ordinaire.
+# versions et empreintes figées ; les essais y tournent sous un compte ordinaire. L'écran d'import y est joué aussi, dans
+# l'application (tests/e2e/imports-odb.spec.ts) : aucune autre machine ne le peut.
 #
 #   scripts/ci/essais-odb.sh ARCHIVE.tar.zst
 #     ARCHIVE présente (cache GitHub) : racine reprise puis revérifiée ; absente : racine fabriquée, puis ARCHIVE écrite.
@@ -40,6 +41,8 @@ else
   sudo tar --numeric-owner -cpf - -C "$travail" confiance debs racine | zstd -q -T0 -3 -o "$archive"
 fi
 
+# Binaire d'Electron téléchargé avant la copie du dépôt dans la racine (`npm ci --ignore-scripts` ne le prend pas).
+node scripts/ensure-electron.mjs
 preuve preparer
 preuve droits
 # Jamais ignorés ici : PROJECT_OS_ODB_TEST_RUNTIME les ouvre, le plafond du fichier est 0, et l'absence de rapport échoue.
@@ -47,5 +50,11 @@ code=0
 ESSAI_ENV="PROJECT_OS_ODB_TEST_RUNTIME=/" preuve dans node_modules/.bin/vitest run tests/integration/imports-odb.test.ts \
   --reporter=default --reporter=json --outputFile.json=vitest-rapport.json || code=$?
 ESSAI_ENV="GITHUB_STEP_SUMMARY=resume.md" preuve dans node scripts/ci/essais-ignores.mjs vitest-rapport.json || code=1
+
+# L'écran, dans l'application : deux parcours, aucun ignoré (un parcours ignoré ne compte pas parmi les réussis).
+ecran=$(mktemp)
+preuve dans node scripts/build.mjs || code=1
+ESSAI_ENV="PROJECT_OS_ODB_TEST_RUNTIME=/" preuve dans node scripts/run-e2e.mjs tests/e2e/imports-odb.spec.ts --trace off 2>&1 | tee "$ecran" || code=1
+grep -Eq '^ *2 passed' "$ecran" || { echo "Écran d'import ODB : deux parcours réussis attendus."; code=1; }
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -s "$projet/resume.md" ]; then cat "$projet/resume.md" >> "$GITHUB_STEP_SUMMARY"; fi
 exit "$code"

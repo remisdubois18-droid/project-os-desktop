@@ -250,7 +250,7 @@ jobs:
 
   odb:
     name: passerelle ODB (Debian 13)
-    # EFC-04 : les 24 essais du lecteur de bases LibreOffice, sur leur profil qualifié. La racine Debian (versions et empreintes
+    # EFC-04 : les 24 essais du lecteur de bases LibreOffice et les deux parcours de l'écran d'import, sur leur profil qualifié. La racine Debian (versions et empreintes
     # figées) est gardée d'un passage à l'autre ; elle n'est refabriquée que si ses versions ou son script changent.
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.complete }}
     runs-on: ubuntu-24.04
@@ -271,5 +271,5 @@ jobs:
         with:
           path: build/odb-racine
           key: odb-debian13-${{ hashFiles('scripts/odb/debian13-versions.txt', 'scripts/odb/preuve-debian13.sh') }}
-      - name: Essais de la passerelle ODB (aucun ignoré)
+      - name: Essais de la passerelle ODB et écran d'import (aucun ignoré)
         run: ./scripts/ci/essais-odb.sh build/odb-racine/racine.tar.zst
