@@ -121,22 +121,39 @@ const rels = (list: readonly (readonly [id: string, type: string, target: string
 const EMU = 9525;
 export const DRAWING_REL = 'rId1';
 
+/** Image posée sur une feuille, à la taille de l'écran, en pixels. */
+export interface SheetPicture {
+  at: string;
+  alt: string;
+  width: number;
+  height: number;
+  /** Sa partie, vue du dessin. */
+  target: string;
+}
+
 /** Dessin d'une feuille ; `drawing` : son rang dans le classeur, `firstChart` : celui de son premier graphique. `null` : rien à dessiner. */
-export function sheetDrawing(s: SheetDesign, listLine: number | null, accent: string, drawing: number, firstChart: number): SheetDrawing | null {
+export function sheetDrawing(s: SheetDesign, listLine: number | null, accent: string, drawing: number, firstChart: number, logo?: SheetPicture): SheetDrawing | null {
   const drawn = (s.charts ?? []).flatMap((c) => {
     const zones = chartZones(c, listLine);
     return 'why' in zones ? [] : [{ c, zones }];
   });
-  if (drawn.length === 0) return null;
+  if (drawn.length === 0 && !logo) return null;
   const anchors = drawn.map(({ c, zones }, i) => {
     const { width, height } = CHART_SIZES[c.size];
     return `<xdr:oneCellAnchor><xdr:from><xdr:col>${zones.at.c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${zones.at.r1 - 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${width * EMU}" cy="${height * EMU}"/><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${i + 2}" name="Graphique ${i + 1}" descr="${escapeXml(c.title.trim() || `Graphique ${i + 1}`)}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="${NS_C}"><c:chart xmlns:c="${NS_C}" r:id="rId${i + 1}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:oneCellAnchor>`;
   });
+  const picture = drawn.length + 1;
+  if (logo) {
+    // Une case illisible se corrige à l'écran : en attendant, l'image est en haut à gauche.
+    const from = readZone(logo.at) ?? { c1: 0, r1: 1 };
+    const size = `cx="${logo.width * EMU}" cy="${logo.height * EMU}"`;
+    anchors.push(`<xdr:oneCellAnchor><xdr:from><xdr:col>${from.c1}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${from.r1 - 1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext ${size}/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${picture + 1}" name="Image" descr="${escapeXml(logo.alt.trim() || 'Logo')}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${picture}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`);
+  }
   const chartName = (i: number) => `chart${firstChart + i}.xml`;
   return {
     parts: [
       { name: `xl/drawings/drawing${drawing}.xml`, text: `${HEAD}<xdr:wsDr xmlns:xdr="${NS_XDR}" xmlns:a="${NS_A}" xmlns:r="${NS_R}">${anchors.join('')}</xdr:wsDr>` },
-      { name: `xl/drawings/_rels/drawing${drawing}.xml.rels`, text: rels(drawn.map((_, i) => [`rId${i + 1}`, 'chart', `../charts/${chartName(i)}`])) },
+      { name: `xl/drawings/_rels/drawing${drawing}.xml.rels`, text: rels([...drawn.map((_, i) => [`rId${i + 1}`, 'chart', `../charts/${chartName(i)}`] as const), ...(logo ? [[`rId${picture}`, 'image', logo.target] as const] : [])]) },
       ...drawn.map(({ c, zones }, i) => ({ name: `xl/charts/${chartName(i)}`, text: chartXml(s, c, zones, accent) })),
     ],
     overrides: [

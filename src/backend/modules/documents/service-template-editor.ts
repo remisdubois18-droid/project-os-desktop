@@ -144,7 +144,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);
-      if (design) return { ...head, editable: true, refusal: null, takesCharter: true, design, ...(design.kind === 'pptx' ? { pictures: designPictures(entries, design) } : {}) };
+      if (design) return { ...head, editable: true, refusal: null, takesCharter: true, design, pictures: designPictures(entries, design) };
       if (ext === '.pptx') {
         const read = readNativeSlides(entries);
         return { ...head, editable: true, refusal: null, slides: read.slides, losses: read.losses };
@@ -190,7 +190,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     const ext = extname(v.file_name).toLowerCase();
     const forms = { blocks: p.blocks !== undefined, design: p.design !== undefined, slides: p.slides !== undefined || p.slideOrder !== undefined, cells: p.cells !== undefined };
     const fits = ext === '.docx' ? forms.blocks : ext === '.pptx' ? forms.slides || p.design?.kind === 'pptx' : ext === '.xlsx' ? forms.cells || p.design?.kind === 'xlsx' : false;
-    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || ((p.running !== undefined || p.page !== undefined || p.aspect !== undefined) && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
+    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || ((p.running !== undefined || p.page !== undefined || p.aspect !== undefined) && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && !p.design)) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
     if (p.design) {
       // Un fichier retouché dans Excel ou PowerPoint n'est jamais remplacé par une composition.
       const entries = this.officeEntries(this.templateFile(v), ext);

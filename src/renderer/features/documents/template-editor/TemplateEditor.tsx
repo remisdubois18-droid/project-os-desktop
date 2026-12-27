@@ -41,12 +41,14 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { RunningEditor, runningEdit } from './RunningEditor';
 import { KnownPictures } from './SlidePicture';
 import { useLastField } from './last-field';
+import { droppedData } from './dropped-data';
 import { SheetComposer } from './SheetComposer';
 import { PlacedData } from './SlotInput';
 import { useSteps } from './use-steps';
 import './template-editor.css';
 import './studio-frame.css';
 import './paper.css';
+import './deck-frame.css';
 
 /** Texte gardé pendant l'écriture. Les blocs sont ceux du contenu enregistré dont l'empreinte est `sha256`. */
 interface Kept {
@@ -84,7 +86,7 @@ export function resumedTemplate(copy: Pick<DraftCopy, 'id' | 'content'>, content
 }
 
 const BACK = 'Retour aux modèles';
-const designIds = (d: TemplateDesign): string[] => (d.kind === 'pptx' ? picturesIn(d).map((p) => p.id) : []);
+const designIds = (d: TemplateDesign): string[] => picturesIn(d).map((p) => p.id);
 const logosOf = (r: TemplateRunning | undefined): string[] => [r?.header?.logo, r?.footer?.logo].filter((x) => x !== undefined);
 
 export interface TemplateEditorProps {
@@ -395,9 +397,18 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     link(made.bindings);
     return made.row;
   };
+  /** Relie une donnée et rend ce qui s'écrit. */
+  const linkValue = (choice: DataChoice): string => {
+    const made = insertScalar(latest.current.bindings, slots, choice);
+    link(made.bindings);
+    return made.text;
+  };
+  /** Bloc de diapositive choisi : il reçoit la donnée avant le dernier champ écrit. */
+  const placer = useRef<((text: string, fresh: boolean) => boolean) | null>(null);
+  const deck = design?.kind === 'pptx';
   const onValue = (choice: DataChoice) => {
     const made = insertScalar(latest.current.bindings, slots, choice);
-    if (!field.insert(made.text)) {
+    if (!(deck && placer.current?.(made.text, false)) && !field.insert(made.text) && !(deck && placer.current?.(made.text, true))) {
       if (!word) {
         setHint('Cliquez d’abord dans le modèle, à l’endroit où placer la donnée.');
         return;
@@ -495,7 +506,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
             placed={placed}
             unlinked={unlinked}
             maxColumns={maxColumns}
-            draggable={word}
+            draggable={word || !!design}
             onValue={onValue}
             onList={onList}
           />
@@ -535,7 +546,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
           {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} charter={charterHere} />}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
-              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList }} charter={charterHere} />
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList, value: linkValue }} placer={placer} typed={field.insert} charter={charterHere} />
             </KnownPictures>
           )}
           </PlacedData>
@@ -552,16 +563,6 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
     </div>
     </EditorZones.Provider>
   );
-}
-
-/** Donnée glissée depuis le panneau ; tout autre contenu est ignoré. */
-function droppedData(payload: string): DataChoice | null {
-  try {
-    const x = JSON.parse(payload) as Partial<DataChoice> | null;
-    return typeof x?.source === 'string' && typeof x.label === 'string' ? { source: x.source, label: x.label } : null;
-  } catch {
-    return null;
-  }
 }
 
 /** Modèle sans méthode : d'où viennent ses données ? */

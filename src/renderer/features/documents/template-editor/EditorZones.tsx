@@ -4,6 +4,7 @@
  */
 import { createContext, useContext, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { CHARTER_FONTS } from '../../../../core/documents/charter';
 import { Sign } from '../../../components/icons';
 import { BLOCK_DRAG } from '../../../components/rich-editor/page/drag-types';
 
@@ -96,6 +97,18 @@ export function Choose({ label, value, options, onChange }: { label: string; val
         {options.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
       </select>
     </Row>
+  );
+}
+
+/** Polices d'une composition ; `usual` : celle de Project OS, quand rien n'est choisi. */
+export function FontChoices({ fonts, usual, onChange }: { fonts: { title: string; text: string } | undefined; usual: string; onChange: (next: { title: string; text: string }) => void }) {
+  const now = fonts ?? { title: usual, text: usual };
+  const options = (name: string): Choice[] => [...new Set([name, ...CHARTER_FONTS])].map((f) => [f, f] as const);
+  return (
+    <>
+      <Choose label="Police des titres" value={now.title} options={options(now.title)} onChange={(title) => onChange({ ...now, title })} />
+      <Choose label="Police du texte" value={now.text} options={options(now.text)} onChange={(text) => onChange({ ...now, text })} />
+    </>
   );
 }
 

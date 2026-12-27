@@ -27,7 +27,8 @@ export interface DeckLook {
   /** Texte au bas de chaque diapositive, sauf les pages de titre ; dans le masque. */
   footer?: string | undefined;
 }
-export type Ink = 'accent1' | 'accent2' | 'lt1' | 'lt2' | 'dk2';
+/** Couleur du thème, ou couleur choisie : six chiffres hexadécimaux. */
+export type Ink = 'accent1' | 'accent2' | 'lt1' | 'lt2' | 'dk2' | (string & {});
 /** Encre d'un texte posé sur la couleur principale. */
 export const inkOnAccent = (look: DeckLook): Ink => (inkOn(look.accent) === INK_DARK ? 'dk2' : 'lt1');
 
@@ -43,11 +44,12 @@ export const clip = (t: string) => {
   const one = stripMarkers(t).replace(/\s+/g, ' ').trim();
   return one.length > DECK_TEXT_MAX ? `${one.slice(0, DECK_TEXT_MAX - 1)}…` : one;
 };
-export const fillOf = (ink: Ink) => `<a:solidFill><a:schemeClr val="${ink}"/></a:solidFill>`;
-export const rPr = (size: number, bold = false, ink?: Ink) => `<a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ''} dirty="0">${ink ? fillOf(ink) : ''}<a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr>`;
-export const run = (text: string, size: number, bold = false, ink?: Ink) => `<a:r>${rPr(size, bold, ink)}<a:t>${escapeXml(clip(text))}</a:t></a:r>`;
+export const fillOf = (ink: Ink) => `<a:solidFill>${/^[0-9A-F]{6}$/.test(ink) ? `<a:srgbClr val="${ink}"/>` : `<a:schemeClr val="${ink}"/>`}</a:solidFill>`;
+export const rPr = (size: number, bold = false, ink?: Ink, italic = false) => `<a:rPr lang="fr-FR" sz="${size}"${bold ? ' b="1"' : ''}${italic ? ' i="1"' : ''} dirty="0">${ink ? fillOf(ink) : ''}<a:latin typeface="${FONT}"/><a:cs typeface="${FONT}"/></a:rPr>`;
+export const run = (text: string, size: number, bold = false, ink?: Ink, italic = false) => `<a:r>${rPr(size, bold, ink, italic)}<a:t>${escapeXml(clip(text))}</a:t></a:r>`;
 export interface ParagraphLook {
   bold?: boolean;
+  italic?: boolean;
   bullet?: boolean;
   align?: 'center' | 'right' | undefined;
   ink?: Ink | undefined;
@@ -55,7 +57,7 @@ export interface ParagraphLook {
 export const para = (text: string, size: number, opts: ParagraphLook = {}) => {
   const algn = opts.align ? ` algn="${opts.align === 'center' ? 'ctr' : 'r'}"` : '';
   const pPr = opts.bullet ? `<a:pPr marL="342900" indent="-342900"${algn}><a:buFont typeface="${FONT}"/><a:buChar char="•"/></a:pPr>` : algn ? `<a:pPr${algn}/>` : '';
-  return `<a:p>${pPr}${run(text, size, opts.bold, opts.ink)}</a:p>`;
+  return `<a:p>${pPr}${run(text, size, opts.bold, opts.ink, opts.italic)}</a:p>`;
 };
 
 export function textBox(id: number, name: string, x: number, y: number, cx: number, cy: number, paragraphs: string): string {
@@ -85,18 +87,18 @@ const BORDERS = ['lnL', 'lnR', 'lnT', 'lnB'].map(line).join('');
 /** Hauteur d'une ligne de tableau. */
 export const TABLE_ROW_H = 370840;
 
-export function table(id: number, columns: readonly string[], rows: readonly (readonly string[])[], place: { x: number; y: number; w: number }, look?: DeckLook, name = 'Tableau'): string {
+export function table(id: number, columns: readonly string[], rows: readonly (readonly string[])[], place: { x: number; y: number; w: number }, look?: DeckLook, name = 'Tableau', { size = 14, widths, ground = false }: { size?: number | undefined; /** Part de chaque colonne, en pour cent. */ widths?: readonly number[] | undefined; /** Cases sur fond blanc : la diapositive a sa couleur. */ ground?: boolean } = {}): string {
   const n = Math.max(1, columns.length);
   const width = place.w;
-  const col = Math.floor(width / n);
+  const cols = Array.from({ length: n }, (_, i) => Math.floor((width * (widths?.[i] ?? 100 / n)) / 100));
   const rowH = TABLE_ROW_H;
-  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, 1400, { bold, ink: look && bold ? inkOnAccent(look) : undefined })}</a:txBody><a:tcPr>${BORDERS}${look && bold ? fillOf('accent1') : ''}</a:tcPr></a:tc>`;
+  const cell = (t: string, bold: boolean) => `<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>${para(t, size * 100, { bold, ink: look && bold ? inkOnAccent(look) : undefined })}</a:txBody><a:tcPr>${BORDERS}${look && bold ? fillOf('accent1') : ground ? fillOf('lt1') : ''}</a:tcPr></a:tc>`;
   const tr = (cells: readonly string[], bold: boolean) => `<a:tr h="${rowH}">${Array.from({ length: n }, (_, i) => cell(cells[i] ?? '', bold)).join('')}</a:tr>`;
   return (
     `<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="${id}" name="${name}"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>` +
-    `<p:xfrm><a:off x="${place.x}" y="${place.y}"/><a:ext cx="${col * n}" cy="${rowH * (rows.length + 1)}"/></p:xfrm>` +
+    `<p:xfrm><a:off x="${place.x}" y="${place.y}"/><a:ext cx="${cols.reduce((x, y) => x + y, 0)}" cy="${rowH * (rows.length + 1)}"/></p:xfrm>` +
     `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="1"/>` +
-    `<a:tblGrid>${Array.from({ length: n }, () => `<a:gridCol w="${col}"/>`).join('')}</a:tblGrid>` +
+    `<a:tblGrid>${cols.map((w) => `<a:gridCol w="${w}"/>`).join('')}</a:tblGrid>` +
     tr(columns, true) +
     rows.map((r) => tr(r, false)).join('') +
     `</a:tbl></a:graphicData></a:graphic></p:graphicFrame>`

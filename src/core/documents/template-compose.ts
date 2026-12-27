@@ -260,6 +260,25 @@ export function blockChanged(s: FreeSlideDesign, at: number, next: FreeBlock): F
   return { ...s, blocks: s.blocks.map((b, i) => (i === at ? { ...sized, ...heldFrame(sized) } : b)) };
 }
 export const blockRemoved = (s: FreeSlideDesign, at: number): FreeSlideDesign => ({ ...s, blocks: s.blocks.filter((_, i) => i !== at) });
+/**
+ * La même diapositive, en blocs à déplacer (D-756) : chaque texte, image ou tableau garde la place et la taille qu'il a dans le fichier.
+ * Le titre d'une page de titre devient un bloc : celui d'une diapositive libre est toujours en haut.
+ */
+export function freed(s: SlideDesign): FreeSlideDesign {
+  if (s.kind === 'free') return s;
+  const body = { x: 60, y: 180, w: 1480, h: 660 };
+  const made = (title: string, blocks: (FreeBlock | null)[]): FreeSlideDesign => ({ kind: 'free', title, blocks: blocks.filter((b) => b !== null), ...(s.notes === undefined ? {} : { notes: s.notes }) });
+  const text = (value: string | undefined, block: Omit<Extract<FreeBlock, { kind: 'text' }>, 'kind' | 'text'>): FreeBlock | null => (value?.trim() ? { kind: 'text', text: value, ...block } : null);
+  if (s.kind === 'title') return made('', [text(s.title, { x: 60, y: 300, w: 1480, h: 180, size: 40, bold: true, color: 'accent' }), text(s.subtitle, { x: 60, y: 492, w: 1480, h: 120, size: 20 })]);
+  if (s.kind === 'table') return made(s.title, [{ kind: 'table', ...body, h: freeTableHeight(s.rows.length), columns: s.columns, rows: s.rows }]);
+  if (s.kind === 'figure') return made(s.title, [text(s.value, { ...body, h: 200, size: 60, bold: true, color: 'accent' }), text(s.detail, { ...body, y: 390, h: 120, size: 20 })]);
+  if (s.kind === 'image') return made(s.title, [{ kind: 'image', ...body, ...(s.caption?.trim() ? { h: 588 } : {}), ...(s.picture ? { picture: s.picture } : {}) }, text(s.caption, { ...body, y: 768, h: 72, size: 14 })]);
+  const items = s.items.filter((x) => x.trim() !== '');
+  return made(s.title, [
+    text(items.join('\n'), { ...body, ...(s.picture ? { w: 829 } : {}), size: items.length <= 6 ? 24 : 18, bullets: true }),
+    s.picture ? { kind: 'image', x: 919, y: 192, w: 621, h: 648, picture: s.picture } : null,
+  ]);
+}
 /** Passe un bloc devant ou derrière son voisin. */
 export function blockRaised(s: FreeSlideDesign, at: number, by: -1 | 1): FreeSlideDesign {
   if (!s.blocks[at + by]) return s;
