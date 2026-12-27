@@ -4,7 +4,7 @@
  */
 import { createContext, useCallback, useContext } from 'react';
 import { DEFAULT_LATE_UNIT, type LateUnit } from '../../../core/domain/late-days';
-import { lateUnitOf, type DashboardOverlay, type HomeLayout, type ListsLayout, type UiDocument } from '../../../core/ui/layout';
+import { dashboardOverlayOf, lateUnitOf, projectDashboardScope, type DashboardOverlay, type HomeLayout, type ListsLayout, type UiDocument } from '../../../core/ui/layout';
 import { providedHome } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -18,8 +18,12 @@ export interface Preferences {
   /** Raison affichée si la lecture a échoué. */
   cannotSaveReason: string | null;
   home: HomeLayout;
-  /** Surcouche d'un tableau de bord de méthode, s'il y en a une. */
+  /** Arrangement du tableau de bord commun aux projets d'une méthode, s'il y en a un. */
   dashboard(methodKey: string): DashboardOverlay | null;
+  /** Arrangement qui vaut pour ce projet (D-698) : le sien, sinon celui commun aux projets de sa méthode. */
+  projectDashboard(projectId: string, methodKey: string): DashboardOverlay | null;
+  /** Ce projet a son propre arrangement. */
+  hasOwnDashboard(projectId: string): boolean;
   /** Affichage des listes d'un projet (D-561) ; `null` : rien d'enregistré. */
   lists(projectId: string): ListsLayout | null;
   /** Comment compter un retard (D-620) ; `undefined` tant que les réglages ne sont pas lus. */
@@ -53,6 +57,8 @@ export function usePreferences(): Preferences {
     // Sans disposition enregistrée : modèle « Personne seule », calculé et jamais écrit.
     home: (entry('home') as HomeLayout | undefined) ?? providedHome('personne-seule'),
     dashboard: (methodKey) => (entry(`dashboard:${methodKey}`) as DashboardOverlay | undefined) ?? null,
+    projectDashboard: (projectId, methodKey) => dashboardOverlayOf(q.data?.entries, projectId, methodKey),
+    hasOwnDashboard: (projectId) => entry(projectDashboardScope(projectId)) !== undefined,
     lists: (projectId) => (entry(`lists:${projectId}`) as ListsLayout | undefined) ?? null,
     lateUnit: q.data ? lateUnitOf(q.data.entries) : q.failed ? DEFAULT_LATE_UNIT : undefined,
     save,

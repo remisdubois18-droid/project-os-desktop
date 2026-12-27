@@ -29,6 +29,7 @@ import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
 import { readSheet } from '../../src/core/imports/xlsx';
 import { zipEntries } from '../fixtures/formats/odf-builder';
 import { launch, sandbox, shot } from './app';
+import { gesteEncart, glisserEncart } from './helpers/encarts';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
@@ -215,18 +216,17 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   await ongletProjet(page, 'Tableau de bord');
   await expect(open).toBeVisible();
 
-  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions attendues » montée au-dessus de « Blocages ».
+  // Personnaliser à la souris : « Prochaine action » masquée, « Décisions attendues » glissée au-dessus de « Blocages ».
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
   const customize = page.getByTestId('dashboard-customize');
-  await customize.getByRole('checkbox', { name: 'Prochaine action' }).uncheck();
-  // Disposition par défaut (D-513) : Blocages, En retard, À venir, Décisions attendues… : trois montées.
-  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
-  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
-  await customize.getByRole('button', { name: 'Monter « Décisions attendues »' }).click();
+  await expect(customize).toBeVisible();
+  await gesteEncart(page, 'Prochaine action', 'Retirer');
+  // Disposition par défaut (D-513) : Blocages, En retard, À venir, Décisions attendues.
+  await glisserEncart(page, 'Décisions attendues', 'Blocages', 'avant');
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.locator('[data-personal="true"]')).toBeVisible();
   await expect(page.locator('[data-cockpit="prochaine-action"]')).toHaveCount(0);
-  const screenOrder = await page.locator('.cockpit-grid > [data-card-id]').evaluateAll((els) => els.map((e) => e.getAttribute('data-card-id')));
+  const screenOrder = await page.locator('.blocks > [data-block]').evaluateAll((els) => els.map((e) => e.getAttribute('data-block')));
   expect(screenOrder.indexOf('builtin:decisions')).toBeLessThan(screenOrder.indexOf('builtin:blocages'));
 
   // La boîte nomme les encarts repris, dans l'ordre de l'écran, sans l'encart masqué.

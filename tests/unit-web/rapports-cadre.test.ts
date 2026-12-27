@@ -3,8 +3,8 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ReportWidget, ReportWidgetResult } from '../../src/core/contracts/api/portfolio-reports';
-import { WidgetCard } from '../../src/renderer/features/portfolio/reports/WidgetCard';
-import { settle } from '../../src/renderer/features/portfolio/reports/WidgetDialog';
+import { WidgetCard } from '../../src/renderer/components/report/WidgetCard';
+import { settle } from '../../src/renderer/components/report/WidgetDialog';
 
 const w: ReportWidget = { id: 'a', title: '', kind: 'table', source: 'projects', measures: ['count', 'late'], group: 'program', split: null, filters: [{ dim: 'program', keys: ['x'] }, { dim: 'situation', keys: ['late'] }], wide: false };
 

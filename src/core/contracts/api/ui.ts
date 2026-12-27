@@ -137,6 +137,7 @@ export type UiPreferenceEntry =
   | { scope: `lists:${string}`; data: ListsLayout; rev: number; updatedAt: string }
   | { scope: 'searches'; data: SavedSearches; rev: number; updatedAt: string }
   | { scope: 'late'; data: LateCount; rev: number; updatedAt: string }
+  | { scope: `project-dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string }
   | { scope: `dashboard:${string}`; data: DashboardOverlay; rev: number; updatedAt: string };
 
 export interface UiResults {

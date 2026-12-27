@@ -5,7 +5,9 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
-import { launch, sandbox } from './app';
+import { launch, sandbox, shot } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
+import { encart, etirerEncart, glisserEncart } from './helpers/encarts';
 import { rubrique } from './helpers/espaces';
 
 async function invoke<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -58,6 +60,12 @@ test('modèle, détail d’un nombre, filtre, cadre ajouté ; relance', async ()
   await expect(dialog.getByRole('columnheader', { name: 'En retard' })).toBeVisible();
   await dialog.getByLabel('Titre').fill('Mes actions');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  // D-700 : le tableau glissé en tête, puis étiré jusqu'à toute la largeur.
+  await glisserEncart(page, 'Mes actions', 'Projets', 'avant');
+  await etirerEncart(page, 'Mes actions', 900, 0);
+  await expect(encart(page, 'Mes actions')).toHaveAttribute('data-size', '12');
+  await shot(page, 'd700-rapport-composition');
+  await lisibleClairEtSombre(page, 'rapport en composition');
   await page.getByLabel('Nom du rapport').fill('Comité de mars');
   await page.getByLabel('Nom du rapport').press('Enter');
   await page.getByRole('button', { name: 'Terminer' }).click();
@@ -68,6 +76,7 @@ test('modèle, détail d’un nombre, filtre, cadre ajouté ; relance', async ()
   await app.close();
   ({ app, page } = await launch(s));
   await rubrique(page, 'Rapports');
-  await expect(page.getByRole('region', { name: 'Mes actions' })).toBeVisible();
+  await expect(page.locator('.block').first().getByRole('region', { name: 'Mes actions' })).toBeVisible();
+  await expect(page.locator('.block').first()).toHaveAttribute('data-size', '12');
   await app.close();
 });
