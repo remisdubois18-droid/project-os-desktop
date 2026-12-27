@@ -920,7 +920,7 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
  * s'il n'est pas encore relié (modèle de bibliothèque, modèle sans association), entre chevrons.
  */
 export function sampleRenderModel(bindings: Binding[], slots: TemplateSlot[]): RenderModel {
-  const model: RenderModel = { scalars: {}, lists: {} };
+  const model: RenderModel = { scalars: {}, lists: {}, sample: true };
   for (const s of slots) {
     const b = bindings.find((x) => x.slot === s.slot);
     if (s.kind === 'scalar') {

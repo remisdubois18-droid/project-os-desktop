@@ -112,6 +112,7 @@ function deckParts(d: DeckDesign, pictures: DesignPictures): (DeckPart | DeckMed
   const slides = d.slides.map((s): DeckSlide => {
     if (s.kind === 'image') return { kind: 'image', title: s.title, caption: s.caption, notes: s.notes, alt: '', ...read(s.picture) };
     if (s.kind === 'bullets') return { ...s, items: s.items.filter((x) => x.trim() !== ''), picture: read(s.picture) };
+    if (s.kind === 'free') return { ...s, blocks: s.blocks.map((b) => (b.kind === 'image' ? { kind: b.kind, x: b.x, y: b.y, w: b.w, h: b.h, ...read(b.picture) } : b)) };
     return s;
   });
   return buildDeckParts(slides, { accent: d.accent, second: d.second, fonts: d.fonts, footer: d.footer, logo: read(d.logo) });
