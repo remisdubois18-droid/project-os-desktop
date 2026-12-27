@@ -76,7 +76,7 @@ export const FILE_ABSENT_HELP = 'Son contenu n’est pas sur ce poste. Demandez-
 export const FILE_INACCESSIBLE = 'Fichier inaccessible';
 export const FILE_INACCESSIBLE_HELP = 'Ce poste ne peut pas lire ce fichier.';
 
-export const removeFileAsk = (name: string): string => `Retirer « ${name} » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.`;
+export const removeFileAsk = (name: string): string => `Retirer « ${name} » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.`;
 export const FILE_REMOVE_CONFIRM = 'Retirer la pièce jointe';
 export const CARD_FILES_CANCEL = 'Annuler';
 

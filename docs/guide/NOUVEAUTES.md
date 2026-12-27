@@ -235,6 +235,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans Paramètres › Sauvegarde et restauration, « Autres gestes » permet de vérifier, restaurer, exporter ou programmer une sauvegarde.
   Une nouvelle sauvegarde programmée garde les 10 dernières copies.
 - Un projet peut avoir son dossier, choisi dans la Fiche projet. Ses documents s’y ouvrent avec Word, et une copie complète s’y fait toute seule.
+- Le dessin de chaque schéma y est rangé aussi. Il s’ouvre dans un navigateur, sans Project OS.
+- L’archive lisible d’un projet contient en plus les rapports, les communications, les sondages et les dessins des schémas.
+- À l’import d’un fichier CSV, un nombre comme « 1.500 », qui peut se lire de deux façons, est signalé avant d’importer.
 - « Ouvrir le projet d’un dossier… » le retrouve sur un autre ordinateur. À côté du dossier, dans la Fiche projet, « Partager ce projet… »
   l’ouvre à un collègue avec un mot de passe.
 - L’Espace de travail se verrouille après 15 minutes sans activité, ou avec votre ordinateur. Une saisie en cours est gardée.
