@@ -80,7 +80,6 @@ export const archivedMany = (n: number): string => `${plural(n, 'carte archivée
 export const COPY_TOO_MANY = `Copiez ${COPY_MAX_CARDS} cartes au plus à la fois : choisissez-en moins, puis recommencez.`;
 export const copyLimit = (parts: { column: string; count: number; limit: number }[]): string =>
   `${parts.map((p) => `La colonne « ${cutColumnName(p.column)} » aura ${plural(p.count, 'carte', 'cartes')} pour une limite de ${p.limit}.`).join(' ')} Copier quand même ?`;
-export const COPY_KEEP = 'Copier quand même';
 export const COPY_CANCEL = 'Annuler';
 export const copyTitle = (n: number): string => `Copier ${chosen(n)}`;
 export const copyDone = (done: number, total: number): string => `${plural(done, 'carte copiée', 'cartes copiées')} sur ${total}.`;

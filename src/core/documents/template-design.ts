@@ -132,9 +132,3 @@ export function readDesignXml(text: string): { design: TemplateDesign; seal: str
     return null;
   }
 }
-
-/** Tous les textes d'une composition, pour y chercher les emplacements. */
-export function designText(d: TemplateDesign): string {
-  if (d.kind === 'xlsx') return d.sheets.flatMap((s) => s.rows.flat().map((c) => c.text)).join('\n');
-  return d.slides.flatMap((s) => [s.title, s.notes ?? '', ...(s.kind === 'title' ? [s.subtitle ?? ''] : s.kind === 'bullets' ? s.items : s.kind === 'table' ? [...s.columns, ...s.rows.flat()] : [s.value, s.detail ?? ''])]).join('\n');
-}

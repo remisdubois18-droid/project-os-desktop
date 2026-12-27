@@ -603,6 +603,15 @@ export const coreMigrations: Migration[] = [
       db.exec(`ALTER TABLE items ADD COLUMN constraint_type TEXT; ALTER TABLE items ADD COLUMN constraint_date TEXT; ALTER TABLE items ADD COLUMN deadline TEXT;`);
     },
   },
+  {
+    id: 'core.0026_read_indexes',
+    description:
+      'Lectures sans parcours complet (D-665) : index `items_states` (nombre d’éléments par projet, type et statut, hors corbeille) et `events_incoming_links` (liens d’autres projets qui visent un projet) ; aucune ligne réécrite ; à sens unique (D-139)',
+    up(db) {
+      db.exec(`CREATE INDEX items_states ON items (project_id, type_key, state) WHERE deleted_at IS NULL;`);
+      db.exec(`CREATE INDEX events_incoming_links ON events (json_extract(data, '$.toProjectId'), seq) WHERE entity_kind = 'link';`);
+    },
+  },
 ];
 
 /** Clé de départ de `core.0012_item_rank` : entier en base 62 sur 8 signes (même résultat que `rankFromIndex`, copie voulue). */

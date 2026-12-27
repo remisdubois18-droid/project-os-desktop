@@ -48,10 +48,13 @@ export function tableau(resume, racine = process.cwd()) {
   return `${lignes.join('\n')}\n`;
 }
 
+/** Ce que le relevé compte : sans cette phrase, un dossier éprouvé par les essais d'intégration paraît presque nu. */
+export const PORTEE = 'Essais unitaires seulement. Les essais d’intégration, qui éprouvent la partie locale (`src/backend`), ne sont pas comptés.';
+
 const isMain = !!process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href;
 if (isMain) {
   const fichier = process.argv[2] ?? 'coverage/coverage-summary.json';
-  const texte = `### Couverture des essais (EFC-14, sans seuil)\n\n${tableau(JSON.parse(readFileSync(fichier, 'utf8')))}`;
+  const texte = `### Couverture des essais unitaires (EFC-14, sans seuil)\n\n${PORTEE}\n\n${tableau(JSON.parse(readFileSync(fichier, 'utf8')))}`;
   console.log(texte);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${texte}\n`);
 }

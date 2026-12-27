@@ -29,10 +29,11 @@
 | `npm run dist:win` | Installateur Windows `release/Project-OS-Setup-<version>.exe` ; refuse une version sans entrée dans `docs/guide/NOUVEAUTES.md` ou déjà étiquetée sur un autre commit, puis pose l'étiquette locale `v<version>` (à publier par `git push origin v<version>` quand l'installateur est remis). Le paquet de recette (`POS_DIST_RECETTE=1`) n'est ni contrôlé ni étiqueté |
 | `node scripts/split-installer.mjs` | Découpe l'installateur en morceaux < 30 Mo + script Windows de réassemblage vérifié |
 
-Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` et à chaque
-push sur `main`, types, analyse du code, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, les
-modérées seulement si elles sont dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). La suite
-Vitest complète (4 parts) se lance à la main depuis l'onglet Actions (« Run workflow », case « complete »). Le dépôt est public
+Vérifications automatiques (D-325) : `.github/workflows/verifications.yml` passe sous Linux, à chaque PR vers `main` ou `version-2` et à chaque
+push sur ces branches, types, analyse du code, frontières, chevauchements, `npm audit` (aucune vulnérabilité haute ni critique, les
+modérées seulement si elles sont dans `docs/exploitation/VULNERABILITES_EXCEPTIONS.md`), licences puis `tests/unit` et `tests/unit-web` (préparation : `scripts/ci/preparer-linux.sh`). En
+parallèle, les essais d'intégration passent en 4 parts équilibrées d'après `scripts/ci/durees-essais.json` (D-667, `scripts/ci/repartir-essais.mjs`) ;
+les essais unitaires ne sont donc joués qu'une fois. La couverture est relevée à chaque fusion, plus à chaque envoi. Le dépôt est public
 depuis le 2026-12-15 : les minutes des machines standard de GitHub ne sont plus facturées. Les parcours e2e restent à lancer en
 session (`npm run verify`). Dependabot (`.github/dependabot.yml`) ouvre chaque lundi une demande groupée de mises à jour
 correctives et mineures des composants npm, et une pour les actions GitHub ; les sauts de version majeure se planifient à la main.
