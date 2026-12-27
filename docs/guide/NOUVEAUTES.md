@@ -92,6 +92,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Au clavier, après un geste dans une fiche, une liste ou une fenêtre, vous restez où vous étiez. La touche F8 mène au dernier message affiché.
 - Une fiche ouverte en lecture ne montre plus de boutons sans effet. « Pourquoi cette date ? » y répond quand même.
 - Les montants des listes et des cartes s’écrivent avec leur devise.
+- Un message, un fichier reçu ou une réponse de serveur très long se lit sans bloquer l’application.
 - Un code d’invitation saisi aussitôt n’est plus refusé : Project OS cherche l’invitation pendant vingt secondes.
 - Avec beaucoup de projets, l’ouverture, « Mon travail », « Projets », le Journal et les dépendances s’affichent nettement plus vite.
 - Après une sauvegarde, l’écran dit que les fichiers posés à la main dans le dossier d’un projet n’y sont pas.
@@ -339,7 +340,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
-- Un message, un fichier reçu ou une réponse de serveur très long se lit sans bloquer l’application.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
 - Un enregistrement arrêté par le retrait d’un accord dit pourquoi, même si vous cliquez sur « Pause » au même moment.
