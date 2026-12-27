@@ -4,6 +4,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.2 — en préparation
 
+### Studio
+
+- L’aperçu d’un modèle montre ses vraies pages, avec LibreOffice ou Office. Sans eux, il montre le texte rempli.
+- Un modèle PowerPoint reçoit des images, et un logo sur toutes ses diapositives.
+- Dans la page d’un modèle Word, une donnée placée se lit par son nom, comme « Projet — Nom ».
+- L’en-tête et le pied de page d’un modèle Word s’écrivent dans Project OS : texte, données, numéro de page et logo.
+
 ### Assistant IA
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
