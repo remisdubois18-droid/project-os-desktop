@@ -23,7 +23,7 @@ const MODULES = readdirSync(DIR)
 
 describe('TB-3 — chaque module du noyau des schémas se charge en premier', () => {
   it('le dossier porte les modules attendus, dont les deux fichiers internes', () => {
-    expect(MODULES).toEqual(['drawing', 'geometry', 'index', 'model', 'model-rules', 'outline', 'png', 'svg-parts', 'svg-writer', 'vsdx', 'whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg', 'whiteboard-templates', 'whiteboard-zones']);
+    expect(MODULES).toEqual(['as-template', 'drawing', 'geometry', 'index', 'model', 'model-rules', 'outline', 'png', 'svg-parts', 'svg-writer', 'vsdx', 'whiteboard-image', 'whiteboard-model', 'whiteboard-outline', 'whiteboard-simplify', 'whiteboard-svg', 'whiteboard-templates', 'whiteboard-zones']);
   });
 
   it.each(MODULES)('« %s » importé en premier : aucun plantage à l’évaluation', async (name) => {

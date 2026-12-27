@@ -40,6 +40,11 @@ function projectOf(s: WorkspaceSession, p: Subject): string | null {
     if (!m || m.archived_at) throw new PosError('FORBIDDEN', m ? 'Ce modèle de message est archivé.' : 'Ce modèle de message a été supprimé.');
     return null;
   }
+  if (p.kind === 'diagram') {
+    const m = s.db.get<{ archived_at: string | null }>('SELECT archived_at FROM diagram_templates WHERE id = ?', p.subjectId);
+    if (!m || m.archived_at) throw new PosError('FORBIDDEN', m ? 'Ce modèle de schéma est archivé.' : 'Ce modèle de schéma a été supprimé.');
+    return null;
+  }
   const item = s.items.get(p.subjectId);
   const refusal = item.deletedAt ? 'Ce document a été supprimé.' : projectWriteRefusal(s.projects.get(item.projectId));
   if (refusal) throw new PosError('FORBIDDEN', refusal);
@@ -83,14 +88,15 @@ export function keepDraft(s: WorkspaceSession, p: Subject & { id?: string | unde
 export function waitingDrafts(s: WorkspaceSession, of: Subject | undefined): WaitingDraft[] {
   return s.db
     .all<{ id: string; kind: DraftKind; subject_id: string; project_id: string | null; ref: string; title: string; base_version: number; open: number; updated_at: string }>(
-      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version, 'v' || v.version, CASE WHEN g.id IS NOT NULL THEN 'Message' END) AS ref, COALESCE(i.title, m.name, t.name, g.title) AS title, d.base_version, d.open, d.updated_at
+      `SELECT d.id, d.kind, d.subject_id, d.project_id, COALESCE(i.ref, m.version, 'v' || v.version, CASE WHEN g.id IS NOT NULL THEN 'Message' WHEN h.id IS NOT NULL THEN 'Schéma' END) AS ref, COALESCE(i.title, m.name, t.name, g.title, h.title) AS title, d.base_version, d.open, d.updated_at
        FROM ui_drafts d
        LEFT JOIN items i ON d.kind = 'document' AND i.id = d.subject_id AND i.deleted_at IS NULL
        LEFT JOIN method_versions m ON d.kind = 'method' AND m.method_key || '@' || m.version = d.subject_id AND m.status = 'draft'
        LEFT JOIN document_template_versions v ON d.kind = 'template' AND v.id = d.subject_id
        LEFT JOIN document_templates t ON t.id = v.template_id AND t.archived_at IS NULL
        LEFT JOIN message_templates g ON d.kind = 'message' AND g.id = d.subject_id AND g.archived_at IS NULL
-       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL OR t.id IS NOT NULL OR g.id IS NOT NULL) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
+       LEFT JOIN diagram_templates h ON d.kind = 'diagram' AND h.id = d.subject_id AND h.archived_at IS NULL
+       WHERE d.kept_by = ? AND (i.id IS NOT NULL OR m.method_key IS NOT NULL OR t.id IS NOT NULL OR g.id IS NOT NULL OR h.id IS NOT NULL) AND ${of ? 'd.kind = ? AND d.subject_id = ?' : 'd.open = 1'}
        ORDER BY d.updated_at DESC, d.rowid DESC`,
       ...[s.actor.id, ...(of ? [of.kind, of.subjectId] : [])],
     )

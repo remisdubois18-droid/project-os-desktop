@@ -280,4 +280,26 @@ export const documentsMigrations: Migration[] = [
       db.exec('ALTER TABLE document_openings ADD COLUMN written TEXT');
     },
   },
+  {
+    id: 'documents.0013_modeles_de_schemas',
+    description: 'Modèles de schémas de l’espace, communs à tous les projets (D-687)',
+    up(db) {
+      // content : le modèle du schéma, en JSON. team_id : équipe à qui il a été proposé ; vide, il reste chez son auteur (D-660).
+      db.exec(`
+        CREATE TABLE diagram_templates (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          kind TEXT NOT NULL,
+          content TEXT NOT NULL,
+          archived_at TEXT,
+          team_id TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
 ];
