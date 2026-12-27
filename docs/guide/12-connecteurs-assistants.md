@@ -1542,10 +1542,11 @@ transcription. Les serveurs que Windows laisse sans proxy sont joints directemen
 - « refuse cette adresse » : demandez au service informatique d’autoriser l’adresse ;
 - « ne répond pas » : vous êtes peut-être hors du réseau de l’organisation, par exemple sans le VPN.
 
-**Quand le proxy demande une identification.** Le plus souvent, votre compte Windows répond tout seul et vous ne voyez rien. Sinon, un
-bandeau apparaît en haut de l’écran. Choisissez « S’identifier… », puis :
+**Quand le proxy demande une identification.** Un bandeau apparaît en haut de l’écran, une seule fois par proxy. Choisissez
+« S’identifier… », puis :
 
-- « Utiliser mon compte Windows », le plus simple. Project OS ne voit pas votre mot de passe ;
+- « Utiliser mon compte Windows », le plus simple. Project OS ne voit pas votre mot de passe, et Windows répond
+  ensuite tout seul ;
 - ou l’identifiant et le mot de passe donnés par votre organisation. Ils sont essayés une fois, puis gardés dans le coffre de votre poste.
 
 Ne répondez que si vous reconnaissez le réseau. Certains proxys ne savent recevoir le mot de passe que lisible sur le réseau : une case vous

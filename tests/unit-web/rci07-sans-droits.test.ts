@@ -14,6 +14,7 @@ const REFUSED = /votre compte|vos droits|(?:pas|sans) le droit|que votre compte|
 
 /** Comptes et droits d'un autre système (Windows, Microsoft, Claude, ChatGPT, fichiers). Une exception qui ne sert plus fait échouer l'essai. */
 const OTHER_SYSTEMS: { file: string; text: RegExp }[] = [
+  { file: 'components/proxy-login.tsx', text: /[Vv]otre compte Windows/ },
   { file: 'components/protect-workspace.tsx', text: /votre compte Windows/ },
   { file: 'features/vault/EncryptionPanel.tsx', text: /votre compte Windows/ },
   { file: 'features/vault/EncryptionPanel.tsx', text: /réglages de votre compte/ },

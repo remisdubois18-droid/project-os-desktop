@@ -52,7 +52,7 @@ export function createNetworkHandlers(ctx: ModuleContext): Handlers<keyof Networ
     return kept && proxyKey(kept.hop) === id ? kept : null;
   };
   const write = (kept: Kept): void => secrets.set(secretKey(proxyKey(kept.hop)), JSON.stringify(kept));
-  const changed = () => ctx.app.announce([{ entityKind: 'network', entityId: 'proxy', projectId: null, action: 'network.proxy.changed' }]);
+  const changed = () => ctx.app.announce([{ entityKind: 'network', entityId: 'proxy', projectId: null, action: 'proxy' }]);
 
   registerProxyAccounts({
     find: (hop) => of(proxyKey(hop)),

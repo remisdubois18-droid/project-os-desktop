@@ -10,7 +10,7 @@ import { pipeline, Readable } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
 import { constants, createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { firstPassage, hopsTo, ProxyFailure, reachThrough, serverName, type Hop } from './proxy';
-import { mustLogIn, noteChallenge, passThrough, type ProxyTarget } from './proxy-login';
+import { mustLogIn, passThrough, type ProxyTarget } from './proxy-login';
 import { dial } from './proxy-wire';
 
 export interface OutboundInit {
@@ -114,7 +114,7 @@ async function inClear(u: URL, init: OutboundInit, hops: readonly Hop[], headers
     for (let again = false; ; again = true) {
       const way = await firstPassage(hops, async (hop) => {
         const passage = again || mustLogIn(hop) || init.body instanceof ReadableStream ? await passThrough(hop, target, init.signal) : null;
-        return { hop, passage, socket: passage?.socket ?? (await dial(hop, init.signal)) };
+        return { passage, socket: passage?.socket ?? (await dial(hop, init.signal)) };
       });
       if (!way) return await fetch(u, { ...init, redirect: 'manual' } as RequestInit);
       socket = way.socket;
@@ -124,7 +124,6 @@ async function inClear(u: URL, init: OutboundInit, hops: readonly Hop[], headers
       socket.resume();
       const res = await send(u, false, init, headers, socket);
       if (res.statusCode !== 407) return answered(res);
-      noteChallenge(way.hop, res.headersDistinct['proxy-authenticate'] ?? [], target);
       res.resume();
       socket.destroy();
       if (way.passage) throw new ProxyFailure('POS_PROXY_AUTH_KIND');

@@ -122,8 +122,9 @@ export function windowsLogins(modulePath: string): OpenWindowsLogin {
               e ? reject(e instanceof Error ? e : new Error(String(e))) : resolve(r),
             ),
           );
+          // Contexte ouvert : à rendre même si la réponse n'est pas employée.
+          started ||= context.some((b) => b !== 0);
           if (status !== SEC_OK && status !== SEC_CONTINUE) throw new WindowsLoginError(status);
-          started = true;
           const size = output.buffer.readUInt32LE(0);
           if (size === 0) throw new WindowsLoginError(status);
           return Buffer.from(token.subarray(0, size));
