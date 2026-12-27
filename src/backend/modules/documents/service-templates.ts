@@ -28,6 +28,7 @@ import { readZoneId } from '../../util/zone-mark';
 import { CREATED_HERE, templateRecordSchema, templateVersionRecordSchema } from '../../../core/contracts/api/documents';
 import type { FileRef } from '../../../core/contracts/capture';
 import { keptBindings } from '../../../core/documents/auto-bindings';
+import { reboundBindings } from '../../../core/documents/rebind';
 import { minutesSourceCatalog, reservedMinutesIssues, validateMinutesBindings } from '../../../core/documents/minutes-sources';
 import { libraryBindings } from '../../../core/documents/library-minutes';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
@@ -461,8 +462,13 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
       // Copie d'un fichier déjà dans l'espace : son contenu actif éventuel a été accepté à son import (EC-31). Source lue une seule
       // fois, sans suivre de lien, et refusée si ses octets ne portent plus l'empreinte de sa ligne.
       const stored = this.storeTemplateFile(work, path, id, 1, { anonymize: p.anonymize || p.library, fileName: v.file_name, acceptActiveContent: true, expected: { sha256: v.sha256, version: Number(v.version) } });
-      // Correspondances reprises seulement pour le même rattachement (elles seront revalidées à la publication).
-      const bindings = sameTarget ? keptBindings(parseJson<Binding[]>(v.bindings, []), stored.inspection.slots) : [];
+      // Même rattachement : toutes les correspondances ; autre méthode ou autre type : celles qu'elle comprend (D-672). Revalidées à la publication.
+      const known = parseJson<Binding[]>(v.bindings, []);
+      const bindings = !target
+        ? []
+        : sameTarget
+          ? keptBindings(known, stored.inspection.slots)
+          : reboundBindings(known, stored.inspection.slots, { def: this.s.methods.definition(target.methodKey, this.latestMethodVersion(target.methodKey)), docTypeKey: target.typeKey });
       const keep = target;
       this.writeNewTemplate(
         {

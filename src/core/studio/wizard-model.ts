@@ -24,6 +24,7 @@ import { buildGuidedDraft, emptyAnswers, type GuidedGenre } from './guided';
 import { setCriticality } from './criticality';
 import { addMeeting, updateMeeting } from './meeting-editing';
 import { addPoint } from './milestone-editing';
+import { startFromRecommended } from './module-blocks';
 import { addRule } from './rule-editing';
 import { RULE_TEMPLATES, ruleFromTemplate } from './rule-templates';
 
@@ -34,6 +35,15 @@ export interface WizardItem {
   step: number | null;
   required: boolean;
 }
+/** Ce que les projets suivent en plus des actions (page 1) : chaque réponse ajoute sa sorte d'élément et ses réglages. */
+export const WIZARD_FOLLOWS = [
+  { key: 'risque', label: 'Les risques' },
+  { key: 'decision', label: 'Les décisions' },
+  { key: 'reunion', label: 'Les réunions' },
+  { key: 'document', label: 'Les documents' },
+  { key: 'budget', label: 'Le budget' },
+] as const;
+export type WizardFollow = (typeof WIZARD_FOLLOWS)[number]['key'];
 export type WizardTemplateKey = 'criticite' | 'type' | 'budget' | 'fournisseur' | 'donnees_personnelles' | 'point';
 /** Une règle de la méthode tirée d'un modèle (page 7) : le modèle remplit la condition, la personne choisit l'élément visé et l'effet. */
 export interface WizardRule {
@@ -46,6 +56,7 @@ export interface WizardAnswers {
   /** Page 1. */
   name: string;
   appliesTo: string;
+  follows: WizardFollow[];
   /** Page 2 : une étape par ligne, dans l'ordre. */
   stepsText: string;
   /** Page 2 : ce que le dernier changement des étapes a retiré avec elles (dit à l'écran) ; vide : rien. */
@@ -73,7 +84,8 @@ export const WIZARD_MAX_STEPS = 100;
 const LABEL_MAX = 120;
 
 export function emptyWizardAnswers(): WizardAnswers {
-  return { name: '', appliesTo: '', stepsText: '', validations: {}, documents: [], meetings: [], levelsText: '', rules: [] };
+  // Tout sauf le budget (D-674) : une méthode qui ne suit que des actions laissait des volets vides et aucun document à créer.
+  return { name: '', appliesTo: '', follows: ['risque', 'decision', 'reunion', 'document'], stepsText: '', validations: {}, documents: [], meetings: [], levelsText: '', rules: [] };
 }
 
 const linesOf = (text: string): string[] =>
@@ -195,8 +207,17 @@ const must = <T extends object>(r: T | { refused: string }): T => {
  */
 export function buildWizardDefinition(a: WizardAnswers): MethodDefinition {
   const steps = wizardSteps(a);
-  const genres: GuidedGenre[] = ['action', ...(a.documents.length > 0 ? (['document'] as const) : []), ...(a.meetings.length > 0 ? (['reunion'] as const) : [])];
+  const follows = (key: WizardFollow) => a.follows.includes(key);
+  const genres: GuidedGenre[] = [
+    'action',
+    ...(follows('decision') ? (['decision'] as const) : []),
+    ...(follows('reunion') || a.meetings.length > 0 ? (['reunion'] as const) : []),
+    ...(follows('document') || a.documents.length > 0 ? (['document'] as const) : []),
+    ...(follows('risque') ? (['risque'] as const) : []),
+  ];
   let def = buildGuidedDraft({ ...emptyAnswers(), name: a.name.trim(), genres, views: ['list', 'kanban'] });
+
+  if (follows('budget')) def = startFromRecommended(def, 'finance');
 
   for (const label of steps) def = addStep(def, label);
   const stepKey = (i: number | null): string | null => (i === null ? null : (def.phases[i]?.key ?? null));

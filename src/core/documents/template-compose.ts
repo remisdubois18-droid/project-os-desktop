@@ -1,9 +1,32 @@
 /** Gestes d'une composition (D-623) : lignes, colonnes, feuilles, diapositives, et liste posée au bon endroit. Logique pure, sans écran. */
 import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type SheetCellDesign, type SheetDesign, type SlideDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { parseCsv } from '../imports/csv';
+import { columnLetters } from '../connectors/xlsx-sheet';
+import { calcIssue, loopedCalcs, shiftCalc } from '../spreadsheets/typed-cells';
 import { PLACEHOLDER_RE, parsePlaceholder } from './wordml-slots';
 
 /** Ligne d'une liste : un de ses champs vise une colonne (`{{taches.nom}}`). */
 export const isListRow = (row: readonly SheetCellDesign[] | undefined): boolean => !!row?.some((c) => [...c.text.matchAll(PLACEHOLDER_RE)].some((m) => !!parsePlaceholder(m[1]!)?.column));
+
+/** Numéro (à partir de 1) de la ligne qui se répète ; `null` : la feuille n'a pas de liste. */
+export const listLineOf = (s: SheetDesign): number | null => {
+  const at = s.rows.findIndex(isListRow);
+  return at < 0 ? null : at + 1;
+};
+
+/** Calculs de la feuille qui ne donneront pas de résultat, avec la raison. */
+export function calcIssues(s: SheetDesign): { cell: string; why: string }[] {
+  const list = listLineOf(s);
+  const cells = s.rows.flatMap((row, i) => row.map((c, col) => ({ line: i + 1, col, text: c.text }))).filter((c) => c.text.trim().startsWith('='));
+  const looped = loopedCalcs(cells);
+  return cells.flatMap((c) => {
+    const why = calcIssue(c.text, c.line, c.col, list) ?? (looped.has(`${c.line}:${c.col}`) ? 'Ces calculs se comptent l’un l’autre : Excel ne saura pas les faire.' : null);
+    return why ? [{ cell: `${columnLetters(c.col)}${c.line}`, why }] : [];
+  });
+}
+
+/** Les calculs suivent les cases qu'ils comptent quand une ligne ou une colonne `at` s'ajoute ou s'en va. */
+const shifted = (rows: readonly SheetCellDesign[][], axis: 'row' | 'column', at: number, by: 1 | -1): SheetCellDesign[][] => rows.map((row) => row.map((c) => (c.text.startsWith('=') ? { ...c, text: shiftCalc(c.text, axis, at, by) } : c)));
 
 const blank = (n: number): SheetCellDesign[] => Array.from({ length: n }, () => ({ text: '' }));
 
@@ -15,9 +38,10 @@ export function withCell(s: SheetDesign, r: number, c: number, cell: SheetCellDe
 export function rowAdded(s: SheetDesign, at: number): SheetDesign {
   const above = s.rows[at - 1] ?? [];
   const row = blank(s.widths.length).map((x, k): SheetCellDesign => (above[k]?.look === 'cell' || above[k]?.look === 'header' ? { ...x, look: 'cell' } : x));
-  return { ...s, rows: [...s.rows.slice(0, at), row, ...s.rows.slice(at)] };
+  const rows = shifted(s.rows, 'row', at, 1);
+  return { ...s, rows: [...rows.slice(0, at), row, ...rows.slice(at)] };
 }
-export const rowRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, rows: s.rows.filter((_, i) => i !== at) });
+export const rowRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, rows: shifted(s.rows.filter((_, i) => i !== at), 'row', at, -1) });
 export function rowMoved(s: SheetDesign, at: number, by: -1 | 1): SheetDesign {
   if (!s.rows[at + by]) return s;
   const rows = [...s.rows];
@@ -30,14 +54,40 @@ export function columnAdded(s: SheetDesign, at: number): SheetDesign {
   return {
     ...s,
     widths: [...s.widths.slice(0, at), s.widths[near] ?? 18, ...s.widths.slice(at)],
-    rows: s.rows.map((row) => {
+    rows: shifted(s.rows, 'column', at, 1).map((row) => {
       const look = row[near]?.look;
       if (row.length < at) return row;
       return [...row.slice(0, at), { text: '', ...(look === 'cell' || look === 'header' ? { look } : {}) }, ...row.slice(at)];
     }),
   };
 }
-export const columnRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, widths: s.widths.filter((_, k) => k !== at), rows: s.rows.map((row) => row.filter((_, k) => k !== at)) });
+export const columnRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, widths: s.widths.filter((_, k) => k !== at), rows: shifted(s.rows.map((row) => row.filter((_, k) => k !== at)), 'column', at, -1) });
+
+/**
+ * Tableau collé depuis un tableur, une valeur par case à partir de la case choisie : la feuille grandit s'il le faut, et la ligne d'une
+ * liste reste la dernière. `null` : une seule valeur, le collage ordinaire suffit. `cut` : tout n'a pas trouvé sa place.
+ */
+export function pasted(s: SheetDesign, r: number, c: number, text: string): { sheet: SheetDesign; cut: boolean } | null {
+  if (!/[\t\n]/.test(text.replace(/\r?\n$/, ''))) return null;
+  const read = parseCsv(text.replace(/\r?\n$/, ''), '\t', { maxRecords: LIMITS.rows, maxRecordCells: Number.POSITIVE_INFINITY });
+  const lines: string[][] = [];
+  // Les lignes vides du tableau collé gardent leur place.
+  for (const x of read.records) lines[x.line - (read.records[0]?.line ?? 1)] = x.cells;
+  const grid = Array.from(lines, (x) => x ?? []);
+  const width = Math.max(0, ...grid.map((x) => x.length));
+  let next = s;
+  let cut = !!read.truncated;
+  while (next.widths.length < c + width && next.widths.length < LIMITS.columns) next = columnAdded(next, next.widths.length);
+  const room = () => next.rows.length - (isListRow(next.rows.at(-1)) ? 1 : 0);
+  while (room() < r + grid.length && next.rows.length < LIMITS.rows) next = rowAdded(next, room());
+  grid.forEach((cells, i) =>
+    cells.forEach((value, k) => {
+      if (r + i >= room() || c + k >= next.widths.length || value.length > LIMITS.text) cut = cut || value !== '';
+      else next = withCell(next, r + i, c + k, { ...(next.rows[r + i]![c + k] ?? {}), text: value });
+    }),
+  );
+  return { sheet: next, cut };
+}
 
 /** Nom de feuille accepté par Excel et libre dans ce classeur ; `otherwise` si rien n'en reste. */
 export function sheetName(wanted: string, taken: readonly string[], otherwise: string): string {

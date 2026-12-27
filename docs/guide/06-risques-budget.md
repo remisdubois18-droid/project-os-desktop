@@ -653,7 +653,7 @@ Selon la méthode, une partie est déjà réglée :
 
 | Méthode | Déjà réglé | À régler si besoin |
 |---|---|---|
-| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu | Seuil d’alerte, plusieurs années, charge |
+| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
 | **Méthodes prêtes à l’emploi** | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
 
 ### Coût des ressources au budget
@@ -838,9 +838,10 @@ sous-éléments ».
 
 ### Suivre la charge avec votre méthode
 
-Les dix **Méthodes prêtes à l’emploi** suivent déjà la charge. **Méthode simple** et **Méthode par phases** ne la suivent pas.
+**Méthode simple**, **Méthode par phases** et les dix **Méthodes prêtes à l’emploi** suivent déjà la charge. Écrivez-la dans le champ
+**Charge (j)** de chaque action. Un projet plus ancien garde sa version : passez-le à la nouvelle pour l’avoir.
 
-Pour l’ajouter à l’une d’elles, créez-en une copie dans le Studio. Ouvrez **Réglages avancés**, puis :
+Pour l’ajouter à une méthode à vous, ouvrez-la dans le Studio, puis **Réglages avancés** :
 
 1. Dans l’onglet **Types d’éléments**, ajoutez à l’action un champ **Nombre**, par exemple « Charge (j) ».
 2. Dans l’onglet **Modules**, cadre **Budget et charge**, ouvrez **Réglages du module…** et cliquez sur **Suivre la charge**.

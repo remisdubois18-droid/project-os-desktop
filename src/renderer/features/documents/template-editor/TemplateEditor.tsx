@@ -20,17 +20,19 @@ import { PagePictures } from '../../../components/page-picture';
 import { PageEditor } from '../../../components/rich-editor/page/PageEditor';
 import type { PageEditorApi } from '../../../components/rich-editor/page/PageEditorCore';
 import { newPictures } from '../../../components/rich-editor/page/picture';
-import { Badge, Button, ErrorBanner, Spinner } from '../../../components/ui';
+import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { AssociationFields, type Association } from '../AssociationFields';
 import { concernsDocuments } from '../common';
 import { PageWidget } from '../PageWidget';
 import { cellEdits, SheetCellEditor } from '../SheetCellEditor';
 import { slideEdits, slideOrderChange, SlideTextEditor } from '../SlideTextEditor';
+import { PreviewPanel, useMeetings } from '../TemplatePreview';
 import { DataPanel } from './DataPanel';
 import { DeckComposer } from './DeckComposer';
 import { useLastField } from './last-field';
 import { SheetComposer } from './SheetComposer';
+import { PlacedData } from './SlotInput';
 import { useSteps } from './use-steps';
 import './template-editor.css';
 
@@ -284,6 +286,13 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     return done ? id : null;
   });
 
+  /** Aperçu du fichier enregistré : ce qui ne l'est pas l'est d'abord, sinon l'aperçu montrerait un autre texte. */
+  const [seen, setSeen] = useState<string | null>(null);
+  const look = async () => {
+    const id = unsaved ? await save() : saved.versionId;
+    if (id) setSeen(id);
+  };
+
   /* ---------------------------------------------------------------- Données */
   const t = detail.data;
   const [asMinutes, setAsMinutes] = useState(minutes || isMinutesTemplate(null, start.bindings));
@@ -292,6 +301,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     () => (t?.methodKey && t.typeKey ? call('documents.sources', { methodKey: t.methodKey, typeKey: t.typeKey }) : minutesHere ? call('documents.sources', { usage: 'minutes' }) : Promise.resolve(null)),
     [t?.methodKey, t?.typeKey, minutesHere],
   );
+  const meetings = useMeetings(minutesHere && seen !== null);
   const field = useLastField();
   const [hint, setHint] = useState<string | null>(null);
   const link = (next: Binding[]) => {
@@ -377,8 +387,10 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
               <Button size="sm" variant="ghost" disabled={!steps.redo} onClick={() => steps.redo?.()}>Rétablir</Button>
             </div>
           )}
+          <PlacedData value={bindings}>
           {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
           {design?.kind === 'pptx' && <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
+          </PlacedData>
           {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => setSlideDraft((x) => ({ ...x, [k]: v }))} order={slideOrder} onOrder={setSlideOrder} />}
           {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
         </div>
@@ -402,11 +414,18 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
         </div>
         <DraftNotKept copy={copy} />
         <Button data-shortcut="save" disabled={busy || !unsaved} onClick={() => void save()} data-testid="template-save">Enregistrer</Button>
+        <Button disabled={busy} onClick={() => void look()} data-testid="template-look">{unsaved ? 'Enregistrer et voir l’aperçu' : 'Aperçu'}</Button>
         {t && (t.methodKey || minutesHere) && (saved.status === 'draft' || unsaved) && (
           <Button disabled={busy} onClick={() => void publish()} data-testid="template-publish">{unsaved ? 'Enregistrer et publier' : 'Publier'}</Button>
         )}
         <Button variant="primary" disabled={busy} onClick={() => void finish()} data-testid="template-finish">{unsaved ? 'Enregistrer et terminer' : 'Terminer'}</Button>
       </div>
+      {seen && (
+        <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>
+          <p className="small muted">Le texte du document rempli. Sa mise en page se voit dans le fichier.</p>
+          <PreviewPanel version={{ id: seen, bindings: savedBindings }} methodKey={t?.methodKey ?? null} minutes={minutesHere} meetings={meetings} />
+        </Modal>
+      )}
     </div>
   );
 }

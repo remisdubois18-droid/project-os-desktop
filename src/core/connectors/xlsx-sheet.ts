@@ -26,12 +26,14 @@ export interface XlsxCellEdit {
   col: number;
   /** Nouvelle valeur ; `''` vide la cellule (son style est conservé). */
   value: string | number;
+  /** Aspect donné à la cellule ; absent : le sien, ou celui de la ligne modèle. */
+  style?: number;
 }
 
 export interface XlsxSheetEdits {
   cells: XlsxCellEdit[];
   /** Lignes ajoutées après la dernière ligne de la feuille : valeurs par colonne (`''` : cellule absente). */
-  appended: (string | number)[][];
+  appended: (string | number | Pick<XlsxCellEdit, 'value' | 'style'>)[][];
   /** Lignes retirées du tableur d'échange : vidées, sans décalage des suivantes. */
   cleared: number[];
   /** Ligne dont les styles de cellule sont repris par les cellules des lignes ajoutées (dernière ligne de données). */
@@ -230,7 +232,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     c.children.push({ type: 'element', name: `${p}is`, attrs: [], children: [t] });
   };
 
-  const setCell = (line: number, col: number, value: string | number, style?: string) => {
+  const setCell = (line: number, col: number, value: string | number, style?: string, always = false) => {
     const row = rowAt(line);
     const cells = cellsOf(row);
     const existing = cells.find((x) => x.col === col);
@@ -240,6 +242,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
         blocked.push(ref);
         return;
       }
+      if (always && style !== undefined) setAttr(existing.el, 's', style);
       writeValue(existing.el, value);
       return;
     }
@@ -258,7 +261,7 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
     removeAttr(row, 'spans');
   };
 
-  for (const e of edits.cells) setCell(e.line, e.col, e.value);
+  for (const e of edits.cells) setCell(e.line, e.col, e.value, e.style === undefined ? undefined : String(e.style), true);
 
   for (const line of edits.cleared) {
     const row = rows.find((r) => r.line === line)?.el;
@@ -276,7 +279,8 @@ export function editSheetXml(sheetXml: string, edits: XlsxSheetEdits, ctx: XlsxS
   for (const values of edits.appended) {
     last += 1;
     values.forEach((v, col) => {
-      if (v !== '') setCell(last, col, v, modelStyles.get(col));
+      const { value, style } = typeof v === 'object' ? v : { value: v, style: undefined };
+      if (value !== '') setCell(last, col, value, style === undefined ? modelStyles.get(col) : String(style), style !== undefined);
     });
   }
 

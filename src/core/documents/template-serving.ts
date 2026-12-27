@@ -49,3 +49,18 @@ export function linkedTemplate(templates: readonly TemplateChoice[], deliverable
 export function originLine(template: Pick<TemplateChoice, 'inheritedFrom'>): string | null {
   return template.inheritedFrom ? originSentence(template.inheritedFrom.name) : null;
 }
+
+/**
+ * Projets que sert un modèle de cette méthode, d'après la filiation lue dans la liste des méthodes (D-672) : même règle que le service,
+ * pour ne proposer à l'aperçu que des projets qu'il accepte.
+ */
+export function servedProjects<P extends { methodKey: string }>(templateMethodKey: string, projects: readonly P[], methods: readonly { key: string; derivedFromKey?: string | undefined }[]): P[] {
+  const parent = new Map<string, string>();
+  for (const m of methods) if (m.derivedFromKey) parent.set(m.key, m.derivedFromKey);
+  const ancestorsOf = (key: string): string[] => {
+    const out: string[] = [];
+    for (let current = parent.get(key); current && current !== key && !out.includes(current); current = parent.get(current)) out.push(current);
+    return out;
+  };
+  return projects.filter((p) => templateServes({ templateMethodKey, projectMethodKey: p.methodKey, ancestors: ancestorsOf(p.methodKey) }) !== null);
+}

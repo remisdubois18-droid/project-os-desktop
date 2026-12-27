@@ -32,8 +32,8 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  await page.getByRole('radio', { name: /^Déclarées/ }).check();
-  const transition = page.getByRole('group', { name: 'Transition Tout statut → Terminée' });
+  await page.getByRole('radio', { name: /^Seulement ceux de la liste/ }).check();
+  const transition = page.getByRole('group', { name: 'Passage Tout statut → Terminée' });
   await transition.getByRole('button', { name: 'Ajouter une condition sur les éléments liés' }).click();
   const condition = transition.getByRole('group', { name: 'Condition sur les éléments liés 1' });
   await condition.getByLabel('Type d’élément lié').selectOption({ label: 'Décision' });

@@ -491,7 +491,7 @@ export function TemplatesPage() {
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">Écrits une fois, ils servent dans tous les projets.</p>
+          <p className="muted">Un modèle sert dans tous les projets de sa méthode, et des méthodes copiées d’elle.</p>
           <MoreHelp>
             <p>
               Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés

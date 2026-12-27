@@ -74,8 +74,8 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   // Transition « À faire → Terminé » limitée au type Action.
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  const card = page.getByRole('group', { name: 'Transition À faire → Terminé' });
-  const scope = card.getByRole('group', { name: 'Types concernés par la transition' });
+  const card = page.getByRole('group', { name: 'Passage À faire → Terminé' });
+  const scope = card.getByRole('group', { name: 'Types concernés par le passage' });
   await scope.getByLabel('Tous les types de ces statuts').uncheck();
   await expect(scope.getByLabel('Action')).toBeChecked();
   await expect(scope.getByLabel('Action')).toBeDisabled(); // au moins un type reste visé
