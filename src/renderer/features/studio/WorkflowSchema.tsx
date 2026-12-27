@@ -1,145 +1,25 @@
 /**
  * Parcours des statuts (D-630) : le même contenu en dessin ou en tableau. Un clic sur un statut montre ce qu'on peut faire depuis lui et y
- * ajoute un passage ; un clic sur une flèche ouvre son réglage. Sans `edit`, le dessin se lit seulement.
+ * ajoute un passage ; un clic sur une flèche ouvre son réglage. Les cases se déplacent et les flèches se tirent à la souris (D-686).
  */
-import { useEffect, useId, useState } from 'react';
-import type { WorkflowDef } from '../../../core/contracts/method';
-import { advisedDays } from '../../../core/domain/state-stay';
-import { CATEGORY_LABELS } from '../../../core/studio/method-words';
-import { ANY_STATE, passageMarks, passagesBetween, passagesFrom, passagesFromAny, passageText, workflowEdges, type GraphEdge } from '../../../core/studio/workflow-graph';
-import type { StateArrow, StateBox, StateLayout } from '../../components/diagram/state-layout';
+import { useId, useState } from 'react';
+import type { DrawingPlace, WorkflowDef } from '../../../core/contracts/method';
+import { ANY_STATE, isPlaced, passageMarks, passagesBetween, passagesFrom, passagesFromAny, passageText } from '../../../core/studio/workflow-graph';
 import { Sign } from '../../components/icons';
 import { Button } from '../../components/ui';
+import { ANY_LABEL, WorkflowDrawing, type Roles } from './WorkflowDrawing';
 import './studio-parcours.css';
 
 export interface SchemaEdit {
   /** Ouvre le réglage d'un passage. */
   onOpen(index: number): void;
   onAdd(from: string, to: string): void;
-}
-
-const ANY_LABEL = 'Tout statut';
-const LINE = 18;
-/** Largeur d'un texte à l'écran, à peu près : le dessin se place avant d'être affiché. */
-const widthOf = (text: string): number => text.length * 7.4;
-const clamp = (n: number, min: number, max: number): number => Math.round(Math.min(max, Math.max(min, n)));
-
-export function boxOf(label: string, note: string): Pick<StateBox, 'w' | 'h'> {
-  const w = clamp(Math.max(widthOf(label), widthOf(note) * 0.86) + 28, 104, 190);
-  return { w, h: 16 + LINE * (Math.min(2, Math.ceil(widthOf(label) / (w - 24))) + 1) };
-}
-export function arrowOf(e: GraphEdge): Pick<StateArrow, 'w' | 'h'> {
-  const marks = e.marks.join(', ');
-  const more = e.passages.length > 1 ? 24 : 0;
-  // Un passage sans nom ni exigence garde un bouton rond, assez grand pour le doigt.
-  return { w: clamp(Math.max(widthOf(e.label) + more, widthOf(marks) * 0.86) + 18, 28, 170), h: 10 + LINE * (e.label && marks ? 2 : 1) };
-}
-
-/** Cases et flèches à placer. Statuts libres : les cases se suivent dans l'ordre de la méthode. */
-export function schemaOf(w: WorkflowDef): { boxes: StateBox[]; arrows: StateArrow[]; edges: GraphEdge[] } {
-  const edges = workflowEdges(w);
-  const start = w.states.find((s) => s.key === w.initial);
-  const states = start ? [start, ...w.states.filter((s) => s !== start)] : w.states;
-  const boxes = states.map((s) => ({ id: s.key, ...boxOf(s.label, noteOf(w, s.key)) }));
-  if (edges.some((e) => e.from === ANY_STATE)) boxes.push({ id: ANY_STATE, ...boxOf(ANY_LABEL, '') });
-  const arrows: StateArrow[] = w.transitions ? edges.map((e) => ({ from: e.from, to: e.to, ...arrowOf(e) })) : states.slice(1).map((s, i) => ({ from: states[i]!.key, to: s.key, w: 0, h: 0, hidden: true }));
-  return { boxes, arrows, edges };
-}
-
-function noteOf(w: WorkflowDef, key: string): string {
-  const s = w.states.find((x) => x.key === key)!;
-  return [CATEGORY_LABELS[s.category], ...(s.key === w.initial ? ['au départ'] : []), ...(advisedDays(s) ? [`${advisedDays(s)} j`] : [])].join(' · ');
-}
-
-/** Lecture entière d'une flèche, dite au lecteur d'écran et montrée au survol. */
-const edgeText = (w: WorkflowDef, e: GraphEdge, roles: Roles): string => e.passages.map((i) => passageText(w, { ...w.transitions![i]!, from: e.from === ANY_STATE ? '*' : [e.from] }, roles)).join(' ; ');
-
-type Roles = readonly { key: string; label: string }[];
-
-export function WorkflowDrawing({ workflow: w, roles, picked, edit, onPick }: { workflow: WorkflowDef; roles: Roles; picked?: string | null; edit?: SchemaEdit | undefined; onPick?: (key: string) => void }) {
-  const [layout, setLayout] = useState<{ of: WorkflowDef; at: StateLayout } | null>(null);
-  const arrowId = useId();
-  useEffect(() => {
-    let live = true;
-    void import('../../components/diagram/state-layout').then(({ layoutStates }) => {
-      const { boxes, arrows } = schemaOf(w);
-      if (live) setLayout({ of: w, at: layoutStates(boxes, arrows, 860) });
-    });
-    return () => {
-      live = false;
-    };
-  }, [w]);
-  // Pendant un changement, l'ancien dessin ne cite que des statuts et des passages d'avant : il n'est montré que pour sa méthode.
-  if (!layout) return null;
-  const { of, at } = layout;
-  const edges = new Map(workflowEdges(of).map((e) => [`${e.from}>${e.to}`, e]));
-  return (
-    <div className="parcours-frame" tabIndex={0} role="group" aria-label={`Dessin du parcours « ${of.label} »`} data-testid="workflow-drawing">
-      <div className="parcours-canvas" style={{ width: at.width, height: at.height }}>
-        <svg width={at.width} height={at.height} aria-hidden="true">
-          <defs>
-            <marker id={arrowId} viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
-              <path d="M0 0L10 5L0 10z" className="parcours-tip" />
-            </marker>
-          </defs>
-          {at.arrows.map((a) => (
-            <path key={`${a.from}>${a.to}`} d={a.path} className={a.from === ANY_STATE ? 'parcours-line is-any' : 'parcours-line'} data-lit={picked === a.from || undefined} markerEnd={`url(#${arrowId})`} />
-          ))}
-        </svg>
-        {at.boxes.map((b) => {
-          const place = { left: b.x, top: b.y, width: b.w, height: b.h };
-          const s = of.states.find((x) => x.key === b.id);
-          if (!s) return <span key={b.id} className="parcours-state is-any" style={place}>{ANY_LABEL}</span>;
-          const body = (
-            <>
-              <span className="parcours-name">
-                {s.blocked && <Sign kind="blocked" />}
-                {s.label}
-              </span>
-              <span className="parcours-note">{noteOf(of, s.key)}</span>
-            </>
-          );
-          const look = { className: 'parcours-state', 'data-category': s.blocked ? 'blocked' : s.category, 'data-state': s.key, style: place, title: s.description };
-          return onPick ? (
-            <button key={b.id} type="button" {...look} aria-pressed={picked === s.key} onClick={() => onPick(s.key)}>
-              {body}
-            </button>
-          ) : (
-            <span key={b.id} {...look}>
-              {body}
-            </span>
-          );
-        })}
-        {at.arrows.map((a) => {
-          const e = edges.get(`${a.from}>${a.to}`)!;
-          const { w: width, h: height } = arrowOf(e);
-          const text = edgeText(of, e, roles);
-          const look = { className: 'parcours-passage', 'data-passage': `${a.from}>${a.to}`, style: { left: a.x - width / 2, top: a.y - height / 2, width, height }, title: text };
-          const body = (
-            <>
-              {(e.label || e.passages.length > 1) && (
-                <span className="parcours-label">
-                  <span>{e.label}</span>
-                  {e.passages.length > 1 && <b>×{e.passages.length}</b>}
-                </span>
-              )}
-              {e.marks.length > 0 && <span className="parcours-note">{e.marks.join(', ')}</span>}
-              {!e.label && e.passages.length === 1 && e.marks.length === 0 && <span className="parcours-dot" aria-hidden="true" />}
-            </>
-          );
-          return edit ? (
-            <button key={look['data-passage']} type="button" {...look} aria-label={`Régler le passage ${text}`} onClick={() => edit.onOpen(e.passages[0]!)}>
-              {body}
-            </button>
-          ) : (
-            <span key={look['data-passage']} {...look}>
-              {body}
-            </span>
-          );
-        })}
-      </div>
-    </div>
-  );
+  /** Garde la place des cases (D-686). */
+  onPlace(places: ReadonlyMap<string, DrawingPlace>): void;
+  /** Rend le rangement automatique. */
+  onArrange(): void;
+  /** Statuts libres : déclare des passages, pour les dessiner. */
+  onDraw(): void;
 }
 
 /** Ce qu'on peut faire depuis le statut choisi, et l'ajout d'un passage. */
@@ -245,29 +125,69 @@ const SHAPES = [
 export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: WorkflowDef; roles: Roles; edit: SchemaEdit }) {
   const [shape, setShape] = useState<(typeof SHAPES)[number]['key']>('drawing');
   const [picked, setPicked] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
   const declared = w.transitions !== undefined;
-  const from = declared && w.states.some((s) => s.key === picked) ? picked : null;
+  const from = declared && (picked === ANY_STATE || w.states.some((s) => s.key === picked)) ? picked : null;
+  const label = (key: string): string => w.states.find((s) => s.key === key)?.label ?? ANY_LABEL;
+  /** Flèche tirée d'une case à une autre : jamais un second passage qui lèverait les conditions du premier. */
+  const link = (a: string, b: string): void => {
+    const own = passagesBetween(w, a, b);
+    if (own.length > 0) {
+      setSaid(`Le passage de « ${label(a)} » vers « ${label(b)} » existe déjà.`);
+      edit.onOpen(own[0]!);
+    } else if (passagesFromAny(w, b).length > 0) setSaid(`« ${label(b)} » est déjà permis depuis tout statut.`);
+    else {
+      setSaid(`Passage ajouté : ${label(a)} → ${label(b)}. Cliquez sur sa flèche pour le nommer.`);
+      edit.onAdd(a, b);
+    }
+  };
   return (
     <section className="parcours" aria-label="Parcours des statuts">
       <div className="parcours-head">
         <h3>Parcours</h3>
         {declared && (
-          <div className="parcours-shapes" role="group" aria-label="Présentation du parcours">
-            {SHAPES.map((s) => (
-              <Button key={s.key} size="sm" variant={shape === s.key ? 'secondary' : 'ghost'} aria-pressed={shape === s.key} onClick={() => setShape(s.key)}>
-                {s.label}
+          <div className="parcours-shapes">
+            {shape === 'drawing' && isPlaced(w) && (
+              <Button size="sm" variant="ghost" onClick={edit.onArrange}>
+                Ranger automatiquement
               </Button>
-            ))}
+            )}
+            <div className="parcours-shapes" role="group" aria-label="Présentation du parcours">
+              {SHAPES.map((s) => (
+                <Button key={s.key} size="sm" variant={shape === s.key ? 'secondary' : 'ghost'} aria-pressed={shape === s.key} onClick={() => setShape(s.key)}>
+                  {s.label}
+                </Button>
+              ))}
+            </div>
           </div>
         )}
       </div>
-      {!declared && <p className="muted small">Statuts libres : on passe de l’un à l’autre sans règle.</p>}
+      {!declared && (
+        <div className="parcours-free">
+          <p className="muted small">Statuts libres : on passe de l’un à l’autre sans règle. Dessiner le parcours ne permet plus que les passages montrés, chaque statut menant d’abord au suivant.</p>
+          <Button size="sm" onClick={edit.onDraw}>
+            Dessiner le parcours
+          </Button>
+        </div>
+      )}
       {declared && shape === 'matrix' ? (
         <WorkflowMatrix workflow={w} roles={roles} edit={edit} />
       ) : (
-        <WorkflowDrawing workflow={w} roles={roles} edit={declared ? edit : undefined} picked={from} {...(declared ? { onPick: (key: string) => setPicked((k) => (k === key ? null : key)) } : {})} />
+        <WorkflowDrawing
+          workflow={w}
+          roles={roles}
+          picked={from}
+          {...(declared ? { edit: { onOpen: edit.onOpen, onPick: (key: string) => setPicked((k) => (k === key ? null : key)), onPlace: edit.onPlace, onLink: link } } : {})}
+        />
       )}
-      {declared && shape === 'drawing' && !from && <p className="muted small">Cliquez sur un statut pour voir ce qu’il permet, ou sur une flèche pour la régler.</p>}
+      {declared && shape === 'drawing' && (
+        <>
+          <p className="small parcours-said" role="status">
+            {said}
+          </p>
+          <p className="muted small">Glissez une case pour la déplacer. Pour ajouter un passage, tirez le rond à droite d’une case jusqu’à un autre statut. Cliquez sur une case ou une flèche pour la régler. Au clavier, Alt et une flèche déplacent la case choisie.</p>
+        </>
+      )}
       {shape === 'drawing' && from && <FromState key={from} workflow={w} roles={roles} from={from} edit={edit} />}
     </section>
   );
