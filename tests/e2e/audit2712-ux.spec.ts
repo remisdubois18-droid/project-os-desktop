@@ -58,7 +58,8 @@ test('audit du 27/12, UX : trouver, créer, inviter, être prévenu', async () =
     await wizard.getByLabel('Nom du projet').fill('Itérations');
     await wizard.getByRole('button', { name: 'Créer le projet' }).click();
     await expect(wizard.getByRole('list', { name: 'Éléments de départ' })).toBeVisible();
-    await page.waitForTimeout(800); // attente voulue : la page derrière se relit, l'assistant doit rester
+    // La page derrière s'est relue (elle n'est plus vide) : l'assistant doit rester.
+    await expect(page.getByText('Vous n’avez pas de projet actif.')).toHaveCount(0);
     await wizard.getByRole('button', { name: 'Passer cette étape' }).click();
     await expect(page.locator('.project-menu-name')).toHaveText('Itérations');
 
