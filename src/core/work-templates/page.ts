@@ -3,6 +3,7 @@
  * du projet, les images et ce que Project OS ne sait pas réécrire. Noyau pur.
  */
 import type { NativeBlock, NativeLink, NativeSpan } from '../contracts/api/documents-native';
+import { addedBoardId } from '../domain/project-boards';
 import type { PageTemplateBlock, WorkTemplateOf } from './model';
 
 export interface PageLosses {
@@ -11,6 +12,10 @@ export interface PageLosses {
   images: number;
   /** Passages verrouillés, ou d'une sorte qu'un modèle ne garde pas. */
   passages: number;
+  /** Listes posées sur un tableau ajouté à ce projet : aucun autre projet ne l'a. */
+  boards: number;
+  /** Mots cherchés d'une liste, vidés : ils citent souvent ce projet. */
+  queries: number;
   /** Blocs gardés sans la mise en forme que Word leur donne (style, police, taille). */
   styled: number;
 }
@@ -71,7 +76,7 @@ const align = (b: { align?: 'center' | 'right' | 'justify' }) => (b.align ? { al
 
 /** Le modèle d'une page lue ; `content` vaut `null` s'il ne reste rien à garder. */
 export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: WorkTemplateOf<'page'> | null; lost: PageLosses } {
-  const lost: PageLosses = { values: 0, images: 0, passages: 0, styled: 0 };
+  const lost: PageLosses = { values: 0, images: 0, passages: 0, boards: 0, queries: 0, styled: 0 };
   const clean = (text: string, links: readonly NativeLink[]): string => {
     lost.values += links.length;
     return withoutValues(text, links);
@@ -110,9 +115,17 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
         return [];
       case 'live':
         // D-717 : le modèle garde les réglages, jamais les données ; la page neuve lit celles de son projet.
-        if (b.source && !b.elsewhere) return [{ kind: 'live', source: b.source }];
-        lost.passages += 1;
-        return [];
+        if (!b.source || b.elsewhere) {
+          lost.passages += 1;
+          return [];
+        }
+        if (b.source.kind === 'chart') return [{ kind: 'live', source: b.source }];
+        if (addedBoardId(b.source.view)) {
+          lost.boards += 1;
+          return [];
+        }
+        if (b.source.query !== '') lost.queries += 1;
+        return [{ kind: 'live', source: { ...b.source, query: '' } }];
       default:
         lost.passages += 1;
         return [];

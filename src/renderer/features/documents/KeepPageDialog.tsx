@@ -8,13 +8,15 @@ export const NOTHING_TO_KEEP = 'Cette page n’a aucun texte qu’un modèle pui
 
 export function pageLeft(l: PageLosses, live = 0): string[] {
   return [
-    ...(live > 0 ? ['Les listes et les graphiques du projet montreront les données du projet où la page sera créée.'] : []),
+    ...(live > 0 ? ['Les listes et les graphiques montreront les données du projet où la page sera créée, si sa méthode a les mêmes vues.'] : []),
     ...(l.values > 0 ? [`${plural(l.values, 'valeur de ce document est vidée', 'valeurs de ce document sont vidées')}.`] : []),
     ...(l.images > 0 ? [`${plural(l.images, 'image n’est pas reprise', 'images ne sont pas reprises')}.`] : []),
     ...(l.passages > 0 ? [`${plural(l.passages, 'passage propre à Word n’est pas repris', 'passages propres à Word ne sont pas repris')}.`] : []),
+    ...(l.boards > 0 ? [`${plural(l.boards, 'liste d’un tableau ajouté à ce projet n’est pas reprise', 'listes de tableaux ajoutés à ce projet ne sont pas reprises')}.`] : []),
+    ...(l.queries > 0 ? [`${plural(l.queries, 'liste perd ses mots cherchés', 'listes perdent leurs mots cherchés')}.`] : []),
     ...(l.styled > 0 ? [`${plural(l.styled, 'passage perd', 'passages perdent')} le style, la police ou la taille donnés dans Word.`] : []),
     'L’en-tête, le pied de page et les commentaires ne sont pas repris.',
-    'Les noms et les dates écrits dans le texte restent : relisez la page avant de la garder.',
+    'Les noms et les dates écrits dans le texte et les titres restent : relisez la page avant de la garder.',
   ];
 }
 

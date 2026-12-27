@@ -11,6 +11,7 @@ import { NATIVE_LIMITS, nativeEditBlockSchema, type NativeEditBlock } from '../c
 import type { LiveSource } from '../contracts/api/documents-live';
 import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
 import { PosError } from '../contracts/errors';
+import { addedBoardId } from '../domain/project-boards';
 import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
 import { checkProjectTemplate, projectTemplateOutline, projectTemplateSchema, type ProjectTemplateContent } from '../project-templates';
 import { QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
@@ -52,7 +53,10 @@ function taskIssue(t: ProjectTemplateContent): string | null {
 }
 
 function incoherence(c: WorkTemplateContent): string | null {
-  if (c.kind === 'page') return c.blocks.every(isLoose) ? null : 'une partie de la page ne se lit pas ici.';
+  if (c.kind === 'page') {
+    if (c.blocks.some((b) => b.kind === 'live' && b.source.kind === 'list' && addedBoardId(b.source.view))) return 'une liste cite un tableau d’un projet.';
+    return c.blocks.every(isLoose) ? null : 'une partie de la page ne se lit pas ici.';
+  }
   if (c.kind === 'report') return [c.definition.filters, ...c.definition.widgets.map((w) => w.filters)].flat().some((f) => OWN_DIMS.includes(f.dim)) ? 'un filtre cite un projet, un programme ou un service.' : null;
   if (c.kind === 'survey') {
     const checked = validateQuestionnaire(c.questionnaire);

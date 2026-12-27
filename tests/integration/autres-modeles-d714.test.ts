@@ -41,7 +41,7 @@ describe('sur un ordinateur', () => {
     const doc = await app.call('documents.createPage', { projectId: un.id, typeKey: 'document', title: 'Mode d’emploi', blocks });
     const read = await app.call('documents.readNative', { documentId: doc.item.id });
     const { content, lost } = pageTemplateFrom(read.blocks);
-    expect(lost).toEqual({ values: 0, images: 0, passages: 0, styled: 0 });
+    expect(lost).toEqual({ values: 0, images: 0, passages: 0, boards: 0, queries: 0, styled: 0 });
     const made = await app.call('worktemplate.create', { title: 'Mode d’emploi', content: content! });
     expect(made).toMatchObject({ kind: 'page', parts: 4, archived: false, shared: false, rev: 1 });
     const kept = await app.call('worktemplate.read', { id: made.id });
