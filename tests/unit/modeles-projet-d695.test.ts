@@ -5,7 +5,7 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import type { ProjectCopyInput, SourceItem } from '../../src/core/domain/project-copy';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import {
-  addItem, addLink, addRole, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, followable, heldBy, lossCount, nameRoles, neededRoles, nextKey, parseProjectTemplate,
+  addItem, addLink, addRole, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, followable, heldBy, lossCount, nameRoles, neededRoles, openRoles, nextKey, parseProjectTemplate,
   pickVersion, planFromTemplate, removeItem, removeRole, setItem, setMethodRole, setSpan, shownSpans, templateFromProject, versionsToTry, type ProjectTemplateContent,
 } from '../../src/core/project-templates';
 
@@ -212,6 +212,41 @@ describe('créer un projet depuis un modèle', () => {
     expect(planned(content, '2026-04-27', [['r3', 'Sacha Bernard']], strict).obstacles).toEqual([]);
     strict.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'charge')!.required = true;
     expect(planned(content, '2026-04-27', [['r3', 'Sacha Bernard']], strict).obstacles).toEqual([{ title: 'Réaliser', message: 'Le champ « Charge estimée (j) » est obligatoire.', roles: [] }].map((o) => ({ ...o, message: expect.stringContaining('est obligatoire') })));
+  });
+});
+
+describe('profils à pourvoir', () => {
+  it('un rôle laissé vide revient au profil du même nom, jamais à une personne', () => {
+    const { content } = made();
+    const labels = { r1: 'Chef de projet', r2: 'Développeur', r3: 'Dominique Roy' } as Record<string, string>;
+    const t = { ...content, roles: [...content.roles.map((r) => ({ ...r, label: labels[r.key]! })), { key: 'r9', label: 'Sans usage' }] };
+    const known = [{ name: 'Dév', aliases: ['Développeur'], profile: true }, { name: 'Dominique Roy' }];
+    const all = openRoles(t, new Map(), known);
+    expect([Object.fromEntries(all.people), all.profiles]).toEqual([{ r1: 'Chef de projet', r2: 'Dév' }, ['Chef de projet']]);
+    expect(openRoles(t, new Map([['r1', 'Sacha Bernard']]), known).profiles).toEqual([]);
+    // Une écriture voisine : la personne n'est pas doublée, le profil est repris.
+    const near = openRoles(t, new Map(), [{ name: 'dominique  ROY' }, { name: 'developpeur', profile: true }, { name: 'chef de projet' }]);
+    expect([Object.fromEntries(near.people), near.profiles]).toEqual([{ r2: 'developpeur' }, []]);
+    const double = { ...t, roles: t.roles.map((r) => ({ ...r, label: `${r.label}, adjoint` })) };
+    expect(openRoles(double, new Map(), known)).toEqual({ people: new Map(), profiles: [] });
+    expect(openRoles(t, new Map(), null)).toEqual({ people: new Map(), profiles: [] });
+  });
+  it('un profil du projet devient le rôle du même nom, sans avertissement', () => {
+    const lists = new Map([['a1', [{ title: 'À faire', entries: ['Voir avec Alex', 'Appeler Camille'] }]]]);
+    const read = { source: source({ listsOf: lists }), method: { key: def.key, version: def.version, name: def.name }, methodRoles: [], calendar: cal, typeKeys: ['action', 'livrable'], withSheet: false };
+    const r = templateFromProject({ ...read, profiles: [{ name: 'Alex Petit', aliases: [] }, { name: 'Camille Martin', aliases: [] }] });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.roles.map((x) => [x.label, x.profile])).toEqual([['Camille Martin', true], ['Alex Petit', true], ['Intervenant 3', undefined]]);
+    expect(r.named).toEqual([]);
+    // Un profil renommé : son ancien nom, celui d'une personne, n'entre pas dans le modèle, et son texte reste signalé.
+    const renamed = templateFromProject({ ...read, profiles: [{ name: 'Développeur', aliases: ['Alex Petit'] }] });
+    if (!renamed.ok) throw new Error(renamed.message);
+    expect(renamed.roles.map((x) => x.label)).toContain('Développeur');
+    expect(JSON.stringify(renamed.content.roles)).not.toContain('Alex');
+    expect(renamed.named).toEqual(['Préparer']);
+    // Le rôle « Chef de projet » d'une personne laisse son nom au profil qui le porte.
+    const chef = templateFromProject({ ...read, methodRoles: [{ key: 'chef', label: 'Alex Petit', person: 'Camille Martin', inMethod: true }], profiles: [{ name: 'Alex Petit', aliases: [] }] });
+    expect(chef.ok && chef.roles.slice(0, 2).map((x) => x.label)).toEqual(['Alex Petit 2', 'Alex Petit']);
   });
 });
 
