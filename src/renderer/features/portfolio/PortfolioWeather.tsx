@@ -14,7 +14,7 @@
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { REPORT_PROJECTS_MAX, type ProjectWeather } from '../../../core/contracts/api/reports';
 import { formatDateFr } from '../../../core/domain/dates';
-import { WEATHER_DISPLAY } from '../../../core/reports';
+import { weatherLabel } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { WeatherTag } from '../../components/weather-tag';
@@ -73,7 +73,7 @@ export function PortfolioWeatherCell({ projectId, projectName, data }: { project
     );
   }
   const day = formatDateFr(w.reportDate);
-  const label = `Météo : ${WEATHER_DISPLAY[w.weather].label}, point du ${day} — ouvrir les points d’avancement du projet ${projectName}`;
+  const label = `Météo : ${weatherLabel(w.weather)}, point du ${day} — ouvrir les points d’avancement du projet ${projectName}`;
   return (
     <td data-portfolio-weather="">
       <button type="button" className="link-button portfolio-link" aria-label={label} title={label} data-portfolio-link="weather" onClick={() => nav.navigate({ kind: 'project', projectId, tab: 'tab:reports' })}>

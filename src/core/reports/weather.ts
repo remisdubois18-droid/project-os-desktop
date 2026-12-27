@@ -15,6 +15,9 @@ export const WEATHER_DISPLAY: Readonly<Record<WeatherLevel, { label: string; sym
 
 export const isWeatherLevel = (v: unknown): v is WeatherLevel => typeof v === 'string' && (WEATHER_LEVELS as readonly string[]).includes(v);
 
+/** « À surveiller » : le mot seul, pour un nom lu à l'écran, où le symbole est dessiné. */
+export const weatherLabel = (level: WeatherLevel): string => WEATHER_DISPLAY[level].label;
+
 /** « ☀ Bon », « ⛅ À surveiller », « ⛈ En difficulté ». */
 export function weatherText(level: WeatherLevel): string {
   const d = WEATHER_DISPLAY[level];
