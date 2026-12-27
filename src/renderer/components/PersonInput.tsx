@@ -28,7 +28,6 @@ export function PersonInput({
   onAdded,
   onTyping,
   startsAdding = false,
-  noProfile = false,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
@@ -47,8 +46,6 @@ export function PersonInput({
   onTyping?: (name: string | null) => void;
   /** S'ouvre sur la saisie d'un nom nouveau : personne à proposer. */
   startsAdding?: boolean;
-  /** Seule une vraie personne convient ici : un profil à pourvoir n'est ni proposé ni inscrit. */
-  noProfile?: boolean;
 }) {
   const [adding, setTyped] = useState<string | null>(startsAdding ? '' : null);
   const [profile, setProfile] = useState(false);
@@ -141,7 +138,7 @@ export function PersonInput({
       >
         <option value="">{emptyLabel}</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
-        {choices.filter((c) => !noProfile || !c.profile).map((c) => (
+        {choices.map((c) => (
           <option key={c.name} value={c.name} disabled={c.off !== undefined}>
             {c.self ? `Moi (${c.name})` : c.name}
             {c.profile && ` ${PROFILE_SUFFIX}`}
@@ -156,7 +153,7 @@ export function PersonInput({
             {profile ? 'Nom du profil' : 'Nom de la nouvelle personne'}
           </label>{' '}
           <input id={addId} type="text" autoComplete="off" maxLength={200} value={typed} disabled={busy} onChange={(e) => setAdding(e.target.value)} onKeyDown={onAddKey} autoFocus />{' '}
-          {!onTyping && !noProfile && (
+          {!onTyping && (
             <label className="check small person-add-profile">
               <input type="checkbox" checked={profile} disabled={busy} onChange={(e) => setProfile(e.target.checked)} /> {PROFILE_CHECK}
             </label>

@@ -7,7 +7,7 @@
  * réunions et des rubriques de `PEOPLE_SECTIONS` ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
-import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { PeopleState } from '../../core/contracts/api/people';
 import { sameName } from '../../core/domain/workcal-resolve';
 import { closeNames, selfEntryOf } from '../../core/people';
@@ -25,8 +25,6 @@ export interface PersonChoice {
   off?: string;
   /** Profil à pourvoir (D-728) : se choisit comme une personne, et se confie plus tard à quelqu'un. */
   profile?: true;
-  /** Compétences de la fiche (D-729). */
-  skills?: readonly string[];
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
@@ -84,10 +82,9 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
     const known = out.find((c) => sameName(c.name, p.name));
     if (known) {
       known.aliases = [...(known.aliases ?? []), ...aliases];
-      if (p.skills) known.skills = p.skills;
       if (p === me) known.self = true;
     } else if (p.name.trim() !== '') {
-      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}), ...(p.profile ? { profile: true as const } : {}), ...(p.skills ? { skills: p.skills } : {}) });
+      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}), ...(p.profile ? { profile: true as const } : {}) });
     }
   }
   return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));
@@ -114,6 +111,12 @@ export function usePeopleChanged(onChange: () => void): void {
  * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
  * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
  */
+/** Ce nom est-il celui d'un profil à pourvoir (D-728) ? */
+export function useProfileNames(): ReadonlySet<string> {
+  const people = usePeople();
+  return useMemo(() => new Set((people ?? []).filter((p) => p.profile).map((p) => p.name)), [people]);
+}
+
 type PersonAdder = (name: string, profile?: boolean) => Promise<void>;
 let personAdder: PersonAdder | null = null;
 export function registerPersonAdder(adder: PersonAdder | null): void {

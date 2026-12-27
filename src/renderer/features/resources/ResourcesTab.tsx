@@ -10,7 +10,8 @@ import { formatAmount } from '../../../core/finance/format';
 import { ASSIGNMENT_PARTS_MAX } from '../../../core/resources';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { usePeopleChanged } from '../../components/people-context';
+import { usePeopleChanged, useProfileNames } from '../../components/people-context';
+import { PROFILE_SUFFIX } from '../../components/profile-text';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
@@ -38,6 +39,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
   const toast = useToast();
   const id = useId();
   const known = item.parts.filter((p) => p.personId !== null);
+  const profiles = useProfileNames();
   const [draft, setDraft] = useState<DraftPart[]>(known.length ? known.map((p) => ({ personId: p.personId!, percent: String(p.percent).replace('.', ',') })) : [{ personId: '', percent: '' }]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -103,6 +105,7 @@ function AssignDialog({ projectId, item, people, onClose, onSaved }: { projectId
                   {people.map((p) => (
                     <option key={p.personId} value={p.personId}>
                       {p.name}
+                      {profiles.has(p.name) && ` ${PROFILE_SUFFIX}`}
                     </option>
                   ))}
                 </select>
@@ -139,6 +142,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('resource_') || x.entityKind === 'workspace'),
   );
   usePeopleChanged(q.reload);
+  const profiles = useProfileNames();
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
   const r = q.data;
@@ -236,6 +240,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                       {p.personId ? (
                         <button type="button" className="link-button" onClick={() => setCard(p.personId)} aria-label={`Ouvrir la fiche ressource de ${p.label}`}>
                           {p.label}
+                          {profiles.has(p.label) && ` ${PROFILE_SUFFIX}`}
                         </button>
                       ) : (
                         <>
@@ -255,6 +260,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     <th scope="row">
                       <button type="button" className="link-button" onClick={() => setCard(x.personId)} aria-label={`Ouvrir la fiche ressource de ${x.name}`}>
                         {x.name}
+                        {profiles.has(x.name) && ` ${PROFILE_SUFFIX}`}
                       </button>
                     </th>
                     <td className="finance-num">

@@ -55,6 +55,7 @@ const RULES_BLOCK = new Set(['projects.close']);
 const TESTED_IN: Record<string, string> = {
   'projects.restore': 'f3-gardes-usage.test.ts (restauration d’un projet prêté, geste d’accord compris)',
   'projects.reopen': 'f3b-garde-api.test.ts (réouverture : même fonction `setStatus` que la clôture, balayage ci-dessous)',
+  'people.fillProfile': 'd728-profils.test.ts (projet clôturé refusé, rien de changé ; `assertWritable` avant toute écriture)',
 };
 
 /** Modules dont le service appelle le garde : les sources du dossier doivent contenir un appel. */
@@ -360,6 +361,10 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-319 : la fiche « moi » est propre au poste. (`people.rename` et `people.merge` réécrivent les champs « personne » par le noyau,
   // qui passe par la garde d'un projet donné : `PersonNames.replace`.)
   'people.setMe',
+  // D-728, D-729 : la mention « profil à pourvoir » et les compétences sont propres au poste.
+  'people.ensureProfile',
+  'people.setProfile',
+  'people.setSkills',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',

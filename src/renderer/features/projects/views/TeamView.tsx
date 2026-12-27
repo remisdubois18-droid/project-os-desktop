@@ -3,11 +3,12 @@
  * toutes les méthodes, sans charge à régler. Glisser une tâche change sa personne et sa date en une écriture ; plan, écriture et « Annuler » sont ceux
  * du calendrier (`use-calendar-move.tsx`), avec les jours de travail de la nouvelle personne.
  */
-import { useMemo, useRef, type DragEvent, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { dayLongName, shiftWeeks, weekOf } from '../../../../core/domain/calendar-weeks';
 import { dayNumber, formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { everyTypeWritable } from '../../../../core/domain/project-writable';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { planTasks, teamPlan, type TeamRow, type TeamTask } from '../../../../core/domain/team-plan';
 import { assigneeOf } from '../../../../core/reminders/compute';
@@ -15,7 +16,9 @@ import { useQuery } from '../../../api/hooks';
 import { Avatar } from '../../../components/Avatar';
 import { Sign } from '../../../components/icons';
 import { blockedWords, overdueIds } from '../../../components/overdue';
-import { usePeople } from '../../../components/people-context';
+import { FillProfileDialog } from '../../../components/FillProfile';
+import { usePeople, useProfileNames } from '../../../components/people-context';
+import { FILL, fillLabel, PROFILE_BADGE } from '../../../components/profile-text';
 import { Button } from '../../../components/ui';
 import type { ProjectContext, ViewExportScope } from '../../types';
 import { useCalendarMove } from '../calendar-move/use-calendar-move';
@@ -47,6 +50,8 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const move = useCalendarMove(ctx, view.typeKeys, T.TEAM_HINT);
   const { calendars, failed } = useProjectCalendars(ctx.project.id);
   const directory = usePeople();
+  const profiles = useProfileNames();
+  const [filling, setFilling] = useState<string | null>(null);
   // Un geste dans ce projet ne change rien aux autres : ils ne sont pas relus.
   const others = useQuery(
     () => (display.others ? readOtherTasks(ctx.project.id) : Promise.resolve(null)),
@@ -198,10 +203,16 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 <Avatar name={r.person} />
                 <span>
                   {r.person ?? T.NO_ONE}
+                  {r.person && profiles.has(r.person) && <small data-team="profil">{PROFILE_BADGE}</small>}
                   {r.person && <small>{T.busyText(r.busy, r.worked)}</small>}
                   {alerts(r.person).blocked > 0 && <small className="team-blocked">{T.blockedText(alerts(r.person).blocked)}</small>}
                   {alerts(r.person).late > 0 && <small className="team-late">{T.lateText(alerts(r.person).late)}</small>}
                   {r.person && r.several > 0 && <small className="team-several">{T.severalText(r.several)}</small>}
+                  {r.person && profiles.has(r.person) && everyTypeWritable(ctx.project) && (
+                    <Button size="sm" onClick={() => setFilling(r.person)} aria-label={fillLabel(r.person)}>
+                      {FILL}
+                    </Button>
+                  )}
                 </span>
               </h3>
               <div
@@ -233,6 +244,7 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       )}
       {failed && <p className="muted small">{DAYS_UNREAD}</p>}
       {move.bar}
+      {filling !== null && <FillProfileDialog profile={filling} projectId={ctx.project.id} onClose={() => setFilling(null)} />}
     </div>
   );
 }

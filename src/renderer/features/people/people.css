@@ -28,6 +28,8 @@
 .people-page tbody .people-form { margin: 0; }
 .people-who { display: flex; align-items: center; gap: 10px; }
 .people-who > .avatar + span { font-weight: var(--weight-strong); }
+/* Le nom et la mention d'un profil ne se collent pas au bouton de sa ligne. */
+.people-skills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .people-gestures { width: 1%; white-space: nowrap; }
 .people-actions { flex-wrap: nowrap; justify-content: flex-end; align-items: center; gap: 4px; }
 }
