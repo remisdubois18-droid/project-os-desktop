@@ -585,7 +585,8 @@ describe('bibliothèque générique, association facultative, personnalisation, 
     await app.call('methods.importDefinition', { definition: other });
     const moved = await app.call('documents.copyTemplate', { templateId: pub.id, name: 'Pour l’autre méthode', methodKey: 'test.autre', typeKey: 'note' });
     expect(moved).toMatchObject({ methodKey: 'test.autre', typeKey: 'note', draftVersion: 1 });
-    expect(moved.versions[0]!.bindings).toEqual([]);
+    // D-672 : la seconde méthode comprend toutes les données du modèle, les correspondances suivent.
+    expect(moved.versions[0]!.bindings).toEqual(bindings);
     expect(await app.call('documents.getTemplate', { templateId: pub.id })).toEqual(pub);
   });
 

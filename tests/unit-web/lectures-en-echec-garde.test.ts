@@ -19,7 +19,7 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/all-tasks/data.ts#q': 'projets non lus nommés et comptés en haut de la page',
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
-  'features/documents/TemplateView.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',
+  'features/documents/TemplatePreview.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',
   'features/documents/opened-documents.ts#useQuery': '« ouvert par » est un avis, relu toutes les quinze secondes : rien n’est montré plutôt qu’une erreur',
   'features/history/JournalPage.tsx#loadProjectMethods': 'méthode retirée de l’espace : libellés généraux, la liste des projets n’est pas avalée',
   'features/meetings/AllMeetingsPage.tsx#loadAllMeetings': 'projets non lus comptés et dits dans la page',

@@ -1,10 +1,12 @@
 /** Composer une présentation (D-623) : la liste des diapositives, et la diapositive choisie, écrite là où son texte paraîtra. */
-import { useRef } from 'react';
+import { useContext, useRef } from 'react';
 import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type SlideDesign } from '../../../../core/contracts/api/documents-template-editor';
 import { newSlide } from '../../../../core/documents/template-compose';
 import { MenuButton } from '../../../components/Menu';
 import { Button, FormField } from '../../../components/ui';
+import { readableText } from '../../../../core/documents/template-slots';
 import { AccentPicker } from './AccentPicker';
+import { PlacedData, SlotInput } from './SlotInput';
 
 const KINDS: readonly [SlideDesign['kind'], string][] = [['bullets', 'Titre et texte'], ['table', 'Tableau'], ['figure', 'Chiffre à retenir'], ['title', 'Page de titre']];
 
@@ -19,7 +21,7 @@ function Bullets({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'bullets
       <ul ref={list} className="template-bullets">
         {items.map((t, i) => (
           <li key={i}>
-            <input type="text" aria-label={`Ligne ${i + 1}`} placeholder="Une idée par ligne" value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, items: items.map((x, k) => (k === i ? e.target.value : x)) }, `i${i}`)} onKeyDown={(e) => {
+            <SlotInput aria-label={`Ligne ${i + 1}`} placeholder="Une idée par ligne" value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, items: items.map((x, k) => (k === i ? e.target.value : x)) }, `i${i}`)} onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.key === 'Enter' && items.length < LIMITS.bullets) {
                 e.preventDefault();
@@ -48,11 +50,11 @@ function Table({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'table' }>
       <div className="table-wrap">
         <table className="template-slide-table" aria-label="Tableau de la diapositive">
           <thead>
-            <tr>{slide.columns.map((t, k) => <th key={k} scope="col"><input type="text" aria-label={`En-tête ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, columns: slide.columns.map((x, i) => (i === k ? e.target.value : x)) }, `h${k}`)} /></th>)}</tr>
+            <tr>{slide.columns.map((t, k) => <th key={k} scope="col"><SlotInput aria-label={`En-tête ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, columns: slide.columns.map((x, i) => (i === k ? e.target.value : x)) }, `h${k}`)} /></th>)}</tr>
           </thead>
           <tbody>
             {slide.rows.map((row, i) => (
-              <tr key={i}>{row.map((t, k) => <td key={k}><input type="text" aria-label={`Ligne ${i + 1}, colonne ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, rows: slide.rows.map((x, a) => (a === i ? x.map((y, b) => (b === k ? e.target.value : y)) : x)) }, `${i}.${k}`)} /></td>)}</tr>
+              <tr key={i}>{row.map((t, k) => <td key={k}><SlotInput aria-label={`Ligne ${i + 1}, colonne ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...slide, rows: slide.rows.map((x, a) => (a === i ? x.map((y, b) => (b === k ? e.target.value : y)) : x)) }, `${i}.${k}`)} /></td>)}</tr>
             ))}
           </tbody>
         </table>
@@ -71,6 +73,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
   const { slides } = design;
+  const placed = useContext(PlacedData);
   const edit: Edit = (next, field) => onChange({ ...design, slides: slides.map((s, i) => (i === at ? next : s)) }, field && `${at}:${field}`);
   const move = (by: -1 | 1) => {
     const next = [...slides];
@@ -83,7 +86,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
     onCurrent(at + 1);
   };
   const full = slides.length >= LIMITS.slides ? `Une présentation compte au plus ${LIMITS.slides} diapositives.` : undefined;
-  const line = (label: string, value: string, field: string, change: (v: string) => SlideDesign, className: string, placeholder: string) => <input type="text" className={className} aria-label={label} placeholder={placeholder} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} />;
+  const line = (label: string, value: string, field: string, change: (v: string) => SlideDesign, className: string, placeholder: string) => <SlotInput className={className} aria-label={label} placeholder={placeholder} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} />;
   return (
     <div className="template-deck" data-testid="template-deck" style={{ ['--template-accent' as string]: `#${design.accent}` }}>
       <div className="template-tools">
@@ -101,7 +104,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
               <button type="button" aria-current={i === at ? 'true' : undefined} onClick={() => onCurrent(i)}>
                 <span className="template-slide-rank">{i + 1}</span>
                 <span>
-                  {s.title || 'Sans titre'}
+                  {readableText(s.title, placed) || 'Sans titre'}
                   <span className="small muted">{KINDS.find(([k]) => k === s.kind)![1]}</span>
                 </span>
               </button>

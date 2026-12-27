@@ -39,8 +39,8 @@ test('modèle de workflow copié dans la méthode, modifié, puis utilisé dans 
   const editor = page.getByRole('region', { name: 'Statuts Relecture des livrables' });
   await expect(editor.getByLabel('Libellé du statut 1')).toHaveValue('Brouillon');
   await expect(editor.getByLabel('Libellé du statut 5')).toHaveValue('Abandonné');
-  await expect(editor.getByRole('group', { name: 'Transition Brouillon, À corriger → En relecture' })).toBeVisible();
-  await expect(editor.getByRole('group', { name: 'Transition Tout statut → Abandonné' })).toBeVisible();
+  await expect(editor.getByRole('group', { name: 'Passage Brouillon, À corriger → En relecture' })).toBeVisible();
+  await expect(editor.getByRole('group', { name: 'Passage Tout statut → Abandonné' })).toBeVisible();
   // Copie librement modifiable.
   await editor.getByLabel('Libellé du statut 1').fill('Premier jet');
   await shot(page, 'ec37-01-modele-copie');

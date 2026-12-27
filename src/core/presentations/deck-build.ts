@@ -181,6 +181,9 @@ function table(id: number, columns: readonly string[], rows: readonly (readonly 
 }
 
 const GROUP = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
+/** Numéro de la diapositive, tenu à jour par PowerPoint. */
+const pageNumber = (n: number) =>
+  textBox(10, 'Numéro de la diapositive', W - MARGIN - 914400, H - 411480, 914400, 320040, `<a:p><a:pPr algn="r"/><a:fld id="{5B0B2A5E-7C1D-4E0B-9C57-6F1D0E3A2B11}" type="slidenum">${rPr(1200)}<a:t>${n}</a:t></a:fld></a:p>`);
 const slideXml = (shapes: string) =>
   `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 
@@ -248,7 +251,7 @@ function slideShapes(s: DeckSlide, img: PlacedImage | null, look?: DeckLook): st
         (s.subtitle ? textBox(3, 'Sous-titre', MARGIN, Math.floor(H / 3) + 1463040, W - 2 * MARGIN, 914400, para(s.subtitle, 2000)) : '')
       );
     case 'bullets':
-      return heading(s.title, look) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
+      return heading(s.title, look) + textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, s.items.length ? s.items.map((i) => para(i, look && s.items.length <= 6 ? 2400 : 1800, { bullet: true })).join('') : para(s.empty ?? '', 1800));
     case 'table':
       return heading(s.title, look) + (s.rows.length ? table(3, s.columns, s.rows, BODY_Y, look) : textBox(3, 'Texte', MARGIN, BODY_Y, W - 2 * MARGIN, BODY_H, para(s.empty ?? '', 1800)));
     case 'decision': {
@@ -490,7 +493,7 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
     const placed = m ? { relId: 'rId2', width: m.width, height: m.height } : null;
     if (m) slideRels.push({ id: 'rId2', type: 'image', target: `../media/${m.part.slice('ppt/media/'.length)}` });
     if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
-    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look)) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    parts.push({ name: slideNames[i]!, text: slideXml(slideShapes(s, placed, look) + (look && s.kind !== 'title' ? pageNumber(i + 1) : '')) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
     if (notes[i]!.length) {
       parts.push(
         { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: notesXml(notes[i]!) },

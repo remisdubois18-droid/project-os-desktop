@@ -2,10 +2,10 @@
 import type { WorkflowStateDef } from '../contracts/method';
 import { plural } from './text';
 
-/** Vrai quand un élément encore ouvert est resté plus longtemps que conseillé dans ce statut. */
 /** Durée conseillée qui compte encore : un statut qui clôt l'élément n'en a pas. */
 export const advisedDays = (state: Pick<WorkflowStateDef, 'category' | 'maxDays'>): number | undefined => (state.category === 'done' || state.category === 'cancelled' ? undefined : state.maxDays);
 
+/** Vrai quand un élément encore ouvert est resté plus longtemps que conseillé dans ce statut. */
 export const staysTooLong = (state: Pick<WorkflowStateDef, 'category' | 'maxDays'> | undefined, days: number | null | undefined): boolean =>
   !!state && days !== null && days !== undefined && days > (advisedDays(state) ?? Infinity);
 

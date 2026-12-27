@@ -12,7 +12,15 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 import { toBuilder } from '../../src/core/studio/condition-builder';
 import { addThreePointEstimate, hasThreePointEstimate, THREE_POINT_RULE_MESSAGES } from '../../src/core/studio-extras/three-point';
 
-const base = (): MethodDefinition => structuredClone(simpleMethod) as MethodDefinition;
+/** « Simple » sans la charge qu'elle porte depuis D-674 : l'aide s'essaie sur une méthode qui n'a encore ni champ ni réglage. */
+const base = (): MethodDefinition => {
+  const def = structuredClone(simpleMethod) as MethodDefinition;
+  def.objectTypes = def.objectTypes.map((t) => (t.key === 'action' ? { ...t, fields: t.fields.filter((f) => f.key !== 'charge') } : t));
+  const { finance, ...modules } = def.modules as Record<string, unknown> & { finance: Record<string, unknown> };
+  const { workload: _charge, ...reste } = finance;
+  def.modules = { ...modules, ...(Object.keys(reste).length > 0 ? { finance: reste } : {}) };
+  return def;
+};
 
 /** Brouillon avec un bloc de charge sur `action` (champ `charge` saisi) et un champ déjà nommé « optimiste ». */
 function withLoad(): MethodDefinition {

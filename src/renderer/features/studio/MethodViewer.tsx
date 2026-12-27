@@ -156,7 +156,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
               </ol>
               <WorkflowDrawing workflow={w} roles={def.projectRoles ?? []} />
               {!w.transitions ? (
-                <p className="small">Transitions libres : tout passage d’un statut à un autre est permis.</p>
+                <p className="small">Passages libres : tout passage d’un statut à un autre est permis.</p>
               ) : (
                 <ul className="small">
                   {w.transitions.map((t, i) => (
@@ -170,7 +170,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
                       {t.derogable && ', exception justifiée possible'}
                     </li>
                   ))}
-                  {w.transitions.length === 0 && <li>Aucune transition déclarée.</li>}
+                  {w.transitions.length === 0 && <li>Aucun passage prévu.</li>}
                 </ul>
               )}
             </article>

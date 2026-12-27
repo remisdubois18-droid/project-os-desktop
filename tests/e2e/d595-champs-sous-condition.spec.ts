@@ -69,8 +69,8 @@ test('D-595, D-596 : du Studio à la fiche', async () => {
 
   // Terminer demande « Solution » et écrit la date du jour.
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  await page.getByRole('radio', { name: /^Déclarées/ }).check();
-  const passage = page.getByRole('group', { name: /^Transition .*→ Terminée$/ }).first();
+  await page.getByRole('radio', { name: /^Seulement ceux de la liste/ }).check();
+  const passage = page.getByRole('group', { name: /^Passage .*→ Terminée$/ }).first();
   await passage.getByLabel('Demander un champ').selectOption({ label: 'Solution' });
   await passage.getByLabel('Solution : réponse obligatoire').check();
   await passage.getByLabel('Mettre à jour un champ').selectOption({ label: 'Clos le' });

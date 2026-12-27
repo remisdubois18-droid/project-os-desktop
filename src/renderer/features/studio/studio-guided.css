@@ -6,6 +6,9 @@
 .wizard-group { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px 10px; margin: 0; display: grid; gap: 6px; }
 .wizard-group > legend { font-weight: var(--weight-strong); padding: 0 6px; }
 .wizard-choice .hint { margin-left: 24px; }
+.wizard-follows { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 16px 0 0; padding: 0; border: 0; }
+.wizard-follows legend { margin-bottom: 6px; padding: 0; font-weight: var(--weight-medium); }
+.wizard-follows .hint { flex-basis: 100%; margin: 0; }
 .wizard-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .wizard-row input, .wizard-row select { max-width: 320px; }
 .wizard-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

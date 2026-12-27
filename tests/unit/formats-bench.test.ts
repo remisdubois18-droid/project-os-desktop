@@ -133,8 +133,8 @@ function placeholderCells(entries: { name: string; data: Buffer }[]): Map<string
   return out;
 }
 
-/** Classeur sans les noms définis de relecture posés à la génération. */
-const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '');
+/** Classeur sans les noms définis de relecture ni la demande de recalcul à l'ouverture (D-670, classeur à formules), posés à la génération. */
+const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '').replace(/<calcPr fullCalcOnLoad="1"\/>/, '');
 
 /** Paquets seulement : les documents ODF à plat (un seul fichier XML) ont leur banc, `formats-plat.test.ts` (mission 3). */
 // Bancs propres : documents à plat (`formats-plat.test.ts`), texte enrichi (`formats-rtf.test.ts`), formats importés
