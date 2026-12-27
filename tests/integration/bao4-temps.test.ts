@@ -184,7 +184,8 @@ describe('BAO-4 : saisie des temps', () => {
     // Un projet à la corbeille ne se lit plus par la feuille de temps : le même refus qu'un projet inconnu.
     expect(await refused(week(claire))).toMatchObject({ code: 'NOT_FOUND', message: UNKNOWN_PROJECT });
     expect(entries()).toEqual([]);
-    const plain = (await app.call('projects.create', { name: 'Sans charge', methodKey: 'builtin.simple' })).id;
+    // La 1.16.0 est la dernière version fournie sans réglage de charge (D-674).
+    const plain = (await app.call('projects.create', { name: 'Sans charge', methodKey: 'builtin.simple', methodVersion: '1.16.0' })).id;
     const b = await app.call('items.create', { projectId: plain, typeKey: 'action', title: 'Faire', fields: {} });
     expect(await app.call('timesheets.week', { projectId: plain, weekOf: MON })).toMatchObject({ configured: false, unit: null, rows: [] });
     expect(await summary(plain)).toMatchObject({ configured: false, rows: [] });
