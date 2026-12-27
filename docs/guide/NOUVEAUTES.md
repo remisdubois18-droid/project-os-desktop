@@ -2,7 +2,13 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.1 — en préparation
+## 0.10.2 — en préparation
+
+### Assistant IA
+
+- Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
+
+## 0.10.1
 
 ### En bref
 
