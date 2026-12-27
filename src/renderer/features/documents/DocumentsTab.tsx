@@ -26,6 +26,7 @@ import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
 import { afterLeaveGuards } from '../../components/leave-guard';
+import { PageActions } from '../../components/page-actions';
 import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -235,12 +236,21 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-              {MOTS.creerLivrable}
-            </Button>
+            <PageActions>
+              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+                {MOTS.creerLivrable}
+              </Button>
+            </PageActions>
           )}
-          {writable && (
-            <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
+          {writable && !noTemplate && (
+            <PageActions>
+              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" onClick={() => setGenerating(true)}>
+                Générer un document
+              </Button>
+            </PageActions>
+          )}
+          {writable && noTemplate && (
+            <Button onClick={() => setGenerating(true)}>
               Générer un document
             </Button>
           )}

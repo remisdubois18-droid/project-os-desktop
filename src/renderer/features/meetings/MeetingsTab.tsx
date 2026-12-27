@@ -40,6 +40,7 @@ import { meetingToClose, PastMeetingClose } from './PastMeetingClose';
 import { FollowUps } from './FollowUps';
 import { NO_REPEAT, RepeatFields, repeatToSend, useWorkdays, type RepeatChoice } from './RepeatFields';
 import { useRunner } from '../../components/use-runner';
+import { PageActions } from '../../components/page-actions';
 import './meetings-frise.css';
 
 /* ------------------------------------------------------------------ Réunion de comité depuis un point (seance-points) */
@@ -684,9 +685,11 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
       <div className="meetings-layout">
         <nav ref={listZone} className="meetings-list" aria-label="Réunions du projet">
           {writable && (
-            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setScheduling(true)} className="meetings-schedule-btn">
-              Planifier une réunion
-            </Button>
+            <PageActions>
+              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setScheduling(true)}>
+                Planifier une réunion
+              </Button>
+            </PageActions>
           )}
           {meetings.length > 0 && (
             <Button

@@ -19,6 +19,7 @@ import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type St
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { isCopy } from '../projects/copy-text';
@@ -177,13 +178,13 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       <h2 id="comm-plan-title-h">
         {type.pluralLabel} ({plan.rows.length})
       </h2>
-      <div className="comm-plan-toolbar">
-        {writable && (
+      {writable && (
+        <PageActions>
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
-        )}
-      </div>
+        </PageActions>
+      )}
       {/* V-20 : plan vide, une seule phrase ; le mode d'emploi reste dans l'aide repliée. */}
       <MoreHelp lead={plan.rows.length === 0 ? 'Aucune communication prévue pour l’instant.' : 'L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.'}>
         <p data-comm-plan="plan-avis">

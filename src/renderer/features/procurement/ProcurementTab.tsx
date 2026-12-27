@@ -24,6 +24,7 @@ import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
 import { lateDays } from '../../../core/domain/late-days';
 import { useLateCount } from '../../components/late-days';
+import { PageActions } from '../../components/page-actions';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -236,23 +237,23 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
-      <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          [...s.types.contracts, ...s.types.suppliers].map((t, i) => (
+      {writable && (
+        <PageActions>
+          {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
+          {[...s.types.contracts, ...s.types.suppliers].map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
               Nouvel élément : {t.label}
             </Button>
           ))}
-        {writable &&
-          s.types.pieces
+          {s.types.pieces
             .filter((t) => !t.contractField)
             .map((t) => (
               <Button key={t.typeKey} onClick={() => ctx.createItem(t.typeKey)}>
                 Nouvel élément : {t.label}
               </Button>
             ))}
-      </div>
+        </PageActions>
+      )}
       <p className="small muted">
         Le registre des marchés (liste, impression, export) est la rubrique voisine quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».

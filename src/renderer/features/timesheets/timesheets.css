@@ -57,5 +57,7 @@
 .timesheets-grid :is(th, td):first-child { padding-left: 12px; }
 .timesheets-grid thead .timesheets-num { white-space: normal; }
 .timesheets-grid tr > :nth-child(9) { position: sticky; right: 0; padding-right: 12px; background: var(--surface); }
+/* « (non travaillé) » passe sous la date sans élargir sa colonne : tous les jours ont la même largeur. */
+.timesheets-grid .timesheets-off { display: block; width: 0; min-width: 100%; }
 .timesheets-grid tbody th[scope='row'] { min-width: 160px; }
 }

@@ -20,6 +20,7 @@ import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui'
 import { DropCopyButton } from '../../components/ClosedCopy';
 import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
+import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
@@ -147,6 +148,8 @@ export function ProjectPage({
     setTab(key);
     setOpening(key !== null && value ? { tab: key, seq: ++openingSeq.current, value } : null);
   };
+  /** Emplacement des gestes de la rubrique, à droite de son titre (D-646). */
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -447,6 +450,7 @@ export function ProjectPage({
             )}
           </div>
         </div>
+        <div className="page-actions" ref={setActionsSlot} />
         {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
@@ -469,6 +473,7 @@ export function ProjectPage({
         ? createPortal(projectMenu, menuSlot.element)
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
+      <PageActionsSlot value={actionsSlot}>
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
         <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>
@@ -502,6 +507,7 @@ export function ProjectPage({
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
         </ErrorBoundary>
       </div>
+      </PageActionsSlot>
       {/* V-10 : une fiche ou une fenêtre de génération qui échoue ne remplace pas la page ; elle reste une fenêtre qui se ferme. */}
       <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&

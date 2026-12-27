@@ -16,6 +16,7 @@ import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
 import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
@@ -127,7 +128,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         <div className="flows-head">
           <p className="muted">Quand quelque chose arrive dans ce projet, l’application agit pour vous.</p>
           {writable && (
-            <div className="flows-commands">
+            <PageActions>
               {state.flows.length > 0 && (
                 <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
                   {state.paused ? PROJECT_RESUME : PROJECT_PAUSE}
@@ -136,7 +137,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
               <Button variant="primary" data-flow-new="" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
                 Nouvel automatisme
               </Button>
-            </div>
+            </PageActions>
           )}
         </div>
         {q.failed && <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} stale />}

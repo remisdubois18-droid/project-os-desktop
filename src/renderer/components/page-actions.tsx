@@ -1,0 +1,15 @@
+/**
+ * Gestes principaux d'une rubrique (D-646) : toujours à droite du titre de la page. La rubrique garde ses boutons dans son code ; `PageActions`
+ * les pose dans l'en-tête que le projet ouvert fournit. Hors d'un projet (essais, page seule), ils restent à leur place.
+ */
+import { createContext, useContext, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+const Slot = createContext<HTMLElement | null>(null);
+/** Donné par la page du projet : l'emplacement, dans son en-tête. */
+export const PageActionsSlot = Slot.Provider;
+
+export function PageActions({ children }: { children: ReactNode }) {
+  const slot = useContext(Slot);
+  return slot ? createPortal(children, slot) : <div className="page-actions">{children}</div>;
+}

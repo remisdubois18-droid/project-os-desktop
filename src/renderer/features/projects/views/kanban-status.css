@@ -22,7 +22,12 @@
 }
 .kanban-status-choice {
   display: grid;
-  gap: 0.2rem;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.2rem 0.6rem;
+}
+.kanban-status-preview {
+  grid-column: 2;
 }
 .kanban-status-error {
   color: var(--danger);
