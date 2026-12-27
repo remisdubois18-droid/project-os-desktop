@@ -239,7 +239,7 @@ jobs:
           # EFC-04 : Java de l'installateur, préparé ci-dessus : absent, ses essais échouent.
           PROJECT_OS_REQUIRE_JAVA: '1'
         # D-667 : parts équilibrées d'après les durées connues ; les essais unitaires sont joués par « contrôles et tests unitaires »,
-        # sauf ceux qui ont besoin de LibreOffice, et imports-odb par la tâche « passerelle ODB » (scripts/ci/repartir-essais.mjs).
+        # sauf ceux qui citent LibreOffice ou le Java livré, et imports-odb par la tâche « passerelle ODB » (scripts/ci/repartir-essais.mjs).
         run: |
           node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/4 > "$RUNNER_TEMP/part.txt"
           xvfb-run -a npx vitest run $(cat "$RUNNER_TEMP/part.txt") --reporter=default --reporter=json --outputFile.json=vitest-rapport.json

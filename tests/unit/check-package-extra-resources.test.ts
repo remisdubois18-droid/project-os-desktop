@@ -369,7 +369,11 @@ describe('D-341 : composants de formats exigés dans un paquet Windows (Java liv
   it('runtime Java réellement préparé (build/java) : conforme, module manquant refusé', () => {
     for (const [target, win] of [['win32-x64', true], ['linux-x64', false]] as const) {
       const prepared = join(root, 'build', 'java', target);
-      if (!existsSync(prepared)) continue;
+      if (!existsSync(prepared)) {
+        // Java annoncé préparé (PROJECT_OS_REQUIRE_JAVA) : le runtime de ce système doit être là, sinon rien n'est contrôlé.
+        expect(process.env.PROJECT_OS_REQUIRE_JAVA === '1' && target === `${process.platform}-${process.arch}`, prepared).toBe(false);
+        continue;
+      }
       expect(inspectJavaComponent(prepared, { win, required: true })).toEqual([]);
     }
     const dir = unpacked({ win: true, real: true });
