@@ -20,6 +20,8 @@ export interface GridBlock {
   render: (room: number | null) => ReactNode;
   /** Gestes propres à l'écran (« Régler », « Retirer »), en tête du menu de l'encart. */
   entries?: MenuEntry[];
+  /** Mention écrite à côté de la poignée pendant la composition (« Nouveau dans la méthode »). */
+  mark?: string | undefined;
   className?: string | undefined;
   /** Identifiant du cadre dans la page, pour y mener la personne. */
   domId?: string | undefined;
@@ -41,6 +43,8 @@ const FRAME = 34;
 const TOOLS = 34;
 /** Un appui qui ne bouge pas n'est pas un glisser. */
 const DRAG_START = 5;
+/** Étirer au clavier : une suite d'appuis fait un seul changement, enregistré après cette pause. */
+const KEYS_PAUSE = 500;
 /** Avant la première mesure (et dans un rendu sans écran). */
 const FIRST_WIDTH = 1100;
 const FIRST_HEIGHT = 200;
@@ -67,6 +71,8 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
   const stop = useRef<(() => void) | null>(null);
   /** Bouton à reprendre après un déplacement au clavier : changer de place lui fait perdre le curseur. */
   const refocus = useRef<string | null>(null);
+  /** Taille choisie au clavier, pas encore rendue à l'écran qui enregistre. */
+  const typed = useRef<{ size: BlockSize; timer: number; done: () => void } | null>(null);
 
   const ids = blocks.map((b) => b.id);
   const sizeOf = (b: GridBlock): BlockSize => (gesture?.kind === 'size' && gesture.id === b.id ? gesture.size : b.size);
@@ -89,7 +95,13 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
     return () => observer.disconnect();
   }, [idsKey, editing]);
 
-  useEffect(() => () => stop.current?.(), []);
+  useEffect(
+    () => () => {
+      typed.current?.done();
+      stop.current?.();
+    },
+    [],
+  );
   const latest = useRef(ids);
   latest.current = ids;
   const seen = useRef({ ids, editing });
@@ -240,35 +252,50 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
     );
   };
 
+  const moveBy = (b: GridBlock, step: -1 | 1, back: string) => {
+    const next = stepBlock(ids, b.id, step);
+    // Déjà au bout : rien ne bouge, le curseur reste où il est.
+    if (next.join('\n') === ids.join('\n')) return;
+    refocus.current = back;
+    order(next, b.id);
+  };
+
   const moveKey = (e: KeyboardEvent, b: GridBlock) => {
     const step = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
     if (step === 0) return;
     e.preventDefault();
-    refocus.current = gripOf(b.id);
-    order(stepBlock(ids, b.id, step), b.id);
+    moveBy(b, step, gripOf(b.id));
   };
 
   const sizeKey = (e: KeyboardEvent, b: GridBlock) => {
-    const { w, h } = b.size;
+    const from = typed.current?.size ?? b.size;
+    const { w, h } = from;
     const tall = h ?? stepsOf(boxOf.get(b.id)!.height);
     const next: Record<string, BlockSize> = {
-      ArrowLeft: { ...b.size, w: clampWidth(w - 1) },
-      ArrowRight: { ...b.size, w: clampWidth(w + 1) },
+      ArrowLeft: { ...from, w: clampWidth(w - 1) },
+      ArrowRight: { ...from, w: clampWidth(w + 1) },
       ArrowUp: { w, h: clampHeight(tall - 1) },
       ArrowDown: { w, h: clampHeight(tall + 1) },
       Home: { w },
     };
     const size = next[e.key];
-    if (!size) return;
+    // Toute autre touche (Tab, Ctrl+S…) enregistre d'abord la taille en cours.
+    if (!size) return typed.current?.done();
     e.preventDefault();
-    resize(b, size);
+    window.clearTimeout(typed.current?.timer);
+    const done = () => {
+      window.clearTimeout(typed.current?.timer);
+      typed.current = null;
+      setGesture(null);
+      resize(b, size);
+    };
+    typed.current = { size, done, timer: window.setTimeout(done, KEYS_PAUSE) };
+    setGesture({ kind: 'size', id: b.id, size });
+    setSaid(`« ${b.label} ». ${sizeText(size)}`);
   };
 
   const entriesOf = (b: GridBlock): MenuEntry[] => {
-    const go = (step: -1 | 1) => () => {
-      refocus.current = `[data-block="${CSS.escape(b.id)}"] [aria-haspopup="menu"]`;
-      order(stepBlock(ids, b.id, step), b.id);
-    };
+    const go = (step: -1 | 1) => () => moveBy(b, step, `[data-block="${CSS.escape(b.id)}"] [aria-haspopup="menu"]`);
     return [
       ...(b.entries ?? []),
       ...(ids[0] === b.id ? [] : [{ key: 'before', label: 'Avancer', separatorBefore: !!b.entries?.length, onSelect: go(-1) }]),
@@ -306,7 +333,7 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
         const room = size.h === undefined ? null : size.h * BLOCK_STEP - FRAME - (editing ? TOOLS : 0);
         const empty = isEmpty(b.id);
         return (
-          <div key={b.id} className={`block${gesture?.id === b.id ? ' is-held' : ''}${b.className ? ` ${b.className}` : ''}`} id={b.domId} data-block={b.id} data-size={`${size.w}${size.h === undefined ? '' : `x${size.h}`}`} style={styleOf(b)} {...(spot ? { 'data-drop': `${spot.side}-${spot.line}` } : {})}>
+          <div key={b.id} className={`block${gesture?.id === b.id ? ' is-held' : ''}${boxOf.has(b.id) ? '' : ' is-empty'}${b.className ? ` ${b.className}` : ''}`} id={b.domId} data-block={b.id} data-size={`${size.w}${size.h === undefined ? '' : `x${size.h}`}`} style={styleOf(b)} {...(spot ? { 'data-drop': `${spot.side}-${spot.line}` } : {})}>
             <div className={`block-frame${room === null ? '' : ' is-fixed'}`} onPointerDown={editing ? (e) => startMove(e, b) : undefined}>
               {editing && (
                 <div className="block-tools">
@@ -314,6 +341,7 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
                     <Sign kind="grip" />
                   </button>
                   {empty && <strong className="block-name">{b.label}</strong>}
+                  {b.mark && <span className="block-mark">{b.mark}</span>}
                   <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Gestes pour « ${b.label} »`} entries={entriesOf(b)} />
                 </div>
               )}
@@ -324,7 +352,7 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
               {editing && empty && <p className="block-empty">Rien à montrer pour l’instant.</p>}
             </div>
             {editing && (
-              <button type="button" className="block-corner" aria-label={`Étirer « ${b.label} »`} aria-describedby={helpId} title="Tirer pour étirer" onPointerDown={(e) => startSize(e, b)} onKeyDown={(e) => sizeKey(e, b)} />
+              <button type="button" className="block-corner" aria-label={`Étirer « ${b.label} »`} aria-describedby={helpId} title="Tirer pour étirer" onPointerDown={(e) => startSize(e, b)} onKeyDown={(e) => sizeKey(e, b)} onBlur={() => typed.current?.done()} />
             )}
           </div>
         );

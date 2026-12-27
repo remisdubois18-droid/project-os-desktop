@@ -38,9 +38,9 @@ const monthOf = (at: string) => month(toIsoDate(new Date(at)));
 type SeenProject = ReturnType<PortfolioService['seenForPlanning']>[number];
 
 /** Noms communs à toutes les lignes : une personne et une direction gardent la même clé d'un projet à l'autre. */
-function namers(s: WorkspaceSession): { person: (name: string | null) => ReportKey | null; direction: (name: string | null) => ReportKey | null } {
+function namers({ session }: { session: WorkspaceSession }): { person: (name: string | null) => ReportKey | null; direction: (name: string | null) => ReportKey | null } {
   // Les autres écritures d'un nom comptent pour la même personne, comme dans la charge partagée.
-  const people = personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
+  const people = personResolver(session.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
   const person = (name: string | null) => named(name ? people.canonical(name) : null);
   // La première écriture rencontrée nomme la direction.
   const directions = new Map<string, ReportKey>();
@@ -154,7 +154,7 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
 /** Lignes d'origine du moment, gardées tant que la base n'a pas changé. */
 function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ReportFact[] {
   return svc.remember(`report-facts|${today}|${includeClosed}`, () => {
-    const names = namers(s);
+    const names = namers({ session: s });
     const { person, direction } = names;
     const facts = projectFacts(svc, svc.seenForPlanning(includeClosed), new Map(svc.overview(today, includeClosed).rows.map((r) => [r.projectId, r])), names);
     const programs = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_programs').map((p) => [p.id, p.name]));
@@ -240,7 +240,7 @@ export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p:
 function ofProject(s: WorkspaceSession, svc: PortfolioService, projectId: string, today: string) {
   const seen = svc.seenForPlanning(true, projectId);
   if (seen.length === 0) throw new PosError('NOT_FOUND', 'Projet introuvable');
-  const facts = svc.remember(`project-facts|${projectId}|${today}`, () => projectFacts(svc, seen, new Map(svc.projectOverview(projectId, today).rows.map((r) => [r.projectId, r])), namers(s)));
+  const facts = svc.remember(`project-facts|${projectId}|${today}`, () => projectFacts(svc, seen, new Map(svc.projectOverview(projectId, today).rows.map((r) => [r.projectId, r])), namers({ session: s })));
   const currency = facts.find((f) => f.source === 'projects')?.currency ?? '€';
   const known = offeredBy(seen.map((x) => x.def));
   const lookup: ReportLookup = (dim, key) => (dim === 'person' || known[dim]?.has(key) || facts.some((f) => f.dims[dim]?.key === key) ? { label: key, why: null } : { label: `${key} (n’existe plus)`, why: 'gone' });

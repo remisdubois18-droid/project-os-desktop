@@ -215,7 +215,7 @@ function ReportView({
   const [reading, setReading] = useState<ReportReading[]>([]);
   const [rows, setRows] = useState<RowsTarget | null>(null);
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
-  const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([def, reading])]);
+  const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([{ ...def, widgets: def.widgets.map(({ size: _s, wide: _w, ...w }) => w) }, reading])]);
   // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
   const results = new Map((run.data?.widgets ?? []).map((r, i) => [r.id, { r, of: run.data!.of.widgets[i]! }]));
   const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? (run.data ? filterLabel(run.data, dim, k) : '…')).join(', ');

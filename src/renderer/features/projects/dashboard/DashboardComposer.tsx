@@ -1,5 +1,5 @@
 /** Barre de composition du tableau de bord d'un projet (D-698, D-699) : ajouter un encart, enregistrer, ou revenir en arrière. */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ProjectChart } from '../../../../core/contracts/api/portfolio-reports';
 import { blankChart, CHART_STARTERS, freeChartId } from '../../../../core/portfolio/project-charts';
 import { ownChartId, type AppliedOverlay } from '../../../../core/ui/dashboard';
@@ -37,6 +37,9 @@ export function DashboardComposer({
   onSetting: (chart: ProjectChart | null) => void;
 }) {
   const [scope] = useState<ChartScope>(() => ({ project: true, run: (w) => call('portfolio.projectCharts', { projectId: ctx.project.id, today, charts: [w] }), runKey: `${ctx.project.id}|${today}` }));
+  // « Personnaliser » vient de disparaître : le curseur reprend ici, et le titre est lu.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus({ preventScroll: true }), []);
   const charts = edit.overlay?.charts ?? [];
   const id = freeChartId(charts.map((c) => c.id));
   const full = charts.length >= OWN_CHARTS_MAX ? `Vous avez déjà ajouté ${OWN_CHARTS_MAX} graphiques.` : undefined;
@@ -49,13 +52,13 @@ export function DashboardComposer({
   const revert = edit.origin === 'project' && edit.hasCommon ? 'Revenir à la disposition de tous mes projets' : edit.origin === 'method' ? 'Revenir à la méthode, pour tous mes projets' : 'Revenir à la méthode';
   const others: MenuEntry[] = [
     ...(edit.saveForMethod ? [{ key: 'all', label: 'Enregistrer pour tous mes projets de cette méthode', onSelect: () => void edit.saveForMethod!() }] : []),
-    ...(edit.origin === 'none' ? [] : [{ key: 'revert', label: revert, onSelect: () => void edit.revert() }]),
+    ...(edit.origin === 'none' ? [] : [{ key: 'revert', label: revert, onSelect: edit.revert }]),
   ].map((e) => (edit.canSave && !edit.busy ? e : { ...e, disabled: edit.cannotSaveReason ?? 'Enregistrement en cours.' }));
 
   return (
     <section className="dashboard-composer" aria-labelledby="dashboard-customize-h" data-testid="dashboard-customize" data-print-hide="">
       <div className="dashboard-composer-words">
-        <h2 id="dashboard-customize-h">Personnaliser le tableau de bord</h2>
+        <h2 id="dashboard-customize-h" tabIndex={-1} ref={title}>Personnaliser le tableau de bord</h2>
         <p className="muted small">Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Vos choix valent pour ce projet.</p>
         {!edit.canSave && edit.cannotSaveReason && <p className="muted small">{edit.cannotSaveReason}</p>}
         {applied.removed > 0 && <p className="muted small">{plural(applied.removed, 'encart n’existe plus dans cette version de la méthode', 'encarts n’existent plus dans cette version de la méthode')}.</p>}

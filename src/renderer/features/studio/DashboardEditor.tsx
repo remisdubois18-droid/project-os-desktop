@@ -2,7 +2,7 @@
  * Composition du tableau de bord des projets de la méthode (UC-08, écart EC-13) : encarts affichés et leur ordre,
  * listes d'éléments issues des vues (filtrées par catégorie d'état), graphiques (D-701), posés et étirés à la souris. Présentation seulement.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ProjectChart } from '../../../core/contracts/api/portfolio-reports';
 import {
   DASHBOARD_BUILTIN_CARDS,
@@ -23,7 +23,7 @@ import {
 } from '../../../core/domain/dashboard';
 import { toIsoDate } from '../../../core/domain/dates';
 import { blankChart, CHART_STARTERS, freeChartId, runExample } from '../../../core/portfolio/project-charts';
-import { composedCardIds } from '../../../core/ui/dashboard';
+import { composedCardIds, heldIds, type HeldIds } from '../../../core/ui/dashboard';
 import { BlockGrid } from '../../components/blocks/BlockGrid';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { WidgetCard } from '../../components/report/WidgetCard';
@@ -161,6 +161,9 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
   const [setting, setSetting] = useState<Setting | null>(null);
   const [today] = useState(() => toIsoDate(new Date()));
   const cards = def.dashboard?.cards;
+  const held = useRef<HeldIds>({ cards: [], ids: [] });
+  if (cards && held.current.cards !== cards) held.current = heldIds(held.current, cards);
+  const { ids } = held.current;
   // Une méthode n'a pas encore de projet : ses graphiques se dessinent sur des lignes d'exemple, avec ses vrais types et statuts.
   const example = useMemo(() => {
     const charts = (cards ?? []).flatMap((c) => (c.kind === 'chart' ? [c.chart] : []));
@@ -183,10 +186,10 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
     );
   }
 
-  const ids = composedCardIds(cards);
-  const present = new Set(ids);
+  const present = new Set(composedCardIds(cards));
   const add = (card: DashboardCardDef) => setCards([...cards, card]);
-  const chartId = freeChartId(cards.flatMap((c) => (c.kind === 'chart' ? [c.chart.id] : [])));
+  // Jamais repris d'une version à l'autre : le graphique retiré par une personne ne cache pas un graphique plus récent.
+  const chartId = freeChartId(cards.flatMap((c) => (c.kind === 'chart' ? [c.chart.id] : [])), `g${Date.now().toString(36)}-`);
   const full = cards.length >= DASHBOARD_CARDS_MAX;
   const entries: MenuEntry[] = [
     { key: 'chart', label: 'Nouveau graphique…', onSelect: () => setSetting({ kind: 'chart', chart: { id: chartId, ...blankChart() }, index: null }) },

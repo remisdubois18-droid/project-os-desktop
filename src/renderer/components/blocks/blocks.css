@@ -9,14 +9,15 @@
 .block-frame.is-fixed > .block-body { margin: -4px; padding: 4px; overflow: auto; }
 .block-fit > .cockpit-card, .block-fit > .report-card { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .block-fit > .cockpit-card:hover { transform: none; box-shadow: none; }
-.block-frame:has(> .block-fit > .cockpit-danger) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
-.block-frame:has(> .block-fit > .cockpit-warning) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
+.block-frame:has(> .block-body > .block-fit > .cockpit-danger) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
+.block-frame:has(> .block-body > .block-fit > .cockpit-warning) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
 
 .is-editing > .block > .block-frame { cursor: grab; border-style: dashed; border-color: var(--border-strong); }
 .is-editing > .block:is(:hover, :focus-within, .is-held) > .block-frame { border-color: var(--primary); }
 .block-tools { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 28px; margin-bottom: 6px; }
 .block-tools > .menu-anchor { margin-left: auto; }
 .block-name { overflow: hidden; font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.block-mark { flex: none; color: var(--info); font-size: var(--size-small); white-space: nowrap; }
 .block-empty { margin: 0; color: var(--muted); }
 .block-grip { display: inline-flex; flex: 1; align-items: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
 .block-tools:has(> .block-name) > .block-grip { flex: none; }
@@ -46,6 +47,7 @@
 @media print {
   .blocks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; height: auto !important; }
   .blocks > .block { position: static; grid-column: span var(--block-w); width: auto !important; height: auto !important; break-inside: avoid; }
+  .blocks > .block.is-empty { display: none !important; }
   .block-frame { height: auto; }
   .block-frame.is-fixed > .block-body { overflow: visible; }
 }
