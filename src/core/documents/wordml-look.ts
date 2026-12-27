@@ -8,7 +8,7 @@
  * est refusé : l'éditeur ne saurait pas laquelle donner au texte saisi.
  */
 import type { NativeFormat, NativeLevel, NativeRole } from '../contracts/api/documents';
-import { NATIVE_FORMATS, type NativeAlign } from '../contracts/api/documents-native';
+import { NATIVE_FORMATS, NATIVE_TEXT_SIZE, type NativeAlign } from '../contracts/api/documents-native';
 import { safeRichLink } from '../domain/rich-text-links';
 import { sameSpanLook, spanOf, type Paint } from './native-spans';
 import { nativeSegmentsXml, type NativeRun } from './wordml-build';
@@ -147,6 +147,11 @@ const HIGHLIGHTS: Record<string, string> = {
 /** Couleurs écrites simplement dans un run. Une couleur du thème, ou une trame, reste dans les propriétés gardées. */
 function paintIn(rPr: readonly RunProp[]): { paint: Paint; rest: RunProp[] } {
   const paint: Paint = {};
+  // La taille des écritures complexes suit celle du texte : si elle en diffère, les deux restent dans les propriétés gardées.
+  const sizeOf = (name: string) => new RegExp(`^<${name} w:val="(\\d{1,3})"/>$`).exec(rPr.find((p) => p.name === name)?.xml ?? '')?.[1];
+  const [half, complex] = [sizeOf('w:sz'), sizeOf('w:szCs')];
+  const sized = half !== undefined && (complex === undefined ? !rPr.some((p) => p.name === 'w:szCs') : complex === half) && Number(half) / 2 >= NATIVE_TEXT_SIZE.min && Number(half) / 2 <= NATIVE_TEXT_SIZE.max;
+  if (sized) paint.size = Number(half) / 2;
   const rest = rPr.filter((p) => {
     const color = p.name === 'w:color' ? /^<w:color w:val="([\dA-Fa-f]{6})"\/>$/.exec(p.xml)?.[1] : undefined;
     const named = p.name === 'w:highlight' ? HIGHLIGHTS[/^<w:highlight w:val="(\w+)"\/>$/.exec(p.xml)?.[1] ?? ''] : undefined;
@@ -154,15 +159,16 @@ function paintIn(rPr: readonly RunProp[]): { paint: Paint; rest: RunProp[] } {
     if (color) paint.color = color.toUpperCase();
     const fill = named ?? shade?.toUpperCase();
     if (fill) paint.fill = fill;
-    return !color && !fill;
+    return !color && !fill && !(sized && (p.name === 'w:sz' || p.name === 'w:szCs'));
   });
   return { paint, rest };
 }
-const paintProps = ({ color, fill }: Paint): RunProp[] => {
+const paintProps = ({ color, fill, size: points }: Paint): RunProp[] => {
   const name = fill && Object.keys(HIGHLIGHTS).find((k) => HIGHLIGHTS[k] === fill);
   return [
     ...(color ? [{ name: 'w:color', xml: `<w:color w:val="${color}"/>` }] : []),
     ...(fill ? [name ? { name: 'w:highlight', xml: `<w:highlight w:val="${name}"/>` } : { name: 'w:shd', xml: `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` }] : []),
+    ...(points ? ['w:sz', 'w:szCs'].map((n) => ({ name: n, xml: `<${n} w:val="${points * 2}"/>` })) : []),
   ];
 };
 
@@ -281,7 +287,14 @@ export function readStyledParagraph(p: XmlElement, parts: NativeParts, unsupport
       const all = found.length > 0 && found.every((c) => c !== undefined);
       const common = all && ownColor && (ownForm || found.includes(ownColor)) ? ownColor : all && found.every((c) => c === '000000') ? '000000' : undefined;
       for (const x of list) if (x.paint.color === common) delete x.paint.color;
-      return common ? ordered(base, [], false, { color: common }) : [...base];
+      const kept = common ? ordered(base, [], false, { color: common }) : [...base];
+      // Une taille commune reste aussi celle du paragraphe : le texte ajouté la prend. Celle que Project OS donne à ce genre (code) ne se dit pas.
+      const points = new Set(list.map((x) => x.paint.size));
+      const size = points.size === 1 ? list[0]!.paint.size : undefined;
+      if (size === undefined) return kept;
+      if (size === paintIn(own.rPr).paint.size) for (const x of list) delete x.paint.size;
+      const complexSize = list.some((x) => x.rPr.some((y) => y.name === 'w:szCs'));
+      return ordered(kept, [], false, { size }).filter((p) => p.name !== 'w:szCs' || complexSize);
     };
     const colorIn = (list: readonly RunProp[]) => paintIn(list).paint.color;
     rPr = settle(false, rPr, colorIn(own.rPr), keyOf(own.pPr) === keyOf(pPr.filter((x) => x.name !== 'w:jc')));
@@ -416,7 +429,9 @@ export function isOwnLook(shape: StyledShape, look: NativeLook, parts: NativePar
   if (numId !== undefined && !parts.list(numId, shape.kind === 'text' ? (shape.depth ?? 0) : 0)?.own) return false;
   const own = ownLook(shape, numId);
   // Ni la langue ni la marque de paragraphe ne se voient à l'impression.
-  const shown = (list: readonly RunProp[]) => keyOf(list.filter((p) => p.name !== 'w:lang' && p.name !== 'w:rPr'));
+  const sized = shape.kind === 'text' && !own.rPr.some((p) => p.name === 'w:sz');
+  // La taille d'un texte se montre avec ses passages (D-754).
+  const shown = (list: readonly RunProp[]) => keyOf(list.filter((p) => p.name !== 'w:lang' && p.name !== 'w:rPr' && !(sized && (p.name === 'w:sz' || p.name === 'w:szCs'))));
   const used = (list: readonly RunProp[], wanted: readonly RunProp[]) => shown(list) === '' || shown(list) === shown(wanted);
   const valueOf = (p: RunProp) => /w:val="([^"]*)"/.exec(p.xml)?.[1] ?? '';
   // Le style de titre que la charte écrit est de Project OS (D-691).
@@ -433,7 +448,7 @@ export function charteredLook(shape: StyledShape, look: NativeLook, parts: Nativ
 export const formatsOf = (run: Pick<NativeRun, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => run.kind === f || run.plus?.includes(f));
 
 /** Propriétés d'un run : celles du paragraphe et ses mises en forme, dans l'ordre du schéma. */
-function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], complex: boolean, paint: Paint = {}): RunProp[] {
+export function ordered(base: readonly RunProp[], formats: readonly NativeFormat[], complex: boolean, paint: Paint = {}): RunProp[] {
   const added = [...paintProps(paint), ...formats.flatMap((f) => [{ name: FORMAT_PROP[f], xml: f === 'u' ? '<w:u w:val="single"/>' : `<${FORMAT_PROP[f]}/>` }, ...(complex && COMPLEX_PROP[f] ? [{ name: COMPLEX_PROP[f]!, xml: `<${COMPLEX_PROP[f]}/>` }] : [])])];
   const rank = (p: RunProp) => {
     const i = RUN_ORDER.indexOf(p.name);

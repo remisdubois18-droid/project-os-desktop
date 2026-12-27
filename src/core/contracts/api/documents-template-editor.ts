@@ -159,7 +159,12 @@ export type TemplateDesign = WorkbookDesign | DeckDesign;
 export const RUNNING_PAGE = '‹Numéro de page›';
 export const RUNNING_PAGES = '‹Nombre de pages›';
 export const RUNNING_TEXT_MAX = 200;
-const runningText = plain(RUNNING_TEXT_MAX).refine((t) => !/[\n\r\t]/.test(t), 'Un en-tête ou un pied de page tient sur une ligne.');
+/** Lignes d'un en-tête ou d'un pied de page (D-754) : chacune a sa gauche, son centre et sa droite. */
+export const RUNNING_LINES_MAX = 6;
+const runningText = plain(RUNNING_TEXT_MAX * RUNNING_LINES_MAX)
+  .refine((t) => !/[\r\t]/.test(t), 'Un en-tête ou un pied de page ne reçoit pas de tabulation.')
+  .refine((t) => t.split('\n').length <= RUNNING_LINES_MAX, `Un en-tête ou un pied de page compte au plus ${RUNNING_LINES_MAX} lignes.`)
+  .refine((t) => t.split('\n').every((l) => l.length <= RUNNING_TEXT_MAX), `Une ligne d’en-tête ou de pied de page compte au plus ${RUNNING_TEXT_MAX} caractères.`);
 const runningZoneSchema = z.strictObject({ left: runningText, center: runningText, right: runningText, /** Logo, avant le texte de gauche : empreinte de ses octets. */ logo: z.string().regex(/^[0-9a-f]{64}$/, 'Image inconnue.').optional() });
 /** Une clé absente ne change rien ; `null` retire l'en-tête ou le pied, même venu d'ailleurs. `skipFirst` : ni l'un ni l'autre en première page. */
 export const templateRunningSchema = z.strictObject({ header: runningZoneSchema.nullable().optional(), footer: runningZoneSchema.nullable().optional(), skipFirst: z.boolean() });
@@ -175,6 +180,16 @@ export interface TemplateRunning {
   /** Pourquoi ils ne se modifient pas ici ; `null` : ils se modifient. */
   refusal: string | null;
 }
+
+/* ------------------------------------------------------------------ Page d'un modèle Word (D-754) */
+
+const pageSide = z.number().min(50, 'Une page mesure au moins 5 cm de côté.').max(1200, 'Une page mesure au plus 1,20 m de côté.');
+const pageEdge = z.number().min(0).max(100, 'Une marge mesure au plus 10 cm.');
+/** Format, sens et marges de la page, en millimètres. */
+export const templatePageSchema = z
+  .strictObject({ width: pageSide, height: pageSide, margins: z.strictObject({ top: pageEdge, right: pageEdge, bottom: pageEdge, left: pageEdge }) })
+  .refine((p) => p.width - p.margins.left - p.margins.right >= 30 && p.height - p.margins.top - p.margins.bottom >= 30, 'Ces marges ne laissent plus de place au texte.');
+export type TemplatePage = z.infer<typeof templatePageSchema>;
 
 /** Contenu d'une version de modèle, lu pour l'éditeur (`documents.readTemplateContent`). */
 export interface TemplateContent {
@@ -194,6 +209,8 @@ export interface TemplateContent {
   /** Images d'une page Word ou d'une présentation composée, par repère. */
   pictures?: NativePictures;
   running?: TemplateRunning;
+  /** D-754 : page d'un modèle Word ; `null` : plusieurs parties, chacune avec la sienne. */
+  page?: TemplatePage | null;
   /** Classeur ou présentation composés dans Project OS et inchangés depuis. */
   design?: TemplateDesign;
   /** Présentation ou classeur venus d'ailleurs. */

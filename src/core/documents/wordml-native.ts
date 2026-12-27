@@ -7,6 +7,7 @@ import {
   elements,
   firstElement,
   innerText,
+  parseXml,
   rootElement,
   serializeNode,
   serializeXml,
@@ -25,12 +26,13 @@ import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
 import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
-import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
+import { NATIVE_LIMITS, type NativeAlign, type NativeTableLook } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
 import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
 import { liveBlockXml, readLiveBlock, regroupLive, retagged, type NativeLive } from './wordml-live';
 import type { LiveData, LiveResult, LiveSource } from '../contracts/api/documents-live';
 import type { LiveSettings } from './wordml-parts';
+import { dressTable, headLook, isOwnHead, readTableLook } from './wordml-table';
 import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
@@ -50,7 +52,7 @@ export type NativeParsed =
   /** `runs` : paragraphe libre mis en forme (aucune valeur reliée) ; `null` : texte sans mise en forme. */
   | { kind: 'text'; segments: NativeSegment[]; runs: NativeRun[] | null; lang?: NativeLang; jc?: string; align?: NativeAlign; role?: NativeRole; depth?: number; list?: string; look?: NativeLook; styled?: true }
   /** `langs` (tranche word-langue) : langue du paragraphe de chaque cellule, ligne d'en-tête comprise (rang 0), si l'une en porte. `looks` (D-590) : de même, mise en forme gardée d'une cellule. */
-  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][] }
+  | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][]; /** D-754 : aspect que l'éditeur montre et change. */ aspect?: NativeTableLook }
   | { kind: 'divider'; page?: true }
   | NativeImage
   | NativeLive
@@ -396,7 +398,8 @@ function readNativeTable(tbl: XmlElement, parts: NativeParts): Extract<NativePar
     if (n > 0) data.push(row);
   }
   if (width === 0) return refuse('tableau vide');
-  return { kind: 'table', columns, rows: data, element: tbl, ...(langs.some((r) => r.some((l) => l !== undefined)) ? { langs } : {}), ...(looks.some((r) => r.some((l) => l !== undefined)) ? { looks } : {}) };
+  const aspect = readTableLook(tbl, looks[0]!);
+  return { kind: 'table', columns, rows: data, element: tbl, ...(aspect ? { aspect } : {}), ...(langs.some((r) => r.some((l) => l !== undefined)) ? { langs } : {}), ...(looks.some((r) => r.some((l) => l !== undefined)) ? { looks } : {}) };
 }
 
 /** Cellule d'un tableau de la bibliothèque : en-tête en gras sans valeur reliée, donnée sans mise en forme. */
@@ -608,7 +611,7 @@ export function nativeApiBlocks(body: NativeBody, projectId: string | null = nul
       case 'text':
         return { kind: 'text', text: segText(b.segments), links: linksOf(b.segments), spans: b.runs ?? (segText(b.segments) ? [{ kind: 'text', text: segText(b.segments) }] : []), ...(b.role ? { role: b.role } : {}), ...(b.depth ? { depth: b.depth } : {}), ...(b.list ? { list: b.list } : {}), ...aligned(b), ...(b.styled ? { styled: true } : {}) };
       case 'table':
-        return { kind: 'table', columns: b.columns, rows: b.rows.map((r) => ({ cells: r.map(segText), links: r.map(linksOf) })), ...(b.looks ? { styled: true } : {}) };
+        return { kind: 'table', columns: b.columns, rows: b.rows.map((r) => ({ cells: r.map(segText), links: r.map(linksOf) })), ...(b.aspect ? { look: b.aspect } : {}), ...(b.looks?.some((r, n) => r.some((l) => l && !(n === 0 && isOwnHead(l)))) ? { styled: true } : {}) };
       case 'divider':
         return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'image':
@@ -679,7 +682,7 @@ function rewriteGrid(table: XmlElement, columnsFrom: readonly (number | null)[])
  * Tableau modifié : propriétés gardées ; chaque ligne reprise garde ses propriétés, une ligne nouvelle copie la forme de la dernière.
  * D-590 : une colonne nouvelle copie la forme de sa voisine ; la grille n'est réécrite que si les colonnes changent.
  */
-function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], columnsFrom: readonly (number | null)[] | null, parts: NativeParts): XmlElement {
+function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns: string[], rows: { source: number | null; cells: NativeSegment[][] }[], columnsFrom: readonly (number | null)[] | null, parts: NativeParts, wanted: NativeTableLook | undefined): XmlElement {
   const out = cloneNode(t.element);
   const trs = out.children.filter((c): c is XmlElement => c.type === 'element' && c.name === 'w:tr');
   const header = trs[0]!;
@@ -701,7 +704,9 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
       const tcPr = cloneNode(tcs[source]!).children.find((c): c is XmlElement => c.type === 'element' && c.name === 'w:tcPr');
       const tcW = tcPr && firstElement(tcPr, 'w:tcW');
       if (widths && tcW) tcW.attrs = [{ name: 'w:w', raw: String(widths[i]) }, { name: 'w:type', raw: 'dxa' }];
-      const look = t.looks?.[at]?.[source];
+      // Une ligne ajoutée sous un tableau réduit à son en-tête n'en prend pas le fond.
+      if (tcPr && !isHeader && at === 0) tcPr.children = tcPr.children.filter((c) => !(c.type === 'element' && c.name === 'w:shd'));
+      const look = isHeader && wanted ? headLook(t.looks?.[at]?.[source], t.aspect ?? {}, wanted) : t.looks?.[at]?.[source];
       // Une ligne ajoutée sous un tableau réduit à son en-tête ne prend pas le gras de l'en-tête.
       const shown = look && (at > 0 || isHeader) ? look : undefined;
       // Une ligne ou une colonne ajoutée ne répète pas les signets de celle dont elle prend la forme.
@@ -719,6 +724,8 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
   const newRows = [fill(header, columns.map(literal), true), ...rows.map((r) => fill(r.source === null ? model : trs[r.source + 1]!, r.cells, false, r.source === null))];
   const firstRow = out.children.indexOf(header);
   out.children = [...out.children.slice(0, firstRow).filter((c) => !(c.type === 'element' && c.name === 'w:tr')), ...newRows];
+  // Colonnes ajoutées, retirées ou déplacées : leurs parts viennent d'être recalculées, seules celles que la personne demande s'écrivent.
+  if (wanted) dressTable(out, { ...t.aspect, ...(columnsFrom ? { widths: readTableLook(out, [])?.widths ?? [] } : {}) }, { ...wanted, ...(columnsFrom && !wanted.widths ? { widths: readTableLook(out, [])?.widths ?? [] } : {}) });
   return out;
 }
 
@@ -938,7 +945,10 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         if (!from) {
           const xml = nativeBlockXml({ kind: 'table', columns: e.columns, rows: e.rows.map((r) => r.cells.map((c) => alignSegments([], c))) });
           // La ligne vide écrite d'office après un tableau n'est remise que si rien ne suit (`spacedTables`).
-          emit(xml.slice(0, xml.lastIndexOf(TABLE_END) + TABLE_END.length));
+          const made = xml.slice(0, xml.lastIndexOf(TABLE_END) + TABLE_END.length);
+          const read = e.look && Object.keys(e.look).length > 0 ? readNativeTable(rootElement(parseXml(made)), parts) : null;
+          if (read && !isRefusal(read)) out.push(rewriteNativeTable(read, e.columns, read.rows.map((cells, source) => ({ source, cells })), null, parts, e.look));
+          else emit(made);
           break;
         }
         if (from.parsed.kind !== 'table') throw badEdit('Seul un tableau devient un tableau.');
@@ -957,7 +967,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
           return { source: r.from, cells: r.cells.map((c, i) => alignSegments(column(i) === null ? [] : (prev[column(i)!] ?? []), c)) };
         });
         const changed = columnsFrom && (columnsFrom.length !== t.columns.length || columnsFrom.some((c, i) => c !== i));
-        const table = rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts);
+        const table = rewriteNativeTable(t, e.columns, rows, changed ? columnsFrom : null, parts, e.look);
         rewritten.set(table, from.main);
         out.push(...replaceMain(from, [table]));
         break;

@@ -14,7 +14,7 @@ import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, type NativeBody }
 import { dropIfUnused } from '../../workspace/keep-content';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
-import { assertPageSize, designBytes, designPictures, offerPictures, runningOf, shownPictures, withRunning } from './native-pictures';
+import { assertPageSize, designBytes, designPictures, offerPictures, runningOf, pageOf, shownPictures, withPage, withRunning } from './native-pictures';
 import { noteTemplateOrigin, templateZone } from './origin-mark';
 import { charterOf, type CharterLogo, type StoredCharter } from './charter';
 import { encodeLike, entryByPartName, packageBytes, partText, type Entry } from './package';
@@ -134,7 +134,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       if (ext === '.docx') {
         const pkg = this.wordPackage(path);
         const { running, pictures } = runningOf(pkg.entries);
-        return { ...head, editable: true, refusal: null, takesCharter: wordTakesCharter(t, pkg.entries), blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
+        return { ...head, editable: true, refusal: null, takesCharter: wordTakesCharter(t, pkg.entries), blocks: nativeApiBlocks(pkg.body), page: pageOf(pkg.entries), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);
@@ -184,7 +184,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     const ext = extname(v.file_name).toLowerCase();
     const forms = { blocks: p.blocks !== undefined, design: p.design !== undefined, slides: p.slides !== undefined || p.slideOrder !== undefined, cells: p.cells !== undefined };
     const fits = ext === '.docx' ? forms.blocks : ext === '.pptx' ? forms.slides || p.design?.kind === 'pptx' : ext === '.xlsx' ? forms.cells || p.design?.kind === 'xlsx' : false;
-    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || (p.running !== undefined && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
+    if (!fits || Object.values(forms).filter(Boolean).length !== 1 || ((p.running !== undefined || p.page !== undefined) && ext !== '.docx') || (p.pictures !== undefined && ext !== '.docx' && p.design?.kind !== 'pptx')) throw new PosError('VALIDATION', `Le contenu envoyé ne correspond pas à ce modèle. ${NOTHING}`);
     if (p.design) {
       // Un fichier retouché dans Excel ou PowerPoint n'est jamais remplacé par une composition.
       const entries = this.officeEntries(this.templateFile(v), ext);
@@ -198,7 +198,8 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     if (ext === '.docx') {
       const pkg = this.wordPackage(path);
       const offered = offerPictures(pkg.body.parts, p.blocks!, p.pictures ?? [], () => []);
-      const entries = this.nativeEntries(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, p.blocks!)), offered);
+      const written = this.nativeEntries(pkg, nativeDocumentXml(pkg.doc, pkg.body, applyNativeEdits(pkg.body, p.blocks!)), offered);
+      const entries = p.page ? withPage(written, p.page) : written;
       const content = packageBytes(p.running ? withRunning(entries, p.running, p.pictures ?? [], pkg.entries) : entries, ['[Content_Types].xml']);
       if (p.pictures?.length) assertPageSize(content);
       return content;
