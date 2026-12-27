@@ -1,7 +1,7 @@
 /**
  * Chantier U, U1 — gains rapides de l'audit d'ergonomie (R-50 Q0), sur l'application réelle :
  * R4 méthode simple présélectionnée et champs de la fiche visibles ; R11 tableau de bord vide guidé ; R10 mot doublé
- * retiré ; R1 retard visible (liste, Kanban, planning, carte du projet) ; R8 menu « Autre… » fermé par Échap et clic
+ * retiré ; R1 retard visible (liste, Kanban, planning, carte du projet) ; R8 menu « Autre élément… » fermé par Échap et clic
  * ailleurs ; R2 décision enregistrée sans fermer la fiche ; R3 « Marquer la réunion comme tenue » et participants de la
  * tenue affichés dans la fiche ; R12 et garde du Studio : nouveau clic et « Changer d'espace » avec un brouillon modifié, dialogue explicite (U11-1, U11-3) ; ligne d'exclusion du portefeuille (MC73-UB-10). Captures « après » : `test-results/screens/u1-*`.
  */
@@ -98,9 +98,9 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   const day = page.locator(`.calendar-grid td[data-date="${addDays(today, -3)}"]`);
   await expectInside(day.locator('li[data-item-ref="A-1"] [data-overdue="true"]'), day);
 
-  // R8 : le menu « Autre… » se ferme avec Échap et par un clic ailleurs.
-  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
-  await expect(more).toContainText('Autre…');
+  // R8 : le menu « Autre élément… » se ferme avec Échap et par un clic ailleurs.
+  const more = page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' });
+  await expect(more).toContainText('Autre élément…');
   await more.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');

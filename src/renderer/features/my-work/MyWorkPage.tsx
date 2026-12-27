@@ -92,6 +92,7 @@ import { TodaySection } from './MyWorkToday';
 import { weekMeetings, weekOf, WeekStrip } from './MyWorkWeek';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
 import { lazyScreen } from '../../components/lazy-screen';
+import { LateMark } from './LateMark';
 import './my-work-today.css';
 import './my-work-frise.css';
 import { useLateUnit } from '../../components/late-days';
@@ -393,6 +394,7 @@ export function MyWorkPage() {
                   <button type="button" className="link-button" onClick={() => navigate({ kind: 'project', projectId: p.project.id, tab: 'phases' })}>
                     {x.label}
                   </button>
+                  <LateMark date={x.plannedEnd} today={w?.today} who={x.decider?.person ?? null} projectId={p.project.id} />
                   <span className="small muted">{exitMeta(p, x)}</span>
                   {exitReservation(x) && (
                     <span className="small" data-stage-exit-absence={x.phaseKey}>
@@ -406,6 +408,7 @@ export function MyWorkPage() {
                   <button type="button" className="link-button" onClick={() => openItem(p.project.id, e.id)}>
                     <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
                   </button>
+                  <LateMark date={e.date} today={w?.today} who={e.assignee} projectId={p.project.id} />
                   <span className="small muted">{rowMeta('decisions', { p, e })}</span>
                 </li>
               ))}
@@ -591,6 +594,7 @@ export function MyWorkPage() {
               <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
                 {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
+              {!otherExist && <Button onClick={() => navigate({ kind: 'section', key: 'team' })}>J’ai reçu un code d’équipe…</Button>}
               {otherExist && <Button onClick={() => navigate({ kind: 'projects', filter: 'all' })}>Voir mes projets clôturés ou archivés</Button>}
             </>
           }

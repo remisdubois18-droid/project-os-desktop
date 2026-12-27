@@ -89,7 +89,7 @@ async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
 /** Écart lu dans l'onglet « Références » (le rapport du point est lu par le parcours lui-même). */
 async function ecartsLus(page: Page, attendu: string): Promise<void> {
   await ouvrirProjet(page);
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   const gap = page.locator('.baseline-compare tr[data-item-ref="J-1"][data-field="due"]');
   await expect(gap).toContainText('01/03/2027');
   await expect(gap).toContainText('03/03/2027');

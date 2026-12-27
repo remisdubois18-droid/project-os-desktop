@@ -287,7 +287,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 |---|---|
 | **RAID** | Les risques seulement, avec leur niveau et leur traitement |
 | **Registre des décisions** | Les décisions, leur raison et leur suite |
-| **Impacts et fins réelles** | Les demandes de changement, leur effet sur le coût et le délai |
+| **Suivi des changements** | Les demandes de changement, leur effet sur le coût et le délai |
 | **Suivi des livrables** | Les livrables, leur statut et leurs réserves |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
@@ -592,7 +592,7 @@ et les restes sont dans « Année non connue ».
 
 Une [demande de changement](05-phases-jalons.md) approuvée peut ajouter sa propre ligne au budget. Elle peut aussi expliquer un écart.
 
-1. Dans le volet **Risques et décisions**, ouvrez **Impacts et fins réelles**.
+1. Dans le volet **Risques et décisions**, ouvrez **Suivi des changements**.
 2. Descendez au bloc **Écarts au budget et décisions**. Il compare le budget d’aujourd’hui à celui de la première référence du projet.
 3. Lisez la colonne **Reste sans décision** : c’est la part de l’écart qu’aucun changement approuvé n’explique.
 

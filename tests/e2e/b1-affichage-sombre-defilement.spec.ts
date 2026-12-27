@@ -1,7 +1,7 @@
 /**
  * Chantier B1 de l'audit du 16/12/2026 (D-367), sur l'application assemblée.
  *
- * ACC-N01 — thème sombre : les entrées des menus déroulants (« Autre… », « Menu du tableau » et « Menu » de colonne du
+ * ACC-N01 — thème sombre : les entrées des menus déroulants (« Autre élément… », « Menu du tableau » et « Menu » de colonne du
  * Kanban) et les éléments du calendrier (normal, en retard, terminé) ont un contraste d'au moins 4,5:1, en clair et en
  * sombre ; axe ne relève aucune violation grave sur ces écrans, menus ouverts.
  *
@@ -136,8 +136,8 @@ test('B1 : menus et calendrier lisibles en sombre ; la page ne défile jamais, s
   if (premier !== today) await expect(page.locator('.calendar-chip.is-overdue')).toHaveCount(1);
   await lisibleDansLesDeuxThemes(page, 'Calendrier', '.calendar-chip', premier !== today ? 3 : 2);
 
-  // ACC-N01 — menu « Autre… » (créer un autre type d'élément).
-  const autre = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
+  // ACC-N01 — menu « Autre élément… » (créer un autre type d'élément).
+  const autre = page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' });
   await autre.click();
   await expect(page.getByRole('menu')).toBeVisible();
   await lisibleDansLesDeuxThemes(page, 'Menu Autre', '[role="menu"] [role="menuitem"]', 5);

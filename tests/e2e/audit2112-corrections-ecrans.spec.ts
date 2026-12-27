@@ -138,7 +138,7 @@ test('panne d’onglet et de fiche, liens, corbeille, budget, pages vides, filtr
 
     // --- V-20 : projet neuf, les deux pages vides tiennent dans la fenêtre.
     await ouvrirProjet(page, 'Projet phases');
-    for (const nom of ['Communications', 'Impacts et fins réelles']) {
+    for (const nom of ['Communications', 'Suivi des changements']) {
       await ongletProjet(page, nom, { exact: true });
       await page.waitForLoadState('networkidle');
       await expect(page.locator('[data-project-panel] .spinner')).toHaveCount(0);

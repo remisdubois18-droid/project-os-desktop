@@ -45,12 +45,12 @@ test('tableau de bord : retards, blocages, prochaine action, décisions attendue
   await fermerFiche(dialog);
 
   // Une décision à instruire et une réunion à venir.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir le prestataire');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Réunion' }).click();
   await dialog.getByLabel('Objet').fill('Comité de suivi');
   await dialog.getByLabel('Date').fill(addDays(today, 2));

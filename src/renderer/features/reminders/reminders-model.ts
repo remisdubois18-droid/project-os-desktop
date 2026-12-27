@@ -11,6 +11,9 @@ import { lineDueLabel } from '../../../core/reminders/due-label';
 import { formatDate } from '../../components/dates';
 
 export const REMINDERS_EMPTY = 'Rien à signaler aujourd’hui.';
+/** Rien pour la personne, mais des rappels ailleurs dans ses projets (UX-04, D-643). */
+export const REMINDERS_EMPTY_MINE = 'Rien ne vous attend aujourd’hui.';
+export const OTHERS_TITLE = 'Le reste de vos projets';
 export const SETTINGS_NOTE = 'Les rappels ne s’affichent que lorsque l’application est ouverte. Rien n’est envoyé hors de ce poste.';
 /** Arrière-plan (EP-14) : libellé de la case et phrase qui la remplace sous les réglages quand elle est cochée. */
 export const BACKGROUND_LABEL = 'Garder Project OS dans la zone de notification et le lancer à l’ouverture de session Windows';
@@ -96,11 +99,11 @@ export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[])
 
 /**
  * Détail du nombre du bouton « Rappels » (constat UX-N11, D-422) : « Le nombre 25 du bouton additionne : 3 en retard, 8 jalons, 12
- * échéances proches, 2 rappels pour maintenant. Tous vos projets actifs comptent, pas seulement ce qui vous concerne. » ; `null` quand il est nul. Le nombre de
- * « Mon travail » peut différer : il ne garde que ce qui concerne la personne et sépare la semaine ; la phrase le dit. Les cartes du
+ * échéances proches, 2 rappels pour maintenant. Il ne compte que ce qui vous concerne. » ; `null` quand il est nul. Rien ne porte le nom de la
+ * personne (`everyone`, D-643) : tous ses projets comptent, et la phrase le dit. Les cartes du
  * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
-export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0): string | null {
+export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0, everyone = false): string | null {
   const total = buttonTotal(reminders, personalDue, visas);
   if (total === 0) return null;
   const parts = reminders.groups
@@ -115,7 +118,8 @@ export function totalBreakdown(reminders: Reminders, personalDue: number, visas 
     ...(personalDue > 0 ? [remindersNow(personalDue)] : []),
   ];
   const sum = `Le nombre ${total} du bouton additionne : ${terms.join(', ')}.`;
-  return parts.length > 0 ? `${sum} Tous vos projets actifs comptent, pas seulement ce qui vous concerne.` : sum;
+  if (parts.length === 0) return sum;
+  return `${sum} ${everyone ? 'Aucun élément n’est à votre nom : tous vos projets actifs comptent.' : 'Il ne compte que ce qui vous concerne.'}`;
 }
 
 /** Itinéraire d'une ligne : la fiche de l'élément, ou l'onglet « Phases et jalons » pour la sortie d'une phase. */

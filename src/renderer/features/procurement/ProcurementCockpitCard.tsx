@@ -5,7 +5,7 @@
  */
 import { procurementCockpitFigures } from '../../../core/procurement';
 import { formatMoney } from '../../../core/finance/format';
-import { plural } from '../../components/text';
+import { MoreRows } from '../../components/more-rows';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
@@ -59,14 +59,18 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
         <p className="muted small">Aucune alerte sur les marchés et achats.</p>
       ) : (
         <ul className="cockpit-list">
-          {alerts.slice(0, MAX_ALERTS).map((a, i) => (
-            <li key={i} className={`cockpit-entry ${a.level === 'danger' ? 'text-danger' : ''}`}>
-              <button type="button" className="link-button" onClick={() => ctx.openItem(a.itemId)}>
-                {a.message}
-              </button>
-            </li>
-          ))}
-          {alerts.length > MAX_ALERTS && <li className="small muted">… et {plural(alerts.length - MAX_ALERTS, 'autre', 'autres')}</li>}
+          <MoreRows
+            rows={alerts}
+            max={MAX_ALERTS}
+            what="alertes des marchés"
+            line={(a, i) => (
+              <li key={i} className={`cockpit-entry ${a.level === 'danger' ? 'text-danger' : ''}`}>
+                <button type="button" className="link-button" onClick={() => ctx.openItem(a.itemId)}>
+                  {a.message}
+                </button>
+              </li>
+            )}
+          />
         </ul>
       )}
       <Button size="sm" variant="ghost" onClick={() => ctx.showTab('procurement')}>

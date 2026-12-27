@@ -19,7 +19,7 @@ import { foldText } from '../../../core/domain/text';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { compareMeetingStart, meetingIsOver } from '../../../core/meetings/order';
 import { findStarterMeeting, isStarterMeeting, plannedStarterMeetings, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
-import { call } from '../../api/client';
+import { atomicWhy, call } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
@@ -27,7 +27,10 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { concernsProject } from './common';
+import { concernsProject, inviteToNew } from './common';
+import { PeopleInput } from '../../components/PeopleInput';
+import { usePeople } from '../../components/people-context';
+import { useToast } from '../../components/toast';
 import { MeetingView } from './MeetingView';
 import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
@@ -338,8 +341,8 @@ function InvitationImport({ onRead, invitation, refusal }: { onRead: (file: File
 }
 
 /** Réunion prévue déjà créée ailleurs ; `access` : une modalité ou un lien étaient donnés, que cette réunion n'a pas reçus. */
-export const starterExistsWords = (title: string, ref: string, access: boolean): string =>
-  `« ${title} » existe déjà (${ref}) : rien n’a été recréé.${access ? ` Modalité et lien non posés : changez-les dans son bloc « ${BEFORE_SESSION_TEXTS.title} ».` : ''}`;
+export const starterExistsWords = (title: string, ref: string, access: boolean, people = false): string =>
+  `« ${title} » existe déjà (${ref}) : rien n’a été recréé.${access ? ` Modalité et lien non posés : changez-les dans son bloc « ${BEFORE_SESSION_TEXTS.title} ».` : ''}${people ? ' Participants non ajoutés : ajoutez-les dans la réunion.' : ''}`;
 
 function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectContext; meetings: readonly MeetingSummary[]; onClose: () => void; onScheduled: (id: string) => void }) {
   const def = ctx.method.definition;
@@ -362,6 +365,15 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [endTime, setEndTime] = useState('');
   const hoursRefusal = hoursProblem(startTime, endTime);
   const hours = hoursToSend(startTime, endTime);
+  /** UX-07 (D-642) : participants choisis dès la planification, inscrits à toute la série. */
+  const [invited, setInvited] = useState<string[]>([]);
+  const people = usePeople();
+  const toast = useToast();
+  // La réunion existe déjà : un refus ici est dit, sans laisser croire qu'il faut la planifier de nouveau.
+  const invite = (meetingIds: readonly string[]) =>
+    inviteToNew(meetingIds, invited).catch((e: unknown) => {
+      toast.error(`Réunion planifiée, sans ses participants : ${atomicWhy(e)}. Ajoutez-les dans la réunion.`);
+    });
   /** D-566 : répétition, facultative ; toute la série est créée d'un coup. */
   const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
   const workdays = useWorkdays(ctx.project.id);
@@ -453,6 +465,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           }),
         (d) => (d.series ? `${plural(d.series.meetings.length, 'réunion planifiée', 'réunions planifiées')}, à partir de ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
+      if (r) await invite(r.series ? r.series.meetings.map((m) => m.id) : [r.meeting.id]);
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
       return;
@@ -466,9 +479,10 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
       () => scheduleStarterMeeting({ def, starter, projectId: ctx.project.id, asked: { ...asked, ...(dateKey && date ? { [dateKey]: date } : {}) }, access }),
       (d) =>
         d.existed
-          ? starterExistsWords(starter.title, d.ref, Object.keys(access).length > 0)
+          ? starterExistsWords(starter.title, d.ref, Object.keys(access).length > 0, invited.length > 0)
           : `Réunion planifiée : ${d.ref}`,
     );
+    if (r && !r.existed) await invite([r.id]);
     sending.current = false;
     if (r) onScheduled(r.id);
   };
@@ -492,7 +506,6 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           La configuration des réunions de la méthode est invalide : la configuration par défaut est utilisée.
         </div>
       )}
-      <InvitationImport onRead={(f) => void importInvitation(f)} invitation={invitation} refusal={invitationRefusal} />
       <form id="meetings-schedule" onSubmit={submit}>
         {options.length > 0 && (
           <FormField
@@ -535,6 +548,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
+        <FormField label="Participants" htmlFor="meetings-schedule-people" hint="Facultatif. Un invité extérieur s’ajoute ensuite, dans la réunion.">
+          <PeopleInput id="meetings-schedule-people" label="Participants" labelledBy={undefined} describedBy={undefined} invalid={undefined} disabled={busy} required={false} value={invited} onChange={setInvited} choices={people} />
+        </FormField>
         {!starter && objectType?.roles?.date && <RepeatFields idPrefix="meetings-schedule" date={date} choice={repetition} onChange={setRepetition} workdays={workdays} />}
         <FormField label="Type de réunion" htmlFor="meetings-meeting-type" hint="Détermine les sections du compte rendu.">
           <select id="meetings-meeting-type" value={types[0]?.key === meetingType ? '' : meetingType} disabled={!!starter} onChange={(e) => setMeetingType(e.target.value)}>
@@ -553,6 +569,8 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         ))}
       </form>
+      {/* UX-07 (D-642) : l'objet d'abord ; reprendre une invitation reçue est l'exception. */}
+      <InvitationImport onRead={(f) => void importInvitation(f)} invitation={invitation} refusal={invitationRefusal} />
     </Modal>
   );
 }

@@ -9,6 +9,7 @@ import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { useCreateProject } from '../projects/use-create-project';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
@@ -69,6 +70,7 @@ function filtered(projects: readonly ProjectTasks[], f: Filters, today: string):
 export function AllTasksPage() {
   const { navigate, route } = useNavigation();
   const q = useAllTasks();
+  const create = useCreateProject();
   const [filters, setFilters] = useState(remembered);
   const [view, setView] = useState(rememberedView);
   const change = (next: Partial<Filters>) => {
@@ -148,6 +150,7 @@ export function AllTasksPage() {
 
   return (
     <div className="page all-tasks">
+      {create.dialog}
       <header className="page-header">
         <div>
           <h1 ref={heading} tabIndex={-1}>Toutes les tâches</h1>
@@ -177,7 +180,7 @@ export function AllTasksPage() {
           {plural(q.data.failed.length, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} : {q.data.failed.join(', ')}. {q.data.failed.length > 1 ? 'Leurs' : 'Ses'} tâches ne sont pas montrées.
         </p>
       )}
-      {all && total === 0 && !q.error && <EmptyState title="Aucune tâche">{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
+      {all && total === 0 && !q.error && <EmptyState title="Aucune tâche" action={all.length === 0 && q.data?.failed.length === 0 ? create.button : undefined}>{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
       {all && total > 0 && view === 'kanban' && <AllTasksBoard {...props} byProject={filters.byProject} onByProject={(byProject) => change({ byProject })} />}
       {all && total > 0 && view === 'calendar' && <AllTasksCalendar {...props} />}
       {all && total > 0 && view === 'timeline' && <AllTasksTimeline {...props} />}
