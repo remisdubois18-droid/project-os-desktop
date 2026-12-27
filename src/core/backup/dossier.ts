@@ -296,7 +296,7 @@ const STYLE = `
 body { font-family: system-ui, "Segoe UI", sans-serif; margin: 24px; color: #1a1a1a; background: #fff; line-height: 1.45; }
 h1 { font-size: 1.5em; } h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #ccc; } h3 { font-size: 1.05em; margin-top: 1.2em; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9em; } th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
-td, .texte { white-space: pre-line; } th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
+td { white-space: pre-line; } .texte { white-space: pre-wrap; } th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
 `;
 
 /** `index.html` : page lisible sans Project OS, sans script, politique de contenu stricte, liens relatifs vers les entrées. */

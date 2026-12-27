@@ -198,7 +198,11 @@ export class FolderAccess implements ProjectFolderAccess {
   /** Base occupée : refait au contrôle suivant. */
   private leaveKeeping(row: FolderRow): void {
     if (this.s.isClosed || this.s.lockLost || this.s.inBatch || this.s.db.inTransaction) return;
-    this.s.tx(() => this.s.db.run('UPDATE project_folders SET kept = 0 WHERE project_id = ? AND folder_id = ?', row.project_id, row.folder_id));
+    this.s.tx(() => {
+      this.s.db.run('UPDATE project_folders SET kept = 0 WHERE project_id = ? AND folder_id = ?', row.project_id, row.folder_id);
+      // Un collègue refait désormais les dessins : ce que cet ordinateur en savait ne vaut plus.
+      this.s.db.run('DELETE FROM project_folder_drawings WHERE project_id = ?', row.project_id);
+    });
   }
 
   /** Posés par le service : fichiers rangés par un collègue, à rattacher avant de s'en servir ; documents ouverts dans un autre logiciel. */

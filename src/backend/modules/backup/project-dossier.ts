@@ -426,7 +426,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
   const allPieces = [...pieces, ...attachmentPieces];
   // La taille du contenu gardé, pas celle qu'annonce une ligne reçue d'un collègue.
   const totalBytes = allPieces.filter((p) => p.before === null).reduce((n, p) => n + (p.kept === undefined ? p.size : (keptContentsOf(s.db)?.find(p.kept)?.size ?? 0)), 0);
-  requireRoom?.(totalBytes);
+  // Le dessin d'un schéma reprend ses images : à peu près sa taille, comptée double.
+  const drawingBytes = pieces.filter((p) => isDiagramFileName(p.fileName)).reduce((n, p) => n + 2 * p.size, 0);
+  requireRoom?.(totalBytes + drawingBytes);
   let doneBytes = 0;
   const failure = 'L’archive du projet n’a pas pu être écrite.';
   const written = await streamExportFile(target, failure, async (temp) => {

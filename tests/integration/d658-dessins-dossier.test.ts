@@ -111,3 +111,53 @@ it('projet effacé : ses dessins partent avec lui', async () => {
   await app.call('trash.purgeProject', { projectId, confirmName: p.name });
   await until(() => !existsSync(join(folder, 'Documents')) || drawings().length === 0);
 });
+
+it('SVG exporté par la personne, au même nom et au même contenu : jamais touché', async () => {
+  await move();
+  const a = await create('Atelier');
+  await until(() => drawings().length === 1);
+  const name = drawings()[0]!;
+  const mine = read(name).replace(/\n<!-- project-os:dessin .*-->\n$/, '');
+  expect(mine).not.toBe(read(name));
+  await app.call('projectfolder.bringBack', { projectId });
+  mkdirSync(join(folder, 'Documents'), { recursive: true });
+  writeFileSync(join(folder, 'Documents', name), mine);
+  await move();
+  await until(() => drawings().length === 2);
+  await save(a.item.id, 1, 'Deuxième');
+  await until(() => drawings().some((n) => read(n).includes('Deuxième')));
+  expect(drawings()).toHaveLength(2);
+  expect(read(name)).toBe(mine);
+});
+
+it('schéma à la corbeille pendant que le dossier change de place : son dessin part quand même avec lui', async () => {
+  await move();
+  const a = await create('Atelier');
+  await until(() => drawings().length === 1);
+  const name = drawings()[0]!;
+  await app.call('items.delete', { id: a.item.id, rev: (await app.call('items.get', { id: a.item.id })).rev });
+  const moved = join(env.root, 'ailleurs');
+  renameSync(folder, moved);
+  await app.call('projectfolder.relocate', { projectId, folderPath: moved });
+  await until(() => app.requireSession().db.get<{ n: string }>('SELECT file_name AS n FROM project_folder_drawings')?.n === name);
+  await app.call('trash.purge', { projectId, targets: [{ kind: 'item', id: a.item.id }] });
+  await until(() => drawings(moved).length === 0);
+});
+
+it('dessin refait par un collègue, ou écrit sous un ancien titre : reconnu, sans doublon', async () => {
+  await move();
+  const a = await create('Atelier');
+  await until(() => drawings().length === 1);
+  const name = drawings()[0]!;
+  const first = app.requireSession().db.get<{ sha256: string }>('SELECT sha256 FROM project_folder_drawings')!.sha256;
+  await save(a.item.id, 1, 'Deuxième');
+  await until(() => read(name).includes('Deuxième'));
+  // Ce poste n'a noté que la première version ; le fichier vient d'un autre.
+  app.requireSession().db.run('UPDATE project_folder_drawings SET sha256 = ?', first);
+  await save(a.item.id, 2, 'Troisième');
+  await until(() => drawings().length === 1 && read(name).includes('Troisième'));
+  app.requireSession().db.run('DELETE FROM project_folder_drawings');
+  app.requireSession().db.run("UPDATE items SET title = 'Atelier renommé' WHERE id = ?", a.item.id);
+  await save(a.item.id, 3, 'Quatrième');
+  await until(() => drawings().length === 1 && read(name).includes('Quatrième'));
+});

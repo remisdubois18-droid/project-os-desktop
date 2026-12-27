@@ -123,7 +123,7 @@ export class ProjectFolderService {
       for (const projectId of new Set(notices.map((n) => n.projectId))) {
         if (projectId === null) continue;
         this.together.soon(projectId);
-        if (this.access.hasFolder(projectId) && this.drawings.due(projectId).length > 0) this.writeSoon(projectId);
+        if (this.access.hasFolder(projectId) && this.drawings.mayTry(projectId) && this.drawings.due(projectId).length > 0) this.writeSoon(projectId);
       }
     });
   }
@@ -734,7 +734,9 @@ export class ProjectFolderService {
   /** Comptes rendus, puis dessins des schémas (D-658). `false` : il en reste, à réessayer plus tard. */
   private async writeMade(projectId: string, row: FolderRow): Promise<boolean> {
     // Avec l'essai d'écriture : un ancien refus (disque plein, droits) ne vaut peut-être plus.
-    if ((await this.access.probe(row, true)) !== null) return false;
+    const cause = await this.access.probe(row, true);
+    this.drawings.refusedNow(projectId, cause !== null);
+    if (cause !== null) return false;
     const finished = this.minutesToWrite(projectId).length === 0 || (await this.writeEach(projectId, row).catch(() => false));
     if (this.drawings.due(projectId).length > 0) await this.drawings.write(row);
     return finished;
@@ -848,7 +850,7 @@ export class ProjectFolderService {
       this.s.db.run('DELETE FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like);
       files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?", projectId, id));
       this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?', projectId, id);
-      files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'documents' AS dir, file_name, NULL AS other FROM project_folder_drawings WHERE project_id = ? AND document_id = ?", projectId, id));
+      files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'documents' AS dir, file_name, NULL AS other FROM project_folder_drawings WHERE project_id = ? AND document_id = ? AND file_name <> ''", projectId, id));
       this.s.db.run('DELETE FROM project_folder_drawings WHERE project_id = ? AND document_id = ?', projectId, id);
     }
     if (target !== null && files.length > 0) this.access.noteRemoval(target, files, false);
@@ -940,6 +942,7 @@ export class ProjectFolderService {
         this.trace(projectId, 'projectfolder.relocated', known ? 'Dossier du projet retrouvé' : joined ? 'Copie du projet dans le dossier : cet ordinateur s’en charge' : 'Dossier du projet repris');
       });
       this.access.forget(projectId);
+      if (this.row(projectId)?.kept !== before.kept) await this.access.write(() => this.drawings.forget(projectId));
       if (relationOf(folder, before.folder) !== 'same') await this.forgetAbsentMinutes(projectId);
       if (joined && takeOver) await this.leaveOldMinutes(projectId);
       return this.state(projectId, true);
@@ -1125,6 +1128,7 @@ export class ProjectFolderService {
       this.s.tx(() => {
         // La fiche nomme maintenant cet Espace de travail : c'est lui qui garde la copie du projet.
         this.s.db.run('UPDATE project_folders SET kept = 1, team = ? WHERE project_id = ?', teamOfProject(this.s.db, projectId), projectId);
+        if (row.kept !== 1) this.drawings.forget(projectId);
         this.trace(projectId, 'projectfolder.marker_restored', 'Fiche du dossier du projet remise');
       });
       return this.state(projectId, true);
