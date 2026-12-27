@@ -102,6 +102,10 @@ describe('D-724 — organigramme', () => {
     expect(sacha!.y).toBeGreaterThan(alix!.y);
     expect(noa!.y).toBe(sacha!.y);
     expect(lou!.y).toBeGreaterThan(sacha!.y);
+    // L'ordre du dessin est celui du plan, et une case élargie à la main ne recouvre pas l'équipe voisine.
+    expect(sacha!.x).toBeLessThan(noa!.x);
+    const wide = layoutDiagram({ ...model, nodes: model.nodes.map((n) => (n.id === 'n3' ? { ...n, w: 600 } : n)) });
+    expect(wide.nodes[2]!.x).toBeGreaterThanOrEqual(wide.nodes[1]!.x + nodeBox(wide, wide.nodes[1]!).w);
     expect(diagramOutline(model)).toBe('- Alix Morel, Direction\n  - Sacha Petit, Études\n    - Lou Fabre, Développement\n  - Noa Girard');
     const svg = diagramSvg(model).svg;
     expect(svg).toContain('Développement');
