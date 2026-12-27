@@ -103,14 +103,26 @@ function voiceOf(tag: string): string {
   return blank < 0 ? '' : inside.slice(blank).trim();
 }
 
+/** Texte sans ses balises, chacune du « < » au premier « > » qui suit ; un « < » jamais refermé reste, avec la suite. Le résultat est du texte, jamais du HTML. */
+function withoutTags(raw: string): string {
+  let out = '';
+  let from = 0;
+  for (let at = raw.indexOf('<'); at >= 0; at = raw.indexOf('<', from)) {
+    const end = raw.indexOf('>', at);
+    if (end < 0) break;
+    out += raw.slice(from, at);
+    from = end + 1;
+  }
+  return out + raw.slice(from);
+}
+
 /** Texte d'un passage WebVTT : balises retirées ; locuteur si toutes les balises `<v>` nomment la même personne. */
 function vttCue(raw: string): { text: string; speaker: string | null } {
   // Balises relevées en un seul passage ; un « < » jamais refermé est pris jusqu'au bout, une seule fois, et reste tel quel (D-650).
   const tags = raw.match(TAG) ?? [];
   const voices = tags.map(voiceOf).filter(Boolean);
   const speaker = voices.length > 0 && voices.every((v) => v === voices[0]) ? voices[0]! : null;
-  const text = raw
-    .replace(TAG, (t) => (t.endsWith('>') ? '' : t))
+  const text = withoutTags(raw)
     .replace(/&(?:amp|lt|gt|nbsp|lrm|rlm|quot|#39);/g, (e) => ENTITIES[e] ?? e)
     .split('\n')
     .map((l) => l.replace(/[ \t]+/g, ' ').trim())
