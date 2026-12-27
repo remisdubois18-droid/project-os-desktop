@@ -10,8 +10,9 @@ type Of<K extends FreeBlock['kind']> = Extract<FreeBlock, { kind: K }>;
 /** Taille d'un texte du fichier, en points, dans une diapositive large de 960 points. */
 export const points = (size: number): string => `${(size / 960) * 100}cqw`;
 
+export const CHART_LABELS: Readonly<Record<ChartForm, string>> = { column: 'Colonnes', bar: 'Barres', line: 'Courbe', pie: 'Secteurs' };
 const SAMPLE = [5, 3, 2];
-function ChartSketch({ form }: { form: ChartForm }) {
+export function ChartSketch({ form }: { form: ChartForm }) {
   if (form === 'pie') {
     return (
       <svg viewBox="0 0 100 60" aria-hidden="true">
