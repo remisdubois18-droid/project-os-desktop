@@ -234,6 +234,14 @@ function mergeLinks(links: readonly Link[], keep: Item, drop: Item): { links: Me
   return { links: out, left, retimed };
 }
 
+/** Éléments dont les suivantes ont pu devenir trop tôt : l'élément gardé si une de ses dates change, et les deux bouts d'une dépendance reprise (D-635). */
+export function replannedBy(def: MethodDefinition, keep: Item, plan: MergePlan): string[] {
+  const dates = new Set(ownFields(def, keep).filter((f) => f.type === 'date').map((f) => f.key));
+  const moved = Object.keys(plan.fields).some((k) => dates.has(k));
+  const links = plan.links.filter((l) => l.kind === LINK_DEPENDS);
+  return moved || links.length > 0 ? [...new Set([keep.id, ...links.map((l) => l.toId)])] : [];
+}
+
 export interface MergeInput {
   def: MethodDefinition;
   /** Éléments du projet. */

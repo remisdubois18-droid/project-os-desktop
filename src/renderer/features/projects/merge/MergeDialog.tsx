@@ -6,7 +6,7 @@ import { useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import { itemNames } from '../../../../core/domain/fields';
 import { foldText } from '../../../../core/domain/text';
-import { defaultKeep, dropRefusal, mergeDifferences, pairRefusal, type MergePick, type MergePlan } from '../../../../core/merge/item-merge';
+import { defaultKeep, dropRefusal, mergeDifferences, pairRefusal, replannedBy, type MergePick, type MergePlan } from '../../../../core/merge/item-merge';
 import type { Atomic } from '../../../api/atomic';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -16,6 +16,7 @@ import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
+import { useLateSuccessors } from '../tasks/use-late-successors';
 import { TimerNotice } from '../time/StopTimer';
 import { mergePlan, performMerge, readMergeSource, undoMerge, type MergeDone, type MergeSource } from './merge-run';
 import './merge.css';
@@ -126,6 +127,7 @@ const PICKS: readonly MergePick[] = ['keep', 'drop', 'both'];
 function MergeForm({ projectId, source, onClose, onMerged }: MergeDialogProps & { source: MergeSource }) {
   const toast = useToast();
   const { sides, items, def } = source;
+  const sayLate = useLateSuccessors(projectId, def);
   const [keepId, setKeepId] = useState(() => defaultKeep(items, ...sides));
   const [picks, setPicks] = useState<Record<string, MergePick>>({});
   const [busy, setBusy] = useState(false);
@@ -147,6 +149,7 @@ function MergeForm({ projectId, source, onClose, onMerged }: MergeDialogProps & 
       onClose();
       onMerged?.(done.keep.id);
       toast.success(mergedText(done), { actions: [{ label: 'Annuler', run: () => undo(done) }], about: [done.keep.id, done.drop.id] });
+      sayLate(replannedBy(def, done.keep, done.plan));
     } catch (e) {
       setError((e as Error).message);
       setBusy(false);
