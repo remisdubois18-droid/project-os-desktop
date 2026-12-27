@@ -126,9 +126,9 @@ describe('page à ouvrir dans un navigateur', () => {
   const page = formPage({ formKey: KEY, questionnaire: hostile() });
 
   it('échappe tous les textes : un seul script, un seul style, aucune adresse', () => {
-    expect(page.match(/<script/g)).toHaveLength(1);
-    expect(page.match(/<\/script/g)).toHaveLength(1);
-    expect(page.match(/<style/g)).toHaveLength(1);
+    expect(page.match(/<script/gi)).toHaveLength(1);
+    expect(page.match(/<\/script/gi)).toHaveLength(1);
+    expect(page.match(/<style/gi)).toHaveLength(1);
     expect(page).not.toMatch(/<img|<link|<iframe|<a |https?:|\son\w+="/i);
   });
 
@@ -136,7 +136,7 @@ describe('page à ouvrir dans un navigateur', () => {
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
     const hash = (tag: string) => createHash('sha256').update(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(page)![1]!).digest('base64');
     expect(csp).toBe(`default-src 'none'; script-src 'sha256-${hash('script')}'; style-src 'sha256-${hash('style')}'; base-uri 'none'; form-action 'none'`);
-    expect(/<script>([\s\S]*?)<\/script>/.exec(page)![1]).not.toMatch(/fetch|XMLHttpRequest|WebSocket|sendBeacon|innerHTML|eval|localStorage|cookie/);
+    expect(/<script>([\s\S]*?)<\/script>/i.exec(page)![1]).not.toMatch(/fetch|XMLHttpRequest|WebSocket|sendBeacon|innerHTML|eval|localStorage|cookie/);
   });
 
   it('la réponse qu’elle enregistre se relit', () => {
@@ -167,7 +167,7 @@ describe('classeur Excel', () => {
     const bytes = formWorkbook({ formKey: KEY, questionnaire: hostile() });
     const seen: string[] = [];
     withParts(bytes, { 'xl/worksheets/sheet1.xml': (x) => (seen.push(x), x), 'xl/worksheets/sheet2.xml': (x) => (seen.push(x), x) });
-    expect(seen.join('')).not.toMatch(/<f>|<script|<img|hyperlink/);
+    expect(seen.join('')).not.toMatch(/<f>|<script|<img|hyperlink/i);
     expect(bytes.includes('vbaProject')).toBe(false);
     expect(readReceivedResponse(written('h.xlsx', filledWorkbook(bytes, { '@nom': 'Ana' }))).respondentName).toBe('Ana');
   });
