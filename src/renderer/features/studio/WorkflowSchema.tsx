@@ -129,10 +129,10 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
   const declared = w.transitions !== undefined;
   const from = declared && (picked === ANY_STATE || w.states.some((s) => s.key === picked)) ? picked : null;
   const label = (key: string): string => w.states.find((s) => s.key === key)?.label ?? ANY_LABEL;
-  const place: DrawingEdit['onPlace'] = (places, moved) => {
+  const place = (places: ReadonlyMap<string, DrawingPlace>, moved: string): void => {
     const at = places.get(moved)!;
     setSaid(`« ${label(moved)} » déplacé : ${at.x} depuis la gauche, ${at.y} depuis le haut.`);
-    edit.onPlace(places, moved);
+    edit.onPlace(places);
   };
   /** Flèche tirée d'une case à une autre. Un passage déjà là s'ouvre ; un passage depuis tout statut dit quelles conditions il lève. */
   const link = (a: string, b: string): void => {
