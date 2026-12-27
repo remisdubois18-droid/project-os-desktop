@@ -5,9 +5,10 @@
  * `core/documents/print-workbook.ts`, archive par `packageBytes`), écriture nommée. Lecture seule.
  */
 import { PosError } from '../../../core/contracts/errors';
+import type { RiskRegister } from '../../../core/contracts/api/risks';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
 import { printHtml, type PrintDocument } from '../../../core/documents/print-html';
-import { printWorkbook } from '../../../core/documents/print-workbook';
+import { printWorkbook, type PrintWorkbookTyped } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile, type ExportTarget } from '../../util/export-target';
 import { checkFileName } from './export-board';
 import { packageBytes } from './package';
@@ -33,7 +34,7 @@ export async function writeScreenExport(
   target: ExportTarget,
   doc: PrintDocument,
   format: ScreenExportFormat,
-  opts: { sheetName: string; failure: string; notPdf: string },
+  opts: { sheetName: string; failure: string; notPdf: string; typed?: PrintWorkbookTyped | undefined },
 ): Promise<ScreenExportResult> {
   let content: Buffer;
   let truncated = 0;
@@ -43,7 +44,7 @@ export async function writeScreenExport(
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', opts.notPdf);
   } else {
     // Même borne en lignes que le PDF (20 000), contrôlée par `printWorkbook` avant toute archive ni écriture.
-    const wb = printWorkbook(doc, opts.sheetName);
+    const wb = printWorkbook(doc, opts.sheetName, opts.typed);
     truncated = wb.truncated;
     content = packageBytes(wb.parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']);
   }
@@ -59,6 +60,14 @@ export async function writeScreenExport(
 
 /** Avec qui cette personne partage ses demandes et ses arbitrages (D-543). */
 export const portfolioSharingOf = (ctx: ModuleContext): ReturnType<PortfolioSharingOf> => ctx.requireSession().service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => NOT_SHARED)();
+
+/** Registres des risques d'un projet, un par type coté, tous statuts compris ; aucun si la méthode ne cote pas les risques. */
+export async function riskRegisters(ctx: ModuleContext, projectId: string): Promise<RiskRegister[]> {
+  const first = await ctx.app.call('risks.register', { projectId, scope: 'all' });
+  const registers = first.configured ? [first] : [];
+  for (const t of first.types) if (t.typeKey !== first.typeKey) registers.push(await ctx.app.call('risks.register', { projectId, typeKey: t.typeKey, scope: 'all' }));
+  return registers;
+}
 
 /** Retards d'un fichier exporté comptés comme à l'écran (D-620) ; jours de travail non lus : jours du calendrier, et l'unité le dit. */
 export async function lateCounterOf(ctx: ModuleContext, today: string, projectId: string | null = null): Promise<LateCounter> {

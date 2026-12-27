@@ -31,7 +31,7 @@ describe('isAmbiguousSlashDate', () => {
 
 describe('avertissement des dates ambiguës dans le plan d’import', () => {
   it('colonne ambiguë : avertissement sur les lignes concernées, avec compte et exemple', () => {
-    const p = plan('Titre;Échéance\nA;10/09/2026\nB;25/09/2026\nC;03/04/2026\nD;');
+    const p = plan('Titre;Échéance\nA;10/09/2026\nB;2026-09-25\nC;03/04/2026\nD;');
     const w = dateWarnings(p);
     expect(w).toHaveLength(2);
     expect(w[0]!.message).toContain('2 dates');

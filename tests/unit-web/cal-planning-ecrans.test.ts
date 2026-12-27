@@ -71,7 +71,8 @@ vi.mock('../../src/renderer/features/projects/views/board-columns-view', () => (
 }));
 vi.mock('../../src/renderer/features/projects/views/view-display-memory', async (orig) => ({ ...(await orig<object>()), useDisplay: () => [display, () => undefined] }));
 
-const { loadPlanDays, planRefresh } = await import('../../src/renderer/features/projects/views/use-plan-days');
+const { loadPlanDays } = await import('../../src/renderer/features/projects/views/use-plan-days');
+const { planRefresh } = await import('../../src/renderer/features/projects/views/plan-refresh');
 const { TimelineView } = await import('../../src/renderer/features/projects/views/TimelineView');
 
 beforeEach(() => {

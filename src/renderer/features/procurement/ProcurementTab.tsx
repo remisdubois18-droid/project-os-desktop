@@ -17,7 +17,7 @@ import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } fr
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
-import { MoreHelp } from '../../components/MoreHelp';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -239,8 +239,9 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
-      {writable && (
-        <PageActions>
+      <PageActions>
+        {writable && (
+          <>
           {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
           {[...s.types.contracts, ...s.types.suppliers].map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
@@ -254,11 +255,13 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
                 Nouvel élément : {t.label}
               </Button>
             ))}
-        </PageActions>
-      )}
+          </>
+        )}
+        {s.contracts.length + s.amendments.length + s.pieces.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
+      </PageActions>
       <MoreHelp lead="Une alerte de seuil est à vérifier par une personne.">
       <p>
-        Le registre des marchés (liste, impression, export) est la rubrique voisine quand la méthode le prévoit. Montants additionnés tels que saisis (aucune
+        Montants additionnés tels que saisis (aucune
         conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>

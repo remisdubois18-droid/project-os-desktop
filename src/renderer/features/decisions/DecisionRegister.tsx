@@ -8,6 +8,8 @@ import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSou
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
+import { call } from '../../api/client';
+import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { plural } from '../../components/text';
 import { MoreButton, useSlices } from '../../components/slices';
 import { Badge, EmptyState, FormField } from '../../components/ui';
@@ -162,7 +164,21 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         </label>
           </div>
         </details>
-        {actions && <div className="decision-register-actions">{actions}</div>}
+        {(actions || (workspace && shown.length > 0)) && (
+          <div className="decision-register-actions">
+            {workspace && shown.length > 0 && (
+              <ScreenExportButton
+                testId="all-decisions"
+                title="Exporter les décisions"
+                intro={`${plural(shown.length, 'décision', 'décisions')} de tous vos projets, avec leur raison et leur suite.`}
+                notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((e) => e.projectIds.length === 0) ? ['Vos décisions du portefeuille y figurent.'] : [])]}
+                fileStem={`decisions-${today}`}
+                onExport={(format, target) => call('documents.exportSheet', { sheet: { kind: 'decisions', keys: shown.map((e) => e.key) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+              />
+            )}
+            {actions}
+          </div>
+        )}
       </div>
       )}
       <p className="muted small" aria-live="polite" data-decisions="compte" hidden={register.entries.length === 0}>

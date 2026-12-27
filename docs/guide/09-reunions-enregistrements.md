@@ -163,10 +163,12 @@ La liste des participants sert aux présences, au compte rendu et aux envois.
 
 Le jour venu, **Tous présents** note tout le monde présent d’un clic. Corrigez ensuite les personnes absentes ou excusées.
 
+Vous avez déjà écrit son adresse dans une autre réunion du projet ? Laissez le champ vide : elle est reprise.
+
 Pour corriger une adresse, changez-la dans le tableau, puis cliquez sur **Enregistrer**. **Retirer** enlève la personne de la réunion.
 
 **Garder les mêmes personnes que la dernière fois.** Ouvrez **Dossier de séance** et cliquez sur **Reprendre les participants et leurs
-rôles**. Les noms et les rôles sont repris. Ajoutez ensuite les adresses et les présences.
+rôles**. Les noms, les rôles et les adresses déjà connues sont repris. Notez ensuite les présences.
 
 ### L’ordre du jour
 

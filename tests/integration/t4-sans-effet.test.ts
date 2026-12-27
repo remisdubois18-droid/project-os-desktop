@@ -150,6 +150,8 @@ const READERS = [
   // BAO-18 étape B, relance 1 (D-262) : la duplication d'un projet lit l'archive (`board.getArchive`, sans trace) pour écarter les cartes archivées, comme T9b.
   'src/core/domain/project-copy.ts',
   'src/renderer/features/projects/project-copy/project-copy-run.ts',
+  // D-637 : un élément archivé le reste en changeant de projet (`board.archiveCards`, dans le même lot).
+  'src/renderer/features/projects/transfer/transfer-run.ts',
   'src/backend/modules/boards/',
   'src/core/contracts/api/boards.ts',
   'src/core/domain/board-archive.ts',

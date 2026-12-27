@@ -195,6 +195,7 @@ Où va la tâche ?
 Une tâche personnelle n’appartient à aucun projet. Elle sert à noter ce que vous ne voulez pas oublier, sans créer d’élément.
 
 - **Modifier** : cliquez sur son titre. Vous changez le titre, l’échéance et la case **Priorité haute**.
+- **La mettre dans un projet** : dans le menu « … », choisissez **Mettre dans un projet…**. Elle garde son échéance, sa durée et son jour.
 - **La reprendre** : décochez-la. Elle n’est plus dans le plan ? Dépliez d’abord « 3 tâches personnelles terminées », sous le plan.
 - **Supprimer** : menu « … », puis **Supprimer**. Le message en bas à droite propose **Annuler**.
 

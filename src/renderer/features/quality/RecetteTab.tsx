@@ -34,6 +34,7 @@ import { PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice } from '../../../core/q
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { call, atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
@@ -510,6 +511,8 @@ export function RecetteView(p: {
   follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
   /** Méthode non éligible au suivi (CH-RD) : le motif, dit sous le titre des réserves de jalon. */
   followReason?: string | null | undefined;
+  /** Bouton « Exporter… » de la rubrique (D-636). */
+  exporter?: ReactNode;
   /** Fenêtre « Suivre ces réserves ? » ouverte (CH-RD), ou rien. */
   followDialog?: ReactNode;
 }) {
@@ -527,6 +530,7 @@ export function RecetteView(p: {
   const emptyTypes = [config.tests?.typeKey, config.campaigns?.typeKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
+      {p.exporter && <div className="quality-inline">{p.exporter}</div>}
       {nothingYet && (
         <div data-quality="vide">
           <EmptyState title="Aucune campagne, anomalie ni réserve pour l’instant" />
@@ -695,6 +699,8 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       .filter((l) => l.kind === CHAIN_LINK_KIND && (l.fromId === reserveId || l.toId === reserveId))
       .map((l) => liveById.get(l.fromId === reserveId ? l.toId : l.fromId))
       .filter((i): i is Item => !!i && actionKeys.has(i.typeKey) && i.typeKey !== reserveType);
+  const listed = new Set([config.campaigns, config.executions, config.anomalies, config.reserves, config.requirements, ...(config.requirements ? [config.tests] : [])].flatMap((role) => (role ? [role.typeKey] : [])));
+  const hasContent = ctx.items.some((i) => !i.deletedAt && listed.has(i.typeKey));
   return (
     <RecetteView
       ctx={ctx}
@@ -712,6 +718,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       follow={(d) => follow.summary(d, actionsOf)}
       followReason={follow.reason}
       followDialog={follow.dialog}
+      exporter={hasContent && <RegisterExportButton register="quality" project={ctx.project} />}
     />
   );
 }

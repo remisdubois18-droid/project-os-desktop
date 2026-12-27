@@ -8,6 +8,7 @@ import { documentsFeature } from './documents';
 import { diagramsFeature } from './diagrams';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
+import { allRisksFeature } from './all-risks';
 import { allTasksFeature } from './all-tasks';
 import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
@@ -64,6 +65,7 @@ export const FEATURES: FeatureModule[] = [
   procurementFeature,
   portfolioFeature,
   allTasksFeature,
+  allRisksFeature,
   importsFeature,
   connectorsFeature,
   providersFeature,

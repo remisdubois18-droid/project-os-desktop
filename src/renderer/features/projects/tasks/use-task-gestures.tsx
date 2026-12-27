@@ -15,6 +15,8 @@ import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { publishUndoable } from '../status-repeat/status-events';
+import { touchesDates } from './late-successors';
+import { useLateSuccessors } from './use-late-successors';
 import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
 import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { undoWithGesture } from '../status-repeat/status-repeat-screen';
@@ -50,6 +52,7 @@ export interface TaskGestures {
 
 export function useTaskGestures(projectId: string, def: MethodDefinition): TaskGestures {
   const toast = useToast();
+  const sayLate = useLateSuccessors(projectId, def);
   const [busy, setBusy] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
@@ -145,7 +148,10 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
     values: (items, patchOf, what) =>
       guarded(async () => {
         const r = await changeValues(withBatch, items, patchOf, def);
-        return tell(r, `${nameOf(r.changed)} : ${what}.`);
+        const told = tell(r, `${nameOf(r.changed)} : ${what}.`);
+        const moved = r.undo?.kind === 'values' ? r.undo.rows.filter((row) => touchesDates(def, r.changed.find((i) => i.id === row.id)!.typeKey, Object.keys(row.after.fields ?? {}))) : [];
+        sayLate(moved.map((row) => row.id));
+        return told;
       }),
     parent: (items, parent) =>
       guarded(async () => {
