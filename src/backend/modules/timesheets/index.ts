@@ -56,6 +56,7 @@ export const timesheetsModule: BackendModule = {
   onSessionOpen(session) {
     session.service<TimesheetsPeoplePort>(TIMESHEETS_PEOPLE_SERVICE, (s) => ({
       personMerged: (absorbedId, keepId) => s.service(SERVICE, (x) => new TimesheetsService(x)).personMerged(absorbedId, keepId),
+      hasTimes: (personId) => s.db.get('SELECT 1 AS x FROM timesheets_entries WHERE person_id = ?', personId) !== undefined,
     }));
     session.service<TimesheetsNotePort>(TIMESHEETS_NOTE_SERVICE, (s) => ({
       unitOf: (projectId) => resolveFinanceConfig(s.projects.methodOf(s.projects.get(projectId))).config?.workload?.unit ?? null,

@@ -1,7 +1,7 @@
 /** D-728 à D-730 (UC-18, UC-16) : profils à pourvoir, compétences, profil confié à une personne ; contre la vraie partie locale. */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -71,6 +71,53 @@ describe('D-728 : profils à pourvoir', () => {
     const entries = [{ itemId: item.id, day: '2026-11-16', quantity: 1 }];
     await expect(a.call('timesheets.setFor', { projectId: p, personId: id, entries })).rejects.toThrow('profil à pourvoir');
     await a.call('timesheets.setFor', { projectId: p, personId: nadia, entries });
+  });
+});
+
+describe('D-728 : cas repris d’une relecture', () => {
+  it('redemandé sous son ancien nom, rien ne change ; son propre nom et une personne qui a noté des heures sont refusés', async () => {
+    const a = await world();
+    const id = await profile(a);
+    await a.call('people.rename', { id, name: 'Développeur web' });
+    expect((await a.call('people.ensureProfile', { name: DEV })).people.map((p) => p.name)).toEqual(['Développeur web']);
+    await expect(a.call('people.ensureProfile', { name: a.requireSession().actor.name })).rejects.toThrow('votre nom');
+    const nadia = await person(a, 'Nadia');
+    const p = await project(a, 'Alpha');
+    const item = await action(a, p, 'Coder', 'Nadia');
+    await a.call('timesheets.setFor', { projectId: p, personId: nadia, entries: [{ itemId: item.id, day: '2026-11-16', quantity: 1 }] });
+    await expect(a.call('people.setProfile', { id: nadia, profile: true })).rejects.toThrow('déjà noté des heures');
+  });
+
+  it('défaire la fusion de deux profils rend un profil', async () => {
+    const a = await world();
+    const [dev, web] = [await profile(a), await profile(a, 'Web')];
+    await a.call('people.rename', { id: web, name: 'Intégrateur' });
+    await a.call('people.merge', { keep: DEV, absorb: 'Intégrateur', confirmed: true });
+    await a.call('people.unmerge', { id: dev, alias: 'Intégrateur' });
+    expect((await a.call('people.list')).people.map((p) => [p.name, p.profile])).toEqual([[DEV, true], ['Intégrateur', true]]);
+  });
+
+  it('un élément à la corbeille change de personne en entier ; il ne compte pas dans ce que le projet attend', async () => {
+    const a = await world();
+    const [dev, nadia] = [await profile(a), await person(a, 'Nadia')];
+    const alpha = await project(a, 'Alpha');
+    const [gone, kept] = [await action(a, alpha, 'Jeté', DEV), await action(a, alpha, 'Coder', DEV)];
+    await a.call('resources.assign', { projectId: alpha, itemId: gone.id, parts: [{ personId: dev, percent: 60 }] });
+    await a.call('items.delete', { id: gone.id, rev: (await a.call('items.get', { id: gone.id })).rev });
+    expect((await a.call('people.openProfiles'))[0]!.projects[0]).toMatchObject({ items: 1, assignments: 0 });
+    await a.call('people.fillProfile', { projectId: alpha, from: dev, to: nadia });
+    expect([await who(a, gone.id), await who(a, kept.id)]).toEqual(['Nadia', 'Nadia']);
+    expect(a.requireSession().db.all('SELECT person_id, percent FROM resources_assignments')).toEqual([{ person_id: nadia, percent: 60 }]);
+  });
+
+  it('les rôles de tous les projets se lisent une seule fois, quel que soit le nombre de projets et de profils', async () => {
+    const a = await world();
+    for (const n of ['A', 'B', 'C', 'D']) await project(a, n);
+    for (const n of ['P1', 'P2', 'P3']) await profile(a, n);
+    const { db } = a.requireSession();
+    const all = vi.spyOn(db, 'all');
+    await a.call('people.openProfiles');
+    expect(all.mock.calls.filter(([sql]) => sql.includes('role_assignments IS NOT NULL'))).toHaveLength(1);
   });
 });
 
@@ -148,14 +195,14 @@ describe('D-730 : confier un profil', () => {
 
   it('refuse une fiche qui n’est pas un profil, un autre profil, un projet clôturé, et ne change alors rien', async () => {
     const a = await world();
-    const [dev, test, nadia] = [await profile(a), await profile(a, 'Testeur'), await person(a, 'Nadia')];
+    const [dev, test, nadia] = [await profile(a), await profile(a, 'Architecte'), await person(a, 'Nadia')];
     const alpha = await project(a, 'Alpha');
     const item = await action(a, alpha, 'Coder', DEV);
     await expect(a.call('people.fillProfile', { projectId: alpha, from: nadia, to: dev })).rejects.toThrow('n’est plus un profil');
     await expect(a.call('people.fillProfile', { projectId: alpha, from: dev, to: test })).rejects.toThrow('Choisissez une personne');
     const { project: p } = await a.call('projects.get', { id: alpha });
     await a.call('projects.close', { id: alpha, rev: p.rev, kind: 'approved', comment: 'Fini' });
-    expect((await a.call('people.openProfiles'))[0]!.projects[0]).toMatchObject({ name: 'Alpha', writable: false });
+    expect((await a.call('people.openProfiles')).find((o) => o.personId === dev)!.projects).toMatchObject([{ name: 'Alpha', writable: false }]);
     await expect(a.call('people.fillProfile', { projectId: alpha, from: dev, to: nadia })).rejects.toMatchObject({ code: expect.any(String) });
     expect(await who(a, item.id)).toBe(DEV);
   });

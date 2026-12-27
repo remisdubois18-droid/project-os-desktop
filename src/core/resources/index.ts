@@ -123,8 +123,8 @@ export const RESOURCES_PEOPLE_SERVICE = 'resources.people';
 export interface ResourcesPeoplePort {
   /** D-730 : les parts de `from` dans ce projet passent à `to`, dans la transaction en cours ; rend le nombre de parts. */
   handOver(projectId: string, from: string, to: string): number;
-  /** Nombre de parts de cette personne, par projet. */
-  assignmentsOf(personId: string): ReadonlyMap<string, number>;
+  /** Parts de cette personne, par projet : toutes, et celles des éléments qui ne sont pas à la corbeille. */
+  assignmentsOf(personId: string): ReadonlyMap<string, { all: number; live: number }>;
   /** `cited` : un projet partagé la cite encore ; sa capacité, vue de l'équipe, y reste. */
   personRemoved(personId: string, cited: boolean): void;
 }

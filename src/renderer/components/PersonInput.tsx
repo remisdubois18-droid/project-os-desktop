@@ -155,7 +155,7 @@ export function PersonInput({
           <input id={addId} type="text" autoComplete="off" maxLength={200} value={typed} disabled={busy} onChange={(e) => setAdding(e.target.value)} onKeyDown={onAddKey} autoFocus />{' '}
           {!onTyping && (
             <label className="check small person-add-profile">
-              <input type="checkbox" checked={profile} disabled={busy} onChange={(e) => setProfile(e.target.checked)} /> {PROFILE_CHECK}
+              <input type="checkbox" checked={profile} disabled={busy} onChange={(e) => setProfile(e.target.checked)} onKeyDown={onAddKey} /> {PROFILE_CHECK}
             </label>
           )}
           {(!onTyping || near || alias) && (

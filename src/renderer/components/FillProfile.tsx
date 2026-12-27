@@ -4,6 +4,7 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import type { PersonRecord } from '../../core/contracts/api/people';
+import { sameName } from '../../core/domain/workcal-resolve';
 import { PERSON_NAME_MAX } from '../../core/people';
 import { matchSkills } from '../../core/people/profiles';
 import { call, toApiError, type ApiError } from '../api/client';
@@ -41,7 +42,7 @@ export function FillProfileDialog({ profile, projectId, onClose }: { profile: st
   const id = useId();
   const toast = useToast();
   const list = useQuery(() => call('people.list', undefined), []);
-  const open = useQuery(() => call('people.openProfiles', undefined), []);
+  const open = useQuery(() => call('people.openProfiles', undefined), [], (n) => n.some((x) => x.entityKind === 'workspace'));
   const [picked, setPicked] = useState('');
   const [to, setTo] = useState('');
   const [newName, setNewName] = useState('');
@@ -67,15 +68,14 @@ export function FillProfileDialog({ profile, projectId, onClose }: { profile: st
     try {
       let person = people.find((p) => p.id === to);
       if (to === NEW) {
-        const known = new Set(people.map((p) => p.id));
         const added = (await call('people.add', { name: newName })).people;
-        person = added.find((p) => !known.has(p.id));
+        person = added.find((p) => sameName(p.name, newName));
         // La personne est inscrite : un second essai la choisit au lieu de l'inscrire encore.
         notifyPeopleChanged();
         list.reload();
         setTo(person?.id ?? '');
       }
-      if (!person) return setBusy(false);
+      if (!person || person.profile) throw new Error('Ce nom est celui d’un profil à pourvoir. Donnez le nom d’une personne.');
       await call('people.fillProfile', { projectId: place.projectId, from: card.id, to: person.id });
       notifyPeopleChanged();
       toast.success(`Dans « ${place.name} », « ${profile} » est confié à ${person.name}`);
