@@ -5,9 +5,9 @@ import { closeReasonText, type MergeProposal } from '../../../core/people';
 export const PEOPLE_SECTION_LABEL = 'Liste des personnes';
 
 export const PEOPLE_INTRO =
-  'Les personnes que l’on choisit dans les champs « personne » des projets (responsable, propriétaire…) : chaque personne a une fiche unique, que l’on renomme ici. Sa fiche garde son nom, ses autres écritures et, si vous la notez, sa capacité. Ses jours de travail se notent dans Paramètres, « Mes jours de travail ».';
+  'Les personnes que l’on choisit dans les champs « personne » des projets (responsable, propriétaire…) : chaque personne a une fiche unique, que l’on renomme ici. Sa fiche garde son nom, ses autres écritures et, si vous les notez, ses compétences et sa capacité. Quand vous ne savez pas encore qui fera le travail, inscrivez un profil à pourvoir (« Développeur ») : il se choisit comme une personne, puis vous le confiez à quelqu’un. Ses jours de travail se notent dans Paramètres, « Mes jours de travail ».';
 export const PEOPLE_STATION_NOTE =
-  'Cette liste est gardée sur ce poste. Dans une équipe, chaque membre y a sa fiche, et les personnes citées dans un projet partagé arrivent chez ceux qui y ont accès.';
+  'Cette liste est gardée sur ce poste. Dans une équipe, chaque membre y a sa fiche, et les personnes citées dans un projet partagé arrivent chez ceux qui y ont accès. Les compétences et la mention « profil à pourvoir » restent sur ce poste.';
 export const PEOPLE_MERGE_RULE =
   'Deux écritures d’un même nom (« J. Martin » et « Jean Martin ») ne sont jamais rapprochées d’office : une fusion se propose, et ne s’applique qu’après votre confirmation. Les champs « personne » qui citent l’écriture absorbée prennent le nom de la personne gardée, et le gardent si vous défaites la fusion. Un projet que vous avez rendu, ou que vous ne pouvez pas modifier, garde l’ancien nom. Les capacités et les jours de travail notés sous l’autre écriture sont comptés avec la personne. Une fusion ne déplace que les écritures citées par la fenêtre de confirmation. Elle se défait ici : l’écriture redevient un nom à part.';
 

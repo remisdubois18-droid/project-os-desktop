@@ -59,7 +59,7 @@ export class ReviewerNames implements PersonNameHolder {
         entityKind: 'document_review',
         entityId: r.document_id,
         action: 'docReview.reviewerRenamed',
-        data: { ...doc, summary: `Visa attendu : « ${from} » renommée « ${to} »`, circuitId: r.circuit_id, version: Number(r.version) },
+        data: { ...doc, summary: `Visa attendu : « ${from} » devient « ${to} »`, circuitId: r.circuit_id, version: Number(r.version) },
         correlationId,
       });
       n += 1;

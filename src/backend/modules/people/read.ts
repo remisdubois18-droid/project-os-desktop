@@ -12,6 +12,7 @@ export interface PersonRow {
   id: string;
   name: string;
   me: number;
+  profile: number;
 }
 export interface AliasRow {
   alias: string;
@@ -30,13 +31,17 @@ export interface DistinctRow {
 /** La liste telle qu'elle est enregistrée, triée par nom (français), alias dans l'ordre des fusions. */
 export function readPeople(db: Db): PeopleState {
   const aliases = db.all<AliasRow>('SELECT alias, person_id, confirmed_at, confirmed_by FROM people_aliases ORDER BY person_id, position, alias');
+  const skills = new Map<string, string[]>();
+  for (const r of db.all<{ person_id: string; skill: string }>('SELECT person_id, skill FROM people_skills')) skills.set(r.person_id, [...(skills.get(r.person_id) ?? []), r.skill]);
   const people: PersonRecord[] = db
-    .all<PersonRow>('SELECT id, name, me FROM people')
+    .all<PersonRow>('SELECT id, name, me, profile FROM people')
     .map((p) => ({
       id: p.id,
       name: p.name,
       aliases: aliases.filter((a) => a.person_id === p.id).map((a) => ({ name: a.alias, confirmedAt: a.confirmed_at, confirmedBy: a.confirmed_by })),
       me: p.me === 1,
+      ...(p.profile === 1 ? { profile: true as const } : {}),
+      ...(skills.has(p.id) ? { skills: skills.get(p.id)!.sort((a, b) => a.localeCompare(b, 'fr')) } : {}),
     }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1));
   const distinct: PersonDistinctRecord[] = db

@@ -144,6 +144,15 @@ export interface PersonUsage {
   projects: number;
 }
 
+/** Un projet où un nom est cité (D-728). */
+export interface PersonPlace {
+  name: string;
+  projectId: string;
+  /** Éléments non supprimés, terminés compris, puis les informations et les rôles du projet. */
+  items: number;
+  elsewhere: number;
+}
+
 /**
  * Port du noyau pour les champs « personne » (inscrit par le module `core` à l'ouverture de l'espace) : le module `people` compte où une
  * fiche est citée et réécrit son nom après un renommage ou une fusion, sans importer le noyau. Sans noyau : rien n'est cité ni réécrit.
@@ -152,13 +161,15 @@ export const PERSON_NAMES_SERVICE = 'core.personNames';
 export type ProjectFilter = (projectId: string) => boolean;
 export interface PersonNamesPort {
   usage(name: string): PersonUsage;
+  /** Où chacun de ces noms est cité, par projet (D-728) : champs « personne » et rôles. Une copie rendue n'y est pas. */
+  where(names: readonly string[]): PersonPlace[];
   /**
    * Réécrit `from` en `to` dans tous les champs « personne » (dans la transaction en cours) ; un événement par élément ou projet changé.
    * `within` : seulement dans ces projets (D-539, projets partagés que la personne peut modifier).
    */
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): PersonUsage;
 }
-export const NO_PERSON_NAMES: PersonNamesPort = { usage: () => ({ items: 0, projects: 0 }), replace: () => ({ items: 0, projects: 0 }) };
+export const NO_PERSON_NAMES: PersonNamesPort = { usage: () => ({ items: 0, projects: 0 }), where: () => [], replace: () => ({ items: 0, projects: 0 }) };
 
 /**
  * D-328 (suite de D-319) — un nom de personne tenu **hors** des champs « personne » (personne d'un rôle de projet, responsable d'une case
@@ -180,6 +191,8 @@ export function settlePersonName(registry: PeopleRegistry, raw: string, label: s
  * la fusion, dans la même transaction, sans importer ces modules.
  */
 export interface PersonNameHolder {
+  /** Tenu par l'Espace de travail (portefeuille, recherches gardées), par aucun projet : un geste limité à un projet n'y touche pas. */
+  readonly ofWorkspace?: true;
   /** Ce que compte `usage`, au singulier et au pluriel (« rôle de projet », « rôles de projet »). */
   readonly what: readonly [string, string];
   /** Une copie rendue ne compte pas : plus personne ne peut y changer le nom. */

@@ -211,6 +211,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'packs.read',
   'packs.resolveTemplates',
   'people.list',
+  'people.openProfiles',
   'phases.overview',
   'planning.workdays',
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : lectures des demandes, programmes et arbitrages.

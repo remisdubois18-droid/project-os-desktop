@@ -69,6 +69,22 @@ describe('fiche de chaque membre', () => {
   });
 });
 
+describe('profil à pourvoir (D-728)', () => {
+  it('un membre arrivé sous le nom d’un profil est une personne, chez chacun ; ni la mention ni les compétences ne partent', async () => {
+    const [bo, chloe] = [await ordinateur('Bo'), await ordinateur('Chloé')];
+    await admet(ana, bo);
+    await tour(ana, bo);
+    for (const o of [ana, bo]) await o.call('people.ensureProfile', { name: 'Chloé' });
+    const testeur = (await ana.call('people.ensureProfile', { name: 'Testeur' })).people.find((p) => p.name === 'Testeur')!.id;
+    await ana.call('people.setSkills', { id: testeur, skills: ['Soudure'] });
+    await admet(ana, chloe);
+    await tour(ana, bo, chloe, ana, bo);
+    for (const o of [ana, bo, chloe]) expect((await personnes(o)).find((p) => p.name === 'Chloé')!.profile).toBeUndefined();
+    expect((await personnes(ana)).find((p) => p.name === 'Testeur')).toMatchObject({ profile: true, skills: ['Soudure'] });
+    for (const t of ['team_rows', 'team_ops']) expect(JSON.stringify(ana.s.db.all(`SELECT * FROM ${t}`)), t).not.toContain('Soudure');
+  });
+});
+
 describe('noms et fusions', () => {
   it('une fiche renommée par l’équipe l’est aussi dans les projets personnels de chacun', async () => {
     const bo = await ordinateur('Bo');

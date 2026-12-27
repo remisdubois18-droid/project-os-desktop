@@ -53,7 +53,11 @@ export const resourcesModule: BackendModule = {
     session.service<ProjectRatesPort>(PROJECT_RATES_SERVICE, (s) => ({ missing: (projectId, known) => service(s).listedRates(projectId, known), keep: (projectId) => service(s).keepRates(projectId) }));
     // D-328 : la capacité unique de chaque personne, lue par la charge des projets et du portefeuille.
     session.service<ResourceCapacitiesSource>(RESOURCE_CAPACITIES_SERVICE, (s) => ({ list: () => service(s).workloadCapacities() }));
-    session.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, (s) => ({ personRemoved: (id, cited) => service(s).personRemoved(id, cited) }));
+    session.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, (s) => ({
+      personRemoved: (id, cited) => service(s).personRemoved(id, cited),
+      handOver: (projectId, from, to) => service(s).handOver(projectId, from, to),
+      assignmentsOf: (id) => service(s).assignmentsOf(id),
+    }));
   },
   replication: {
     stationTables: ['resources_rates', 'resources_project_rates', 'resources_assignments', 'resources_known_people', 'resources_capacities'],

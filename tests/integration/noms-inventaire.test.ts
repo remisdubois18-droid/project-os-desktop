@@ -172,6 +172,7 @@ milestone_decisions comment reserves checks
 myday_tasks title
 packs_versions name description author software content source
 people_cited capacities
+people_skills skill
 personal_reminders note notified_for
 portfolio_arbitration_projects note
 portfolio_arbitrations ref title decision rationale

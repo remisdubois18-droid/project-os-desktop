@@ -44,7 +44,7 @@ const TABLES_FIGEES = [
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'message_templates', 'method_draft_archive',
-  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct',
+  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills',
   'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
@@ -422,6 +422,12 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     created_at: DATE,
     // D-319 : marque « moi » de la fiche de ce poste (0 ou 1).
     me: ETAT,
+    // D-728 : profil à pourvoir (0 ou 1).
+    profile: ETAT,
+  },
+  people_skills: {
+    person_id: ID,
+    skill: libre('compétence, saisie par une personne'),
   },
   // Présentation du tableau Kanban (D-551, D-552).
   board_column_looks: {

@@ -79,7 +79,7 @@ const STATION: Readonly<Record<string, readonly string[]>> = {
   events: ['seq'],
   // Une note accompagne un temps pour la personne et qui gère les temps (D-265) : elle part fermée pour eux seuls, à part (`sealed_notes`, D-544).
   timesheets_entries: ['note'],
-  people: ['me', 'followed'],
+  people: ['me', 'followed', 'profile'],
 };
 
 /**

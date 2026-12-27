@@ -353,6 +353,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
   people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
+  people_skills: 'compétences notées dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',
   portfolio_reports: 'pilotage du portefeuille, non échangé',
