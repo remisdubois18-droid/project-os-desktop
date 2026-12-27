@@ -11,7 +11,8 @@ import { GOOGLE_ENDPOINTS, type GoogleEndpoints } from '../../../../core/connect
 import { PosError } from '../../../../core/contracts/errors';
 import { TransportError, boundedFetch, scrubSecrets, type BoundedResponse } from '../../../../core/providers/transport';
 import { appIsPackaged } from '../../../app/packaged';
-import { certificateCause, isCertificateRefusal } from '../../../util/certificate';
+import { isLinkRefusal, linkCause } from '../../../util/link-refusal';
+import { outboundFetch } from '../../../util/outbound';
 
 const TIMEOUT_MS = 30_000;
 const FILE_TIMEOUT_MS = 300_000;
@@ -68,13 +69,13 @@ export async function googleSend(api: string, accessToken: string, req: GoogleRe
   }
   try {
     return await boundedFetch(
-      fetch,
+      outboundFetch,
       { method: req.method, url: url.toString(), headers: { accept: 'application/json', ...(req.headers ?? {}), authorization: `Bearer ${accessToken}` }, ...(req.body !== undefined ? { body: req.body } : {}) },
       { timeoutMs: req.long ? FILE_TIMEOUT_MS : TIMEOUT_MS, maxBytes: req.maxBytes ?? MAX_BYTES },
     );
   } catch (e) {
     const code = e instanceof TransportError && e.kind === 'network' ? e.code : null;
-    if (isCertificateRefusal(code)) throw new GoogleTransportFailure(`Google : ${certificateCause(code)}.`, 'no');
+    if (isLinkRefusal(code)) throw new GoogleTransportFailure(`Google : ${linkCause(code)}.`, 'no');
     throw new GoogleTransportFailure(`Google n’a pas répondu${e instanceof TransportError ? ` : ${e.message}` : '.'}`, code !== null && NOT_SENT.has(code) ? 'no' : 'maybe');
   }
 }
