@@ -206,6 +206,7 @@ export class Capture {
   private staysWithAuthor(table: ExchangedTable, row: Row, open: OpenScopes): boolean {
     switch (table.name) {
       case 'portfolio_criteria':
+      case 'document_charter':
         // Celui d'un administrateur est celui de l'équipe.
         return !open.isAdmin;
       case 'message_templates':

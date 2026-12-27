@@ -4,6 +4,7 @@
  * donne le texte des parties et range celles qui changent.
  */
 import type { NativePicture } from '../contracts/api/documents-native';
+import { charterStyleOf } from './charter-styles';
 import { MAIN_PART_NAME, W_NS } from './wordml-build';
 import { attr, elements, escapeXml, firstElement, parseXml, rootElement, serializeXml, type XmlDocument, type XmlElement } from './xml';
 
@@ -103,6 +104,11 @@ export class NativeParts {
     this.numberingName = related('numbering') ?? NUMBERING_PART;
     this.numbering = related('numbering') ? this.parse(this.numberingName) : null;
     if (this.numbering) this.readNumbering(this.numbering);
+  }
+
+  /** La page a reçu la charte de l'espace (D-691) : ses titres portent les styles que la charte a écrits. */
+  get chartered(): boolean {
+    return this.styles.has(charterStyleOf());
   }
 
   private parse(name: string): XmlDocument | null {

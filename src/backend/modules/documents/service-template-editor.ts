@@ -6,18 +6,20 @@
 import { statSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { ApiParams } from '../../../core/contracts/api';
-import { CREATED_HERE, NATIVE_LIMITS, templateVersionRecordSchema, type Binding, type NativeEditBlock, type TemplateContent, type TemplateDetail } from '../../../core/contracts/api/documents';
+import { CREATED_HERE, NATIVE_LIMITS, templateVersionRecordSchema, type Binding, type Charter, type NativeBlock, type NativeEditBlock, type TemplateContent, type TemplateDesign, type TemplateDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import { writtenBindings } from '../../../core/documents/template-slots';
-import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml } from '../../../core/documents/wordml';
+import { charterDesign, charterRunning, charterStylesXml } from '../../../core/documents/charter';
+import { slotsIn, writtenBindings } from '../../../core/documents/template-slots';
+import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, type NativeBody } from '../../../core/documents/wordml';
 import { dropIfUnused } from '../../workspace/keep-content';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { assertPageSize, designBytes, designPictures, offerPictures, runningOf, shownPictures, withRunning } from './native-pictures';
 import { noteTemplateOrigin, templateZone } from './origin-mark';
-import { packageBytes, type Entry } from './package';
+import { charterOf, type CharterLogo, type StoredCharter } from './charter';
+import { encodeLike, entryByPartName, packageBytes, partText, type Entry } from './package';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
-import { DocumentNative } from './service-native';
+import { blankWordEntries, DocumentNative } from './service-native';
 import { safeFileName, TEMPLATE_ENTITY, type TemplateRow, type TemplateVersionRow } from './service-support';
 import { designFile, designOf, withoutDesign } from './template-design-file';
 import { editNativeWorkbook, nativeWorkbookEntries, readNativeWorkbook } from './xlsx';
@@ -26,6 +28,17 @@ const EDITED = new Set(['.docx', '.pptx', '.xlsx']);
 const IN_OFFICE = 'Exportez-le, modifiez-le dans votre logiciel, puis importez une nouvelle version.';
 const NOTHING = 'Rien n’a été enregistré.';
 
+/** Titre ou intertitre repris tel quel, pour qu'il reçoive le style de la charte ; tout autre passage est gardé à l'octet. */
+const charteredBlock = (b: NativeBlock, from: number): NativeEditBlock =>
+  (b.kind === 'title' || b.kind === 'heading') && !b.styled && b.links.length === 0 && b.text !== '' ? { kind: b.kind, text: b.text, from, ...(b.level ? { level: b.level } : {}), ...(b.align ? { align: b.align } : {}) } : { kind: 'keep', from };
+
+const STYLES_PART = 'word/styles.xml';
+const withCharterStyles = (entries: Entry[], c: Charter): Entry[] => {
+  const styles = entryByPartName(entries, STYLES_PART);
+  return entries.map((e) => (e === styles ? { name: e.name, data: encodeLike(e, charterStylesXml(partText(e) ?? '', c)) } : e));
+};
+const sentLogo = (logo: CharterLogo) => ({ id: sha256(logo.bytes), data: logo.picture.data });
+
 /** Couche des modèles écrits dans Project OS (voir `service.ts`). */
 export abstract class DocumentTemplateEditor extends DocumentNative {
   /** `documents.createTemplate` : nouveau modèle, en brouillon. */
@@ -33,11 +46,12 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     return this.templateGesture((work) => {
       if (p.methodKey && p.typeKey) this.checkAssociation(p.methodKey, p.typeKey);
       const blocks: NativeEditBlock[] = p.blocks ?? [{ kind: 'title', text: p.name }, { kind: 'text', text: '' }];
-      const content = p.design ? designFile(p.design) : this.newWordPage(blocks);
+      const charter = p.charter === false ? null : charterOf(this.s);
+      const { content, bindings: wanted } = p.design ? this.designedFile(p.design, charter, p.bindings ?? []) : this.wordFile(blankWordEntries(), () => blocks, charter, p.bindings ?? []);
       const id = this.s.newEntityId();
       const versionId = this.s.newEntityId();
       const stored = this.storeWritten(work, content, id, 1, safeFileName(`${p.name}.${p.format}`, `modele.${p.format}`), true);
-      const bindings = writtenBindings(p.bindings ?? [], stored.inspection.slots);
+      const bindings = writtenBindings(wanted, stored.inspection.slots);
       this.writeNewTemplate(
         {
           templateId: id,
@@ -57,6 +71,46 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
     });
   }
 
+  /** Fichier Excel ou PowerPoint d'une composition, à la charte s'il y en a une. `entries` : fichier d'avant, dont les images sont gardées. */
+  private designedFile(design: TemplateDesign, charter: StoredCharter | null, bindings: readonly Binding[], entries: Entry[] = []): { content: Buffer; bindings: readonly Binding[] } {
+    const logo = charter?.logo ? sentLogo(charter.logo) : null;
+    const made = charter ? charterDesign(design, charter.charter, logo?.id ?? null, bindings, slotsIn(JSON.stringify(design))) : { design, bindings };
+    return { content: designFile(made.design, designBytes(made.design, logo ? [logo] : [], entries)), bindings: made.bindings };
+  }
+
+  /** Fichier Word fait de ces parties et de ces blocs, à la charte s'il y en a une. */
+  private wordFile(from: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[], charter: StoredCharter | null, bindings: readonly Binding[]): { content: Buffer; bindings: readonly Binding[] } {
+    const done = (entries: Entry[], kept: readonly Binding[]) => ({ content: packageBytes(entries, ['[Content_Types].xml']), bindings: kept });
+    if (!charter) return done(this.wordEntries(from, blocksOf), bindings);
+    const logo = charter.logo ? sentLogo(charter.logo) : null;
+    let used: ReadonlySet<string> = new Set();
+    const entries = this.wordEntries(withCharterStyles(from, charter.charter), (body) => {
+      const blocks = blocksOf(body);
+      used = new Set([...slotsIn(JSON.stringify(nativeApiBlocks(body))), ...slotsIn(JSON.stringify(blocks))]);
+      return blocks;
+    });
+    const { running, bindings: linked } = charterRunning(charter.charter, logo?.id ?? null, bindings, used);
+    return done(withRunning(entries, running, logo ? [logo] : [], entries), linked);
+  }
+
+  /** `documents.applyCharter` (D-691) : le modèle prend les couleurs, les polices, le logo, l'en-tête et le pied de la charte. Son texte ne change pas. */
+  async applyCharter(p: ApiParams<'documents.applyCharter'>): Promise<TemplateContent> {
+    return this.templateGesture((work) => {
+      const { v, t } = this.openedVersion(p);
+      const charter = charterOf(this.s);
+      if (!charter) throw new PosError('CONFLICT', `Cet Espace de travail n’a pas de charte. ${NOTHING}`);
+      const ext = extname(v.file_name).toLowerCase();
+      const bindings = parseJson<Binding[]>(v.bindings, []);
+      const design = ext === '.docx' || !EDITED.has(ext) ? null : designOf(this.officeEntries(this.templateFile(v), ext));
+      if (!design && !(ext === '.docx' && t.origin_ref === CREATED_HERE)) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : il garde son aspect. ${NOTHING}`);
+      const made = design
+        ? this.designedFile(design, charter, bindings, this.officeEntries(this.templateFile(v), ext))
+        : this.wordFile(this.wordPackage(this.templateFile(v)).entries, (body) => nativeApiBlocks(body).map(charteredBlock), charter, bindings);
+      assertPageSize(made.content);
+      return this.keepContent(work, t, v, made.content, made.bindings);
+    });
+  }
+
   /** `documents.readTemplateContent` : lecture seule ; un modèle qui ne se modifie pas ici est rendu avec sa raison. */
   readTemplateContent(versionId: string): TemplateContent {
     const v = this.versionRow(versionId);
@@ -72,11 +126,11 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       if (ext === '.docx') {
         const pkg = this.wordPackage(path);
         const { running, pictures } = runningOf(pkg.entries);
-        return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
+        return { ...head, editable: true, refusal: null, takesCharter: t.origin_ref === CREATED_HERE, blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);
-      if (design) return { ...head, editable: true, refusal: null, design, ...(design.kind === 'pptx' ? { pictures: designPictures(entries, design) } : {}) };
+      if (design) return { ...head, editable: true, refusal: null, takesCharter: true, design, ...(design.kind === 'pptx' ? { pictures: designPictures(entries, design) } : {}) };
       if (ext === '.pptx') {
         const read = readNativeSlides(entries);
         return { ...head, editable: true, refusal: null, slides: read.slides, losses: read.losses };
@@ -92,15 +146,25 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
   /** `documents.saveTemplateContent` : réécrit le brouillon, ou crée le brouillon suivant d'une version publiée. */
   async saveTemplateContent(p: ApiParams<'documents.saveTemplateContent'>): Promise<TemplateContent> {
     return this.templateGesture((work) => {
-      const v = this.versionRow(p.versionId);
-      const t = this.templateRow(v.template_id);
-      if (t.archived_at) throw new PosError('IMMUTABLE', `Ce modèle est archivé : désarchivez-le pour le modifier. ${NOTHING}`);
-      if (v.sha256 !== p.baseSha256) throw new PosError('CONFLICT', `Ce modèle a été modifié entre-temps. ${NOTHING} Rouvrez-le pour repartir de son contenu actuel.`);
-      const content = this.editedContent(v, p);
-      if (v.status === 'draft') this.rewriteDraft(work, t, v, content, p.bindings);
-      else return this.readTemplateContent(this.draftAfter(work, t, v, content, p.bindings));
-      return this.readTemplateContent(v.id);
+      const { v, t } = this.openedVersion(p);
+      return this.keepContent(work, t, v, this.editedContent(v, p), p.bindings);
     });
+  }
+
+  /** Version que l'écran a lue, encore la même et modifiable. */
+  private openedVersion(p: { versionId: string; baseSha256: string }): { v: TemplateVersionRow; t: TemplateRow } {
+    const v = this.versionRow(p.versionId);
+    const t = this.templateRow(v.template_id);
+    if (t.archived_at) throw new PosError('IMMUTABLE', `Ce modèle est archivé : désarchivez-le pour le modifier. ${NOTHING}`);
+    if (v.sha256 !== p.baseSha256) throw new PosError('CONFLICT', `Ce modèle a été modifié entre-temps. ${NOTHING} Rouvrez-le pour repartir de son contenu actuel.`);
+    return { v, t };
+  }
+
+  /** Réécrit le brouillon, ou crée celui qui suit une version publiée. */
+  private keepContent(work: string, t: TemplateRow, v: TemplateVersionRow, content: Buffer, bindings: readonly Binding[]): TemplateContent {
+    if (v.status !== 'draft') return this.readTemplateContent(this.draftAfter(work, t, v, content, bindings));
+    this.rewriteDraft(work, t, v, content, bindings);
+    return this.readTemplateContent(v.id);
   }
 
   private officeEntries(path: string, ext: string): Entry[] {

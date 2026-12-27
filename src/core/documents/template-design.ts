@@ -10,6 +10,7 @@ import { columnLetters, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { buildDeckParts, type DeckMediaPart, type DeckPart, type DeckSlide } from '../presentations/deck-build';
 import { calcFormula, cellNumber, CellStyles, typedText } from '../spreadsheets/typed-cells';
 import { listLineOf } from './template-compose';
+import { inkOn } from './ink';
 import { decodeXml, escapeXml } from './xml';
 
 export const DEFAULT_ACCENT = '2B5797';
@@ -33,9 +34,11 @@ const ALIGNS = [null, ...SHEET_ALIGNS] as const;
 /** Rang du style : aspect, puis alignement, puis nombre écrit tel quel ou non. */
 const styleOf = (c: SheetCellDesign): number => LOOKS.indexOf(c.look ?? null) * ALIGNS.length + ALIGNS.indexOf(c.align ?? null);
 
-function stylesXml(accent: string): string {
-  const font = (extra: string, size = 11) => `<font>${extra}<sz val="${size}"/>${extra.includes('<color') ? '' : '<color rgb="FF1C2330"/>'}<name val="Calibri"/><family val="2"/></font>`;
-  const fonts = [font(''), `<font><b/><sz val="16"/><color rgb="FF${accent}"/><name val="Calibri"/><family val="2"/></font>`, '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/><family val="2"/></font>', '<font><b/><sz val="11"/><color rgb="FF1C2330"/><name val="Calibri"/><family val="2"/></font>', '<font><i/><sz val="10"/><color rgb="FF5B6675"/><name val="Calibri"/><family val="2"/></font>'];
+function stylesXml({ accent, fonts: named }: WorkbookDesign): string {
+  const face = (kind: 'title' | 'text') => escapeXml(named?.[kind] ?? 'Calibri');
+  const ink = inkOn(accent);
+  const font = (size: number, color: string, form = '', kind: 'title' | 'text' = 'text') => `<font>${form}<sz val="${size}"/><color rgb="FF${color}"/><name val="${face(kind)}"/><family val="2"/></font>`;
+  const fonts = [font(11, '1C2330'), font(16, accent, '<b/>', 'title'), font(11, ink, '<b/>'), font(11, '1C2330', '<b/>'), font(10, '5B6675', '<i/>')];
   const side = (s: string) => `<${s} style="thin"><color rgb="FFC9D0D9"/></${s}>`;
   const look: Record<(typeof LOOKS)[number] & string, [font: number, fill: number, border: number]> = { title: [1, 0, 0], header: [2, 2, 1], cell: [0, 0, 1], strong: [3, 0, 0], note: [4, 0, 0] };
   const xfs = LOOKS.flatMap((l) =>
@@ -80,7 +83,7 @@ function workbookParts(d: WorkbookDesign): DeckPart[] {
   const n = d.sheets.length;
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
   const more = d.sheets.slice(1).map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 2}.xml" ContentType="${type}"/>`).join('');
-  const styles = new CellStyles(stylesXml(d.accent));
+  const styles = new CellStyles(stylesXml(d));
   const sheets = d.sheets.map((s) => sheetXml(s, styles));
   const calculated = sheets.some((x) => x.includes('<f>'));
   const rels = [...d.sheets.map((_, i) => [`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`]), [`rId${n + 1}`, 'styles', 'styles.xml']];
@@ -111,7 +114,7 @@ function deckParts(d: DeckDesign, pictures: DesignPictures): (DeckPart | DeckMed
     if (s.kind === 'bullets') return { ...s, items: s.items.filter((x) => x.trim() !== ''), picture: read(s.picture) };
     return s;
   });
-  return buildDeckParts(slides, { accent: d.accent, logo: read(d.logo) });
+  return buildDeckParts(slides, { accent: d.accent, second: d.second, fonts: d.fonts, footer: d.footer, logo: read(d.logo) });
 }
 
 /** Parties du fichier d'une composition, sans la composition elle-même. */

@@ -11,7 +11,7 @@ import { refuseInflatedPresentation } from './pptx-outbound';
 import { DocumentService } from './service';
 
 /** Méthodes qui se font déjà attendre : elles mènent elles-mêmes leurs gestes par `onShares`. */
-const OWN_STEPS = ['createTemplate', 'saveTemplateContent', 'importTemplate', 'importTemplateVersion', 'addFromLibrary', 'copyTemplate', 'exportTemplateFile', 'withChosenSourceCopy'] as const;
+const OWN_STEPS = ['createTemplate', 'saveTemplateContent', 'applyCharter', 'importTemplate', 'importTemplateVersion', 'addFromLibrary', 'copyTemplate', 'exportTemplateFile', 'withChosenSourceCopy'] as const;
 type OwnSteps = (typeof OWN_STEPS)[number];
 type Awaitable<F> = F extends (...args: infer A) => infer R ? (...args: A) => R | Promise<Awaited<R>> : F;
 /** Une méthode dont le résultat n'est pas attendu est une erreur : son refus passerait inaperçu. */
