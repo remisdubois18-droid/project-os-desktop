@@ -332,15 +332,24 @@ it('écoute : prévient au premier passage, puis seulement quand un autre ordina
   await new Promise((fait) => setTimeout(fait, 100));
   expect(n).toBe(1);
   await a.transport.append('team', 1, lots(1, 1), jamais);
-  await vi.waitFor(() => expect(n).toBe(2));
-  renameSync(join(e.partage, TEAM_DIR), join(e.racine, 'parti'));
+  await vi.waitFor(() => expect(n).toBeGreaterThan(1));
+  // Un regard tombé pendant le dépôt voit la fiche avant sa dernière écriture : elle est alors annoncée deux fois. Puis plus rien.
+  await new Promise((fait) => setTimeout(fait, 200));
+  expect(n).toBeLessThanOrEqual(3);
+  const pose = n;
   await new Promise((fait) => setTimeout(fait, 100));
+  expect(n).toBe(pose);
+  // Le dossier part : une annonce, pas une à chaque regard. Il revient : une autre.
+  renameSync(join(e.partage, TEAM_DIR), join(e.racine, 'parti'));
+  await vi.waitFor(() => expect(n).toBe(pose + 1));
+  await new Promise((fait) => setTimeout(fait, 100));
+  expect(n).toBe(pose + 1);
   renameSync(join(e.racine, 'parti'), join(e.partage, TEAM_DIR));
-  await vi.waitFor(() => expect(n).toBe(3));
+  await vi.waitFor(() => expect(n).toBe(pose + 2));
   cesser();
   await a.transport.append('team', 2, lots(2, 2), jamais);
   await new Promise((fait) => setTimeout(fait, 100));
-  expect(n).toBe(3);
+  expect(n).toBe(pose + 2);
 });
 
 it('rien de lisible, et aucun reste, dans le dossier', async () => {

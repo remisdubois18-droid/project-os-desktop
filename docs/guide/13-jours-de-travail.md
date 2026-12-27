@@ -5,12 +5,13 @@
 Dites à Project OS quels jours vous et votre équipe travaillez. Il en tient compte dans les rappels, le planning et la charge : un congé
 ou un pont n’est plus compté comme un jour de travail.
 
-Ouvrez **Paramètres**, groupe **Application**, rubrique **Mes jours de travail**. La page a deux parties :
+Ouvrez **Paramètres**, groupe **Application**, rubrique **Mes jours de travail**. La page a trois parties :
 
 - en haut, les jours d’**une personne** : ses congés, son temps partiel ;
-- plus bas, les **Jours de travail de l’équipe** : la semaine commune, les fermetures et les jours fériés.
+- plus bas, les **Jours de travail de l’équipe** : la semaine commune, les fermetures et les jours fériés ;
+- tout en bas, **Compter un retard** : en jours de travail ou en jours du calendrier.
 
-Chaque partie a son bouton pour enregistrer. Si vous partez avant d’enregistrer, Project OS vous prévient.
+Les deux premières parties ont chacune leur bouton pour enregistrer. Le choix du retard s’enregistre dès le clic. Si vous partez avant d’enregistrer, Project OS vous prévient.
 
 Tant que personne n’a rien réglé, l’équipe travaille du lundi au vendredi, sauf les jours fériés. Les écrans écrivent alors
 « lundi à vendredi hors fériés, jours de départ ».
@@ -102,6 +103,21 @@ Les jours fériés de métropole sont déjà comptés comme non travaillés.
 - **Vous travaillez un jour férié** : choisissez l’année dans **Année des jours fériés**, puis décochez ce jour. Il reste férié les autres années.
 - **Alsace-Moselle** : cochez la case, qui ajoute le Vendredi saint et le 26 décembre.
 - **Outre-mer, ou jour propre à votre structure** : notez-le comme une fermeture, chaque année.
+
+## Compter un retard
+
+Tout en bas de la page, choisissez comment s’écrit un retard. Exemple pour une tâche prévue vendredi et regardée lundi :
+
+| Choix | Ce qui compte | Ce que vous lisez |
+|---|---|---|
+| **En jours de travail**, au départ | Ni les week-ends, ni les jours fériés, ni les absences | « 1 jour de travail de retard » |
+| **En jours du calendrier** | Tous les jours | « 3 jours de retard » |
+
+**À savoir :**
+
+- Ce choix est le vôtre, dans cet Espace de travail et sur cet ordinateur. Il vaut pour vos écrans, vos rappels, vos messages et vos exports.
+- Un élément est en retard dès le lendemain de son échéance, dans les deux cas. Les listes et les totaux ne changent donc pas.
+- « En retard », sans nombre, veut dire qu’aucun jour de travail n’a passé depuis l’échéance.
 
 ## Où ces jours comptent
 
