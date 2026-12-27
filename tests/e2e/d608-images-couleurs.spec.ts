@@ -14,6 +14,8 @@ test('images, alignement et couleurs dans une page', async () => {
   const { app, page } = await launch(s);
   const errors: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  // Playwright n'attrape le choix de fichier qu'une fois prévenu : dit dès l'ouverture, sinon la touche Entrée le devance sur un poste lent.
+  page.on('filechooser', () => undefined);
   await page.getByLabel('Nom de l’Espace de travail').fill('Espace seul');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace seul'));
   await page.getByLabel('Votre nom').fill('Camille');
