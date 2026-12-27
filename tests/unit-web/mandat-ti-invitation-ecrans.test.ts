@@ -17,6 +17,7 @@ vi.mock('../../src/renderer/api/client', async () =>
     toApiError: (e: unknown) => e,
     hasBridge: () => false,
     call: vi.fn(async () => undefined),
+    withBatch: vi.fn(async () => undefined),
     onAppEvent: () => () => undefined,
   }),
 );
