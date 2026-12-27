@@ -36,6 +36,12 @@ export interface TemplateSource {
   calendar: WorkCalendar;
 }
 
+/** Profils à pourvoir de la liste des personnes. */
+export async function readOpenProfiles(call: CopyCall): Promise<TemplateSource['profiles']> {
+  const { people } = (await call('people.list')) as PeopleState;
+  return people.filter((p) => p.profile).map((p) => ({ name: p.name, aliases: p.aliases.map((x) => x.name) }));
+}
+
 /** Lit un projet pour en tirer un modèle (lectures seulement) ; `refusal` : il ne peut pas en servir. */
 export async function readTemplateSource(call: CopyCall, projectId: string): Promise<{ refusal: string; read: null } | { refusal: null; read: TemplateSource }> {
   const lentHere = await readLentHere(call, projectId);
@@ -56,9 +62,7 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  const { people } = (await call('people.list')) as PeopleState;
-  const profiles = people.filter((p) => p.profile).map((p) => ({ name: p.name, aliases: p.aliases.map((x) => x.name) }));
-  return { refusal: null, read: { profiles, source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
+  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
 }
 
 export interface TemplateMethod {

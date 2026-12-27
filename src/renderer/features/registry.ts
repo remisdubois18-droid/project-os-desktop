@@ -8,6 +8,8 @@ import { documentsFeature } from './documents';
 import { diagramsFeature } from './diagrams';
 // Modèles de projet (D-695).
 import { projectTemplatesFeature } from './projects/project-templates';
+// Modèles de page, de rapport, de sondage et de tâche (D-714).
+import { workTemplatesFeature } from './work-templates';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
@@ -65,6 +67,7 @@ export const FEATURES: FeatureModule[] = [
   documentsFeature,
   diagramsFeature,
   projectTemplatesFeature,
+  workTemplatesFeature,
   financeFeature,
   procurementFeature,
   portfolioFeature,

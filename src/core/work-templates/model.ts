@@ -1,0 +1,146 @@
+/**
+ * Modèles de page, de rapport, de sondage et de tâche (D-714 ; UC-16, UC-26, UC-37) : ce qu'ils contiennent, et ce qui les rend lisibles. Noyau pur,
+ * sans base ni horloge.
+ *
+ * Un modèle se garde depuis ce qui existe déjà et se réutilise là où l'on crée la même chose. Il ne cite ni projet, ni élément, ni date : une page
+ * n'a plus ses valeurs reliées, un rapport n'a plus ses filtres de projet, un sondage n'a que ses questions, une tâche a des jours relatifs et des
+ * rôles (mêmes règles que les modèles de projet, D-695). Le contenu est validé à l'écriture et à la lecture : il peut venir d'un autre poste.
+ */
+import { z } from 'zod';
+import { NATIVE_LIMITS, nativeEditBlockSchema, type NativeEditBlock } from '../contracts/api/documents-native';
+import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
+import { PosError } from '../contracts/errors';
+import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
+import { checkProjectTemplate, projectTemplateOutline, projectTemplateSchema, type ProjectTemplateContent } from '../project-templates';
+import { QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
+
+export const WORK_TEMPLATE_KINDS = ['page', 'report', 'survey', 'task'] as const;
+export type WorkTemplateKind = (typeof WORK_TEMPLATE_KINDS)[number];
+export const WORK_TEMPLATE_LABELS: Record<WorkTemplateKind, string> = { page: 'Modèle de page', report: 'Modèle de rapport', survey: 'Modèle de sondage', task: 'Modèle de tâche' };
+
+export const WORK_TEMPLATE_TITLE_MAX = 200;
+/** Un modèle voyage d'un seul tenant dans l'équipe, comme un modèle de projet. */
+export const WORK_TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
+
+/** Rangements qui citent un projet, un programme, un service ou une personne : un modèle de rapport n'en filtre aucun. */
+export const OWN_DIMS: readonly ReportDim[] = ['project', 'program', 'direction', 'person'];
+
+/** Blocs qu'un modèle de page garde ; une sorte de bloc ajoutée plus tard est refusée tant qu'elle n'est pas ici. */
+export const PAGE_TEMPLATE_BLOCKS = ['heading', 'field', 'text', 'divider', 'table'] as const;
+export type PageTemplateBlock = Exclude<NativeEditBlock, { kind: 'keep' } | { kind: 'image' }>;
+/** Un modèle ne reprend rien d'un fichier : aucun rang d'un bloc de départ. */
+const isLoose = (b: NativeEditBlock): boolean =>
+  (PAGE_TEMPLATE_BLOCKS as readonly string[]).includes(b.kind) && !('from' in b && b.from !== undefined) && !('like' in b && b.like !== undefined) && !(b.kind === 'table' && (b.columnsFrom !== undefined || b.rows.some((r) => r.from !== undefined)));
+
+export const workTemplateSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('page'), blocks: z.array(nativeEditBlockSchema).min(1, 'Un modèle de page a au moins un paragraphe.').max(NATIVE_LIMITS.blocks) }),
+  z.strictObject({ kind: z.literal('report'), definition: reportDefinitionSchema }),
+  z.strictObject({ kind: z.literal('survey'), questionnaire: QuestionnaireSchema }),
+  z.strictObject({ kind: z.literal('task'), task: projectTemplateSchema }),
+]);
+export type WorkTemplateContent = z.infer<typeof workTemplateSchema>;
+export type WorkTemplateOf<K extends WorkTemplateKind> = Extract<WorkTemplateContent, { kind: K }>;
+
+const BROKEN = 'Ce modèle est abîmé';
+
+/** Un modèle de tâche : un seul élément au sommet, le reste rangé dessous, et rien du projet d'où il vient. */
+function taskIssue(t: ProjectTemplateContent): string | null {
+  if (t.items.filter((i) => i.parent === undefined).length !== 1) return 'une tâche et ses sous-tâches ont un seul sommet.';
+  const isOwn = t.description !== '' || t.phases.length > 0 || [t.projectFields, t.projectDays, t.projectPeople, t.methodRoles].some((r) => Object.keys(r).length > 0) || t.items.some((i) => i.phase !== null || i.methodElement !== undefined);
+  return isOwn ? 'il cite le projet d’où il vient.' : null;
+}
+
+function incoherence(c: WorkTemplateContent): string | null {
+  if (c.kind === 'page') return c.blocks.every(isLoose) ? null : 'une partie de la page ne se lit pas ici.';
+  if (c.kind === 'report') return [c.definition.filters, ...c.definition.widgets.map((w) => w.filters)].flat().some((f) => OWN_DIMS.includes(f.dim)) ? 'un filtre cite un projet, un programme ou un service.' : null;
+  if (c.kind === 'survey') {
+    const checked = validateQuestionnaire(c.questionnaire);
+    return checked.ok ? null : questionnaireIssueText(checked.issues[0]!);
+  }
+  checkProjectTemplate(c.task);
+  return taskIssue(c.task);
+}
+
+/** Contenu vérifié ; lève `VALIDATION` avec une phrase lisible. */
+export function checkWorkTemplate(value: unknown): WorkTemplateContent {
+  const parsed = workTemplateSchema.safeParse(value);
+  if (!parsed.success) throw new PosError('VALIDATION', `${BROKEN} : son contenu n’a pas la forme attendue.`);
+  const wrong = incoherence(parsed.data);
+  if (wrong) throw new PosError('VALIDATION', `${BROKEN} : ${wrong}`);
+  return parsed.data;
+}
+
+/** Lit un contenu enregistré ou reçu d'un collègue. */
+export function parseWorkTemplate(text: string): WorkTemplateContent {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new PosError('VALIDATION', `${BROKEN} : son contenu ne se lit pas.`);
+  }
+  return checkWorkTemplate(value);
+}
+
+/** Modèle prêt à ranger. */
+export function encodeWorkTemplate(value: unknown): { content: WorkTemplateContent; text: string } {
+  const content = checkWorkTemplate(value);
+  const text = JSON.stringify(content);
+  if (new TextEncoder().encode(text).byteLength > WORK_TEMPLATE_MAX_BYTES) throw new PosError('VALIDATION', `Ce modèle est trop lourd (${WORK_TEMPLATE_MAX_BYTES / 1024 / 1024} Mio au plus). Gardez-en une partie plus courte.`);
+  return { content, text };
+}
+
+const FORMATS: Record<string, string> = { strong: 'gras', em: 'italique', u: 'souligné', s: 'barré' };
+const ALIGNS = { center: 'centré', right: 'à droite', justify: 'justifié' } as const;
+/** Ce qui ne se voit pas dans le texte brut : liens, mise en forme, place. Deux versions qui ne diffèrent que là ne doivent pas paraître identiques. */
+function pageLook(b: NativeEditBlock): string {
+  const spans = b.kind === 'text' ? (b.spans ?? []) : [];
+  const said = spans.flatMap((s) => {
+    const look = [FORMATS[s.kind], ...(s.plus ?? []).map((f) => FORMATS[f]), s.color && `couleur ${s.color}`, s.fill && `fond ${s.fill}`, s.href && `lien vers ${s.href}`].filter(Boolean);
+    return look.length > 0 ? [`« ${s.text} » : ${look.join(', ')}`] : [];
+  });
+  if ('align' in b && b.align) said.push(ALIGNS[b.align]);
+  return said.length > 0 ? ` (${said.join(' ; ')})` : '';
+}
+
+const pageLine = (b: NativeEditBlock): string => {
+  if (b.kind === 'heading') return `${'#'.repeat(b.level ?? 1)} ${b.text}${pageLook(b)}`;
+  if (b.kind === 'field') return `${b.label} : ${b.text}`;
+  if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.join(' | ')).join('\n');
+  if (b.kind === 'divider') return b.page ? '— saut de page —' : '———';
+  if (b.kind !== 'text') return '';
+  const mark = { bullet: '• ', number: '1. ', todo: '☐ ', done: '☑ ', quote: '« ', callout: 'Encadré : ', code: 'Code : ' } as const;
+  return `${'  '.repeat(b.depth ?? 0)}${b.role ? mark[b.role] : ''}${b.text}${pageLook(b)}`;
+};
+
+const lower = (s: string) => s.charAt(0).toLocaleLowerCase('fr') + s.slice(1);
+const WIDGET_KINDS: Record<ReportWidgetKind, string> = { number: 'un nombre', bar: 'des barres', line: 'une courbe', table: 'un tableau' };
+const VALUES: Partial<Record<ReportDim, Record<string, string>>> = { category: REPORT_CATEGORY_LABELS, situation: REPORT_SITUATION_LABELS };
+const filterText = (f: ReportFilter): string => `${lower(REPORT_DIM_LABELS[f.dim])} = ${f.keys.map((k) => VALUES[f.dim]?.[k] ?? (k || 'non renseigné')).join(' ou ')}`;
+function widgetLine(w: ReportWidget): string {
+  const size = w.size ? `largeur ${w.size.w}${w.size.h ? `, hauteur ${w.size.h}` : ''}` : w.wide ? 'toute la largeur' : '';
+  return [
+    `${widgetTitle(w)} : ${WIDGET_KINDS[w.kind]}`,
+    `${lower(REPORT_SOURCE_DEFS[w.source].label)}, ${w.measures.map((m) => lower(REPORT_MEASURE_DEFS[m].label)).join(' et ')}`,
+    w.group && `par ${lower(REPORT_DIM_LABELS[w.group])}`,
+    w.split && `détail par ${lower(REPORT_DIM_LABELS[w.split])}`,
+    w.filters.length > 0 && `filtre ${w.filters.map(filterText).join(' et ')}`,
+    size,
+  ]
+    .filter(Boolean)
+    .join(' ; ');
+}
+
+/** Ce que contient un modèle, en texte : l'aperçu du Studio, et ce que montre une saisie à vérifier dans l'équipe. */
+export function workTemplateOutline(c: WorkTemplateContent): string {
+  if (c.kind === 'page') return c.blocks.map(pageLine).join('\n');
+  if (c.kind === 'report') return [...c.definition.widgets.map(widgetLine), `Montants en ${c.definition.currency}${c.definition.includeClosed ? ', projets clôturés compris' : ''}`].join('\n');
+  if (c.kind === 'survey') {
+    const q = c.questionnaire;
+    const lines = q.questions.map(({ field, ...rest }, n) => {
+      const options = field.options ? ` : ${field.options.map((o) => o.label).join(', ')}` : '';
+      return `${n + 1}. ${field.label} (${QUESTION_KIND_LABELS[kindOf({ field, ...rest })].toLowerCase()}${field.min !== undefined || field.max !== undefined ? `, de ${field.min ?? '…'} à ${field.max ?? '…'}` : ''}${field.required ? ', obligatoire' : ''})${options}${field.description ? ` — ${field.description}` : ''}`;
+    });
+    return [q.title, q.intro, q.info, ...lines, ...(q.layout ? [`Présentation : ${q.layout.sections.map((s) => `${s.label} (${s.fields.map((k) => q.questions.find(({ field }) => field.key === k)?.field.label ?? k).join(', ')})`).join(' ; ')}`] : [])].filter(Boolean).join('\n');
+  }
+  return projectTemplateOutline(c.task);
+}

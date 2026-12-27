@@ -30,7 +30,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
 - Deux types de champ de plus : « Fichier ou image », pour une photo ou un plan, et « Plusieurs éléments », pour relier une fiche à plusieurs autres.
 - Une méthode peut avoir sa propre vue « Galerie ».
-- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode qui emploie ces nouveaux champs ou cette vue, une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
+- Gardez aussi comme modèle une page, un rapport, un sondage, ou une tâche avec ses sous-tâches. Ils servent dans tous vos projets.
+- Une tâche prise d’un modèle arrive datée et répartie : donnez le jour de début et qui tient chaque rôle.
+- « Autres modèles », dans le Studio, les range. En équipe, vous choisissez ceux que vous proposez aux autres.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode qui emploie ces nouveaux champs ou cette vue, une méthode dessinée, un modèle ou une charte.
 
 ### Documents
 
