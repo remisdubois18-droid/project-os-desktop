@@ -18,6 +18,7 @@ export const LAYER_EXTERNAL = {
 // - lucide-react : un seul fichier déclare les icônes employées (Q-22, règle 5), par import nommé d'icônes (jamais
 //   `icons`, `*` ni import par défaut : tout le jeu entrerait dans le paquet).
 // - node-diff3 : fusion à trois points du brouillon partagé (R-48, lot L4), fonction pure (noyau ou backend).
+// - fflate : compression toujours pareille d'un ordinateur à l'autre, pour les lots de l'équipe (D-683) ; version du format, à ne pas monter seule.
 // - imapflow : client IMAP des connecteurs de messagerie (chantier M). nodemailer, jamais employé (le client SMTP est
 //   écrit par le projet), est retiré des dépendances (audit INT-04, US-021, D-353).
 // - pdfjs-dist : rendu d'une page de PDF en image fixe (SCR-E5a, décision D-42) ; moteur partagé de la séance et de la
@@ -33,6 +34,7 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'better-sqlite3-multiple-ciphers', re: /^better-sqlite3-multiple-ciphers$/, where: 'backend/db/sqlite.ts', allows: (f) => f === 'backend/db/sqlite.ts' },
   { pkg: 'lucide-react', re: /^lucide-react$/, where: 'renderer/components/icons.tsx', allows: (f) => f === 'renderer/components/icons.tsx', names: (list) => list.length > 0 && list.every((n) => /^[A-Z]\w*$/.test(n) && n !== 'Icon') },
   { pkg: 'node-diff3', re: /^node-diff3$/, where: 'core/ ou backend/', allows: (f) => f.startsWith('core/') || f.startsWith('backend/') },
+  { pkg: 'fflate', re: /^fflate$/, where: 'backend/modules/team/keys/compact.ts', allows: (f) => f === 'backend/modules/team/keys/compact.ts' },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?|\/legacy\/build\/pdf(\.worker)?\.mjs)?$/, where: 'renderer/components/viewer/ ou backend/pdf-text-worker.ts', allows: (f) => f.startsWith('renderer/components/viewer/') || f === 'backend/pdf-text-worker.ts' },
   { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },

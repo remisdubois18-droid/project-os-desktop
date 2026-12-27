@@ -40,11 +40,11 @@ export class AutoriteEssai {
   /**
    * Clé et certificat d'un serveur ; `expire` : fini l'an dernier ; `autreNom` : fait pour un autre serveur ; `sansAdresse` : au seul nom
    * « localhost » ; `mauvaisUsage` : clé permise pour
-   * chiffrer une autre clé seulement ; `extensionInconnue` : exige une règle que personne ne connaît.
+   * chiffrer une autre clé seulement ; `extensionInconnue` : exige une règle que personne ne connaît ; `nomme` : au seul nom donné.
    */
-  serveur({ expire = false, autreNom = false, sansAdresse = false, mauvaisUsage = false, extensionInconnue = false } = {}): { key: string; cert: string } {
+  serveur({ expire = false, autreNom = false, sansAdresse = false, mauvaisUsage = false, extensionInconnue = false, nomme = '' } = {}): { key: string; cert: string } {
     const { publicKey, privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
-    const noms = autreNom ? [der(0x82, Buffer.from('autre.exemple.test'))] : [...(sansAdresse ? [] : [der(0x87, Buffer.from([127, 0, 0, 1]))]), der(0x82, Buffer.from('localhost'))];
+    const noms = nomme ? [der(0x82, Buffer.from(nomme))] : autreNom ? [der(0x82, Buffer.from('autre.exemple.test'))] : [...(sansAdresse ? [] : [der(0x87, Buffer.from([127, 0, 0, 1]))]), der(0x82, Buffer.from('localhost'))];
     const cert = certificat({
       sujet: nom('Serveur d’essai'), emetteur: this.nom, publique: publicKey, signature: this.cles.privateKey, de: AN - 2, a: expire ? AN - 1 : AN + 2,
       extensions: [extension('551d13', suite(), true), extension('551d25', suite(oid('2b06010505070301'))), extension('551d11', suite(...noms)),

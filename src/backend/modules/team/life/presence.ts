@@ -79,6 +79,7 @@ export class TeamPresence {
   private turn: Promise<void> | null = null;
   private restUntil = 0;
   private leftUntil = 0;
+  private isStill = false;
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -135,6 +136,20 @@ export class TeamPresence {
     clearTimeout(timer);
   }
 
+  /** Pendant un changement d'endroit, rien ne se redépose à l'ancien, où le signe vient d'être retiré ; au nouveau, il se dépose sans attendre. */
+  async still<T>(move: () => Promise<T>): Promise<T> {
+    this.isStill = true;
+    try {
+      await this.turn;
+      const moved = await move();
+      this.said = null;
+      return moved;
+    } finally {
+      this.isStill = false;
+      if (this.wanted) this.plan(PRESENCE_TIMES.soonMs);
+    }
+  }
+
   dispose(): void {
     if (this.timer !== null) clearTimeout(this.timer.handle);
     this.timer = null;
@@ -175,7 +190,7 @@ export class TeamPresence {
 
   private plan(ms: number): void {
     const at = Math.max(Date.now() + ms, this.restUntil);
-    if (this.s.isClosed || this.turn !== null || (this.timer !== null && this.timer.at <= at) || teamHere(this.s) === null) return;
+    if (this.s.isClosed || this.isStill || this.turn !== null || (this.timer !== null && this.timer.at <= at) || teamHere(this.s) === null) return;
     if (this.timer !== null) clearTimeout(this.timer.handle);
     const handle = inBackground(() => setTimeout(() => {
       this.timer = null;
@@ -187,6 +202,7 @@ export class TeamPresence {
 
   /** Un tour à la fois : déposer s'il y a lieu, puis lire. Ne lève jamais. */
   round(): Promise<void> {
+    if (this.isStill) return Promise.resolve();
     this.turn ??= inBackground(async () => {
       const start = Date.now();
       const text = this.openedText();

@@ -454,6 +454,7 @@ export function ConfirmClose({
   busy,
   saveLabel = 'Enregistrer et fermer',
   message = 'Des modifications ne sont pas enregistrées. Que souhaitez-vous faire ?',
+  isLost = false,
 }: {
   /** Rester dans le formulaire, rien n'est perdu. */
   onContinue: () => void;
@@ -464,6 +465,8 @@ export function ConfirmClose({
   busy?: boolean | undefined;
   saveLabel?: string | undefined;
   message?: string | undefined;
+  /** La fiche n'est plus modifiable : y revenir ne sert qu'à copier sa saisie, « Continuer la saisie » serait faux. */
+  isLost?: boolean | undefined;
 }) {
   return (
     <Modal
@@ -472,10 +475,10 @@ export function ConfirmClose({
       footer={
         <>
           <Button disabled={busy} onClick={onContinue} data-autofocus>
-            Continuer la saisie
+            {isLost ? 'Revenir à la fiche' : 'Continuer la saisie'}
           </Button>
           <Button variant="danger" disabled={busy} onClick={onDiscard}>
-            Abandonner les modifications
+            {isLost ? 'Fermer sans enregistrer' : 'Abandonner les modifications'}
           </Button>
           {onSave && (
             <Button variant="primary" disabled={busy} onClick={onSave}>
