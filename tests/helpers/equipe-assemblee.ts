@@ -35,6 +35,17 @@ export class Ordinateur {
   };
   /** Avant un geste qui ne passe pas par `call`. */
   marque(): void {
+    const s = this.app.currentSession;
+    // Un geste qui attend un fichier fait son identifiant après : le travail de fond d'un autre ordinateur a pu poser sa marque entre-temps.
+    if (s && this.marquee !== s) {
+      this.marquee = s;
+      const neuf = s.newEntityId.bind(s);
+      s.newEntityId = () => (this.pose(), neuf());
+    }
+    this.pose();
+  }
+  private marquee: WorkspaceSession | null = null;
+  private pose(): void {
     const ecrivain = this.app.currentSession && teamChangesOf(this.app.currentSession).register.writer();
     setIdMaker(ecrivain ? idMark(ecrivain.deviceId) : null);
   }

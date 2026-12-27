@@ -226,14 +226,16 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     void call('profile.nameStatus').then((s) => setNameConfirmed(s.confirmed), () => undefined);
   }, []);
 
+  // Curseur dans le champ : la proposition attend, sinon elle s'ajoutait à un chemin en cours de saisie (poste lent).
+  const [inDirectory, setInDirectory] = useState(false);
   useEffect(() => {
-    if (dirEdited) return;
+    if (dirEdited || inDirectory) return;
     let active = true;
     void call('workspace.suggestDirectory', { name: sanitize(name) }).then((d) => active && setDirectory(d));
     return () => {
       active = false;
     };
-  }, [name, dirEdited]);
+  }, [name, dirEdited, inDirectory]);
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -708,6 +710,8 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               <input
                 id="ws-dir"
                 value={directory}
+                onFocus={() => setInDirectory(true)}
+                onBlur={() => setInDirectory(false)}
                 onChange={(e) => {
                   setDirectory(e.target.value);
                   setDirEdited(true);

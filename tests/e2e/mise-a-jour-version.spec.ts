@@ -46,9 +46,10 @@ const PHRASES: Readonly<Record<string, string>> = {
   'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).':
     'La méthode de ce projet ne suit pas la charge. Elle se règle dans Méthodes, onglet « Modules ».',
 };
-/** La phrase d'un compte de risques porte son nombre : il doit rester le même. */
+const EXCLUS = 'éléments terminés et annulés exclus : ';
+/** La phrase d'un compte de risques porte son nombre, celle de la charge une date et un nombre : ils doivent rester les mêmes. */
 const redite = (phrase: string): string | undefined =>
-  Object.hasOwn(PHRASES, phrase) ? PHRASES[phrase] : phrase.startsWith('Sélection : ') ? phrase.replace('dans un état « à faire » ou « en cours » des statuts du type', 'dont le statut est « à faire » ou « en cours »') : undefined;
+  Object.hasOwn(PHRASES, phrase) ? PHRASES[phrase] : phrase.includes(`${EXCLUS}l’onglet montre`) ? phrase.replace(`${EXCLUS}l’onglet montre`, `${EXCLUS}la rubrique montre`) : phrase.startsWith('Sélection : ') ? phrase.replace('dans un état « à faire » ou « en cours » des statuts du type', 'dont le statut est « à faire » ou « en cours »') : undefined;
 
 /**
  * Différences voulues entre la version principale et la version 2, chacune avec sa raison. Toute autre est un défaut : elle se corrige
