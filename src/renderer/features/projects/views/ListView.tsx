@@ -16,6 +16,7 @@ import { toIsoDate } from '../../../../core/domain/dates';
 import { availableColumns, groupList, type ListGroup } from '../../../../core/domain/list-display';
 import { itemWritable, typesWritable } from '../../../../core/domain/project-writable';
 import type { ListDisplay } from '../../../../core/ui/layout';
+import { referenceChoices, type ReferenceChoice } from '../../../../core/domain/reference-choices';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import { itemNames } from '../../../../core/domain/fields';
@@ -54,6 +55,7 @@ const NO_GESTURES = {
   select: (_id: string, _on: boolean, _range: boolean): void => undefined,
   check: (_item: Item, _done: boolean): void => undefined,
   edit: (_rowKey: string, _column: string): void => undefined,
+  references: (_item: Item, _refType: string | undefined): ReferenceChoice[] => [],
   save: async (_item: Item, _edit: CellEdit): Promise<boolean> => false,
   done: (_rowKey: string, _column: string, _refocus: boolean): void => undefined,
 };
@@ -186,6 +188,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     check: (item, done) => void tasks.check([item], done),
     // Une case dont la valeur a été refusée garde son texte : en ouvrir une autre demande d'abord.
     edit: (row, column) => (editing ? afterLeaveGuards(() => setEditing({ row, column })) : setEditing({ row, column })),
+    references: (item, refType) => referenceChoices(ctx.items, refType, item.id),
     save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;
@@ -333,6 +336,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     onSelect={gestures.select}
                     onCheck={gestures.check}
                     onEdit={gestures.edit}
+                    references={gestures.references}
                     onSave={gestures.save}
                     onDone={gestures.done}
                   />

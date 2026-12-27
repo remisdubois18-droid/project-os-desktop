@@ -8,8 +8,8 @@ import { plural } from '../../../../core/domain/text';
 import { dueKey } from '../../../../core/domain/work-due';
 import { CHANGED_SINCE, type TaskPatch } from './task-gestures';
 
-/** Un long texte, un choix multiple ou un lien vers un autre élément demandent la place d'une fiche. */
-const INLINE = new Set<FieldDef['type']>(['text', 'number', 'boolean', 'date', 'enum', 'person', 'url']);
+/** Un long texte ou un choix multiple demandent la place d'une fiche. Un lien vers un élément se choisit dans une liste (D-708). */
+const INLINE = new Set<FieldDef['type']>(['text', 'number', 'boolean', 'date', 'enum', 'person', 'url', 'reference']);
 export const editsInPlace = (f: FieldDef): boolean => INLINE.has(f.type) && !f.formula;
 
 /** Champ modifiable sur place de cette colonne, pour cet élément. */
@@ -38,8 +38,11 @@ const NO_FIELD = { why: 'n’a pas cette information' };
 /** Écrit une valeur dans un champ, si le type de l'élément a ce champ. */
 export const fieldPatch =
   (def: MethodDefinition, key: string, value: FieldValue) =>
-  (item: Item): TaskPatch | { why: string } =>
-    editableField(def, item, key) ? { fields: { [key]: value } } : NO_FIELD;
+  (item: Item): TaskPatch | { why: string } => {
+    const field = editableField(def, item, key);
+    if (!field) return NO_FIELD;
+    return field.type === 'reference' && value === item.id ? { why: 'ne peut pas se désigner lui-même' } : { fields: { [key]: value } };
+  };
 
 /** Valeur saisie dans une case : refusée si l'élément a changé depuis l'ouverture de la case. */
 export const cellPatch =

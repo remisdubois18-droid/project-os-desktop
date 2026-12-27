@@ -20,6 +20,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Tâches, listes et fiches
 
+- **Préparer un sprint** : le travail à faire à gauche, le sprint à droite. Ses points sont comparés à ce que vous finissez d’habitude.
+- **Clore…** un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
+- Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
+- Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
 
 ### Réunions

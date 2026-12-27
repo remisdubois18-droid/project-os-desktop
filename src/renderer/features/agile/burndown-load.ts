@@ -23,17 +23,23 @@ export type BurndownData =
   | { kind: 'too-long' }
   | { kind: 'ok'; events: HistoryEvent[]; isWorkday: ((iso: string) => boolean) | null };
 
-export async function loadBurndownData(projectId: string, copy: boolean, start: string, deps: BurndownDeps): Promise<BurndownData> {
-  if (copy) return { kind: 'partial-copy' };
+/** Historique des éléments jusqu'au jour `start` compris ; `too-long` : la garde est atteinte, rien n'est rendu. */
+export async function loadItemEvents(projectId: string, start: string, listHistory: BurndownDeps['listHistory']): Promise<HistoryEvent[] | 'too-long'> {
   const events: HistoryEvent[] = [];
   let beforeSeq: number | undefined;
   for (let page = 0; ; page += 1) {
-    if (page >= BURNDOWN_MAX_PAGES) return { kind: 'too-long' };
-    const batch = await deps.listHistory({ projectId, kinds: ['item'], limit: BURNDOWN_PAGE, ...(beforeSeq === undefined ? {} : { beforeSeq }) });
+    if (page >= BURNDOWN_MAX_PAGES) return 'too-long';
+    const batch = await listHistory({ projectId, kinds: ['item'], limit: BURNDOWN_PAGE, ...(beforeSeq === undefined ? {} : { beforeSeq }) });
     events.push(...batch);
-    if (batch.length < BURNDOWN_PAGE || batch.every((e) => toIsoDate(new Date(e.at)) < start)) break;
+    if (batch.length < BURNDOWN_PAGE || batch.every((e) => toIsoDate(new Date(e.at)) < start)) return events;
     beforeSeq = batch[batch.length - 1]!.seq;
   }
+}
+
+export async function loadBurndownData(projectId: string, copy: boolean, start: string, deps: BurndownDeps): Promise<BurndownData> {
+  if (copy) return { kind: 'partial-copy' };
+  const events = await loadItemEvents(projectId, start, deps.listHistory);
+  if (events === 'too-long') return { kind: 'too-long' };
   return { kind: 'ok', events, isWorkday: await deps.loadTeamCalendar(projectId) };
 }
 

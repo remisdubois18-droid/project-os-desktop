@@ -105,3 +105,6 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-23 | builtin.simple@1.15.0.json | sha256:86a8b17bc7cd | AUDIT mots-finaux | nouvelle version : la description et le renvoi du cadrage disent « volets » pour les huit parties du menu du projet ; aucun type, champ, état ni vue ne change |
 | 2026-12-27 | builtin.phases@1.14.0.json | sha256:92b0875f68d7 | D-674 | version devenue figée : la 1.15.0 (charge des actions, durées conseillées) la suit ; aucun fichier existant modifié |
 | 2026-12-27 | builtin.simple@1.16.0.json | sha256:e899270c53ce | D-674 | version devenue figée : la 1.17.0 (charge des actions, durées conseillées) la suit ; aucun fichier existant modifié |
+| 2026-12-27 | pret.agile@1.5.0.json | sha256:03b3e4ffff95 | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
+| 2026-12-27 | pret.hybride@1.5.0.json | sha256:029bf56ef0ce | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
+| 2026-12-27 | pret.iterations_courtes@2.5.0.json | sha256:cae9c8d548d9 | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
