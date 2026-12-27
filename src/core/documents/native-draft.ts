@@ -3,6 +3,8 @@
  * d'enregistrement (`nativeEdits`), par la fusion (`draftForMerge`) et par la fusion de deux versions enregistrées. Logique pure, sans
  * Lexical : l'éditeur (`PageEditorCore.tsx`) est chargé à la demande.
  */
+import type { LiveData } from '../contracts/api/documents-live';
+import { liveChartTable } from './wordml-live';
 import type { NativeBlock, NativeDocument, NativeEditBlock, NativeSpan } from '../contracts/api/documents';
 import type { NativeMergeMine } from './native-merge';
 import { joinSpans } from './native-spans';
@@ -64,6 +66,9 @@ export function contentOf(b: NativeBlock): string {
       return JSON.stringify([b.kind, !!b.page]);
     case 'image':
       return JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, b.align ?? '']);
+    // Ses données suivent le projet : seul ce que la personne a choisi compte comme un changement.
+    case 'live':
+      return JSON.stringify([b.kind, b.source ?? b.data, !!b.elsewhere]);
     case 'locked':
       return JSON.stringify([b.kind, b.reason, b.preview]);
   }
@@ -119,12 +124,22 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
       return start === null ? { kind: 'divider', ...(b.page ? { page: true as const } : {}) } : { kind: 'keep', from: start };
     case 'image':
       return { kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...aligned, ...(start === null ? {} : { from: start }) };
+    case 'live':
+      if (b.source && !b.elsewhere) return { kind: 'live', source: b.source, ...(start === null ? {} : { from: start }) };
+      if (start !== null) return { kind: 'keep', from: start };
+      // Réglé ailleurs, ou réglages perdus : ses valeurs restent, plus rien ne les met à jour.
+      return frozenEdit(b.data);
     case 'locked':
       // natif-vues (CH-389), comme `savedMergeEdit` de doc-h2 : un passage verrouillé n'est jamais réécrit ; sans rang, aucun
       // autre passage (le rang 0) n'est gardé à sa place.
       if (start === null) throw new Error('Passage verrouillé sans rang dans la version de départ : jamais recopié ni remplacé par un autre passage.');
       return { kind: 'keep', from: start };
   }
+}
+
+function frozenEdit(d: LiveData): NativeEditBlock {
+  const table = d.body.kind === 'chart' ? liveChartTable(d.body.chart) : d.body.kind === 'table' ? d.body : null;
+  return table ? { kind: 'table', columns: table.columns, rows: table.rows.map((cells) => ({ cells })) } : { kind: 'text', text: [d.title, 'text' in d.body ? d.body.text : ''].filter(Boolean).join(' : ') };
 }
 
 /** Demande d'enregistrement : un bloc inchangé est gardé à l'octet (`keep`), un bloc modifié ou nouveau est réécrit. */

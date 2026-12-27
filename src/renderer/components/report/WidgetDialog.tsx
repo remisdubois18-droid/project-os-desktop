@@ -60,7 +60,7 @@ export function settle<W extends ProjectChart>(next: W, before: ReportSource = n
 const PROJECT_SOURCES: Partial<Record<ReportSource, string>> = { items: REPORT_SOURCE_DEFS.items.label, projects: 'Le projet lui-même (budget, risques)' };
 
 /** `wide` n'existe que dans un rapport : ailleurs, la largeur se tire à la souris. */
-export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ widget, scope, isNew, onClose, onSave }: { widget: W; scope: ChartScope; isNew: boolean; onClose: () => void; onSave: (w: W) => void }) {
+export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ title, widget, scope, isNew, onClose, onSave }: { /** Absent : la fenêtre parle d'un encart. */ title?: string; widget: W; scope: ChartScope; isNew: boolean; onClose: () => void; onSave: (w: W) => void }) {
   const { value: w, set: setW, dirty } = useFormDraft(widget);
   const close = () => closeForm(dirty, onClose);
   const set = (patch: Partial<ProjectChart> & { wide?: boolean }) => setW((prev) => settle({ ...prev, ...patch }, prev.source, scope.project));
@@ -85,7 +85,7 @@ export function WidgetDialog<W extends ProjectChart & { wide?: boolean }>({ widg
 
   return (
     <Modal
-      title={isNew ? 'Ajouter un encart' : 'Régler l’encart'}
+      title={title ?? (isNew ? 'Ajouter un encart' : 'Régler l’encart')}
       onClose={close}
       wide
       footer={

@@ -138,7 +138,7 @@ const HIGHLIGHT = '<w:highlight w:val="yellow"/>';
 const RUN_FORMAT: Record<NativeRun['kind'], string> = { text: '', strong: '<w:b/>', em: '<w:i/>', u: '<w:u w:val="single"/>', s: '<w:strike/>', link: '' };
 
 /** Runs d'un texte : un saut de ligne devient `w:br`, une tabulation `w:tab` (comme les valeurs écrites par la génération). */
-function textRuns(text: string, rPr: string): string {
+export function textRuns(text: string, rPr: string): string {
   const props = rPr ? `<w:rPr>${rPr}</w:rPr>` : '';
   const lines = xmlLineText(text).split('\n');
   const inner = lines

@@ -118,6 +118,36 @@ Dans un tableau, écrivez dans les cases. Entrée passe à la case du dessous et
 - Une image peut peser 20 Mo au plus.
 - Une image placée dans une ligne de texte, flottante ou rognée se change dans Word ou LibreOffice.
 
+### Placer une liste ou un graphique du projet
+
+Votre page montre les données du projet sans les recopier : les tâches encore ouvertes, les risques, ou un graphique.
+
+1. Placez le curseur où la liste doit venir.
+2. Cliquez sur **Insérer**, puis **Liste du projet** ou **Graphique du projet**. Ou tapez « / », puis « liste » ou « graph ».
+3. Choisissez ce qu’elle montre. L’aperçu suit chaque choix.
+4. Cliquez sur **Ajouter**.
+
+Pour une liste, choisissez une **Vue** du projet, les colonnes, l’ordre et le nombre de lignes.
+Pour un graphique, les réglages sont ceux du tableau de bord : des barres, une courbe, un nombre ou un tableau.
+**Régler…** change ces choix plus tard, pendant que vous écrivez.
+
+Quand le projet change :
+
+- La dernière version de la page montre les données du moment, dès que vous l’ouvrez.
+- Un bandeau vous prévient que le fichier Word garde les anciennes. **Mettre le fichier à jour** enregistre une nouvelle version.
+- Enregistrer la page met aussi ces données à jour.
+
+**À savoir :**
+
+- Dans Word, la liste est un vrai tableau et le graphique un vrai graphique. La date des données est écrite dessous.
+- Dans Word, ces données ne se retouchent pas : elles se changent dans le projet.
+- Une version ancienne garde ses données. Un export aussi : il reprend celles du fichier.
+- Vous ne pouvez pas modifier la page, ou le projet est clôturé ? Vous voyez les données du fichier, avec leur date.
+- Dans LibreOffice, gardez le titre et la date du bloc : ils servent à le reconnaître au retour.
+- Le fichier contient ce que vous voyez, vous. Relisez-le avant de le donner à quelqu’un.
+- Une page reprise dans un autre projet garde ses anciennes données. **Régler…** la relie à ce projet.
+- Une page contient au plus 30 listes et graphiques, et une liste 200 lignes.
+
 ### Coller un texte
 
 Un texte copié ailleurs arrive sans sa mise en forme. Ses listes, ses cases et ses tableaux sont reconnus.

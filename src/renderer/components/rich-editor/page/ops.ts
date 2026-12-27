@@ -2,6 +2,7 @@
 import { $createNodeSelection, $createTextNode, $getRoot, $getSelection, $isElementNode, $isNodeSelection, $isRangeSelection, $isRootNode, $isTextNode, $setSelection, type LexicalNode } from 'lexical';
 import { NATIVE_DEPTH_MAX, NATIVE_LIMITS, type NativeAlign, type NativeBlock } from '../../../../core/contracts/api/documents';
 import { imageText, numberMark, paintOf, type Paint } from '../../../../core/documents/native-spans';
+import { flatLive } from '../../../../core/documents/live-flat';
 import { $wholeSlots, $writtenText } from '../SlotNode';
 import { $createRichLinkNode } from '../RichLinkNode';
 import { $blockOf, $nodeOf, inkStyle, isWritten, paintOfStyle, type Pick, type Placed } from './convert';
@@ -19,6 +20,8 @@ export interface BlockChoice {
   block?: NativeBlock;
   /** Le bloc vient d'une image à choisir sur le poste. */
   image?: true;
+  /** Le bloc suit les données du projet : il se règle avant de se poser (D-717, D-718). */
+  live?: 'list' | 'chart';
 }
 
 const emptyTable = (): NativeBlock => ({ kind: 'table', columns: ['Colonne 1', 'Colonne 2', 'Colonne 3'], rows: [0, 1].map(() => ({ cells: ['', '', ''], links: [[], [], []] })) });
@@ -36,17 +39,22 @@ export const BLOCK_CHOICES: readonly BlockChoice[] = [
   { key: 'code', label: 'Code', hint: 'Une commande ou un réglage, à recopier tel quel.', words: 'commande technique', shape: { kind: 'text', role: 'code' } },
   { key: 'table', label: 'Tableau', hint: 'Trois colonnes et deux lignes, à compléter.', words: 'colonnes lignes grille', block: emptyTable() },
   { key: 'image', label: 'Image', hint: 'Une photo ou une capture, prise sur ce poste.', words: 'photo capture schema dessin', image: true },
+  { key: 'live-list', label: 'Liste du projet', hint: 'Les lignes d’une vue, tenues à jour.', words: 'vue taches risques donnees', live: 'list' },
+  { key: 'live-chart', label: 'Graphique du projet', hint: 'Des barres, une courbe ou un nombre, tenus à jour.', words: 'courbe barres chiffre indicateur donnees', live: 'chart' },
   { key: 'divider', label: 'Trait de séparation', hint: 'Au clavier : « --- » en début de ligne.', words: 'ligne', block: { kind: 'divider' } },
   { key: 'page', label: 'Saut de page', hint: 'La suite commence sur une nouvelle page du fichier.', words: 'impression', block: { kind: 'divider', page: true } },
 ];
 
 const plainWord = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
-export function findChoices(query: string): BlockChoice[] {
+/** `live` : la page appartient à un projet, dont elle peut montrer les données. */
+export const choicesFor = (live: boolean): readonly BlockChoice[] => (live ? BLOCK_CHOICES : BLOCK_CHOICES.filter((c) => !c.live));
+export function findChoices(query: string, live = false): BlockChoice[] {
   const q = plainWord(query.trim());
-  if (!q) return [...BLOCK_CHOICES];
+  const all = choicesFor(live);
+  if (!q) return [...all];
   const starts = (c: BlockChoice) => plainWord(c.label).split(/\s+/).some((w) => w.startsWith(q)) || plainWord(c.label).startsWith(q);
-  const first = BLOCK_CHOICES.filter(starts);
-  return [...first, ...BLOCK_CHOICES.filter((c) => !first.includes(c) && plainWord(`${c.label} ${c.words}`).includes(q))];
+  const first = all.filter(starts);
+  return [...first, ...all.filter((c) => !first.includes(c) && plainWord(`${c.label} ${c.words}`).includes(q))];
 }
 
 export const sameShape = (a: TextShape, b: TextShape): boolean => a.kind === b.kind && (a.level ?? 1) === (b.level ?? 1) && (a.role === b.role || (a.role === 'done' && b.role === 'todo'));
@@ -176,6 +184,7 @@ export function $addChoice(after: PageNode, choice: BlockChoice): PageNode {
 /** Copie sans origine : un bloc copié prend la mise en forme du premier, jamais ses valeurs reliées. */
 export function copyOf(block: NativeBlock, from: number | null, like: number | null): Placed | null {
   if (block.kind === 'locked') return null;
+  if (block.kind === 'live') return block.source && !block.elsewhere ? { block, from: null, like: null } : null;
   const origin = { from: null, like: from ?? like };
   if (block.kind === 'divider' || block.kind === 'image') return { block, from: null, like: null };
   if (block.kind === 'table') return { block: { ...block, rows: block.rows.map((r) => ({ cells: r.cells, links: r.cells.map(() => []) })) }, from: null, like: null };
@@ -367,7 +376,8 @@ export function $readSelection(): { placed: Placed[]; inline: boolean } {
 }
 
 /** Texte lisible partout : puces, numéros et cases en tête de ligne, cellules séparées par des tabulations. */
-export function plainOf(blocks: readonly NativeBlock[], inline = false): string {
+export function plainOf(page: readonly NativeBlock[], inline = false): string {
+  const blocks = flatLive(page);
   if (inline && blocks.length === 1 && 'text' in blocks[0]!) return blocks[0].text;
   const counts: number[] = [];
   return blocks
@@ -375,6 +385,7 @@ export function plainOf(blocks: readonly NativeBlock[], inline = false): string 
       if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.map((c) => c.replace(/\s+/g, ' ')).join('\t')).join('\n');
       if (b.kind === 'divider') return '---';
       if (b.kind === 'locked') return b.full ?? b.preview;
+      if (b.kind === 'live') return b.data.title;
       if (b.kind === 'image') return imageText(b.alt);
       if (b.kind === 'field') return `${b.label} : ${b.text}`;
       const depth = b.kind === 'text' ? (b.depth ?? 0) : 0;

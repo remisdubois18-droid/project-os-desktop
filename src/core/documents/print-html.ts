@@ -16,6 +16,7 @@ import { FIT_STYLE, fitCell, fitTable, PLAIN_FIT, PRINT_WIDTH, tableTag } from '
 // SCHEMAS (ajout) : la figure d'un schéma est dessinée ici, par l'écrivain du noyau, depuis un modèle revalidé.
 import { checkDiagram, diagramSvg, outlineEntries, type AnyDiagramModel } from '../diagrams';
 // BAO-16 (E5, ajout) : la figure d'un graphique est dessinée par l'écrivain du noyau, depuis un modèle revalidé.
+import { liveAsBlocks, livePrintChart } from './live-flat';
 import { chartSvg, chartTable, checkChartModel, type ChartModel } from './chart-svg';
 // D-288 (Doc-A, ajout) : impression d'une version rédigée depuis ses blocs.
 import { NATIVE_DEPTH_MAX, type NativeAlign, type NativeBlock, type NativeLevel, type NativePictures, type NativeSpan } from '../contracts/api/documents-native';
@@ -164,6 +165,8 @@ export type PrintBodyBlock =
   /** D-608 : image de la page, prise dans `PrintDocument.pictures` ; tailles en millimètres. */
   | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign }
   | { kind: 'divider'; page: boolean }
+  /** D-718 : graphique du projet, dessiné par le noyau. */
+  | { kind: 'chart'; chart: ChartModel }
   | { kind: 'table'; columns: string[]; rows: string[][] };
 
 /**
@@ -292,6 +295,8 @@ export function printHtml(doc: PrintDocument): string {
       const [width, height] = [Number(b.width), Number(b.height)];
       if (url) figureWithImage = true;
       push(`<p style="margin: 0 0 2mm; break-inside: avoid;${placed(b)}">${url ? `<img src="${url}" alt="${cell(String(b.alt))}" style="width: ${width}mm; aspect-ratio: ${width} / ${height}; max-width: 100%;">` : cell(imageText(String(b.alt)))}</p>`);
+    } else if (b.kind === 'chart') {
+      push(`<div style="break-inside: avoid; margin: 0 0 2mm;">${chartSvg(b.chart).svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
     } else if (b.kind === 'divider') {
       push(b.page ? '<div style="break-after: page;"></div>' : '<hr style="border: 0; border-top: 0.5pt solid #999; margin: 3mm 0;">');
     } else if (b.kind === 'table') {
@@ -399,7 +404,20 @@ export function printedBy(at: Date): string {
 export function nativePrintDocument(documentTitle: string, blocks: readonly NativeBlock[], footer: string, running?: PrintDocument['running'], pictures?: NativePictures): PrintDocument {
   const first = blocks[0];
   const title = first?.kind === 'title' && first.text.trim() ? first.text : documentTitle;
-  const rest = first?.kind === 'title' ? blocks.slice(1) : blocks;
+  const rest: NativeBlock[] = [];
+  /** Graphique à dessiner devant le tableau de ses valeurs. */
+  const drawn = new Map<NativeBlock, ChartModel>();
+  for (const b of first?.kind === 'title' ? blocks.slice(1) : blocks) {
+    if (b.kind !== 'live') {
+      rest.push(b);
+      continue;
+    }
+    const plain = liveAsBlocks(b.data);
+    const chart = b.data.body.kind === 'chart' ? livePrintChart(b.data.title, b.data.body.chart) : null;
+    const values = plain.find((x) => x.kind === 'table');
+    if (chart && values) drawn.set(values, chart);
+    rest.push(...plain);
+  }
   const body: PrintBodyBlock[] = [];
   const numbers = listNumbers(rest);
   for (const [i, b] of rest.entries()) {
@@ -413,7 +431,7 @@ export function nativePrintDocument(documentTitle: string, blocks: readonly Nati
     else if (b.kind === 'text' && mark !== null) body.push({ kind: 'item', spans, mark, depth: b.depth ?? 0, ...align });
     else if (b.kind === 'text' && (b.role === 'quote' || b.role === 'callout' || b.role === 'code')) body.push({ kind: 'box', spans, role: b.role, ...align });
     else if (b.kind === 'text') body.push({ kind: 'paragraph', spans, ...align });
-    else if (b.kind === 'table') body.push({ kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
+    else if (b.kind === 'table') body.push(...(drawn.has(b) ? [{ kind: 'chart' as const, chart: drawn.get(b)! }] : []), { kind: 'table', columns: b.columns, rows: b.rows.map((r) => r.cells) });
     else throw new PosError('UNSUPPORTED', 'Impression impossible : un passage verrouillé ne s’imprime pas sans convertisseur.');
   }
   // D-288 (Doc-I, ajout) : en-tête et pied du document Word, répétés sur chaque page ; absents : document inchangé.

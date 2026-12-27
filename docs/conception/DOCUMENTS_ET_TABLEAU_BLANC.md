@@ -13,6 +13,8 @@ Relevé du 24/12/2026. « Fait » veut dire : dans le code de `version-2` et ess
 | Tableau : lignes et colonnes ajoutées, retirées | Notion, Word | fait (D-590) |
 | Plan cliquable, nombre de mots | Word | fait (D-590) |
 | Image dans la page, alignement, couleur | Notion, Word | fait (D-608) |
+| Liste du projet dans une page, tenue à jour | Notion, Confluence | fait (D-717) |
+| Graphique du projet dans une page, tenu à jour | Confluence, avec un module | fait (D-718) |
 | Dossiers dans des dossiers | Confluence | fait (D-591) |
 | Tri, filtre par statut, liens entre documents et leurs retours | Notion, Confluence | fait (D-591) |
 | Enregistrer en Markdown, HTML, OpenDocument, texte | Notion | fait (D-593) |
