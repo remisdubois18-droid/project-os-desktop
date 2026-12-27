@@ -183,6 +183,7 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   automation_runs: [{ kind: 'hide', columns: ['source_kind', 'source_id', 'occurrence_on'] }],
   survey_responses: [{ kind: 'hide', columns: ['survey_id', 'nonce'] }],
   survey_defs: [{ kind: 'random', columns: ['form_key'] }],
+  form_defs: [{ kind: 'random', columns: ['form_key'] }],
   // La clé de vue d'un tableau ajouté est tirée de son identifiant.
   board_extra: [{ kind: 'random', columns: ['project_id', 'view_key'] }],
   meeting_attachments: [{ kind: 'random', columns: ['relative_path'] }],

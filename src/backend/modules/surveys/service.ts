@@ -33,7 +33,6 @@ import {
   answersByQuestion,
   buildFormFile,
   checkAnswers,
-  parseResponseFile,
   summarize,
   surveyTransition,
   validateQuestionnaire,
@@ -43,6 +42,8 @@ import {
   type SurveyState,
   type SurveySummary,
 } from '../../../core/surveys';
+import type { FormSheet } from '../../util/form-files/page';
+import { responseDigest, type ReceivedResponse } from '../../util/form-files/read';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
@@ -601,26 +602,28 @@ export class SurveyService {
   /* ------------------------------------------------------------------ réponse par fichier (nominatif seulement) */
 
   /** Contenu du fichier de questionnaire d'un sondage nominatif ouvert. Aucun identifiant interne n'y entre. */
-  formFile(id: string): { text: string; title: string } {
+  formFile(id: string): { text: string; title: string; sheet: FormSheet } {
     const row = this.row(id);
     if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
     if (row.state !== 'open' || !row.form_key) throw new PosError('VALIDATION', 'Ouvrez le sondage avant d’exporter son questionnaire.');
     this.writableProject(row.project_id);
     const questionnaire = this.checkedQuestionnaire({ title: row.title, intro: row.intro, info: row.info, questions: this.questionsOf(row), ...(row.layout ? { layout: JSON.parse(row.layout) } : {}) });
-    return { text: buildFormFile({ mode: row.mode, formKey: row.form_key, questionnaire }), title: row.title };
+    return { text: buildFormFile({ mode: row.mode, formKey: row.form_key, questionnaire }), title: row.title, sheet: { formKey: row.form_key, questionnaire } };
   }
 
   /**
-   * Importe un fichier de réponse (texte déjà lu, borné). Contrôles avant toute écriture : sondage nominatif, fichier lisible,
+   * Importe une réponse reçue (fichier de réponse ou classeur rempli, déjà lu et borné). Contrôles avant toute écriture : sondage nominatif, fichier lisible,
    * clé du formulaire de CE sondage, fichier jamais importé. L'écriture passe par `answer` (réponse posée en entier).
    */
-  importResponse(p: ApiParsedParams<'survey.importResponse'>, text: string): SurveyResponse {
+  importResponse(p: ApiParsedParams<'survey.importResponse'>, received: ReceivedResponse): SurveyResponse {
     const row = this.row(p.surveyId);
     if (row.mode !== 'named') throw new PosError('VALIDATION', NO_FILE_ANONYMOUS);
-    const read = parseResponseFile(text);
-    if (!read.ok) throw new PosError('VALIDATION', read.message);
-    if (!row.form_key || read.file.formKey !== row.form_key) throw new PosError('VALIDATION', 'Ce fichier répond à un autre sondage.');
-    const params = surveyParams['survey.answer'].parse({ surveyId: row.id, respondentName: read.file.respondentName, answers: read.file.answers, nonce: read.file.nonce, ...(p.onDuplicate ? { onDuplicate: p.onDuplicate } : {}) });
+    const { formKey, respondentName } = received;
+    if (!row.form_key || formKey !== row.form_key) throw new PosError('VALIDATION', 'Ce fichier répond à un autre sondage.');
+    const answers = received.answersTo(this.questionsOf(row));
+    // Un classeur n'a pas de valeur à usage unique : l'empreinte de son contenu en tient lieu.
+    const nonce = received.nonce ?? responseDigest(formKey, respondentName, answers);
+    const params = surveyParams['survey.answer'].parse({ surveyId: row.id, respondentName, answers, nonce, ...(p.onDuplicate ? { onDuplicate: p.onDuplicate } : {}) });
     if (this.s.db.get('SELECT 1 AS x FROM survey_responses WHERE survey_id = ? AND nonce = ?', row.id, params.nonce)) throw new PosError('CONFLICT', ALREADY_IMPORTED, { reason: 'already_imported' });
     return this.answer(params);
   }
