@@ -835,7 +835,7 @@ Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un t
 
 1. Dans **Projets**, dépliez **Autres façons de créer**, puis cliquez sur **Partir d’un modèle de projet…**.
 2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
-3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** laisse la place vide.
+3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
 4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
 
 Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).

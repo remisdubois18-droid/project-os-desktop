@@ -23,6 +23,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
 - Gardez un projet comme modèle : ses tâches, leurs durées, leur ordre et les rôles. Pour le suivant, donnez la date de début et qui tient chaque rôle.
+- Un rôle que personne ne tient encore devient un profil à pourvoir.
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
 - En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
 
