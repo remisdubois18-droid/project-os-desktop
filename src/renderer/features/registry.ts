@@ -6,6 +6,8 @@ import { studioHomeFeature } from './studio-home';
 import { studioFeature } from './studio';
 import { documentsFeature } from './documents';
 import { diagramsFeature } from './diagrams';
+// Modèles de projet (D-695).
+import { projectTemplatesFeature } from './projects/project-templates';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
@@ -61,6 +63,7 @@ export const FEATURES: FeatureModule[] = [
   meetingsFeature,
   documentsFeature,
   diagramsFeature,
+  projectTemplatesFeature,
   financeFeature,
   procurementFeature,
   portfolioFeature,

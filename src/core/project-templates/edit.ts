@@ -109,33 +109,8 @@ export function setSpan(content: ProjectTemplateContent, def: MethodDefinition, 
   return pushSuccessors(next, def);
 }
 
-/** Commence ce jour-là, durée gardée. */
-export function setStart(content: ProjectTemplateContent, def: MethodDefinition, key: string, start: number): ProjectTemplateContent {
-  const item = content.items.find((i) => i.key === key);
-  const span = item && spanOf(findType(def, item.typeKey), item);
-  return setSpan(content, def, key, { start, end: start + (span ? span.end - span.start : 0) });
-}
-
-/** Dure ce nombre de jours de travail, début gardé. */
-export function setLength(content: ProjectTemplateContent, def: MethodDefinition, key: string, days: number): ProjectTemplateContent {
-  const item = content.items.find((i) => i.key === key);
-  const start = (item && spanOf(findType(def, item.typeKey), item)?.start) ?? 0;
-  return setSpan(content, def, key, { start, end: start + Math.max(1, Math.trunc(days)) - 1 });
-}
-
-/** Champ de la personne principale d'une sorte d'élément. */
-export const mainPersonKey = (type: ObjectTypeDef | undefined): string | null => type?.roles?.assignee ?? type?.fields.find((f) => f.type === 'person' || f.type === 'people')?.key ?? null;
-
-export function setHolder(content: ProjectTemplateContent, def: MethodDefinition, key: string, role: string | null): ProjectTemplateContent {
-  return change(content, key, (i) => {
-    const field = mainPersonKey(findType(def, i.typeKey));
-    if (field === null) return i;
-    const { [field]: _before, ...people } = i.people;
-    return { ...i, people: role === null ? people : { ...people, [field]: [role] } };
-  });
-}
-
-export const setItem = (content: ProjectTemplateContent, key: string, next: Partial<Pick<ProjectTemplateItem, 'title' | 'phase'>>): ProjectTemplateContent => change(content, key, (i) => ({ ...i, ...next }));
+/** Ce que l'éditeur change d'un élément ; ses jours passent par `setSpan`. */
+export const setItem = (content: ProjectTemplateContent, key: string, next: Partial<Pick<ProjectTemplateItem, 'title' | 'phase' | 'fields' | 'people' | 'days'>>): ProjectTemplateContent => change(content, key, (i) => ({ ...i, ...next }));
 
 /** Ajoute un élément à la fin ; il commence le premier jour, et dure un jour. */
 export function addItem(content: ProjectTemplateContent, type: ObjectTypeDef, title: string, phase: string | null): { content: ProjectTemplateContent; key: string } {
@@ -176,6 +151,27 @@ export function canFollow(content: ProjectTemplateContent, from: string, to: str
   const succ = new Map<string, string[]>();
   for (const l of [...content.links, { from, to }]) succ.set(l.to, [...(succ.get(l.to) ?? []), l.from]);
   return cycleMembers(content.items.map((i) => i.key), succ).size === 0;
+}
+
+/** Tous les éléments que `from` peut attendre, d'un seul parcours ; `null` : un élément pas encore ajouté peut suivre n'importe lequel. */
+export function followable(content: ProjectTemplateContent, from: string | null): ProjectTemplateItem[] {
+  if (from === null) return content.items;
+  const parentOf = new Map(content.items.map((i) => [i.key, i.parent]));
+  const refused = new Set([from, ...content.links.filter((l) => l.from === from).map((l) => l.to)]);
+  for (let p = parentOf.get(from); p !== undefined; p = parentOf.get(p)) refused.add(p);
+  // Ce qui le suit, de proche en proche : l'attendre fermerait une boucle.
+  const succ = new Map<string, string[]>();
+  for (const l of content.links) succ.set(l.to, [...(succ.get(l.to) ?? []), l.from]);
+  const spread = (next: ReadonlyMap<string, readonly string[]>): void => {
+    const seen = new Set([from]);
+    for (const k of seen) for (const n of next.get(k) ?? []) seen.add(n);
+    for (const k of seen) refused.add(k);
+  };
+  spread(succ);
+  const children = new Map<string, string[]>();
+  for (const i of content.items) if (i.parent !== undefined) children.set(i.parent, [...(children.get(i.parent) ?? []), i.key]);
+  spread(children);
+  return content.items.filter((i) => !refused.has(i.key));
 }
 
 /** `from` commence après la fin de `to` ; il est repoussé s'il le faut. */

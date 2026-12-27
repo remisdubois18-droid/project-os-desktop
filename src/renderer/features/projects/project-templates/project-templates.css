@@ -1,0 +1,26 @@
+@layer ecrans {
+/* Modèles de projet (D-695 à D-697). */
+.project-template-choices { display: grid; gap: 6px; margin: 14px 0; padding: 0; border: 0; }
+.project-template-choices > legend { margin-bottom: 4px; padding: 0; font-weight: var(--weight-strong); }
+.project-template-choices > p { margin: 0; }
+.project-template-roles { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.project-template-roles > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 8px 16px; }
+.project-template-roles :is(input, select) { width: 100%; }
+.project-template-roles label { overflow-wrap: anywhere; }
+.project-template-role-end { display: flex; align-items: center; gap: 12px; }
+.project-template-editor { display: grid; align-content: start; gap: 20px; }
+.project-template-editor > header, .project-template-editor > .form-field { margin: 0; }
+.project-template-editor > header h1 { margin-right: auto; }
+.project-template-editor .project-template-roles { max-width: 860px; }
+.project-template-head { display: flex; align-items: center; gap: 12px; }
+.project-template-head h2 { margin: 0; font-size: var(--size-lead); }
+.project-template-method-roles { max-width: 860px; margin-top: 14px; }
+.project-template-after { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 0; list-style: none; }
+.project-template-after > li { display: flex; align-items: center; gap: 4px; padding-left: 10px; border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.project-template-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
+.project-template-editor > section { display: grid; gap: 10px; }
+.project-template-editor > section > p { margin: 0; }
+/* La barre situe l'élément entre le premier et le dernier jour du modèle ; les jours sont écrits à côté. */
+.project-template-track { position: relative; min-width: 180px; }
+.project-template-track > span { position: absolute; inset-block: calc(50% - 5px); min-width: 4px; border-radius: 3px; background: var(--primary); }
+}
