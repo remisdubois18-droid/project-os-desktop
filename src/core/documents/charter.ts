@@ -109,6 +109,13 @@ export function charterLook(c: Charter, logo: Uint8Array | null, v: CharterValue
   return { accent: c.accent, second: c.second, fonts: { title: c.titleFont, text: c.textFont }, ...(footer ? { footer } : {}), ...(picture ? { logo: picture } : {}) };
 }
 
+/** Styles que seul Project OS a écrits : Word ajoute les siens (`w:latentStyles`, « heading 1 »…) dès qu'il enregistre le fichier. */
+export function stylesWrittenHere(styles: string): boolean {
+  const root = rootElement(parseXml(styles));
+  const names = new Set<string>(CHARTER_STYLES.map((x) => x.name.toLowerCase()));
+  return !firstElement(root, 'w:latentStyles') && !elements(root, 'w:style').some((s) => names.has((attr(firstElement(s, 'w:name') ?? s, 'w:val') ?? '').toLowerCase()) && !CHARTER_STYLES.some((x) => x.id === attr(s, 'w:styleId')));
+}
+
 /** Styles d'une page Word de Project OS, à la charte : police du texte dans les réglages du document, titres dans des styles que Word reconnaît. */
 export function charterStylesXml(styles: string, c: Charter): string {
   const doc = parseXml(styles);

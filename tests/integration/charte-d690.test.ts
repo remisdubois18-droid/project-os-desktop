@@ -1,10 +1,12 @@
 /** D-690 à D-692 — charte de l'Espace de travail : réglée une fois, reprise par les nouveaux modèles, les PDF et les diaporamas ; en équipe, réglée par un administrateur. */
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readEntries } from '../../src/backend/modules/documents/package';
 import { CHARTER_PROJECT, CREATED_FORMATS, RUNNING_PAGE, type Charter, type CreatedFormat, type SourceCatalog } from '../../src/core/contracts/api/documents';
-import { DEFAULT_CHARTER } from '../../src/core/documents/charter';
+import type { DeckDesign } from '../../src/core/contracts/api/documents-template-editor';
+import { charterStylesXml, DEFAULT_CHARTER, stylesWrittenHere } from '../../src/core/documents/charter';
 import { starterContent } from '../../src/core/documents/template-starters';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admet, ana, equipeAssemblee, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
@@ -101,6 +103,25 @@ describe('sur un ordinateur', () => {
     expect(kept.editable).toBe(true);
     const doc = await generated(t.id, kept.versionId, format);
     expect(doc.text).toContain('7A1F5C');
+  });
+
+  it('une présentation déjà pleine d’images refuse le logo de la charte et reste modifiable', async () => {
+    const t = await create('pptx');
+    const c = await read(t.versions[0]!.id);
+    const id = createHash('sha256').update(Buffer.from(LOGO, 'base64')).digest('hex');
+    const design: DeckDesign = { kind: 'pptx', accent: '2B5797', slides: [{ kind: 'free', title: '', blocks: Array.from({ length: 10 }, (_, i) => ({ kind: 'image' as const, x: i * 100, y: 0, w: 90, h: 90, picture: { id, alt: '' } })) }] };
+    design.slides.push(structuredClone(design.slides[0]!));
+    const full = await app.call('documents.saveTemplateContent', { versionId: c.versionId, baseSha256: c.sha256, design, pictures: [{ id, data: LOGO }], bindings: [] });
+    await app.call('documents.saveCharter', { charter: CHARTE, logo: LOGO, rev: 0 });
+    await expect(app.call('documents.applyCharter', { versionId: full.versionId, baseSha256: full.sha256 })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('20 images') });
+    expect(await read(full.versionId)).toEqual(full);
+  });
+
+  it('une page enregistrée par Word depuis n’est plus tenue pour écrite ici', () => {
+    const styles = (inside: string) => `<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">${inside}</w:styles>`;
+    expect(stylesWrittenHere(charterStylesXml(styles(''), CHARTE))).toBe(true);
+    expect(stylesWrittenHere(styles('<w:style w:type="paragraph" w:styleId="Titre1"><w:name w:val="heading 1"/></w:style>'))).toBe(false);
+    expect(stylesWrittenHere(styles('<w:latentStyles/>'))).toBe(false);
   });
 
   it('« sans la charte » garde l’aspect de Project OS', async () => {

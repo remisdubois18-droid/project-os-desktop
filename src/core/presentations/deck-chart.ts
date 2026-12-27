@@ -110,6 +110,24 @@ export interface ChartParts {
   code: string;
 }
 
+interface Part {
+  name: string;
+  value: number;
+  date: string | null;
+  empty: boolean;
+}
+/** Réunit des dates par mois (`length` 7), ou par année (4) ; `parts` est déjà dans l'ordre du temps. */
+function byPeriod(parts: readonly Part[], length: 7 | 4): Part[] {
+  const out = new Map<string, Part>();
+  for (const p of parts) {
+    const date = p.date?.slice(0, length) ?? null;
+    const name = date === null ? p.name : date.split('-').reverse().join('/');
+    const was = out.get(name);
+    out.set(name, { name, value: (was?.value ?? 0) + p.value, date, empty: p.empty });
+  }
+  return [...out.values()];
+}
+
 /** Compte ou additionne les lignes d'une liste, une part par valeur. */
 export function chartParts(list: RenderModel['lists'][string], source: Pick<ChartSource, 'category' | 'sum'>, form: ChartForm, sample = false): ChartParts {
   const groups = new Map<string, { value: number; date: string | null; empty: boolean }>();
@@ -125,14 +143,17 @@ export function chartParts(list: RenderModel['lists'][string], source: Pick<Char
     g.value += source.sum === null ? 1 : number;
     groups.set(name, g);
   });
-  const all = [...groups].map(([name, g]) => ({ name, ...g }));
+  let all: Part[] = [...groups].map(([name, g]) => ({ name, ...g }));
   const dated = all.some((g) => g.date !== null) && all.every((g) => g.date !== null || g.empty);
   // Des dates se suivent dans le temps ; une courbe garde l'ordre de la liste ; sinon, la plus grande part d'abord.
   if (dated) all.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999'));
   else if (form !== 'line') all.sort((a, b) => b.value - a.value);
   const max = CHART_PARTS_MAX[form];
-  const rest = all.length > max ? all.slice(max - 1) : [];
-  const shown = rest.length ? [...all.slice(0, max - 1), { name: CHART_OTHERS, value: rest.reduce((n, g) => n + g.value, 0) }] : all;
+  // Trop de dates : une part par mois, puis par année. Trop d'autres parts : les plus petites ensemble, les autres à leur place.
+  if (dated && all.length > max) all = byPeriod(all, 7);
+  if (dated && all.length > max) all = byPeriod(all, 4);
+  const rest = all.length > max ? [...all].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(max - 1) : [];
+  const shown = rest.length ? [...all.filter((g) => !rest.includes(g)), { name: CHART_OTHERS, value: rest.reduce((n, g) => n + g.value, 0) }] : all;
   // Une somme de nombres à virgule se lit sans ses restes de calcul.
   return { names: shown.map((g) => g.name), values: shown.map((g) => Number(g.value.toFixed(6))), code: code ?? 'General' };
 }
@@ -154,7 +175,8 @@ export function fillCharts(doc: XmlDocument, model: RenderModel, empty: string):
       if (c.name === 'c:cat') c.children = [el('c:strLit', {}, points(parts.names))];
       if (c.name === 'c:val') c.children = [el('c:numLit', {}, [el('c:formatCode', {}, [textNode(parts.code)]), ...points(parts.values.map(String))])];
       if (c.name === 'c:tx') c.children = [el('c:v', {}, [textNode(measured)])];
-      if (c.name === 'c:dLbls' && parts.code !== 'General' && !firstElement(c, 'c:numFmt')) c.children.unshift(el('c:numFmt', { formatCode: parts.code, sourceLinked: '0' }));
+      // Étiquettes retirées dans PowerPoint : rien à écrire. Une étiquette réglée à part se place avant l'écriture commune.
+      if (c.name === 'c:dLbls' && parts.code !== 'General' && !firstElement(c, 'c:numFmt') && !firstElement(c, 'c:delete')) c.children.splice(c.children.findLastIndex((x) => x.type === 'element' && x.name === 'c:dLbl') + 1, 0, el('c:numFmt', { formatCode: parts.code, sourceLinked: '0' }));
     }
     // L'axe part de zéro, sinon deux parts proches paraîtraient très différentes ; une somme négative a besoin de la place en dessous.
     if (parts.values.some((v) => v < 0)) walk(rootElement(doc), (e) => void (e.name === 'c:scaling' && (e.children = e.children.filter((c) => c.type !== 'element' || c.name !== 'c:min'))));
