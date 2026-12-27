@@ -134,9 +134,11 @@ describe('page à ouvrir dans un navigateur', () => {
 
   it('n’accepte que son propre script et son propre style, reconnus à leur empreinte', () => {
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(page)![1]!;
-    const hash = (tag: string) => createHash('sha256').update(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(page)![1]!).digest('base64');
+    const inside = (tag: string) => page.slice(page.indexOf(`<${tag}>`) + tag.length + 2, page.indexOf(`</${tag}>`));
+    const hash = (tag: string) => createHash('sha256').update(inside(tag)).digest('base64');
     expect(csp).toBe(`default-src 'none'; script-src 'sha256-${hash('script')}'; style-src 'sha256-${hash('style')}'; base-uri 'none'; form-action 'none'`);
-    expect(/<script>([\s\S]*?)<\/script>/i.exec(page)![1]).not.toMatch(/fetch|XMLHttpRequest|WebSocket|sendBeacon|innerHTML|eval|localStorage|cookie/);
+    expect(inside('script')).toContain('posreponse');
+    expect(inside('script')).not.toMatch(/fetch|XMLHttpRequest|WebSocket|sendBeacon|innerHTML|eval|localStorage|cookie/);
   });
 
   it('la réponse qu’elle enregistre se relit', () => {
