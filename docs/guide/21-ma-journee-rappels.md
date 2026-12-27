@@ -71,8 +71,8 @@ Vous agissez sans ouvrir la fiche :
 
 Après un changement de statut ou d’échéance, le message en bas à droite propose **Annuler**.
 
-**À savoir :** ici, un retard se compte en jours du calendrier. Dans les **Rappels**, il se compte en jours de travail : les deux nombres peuvent
-donc être différents.
+**À savoir :** un retard se compte ici comme dans les **Rappels** : en jours de travail au départ, ou en jours du calendrier si vous l’avez
+choisi ([chapitre 13](13-jours-de-travail.md#compter-un-retard)).
 
 ### Réunions, décisions, jalons et projets
 
@@ -259,6 +259,7 @@ l’élément. Seuls **Vos rappels** se reportent.
 ### Comment les jours sont comptés
 
 Les rappels comptent en **jours de travail** : ceux de la personne responsable, sinon ceux de l’équipe ([chapitre 13](13-jours-de-travail.md)).
+Pour les retards, vous pouvez préférer les jours du calendrier : voir [Compter un retard](13-jours-de-travail.md#compter-un-retard).
 
 - « dans 3 jours de travail » compte aujourd’hui et le jour de l’échéance. Un jeudi, c’est donc le lundi suivant : jeudi, vendredi, lundi.
 - « en retard », sans nombre, veut dire qu’aucun jour de travail n’a passé depuis l’échéance.

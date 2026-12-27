@@ -111,7 +111,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-col-header { padding: 0 0 0 6px; font-size: var(--size-lead); }
 .kanban-col-header .count { background: transparent; padding: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
 .kanban-col.is-blocking .kanban-col-header > span:first-child { color: var(--danger); }
-.kanban-cards { gap: 8px; }
+.kanban-cards { gap: 8px; grid-template-columns: minmax(0, 1fr); }
 .kanban-card { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 12px 13px; border-radius: 11px; border-color: var(--card-border); box-shadow: var(--card-shadow); cursor: pointer; }
 .kanban-card:hover { border-color: var(--primary); box-shadow: var(--card-shadow-hover); }
 .kanban-card.is-overdue { border-left: 1px solid var(--card-border); }
@@ -123,7 +123,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible { border-color
 .kanban-label { border-color: transparent; border-radius: 6px; padding: 2px 8px; }
 .kanban-card-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; position: relative; min-height: 28px; margin: 0; padding-right: 36px; color: var(--muted); font-size: var(--size-body); }
 .kanban-card-due { display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px; border-radius: 7px; background: var(--surface-2); color: var(--text); font-weight: var(--weight-medium); white-space: nowrap; }
-.kanban-card-due.is-late { background: var(--late-bg); color: var(--late-text); font-weight: var(--weight-strong); }
+/* « 5 jours de travail de retard » tient sur deux lignes serrées : la carte garde la largeur de sa colonne, et presque sa hauteur. */
+.kanban-card-due.is-late { background: var(--late-bg); color: var(--late-text); font-weight: var(--weight-strong); font-size: var(--size-small); line-height: 1.2; padding: 3px 6px; gap: 5px; white-space: normal; }
 .kanban-card-count.is-short { display: inline-flex; align-items: center; gap: 4px; }
 .kanban-card-count.is-short[data-short]::after { content: attr(data-short) / ''; }
 .kanban-card-person { position: absolute; right: 0; bottom: 0; display: inline-flex; }

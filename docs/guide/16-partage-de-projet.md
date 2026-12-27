@@ -108,6 +108,7 @@ Le volet **Tableau de bord** du projet porte le même rappel, avec le bouton **V
 
 L’échéance se compte en jours de travail. Un retard s’écrit par exemple « En retard de 3 jours de travail (jours de l’équipe) ».
 
+- Vous pouvez compter les retards en jours du calendrier : voir [Compter un retard](13-jours-de-travail.md#compter-un-retard).
 - Le retard commence le lendemain de la date de fin.
 - L’écran dit « En retard » sans nombre tant qu’aucun jour de travail n’est passé depuis la date de fin.
 - Si la date est un week-end ou un jour férié, l’écran ajoute « tombe un jour non travaillé » : la date n’est jamais déplacée.
