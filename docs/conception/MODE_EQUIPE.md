@@ -151,7 +151,7 @@ Une contrainte de la base ne refuse jamais un lot, sinon le résultat dépendrai
 - Par portée : une clé d'échange de 32 octets, enfermée pour chaque ordinateur qui y a droit. Elle change à chaque retrait, et si une clé
   a été remise à quelqu'un d'écarté depuis (`usableKeyId`) ; les
   anciennes restent lisibles pour relire l'historique.
-- Un lot est chiffré (AES-256-GCM), puis signé, en-tête compris.
+- Un lot est réduit (D-683), chiffré (AES-256-GCM), puis signé, en-tête compris.
 - **Invitation** : l'administrateur donne un code à usage unique, valable sept jours, par un autre canal. L'invité demande à entrer, prouve qu'il
   a le code sans l'écrire, et un ordinateur d'administrateur lui remet les clés. L'écran des deux côtés montre le même mot de contrôle.
 - **Base restaurée ou copiée** : deux ordinateurs auraient le même compteur. L'identité vit hors de la base ; si la base est en retard sur ce
