@@ -6,10 +6,11 @@
 import type { Item } from '../../core/contracts/entities';
 import type { MethodDefinition } from '../../core/contracts/method';
 import { computeCockpit } from '../../core/domain/cockpit';
-import { dayNumber, toIsoDate } from '../../core/domain/dates';
+import { toIsoDate } from '../../core/domain/dates';
+import { lateText } from '../../core/domain/late-days';
 import { findState, findWorkflow } from '../../core/domain/method-model';
 import { Sign } from './icons';
-import { plural } from './text';
+import { useLateCount } from './late-days';
 
 /** Identifiants des éléments en retard au jour donné (aujourd'hui par défaut), selon la règle du noyau. */
 export function overdueIds(def: MethodDefinition, items: Item[], today: string = toIsoDate(new Date())): ReadonlySet<string> {
@@ -32,24 +33,31 @@ export function BlockedTag({ label }: { label: string }) {
   );
 }
 
+interface LateProps {
+  due?: string | undefined;
+  /** Personne responsable : ses jours de travail comptent (D-620) ; sans elle, ceux de l'équipe. */
+  who?: string | null | undefined;
+  /** À donner hors des écrans d'un seul projet. */
+  projectId?: string | undefined;
+}
+
 /** Pastille « En retard », à placer à côté du statut ou du titre. Avec l'échéance (`due`), l'œil lit le nombre de jours ; « En retard » reste lu. */
-export function OverdueTag({ compact = false, due }: { compact?: boolean; due?: string | undefined }) {
+export function OverdueTag({ compact = false, ...late }: LateProps & { compact?: boolean }) {
   return (
     <span className={compact ? 'badge badge-late overdue-tag overdue-tag-compact' : 'badge badge-late overdue-tag'} data-overdue="true">
-      <LateWords due={due} />
+      <LateWords {...late} />
     </span>
   );
 }
 
-/** Seule écriture d'un retard en jours du calendrier (mots-12). */
-export const lateDaysText = (days: number): string => `${plural(days, 'jour', 'jours')} de retard`;
-
 /** « 12 jours de retard » pour l'œil, « En retard » pour la lecture ; sans échéance passée, « En retard » pour les deux. */
-export function LateWords({ due, today = toIsoDate(new Date()) }: { due?: string | undefined; today?: string }) {
-  const days = due ? dayNumber(today) - dayNumber(due) : 0;
+export function LateWords({ due, who, projectId, today = toIsoDate(new Date()) }: LateProps & { today?: string }) {
+  const count = useLateCount();
+  const late = due ? count(due, today, who, projectId) : null;
+  const days = late?.days ?? 0;
   return (
     <>
-      {days > 0 && <span aria-hidden="true">{lateDaysText(days)}</span>}
+      {late && days > 0 && <span aria-hidden="true">{lateText(late)}</span>}
       <span className={days > 0 ? 'sr-only' : undefined}>En retard</span>
     </>
   );

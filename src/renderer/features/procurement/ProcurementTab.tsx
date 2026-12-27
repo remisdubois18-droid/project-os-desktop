@@ -22,6 +22,8 @@ import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
+import { lateDays } from '../../../core/domain/late-days';
+import { useLateCount } from '../../components/late-days';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -42,6 +44,7 @@ export function useProcurement(ctx: ProjectContext) {
 /** « dans N jours de travail » : compte unique des rappels (`reminderWork`), jours de la personne responsable ou de l'équipe. */
 function useNoticeText(ctx: ProjectContext) {
   const wc = useQuery(() => call('workcal.get', {}), []);
+  const countLate = useLateCount();
   return (c: ProcurementContractRow, today: string): string | null => {
     if (!c.noticeDeadline || c.noticeDaysLeft === null) return null;
     const state = wc.data;
@@ -49,10 +52,12 @@ function useNoticeText(ctx: ProjectContext) {
     if (state && item) {
       const cal = calendarFor(assigneeOf(ctx.method.definition, item), calendarsForProject(state, ctx.project.id), { asOf: today }).calendar;
       const w = reminderWork(cal, today, c.noticeDeadline);
-      if (w) return w.late ? `passée${w.count ? ` depuis ${plural(w.count, 'jour de travail', 'jours de travail')}` : ''}` : `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
+      if (w && !w.late) return `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
     }
     const d = c.noticeDaysLeft;
-    return d < 0 ? `passée depuis ${plural(-d, 'jour', 'jours')}` : `dans ${plural(d, 'jour', 'jours')} du calendrier`;
+    if (d >= 0) return `dans ${plural(d, 'jour', 'jours')} du calendrier`;
+    const late = countLate(c.noticeDeadline, today, item ? assigneeOf(ctx.method.definition, item) : null);
+    return late.days > 0 ? `passée depuis ${lateDays(late)}` : 'passée';
   };
 }
 

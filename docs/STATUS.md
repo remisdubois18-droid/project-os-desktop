@@ -215,4 +215,20 @@ Linux à 4 cœurs partagés (médianes) :
 | Grosse méthode chargée dans le Studio (copie, brouillon validé et simulé) | 542 ms | 939 ms |
 | Projet de 200 éléments ouvert depuis la liste | 203 ms | 142 ms |
 
+Gros espace (D-621) : 60 projets de 500 éléments et un de 3 000. `node scripts/build.mjs`, puis
+`MESURE_ESPACE=<dossier neuf> node scripts/run-e2e.mjs gros-espace --config tests/qualite/playwright.config.ts --trace off` :
+2 min pour fabriquer l'espace la première fois, puis 4 min ; `MESURE_SEULEMENT` ne garde que quelques écrans. Un passage avant et un
+après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de seconde près d'un passage à l'autre :
+
+| Écran, jusqu'à ce que plus rien ne bouge | Avant | Après |
+|---|---|---|
+| « Mon travail », première visite / visites suivantes | 3,9 s / 2,9 s | 2,6 s / 2,0 s |
+| « Mon travail » ouvert, après une écriture dans un projet de 500 éléments / dans celui de 3 000 | 3,3 s / 1,4 s | 0,5 s / 0,7 s |
+| Journal, première visite / visites suivantes | 2,0 s / 1,0 s | 1,2 s / 0,4 s |
+| Portefeuille, Dépendances (4 400 liens) ; plus long blocage de l'écran | 2,5 s ; 1,8 s | 0,5 s ; 0,1 s |
+| Registre des décisions, première visite / visites suivantes | 1,3 s / 0,6 s | 1,4 s / 0,4 s |
+
+Sans correction : lancement 2 s environ, « Toutes les tâches » 1,2 à 1,5 s, ouverture du projet de 3 000 éléments 0,4 s, recherche 0,6 s, autres
+écrans une seconde environ, ou moins.
+
 Non mesurés par ce banc : temps de démarrage et mémoire au repos (aucun budget écrit à ce jour).

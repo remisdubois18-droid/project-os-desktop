@@ -154,7 +154,7 @@ export interface FlowDraft {
 }
 
 /** `onSave` rend la raison d'un refus, ou `null`. */
-export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
+export function FlowEditor({ def, start, isNew, forMethod = false, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; /** Proposé par une méthode (D-634) : aucune personne nommée. */ forMethod?: boolean; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
   const id = useId();
   const [name, setName] = useState(start.name);
   const [spec, setSpec] = useState(start.spec);
@@ -188,6 +188,8 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
     if (refused) setError(refused);
     else onClose();
   };
+  const actions = (t: ObjectTypeDef) => actionChoices(def, t).filter((c) => !forMethod || c.kind !== 'person');
+  const conditions = (t: ObjectTypeDef) => conditionChoices(def, t).filter((c) => !forMethod || c.kind !== 'person');
   const ready = checkSpec(spec, def).ok;
   const said = flowSentence(spec, def);
   const { when } = spec;
@@ -240,15 +242,15 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
                     const put = (next: FlowCondition | null) => patch({ only: next ? spec.only.map((x, j) => (j === i ? next : x)) : spec.only.filter((_, j) => j !== i) });
                     return (
                       <Line key={i} onRemove={() => { put(null); setMoved({ part: 'only', line: Math.max(0, i - 1) }); }} removeLabel={`Retirer la condition ${i + 1}`}>
-                        <Pick label={`Condition ${i + 1}`} value={c.kind} options={asOptions(conditionChoices(def, type))} onChange={(k) => put(newCondition(k as FlowCondition['kind'], type))} />
+                        <Pick label={`Condition ${i + 1}`} value={c.kind} options={asOptions(conditions(type))} onChange={(k) => put(newCondition(k as FlowCondition['kind'], type))} />
                         <ConditionFields c={c} def={def} type={type} onChange={put} />
                       </Line>
                     );
                   })}
                 </ul>
               )}
-              {spec.only.length < FLOW_CONDITIONS_MAX && conditionChoices(def, type).length > 0 && (
-                <Button size="sm" variant="ghost" data-add="" onClick={() => { patch({ only: [...spec.only, newCondition(conditionChoices(def, type)[0]!.kind, type)] }); setMoved({ part: 'only', line: spec.only.length }); }}>
+              {spec.only.length < FLOW_CONDITIONS_MAX && conditions(type).length > 0 && (
+                <Button size="sm" variant="ghost" data-add="" onClick={() => { patch({ only: [...spec.only, newCondition(conditions(type)[0]!.kind, type)] }); setMoved({ part: 'only', line: spec.only.length }); }}>
                   Ajouter une condition
                 </Button>
               )}
@@ -261,7 +263,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
                   const put = (next: FlowAction | null) => patch({ then: next ? spec.then.map((x, j) => (j === i ? next : x)) : spec.then.filter((_, j) => j !== i) });
                   return (
                     <Line key={i} onRemove={spec.then.length > 1 ? () => { put(null); setMoved({ part: 'then', line: Math.max(0, i - 1) }); } : undefined} removeLabel={`Retirer l’action ${i + 1}`}>
-                      <Pick label={`Action ${i + 1}`} value={a.kind} options={asOptions(actionChoices(def, type))} onChange={(k) => put(newAction(k as FlowAction['kind'], def, type))} />
+                      <Pick label={`Action ${i + 1}`} value={a.kind} options={asOptions(actions(type))} onChange={(k) => put(newAction(k as FlowAction['kind'], def, type))} />
                       <ActionFields a={a} def={def} type={type} onChange={put} />
                     </Line>
                   );
@@ -281,7 +283,7 @@ export function FlowEditor({ def, start, isNew, onSave, onClose }: { def: Method
             {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
           </p>
         )}
-        <FormField label="Nom (facultatif)" htmlFor={`${id}-name`}>
+        <FormField label={forMethod ? 'Nom' : 'Nom (facultatif)'} required={forMethod} htmlFor={`${id}-name`}>
           <input id={`${id}-name`} type="text" value={name} maxLength={FLOW_NAME_MAX} onChange={(e) => setName(e.target.value)} />
         </FormField>
         {error && (

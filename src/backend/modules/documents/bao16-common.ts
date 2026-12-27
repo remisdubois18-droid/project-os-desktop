@@ -13,6 +13,9 @@ import { checkFileName } from './export-board';
 import { packageBytes } from './package';
 import type { ModuleContext } from '../types';
 import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
+import type { LateCounter } from '../../../core/domain/late-days';
+import { lateCounterFrom } from '../../../core/reminders/late';
+import { lateUnitOf } from '../../../core/ui/layout';
 
 /** Destination contrôlée avant toute lecture : rien n'est lu ni imprimé si elle est refusée. */
 export function screenExportTarget(ctx: ModuleContext, p: { targetPath: string; overwrite?: boolean | undefined; format: ScreenExportFormat }, what: string, stem: string): ExportTarget {
@@ -56,3 +59,10 @@ export async function writeScreenExport(
 
 /** Avec qui cette personne partage ses demandes et ses arbitrages (D-543). */
 export const portfolioSharingOf = (ctx: ModuleContext): ReturnType<PortfolioSharingOf> => ctx.requireSession().service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => NOT_SHARED)();
+
+/** Retards d'un fichier exporté comptés comme à l'écran (D-620) ; jours de travail non lus : jours du calendrier, et l'unité le dit. */
+export async function lateCounterOf(ctx: ModuleContext, today: string, projectId: string | null = null): Promise<LateCounter> {
+  const unit = lateUnitOf((await ctx.app.call('ui.getPreferences')).entries);
+  const count = lateCounterFrom(unit, unit === 'work' ? await ctx.app.call('workcal.get', {}).catch(() => null) : null, today);
+  return (due, on, who, project = projectId) => count(due, on, who, project);
+}

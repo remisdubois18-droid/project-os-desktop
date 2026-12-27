@@ -387,7 +387,9 @@ export class AuditService {
     const limit = f.limit ?? 50;
     const offset = f.offset ?? 0;
     const w = whereClause(f);
-    const total = Number(this.db.get<{ n: number }>(`SELECT COUNT(*) AS n ${FROM} ${w.sql}`, ...w.params)?.n ?? 0);
+    // Le nombre ne dépend des éléments et des projets que si un filtre les lit.
+    const joined = !!f.text || !!f.elementTypes?.length;
+    const total = Number(this.db.get<{ n: number }>(`SELECT COUNT(*) AS n ${joined ? FROM : 'FROM events e'} ${w.sql}`, ...w.params)?.n ?? 0);
     return { events: this.enrich(this.rows(f, limit, offset)), total, limit, offset };
   }
 
@@ -402,18 +404,21 @@ export class AuditService {
   }
 
   facets(): AuditFacets {
-    const projects = this.db.all<{ id: string; name: string }>(
-      'SELECT DISTINCT p.id, p.name FROM events e JOIN projects p ON p.id = e.project_id ORDER BY p.name',
+    // Lectures par les index, et une seule lecture entière du Journal : il compte des centaines de milliers de lignes dans un gros espace.
+    const projects = this.db.all<{ id: string; name: string }>('SELECT p.id, p.name FROM projects p WHERE EXISTS (SELECT 1 FROM events e WHERE e.project_id = p.id) ORDER BY p.name');
+    // Avec un seul `max`, SQLite prend les autres colonnes sur la ligne de ce maximum : le nom le plus récent de la personne.
+    const seen = this.db.all<{ k: string; id: string | null; name: string | null; seq: number }>(
+      'SELECT entity_kind AS k, actor_id AS id, actor_name AS name, max(seq) AS seq FROM events GROUP BY entity_kind, actor_id ORDER BY entity_kind, actor_id',
     );
-    const actors = this.db.all<{ id: string; name: string | null }>(
-      `SELECT e.actor_id AS id,
-              (SELECT e2.actor_name FROM events e2 WHERE e2.actor_id = e.actor_id ORDER BY e2.seq DESC LIMIT 1) AS name
-       FROM events e WHERE e.actor_id IS NOT NULL GROUP BY e.actor_id`,
-    );
-    const kinds = this.db.all<{ k: string }>('SELECT DISTINCT entity_kind AS k FROM events ORDER BY entity_kind').map((r) => r.k);
+    const kinds = [...new Set(seen.map((r) => r.k))];
+    const latest = new Map<string, { id: string; name: string | null; seq: number }>();
+    for (const { id, name, seq } of seen) if (id !== null && Number(seq) > Number(latest.get(id)?.seq ?? -1)) latest.set(id, { id, name, seq });
+    const actors = [...latest.values()].map(({ id, name }) => ({ id, name })).sort((x, y) => (x.id < y.id ? -1 : 1));
     const itemTypes = this.db.all<{ type_key: string; method_key: string; method_version: string }>(
-      `SELECT DISTINCT i.type_key, p.method_key, p.method_version
-       FROM events e JOIN items i ON e.entity_kind = 'item' AND i.id = e.entity_id JOIN projects p ON p.id = i.project_id`,
+      `SELECT DISTINCT g.type_key, p.method_key, p.method_version
+       FROM (SELECT DISTINCT project_id, type_key FROM items) g JOIN projects p ON p.id = g.project_id
+       WHERE EXISTS (SELECT 1 FROM items i JOIN events e ON e.entity_id = i.id AND e.entity_kind = 'item' WHERE i.project_id = g.project_id AND i.type_key = g.type_key)
+       ORDER BY g.type_key, p.method_key, p.method_version`,
     );
     const hasWorkspaceEvents = !!this.db.get('SELECT 1 AS x FROM events WHERE project_id IS NULL LIMIT 1');
     return this.facetsOf({ projects, actors, kinds, itemTypes, hasWorkspaceEvents });

@@ -48,6 +48,18 @@ describe('mise à jour, droits perdus hors ligne, fiches réunies', () => {
     expect(await taux(ana, projet)).toEqual([600]);
   });
 
+  it('personne retirée de la liste, partage arrêté ensuite : son taux ne revient pas dans la liste', async () => {
+    const { bo, projet } = await quatre();
+    const md = await ajoute(ana, 'M. Dupont');
+    const marie = await ajoute(ana, 'Marie');
+    await fixe(ana, projet, md, 400);
+    await fixe(ana, projet, marie, 500);
+    await tour(ana, bo);
+    await ana.call('people.remove', { id: md });
+    await ana.call('team.unshareProject', { projectId: projet });
+    expect(listeTaux(ana)).toEqual([500]);
+  });
+
   it('fusion chez Ana, taux de la liste : Dan responsable le voit aussi pour ces heures', async () => {
     const { dan, projet, item } = await quatre();
     await acces(projet, dan, 'Responsable');

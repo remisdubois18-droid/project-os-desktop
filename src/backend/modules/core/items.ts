@@ -34,6 +34,7 @@ import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
 // Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
+import { passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
 /** Délai pour annuler un changement de statut (D-605). */
@@ -226,15 +227,16 @@ export class ItemService {
   private rowsOf<T>(params: ListParams, read: (row: ItemRow, definition: MethodDefinition) => T[]): T[] {
     const project = this.s.projects.get(params.projectId);
     const definition = this.s.projects.methodOf(project);
+    const { typeKeys } = params;
+    const ids = params.ids && new Set(params.ids);
+    // Les types demandés sont choisis par la base : les autres fiches ne sont pas lues pour rien sur un gros projet.
     const rows = this.s.db.all<ItemRow>(
-      `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL) ORDER BY type_key, seq`,
+      `SELECT * FROM items WHERE project_id = ? AND (? = 1 OR deleted_at IS NULL)${typeKeys ? ' AND type_key IN (SELECT value FROM json_each(?))' : ''} ORDER BY type_key, seq`,
       params.projectId,
       params.includeDeleted ? 1 : 0,
+      ...(typeKeys ? [JSON.stringify(typeKeys)] : []),
     );
-    return rows
-      .filter((r) => !params.typeKeys || params.typeKeys.includes(r.type_key))
-      .filter((r) => !params.ids || params.ids.includes(r.id))
-      .flatMap((row) => read(row, definition));
+    return rows.filter((r) => !ids || ids.has(r.id)).flatMap((row) => read(row, definition));
   }
 
   private readListed(row: ItemRow, definition: MethodDefinition): Item[] {
@@ -485,7 +487,7 @@ export class ItemService {
     const { def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
-    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item));
+    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
   }
 
   /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
@@ -531,6 +533,7 @@ export class ItemService {
         references: (v) => this.checkReferences(type, project.id, v, current.id),
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
+        who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),
       });
       if (!decision.allowed) throw new PosError('TRANSITION_BLOCKED', decision.message, { reasons: decision.reasons, derogable: decision.derogable });
       const { comment, derogation } = decision;
@@ -555,7 +558,7 @@ export class ItemService {
         action: 'transitioned',
         // Le statut d'abord : les lectures du Journal prennent la première ligne.
         changes: [{ field: 'state', before: current.state, after: params.to }, ...diffRecords(current.fields, values, 'fields.')],
-        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
+        data: { ref: current.ref, comment, ...(undo ? { undo } : {}), ...(derogation ? { derogation } : {}), ...(decision.reserved ? { reserved: decision.reserved } : {}), ...Object.assign({}, ...this.s.itemTransitionFacts.map((facts) => facts(this.s, current) ?? {})) },
         correlationId: params.correlationId ?? null,
       });
       const updated = this.get(current.id);
@@ -616,11 +619,18 @@ export class ItemService {
     });
   }
 
+  /** Qui a fait le changement de statut qui tient encore, sinon qui a créé l'élément (D-631). */
+  lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy'>): { name: string; created: boolean } {
+    // Un changement de version de la méthode renomme un statut : personne n'a fait avancer l'élément.
+    const last = this.lastTransition(item.projectId, item.id, "AND action IN ('transitioned', 'created')");
+    return last?.actor_name ? { name: last.actor_name, created: last.action === 'created' } : { name: item.createdBy, created: true };
+  }
+
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
-  private lastTransition(projectId: string, itemId: string): Omit<StateEvent, 'data'> | undefined {
+  private lastTransition(projectId: string, itemId: string, only = ''): Omit<StateEvent, 'data'> | undefined {
     const events = this.s.db.all<StateEvent>(
       `SELECT seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
-       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
+       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' ${only} AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
       projectId,
       itemId,
     );

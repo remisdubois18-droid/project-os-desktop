@@ -101,7 +101,7 @@ vi.mock('../../src/renderer/features/my-work/MyWorkHanded', () => ({ HANDED_TITL
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () => null }));
 // Le plan du jour (D-563) a ses propres essais.
 vi.mock('../../src/renderer/features/projects/time/my-day-store', () => ({ useMyDay: () => ({ data: undefined }), writeMyDay: () => Promise.resolve() }));
-vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ navigate: () => undefined }) }));
+vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ route: { kind: 'my-work' }, navigate: () => undefined }) }));
 vi.mock('../../src/renderer/features/projects/module-panels', () => ({ ModulePanels: () => null }));
 vi.mock('../../src/renderer/features/projects/NewProjectWizard', () => ({ NewProjectWizard: () => null }));
 vi.mock('../../src/renderer/features/my-work/data', async () => ({

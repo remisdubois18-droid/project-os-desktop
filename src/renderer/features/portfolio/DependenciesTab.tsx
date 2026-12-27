@@ -124,6 +124,11 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
   const outgoing = q.data.edges.filter((e) => e.downstream.projectId === pid);
   const incoming = q.data.edges.filter((e) => e.upstream.projectId === pid && e.downstream.projectId !== pid);
   const conflicts = outgoing.filter((e) => e.conflicts.length > 0).length;
+  const links = new Map((typed.data ?? []).map((l) => [l.id, l]));
+  const timed = outgoing.flatMap((e) => {
+    const l = links.get(e.linkId);
+    return l && !isDefaultTiming({ type: l.dependencyType, lag: l.lagDays }) ? [{ e, l }] : [];
+  });
 
   return (
     <div className="portfolio portfolio-tab">
@@ -162,17 +167,13 @@ export function DependenciesTab({ ctx }: { ctx: ProjectContext }) {
             }
           />
         )}
-        {outgoing.some((e) => (typed.data ?? []).some((l) => l.id === e.linkId && !isDefaultTiming({ type: l.dependencyType, lag: l.lagDays }))) && (
+        {timed.length > 0 && (
           <ul className="muted small" data-portfolio="liens-types">
-            {outgoing.map((e) => {
-              const l = (typed.data ?? []).find((x) => x.id === e.linkId);
-              if (!l || isDefaultTiming({ type: l.dependencyType, lag: l.lagDays })) return null;
-              return (
-                <li key={e.linkId}>
-                  {e.downstream.ref} dépend de {endRefAlone(e.upstream, ctx.project.id)} ({timingShort(l.dependencyType ?? 'fs', l.lagDays ?? 0)} : dates contrôlées dans le Gantt)
-                </li>
-              );
-            })}
+            {timed.map(({ e, l }) => (
+              <li key={e.linkId}>
+                {e.downstream.ref} dépend de {endRefAlone(e.upstream, ctx.project.id)} ({timingShort(l.dependencyType ?? 'fs', l.lagDays ?? 0)} : dates contrôlées dans le Gantt)
+              </li>
+            ))}
           </ul>
         )}
       </section>

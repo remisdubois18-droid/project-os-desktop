@@ -45,6 +45,7 @@ import { ActivitySection } from './activity-section';
 import { PersonalSection, useDueReminders } from './PersonalSection';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
+import { useLateUnit } from '../../components/late-days';
 
 const VISIBLE_WORD = 'Rappels';
 /** Suite du nom lu après le mot visible « Rappels » (D-336) ; un nom qui ne commencerait pas par lui est lu en entier, après. */
@@ -118,6 +119,7 @@ export function ReminderPanel({
   /** Visas attendus de la personne (D-535) : comptés dans le nombre du bouton. */
   visas?: readonly VisaToGive[];
 }) {
+  const lateUnit = useLateUnit();
   const groups = centerGroups(reminders);
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
@@ -198,7 +200,7 @@ export function ReminderPanel({
                   {l.ref && <span className="ref">{codedRef(l, l.ref)}</span>}
                   {l.title}
                   {l.blocked && <BlockedTag label="Bloqué" />}
-                  <span className="reminders-meta">{lineMeta(l)}</span>
+                  <span className="reminders-meta">{lineMeta(l, lateUnit)}</span>
                 </button>
               </li>
             ))}

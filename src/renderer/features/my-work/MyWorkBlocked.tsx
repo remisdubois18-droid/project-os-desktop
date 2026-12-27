@@ -2,13 +2,14 @@
  * Ce qui est bloqué, en tête de « Mon travail » (D-516) : un blocage passe avant un retard (D-513), même sans échéance. Chaque ligne
  * dit le projet, depuis quand et pourquoi. Le motif est lu dans l'historique de l'élément, par la règle de la fiche (`blockedReason`) ; non lu ou non écrit, il n'est pas affirmé.
  */
-import { dayNumber, formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr } from '../../../core/domain/dates';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
-import { lateDaysText } from '../../components/overdue';
+import { useLateCount } from '../../components/late-days';
+import { lateText } from '../../../core/domain/late-days';
 import { Button } from '../../components/ui';
 import { blockedReason } from '../projects/views/use-blocked-since';
 import type { MyWorkRow } from './data';
@@ -19,7 +20,7 @@ export const BLOCKED_SHOWN = 3;
 function BlockedLine({ row: { p, e }, today, onOpen }: { row: MyWorkRow; today: string; onOpen: (projectId: string, itemId: string) => void }) {
   const history = useQuery(() => call('history.list', { entityId: e.id, kinds: ['item'], limit: 50 }), [e.id, e.state], (n) => n.some((x) => x.entityId === e.id));
   const since = history.data && e.state ? blockedReason({ id: e.id, state: e.state }, history.data, today) : null;
-  const late = e.date && e.date < today ? dayNumber(today) - dayNumber(e.date) : 0;
+  const countLate = useLateCount();
   return (
     <li className="my-work-blocked-line" data-item-ref={e.ref} data-today="blocked">
       <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
@@ -31,7 +32,7 @@ function BlockedLine({ row: { p, e }, today, onOpen }: { row: MyWorkRow; today: 
           p.project.name,
           e.assignee,
           since && since.days !== null ? (since.days === 0 ? 'bloqué depuis aujourd’hui' : `bloqué depuis ${plural(since.days, 'jour', 'jours')}`) : null,
-          late > 0 ? lateDaysText(late) : e.date ? `échéance ${formatDateFr(e.date)}` : null,
+          e.date && e.date < today ? lateText(countLate(e.date, today, e.assignee, p.project.id)).replace(/^E/, 'e') : e.date ? `échéance ${formatDateFr(e.date)}` : null,
         ]
           .filter(Boolean)
           .join(' · ')}

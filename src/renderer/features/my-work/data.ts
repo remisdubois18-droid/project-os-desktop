@@ -44,12 +44,14 @@ import { isWorkday } from '../../../core/domain/workdays';
 import { searchFold } from '../../../core/domain/search-text';
 import { holderAbsenceText } from '../../../core/domain/role-absence';
 import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOfPerson, type MilestoneWatchLine } from '../../../core/reminders/compute';
+import type { LateUnit } from '../../../core/domain/late-days';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { canCheck } from '../projects/tasks/task-gestures';
+import type { WorkCache } from './work-cache';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 
 /**
@@ -441,11 +443,11 @@ export function watchMeta(l: WatchLine): string {
 /**
  * Échéance d'un jalon à surveiller en toutes lettres (mandat D-288, tranche suites-v2, EXT-F-3) : « dans 3 jours de travail », « en retard de
  * 2 jours de travail », « demain »… — la règle du centre de rappels (`lineDueLabel`, noyau), sur le compte que `computeMilestoneWatch` a fait
- * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `null` pour
+ * avec les jours de la personne responsable (sinon de l'équipe). Jours de travail non lus : jours du calendrier (l'encart le dit). `late` : comment la personne compte un retard (D-620). `null` pour
  * une ligne sans date (elle dit déjà « date non planifiée »).
  */
-export function watchDue(l: WatchLine): string | null {
-  return l.date === null ? null : lineDueLabel(l);
+export function watchDue(l: WatchLine, late?: LateUnit): string | null {
+  return l.date === null ? null : lineDueLabel(l, late);
 }
 
 /** Ce que l'encart « Jalons à surveiller » n'a pas pu lire (X-F2) : nombre de projets sans dépendances lues ; jours de travail. */
@@ -488,7 +490,7 @@ export const cancelMyWork = (): void => generations.cancel();
  * `resolveMe` (PIL-M) : lecture de la personne de l'écran, faite **après** le début du chargement (un écran quitté n'appelle plus
  * rien) ; absente, aucune lecture d'identité et rien ne « concerne » (suite d'appels inchangée pour les autres appelants).
  */
-export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { stageExits?: boolean; milestones?: boolean } = {}): Promise<MyWork> {
+export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { stageExits?: boolean; milestones?: boolean; cache?: WorkCache<ProjectWork> } = {}): Promise<MyWork> {
   const isLatest = generations.start();
   const today = toIsoDate(new Date());
   const weekEnd = addDays(today, 6);
@@ -517,7 +519,14 @@ export async function loadMyWork(resolveMe?: () => Promise<Me | null>, opts: { s
   }
   const watchCtx: WatchContext | null = watch ? { today, calendars, common: calendars ? calendarOfPersons(calendars.common, today) : null } : null;
   // Projets lus en parallèle ; aucun appel d'un chargement dépassé.
-  const rows = await Promise.all(projects.map((project) => loadProject(project, isLatest, today, weekEnd, me, exits, watchCtx)));
+  const rows = await Promise.all(
+    projects.map((project) => {
+      const read = () => loadProject(project, isLatest, today, weekEnd, me, exits, watchCtx);
+      // Tout ce dont la lecture dépend en plus du contenu du projet (D-621).
+      const key = JSON.stringify([project, today, me, exits, watch, calendars?.common, calendars?.byProject.has(project.id) ? calendars.byProject.get(project.id) : 'communs']);
+      return opts.cache ? opts.cache.get(project.id, key, read) : read().then((r) => r.value);
+    }),
+  );
   // Aucun projet actif : dire s'il en existe de clôturés ou d'archivés (la personne ne doit pas croire avoir perdu son projet).
   const otherCount = projects.length === 0 ? (await call('projects.list', { status: ['closed', 'archived'] })).filter((p) => p.handedBack === undefined).length : 0;
   return { today, weekEnd, upcomingEnd, projects: rows, activeCount: projects.length, otherCount, me, ...(workdaysUnread ? { workdaysUnread } : {}), ...daysOffOf(watchCtx, me, today) };
@@ -567,7 +576,7 @@ export async function currentPerson(): Promise<Me | null> {
 /** La case « Terminer » a un effet : statut « terminé », ou repère « Terminé » du tableau. */
 export const tickable = (def: MethodDefinition, item: Pick<Item, 'typeKey'>): boolean => canCheck(def, item) || cardHasDoneBox(def, item.typeKey);
 
-async function loadProject(project: ProjectSummary, isLatest: () => boolean, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<ProjectWork> {
+async function loadProject(project: ProjectSummary, isLatest: () => boolean, today: string, weekEnd: string, me: Me | null, withExits: boolean, watchCtx: WatchContext | null): Promise<{ value: ProjectWork; others: ReadonlySet<string>; whole: boolean }> {
   const failed: string[] = [];
   const read = async <T,>(method: string, fn: () => Promise<T>, empty: T): Promise<T> => {
     // Chargement dépassé ou écran quitté : plus aucun appel.
@@ -640,7 +649,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
   const dated = (list: CockpitEntry[], from: string, to: string): CockpitEntry[] =>
     [...list.filter((e) => !aside.has(e.id)), ...cards.filter((e) => e.date !== null && e.date >= from && e.date <= to)].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
   const watched = watchCtx && def ? await watchOf(project, def, items, overview, me, isLatest, watchCtx) : null;
-  return {
+  const value: ProjectWork = {
     project,
     ...(def ? { def, checkable: new Set(items.filter((i) => tickable(def, i) && itemWritable(project, def, i.typeKey)).map((i) => i.id)) } : {}),
     ...(def && project.teamRights ? { writable: new Set(items.filter((i) => itemWritable(project, def, i.typeKey)).map((i) => i.id)) } : {}),
@@ -660,6 +669,7 @@ async function loadProject(project: ProjectSummary, isLatest: () => boolean, tod
     ...(watchCtx ? { watch: watched?.lines ?? [] } : {}),
     ...(watched?.unread ? { watchUnread: true as const } : {}),
   };
+  return { value, others: watched?.others ?? new Set(), whole: failed.length === 0 && !meetingsUnread && !exitsUnread && !watched?.unread };
 }
 
 /**
@@ -675,8 +685,8 @@ async function watchOf(
   me: Me | null,
   isLatest: () => boolean,
   ctx: WatchContext,
-): Promise<{ lines: WatchLine[]; unread: boolean }> {
-  if (project.copy) return { lines: [], unread: false };
+): Promise<{ lines: WatchLine[]; unread: boolean; others: ReadonlySet<string> }> {
+  if (project.copy) return { lines: [], unread: false, others: new Set() };
   const hasMilestone = items.some((i) => !i.deletedAt && hasItemTrait(def, i, 'milestone'));
   let edges: DependencyEdge[] = [];
   let unread = false;
@@ -698,5 +708,6 @@ async function watchOf(
     ctx.common,
     edges,
   ).map((l) => ({ ...l, mine: l.itemId === null ? !!exit?.mine && exit.phaseKey === l.phaseKey : isMe(me, l.assignee) }));
-  return { lines, unread };
+  const others = new Set(edges.flatMap((e) => [e.upstream.projectId, e.downstream.projectId]).filter((id) => id !== project.id));
+  return { lines, unread, others };
 }

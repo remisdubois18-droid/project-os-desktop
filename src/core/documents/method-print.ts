@@ -4,12 +4,14 @@
  */
 import type { MethodVersionRecord } from '../contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../contracts/method';
+import { flowText, methodFlows } from '../domain/method-flows';
+import { reservationWords } from '../domain/passage-who';
 import { interpretMethod } from '../domain/method-reader';
 import { moduleColumns } from '../domain/view-columns';
 import { plural } from '../domain/text';
 import { resolveMeetingsConfig } from '../meetings/config';
 import { describeConditions } from '../studio/condition-builder';
-import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, rollupDetails, VIEW_KIND_LABELS, viewStartWords } from '../studio/method-words';
+import { BUILTIN_COLUMNS, CATEGORY_LABELS, describeEffect, FIELD_TYPE_LABELS, fieldDetails, rollupDetails, stateAdvice, VIEW_KIND_LABELS, viewStartWords } from '../studio/method-words';
 import { describeCheck } from '../studio/milestone-editing';
 import { ruleSentence } from '../studio/rule-editing';
 import { starterItems } from '../studio/starter-items';
@@ -97,13 +99,15 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
     const flow = def.workflows.find((w) => w.key === t.workflow);
     add(`${t.pluralLabel} : champs`, FIELD_COLUMNS, fieldRows(def, t.fields));
     if (flow) {
+      const told = flow.states.some((s) => stateAdvice(s).length > 0);
       const states = Object.fromEntries(flow.states.map((s) => [s.key, s.label]));
       add(
         `${t.pluralLabel} : statuts`,
-        ['Statut', 'Catégorie', 'Passages permis'],
+        ['Statut', 'Catégorie', ...(told ? ['Consigne'] : []), 'Passages permis'],
         flow.states.map((s) => [
           s.key === flow.initial ? `${s.label} (au départ)` : s.label,
           CATEGORY_LABELS[s.category],
+          ...(told ? [stateAdvice(s).join(' ')] : []),
           !flow.transitions
             ? 'Vers tout autre statut'
             : flow.transitions
@@ -113,6 +117,7 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
                     ...(x.conditions?.length ? [describeConditions(x.conditions, { fields: t.fields, stateLabels: states })] : []),
                     ...(x.ask?.length ? [`demande ${x.ask.map((a) => t.fields.find((f) => f.key === a.field)?.label ?? a.field).join(', ')}`] : []),
                     ...(x.set?.length ? [x.set.map((e) => describeEffect(e, t.fields)).join(', ')] : []),
+                    ...reservationWords(x, def.projectRoles ?? []),
                     ...(x.commentRequired ? ['commentaire obligatoire'] : []),
                   ];
                   return `${states[x.to] ?? x.to}${notes.length ? ` (${notes.join(' ; ')})` : ''}`;
@@ -124,6 +129,8 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
     add(`${t.pluralLabel} : totaux`, ['Total', 'Calcul'], (t.rollups ?? []).map((r) => [r.label, rollupDetails(def, r)]));
     add(`${t.pluralLabel} : contrôles`, ['Contrôle', 'Effet'], (t.rules ?? []).map((r) => [r.message, r.severity === 'error' ? 'Empêche d’enregistrer' : 'Alerte']));
   }
+
+  add('Automatismes proposés aux projets', ['Automatisme', 'En clair'], methodFlows(def).map((f) => [f.name, flowText(f.spec, def)]));
 
   const columnLabel = (c: string) => BUILTIN_COLUMNS[c] ?? moduleColumns(def).find((m) => m.key === c)?.label ?? def.objectTypes.flatMap((t) => t.fields).find((f) => f.key === c)?.label ?? c;
   add(

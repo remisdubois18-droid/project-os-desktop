@@ -4,10 +4,13 @@
  * local d'une donnée personnelle) : changer de semaine, quitter « Mon travail » ou fermer l'application pose la question avant de la
  * perdre, comme la rubrique « Temps » d'un projet. État replié ou déplié non mémorisé.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
+import type { TimesheetWeek } from '../../../core/contracts/api/timesheets';
+import { onAppEvent } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadGenerations } from '../../api/load-generations';
+import { ProjectCache } from '../../api/project-cache';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
@@ -31,8 +34,16 @@ export function WeekAllLoader({ openItem }: { openItem: ModulePanelContext['open
   // Un chargement dépassé (autre semaine, relecture) ou un écran quitté n'appelle plus rien.
   const generations = useRef(loadGenerations()).current;
   useEffect(() => () => generations.cancel(), [generations]);
-  const q = useQuery(() => loadWeekAll(weekOf, generations.start()), [weekOf], undefined, { everyMs: 500 });
-  usePeopleChanged(q.reload);
+  // Inscrit avant `useQuery` : un changement périme ce qui était gardé, puis la relecture part (D-621).
+  const [cache] = useState(() => new ProjectCache<TimesheetWeek>());
+  useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(notices)), [cache]);
+  const q = useQuery(() => loadWeekAll(weekOf, generations.start(), cache), [weekOf], undefined, { everyMs: 500 });
+  const { reload } = q;
+  const rereadAll = useCallback(() => {
+    cache.forgetAll();
+    reload();
+  }, [cache, reload]);
+  usePeopleChanged(rereadAll);
 
   // Panneau jamais ouvert : l'échec va à l'encart de la page.
   if (q.failed) return touched ? <ErrorBanner error={q.error} title="Impossible de lire vos temps de la semaine." /> : null;

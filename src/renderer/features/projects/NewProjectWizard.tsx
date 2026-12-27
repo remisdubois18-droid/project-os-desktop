@@ -8,12 +8,13 @@
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
+import { offeredFlows } from '../../../core/domain/method-flows';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
-import { libraryChoices } from '../../../core/studio/library';
+import { libraryChoices, libraryEntry } from '../../../core/studio/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { changeField } from '../../../core/domain/field-rules';
@@ -91,6 +92,14 @@ export function isKeyField(f: FieldDef): boolean {
 export function firstSentence(text: string): { head: string; rest: string } {
   // STU-21 : 25 mots visibles au plus, même règle que dans « Méthodes ».
   return shortText(text);
+}
+
+/** Une méthode fournie garde l'explication lue avant son premier usage ; les droits, seuls dans sa description, passent dans le détail. */
+export function methodWords(m: { key: string; version: string; description: string }): { head: string; rest: string } {
+  const entry = libraryEntry(m.key, m.version);
+  if (!entry || entry.definition.description !== m.description) return firstSentence(m.description);
+  const { head, rest } = firstSentence(entry.idea);
+  return { head, rest: [rest, m.description].filter(Boolean).join(' ') };
 }
 
 /** NOV-09 : sous la méthode choisie, la suite de sa description, son contenu, ses vues et ses étapes, repliés sous « Voir le détail ». */
@@ -539,6 +548,11 @@ export function NewProjectWizard({
   /** « Créer le projet et fermer » proposé seulement à l'étape des informations, formulaire valide (UI-02) —
    *  tous les champs obligatoires de la méthode choisie renseignés, pas seulement le nom (UI-07). */
   const starters = useMemo(() => (chosen ? starterItems(chosen.definition) : []), [chosen]);
+  const offered = useMemo(() => (chosen ? offeredFlows(chosen.definition) : []), [chosen]);
+  // Le choix vaut pour cette méthode et cette version : une autre repart d'une case décochée.
+  const [flowsOf, setFlowsOf] = useState<string | null>(null);
+  const flowsKey = `${selectedKey}@${selectedVersion}`;
+  const withFlows = flowsOf === flowsKey;
   const totalSteps = starters.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
@@ -566,10 +580,13 @@ export function NewProjectWizard({
         fields,
       };
       const link = fromRequest?.link;
-      const p = link
+      const added = withFlows ? offered : [];
+      const p = link || added.length > 0
         ? await withBatch(async (inBatch) => {
             const created = await inBatch('projects.create', params);
-            await link(inBatch, created.id);
+            if (link) await link(inBatch, created.id);
+            // Automatismes de la méthode (D-634) : créés avec le projet, ou rien n'est créé.
+            for (const f of added) await inBatch('flow.save', { projectId: created.id, name: f.name, spec: f.spec });
             return created;
           })
         : await call('projects.create', params);
@@ -731,11 +748,11 @@ export function NewProjectWizard({
                     {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
                   </span>
                   {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}
-                  <span className="muted">{firstSentence(m.description).head}</span>
+                  <span className="muted">{methodWords(m).head}</span>
                 </span>
               </label>
               {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
-              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={firstSentence(m.description).rest} />}
+              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
             </Fragment>
           ))}
         </fieldset>
@@ -803,6 +820,17 @@ export function NewProjectWizard({
                 <WizardProjectField key={f.key} def={f} value={fields[f.key]} siblings={fields} onChange={(v) => setField(f.key, v)} error={fieldIssues.get(`fields.${f.key}`)} />
               ))}
           </details>
+          {offered.length > 0 && (
+            <div className="wizard-flows" data-testid="wizard-flows">
+              <label className="checkbox">
+                <input type="checkbox" checked={withFlows} aria-describedby="np-flows" onChange={(e) => setFlowsOf(e.target.checked ? flowsKey : null)} />
+                {offered.length > 1 ? `Ajouter les ${offered.length} automatismes proposés par la méthode` : 'Ajouter l’automatisme proposé par la méthode'}
+              </label>
+              <p className="muted small" id="np-flows">
+                {offered.map((f) => f.name).join(' ; ')}. Vous pourrez aussi les ajouter plus tard, dans « Automatismes ».
+              </p>
+            </div>
+          )}
           <button type="button" className="disclosure" aria-expanded={advanced} onClick={() => setAdvanced(!advanced)}>
             <Sign kind={advanced ? 'open' : 'closed'} /> Paramètres avancés
           </button>
