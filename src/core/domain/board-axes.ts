@@ -3,7 +3,7 @@
  * champ de la méthode, en lignes ou à la place des colonnes. Fonctions pures : dans quels groupes est une carte, et quelle valeur elle
  * prend quand on la dépose dans un groupe. Rien n'est écrit ici ; un groupe qui ne correspond à aucune valeur précise dit pourquoi.
  */
-import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { addDays, dayNumber } from './dates';
 import type { LabelRecord } from './labels';
 import { foldText } from './text';
@@ -97,8 +97,12 @@ const GROUPABLE = new Set(['enum', 'person', 'people', 'boolean', 'reference', '
 /** Au-delà, seuls les éléments désignés par une carte ont leur groupe : le tableau resterait illisible (D-733). */
 export const LINK_GROUPS_MAX = 30;
 
-/** Éléments désignés qui existent encore : un élément parti à la corbeille ne fait pas de groupe. */
-const liveLinks = (value: unknown, ctx: Pick<AxisContext, 'linkable'>): string[] => linkedIds(value).filter((id) => ctx.linkable?.get(id)?.deletedAt === null);
+/** Éléments désignés que le champ peut encore désigner : un élément à la corbeille, ou d'un autre type que celui du champ, ne fait pas de groupe. */
+const liveLinks = (value: unknown, field: Pick<FieldDef, 'refType'>, ctx: Pick<AxisContext, 'linkable'>): string[] =>
+  linkedIds(value).filter((id) => {
+    const target = ctx.linkable?.get(id);
+    return target?.deletedAt === null && (!field.refType || target.typeKey === field.refType);
+  });
 
 /** Axes proposés pour ce tableau, les plus courants d'abord ; un axe qui ne ferait qu'un seul groupe n'est pas proposé. */
 export function axisChoices(ctx: Pick<AxisContext, 'def' | 'typeKeys' | 'labels'>): AxisChoice[] {
@@ -212,7 +216,7 @@ export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): 
     return names.length > 0 ? names.map(keyOf) : [NO_VALUE];
   }
   if (isLinkField(field)) {
-    const ids = liveLinks(raw, ctx);
+    const ids = liveLinks(raw, field, ctx);
     return ids.length > 0 ? ids.map(keyOf) : [NO_VALUE];
   }
   const value = text(raw);
@@ -314,10 +318,10 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
     if (value === card.id) return refuse('Une carte ne se désigne pas elle-même.');
   }
   if (field.type === 'references') {
-    // Comme pour les personnes : l'élément du groupe quitté est échangé, les autres restent à leur place. Un élément disparu s'en va.
-    const held = liveLinks(card.fields[field.key], ctx);
+    // Comme pour les personnes : l'élément du groupe quitté est échangé, les autres restent à leur place, ceux de la corbeille compris.
+    const held = linkedIds(card.fields[field.key]);
     const left = from === NO_VALUE ? null : from.slice(1);
-    if (value === null && held.some((id) => id !== left)) return refuse(`« ${field.label} » désigne plusieurs éléments : retirez-les dans la fiche.`);
+    if (value === null && liveLinks(held, field, ctx).some((id) => id !== left)) return refuse(`« ${field.label} » désigne plusieurs éléments : retirez-les dans la fiche.`);
     const next = [...new Set(held.flatMap((id) => (id === left ? (value === null ? [] : [value]) : [id])))];
     if (value !== null && !next.includes(value)) next.push(value);
     if (next.length > REFERENCES_MAX) return refuse(`« ${field.label} » désigne déjà ${REFERENCES_MAX} éléments.`);

@@ -18,7 +18,7 @@ import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
-import { isLinkField, linkedIds, mapLinked } from '../domain/link-fields';
+import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
 import { withDescendants } from '../transfer/project-transfer';
 
 /** Un des deux éléments, avec ce que les autres rubriques gardent pour lui. */
@@ -28,6 +28,8 @@ export interface MergeSide {
   lists: readonly ChecklistList[];
   comments: readonly CommentRecord[];
   files: readonly CardFile[];
+  /** Éléments désignés qui ne peuvent plus l'être : à la corbeille, ou introuvables. L'élément gardé garde les siens ; il n'en reçoit pas. */
+  gone?: ReadonlySet<string>;
   parts: readonly AssignmentPart[];
   /** Du temps passé est saisi sur cet élément. */
   hasTime: boolean;
@@ -86,10 +88,14 @@ const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolea
   Array.isArray(a) && Array.isArray(b) ? a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n') : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
 const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people' || f.type === 'references' || f.type === 'file';
 
-/** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. */
-function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>): FieldValue {
+/** « Les deux » ne se propose pas au-delà de ce que le champ peut tenir. */
+const fits = (f: FieldDef, a: FieldValue, b: FieldValue): boolean =>
+  (f.type !== 'references' && f.type !== 'file') || new Set([...linkedIds(a), ...linkedIds(b)]).size <= (f.type === 'file' ? FILES_IN_FIELD_MAX : REFERENCES_MAX);
+
+/** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. `gone` : ceux à ne pas reprendre. */
+function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>, gone?: ReadonlySet<string>): FieldValue {
   const value = side.item.fields[f.key] ?? null;
-  return isEmpty(value) ? null : isLinkField(f) ? mapLinked(value, (id) => (pair.has(id) ? null : id)) : value;
+  return isEmpty(value) ? null : isLinkField(f) ? mapLinked(value, (id) => (pair.has(id) || gone?.has(id) ? null : id)) : value;
 }
 const ownFields = (def: MethodDefinition, item: Item): FieldDef[] => (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula);
 const pairOf = (keep: MergeSide, drop: MergeSide): Set<string> => new Set([keep.item.id, drop.item.id]);
@@ -101,9 +107,9 @@ export function mergeDifferences(def: MethodDefinition, keep: MergeSide, drop: M
   const out: MergeDifference[] = [];
   if (keep.item.title.trim() !== drop.item.title.trim()) out.push({ key: TITLE_KEY, label: 'Titre', keep: keep.item.title, drop: drop.item.title, both: false });
   for (const f of ownFields(def, keep.item)) {
-    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair, drop.gone)];
     if (a === null || b === null || sameValue(a, b)) continue;
-    out.push({ key: f.key, label: f.label, keep: displayValue(f, a, names), drop: displayValue(f, b, names), both: canJoin(f) });
+    out.push({ key: f.key, label: f.label, keep: displayValue(f, a, names), drop: displayValue(f, b, names), both: canJoin(f) && fits(f, a, b) });
   }
   if (keep.item.phase !== null && drop.item.phase !== null && keep.item.phase !== drop.item.phase) out.push({ key: PHASE_KEY, label: 'Étape', keep: phase(keep.item.phase), drop: phase(drop.item.phase), both: false });
   return out;
@@ -265,7 +271,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const defs = ownFields(def, keep.item);
   const fields: FieldValues = {};
   for (const f of defs) {
-    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair, drop.gone)];
     const pick = a === null ? 'drop' : b === null || sameValue(a, b) ? 'keep' : (picks[f.key] ?? 'keep');
     if (pick === 'drop' && b !== null) fields[f.key] = b;
     else if (pick === 'both' && canJoin(f)) fields[f.key] = f.type === 'longtext' ? `${a as string}\n\n${b as string}` : [...new Set([...(a as string[]), ...(b as string[])])];

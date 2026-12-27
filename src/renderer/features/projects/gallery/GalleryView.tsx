@@ -72,10 +72,11 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   );
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
   const attached = useQuery(
-    () => (copy || view.imageField !== undefined ? Promise.resolve(null) : call('board.getImages', { projectId })),
-    [projectId, copy, view.imageField],
+    () => (copy ? Promise.resolve(null) : call('board.getImages', { projectId })),
+    [projectId, copy],
     (n) => n.some((x) => x.projectId === projectId && (x.entityKind === 'card_file' || x.entityKind === 'board')),
   );
+  const pictures = useMemo(() => ({ images: attached.data?.images ?? {}, shown: new Set(attached.data?.shown) }), [attached.data]);
   const slices = useSlices();
   const sliceKey = `${projectId} ${view.key}`;
   const [dialog, setDialog] = useState(false);
@@ -181,7 +182,7 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
                   names={names}
                   spans={spans}
                   late={late.has(i.id) || filter.datePassed.has(i.id)}
-                  image={copy ? null : galleryImage(def, view, i, attached.data?.images ?? {})}
+                  image={copy ? null : galleryImage(def, view, i, pictures)}
                   onOpen={() => ctx.openItem(i.id)}
                 />
               ))}

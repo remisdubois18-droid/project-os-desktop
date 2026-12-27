@@ -647,7 +647,7 @@ function itemRefText(items: Item[], id: string): string | null {
 export function fieldText(def: FieldDef, value: FieldValue | undefined, items: Item[]): string | null {
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   if (def.type === 'reference' && typeof value === 'string') return itemRefText(items, value) ?? value;
-  if (def.type === 'references') return linkedIds(value).map((id) => itemRefText(items, id) ?? id).join(', ');
+  if (def.type === 'references') return linkedIds(value).map((id) => itemRefText(items, id) ?? 'élément introuvable').join(', ');
   if (def.type === 'number' && typeof value === 'number') return writtenNumber(def, value);
   return displayValue(def, value);
 }

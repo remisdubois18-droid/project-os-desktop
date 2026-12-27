@@ -286,8 +286,9 @@ export class ItemService {
   /**
    * Vérifie les champs qui désignent autre chose : élément existant, du bon type, dans le même projet ; pièce jointe à cet élément (D-731).
    * Dans une liste (D-732), seuls les éléments ajoutés se jugent : un ancien, parti à la corbeille, n'empêche pas d'écrire le reste.
+   * `undo` : « Annuler » remet ce qui était désigné, même si l'élément est à la corbeille depuis.
    */
-  private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, current?: Pick<Item, 'id' | 'fields'>): Issue[] {
+  private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, current?: Pick<Item, 'id' | 'fields'>, undo = false): Issue[] {
     const selfId = current?.id;
     const issues: Issue[] = [];
     for (const f of type.fields.filter((x) => x.type === 'reference')) {
@@ -297,7 +298,7 @@ export class ItemService {
         'SELECT project_id, type_key, deleted_at FROM items WHERE id = ?',
         target,
       );
-      if (!row || row.project_id !== projectId || row.deleted_at || target === selfId) {
+      if (!row || row.project_id !== projectId || (row.deleted_at && !undo) || target === selfId) {
         issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » référence un élément introuvable.` });
       } else if (f.refType && row.type_key !== f.refType) {
         issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » doit référencer un élément du type attendu.` });
@@ -308,7 +309,7 @@ export class ItemService {
       const known = new Set(linkedIds(current?.fields[f.key]));
       const added = linkedIds(values[f.key]).filter((v) => !known.has(v));
       if (added.length === 0) continue;
-      const wrong = f.type === 'file' ? added.filter((v) => !this.isOwnFile(selfId, v)) : added.filter((id) => !this.isCitable(projectId, f.refType, id, selfId));
+      const wrong = f.type === 'file' ? added.filter((v) => !this.isOwnFile(selfId, v)) : added.filter((id) => !this.isCitable(projectId, f.refType, id, selfId, undo));
       if (wrong.length === 0) continue;
       const message = f.type === 'file' ? `« ${f.label} » désigne un fichier qui n’est pas joint à cet élément.` : `« ${f.label} » désigne un élément introuvable ou d’un autre type.`;
       issues.push({ path: `fields.${f.key}`, message });
@@ -316,9 +317,9 @@ export class ItemService {
     return issues;
   }
 
-  private isCitable(projectId: string, refType: string | undefined, id: string, selfId: string | undefined): boolean {
-    const row = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', id, projectId);
-    return row !== undefined && id !== selfId && (!refType || row.type_key === refType);
+  private isCitable(projectId: string, refType: string | undefined, id: string, selfId: string | undefined, undo: boolean): boolean {
+    const row = this.s.db.get<{ type_key: string; deleted_at: string | null }>('SELECT type_key, deleted_at FROM items WHERE id = ? AND project_id = ?', id, projectId);
+    return row !== undefined && (row.deleted_at === null || undo) && id !== selfId && (!refType || row.type_key === refType);
   }
 
   private isOwnFile(itemId: string | undefined, link: string): boolean {
@@ -489,7 +490,7 @@ export class ItemService {
       issues.push(
         ...missingRequired(type.fields, judged, { title, state: current.state }),
         ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
-        ...this.checkReferences(type, project.id, values, current),
+        ...this.checkReferences(type, project.id, values, current, params.undo === true),
         ...resolved.issues,
       );
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: judged }).errors);

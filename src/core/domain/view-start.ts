@@ -144,10 +144,11 @@ export function startFields(def: MethodDefinition, view: ViewDef, typeKey: strin
 
 /** Réglages de départ sans ce que la vue ne propose plus (champ retiré, genre ou types changés) ; la condition, elle, reste à corriger. */
 export function withoutLostStart(def: MethodDefinition, view: ViewDef): ViewDef {
-  const { sort, groupBy, hideClosed, showPeriod, ...rest } = view;
+  const { sort, groupBy, hideClosed, showPeriod, imageField, ...rest } = view;
   return {
     ...rest,
     ...(showPeriod && periodFields(def, view).some((f) => f.key === showPeriod.field) ? { showPeriod } : {}),
+    ...(imageField && def.objectTypes.some((t) => view.typeKeys.includes(t.key) && t.fields.some((f) => f.key === imageField && f.type === 'file')) ? { imageField } : {}),
     ...(sort && startSorts(def, view).includes(sort.key) ? { sort } : {}),
     ...(groupBy && startGroups(def, view).some((g) => g.key === groupBy) ? { groupBy } : {}),
     ...(hideClosed && (view.kind === 'list' || view.kind === 'gallery') ? { hideClosed } : {}),

@@ -341,6 +341,7 @@ Le type de champ **Plusieurs éléments** relie une fiche à d’autres. Exemple
 
 - Dans la fiche, choisissez les éléments un par un. **Retirer** en enlève un.
 - Un champ désigne 50 éléments au plus, tous du type choisi dans le Studio.
+- Un élément mis à la corbeille reste dans le champ, sous le nom « Élément introuvable ». Une copie de la fiche ne le reprend pas.
 - Un total, une condition ou un passage de statut peut suivre ce champ, comme une référence simple.
 
 Une liste ou un Kanban se range aussi par ce champ (voir le [chapitre 19](19-kanban.md)).
@@ -357,6 +358,7 @@ Le type de champ **Fichier ou image** montre une photo, un plan ou un devis à s
 
 - Un fichier se joint une fois l’élément créé. Ce champ n’est donc jamais obligatoire à la création.
 - Pour l’exiger plus tard, demandez-le au changement de statut (voir [plus bas](#champs-demandés-et-mises-à-jour-automatiques)).
+- Un fichier ajouté pendant un changement de statut reste joint à la fiche, même si vous annulez le changement.
 - Ce type n’existe pas pour un document, une réunion ou la fiche du projet : ils ne reçoivent pas de pièce jointe.
 - Une copie de l’élément part avec un champ vide.
 - En équipe, installez la même version partout avant de partager une méthode qui emploie ces deux types.

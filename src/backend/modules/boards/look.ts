@@ -93,9 +93,10 @@ export class BoardLookService {
     if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses images ne sont pas rendues.');
     const images: Record<string, string> = {};
     const files = this.s.db.all<{ id: string; item_id: string; file_name: string }>('SELECT id, item_id, file_name FROM card_files WHERE project_id = ? AND size <= ? ORDER BY added_at, id', project.id, COVER_IMAGE_MAX_BYTES);
-    for (const f of files) if (isCoverImage(f.file_name)) images[f.item_id] ??= f.id;
+    const pictures = files.filter((f) => isCoverImage(f.file_name));
+    for (const f of pictures) images[f.item_id] ??= f.id;
     for (const c of this.covers(project.id)) if ('fileId' in c) images[c.itemId] = c.fileId;
-    return { projectId: project.id, images };
+    return { projectId: project.id, images, shown: pictures.map((f) => f.id) };
   }
 
   private covers(projectId: string, itemId?: string): BoardCover[] {

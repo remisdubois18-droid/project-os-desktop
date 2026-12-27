@@ -598,7 +598,7 @@ export const ViewSchema = z.strictObject({
   groupBy: z.string().min(1).max(120).optional(),
   /** Liste : éléments terminés ou annulés cachés à la première ouverture. */
   hideClosed: z.boolean().optional(),
-  /** Galerie (D-734) : champ « Fichier ou image » dont la première image illustre la fiche ; absent : couverture, puis première image jointe. */
+  /** Galerie (D-734) : champ « Fichier ou image » dont la première image illustre la fiche ; absent : premier champ de ce genre, puis couverture, puis première image jointe. */
   imageField: keySchema.optional(),
 });
 export type ViewDef = z.infer<typeof ViewSchema>;

@@ -149,7 +149,7 @@ export function FieldInput({
     case 'references':
       return <ReferencesInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} required={def.required === true} value={linkedIds(value)} onChange={(ids) => onChange(ids.length ? ids : null)} choices={referenceOptions ?? []} />;
     case 'file':
-      return <FilesInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} value={fileLinks(value)} onChange={(links) => onChange(links.length ? links : null)} />;
+      return <FilesInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} required={def.required === true} value={fileLinks(value)} onChange={(links) => onChange(links.length ? links : null)} />;
     case 'url':
       return <input {...common} type="url" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'person':

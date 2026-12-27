@@ -15,7 +15,7 @@ import type { FieldValues, HistoryEvent, Item, Link, ProjectDetail } from '../..
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { localDay } from '../../../../core/domain/day-plan';
 import { itemRightNote, itemWritable, projectReadOnlyReason } from '../../../../core/domain/project-writable';
-import { fileLink, fileLinkId, mapLinked } from '../../../../core/domain/link-fields';
+import { fileLink, fileLinkId, isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { planMerge, type MergePick, type MergePlan, type MergeSide } from '../../../../core/merge/item-merge';
 import type { Atomic } from '../../../api/atomic';
@@ -40,6 +40,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
   const labels = (await call('label.get', { projectId })) as LabelState;
   const times = (await call('timesheets.summary', { projectId })) as TimesheetSummary;
   const resources = (await call('resources.project', { projectId })) as ProjectResources;
+  const live = new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
   const side = async (id: string): Promise<MergeSide> => {
     const item = items.find((i) => i.id === id && !i.deletedAt);
     if (!item) throw new Error('L’un des deux éléments n’est plus dans ce projet.');
@@ -52,6 +53,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
       comments: ((await call('comment.list', { itemId: id })) as CommentThread).comments,
       files: ((await call('cardfile.list', { itemId: id })) as CardFileList).files,
       parts: resources.items.find((r) => r.itemId === id)?.parts ?? [],
+      gone: new Set((def.objectTypes.find((t) => t.key === item.typeKey)?.fields ?? []).filter(isLinkField).flatMap((f) => linkedIds(item.fields[f.key])).filter((x) => !live.has(x))),
       hasTime: time !== undefined && (time.actual > 0 || time.otherUnitEntries > 0),
     };
   };

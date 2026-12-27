@@ -389,10 +389,11 @@ export interface BoardLookState {
   views: BoardSavedView[];
 }
 
-/** Image de chaque élément qui en a une : élément → pièce jointe (D-734). */
+/** Image de chaque élément qui en a une : élément → pièce jointe (D-734). `shown` : toutes les pièces jointes qui se montrent en image. */
 export interface BoardImages {
   projectId: string;
   images: Record<string, string>;
+  shown: string[];
 }
 
 export interface BoardFlowState {
