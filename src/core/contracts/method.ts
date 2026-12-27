@@ -266,6 +266,10 @@ export const WorkflowStateSchema = z.strictObject({
   color: z.string().max(32).optional(),
   /** L'état signale un blocage (remonté par le cockpit, UC-15). Réservé à la catégorie `active` ou `todo`. */
   blocked: z.boolean().optional(),
+  /** Ce qu'on fait dans ce statut, montré dans la fiche de l'élément (D-632). */
+  description: z.string().max(500).optional(),
+  /** Durée conseillée dans ce statut, en jours calendaires (D-632) : dépassée, elle est signalée ; rien n'est bloqué. */
+  maxDays: z.number().int().min(1).max(3650).optional(),
 });
 export type WorkflowStateDef = z.infer<typeof WorkflowStateSchema>;
 
@@ -284,6 +288,8 @@ export const TransitionEffectSchema = z.strictObject({
   /** Valeur écrite, quand `to` vaut `value` ; absente sinon. */
   value: z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]).optional(),
   onlyIfEmpty: z.boolean().optional(),
+  /** Avec `today` seulement (D-633) : jours ajoutés à la date du jour. */
+  days: z.number().int().min(1).max(3650).optional(),
 });
 export type TransitionEffect = z.infer<typeof TransitionEffectSchema>;
 
@@ -314,6 +320,13 @@ export const TransitionSchema = z.strictObject({
   ask: z.array(TransitionAskSchema).min(1).max(20).optional(),
   /** Champs mis à jour par le passage (D-596), après les conditions et avant les contrôles du type. */
   set: z.array(TransitionEffectSchema).min(1).max(20).optional(),
+  /**
+   * Rôles de projet à qui ce passage est réservé (D-631) ; un seul suffit. Refusé aux autres dans un projet partagé avec une équipe ;
+   * sur un ordinateur seul, la personne décide toujours et le Journal le dit. `derogable` ouvre aussi ce passage, avec un motif.
+   */
+  roles: z.array(keySchema).min(1).max(20).optional(),
+  /** Le passage revient à une autre personne que celle du changement de statut précédent, ou de la création (D-631) ; même règle. */
+  otherPerson: z.literal(true).optional(),
 });
 export type TransitionDef = z.infer<typeof TransitionSchema>;
 

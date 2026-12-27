@@ -30,7 +30,7 @@ export type MethodValidation =
 
 export interface ValidationOptions {
   /**
-   * N'exige pas que les types, champs et états cités par une condition « objets liés » existent dans la méthode.
+   * N'exige pas que les types, champs et états cités par une condition « objets liés », ni les rôles d'un passage réservé, existent dans la méthode.
    * Réservé au contrôle d'un élément de pack isolé (`packs/format.ts`) : le type lié y est absent par construction.
    * Les citations sont vérifiées à l'insertion dans un brouillon réel (validation complète, sans cette option).
    */
@@ -495,6 +495,7 @@ function checkTransitionFields(t: TransitionDef, scope: readonly ObjectTypeDef[]
     for (const f of defs.filter((d) => d.formula)) issues.push({ path, message: `${where} ne peut pas demander ni mettre à jour « ${f.label} », qui est calculé.` });
   }
   for (const e of sets) {
+    if (e.days !== undefined && e.to !== 'today') issues.push({ path, message: `${where} : un nombre de jours ne va qu’avec la date du jour (${e.field}).` });
     if ((e.to === 'value') !== (e.value !== undefined)) issues.push({ path, message: `${where} : la valeur à écrire dans ${e.field} manque ou ne sert pas.` });
     if (e.to === 'clear' && e.onlyIfEmpty) issues.push({ path, message: `${where} ne peut pas vider ${e.field} seulement s’il est vide.` });
     for (const u of scope) {
@@ -589,6 +590,8 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
           if (!knownFields.has(field)) issues.push({ path: `${tp}.conditions`, message: `La condition utilise un champ inconnu : ${field}.` });
         }
       }
+      for (const d of duplicates(t.roles ?? [])) issues.push({ path: `${tp}.roles`, message: `Rôle de projet cité deux fois : ${d}.` });
+      if (!options.skipLinkedCitations) for (const k of t.roles ?? []) if (!roleKeys.has(k)) issues.push({ path: `${tp}.roles`, message: `Le passage à « ${w.states.find((s) => s.key === t.to)?.label ?? t.to} » est réservé à un rôle de projet inconnu : ${k}.` });
       checkTransitionFields(t, scope, w.states.find((s) => s.key === t.to)?.label ?? t.to, tp, issues);
     });
   });
