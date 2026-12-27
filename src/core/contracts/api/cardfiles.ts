@@ -8,6 +8,7 @@
  * - `cardfile.add` a deux formes d'une même méthode : `sourcePath` (fichier de ce poste, jamais captée ni transportée : le contenu
  *   est déposé dans le magasin de l'espace puis la forme `fileRef` est appelée) et `fileRef` + `projectId` (forme transportée et
  *   rejouée) ; le chemin du fichier est **dérivé** (`files/cards/<carte>/<pièce>-<nom>`), jamais reçu ;
+ * - `copyOf` (D-681) recopie une pièce du même projet depuis le contenu gardé par l'espace, sans relire le fichier posé ;
  * - jamais un programme (liste unique de `core/documents/program-files.ts`) ; pas de pièce sur une réunion ni un document ;
  * - chaque méthode d'écriture rend la liste à jour des pièces de la carte ; `cardfile.counts` rend le décompte par carte d'un projet.
  */
@@ -64,6 +65,8 @@ export const cardfileParams = {
     sourcePath: z.string().min(1).max(4096).optional(),
     fileRef: fileRefSchema.optional(),
     projectId: idSchema.optional(),
+    /** D-681 : pièce d'un autre élément du même projet, dont le contenu enregistré est recopié ici sous le même nom. */
+    copyOf: idSchema.optional(),
   }),
   'cardfile.remove': z.strictObject({ id: idSchema }),
   'cardfile.counts': z.strictObject({ projectId: idSchema }),

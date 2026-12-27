@@ -193,9 +193,14 @@ export class CardFileService {
   /**
    * Deux formes, exactement une. `sourcePath` : fichier de ce poste (premier niveau, jamais captée) : contrôles, dépôt au magasin,
    * puis appel de la forme `fileRef` hors de l'opération. `fileRef` + `projectId` : forme transportée et rejouée : identifiant créé
-   * dans l'opération, chemin dérivé, fichier posé si le contenu est au magasin de ce poste, ligne écrite.
+   * dans l'opération, chemin dérivé, fichier posé si le contenu est au magasin de ce poste, ligne écrite. `copyOf` (D-681) : la référence
+   * est celle d'une pièce du même projet.
    */
-  async add(p: { itemId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string }): Promise<CardFileList> {
+  async add(p: { itemId: string; sourcePath?: string; fileRef?: FileRef; projectId?: string; copyOf?: string }): Promise<CardFileList> {
+    if (p.copyOf !== undefined) {
+      if (p.sourcePath !== undefined || p.fileRef !== undefined) throw new PosError('VALIDATION', 'Donnez un fichier, ou la pièce à recopier, pas les deux.');
+      return this.addCopy(p.itemId, p.copyOf);
+    }
     if ((p.sourcePath === undefined) === (p.fileRef === undefined)) {
       throw new PosError('VALIDATION', 'Donnez soit le fichier de ce poste (« sourcePath »), soit sa référence déjà déposée (« fileRef » et « projectId »).');
     }
@@ -203,6 +208,16 @@ export class CardFileService {
     assertPathId(c.item.id, CARD_FILE_INVALID_MESSAGE);
     if (p.sourcePath !== undefined) return this.addFromSource(c, p.sourcePath);
     return this.addFromRef(c, p.fileRef!, p.projectId);
+  }
+
+  private async addCopy(itemId: string, id: string): Promise<CardFileList> {
+    const c = this.writable(itemId);
+    assertPathId(c.item.id, CARD_FILE_INVALID_MESSAGE);
+    const row = this.s.db.get<Row>('SELECT * FROM card_files WHERE id = ?', id);
+    // Une ligne reçue d'un autre poste peut être mal formée : `derived` la refuse, comme pour l'ouvrir.
+    if (!row || row.project_id !== c.project.id || !this.derived(row)) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
+    if (!this.contentHere(row)) throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
+    return this.addFromRef(c, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, c.project.id);
   }
 
   private async addFromSource(c: { item: Item; project: Project }, sourcePath: string): Promise<CardFileList> {
