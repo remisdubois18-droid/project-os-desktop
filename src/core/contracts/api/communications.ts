@@ -50,6 +50,8 @@ export interface MessageTemplate {
   subject: string;
   body: string;
   archived: boolean;
+  /** Proposé à toute l'équipe (D-660) ; sinon il reste sur l'ordinateur de son auteur. */
+  shared: boolean;
   updatedAt: Timestamp;
   updatedBy: string;
   rev: number;
@@ -73,6 +75,8 @@ export const communicationsParams = {
   'communications.createTemplate': z.strictObject({ title, subject, body }),
   'communications.updateTemplate': z.strictObject({ id: idSchema, title, subject, body, rev: revSchema }),
   'communications.archiveTemplate': z.strictObject({ id: idSchema, archived: z.boolean() }),
+  /** Propose à toute l'équipe un modèle resté sur cet ordinateur (D-660). */
+  'communications.shareTemplate': z.strictObject({ id: idSchema }),
   /** Copie un modèle de l'espace dans un projet. */
   'communications.copyTemplate': z.strictObject({ projectId: idSchema, templateId: idSchema }),
   /**
@@ -96,6 +100,7 @@ export interface CommunicationsResults {
   'communications.createTemplate': MessageTemplate;
   'communications.updateTemplate': MessageTemplate;
   'communications.archiveTemplate': MessageTemplate;
+  'communications.shareTemplate': MessageTemplate;
   'communications.copyTemplate': CommunicationRecord;
   'communications.copy': { copied: true; withHtml: boolean };
 }
