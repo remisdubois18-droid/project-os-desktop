@@ -305,6 +305,7 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-649 | Accessibilité et finitions après l'audit de l'interface | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-649.md) |
 | D-650 | Lecture d'un contenu reçu en un seul passage | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-650.md) |
 | D-651 | Messagerie : le secret d'application suit la règle commune des secrets | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-651.md) |
+| D-652 | Connecteurs, IA en ligne et messagerie : le proxy réglé dans Windows est suivi | Accord du propriétaire (carte du 2026-12-27), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-652.md) |
 | D-655 | Assistant : une réponse gardée suit l'effacement définitif | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-655.md) |
 | D-656 | Échanges : un fichier exporté se relit sans perte, un nombre ambigu est signalé | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-656.md) |
 | D-657 | Archive lisible : le suivi du projet y est montré | Demande du propriétaire (audit par thème et chantier), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-657.md) |
@@ -323,6 +324,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-676 | Studio : images et logo dans une présentation composée | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-676.md) |
 | D-677 | Studio : une donnée placée se lit par son nom dans la page Word | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-677.md) |
 | D-678 | Studio : en-tête et pied de page d’un modèle Word | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-678.md) |
+| D-683 | Équipe : chaque envoi est réduit avant d'être chiffré | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-683.md) |
+| D-684 | Équipe : aucun envoi ne quitte le dossier partagé, même après un effacement définitif | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-684.md) |
 | D-686 | Studio : le parcours des statuts se dessine à la souris | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-686.md) |
 | D-687 | Studio : des modèles de schémas, repris dans les projets | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-687.md) |
 | D-688 | Un schéma de projet peut devenir un modèle | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-688.md) |

@@ -36,6 +36,8 @@ Pour `-Sauvegarde`, donnez un disque entier, ou un dossier réservé aux adminis
 copie de nuit. Pendant la copie de nuit, le script refuse et le dit : relancez-le quand elle est finie. **Retirer** : `desinstaller.ps1` ; les
 données restent, et le script dit où. Il arrête aussi la copie de nuit, et dit comment la redonner.
 
+Mettez le serveur à jour en premier, puis les ordinateurs : un serveur plus ancien peut refuser les envois d'un ordinateur plus récent.
+
 **Changer le dossier des données** : lancez `desinstaller.ps1`, celui que vous venez de décompresser et non celui de `Program Files`, qui peut
 être plus ancien. Copiez les données dans le nouveau dossier, puis relancez `installer.ps1` avec `-Donnees`, `-Reprendre` et, si vous en aviez
 une, `-Sauvegarde`.

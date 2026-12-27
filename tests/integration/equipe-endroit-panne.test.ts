@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, renameSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BOOK_TIMES } from '../../src/backend/modules/team/changes/book';
+import { presenceOf } from '../../src/backend/modules/team/life/presence';
 import { EXCHANGE_TIMES } from '../../src/backend/modules/team/transport/exchange';
 import { TEAM_FOLDER_CAUSES } from '../../src/backend/modules/team/transport/folder/causes';
 import { TEAM_DIR } from '../../src/backend/modules/team/transport/folder/layout';
@@ -42,6 +43,34 @@ describe('endroit quitté', () => {
     await bo.call('team.movePlace', { folderPath: dossier });
     await passage(ana);
     expect([(await passage(ana)).problem, (await passage(bo)).problem]).toEqual([null, null]);
+  }, 60_000);
+
+  it('« Échanger maintenant » l’apprend tout de suite, et qui est parti n’est plus « là maintenant »', async () => {
+    const bo = await ordinateur('Bo');
+    await admet(ana, bo);
+    for (const o of [ana, bo]) {
+      await o.call('team.here', { active: true, opened: null });
+      await presenceOf(o.s, null as never).round();
+    }
+    expect((await bo.call('team.presence')).present.map((p) => p.name)).toEqual(['Ana']);
+    // Le mot vient d'être cherché : un passage ordinaire ne le relit pas avant son heure.
+    BOOK_TIMES.versionsMs = TEMPS.versionsMs;
+    await passage(bo);
+    const neuf = join(env.root, 'neuf');
+    mkdirSync(neuf);
+    const part = ana.call('team.movePlace', { folderPath: neuf, restart: true });
+    // Une fiche ouverte pendant le changement ne redépose rien à l'ancien endroit.
+    presenceOf(ana.s, null as never).setOpened('essai', [{ projectId: 'p', itemId: 'i', kind: 'item', editing: false, since: '2026-12-27T10:00:00.000Z' }]);
+    await presenceOf(ana.s, null as never).round();
+    await part;
+    await presenceOf(bo.s, null as never).round();
+    expect((await bo.call('team.presence')).present).toEqual([]);
+    expect((await bo.call('team.exchangeNow')).problem).toMatchObject({ kind: 'other', message: AILLEURS });
+    // Au nouvel endroit, le signe d'Ana part au premier tour.
+    await presenceOf(ana.s, null as never).round();
+    await bo.call('team.movePlace', { folderPath: neuf });
+    await presenceOf(bo.s, null as never).round();
+    expect((await bo.call('team.presence')).present.map((p) => p.name)).toEqual(['Ana']);
   }, 60_000);
 
   it('un dossier copié ailleurs, mot compris : qui y est ne s’y dit pas parti', async () => {
