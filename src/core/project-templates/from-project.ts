@@ -4,7 +4,7 @@
  * chaque personne un rôle, chaque identifiant une clé du modèle.
  *
  * Les noms de personnes servent ici à proposer les rôles et à les montrer à la personne ; ils ne sont **jamais** dans le contenu rendu. Un nom écrit
- * dans un titre ou un texte n'est pas reconnu : l'écran demande de relire.
+ * dans un titre ou un texte y reste : `named` dit où, et l'écran demande de relire.
  */
 import type { FieldValues, ProjectRoleView } from '../contracts/entities';
 import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
@@ -27,6 +27,12 @@ export interface FromProjectInput {
   withSheet: boolean;
 }
 
+/** Personne citée par un texte : l'un de ses noms y est écrit, avec sa majuscule. */
+const cites = (person: string) => {
+  const words = person.split(/\s+/).filter((w) => w.length >= 3 && w[0] !== w[0]!.toLocaleLowerCase('fr'));
+  return (text: string): boolean => text.split(/[^\p{L}'’-]+/u).some((w) => words.includes(w));
+};
+
 /** Rôle proposé, et le nom de la personne qui le tient dans le projet : pour l'écran seulement. */
 export interface ProposedRole {
   key: string;
@@ -41,7 +47,8 @@ export interface FromProjectLosses extends PlanSkipped {
   datesDropped: number;
 }
 
-export type FromProjectResult = { ok: true; content: ProjectTemplateContent; roles: ProposedRole[]; lost: FromProjectLosses } | { ok: false; message: string };
+/** `named` : éléments dont un texte cite une personne du projet ; l'écran demande de les relire. */
+export type FromProjectResult = { ok: true; content: ProjectTemplateContent; roles: ProposedRole[]; lost: FromProjectLosses; named: string[] } | { ok: false; message: string };
 
 export const TOO_MANY_PEOPLE = `Ce projet cite plus de ${PROJECT_TEMPLATE_ROLES_MAX} personnes : un modèle a ${PROJECT_TEMPLATE_ROLES_MAX} rôles au plus. Décochez des types.`;
 
@@ -60,7 +67,8 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
   });
   const base = first === null ? null : onWorkday(a.calendar, first, startsThen ? 1 : -1);
   const toDay = (iso: unknown, kind: 'start' | 'end'): number | null => {
-    const n = base === null ? null : dayOf(a.calendar, base, iso, kind);
+    // La première date du planning est « Jour 1 », même si elle tombe un jour chômé.
+    const n = base === null ? null : iso === first ? 0 : dayOf(a.calendar, base, iso, kind);
     if (n === null) datesDropped += 1;
     return n;
   };
@@ -188,7 +196,10 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     items,
     links,
   };
-  return { ok: true, content, roles, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
+  const said = roles.map((r) => cites(r.person));
+  const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
+  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title)];
+  return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
 }
 
 /**

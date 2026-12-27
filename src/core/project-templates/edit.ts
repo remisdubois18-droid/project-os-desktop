@@ -7,7 +7,6 @@
  */
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
-import { cycleMembers } from '../domain/critical-path';
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import { effectiveTiming, isMilestoneType } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
@@ -59,24 +58,64 @@ export function shownSpans(content: ProjectTemplateContent, def: MethodDefinitio
 
 const change = (c: ProjectTemplateContent, key: string, next: (i: ProjectTemplateItem) => ProjectTemplateItem): ProjectTemplateContent => ({ ...c, items: c.items.map((i) => (i.key === key ? next(i) : i)) });
 
+/** L'élément à ces jours ; sa contrainte et sa date limite se décalent avec lui, et une date qu'il n'avait pas n'est pas inventée. */
 function withSpan(type: ObjectTypeDef, item: ProjectTemplateItem, span: TemplateSpan): ProjectTemplateItem {
-  const [startKey, dueKey] = [startKeyOf(type), dueKeyOf(type)];
+  const keys = [startKeyOf(type), dueKeyOf(type)] as const;
+  const had = keys.filter((k) => k !== null && item.days[k] !== undefined);
   const days = { ...item.days };
-  if (startKey !== null) days[startKey] = inRange(span.start);
-  if (dueKey !== null) days[dueKey] = inRange(span.end);
-  return { ...item, days };
+  for (const [n, k] of keys.entries()) if (k !== null && (had.length !== 1 || span.start !== span.end || had.includes(k))) days[k] = inRange(n === 0 ? span.start : span.end);
+  const before = spanOf(type, item);
+  const s = item.scheduling;
+  if (!before || !s) return { ...item, days };
+  const [later, laterEnd] = [span.start - before.start, span.end - before.end];
+  const c = s.constraint;
+  return {
+    ...item,
+    days,
+    scheduling: {
+      constraint: c && { ...c, day: c.day === null ? null : inRange(c.day + (c.type === 'snet' || c.type === 'snlt' || c.type === 'mso' ? later : laterEnd)) },
+      deadline: s.deadline === null ? null : inRange(s.deadline + laterEnd),
+    },
+  };
 }
 
-/** Repousse les éléments dont un enchaînement n'est plus tenu. */
-export function pushSuccessors(content: ProjectTemplateContent, def: MethodDefinition): ProjectTemplateContent {
-  const parents = new Set(content.items.flatMap((i) => (i.parent === undefined ? [] : [i.parent])));
+/**
+ * Débuts (`s`) et fins (`e`) que déplace le début d'un élément, par ses enchaînements, ceux de ses parents et ses sous-éléments : la fin d'un
+ * sous-élément porte celle de son parent, et ce qu'attend un parent retient ses sous-éléments.
+ */
+function movedBy(content: ProjectTemplateContent, key: string): Set<string> {
+  const next = new Map<string, string[]>();
+  const edge = (from: string, to: string): void => void next.set(from, [...(next.get(from) ?? []), to]);
+  for (const i of content.items) {
+    edge(`s ${i.key}`, `e ${i.key}`);
+    if (i.parent !== undefined) {
+      edge(`s ${i.parent}`, `s ${i.key}`);
+      edge(`e ${i.key}`, `e ${i.parent}`);
+    }
+  }
+  for (const l of content.links) {
+    const { type } = effectiveTiming(l);
+    edge(`${type[0] === 's' ? 's' : 'e'} ${l.to}`, `${type[1] === 's' ? 's' : 'e'} ${l.from}`);
+  }
+  const seen = new Set([`s ${key}`]);
+  for (const k of seen) for (const n of next.get(k) ?? []) seen.add(n);
+  return seen;
+}
+
+/** Repousse un élément qui commence avant ce qu'il attend, puis ceux qui le suivent. Les autres ne bougent pas, même s'ils se chevauchent. */
+function pushFrom(content: ProjectTemplateContent, def: MethodDefinition, key: string): ProjectTemplateContent {
+  const parentOf = new Map(content.items.map((i) => [i.key, i.parent]));
+  const above = new Set<string>();
+  for (let k: string | undefined = key; k !== undefined; k = parentOf.get(k)) above.add(k);
+  const reached = movedBy(content, key);
+  const parents = new Set(parentOf.values());
   const plan = reschedule({
     tasks: content.items.map((i) => {
       const span = spanOf(findType(def, i.typeKey), i);
       const iso = span && { start: isoOf(span.start), end: isoOf(span.end) };
       return { id: i.key, start: iso?.start ?? null, end: iso?.end ?? null, milestone: isMilestoneType(def, i.typeKey), category: null, calendar: null, hasChildren: parents.has(i.key), parentId: i.parent ?? null, notBefore: iso?.start ?? null };
     }),
-    links: content.links.map((l) => ({ pred: l.to, succ: l.from, ...effectiveTiming(l) })),
+    links: content.links.filter((l) => above.has(l.from) || reached.has(`e ${l.to}`)).map((l) => ({ pred: l.to, succ: l.from, ...effectiveTiming(l) })),
     calendar: EVERY_DAY,
   });
   if (plan.status !== 'ok' || plan.moves.length === 0) return content;
@@ -86,12 +125,7 @@ export function pushSuccessors(content: ProjectTemplateContent, def: MethodDefin
     items: content.items.map((i) => {
       const span = moved.get(i.key);
       const type = findType(def, i.typeKey);
-      if (!span || !type) return i;
-      const next = withSpan(type, i, span);
-      // Un élément qui n'avait que sa fin n'a pas de début inventé.
-      const startKey = startKeyOf(type);
-      if (startKey !== null && i.days[startKey] === undefined) delete next.days[startKey];
-      return next;
+      return span && type ? withSpan(type, i, span) : i;
     }),
   };
 }
@@ -106,11 +140,11 @@ export function setSpan(content: ProjectTemplateContent, def: MethodDefinition, 
     for (const k of [startKeyOf(type), dueKeyOf(type)]) if (k !== null) delete days[k];
     return { ...i, days };
   });
-  return pushSuccessors(next, def);
+  return pushFrom(next, def, key);
 }
 
 /** Ce que l'éditeur change d'un élément ; ses jours passent par `setSpan`. */
-export const setItem = (content: ProjectTemplateContent, key: string, next: Partial<Pick<ProjectTemplateItem, 'title' | 'phase' | 'fields' | 'people' | 'days'>>): ProjectTemplateContent => change(content, key, (i) => ({ ...i, ...next }));
+export const setItem = (content: ProjectTemplateContent, key: string, next: Partial<Pick<ProjectTemplateItem, 'title' | 'phase' | 'fields' | 'people' | 'days' | 'refs' | 'lists' | 'scheduling'>>): ProjectTemplateContent => change(content, key, (i) => ({ ...i, ...next }));
 
 /** Ajoute un élément à la fin ; il commence le premier jour, et dure un jour. */
 export function addItem(content: ProjectTemplateContent, type: ObjectTypeDef, title: string, phase: string | null): { content: ProjectTemplateContent; key: string } {
@@ -139,44 +173,17 @@ export function removeItem(content: ProjectTemplateContent, key: string): Projec
 /** Éléments après lesquels celui-ci commence. */
 export const linksInto = (content: ProjectTemplateContent, key: string): ProjectTemplateLink[] => content.links.filter((l) => l.from === key);
 
-/** L'élément `from` peut-il attendre `to` ? Non s'ils sont le même, déjà reliés, rangés l'un dans l'autre, ou si cela fermait une boucle. */
-export function canFollow(content: ProjectTemplateContent, from: string, to: string): boolean {
-  if (from === to || content.links.some((l) => l.from === from && l.to === to)) return false;
-  const parentOf = new Map(content.items.map((i) => [i.key, i.parent]));
-  const under = (a: string, b: string): boolean => {
-    for (let p = parentOf.get(a); p !== undefined; p = parentOf.get(p)) if (p === b) return true;
-    return false;
-  };
-  if (under(from, to) || under(to, from)) return false;
-  const succ = new Map<string, string[]>();
-  for (const l of [...content.links, { from, to }]) succ.set(l.to, [...(succ.get(l.to) ?? []), l.from]);
-  return cycleMembers(content.items.map((i) => i.key), succ).size === 0;
-}
-
-/** Tous les éléments que `from` peut attendre, d'un seul parcours ; `null` : un élément pas encore ajouté peut suivre n'importe lequel. */
+/** Éléments que `from` peut attendre : ni lui, ni ce qu'il attend déjà, ni ce que son début déplace. `null` : un élément pas encore ajouté. */
 export function followable(content: ProjectTemplateContent, from: string | null): ProjectTemplateItem[] {
   if (from === null) return content.items;
-  const parentOf = new Map(content.items.map((i) => [i.key, i.parent]));
-  const refused = new Set([from, ...content.links.filter((l) => l.from === from).map((l) => l.to)]);
-  for (let p = parentOf.get(from); p !== undefined; p = parentOf.get(p)) refused.add(p);
-  // Ce qui le suit, de proche en proche : l'attendre fermerait une boucle.
-  const succ = new Map<string, string[]>();
-  for (const l of content.links) succ.set(l.to, [...(succ.get(l.to) ?? []), l.from]);
-  const spread = (next: ReadonlyMap<string, readonly string[]>): void => {
-    const seen = new Set([from]);
-    for (const k of seen) for (const n of next.get(k) ?? []) seen.add(n);
-    for (const k of seen) refused.add(k);
-  };
-  spread(succ);
-  const children = new Map<string, string[]>();
-  for (const i of content.items) if (i.parent !== undefined) children.set(i.parent, [...(children.get(i.parent) ?? []), i.key]);
-  spread(children);
-  return content.items.filter((i) => !refused.has(i.key));
+  const already = new Set(linksInto(content, from).map((l) => l.to));
+  const moved = movedBy(content, from);
+  return content.items.filter((i) => !already.has(i.key) && !moved.has(`e ${i.key}`));
 }
 
 /** `from` commence après la fin de `to` ; il est repoussé s'il le faut. */
 export function addLink(content: ProjectTemplateContent, def: MethodDefinition, from: string, to: string): ProjectTemplateContent {
-  return canFollow(content, from, to) ? pushSuccessors({ ...content, links: [...content.links, { from, to }] }, def) : content;
+  return followable(content, from).some((i) => i.key === to) ? pushFrom({ ...content, links: [...content.links, { from, to }] }, def, from) : content;
 }
 
 export const removeLink = (content: ProjectTemplateContent, from: string, to: string): ProjectTemplateContent => ({ ...content, links: content.links.filter((l) => l.from !== from || l.to !== to) });
@@ -190,6 +197,27 @@ export function addRole(content: ProjectTemplateContent, label: string): { conte
 
 /** Le nom tapé, tel quel : `nameRoles` le nettoie à l'enregistrement. */
 export const renameRole = (content: ProjectTemplateContent, key: string, label: string): ProjectTemplateContent => ({ ...content, roles: content.roles.map((r) => (r.key === key ? { ...r, label } : r)) });
+
+/** Retire ce rôle et tout ce qu'il tenait ; les autres ne changent pas, même sans nom. */
+export function removeRole(content: ProjectTemplateContent, key: string): ProjectTemplateContent {
+  const without = (people: Record<string, string[]>): Record<string, string[]> => Object.fromEntries(Object.entries(people).map(([k, r]) => [k, r.filter((x) => x !== key)] as const).filter(([, r]) => r.length > 0));
+  return {
+    ...content,
+    roles: content.roles.filter((r) => r.key !== key),
+    methodRoles: Object.fromEntries(Object.entries(content.methodRoles).filter(([, r]) => r !== key)),
+    projectPeople: without(content.projectPeople),
+    items: content.items.map((i) => ({ ...i, people: without(i.people), lists: i.lists.map((l) => ({ ...l, entries: l.entries.map(({ role, ...e }) => (role === undefined || role === key ? e : { ...e, role })) })) })),
+  };
+}
+
+/** Champ « personne » de la fiche du projet, tenu par ce rôle. */
+export function setSheetRole(content: ProjectTemplateContent, field: string, role: string | null): ProjectTemplateContent {
+  const { [field]: _before, ...rest } = content.projectPeople;
+  return { ...content, projectPeople: role === null ? rest : { ...rest, [field]: [role] } };
+}
+
+/** Fin prévue d'une étape ; `null` : aucune. */
+export const setPhaseEnd = (content: ProjectTemplateContent, phaseKey: string, day: number | null): ProjectTemplateContent => ({ ...content, phases: [...content.phases.filter((p) => p.phaseKey !== phaseKey), ...(day === null ? [] : [{ phaseKey, day }])] });
 
 /** Rôle de projet de la méthode tenu par ce rôle du modèle ; `null` : par personne. */
 export function setMethodRole(content: ProjectTemplateContent, methodRole: string, role: string | null): ProjectTemplateContent {

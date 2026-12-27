@@ -290,14 +290,14 @@ publient quand même : ils restent sur votre ordinateur et servent à vos propre
 
 Un modèle de message commence toujours chez vous, avec la mention « Sur cet ordinateur seulement ». Pour le donner aux autres, cliquez sur
 **Proposer à l’équipe…**, dans **Modèles de documents**, onglet **Messages**. Vos collègues le voient alors dans tous leurs projets.
-Un modèle de schéma suit la même règle, dans **Modèles de schémas**.
+Un modèle de schéma suit la même règle, dans **Modèles de schémas**. Un modèle de projet aussi, dans **Modèles de projet**.
 
 ### Ce qui est commun, ce qui reste chez vous
 
 **Commun à toute l’équipe :**
 
 - les méthodes et les modèles de documents publiés ;
-- les modèles de message et de schéma proposés à l’équipe ;
+- les modèles de message, de schéma et de projet proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;

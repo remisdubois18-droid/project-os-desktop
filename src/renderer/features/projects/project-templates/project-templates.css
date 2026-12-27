@@ -19,6 +19,9 @@
 .project-template-after > li { display: flex; align-items: center; gap: 4px; padding-left: 10px; border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
 .project-template-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px 16px; }
 .project-template-editor > section { display: grid; gap: 10px; }
+.project-template-editor > section > h2 { margin: 0; font-size: var(--size-lead); }
+.project-template-phases { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0 16px; }
+.project-template-imposed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0; }
 .project-template-editor > section > p { margin: 0; }
 /* La barre situe l'élément entre le premier et le dernier jour du modèle ; les jours sont écrits à côté. */
 .project-template-track { position: relative; min-width: 180px; }

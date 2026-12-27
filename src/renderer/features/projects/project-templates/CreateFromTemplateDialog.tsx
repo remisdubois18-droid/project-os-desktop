@@ -63,9 +63,9 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
   const planned = useMemo(() => (base ? planFromTemplate({ ...base, people, sheet }) : null), [base, people, sheet]);
   const toFill = useMemo(() => {
     if (!base || !bare?.ok || !planned?.ok) return [];
-    const keys = new Set([...bare.missing, ...planned.missing].map((f) => f.key));
+    const keys = new Set([...[...bare.missing, ...planned.missing].map((f) => f.key), ...Object.keys(sheet).filter((k) => sheet[k] !== null)]);
     return base.def.projectFields.filter((f) => keys.has(f.key));
-  }, [base, bare, planned]);
+  }, [base, bare, planned, sheet]);
   const obstacles = planned?.ok ? planned.obstacles : [];
   const canCreate = method !== null && planned?.ok === true && obstacles.length === 0 && planned.missing.length === 0 && name.trim() !== '';
 
@@ -104,7 +104,7 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
     }
   };
 
-  const templates = list.data ?? [];
+  const templates = (list.data ?? []).filter((t) => t.items > 0);
   if (!templateId && list.data && templates.length === 0) {
     return (
       <Modal title="Partir d’un modèle de projet" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>

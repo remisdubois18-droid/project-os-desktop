@@ -5,8 +5,8 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import type { ProjectCopyInput, SourceItem } from '../../src/core/domain/project-copy';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import {
-  addItem, addLink, addRole, canFollow, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, followable, heldBy, lossCount, nameRoles, neededRoles, nextKey, parseProjectTemplate,
-  pickVersion, planFromTemplate, removeItem, setItem, setMethodRole, setSpan, shownSpans, templateFromProject, versionsToTry, type ProjectTemplateContent,
+  addItem, addLink, addRole, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, followable, heldBy, lossCount, nameRoles, neededRoles, nextKey, parseProjectTemplate,
+  pickVersion, planFromTemplate, removeItem, removeRole, setItem, setMethodRole, setSpan, shownSpans, templateFromProject, versionsToTry, type ProjectTemplateContent,
 } from '../../src/core/project-templates';
 
 const def = structuredClone(phasesMethod) as MethodDefinition;
@@ -104,6 +104,15 @@ describe('tirer un modèle d’un projet', () => {
     const { content, lost } = made({ projectValues: { date_debut: '2026-01-05', date_fin: '2026-01-30' } });
     expect(content.projectDays).toEqual({ date_debut: 0 });
     expect(lost.datesDropped).toBe(1);
+  });
+  it('un jalon tombé le même jour chômé que le début reste « Jour 1 »', () => {
+    const { content } = made({ items: [item('x', { fields: { debut: '2026-03-07', echeance: '2026-03-10' } }), item('l', { typeKey: 'livrable', fields: { echeance: '2026-03-07' } })], links: [], assignments: [], listsOf: new Map(), phases: [] });
+    expect(content.items.map((i) => i.days['echeance'])).toEqual([1, 0]);
+  });
+  it('dit quels textes citent une personne du projet', () => {
+    expect(made().named).toEqual([]);
+    expect(made({ listsOf: new Map([['a1', [{ title: 'À faire', entries: ['Appeler Camille'] }]]]) }, true).named).toEqual(['Fiche du projet', 'Préparer']);
+    expect(made({ listsOf: new Map([['a1', [{ title: 'À faire', entries: ['Un petit essai'] }]]]) }).named).toEqual([]);
   });
   it('sans aucune date de planning, les tâches viennent sans date', () => {
     const { content } = made({ items: [item('x')], links: [], assignments: [], listsOf: new Map(), phases: [], projectValues: {} });
@@ -206,6 +215,28 @@ describe('créer un projet depuis un modèle', () => {
   });
 });
 
+describe('liens et dates de la méthode', () => {
+  it('un élément cité par un lien obligatoire est créé avant celui qui le cite', () => {
+    const strict = structuredClone(def);
+    strict.objectTypes.find((t) => t.key === 'action')!.fields.find((f) => f.key === 'suite_de')!.required = true;
+    const { content } = made();
+    // « Préparer » cite « Réaliser », placé après lui ; « Réaliser » ne cite rien : lui seul reste à compléter.
+    const refs: Record<string, Record<string, string>> = { Préparer: { suite_de: 'e2' } };
+    const r = planned({ ...content, items: content.items.map((i) => ({ ...i, refs: refs[i.title] ?? {} })) }, '2026-04-27', [], strict);
+    expect(r.plan.items.map((i) => i.title).slice(0, 2)).toEqual(['Réaliser', 'Préparer']);
+    expect(r.obstacles.map((o) => o.title)).toEqual(['Réaliser']);
+  });
+  it('une étape n’a qu’une fin prévue ; seul le début prévu du projet est rempli', () => {
+    const { content } = made();
+    expect(() => checkProjectTemplate({ ...content, phases: [...content.phases, { phaseKey: 'cadrage', day: 3 }] })).toThrow('deux fins prévues');
+    const real = structuredClone(def);
+    real.projectFields.unshift({ key: 'debut_reel', label: 'Début réel', type: 'date' });
+    const fields = planned({ ...content, projectDays: {} }, '2026-04-27', [], real).plan.projectFields;
+    expect(fields).toMatchObject({ date_debut: '2026-04-27' });
+    expect(fields).not.toHaveProperty('debut_reel');
+  });
+});
+
 describe('composer un modèle', () => {
   const start = emptyProjectTemplate({ key: def.key, version: def.version, name: def.name });
   const one = addItem(start, action, 'Une', 'cadrage');
@@ -227,15 +258,24 @@ describe('composer un modèle', () => {
   });
   it('refuse une boucle, un lien en double et un lien entre un élément et son parent', () => {
     const t = addLink(addLink(three.content, def, b, a), def, c, b);
-    expect(canFollow(t, a, c)).toBe(false);
-    expect(canFollow(t, b, a)).toBe(false);
-    expect(canFollow(t, a, a)).toBe(false);
-    expect(canFollow(t, c, a)).toBe(true);
+    const after = (x: ProjectTemplateContent, k: string) => followable(x, k).map((i) => i.key);
+    expect([a, b, c].map((k) => after(t, k))).toEqual([[], [], [a]]);
     expect(addLink(t, def, a, c)).toBe(t);
     const nested = { ...three.content, items: three.content.items.map((i) => (i.key === b ? { ...i, parent: a } : i)) };
-    expect(canFollow(nested, b, a)).toBe(false);
-    for (const x of [t, nested]) for (const k of [a, b, c]) expect(followable(x, k).map((i) => i.key)).toEqual([a, b, c].filter((o) => canFollow(x, k, o)));
+    expect([a, b, c].map((k) => after(nested, k))).toEqual([[c], [c], [a, b]]);
+    // Ce qu'attend un parent retient ses sous-éléments : la boucle passe aussi par lui.
+    expect(after(addLink(nested, def, c, a), b)).toEqual([]);
     expect(followable(t, null)).toHaveLength(3);
+  });
+  it('un élément à une seule date ne reçoit pas l’autre ; sa contrainte et sa date limite se décalent avec lui', () => {
+    const single = { ...two.content, items: two.content.items.map((i) => (i.key === b ? { ...i, days: { echeance: 0 }, scheduling: { constraint: { type: 'mso' as const, day: 0 }, deadline: 3 } } : i)) };
+    const t = addLink(setSpan(single, def, a, { start: 0, end: 4 }), def, b, a);
+    expect(t.items[1]).toMatchObject({ days: { echeance: 5 }, scheduling: { constraint: { day: 5 }, deadline: 8 } });
+    expect(t.items[1]!.days).not.toHaveProperty('debut');
+  });
+  it('déplacer un élément ne touche pas à un chevauchement qui ne le suit pas', () => {
+    const linked = { ...three.content, links: [{ from: b, to: a }] };
+    expect(days(setSpan(linked, def, c, { start: 9, end: 9 }), b)).toEqual({ debut: 0, echeance: 0 });
   });
   it('un élément retiré emporte ses liens ; ses sous-éléments remontent', () => {
     const linked = addLink(three.content, def, b, a);
@@ -253,6 +293,8 @@ describe('composer un modèle', () => {
     const t = setMethodRole(setItem(withRole, 'e1', { people: { responsable: [key] } }), 'sponsor', key);
     expect(t.items[0]).toMatchObject({ people: { responsable: [key] }, labels: ['Urgent'], fields: { charge: 3 } });
     expect(heldBy(t, key)).toBe(2);
+    const bare = removeRole(addRole(t, '').content, key);
+    expect([bare.roles.at(-1)!.label, bare.items[0]!.people, bare.methodRoles['sponsor']]).toEqual(['', {}, undefined]);
     expect(nextKey('e', ['e1', 'e9', 'x'])).toBe('e10');
   });
 });

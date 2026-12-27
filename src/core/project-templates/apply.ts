@@ -187,7 +187,19 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline) };
 
   const typeOf = new Map(def.objectTypes.map((t) => [t.key, t]));
-  const items = content.items.map((i, n): SourceItem => ({
+  // Un lien obligatoire se remplit dès la création : l'élément cité passe avant celui qui le cite.
+  const itemOf = new Map(content.items.map((i) => [i.key, i]));
+  const inOrder = new Set<ProjectTemplateItem>();
+  const waiting = new Set<string>();
+  const place = (i: ProjectTemplateItem): void => {
+    if (waiting.has(i.key)) return;
+    waiting.add(i.key);
+    const cited = typeOf.get(i.typeKey)!.fields.flatMap((f) => (f.type === 'reference' && (f.required || f.requiredWhen) ? (i.refs[f.key] ?? []) : []));
+    for (const k of [...(i.parent === undefined ? [] : [i.parent]), ...cited]) place(itemOf.get(k)!);
+    inOrder.add(i);
+  };
+  content.items.forEach(place);
+  const items = [...inOrder].map((i, n): SourceItem => ({
     id: i.key,
     typeKey: i.typeKey,
     title: i.title,
@@ -209,7 +221,8 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   }))]));
   const sheet = values(def.projectFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople });
   // Un modèle composé à la main ne dit pas le début du projet : c'est le jour choisi.
-  for (const f of def.projectFields) if (isProjectStart(f) && !f.formula && sheet[f.key] === undefined) sheet[f.key] = start;
+  const begins = def.projectFields.find((f) => isProjectStart(f) && !f.formula && !/reel|actual/i.test(f.key));
+  if (begins && sheet[begins.key] === undefined) sheet[begins.key] = start;
   for (const [key, value] of Object.entries(a.sheet ?? {})) if (value !== null) sheet[key] = value;
   const planned = planProjectCopy({
     description: content.description,
@@ -231,7 +244,6 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   if (!planned.ok) return planned;
   const { plan } = planned;
 
-  const byKey = new Map(content.items.map((i) => [i.key, i]));
   const obstacles: TemplateObstacle[] = [];
   let finish: string | null = null;
   for (const i of plan.items) {
@@ -240,7 +252,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
       const iso = key === null ? undefined : i.fields[key];
       if (typeof iso === 'string' && (finish === null || iso > finish)) finish = iso;
     }
-    const told = byKey.get(i.sourceId)!;
+    const told = itemOf.get(i.sourceId)!;
     for (const issue of decideCreation({ type, workflow: findWorkflow(def, type.key), title: i.title, fields: i.fields, references: () => [], phaseIssues: [] }).issues) {
       obstacles.push({ title: i.title, message: issue.message, roles: told.people[issue.path?.replace(/^fields\./, '') ?? ''] ?? [] });
     }
