@@ -23,6 +23,7 @@ import { CONNECTOR_MAX_BYTES, type RemoteConfig } from '../../../core/contracts/
 import { ICS_MAX_EVENTS, parseIcs, type ParsedEvent } from '../../../core/connectors/ics';
 import { hostOf } from '../../../core/providers/endpoint';
 import type { RemoteSnapshot } from './remote';
+import { elementContent, elementContents, passagesBetween } from '../../../core/domain/linear-text';
 import { plural } from '../../../core/domain/text';
 
 /** Suffixe des identifiants d'événements écrits par Project OS (`calendar.ts`). */
@@ -59,19 +60,16 @@ function xmlText(s: string): string {
 
 /** Réponses d'un `multistatus` (préfixes d'espace de noms quelconques). */
 export function parseMultistatus(xml: string): { href: string; etag: string | null; collection: boolean; calendar: boolean; ok: boolean }[] {
-  const tag = (name: string) => new RegExp(`<(?:[A-Za-z0-9_-]+:)?${name}\\b[^>]*>([\\s\\S]*?)</(?:[A-Za-z0-9_-]+:)?${name}>`, 'i');
   const out: { href: string; etag: string | null; collection: boolean; calendar: boolean; ok: boolean }[] = [];
-  const re = /<(?:[A-Za-z0-9_-]+:)?response\b[^>]*>([\s\S]*?)<\/(?:[A-Za-z0-9_-]+:)?response>/gi;
-  for (let m = re.exec(xml); m; m = re.exec(xml)) {
-    const block = m[1]!;
-    const href = tag('href').exec(block)?.[1];
+  for (const block of elementContents(xml, 'response')) {
+    const href = elementContent(block, 'href');
     if (!href) continue;
-    const type = tag('resourcetype').exec(block)?.[1] ?? '';
-    const status = tag('status').exec(block)?.[1] ?? 'HTTP/1.1 200 OK';
+    const type = elementContent(block, 'resourcetype') ?? '';
+    const status = elementContent(block, 'status') ?? 'HTTP/1.1 200 OK';
     out.push({
       href: xmlText(href),
       etag: (() => {
-        const e = tag('getetag').exec(block)?.[1];
+        const e = elementContent(block, 'getetag');
         return e ? xmlText(e) : null;
       })(),
       collection: /<(?:[A-Za-z0-9_-]+:)?collection\b/i.test(type),
@@ -134,7 +132,7 @@ function assemble(resources: CaldavResource[]): Uint8Array | null {
   const blocks: string[] = [];
   for (const r of [...resources].sort((a, b) => (a.href < b.href ? -1 : a.href > b.href ? 1 : 0))) {
     const unfolded = r.text.replace(/\r?\n[ \t]/g, '');
-    const m = unfolded.match(/BEGIN:VEVENT[\s\S]*?END:VEVENT/g) ?? [];
+    const m = passagesBetween(unfolded, 'BEGIN:VEVENT', 'END:VEVENT');
     blocks.push(...m.map((b) => b.split(/\r?\n/).join('\r\n')));
   }
   const text = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Project OS//Lecture CalDAV//FR', ...blocks, 'END:VCALENDAR'].join('\r\n') + '\r\n';

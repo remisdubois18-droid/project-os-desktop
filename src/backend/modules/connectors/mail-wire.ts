@@ -417,7 +417,7 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
     }
   } else if (/^text\//i.test(ctype)) {
     text = decodeTransfer(body, headers.get('content-transfer-encoding'), param(ctype, 'charset'));
-    if (/^text\/html/i.test(ctype)) text = text.replace(/<[^>]*>/g, ' ');
+    if (/^text\/html/i.test(ctype)) text = text.replace(/<[^>]*>?/g, (t) => (t.endsWith('>') ? ' ' : t));
   }
   return text.replace(/\s+/g, ' ').trim().slice(0, max);
 }
