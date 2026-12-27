@@ -136,7 +136,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
                   {made.roles.map((r) => (
                     <li key={r.key}>
                       <label htmlFor={`ptk-role-${r.key}`}>
-                        {r.person} {r.held > 0 && <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>}
+                        {r.person} {r.profile && <span className="small muted">(profil à pourvoir)</span>} {r.held > 0 && <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>}
                       </label>
                       <input id={`ptk-role-${r.key}`} value={labels.get(r.key)} maxLength={PROJECT_TEMPLATE_ROLE_LABEL_MAX} placeholder="Sans rôle" onChange={(e) => setTypedLabels(new Map(typedLabels).set(r.person, e.target.value))} />
                     </li>
