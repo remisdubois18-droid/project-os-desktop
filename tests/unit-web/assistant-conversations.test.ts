@@ -53,6 +53,7 @@ const service = {
   classes: [] as string[],
   gardees: [] as ProviderAnswer[],
   propositions: [] as Proposal[],
+  effacementRefuse: false,
   repond: (_p: Demande): AskResult | Promise<AskResult> => reponse('r1', 'Une action reste ouverte.'),
 };
 const pont = new PontEssai((method, params) => {
@@ -61,6 +62,7 @@ const pont = new PontEssai((method, params) => {
   if (method === 'providers.ask') return service.repond(p);
   if (method === 'providers.answers') return service.gardees;
   if (method === 'providers.deleteAnswer') {
+    if (service.effacementRefuse) throw new Error('Effacement impossible.');
     service.gardees = service.gardees.filter((a) => a.id !== p.id);
     return { id: p.id };
   }
@@ -108,6 +110,7 @@ beforeEach(() => {
   service.classes = [];
   service.gardees = [];
   service.propositions = [];
+  service.effacementRefuse = false;
   service.repond = () => reponse('r1', 'Une action reste ouverte.');
   pont.appels.length = 0;
   takeAssistantQuestion();
@@ -274,6 +277,30 @@ describe.each([
     e.quitter();
     const retour = await ouvrir(montrer());
     expect(retour.texte()).not.toContain('Question secrète');
+  });
+
+  it('réponse gardée qui n’est plus lisible : la raison est dite, et elle s’efface', async () => {
+    service.gardees = [gardee('g1', { assistant, masked: true, maskedReason: 'Un élément cité a été supprimé.', question: null, answer: null })];
+    const e = await ouvrir(montrer());
+    expect(e.texte(e.avec('data-kept-answer', 'g1')[0]!)).toContain('Un élément cité a été supprimé.');
+    expect(e.boutons('Reprendre la conversation')).toHaveLength(0);
+    await e.clic('Effacer cette réponse');
+    await e.clic('Confirmer l’effacement');
+    expect(e.avec('data-kept-answer')).toHaveLength(0);
+  });
+
+  it('effacement refusé : l’écran le dit, la réponse reste ; un second essai réussi retire le message', async () => {
+    service.gardees = [gardee('g1', { assistant }), gardee('g2', { assistant })];
+    const e = await ouvrir(montrer());
+    service.effacementRefuse = true;
+    await e.clic('Effacer cette réponse', e.avec('data-kept-answer', 'g1')[0]!);
+    await e.clic('Confirmer l’effacement');
+    expect(e.texte()).toContain('Effacement impossible.');
+    expect(e.avec('data-kept-answer')).toHaveLength(2);
+    service.effacementRefuse = false;
+    await e.clic('Confirmer l’effacement');
+    expect(e.texte()).not.toContain('Effacement impossible.');
+    expect(e.avec('data-kept-answer')).toHaveLength(1);
   });
 
   it('question de plus de 4 000 signes : rien n’est coupé, le compte est dit, rien ne part (Ctrl + Entrée compris)', async () => {

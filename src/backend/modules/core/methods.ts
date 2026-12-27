@@ -227,10 +227,11 @@ export class MethodService {
     const installed: string[] = [];
     this.s.tx(() => {
       for (const def of defs) {
-        const v = validateMethodDefinition(def);
-        if (!v.ok) throw new Error(`Méthode fournie invalide ${def.key}@${def.version} : ${v.issues.map((i) => i.message).join(' ')}`);
+        // Déjà là : rien à installer, donc rien à contrôler. Contrôler les 35 versions coûtait 0,1 s à chaque ouverture (D-668).
         const exists = this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', def.key, def.version);
         if (exists) continue;
+        const v = validateMethodDefinition(def);
+        if (!v.ok) throw new Error(`Méthode fournie invalide ${def.key}@${def.version} : ${v.issues.map((i) => i.message).join(' ')}`);
         const now = this.s.now();
         this.s.db.run(
           `INSERT INTO method_versions (method_key, version, status, origin, name, description, definition, checksum, created_at, created_by, published_at, published_by)
