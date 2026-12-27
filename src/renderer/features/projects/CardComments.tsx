@@ -106,7 +106,7 @@ export interface CommentsModel {
  * lu, ou lecture en échec : rien (la partie locale reste l'autorité). `document` : la méthode range ce type parmi les documents.
  */
 export function useProjectWrite(projectId: string, typeKey?: string, right: TeamCellRight | 'comment' = 'edit'): { active: boolean; note: string | null; document: boolean } {
-  const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'project' && x.entityId === projectId));
+  const project = useQuery(() => call('projects.get', { id: projectId }), [projectId], (n) => n.some((x) => (x.entityKind === 'project' && x.entityId === projectId) || (x.entityKind === 'team' && x.projectId === projectId)));
   if (project.data === undefined) return { active: true, note: null, document: false };
   const { project: p, method } = project.data;
   return {

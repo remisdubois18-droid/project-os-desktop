@@ -32,6 +32,7 @@ import { PRINT_CSP } from '../documents/print-html';
 import { escapeXml } from '../documents/xml';
 import { journalEventText } from '../journal/action-labels';
 import { dossierElementsHtml, type DossierElements } from './dossier-elements';
+import { dossierTrackingHtml, type DossierTracking } from './dossier-tracking';
 
 export const DOSSIER_FORMAT = 'project-os/project-dossier';
 export const DOSSIER_FORMAT_VERSION = 1;
@@ -176,6 +177,8 @@ export interface DossierVersion {
   sha256: string;
   /** Nom d'entrée prévu dans l'archive ; présent dans l'archive seulement si la pièce est copiée. */
   entry: string;
+  /** Schéma : nom d'entrée de son dessin (D-658) ; absent si la pièce n'est pas un schéma lisible. */
+  drawing?: string;
   state: DossierPieceState;
 }
 
@@ -241,6 +244,8 @@ export interface DossierIndexInput {
   };
   /** Éléments et réunions du projet ; absent : parties non écrites. */
   elements?: DossierElements;
+  /** Points d'avancement, analyses, communications et sondages (D-657) ; absent : parties non écrites. */
+  tracking?: DossierTracking;
   documents: DossierDocument[];
   /** Pièces jointes des cartes et des réunions (s36a2) ; absent : aucune. */
   attachments?: DossierAttachment[];
@@ -291,7 +296,7 @@ const STYLE = `
 body { font-family: system-ui, "Segoe UI", sans-serif; margin: 24px; color: #1a1a1a; background: #fff; line-height: 1.45; }
 h1 { font-size: 1.5em; } h2 { font-size: 1.2em; margin-top: 1.6em; border-bottom: 1px solid #ccc; } h3 { font-size: 1.05em; margin-top: 1.2em; }
 table { border-collapse: collapse; width: 100%; font-size: 0.9em; } th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; vertical-align: top; }
-td, .texte { white-space: pre-line; } th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
+td { white-space: pre-line; } .texte { white-space: pre-wrap; } th { background: #f0f0f0; } code { font-family: Consolas, monospace; word-break: break-all; } .warn { color: #8a1c00; } dt { font-weight: 600; } dd { margin: 0 0 6px 0; }
 `;
 
 /** `index.html` : page lisible sans Project OS, sans script, politique de contenu stricte, liens relatifs vers les entrées. */
@@ -322,6 +327,7 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
   out.push('</dl>');
 
   if (input.elements) out.push(dossierElementsHtml(input.elements));
+  if (input.tracking) out.push(dossierTrackingHtml(input.tracking));
 
   out.push('<h2 id="documents">Documents</h2>');
   if (input.documents.length === 0) out.push(`<p>${e('Aucun document dans ce projet.')}</p>`);
@@ -345,9 +351,10 @@ export function dossierIndexHtml(input: DossierIndexInput): string {
       for (const v of d.versions) {
         // Un état à signaler est dit par ses mots, en gras, pas seulement par la couleur.
         const label = pieceProblem(v.state) ? `<strong class="warn">${e(`À vérifier, ${PIECE_STATE_LABELS[v.state]}`)}</strong>` : e(PIECE_STATE_LABELS[v.state]);
-        // Un schéma ne s'ouvre pas hors de Project OS : dit à côté du lien.
+        // Un schéma ne s'ouvre pas hors de Project OS : son dessin est à côté (D-658) ; sinon, c'est dit.
         const reader = pieceExtension(v.fileName) === DIAGRAM_FILE_EXTENSION ? ` ${e('(schéma : s’ouvre avec Project OS)')}` : '';
-        const piece = pieceCopied(v.state) ? `<a href="${e(v.entry)}">Ouvrir la pièce</a>${reader}<br>${label}` : label;
+        const drawing = v.drawing ? `<a href="${e(v.drawing)}">Voir le dessin</a><br>` : '';
+        const piece = pieceCopied(v.state) ? `${drawing}<a href="${e(v.entry)}">Ouvrir la pièce</a>${reader}<br>${label}` : label;
         out.push(
           `<tr><td>${e(`Version ${v.version}`)}</td><td>${e(instantText(v.createdAt))}</td><td>${e(v.createdBy)}</td><td>${e(VERSION_SOURCE_LABELS[v.source as DossierVersionSource] ?? 'autre')}</td><td>${e(v.note ?? '')}</td><td>${e(v.fileName)}</td><td>${e(formatSize(v.size))}</td><td><code>${e(v.sha256)}</code></td><td>${piece}</td></tr>`,
         );
@@ -405,10 +412,10 @@ export function dossierReadme(input: DossierIndexInput): string {
     `Exportée le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
-    '- index.html : index lisible dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…), réunions et comptes rendus, documents avec toutes leurs versions et leur empreinte, visas, journal.',
+    '- index.html : index lisible dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…), réunions et comptes rendus, points d’avancement, analyses, communications, sondages, documents avec toutes leurs versions et leur empreinte, visas, journal.',
     '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
-    `- Un schéma (${DIAGRAM_FILE_EXTENSION}) s’ouvre seulement avec Project OS.`,
+    `- Un schéma ou un tableau blanc (${DIAGRAM_FILE_EXTENSION}) s’ouvre avec Project OS ; son dessin, à côté (.svg), s’ouvre dans un navigateur.`,
     '- cartes/ et reunions/ : les pièces jointes des cartes et des réunions, s’il y en a.',
     '- journal.csv : journal du projet, à ouvrir dans un tableur.',
     '- dossier.json : toutes les données du projet (format « project-os/project-dossier » version 1).',
@@ -672,6 +679,8 @@ export function readDossierManifest(data: unknown): DossierManifest {
   };
   const name = (p: Record<string, unknown>) => (typeof p.fileName === 'string' ? p.fileName : 'fichier sans nom');
   take(data.pieces, (p) => `Version ${typeof p.version === 'number' ? p.version : '?'} de « ${name(p)} »`);
+  // D-658 : dessin d'un schéma, à côté de sa pièce ; absent d'une archive plus ancienne.
+  take(data.drawings, (p) => `Dessin de « ${name(p)} »${typeof p.version === 'number' ? `, version ${p.version}` : ''}`);
   take(data.attachments, (p) => `Pièce jointe « ${name(p)} »${typeof p.itemRef === 'string' && p.itemRef ? ` (${p.itemRef})` : ''}`);
   return {
     formatVersion: data.formatVersion,

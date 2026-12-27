@@ -10,7 +10,11 @@ import { decisionReviewDeadlines, SUPERSEDES_LINK_KIND } from '../../../core/dec
 import { toIsoDate } from '../../../core/domain/dates';
 import type { WorkcalCalendars } from '../../../core/domain/workcal-resolve';
 import { calendarOfPersons, computeReminders, hasItemTrait, plannedDateOf, type CalendarOfPerson, type ReminderPhases, type ReminderProject, type Reminders } from '../../../core/reminders/compute';
+import { splitReminders, stageDecider } from '../../../core/reminders/mine';
+import { concernsPerson } from '../../../core/people/designation';
+import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { call } from '../../api/client';
+import { currentPerson, isMe, namesOf, type Me } from '../../api/me';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 import type { Skipped, VisaToGive } from './reminders-model';
@@ -22,7 +26,11 @@ import { withProjectCode } from '../../../core/domain/qualified-ref';
 
 export interface RemindersLoad {
   today: string;
+  /** Ce qui concerne la personne, seul compté par le bouton et la notification de bureau (UX-04, D-643) ; `others` : le reste de ses projets. */
   reminders: Reminders;
+  others: Reminders;
+  /** Rien ne porte le nom de la personne : `reminders` compte tous ses projets et `others` est vide. */
+  everyone: boolean;
   skipped: Skipped;
   /**
    * Cartes du tableau (TL1B, D-69) : par projet, les cartes retenues et datées (référence, titre, date) et la marque « Terminé »
@@ -85,6 +93,11 @@ export async function loadReminders(): Promise<RemindersLoad> {
   for (const [id, cals] of loaded?.byProject ?? []) carriedOf.set(id, cals ? calendarOfPersons(cals, today) : null);
   const list: ProjectSummary[] = await call('projects.list', { status: ['active'] });
   ensureLatest(isLatest);
+  const me = await currentPerson();
+  ensureLatest(isLatest);
+  /** Éléments au nom de la personne, et projets dont elle décide la fin d'étape. */
+  const mineIds = new Set<string>();
+  const decides = new Set<string>();
 
   const inputs: ReminderProject[] = [];
   const boardProjects: BoardCardProject[] = [];
@@ -97,12 +110,16 @@ export async function loadReminders(): Promise<RemindersLoad> {
       const detail = await call('projects.get', { id: summary.id });
       ensureLatest(isLatest);
       const items = await call('items.list', { projectId: summary.id });
+      const names = namesOf(me);
+      for (const i of items) if (names.some((n) => concernsPerson({ typeKey: i.typeKey, subject: { fields: i.fields } }, n, detail.method.definition))) mineIds.add(i.id);
+      if (names.length > 0) for (const e of deliverablesToAccept(detail.method.definition, items, names)) mineIds.add(e.id);
       let phases: ReminderPhases | null = null;
       if (detail.method.definition.phases.length > 0) {
         ensureLatest(isLatest);
         try {
           const overview: PhaseOverview = await call('phases.overview', { projectId: summary.id });
           phases = { current: overview.current, phases: overview.phases };
+          if (isMe(me, stageDecider(detail.method.definition, overview)?.person)) decides.add(summary.id);
         } catch {
           skipped.phases++;
         }
@@ -191,7 +208,30 @@ export async function loadReminders(): Promise<RemindersLoad> {
     }
   }
   ensureLatest(isLatest);
-  return { today, reminders: computeReminders(inputs, today, calendarOf), skipped, boardProjects, caseProjects, visas };
+  const all = computeReminders(inputs, today, calendarOf);
+  const meetings = me ? await myMeetings(all, me, isLatest) : { mine: [], unread: [] };
+  for (const id of meetings.mine) mineIds.add(id);
+  // Une réunion non lue est rappelée, sans décider à elle seule que quelque chose porte le nom de la personne.
+  const unread = new Set(meetings.unread);
+  const everyone = mineIds.size === 0 && decides.size === 0;
+  const { mine, others } = splitReminders(all, (l) => everyone || (l.itemId === null ? decides.has(l.projectId) : mineIds.has(l.itemId) || unread.has(l.itemId)));
+  return { today, reminders: mine, others, everyone, skipped, boardProjects, caseProjects, visas };
+}
+
+/** Réunions rappelées où la personne est attendue ; participants non lus : la réunion est rappelée, mieux vaut trop qu'une réunion manquée. */
+async function myMeetings(all: Reminders, me: Me, isLatest: () => boolean): Promise<{ mine: string[]; unread: string[] }> {
+  const mine: string[] = [];
+  const unread: string[] = [];
+  for (const l of all.groups.find((g) => g.key === 'meetings')?.lines ?? []) {
+    ensureLatest(isLatest);
+    try {
+      const { participants } = await call('meetings.get', { meetingId: l.itemId! });
+      if (participants.some((p) => isMe(me, p.name))) mine.push(l.itemId!);
+    } catch {
+      unread.push(l.itemId!);
+    }
+  }
+  return { mine, unread };
 }
 
 let inflight: Promise<RemindersLoad> | null = null;

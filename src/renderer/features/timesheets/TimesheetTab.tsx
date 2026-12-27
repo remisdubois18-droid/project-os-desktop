@@ -21,6 +21,7 @@ import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { loadCalendarsFor } from '../../api/workcal';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
+import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
@@ -57,6 +58,7 @@ import {
   type NoteDraft,
   WORKDAYS_UNREAD,
 } from './model';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Sign } from '../../components/icons';
 
 interface Loaded {
@@ -486,12 +488,19 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
   return (
     <section className="timesheets-block" aria-labelledby="timesheets-summary-title" data-timesheets="tableau">
       <h2 id="timesheets-summary-title">Prévu, réalisé, reste à faire et écart par élément</h2>
-      <p className="muted small">
+      <MoreHelp label="Comment c’est calculé">
+      <p>
         Prévu : la charge saisie sur l’élément. Réalisé : la somme des temps saisis, toutes personnes confondues. Reste à faire : prévu moins réalisé, jamais
         négatif, tant qu’il n’est pas réestimé. Écart : réalisé plus reste à faire, moins
         prévu. Un élément terminé compte dans la charge totale et la charge réalisée, pas dans la charge restante (reste nul). Un élément annulé est retiré
         du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
+      </MoreHelp>
+      {summary.rows.length > 0 && (
+        <div className="timesheets-toolbar">
+          <RegisterExportButton register="times" project={ctx.project} />
+        </div>
+      )}
       <ErrorBanner error={error} title="Modification non enregistrée." />
       {summary.rows.length === 0 ? (
         <p className="muted small">Aucun élément qui porte une charge dans ce projet.</p>

@@ -885,7 +885,7 @@ export function DraftEditor({
                 {/* D-356 : avertissement, jamais bloquant ; seulement sur une définition bien formée (comme la simulation). */}
                 {report && <DeliverableGaps def={def} />}
                 <h2>Simulateur interactif</h2>
-                <p className="muted">Renseignez un élément d’exemple : les transitions sont calculées avec les mêmes règles de passage que le logiciel, sans rien enregistrer.</p>
+                <p className="muted">Renseignez un élément d’exemple : les passages sont calculés avec les mêmes règles de passage que le logiciel, sans rien enregistrer.</p>
                 <p className="muted">{SIMULATION_TRIAL_LINK}</p>
                 <Sandbox def={def} />
               </div>

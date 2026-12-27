@@ -7,12 +7,19 @@ import { COMMUNICATION_FORMAT_LABELS, COMMUNICATION_FORMATS, COMMUNICATION_VARIA
 import type { MessageTemplate } from '../../../core/contracts/api/communications';
 import { COMMUNICATION_BODY_MAX, COMMUNICATION_SUBJECT_MAX, COMMUNICATION_TITLE_MAX } from '../../../core/contracts/api/communications';
 import { call } from '../../api/client';
-import { useMessageTemplates } from '../../components/message-templates';
+import { useInTeam, useMessageTemplates } from '../../components/message-templates';
+import { askConfirm } from '../../components/confirm-dialog';
 import { formatDateTime } from '../../components/dates';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
+import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useRunner } from '../../components/use-runner';
 
+const ONLY_HERE = 'Sur cet ordinateur seulement';
+const TO_TEAM = 'Proposer à l’équipe…';
+/** Le geste ne se reprend pas : la fenêtre dit d'abord à qui le modèle part. */
+const askShare = (title: string) =>
+  askConfirm({ title: 'Proposer ce modèle à l’équipe ?', message: `« ${title} » sera proposé à toute l’équipe, dans tous ses projets. Ses changements partiront aussi. Un administrateur pourra l’archiver.`, confirmLabel: 'Proposer à l’équipe', cancelLabel: 'Garder pour moi', danger: false });
 
 const EMPTY = 'vide';
 
@@ -23,6 +30,7 @@ export function CreateMessageDialog({ onClose, onCreated }: { onClose: () => voi
   const [title, setTitle] = useState('');
   const [starter, setStarter] = useState(EMPTY);
   const { run, error, busy } = useRunner({ once: true });
+  const inTeam = useInTeam();
   const standard = STANDARD_COMMUNICATIONS.find((s) => s.key === starter);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -53,7 +61,7 @@ export function CreateMessageDialog({ onClose, onCreated }: { onClose: () => voi
             </optgroup>
           </select>
         </FormField>
-        <p className="muted small">Le modèle sera proposé dans l’onglet « Communications » de chaque projet.</p>
+        <p className="muted small">Le modèle sera proposé dans l’onglet « Communications » de chaque projet.{inTeam && ' Il reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.'}</p>
       </form>
     </Modal>
   );
@@ -63,7 +71,17 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
   const [archived, setArchived] = useState(false);
   const list = useMessageTemplates(archived);
   const { run, error, busy } = useRunner();
+  const inTeam = useInTeam();
   const rows = list.data ?? [];
+  // Le bouton « Proposer » disparaît avec son geste : le focus passe à l'autre bouton de la ligne.
+  const [proposed, setProposed] = useState<string | null>(null);
+  const line = useRef<HTMLLIElement>(null);
+  const isGone = rows.some((t) => t.id === proposed && t.shared);
+  useEffect(() => {
+    if (!isGone || busy) return;
+    if (document.activeElement === document.body) line.current?.querySelector<HTMLElement>(':scope > button:last-of-type')?.focus();
+    setProposed(null);
+  }, [isGone, busy]);
   return (
     <section aria-label="Modèles de messages" data-testid="message-templates">
       <ErrorBanner error={list.error ?? error} />
@@ -72,11 +90,16 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
       {rows.length > 0 && (
         <ul className="documents-rows message-rows">
           {rows.map((t) => (
-            <li key={t.id} data-message={t.title}>
+            <li key={t.id} ref={t.id === proposed ? line : undefined} data-message={t.title}>
               <button type="button" className="documents-row" onClick={() => onOpen(t)} disabled={t.archived}>
-                <span className="documents-row-title">{t.title} {t.archived && <Badge tone="muted">Archivé</Badge>}</span>
+                <span className="documents-row-title">{t.title} {t.archived && <Badge tone="muted">Archivé</Badge>} {inTeam && !t.shared && <Badge tone="neutral">{ONLY_HERE}</Badge>}</span>
                 <span className="documents-row-meta small">{t.subject ? `Objet : ${readable(t.subject)}` : 'Sans objet'} · modifié le {formatDateTime(t.updatedAt)}, {t.updatedBy}</span>
               </button>
+              {inTeam && !t.shared && !t.archived && (
+                <Button size="sm" disabled={busy} aria-label={`Proposer ${t.title} à l’équipe…`} onClick={() => void askShare(t.title).then((yes) => (yes ? run(() => call('communications.shareTemplate', { id: t.id }).then(() => setProposed(t.id)), 'Modèle proposé à l’équipe') : null))}>
+                  {TO_TEAM}
+                </Button>
+              )}
               <Button size="sm" disabled={busy} aria-label={`${t.archived ? 'Restaurer' : 'Archiver'} ${t.title}`} onClick={() => void run(() => call('communications.archiveTemplate', { id: t.id, archived: !t.archived }), t.archived ? 'Modèle restauré' : 'Modèle archivé')}>
                 {t.archived ? 'Restaurer' : 'Archiver'}
               </Button>
@@ -93,16 +116,37 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
 
 type Text = Pick<MessageTemplate, 'title' | 'subject' | 'body'>;
 
+/** Texte gardé pendant l'écriture (D-673), ou `null` s'il ne se lit pas. */
+export function resumedMessage(copy: Pick<DraftCopy, 'content'>): Text | null {
+  try {
+    const kept = JSON.parse(copy.content) as Partial<Text> | null;
+    if (typeof kept?.title !== 'string' || typeof kept.subject !== 'string' || typeof kept.body !== 'string') return null;
+    return { title: kept.title, subject: kept.subject, body: kept.body };
+  } catch {
+    return null;
+  }
+}
+
 export function MessageTemplateEditor({ template, onClose }: { template: MessageTemplate; onClose: () => void }) {
   const [saved, setSaved] = useState(template);
   const [draft, setDraft] = useState<Text>({ title: template.title, subject: template.subject, body: template.body });
   const [format, setFormat] = useState<CommunicationFormat>('mail');
+  const inTeam = useInTeam();
   const { run, error, busy } = useRunner();
   /** Dernier enregistrement avant de fermer : rien ne s'écrit pendant ce temps, ce serait perdu. */
   const [ending, setEnding] = useState(false);
   const dirty = draft.title !== saved.title || draft.subject !== saved.subject || draft.body !== saved.body;
   const latest = useRef({ draft, saved, dirty });
   latest.current = { draft, saved, dirty };
+  const copy = useDraftCopy({ kind: 'message', subjectId: saved.id, baseVersion: saved.rev, dirty, stamp: draft, read: () => JSON.stringify(latest.current.draft) });
+  const [refused, setRefused] = useState(false);
+  const resume = (kept: DraftCopy) => {
+    const text = resumedMessage(kept);
+    setRefused(!text);
+    if (!text) return;
+    copy.adopt(kept.id);
+    setDraft(text);
+  };
   const save = async (): Promise<boolean> => {
     const { draft: sent, saved: base } = latest.current;
     const done = await run(() => call('communications.updateTemplate', { id: base.id, ...sent, rev: base.rev }), 'Modèle enregistré');
@@ -154,11 +198,14 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
   const shown = useMemo(() => renderCommunication(draft, EXAMPLE_CONTEXT, format), [draft, format]);
   const finish = async () => {
     setEnding(true);
-    if (!latest.current.dirty || (await save())) onClose();
-    else setEnding(false);
+    if (latest.current.dirty && !(await save())) return setEnding(false);
+    copy.drop();
+    onClose();
   };
   const back = async () => {
-    if (!dirty || (await confirmLeaveGuards())) onClose();
+    if (dirty && !(await confirmLeaveGuards())) return;
+    copy.drop();
+    onClose();
   };
 
   return (
@@ -166,8 +213,11 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       <header className="template-editor-head">
         <Button variant="ghost" onClick={() => void back()}>Retour aux modèles</Button>
         <h1>{saved.title}</h1>
-        <span className="small muted" role="status">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
+        <span className="small muted" role="status">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}{inTeam && ` · ${saved.shared ? 'Toute l’équipe voit ce modèle' : ONLY_HERE}`}</span>
       </header>
+      {refused && <ErrorBanner error={{ message: 'Ce brouillon ne peut pas être repris : il est abîmé. Le modèle n’a pas changé.' }} />}
+      {/* Une saisie en cours n'est jamais remplacée : le brouillon attend qu'elle soit enregistrée. */}
+      <WaitingDrafts kind="message" subjectId={saved.id} latestVersion={saved.rev} closed={dirty ? 'Enregistrez d’abord ce que vous écrivez.' : undefined} onResume={resume} />
       <div className="template-editor-body" inert={ending}>
         <div className="template-canvas message-canvas">
           <FormField label="Nom du modèle" htmlFor="message-title" required>
@@ -222,6 +272,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       </div>
       <div className="native-save-bar">
         <div className="native-messages"><ErrorBanner error={error} /></div>
+        <DraftNotKept copy={copy} />
         <Button data-shortcut="save" disabled={busy || !dirty || !draft.title.trim()} onClick={() => void save()}>Enregistrer</Button>
         <Button variant="primary" disabled={busy || !draft.title.trim()} onClick={() => void finish()}>{dirty ? 'Enregistrer et terminer' : 'Terminer'}</Button>
       </div>

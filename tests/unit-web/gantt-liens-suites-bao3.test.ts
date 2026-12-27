@@ -19,7 +19,7 @@ import * as M from '../../src/renderer/features/projects/gantt/gantt-messages';
 import { rowDaysOf } from '../../src/renderer/features/projects/gantt/gantt-row-days';
 import { dueDaysRefresh, gestureBlocked, mouseSpan } from '../../src/renderer/features/projects/gantt/gantt-shift';
 import { originWords } from '../../src/renderer/features/projects/views/automation-run';
-import { planRefresh } from '../../src/renderer/features/projects/views/use-plan-days';
+import { planRefresh } from '../../src/renderer/features/projects/views/plan-refresh';
 
 const notice = (over: Partial<ChangeNotice>): ChangeNotice => ({ projectId: null, entityKind: 'item', entityId: 'x', action: 'updated', ...over }) as ChangeNotice;
 

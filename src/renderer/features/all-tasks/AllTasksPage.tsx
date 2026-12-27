@@ -7,8 +7,11 @@ import { dueMatches, type CommonView, type DueFilter } from '../../../core/domai
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
+import { call } from '../../api/client';
+import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { useCreateProject } from '../projects/use-create-project';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
@@ -69,6 +72,7 @@ function filtered(projects: readonly ProjectTasks[], f: Filters, today: string):
 export function AllTasksPage() {
   const { navigate, route } = useNavigation();
   const q = useAllTasks();
+  const create = useCreateProject();
   const [filters, setFilters] = useState(remembered);
   const [view, setView] = useState(rememberedView);
   const change = (next: Partial<Filters>) => {
@@ -148,11 +152,26 @@ export function AllTasksPage() {
 
   return (
     <div className="page all-tasks">
+      {create.dialog}
       <header className="page-header">
         <div>
           <h1 ref={heading} tabIndex={-1}>Toutes les tâches</h1>
           <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
         </div>
+        <div className="page-header-actions">
+        {count > 0 && (
+          <ScreenExportButton
+            testId="all-tasks"
+            title="Exporter les tâches"
+            intro={`Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
+            notes={['Les filtres de la page s’appliquent au fichier.']}
+            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
+            fileStem={`taches-${today}`}
+            onExport={(format, target) =>
+              call('documents.exportSheet', { sheet: { kind: 'tasks', projects: shown.map((p) => ({ projectId: p.project.id, ids: p.tasks.map((t) => t.item.id) })) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
+            }
+          />
+        )}
         <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">
           {VIEWS.map((v) => (
             <label key={v.key} className={`gantt-switch-option${v.key === view ? ' is-checked' : ''}`}>
@@ -169,6 +188,7 @@ export function AllTasksPage() {
             </label>
           ))}
         </div>
+        </div>
       </header>
       <ErrorBanner error={q.error} />
       {q.loading && !q.data && <Spinner />}
@@ -177,7 +197,7 @@ export function AllTasksPage() {
           {plural(q.data.failed.length, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} : {q.data.failed.join(', ')}. {q.data.failed.length > 1 ? 'Leurs' : 'Ses'} tâches ne sont pas montrées.
         </p>
       )}
-      {all && total === 0 && !q.error && <EmptyState title="Aucune tâche">{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
+      {all && total === 0 && !q.error && <EmptyState title="Aucune tâche" action={all.length === 0 && q.data?.failed.length === 0 ? create.button : undefined}>{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
       {all && total > 0 && view === 'kanban' && <AllTasksBoard {...props} byProject={filters.byProject} onByProject={(byProject) => change({ byProject })} />}
       {all && total > 0 && view === 'calendar' && <AllTasksCalendar {...props} />}
       {all && total > 0 && view === 'timeline' && <AllTasksTimeline {...props} />}

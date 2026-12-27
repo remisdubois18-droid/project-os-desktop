@@ -5,7 +5,7 @@
  * dans `core/spreadsheets/xlsx-template.ts`. Mêmes garanties que les documents : contenu actif signalé (macros,
  * liaisons, DDE, connexions de données, formules externes), métadonnées identifiantes retirées au choix, aide à la
  * relecture, génération qui ne change que les cellules à emplacement (et ajoute les lignes des listes et les noms
- * définis de relecture). Toute valeur est écrite comme du texte : jamais une formule.
+ * définis de relecture). Une donnée n'est jamais écrite comme une formule ; un nombre ou une date seuls dans leur case le restent (D-670).
  */
 import { NATIVE_LIMITS, type ContentReview, type NativeSheet } from '../../../core/contracts/api/documents';
 import { editSheetXml, requestRecalcOnLoad, sheetHasFormula } from '../../../core/connectors/xlsx-sheet';
@@ -21,6 +21,7 @@ import { sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTemplate, headerFooterPlaceholders, reservedDefinedNames, type SheetContext, type TemplateSheet } from '../../../core/spreadsheets/xlsx-template';
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
+import { CellStyles } from '../../../core/spreadsheets/typed-cells';
 import type { DocumentFormatAdapter } from './adapters';
 import { relatedPart, relationshipsOf } from './pptx';
 import { plural } from '../../../core/domain/text';
@@ -29,6 +30,7 @@ import { withoutDesign } from './template-design-file';
 
 const CONTENT_TYPES = '[Content_Types].xml';
 const WORKBOOK = 'xl/workbook.xml';
+const STYLES = 'xl/styles.xml';
 const WORKBOOK_RELS = 'xl/_rels/workbook.xml.rels';
 const TEMPLATE_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.template.main+xml';
 const SHEET_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
@@ -64,6 +66,7 @@ interface Model {
   sheets: TemplateSheet[];
   ctx: SheetContext;
   workbookXml: string;
+  stylesXml: string | null;
 }
 
 /** Feuilles, textes partagés, styles de date et système de dates du classeur. */
@@ -85,7 +88,7 @@ function modelOf(entries: Entry[], invalid: Invalid = defaultInvalid): Model {
     const workbookXml = text(WORKBOOK) ?? '';
     const { sheets, date1904 } = workbookSheets(workbookXml, text(WORKBOOK_RELS) ?? '');
     const strings = text('xl/sharedStrings.xml');
-    const styles = text('xl/styles.xml');
+    const styles = text(STYLES);
     return {
       // Chemin de la feuille = nom réel de l'entrée (une relation peut différer par la casse) ; feuille absente : refus.
       sheets: sheets.map((s) => {
@@ -95,6 +98,7 @@ function modelOf(entries: Entry[], invalid: Invalid = defaultInvalid): Model {
       }).filter((s) => s.xml !== ''),
       ctx: { strings: strings ? sharedStrings(strings) : [], dates: styles ? dateStyles(styles) : new Set(), date1904 },
       workbookXml,
+      stylesXml: styles ?? null,
     };
   } catch (e) {
     if (PosError.is(e)) throw e;
@@ -102,11 +106,17 @@ function modelOf(entries: Entry[], invalid: Invalid = defaultInvalid): Model {
   }
 }
 
-function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext } {
+function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext; shown: Map<string, Map<string, string>> } {
   const m = modelOf(entries, invalid);
   let result: ReturnType<typeof renderXlsxTemplate>;
+  let stylesXml = m.stylesXml;
+  let workbook: string;
   try {
-    result = renderXlsxTemplate(m.sheets, m.ctx, m.workbookXml, model);
+    const styles = stylesXml === null ? null : new CellStyles(stylesXml);
+    result = renderXlsxTemplate(m.sheets, m.ctx, m.workbookXml, model, undefined, styles);
+    stylesXml = styles?.xml() ?? null;
+    // Un calcul du modèle compte désormais de vrais nombres : le tableur le refait à l'ouverture.
+    workbook = m.sheets.some((s) => sheetHasFormula(result.sheets.get(s.path) ?? s.xml)) ? requestRecalcOnLoad(result.workbookXml) : result.workbookXml;
   } catch (e) {
     if (PosError.is(e)) throw e;
     throw invalid(e instanceof Error ? e.message : String(e));
@@ -114,15 +124,17 @@ function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: 
   // Emplacements hors des cellules (dessins, en-têtes et pieds de page) : non remplacés, signalés comme restés tels quels.
   const rendered = m.sheets.map((s) => ({ ...s, xml: result.sheets.get(s.path) ?? s.xml }));
   for (const x of outsideCells(entries, rendered)) if (!result.report.leftover.includes(x)) result.report.leftover.push(x);
+  const stylesEntry = stylesXml === m.stylesXml ? undefined : entryByPartName(entries, STYLES);
   const out = entries.map((e) => {
     const sheet = result.sheets.get(e.name);
     if (sheet !== undefined) return { name: e.name, data: encodeLike(e, sheet) };
-    if (e.name === WORKBOOK) return { name: e.name, data: encodeLike(e, result.workbookXml) };
+    if (e.name === WORKBOOK) return { name: e.name, data: encodeLike(e, workbook) };
+    if (e === stylesEntry) return { name: e.name, data: encodeLike(e, stylesXml!) };
     // Un modèle produit un classeur de la même variante (.xltx → .xlsx, .xltm → .xlsm).
     if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
     return e;
   });
-  return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx };
+  return { entries: out, report: result.report, sheets: rendered, ctx: m.ctx, shown: result.shown };
 }
 
 const isImage = (name: string) => /^xl\/media\//.test(name);
@@ -186,7 +198,14 @@ function reviewOf(entries: Entry[], read?: ReturnType<typeof readTemplateSheets>
   return reviewParagraphs(groups, images);
 }
 
-const previewOf = (sheets: TemplateSheet[], ctx: SheetContext) => sheetPreviewLines(readTemplateSheets(sheets, ctx).map(({ sheet, parsed }) => ({ name: sheet.name, result: parsed })));
+/** Aperçu en texte ; un nombre ou une date y a l'écriture de son format. */
+const previewOf = (r: ReturnType<typeof render>) =>
+  sheetPreviewLines(
+    readTemplateSheets(r.sheets, r.ctx).map(({ sheet, parsed }) => {
+      const shown = r.shown.get(sheet.path);
+      return { name: sheet.name, result: shown?.size ? { ...parsed, records: parsed.records.map((x) => ({ ...x, cells: x.cells.map((t, col) => shown.get(`${x.line}:${col}`) ?? t) })) } : parsed };
+    }),
+  );
 
 /**
  * Feuille relue pour ses valeurs : un pourcentage retapé dans le tableur y est rangé 0,13 et affiché « 13 % ». Il se relit comme il
@@ -280,7 +299,7 @@ function sheetAdapter(v: SheetVariant): DocumentFormatAdapter {
 
     preview(template, model) {
       const r = render(readEntries(template), model, v, invalid);
-      return { paragraphs: previewOf(r.sheets, r.ctx), report: r.report };
+      return { paragraphs: previewOf(r), report: r.report };
     },
   };
 }

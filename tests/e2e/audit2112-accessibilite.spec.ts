@@ -166,8 +166,11 @@ test('repères d’état, titres, couleurs forcées et taille du texte', async (
   // D-513 (Frise) : dans la barre de gauche, la partie ouverte porte le même trait que la rubrique ; en haut, elle est soulignée.
   expect(await style(page, '.space-tab.active', 'box-shadow')).toContain('3px 0px 0px');
   await ongletProjet(page, 'Calendrier', { exact: true });
-  await expect(page.locator('.btn-secondary[aria-pressed="true"]').first()).toBeVisible();
-  expect(await page.evaluate(`getComputedStyle(document.querySelector('.btn-secondary[aria-pressed="true"]'), '::before').borderBottomWidth`)).toBe('2px');
+  // Choix entre des vues (D-646) : le choix en cours est cerclé et plus gras, les autres n'ont pas de bord.
+  await expect(page.locator('.view-choice > [aria-pressed="true"]').first()).toBeVisible();
+  expect(await style(page, '.view-choice > [aria-pressed="true"]', 'border-top-color')).not.toContain(', 0)');
+  expect(await style(page, '.view-choice > [aria-pressed="false"]', 'border-top-color')).toContain(', 0)');
+  expect(Number(await style(page, '.view-choice > [aria-pressed="true"]', 'font-weight'))).toBeGreaterThan(Number(await style(page, '.view-choice > [aria-pressed="false"]', 'font-weight')));
   await ongletProjet(page, 'RAID', { exact: true });
   await expect(page.getByRole('group', { name: 'Légende des niveaux' })).toHaveCount(1);
 

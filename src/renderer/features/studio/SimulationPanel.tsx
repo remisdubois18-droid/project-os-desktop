@@ -136,12 +136,12 @@ export function Sandbox({ def }: { def: MethodDefinition }) {
           </ul>
         </div>
       )}
-      <h4>Transitions depuis « {workflow.states.find((s) => s.key === currentState)?.label} »</h4>
+      <h4>Passages possibles depuis « {workflow.states.find((s) => s.key === currentState)?.label} »</h4>
       <ul className="studio-sandbox-results" aria-live="polite" aria-label="Résultat de la simulation interactive">
         {result?.targets.map((t) => (
           <li key={t.to} className={`studio-target studio-target-${t.status}`} data-target={t.to}>
             <strong>{t.label}</strong> —{' '}
-            {t.status === 'allowed' ? 'autorisée' : t.status === 'blocked' ? 'bloquée' : 'non prévue'}
+            {t.status === 'allowed' ? 'autorisé' : t.status === 'blocked' ? 'bloqué' : 'non prévu'}
             {t.commentRequired && ' (commentaire obligatoire)'}
             {t.status !== 'allowed' && t.reasons.length > 0 && (
               <ul>

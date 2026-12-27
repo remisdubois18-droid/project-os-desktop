@@ -46,5 +46,7 @@ export function lateCounter(unit: LateUnit, calendarOf: (who: string | null, pro
 export const lateDays = (l: Late): string => (l.unit === 'work' ? plural(l.days, 'jour de travail', 'jours de travail') : plural(l.days, 'jour', 'jours'));
 /** « 4 jours de travail de retard » ; « En retard » sans nombre à dire. */
 export const lateText = (l: Late): string => (l.days > 0 ? `${lateDays(l)} de retard` : 'En retard');
+/** « 4 j de retard », dans une case étroite : la phrase entière, avec son unité, est au survol. */
+export const lateShort = (l: Late): { days: string; word: string } => ({ days: `${l.days} j`, word: 'de retard' });
 /** « en retard de 4 jours de travail », « Fin dépassée de 6 jours » ; le mot seul sans nombre à dire. */
 export const lateBy = (word: string, l: Late): string => (l.days > 0 ? `${word} de ${lateDays(l)}` : word);

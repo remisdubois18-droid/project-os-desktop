@@ -23,7 +23,7 @@ import { useLockGuard } from '../../components/leave-guard';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { DELIMITER_LABELS } from '../../../core/imports/csv';
-import { AMBIGUOUS_DATES_PREFIX } from '../../../core/imports/plan';
+import { AMBIGUOUS_DATES_PREFIX, AMBIGUOUS_NUMBERS_PREFIX } from '../../../core/imports/plan';
 import { latestPublishedMethods } from '../projects/method-choices';
 import { BatchReport } from './BatchReport';
 import { progressText } from '../../../core/imports/progress';
@@ -428,13 +428,13 @@ function Problems({ problems }: { problems: string[] }) {
   );
 }
 
-/** Bandeau non bloquant : dates à barre oblique lisibles jour/mois ou mois/jour (D-47), un texte par colonne concernée. */
-function AmbiguousDatesBanner({ rows }: { rows: ImportRowPreview[] }) {
-  const messages = [...new Set(rows.flatMap((r) => r.warnings).filter((w) => w.startsWith(AMBIGUOUS_DATES_PREFIX)))];
+/** Bandeau non bloquant : valeurs lisibles de deux façons (dates à barre oblique, D-47 ; nombres « 1.500 », D-656), un texte par colonne. */
+function AmbiguousBanner({ rows, prefix, title, name }: { rows: ImportRowPreview[]; prefix: string; title: string; name: string }) {
+  const messages = [...new Set(rows.flatMap((r) => r.warnings).filter((w) => w.startsWith(prefix)))];
   if (!messages.length) return null;
   return (
-    <div className="banner banner-warning" role="note" data-imports="dates-ambigues">
-      <strong>Attention aux dates :</strong>
+    <div className="banner banner-warning" role="note" data-imports={name}>
+      <strong>{title}</strong>
       <ul>
         {messages.map((m) => (
           <li key={m}>{m}</li>
@@ -667,7 +667,8 @@ function PreviewStep({
         </p>
       )}
       <Problems problems={preview.problems} />
-      <AmbiguousDatesBanner rows={preview.rows} />
+      <AmbiguousBanner rows={preview.rows} prefix={AMBIGUOUS_DATES_PREFIX} title="Attention aux dates :" name="dates-ambigues" />
+      <AmbiguousBanner rows={preview.rows} prefix={AMBIGUOUS_NUMBERS_PREFIX} title="Attention aux nombres :" name="nombres-ambigus" />
       {preview.columns.some((c) => c.target === 'externalKey') && (
         <p className="small muted" data-imports="cle-externe">
           Rapprochement par le numéro de ticket de l’outil d’origine, puis par la référence, puis par le titre. Un élément créé avant, ou à la main, n’a pas de numéro de ticket : il reste rapproché par la

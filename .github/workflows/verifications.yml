@@ -2,7 +2,7 @@ name: Vérifications automatiques
 
 # QA-02 / SEC-06 (audit du 2026-12-11), décision D-325 ; QA-N02 (audit du 2026-12-16, chantier B7, D-365).
 # - Chaque PR vers main ou version-2 et chaque push sur ces branches : contrôles (types, frontières, npm audit, licences), tests unitaires
-#   (tests/unit + tests/unit-web) ET, en parallèle, la suite Vitest complète (unitaires + intégration) en 4 parts parallèles.
+#   (tests/unit + tests/unit-web) ET, en parallèle, les essais d'intégration en 4 parts équilibrées (D-667).
 #   Linux ; dépôt public depuis le 2026-12-15 : minutes gratuites. Un échec bloque la fusion dès que la règle de protection
 #   de main exige ces statuts (réglage GitHub du propriétaire, QA-N01).
 # - Parcours d'écran (e2e) : un court lot « de fumée » (tests/e2e/fumee.txt, 10 minutes au plus) à chaque PR et fusion
@@ -20,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       complete:
-        description: Lancer aussi la suite Vitest complète (unitaires + intégration, 4 parts, environ 25 min chacune)
+        description: Lancer aussi la suite Vitest complète (intégration, 4 parts, environ 25 min chacune)
         required: false
         default: false
         type: boolean
@@ -147,7 +147,9 @@ jobs:
     name: couverture des essais (relevé, sans seuil)
     # EFC-14 : part du code exercée par les essais unitaires, publiée par dossier dans le résumé du passage. Aucun seuil :
     # ce relevé ne bloque jamais (un essai rouge est déjà arrêté par « contrôles et tests unitaires »). formats-matrix relance
-    # Vitest en lui-même et ne supporte pas la mesure : exclu d'ici seulement.
+    # Vitest en lui-même et ne supporte pas la mesure : exclu d'ici seulement. D-667 : relevé à chaque fusion et à la main, plus à
+    # chaque envoi d'une demande : il rejoue des essais déjà joués, sans rien bloquer, et occupe une des 20 machines du dépôt.
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -236,8 +238,11 @@ jobs:
           PROJECT_OS_REQUIRE_MPP: '1'
           # EFC-04 : Java de l'installateur, préparé ci-dessus : absent, ses essais échouent.
           PROJECT_OS_REQUIRE_JAVA: '1'
-        # imports-odb : joué en entier par la tâche « passerelle ODB », sur le seul système que ce lecteur accepte.
-        run: xvfb-run -a npx vitest run --shard=${{ matrix.part }}/4 --exclude tests/integration/imports-odb.test.ts --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
+        # D-667 : parts équilibrées d'après les durées connues ; les essais unitaires sont joués par « contrôles et tests unitaires »,
+        # sauf ceux qui citent LibreOffice ou le Java livré, et imports-odb par la tâche « passerelle ODB » (scripts/ci/repartir-essais.mjs).
+        run: |
+          node scripts/ci/repartir-essais.mjs ${{ matrix.part }}/4 > "$RUNNER_TEMP/part.txt"
+          xvfb-run -a npx vitest run $(cat "$RUNNER_TEMP/part.txt") --reporter=default --reporter=json --outputFile.json=vitest-rapport.json
       # EFC-04 : plafond par fichier, indépendant de la part où tourne le fichier.
       - name: Essais ignorés (tableau et plafond)
         if: ${{ !cancelled() }}

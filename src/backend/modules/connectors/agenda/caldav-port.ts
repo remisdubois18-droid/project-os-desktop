@@ -14,6 +14,7 @@ import { IcsUnreadable, editResource, isRecurring, newResource, occurrenceOf, re
 import { isDay, touches } from '../../../../core/connectors/agenda/moments';
 import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { addDays } from '../../../../core/domain/dates';
+import { elementContent, elementContents, withoutCdata } from '../../../../core/domain/linear-text';
 import { hostOf } from '../../../../core/providers/endpoint';
 import { resourceName } from '../caldav';
 import { certificateCause } from '../../../util/certificate';
@@ -32,8 +33,8 @@ export const CALDAV_MAX_RESOURCES = 2000;
 const decoder = new TextDecoder();
 
 function xmlText(s: string): string {
-  const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(s);
-  if (cdata) return cdata[1]!;
+  const whole = s.trim();
+  if (whole.startsWith('<![CDATA[') && whole.endsWith(']]>')) return withoutCdata(whole);
   const point = (all: string, n: number) => (Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : all);
   return s
     .replace(/&#x([0-9a-f]+);/gi, (all, n: string) => point(all, parseInt(n, 16)))
@@ -46,7 +47,6 @@ function xmlText(s: string): string {
 }
 
 const xmlEscape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const inner = (xml: string, name: string): string | null => new RegExp(`<(?:[\\w-]+:)?${name}(?:\\s[^>]*)?>([\\s\\S]*?)</(?:[\\w-]+:)?${name}>`, 'i').exec(xml)?.[1] ?? null;
 const has = (xml: string, name: string): boolean => new RegExp(`<(?:[\\w-]+:)?${name}[\\s/>]`, 'i').test(xml);
 
 interface DavEntry {
@@ -56,14 +56,15 @@ interface DavEntry {
   props: string;
 }
 
-function entriesOf(xml: string): DavEntry[] {
+/** Éléments d'une réponse ; `null` si elle est coupée par un intermédiaire : refusée, jamais prise pour une liste plus courte. */
+export function davEntries(xml: string): DavEntry[] | null {
+  if (!/<\/(?:[\w-]+:)?multistatus>$/i.test(xml.trimEnd()) && !/<(?:[\w-]+:)?multistatus[^<>]*\/>$/i.test(xml.trimEnd())) return null;
   const out: DavEntry[] = [];
-  for (const m of xml.matchAll(/<(?:[\w-]+:)?response(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?response>/gi)) {
-    const block = m[1]!;
-    const href = inner(block, 'href');
+  for (const block of elementContents(xml, 'response')) {
+    const href = elementContent(block, 'href');
     if (href === null) continue;
-    const stats = [...block.matchAll(/<(?:[\w-]+:)?propstat(?:\s[^>]*)?>([\s\S]*?)<\/(?:[\w-]+:)?propstat>/gi)].map((x) => x[1]!);
-    const codeOf = (s: string) => Number(/\s(\d{3})(?:\s|$)/.exec(inner(s, 'status') ?? '')?.[1] ?? 200);
+    const stats = elementContents(block, 'propstat');
+    const codeOf = (s: string) => Number(/\s(\d{3})(?:\s|$)/.exec(elementContent(s, 'status') ?? '')?.[1] ?? 200);
     const status = stats.length ? 200 : codeOf(block);
     out.push({ href: xmlText(href).trim(), status, props: stats.filter((s) => codeOf(s) < 300).join('') });
   }
@@ -101,9 +102,9 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     const res = await exchange(remote, p.secret, method, { depth, 'content-type': 'application/xml; charset=utf-8' }, body, url);
     if (res.status !== 207) throw refused(res.status, what);
     const text = decoder.decode(res.body);
-    // Réponse coupée par un intermédiaire : refusée, jamais prise pour une liste plus courte.
-    if (!/<\/(?:[\w-]+:)?multistatus>\s*$/i.test(text) && !/<(?:[\w-]+:)?multistatus[^>]*\/>\s*$/i.test(text)) throw new PosError('CONFLICT', `${what} : réponse incomplète du serveur « ${host} ». Rien n’a été modifié.`);
-    return entriesOf(text);
+    const entries = davEntries(text);
+    if (!entries) throw new PosError('CONFLICT', `${what} : réponse incomplète du serveur « ${host} ». Rien n’a été modifié.`);
+    return entries;
   };
   const propfind = (url: string, depth: '0' | '1', what: string) =>
     dav(
@@ -115,13 +116,13 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     );
 
   const calendarOf = (e: DavEntry, from: string): AgendaCalendar | null => {
-    if (!has(inner(e.props, 'resourcetype') ?? '', 'calendar')) return null;
-    const components = inner(e.props, 'supported-calendar-component-set');
+    if (!has(elementContent(e.props, 'resourcetype') ?? '', 'calendar')) return null;
+    const components = elementContent(e.props, 'supported-calendar-component-set');
     if (components !== null && has(components, 'comp') && !/name=["']VEVENT["']/i.test(components)) return null;
     const id = new URL(absolute(e.href, from));
     if (id.origin !== base.origin) return null;
-    const rights = inner(e.props, 'current-user-privilege-set');
-    const label = xmlText(inner(e.props, 'displayname') ?? '').trim();
+    const rights = elementContent(e.props, 'current-user-privilege-set');
+    const label = xmlText(elementContent(e.props, 'displayname') ?? '').trim();
     return {
       id: id.pathname.endsWith('/') ? id.pathname : `${id.pathname}/`,
       label: (label || decodeSafe(id.pathname.split('/').filter(Boolean).at(-1) ?? 'Agenda')).slice(0, 200),
@@ -184,13 +185,13 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       if (!self) throw new PosError('CONFLICT', `Le serveur « ${host} » n’a rien rendu à cette adresse. Rien n’a été modifié.`);
       const direct = calendarOf(self, base.toString());
       if (direct) return [direct];
-      let home = inner(inner(self.props, 'calendar-home-set') ?? '', 'href');
+      let home = elementContent(elementContent(self.props, 'calendar-home-set') ?? '', 'href');
       let from = base.toString();
-      const principal = inner(inner(self.props, 'current-user-principal') ?? '', 'href');
+      const principal = elementContent(elementContent(self.props, 'current-user-principal') ?? '', 'href');
       if (home === null && principal !== null) {
         from = absolute(xmlText(principal).trim());
         const me = await propfind(from, '0', 'Recherche des agendas');
-        home = inner(inner(me[0]?.props ?? '', 'calendar-home-set') ?? '', 'href');
+        home = elementContent(elementContent(me[0]?.props ?? '', 'calendar-home-set') ?? '', 'href');
       }
       const folder = home !== null ? absolute(xmlText(home).trim(), from) : base.toString();
       const found = (await propfind(folder, '1', 'Liste des agendas')).map((e) => calendarOf(e, folder)).filter((c): c is AgendaCalendar => c !== null);
@@ -213,9 +214,9 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
         );
         if (entries.length > CALDAV_MAX_RESOURCES || entries.some((e) => e.status === 507)) throw new PosError('VALIDATION', 'Trop d’événements dans cette période : réduisez-la dans les réglages de la connexion. Rien n’a été modifié.');
         return entries.map((e) => {
-          const text = inner(e.props, 'calendar-data');
+          const text = elementContent(e.props, 'calendar-data');
           if (e.status !== 200 || text === null) throw new PosError('CONFLICT', `Lecture de l’agenda : un événement n’a pas pu être lu sur « ${host} ». Rien n’a été modifié.`);
-          const etag = inner(e.props, 'getetag');
+          const etag = elementContent(e.props, 'getetag');
           return { id: new URL(absolute(e.href, url)).pathname, etag: etag === null ? null : xmlText(etag).trim() || null, text: xmlText(text) };
         });
       };

@@ -174,6 +174,7 @@ const EXCEPTIONS: Record<string, string> = {
   'communications.createTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
   'communications.updateTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
   'communications.archiveTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
+  'communications.shareTemplate': 'modèles de messages de l’espace (D-660), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',

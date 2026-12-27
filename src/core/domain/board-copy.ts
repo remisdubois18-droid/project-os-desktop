@@ -185,8 +185,3 @@ export function planBoardCopy(content: unknown, options: { maxCards?: number } =
   });
   return { ok: true, plan: { columnBatches, columns, intake: c.intake, labels: c.labels, templates: c.templates, cards } };
 }
-
-/** Lots d'étiquettes et de modèles, dans l'ordre d'écriture (pour la barre d'avancement : colonnes, limites, étiquettes, modèles, cartes, accueil). */
-export function planSteps(plan: BoardCopyPlan): { columns: number; limits: number; labels: number; templates: number; cards: number } {
-  return { columns: plan.columns.length, limits: plan.columns.filter((c) => c.limit !== null).length, labels: plan.labels.length, templates: plan.templates.length, cards: plan.cards.length };
-}

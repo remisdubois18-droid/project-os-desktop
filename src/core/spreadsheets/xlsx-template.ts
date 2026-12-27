@@ -8,7 +8,8 @@
  * - un emplacement est reconnu dans le texte d'une cellule (texte partagé ou en ligne) ; la cellule reçoit le texte de
  *   la cellule où chaque emplacement est remplacé par sa valeur ; toute valeur est écrite comme du TEXTE (`inlineStr`),
  *   jamais comme une formule : une valeur qui commence par `=`, `+`, `-` ou `@` reste un texte (injection de
- *   formules) ; seule exception, celle de l'écriture commune : une date dans une cellule déjà au format date ;
+ *   formules) ; exceptions : une date dans une cellule déjà au format date, et une donnée du projet seule dans sa cellule,
+ *   nombre ou date, écrite comme telle avec son format (`typed-cells.ts`, D-670) ;
  * - une liste (`{{liste.colonne}}`) occupe une ligne, qui doit être la DERNIÈRE ligne remplie de sa feuille (les lignes
  *   ajoutées suivent, sans décaler de ligne ni de formule) et ne pas contenir de formule ; une seule liste par ligne ;
  * - chaque valeur générée est repérée par un nom défini du classeur (`_pos.<étiquette en hexadécimal>.<n>`), que les
@@ -41,10 +42,12 @@ import {
   type RenderReport,
 } from '../documents/wordml';
 import { readValue } from '../documents/missing-marker';
-import { columnLetters, editSheetXml, type XlsxCellEdit } from '../connectors/xlsx-sheet';
+import { columnLetters, editSheetXml, type XlsxCellEdit, type XlsxSheetEdits } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
 import { MAX_CELL_CHARS } from './ods';
+import { cellNumber, withResults, type CellStyles, type TypedCell } from './typed-cells';
+import { formatDateFr, isIsoDate } from '../domain/dates';
 import type { CsvParseResult } from '../imports/csv';
 
 export interface TemplateSheet {
@@ -354,6 +357,8 @@ interface NamedValue {
   template: string;
   /** Rang de l'emplacement dans ce texte. */
   index: number;
+  /** Nombre ou date rangés dans la cellule : ce qui s'y relit, et le texte qu'il dit. */
+  typed?: { read: number | string; text: string };
 }
 
 export interface XlsxRenderResult {
@@ -362,16 +367,19 @@ export interface XlsxRenderResult {
   /** Classeur (`xl/workbook.xml`) avec les noms définis des valeurs générées. */
   workbookXml: string;
   report: RenderReport;
+  /** Texte à montrer d'une cellule qui porte un nombre ou une date (chemin → « ligne:colonne »). */
+  shown: Map<string, Map<string, string>>;
 }
 
 /** Nœuds XML d'une cellule écrite au rendu (`<c r t><is><t>texte</t></is></c>`), pour le budget du rendu. */
 const CELL_NODES = 6;
 
 /** Génère un classeur depuis un modèle : cellules à emplacements réécrites, lignes de liste ajoutées, noms définis. */
-export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, workbookXml: string, model: RenderModel, budget = new RenderBudget()): XlsxRenderResult {
+export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, workbookXml: string, model: RenderModel, budget = new RenderBudget(), styles: CellStyles | null = null): XlsxRenderResult {
   const report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   const names: NamedValue[] = [];
   const out = new Map<string, string>();
+  const shown: XlsxRenderResult['shown'] = new Map();
   const filled = (slot: string) => {
     if (!report.filled.includes(slot)) report.filled.push(slot);
   };
@@ -380,15 +388,25 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     const cells = cellsWithPlaceholders(sheet, parsed);
     if (cells.length === 0) continue;
     const edits: XlsxCellEdit[] = [];
-    const appended: (string | number)[][] = [];
+    const appended: XlsxSheetEdits['appended'] = [];
+    const looks = styles ? cellStyles(sheet.xml) : new Map<string, number>();
+    const said = new Map<string, string>();
+    shown.set(sheet.path, said);
+    /** Donnée qui vient d'être écrite, quand elle est un nombre ou une date. */
+    let last: TypedCell | undefined;
 
     /** Texte d'une cellule, emplacements remplacés ; `list` : valeurs de la ligne de liste en cours. */
     // Texte réellement produit compté au fil du rendu (M2R5-L-3, L-4) : refus dès le dépassement de la borne commune ;
     // une cellule écrite compte `CELL_NODES` nœuds (élément, référence, type, texte en ligne).
-    const fill = (cell: CellPlaceholder, line: number, list?: { slot: string; row: RenderModel['lists'][string]['rows'][number] | null; label: string }): string => {
+    const fill = (cell: CellPlaceholder, line: number, list?: { slot: string; row: RenderModel['lists'][string]['rows'][number] | null; label: string }): Pick<XlsxCellEdit, 'value' | 'style'> => {
+      last = undefined;
       const produced = fillText(cell, line, list);
       budget.spend(produced.length, CELL_NODES);
-      return produced;
+      const typed = last && styles && ONE_SLOT.test(cell.text) ? typedEdit(last, looks.get(`${cell.line}:${cell.col}`) ?? 0, styles, ctx) : null;
+      if (!typed) return { value: produced };
+      names.at(-1)!.typed = { read: typed.read, text: produced };
+      said.set(`${line}:${cell.col}`, produced);
+      return typed.edit;
     };
     const fillText = (cell: CellPlaceholder, line: number, list?: { slot: string; row: RenderModel['lists'][string]['rows'][number] | null; label: string }): string => {
       let index = 0;
@@ -416,6 +434,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
             } else {
               filled(p.slot);
               text = v.text;
+              last = v.typed;
             }
           } else {
             const known = model.lists[p.slot];
@@ -438,6 +457,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
           } else {
             filled(p.slot);
             text = v.text;
+            last = v.typed;
           }
         }
         names.push({ tag, sheet: sheet.name, line, col: cell.col, template: cell.text, index: i });
@@ -448,7 +468,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     const listLines = new Map<number, string>();
     for (const c of cells) for (const s of listSlotsOf(c.text)) if (!listLines.has(c.line)) listLines.set(c.line, s);
 
-    for (const c of cells) if (!listLines.has(c.line)) edits.push({ line: c.line, col: c.col, value: fill(c, c.line) });
+    for (const c of cells) if (!listLines.has(c.line)) edits.push({ line: c.line, col: c.col, ...fill(c, c.line) });
 
     let styleFrom: number | undefined;
     for (const [line, slot] of listLines) {
@@ -464,7 +484,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
         const target = line + k;
         const ctxList = list ? { slot, row, label: list.label } : undefined;
         if (k === 0) {
-          for (const c of rowCells) edits.push({ line, col: c.col, value: fill(c, target, ctxList) });
+          for (const c of rowCells) edits.push({ line, col: c.col, ...fill(c, target, ctxList) });
         } else {
           // Ligne ajoutée : texte fixe de la ligne modèle repris, emplacements remplacés.
           appended.push(template.cells.map((text, col) => {
@@ -484,13 +504,78 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     }
     out.set(sheet.path, result.xml);
   }
+  // Calculs tapés dans le modèle : leur résultat est écrit, avec les nombres de ce document.
+  if (styles) {
+    for (const s of sheets) {
+      const done = withResults(out.get(s.path) ?? s.xml, styles, ctx.date1904);
+      if (done.shown.size === 0) continue;
+      out.set(s.path, done.xml);
+      shown.set(s.path, new Map([...(shown.get(s.path) ?? []), ...done.shown]));
+    }
+  }
 
   // Emplacements restés tels quels (mal formés) : signalés.
   for (const { sheet, parsed } of readTemplateSheets(sheets.map((s) => ({ ...s, xml: out.get(s.path) ?? s.xml })), ctx)) {
     void sheet;
     for (const r of parsed.records) for (const c of r.cells) for (const m of c.matchAll(PLACEHOLDER_RE)) if (!report.leftover.includes(m[0])) report.leftover.push(m[0]);
   }
-  return { sheets: out, workbookXml: withDefinedNames(workbookXml, names), report };
+  return { sheets: out, workbookXml: withDefinedNames(workbookXml, names), report, shown };
+}
+
+/** Une donnée seule dans sa cellule : elle seule devient un nombre ou une date. */
+const ONE_SLOT = /^\s*\{\{[^{}]*\}\}\s*$/;
+
+/** Aspect de chaque cellule d'une feuille (« ligne:colonne »). */
+function cellStyles(sheetXml: string): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const data of elements(rootElement(parseXml(sheetXml))).filter((e) => localName(e) === 'sheetData')) {
+    let line = 0;
+    for (const row of elements(data).filter((e) => localName(e) === 'row')) {
+      line = Number(attrOf(row, 'r') ?? line + 1);
+      let col = -1;
+      for (const c of elements(row).filter((e) => localName(e) === 'c')) {
+        const ref = attrOf(c, 'r');
+        col = (ref ? colIndex(ref) : null) ?? col + 1;
+        out.set(`${line}:${col}`, Number(attrOf(c, 's') ?? 0) || 0);
+      }
+    }
+  }
+  return out;
+}
+
+/**
+ * Nombre ou date à écrire dans une cellule ; `null` : le texte convient mieux. Le format choisi dans Excel par l'auteur du modèle passe
+ * d'abord : une cellule « Texte » garde un texte, un pourcentage n'accueille qu'un pourcentage.
+ */
+function typedEdit(t: TypedCell, look: number, styles: CellStyles, ctx: SheetContext): { edit: Pick<XlsxCellEdit, 'value' | 'style'>; read: number | string } | null {
+  const own = styles.formatId(look);
+  if (t.kind === 'date') {
+    const value = cellNumber(t, ctx.date1904);
+    const style = own === 0 ? styles.withFormat(look, t.code) : ctx.dates.has(look) ? look : null;
+    return value === null || style === null ? null : { edit: { value, style }, read: t.iso };
+  }
+  if (own === 0) {
+    const style = t.code === null ? look : styles.withFormat(look, t.code);
+    return style === null ? null : { edit: { value: cellNumber(t)!, style }, read: t.value };
+  }
+  if (ctx.dates.has(look) || !styles.takesNumber(look)) return null;
+  if (styles.isPercent(look)) return t.kind === 'percent' ? { edit: { value: cellNumber(t)! }, read: t.value } : null;
+  return { edit: { value: t.value }, read: t.value };
+}
+
+/** Commentaire d'un nom défini : de quoi retrouver la valeur. Excel le borne à 255 caractères : ce qui aide seulement s'en va d'abord. */
+function nameComment(n: NamedValue): string {
+  const base = { t: n.template, i: n.index };
+  const full = JSON.stringify({ ...base, ...(n.typed ? { v: n.typed.read, s: n.typed.text } : {}) });
+  return full.length <= 255 ? full : JSON.stringify({ ...base, ...(n.typed ? { n: 1 } : {}) });
+}
+
+/** Valeur relue dans une cellule écrite comme nombre ou date : inchangée, elle redit son texte ; une date nouvelle s'écrit à la française. */
+function saidAgain(raw: string, read: unknown, text: unknown): string {
+  if (typeof text !== 'string') return raw;
+  if (typeof read === 'string') return raw === read ? text : isIsoDate(raw) ? formatDateFr(raw) : raw;
+  const value = Number(raw.replace(/\s*%$/, '').replace(',', '.'));
+  return raw.trim() !== '' && typeof read === 'number' && Math.abs(value - read) <= Math.abs(read) * 1e-12 ? text : raw;
 }
 
 const quoteSheet = (name: string) => `'${name.replace(/'/g, "''")}'`;
@@ -516,7 +601,7 @@ function withDefinedNames(workbookXml: string, names: NamedValue[]): string {
     const k = (counts.get(n.tag) ?? 0) + 1;
     counts.set(n.tag, k);
     const ref = `${quoteSheet(n.sheet)}!$${columnLetters(n.col)}$${n.line}`;
-    defined.children.push(el(`${p}definedName`, { name: definedNameOf(n.tag, k), comment: JSON.stringify({ t: n.template, i: n.index }), hidden: '1' }, [{ type: 'text', raw: escapeXml(ref) }]));
+    defined.children.push(el(`${p}definedName`, { name: definedNameOf(n.tag, k), comment: nameComment(n), hidden: '1' }, [{ type: 'text', raw: escapeXml(ref) }]));
   }
   return serializeXml(doc);
 }
@@ -578,13 +663,17 @@ export function readXlsxControls(workbookXml: string, sheets: { name: string; pa
     const sheet = sheets.find((s) => s.name === ref.sheet);
     const cell = sheet?.parsed.records.find((r) => r.line === ref.line)?.cells[ref.col] ?? '';
     let raw = cell;
+    let bare = true;
     try {
-      const meta = JSON.parse(decodeXml(d.attrs.find((a) => a.name === 'comment')?.raw ?? '{}')) as { t?: string; i?: number };
+      const meta = JSON.parse(decodeXml(d.attrs.find((a) => a.name === 'comment')?.raw ?? '{}')) as { t?: string; i?: number; v?: unknown; s?: unknown; n?: unknown };
+      // Sans le texte d'origine (nom retiré par LibreOffice, ou trop long), la valeur se compare à celle du modèle rempli.
+      bare = meta.t === undefined || meta.n === 1;
       if (typeof meta.t === 'string' && meta.t !== '') raw = extractValue(meta.t, meta.i ?? 0, cell) ?? cell;
+      raw = saidAgain(raw, meta.v, meta.s);
     } catch {
       // Commentaire illisible : la cellule entière est relue.
     }
-    out.push({ tag, parsed, raw, text: readValue(raw) });
+    out.push({ tag, parsed, raw, text: readValue(raw), ...(bare ? { bare: true as const } : {}) });
   }
   return out;
 }

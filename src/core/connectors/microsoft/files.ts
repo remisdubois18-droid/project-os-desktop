@@ -4,6 +4,7 @@
  *
  * Une réponse inattendue n'est jamais devinée : un élément sans identifiant ou sans nom est écarté et compté.
  */
+import { trimEndOf } from '../../domain/linear-text';
 
 /** Taille maximale d'un fichier déposé ou repris (Graph accepte 250 Mo en un seul envoi ; le produit borne plus bas). */
 export const M365_FILE_MAX_BYTES = 50 * 1024 * 1024;
@@ -110,13 +111,11 @@ export function driveFileNameProblems(name: string): string[] {
  */
 export function depositFileName(title: string, versionFileName: string): string {
   const ext = /\.[A-Za-z0-9]{1,10}$/.exec(versionFileName)?.[0] ?? '';
-  const base = title
+  const named = title
     .replace(new RegExp(FORBIDDEN.source, 'g'), ' ')
     .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\.+$/, '')
-    .slice(0, 200)
     .trim();
+  const base = trimEndOf(named, '.').slice(0, 200).trim();
   return base && driveFileNameProblems(`${base}${ext}`).length === 0 ? `${base}${ext}` : versionFileName;
 }
 

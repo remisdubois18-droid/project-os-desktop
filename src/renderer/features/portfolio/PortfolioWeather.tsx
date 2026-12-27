@@ -5,7 +5,7 @@
  * importer un autre ; il n'importe donc que le noyau, `api`, `components` et `shell` (Demande BAO-7-D15). La météo d'un projet est celle de son
  * dernier point d'avancement, **posée par une personne** (Question 1) : un projet sans point
  * montre « — », jamais un niveau inventé. Symbole et mot : la pastille commune `WeatherTag` (`components/weather-tag.tsx`,
- * CH-268) et `weatherText` du noyau, comme l'encart.
+ * CH-268) et les mots du noyau, comme l'encart.
  *
  * Lecture : une seule, `call('report.latestByProject', { projectIds })` sur les projets affichés (recherche et filtres
  * appliqués), coupés à `REPORT_PROJECTS_MAX` ; relue quand la liste change ou qu'un point change.
@@ -14,7 +14,7 @@
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { REPORT_PROJECTS_MAX, type ProjectWeather } from '../../../core/contracts/api/reports';
 import { formatDateFr } from '../../../core/domain/dates';
-import { weatherText } from '../../../core/reports';
+import { weatherLabel } from '../../../core/reports';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { WeatherTag } from '../../components/weather-tag';
@@ -73,7 +73,7 @@ export function PortfolioWeatherCell({ projectId, projectName, data }: { project
     );
   }
   const day = formatDateFr(w.reportDate);
-  const label = `Météo : ${weatherText(w.weather)}, point du ${day} — ouvrir les points d’avancement du projet ${projectName}`;
+  const label = `Météo : ${weatherLabel(w.weather)}, point du ${day} — ouvrir les points d’avancement du projet ${projectName}`;
   return (
     <td data-portfolio-weather="">
       <button type="button" className="link-button portfolio-link" aria-label={label} title={label} data-portfolio-link="weather" onClick={() => nav.navigate({ kind: 'project', projectId, tab: 'tab:reports' })}>

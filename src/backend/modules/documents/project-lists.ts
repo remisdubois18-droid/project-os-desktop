@@ -1,0 +1,107 @@
+/**
+ * Listes d'un projet pour `documents.exportRegister` (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats,
+ * recette, points d'avancement. Tout est relu par les méthodes des écrans, donc avec les mêmes droits. Lecture seule.
+ */
+import type { ApiParams } from '../../../core/contracts/api';
+import type { ProjectListKey } from '../../../core/contracts/api/documents-exports';
+import { PosError } from '../../../core/contracts/errors';
+import type { PrintTable } from '../../../core/documents/print-html';
+import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
+import { communicationsList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
+import { formatDateFr } from '../../../core/domain/dates';
+import { plural } from '../../../core/domain/text';
+import { formatAmount } from '../../../core/finance/format';
+import { qualityOverview } from '../../../core/quality/campaigns';
+import { resolveQualityConfig } from '../../../core/quality/config';
+import { traceabilityMatrix } from '../../../core/quality/traceability';
+import { computeCommunicationPlan, computeRaciMatrix, computeStakeholderRegister, resolveStakeholdersConfig } from '../../../core/stakeholders';
+import type { ModuleContext } from '../types';
+import { lateCounterOf } from './bao16-common';
+
+type Params = ApiParams<'documents.exportRegister'>;
+interface Content {
+  rows: number;
+  summary: string;
+  tables: PrintTable[];
+  typed: PrintWorkbookTyped;
+}
+
+const content = (rows: number, summary: string, list: ProjectList, currency = ''): Content => ({ rows, summary, tables: list.tables, typed: { currency, tables: list.typed } });
+const unset = (what: string) => new PosError('VALIDATION', `La méthode de ce projet ne règle pas ${what} : rien à exporter.`);
+const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' }).replace(/^./, (c) => c.toUpperCase());
+
+/** Temps d'un mois, jour par jour, des personnes de la liste ; lus semaine par semaine, comme la grille. */
+async function monthLines(ctx: ModuleContext, projectId: string, month: string, people: readonly { id: string; name: string }[]): Promise<TimeLine[]> {
+  const { y, m } = monthOf(`${month}-01`);
+  const last = `${month}-${String(daysInMonth(y, m)).padStart(2, '0')}`;
+  const lines: TimeLine[] = [];
+  for (const person of people) {
+    for (let week = `${month}-01`, done = false; !done; week = shiftWeeks(week, 1)) {
+      const read = await ctx.app.call('timesheets.week', { projectId, weekOf: week, personId: person.id });
+      done = read.days[6]! >= last;
+      for (const row of read.rows) for (const c of row.cells) if (c.day.startsWith(month)) lines.push({ day: c.day, person: person.name, ref: row.ref, title: row.title, quantity: c.quantity });
+    }
+  }
+  return lines.sort((a, b) => a.day.localeCompare(b.day) || a.person.localeCompare(b.person, 'fr') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+}
+
+async function times(ctx: ModuleContext, p: Params): Promise<Content> {
+  const s = await ctx.app.call('timesheets.summary', { projectId: p.projectId });
+  if (!s.configured) throw unset('la charge');
+  const people = new Map<string, string>();
+  let removed = 0;
+  for (const x of s.rows.flatMap((r) => r.byPerson ?? [])) {
+    if (x.actual <= 0) continue;
+    if (x.name === null) removed += 1;
+    else people.set(x.personId, x.name);
+  }
+  const lines = p.month ? await monthLines(ctx, p.projectId, p.month, [...people].map(([id, name]) => ({ id, name }))) : null;
+  const notes = [
+    `${formatAmount(s.totals.actual)} ${s.unit} passés, ${formatAmount(s.totals.planned)} prévus.`,
+    ...(s.otherUnitEntries > 0 ? [`${plural(s.otherUnitEntries, 'temps saisi', 'temps saisis')} dans une autre unité, non comptés.`] : []),
+    ...(lines && removed > 0 ? ['Le détail du mois laisse de côté les personnes retirées de la liste.'] : []),
+    ...(lines && lines.length === 0 ? [`Aucun temps en ${monthName(p.month!).toLowerCase()}.`] : []),
+  ];
+  return content(s.rows.length, notes.join(' '), timesList(s, lines && p.month ? { label: monthName(p.month), lines } : null));
+}
+
+/** Une liste du projet ; `rows` à zéro : rien à écrire. */
+export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p: Params): Promise<Content> {
+  const session = ctx.requireSession();
+  const { projectId, today } = p;
+  if (key === 'times') return times(ctx, p);
+  if (key === 'reports') {
+    const reports = await ctx.app.call('report.list', { projectId });
+    return content(reports.length, `${plural(reports.length, 'point', 'points')}${reports.length > 0 ? `, le dernier du ${formatDateFr(reports.reduce((d, r) => (r.reportDate > d ? r.reportDate : d), ''))}` : ''}.`, reportsList(reports));
+  }
+  if (key === 'procurement') {
+    const s = await ctx.app.call('procurement.summary', { projectId });
+    if (!s.configured) throw unset('les marchés et les achats');
+    const rows = s.contracts.length + s.amendments.length + s.pieces.length;
+    return content(rows, `${plural(s.contracts.length, 'marché', 'marchés')}, ${plural(s.pieces.length, 'devis, commande ou facture', 'devis, commandes et factures')}.`, procurementList(s), s.currency);
+  }
+  const project = session.projects.get(projectId);
+  const def = session.methods.get(project.methodKey, project.methodVersion).definition;
+  const items = session.items.list({ projectId });
+  if (key === 'quality') {
+    const { config } = resolveQualityConfig(def);
+    if (!config) throw unset('la recette');
+    const links = session.links.list({ projectId });
+    const overview = qualityOverview(def, config, items, links);
+    const trace = config.requirements && config.tests ? traceabilityMatrix(def, config, items, links) : null;
+    const list = qualityList(def, config, items, overview, trace);
+    const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
+    return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);
+  }
+  const { config } = resolveStakeholdersConfig(def);
+  if (!config) throw unset('les parties prenantes');
+  if (key === 'stakeholders') {
+    const registers = config.types.map((t) => computeStakeholderRegister(def, t, items));
+    const rows = registers.reduce((n, r) => n + r.rows.length, 0);
+    return content(rows, `${plural(rows, 'partie prenante', 'parties prenantes')}.`, stakeholdersList(def, registers, computeRaciMatrix(def, config, items, session.links.list({ projectId }))));
+  }
+  const plan = computeCommunicationPlan(def, config, items, config.plan?.communicationField ? await ctx.app.call('communications.list', { projectId, includeArchived: true }) : [], today);
+  if (!plan) throw unset('le plan de communication');
+  return content(plan.rows.length, `${plural(plan.rows.length, 'action', 'actions')}.`, communicationsList(def, plan, today, await lateCounterOf(ctx, today, projectId)));
+}

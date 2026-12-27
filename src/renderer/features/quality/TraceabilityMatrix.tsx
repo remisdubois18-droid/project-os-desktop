@@ -6,13 +6,12 @@
  */
 import type { Item, Link } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import type { Outcome } from '../../../core/quality/campaigns';
+import { OUTCOME_LABELS, type Outcome } from '../../../core/quality/campaigns';
 import type { QualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix, type TraceMatrix, type TraceTest } from '../../../core/quality/traceability';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
-export const OUTCOME_LABELS: Record<Outcome, string> = { passed: 'Réussi', failed: 'En échec', todo: 'À exécuter', cancelled: 'Abandonné' };
 const OUTCOME_TONE: Record<Outcome, string> = { passed: 'success', failed: 'danger', todo: 'neutral', cancelled: 'muted' };
 export const UNTESTED_TEXT = 'Aucun cas de test';
 export const ORPHANS_TITLE = 'Cas de test sans exigence';

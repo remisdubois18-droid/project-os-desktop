@@ -124,7 +124,9 @@ export function ProjectsPage() {
   const knownIds = useMemo(() => new Set(everyone.data ? byId.keys() : marks.favorites), [everyone.data, byId, marks.favorites]);
   // Un identifiant qu'aucune liste ne montre (projet supprimé) est ignoré, sans le dire.
   const favoriteProjects = marks.favorites.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
-  const recentProjects = marks.recent.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
+  // D-644 : avec peu de projets, « Récents » redirait la liste juste au-dessous ; il paraît avec le champ de recherche.
+  const recentShown = searchFieldShown((everyone.data ?? []).filter((p) => p.status === 'active').length);
+  const recentProjects = !recentShown ? [] : marks.recent.map((id) => byId.get(id)).filter((p): p is ProjectSummary => !!p);
   const showBlocks = filter !== 'trashed' && !searching;
   const toggleFavorite = async (p: ProjectSummary) => {
     setMarkProblem('');

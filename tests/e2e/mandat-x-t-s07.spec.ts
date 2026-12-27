@@ -89,7 +89,7 @@ async function glisserLeJalon(page: Page, jour = FERME): Promise<void> {
 /** Écart lu dans l'onglet « Références » (le rapport du point est lu par le parcours lui-même). */
 async function ecartsLus(page: Page, attendu: string): Promise<void> {
   await ouvrirProjet(page);
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   const gap = page.locator('.baseline-compare tr[data-item-ref="J-1"][data-field="due"]');
   await expect(gap).toContainText('01/03/2027');
   await expect(gap).toContainText('03/03/2027');
@@ -125,7 +125,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
     await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
     const tab = page.getByTestId('reports-tab');
-    await tab.getByRole('button', { name: 'Nouveau point' }).click();
+    await page.getByRole('button', { name: 'Nouveau point' }).click();
     const form = page.getByRole('form', { name: 'Enregistrer le point' });
     await form.getByRole('radio', { name: 'À surveiller' }).check();
     await form.getByLabel('Commentaire').fill('Livraison décalée au 3 mars, jour où l’école est fermée');

@@ -20,6 +20,7 @@ import { writeMyDay } from '../projects/time/my-day-store';
 import type { MyDay, OwnTask } from '../../../core/contracts/api/myday';
 import { tickable, type MyWork } from './data';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
+import { OwnToProjectDialog } from './OwnToProjectDialog';
 import { ItemCheck, MENU } from './ItemGestures';
 import { QuickAdd } from './QuickAdd';
 import './day-plan.css';
@@ -45,6 +46,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
   const [dragged, setDragged] = useState<string | null>(null);
   const [moving, setMoving] = useState<DayLine | null>(null);
   const [editing, setEditing] = useState<DayLine | null>(null);
+  const [sending, setSending] = useState<DayLine | null>(null);
   const view = dayView(data, today);
   const defOf = (projectId: string): MethodDefinition | null => work.projects.find((p) => p.project.id === projectId)?.def ?? null;
   const act = (fn: () => Promise<unknown>, failed: string) => void fn().catch((e: unknown) => toast.error(failed, [toApiError(e).message]));
@@ -84,6 +86,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
       ...(inPlan && at > 0 ? [{ key: 'up', label: 'Monter', separatorBefore: true, onSelect: () => order(reordered(list, l.id, list[at - 1]!.id)) }] : []),
       ...(inPlan && at < list.length - 1 ? [{ key: 'down', label: 'Descendre', separatorBefore: at === 0, onSelect: () => order(reordered(list, l.id, list[at + 1]!.id)) }] : []),
       ...(l.own ? [{ key: 'edit', label: 'Modifier…', separatorBefore: true, onSelect: () => setEditing(l) }] : []),
+      ...(l.own && !l.done ? [{ key: 'to-project', label: 'Mettre dans un projet…', onSelect: leaving(() => setSending(l)) }] : []),
       // À son échéance, une tâche personnelle revient d'elle-même dans le plan : la retirer ne ferait rien, « Faire demain » la déplace.
       ...(l.day !== null && !(l.own && inPlan && l.dueOn !== null && l.dueOn <= today) ? [{ key: 'out', label: 'Retirer du plan', separatorBefore: !l.own, onSelect: leaving(() => act(() => writeMyDay('myday.unplan', refOf(l)), 'Votre plan n’a pas changé')) }] : []),
       ...(l.own ? [{ key: 'remove', label: 'Supprimer', onSelect: leaving(() => remove(l, list)) }] : []),
@@ -189,6 +192,7 @@ export function DayPlan({ work, day: data, people, onOpen }: { work: MyWork; day
             planFor(moving, day);
           }} onClose={() => setMoving(null)} />}
       {editing?.own && <OwnTaskDialog task={editing.own} onClose={() => setEditing(null)} />}
+      {sending?.own && <OwnToProjectDialog line={sending} task={sending.own} work={work} onOpen={onOpen} onClose={() => setSending(null)} />}
     </section>
   );
 }

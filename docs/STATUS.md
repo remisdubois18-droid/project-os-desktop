@@ -48,13 +48,13 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-33 | Examiner les propositions | vérifié (Linux) | `scr-seance-compte-rendu.spec.ts`, `meetings.spec.ts`, `proposals.spec.ts` |
 | UC-34 | Source, doublons, contradictions | vérifié (Linux) | `meetings.spec.ts` |
 | UC-35 | Intégrer les éléments validés | vérifié (Linux) | `meetings.spec.ts`, `cockpit.spec.ts` |
-| UC-36 | Comptes, rôles, droits | retiré de la V1 (D-312, D-313) | Un seul utilisateur par poste : comptes, rôles et droits retirés avec le travail en équipe. |
+| UC-36 | Comptes, rôles, droits | version 2 : fait, à essayer sur deux vrais ordinateurs (D-535) | Un projet partagé a un responsable et des droits par rubrique ; un projet non partagé reste à une seule personne, sans compte. Retiré de la V1 (D-312, D-313). |
 | UC-37 | Historique | vérifié (Linux) | `resilience.spec.ts`, `history-amont.spec.ts` |
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) ; « éditeur vérifié » réservé aux clés approuvées, empreinte approuvée à l’installation (D-378) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
 | UC-39 | Connecteurs | vérifié (Linux) ; Microsoft 365 contre un Microsoft simulé : connexion sans copier d’adresse, réunion Teams, dépôt et reprise OneDrive/SharePoint, tâches Planner reprises comme actions (D-358) — jamais essayé sur un vrai compte | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts`, `conn-glpi.spec.ts`, `conn-m365-ecrans.spec.ts`, `d358-m365-suite.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
 | UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; compte Claude par Claude Code du poste, compte ChatGPT ou IA du poste au choix, essayés sur service simulé et faux Claude Code (D-430) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `d430-brancher-assistant.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
-| UC-42 | Collaboration à plusieurs postes | retiré de la V1 (D-312, D-313) | Ni synchronisation ni point partagé ; un projet s'échange par fichier (`projectfile`). |
+| UC-42 | Collaboration à plusieurs postes | version 2 : fait, à essayer sur deux vrais ordinateurs (D-531 à D-548) | Équipe par dossier partagé ou petit serveur, au choix ([recette](qualite/RECETTE_EQUIPE.md)). Retiré de la V1 (D-312, D-313) : un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
 
@@ -143,7 +143,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.0 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.1 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
@@ -199,8 +199,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 ## Mesures à la demande
 
 Couverture des essais (EFC-14, audit du 21/12/2026) : part du code exercée par les essais unitaires, publiée par dossier
-dans le résumé de chaque passage « Vérifications automatiques » (tâche « couverture des essais »), sans seuil pour
-commencer. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
+dans le résumé des passages « Vérifications automatiques » lancés par une fusion ou à la main (tâche « couverture des essais », D-667),
+sans seuil pour commencer. Les essais d'intégration n'y sont pas comptés. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
 
 `npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
 environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
@@ -231,4 +231,15 @@ après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de secon
 Sans correction : lancement 2 s environ, « Toutes les tâches » 1,2 à 1,5 s, ouverture du projet de 3 000 éléments 0,4 s, recherche 0,6 s, autres
 écrans une seconde environ, ou moins.
 
-Non mesurés par ce banc : temps de démarrage et mémoire au repos (aucun budget écrit à ce jour).
+Lectures de la base (D-665, D-666), même espace, un passage avant et un après le 2026-12-27 :
+
+| Écran, jusqu'à ce que plus rien ne bouge | Avant | Après |
+|---|---|---|
+| Lancement, jusqu'à l'espace rouvert | 2,4 s | 2,0 s |
+| « Mon travail » / « Toutes les tâches », première visite | 1,3 s / 1,1 s | 1,1 s / 0,8 s |
+| Projets / Journal, première visite | 0,8 s / 1,0 s | 0,5 s / 0,7 s |
+| Projet de 3 000 éléments : ouverture / Registre des décisions | 0,6 s / 1,7 s | 0,3 s / 1,0 s |
+| Vue d'ensemble ouverte, après une écriture | 0,4 s | 0,2 s |
+
+Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les écrans ; 1,1 Go environ pour tous les processus, dont 300 à 390 Mo
+pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.

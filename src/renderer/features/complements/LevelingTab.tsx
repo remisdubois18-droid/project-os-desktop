@@ -24,13 +24,14 @@ import { assigneeOf } from '../../../core/reminders/work';
 import { call, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { loadCalendarsFor } from '../../api/workcal';
+import { MoreHelp } from '../../components/MoreHelp';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import * as G from '../projects/gantt/gantt-messages';
 import { buildGanttModel, isMilestoneType } from '../projects/gantt/gantt-model';
 import { workspaceChanged } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type Atomic, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
-import { planRefresh } from '../projects/views/use-plan-days';
+import { planRefresh } from '../projects/views/plan-refresh';
 import type { ProjectContext } from '../types';
 import * as M from './leveling-messages';
 import { LevelingProposals } from './LevelingProposals';
@@ -186,12 +187,13 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     <div className="complements-leveling" data-testid="leveling">
       <section className="finance-block" aria-labelledby="leveling-title">
         <h2 id="leveling-title">{M.TITLE}</h2>
-        <p>{M.INTRO}</p>
-        <ul className="finance-explain" data-leveling="regles">
-          {LEVEL_RULES.map((r) => (
-            <li key={r}>{r}</li>
-          ))}
-        </ul>
+        <MoreHelp lead={M.INTRO}>
+          <ul className="finance-explain" data-leveling="regles">
+            {LEVEL_RULES.map((r) => (
+              <li key={r}>{r}</li>
+            ))}
+          </ul>
+        </MoreHelp>
         {!w.configured && <p className="muted">{LEVEL_NOT_CONFIGURED}</p>}
         {w.configured && days.data === null && <p className="muted">{LEVEL_NO_CALENDAR}</p>}
         {w.configured && !links.data && links.error && <p className="muted">{M.LINKS_UNREAD}</p>}

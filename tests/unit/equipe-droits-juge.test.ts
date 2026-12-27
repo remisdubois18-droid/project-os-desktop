@@ -403,10 +403,12 @@ describe('portée de l’équipe', () => {
     expect(team(owner, add)).toBeNull();
     // Qui se sert de sa méthode ou de son modèle dans un projet partagé le fait entrer dans l'équipe.
     expect(team(edits, add)).toBeNull();
-    expect(team(author({}), add)).toEqual({ code: 'admin' });
+    expect(team(author({}), add)).toEqual({ code: 'adds' });
     const template = (cells: Record<string, TeamValue>) => row('update', 'document_templates', ['dt'], cells);
     expect(team(edits, template({ name: 'x', updated_at: 'd' }))).toBeNull();
-    expect(team(edits, template({ archived_at: 'd' }))).toEqual({ code: 'admin' });
+    expect(team(author({}), template({ name: 'x' }))).toEqual({ code: 'adds' });
+    // Archiver reste à l'administrateur : la phrase ne promet rien à qui n'a que la Lecture.
+    for (const who of [edits, author({})]) expect(team(who, template({ archived_at: 'd' }))).toEqual({ code: 'admin' });
     expect(team(owner, row('delete', 'method_versions', ['m', 2]))).toEqual({ code: 'admin' });
     expect(team(admin, row('delete', 'method_versions', ['m', 2]))).toBeNull();
     expect(team(admin, row('insert', 'items', ['n'], {}))).toEqual({ code: 'unexpected', table: 'items' });

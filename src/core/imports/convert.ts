@@ -43,14 +43,20 @@ export function legacyLabelKey(value: string): string {
   return stripAccents(value).replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-/** Correspondance automatique d'une valeur lue avec une liste (états, phases, options) : libellé ou clé identiques. */
+/** Le même mot au genre et au nombre près : « Terminé », « Terminée » et « Terminées » donnent la même clé (D-639). */
+const agreementKey = (value: string): string => normalizeLabel(value).split(' ').map((w) => (w.length > 4 ? w.replace(/e{0,2}s?$/, '') : w)).join(' ');
+
+/** Correspondance automatique d'une valeur lue avec une liste (états, phases, options) : libellé ou clé identiques, sinon le seul libellé au même accord près. */
 export function autoMatch(values: { key: string; label: string }[], raw: string): string | null {
   const k = normalizeLabel(raw);
   if (!k) return null;
   const byLabel = values.filter((v) => normalizeLabel(v.label) === k);
   if (byLabel.length === 1) return byLabel[0]!.key;
   const byKey = values.filter((v) => normalizeLabel(v.key) === k);
-  return byKey.length === 1 ? byKey[0]!.key : null;
+  if (byKey.length === 1) return byKey[0]!.key;
+  if (byLabel.length > 1 || byKey.length > 1) return null;
+  const agreed = values.filter((v) => agreementKey(v.label) === agreementKey(raw));
+  return agreed.length === 1 ? agreed[0]!.key : null;
 }
 
 /** Valeur choisie pour `raw` : correspondance humaine (`''` = vide) sinon automatique ; `undefined` = inconnue. */

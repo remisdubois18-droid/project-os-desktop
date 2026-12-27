@@ -3,6 +3,7 @@
  * l'autre, sauf des listes `seen` que leur numéro désigne pour toujours : une transaction annulée ne laisse donc aucune trace.
  */
 import { scryptSync } from 'node:crypto';
+import { PosError } from '../../../../core/contracts/errors';
 import { teamScopeKey, type TeamAct, type TeamCell, type TeamHeads, type TeamOp, type TeamRow, type TeamScope, type TeamSeen } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
@@ -293,6 +294,12 @@ export class Register {
         scope,
       )
       .map((r) => ({ deviceId: r.device_id, seq: r.seq, stamp: r.stamp, seen: this.seen(r.s, r.seen), kind: r.kind, cells: JSON.parse(r.cells) as TeamCell[], cleaning: r.method.startsWith('trash.') }));
+  }
+  /** Un lot qui dit connaître `since` alors que son auteur n'avait lu que `seen` ne doit pas écraser sans avis ce qu'un collègue a écrit entre les deux. */
+  requireUntouched(scope: string, rows: readonly TeamRow[], writer: string, seen: TeamSeen, since: TeamSeen): TeamSeen {
+    const missed = (w: Write): boolean => w.deviceId !== writer && w.seq > (seen[w.deviceId] ?? 0) && w.seq <= (since[w.deviceId] ?? 0);
+    if (!rows.some((r) => this.writes(scope, r.table, keyText(r.key)).some(missed))) return since;
+    throw new PosError('CONFLICT', 'Un collègue a changé la même ligne avant que cet ordinateur rejoigne l’équipe. Son changement est gardé : refaites le vôtre s’il le faut.');
   }
   /**
    * Celles qui comptent pour montrer la ligne. Un administrateur peut taire l'arrivée d'une personne, et recréer sous le même identifiant ce qu'elle a

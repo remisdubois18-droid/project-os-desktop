@@ -113,7 +113,6 @@ export function validateArchiveColumn(columns: readonly FreeColumn[], archived: 
 
 export const MOVE_ALL_SAME_MESSAGE = 'Choisissez une autre colonne pour y mettre les cartes.';
 export const MOVE_ALL_STALE_MESSAGE = 'La liste a changé, rouvrez le tableau.';
-export const MOVE_ALL_RANKS_MESSAGE = 'Chaque carte doit recevoir sa place dans la colonne d’arrivée.';
 
 /** Raison d'un refus de déplacer toutes les cartes de `from` vers `to`, ou `null`. Ni la même colonne, ni une colonne archivée. */
 export function validateMoveAll(columns: readonly FreeColumn[], archived: ReadonlySet<string>, from: string, to: string): string | null {
@@ -145,7 +144,6 @@ export function ranksToAppend(lastRank: string | null, count: number): string[] 
 
 export const INTAKE_ARCHIVED_MESSAGE = 'Cette colonne est archivée : choisissez une colonne visible pour recevoir les cartes nouvelles.';
 export const INTAKE_TOO_MANY_MESSAGE = `Plus de ${ARCHIVE_MAX_CARDS} cartes n’ont pas de colonne : rangez-en d’abord une partie dans une colonne, puis recommencez.`;
-export const INTAKE_ALREADY_MESSAGE = 'Cette colonne reçoit déjà les cartes nouvelles.';
 export const INTAKE_HELP = 'Les cartes créées en dehors du tableau (fiche, import, réunion) arrivent dans cette colonne.';
 export const intakeSetSummary = (label: string): string => `Les cartes nouvelles arrivent maintenant dans « ${label} »`;
 

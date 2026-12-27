@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it, vi } from 'vitest';
+import { WINDOW_BACKGROUND } from '../../src/core/ui/window-background';
 import { DEFAULT_SIZE, initialBounds, loadWindowState, parseWindowState, saveWindowState, trackWindowState, WINDOW_STATE_FILE, type Rect } from '../../src/main/window-state';
 
 const dir = mkdtempSync(join(tmpdir(), 'd373-fenetre-'));
@@ -31,6 +32,18 @@ describe('fenêtre principale : état gardé (D-373)', () => {
     expect(saveWindowState(dir, state)).toBe(true);
     expect(loadWindowState(dir)).toEqual(state);
     expect(() => readFileSync(join(dir, `${WINDOW_STATE_FILE}.tmp`))).toThrow();
+  });
+
+  it('fond du dernier thème (D-649) : gardé, jamais une couleur inconnue ; mêmes valeurs que les feuilles de style', () => {
+    const bounds = { x: 0, y: 0, width: 1300, height: 900 };
+    const dark = { bounds, maximized: false, background: WINDOW_BACKGROUND.dark };
+    expect(saveWindowState(dir, dark)).toBe(true);
+    expect(loadWindowState(dir)).toEqual(dark);
+    expect(parseWindowState(JSON.stringify({ bounds, background: 'red' }))).toEqual({ bounds, maximized: false });
+    // Electron annonce la couleur en majuscules.
+    expect(parseWindowState(JSON.stringify({ bounds, background: '#F3F2F0' }))?.background).toBe(WINDOW_BACKGROUND.light);
+    const css = readFileSync(join(process.cwd(), 'src/renderer/jetons.css'), 'utf8');
+    for (const color of Object.values(WINDOW_BACKGROUND)) expect(css).toMatch(new RegExp(`--bg:\\s*${color}`));
   });
 
   it('position gardée sur un écran branché ; écran débranché : taille seule ; taille bornée à l’écran le plus grand', () => {

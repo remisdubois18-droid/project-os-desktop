@@ -10,6 +10,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { useNavigation } from '../../shell/navigation';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
@@ -47,13 +48,16 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
           actions={
             <>
               {reg.data.entries.length > 0 && <RegisterExportButton register="decisions" project={ctx.project} />}
-              {writable &&
-                // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-                types.map((t, i) => (
+              {writable && (
+                <PageActions>
+                  {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
+                  {types.map((t, i) => (
                   <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} aria-keyshortcuts={i === 0 ? 'Control+N' : undefined} onClick={() => ctx.createItem(t.key)}>
                     {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
                   </Button>
-                ))}
+                  ))}
+                </PageActions>
+              )}
             </>
           }
         />

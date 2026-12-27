@@ -41,9 +41,10 @@ import { useQuery } from '../../api/hooks';
 import { useCockpitMeetings } from '../../api/meeting-hours';
 import { MeetingTime } from '../../components/MeetingTime';
 import { LateWords } from '../../components/overdue';
+import { useMoreRows } from '../../components/more-rows';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import './cockpit-detail.css';
-import { FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
+import { FRISE_ROWS, FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
 import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
@@ -89,14 +90,15 @@ function EntryLine({ e, ctx, dateLabel, late = false }: { e: CockpitEntry; ctx: 
   );
 }
 
-function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6, lateIds }: { entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; /** Toute la liste est en retard. */ late?: boolean; max?: number; lateIds?: ReadonlySet<string> }) {
+function EntryList({ entries, ctx, empty, dateLabel, late = false, max = 6, lateIds, what = 'éléments' }: { /** Ce que la liste contient, dit par le bouton de la suite. */ what?: string; entries: CockpitEntry[]; ctx: ProjectContext; empty: string; dateLabel?: string; /** Toute la liste est en retard. */ late?: boolean; max?: number; lateIds?: ReadonlySet<string> }) {
+  const { shown, more } = useMoreRows(entries, max, what);
   if (entries.length === 0) return <p className="muted small">{empty}</p>;
   return (
     <ul className="cockpit-list">
-      {entries.slice(0, max).map((e) => (
+      {shown.map((e) => (
         <EntryLine key={e.id} e={e} ctx={ctx} late={late || lateIds?.has(e.id) === true} {...(dateLabel ? { dateLabel } : {})} />
       ))}
-      {entries.length > max && <li className="small muted">… et {plural(entries.length - max, 'autre', 'autres')}</li>}
+      {more}
     </ul>
   );
 }
@@ -451,7 +453,8 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   const lateElsewhere = cockpit.overdue.length - late.length;
   const lateRows = useMemo(() => friseRows(ctx, late, blockedIds), [ctx, late, blockedIds]);
   const aheadRows = useMemo(() => friseRows(ctx, cockpit.upcoming, blockedIds), [ctx, cockpit, blockedIds]);
-  const allRows = useMemo(() => [...lateRows, ...aheadRows], [lateRows, aheadRows]);
+  // L'échelle suit les premières lignes : ouvrir la suite d'une liste ne la change pas.
+  const allRows = useMemo(() => [...lateRows.slice(0, FRISE_ROWS), ...aheadRows.slice(0, FRISE_ROWS)], [lateRows, aheadRows]);
   const span = useFriseWindow(allRows, today);
   const pending = useQuery(() => call('proposals.list', { projectId: ctx.project.id, status: ['pending'] }), [ctx.project.id], concerns);
   // Projet partagé : cette page s'imprime, les demandes et les arbitrages du portefeuille n'y paraissent pas (D-543).
@@ -630,7 +633,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
       <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'warning' : undefined} testId="retards">
         <div className="frise-board">
           <FriseAxis w={span} today={today} />
-          <FriseList rows={lateRows} total={late.length} w={span} today={today} ctx={ctx} empty={lateElsewhere > 0 ? 'Aucun autre élément en retard.' : 'Aucun élément en retard.'} />
+          <FriseList rows={lateRows} what="éléments en retard" w={span} today={today} ctx={ctx} empty={lateElsewhere > 0 ? 'Aucun autre élément en retard.' : 'Aucun élément en retard.'} />
         </div>
         {lateElsewhere > 0 && <p className="small muted cockpit-late-elsewhere">{plural(lateElsewhere, 'autre élément en retard est bloqué : il est', 'autres éléments en retard sont bloqués : ils sont')} dans « Blocages ».</p>}
       </DashboardCard>
@@ -640,18 +643,18 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         <div className="frise-board">
           {/* Disposition par défaut : l'échelle de « En retard », juste au-dessus, sert aux deux. */}
           {(composed || overlay) && <FriseAxis w={span} today={today} />}
-          <FriseList rows={aheadRows} total={cockpit.upcoming.length} w={span} today={today} ctx={ctx} empty="Aucune échéance à venir." />
+          <FriseList rows={aheadRows} what="échéances à venir" w={span} today={today} ctx={ctx} empty="Aucune échéance à venir." />
         </div>
       </DashboardCard>
     ),
     blocages: () => (
       <DashboardCard title="Blocages" sign="blocked" count={cockpit.blocked.length} tone={cockpit.blocked.length ? 'danger' : undefined} testId="blocages" empty={cockpit.blocked.length === 0}>
-        <EntryList entries={cockpit.blocked} ctx={ctx} empty="Aucun élément bloqué." dateLabel="échéance" lateIds={lateIds} />
+        <EntryList entries={cockpit.blocked} ctx={ctx} what="éléments bloqués" empty="Aucun élément bloqué." dateLabel="échéance" lateIds={lateIds} />
       </DashboardCard>
     ),
     decisions: () => (
       <DashboardCard title="Décisions à prendre" count={cockpit.pendingDecisions.length} testId="decisions" empty={cockpit.pendingDecisions.length === 0}>
-        <EntryList entries={cockpit.pendingDecisions} ctx={ctx} empty="Aucune décision à prendre." />
+        <EntryList entries={cockpit.pendingDecisions} ctx={ctx} what="décisions à prendre" empty="Aucune décision à prendre." />
       </DashboardCard>
     ),
     alertes: () => (

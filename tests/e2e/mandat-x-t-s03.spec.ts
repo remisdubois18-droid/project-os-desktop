@@ -48,7 +48,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     const dialog = page.getByRole('dialog');
 
     // Référence initiale.
-    await ongletProjet(page, 'Références');
+    await ongletProjet(page, 'Références du planning');
     await page.getByRole('button', { name: 'Créer une référence…' }).click();
     await dialog.getByRole('button', { name: 'Enregistrer la référence' }).click();
     await expect(dialog).toBeHidden();
@@ -63,7 +63,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
       await expect(dialog).toBeHidden();
     };
     const linkLivrable = async (ref: string) => {
-      await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+      await ongletProjet(page, 'Suivi des changements', { exact: true });
       const row = page.locator(`tr[data-change-ref="${ref}"]`);
       await row.getByLabel(`Élément concerné par ${ref}`).selectOption({ label: 'L-1 — Paiement en ligne' });
       await row.getByRole('button', { name: `Lier à ${ref}` }).click();
@@ -85,7 +85,7 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(c1).toContainText('Rejetée');
 
     // Aucun écart à la référence : le refus n'a rien changé.
-    await ongletProjet(page, 'Références');
+    await ongletProjet(page, 'Références du planning');
     await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"]')).toHaveCount(0);
 
     // Reprise : C-2 ; panne : « Approuver » refusé sans impact décrit, rien d'écrit.
@@ -116,12 +116,12 @@ test('S03 : demande rejetée avec son motif, sans écart ; reprise approuvée ; 
     await expect(dialog).toBeHidden();
 
     // Écart du livrable dans « Références » ; les deux demandes nomment le livrable concerné.
-    await ongletProjet(page, 'Références');
+    await ongletProjet(page, 'Références du planning');
     const gap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
     await expect(gap).toContainText('15/04/2027');
     await expect(gap).toContainText('29/04/2027');
     await expect(gap).toContainText('+10 jours de travail');
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Suivi des changements', { exact: true });
     await expect(page.locator('tr[data-change-ref="C-1"] [data-affected="L-1"]')).toBeVisible();
     await expect(page.locator('tr[data-change-ref="C-2"] [data-affected="L-1"]')).toBeVisible();
     await shot(page, 'mandat-x-t-s03-elements-concernes');

@@ -208,19 +208,19 @@ function TransitionCard({
   return (
     <fieldset className="studio-card" id={fid(...base)}>
       <legend className="sr-only">
-        Transition {fromText} → {label(t.to)}
+        Passage {fromText} → {label(t.to)}
       </legend>
       <div className="studio-card-actions">
-        <Button size="sm" variant="ghost" aria-label={`Monter la transition ${fromText} → ${label(t.to)}`} atEdge={ti === 0} onClick={() => onMove(-1)}>
+        <Button size="sm" variant="ghost" aria-label={`Monter le passage ${fromText} → ${label(t.to)}`} atEdge={ti === 0} onClick={() => onMove(-1)}>
           ↑
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Descendre la transition ${fromText} → ${label(t.to)}`} atEdge={ti === count - 1} onClick={() => onMove(1)}>
+        <Button size="sm" variant="ghost" aria-label={`Descendre le passage ${fromText} → ${label(t.to)}`} atEdge={ti === count - 1} onClick={() => onMove(1)}>
           ↓
         </Button>
-        <Button size="sm" variant="ghost" aria-label={`Dupliquer la transition ${fromText} → ${label(t.to)}`} onClick={onDuplicate}>
+        <Button size="sm" variant="ghost" aria-label={`Dupliquer le passage ${fromText} → ${label(t.to)}`} onClick={onDuplicate}>
           Dupliquer
         </Button>
-        <Button size="sm" variant="danger" aria-label={`Retirer la transition ${fromText} → ${label(t.to)}`} onClick={onRemove}>
+        <Button size="sm" variant="danger" aria-label={`Retirer le passage ${fromText} → ${label(t.to)}`} onClick={onRemove}>
           Retirer
         </Button>
       </div>
@@ -297,7 +297,7 @@ function TransitionCard({
           Commentaire obligatoire
         </label>
         {(users.length > 1 || typeKeys) && (
-          <div className="studio-label" role="group" aria-label="Types concernés par la transition" id={fid(...base, 'typeKeys')}>
+          <div className="studio-label" role="group" aria-label="Types concernés par le passage" id={fid(...base, 'typeKeys')}>
             <span>Types concernés</span>
             <label className="checkbox">
               <input
@@ -608,22 +608,22 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
         }}
       />
 
-      <h3>Transitions</h3>
+      <h3>Passages d’un statut à l’autre</h3>
       <fieldset className="studio-radios" id={fid(...base, 'transitions')}>
-        <legend>Mode des transitions</legend>
+        <legend>Quels passages sont permis ?</legend>
         <label className="checkbox">
           <input type="radio" name={`mode-${workflow.key}`} checked={!transitions} onChange={() => setWf(makeFree(workflow))} />
-          Libre : tout passage d’un statut à un autre est permis
+          Tous : on passe librement d’un statut à un autre
         </label>
         <label className="checkbox">
           <input type="radio" name={`mode-${workflow.key}`} checked={!!transitions} onChange={() => setWf(declareAllTransitions(workflow))} />
-          Déclarées : seules les transitions listées sont permises
+          Seulement ceux de la liste
         </label>
       </fieldset>
-      {!transitions && <p className="muted">Passez en mode « Déclarées » pour ajouter des conditions ou exiger un commentaire.</p>}
+      {!transitions && <p className="muted">Choisissez « Seulement ceux de la liste » pour ajouter des conditions ou exiger un commentaire.</p>}
       {transitions && (
         <>
-          {transitions.length === 0 && <p className="muted">Aucune transition : les éléments resteront dans leur statut initial.</p>}
+          {transitions.length === 0 && <p className="muted">Aucun passage : les éléments resteront dans leur statut initial.</p>}
           {transitions.map((t, ti) => (
             <Fold key={ti} {...transitionLine(t, workflow, def.projectRoles)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
             <TransitionCard
@@ -642,7 +642,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
             />
             </Fold>
           ))}
-          <form className="studio-add" onSubmit={addTransition} aria-label="Ajouter une transition">
+          <form className="studio-add" onSubmit={addTransition} aria-label="Ajouter un passage">
             <div className="studio-label">
               <label htmlFor={fid(...base, 'new-from')}>
                 Depuis
@@ -669,7 +669,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               </select>
             </div>
             <Button type="submit" disabled={tFrom === (tTo || workflow.states[0]?.key)}>
-              Ajouter la transition
+              Ajouter le passage
             </Button>
           </form>
         </>

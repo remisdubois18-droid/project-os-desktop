@@ -18,7 +18,6 @@ export const PLAN_TABLE = 'Tableau du planning';
 export const PLAN_TABLE_WIDTH = 'Largeur du tableau du planning';
 export const PLAN_ADD = 'Ajouter une tâche au planning';
 export const DEADLINE_MISSED = 'Date limite dépassée';
-export const CONSTRAINT_BROKEN = 'Contrainte de date non tenue';
 export const planCell = (what: string, ref: string): string => `${what} de ${ref}`;
 
 export const ROW_PX = 36;

@@ -366,6 +366,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .cockpit-warning .cockpit-count { color: var(--warning); }
 .cockpit-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .cockpit-entry { display: grid; gap: 1px; }
+.cockpit-entry > .btn { justify-self: start; }
 .cockpit-progress { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .cockpit-progress-head { display: flex; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
 .progress { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }

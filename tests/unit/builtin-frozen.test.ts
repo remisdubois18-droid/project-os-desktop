@@ -56,6 +56,9 @@ const FROZEN: Record<string, string> = {
   // Version 2 (D-570) : la 1.15.0 de « simple » et la 1.13.0 de « par phases » deviennent figées.
   'builtin.simple@1.15.0': 'a061dd2b2d6ac98a9a80c2ca8b2e28c793f94dca98f89f3bc2934cc8a1b38262',
   'builtin.phases@1.13.0': 'd238fd1765392910d1627d0ad13c83cd2c53d16c476d88249e40fb0d266cdad9',
+  // Audit du 2026-12-27 (D-674, charge et durées conseillées) : la 1.16.0 de « simple » et la 1.14.0 de « par phases » deviennent figées.
+  'builtin.simple@1.16.0': 'ad999e4de6248ad87e6a66dd3295273c4f11ce68a5e5d2ccf4665ea2fc17fd17',
+  'builtin.phases@1.14.0': '7096513d3fd0ef5732288fddd12e1ba0ced555113413533d3f54cf5fc20a4b25',
 };
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */

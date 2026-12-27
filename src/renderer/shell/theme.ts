@@ -3,9 +3,10 @@
  * (stockage local du navigateur de l'application, jamais dans l'espace de travail ni sur un serveur) et appliqué à la
  * racine du document par l'attribut `data-theme` (`light` | `dark`) ; toutes les couleurs sont des variables de `jetons.css`.
  * Sans choix enregistré, « Clair » s'applique : l'interface reste telle qu'avant.
- * Limite : le thème est posé au démarrage du rendu ; la fenêtre native a un fond clair fixe (`src/main/main.ts`), donc un bref instant clair
- * peut précéder le thème sombre (demande au coordinateur : fond de fenêtre selon le choix du poste).
+ * Le fond de la fenêtre native suit (D-649) : `<meta name="theme-color">` le donne à la partie principale, qui le garde pour le lancement suivant.
  */
+import { WINDOW_BACKGROUND } from '../../core/ui/window-background';
+
 export type ThemeChoice = 'clair' | 'sombre' | 'systeme';
 export type ResolvedTheme = 'light' | 'dark';
 
@@ -75,8 +76,19 @@ const storage = (): ThemeStorage | null => {
   }
 };
 const systemDark = (): boolean => typeof matchMedia === 'function' && matchMedia(QUERY).matches;
+/** Couleur annoncée par la page : une seule balise, créée au premier besoin. */
+const announceBackground = (theme: ResolvedTheme) => {
+  let meta = document.head?.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    if (!document.head) return;
+    meta = document.createElement('meta');
+    meta.name = 'theme-color';
+    document.head.append(meta);
+  }
+  meta.content = WINDOW_BACKGROUND[theme];
+};
 const apply = () => {
-  if (typeof document !== 'undefined') applyTheme(document.documentElement, current, systemDark());
+  if (typeof document !== 'undefined') announceBackground(applyTheme(document.documentElement, current, systemDark()));
   listeners.forEach((l) => l());
 };
 

@@ -17,6 +17,7 @@ import { meetingHoursText } from '../../components/MeetingTime';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { plural } from '../../components/text';
 import { useNavigation } from '../../shell/navigation';
+import { useCreateProject } from '../projects/use-create-project';
 import { requestMeeting } from '../../shell/menu/meeting-request';
 import { GuestCopyPanel } from './GuestCopyPanel';
 import { meetingToClose } from './PastMeetingClose';
@@ -46,7 +47,7 @@ interface Row {
 const generations = loadGenerations();
 
 /** Réunions de chaque projet actif ; une erreur sur un projet n'empêche pas les autres. Un chargement dépassé s'arrête en entier. */
-export async function loadAllMeetings(): Promise<{ rows: Row[]; failed: number }> {
+export async function loadAllMeetings(): Promise<{ rows: Row[]; failed: number; projects: number }> {
   const isLatest = generations.start();
   const projects = await call('projects.list', { status: ['active'] });
   ensureLatest(isLatest);
@@ -62,6 +63,7 @@ export async function loadAllMeetings(): Promise<{ rows: Row[]; failed: number }
   return {
     rows: results.flatMap((r) => r.meetings.map((meeting) => ({ project: r.project, meeting }))),
     failed: results.filter((r) => r.failed).length,
+    projects: projects.length,
   };
 }
 
@@ -90,6 +92,7 @@ export function meetingRows(all: readonly Row[], p: { period: Period; query: str
 
 export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Period }) {
   const { navigate } = useNavigation();
+  const create = useCreateProject();
   useEffect(() => () => generations.cancel(), []);
   const data = useQuery(loadAllMeetings, [], (n) => n.some((x) => x.entityKind === 'project' || x.entityKind.startsWith('meeting') || x.entityKind === 'item'));
   /** « Réunions où je suis invité » : la section n'existe que si ce poste a reçu une copie de réunion (ou une erreur à montrer). */
@@ -108,6 +111,7 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
 
   return (
     <div className="page meetings-all">
+      {create.dialog}
       <header className="page-header">
         <div>
           <h1>Réunions</h1>
@@ -116,12 +120,14 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
       </header>
       {/* Audit de simplicité (S4, D-450) : sans aucune réunion dans les projets, ni période ni recherche. */}
       {(data.data?.rows.length ?? 0) > 0 && (
-      <div className="view-toolbar" role="group" aria-label="Période">
-        {PERIODS.map(([key, label]) => (
-          <button key={key} type="button" className="btn btn-secondary btn-sm" aria-pressed={period === key} onClick={() => setPeriod(key)}>
-            {label}
-          </button>
-        ))}
+      <div className="view-toolbar">
+        <span className="view-choice" role="group" aria-label="Période">
+          {PERIODS.map(([key, label]) => (
+            <button key={key} type="button" className="btn btn-secondary btn-sm" aria-pressed={period === key} onClick={() => setPeriod(key)}>
+              {label}
+            </button>
+          ))}
+        </span>
         <label className="sr-only" htmlFor="meetings-all-search">
           Rechercher une réunion
         </label>
@@ -138,10 +144,12 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
         </p>
       )}
       {data.data && rows.length === 0 && (
-        <EmptyState title={data.data.rows.length === 0 ? 'Aucune réunion' : period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
+        <EmptyState action={data.data.projects === 0 ? create.button : undefined} title={data.data.rows.length === 0 ? 'Aucune réunion' : period === 'week' ? 'Aucune réunion cette semaine' : 'Aucune réunion'}>
           {data.data.failed > 0
             ? 'Aucune réunion dans les projets qui ont pu être lus.'
-            : data.data.rows.length === 0
+            : data.data.projects === 0
+              ? 'Vous n’avez pas de projet actif.'
+              : data.data.rows.length === 0
               ? 'Aucun de vos projets actifs n’a encore de réunion.'
               : 'Essayez une autre période ou une autre recherche.'}
         </EmptyState>

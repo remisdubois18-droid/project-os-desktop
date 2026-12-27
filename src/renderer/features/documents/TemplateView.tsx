@@ -1,15 +1,13 @@
 /** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
-import { plural } from '../../components/text';
 import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
 import { CREATED_HERE } from '../../../core/contracts/api/documents-template-editor';
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useDirtyGuard } from '../../components/leave-guard';
-import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS } from './common';
@@ -20,6 +18,7 @@ import { controlSummary, describeField } from '../../../core/documents/field-con
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { liveIssues } from './live-issues';
 import { MOTS } from './mots-modeles';
+import { PreviewPanel, unreadProjects, useMeetings, type MeetingsRead } from './TemplatePreview';
 import { DraftConsultNote, DraftCorrectionAdvice, RecoverFileButton, RenameTemplate, ReplaceDraftFile } from './TemplateFileActions';
 import { openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { Sign } from '../../components/icons';
@@ -311,27 +310,6 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
   );
 }
 
-interface MeetingsRead {
-  rows: (MeetingSummary & { projectName: string })[];
-  /** Projets non lus : dits sous la liste. */
-  failed: number;
-}
-
-/** Réunions de tous les projets, pour un modèle de compte rendu : réunion d'exemple des données à relier, réunion de l'aperçu. */
-function useMeetings(enabled: boolean) {
-  return useQuery<MeetingsRead>(
-    async () => {
-      if (!enabled) return { rows: [], failed: 0 };
-      const projects = await call('projects.list');
-      const lists = await Promise.all(projects.map((pr) => call('meetings.list', { projectId: pr.id }).then((l) => l.map((m) => ({ ...m, projectName: pr.name })), () => null)));
-      return { rows: lists.flatMap((l) => l ?? []), failed: lists.filter((l) => l === null).length };
-    },
-    [enabled],
-  );
-}
-
-const unreadProjects = (failed: number) => `Réunions non lues dans ${plural(failed, 'projet', 'projets')} : elles manquent dans cette liste.`;
-
 /** Données proposées à un modèle de compte rendu : la liste commune, puis les champs et les sections de la réunion d'exemple. */
 export const minutesSources = (exampleId: string) => call('documents.sources', { usage: 'minutes', ...(exampleId ? { meetingId: exampleId } : {}) });
 
@@ -353,62 +331,14 @@ export function ExampleMeeting({ value, onChange, meetings, loading }: { value: 
   );
 }
 
-function PreviewPanel({ version, associated, minutes = false, meetings }: { version: TemplateVersion; associated: boolean; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
-  const [projectId, setProjectId] = useState('');
-  const [meetingId, setMeetingId] = useState('');
-  const projects = useQuery(() => call('projects.list'), []);
-  const published = (meetings.data?.rows ?? []).filter((m) => m.minutesVersion !== null);
-  // Modèle de compte rendu : aperçu sur une réunion dont le compte rendu est publié (jamais sur un projet ni des données d'exemple).
-  const preview = useQuery(
-    () => (minutes ? (meetingId ? call('documents.previewTemplate', { versionId: version.id, meetingId }) : Promise.resolve(null)) : call('documents.previewTemplate', { versionId: version.id, ...(projectId ? { projectId } : {}) })),
-    [version.id, projectId, meetingId, minutes, version.bindings],
-  );
-  const p = preview.data;
-  return (
-    <section className="documents-block" aria-labelledby={`documents-preview-${version.id}`}>
-      <h3 id={`documents-preview-${version.id}`}>Aperçu</h3>
-      {minutes ? (
-        <FormField label="Réunion de l’aperçu" htmlFor={`documents-preview-meeting-${version.id}`} hint={meetings.data?.failed ? unreadProjects(meetings.data.failed) : 'Dernière version publiée du compte rendu de la réunion choisie.'}>
-          <select id={`documents-preview-meeting-${version.id}`} value={meetingId} onChange={(e) => setMeetingId(e.target.value)}>
-            <option value="">{meetings.loading ? 'Chargement…' : meetings.data && published.length + meetings.data.failed === 0 ? 'Aucune réunion avec un compte rendu publié' : 'Choisir une réunion…'}</option>
-            {published.map((m) => (
-              <option key={m.item.id} value={m.item.id}>
-                {m.item.ref} — {m.item.title} ({m.projectName}, v{m.minutesVersion})
-              </option>
-            ))}
-          </select>
-        </FormField>
-      ) : (
-        <FormField label="Données de l’aperçu" htmlFor={`documents-preview-source-${version.id}`}>
-          <select id={`documents-preview-source-${version.id}`} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-            <option value="">{MOTS.donneesExemple}</option>
-            {(associated ? (projects.data ?? []) : []).map((pr) => (
-              <option key={pr.id} value={pr.id}>
-                Projet « {pr.name} »
-              </option>
-            ))}
-          </select>
-        </FormField>
-      )}
-      <ErrorBanner error={preview.error} />
-      {!p && preview.loading && !(minutes && !meetingId) && <Spinner />}
-      {p && (
-        <>
-          {p.report.missing.length > 0 && (
-            <div className="banner banner-warning" role="status">
-              {MOTS.valeursAbsentes(p.report.missing.length)} dans le document : {p.report.missing.map((m) => m.label).join(', ')}.
-            </div>
-          )}
-          {MOTS.partiesCachees(p.report.parts ?? []) && <p className="small" data-hidden-parts>{MOTS.partiesCachees(p.report.parts ?? [])}</p>}
-          <div className="documents-preview" aria-label="Texte du document rendu">
-            {p.paragraphs.map((t, i) => (
-              <p key={i}>{t || ' '}</p>
-            ))}
-          </div>
-        </>
-      )}
-    </section>
-  );
+/** Champs du modèle sans donnée reliée dans sa dernière version (une liste compte une fois, même s'il ne lui manque qu'une colonne). */
+function unlinked(t: TemplateDetail): number {
+  const v = t.versions.at(-1);
+  if (!v) return 0;
+  return v.slots.filter((s) => {
+    const b = v.bindings.find((x) => x.slot === s.slot);
+    return !b || (b.kind === 'list' && s.columns.some((c) => !b.columns.some((x) => x.column === c)));
+  }).length;
 }
 
 type CopyTarget = 'same' | 'none' | 'other' | 'library';
@@ -432,7 +362,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
           ...(target === 'library' ? { library: true } : {}),
           ...(target === 'other' && other ? { methodKey: other.methodKey, typeKey: other.typeKey } : {}),
         }),
-      (c) => `Copie créée : ${c.name}`,
+      (c) => MOTS.copieCreee(c.name, target === 'none' || target === 'library' ? 0 : unlinked(c)),
     );
     if (r) onCopied(r.id);
   };
@@ -465,8 +395,7 @@ function CopyDialog({ t, versionId, onClose, onCopied }: { t: TemplateDetail; ve
             <input type="radio" name="documents-copy-target" checked={target === 'none'} onChange={() => setTarget('none')} /> {MOTS.sansMethodeAChoisir}
           </label>
           <label className="checkbox">
-            <input type="radio" name="documents-copy-target" checked={target === 'other'} onChange={() => setTarget('other')} /> Une autre méthode ou un autre
-            type
+            <input type="radio" name="documents-copy-target" checked={target === 'other'} onChange={() => setTarget('other')} /> {MOTS.autreMethode}
           </label>
           <label className="checkbox">
             <input type="radio" name="documents-copy-target" checked={target === 'library'} onChange={() => setTarget('library')} /> Bibliothèque générique de
@@ -540,8 +469,18 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false, onWr
   const meetings = useMeetings(minutes);
   const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
 
+  const [linksOpen, setLinksOpen] = useState(false);
+  const [versionsOpen, setVersionsOpen] = useState(false);
+  // Un champ à relier, un choix de réunion d'exemple : le bloc s'ouvre une fois ; la personne le referme si elle veut.
+  const toLink = !!validation.data && !validation.data.valid && !!(t?.methodKey || minutes);
+  useEffect(() => {
+    if (toLink) setLinksOpen(true);
+  }, [toLink, version?.id]);
+
   if (detail.error) return <ErrorBanner error={detail.error} />;
-  if (!t || !version) return <Spinner />;
+  if (!t) return <Spinner />;
+  // Choisi pour un livrable de l'équipe avant sa publication : seul son nom est arrivé (D-660).
+  if (!version) return <EmptyState title={t.name}>Ce modèle n’est pas encore publié. Il s’ouvrira ici quand la personne qui le prépare l’aura publié.</EmptyState>;
   const editable = version.status === 'draft' && !t.archived;
   const v = validation.data;
   /** Le brouillon s'il y en a un, sinon la dernière version publiée (elle donnera un nouveau brouillon). */
@@ -606,6 +545,123 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false, onWr
       </header>
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
 
+
+      {version.notices.length > 0 && (
+        <div className="banner banner-warning" role="status" data-notices="true">
+          <strong>À vérifier dans ce fichier</strong>
+          <ul>
+            {version.notices.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {version.problems.length > 0 && (
+        <div className="banner banner-error" role="alert">
+          <strong>Problèmes dans le fichier modèle</strong>
+          <ul>
+            {version.problems.map((p, i) => (
+              <li key={i}>{p}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {t.catalogNotices.length > 0 && (
+        <div className="banner banner-warning" role="status" data-catalog-notices="true">
+          <strong>Évolution du catalogue</strong> (information : rien n’a été retiré ni modifié)
+          <ul>
+            {t.catalogNotices.map((n, i) => (
+              <li key={i}>{n}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {!t.methodKey && !t.archived && t.scope === 'private' && !minutes && <AssociatePanel t={t} />}
+      {!t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt') && !minutes && (
+        <section className="documents-block" aria-labelledby="documents-minutes-choice-title" data-minutes-choice="true">
+          <h3 id="documents-minutes-choice-title">Compte rendu de réunion</h3>
+          <p className="small">
+            Ce modèle peut aussi servir à remplir le compte rendu publié d’une réunion (Word ou ODT ; PDF si Word ou LibreOffice est installé) : ses champs se relient alors aux
+            données du compte rendu, jamais à un élément du projet. Un modèle de compte rendu n’est rattaché à aucune méthode.
+          </p>
+          <Button onClick={() => setMinutesChoice(true)}>Utiliser comme modèle de compte rendu de réunion</Button>
+        </section>
+      )}
+      {minutes && (
+        <p className="documents-note small" role="note" data-minutes-note="true">
+          Modèle de compte rendu de réunion : sans méthode, il ne lit que la réunion et sa version publiée (liste fermée de données). Reliez chaque champ,
+          prévisualisez-le sur une réunion, puis publiez-le : il sera proposé à l’export du compte rendu.
+        </p>
+      )}
+      {t.scope === 'library' && (
+        <p className="documents-note small" role="note">
+          {MOTS.modeleBibliotheque}
+        </p>
+      )}
+      <section className="documents-block" aria-labelledby="documents-validation-title">
+        <div className="title-with-help">
+          <h3 id="documents-validation-title">Validation</h3>
+          <WordHelp word="publier" />
+        </div>
+        {v && !t.methodKey && !minutes && <p role="status">{MOTS.publicationApresMethode}</p>}
+        {v && minutes && (
+          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
+            {v.valid ? 'Tous les champs sont reliés à la liste de données du compte rendu : le modèle peut être publié.' : `${errors.length} problème${errors.length > 1 ? 's' : ''} à corriger avant de publier (voir les champs ci-dessus).`}
+          </p>
+        )}
+        {v && t.methodKey && (
+          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
+            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
+            {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
+          </p>
+        )}
+        {version.status === 'published' && v && !v.valid && (
+          <p className="small">
+            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle{' '}
+            {MOTS.corrigerLiens}
+          </p>
+        )}
+        {editable && <p className="muted small">{MOTS.publierExplication}</p>}
+        {editable && (
+          <div className="documents-actions">
+            <Button
+              variant="primary"
+              disabled={busy || !v?.valid}
+              onClick={() => void run(() => call('documents.publishTemplateVersion', { versionId: version.id }), `Version ${version.version} publiée`)}
+            >
+              Publier la version {version.version}
+            </Button>
+            {t.versions.length > 1 ? (
+              <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Brouillon abandonné')}>
+                Abandonner le brouillon
+              </Button>
+            ) : (
+              <>
+                <ReplaceDraftFile t={t} draft={version} runner={runner} onReplaced={(id) => onCopied?.(id)} />
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
+                  Supprimer ce modèle…
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+        {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
+      </section>
+      <PreviewPanel version={version} methodKey={t.methodKey} minutes={minutes} meetings={meetings} />
+      {/* D-673 : les champs reliés et les versions passent après ce que la personne vient voir ; ils s'ouvrent d'eux-mêmes s'il y a à faire. */}
+      <details className="documents-fold" data-template-links open={linksOpen} onToggle={(e) => setLinksOpen(e.currentTarget.open)}>
+        <summary>{MOTS.donneesReliees(version.slots.length)}</summary>
+      {catalog.error && <ErrorBanner error={catalog.error} />}
+      {minutes && editable && <ExampleMeeting value={exampleId} onChange={setExampleId} meetings={meetings.data} loading={meetings.loading} />}
+      {(t.methodKey || minutes) &&
+        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} minutes={minutes} unknown={minutes ? (exampleId ? MOTS.absenteDeLExemple : '') : MOTS.introuvableMethode} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
+      <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
+      </details>
+      <details className="documents-fold" data-template-versions open={versionsOpen || !!activeItems} onToggle={(e) => setVersionsOpen(e.currentTarget.open)}>
+        <summary>Versions et fichiers ({t.versions.length})</summary>
       <section className="documents-block" aria-labelledby="documents-versions-title">
         <h3 id="documents-versions-title">Versions du modèle</h3>
         <table aria-label="Versions du modèle" className="table">
@@ -614,7 +670,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false, onWr
               <th scope="col">Version</th>
               <th scope="col">Statut</th>
               <th scope="col">Fichier</th>
-              <th scope="col">Importée</th>
+              <th scope="col">Ajoutée</th>
               <th scope="col">Publiée</th>
               <th scope="col">
                 <span className="sr-only">Actions</span>
@@ -672,119 +728,7 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false, onWr
           </div>
         )}
       </section>
-
-      {version.notices.length > 0 && (
-        <div className="banner banner-warning" role="status" data-notices="true">
-          <strong>À vérifier dans ce fichier</strong>
-          <ul>
-            {version.notices.map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {version.problems.length > 0 && (
-        <div className="banner banner-error" role="alert">
-          <strong>Problèmes dans le fichier modèle</strong>
-          <ul>
-            {version.problems.map((p, i) => (
-              <li key={i}>{p}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {t.catalogNotices.length > 0 && (
-        <div className="banner banner-warning" role="status" data-catalog-notices="true">
-          <strong>Évolution du catalogue</strong> (information : rien n’a été retiré ni modifié)
-          <ul>
-            {t.catalogNotices.map((n, i) => (
-              <li key={i}>{n}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {!t.methodKey && !t.archived && t.scope === 'private' && !minutes && <AssociatePanel t={t} />}
-      {!t.methodKey && !t.archived && t.scope === 'private' && (t.format === 'docx' || t.format === 'odt') && !minutes && (
-        <section className="documents-block" aria-labelledby="documents-minutes-choice-title" data-minutes-choice="true">
-          <h3 id="documents-minutes-choice-title">Compte rendu de réunion</h3>
-          <p className="small">
-            Ce modèle peut aussi servir à remplir le compte rendu publié d’une réunion (Word ou ODT ; PDF si Word ou LibreOffice est installé) : ses champs se relient alors aux
-            données du compte rendu, jamais à un élément du projet. Un modèle de compte rendu n’est rattaché à aucune méthode.
-          </p>
-          <Button onClick={() => setMinutesChoice(true)}>Utiliser comme modèle de compte rendu de réunion</Button>
-        </section>
-      )}
-      {minutes && (
-        <p className="documents-note small" role="note" data-minutes-note="true">
-          Modèle de compte rendu de réunion : sans méthode, il ne lit que la réunion et sa version publiée (liste fermée de données). Reliez chaque champ,
-          prévisualisez-le sur une réunion, puis publiez-le : il sera proposé à l’export du compte rendu.
-        </p>
-      )}
-      {t.scope === 'library' && (
-        <p className="documents-note small" role="note">
-          {MOTS.modeleBibliotheque}
-        </p>
-      )}
-      {catalog.error && <ErrorBanner error={catalog.error} />}
-      {minutes && editable && <ExampleMeeting value={exampleId} onChange={setExampleId} meetings={meetings.data} loading={meetings.loading} />}
-      {(t.methodKey || minutes) &&
-        (catalog.data ? <BindingsEditor t={t} version={version} catalog={catalog.data} issues={v?.issues ?? []} minutes={minutes} unknown={minutes ? (exampleId ? MOTS.absenteDeLExemple : '') : MOTS.introuvableMethode} editable={editable} onSaved={() => validation.reload()} /> : <Spinner />)}
-      <FieldControlsPanel t={t} version={version} draftMethodVersion={catalog.data?.methodVersion} />
-
-      <section className="documents-block" aria-labelledby="documents-validation-title">
-        <div className="title-with-help">
-          <h3 id="documents-validation-title">Validation</h3>
-          <WordHelp word="publier" />
-        </div>
-        {v && !t.methodKey && !minutes && <p role="status">{MOTS.publicationApresMethode}</p>}
-        {v && minutes && (
-          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
-            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
-            {v.valid ? 'Tous les champs sont reliés à la liste de données du compte rendu : le modèle peut être publié.' : `${errors.length} problème${errors.length > 1 ? 's' : ''} à corriger avant de publier (voir les champs ci-dessus).`}
-          </p>
-        )}
-        {v && t.methodKey && (
-          <p role="status" className={v.valid ? 'documents-ok' : 'documents-ko'}>
-            <Sign kind={v.valid ? 'yes' : 'no'} />{' '}
-            {v.valid ? MOTS.toutLie(t.methodName ?? '', v.methodVersion) : MOTS.problemesBloquants(errors.length, t.methodName ?? '', v.methodVersion)}
-          </p>
-        )}
-        {version.status === 'published' && v && !v.valid && (
-          <p className="small">
-            Cette version publiée n’est plus compatible avec la dernière version de la méthode : importez une nouvelle version du modèle{' '}
-            {MOTS.corrigerLiens}
-          </p>
-        )}
-        {editable && <p className="muted small">{MOTS.publierExplication}</p>}
-        {editable && (
-          <div className="documents-actions">
-            <Button
-              variant="primary"
-              disabled={busy || !v?.valid}
-              onClick={() => void run(() => call('documents.publishTemplateVersion', { versionId: version.id }), `Version ${version.version} publiée`)}
-            >
-              Publier la version {version.version}
-            </Button>
-            {t.versions.length > 1 ? (
-              <Button variant="ghost" disabled={busy} onClick={() => void run(() => call('documents.discardTemplateDraft', { versionId: version.id }), 'Brouillon abandonné')}>
-                Abandonner le brouillon
-              </Button>
-            ) : (
-              <>
-                <ReplaceDraftFile t={t} draft={version} runner={runner} onReplaced={(id) => onCopied?.(id)} />
-                <Button variant="ghost" disabled={busy} onClick={() => setConfirmDelete(true)}>
-                  Supprimer ce modèle…
-                </Button>
-              </>
-            )}
-          </div>
-        )}
-        {editable && t.versions.length > 1 && <DraftCorrectionAdvice version={version.version} />}
-      </section>
-
-      <PreviewPanel version={version} associated={!!t.methodKey} minutes={minutes} meetings={meetings} />
+      </details>
       {copying && (
         <CopyDialog
           t={t}

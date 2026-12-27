@@ -3,7 +3,7 @@
  * - plannv-3 : une tâche qui dépend d'une tâche masquée par le filtre disait « Prédécesseurs : aucun » ;
  * - plannv-4 : le nombre d'éléments critiques du haut ne disait pas qu'il ne compte pas les parents, marqués « oui » dans la liste ;
  * - G-planning-12 : tout retard sur un lien se disait « commence … avant la fin de … », même entre deux débuts, deux fins, ou avec un décalage ;
- * - G-planning-13 : « Enregistrer une référence… » renvoyait à la rubrique « Références » même quand la méthode ne l'a pas.
+ * - G-planning-13 : « Enregistrer une référence… » renvoyait à la rubrique « Références du planning » même quand la méthode ne l'a pas.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Item, Link } from '../../src/core/contracts/entities';
@@ -71,13 +71,14 @@ describe('G-planning-13 : renvois à une rubrique', () => {
   const change = { key: 'demande', label: 'Demande', traits: ['change'], fields: [], roles: {} };
   const hint = async (def: MethodDefinition) => {
     await screen.open([item(1, 'Poncer', '2027-01-04', '2027-01-05')], [], def);
+    await screen.person.click(screen.button('Autres gestes sur le planning'));
     await screen.person.click(screen.button('Enregistrer une référence'));
     return screen.part('gantt-ref-capture-form')!.querySelector('p')!.textContent;
   };
-  it('« Références » n’est citée que si la méthode l’affiche', async () => {
+  it('« Références du planning » n’est citée que si la méthode l’affiche', async () => {
     expect(await hint(ganttDef)).toBe('La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée.');
     await screen.leave();
-    expect(await hint({ ...ganttDef, objectTypes: [...ganttDef.objectTypes, change] } as unknown as MethodDefinition)).toMatch(/ Retrouvez-la aussi dans la rubrique « Références »\.$/);
+    expect(await hint({ ...ganttDef, objectTypes: [...ganttDef.objectTypes, change] } as unknown as MethodDefinition)).toMatch(/ Retrouvez-la aussi dans la rubrique « Références du planning »\.$/);
   });
   it('« Étapes et jalons » aussi, dans l’aide du planning', async () => {
     await screen.open([item(1, 'Poncer', '2027-01-04', '2027-01-05')]);

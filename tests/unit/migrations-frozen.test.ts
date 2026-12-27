@@ -278,6 +278,8 @@ const INTEGRATED: Record<string, string> = {
   'communications.0001_init': '96384e19d8a889c4e832b129a0e8af9b01ee8de3e36f0d171bee172f0c3dfee2',
   // D-624 (2026-12-26) : modèles de messages communs à tous les projets, table neuve (DDL seul).
   'communications.0002_message_templates': '425b17fe8171b9c73a838e986b0ad565773ca9a901de56ad345f2e51f1fea9d8',
+  // D-660 (2026-12-27) : modèle de message proposé à l'équipe, une colonne de plus.
+  'communications.0003_message_template_team': 'd209863b3cc17b9a2cea22794c3755a34636ce8edd267862924f43a849ac0adb',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
   // Mandat D-288, vague 11 (CH-388, x-c-connecteurs) : numéro de la ligne retenu (deux colonnes de `import_rows`, ajout seul).
@@ -458,6 +460,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
   'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
   'projectfolder.0004_together': 'af2bee49b354546a50054237dbe69002a328e4bd78e8f0732ea8d220929fe078',
+  // D-658 : dessins des schémas écrits dans le dossier du projet, propres au poste ; table créée vide, aucune lecture.
+  'projectfolder.0005_drawings': 'c9fe07c952e3cf2a2a0ada49b64a7a314cb42df6c7ab8a5afc0585e1421927d5',
   // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
   // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.
@@ -479,6 +483,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
   'core.0025_item_scheduling': '0edd7efd189a305a466ce9fb6e65a5a003299f337ed617c7769744ab6200ec36',
+  // D-665 : deux index de lecture ; aucune ligne réécrite.
+  'core.0026_read_indexes': 'f57dd7e7f08d0b059f8b09bebcf2176e98e4140a245cc67dcb7a508046d204fb',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
   // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.

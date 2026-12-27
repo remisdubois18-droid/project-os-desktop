@@ -6,7 +6,7 @@
  * `ScreenExportButton` : bouton « Exporter… » qui ouvre la boîte ; il porte `data-export` (attribut propre à chaque
  * écran, mode strict de Playwright).
  */
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { ScreenExportFormat, ScreenExportResult } from '../../../core/contracts/api/documents-exports';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError } from '../../api/client';
@@ -42,10 +42,12 @@ export interface ScreenExportProps {
    * Détail d'un format, facultatif, qui remplace celui de `SCREEN_EXPORT_FORMATS_LABELS` pour cet écran (demande D3 de
    * BAO-8 : le budget en `.xlsx` écrit des cellules typées, CH-160, et ne doit pas dire « valeurs en texte »).
    */
-  formatDetails?: Partial<Record<ScreenExportFormat, string>>;
+  formatDetails?: Partial<Record<ScreenExportFormat, string>> | undefined;
+  /** Choix propre à l'écran, sous le format (le mois des temps, D-636). */
+  options?: ReactNode;
 }
 
-export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, formatDetails, onClose }: ScreenExportProps & { onClose: () => void }) {
+export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, testId, formatDetails, options, onClose }: ScreenExportProps & { onClose: () => void }) {
   const [format, setFormat] = useState<ScreenExportFormat>('pdf');
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
@@ -98,6 +100,7 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
           </label>
         ))}
       </fieldset>
+      {options}
       {notes && notes.length > 0 && (
         <ul className="small muted">
           {notes.map((n) => (

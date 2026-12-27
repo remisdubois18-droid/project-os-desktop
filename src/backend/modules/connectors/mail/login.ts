@@ -6,7 +6,9 @@
  * - Les jetons sont liés à l'application, au service de connexion et aux serveurs de messagerie : lus pour d'autres, ils ne
  *   sont jamais rendus.
  */
+import { PosError } from '../../../../core/contracts/errors';
 import { mailLoginEndpoints, mailLoginScopes, type MailLogin } from '../../../../core/connectors/mail/login';
+import { bindSecret, rawSecret, readBoundSecret, SECRET_OTHER_ADDRESS } from '../../../../core/providers/secret-binding';
 import type { MailLoginSummary } from '../../../../core/contracts/api/connectors-canaux';
 import { isVaultLockedError } from '../../../app/secrets';
 import { LoginKeeper } from '../login-keeper';
@@ -25,6 +27,7 @@ export interface LoginTarget {
 
 const NOT_CONNECTED = 'Cette messagerie n’est pas connectée : « Se connecter » dans « Connecteurs ». Rien n’a été lu ni envoyé.';
 const appKey = (id: string) => `connectors/mail-${id}-app`;
+const appOrigin = (t: LoginTarget) => new URL(mailLoginEndpoints(t.login).token).origin;
 
 export class MailLogins extends LoginKeeper<LoginTarget> {
   protected readonly notConnected = NOT_CONNECTED;
@@ -33,7 +36,7 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
 
   protected provider(t: LoginTarget): OAuthProvider {
     const e = mailLoginEndpoints(t.login);
-    const secret = this.appSecret(t.id);
+    const secret = this.appSecret(t);
     return {
       id: t.login.provider,
       authorizationEndpoint: e.authorization,
@@ -48,17 +51,22 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
     };
   }
 
-  private appSecret(id: string): string | null {
+  /** Secret de l'application, rendu seulement pour le service et l'application pour lesquels il a été saisi (D-651). */
+  private appSecret(t: LoginTarget): string | null {
+    let stored: string | null;
     try {
-      return this.secrets.get(appKey(id));
+      stored = this.secrets.get(appKey(t.id));
     } catch (e) {
       if (isVaultLockedError(e)) throw e;
       return null;
     }
+    const app = readBoundSecret(stored, appOrigin(t), t.login.clientId);
+    if (app.state === 'other-address') throw new PosError('VALIDATION', SECRET_OTHER_ADDRESS);
+    return app.secret;
   }
 
   protected binding(t: LoginTarget) {
-    return { apiOrigin: `${t.origin}|${t.username}`, tokenOrigin: new URL(mailLoginEndpoints(t.login).token).origin, clientId: t.login.clientId };
+    return { apiOrigin: `${t.origin}|${t.username}`, tokenOrigin: appOrigin(t), clientId: t.login.clientId };
   }
 
   /** Droit décoché par la personne sur la page de connexion (Google le permet). */
@@ -80,7 +88,7 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
 
   override secretsOf(id: string): string[] {
     try {
-      const app = this.secrets.get(appKey(id));
+      const app = rawSecret(this.secrets.get(appKey(id)));
       return [...super.secretsOf(id), ...(app ? [app] : [])];
     } catch {
       return super.secretsOf(id);
@@ -88,7 +96,7 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
   }
 
   override async connect(t: LoginTarget, browser: OAuthBrowser | null, appSecret?: string): Promise<void> {
-    if (appSecret && this.secrets.available()) this.secrets.set(appKey(t.id), appSecret);
+    if (appSecret && this.secrets.available()) this.secrets.set(appKey(t.id), bindSecret(appSecret, appOrigin(t), t.login.clientId));
     await super.connect(t, browser);
   }
 

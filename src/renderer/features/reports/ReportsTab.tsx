@@ -61,8 +61,11 @@ import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { isPresentationName } from '../../components/viewer/viewer-text';
+import { PageActions } from '../../components/page-actions';
+import { Sign } from '../../components/icons';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import type { ProjectContext } from '../types';
 import { concernsReports, REPORT_SECTIONS, reportsWritable } from './data';
 import { DiffuseDialog } from './DiffuseDialog';
@@ -361,7 +364,7 @@ function WeatherChoice({ value, onChange, name }: { value: WeatherLevel | null; 
       {WEATHER_LEVELS.map((level) => (
         <label key={level} className={`weather-option weather-${level}`}>
           <input type="radio" name={name} value={level} checked={value === level} onChange={() => onChange(level)} />
-          <span aria-hidden="true">{WEATHER_DISPLAY[level].symbol}</span> {WEATHER_DISPLAY[level].label}
+          <Sign kind={`weather-${level}`} /> {WEATHER_DISPLAY[level].label}
         </label>
       ))}
     </fieldset>
@@ -934,10 +937,13 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="reports-toolbar">
         <h2 className="sr-only">Points d’avancement</h2>
         {writable && !creating && (
-          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-            Nouveau point
-          </Button>
+          <PageActions>
+            <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
+              Nouveau point
+            </Button>
+          </PageActions>
         )}
+        {rows !== undefined && rows.length > 0 && <RegisterExportButton register="reports" project={ctx.project} />}
       </div>
       <p className="small muted" role="note">
         La météo est choisie par la personne qui fait le point ; Project OS ne la calcule pas. Les retards et l’avancement restent au tableau de bord.
@@ -957,7 +963,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       {deckError && <ErrorBanner error={deckError} />}
       {rows === undefined ? (
         !list.error && <Spinner />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && creating ? null : rows.length === 0 ? (
         <EmptyState title="Aucun point d’avancement.">{writable ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
       ) : (
         <ul className="report-list">

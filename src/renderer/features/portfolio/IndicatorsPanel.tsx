@@ -14,7 +14,8 @@ import { searchFold } from '../../../core/domain/search-text';
 import { paidOverrunAlertLabel } from '../../../core/finance/budget-export';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { formatMoney } from '../../../core/finance/format';
-import { Button, formatDateTime } from '../../components/ui';
+import { Button, EmptyState, formatDateTime } from '../../components/ui';
+import { useCreateProject } from '../projects/use-create-project';
 import { NotApplicable, ProjectName, Rules, SourceLink, useOpenProject } from './shared';
 import { plural } from '../../components/text';
 import { FoldAlerts } from '../../components/fold-alerts';
@@ -125,7 +126,12 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
         {row.progress.applicable && row.progress.value.counted > 0 && <ProgressBar done={row.progress.value.done} counted={row.progress.value.counted} />}
       </td>
       <td className="portfolio-num">
-        <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
+        {/* UX-12 (D-641) : un « 0 » seul au-dessus de décisions à prendre faisait croire que rien n'attend. */}
+        {signalCount(row.blocked) === 0 && row.blocked.applicable && (decisions.length > 0 || row.dependencyConflicts > 0) ? (
+          <span className="sr-only">Aucun élément bloqué.</span>
+        ) : (
+          <CountLink row={row} k="blocked" one="élément bloqué" many="éléments bloqués" />
+        )}
         {/* Autres signaux de blocage déjà retournés : décisions en attente et dépendances en conflit. */}
         <div className="portfolio-sub">
           {decisions.length > 0 && (
@@ -154,9 +160,9 @@ function PriorityRow({ row }: { row: PortfolioProjectRow }) {
           ind={row.nextMilestone}
           render={(m) =>
             m ? (
-              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ', sans date'}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
-                {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
+                <span className="muted small"> ({m.date ? formatDateFr(m.date) : 'sans date'})</span>
                 {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}
               </SourceLink>
             ) : (
@@ -202,9 +208,9 @@ function DetailRow({ row, weather }: { row: PortfolioProjectRow; weather: Portfo
           ind={row.nextMilestone}
           render={(m) =>
             m ? (
-              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ''}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
+              <SourceLink projectId={row.projectId} tab={row.tabs.nextMilestone} label={`Prochain jalon : ${m.label}${m.date ? `, prévu le ${formatDateFr(m.date)}` : ', sans date'}${m.late ? ', date dépassée' : ''} — ouvrir le projet ${row.name}`} testId="milestone">
                 {m.label}
-                {m.date && <span className="muted small"> ({formatDateFr(m.date)})</span>}
+                <span className="muted small"> ({m.date ? formatDateFr(m.date) : 'sans date'})</span>
                 {m.late && <span className="portfolio-flag portfolio-flag-warning">Date dépassée</span>}
               </SourceLink>
             ) : (
@@ -336,6 +342,7 @@ export function IndicatorsPanel({
   initialQuery?: string;
   initialFilters?: readonly PriorityFilter[];
 }) {
+  const create = useCreateProject();
   const open = useOpenProject();
   const [query, setQuery] = useState(initialQuery);
   const [filters, setFilters] = useState<ReadonlySet<PriorityFilter>>(() => new Set(initialFilters));
@@ -373,6 +380,7 @@ export function IndicatorsPanel({
 
   return (
     <div className="portfolio-panel">
+      {create.dialog}
       <div className="view-toolbar" role="group" aria-label="Recherche et filtres du portefeuille">
         <label className="sr-only" htmlFor="portfolio-search">
           Rechercher un projet par nom ou code
@@ -430,7 +438,9 @@ export function IndicatorsPanel({
       <section aria-labelledby="portfolio-priorites-title">
         <h2 id="portfolio-priorites-title" className="sr-only">Priorités par projet</h2>
         {data.rows.length === 0 ? (
-          <p className="muted">Aucun projet pour l’instant. Créez-en un dans la rubrique « Projets ».</p>
+          <EmptyState title="Aucun projet pour l’instant" action={create.button}>
+            Dès qu’un projet existe, cette page montre ses retards, ses blocages et son prochain jalon.
+          </EmptyState>
         ) : shown.length === 0 ? (
           <p className="muted">Aucun projet ne correspond à la recherche ou aux filtres.</p>
         ) : (

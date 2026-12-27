@@ -1,5 +1,5 @@
 /**
- * Création d'un élément (UX-N07, lot C5 de l'audit du 16/12/2026) : bouton principal propre à la rubrique et menu « Autre… »
+ * Création d'un élément (UX-N07, lot C5 de l'audit du 16/12/2026) : bouton principal propre à la rubrique et menu « Autre élément… »
  * rangé par famille. Fonctions pures, essayées seules (tests/unit-web/c5-creation-menu.test.ts).
  */
 import type { Trait } from '../../../core/contracts/method';
@@ -10,7 +10,7 @@ export interface CreatableType {
   traits?: readonly string[];
 }
 
-/** Familles du menu « Autre… », dans l'ordre d'affichage ; un type sans trait reconnu va dans la dernière. */
+/** Familles du menu « Autre élément… », dans l'ordre d'affichage ; un type sans trait reconnu va dans la dernière. */
 const FAMILIES: readonly (readonly Trait[])[] = [
   ['action', 'milestone', 'deliverable'],
   ['meeting', 'decision', 'document'],

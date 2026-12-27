@@ -1,0 +1,174 @@
+/**
+ * Copier ou déplacer des éléments vers un autre projet (D-637 ; UC-04, UC-16), sans React : lire les deux projets, dresser le plan
+ * (`core/transfer`), écrire par la suite de la duplication (`runProjectCopy`) dans un seul lot, en entier ou pas du tout. Un déplacement remet
+ * ensuite le statut, puis met les éléments d'ici à la corbeille ; « Annuler » fait l'inverse, si rien n'a changé là-bas depuis.
+ */
+import type { BoardDoneState } from '../../../../core/contracts/api/boards';
+import type { LabelState } from '../../../../core/contracts/api/labels';
+import type { HistoryEvent, Item, ProjectDetail } from '../../../../core/contracts/entities';
+import { itemRightNote, itemWritable, projectReadOnlyReason } from '../../../../core/domain/project-writable';
+import { planTransfer, withDescendants, type TransferMode, type TransferPlan } from '../../../../core/transfer/project-transfer';
+import type { Atomic } from '../../../api/atomic';
+import { readLentHere, readProjectSource, runProjectCopy, type CopyCall, type SourceRead } from '../project-copy/project-copy-run';
+import type { PersonLeftOut } from '../project-copy/project-copy-people';
+import { refusalOf } from '../views/card-copy-run';
+
+export interface TransferSource extends SourceRead {
+  /** Le projet n'est que prêté à ce poste : rien n'en sort. */
+  lentHere: boolean;
+  /** Cartes dont la case « Terminé » est cochée. */
+  done: ReadonlySet<string>;
+}
+
+export async function readTransferSource(call: CopyCall, projectId: string): Promise<TransferSource> {
+  const lentHere = await readLentHere(call, projectId);
+  const source = await readProjectSource(call, projectId);
+  // Une copie partielle refuse cette lecture ; rien n'en sort de toute façon.
+  const done = source.detail.project.copy === true ? [] : ((await call('board.getDone', { projectId })) as BoardDoneState).done.map((d) => d.itemId);
+  return { ...source, lentHere, done: new Set(done) };
+}
+
+export interface TransferRequest {
+  mode: TransferMode;
+  itemIds: readonly string[];
+  types: Readonly<Record<string, string | null>>;
+}
+
+export const SOURCE_PARTIAL = 'Ce projet est une copie partielle : son contenu est incomplet, il ne part pas ailleurs.';
+export const SOURCE_LENT = 'Ce projet vous est prêté : son contenu n’en sort pas.';
+/** Pourquoi rien ne peut sortir de ce projet ; `null` : la copie est possible. */
+export function sourceTransferRefusal(source: TransferSource): string | null {
+  const { project } = source.detail;
+  if (project.copy) return SOURCE_PARTIAL;
+  return source.lentHere ? SOURCE_LENT : null;
+}
+
+/** Pourquoi ces éléments ne peuvent pas être déplacés (seulement copiés) ; `null` : ils le peuvent. */
+export function moveRefusal(source: TransferSource, itemIds: readonly string[]): string | null {
+  const { project, method } = source.detail;
+  const ids = withDescendants(source.items, itemIds);
+  const blocked = source.items.find((i) => ids.has(i.id) && !itemWritable(project, method.definition, i.typeKey, 'delete'));
+  if (!blocked) return null;
+  return projectReadOnlyReason(project) ?? itemRightNote(project, method.definition, blocked.typeKey, 'delete') ?? 'Ces éléments ne peuvent pas quitter leur projet.';
+}
+
+export function transferPlan(source: TransferSource, target: ProjectDetail, r: TransferRequest): ReturnType<typeof planTransfer> {
+  const refusal = sourceTransferRefusal(source) ?? (r.mode === 'move' ? moveRefusal(source, r.itemIds) : null);
+  if (refusal) return { ok: false, message: refusal };
+  return planTransfer({
+    mode: r.mode,
+    source: source.input,
+    done: source.done,
+    states: new Map(source.items.map((i) => [i.id, i.state])),
+    from: source.detail.method.definition,
+    to: target.method.definition,
+    itemIds: r.itemIds,
+    types: r.types,
+  });
+}
+
+export interface TransferDone {
+  mode: TransferMode;
+  plan: TransferPlan;
+  /** Éléments créés là-bas, dans l'ordre du plan (parents d'abord), tels qu'ils sont à la fin du geste. */
+  made: Item[];
+  /** Éléments d'ici, dans le même ordre. */
+  sourceIds: string[];
+  /** Statut que l'autre projet a refusé (champ ou motif demandé) : l'élément y est resté à un statut d'avant. */
+  statusLeft: number;
+  peopleLeftOut: PersonLeftOut[];
+  /** Projet d'arrivée, et le dernier événement de son Journal à la fin du geste : « Annuler » refuse tout ajout venu après. */
+  targetId: string;
+  lastSeq: number;
+}
+
+/** Refus propre à un élément : le lot continue sans ce passage. Tout autre échec annule le geste. */
+const ITEM_REFUSALS = new Set(['VALIDATION', 'FORBIDDEN', 'TRANSITION_BLOCKED']);
+const isItemRefusal = (e: unknown): boolean => {
+  const { code, details } = (e ?? {}) as { code?: string; details?: { batch?: unknown } | null };
+  return code !== undefined && ITEM_REFUSALS.has(code) && !(details && !Array.isArray(details) && details.batch);
+};
+
+/** Relit les deux projets, puis écrit. Lève un `Error` au message lisible si rien n'a été écrit. */
+export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, projectId: string, targetId: string, request: TransferRequest): Promise<TransferDone> {
+  const source = await readTransferSource(call, projectId);
+  const target = (await call('projects.get', { id: targetId })) as ProjectDetail;
+  const labels = ((await call('label.get', { projectId: targetId })) as LabelState).labels;
+  const planned = transferPlan(source, target, request);
+  if (!planned.ok) throw new Error(planned.message);
+  const { transfer } = planned;
+  const revOf = new Map(source.items.map((i) => [i.id, i.rev]));
+  return atomic(async (inBatch) => {
+    const newIds = new Map<string, string>();
+    const def = target.method.definition;
+    const written = await runProjectCopy(
+      inBatch,
+      { name: target.project.name, methodKey: target.project.methodKey, methodVersion: target.project.methodVersion, types: def.objectTypes, projectFields: [], into: { project: target.project, labels }, onMade: (sourceId, made) => newIds.set(sourceId, made.id) },
+      transfer.plan,
+    );
+    if (!written.complete) throw new Error(written.failure?.message ?? 'Le geste s’est arrêté.');
+    const sourceIds = transfer.plan.items.map((i) => i.sourceId);
+    const last = [...sourceIds].reverse();
+    let statusLeft = 0;
+    if (request.mode === 'move') {
+      // Les sous-éléments d'abord : un parent se termine souvent après eux.
+      for (const id of last) {
+        for (const to of transfer.paths.get(id) ?? []) {
+          const now = (await inBatch('items.get', { id: newIds.get(id)! })) as Item;
+          if (now.state === to) continue;
+          try {
+            await inBatch('items.transition', { id: now.id, rev: now.rev, to });
+          } catch (e) {
+            if (!isItemRefusal(e)) throw e;
+            statusLeft += 1;
+            break;
+          }
+        }
+      }
+      for (const id of transfer.ticked) await inBatch('board.setDone', { itemId: newIds.get(id)!, done: true });
+      for (const [viewKey, ids] of transfer.archived) await inBatch('board.archiveCards', { projectId: targetId, viewKey, itemIds: ids.map((id) => newIds.get(id)!) });
+      for (const id of last) {
+        const now = (await inBatch('items.get', { id })) as Item;
+        // Changé pendant le geste : la copie serait déjà en retard.
+        if (now.rev !== revOf.get(id)) throw new Error(`${now.ref} vient de changer : rien n’a été déplacé. Recommencez.`);
+        await inBatch('items.delete', { id, rev: now.rev });
+      }
+    }
+    const made: Item[] = [];
+    for (const id of sourceIds) made.push((await inBatch('items.get', { id: newIds.get(id)! })) as Item);
+    const [latest] = (await inBatch('history.list', { projectId: targetId, limit: 1 })) as HistoryEvent[];
+    return { mode: request.mode, plan: transfer, made, sourceIds, statusLeft, peopleLeftOut: written.peopleLeftOut, targetId, lastSeq: latest?.seq ?? 0 };
+  }).catch((e: unknown) => {
+    throw e instanceof Error && !('code' in e) ? e : new Error(refusalOf(e));
+  });
+}
+
+const UNDO_HISTORY = 1000;
+/** Commentaire, pièce jointe, case, étiquette… ajoutés là-bas depuis : ils ne changent pas la version de l'élément, mais partiraient avec lui. */
+async function touchedSince(call: CopyCall, done: TransferDone): Promise<Item | null> {
+  const since = ((await call('history.list', { projectId: done.targetId, limit: UNDO_HISTORY })) as HistoryEvent[]).filter((e) => e.seq > done.lastSeq);
+  // Trop de changements pour tout relire, ou des temps saisis (l'événement ne dit pas sur quel élément) : on ne défait pas à l'aveugle.
+  if (since.length >= UNDO_HISTORY || since.some((e) => e.action === 'timesheets.entries_set')) return done.made[0]!;
+  return done.made.find((i) => since.some((e) => e.entityId === i.id || JSON.stringify([e.data, e.changes]).includes(i.id))) ?? null;
+}
+
+/** Défait un déplacement : les éléments d'ici reviennent, ceux de là-bas vont à la corbeille. Refusé dès que l'un d'eux a changé depuis. */
+export async function undoTransfer(atomic: Atomic<CopyCall>, done: TransferDone): Promise<void> {
+  const changed = (item: Item): Error => new Error(`${item.ref} a changé depuis dans l’autre projet : ${done.mode === 'move' ? 'le déplacement' : 'la copie'} ne s’annule plus.`);
+  await atomic(async (inBatch) => {
+    const touched = await touchedSince(inBatch, done);
+    if (touched) throw changed(touched);
+    for (const item of [...done.made].reverse()) {
+      const now = (await inBatch('items.get', { id: item.id })) as Item;
+      if (now.rev !== item.rev || now.deletedAt) throw changed(item);
+      await inBatch('items.delete', { id: now.id, rev: now.rev });
+    }
+    if (done.mode === 'copy') return;
+    for (const id of done.sourceIds) {
+      const now = (await inBatch('items.get', { id })) as Item;
+      if (now.deletedAt) await inBatch('items.restore', { id, rev: now.rev });
+    }
+  }).catch((e: unknown) => {
+    throw e instanceof Error && !('code' in e) ? e : new Error(refusalOf(e));
+  });
+}

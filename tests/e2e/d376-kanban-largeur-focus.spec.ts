@@ -69,9 +69,9 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte ouvre
       )
       .toBeGreaterThanOrEqual(97);
 
-    // 1 bis) Colonnes étroites et retard écrit en toutes lettres : aucune carte ne dépasse sa colonne.
+    // 1 bis) Colonnes étroites et nombre de jours de retard : aucune carte ne dépasse sa colonne.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 700));
-    await expect(page.locator('.kanban-card-due.is-late')).toContainText('jours de travail de retard');
+    await expect(page.locator('.kanban-card-due.is-late')).toContainText('j de retard');
     await expect
       .poll(() =>
         page.evaluate(`document.documentElement.clientWidth <= 1000 && [...document.querySelectorAll('.kanban-card')].every((c) =>

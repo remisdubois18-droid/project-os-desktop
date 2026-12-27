@@ -47,12 +47,13 @@ interface TemplateRow {
   subject: string;
   body: string;
   archived_at: string | null;
+  team_id: string | null;
   updated_at: string;
   updated_by: string;
   rev: number;
 }
 
-const toTemplate = (r: TemplateRow): MessageTemplate => ({ id: r.id, title: r.title, subject: r.subject, body: r.body, archived: r.archived_at !== null, updatedAt: r.updated_at, updatedBy: r.updated_by, rev: r.rev });
+const toTemplate = (r: TemplateRow, team: string | null): MessageTemplate => ({ id: r.id, title: r.title, subject: r.subject, body: r.body, archived: r.archived_at !== null, shared: team !== null && r.team_id === team, updatedAt: r.updated_at, updatedBy: r.updated_by, rev: r.rev });
 
 const TEMPLATE_ENTITY = 'message_template';
 
@@ -174,8 +175,12 @@ export class CommunicationsService {
   listTemplates(includeArchived = false): MessageTemplate[] {
     return this.s.db
       .all<TemplateRow>(`SELECT * FROM message_templates ${includeArchived ? '' : 'WHERE archived_at IS NULL'}`)
-      .map(toTemplate)
+      .map((r) => toTemplate(r, this.s.teamIdOf?.(this.s) ?? null))
       .sort((a, b) => a.title.localeCompare(b.title, 'fr') || a.id.localeCompare(b.id));
+  }
+
+  private told(row: TemplateRow): MessageTemplate {
+    return toTemplate(row, this.s.teamIdOf?.(this.s) ?? null);
   }
 
   private templateRow(id: string): TemplateRow {
@@ -204,7 +209,7 @@ export class CommunicationsService {
         this.s.actor.name,
       );
       this.recordTemplate(id, input.title, 'created', 'créé');
-      return toTemplate(this.templateRow(id));
+      return this.told(this.templateRow(id));
     });
   }
 
@@ -213,21 +218,36 @@ export class CommunicationsService {
       const before = this.templateRow(id);
       if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré.', { currentRev: before.rev });
       const changes = (['title', 'subject', 'body'] as const).filter((f) => before[f] !== input[f]).map((f) => ({ field: f, before: before[f], after: input[f] }));
-      if (changes.length === 0) return toTemplate(before);
+      if (changes.length === 0) return this.told(before);
       this.s.db.run('UPDATE message_templates SET title = ?, subject = ?, body = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', input.title, input.subject, input.body, this.s.now(), this.s.actor.name, id);
       this.recordTemplate(id, input.title, 'updated', 'modifié', changes);
-      return toTemplate(this.templateRow(id));
+      return this.told(this.templateRow(id));
     });
   }
 
   archiveTemplate(id: string, archived: boolean): MessageTemplate {
     return this.s.tx(() => {
       const before = this.templateRow(id);
-      if ((before.archived_at !== null) === archived) return toTemplate(before);
+      if ((before.archived_at !== null) === archived) return this.told(before);
       const now = this.s.now();
       this.s.db.run('UPDATE message_templates SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? now : null, now, this.s.actor.name, id);
       this.recordTemplate(id, before.title, archived ? 'archived' : 'restored', archived ? 'archivé' : 'restauré');
-      return toTemplate(this.templateRow(id));
+      return this.told(this.templateRow(id));
+    });
+  }
+
+  /** Propose le modèle à toute l'équipe (D-660). Il ne se reprend pas : un administrateur peut l'archiver. */
+  shareTemplate(id: string): MessageTemplate {
+    return this.s.tx(() => {
+      const before = this.templateRow(id);
+      const team = this.s.teamIdOf?.(this.s) ?? null;
+      if (team === null) throw new PosError('CONFLICT', 'Cet Espace de travail ne fait partie d’aucune équipe.');
+      if (before.team_id === team) return this.told(before);
+      if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de message est archivé : restaurez-le avant de le proposer à l’équipe.');
+      const now = this.s.now();
+      this.s.db.run('UPDATE message_templates SET team_id = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', team, now, this.s.actor.name, id);
+      this.recordTemplate(id, before.title, 'shared', 'proposé à l’équipe');
+      return this.told(this.templateRow(id));
     });
   }
 

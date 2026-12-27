@@ -9,7 +9,7 @@ import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
-import { LevelTag } from './RaidRiskMatrix';
+import { LevelTag } from '../../components/risk-level';
 import { plural } from '../../components/text';
 
 const MAX = 5;

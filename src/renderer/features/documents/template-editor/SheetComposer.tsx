@@ -4,9 +4,10 @@
  */
 import { useEffect, useState } from 'react';
 import { TEMPLATE_DESIGN_LIMITS as LIMITS, type SheetCellDesign, type SheetDesign, type SheetLook, type WorkbookDesign } from '../../../../core/contracts/api/documents-template-editor';
-import { addSheet, columnAdded, columnRemoved, isListRow, rowAdded, rowMoved, rowRemoved, sheetName, withCell } from '../../../../core/documents/template-compose';
+import { addSheet, calcIssues, columnAdded, columnRemoved, isListRow, listLineOf, pasted, rowAdded, rowMoved, rowRemoved, sheetName, withCell } from '../../../../core/documents/template-compose';
 import { columnLetters } from '../../../../core/connectors/xlsx-sheet';
 import { MenuButton } from '../../../components/Menu';
+import { SlotInput } from './SlotInput';
 import { Button, FormField } from '../../../components/ui';
 import { AccentPicker } from './AccentPicker';
 
@@ -17,7 +18,12 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
   const at = Math.min(current, design.sheets.length - 1);
   const sheet = design.sheets[at]!;
   const [cell, setCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
-  useEffect(() => setCell({ r: 0, c: 0 }), [at]);
+  /** Ce que le dernier collage n'a pas pu poser. */
+  const [cut, setCut] = useState(false);
+  useEffect(() => {
+    setCell({ r: 0, c: 0 });
+    setCut(false);
+  }, [at]);
   const r = Math.min(cell.r, sheet.rows.length - 1);
   const c = Math.min(cell.c, sheet.widths.length - 1);
   const chosen: SheetCellDesign = sheet.rows[r]?.[c] ?? { text: '' };
@@ -30,6 +36,18 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
   const looked = (look: SheetLook | '') => ({ look: _was, ...x }: SheetCellDesign): SheetCellDesign => (look ? { ...x, look } : x);
   const name = `Feuille ${at + 1}`;
   const onList = isListRow(sheet.rows[r]);
+  const listLine = listLineOf(sheet);
+  const wrong = calcIssues(sheet);
+  /** Total : la colonne de la liste, sinon les cases remplies au-dessus de la case choisie. */
+  const totalOf = (): string | { why: string } => {
+    const letter = columnLetters(c);
+    if (onList) return { why: 'La ligne d’une liste se répète : choisissez une case au-dessus.' };
+    if (listLine !== null) return `=SOMME(${letter}${listLine}:${letter}${listLine})`;
+    let top = r;
+    while (top > 0 && (sheet.rows[top - 1]?.[c]?.text ?? '') !== '' && !['header', 'title'].includes(sheet.rows[top - 1]?.[c]?.look ?? '')) top--;
+    return top === r ? { why: 'Choisissez la case sous les nombres à additionner.' } : `=SOMME(${letter}${top + 1}:${letter}${r})`;
+  };
+  const total = totalOf();
   const fullRows = sheet.rows.length >= LIMITS.rows ? `Une feuille compte au plus ${LIMITS.rows} lignes.` : undefined;
   const fullColumns = sheet.widths.length >= LIMITS.columns ? `Une feuille compte au plus ${LIMITS.columns} colonnes.` : undefined;
   const off = (reason: string | undefined) => (reason ? { disabled: reason } : {});
@@ -71,6 +89,7 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
           { key: 'right', label: 'Ajouter une colonne à droite', onSelect: () => { set(columnAdded(sheet, c + 1)); setCell({ r, c: c + 1 }); }, ...off(fullColumns) },
           { key: 'remove', label: 'Supprimer la colonne', separatorBefore: true, onSelect: () => set(columnRemoved(sheet, c)), ...off(sheet.widths.length <= 1 ? 'Une feuille garde au moins une colonne.' : undefined) },
         ]} />
+        <Button size="sm" variant="ghost" disabled={typeof total !== 'string'} title={typeof total === 'string' ? undefined : total.why} onClick={() => typeof total === 'string' && set(withCell(sheet, r, c, { ...chosen, text: total }))}>Total de la colonne</Button>
         <Button size="sm" variant="ghost" disabled={design.sheets.length <= 1} onClick={() => { onChange({ ...design, sheets: design.sheets.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); }}>Supprimer la feuille</Button>
         <AccentPicker value={design.accent} onChange={(accent) => onChange({ ...design, accent })} />
       </div>
@@ -90,7 +109,13 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
                   const x = row[k] ?? { text: '' };
                   return (
                     <td key={k} data-look={x.look} aria-selected={i === r && k === c}>
-                      <input type="text" aria-label={`Case ${columnLetters(k)}${i + 1}`} value={x.text} maxLength={LIMITS.text} style={{ textAlign: x.align ?? 'left' }} onFocus={() => setCell({ r: i, c: k })} onChange={(e) => set(withCell(sheet, i, k, { ...x, text: e.target.value }), `${at}.${i}.${k}`)} onKeyDown={(e) => {
+                      <SlotInput aria-label={`Case ${columnLetters(k)}${i + 1}`} value={x.text} maxLength={LIMITS.text} style={{ textAlign: x.align ?? 'left' }} onFocus={() => setCell({ r: i, c: k })} onPaste={(e) => {
+                        const put = pasted(sheet, i, k, e.clipboardData.getData('text/plain'));
+                        if (!put) return;
+                        e.preventDefault();
+                        set(put.sheet);
+                        setCut(put.cut);
+                      }} onChange={(e) => set(withCell(sheet, i, k, { ...x, text: e.target.value }), `${at}.${i}.${k}`)} onKeyDown={(e) => {
                         if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') || e.nativeEvent.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
                         const next = e.currentTarget.closest('tbody')?.querySelectorAll('tr')[i + (e.key === 'ArrowUp' || (e.key === 'Enter' && e.shiftKey) ? -1 : 1)]?.querySelectorAll('input')[k];
                         e.preventDefault();
@@ -104,6 +129,8 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
           </tbody>
         </table>
       </div>
+      {wrong.map((x) => <p key={x.cell} className="small template-warning" role="note">Case {x.cell} : {x.why}</p>)}
+      {cut && <p className="small template-warning" role="status">Le tableau collé est trop grand pour cette feuille : la fin n’a pas été collée. Une feuille compte au plus {LIMITS.rows} lignes et {LIMITS.columns} colonnes.</p>}
       {isListRow(sheet.rows.at(-1)) && <p className="small muted" role="note">La dernière ligne se répète pour chaque élément de la liste.</p>}
     </div>
   );

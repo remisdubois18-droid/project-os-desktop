@@ -6,6 +6,7 @@
 .changes-affects { list-style: none; padding: 0; margin: 0; }
 .changes-affects li { display: flex; gap: 0.5rem; align-items: center; }
 .changes-link-form { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.25rem; }
+.changes-link-form > select { min-width: 8rem; }
 .changes-studio { margin: 0.5rem 0; }
 .changes-studio-type { margin: 0.5rem 0; }
 .changes-studio-actions { display: flex; gap: 0.5rem; margin-top: 0.5rem; }

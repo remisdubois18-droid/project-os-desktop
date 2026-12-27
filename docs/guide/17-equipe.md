@@ -280,18 +280,23 @@ partagez pas.
 |---|---|
 | Changer les jours de travail de l’équipe | Un administrateur |
 | Changer les critères du portefeuille | Un administrateur |
-| Publier une méthode ou un modèle de document | Un administrateur, ou une personne qui peut modifier un projet partagé |
-| Archiver une méthode ou un modèle publié | Un administrateur |
+| Publier une méthode, un modèle de document ou un modèle de message pour l’équipe | Un administrateur, ou une personne qui peut modifier un projet partagé |
+| Archiver une méthode ou un modèle de l’équipe | Un administrateur |
 
 Si personne ne vous a encore ouvert de projet en modification, vous pouvez préparer un brouillon de méthode, mais pas le publier. L’écran répond
-« Ce geste est réservé aux administrateurs de l’équipe. » Demandez alors à l’un d’eux. Vous notez toujours vos propres jours
+« Ce geste vaut pour toute l’équipe ». Demandez alors à un administrateur. Vos modèles de documents et de messages, eux, se créent et se
+publient quand même : ils restent sur votre ordinateur et servent à vos propres projets. Vous notez toujours vos propres jours
 ([chapitre 13](13-jours-de-travail.md)).
+
+Un modèle de message commence toujours chez vous, avec la mention « Sur cet ordinateur seulement ». Pour le donner aux autres, cliquez sur
+**Proposer à l’équipe…**, dans **Modèles de documents**, onglet **Messages**. Vos collègues le voient alors dans tous leurs projets.
 
 ### Ce qui est commun, ce qui reste chez vous
 
 **Commun à toute l’équipe :**
 
 - les méthodes et les modèles de documents publiés ;
+- les modèles de message proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
@@ -316,6 +321,7 @@ Si personne ne vous a encore ouvert de projet en modification, vous pouvez prép
 
 - les modèles de tableau, les éléments réutilisables et les extensions ;
 - les méthodes et les modèles encore en brouillon ;
+- les modèles de message que vous n’avez pas proposés à l’équipe ;
 - votre liste de taux ;
 - dans le portefeuille : les priorités, les objectifs et les rapports ;
 - les connexions, les messageries et l’assistant IA ;

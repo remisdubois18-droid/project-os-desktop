@@ -242,7 +242,7 @@ function analyzeWorkflow(def: MethodDefinition, wi: number, findings: Simulation
           rule: 'dead_end',
           severity: 'warning',
           path: `${p}.states[${stateIndex(s.key)}]`,
-          message: `Le statut « ${s.label} »${suffix(type)} est une impasse : aucune transition n’en sort alors qu’il n’est ni terminé ni annulé.`,
+          message: `Le statut « ${s.label} »${suffix(type)} est une impasse : aucun passage n’en part alors qu’il n’est ni terminé ni annulé.`,
         });
       }
     }

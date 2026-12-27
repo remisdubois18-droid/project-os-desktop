@@ -15,6 +15,7 @@ import { findState, findType, findWorkflow, roleDate, stateCategory, typesWithTr
 import type { QualityConfig } from './config';
 
 export type Outcome = 'passed' | 'failed' | 'todo' | 'cancelled';
+export const OUTCOME_LABELS: Readonly<Record<Outcome, string>> = { passed: 'Réussi', failed: 'En échec', todo: 'À exécuter', cancelled: 'Abandonné' };
 
 export interface OutcomeCounts {
   passed: number;

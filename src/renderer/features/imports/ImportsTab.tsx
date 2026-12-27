@@ -4,6 +4,7 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import type { ProjectContext } from '../types';
 import { BatchEntry } from './BatchReport';
 import { DocumentsImport } from './DocumentsImport';
@@ -29,12 +30,12 @@ export function ImportsTab({ ctx }: { ctx: ProjectContext }) {
       <div className="section-header">
         <h2 className="sr-only">Imports</h2>
         {writable && (
-          <div className="imports-actions">
+          <PageActions>
             <Button variant="primary" onClick={() => setMode('file')}>
               Importer un fichier…
             </Button>
             {hasDocuments && <Button onClick={() => setMode('documents')}>Importer des documents…</Button>}
-          </div>
+          </PageActions>
         )}
       </div>
       {!writable && <p className="muted">{readOnlyNote(ctx.project) ?? teamTabNote(ctx.project, ctx.method.definition, 'tab:imports') ?? 'Projet clôturé ou archivé : l’import n’est plus possible ; les lots restent consultables.'}</p>}

@@ -142,7 +142,7 @@ main.content,
 }
 @media (max-width: 720px) {
   .spaces-bar {
-    padding: 8px 118px 8px 8px;
+    padding: 8px 152px 8px 8px;
     min-height: 50px;
   }
   .space-tab {
@@ -323,7 +323,7 @@ main.content,
 /* Coche à l'œil seulement : l'état « enfoncé » est déjà lu (texte de remplacement vide). Dessinée, pas écrite
    (charte §6). Pas dans la barre d'un texte mis en
    forme, dont les boutons ne portent qu'une lettre et gardent leur largeur. */
-.btn-secondary[aria-pressed='true']:not(.rich-editor-bar *)::before {
+.btn-secondary[aria-pressed='true']:not(.rich-editor-bar *, .view-choice *)::before {
   content: '' / '';
   display: inline-block;
   flex: none;
@@ -347,6 +347,8 @@ main.content,
 
 /* ---------- DSA-15 : cibles d'au moins 24 px, 32 px pour les choix du Planning ---------- */
 .link-button,
+/* Un texte à déplier se clique sur 24 px de haut au moins (WCAG 2.5.8). */
+:where(summary) { min-height: 24px; }
 .help summary {
   min-height: 24px;
 }

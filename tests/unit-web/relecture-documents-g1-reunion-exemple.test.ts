@@ -45,7 +45,7 @@ const screen = (t: unknown) => {
   asked.calls.length = 0;
   asked.answers = {
     'documents.getTemplate': t,
-    'projects.list': [],
+    'projects.list': [], 'methods.list': [],
     'documents.sources': { methodKey: '', methodVersion: '', typeKey: '', ...minutesSourceCatalog() },
     'documents.validateBindings': { valid: true, methodVersion: '', issues: [] },
     'meetings.list': [meeting('m1', 'R-1', 'Comité de lancement', 1), meeting('m2', 'R-2', 'Point du lundi', null)],
@@ -60,7 +60,8 @@ describe('G-documents-1 : réunion d’exemple d’un modèle de compte rendu', 
     expect(example).toContain('Réunion d’exemple');
     expect(example).toContain('R-1 — Comité de lancement (Refonte)');
     expect(example).toContain('R-2 — Point du lundi (Refonte)');
-    const preview = html.slice(html.indexOf('Réunion de l’aperçu'));
+    const start = html.indexOf('Réunion de l’aperçu');
+    const preview = html.slice(start, html.indexOf('</select>', start));
     expect(preview).toContain('R-1');
     expect(preview).not.toContain('R-2');
     // Une section déjà reliée garde son nom, jamais dite « introuvable dans la méthode » : ce modèle n'a pas de méthode.

@@ -35,8 +35,11 @@ export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
 export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
-/** Registres d'un projet exportés par `documents.exportRegister` (D-572 à D-574). */
-export const REGISTER_KEYS = ['risks', 'decisions', 'changes', 'deliverables'] as const;
+/** Listes d'un projet exportées par `documents.exportRegister` (D-636). */
+export const PROJECT_LIST_KEYS = ['times', 'stakeholders', 'communications', 'procurement', 'quality', 'reports'] as const;
+export type ProjectListKey = (typeof PROJECT_LIST_KEYS)[number];
+/** Registres d'un projet exportés par `documents.exportRegister` (D-572 à D-574), et ses autres listes. */
+export const REGISTER_KEYS = ['risks', 'decisions', 'changes', 'deliverables', ...PROJECT_LIST_KEYS] as const;
 export type RegisterKey = (typeof REGISTER_KEYS)[number];
 
 /** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */
@@ -44,6 +47,16 @@ export const PORTFOLIO_EXPORT_MAX_PROJECTS = 5_000;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() };
+
+/** Lignes au plus d'une liste de tous les projets : la borne d'un fichier imprimé ou d'un classeur. */
+export const PORTFOLIO_EXPORT_MAX_ROWS = 20_000;
+const tooMany = (what: string) => `On n’exporte pas plus de ${PORTFOLIO_EXPORT_MAX_ROWS.toLocaleString('fr-FR')} ${what} à la fois.`;
+/** Éléments affichés, rangés par projet. */
+const projectRows = (what: string) =>
+  z
+    .array(z.strictObject({ projectId: idSchema, ids: z.array(idSchema).max(PORTFOLIO_EXPORT_MAX_ROWS) }))
+    .max(PORTFOLIO_EXPORT_MAX_PROJECTS)
+    .refine((list) => list.reduce((n, p) => n + p.ids.length, 0) <= PORTFOLIO_EXPORT_MAX_ROWS, tooMany(what));
 
 /** Pages du portefeuille exportées par `documents.exportSheet` (D-575). */
 const exportSheet = z.discriminatedUnion('kind', [
@@ -55,6 +68,12 @@ const exportSheet = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('program'), id: idSchema }),
   /** Rapport enregistré, avec les filtres posés à la lecture (D-577). */
   z.strictObject({ kind: z.literal('report'), id: idSchema, reading: reportReadingSchema }),
+  /** Décisions affichées de tous les projets, dans l'ordre de l'écran, par leur clé dans le registre (D-636). */
+  z.strictObject({ kind: z.literal('decisions'), keys: z.array(z.string().min(1).max(200)).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('décisions')) }),
+  /** Tâches affichées de tous les projets, projet par projet (D-636). */
+  z.strictObject({ kind: z.literal('tasks'), projects: projectRows('tâches') }),
+  /** Risques et problèmes affichés de tous les projets, dans l'ordre de l'écran (D-638). */
+  z.strictObject({ kind: z.literal('risks'), rows: z.array(z.strictObject({ projectId: idSchema, id: idSchema })).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('lignes')) }),
 ]);
 export type ExportSheet = z.infer<typeof exportSheet>;
 
@@ -92,7 +111,15 @@ export const documentsExportsParams = {
   /** Fiche d'une version de méthode (UC-07, D-598), en PDF (A4 portrait) ou en `.xlsx` : le serveur relit la version. */
   'documents.exportMethod': z.strictObject({ key: z.string().min(1).max(120), version: z.string().min(1).max(32), format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
   /** Un registre du projet en PDF (A4 paysage) ou en `.xlsx`, tous statuts compris ; le contenu est relu, jamais envoyé par l'écran. */
-  'documents.exportRegister': z.strictObject({ projectId: idSchema, register: z.enum(REGISTER_KEYS), today: isoDate, format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
+  'documents.exportRegister': z.strictObject({
+    projectId: idSchema,
+    register: z.enum(REGISTER_KEYS),
+    /** Temps seulement : ajoute le détail de ce mois, jour par jour. */
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mois attendu au format AAAA-MM.').optional(),
+    today: isoDate,
+    format: z.enum(SCREEN_EXPORT_FORMATS),
+    ...exportTarget,
+  }),
   /**
    * Une page du portefeuille en PDF ou en Excel (D-575). `sheet` dit laquelle et porte les choix de l'écran ; les valeurs sont relues
    * par le noyau, un identifiant inconnu est ignoré.

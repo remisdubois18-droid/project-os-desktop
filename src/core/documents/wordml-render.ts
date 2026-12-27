@@ -2,6 +2,7 @@
 import { PosError } from '../contracts/errors';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
 import { missingMarker, readValue } from './missing-marker';
+import type { TypedCell } from '../spreadsheets/typed-cells';
 import {
   SLOT_NAME_PATTERN,
   TAG_PREFIX,
@@ -27,6 +28,8 @@ export interface RenderCell {
   label: string;
   /** Nombre sans sa présentation (« 12,5 » pour « 12,5 % ») : une condition du modèle l'accepte aussi. */
   bare?: string;
+  /** Nombre ou date : dans un classeur, sa case en devient un vrai (D-670). */
+  typed?: TypedCell;
 }
 
 export interface RenderModel {
@@ -386,6 +389,8 @@ export interface ReadControl {
   /** Texte du contrôle ; `null` si c'est encore le marqueur de valeur absente. */
   text: string | null;
   raw: string;
+  /** Valeur telle que le tableur la range, sans le texte écrit à la génération (D-670). */
+  bare?: true;
 }
 
 function controlText(content: XmlElement): string {

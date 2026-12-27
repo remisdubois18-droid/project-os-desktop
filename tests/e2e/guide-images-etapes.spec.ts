@@ -263,7 +263,7 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     await photo('img-corbeille');
 
     // Deux références, et les écarts depuis la première.
-    await ongletProjet(page, 'Références', { exact: true });
+    await ongletProjet(page, 'Références du planning', { exact: true });
     await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
     await expect(page.locator('[data-baseline="jalons"] [data-phase="realisation"]')).toContainText('jours de travail');
     await expect(page.locator('[data-baseline="budget"] [data-measure="planned"]')).toContainText('+2 500');
@@ -277,7 +277,7 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     const etape = page.getByRole('region', { name: /^Étape en cours/ });
     await expect(etape.getByText(/^Non rempli/)).toHaveCount(1);
     // Sous Windows, les lettres sont un peu plus hautes : le bouton peut commencer sous le bas de la fenêtre.
-    const suggeree = page.getByRole('button', { name: 'Utiliser la date suggérée pour le jalon « Fin de réalisation »' });
+    const suggeree = page.getByRole('button', { name: 'Utiliser cette date pour le jalon « Fin de réalisation »' });
     await suggeree.scrollIntoViewIfNeeded();
     await expect(suggeree).toBeInViewport({ ratio: 1 });
     await photo('img-etapes');

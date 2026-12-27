@@ -20,9 +20,10 @@ import { newSetAsideFolder, SET_ASIDE_DIR } from '../../workspace/orphan-files';
 import { keptContentsOf, keptName } from '../../workspace/kept-contents';
 import type { ProjectFilesDir } from '../../workspace/project-folders';
 import { blocksReading, type FolderAccess } from './access';
+import type { FolderDrawings } from './drawings';
 import { editorLocksOf, freeName, nameKey } from './names';
 import { Originals } from './originals';
-import { clearFolder, mayComeBack, type FolderTarget, type PlacedFile } from './removal';
+import { clearFolder, isRemade, mayComeBack, type FolderTarget, type PlacedFile } from './removal';
 import { trackedFiles, type TrackedFile } from './tracked';
 
 export interface MoveRow extends FolderTarget {
@@ -69,6 +70,7 @@ export class FolderMoves {
 
   constructor(
     private readonly access: FolderAccess,
+    private readonly drawings: FolderDrawings,
     private readonly host: MoveHost,
   ) {
     this.originals = new Originals(access);
@@ -360,6 +362,13 @@ export class FolderMoves {
     db.run('DELETE FROM project_folder_traces WHERE project_id = ?', row.project_id);
     // Un autre dossier : les comptes rendus validés y seront tous écrits. Le même : ils y sont déjà.
     if (row.rebind === 0) db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', row.project_id);
+    this.drawings.forget(row.project_id);
+  }
+
+  /** Projet ramené : ce que l'application a écrit dans son dossier n'est plus suivi. */
+  private forgetMade(projectId: string): void {
+    this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', projectId);
+    this.drawings.forget(projectId);
   }
 
   private leave(projectId: string): void {
@@ -395,17 +404,18 @@ export class FolderMoves {
       await this.access.write(() => this.s.db.run('DELETE FROM project_folder_move_files WHERE project_id = ?', projectId));
     } else {
       const minutes = this.s.db.all<PlacedFile>("SELECT 'minutes' AS dir, file_name, sha256 FROM project_folder_minutes WHERE project_id = ?", projectId);
-      const clear = () => clearFolder(this.access, row, [...this.plan(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, sha256: f.sha256 })), ...minutes], true, true);
+      const drawings = this.drawings.placed(projectId);
+      const clear = () => clearFolder(this.access, row, [...this.plan(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, sha256: f.sha256 })), ...minutes, ...drawings], true, true);
       const among = (files: readonly PlacedFile[], f: MoveFileRow) => files.some((k) => k.dir === f.dir && k.file_name === f.file_name);
       let cleared = await clear();
       // Enregistré dans le dossier juste après la bascule : ce contenu, le dernier, suit le document dans l'Espace de travail.
-      if (cleared.edited.some((f) => f.dir !== 'minutes')) {
+      if (cleared.edited.some((f) => !isRemade(f))) {
         for (const f of this.plan(projectId)) if (among(cleared.edited, f)) await this.follow(row, f);
         cleared = await clear();
       }
       if (cleared.cause !== null && mayComeBack(cleared.cause)) return;
-      // Un compte rendu modifié à la main reste dans le dossier, sans rien retenir.
-      const kept = [...cleared.again, ...cleared.edited.filter((f) => f.dir !== 'minutes')];
+      // Un compte rendu ou un dessin modifié à la main reste dans le dossier, sans rien retenir.
+      const kept = [...cleared.again, ...cleared.edited.filter((f) => !isRemade(f))];
       await this.access.write(() => {
         for (const f of this.plan(projectId)) if (!among(kept, f)) done(f.rel);
       });
@@ -414,7 +424,7 @@ export class FolderMoves {
     await this.access.write(() => {
       if (this.plan(projectId).length > 0) return;
       this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId);
-      if (row.direction === 'back') this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', projectId);
+      if (row.direction === 'back') this.forgetMade(projectId);
     });
   }
 
@@ -494,7 +504,7 @@ export class FolderMoves {
     }
     await this.access.write(() => {
       this.s.db.run('DELETE FROM project_folder_moves WHERE project_id = ?', projectId);
-      if (row.step === 'switched' && row.direction === 'back') this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ?', projectId);
+      if (row.step === 'switched' && row.direction === 'back') this.forgetMade(projectId);
     });
     return told;
   }
