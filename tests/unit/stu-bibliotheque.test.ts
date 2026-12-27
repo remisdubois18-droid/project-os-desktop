@@ -84,6 +84,10 @@ const FROZEN: Record<string, string> = {
   'pret.agilepm@1.4.0': '6908e037e3a90fd0e12e4da338f1210fe639d05f644dd8efd460310a1800457c',
   'pret.safe@1.4.0': 'b343863761ac6ef084c707e12f8679fde825e0eb76938d65198ce94671d3975a',
   'pret.hybride@1.4.0': '17f0df042ba280c7f1c0609a0046f51e4ecb5aa8463094f4315f5726351c5c32',
+  // D-709 : « Suivi des sprints » réglé d'avance, objectif et bilan demandés au passage ; les cinquante-six ci-dessus restent intactes.
+  'pret.iterations_courtes@2.5.0': '8eba5a608968317ddb42349cefeca90c2139b10f6812c53cbdbdc34b0af80173',
+  'pret.agile@1.5.0': '3bcf7af254fff0b34b6103863523d41f8c32777ac15b6acd5591de3f23e8a109',
+  'pret.hybride@1.5.0': 'a412d546d3664e24954616377c8616d0cf6021297300cbf6ccf52633bad342ce',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -92,9 +96,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('cinquante-six versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271, les dix versions « Réserve » de D-294 et les dix de la suite de STU-08), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('cinquante-neuf versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271, les dix versions « Réserve » de D-294, les dix de la suite de STU-08 et les trois de D-709), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(56);
+    expect(Object.keys(FROZEN)).toHaveLength(59);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);

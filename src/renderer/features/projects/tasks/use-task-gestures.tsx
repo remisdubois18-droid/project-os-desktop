@@ -6,6 +6,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import type { Item, TransitionOption } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
+import { referenceChoices } from '../../../../core/domain/reference-choices';
 import { notSavedSentence, undoNotSavedSentence } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { refusalText } from '../../../api/refusal';
@@ -209,7 +210,7 @@ function AskFields({ projectId, def, item, option, error, busy, onAnswer }: { pr
             type={type}
             answers={answers}
             idPrefix="task-gesture-f"
-            referenceOptions={(refType) => items.filter((i) => i.typeKey === refType && i.id !== item.id && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }))}
+            referenceOptions={(refType) => referenceChoices(items, refType, item.id)}
           />
         )}
       </QueryView>
