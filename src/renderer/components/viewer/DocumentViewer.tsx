@@ -12,6 +12,12 @@ import { ImageView, PageNav, THUMB_ROW, ThumbnailStrip } from './PageParts';
 import { bytesFromBase64, pageNoun, pdfErrorMessage } from './viewer-text';
 import './viewer.css';
 
+/** Ce qui se pose par-dessus la page montrée (D-727) : `layer` reçoit son numéro, `jump` mène à une page à chaque nouveau `turn`. */
+export interface ViewerOverlay {
+  layer?: (page: number) => ReactNode;
+  jump?: { page: number; turn: number } | null;
+}
+
 export interface ViewerContent {
   kind: 'pdf' | 'image';
   imageType?: string;
@@ -34,7 +40,7 @@ export function ViewerFrame({ title, onClose, children }: { title: string; onClo
 }
 
 /** Pages d'un PDF : colonne de vignettes, page courante ajustée à la largeur, notes de l'orateur éventuelles. */
-export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Array; presentation: boolean; notes?: Array<string | null>; onError: (message: string) => void }) {
+export function PagesView({ pdf, presentation, notes, layer, jump, onError }: ViewerOverlay & { pdf: Uint8Array; presentation: boolean; notes?: Array<string | null>; onError: (message: string) => void }) {
   const noun = pageNoun(presentation);
   const session = useRef<DeckSession | null>(null);
   const token = useRef(0);
@@ -144,6 +150,12 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
     };
   }, [visible, count]);
 
+  const target = jump?.page;
+  const turn = jump?.turn;
+  useEffect(() => {
+    if (target !== undefined && count > 0) setPage(clampPage(target, count));
+  }, [target, turn, count]);
+
   const go = (n: number) => setPage(clampPage(n, count));
   const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
     if ((e.target as HTMLElement).tagName === 'INPUT') return;
@@ -166,7 +178,14 @@ export function PagesView({ pdf, presentation, notes, onError }: { pdf: Uint8Arr
       <div className="viewer-main">
         <PageNav noun={noun} page={page} count={count} onPage={go} />
         <div className="viewer-stage" ref={stage}>
-          {current ? <img src={current} alt={`${noun} ${page}`} data-viewer-page-image data-page={page} /> : <p className="muted">Rendu de la {noun.toLowerCase()}…</p>}
+          {current ? (
+            <div className="viewer-sheet">
+              <img src={current} alt={`${noun} ${page}`} data-viewer-page-image data-page={page} />
+              {layer?.(page)}
+            </div>
+          ) : (
+            <p className="muted">Rendu de la {noun.toLowerCase()}…</p>
+          )}
         </div>
         {notes && (
           <div className="viewer-notes" data-viewer-notes>
@@ -190,8 +209,8 @@ export function viewerKeyPage(key: string, page: number, count: number): number 
 }
 
 /** Contenu d'une vue prête : pages d'un PDF ou image. */
-export function ViewerContentView({ content, presentation, alt, onError }: { content: ViewerContent; presentation: boolean; alt: string; onError: (message: string) => void }) {
+export function ViewerContentView({ content, presentation, alt, layer, jump, onError }: ViewerOverlay & { content: ViewerContent; presentation: boolean; alt: string; onError: (message: string) => void }) {
   const pdf = useMemo(() => (content.kind === 'pdf' ? bytesFromBase64(content.dataBase64) : null), [content]);
-  if (content.kind === 'image') return <ImageView src={`data:${content.imageType ?? 'image/png'};base64,${content.dataBase64}`} alt={alt} />;
-  return pdf ? <PagesView pdf={pdf} presentation={presentation} notes={content.notes} onError={onError} /> : null;
+  if (content.kind === 'image') return <ImageView src={`data:${content.imageType ?? 'image/png'};base64,${content.dataBase64}`} alt={alt} layer={layer} />;
+  return pdf ? <PagesView pdf={pdf} presentation={presentation} notes={content.notes} layer={layer} jump={jump ?? null} onError={onError} /> : null;
 }

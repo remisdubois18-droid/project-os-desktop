@@ -15,7 +15,7 @@ function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & 
   const c = () => commentsOf(ctx.requireSession());
   return {
     'comment.list': (p) => c().list(p.itemId),
-    'comment.add': (p) => c().add(p.itemId, p.text),
+    'comment.add': (p) => c().add(p.itemId, p.text, p.place),
     'comment.edit': (p) => c().edit(p.id, p.text),
     'comment.remove': (p) => c().remove(p.id),
     'comment.counts': (p) => c().counts(p.projectId),
