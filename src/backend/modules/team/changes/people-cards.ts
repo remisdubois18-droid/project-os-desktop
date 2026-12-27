@@ -56,6 +56,7 @@ const CITING: readonly { table: string; with: readonly string[]; add?: { sum: st
   { table: 'resources_project_rates', with: ['project_id'] },
   { table: 'resources_known_people', with: [] },
   { table: 'people_aliases', with: ['alias'] },
+  { table: 'people_skills', with: ['skill'] },
 ];
 
 /** Tout ce qui citait la fiche `from` cite `to` ; la fiche `from` disparaît. Rend vrai si elle était la fiche « moi ». */

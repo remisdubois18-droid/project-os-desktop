@@ -75,7 +75,7 @@ export class MeetingPersonNames implements PersonNameHolder {
         entityId: meeting.id,
         action: participants.length ? 'meetings.participant_updated' : 'meetings.agenda_updated',
         ...(points.length ? { changes: points.map((r) => ({ field: `agenda.${r.id}.presenter`, before: r.presenter, after: to })) } : {}),
-        data: { ref: meeting.ref, title: meeting.title, summary: `Participant ou intervenant : « ${from} » renommée « ${to} »` },
+        data: { ref: meeting.ref, title: meeting.title, summary: `Participant ou intervenant : « ${from} » devient « ${to} »` },
         correlationId,
       });
       n += 1;

@@ -9,6 +9,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   people_aliases: ['fiche', 'Autre écriture du nom'],
   people_cited: ['fiche', 'Nom et capacité dans un projet partagé'],
   people_distinct: ['fiche', 'Noms dits différents'],
+  people_skills: ['fiche', 'Compétence'],
   actors: ['fiche', 'Nom de session'],
   resources_capacities: ['fiche', 'Capacité'],
   resources_rates: ['fiche', 'Taux'],
@@ -154,6 +155,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
 export const WHOLE_ROW: ReadonlySet<string> = new Set([
   'meeting_participants',
   'people_cited',
+  'people_skills',
   'resources_capacities',
   'resources_rates',
   'resources_project_rates',
@@ -263,6 +265,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   unit: 'Unité',
   percent: 'Part (%)',
   capacity: 'Capacité',
+  skill: 'Compétence',
   period: 'Période',
   amount: 'Montant',
   currency: 'Monnaie',

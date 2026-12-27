@@ -55,7 +55,7 @@ describe('retirer une personne', () => {
   it('garde de source : « Retirer » passe par la fenêtre de confirmation', () => {
     expect(count(pageSource, 'void remove()')).toBe(1);
     expect(count(pageSource, "call('people.remove'")).toBe(1);
-    expect(pageSource).toMatch(/const remove = async \(\) => \{\s*const ok = await askConfirm\(\{\s*title: 'Retirer cette personne de la liste \?',[\s\S]*?\}\);\s*if \(ok\) await run\(\(\) => call\('people\.remove', \{ id: p\.id \}\)\);/);
+    expect(pageSource).toMatch(/const remove = async \(\) => \{\s*const ok = await askConfirm\(\{\s*title: p\.profile \? 'Retirer ce profil de la liste \?' : 'Retirer cette personne de la liste \?',[\s\S]*?\}\);\s*if \(ok\) await run\(\(\) => call\('people\.remove', \{ id: p\.id \}\)\);/);
   });
 });
 
@@ -68,7 +68,7 @@ describe('rendu réel de la liste', () => {
   });
   it('garde de source : le menu garde « C’est moi », « Tout ce qui la concerne » et « Retirer de la liste… »', () => {
     for (const label of ['C’est moi', 'Tout ce qui la concerne', 'Retirer de la liste…']) expect(count(pageSource, `label: '${label}'`), label).toBe(1);
-    expect(pageSource).toContain("...(p.me || knownMe ? [] : [{ key: 'moi', label: 'C’est moi'");
+    expect(pageSource).toContain("...(p.me || knownMe || p.profile ? [] : [{ key: 'moi', label: 'C’est moi'");
   });
   it('liste non lue : l’écran le dit et n’affiche aucune personne', () => {
     const closed = render(undefined, { code: 'INTERNAL', message: 'Fichier verrouillé.' });

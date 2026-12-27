@@ -917,6 +917,7 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
 **Projets**, rubrique **Liste des personnes**. Le lien **Liste des personnes…**, au-dessus de la charge, y mène aussi.
 
 - **Inscrire dans la liste** ajoute une personne, par exemple un prestataire.
+- **Compétences** garde des mots séparés par des virgules, comme « Java, base de données ». Il n’y a ni niveau ni note.
 - **Capacité (tous les projets)** se déplie pour lire, ajouter ou retirer la capacité de la personne.
 - **Renommer** remplace le nom partout : champs, rôles, listes de contrôle, boutons, automatismes et affichages gardés du Kanban.
   L’ancien nom reste sous **Autres façons d’écrire le nom**.
@@ -932,9 +933,31 @@ La liste garde toutes les personnes que vous citez dans vos projets : une person
 - Un retrait efface aussi les autres écritures du nom. Il ne s’annule pas : il faut réinscrire la personne.
 - Ses parts et ses temps passés restent comptés, sans son nom et sans coût. Dans **Charge**, ses parts passent sur la ligne **Sans ressource**.
   Une personne réinscrite est une nouvelle fiche : affectez-la de nouveau.
-- Son taux et sa capacité sont effacés aussi.
+- Ses compétences, son taux et sa capacité sont effacés aussi.
 - **En équipe**, chaque membre a sa fiche. Elle ne se retire pas, et c’est elle que l’on garde dans une fusion
   ([chapitre 17](17-equipe.md)).
+
+### Prévoir un profil avant de connaître la personne
+
+Vous ne savez pas encore qui fera le travail ? Inscrivez un **profil à pourvoir**, comme « Développeur ». Il se choisit ensuite comme une personne :
+responsable, affectation, rôle ou charge.
+
+1. Dans la liste des personnes, cochez **C’est un profil à pourvoir, pas encore une personne**, tapez son nom, puis cliquez sur
+   **Inscrire dans la liste**. La même case existe quand vous choisissez **Ajouter une personne…** dans un champ.
+2. Notez ses **Compétences**, si vous voulez : ce sont celles que vous cherchez.
+3. Quand vous avez trouvé quelqu’un, cliquez sur **Confier…**, sur la ligne du profil ou dans le plan de l’équipe
+   ([chapitre 20](20-planning-calendrier.md)).
+4. Choisissez la personne. Celles qui ont les compétences demandées sont en premier. Cliquez sur **Confier**.
+
+Dans ce projet, le nom de la personne remplace alors celui du profil partout, éléments terminés compris. Ses affectations suivent. Les autres
+projets ne changent pas, et le profil reste dans la liste.
+
+**À savoir :**
+
+- **Confier…** ne s’annule pas d’un clic. Il demande de pouvoir modifier tout le projet.
+- Un profil ne note pas d’heures et ne peut pas être « moi ».
+- Pour deux postes à pourvoir, inscrivez deux profils : « Développeur 1 » et « Développeur 2 ».
+- Vos collègues d’équipe reçoivent le nom du profil, mais ni la mention « profil à pourvoir » ni les compétences : elles restent sur votre poste.
 
 ### Choisir une personne dans un champ
 

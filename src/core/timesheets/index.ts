@@ -39,9 +39,11 @@ export const TIMESHEETS_PEOPLE_SERVICE = 'timesheets.people';
 export interface TimesheetsPeoplePort {
   /** Rattache à `keepId` les temps saisis pour `absorbedId` ; rend le nombre de temps déplacés. Dans la transaction de l'appelant. */
   personMerged(absorbedId: string, keepId: string): number;
+  /** Cette personne a-t-elle des heures notées ? */
+  hasTimes(personId: string): boolean;
 }
 /** Repli de `people.merge` quand le module des temps n'est pas inscrit : rien à déplacer. Jamais donné à l'ouverture de l'espace. */
-export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 0 };
+export const NO_TIMESHEETS_PEOPLE: TimesheetsPeoplePort = { personMerged: () => 0, hasTimes: () => false };
 
 /** Port du module pour « À vérifier » (D-539) : un responsable ajoute au projet des heures que l'équipe n'a pas retenues, par la saisie ordinaire. */
 export const TIMESHEETS_NOTE_SERVICE = 'timesheets.note';

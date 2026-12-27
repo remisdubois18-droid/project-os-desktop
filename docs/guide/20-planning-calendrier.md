@@ -535,6 +535,7 @@ Cliquez une tâche pour ouvrir sa fiche. Aucun réglage n’est nécessaire.
 | Des hachures | Un jour où cette personne ne travaille pas, alors que l’équipe travaille |
 | Une colonne grise | Un jour que l’équipe ne travaille pas |
 | Une barre en pointillés | Une tâche d’un autre projet |
+| « Profil à pourvoir » et **Confier…** | Du travail prévu avant de savoir qui le fera. **Confier…** le donne à une personne ([chapitre 6](06-risques-budget.md)). |
 
 Les réglages sont au-dessus des lignes :
 

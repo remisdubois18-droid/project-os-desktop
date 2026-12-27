@@ -7,7 +7,7 @@
  * réunions et des rubriques de `PEOPLE_SECTIONS` ; le Studio ne le reçoit pas : aucun nom réel n'entre dans une définition de méthode
  * (D-PIL-13). Sans contexte, un champ « personne » reste une simple saisie de texte.
  */
-import { createContext, createElement, useContext, useEffect, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
+import { createContext, createElement, useContext, useEffect, useMemo, useSyncExternalStore, type ComponentType, type ReactNode } from 'react';
 import type { PeopleState } from '../../core/contracts/api/people';
 import { sameName } from '../../core/domain/workcal-resolve';
 import { closeNames, selfEntryOf } from '../../core/people';
@@ -23,6 +23,8 @@ export interface PersonChoice {
   self?: true;
   /** Montrée, mais pas à choisir ici, avec cette raison : « Bo Lambert (déjà dans l’équipe) ». Un nom presque pareil la propose quand même. */
   off?: string;
+  /** Profil à pourvoir (D-728) : se choisit comme une personne, et se confie plus tard à quelqu'un. */
+  profile?: true;
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
@@ -82,7 +84,7 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
       known.aliases = [...(known.aliases ?? []), ...aliases];
       if (p === me) known.self = true;
     } else if (p.name.trim() !== '') {
-      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}) });
+      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}), ...(p.profile ? { profile: true as const } : {}) });
     }
   }
   return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));
@@ -104,18 +106,25 @@ export function usePeopleChanged(onChange: () => void): void {
   }, [onChange]);
 }
 
+/** Ce nom est-il celui d'un profil à pourvoir (D-728) ? */
+export function useProfileNames(): ReadonlySet<string> {
+  const people = usePeople();
+  return useMemo(() => new Set((people ?? []).filter((p) => p.profile).map((p) => p.name)), [people]);
+}
+
 /* ------------------------------------------------------------------------------------- D-319 : inscription d'une nouvelle fiche */
 /**
  * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
  * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
  */
-let personAdder: ((name: string) => Promise<void>) | null = null;
-export function registerPersonAdder(adder: ((name: string) => Promise<void>) | null): void {
+type PersonAdder = (name: string, profile?: boolean) => Promise<void>;
+let personAdder: PersonAdder | null = null;
+export function registerPersonAdder(adder: PersonAdder | null): void {
   personAdder = adder;
 }
-/** Inscrit `name` comme nouvelle fiche (erreur lisible si la liste le refuse). */
-export async function addPerson(name: string): Promise<void> {
-  if (personAdder) await personAdder(name);
+/** Inscrit `name` comme nouvelle fiche, personne ou profil à pourvoir (erreur lisible si la liste le refuse). */
+export async function addPerson(name: string, profile = false): Promise<void> {
+  if (personAdder) await personAdder(name, profile);
 }
 
 /* ------------------------------------------------------------------------------------------------ RES-PERS : propositions de fusion */

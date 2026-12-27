@@ -4,7 +4,8 @@
 .team-plan-row { display: grid; grid-template-columns: 210px minmax(560px, 1fr); border-top: 1px solid var(--line); }
 .team-head { border-top: 0; }
 .team-person { position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 12px; border-right: 1px solid var(--line); background: var(--surface); font-size: var(--size-body); font-weight: var(--weight-medium); }
-.team-person > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.team-person > div { min-width: 0; overflow-wrap: anywhere; }
+.team-person h3 { margin: 0; font: inherit; }
 .team-person small { display: block; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .team-view .view-toolbar select { width: auto; }
 .team-person .team-blocked { color: var(--danger); font-weight: var(--weight-strong); }
