@@ -64,6 +64,9 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   await expect(dialog.getByRole('heading', { name: 'Changement de méthode vers « Méthode Maison » v1.0.0' })).toBeVisible();
   await expect(dialog.locator('[data-migration="modeles"]')).toContainText('ne pourront plus servir à ce projet');
   await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toContainText('sera reprise pour « Méthode Maison »');
+  // Le responsable, rempli à la création du projet, n'a pas le même champ dans la version copiée : le retrait se dit et s'accepte.
+  await expect(dialog).toContainText('Projet — Responsable du projet');
+  await dialog.getByRole('checkbox', { name: /J’accepte le retrait de cette valeur/ }).check();
   await dialog.getByRole('button', { name: 'Passer à « Méthode Maison » v1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode Maison, version 1.0.0.')).toBeVisible();
@@ -145,6 +148,9 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await page.getByRole('list', { name: 'Copies de la méthode du projet' }).getByRole('button', { name: 'Examiner le passage à « Méthode Maison »' }).click();
   await expect(dialog.locator('[data-migration="modeles"]')).toBeVisible();
   await expect(dialog.locator('[data-migration="tableau-de-bord"]')).toHaveCount(0);
+  // Le responsable, rempli à la création du projet, n'a pas le même champ dans la version copiée : le retrait se dit et s'accepte.
+  await expect(dialog).toContainText('Projet — Responsable du projet');
+  await dialog.getByRole('checkbox', { name: /J’accepte le retrait de cette valeur/ }).check();
   await dialog.getByRole('button', { name: 'Passer à « Méthode Maison » v1.0.0' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByTitle('Méthode du projet : Méthode Maison, version 1.0.0.')).toBeVisible();
