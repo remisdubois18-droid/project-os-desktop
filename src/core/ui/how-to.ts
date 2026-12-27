@@ -246,6 +246,18 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'autre-modele',
+    title: 'Garder une page, un rapport, un sondage ou une tâche comme modèle',
+    words: 'modele reutiliser page rapport sondage questionnaire tache sous-taches copier studio autre projet',
+    entry: 'work-templates',
+    steps: [
+      'Page : dans le menu à trois points de la page ouverte, choisissez « Garder comme modèle… ».',
+      'Rapport ou sondage : « Garder comme modèle… » est parmi ses boutons. Pour un rapport, cliquez d’abord « Modifier ».',
+      'Tâche : dans sa fiche, sous « Plus d’options », cliquez « Garder pour tous les projets… ».',
+      'Pour vous en servir, créez une page, un rapport ou un sondage : vos modèles sont proposés. Pour une tâche, cliquez « Autre élément… », puis « Depuis un modèle… ».',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',

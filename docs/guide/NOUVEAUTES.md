@@ -20,7 +20,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
 - Gardez un projet comme modèle : ses tâches, leurs durées, leur ordre et les rôles. Pour le suivant, donnez la date de début et qui tient chaque rôle.
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
-- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
+- Gardez aussi comme modèle une page, un rapport, un sondage, ou une tâche avec ses sous-tâches. Ils servent dans tous vos projets.
+- Une tâche prise d’un modèle arrive datée et répartie : donnez le jour de début et qui tient chaque rôle.
+- « Autres modèles », dans le Studio, les range. En équipe, vous choisissez ceux que vous proposez aux autres.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle ou une charte.
 
 ### Documents
 

@@ -18,6 +18,7 @@ import {
   effectiveThreshold,
   fromTemplate,
   responsesTable,
+  type Questionnaire,
   type SurveyMode,
 } from '../../../core/surveys';
 import { hasTeamRight, isShared, projectWritable, teamRightNote } from '../../../core/domain/project-writable';
@@ -29,6 +30,8 @@ import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
+import { KEEP_ENTRY, KeepTemplateDialog } from '../../components/work-templates/KeepTemplateDialog';
+import { templateHint, useWorkTemplates } from '../../components/work-templates/use-work-templates';
 import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
@@ -52,6 +55,10 @@ import {
 import { DraftPanel } from './QuestionsEditor';
 import { SummaryView } from './SummaryView';
 import { openUrn } from './Urn';
+
+/** D-715 : modèle de sondage gardé dans le Studio. */
+const OWN = 'modele:';
+const KEPT_NOTES = ['Le modèle garde le titre, les textes et les questions. Ni les réponses, ni le mode, ni le seuil.', 'Relisez les questions : un nom ou une date écrits dedans y restent.'];
 
 const isSurveyNotice = (n: { entityKind: string }[]) => n.some((x) => x.entityKind === 'survey' || x.entityKind === 'project');
 
@@ -83,11 +90,17 @@ export function NewSurveyDialog({
   const [threshold, setThreshold] = useState<number>(SURVEY_MIN_THRESHOLD);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const own = useWorkTemplates('survey');
+  const startingQuestionnaire = async (): Promise<Questionnaire> => {
+    if (!template.startsWith(OWN)) return fromTemplate(template);
+    const { content } = await call('worktemplate.read', { id: template.slice(OWN.length) });
+    return content.kind === 'survey' ? content.questionnaire : fromTemplate('');
+  };
   const create = async () => {
     setBusy(true);
     setError(null);
     try {
-      onCreated(await call('survey.create', { projectId, ...(meetingId ? { meetingId } : {}), mode, questionnaire: fromTemplate(template), ...(mode === 'anonymous' ? { threshold: effectiveThreshold(threshold) } : {}) }));
+      onCreated(await call('survey.create', { projectId, ...(meetingId ? { meetingId } : {}), mode, questionnaire: await startingQuestionnaire(), ...(mode === 'anonymous' ? { threshold: effectiveThreshold(threshold) } : {}) }));
     } catch (e) {
       setError(toApiError(e));
       setBusy(false);
@@ -115,6 +128,15 @@ export function NewSurveyDialog({
             <span>
               <strong>{t.label}</strong>
               <span className="small muted"> — {t.description}</span>
+            </span>
+          </label>
+        ))}
+        {(own.data ?? []).map((t) => (
+          <label key={t.id} className="survey-template">
+            <input type="radio" name={`${id}-template`} value={`${OWN}${t.id}`} checked={template === `${OWN}${t.id}`} onChange={() => setTemplate(`${OWN}${t.id}`)} />
+            <span>
+              <strong>{t.title}</strong>
+              <span className="small muted"> — {templateHint(t)}</span>
             </span>
           </label>
         ))}
@@ -452,6 +474,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [askCode, setAskCode] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const [typing, setTyping] = useState(false);
   const survey = detail.data ?? null;
   const writable = projectWritable(project, 'pilotage');
@@ -532,6 +555,9 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
     <>
       <Button disabled={busy || !writable} onClick={() => afterLeaveGuards(() => void copy())}>
         Copier
+      </Button>
+      <Button disabled={busy} onClick={() => afterLeaveGuards(() => setKeeping(true))}>
+        {KEEP_ENTRY}
       </Button>
       <Button variant="danger" disabled={busy || !mayRemove} title={removeNote} onClick={() => afterLeaveGuards(() => void remove())}>
         Retirer
@@ -660,6 +686,7 @@ function SurveyDetail({ project, id, onGone, onSelect }: { project: ProjectConte
         </>
       )}
 
+      {keeping && <KeepTemplateDialog kind="survey" name={survey.title} projectId={survey.projectId} content={{ kind: 'survey', questionnaire: surveyDefinition(survey).questionnaire }} left={KEPT_NOTES} onClose={() => setKeeping(false)} />}
       {askCode && <UrnCodeDialog onClose={() => setAskCode(false)} onChosen={(code) => void startUrn(code)} />}
     </article>
   );

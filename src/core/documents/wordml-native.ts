@@ -569,7 +569,21 @@ export function nativeLinkKey(tag: string): string {
 }
 
 const segText = (segments: readonly NativeSegment[]) => segments.map((s) => s.text).join('');
-const linksOf = (segments: readonly NativeSegment[]): NativeLink[] => segments.filter((s) => s.tag !== null).map((s) => ({ key: nativeLinkKey(s.tag!), text: s.text, missing: s.marker }));
+function linksOf(segments: readonly NativeSegment[]): NativeLink[] {
+  const whole = segText(segments);
+  const out: NativeLink[] = [];
+  let start = 0;
+  let after = 0;
+  for (const s of segments) {
+    if (s.tag !== null) {
+      // Le même texte, écrit à la main, peut précéder la valeur : sa place est alors dite.
+      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker, ...(whole.indexOf(s.text, after) === start ? {} : { at: start }) });
+      after = start + s.text.length;
+    }
+    start += s.text.length;
+  }
+  return out;
+}
 
 /** Blocs rendus par `documents.readNative`. */
 export function nativeApiBlocks(body: NativeBody): NativeBlock[] {

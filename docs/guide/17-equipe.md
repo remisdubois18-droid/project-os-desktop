@@ -291,6 +291,7 @@ publient quand même : ils restent sur votre ordinateur et servent à vos propre
 Un modèle de message commence toujours chez vous, avec la mention « Sur cet ordinateur seulement ». Pour le donner aux autres, cliquez sur
 **Proposer à l’équipe…**, dans **Modèles de documents**, onglet **Messages**. Vos collègues le voient alors dans tous leurs projets.
 Un modèle de schéma suit la même règle, dans **Modèles de schémas**. Un modèle de projet aussi, dans **Modèles de projet**.
+Il en va de même pour un modèle de page, de rapport, de sondage ou de tâche, dans **Autres modèles**.
 
 ### Ce qui est commun, ce qui reste chez vous
 

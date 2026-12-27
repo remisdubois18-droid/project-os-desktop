@@ -937,6 +937,9 @@ Un modèle de carte sert à refaire vite une carte qui revient souvent.
 3. Gardez le nom proposé ou changez-le. Ce sera le titre des futures cartes.
 4. Cliquez sur **Enregistrer**.
 
+Ce modèle sert dans ce projet. Pour tous vos projets, sous-tâches comprises, cliquez plutôt sur **Garder pour tous les projets…**
+([chapitre 8](08-documents-modeles.md#autres-modèles--page-rapport-sondage-tâche)).
+
 Le bouton est grisé tant qu’une saisie de la fiche n’est pas enregistrée. Une carte archivée se restaure d’abord.
 
 ### Créer une carte depuis un modèle
