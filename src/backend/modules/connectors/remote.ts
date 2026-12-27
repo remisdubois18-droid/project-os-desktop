@@ -23,7 +23,7 @@ import { keyTokenAuthorization } from '../../../core/connectors/key-token';
 import { checkEndpoint, hostOf } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, type BoundedResponse } from '../../../core/providers/transport';
 import { sha256 } from '../../util/hash';
-import { isLinkRefusal, linkCause } from '../../util/link-refusal';
+import { isLinkRefusal, linkAdvice, linkCause } from '../../util/link-refusal';
 import { outboundFetch } from '../../util/outbound';
 import { caldavGet, caldavProbe, caldavProblems, caldavPut, caldavRestore, type CaldavSnapshot, type DavSend } from './caldav';
 
@@ -228,7 +228,7 @@ export async function exchange(
   if (f.kind === 'refused-url') throw new PosError('CONFLICT', `Le serveur désigne une adresse refusée (${allowedUrl(remote, url) ?? 'adresse refusée'}) : aucune requête n’y est envoyée, le secret non plus. Rien n’a été modifié.`);
   if (f.kind === 'timeout') throw new PosError('CONFLICT', `Le serveur « ${hostOf(url)} » n’a pas répondu entièrement dans le délai de ${Math.round(timeoutOf(remote) / 1000)} s : rien n’a été modifié. Relancez l’analyse.`);
   if (f.kind === 'too-large') throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${CONNECTOR_MAX_BYTES / 1024 / 1024} Mo pour un connecteur.`);
-  if (f.kind === 'refused-link') throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » : ${linkCause(f.code)}. Voyez avec votre service informatique. Rien n’a été envoyé ni modifié.`);
+  if (f.kind === 'refused-link') throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » : ${linkCause(f.code)}.${linkAdvice(f.code)} Rien n’a été envoyé ni modifié.`);
   throw new PosError('CONFLICT', `Serveur « ${hostOf(url)} » injoignable${f.code ? ` (${f.code})` : ''} : vérifiez l’adresse et le réseau. Rien n’a été modifié.`);
 }
 

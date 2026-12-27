@@ -46,6 +46,7 @@ import { agileModule } from './agile';
 import { activityModule } from './activity';
 import { flowsModule } from './flows';
 import { formsModule } from './forms';
+import { networkModule } from './network';
 import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
@@ -124,6 +125,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   projectTemplatesModule,
   workTemplatesModule,
   projectcopyModule,
+  networkModule,
   remindersModule,
   flowsModule,
   formsModule,

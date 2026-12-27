@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import type { ConnectorRemoteTest } from '../../src/core/contracts/api/connectors';
 import { startSimulatedProxy } from '../helpers/simulated/proxy';
 import { launch, sandbox } from './app';
+import { rubrique } from './helpers/espaces';
 import { appelPont } from './helpers/pont';
 
 const TLS = join(__dirname, '..', 'fixtures', 'connectors', 'tls');
@@ -65,6 +66,30 @@ test('connecteur : le proxy donné par un script de configuration est suivi, et 
     const essai = async () => JSON.stringify(await appelPont<ConnectorRemoteTest>(page, 'connectors.testRemote', { id: c.id }));
     proxy.refuse = 407;
     expect(await essai()).toContain('le proxy de votre réseau demande une identification');
+    // D-750 : identification saisie depuis le bandeau, gardée dans le coffre, montrée à côté de lui.
+    proxy.refuse = null;
+    proxy.login = { asks: ['Digest'], username: 'camille', password: 'mot de passe du réseau' };
+    expect(await essai()).toContain('à donner dans Paramètres');
+    if ((await appelPont<{ status: string }>(page, 'vault.status')).status === 'none') await appelPont(page, 'vault.create', { password: 'coffre-essai-chiffre-42' });
+    const bandeau = page.locator('[data-proxy-banner]');
+    await expect(bandeau).toContainText('Le proxy de votre réseau demande une identification.');
+    await bandeau.getByRole('button', { name: 'S’identifier…' }).click();
+    const fenetre = page.getByRole('dialog', { name: 'S’identifier auprès du proxy' });
+    await fenetre.getByLabel('Identifiant').fill('camille');
+    await fenetre.getByLabel('Mot de passe').fill('faux');
+    await fenetre.getByRole('button', { name: 'Utiliser cet identifiant' }).click();
+    await expect(fenetre.getByRole('alert')).toContainText('le proxy a refusé cette identification');
+    if (process.env.POS_CAPTURES) await page.screenshot({ path: join(process.env.POS_CAPTURES, 'proxy-fenetre.png') });
+    await expect(fenetre.getByLabel('Mot de passe')).toHaveValue('');
+    await fenetre.getByLabel('Mot de passe').fill('mot de passe du réseau');
+    await fenetre.getByRole('button', { name: 'Utiliser cet identifiant' }).click();
+    await expect(fenetre).toBeHidden();
+    await expect(bandeau).toBeHidden();
+    await rubrique(page, 'Coffre à mots de passe');
+    const carte = page.locator('[data-proxy-card]');
+    await expect(carte).toContainText('Avec l’identifiant « camille ». Le mot de passe est dans le coffre.');
+    await expect(carte).not.toContainText('mot de passe du réseau');
+    if (process.env.POS_CAPTURES) await carte.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: join(process.env.POS_CAPTURES!, 'proxy-carte.png') }));
     // Passage ouvert : le serveur est joint, et son certificat, inconnu de ce poste, est refusé.
     proxy.refuse = null;
     expect(await essai()).toContain('certificat du serveur non reconnu');
