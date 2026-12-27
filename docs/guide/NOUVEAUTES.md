@@ -16,6 +16,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
 - En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
 
+### Documents
+
+- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
+
 ## 0.10.2
 
 ### Studio
@@ -43,10 +47,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
 - Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
-
-### Documents
-
-- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
 
 ### Réunions
 
