@@ -4,7 +4,8 @@
  */
 import type { ProjectSummary } from '../../core/contracts/entities';
 import type { ApiError } from '../api/client';
-import { Button, ErrorBanner, Spinner } from '../components/ui';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../components/ui';
+import { useCreateProject } from '../features/projects/use-create-project';
 
 export function ProjectChoicePage({
   projects,
@@ -17,8 +18,10 @@ export function ProjectChoicePage({
   onOpen: (projectId: string) => void;
   onAll: () => void;
 }) {
+  const create = useCreateProject();
   return (
     <div className="page project-choice">
+      {create.dialog}
       <header className="page-header">
         <div>
           <h1>Choisir un projet</h1>
@@ -31,7 +34,9 @@ export function ProjectChoicePage({
       ) : !projects ? (
         <Spinner />
       ) : projects.length === 0 ? (
-        <p className="muted">Aucun projet actif. Créez-en un depuis « Tous les projets ».</p>
+        <EmptyState title="Aucun projet actif" action={create.button}>
+          Vos projets clôturés ou archivés restent dans « Tous les projets ».
+        </EmptyState>
       ) : (
         <ul className="project-choice-list">
           {projects.map((p) => (

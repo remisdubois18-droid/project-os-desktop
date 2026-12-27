@@ -54,10 +54,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Personnaliser » choisit les cadres de la page et leur ordre.
 - Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
 - Une fiche ouverte depuis cette page se referme sur la même ligne.
+- « Rappels » ne compte que ce qui vous concerne. Le reste de vos projets est replié en bas du panneau.
+- Une décision ou une étape en retard le dit, avec le nombre de jours.
 
 ### Tâches, listes et fiches
 
 - Le tableau de bord d’un projet montre d’abord ce qui est bloqué ou en retard. Risques, budget et documents sont sous « Voir le détail ».
+- Une liste coupée s’ouvre sur place par « Voir les autres ».
+- « Rechercher ou demander » propose aussi les gestes d’un projet depuis « Ma journée », dans vos deux derniers projets ouverts.
+- « Autre élément… », à côté du bouton principal, crée un autre type d’élément.
 - Dans une liste, une case termine la tâche. Cliquez un statut, une date ou un responsable pour le changer ; la ligne du bas ajoute une tâche.
 - Choisissez plusieurs lignes pour les changer ensemble. « Affichage… » les regroupe, choisit les colonnes et garde vos vues sous un nom.
 - La fiche s’enregistre toute seule et dit à quelle heure. « Annuler la dernière modification » remet la valeur précédente.
@@ -97,6 +102,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Réunions
 
+- Invitez les participants dès « Planifier une réunion ». Pour une série, ils sont invités à toutes les réunions.
+- « Tous présents » note les présences d’un clic, aussi au moment de marquer la réunion tenue.
 - Un point de l’ordre du jour a une durée, un but et un intervenant. L’écran prévient si la réunion est trop courte.
 - « Répéter cette réunion… » crée toute la série. « Reprendre dans les suivantes… » y reporte un changement.
 - En séance, un minuteur montre le temps restant. Marquez chaque point « Traité » ou « Reporté ».
@@ -116,7 +123,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Virer un montant » déplace un montant prévu d’une ligne à l’autre. Il compte une fois validé.
 - Décisions : notez les dates limite et de relecture, les options et les conséquences. Créez-en une action, ou remplacez-la par une nouvelle.
 - Avec la Méthode par phases, suivez aussi les demandes de changement et les livrables. Une commande ou une facture se relie à une ligne du budget.
-- « Impacts et fins réelles » place en tête les demandes en retard ou urgentes. Vous y lisez ce que serait l’enveloppe si tout était accepté.
+- « Suivi des changements » place en tête les demandes en retard ou urgentes. Vous y lisez ce que serait l’enveloppe si tout était accepté.
 - « Suivi des livrables », dans Documents : remettez, validez, validez avec réserves ou refusez. Chaque réserve est suivie jusqu’à sa levée.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables en PDF ou en Excel.
 

@@ -7,6 +7,8 @@
 .project-space-tabs { margin: 2px 0 6px 12px; padding-left: 6px; border-left: 2px solid var(--sidebar-hover); }
 /* Audit du 21/12/2026 (NOV-19) : lien « Corbeille du projet » sous le menu du projet. */
 .project-menu-trash { margin: 8px 10px 0; font-size: var(--size-small); }
+/* D-644 : le nom du projet ouvert et « Changer » restent en vue quand le menu défile. */
+.sidebar-project > .project-menu-head { position: sticky; top: -8px; z-index: 1; background: var(--sidebar-bg); }
 }
 /* États que l’apparence générale ne doit pas recouvrir (docs/ergonomie/CHARTE.md, « Couches »). */
 @layer apparence {

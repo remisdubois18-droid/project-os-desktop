@@ -384,7 +384,7 @@ export function ProjectPage({
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
-  // type de la vue (« + Action »), sans menu « Autre… » : on y crée ce qui se planifie.
+  // type de la vue (« + Action »), sans menu « Autre élément… » : on y crée ce qui se planifie.
   const planningView = activeView?.kind === 'timeline';
   const isAction = (k: string) => creatable.find((t) => t.key === k)?.traits?.includes('action') === true;
   const viewTypes = activeView ? (planningView ? [...activeView.typeKeys.filter(isAction), ...activeView.typeKeys] : activeView.typeKeys) : undefined;
@@ -567,11 +567,11 @@ export function CreateItemGroup({
       </Button>
       {creatable.length > 1 && (
         <MenuButton
-          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
-          label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span></>}
+          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre élément… » (WCAG 2.5.3), le complément est lu seulement.
+          label={<>Autre élément…<span className="sr-only"> : créer un autre type d’élément</span></>}
           testId="create-other"
-          // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
-          entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
+          // UX-N07 (C5) : types rangés par famille, séparées d'un trait ; sans celui du bouton voisin (D-644).
+          entries={groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
         />
       )}
     </div>

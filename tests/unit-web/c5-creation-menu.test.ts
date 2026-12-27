@@ -1,5 +1,5 @@
 /**
- * Création d'un élément (UX-N07, lot C5, D-392) : bouton principal propre à la rubrique, menu « Autre… » rangé par famille.
+ * Création d'un élément (UX-N07, lot C5, D-392) : bouton principal propre à la rubrique, menu « Autre élément… » rangé par famille.
  */
 import { describe, expect, it } from 'vitest';
 import { familyOf, groupedCreateTypes, primaryCreateType } from '../../src/renderer/features/projects/create-menu';
@@ -28,7 +28,7 @@ describe('bouton principal', () => {
   });
 });
 
-describe('menu « Autre… »', () => {
+describe('menu « Autre élément… »', () => {
   it('range par famille, garde l’ordre de la méthode dans une famille, sépare les familles', () => {
     const g = groupedCreateTypes(types);
     expect(g.map((x) => x.type.key)).toEqual(['action', 'livrable', 'reunion', 'risque', 'changement', 'ligne', 'note']);

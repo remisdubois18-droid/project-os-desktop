@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Button, Modal } from '../../components/ui';
 import { plural } from '../../components/text';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
+import { LateMark } from './LateMark';
 import { filterWorkRows, listUnreadProjects, rowMeta, workRows, type MyWork, type MyWorkListKind, type MyWorkScope } from './data';
 
 export function MyWorkFullList({
@@ -106,6 +107,7 @@ export function MyWorkFullList({
               <button type="button" className="link-button" onClick={() => onOpen(p.project.id, e.id)}>
                 <span className="ref">{qualifiedRef(p.project, e.ref)}</span> {e.title}
               </button>
+              <LateMark date={e.date} today={work.today} who={e.assignee} projectId={p.project.id} />
               <span className="small muted">{rowMeta(kind, { p, e })}</span>
             </li>
           ))}

@@ -61,6 +61,14 @@ export function routeToRemember(route: Route): Route {
   return route;
 }
 
+/**
+ * Écran ouvert par le bouton d'une partie : là où on l'a laissée, sauf « Ma journée » (UX-08, D-640), qui mène toujours à « Mon
+ * travail », même depuis l'assistant.
+ */
+export function spaceRoute(space: SpaceKey, remembered: Route | undefined, firstEntry: string | undefined): Route {
+  return space === 'journee' ? spaceLandingRoute(space, firstEntry) : (remembered ?? spaceLandingRoute(space, firstEntry));
+}
+
 /** Écran d'arrivée d'un espace ouvert pour la première fois : sa première rubrique ; « Projet » : le choix d'un projet. */
 export function spaceLandingRoute(space: SpaceKey, firstEntry: string | undefined): Route {
   if (space === 'projet') return { kind: 'project-choice' };

@@ -67,6 +67,9 @@ button.my-work-day { cursor: pointer; }
 .my-work-grid .cockpit-entry:has(> :is(.my-work-late, .my-work-when)) { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .my-work-grid :is(.my-work-late, .my-work-when) { position: relative; grid-area: 1 / 2 / 3 / 3; font-weight: var(--weight-medium); white-space: nowrap; }
 .my-work-late { color: var(--warning); }
+/* Colonne étroite : le retard passe sous le titre, qui garde toute la largeur. */
+.my-work-side .cockpit-entry:has(> .my-work-late) { grid-template-columns: minmax(0, 1fr); }
+.my-work-side .my-work-late { grid-area: auto; font-size: var(--size-small); }
 .my-work-when { color: var(--text-2); }
 
 /* Mes projets : le nom, où il en est, la barre, puis ce qui coince. */

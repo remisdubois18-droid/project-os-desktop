@@ -389,11 +389,11 @@ La demande avance ensuite depuis sa fiche :
 Une demande approuvée ou rejetée ne change plus de statut. Pour revenir sur la décision, créez une autre demande.
 
 **À savoir :** la méthode « Management de projet » a aussi des demandes de changement. Leurs impacts restent à régler dans le Studio, comme
-expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Impacts et fins réelles**, ni **Références**.
+expliqué plus bas. Une méthode sans demande de changement ne montre ni **Changements**, ni **Suivi des changements**, ni **Références du planning**.
 
 ### Suivre les demandes et leur effet
 
-Dans **Risques et décisions**, **Impacts et fins réelles** montre ce qui attend une réponse et ce que les changements coûtent.
+Dans **Risques et décisions**, **Suivi des changements** montre ce qui attend une réponse et ce que les changements coûtent.
 
 En tête :
 
@@ -544,7 +544,7 @@ Les choix du champ d’urgence doivent aller du plus faible au plus fort : le su
 
 Une référence est une photo du projet à une date : périmètre, dates, statuts, jalons et budget. Elle sert à mesurer les écarts par la suite.
 
-1. Dans **Planning**, ouvrez **Références**.
+1. Dans **Planning**, ouvrez **Références du planning**.
 2. Cliquez sur **Créer une référence…**.
 3. Sous **Demande de changement approuvée**, gardez la demande proposée, ou choisissez « Aucune ».
 4. Relisez le **Libellé**, ou écrivez-le s’il est vide. Cliquez sur **Enregistrer la référence**.
@@ -592,7 +592,7 @@ Ce que la rubrique contient dépend de la méthode :
 
 ### Préparer et dérouler une campagne
 
-Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre…**, à côté de **+ Action**.
+Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau de bord** du projet, avec **Autre élément…**, à côté de **+ Action**.
 
 1. Créez vos **Cas de test** : ce qui est vérifié, le scénario et le **Résultat attendu**.
 2. Créez une **Campagne de recette**, avec ses dates et son périmètre.

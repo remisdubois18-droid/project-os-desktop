@@ -36,7 +36,7 @@ const SWALLOWED: Readonly<Record<string, string>> = {
   'features/providers/FormulaByAssistant.tsx#readFormulaRuns': 'envois illisibles : dit à la place du tableau',
   'features/raid/raid-data.ts#loadReviewCalendar': 'jours non lus : dit par la note des revues',
   'features/reports/diffuse-steps.ts#readCarriers': 'porteur non relu : « non repris », et la fenêtre de diffusion le dit',
-  'features/my-work/data.ts#currentPerson': 'personne non lue : « Mon travail » reste affiché en entier, rien n’est caché',
+  'features/search/recent-projects.ts#readRecentNavs': 'raccourcis vers les derniers projets : sans eux, la recherche dit de nommer un projet, comme avant',
   'features/my-work/data.ts#loadProject': 'données non lues comptées et dites en tête de « Mon travail »',
   'features/projects/ExpectedDocuments.tsx#readSectionsToWrite': 'nombre de sections, simple repère : un fichier Word que l’éditeur ne sait pas lire n’en a pas',
   'features/projects/ItemEditor.tsx#syncs': 'connexion d’un autre poste (`absentHere`) seulement ; toute autre erreur est levée',

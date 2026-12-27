@@ -75,7 +75,7 @@ describe('V-21 — planning vide à cause du filtre', () => {
   });
 });
 
-describe('V-20 — « Impacts et fins réelles » sans aucune demande', () => {
+describe('V-20 — « Suivi des changements » sans aucune demande', () => {
   const render = (items: unknown[]) =>
     renderToStaticMarkup(
       createElement(ToastProvider, null, createElement(ChangesTab, { ctx: { project: { id: 'p', name: 'P', status: 'active', rev: 1, fields: {} }, method: { definition: phasesMethod as MethodDefinition }, items, openItem: () => undefined, createItem: () => undefined } as never })),

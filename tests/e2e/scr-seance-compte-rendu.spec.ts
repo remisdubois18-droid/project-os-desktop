@@ -123,6 +123,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   await r1.getByLabel('Nom du participant').fill('Alex');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await r1.getByLabel('Nom du participant').fill('Sam');
+  await r1.locator('.meetings-part-more').evaluate((d) => ((d as unknown as { open: boolean }).open = true));
   await r1.getByLabel('Présence', { exact: true }).selectOption('unknown');
   await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
   await expect(r1.locator('tr[data-participant="Sam"]')).toBeVisible();
