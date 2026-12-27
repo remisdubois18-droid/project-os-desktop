@@ -20,11 +20,11 @@ export const CHART_STARTERS: readonly Draft[] = [
 
 export const blankChart = (): Draft => chart({ title: '', kind: 'bar', measures: ['count'], group: 'state' });
 
-/** Premier identifiant libre : `g1`, `g2`… */
-export function freeChartId(taken: readonly string[]): string {
+/** Premier identifiant libre : `g1`, `g2`… ; `prefix` pour le rendre unique d'une version de méthode à l'autre. */
+export function freeChartId(taken: readonly string[], prefix = 'g'): string {
   let n = 1;
-  while (taken.includes(`g${n}`)) n += 1;
-  return `g${n}`;
+  while (taken.includes(`${prefix}${n}`)) n += 1;
+  return `${prefix}${n}`;
 }
 
 const same = (label: string): ReportKey => ({ key: label, label });

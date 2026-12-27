@@ -20,6 +20,31 @@ export function composedCardIds(cards: readonly DashboardCardDef[]): string[] {
   });
 }
 
+export interface HeldIds {
+  cards: readonly DashboardCardDef[];
+  ids: string[];
+}
+
+/** Identifiants des encarts à l'écran : un encart garde le sien quand il change de place ou de réglage, même entre deux listes d'une même vue. */
+export function heldIds(prev: HeldIds, cards: readonly DashboardCardDef[]): HeldIds {
+  const kept = cards.map((c, i) => {
+    const at = prev.cards.indexOf(c);
+    if (at >= 0) return prev.ids[at]!;
+    const before = prev.cards[i];
+    return prev.cards.length === cards.length && before && !cards.includes(before) ? prev.ids[i]! : null;
+  });
+  const taken = new Set(kept);
+  const plain = composedCardIds(cards);
+  const ids = kept.map((id, i) => {
+    if (id !== null) return id;
+    let free = plain[i]!;
+    for (let n = 2; taken.has(free); n += 1) free = `${plain[i]}~${n}`;
+    taken.add(free);
+    return free;
+  });
+  return { cards, ids };
+}
+
 /** Identifiant, dans la disposition, d'un graphique ajouté par la personne. */
 export const ownChartId = (id: string): string => `mine:${id}`;
 

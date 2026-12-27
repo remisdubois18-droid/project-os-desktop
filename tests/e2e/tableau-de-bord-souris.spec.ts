@@ -47,6 +47,10 @@ test('un projet composé à la souris, son graphique, et le projet voisin inchan
   await ouvrirProjet(page, 'Portail');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
 
+  // Le curseur suit : la barre est lue, et le fichier exporté ne peut pas différer de l'écran.
+  await expect(page.getByRole('heading', { name: 'Personnaliser le tableau de bord' })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Exporter/ })).toHaveCount(0);
+
   // Glisser : « Avancement » passe devant tout ; Échap pendant un geste ne change rien.
   await glisserEncart(page, 'Avancement', 'Blocages', 'avant');
   await expect.poll(async () => (await ordre(page))[0]).toBe('builtin:avancement');
@@ -76,6 +80,13 @@ test('un projet composé à la souris, son graphique, et le projet voisin inchan
   await page.keyboard.press('ArrowLeft');
   await expect.poll(async () => (await ordre(page))[0]).toBe('builtin:avancement');
   await expect(poignee).toBeFocused();
+  // Trois appuis sur le coin font une seule taille ; « Hauteur selon le contenu » revient par la touche Début.
+  const large = Number(await encart(page, 'Avancement').getAttribute('data-size'));
+  await page.getByRole('button', { name: 'Étirer « Avancement »' }).focus();
+  for (const touche of ['ArrowRight', 'ArrowRight', 'ArrowDown']) await page.keyboard.press(touche);
+  await expect(encart(page, 'Avancement')).toHaveAttribute('data-size', new RegExp(`^${large + 2}x\\d+$`));
+  for (const touche of ['Home', 'ArrowLeft', 'ArrowLeft', 'Tab']) await page.keyboard.press(touche);
+  await expect(encart(page, 'Avancement')).toHaveAttribute('data-size', String(large));
 
   // Un graphique tout prêt, réglé ensuite ; un encart de la méthode retiré puis repris.
   await ajouterEncart(page, 'Graphique : Éléments par statut');
@@ -102,6 +113,13 @@ test('un projet composé à la souris, son graphique, et le projet voisin inchan
   await page.getByRole('dialog', { name: 'Quitter sans enregistrer ?' }).getByRole('button', { name: 'Continuer la saisie' }).click();
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.getByTestId('dashboard-customize')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Personnaliser le tableau de bord' })).toBeFocused();
+
+  // Sur le papier, un encart sans contenu ne laisse pas de cadre vide.
+  expect(await page.locator('.block.is-empty').count()).toBeGreaterThan(0);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.locator('.block.is-empty').first()).toHaveCSS('display', 'none');
+  await page.emulateMedia({ media: null });
 
   // Une barre montre ses lignes.
   await page.locator('[data-block="mine:g1"]').getByRole('button', { name: 'Voir les lignes : Où en sont les actions' }).click();

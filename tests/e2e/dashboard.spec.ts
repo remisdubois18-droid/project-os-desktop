@@ -71,7 +71,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(grille.locator('[data-block]').first()).toHaveAttribute('data-block', 'view:actions#1');
   // Un graphique, dessiné sur des lignes d'exemple, puis élargi au clavier (D-701).
   await ajouterEncart(page, 'Graphique : Éléments par statut');
-  await expect(encart(page, 'Éléments par statut').locator('[data-cadre="g1"]')).toBeVisible();
+  await expect(encart(page, 'Éléments par statut').locator('[data-cadre]')).toBeVisible();
   await page.getByRole('button', { name: 'Étirer « Éléments par statut »' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(encart(page, 'Éléments par statut')).toHaveAttribute('data-size', '7');
@@ -112,8 +112,8 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(first.locator('.cockpit-entry')).toContainText('Rédiger le plan');
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
   await expect(page.locator('[data-cockpit="retards"]')).toBeVisible();
-  await expect(page.locator('[data-block="chart:g1"]')).toHaveAttribute('data-size', '7');
-  await expect(page.locator('[data-block="chart:g1"]').getByRole('button', { name: 'Voir les lignes : Éléments par statut' })).toBeVisible();
+  await expect(page.locator('[data-block^="chart:"]')).toHaveAttribute('data-size', '7');
+  await expect(page.locator('[data-block^="chart:"]').getByRole('button', { name: 'Voir les lignes : Éléments par statut' })).toBeVisible();
   await shot(page, 'ec13-02-projet');
   await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
   await expect(rubriqueProjet(page, 'Actions', { exact: true })).toHaveAttribute('aria-current', 'page');

@@ -395,26 +395,40 @@ Pour savoir comment une mesure est calculée, ouvrez **Unité, date d’arrêté
 
 ### Personnaliser le tableau de bord
 
-La méthode peut choisir les encarts et leur ordre, et ajouter une liste comme « Actions en cours »
+La méthode peut choisir les encarts, leur place et leur taille, et ajouter une liste ou un graphique
 (voir le [chapitre 3](03-methodes-studio.md)).
 
 Vous pouvez aussi l’adapter pour vous :
 
 1. Cliquez sur **Personnaliser le tableau de bord**.
-2. Décochez un encart pour le retirer.
-3. Changez l’ordre avec **↑** et **↓**.
-4. Cliquez sur **Enregistrer le tableau de bord**.
+2. Glissez un encart pour le déplacer. Tirez son coin, en bas à droite, pour l’étirer.
+3. **Ajouter un encart** propose des graphiques et les encarts que vous aviez retirés.
+4. Le bouton **…** d’un encart permet de le **Retirer**, de le déplacer ou de choisir sa largeur sans glisser.
+5. Cliquez sur **Enregistrer le tableau de bord**.
 
-Le bouton **Revenir à la méthode** annule vos choix.
+Le bouton **…** de la barre propose deux autres gestes :
+
+- **Enregistrer pour tous mes projets de cette méthode** ;
+- **Revenir à la méthode**, qui annule vos choix.
+
+Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étirent depuis son coin. **Début** rend la hauteur au contenu.
+
+#### Ajouter un graphique
+
+1. Dans **Ajouter un encart**, prenez un graphique tout prêt, comme **Qui fait quoi**, ou **Nouveau graphique…**.
+2. **Régler…**, dans le menu de l’encart, change ce qu’il compte. Les réglages sont ceux des [Rapports](07-portefeuille.md).
+
+Un graphique ne compte que le projet ouvert. Cliquez sur une barre ou un nombre pour voir ses lignes.
 
 **À savoir :**
 
-- Vos choix valent pour tous vos projets de la même méthode. La méthode, elle, ne change pas.
+- Vos choix valent pour ce projet. Vos autres projets et la méthode ne changent pas.
+- **Exporter** revient une fois le tableau de bord enregistré.
 - Un tableau de bord personnalisé, ou composé par la méthode, montre tous ses encarts côte à côte. **À venir** et le repli
   **Voir le détail** du bas n’y sont pas. C’est le cas de la plupart des méthodes prêtes à l’emploi.
 - Pour avoir **À venir** malgré tout, ajoutez cet encart dans une méthode à vous, onglet **Tableau de bord** de « Méthodes ».
 - Si la méthode change de version, un message vous invite à vérifier votre tableau de bord. Cliquez sur **Compris** pour le fermer.
-- Un encart ajouté par la méthode porte la mention **Nouveau dans la méthode** dans la liste des encarts.
+- Un encart ajouté par la méthode est entouré d’un trait. Il porte la mention **Nouveau dans la méthode** pendant la personnalisation.
 
 ### Voir la répartition des cartes
 

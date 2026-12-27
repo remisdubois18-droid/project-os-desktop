@@ -14,7 +14,7 @@
  */
 import { FoldAlerts, FoldAlertsScope, useFoldTally } from '../../components/fold-alerts';
 import { MoreHelp } from '../../components/MoreHelp';
-import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { ProjectChart } from '../../../core/contracts/api/portfolio-reports';
 import type { BlockSize } from '../../../core/contracts/block-size';
@@ -305,9 +305,17 @@ function dashboardDetailOpen(): boolean {
   }
 }
 
-function CockpitBody({ ctx }: { ctx: ProjectContext }) {
+function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (on: boolean) => void }) {
   const toolsSlot = useContext(DashboardToolsSlot);
   const edit = useDashboardEdit(ctx);
+  // Fin de la composition : sa barre a disparu avec le bouton utilisé, le curseur revient sur « Personnaliser ».
+  const editing = edit?.editing ?? false;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    onComposing(editing);
+    if (wasEditing.current && !editing) toolsSlot?.querySelector<HTMLElement>('[data-customize]')?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing, onComposing, toolsSlot]);
   // Pendant la composition, le brouillon : ce que l'on range se voit tout de suite.
   const overlay = edit?.overlay ?? null;
   const [setting, setSetting] = useState<ProjectChart | null>(null);
@@ -644,7 +652,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         </div>
       )}
       {toolsSlot && !edit.editing && createPortal(
-        <Button size="sm" variant="ghost" onClick={() => edit.start(methodIds)}>
+        <Button size="sm" variant="ghost" disabled={!edit.canSave} title={edit.cannotSaveReason ?? undefined} data-customize="" onClick={() => edit.start(methodIds)}>
           Personnaliser le tableau de bord
         </Button>,
         toolsSlot,
@@ -661,7 +669,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
         {personalBar}
         <BlockGrid
           label="Encarts du tableau de bord"
-          editing={edit?.editing ?? false}
+          editing={editing}
           onOrder={(ids) => edit?.change((d) => withOrder(d, ids))}
           onSize={(id, size) => edit?.change((d) => withSize(d, id, size))}
           blocks={applied.shown.map((id) => {
@@ -673,6 +681,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
               id,
               label: cardLabel(c.card, ctx),
               size,
+              mark: isNew ? 'Nouveau dans la méthode' : undefined,
               className: isNew ? 'cockpit-card-new' : undefined,
               entries: [...(own ? [{ key: 'settings', label: 'Régler…', onSelect: () => setSetting(own) }] : []), { key: 'remove', label: 'Retirer', onSelect: () => edit?.change((d) => withoutCard(d, id)) }],
               render: (room: number | null) => (
@@ -756,18 +765,20 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const [composing, setComposing] = useState(false);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} warning={ctx.unreadable ? `${unreadableSentence(ctx.unreadable)} Cette page peut donc être incomplète.` : undefined} />
       <SmallWindowGroup label="Outils" testId="view-tools">
         <div className="screen-export-bar" data-print-hide="">
           <span ref={setToolsSlot} />
-          <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
+          {/* Le fichier suit l'arrangement enregistré, pas celui en cours. */}
+          {!composing && <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />}
           <PrintButton root="dashboard" />
         </div>
       </SmallWindowGroup>
       <DashboardToolsSlot.Provider value={toolsSlot}>
-        <CockpitBody ctx={ctx} />
+        <CockpitBody ctx={ctx} onComposing={setComposing} />
       </DashboardToolsSlot.Provider>
       <BoardSpreadSection ctx={ctx} />
     </div>

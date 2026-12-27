@@ -4,7 +4,7 @@ import { chartChoices, projectChartSchema, REPORT_SOURCES, reportWidgetSchema, r
 import { DashboardSchema } from '../../src/core/contracts/method';
 import { CHART_STARTERS, exampleFacts, freeChartId, runExample } from '../../src/core/portfolio/project-charts';
 import { BLOCK_GAP, dropInto, dropSpot, placeBlocks, shownWidth, sizeText, stepBlock, stretched, type BlockBox } from '../../src/core/ui/block-layout';
-import { applyOverlay, ownChartId } from '../../src/core/ui/dashboard';
+import { applyOverlay, ownChartId, heldIds } from '../../src/core/ui/dashboard';
 import { DashboardOverlaySchema, dashboardOverlayOf, documentFitsScope, projectDashboardScope, uiScopeSchema, type DashboardOverlay } from '../../src/core/ui/layout';
 import { simpleMethod as SIMPLE_METHOD } from '../../src/core/methods/builtin/simple';
 
@@ -107,6 +107,15 @@ describe('graphiques d’un projet', () => {
     for (const w of SIMPLE_METHOD.workflows.filter((x) => SIMPLE_METHOD.objectTypes.some((t) => t.workflow === x.key))) for (const s of w.states) expect(states).toContain(s.label);
   });
   it('identifiant libre', () => expect(freeChartId(['g1', 'g3'])).toBe('g2'));
+  it('Studio : deux listes d’une même vue gardent chacune leur identifiant quand elles changent de place ou de réglage', () => {
+    const [a, b] = [{ kind: 'view' as const, view: 'x', label: 'A' }, { kind: 'view' as const, view: 'x', label: 'B' }];
+    const first = heldIds({ cards: [], ids: [] }, [a, b]);
+    expect(first.ids).toEqual(['view:x#1', 'view:x#2']);
+    const swapped = heldIds(first, [b, a]);
+    expect(swapped.ids).toEqual(['view:x#2', 'view:x#1']);
+    expect(heldIds(swapped, [{ ...b, limit: 3 }, a]).ids).toEqual(['view:x#2', 'view:x#1']);
+    expect(new Set(heldIds(heldIds(swapped, [b]), [b, { ...a }]).ids).size).toBe(2);
+  });
 });
 
 describe('arrangement gardé', () => {

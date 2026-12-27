@@ -394,7 +394,7 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
-**Régler** change un encart, les flèches le déplacent, **Retirer** l’enlève. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
+Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 
 Après **Modifier**, d’autres réglages paraissent :
 

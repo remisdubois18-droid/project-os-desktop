@@ -30,7 +30,7 @@ export interface DashboardEdit {
   save: () => Promise<boolean>;
   /** Absent si le nom interne de la méthode est trop long pour porter un choix commun. */
   saveForMethod: (() => Promise<boolean>) | null;
-  revert: () => Promise<boolean>;
+  revert: () => void;
   /** « Compris » : la méthode a changé, l'arrangement reste. */
   acknowledge: (methodIds: readonly string[]) => Promise<boolean>;
 }
@@ -70,15 +70,22 @@ export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
   const toast = useToast();
   const [draft, setDraft] = useState<{ base: DashboardOverlay; now: DashboardOverlay } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Ce qui vient d'être écrit, montré jusqu'à la relecture : l'ancien arrangement ne reparaît pas entre les deux. */
+  const [written, setWritten] = useState<{ over: DashboardOverlay | null; now: DashboardOverlay | null } | null>(null);
   const own = projectDashboardScope(ctx.project.id);
   const common = `dashboard:${ctx.method.key}`;
   const dirty = draft !== null && JSON.stringify(draft.now) !== JSON.stringify(draft.base);
 
-  const attempt = async (work: () => Promise<unknown>, done: string, failed: string): Promise<boolean> => {
+  const saved = prefs?.projectDashboard(ctx.project.id, ctx.method.key) ?? null;
+
+  const attempt = async (work: () => Promise<unknown>, now: DashboardOverlay | null, done: string, failed: string): Promise<boolean> => {
+    // Réglages pas encore lus : écrire effacerait un arrangement que personne n'a vu, même au verrouillage.
+    if (!prefs?.canSave || busy) return false;
     setBusy(true);
     try {
       await work();
       toast.success(done);
+      setWritten({ over: saved, now });
       setDraft(null);
       return true;
     } catch (e) {
@@ -89,16 +96,16 @@ export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
     }
   };
   const NOT_SAVED = 'Impossible d’enregistrer le tableau de bord';
-  const save = () => attempt(() => prefs!.save(own, draft!.now), 'Tableau de bord enregistré', NOT_SAVED);
+  const save = () => attempt(() => prefs!.save(own, draft!.now), draft!.now, 'Tableau de bord enregistré', NOT_SAVED);
   // Rangé à la souris : une copie des champs ne rendrait rien, le verrouillage enregistre donc le brouillon.
   useDirtyGuard(dirty, save, 'save');
 
   if (!prefs) return null;
-  const saved = prefs.projectDashboard(ctx.project.id, ctx.method.key);
   const origin: LayoutOrigin = prefs.hasOwnDashboard(ctx.project.id) ? 'project' : saved ? 'method' : 'none';
   const back = origin === 'project' ? own : common;
+  const shown = written && written.over === saved ? written.now : saved;
   return {
-    overlay: draft?.now ?? saved,
+    overlay: draft?.now ?? shown,
     origin,
     hasCommon: prefs.dashboard(ctx.method.key) !== null,
     editing: draft !== null,
@@ -106,10 +113,13 @@ export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
     cannotSaveReason: prefs.cannotSaveReason,
     busy,
     start: (methodIds) => {
-      const base = draftOf(ctx, saved, methodIds);
+      const base = draftOf(ctx, shown, methodIds);
       setDraft({ base, now: base });
     },
-    change: (patch) => setDraft((d) => d && { ...d, now: patch(d.now) }),
+    // Pendant l'enregistrement, rien ne bouge : un geste de plus ne serait pas écrit.
+    change: (patch) => {
+      if (!busy) setDraft((d) => d && { ...d, now: patch(d.now) });
+    },
     cancel: () => closeForm(dirty, () => setDraft(null)),
     save,
     saveForMethod: uiScopeSchema.safeParse(common).success
@@ -117,13 +127,20 @@ export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
           attempt(
             async () => {
               await prefs.save(common, draft!.now);
-              if (prefs.hasOwnDashboard(ctx.project.id)) await prefs.reset(own);
+              if (!prefs.hasOwnDashboard(ctx.project.id)) return;
+              await prefs.reset(own).catch(() => {
+                throw new Error('C’est enregistré pour vos autres projets. Ce projet garde encore son propre arrangement : recommencez.');
+              });
             },
+            draft!.now,
             'Tableau de bord enregistré pour vos projets de cette méthode. Un projet arrangé à part garde le sien.',
             NOT_SAVED,
           )
       : null,
-    revert: () => attempt(() => prefs.reset(back), 'Tableau de bord remis en place', 'Impossible de remettre le tableau de bord en place'),
-    acknowledge: (methodIds) => attempt(() => prefs.save(back, { ...saved!, methodKey: ctx.method.key, seenMethodVersion: ctx.method.version, known: [...methodIds] }), 'C’est noté', NOT_SAVED),
+    revert: () => closeForm(dirty, () => void attempt(() => prefs.reset(back), origin === 'project' ? prefs.dashboard(ctx.method.key) : null, 'Tableau de bord remis en place', 'Impossible de remettre le tableau de bord en place')),
+    acknowledge: (methodIds) => {
+      const now = { ...shown!, methodKey: ctx.method.key, seenMethodVersion: ctx.method.version, known: [...methodIds] };
+      return attempt(() => prefs.save(back, now), now, 'C’est noté', NOT_SAVED);
+    },
   };
 }
