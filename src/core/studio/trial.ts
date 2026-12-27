@@ -664,7 +664,7 @@ export function scenarioIndicators(def: MethodDefinition, answers: FieldValues, 
   const indicators = SCENARIO_INDICATOR_KEYS.map((key) => ({ key, ...judge(row[key] as Indicator<unknown>) }));
   const cards: DashboardCardDef[] = def.dashboard?.cards ?? projectDefaultDashboard(def, {});
   const dashboard = cards.map((card): ScenarioDashboardCard => {
-    const indicator = card.kind === 'view' ? null : (CARD_INDICATOR[`${card.kind}:${card.key}`] ?? null);
+    const indicator = card.kind === 'view' || card.kind === 'chart' ? null : (CARD_INDICATOR[`${card.kind}:${card.key}`] ?? null);
     const judged = indicator ? indicators.find((i) => i.key === indicator)! : { calculable: true, reason: null };
     return { label: dashboardCardLabel(def, card), indicator, calculable: judged.calculable, reason: judged.reason };
   });

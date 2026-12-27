@@ -4,7 +4,9 @@
  * l'application est acceptée et conservée (rubrique d'une extension retirée) ; elle est ignorée à l'affichage.
  */
 import { z } from 'zod';
+import { blockSizeSchema } from '../contracts/block-size';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
+import { projectChartSchema } from '../contracts/report-widget';
 import { UUID_PATTERN } from '../domain/ids';
 import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from '../domain/search-filters';
 import { SEARCH_SORTS } from '../domain/search-rank';
@@ -20,11 +22,14 @@ const keys = z.array(key).max(200);
 const METHOD_KEY_SOURCE = METHOD_KEY_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '');
 /** Portée d'une préférence : `menu`, `home` ou `dashboard:<clé de méthode>` (ADR-U1 §10, MC71-UC-13). */
 export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOURCE})$`);
+/** Tableau de bord propre à un projet (D-698) : `project-dashboard:<identifiant du projet>` ; il l'emporte sur `dashboard:<méthode>`. */
+export const PROJECT_DASHBOARD_SCOPE_PATTERN = new RegExp(`^project-dashboard:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
+export const projectDashboardScope = (projectId: string): string => `project-dashboard:${projectId}`;
 /** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`. */
 export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
 /** Comment compter un retard (D-620). */
 export const LATE_SCOPE = 'late';
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -60,6 +65,13 @@ export const HomeLayoutSchema = z.strictObject({
 });
 export type HomeLayout = z.infer<typeof HomeLayoutSchema>;
 
+/** Graphiques ajoutés par la personne à un tableau de bord. */
+export const OWN_CHARTS_MAX = 12;
+
+/**
+ * Tableau de bord arrangé par la personne, pour un projet ou pour tous ceux d'une méthode : ordre et encarts retirés, tailles posées à la
+ * souris (D-698) et graphiques à elle (D-699). Une présentation, jamais une donnée du projet : elle ne voyage pas avec son fichier.
+ */
 export const DashboardOverlaySchema = z.strictObject({
   format: z.literal('project-os/ui-dashboard'),
   version: z.literal(1),
@@ -68,6 +80,12 @@ export const DashboardOverlaySchema = z.strictObject({
   order: keys,
   hidden: keys,
   known: keys,
+  sizes: z.record(key, blockSizeSchema).optional(),
+  charts: z
+    .array(projectChartSchema)
+    .max(OWN_CHARTS_MAX, `Vous pouvez ajouter ${OWN_CHARTS_MAX} graphiques à un tableau de bord.`)
+    .refine((l) => new Set(l.map((c) => c.id)).size === l.length, 'Deux graphiques ont le même identifiant.')
+    .optional(),
 });
 export type DashboardOverlay = z.infer<typeof DashboardOverlaySchema>;
 
@@ -183,6 +201,7 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === LATE_SCOPE) return doc.format === 'project-os/ui-late';
   const list = LISTS_SCOPE_PATTERN.exec(scope);
   if (list) return doc.format === 'project-os/ui-lists' && doc.projectId === list[1];
+  if (PROJECT_DASHBOARD_SCOPE_PATTERN.test(scope)) return doc.format === 'project-os/ui-dashboard';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];
 }
@@ -201,4 +220,10 @@ export function readDocument(scope: string, json: string): UiDocument | null {
 export function lateUnitOf(entries: readonly { scope: string; data: unknown }[] | undefined): LateUnit {
   const read = LateCountSchema.safeParse(entries?.find((e) => e.scope === LATE_SCOPE)?.data);
   return read.success ? read.data.unit : DEFAULT_LATE_UNIT;
+}
+
+/** Arrangement qui vaut pour ce projet : le sien, sinon celui que la personne a choisi pour tous les projets de la méthode. */
+export function dashboardOverlayOf(entries: readonly { scope: string; data: unknown }[] | undefined, projectId: string, methodKey: string): DashboardOverlay | null {
+  const of = (scope: string) => entries?.find((e) => e.scope === scope)?.data as DashboardOverlay | undefined;
+  return of(projectDashboardScope(projectId)) ?? of(`dashboard:${methodKey}`) ?? null;
 }

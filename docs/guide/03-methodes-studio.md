@@ -787,14 +787,17 @@ Voir [Projets, actions et vues](04-projets-vues.md), [Kanban](19-kanban.md) et [
 
 ### Composer le tableau de bord
 
-Le tableau de bord d’un projet est fait d’encarts. L’onglet **Tableau de bord** choisit lesquels, et dans quel ordre.
+Le tableau de bord d’un projet est fait d’encarts. L’onglet **Tableau de bord** choisit lesquels, leur place et leur taille.
 
 1. Cliquez sur **Composer le tableau de bord**.
-2. Choisissez un encart dans la liste, puis cliquez sur **Ajouter l’encart**.
-3. Rangez les encarts avec les flèches. **Retirer** en enlève un ; il en reste toujours au moins un.
+2. Choisissez un encart dans **Ajouter un encart**.
+3. Glissez un encart pour le déplacer. Tirez son coin pour l’étirer.
+4. **Retirer**, dans le menu **…** de l’encart, l’enlève. Il en reste toujours au moins un.
 
-Un encart « Liste de la vue… » montre les éléments d’une vue. Réglez son titre et le nombre d’éléments listés, jusqu’à 20.
+Un encart « Liste de la vue… » montre les éléments d’une vue. Avec **Régler…**, choisissez son titre et le nombre d’éléments listés, jusqu’à 20.
 Sous **Statuts retenus**, il prend les éléments ouverts si vous ne cochez rien.
+
+Un graphique est dessiné ici sur des lignes d’exemple. Chaque projet y montre les siennes.
 
 ![Cinq encarts choisis, dont une liste de documents à relire](images/img-studio-tableau-bord.webp)
 

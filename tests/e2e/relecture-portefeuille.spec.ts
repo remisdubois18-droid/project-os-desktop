@@ -8,6 +8,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, reglerRappels, sandbox } from './app';
+import { gesteEncart } from './helpers/encarts';
 import { rubrique } from './helpers/espaces';
 import { vuePortefeuille } from './helpers/vues-portefeuille';
 
@@ -122,14 +123,14 @@ test('choix selon le budget et rapports : fermer pendant la saisie n’en perd r
   await page.getByRole('button', { name: 'Modifier', exact: true }).click();
   await page.getByRole('button', { name: 'Garder ces filtres dans le rapport' }).click();
   await expect(page.locator('.report-kept')).toContainText('Ce rapport ne montre que : Portail.');
-  await page.getByRole('button', { name: 'Retirer Projets', exact: true }).click();
+  await gesteEncart(page, 'Projets', 'Retirer');
   const retirer = page.getByRole('dialog', { name: 'Retirer cet encart ?' });
   await retirer.getByRole('button', { name: 'Garder l’encart' }).click();
   await expect(page.locator('[data-cadre]')).toHaveCount(7);
-  await page.getByRole('button', { name: 'Retirer Projets', exact: true }).click();
+  await gesteEncart(page, 'Projets', 'Retirer');
   await retirer.getByRole('button', { name: 'Retirer', exact: true }).click();
   await expect(page.locator('[data-cadre]')).toHaveCount(6);
-  await page.getByRole('button', { name: 'Régler Par programme' }).click();
+  await gesteEncart(page, 'Par programme', 'Régler…');
   const cadre = page.getByRole('dialog', { name: 'Régler l’encart' });
   await cadre.getByLabel('Titre').fill('Mes programmes');
   await page.keyboard.press('Escape');

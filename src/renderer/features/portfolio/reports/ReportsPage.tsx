@@ -1,6 +1,7 @@
 /**
  * Rubrique « Rapports » (D-577) : des pages composées sur tous les projets. À la lecture, un clic sur une barre filtre toute la page et
- * chaque valeur montre les lignes d'où elle vient. « Modifier » ouvre la composition ; tout s'y enregistre au fur et à mesure.
+ * chaque valeur montre les lignes d'où elle vient. « Modifier » ouvre la composition : les encarts se glissent et s'étirent à la souris
+ * (D-700) ; tout s'y enregistre au fur et à mesure.
  */
 import { useState } from 'react';
 import {
@@ -13,28 +14,37 @@ import {
   type ReportReading,
   type ReportWidget,
   type ReportWidgetResult,
+  reportWidgetSize,
 } from '../../../../core/contracts/api/portfolio-reports';
 import { nameTaken } from '../../../../core/portfolio/names';
-import { filterLabel } from '../../../../core/portfolio/reporting';
+import { filterLabel, widgetTitle } from '../../../../core/portfolio/reporting';
 import { emptyReport, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { BlockGrid } from '../../../components/blocks/BlockGrid';
 import { useCommitField } from '../../../components/commit-field';
 import { afterLeaveGuards } from '../../../components/leave-guard';
 import { askConfirm } from '../../../components/confirm-dialog';
 import { OtherActions } from '../../../components/OtherActions';
+import { RowsDialog } from '../../../components/report/RowsDialog';
+import { WidgetCard } from '../../../components/report/WidgetCard';
+import { WidgetDialog, type ChartScope } from '../../../components/report/WidgetDialog';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 import { UncountedNotice } from '../../../components/UncountedNotice';
+import { READ_LOADING } from '../../../components/query-state';
 import { useRunner } from '../../../components/use-runner';
 import { useSaveQueue } from '../../../components/use-save-queue';
 import { todayIso } from '../shared';
-import { RowsDialog, type RowsTarget } from './RowsDialog';
-import { WidgetCard } from './WidgetCard';
-import { WidgetDialog } from './WidgetDialog';
 import '../demand.css';
 import '../demand-frise.css';
 import './reports-frise.css';
+
+interface RowsTarget {
+  widgetId: string;
+  group?: string | undefined;
+  split?: string | undefined;
+}
 
 /** Dernier rapport ouvert sur ce poste ; sans mémoire disponible, le premier. */
 const LAST_KEY = 'project-os.rapports.dernier';
@@ -205,7 +215,7 @@ function ReportView({
   const [reading, setReading] = useState<ReportReading[]>([]);
   const [rows, setRows] = useState<RowsTarget | null>(null);
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
-  const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([def, reading])]);
+  const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([{ ...def, widgets: def.widgets.map(({ size: _s, wide: _w, ...w }) => w) }, reading])]);
   // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
   const results = new Map((run.data?.widgets ?? []).map((r, i) => [r.id, { r, of: run.data!.of.widgets[i]! }]));
   const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? (run.data ? filterLabel(run.data, dim, k) : '…')).join(', ');
@@ -225,14 +235,17 @@ function ReportView({
     // Un second clic sur la même valeur remet tout.
     setReading((list) => (list.some((f) => same(f) && f.keys.join() === g.key) ? list.filter((f) => !same(f)) : [...list.filter((f) => !same(f)), { dim, keys: [g.key], ...(isShared(dim) ? {} : { source: w.source }) }]));
   };
-  const saveWidget = (w: ReportWidget) => {
+  // La case « Sur toute la largeur » dit la place du moment ; la changer reprend une place ordinaire.
+  const openWidget = (w: ReportWidget) => setSetting({ widget: { ...w, wide: reportWidgetSize(w).w === 12 }, isNew: false });
+  const saveWidget = ({ size, ...rest }: ReportWidget) => {
+    const w: ReportWidget = size && rest.wide === setting!.widget.wide ? { ...rest, size } : rest;
     setDef({ widgets: setting!.isNew ? [...def.widgets, w] : def.widgets.map((x) => (x.id === w.id ? w : x)) });
     setSetting(null);
   };
-  const move = (i: number, step: -1 | 1) => {
-    const next = [...def.widgets];
-    [next[i], next[i + step]] = [next[i + step]!, next[i]!];
-    setDef({ widgets: next });
+  const scope: ChartScope = {
+    project: false,
+    run: async (w) => ({ ...(await call('portfolio.runReport', { today, definition: { ...def, widgets: [{ wide: false, ...w }] }, reading: [] })), currency: def.currency }),
+    runKey: JSON.stringify([today, { ...def, widgets: [] }]),
   };
   const keepable = reading.filter((f) => isShared(f.dim) && f.dim !== 'person');
   const closedOnly = !def.includeClosed && def.filters.some((f) => run.data?.filterNames.some((n) => n.dim === f.dim && n.why === 'closed' && f.keys.includes(n.key)));
@@ -360,25 +373,41 @@ function ReportView({
       ) : !run.data ? (
         !run.error && <Spinner />
       ) : (
-        <div className="report-grid">
-          {def.widgets.map((w, i) => {
+        <BlockGrid
+          label={`Encarts du rapport « ${report.name} »`}
+          editing={editing}
+          onOrder={(ids) => setDef({ widgets: ids.map((id) => def.widgets.find((w) => w.id === id)!) })}
+          onSize={(id, size) => setDef({ widgets: def.widgets.map((w) => (w.id === id ? { ...w, size } : w)) })}
+          blocks={def.widgets.map((w) => {
             const known = results.get(w.id);
-            // Un cadre à peine ajouté attend son premier calcul.
-            if (!known) return null;
-            const { r, of } = known;
-            return (
-              <WidgetCard
-                key={w.id}
-                widget={of}
-                result={r}
-                currency={run.data!.of.currency}
-                onPick={(index) => pick(of, r, index)}
-                onRows={(group, split) => setRows({ widgetId: w.id, ...(group === undefined ? {} : { group }), ...(split === undefined ? {} : { split }) })}
-                edit={editing ? { first: i === 0, last: i === def.widgets.length - 1, onSettings: () => setSetting({ widget: w, isNew: false }), onMove: (step) => move(i, step), onRemove: () => void remove(w, r.title) } : undefined}
-              />
-            );
+            const title = known?.r.title ?? widgetTitle(w);
+            const size = reportWidgetSize(w);
+            return {
+              id: w.id,
+              label: title,
+              size,
+              entries: [
+                { key: 'settings', label: 'Régler…', onSelect: () => openWidget(w) },
+                { key: 'remove', label: 'Retirer', onSelect: () => void remove(w, title) },
+              ],
+              // Un cadre à peine ajouté attend son premier calcul.
+              render: (room) =>
+                !known ? (
+                  <p className="muted">{READ_LOADING}</p>
+                ) : (
+                  <WidgetCard
+                    widget={known.of}
+                    result={known.r}
+                    currency={run.data!.of.currency}
+                    wide={size.w >= 9}
+                    room={room}
+                    onPick={(index) => pick(known.of, known.r, index)}
+                    onRows={(group, split) => setRows({ widgetId: w.id, ...(group === undefined ? {} : { group }), ...(split === undefined ? {} : { split }) })}
+                  />
+                ),
+            };
           })}
-        </div>
+        />
       )}
       {editing && (
         <OtherActions testId="rapport-gestes">
@@ -390,8 +419,15 @@ function ReportView({
           </Button>
         </OtherActions>
       )}
-      {setting && <WidgetDialog widget={setting.widget} isNew={setting.isNew} definition={def} today={today} onClose={() => setSetting(null)} onSave={saveWidget} />}
-      {rows && <RowsDialog target={rows} definition={def} reading={reading} today={today} onClose={() => setRows(null)} />}
+      {setting && <WidgetDialog widget={setting.widget} isNew={setting.isNew} scope={scope} onClose={() => setSetting(null)} onSave={saveWidget} />}
+      {rows && (
+        <RowsDialog
+          read={() => call('portfolio.reportRows', { today, definition: def, reading, ...rows })}
+          readKey={JSON.stringify([today, def, reading, rows])}
+          currency={def.currency}
+          onClose={() => setRows(null)}
+        />
+      )}
     </div>
   );
 }

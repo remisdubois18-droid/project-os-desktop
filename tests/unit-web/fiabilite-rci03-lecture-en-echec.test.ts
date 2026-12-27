@@ -34,7 +34,7 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => {
   };
 });
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
-  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => null, save: async () => undefined, reset: async () => undefined }),
+  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => null, projectDashboard: () => null, hasOwnDashboard: () => false, save: async () => undefined, reset: async () => undefined }),
 }));
 vi.mock('../../src/renderer/api/client', async (orig) => ({ ...(await orig<object>()), call: () => Promise.resolve(null) }));
 vi.mock('../../src/renderer/features/registry', async (orig) => {

@@ -7,126 +7,34 @@
  */
 import { z } from 'zod';
 import type { Id, Timestamp, UnreadableCount } from '../entities';
+import {
+  PROJECT_CHARTS_MAX,
+  projectChartSchema,
+  REPORT_SHARED_DIMS,
+  REPORT_SOURCES,
+  reportFilterSchema,
+  reportLine,
+  reportWidgetSchema,
+  savedReportFilterSchema,
+  type ReportDim,
+  type ReportMeasure,
+  type ReportSource,
+} from '../report-widget';
 import { idSchema, type ModuleApi } from './common';
 
-export const REPORT_SOURCES = ['items', 'projects', 'requests'] as const;
-export type ReportSource = (typeof REPORT_SOURCES)[number];
-
-/** Façons de ranger les lignes. Le mois se change en année quand la période est longue. */
-export const REPORT_DIMS = ['project', 'program', 'direction', 'person', 'type', 'state', 'category', 'situation', 'phase', 'method', 'urgency', 'due_month', 'created_month'] as const;
-export type ReportDim = (typeof REPORT_DIMS)[number];
-
-export const REPORT_MEASURES = ['count', 'done_share', 'late', 'blocked', 'planned', 'committed', 'actual', 'risks', 'cost', 'load_days'] as const;
-export type ReportMeasure = (typeof REPORT_MEASURES)[number];
-
-export type ReportUnit = 'count' | 'percent' | 'amount' | 'days';
-
-/** Ce que chaque sorte de ligne permet : mesures et rangements. */
-export const REPORT_SOURCE_DEFS: Record<ReportSource, { label: string; noun: [string, string]; measures: readonly ReportMeasure[]; dims: readonly ReportDim[] }> = {
-  items: {
-    label: 'Tâches et autres éléments suivis',
-    noun: ['élément', 'éléments'],
-    measures: ['count', 'done_share', 'late', 'blocked'],
-    dims: ['project', 'person', 'situation', 'category', 'state', 'type', 'phase', 'program', 'direction', 'due_month', 'created_month'],
-  },
-  projects: {
-    label: 'Projets',
-    noun: ['projet', 'projets'],
-    measures: ['count', 'done_share', 'late', 'blocked', 'risks', 'planned', 'committed', 'actual'],
-    dims: ['project', 'program', 'direction', 'situation', 'phase', 'method', 'created_month'],
-  },
-  requests: {
-    label: 'Demandes',
-    noun: ['demande', 'demandes'],
-    measures: ['count', 'cost', 'load_days'],
-    dims: ['state', 'urgency', 'person', 'direction', 'program', 'due_month', 'created_month'],
-  },
-};
-
-export const REPORT_MEASURE_DEFS: Record<ReportMeasure, { label: string; unit: ReportUnit }> = {
-  count: { label: 'Nombre', unit: 'count' },
-  done_share: { label: 'Avancement', unit: 'percent' },
-  late: { label: 'En retard', unit: 'count' },
-  blocked: { label: 'Bloqués', unit: 'count' },
-  risks: { label: 'Risques ouverts', unit: 'count' },
-  planned: { label: 'Budget prévu', unit: 'amount' },
-  committed: { label: 'Commandé', unit: 'amount' },
-  actual: { label: 'Payé', unit: 'amount' },
-  cost: { label: 'Coût prévu', unit: 'amount' },
-  load_days: { label: 'Charge prévue', unit: 'days' },
-};
-
-export const REPORT_DIM_LABELS: Record<ReportDim, string> = {
-  project: 'Projet',
-  program: 'Programme',
-  direction: 'Direction ou service',
-  person: 'Personne',
-  type: 'Type',
-  state: 'Statut',
-  category: 'Avancement',
-  situation: 'Situation',
-  phase: 'Étape',
-  method: 'Méthode',
-  urgency: 'Urgence',
-  due_month: 'Mois de l’échéance',
-  created_month: 'Mois de création',
-};
-
-/** Rangements communs à plusieurs sortes de lignes : un clic sur l'un d'eux filtre tous les cadres qui le connaissent. */
-export const REPORT_SHARED_DIMS = ['project', 'program', 'direction', 'person'] as const satisfies readonly ReportDim[];
-
-export const REPORT_WIDGET_KINDS = ['number', 'bar', 'line', 'table'] as const;
-export type ReportWidgetKind = (typeof REPORT_WIDGET_KINDS)[number];
+export * from '../report-widget';
 
 export const REPORT_WIDGETS_MAX = 20;
 export const REPORTS_MAX = 60;
-
-/** Les lignes dont la valeur de `dim` est l'une de `keys` ; clé vide : « Sans … ». */
-const filterSchema = z.strictObject({ dim: z.enum(REPORT_DIMS), keys: z.array(z.string().max(300)).min(1, 'Choisissez au moins une valeur.').max(200, 'Au plus 200 valeurs dans un filtre.') });
-export type ReportFilter = z.infer<typeof filterSchema>;
-
-/** Filtre enregistré : jamais une personne (voir l'en-tête). */
-const savedFilter = filterSchema.refine((f) => f.dim !== 'person', 'Une personne se choisit à la lecture du rapport : elle ne s’enregistre pas.');
-
-const line = (label: string, max: number) => z.string().trim().max(max, `${label} : ${max} signes au plus.`).regex(/^[^\r\n]*$/, `${label} : sur une seule ligne.`);
-
-const widgetSchema = z
-  .strictObject({
-    id: z.string().regex(/^[a-z0-9-]{1,40}$/, 'Identifiant de cadre invalide.'),
-    /** Vide : titre écrit par l'application d'après les réglages. */
-    title: line('Titre', 120),
-    kind: z.enum(REPORT_WIDGET_KINDS),
-    source: z.enum(REPORT_SOURCES),
-    measures: z.array(z.enum(REPORT_MEASURES)).min(1, 'Choisissez ce que l’on compte.').max(4, 'Au plus quatre mesures dans un cadre.'),
-    group: z.enum(REPORT_DIMS).nullable(),
-    /** Détail de chaque barre ou ligne ; une seule mesure alors. */
-    split: z.enum(REPORT_DIMS).nullable(),
-    filters: z.array(savedFilter).max(8, 'Au plus huit filtres dans un cadre.'),
-    wide: z.boolean(),
-  })
-  .superRefine((w, ctx) => {
-    const src = REPORT_SOURCE_DEFS[w.source];
-    const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
-    if (w.measures.some((m) => !src.measures.includes(m))) issue(`Cette mesure n’existe pas pour « ${src.label} ».`);
-    if (new Set(w.measures).size !== w.measures.length) issue('La même mesure est choisie deux fois.');
-    if ([w.group, w.split, ...w.filters.map((f) => f.dim)].some((d) => d !== null && !src.dims.includes(d))) issue(`Ce rangement n’existe pas pour « ${src.label} ».`);
-    if (new Set(w.filters.map((f) => f.dim)).size !== w.filters.length) issue('Deux filtres portent sur la même chose.');
-    if (w.kind === 'number' && (w.group !== null || w.split !== null || w.measures.length > 1)) issue('Un nombre montre une seule mesure, sans rangement.');
-    if (w.kind !== 'number' && w.group === null) issue('Choisissez comment ranger les lignes.');
-    if (w.split !== null && (w.split === w.group || w.measures.length > 1)) issue('Un détail demande une seule mesure et un autre rangement.');
-    if (w.kind === 'line' && w.group !== 'due_month' && w.group !== 'created_month') issue('Une courbe suit les mois : rangez par mois.');
-    if (w.kind !== 'table' && new Set(w.measures.map((m) => REPORT_MEASURE_DEFS[m].unit)).size > 1) issue('Un même graphique ne mélange pas des unités différentes : choisissez un tableau.');
-  });
-export type ReportWidget = z.infer<typeof widgetSchema>;
 
 const definitionSchema = z.strictObject({
   /** Projets clôturés et archivés compris. */
   includeClosed: z.boolean(),
   /** Devise des montants ; les autres sont comptées à part et dites. */
-  currency: line('Devise', 16).pipe(z.string().min(1, 'La devise est obligatoire.')),
-  filters: z.array(savedFilter).max(4, 'Au plus quatre filtres de page.').refine((fs) => fs.every((f) => (REPORT_SHARED_DIMS as readonly ReportDim[]).includes(f.dim)), 'Ce filtre ne vaut que pour un cadre.'),
+  currency: reportLine('Devise', 16).pipe(z.string().min(1, 'La devise est obligatoire.')),
+  filters: z.array(savedReportFilterSchema).max(4, 'Au plus quatre filtres de page.').refine((fs) => fs.every((f) => (REPORT_SHARED_DIMS as readonly ReportDim[]).includes(f.dim)), 'Ce filtre ne vaut que pour un cadre.'),
   widgets: z
-    .array(widgetSchema)
+    .array(reportWidgetSchema)
     .max(REPORT_WIDGETS_MAX, `Au plus ${REPORT_WIDGETS_MAX} cadres dans un rapport.`)
     .refine((ws) => new Set(ws.map((w) => w.id)).size === ws.length, 'Deux cadres ont le même identifiant.'),
 });
@@ -201,6 +109,9 @@ export interface ReportRun {
   unreadable?: UnreadableCount[];
 }
 
+/** Graphiques d'un projet, dans l'ordre demandé ; `currency` : la devise du budget du projet, celle de ses montants. */
+export type ProjectChartsRun = Pick<ReportRun, 'widgets' | 'options' | 'filterNames'> & { currency: string };
+
 /** Ligne d'origine d'une valeur. */
 export interface ReportRow {
   source: ReportSource;
@@ -230,12 +141,14 @@ export const REPORT_ROWS_MAX = 500;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 /** Filtres de lecture : posés d'un clic ou par le choix d'une personne, jamais enregistrés. */
-const readingSchema = filterSchema.extend({
+const readingSchema = reportFilterSchema.extend({
   /** Sorte de ligne du cadre où l'on a cliqué : un statut de demande ne filtre pas les tâches. Absent : toutes celles qui connaissent ce rangement. */
   source: z.enum(REPORT_SOURCES).optional(),
 });
 export type ReportReading = z.infer<typeof readingSchema>;
 const reading = z.array(readingSchema).max(12, 'Trop de filtres.');
+
+const projectCharts = z.array(projectChartSchema).max(PROJECT_CHARTS_MAX, `Au plus ${PROJECT_CHARTS_MAX} graphiques à la fois.`);
 
 export const portfolioReportParams = {
   'portfolio.reports': z.undefined(),
@@ -250,22 +163,28 @@ export const portfolioReportParams = {
     group: z.string().max(300).optional(),
     split: z.string().max(300).optional(),
   }),
+  /** Graphiques du tableau de bord d'un projet (D-699), calculés sur ce projet seul. */
+  'portfolio.projectCharts': z.strictObject({ projectId: idSchema, today: isoDate, charts: projectCharts }),
+  /** Lignes d'origine d'un de ces graphiques, ou d'une de ses valeurs. */
+  'portfolio.projectChartRows': z.strictObject({ projectId: idSchema, today: isoDate, chart: projectChartSchema, group: z.string().max(300).optional(), split: z.string().max(300).optional() }),
   /** Crée (sans `id`) ou modifie un rapport ; `rev` : version lue, obligatoire pour modifier. */
   'portfolio.saveReport': z.strictObject({
     id: idSchema.optional(),
     rev: z.number().int().min(1).optional(),
-    name: line('Nom du rapport', 120).pipe(z.string().min(1, 'Nom du rapport obligatoire.')),
+    name: reportLine('Nom du rapport', 120).pipe(z.string().min(1, 'Nom du rapport obligatoire.')),
     definition: definitionSchema,
   }),
   'portfolio.archiveReport': z.strictObject({ id: idSchema, archived: z.boolean() }),
 } as const;
 
-export { definitionSchema as reportDefinitionSchema, reading as reportReadingSchema, widgetSchema as reportWidgetSchema };
+export { definitionSchema as reportDefinitionSchema, reading as reportReadingSchema };
 
 export interface PortfolioReportResults {
   'portfolio.reports': PortfolioReport[];
   'portfolio.runReport': ReportRun;
   'portfolio.reportRows': ReportRows;
+  'portfolio.projectCharts': ProjectChartsRun;
+  'portfolio.projectChartRows': ReportRows & { currency: string };
   'portfolio.saveReport': PortfolioReport;
   'portfolio.archiveReport': PortfolioReport;
 }

@@ -18,7 +18,9 @@
  * `core/domain/method-validation.ts`.
  */
 import { z } from 'zod';
+import { blockSizeSchema } from './block-size';
 import type { MethodDefinitionAny } from './method-v2';
+import { projectChartSchema } from './report-widget';
 
 export const METHOD_FORMAT = 'project-os/method' as const;
 export const METHOD_FORMAT_VERSION = 1 as const;
@@ -618,11 +620,12 @@ export type DashboardBuiltinCard = (typeof DASHBOARD_BUILTIN_CARDS)[number];
 /**
  * Encart d'un tableau de bord composé par la méthode (UC-08, écart EC-13) : encart fixe du noyau (`builtin`), encart
  * d'un module (`module`, clé de l'encart : `risks`, `finance`, `documents`) ou liste des éléments d'une vue de la
- * méthode (`view`), filtrés par catégorie d'état (éléments ouverts par défaut).
+ * méthode (`view`), filtrés par catégorie d'état (éléments ouverts par défaut), ou graphique des éléments du projet (`chart`, D-701).
+ * `size` : place prise sur la page ; absente, celle de l'application (`defaultCardSize`).
  */
 export const DashboardCardSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('builtin'), key: z.enum(DASHBOARD_BUILTIN_CARDS) }),
-  z.strictObject({ kind: z.literal('module'), key: keySchema }),
+  z.strictObject({ kind: z.literal('builtin'), key: z.enum(DASHBOARD_BUILTIN_CARDS), size: blockSizeSchema.optional() }),
+  z.strictObject({ kind: z.literal('module'), key: keySchema, size: blockSizeSchema.optional() }),
   z.strictObject({
     kind: z.literal('view'),
     view: keySchema,
@@ -632,7 +635,9 @@ export const DashboardCardSchema = z.discriminatedUnion('kind', [
     categories: z.array(z.enum(STATE_CATEGORIES)).min(1).optional(),
     /** Nombre maximal d'éléments listés (6 par défaut) ; le total est toujours indiqué. */
     limit: z.number().int().min(1).max(20).optional(),
+    size: blockSizeSchema.optional(),
   }),
+  z.strictObject({ kind: z.literal('chart'), chart: projectChartSchema, size: blockSizeSchema.optional() }),
 ]);
 export type DashboardCardDef = z.infer<typeof DashboardCardSchema>;
 
@@ -640,8 +645,9 @@ export type DashboardCardDef = z.infer<typeof DashboardCardSchema>;
  * Tableau de bord composé par la méthode (UC-08, écart EC-13) : encarts dans l'ordre d'affichage. Absent : tableau
  * de bord par défaut (encarts fixes, puis encarts des modules). Présentation seulement : aucune donnée n'en dépend.
  */
+export const DASHBOARD_CARDS_MAX = 30;
 export const DashboardSchema = z.strictObject({
-  cards: z.array(DashboardCardSchema).min(1).max(30),
+  cards: z.array(DashboardCardSchema).min(1).max(DASHBOARD_CARDS_MAX),
 });
 export type DashboardDef = z.infer<typeof DashboardSchema>;
 

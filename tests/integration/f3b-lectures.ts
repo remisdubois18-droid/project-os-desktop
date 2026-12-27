@@ -222,6 +222,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.overview',
   'portfolio.priorities',
   'portfolio.programs',
+  'portfolio.projectChartRows',
+  'portfolio.projectCharts',
   'portfolio.reportRows',
   'portfolio.reports',
   'portfolio.requests',

@@ -1,6 +1,6 @@
 /**
  * Surcouche personnelle d'un tableau de bord de méthode (chantier U, lot U3 ; ADR-U1 v3 §7) : identifiants d'encart
- * uniques (`builtin:<clé>`, `module:<clé>`, `view:<vue>#<rang>`, MC69-UA-4), application de l'ordre et du masquage à
+ * uniques (`builtin:<clé>`, `module:<clé>`, `view:<vue>#<rang>`, `chart:<id>`, MC69-UA-4 ; `mine:<id>` pour un graphique de la personne, D-699), application de l'ordre et du masquage à
  * l'affichage seulement ; la méthode reste la source (EC-13). À une mise à jour de méthode : surcouche gardée, adaptée
  * (encart retiré ignoré, encart nouveau affiché à sa place) et signalée.
  */
@@ -13,11 +13,40 @@ export function composedCardIds(cards: readonly DashboardCardDef[]): string[] {
   return cards.map((c) => {
     if (c.kind === 'builtin') return `builtin:${c.key}`;
     if (c.kind === 'module') return `module:${c.key}`;
+    if (c.kind === 'chart') return `chart:${c.chart.id}`;
     const n = (rank.get(c.view) ?? 0) + 1;
     rank.set(c.view, n);
     return `view:${c.view}#${n}`;
   });
 }
+
+export interface HeldIds {
+  cards: readonly DashboardCardDef[];
+  ids: string[];
+}
+
+/** Identifiants des encarts à l'écran : un encart garde le sien quand il change de place ou de réglage, même entre deux listes d'une même vue. */
+export function heldIds(prev: HeldIds, cards: readonly DashboardCardDef[]): HeldIds {
+  const kept = cards.map((c, i) => {
+    const at = prev.cards.indexOf(c);
+    if (at >= 0) return prev.ids[at]!;
+    const before = prev.cards[i];
+    return prev.cards.length === cards.length && before && !cards.includes(before) ? prev.ids[i]! : null;
+  });
+  const taken = new Set(kept);
+  const plain = composedCardIds(cards);
+  const ids = kept.map((id, i) => {
+    if (id !== null) return id;
+    let free = plain[i]!;
+    for (let n = 2; taken.has(free); n += 1) free = `${plain[i]}~${n}`;
+    taken.add(free);
+    return free;
+  });
+  return { cards, ids };
+}
+
+/** Identifiant, dans la disposition, d'un graphique ajouté par la personne. */
+export const ownChartId = (id: string): string => `mine:${id}`;
 
 export interface AppliedOverlay {
   /** Encarts affichés, dans l'ordre. */
@@ -32,8 +61,9 @@ export interface AppliedOverlay {
   methodChanged: boolean;
 }
 
-export function applyOverlay(ids: readonly string[], overlay: DashboardOverlay | null, methodVersion: string): AppliedOverlay {
-  if (!overlay) return { shown: [...ids], hidden: [], added: [], removed: 0, methodChanged: false };
+export function applyOverlay(methodIds: readonly string[], overlay: DashboardOverlay | null, methodVersion: string): AppliedOverlay {
+  if (!overlay) return { shown: [...methodIds], hidden: [], added: [], removed: 0, methodChanged: false };
+  const ids = [...methodIds, ...(overlay.charts ?? []).map((c) => ownChartId(c.id))];
   const present = new Set(ids);
   const known = new Set(overlay.known);
   const hiddenSet = new Set(overlay.hidden);
@@ -50,7 +80,7 @@ export function applyOverlay(ids: readonly string[], overlay: DashboardOverlay |
   return {
     shown: result.filter((id) => !hiddenSet.has(id)),
     hidden: result.filter((id) => hiddenSet.has(id)),
-    added: overlay.known.length ? ids.filter((id) => !known.has(id)) : [],
+    added: overlay.known.length ? methodIds.filter((id) => !known.has(id)) : [],
     removed: [...new Set([...overlay.order, ...overlay.hidden])].filter((id) => !present.has(id)).length,
     methodChanged: overlay.seenMethodVersion !== methodVersion,
   };
