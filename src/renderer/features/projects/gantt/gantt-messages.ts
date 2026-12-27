@@ -10,6 +10,7 @@ import { REPLACEMENT_END_LABEL } from '../../../../core/portfolio/dependencies';
 export const SWITCH_LABEL = 'Affichage du planning';
 export const SWITCH_TIMELINE = 'Frise';
 export const SWITCH_GANTT = 'Gantt';
+export const SWITCH_NETWORK = 'Réseau';
 export const SWITCH_TEAM = 'Équipe';
 
 export const GANTT_REGION = 'Diagramme de Gantt';

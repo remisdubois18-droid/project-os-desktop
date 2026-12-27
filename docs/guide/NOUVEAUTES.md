@@ -2,7 +2,15 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.3 — en préparation
+## 0.10.4 — en préparation
+
+### Planning et calendrier
+
+- Le Planning a un quatrième affichage, « Réseau » : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
+- Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
+- « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
+
+## 0.10.3
 
 ### Assistant IA
 
