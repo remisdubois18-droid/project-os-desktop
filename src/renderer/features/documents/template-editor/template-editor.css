@@ -3,7 +3,7 @@
 .template-editor-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
 .template-editor-head h1 { margin: 0; font-size: var(--size-title); }
 .template-editor-body { display: grid; grid-template-columns: minmax(0, 1fr) 290px; gap: 18px; align-items: start; }
-.template-canvas { --template-accent: var(--primary); min-width: 0; padding: 4px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.template-canvas { --template-accent: var(--primary); --template-second: var(--primary); --template-on-accent: var(--paper); --template-title-font: var(--font-ui); --template-text-font: var(--font-ui); min-width: 0; padding: 4px 18px 18px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
 .template-canvas .page-plan { display: none; }
 .template-side { position: sticky; top: 0; max-height: calc(100vh - 170px); overflow-y: auto; }
 .template-data { padding: 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
@@ -31,6 +31,7 @@
 .template-accents label { position: relative; cursor: pointer; }
 .template-accents input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
 .template-accents label > span:not(.sr-only) { display: block; width: 24px; height: 24px; border: 2px solid var(--surface); border-radius: 50%; box-shadow: 0 0 0 1px var(--border-strong); }
+.template-accents .template-accent-other { position: static; width: 34px; height: 26px; margin-left: 6px; padding: 2px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--surface); opacity: 1; }
 .template-accents input:checked + span { box-shadow: 0 0 0 2px var(--text); }
 .template-accents input:focus-visible + span { outline: 2px solid var(--primary); outline-offset: 3px; }
 
@@ -102,6 +103,13 @@
 .template-running-line [data-place='right'] :is(input, .slot-input-shown) { text-align: right; }
 .template-running-logo { max-width: 90px; max-height: 34px; object-fit: contain; }
 .template-running .checkbox { display: flex; gap: 6px; margin-top: 6px; }
+.template-grid table, .template-slide { font-family: var(--template-text-font); }
+.template-slide .template-slide-title, .template-slide .template-slide-figure, .template-grid td[data-look='title'] { font-family: var(--template-title-font); }
+.template-slide .template-slide-footer { position: absolute; right: 25%; bottom: 10px; left: 25%; margin: 0; color: var(--sheet-ink-2); font-size: var(--size-small); text-align: center; }
+.template-deck-footer { flex: 1; min-width: 180px; max-width: 320px; }
+.template-deck-footer .slot-input { width: 100%; }
+.template-deck-footer input { width: 100%; }
+.template-deck-footer .slot-input-shown { inset: 1px; padding: 0 10px; border-radius: 5px; background: var(--surface); line-height: 34px; }
 .template-warning { margin: 8px 0 0; padding: 8px; border-radius: 6px; background: var(--warning-soft); }
 @media (max-width: 1180px) {
   .template-editor-body, .template-deck-body { grid-template-columns: minmax(0, 1fr); }

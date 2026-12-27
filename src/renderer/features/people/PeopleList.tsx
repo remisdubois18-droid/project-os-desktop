@@ -3,7 +3,8 @@
  * inscrites), leurs autres écritures, les fusions proposées et confirmées.
  * Rubrique « Personnes » du menu (D-328), et fenêtre ouverte depuis la charge du projet et la charge partagée (`PeopleListDialog`).
  * D-328 : la capacité de chaque personne (une seule, commune à tous les projets et au portefeuille) se lit et se modifie ici aussi.
- * Minimisation : un nom et les autres écritures ; rien d'autre. Chaque écriture relit la liste et prévient les
+ * D-728 à D-730 : un profil à pourvoir s'inscrit et se confie ici ; les compétences se notent en mots libres.
+ * Minimisation : un nom, les autres écritures, des compétences sans niveau ; rien d'autre. Chaque écriture relit la liste et prévient les
  * champs « personne » et la charge (`notifyPeopleChanged`), le module n'écrivant aucun événement.
  */
 import { Avatar } from '../../components/Avatar';
@@ -16,6 +17,9 @@ import type { PeopleState, PersonRecord } from '../../../core/contracts/api/peop
 import type { PersonCapacity } from '../../../core/contracts/api/resources';
 import { capacityChanged } from '../../components/person-capacity';
 import { capacityText, PersonCapacityEditor } from '../../components/PersonCapacityEditor';
+import { FillProfileDialog } from '../../components/FillProfile';
+import { FILL, fillLabel, PROFILE_BADGE, PROFILE_CHECK } from '../../components/profile-text';
+import { skillKey, skillsIn } from '../../../core/people/profiles';
 import { directoryOf, mergeProposals, PERSON_NAME_MAX, type MergeProposal } from '../../../core/people';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -23,6 +27,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { notifyPeopleChanged, usePeopleChanged } from '../../components/people-context';
 import { MergeDialog } from './merge-dialog';
 import { EverythingDialog } from './EverythingDialog';
+import { useLockGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
 import {
@@ -41,6 +46,9 @@ import {
   unmergedToast,
 } from './people-messages';
 import './people.css';
+
+/** En dessous, la liste se lit d'un coup d'œil : pas de recherche. */
+const SEARCH_FROM = 5;
 
 function PersonRow({
   p,
@@ -62,6 +70,7 @@ function PersonRow({
 }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [everything, setEverything] = useState(false);
+  const [filling, setFilling] = useState(false);
   const submitRename = async (e: FormEvent) => {
     e.preventDefault();
     if (renaming === null) return;
@@ -69,8 +78,10 @@ function PersonRow({
   };
   const remove = async () => {
     const ok = await askConfirm({
-      title: 'Retirer cette personne de la liste ?',
-      message: `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Son taux et sa capacité seront effacés aussi. Une personne encore citée quelque part ne peut pas être retirée.`,
+      title: p.profile ? 'Retirer ce profil de la liste ?' : 'Retirer cette personne de la liste ?',
+      message: p.profile
+        ? `Le profil « ${p.name} » ne sera plus proposé dans les champs « personne ». Ses compétences, son taux et sa capacité seront effacés aussi. Un profil encore cité quelque part ne peut pas être retiré.`
+        : `« ${p.name} » ne sera plus proposée dans les champs « personne »${p.aliases.length ? ', et ses autres écritures ne seront plus comptées avec elle' : ''}. Ses compétences, son taux et sa capacité seront effacés aussi. Une personne encore citée quelque part ne peut pas être retirée.`,
       confirmLabel: 'Retirer de la liste',
       cancelLabel: 'Garder',
     });
@@ -88,7 +99,14 @@ function PersonRow({
   };
   const wait = busy ? { disabled: 'Patientez : un enregistrement est en cours.' } : {};
   const entries: MenuEntry[] = [
-    ...(p.me || knownMe ? [] : [{ key: 'moi', label: 'C’est moi', ...wait, onSelect: () => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`) }]),
+    ...(p.me || knownMe || p.profile ? [] : [{ key: 'moi', label: 'C’est moi', ...wait, onSelect: () => void run(() => call('people.setMe', { id: p.id }), `« ${p.name} » est marquée « moi »`) }]),
+    ...(p.me || member
+      ? []
+      : [
+          p.profile
+            ? { key: 'profil', label: 'C’est une personne, pas un profil', ...wait, onSelect: () => void run(() => call('people.setProfile', { id: p.id, profile: false }), `« ${p.name} » est maintenant une personne`) }
+            : { key: 'profil', label: 'C’est un profil à pourvoir', ...wait, onSelect: () => void run(() => call('people.setProfile', { id: p.id, profile: true }), `« ${p.name} » est maintenant un profil à pourvoir`) },
+        ]),
     // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule.
     { key: 'tout', label: 'Tout ce qui la concerne', testId: 'people-tout', ...wait, onSelect: () => setEverything(true) },
     ...(member ? [] : [{ key: 'retirer', label: 'Retirer de la liste…', testId: 'people-retirer', separatorBefore: true, ...wait, onSelect: () => void remove() }]),
@@ -100,6 +118,14 @@ function PersonRow({
           <span className="people-who">
             <Avatar name={p.name} />
             <span>{p.name}</span>
+            {p.profile && (
+              <>
+                {' '}
+                <span className="badge" data-people="profil">
+                  {PROFILE_BADGE}
+                </span>
+              </>
+            )}
             {member && (
               <>
                 {' '}
@@ -132,6 +158,9 @@ function PersonRow({
           </form>
         )}
       </th>
+      <td data-people="competences">
+        <Skills p={p} busy={busy} run={run} />
+      </td>
       <td data-people="ecritures">
         {p.aliases.length === 0 ? (
           <span className="muted">—</span>
@@ -163,6 +192,11 @@ function PersonRow({
       </td>
       <td className="people-gestures">
         <div className="people-actions">
+          {p.profile && (
+            <Button size="sm" disabled={busy} onClick={() => setFilling(true)} aria-label={fillLabel(p.name)}>
+              {FILL}
+            </Button>
+          )}
           {(!member || member.rename) && (
             <Button size="sm" variant="ghost" disabled={busy || renaming !== null} onClick={() => setRenaming(p.name)} aria-label={`Renommer ${p.name}`}>
               Renommer
@@ -170,10 +204,42 @@ function PersonRow({
           )}
           {/* Un seul geste visible par personne ; les autres, plus rares, dans le menu de la ligne. */}
           <MenuButton floating bare label={<Sign kind="more" />} ariaLabel={`Autres gestes pour ${p.name}`} entries={entries} />
+          {filling && <FillProfileDialog profile={p.name} onClose={() => setFilling(false)} />}
           {everything && <EverythingDialog person={p} onClose={() => setEverything(false)} />}
         </div>
       </td>
     </tr>
+  );
+}
+
+/** Compétences d'une fiche (D-729) : des mots séparés par des virgules. */
+function Skills({ p, busy, run }: { p: PersonRecord; busy: boolean; run: (work: () => Promise<PeopleState>, done?: string) => Promise<boolean> }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  useLockGuard(draft !== null && draft !== (p.skills ?? []).join(', '), 'refuse');
+  if (draft === null) {
+    return (
+      <span className="people-skills">
+        {p.skills && <span>{p.skills.join(', ')}</span>}
+        <Button size="sm" variant="ghost" disabled={busy} onClick={() => setDraft((p.skills ?? []).join(', '))} aria-label={`${p.skills ? 'Modifier' : 'Noter'} les compétences de ${p.name}`}>
+          {p.skills ? 'Modifier' : 'Noter'}
+        </Button>
+      </span>
+    );
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (await run(() => call('people.setSkills', { id: p.id, skills: skillsIn(draft) }))) setDraft(null);
+  };
+  return (
+    <form onSubmit={(e) => void submit(e)} className="people-form">
+      <input aria-label={`Compétences de ${p.name}, séparées par des virgules`} placeholder="Java, base de données" value={draft} onChange={(e) => setDraft(e.target.value)} disabled={busy} autoFocus />
+      <Button data-shortcut="save" size="sm" type="submit" variant="primary" disabled={busy}>
+        Enregistrer
+      </Button>
+      <Button size="sm" onClick={() => setDraft(null)} disabled={busy}>
+        Annuler
+      </Button>
+    </form>
   );
 }
 
@@ -211,11 +277,16 @@ export function PeopleList() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [name, setName] = useState('');
+  const [asProfile, setAsProfile] = useState(false);
+  const [search, setSearch] = useState('');
   const [keep, setKeep] = useState('');
   const [absorb, setAbsorb] = useState('');
   const [merging, setMerging] = useState<readonly [string, string] | null>(null);
 
   const people = useMemo(() => list.data?.people ?? [], [list.data]);
+  // Un nom, une autre écriture ou une compétence ; ni casse ni accents.
+  const wanted = skillKey(search);
+  const shown = wanted === '' ? people : people.filter((p) => [p.name, ...p.aliases.map((a) => a.name), ...(p.skills ?? [])].some((x) => skillKey(x).includes(wanted)));
   const known = useMemo(() => people.map((p) => p.name), [people]);
   const proposals: MergeProposal[] = useMemo(
     // RES-PERS2 : `directoryOf`, seule fabrique de la liste lue par un calcul — les paires refusées ne sont plus proposées.
@@ -241,7 +312,11 @@ export function PeopleList() {
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    if (await run(() => call('people.add', { name }), `« ${name.trim()} » est dans la liste des personnes`)) setName('');
+    const done = asProfile ? `« ${name.trim()} » est dans la liste comme profil à pourvoir` : `« ${name.trim()} » est dans la liste des personnes`;
+    if (await run(() => call(asProfile ? 'people.ensureProfile' : 'people.add', { name }), done)) {
+      setName('');
+      setAsProfile(false);
+    }
   };
   const askMerge = (e: FormEvent) => {
     e.preventDefault();
@@ -269,21 +344,35 @@ export function PeopleList() {
             {/* Audit de simplicité (S4, D-450) : inscrire une personne, le geste de la page, avant la liste. */}
             <form className="people-form" onSubmit={add} data-people="ajout">
               <div>
-                <label htmlFor="people-new-name">Personne à inscrire</label>
+                <label htmlFor="people-new-name">{asProfile ? 'Profil à inscrire' : 'Personne à inscrire'}</label>
                 <input id="people-new-name" value={name} maxLength={PERSON_NAME_MAX} onChange={(e) => setName(e.target.value)} disabled={busy} />
               </div>
               <Button type="submit" disabled={busy || !name.trim()}>
                 Inscrire dans la liste
               </Button>
+              <label className="check">
+                <input type="checkbox" checked={asProfile} disabled={busy} onChange={(e) => setAsProfile(e.target.checked)} /> {PROFILE_CHECK}
+              </label>
             </form>
+            {(people.length >= SEARCH_FROM || search !== '') && (
+              <div className="people-form" role="search">
+                <div>
+                  <label htmlFor="people-search">Chercher un nom ou une compétence</label>
+                  <input id="people-search" type="search" value={search} onChange={(e) => setSearch(e.target.value)} />
+                </div>
+              </div>
+            )}
             {people.length === 0 ? (
               <p className="muted">Aucune personne inscrite. Une personne choisie dans un champ « personne » y est inscrite.</p>
+            ) : shown.length === 0 ? (
+              <p className="muted" role="status">Personne dans la liste ne correspond à cette recherche.</p>
             ) : (
               <div className="table-wrap">
                 <table aria-label="Personnes" className="table">
                   <thead>
                     <tr>
                       <th scope="col">Personne</th>
+                      <th scope="col">Compétences</th>
                       <th scope="col">Autres façons d’écrire le nom</th>
                       <th scope="col">Capacité (tous les projets)</th>
                       <th scope="col">
@@ -292,7 +381,7 @@ export function PeopleList() {
                     </tr>
                   </thead>
                   <tbody>
-                    {people.map((p) => (
+                    {shown.map((p) => (
                       <PersonRow
                         key={p.id}
                         p={p}

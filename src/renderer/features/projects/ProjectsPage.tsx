@@ -12,6 +12,9 @@ import { copyScopeCount, isCopy, neutralDateTime } from './copy-text';
 import { ModulePanels } from './module-panels';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('./NewProjectWizard'), 'NewProjectWizard');
+// Modèles de projet (D-696).
+const CreateFromTemplateDialog = lazyScreen(() => import('./project-templates/CreateFromTemplateDialog'), 'CreateFromTemplateDialog');
+import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
 import { TrashedProjects, ProjectsNoticeRegion, takeProjectsNotice } from './TrashedProjects';
 import { trashedChipLabel, trashedProjects, TRASHED_LIST_TITLE } from './project-trash-model';
 import { NewBoardField } from './NewBoardField';
@@ -70,6 +73,9 @@ export function ProjectsPage() {
   const [fromModel, setFromModel] = useState(false);
   // BAO-18 (étape B) : « Dupliquer un projet… » (le focus revient au bouton qui l'a ouvert, `Modal`).
   const [duplicating, setDuplicating] = useState(false);
+  // D-696 : partir d'un modèle de projet, d'ici ou de « Nouveau projet ».
+  const [fromTemplate, setFromTemplate] = useState(false);
+  const templates = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
   const boardTrigger = useRef<HTMLElement | null>(null);
   const openNewBoard = (e: { currentTarget: HTMLElement }) => {
     boardTrigger.current = e.currentTarget;
@@ -169,6 +175,9 @@ export function ProjectsPage() {
       {/* Audit de simplicité (S4, D-450) : un seul bouton de création en tête ; les trois autres façons sont repliées. */}
       <OtherActions label={OTHER_WAYS_TO_CREATE}>
         <div className="input-row">
+          <Button onClick={() => setFromTemplate(true)} data-testid="from-template-open-dialog">
+            {FROM_TEMPLATE_ENTRY}
+          </Button>
           <Button onClick={openNewBoard}>{NEW_BOARD}</Button>
           <Button onClick={() => setFromModel(true)} data-testid="from-model-open">
             {FROM_MODEL_ENTRY}
@@ -189,6 +198,19 @@ export function ProjectsPage() {
         />
       )}
       {fromModel && <NewFromModelDialog projects={everyone.data ?? []} onClose={() => setFromModel(false)} onOpen={(id) => { setFromModel(false); navigate({ kind: 'project', projectId: id, tab: 'view:kanban' }); }} />}
+      {fromTemplate && (
+        <CreateFromTemplateDialog
+          onClose={() => setFromTemplate(false)}
+          onOpen={(id) => {
+            setFromTemplate(false);
+            navigate({ kind: 'project', projectId: id });
+          }}
+          onManage={() => {
+            setFromTemplate(false);
+            navigate({ kind: 'section', key: 'project-templates', anchor: 'creer' });
+          }}
+        />
+      )}
       {duplicating && <ProjectCopyDialog projects={everyone.data ?? []} onClose={() => setDuplicating(false)} onOpen={(id) => { setDuplicating(false); navigate({ kind: 'project', projectId: id }); }} />}
       {/* S4 (D-450) : les filtres d'état n'apparaissent que s'il existe un projet clôturé, archivé ou supprimé. */}
       {(onlyClosedExist || trashedList.length > 0 || filter !== 'active') && (
@@ -318,6 +340,14 @@ export function ProjectsPage() {
       {creating && (
         <NewProjectWizard
           onClose={() => setCreating(false)}
+          onTemplate={
+            (templates.data ?? []).some((t) => t.items > 0)
+              ? () => {
+                  setCreating(false);
+                  setFromTemplate(true);
+                }
+              : undefined
+          }
           onCreated={(id) => {
             setCreating(false);
             navigate({ kind: 'project', projectId: id });

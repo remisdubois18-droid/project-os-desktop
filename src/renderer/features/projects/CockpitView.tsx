@@ -14,8 +14,10 @@
  */
 import { FoldAlerts, FoldAlertsScope, useFoldTally } from '../../components/fold-alerts';
 import { MoreHelp } from '../../components/MoreHelp';
-import { createContext, Fragment, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import type { ProjectChart } from '../../../core/contracts/api/portfolio-reports';
+import type { BlockSize } from '../../../core/contracts/block-size';
 import type { DashboardBuiltinCard, DashboardCardDef } from '../../../core/contracts/method';
 import {
   computeCockpit,
@@ -30,7 +32,7 @@ import {
 } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
-import { BUILTIN_CARD_LABELS, DEFAULT_VIEW_CARD_LIMIT, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../../../core/domain/dashboard';
+import { BUILTIN_CARD_LABELS, defaultCardSize, DEFAULT_VIEW_CARD_LIMIT, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../../../core/domain/dashboard';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
@@ -43,14 +45,17 @@ import { MeetingTime } from '../../components/MeetingTime';
 import { LateWords } from '../../components/overdue';
 import { useMoreRows } from '../../components/more-rows';
 import { READ_LOADING, ReadFailed } from '../../components/query-state';
+import { DashboardComposer } from './dashboard/DashboardComposer';
+import { useProjectCharts } from './dashboard/project-charts';
+import { useDashboardEdit, withOrder, withoutCard, withSize } from './dashboard/use-dashboard-edit';
 import './cockpit-detail.css';
+import './dashboard/dashboard.css';
 import { FRISE_ROWS, FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
 import { cockpitCards, projectTabs } from '../registry';
-import { applyOverlay, composedCardIds, type AppliedOverlay } from '../../../core/ui/dashboard';
-import { uiScopeSchema, type DashboardOverlay } from '../../../core/ui/layout';
-import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
-import { useToast } from '../../components/toast';
+import { widgetTitle } from '../../../core/portfolio/reporting';
+import { applyOverlay, composedCardIds, ownChartId } from '../../../core/ui/dashboard';
+import { BlockGrid } from '../../components/blocks/BlockGrid';
 import type { ProjectContext } from '../types';
 import { isCopy } from './copy-text';
 import { scopeFor } from '../../../core/domain/view-start';
@@ -282,134 +287,12 @@ export const moduleCardLabel = (key: string): string => MODULE_DASHBOARD_CARDS.f
 function cardLabel(card: DashboardCardDef, ctx: ProjectContext): string {
   if (card.kind === 'builtin') return BUILTIN_CARD_LABELS[card.key];
   if (card.kind === 'module') return moduleCardLabel(card.key);
+  if (card.kind === 'chart') return widgetTitle(card.chart);
   return card.label ?? ctx.method.definition.views.find((v) => v.key === card.view)?.label ?? card.view;
 }
 
 /** Place des outils du tableau de bord : « Personnaliser » y rejoint « Exporter… » et « Imprimer », sur une seule ligne. */
 const DashboardToolsSlot = createContext<HTMLElement | null>(null);
-
-/**
- * Personnalisation du tableau de bord (chantier U, lot U3 ; ADR-U1 v3 §7) : surcouche par méthode, pour le compte
- * courant ; ordre et affichage des encarts que la méthode et les modules fournissent ; « Revenir à la méthode ». À une
- * mise à jour de méthode, un bandeau le signale ; un encart retiré est compté, un encart nouveau est marqué.
- */
-function DashboardPersonalization({
-  ctx,
-  cards,
-  overlay,
-  applied,
-  prefs,
-}: {
-  ctx: ProjectContext;
-  cards: { id: string; label: string }[];
-  overlay: DashboardOverlay | null;
-  applied: AppliedOverlay;
-  prefs: Preferences;
-}) {
-  const toolsSlot = useContext(DashboardToolsSlot);
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const initial = [...applied.shown, ...applied.hidden].map((id) => ({ id, hidden: applied.hidden.includes(id) }));
-  const [list, setList] = useState(initial);
-  const scope = `dashboard:${ctx.method.key}`;
-  // Portée bornée à 90 caractères : une clé de méthode de plus de 80 caractères n'a pas de surcouche (MC73-UB-9).
-  const scopeValid = uiScopeSchema.safeParse(scope).success;
-  const label = (id: string) => cards.find((c) => c.id === id)?.label ?? id;
-  const save = async (next: DashboardOverlay) => {
-    try {
-      await prefs.save(scope, next);
-      toast.success('Tableau de bord enregistré');
-      setOpen(false);
-    } catch (e) {
-      toast.error('Impossible d’enregistrer le tableau de bord', [String((e as Error).message)]);
-    }
-  };
-  const build = (l: typeof list): DashboardOverlay => ({
-    format: 'project-os/ui-dashboard',
-    version: 1,
-    methodKey: ctx.method.key,
-    seenMethodVersion: ctx.method.version,
-    order: l.map((x) => x.id),
-    hidden: l.filter((x) => x.hidden).map((x) => x.id),
-    known: cards.map((c) => c.id),
-  });
-  const move = (i: number, d: number) => {
-    const next = [...list];
-    const [x] = next.splice(i, 1);
-    next.splice(i + d, 0, x!);
-    setList(next);
-  };
-  return (
-    <>
-      {overlay && applied.methodChanged && (
-        <div className="banner banner-info" role="status" data-testid="dashboard-method-changed">
-          La méthode a changé depuis votre personnalisation : vérifiez votre tableau de bord.{' '}
-          <Button size="sm" disabled={!prefs.canSave} onClick={() => void save({ ...overlay, seenMethodVersion: ctx.method.version, known: cards.map((c) => c.id) })}>
-            Compris
-          </Button>
-        </div>
-      )}
-      {scopeValid ? (
-        toolsSlot && createPortal(
-          <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => { setList(initial); setOpen(!open); }}>
-            Personnaliser le tableau de bord
-          </Button>,
-          toolsSlot,
-        )
-      ) : (
-        <p className="muted small" data-testid="dashboard-not-customizable">
-          Le tableau de bord de cette méthode ne peut pas être personnalisé : le nom interne de la méthode est trop long.
-        </p>
-      )}
-      {open && (
-        <section className="my-work-customize" aria-labelledby="dashboard-customize-h" data-testid="dashboard-customize">
-          <h2 id="dashboard-customize-h">Personnaliser le tableau de bord</h2>
-          <p className="muted small">Pour tous vos projets de la méthode « {ctx.method.name} ». La méthode reste inchangée.</p>
-          {!prefs.canSave && prefs.cannotSaveReason && <p className="muted small">{prefs.cannotSaveReason}</p>}
-          {applied.removed > 0 && (
-            <p className="muted small">{plural(applied.removed, 'encart n’existe plus dans cette version de la méthode', 'encarts n’existent plus dans cette version de la méthode')}.</p>
-          )}
-          <ul className="plain-list">
-            {list.map((x, i) => (
-              <li key={x.id} className="my-work-customize-row" data-card-id={x.id}>
-                <label className="checkbox">
-                  <input type="checkbox" checked={!x.hidden} onChange={(e) => setList(list.map((y) => (y.id === x.id ? { ...y, hidden: !e.target.checked } : y)))} />
-                  {label(x.id)}
-                  {applied.added.includes(x.id) && <span className="badge badge-info"> Nouveau dans la méthode</span>}
-                </label>
-                <Button size="sm" variant="ghost" atEdge={i === 0} onClick={() => move(i, -1)} aria-label={`Monter « ${label(x.id)} »`}>
-                  ↑
-                </Button>
-                <Button size="sm" variant="ghost" atEdge={i === list.length - 1} onClick={() => move(i, 1)} aria-label={`Descendre « ${label(x.id)} »`}>
-                  ↓
-                </Button>
-              </li>
-            ))}
-          </ul>
-          <div className="my-work-customize-actions">
-            <Button data-shortcut="save" variant="primary" disabled={!prefs.canSave} onClick={() => void save(build(list))}>
-              Enregistrer le tableau de bord
-            </Button>
-            <Button
-              disabled={!prefs.canSave || !overlay}
-              onClick={() =>
-                void prefs
-                  .reset(scope)
-                  .then(() => setOpen(false))
-                  .catch((e: Error) => toast.error('Impossible de revenir à la méthode', [e.message]))
-              }
-            >
-              Revenir à la méthode
-            </Button>
-            <Button variant="ghost" onClick={() => setOpen(false)}>
-              Fermer
-            </Button>
-          </div>
-        </section>
-      )}
-    </>
-  );
-}
 
 /** Corps du tableau de bord : les encarts de la méthode, inchangés par T8. */
 /** ERG-11 : clé de la préférence du poste — « 1 » quand la personne a déplié « Voir le détail » du tableau de bord. */
@@ -422,8 +305,20 @@ function dashboardDetailOpen(): boolean {
   }
 }
 
-function CockpitBody({ ctx }: { ctx: ProjectContext }) {
-  const prefs = usePrefs();
+function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (on: boolean) => void }) {
+  const toolsSlot = useContext(DashboardToolsSlot);
+  const edit = useDashboardEdit(ctx);
+  // Fin de la composition : sa barre a disparu avec le bouton utilisé, le curseur revient sur « Personnaliser ».
+  const editing = edit?.editing ?? false;
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    onComposing(editing);
+    if (wasEditing.current && !editing) toolsSlot?.querySelector<HTMLElement>('[data-customize]')?.focus({ preventScroll: true });
+    wasEditing.current = editing;
+  }, [editing, onComposing, toolsSlot]);
+  // Pendant la composition, le brouillon : ce que l'on range se voit tout de suite.
+  const overlay = edit?.overlay ?? null;
+  const [setting, setSetting] = useState<ProjectChart | null>(null);
   // V-19 : alertes des encarts rangés sous « Voir le détail », dites sur sa ligne.
   const detailAlerts = useFoldTally();
   const [detailOpen, setDetailOpen] = useState(dashboardDetailOpen);
@@ -432,9 +327,9 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // Tranche l3-5 : l'encart « Avancement » est-il affiché (composition de la méthode, puis surcouche personnelle) ? Masqué : ni les
   // éditions des points ni le tableau « Temps » ne sont lus.
   const composedIds = ctx.method.definition.dashboard ? composedCardIds(ctx.method.definition.dashboard.cards) : null;
-  const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes(PROGRESS_CARD_ID) ?? false);
+  const progressShown = (!composedIds || composedIds.includes(PROGRESS_CARD_ID)) && !(overlay?.hidden.includes(PROGRESS_CARD_ID) ?? false);
   // ERG-11 : « En retard » montré ? (composition de la méthode, puis surcouche personnelle) — règle de « Prochaine action ».
-  const overdueShown = (!composedIds || composedIds.includes('builtin:retards')) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes('builtin:retards') ?? false);
+  const overdueShown = (!composedIds || composedIds.includes('builtin:retards')) && !(overlay?.hidden.includes('builtin:retards') ?? false);
   // Tranche l3-5 (D-291 Q26) : éditions diffusées des points (`report.list`), retirées de l'avancement si elles ne portent aucun document attendu par la méthode (règle unique `editionsOutOfProgress`).
   // Lecture en échec : rien n'est retiré, et l'encart le dit (choix de la session, à confirmer).
   const reports = useQuery(() => (progressShown ? call('report.list', { projectId: ctx.project.id }) : Promise.resolve(null)), [ctx.project.id, progressShown], concerns);
@@ -447,7 +342,7 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   // Frise : retards puis échéances à venir, à la même échelle de temps.
   const blockedIds = useMemo(() => new Set(cockpit.blocked.map((e) => e.id)), [cockpit]);
   // Un élément bloqué et en retard n'est montré qu'une fois, dans « Blocages », avec ses jours de retard ; si cet encart n'est pas affiché, il reste ici.
-  const blockedShown = (!composedIds || composedIds.includes('builtin:blocages')) && !(prefs?.dashboard(ctx.method.key)?.hidden.includes('builtin:blocages') ?? false);
+  const blockedShown = (!composedIds || composedIds.includes('builtin:blocages')) && !(overlay?.hidden.includes('builtin:blocages') ?? false);
   const lateIds = useMemo(() => new Set(cockpit.overdue.map((e) => e.id)), [cockpit]);
   const late = useMemo(() => (blockedShown ? cockpit.overdue.filter((e) => !blockedIds.has(e.id)) : cockpit.overdue), [cockpit, blockedIds, blockedShown]);
   const lateElsewhere = cockpit.overdue.length - late.length;
@@ -728,67 +623,77 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
   };
 
   const composed = ctx.method.definition.dashboard;
-  // Encarts du tableau de bord, identifiés (ADR-U1 §7) : composé par la méthode, sinon tableau de bord par défaut.
-  const renderComposed = (card: DashboardCardDef, index: number): ReactNode => {
+  // Encarts du tableau de bord, identifiés (ADR-U1 §7) : composé par la méthode, sinon tableau de bord par défaut (règle unique,
+  // partagée avec l'export : BAO-16, relance D-264, point 2 bis) ; puis les graphiques de la personne (D-699).
+  const methodCards = composed ? composed.cards : projectDefaultDashboard(ctx.method.definition, ctx.moduleData).filter((c) => c.kind !== 'module' || moduleCards.some((m) => m.key === c.key));
+  const methodIds = composedCardIds(methodCards);
+  const cards: { id: string; card: DashboardCardDef; index: number }[] = [
+    ...methodCards.map((card, index) => ({ id: methodIds[index]!, card, index })),
+    ...(overlay?.charts ?? []).map((chart, index) => ({ id: ownChartId(chart.id), card: { kind: 'chart' as const, chart }, index })),
+  ];
+  const cardById = new Map(cards.map((c) => [c.id, c]));
+  const applied = applyOverlay(methodIds, overlay, ctx.method.version);
+  const charts = useProjectCharts(ctx.project.id, today, applied.shown.flatMap((id) => { const { card } = cardById.get(id)!; return card.kind === 'chart' ? [{ id, chart: card.chart }] : []; }));
+  const renderCard = ({ id, card, index }: (typeof cards)[number], size: BlockSize, room: number | null): ReactNode => {
     if (card.kind === 'builtin') return builtin[card.key]();
-    if (card.kind === 'module') {
-      const moduleCard = cockpitCards().find((c) => c.key === card.key);
-      return moduleCard && moduleCard.isAvailable(ctx) ? moduleCard.render(ctx) : null;
-    }
+    if (card.kind === 'module') return moduleCards.find((c) => c.key === card.key)?.render(ctx) ?? null;
+    if (card.kind === 'chart') return charts.render({ id, chart: card.chart }, size.w >= 9, room);
     return <ViewListCard card={card} index={index} ctx={ctx} />;
   };
-  const cards: { id: string; label: string; render: () => ReactNode }[] = composed
-    ? composedCardIds(composed.cards).map((id, i) => {
-        const card = composed.cards[i]!;
-        return { id, label: cardLabel(card, ctx), render: () => renderComposed(card, i) };
-      })
-    : // Règle unique de la composition par défaut d'un projet (BAO-16, relance D-264, point 2 bis), partagée avec l'export.
-      projectDefaultDashboard(ctx.method.definition, ctx.moduleData).flatMap((card) => {
-        if (card.kind === 'builtin') return [{ id: `builtin:${card.key}`, label: BUILTIN_CARD_LABELS[card.key], render: builtin[card.key] }];
-        const m = card.kind === 'module' ? moduleCards.find((c) => c.key === card.key) : undefined;
-        return m ? [{ id: `module:${m.key}`, label: moduleCardLabel(m.key), render: () => m.render(ctx) }] : [];
-      });
-  const overlay = prefs?.dashboard(ctx.method.key) ?? null;
-  const applied = applyOverlay(
-    cards.map((c) => c.id),
-    overlay,
-    ctx.method.version,
-  );
-  const cardById = new Map(cards.map((c) => [c.id, c]));
-  const personalBar = prefs && (
-    <DashboardPersonalization ctx={ctx} cards={cards} overlay={overlay} applied={applied} prefs={prefs} />
+  const methodChanged = !!overlay && !edit?.editing && (applied.methodChanged || overlay.methodKey !== ctx.method.key);
+  const personalBar = edit && (
+    <>
+      {methodChanged && (
+        <div className="banner banner-info" role="status" data-testid="dashboard-method-changed">
+          La méthode a changé depuis votre personnalisation : vérifiez votre tableau de bord.{' '}
+          <Button size="sm" disabled={!edit.canSave || edit.busy} onClick={() => void edit.acknowledge(methodIds)}>
+            Compris
+          </Button>
+        </div>
+      )}
+      {toolsSlot && !edit.editing && createPortal(
+        <Button size="sm" variant="ghost" disabled={!edit.canSave} title={edit.cannotSaveReason ?? undefined} data-customize="" onClick={() => edit.start(methodIds)}>
+          Personnaliser le tableau de bord
+        </Button>,
+        toolsSlot,
+      )}
+      {edit.editing && <DashboardComposer ctx={ctx} edit={edit} applied={applied} labelOf={(id) => cardLabel(cardById.get(id)!.card, ctx)} today={today} setting={setting} onSetting={setSetting} />}
+    </>
   );
 
-  // Surcouche personnelle : un seul quadrillage, dans l'ordre de la personne.
-  if (overlay) {
+  // Composé par la méthode ou arrangé par la personne : une seule grille, où chaque encart a sa place et sa taille.
+  if (composed || overlay) {
     return (
-      <div className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal="true">
+      <div className={composed ? 'cockpit cockpit-composed' : 'cockpit'} data-dashboard={composed ? 'composed' : 'default'} data-personal={overlay ? 'true' : undefined}>
         <GettingStarted ctx={ctx} />
         {personalBar}
-        <div className="cockpit-grid">
-          {applied.shown.map((id) => (
-            <Fragment key={id}>
-              {applied.added.includes(id) && <span className="sr-only">Nouveau dans la méthode : </span>}
-              <div className={applied.added.includes(id) ? 'cockpit-card-new' : undefined} data-card-id={id}>
-                {cardById.get(id)!.render()}
-              </div>
-            </Fragment>
-          ))}
-        </div>
-      </div>
-    );
-  }
-
-  if (composed) {
-    return (
-      <div className="cockpit cockpit-composed" data-dashboard="composed">
-        <GettingStarted ctx={ctx} />
-        {personalBar}
-        <div className="cockpit-grid">
-          {composed.cards.map((card, i) => (
-            <Fragment key={`${i}-${card.kind}`}>{renderComposed(card, i)}</Fragment>
-          ))}
-        </div>
+        <BlockGrid
+          label="Encarts du tableau de bord"
+          editing={editing}
+          onOrder={(ids) => edit?.change((d) => withOrder(d, ids))}
+          onSize={(id, size) => edit?.change((d) => withSize(d, id, size))}
+          blocks={applied.shown.map((id) => {
+            const c = cardById.get(id)!;
+            const size = overlay?.sizes?.[id] ?? c.card.size ?? defaultCardSize(c.card);
+            const isNew = applied.added.includes(id);
+            const own = c.card.kind === 'chart' && c.id.startsWith('mine:') ? c.card.chart : null;
+            return {
+              id,
+              label: cardLabel(c.card, ctx),
+              size,
+              mark: isNew ? 'Nouveau dans la méthode' : undefined,
+              className: isNew ? 'cockpit-card-new' : undefined,
+              entries: [...(own ? [{ key: 'settings', label: 'Régler…', onSelect: () => setSetting(own) }] : []), { key: 'remove', label: 'Retirer', onSelect: () => edit?.change((d) => withoutCard(d, id)) }],
+              render: (room: number | null) => (
+                <>
+                  {isNew && <span className="sr-only">Nouveau dans la méthode : </span>}
+                  {renderCard(c, size, room)}
+                </>
+              ),
+            };
+          })}
+        />
+        {charts.dialog}
       </div>
     );
   }
@@ -860,18 +765,20 @@ function CockpitBody({ ctx }: { ctx: ProjectContext }) {
 /** Tableau de bord : le corps actuel, puis (T8) la section de répartition des cartes du tableau, qui n'est pas un encart de la méthode. */
 export function CockpitView({ ctx }: { ctx: ProjectContext }) {
   const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
+  const [composing, setComposing] = useState(false);
   return (
     <div data-print-root="dashboard">
       <PrintHeading title={`Tableau de bord — ${ctx.project.code ? `${ctx.project.code} — ` : ''}${ctx.project.name}`} subtitle={`Imprimé le ${formatDateFr(toIsoDate(new Date()))}`} warning={ctx.unreadable ? `${unreadableSentence(ctx.unreadable)} Cette page peut donc être incomplète.` : undefined} />
       <SmallWindowGroup label="Outils" testId="view-tools">
         <div className="screen-export-bar" data-print-hide="">
           <span ref={setToolsSlot} />
-          <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />
+          {/* Le fichier suit l'arrangement enregistré, pas celui en cours. */}
+          {!composing && <DashboardExportButton project={ctx.project} definition={ctx.method.definition} moduleData={ctx.moduleData} />}
           <PrintButton root="dashboard" />
         </div>
       </SmallWindowGroup>
       <DashboardToolsSlot.Provider value={toolsSlot}>
-        <CockpitBody ctx={ctx} />
+        <CockpitBody ctx={ctx} onComposing={setComposing} />
       </DashboardToolsSlot.Provider>
       <BoardSpreadSection ctx={ctx} />
     </div>

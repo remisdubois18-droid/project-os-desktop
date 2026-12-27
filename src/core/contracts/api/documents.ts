@@ -20,7 +20,7 @@ import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
-import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
+import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
 import { LIST_FILTERS, type SourceCatalog, type BindingIssue } from './documents-sources';
@@ -57,6 +57,7 @@ import type {
   SearchHit,
 } from './documents-versions';
 import type { ImportedPage } from '../../documents/page-import';
+import { charterSchema, type CharterRead } from './documents-charter';
 import { CREATED_FORMATS, templateDesignSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
@@ -65,6 +66,7 @@ export * from './documents-templates';
 export * from './documents-versions';
 export * from './documents-native';
 export * from './documents-template-editor';
+export * from './documents-charter';
 
 /* ------------------------------------------------------------------ Paramètres */
 
@@ -384,6 +386,12 @@ export const documentsParams = {
    */
   'documents.readPageFile': z.strictObject({ sourcePath: pathParam }),
   /**
+   * D-725 — **lit un fichier Visio** (`.vsdx`) choisi par la personne et rend, page par page, ce qui peut devenir un schéma ; `content` : le
+   * schéma de la page `page` (sinon la première qui en a un), à donner à `documents.createDiagram`. Fichier non fiable : rien n'y est suivi ni
+   * exécuté. N'écrit rien, non captée.
+   */
+  'documents.readVisioFile': z.strictObject({ sourcePath: pathParam, page: z.number().int().min(0).max(VISIO_MAX_PAGES - 1).optional() }),
+  /**
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
    * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
    * n'est pas un schéma (`.posschema`). Une copie de travail modifiée hors de l'application est d'abord conservée comme version, comme pour
@@ -662,6 +670,8 @@ export const documentsParams = {
       blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
       design: templateDesignSchema.optional(),
       bindings: z.array(bindingSchema).max(500).optional(),
+      /** D-691 (ajout) : faux, le modèle garde l'aspect de Project OS. Absent : la charte de l'espace, s'il en a une. */
+      charter: z.boolean().optional(),
     })
     .refine((p) => !!p.methodKey === !!p.typeKey, 'Indiquez la méthode et le type de document ensemble, ou aucun des deux.')
     .refine((p) => (p.format === 'docx' ? p.design === undefined : p.blocks === undefined && p.design?.kind === p.format), 'Le contenu ne correspond pas au format du modèle.'),
@@ -684,6 +694,17 @@ export const documentsParams = {
     cells: cellEditsList,
     bindings: z.array(bindingSchema).max(500),
   }),
+  /**
+   * D-691 (ajout) — met un modèle écrit ici à la charte de l'espace. Mêmes règles que `documents.saveTemplateContent` : un brouillon est
+   * réécrit, une version publiée donne le brouillon suivant.
+   */
+  'documents.applyCharter': z.strictObject({ versionId: idSchema, baseSha256: z.string().regex(/^[0-9a-f]{64}$/) }),
+  /** Charte de l'espace (D-690). Lecture seule. */
+  'documents.getCharter': z.strictObject({}),
+  /** `logo` : image PNG ou JPEG en base64 ; `null` la retire, absent la garde. `rev` : révision lue, 0 si rien n'était écrit. */
+  'documents.saveCharter': z.strictObject({ charter: charterSchema, logo: z.string().max(1_400_000, 'Le logo dépasse 1 Mio.').nullable().optional(), rev: z.number().int().min(0) }),
+  /** Retire la charte : les prochains documents reprennent l'aspect de Project OS. Rien de ce qui existe ne change. */
+  'documents.removeCharter': z.strictObject({ rev: z.number().int().min(0) }),
   'documents.setBindings': z.strictObject({ versionId: idSchema, bindings: z.array(bindingSchema).max(500) }),
   /** Valide les correspondances d'une version contre une version de méthode (dernière publiée par défaut). */
   'documents.validateBindings': z.strictObject({ versionId: idSchema, methodVersion: z.string().min(1).optional() }),
@@ -868,6 +889,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
   'documents.readPageFile': ImportedPage & { fileName: string };
+  'documents.readVisioFile': { fileName: string; pages: { name: string; shapes: number; links: number; /** Pourquoi cette page ne se reprend pas (trop de formes, trop de liens). */ problem?: string }[]; page: number; content: DiagramModel; losses: string[] };
   /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
   'documents.versionChanges': VersionChanges;
   'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
@@ -912,6 +934,10 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.createTemplate': TemplateDetail;
   'documents.readTemplateContent': TemplateContent;
   'documents.saveTemplateContent': TemplateContent;
+  'documents.applyCharter': TemplateContent;
+  'documents.getCharter': CharterRead;
+  'documents.saveCharter': CharterRead;
+  'documents.removeCharter': CharterRead;
   'documents.setBindings': TemplateVersion;
   'documents.validateBindings': BindingValidation;
   'documents.checkMethodVersion': { templateId: string; templateName: string; version: number; issues: BindingIssue[] }[];

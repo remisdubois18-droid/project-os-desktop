@@ -15,6 +15,7 @@ import { portableFileName } from '../../../core/domain/archive-paths';
 import { displayText } from '../../../core/domain/project-file';
 import { SURVEY_FORM_EXTENSION, SURVEY_RESPONSE_EXTENSION, checkAnswers, invitationText, type SurveyFormFile } from '../../../core/surveys';
 import { call, toApiError, type ApiError } from '../../api/client';
+import { SendForm } from '../../components/forms/SendForm';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
@@ -23,6 +24,7 @@ import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import { FILE_NOTE, SEND_CANCELLED, SHARED_FILE_NOTE } from './messages';
 
 const FORM_FILTER = [{ name: 'Questionnaire de sondage', extensions: [SURVEY_FORM_EXTENSION] }];
+const RECEIVED_FILTER = [{ name: 'Réponse à un sondage', extensions: [SURVEY_RESPONSE_EXTENSION, 'xlsx'] }];
 const RESPONSE_FILTER = [{ name: 'Réponse à un sondage', extensions: [SURVEY_RESPONSE_EXTENSION] }];
 
 export function FilePanel({ survey, shared = false, replaceNote }: { survey: Survey; shared?: boolean; replaceNote?: string | undefined }) {
@@ -59,7 +61,7 @@ export function FilePanel({ survey, shared = false, replaceNote }: { survey: Sur
     });
   const importResponse = () =>
     run(async () => {
-      const filePath = await call('shell.chooseFile', { title: 'Importer un fichier de réponse', filters: RESPONSE_FILTER });
+      const filePath = await call('shell.chooseFile', { title: 'Importer un fichier de réponse', filters: RECEIVED_FILTER });
       if (!filePath) return;
       // Même nom déjà présent : choix explicite (remplacer, garder les deux, annuler) ; toute fermeture annule l'import.
       const imported = await sendWithDuplicateChoice((onDuplicate) => call('survey.importResponse', { surveyId: survey.id, filePath, ...(onDuplicate ? { onDuplicate } : {}) }), () => askDuplicateChoice(replaceNote));
@@ -104,6 +106,11 @@ export function FilePanel({ survey, shared = false, replaceNote }: { survey: Sur
         </Button>
       </p>
       <ErrorBanner error={error} />
+      <details className="survey-outside" data-survey="sans-application">
+        <summary>La personne n’a pas Project OS</summary>
+        <SendForm title={survey.title} write={(kind, target) => call('survey.exportForm', { id: survey.id, kind, ...target })} />
+        <p className="small muted">Sa réponse s’importe ci-dessus, comme les autres. Elle porte son nom.</p>
+      </details>
     </details>
   );
 }

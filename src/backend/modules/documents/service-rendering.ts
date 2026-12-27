@@ -196,7 +196,7 @@ export abstract class DocumentRendering extends DocumentTemplates {
       // Une liste restée dans une partie cachée n'a aucune ligne dans le document.
       lists: Object.entries(rows).filter(([slot]) => rendered.filled.includes(slot) || !(rendered.hidden ?? []).some((h) => h.startsWith(`${slot}.`))).map(([slot, r]) => ({ slot, label: bindings.find((b) => b.slot === slot)?.label ?? slot, rows: r.length })),
       notices: macroNotices(v ? parseJson<string[]>(v.notices, []) : []),
-      ...(rendered.parts ? { parts: rendered.parts, hidden: rendered.hidden ?? [] } : {}),
+      ...(rendered.parts ? { parts: rendered.parts, hidden: rendered.hidden ?? [] } : rendered.hidden ? { hidden: rendered.hidden } : {}),
     };
   }
 

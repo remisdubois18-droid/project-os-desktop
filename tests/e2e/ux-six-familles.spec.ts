@@ -96,7 +96,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.
-    { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages'] },
+    { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages', 'Formulaires'] },
     { famille: 'Budget et achats', onglets: ['Budget'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports', 'Mises en production'] },
     { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Automatismes', 'Éléments supprimés'] },

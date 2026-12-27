@@ -4,12 +4,56 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.3 — en préparation
 
+### Automatismes
+
+- Un automatisme peut partir à heure fixe : chaque lundi à 9 h, ou le 1er du mois. Il agit une fois pour le projet, ou pour chaque élément encore ouvert.
+- « Sinon » dit quoi faire quand une condition n’est pas remplie. Une condition nouvelle regarde si l’élément est en retard.
+- Un automatisme prépare un message, par exemple le point d’avancement du vendredi. Il vous attend dans « Communications » : l’envoi reste votre décision.
+
 ### Studio
 
+- Réglez une fois votre charte : logo, couleurs, polices, en-tête et pied de page. Vos nouveaux modèles, vos PDF et vos diaporamas la prennent.
+- « Appliquer la charte… » la donne aussi à un modèle déjà écrit.
+- Composez une diapositive libre : posez et déplacez texte, image, tableau, graphique du projet, frise des étapes et schéma.
 - Dessinez le parcours des statuts à la souris : déplacez les cases et tirez les flèches.
 - Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
-- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée ou un modèle de schéma.
+- Gardez un projet comme modèle : ses tâches, leurs durées, leur ordre et les rôles. Pour le suivant, donnez la date de début et qui tient chaque rôle.
+- Un modèle de projet se compose aussi à la main, à partir d’une méthode.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
+
+### Documents
+
+- « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
+
+### Demandes, projets et sondages
+
+- Une personne sans Project OS remplit maintenant votre formulaire, dans une page de navigateur ou un classeur Excel.
+- Sa réponse devient une demande, un risque ou une autre fiche, après votre relecture. Un sondage nominatif se remplit de la même façon.
+
+### Tâches, listes et fiches
+
+- « Préparer un sprint » : le travail à faire à gauche, le sprint à droite. Ses points sont comparés à ce que vous finissez d’habitude.
+- « Clore… » un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
+- Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
+- Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
+
+### Personnes et charge
+
+- Vous ne savez pas encore qui fera le travail ? Inscrivez un « profil à pourvoir », comme « Développeur ». Il se choisit comme une personne.
+- « Confier… » donne ensuite tout ce travail à une personne, dans un projet.
+- Notez les compétences de chacun, puis cherchez dans la liste des personnes par nom ou par compétence.
+
+### Tableau de bord et rapports
+
+- Composez le tableau de bord de chaque projet à la souris : glissez ses encarts, étirez-les, ajoutez-y vos graphiques. Rapports et Studio font pareil.
+
+### Schémas
+
+- Dessinez un organigramme à partir de vos personnes, ou d’un tableau copié d’Excel : chacun se place sous son responsable.
+- Une procédure a huit formes de plus : document, données, base de données, sous-processus, opération manuelle, attente, renvoi et commentaire.
+- Affichez sous une forme le statut, le responsable, l’échéance et l’avancement de sa tâche, toujours à jour.
+- « Partir d’un fichier Visio… » reprend une page Visio (.vsdx) en schéma, et dit ce qu’il ne reprend pas.
 
 ## 0.10.2
 

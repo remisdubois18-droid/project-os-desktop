@@ -13,6 +13,8 @@ export const FLOW_TEXT_MAX = 2000;
 export const FLOW_TITLE_MAX = 200;
 export const FLOW_CONDITIONS_MAX = 3;
 export const FLOW_ACTIONS_MAX = 5;
+/** Texte d'un message préparé (D-707). */
+export const FLOW_MESSAGE_MAX = 4000;
 export const FLOW_DAYS_MAX = 365;
 export const FLOWS_PER_PROJECT_MAX = 50;
 
@@ -20,6 +22,13 @@ const value = z.union([z.string().max(FLOW_TEXT_MAX), z.number(), z.boolean(), z
 const days = z.number().int().min(-FLOW_DAYS_MAX).max(FLOW_DAYS_MAX);
 const text = z.string().trim().min(1).max(FLOW_TEXT_MAX);
 const person = z.string().trim().min(1).max(200);
+
+/** Jours de la semaine (0 lundi … 6 dimanche, dans l'ordre), ou jour du mois ; un mois trop court : son dernier jour. */
+export const FlowRhythmSchema = z.discriminatedUnion('unit', [
+  z.strictObject({ unit: z.literal('week'), days: z.array(z.number().int().min(0).max(6)).min(1).max(7).refine((d) => d.every((n, i) => i === 0 || n > d[i - 1]!), 'Chaque jour se choisit une fois.') }),
+  z.strictObject({ unit: z.literal('month'), day: z.number().int().min(1).max(31) }),
+]);
+export type FlowRhythm = z.infer<typeof FlowRhythmSchema>;
 
 export const FlowTriggerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('created') }),
@@ -30,12 +39,19 @@ export const FlowTriggerSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('due'), days }),
   /** Le dernier sous-élément encore ouvert vient d'être terminé. */
   z.strictObject({ kind: z.literal('children') }),
+  /**
+   * À heure fixe (D-705), heure de l'ordinateur. `each` : pour chaque élément du type encore ouvert ; sinon une seule fois pour le projet, et
+   * `typeKey` ne sert pas : ni condition, ni geste sur un élément.
+   */
+  z.strictObject({ kind: z.literal('schedule'), every: FlowRhythmSchema, at: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/), each: z.boolean() }),
 ]);
 export const FlowConditionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('state'), is: z.boolean(), state: keySchema }),
   z.strictObject({ kind: z.literal('value'), is: z.boolean(), field: keySchema, value }),
   z.strictObject({ kind: z.literal('person'), is: z.boolean(), field: keySchema, name: person }),
   z.strictObject({ kind: z.literal('filled'), is: z.boolean(), field: keySchema }),
+  /** Échéance dépassée, élément encore ouvert. */
+  z.strictObject({ kind: z.literal('late'), is: z.boolean() }),
 ]);
 export const FlowActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('state'), to: keySchema }),
@@ -47,12 +63,16 @@ export const FlowActionSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('comment'), text }),
   z.strictObject({ kind: z.literal('remind'), text: text.max(200) }),
   z.strictObject({ kind: z.literal('create'), typeKey: keySchema, title: z.string().trim().min(1).max(FLOW_TITLE_MAX), days: days.nullable(), samePerson: z.boolean(), child: z.boolean() }),
+  /** Écrit une communication du projet, à relire (D-707). Rien n'est envoyé : aucun destinataire n'y est réglé. */
+  z.strictObject({ kind: z.literal('message'), subject: z.string().trim().min(1).max(FLOW_TITLE_MAX), body: z.string().trim().min(1).max(FLOW_MESSAGE_MAX) }),
 ]);
 export const FlowSpecSchema = z.strictObject({
   typeKey: keySchema,
   when: FlowTriggerSchema,
   only: z.array(FlowConditionSchema).max(FLOW_CONDITIONS_MAX),
   then: z.array(FlowActionSchema).min(1).max(FLOW_ACTIONS_MAX),
+  /** « Sinon » (D-706) : ce qui se fait quand une condition n'est pas remplie. Absent : rien. */
+  otherwise: z.array(FlowActionSchema).min(1).max(FLOW_ACTIONS_MAX).optional(),
 });
 export type FlowTrigger = z.infer<typeof FlowTriggerSchema>;
 export type FlowCondition = z.infer<typeof FlowConditionSchema>;
@@ -70,8 +90,10 @@ export interface FlowRecord {
   enabled: boolean;
   /** Pourquoi il n'agit plus (statut ou champ retiré de la méthode…) ; `null` : il est bon. */
   problem: string | null;
-  /** Projet partagé, automatisme d'échéance : l'ordinateur qui s'en charge. `null` : sans objet. */
+  /** Projet partagé, automatisme d'échéance ou à heure fixe : l'ordinateur qui s'en charge. `null` : sans objet. */
   duty: FlowDuty | null;
+  /** À heure fixe : prochain moment, à l'heure du poste. */
+  next?: string;
   rev: number;
   updatedAt: Timestamp;
 }
@@ -80,7 +102,8 @@ export interface FlowRun {
   id: string;
   flowId: string;
   flowName: string;
-  itemId: string;
+  /** `null` : pour tout le projet, sans élément (à heure fixe). */
+  itemId: string | null;
   itemRef: string;
   itemTitle: string;
   /** `failed` : rien n'a été écrit par l'automatisme, `detail` dit pourquoi. `capped` : limite de l'heure atteinte. */
@@ -110,7 +133,7 @@ export const flowsParams = {
   'flow.restore': z.strictObject({ projectId: id, id }),
   /** Projet partagé : cet ordinateur se charge désormais des échéances de cet automatisme. */
   'flow.takeOver': z.strictObject({ projectId: id, id, rev: revSchema }),
-  /** Automatismes d'échéance de tous les projets en cours, au jour du poste : une fois par élément et par échéance. */
+  /** Automatismes d'échéance et à heure fixe de tous les projets en cours, à l'heure du poste : une fois par échéance ou par moment. */
   'flow.runDue': z.strictObject({}).default({}),
 };
 
@@ -121,8 +144,8 @@ export interface FlowsResults {
   'flow.remove': FlowsState;
   'flow.restore': FlowsState;
   'flow.takeOver': FlowsState;
-  /** `waiting` : des échéances attendent un échange avec l'équipe. */
-  'flow.runDue': { done: number; failed: number; waiting: boolean };
+  /** `waiting` : des échéances attendent un échange avec l'équipe. `next` : prochain moment programmé, à l'heure du poste ; absent sans automatisme à heure fixe. */
+  'flow.runDue': { done: number; failed: number; waiting: boolean; next?: string };
 }
 
 export type FlowsApi = ModuleApi<typeof flowsParams, FlowsResults>;

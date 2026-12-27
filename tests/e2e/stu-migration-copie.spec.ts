@@ -9,6 +9,7 @@
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
 import { launch, sandbox } from './app';
+import { gesteEncart } from './helpers/encarts';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { deplierDetailTableauDeBord } from './helpers/blocs-replies';
@@ -41,8 +42,9 @@ test('passage d’un projet à une copie de sa méthode, puis annulation', async
   // Tableau de bord personnel sur la méthode d'origine.
   await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
-  await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
-  await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
+  await gesteEncart(page, 'Dernières modifications', 'Retirer');
+  await page.getByRole('button', { name: 'Autres gestes sur le tableau de bord' }).click();
+  await page.getByRole('menuitem', { name: 'Enregistrer pour tous mes projets de cette méthode' }).click();
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
 
   // Copie publiée au Studio.
@@ -121,8 +123,9 @@ test('copie déjà utilisée par un projet : disposition non reprise, tableau de
   await expect(page.getByTitle('Méthode du projet : Méthode simple, version 1.17.0.')).toBeVisible();
   await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
-  await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
-  await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
+  await gesteEncart(page, 'Dernières modifications', 'Retirer');
+  await page.getByRole('button', { name: 'Autres gestes sur le tableau de bord' }).click();
+  await page.getByRole('menuitem', { name: 'Enregistrer pour tous mes projets de cette méthode' }).click();
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
 
   await rubrique(nav, 'Méthodes');

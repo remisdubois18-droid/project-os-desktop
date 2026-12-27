@@ -410,6 +410,20 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const [importing, setImporting] = useState(false);
   const [viewing, setViewing] = useState<{ documentId: string; versionId: string } | null>(initialVersionId ? { documentId, versionId: initialVersionId } : null);
   const [native, setNative] = useState<{ documentId: string; versionId?: string; auto?: true; write?: true; resume?: DraftCopy; /** Une ouverture de plus : l'éditeur repart de la version demandée, même s'il la montrait au départ. */ turn?: number } | null>(openNative ? { documentId, auto: true } : null);
+  /** Commentaire à montrer à son endroit (D-727), dans la version ouverte. */
+  const [shownComment, setShownComment] = useState<{ commentId: string; turn: number } | null>(null);
+  const leaveViewer = useRef<(() => Promise<boolean>) | null>(null);
+  /** Change ou ferme la visionneuse ; un commentaire commencé sur la page se garde ou s'abandonne d'abord. */
+  const showVersion = (versionId: string | null, commentId?: string) => {
+    const go = () => {
+      setViewing(versionId === null ? null : { documentId, versionId });
+      setShownComment((c) => (commentId ? { commentId, turn: (c?.turn ?? 0) + 1 } : null));
+    };
+    if (versionId !== null && viewing?.versionId === versionId) return go();
+    void (leaveViewer.current?.() ?? Promise.resolve(true)).then((ok) => {
+      if (ok) go();
+    });
+  };
   /** Un texte en cours dans l'éditeur se garde ou s'abandonne d'abord, par la question commune. */
   const openEditor = (what: { versionId?: string; write?: true }) => afterLeaveGuards(() => setNative((n) => ({ documentId, ...what, turn: (n?.turn ?? 0) + 1 })));
   const [merging, setMerging] = useState<ApartVersionView | null>(null);
@@ -422,8 +436,8 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const { run, error, busy } = runner;
 
   const d = detail.data;
-  const editing = native?.documentId === documentId && d?.item.id === documentId;
-  // Une relecture en échec ne ferme pas non plus un éditeur ouvert : elle se dit au-dessus de lui.
+  const editing = (native?.documentId === documentId || viewing?.documentId === documentId) && d?.item.id === documentId;
+  // Une relecture en échec ne ferme pas non plus un éditeur ni une visionneuse ouverts, où un texte peut être commencé : elle se dit au-dessus.
   if (detail.error && !editing) return <ErrorBanner error={detail.error} />;
   if (!d) return <Spinner />;
   const wf = findWorkflow(ctx.method.definition, d.item.typeKey);
@@ -528,7 +542,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
             </Button>
           )}
           {latest?.intact && !isDiagram && (
-            <Button disabled={busy} onClick={() => setViewing({ documentId, versionId: latest.id })} aria-label="Voir ici">
+            <Button disabled={busy} onClick={() => showVersion(latest.id)} aria-label="Voir ici">
               Voir ici
             </Button>
           )}
@@ -679,7 +693,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
             fileName={shown.fileName}
             title={d.item.title}
             savedOnly={d.workingCopy === 'modified' && shown.id === latest?.id}
-            onClose={() => setViewing(null)}
+            comments={{ projectId: ctx.project.id, typeKey: d.item.typeKey, deleted: !!d.item.deletedAt, show: shownComment }}
+            leave={leaveViewer}
+            onClose={() => showVersion(null)}
             onOpenInEditor={() => void open(shown.id)}
           />
         ) : null;
@@ -772,7 +788,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                         v={v}
                         shown={v.id === version?.id}
                         native={NATIVE_EDITABLE.test(v.fileName)}
-                        onView={() => setViewing({ documentId, versionId: v.id })}
+                        onView={() => showVersion(v.id)}
                         onConsult={() => void open(v.id)}
                         onReadNative={() => openEditor({ versionId: v.id })}
                         onShowGaps={() => setSelectedVersion(v.id)}
@@ -802,7 +818,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       {version && version.intact && /\.docx$/i.test(version.fileName) && <NativeReviewSection documentId={documentId} versionId={version.id} version={version.version} projectId={ctx.project.id} />}
 
       <RelatedDocuments doc={d} projectId={ctx.project.id} writable={writable} onOpen={onOpenDocument ?? ctx.openItem} />
-      <CardComments itemId={d.item.id} projectId={ctx.project.id} typeKey={d.item.typeKey} deleted={!!d.item.deletedAt} idScope="document" topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
+      <CardComments itemId={d.item.id} projectId={ctx.project.id} typeKey={d.item.typeKey} deleted={!!d.item.deletedAt} idScope="document" onShowPlace={(c) => c.place && showVersion(c.place.versionId, c.id)} topics={[...d.versions].reverse().map((v) => versionTopic(v.version))} />
 
       {lastGenerated?.report && (
         <section className="documents-block" aria-labelledby="documents-report-title">

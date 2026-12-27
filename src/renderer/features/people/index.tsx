@@ -16,9 +16,9 @@ import './people.css';
 registerMergeProposals(MergeProposalsBlock);
 
 // D-319 : « Ajouter une personne… » d'un champ « personne » inscrit la fiche, puis les champs et la charge relisent la liste.
-registerPersonAdder(async (name) => {
+registerPersonAdder(async (name, profile) => {
   try {
-    await call('people.add', { name });
+    await call(profile ? 'people.ensureProfile' : 'people.add', { name });
   } catch (e) {
     throw new Error(toApiError(e).message);
   }

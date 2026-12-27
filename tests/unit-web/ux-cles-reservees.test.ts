@@ -44,7 +44,7 @@ describe('D-348 : cinq parties', () => {
     expect(keys('journee')).toEqual([SHELL_KEYS.myWork, 'assistant-ia']);
     // NOV-13 (audit du 21/12, choix du propriétaire) : la partie s'ouvre sur la synthèse, « Vue d'ensemble ».
     expect(keys('portefeuille')).toEqual(['portfolio', 'all-tasks', SHELL_KEYS.projects, 'requests', 'reports', 'decisions', 'all-risks', 'people', 'team', SHELL_KEYS.meetings, 'recordings']);
-    expect(keys('studio')).toEqual(['studio-home', 'studio', 'documents', 'diagram-templates']);
+    expect(keys('studio')).toEqual(['studio-home', 'studio', 'documents', 'diagram-templates', 'project-templates', 'charter']);
     expect(keys('parametres')).toEqual(expect.arrayContaining(['providers', 'connectors', 'imports', 'vault', 'backup', 'journal', 'workdays', 'extensions', 'sharing']));
     expect(spaceMenu('projet', available())).toEqual([]);
   });

@@ -4,6 +4,7 @@ import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import type { LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { referenceChoices } from '../../../../core/domain/reference-choices';
 import { useQuery } from '../../../api/hooks';
 import { conflictsAfterDeletion } from '../removal-conflicts';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
@@ -217,7 +218,7 @@ function BulkDialog({ kind, def, items, all, labels, gestures, onClear, onClose 
         )}
         {field && mode === 'set' && (
           <FormField label={field.label} htmlFor="list-bulk-value">
-            <FieldInput id="list-bulk-value" def={{ ...field, required: false }} value={value} onChange={setValue} />
+            <FieldInput id="list-bulk-value" def={{ ...field, required: false }} value={value} onChange={setValue} referenceOptions={referenceChoices(all, field.refType)} />
           </FormField>
         )}
         {kind === 'delete' && <p>Vous pourrez les restaurer depuis la corbeille du projet.</p>}

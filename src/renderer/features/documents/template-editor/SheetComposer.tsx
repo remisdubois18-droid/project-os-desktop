@@ -10,6 +10,7 @@ import { MenuButton } from '../../../components/Menu';
 import { SlotInput } from './SlotInput';
 import { Button, FormField } from '../../../components/ui';
 import { AccentPicker } from './AccentPicker';
+import { designFonts } from './design-fonts';
 
 const LOOKS: readonly [SheetLook | '', string][] = [['', 'Texte ordinaire'], ['title', 'Titre'], ['header', 'En-tête de tableau'], ['cell', 'Case de tableau'], ['strong', 'Texte en gras'], ['note', 'Note']];
 const ALIGNS = [['', 'À gauche'], ['center', 'Au centre'], ['right', 'À droite']] as const;
@@ -93,7 +94,7 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
         <Button size="sm" variant="ghost" disabled={design.sheets.length <= 1} onClick={() => { onChange({ ...design, sheets: design.sheets.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); }}>Supprimer la feuille</Button>
         <AccentPicker value={design.accent} onChange={(accent) => onChange({ ...design, accent })} />
       </div>
-      <div className="table-wrap template-grid" style={{ ['--template-accent' as string]: `#${design.accent}` }}>
+      <div className="table-wrap template-grid" style={{ ['--template-accent' as string]: `#${design.accent}`, ...designFonts(design.fonts) }}>
         <table aria-label={sheet.name || name}>
           <thead>
             <tr>

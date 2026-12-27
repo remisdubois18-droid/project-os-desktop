@@ -58,4 +58,25 @@ export const flowsMigrations: Migration[] = [
       db.exec('ALTER TABLE flows ADD COLUMN device TEXT');
     },
   },
+  {
+    id: 'flows.0003_times',
+    description: 'Automatismes à heure fixe : moments déjà traités',
+    up(db) {
+      db.exec(`
+        -- Un moment programmé déjà traité (at : AAAA-MM-JJTHH:MM, heure de l'ordinateur chargé), une fois par automatisme. status « items » :
+        -- fait élément par élément, chaque exécution est dans flow_runs ; sinon une seule fois pour le projet, et son résultat est ici.
+        CREATE TABLE flow_times (
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          flow TEXT NOT NULL,
+          at TEXT NOT NULL,
+          flow_name TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('done', 'failed', 'items')),
+          detail TEXT NOT NULL,
+          ran_at TEXT NOT NULL,
+          PRIMARY KEY (flow, at)
+        );
+        CREATE INDEX flow_times_project ON flow_times (project_id, ran_at);
+      `);
+    },
+  },
 ];

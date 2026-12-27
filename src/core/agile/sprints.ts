@@ -8,6 +8,7 @@
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { findType, roleDate, stateCategory } from '../domain/method-model';
+import type { CarriedItem } from './carried';
 import type { AgileConfig } from './config';
 
 export interface SprintTotals {
@@ -19,7 +20,7 @@ export interface SprintTotals {
   category: StateCategory | null;
   /** État de catégorie `done`. */
   finished: boolean;
-  /** Points des éléments du sprint, annulés exclus. */
+  /** Points des éléments du sprint, annulés exclus ; pour un sprint terminé, avec ce qu'il a laissé à sa clôture (`carried`). */
   committed: number;
   /** Points des éléments de catégorie `done`. */
   completed: number;
@@ -30,6 +31,8 @@ export interface SprintTotals {
   withoutPoints: Item[];
   /** Éléments annulés rattachés au sprint (hors totaux). */
   cancelled: number;
+  /** Éléments non finis qui ont quitté ce sprint à sa clôture ou après (D-710) ; vide si l'historique n'est pas lu. */
+  carried: Item[];
 }
 
 export interface AgileSummary {
@@ -59,7 +62,7 @@ export function pointsOf(item: Item, field: string): number | null {
 const cmpDate = (a: string | null, b: string | null): number => (a === b ? 0 : a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);
 const cmpRef = (a: string, b: string): number => a.localeCompare(b, 'fr', { numeric: true });
 
-export function computeSprints(def: MethodDefinition, config: AgileConfig, items: readonly Item[]): AgileSummary {
+export function computeSprints(def: MethodDefinition, config: AgileConfig, items: readonly Item[], carried?: ReadonlyMap<string, readonly CarriedItem[]>): AgileSummary {
   const sprintType = findType(def, config.sprintType);
   const carriers = new Map(config.items.map((c) => [c.typeKey, c]));
   const sprints = new Map<string, SprintTotals>();
@@ -70,7 +73,7 @@ export function computeSprints(def: MethodDefinition, config: AgileConfig, items
       id: it.id, ref: it.ref, title: it.title,
       start: roleDate(sprintType, it.fields, 'start'), end: roleDate(sprintType, it.fields, 'due'),
       category, finished: category === 'done',
-      committed: 0, completed: 0, remaining: 0, items: [], withoutPoints: [], cancelled: 0,
+      committed: 0, completed: 0, remaining: 0, items: [], withoutPoints: [], cancelled: 0, carried: [],
     });
   }
   const backlog = { points: 0, count: 0, withoutPoints: 0 };
@@ -109,7 +112,13 @@ export function computeSprints(def: MethodDefinition, config: AgileConfig, items
     if (category === 'done') s.completed += points;
   }
   const list = [...sprints.values()].sort((a, b) => cmpDate(a.start, b.start) || cmpDate(a.end, b.end) || cmpRef(a.ref, b.ref));
-  for (const s of list) s.remaining = s.committed - s.completed;
+  for (const s of list) {
+    if (s.finished) {
+      s.carried = (carried?.get(s.id) ?? []).map((c) => c.item);
+      for (const it of s.carried) s.committed += pointsOf(it, carriers.get(it.typeKey)?.pointsField ?? '') ?? 0;
+    }
+    s.remaining = s.committed - s.completed;
+  }
   const finished = list.filter((s) => s.finished).sort((a, b) => cmpDate(a.end, b.end) || cmpDate(a.start, b.start) || cmpRef(a.ref, b.ref));
   const last = finished.slice(-config.velocityWindow);
   const average = last.length ? last.reduce((sum, s) => sum + s.completed, 0) / last.length : null;

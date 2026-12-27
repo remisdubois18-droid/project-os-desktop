@@ -102,12 +102,15 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   mailsend_phrases: { key: byId, derived: true, place: at.pilotage, remove: 'edit' },
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
+  form_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'], settled: ['form_key'] },
+  // Quelqu'un qui peut créer l'élément classe une réponse, même sans le droit sur le formulaire.
+  form_receipts: { key: byId, place: at.some, remove: 'edit', parents: { form: 'form_defs', item: 'items' } },
 
   /* Éléments et ce qui s'y rattache */
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: ofItem, signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
@@ -146,6 +149,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   flow_runs: { key: byId, place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
   // Partagée : une échéance déjà traitée sur un ordinateur ne l'est pas une seconde fois sur un autre.
   flow_due: { key: ['flow', 'item', 'due_on'], place: at.some, remove: 'edit', parents: { flow: 'flows', item: 'items' } },
+  // De même pour un moment programmé (D-705).
+  flow_times: { key: ['flow', 'at'], place: at.some, remove: 'edit', parents: { flow: 'flows' } },
 
   /* Réunions */
   meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },
@@ -240,6 +245,8 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   document_template_links: { key: ['method_key', 'deliverable_id'], who: 'choice' },
   message_templates: { key: byId, who: 'add', shared: ['title', 'subject', 'body', 'updated_at', 'updated_by'] },
   diagram_templates: { key: byId, who: 'add', shared: ['title', 'content', 'updated_at', 'updated_by'] },
+  document_charter: { key: byId, who: 'admin' },
+  project_templates: { key: byId, who: 'add', shared: ['title', 'method_name', 'content', 'updated_at', 'updated_by'] },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
@@ -353,6 +360,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   resources_known_people: 'noms déjà vus sur cet ordinateur',
   people_aliases: 'autres écritures et fusions de la liste de cet ordinateur',
   people_distinct: 'rapprochements de noms écartés dans la liste de cet ordinateur',
+  people_skills: 'compétences notées dans la liste de cet ordinateur',
   portfolio_scores: 'priorités du portefeuille : la Lecture d’un projet ne doit pas les ouvrir',
   portfolio_project_class: 'pilotage du portefeuille, non échangé',
   portfolio_reports: 'pilotage du portefeuille, non échangé',

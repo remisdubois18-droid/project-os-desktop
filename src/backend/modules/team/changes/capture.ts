@@ -206,10 +206,12 @@ export class Capture {
   private staysWithAuthor(table: ExchangedTable, row: Row, open: OpenScopes): boolean {
     switch (table.name) {
       case 'portfolio_criteria':
+      case 'document_charter':
         // Celui d'un administrateur est celui de l'équipe.
         return !open.isAdmin;
       case 'message_templates':
       case 'diagram_templates':
+      case 'project_templates':
         // Celui qui vient d'une autre équipe n'a pas été proposé à celle-ci.
         return row.team_id !== open.teamId();
       case 'document_templates':

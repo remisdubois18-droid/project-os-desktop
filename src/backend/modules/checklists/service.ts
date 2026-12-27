@@ -471,7 +471,7 @@ export class ChecklistAssigneeNames implements PersonNameHolder {
         entityKind: 'checklist',
         entityId: itemId,
         action: 'checklist.detailsSet',
-        data: { ref: ref?.ref ?? '', title: ref?.title ?? '', summary: `Responsable de case : « ${from} » renommée « ${to} »`, 'Responsable avant': from, 'Responsable après': to },
+        data: { ref: ref?.ref ?? '', title: ref?.title ?? '', summary: `Responsable de case : « ${from} » devient « ${to} »`, 'Responsable avant': from, 'Responsable après': to },
         correlationId,
       });
       n += ids.length;

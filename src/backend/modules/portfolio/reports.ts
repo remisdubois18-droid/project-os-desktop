@@ -3,10 +3,12 @@
  * (`portfolio_reports`). Les valeurs ne sont jamais stockées : `core/portfolio/reporting.ts` les calcule à chaque lecture. Retards,
  * blocages, avancement et budget d'un projet sont ceux de la synthèse (`PortfolioService.overview`), jamais recomptés autrement.
  */
-import type { ReportDefinition, ReportDim, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
+import type { ProjectChart, ProjectChartsRun, ReportDefinition, ReportDim, ReportFilter, ReportKey, ReportReading, ReportRows, ReportRun, PortfolioReport } from '../../../core/contracts/api/portfolio-reports';
 import { REPORTS_MAX } from '../../../core/contracts/api/portfolio-reports';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../core/contracts/api/portfolio-demand';
 import type { ProjectStatus } from '../../../core/contracts/entities';
+import type { PortfolioProjectRow } from '../../../core/contracts/api/portfolio';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
 import { progressTypeFilter } from '../../../core/domain/cockpit';
 import { isIsoDate, toIsoDate } from '../../../core/domain/dates';
@@ -33,114 +35,128 @@ const directionKey = (name: string): string => foldText(name.trim());
 /** Mois du poste, pas celui de Greenwich : une demande créée le 1er à minuit et demi est de ce mois. */
 const monthOf = (at: string) => month(toIsoDate(new Date(at)));
 
+type SeenProject = ReturnType<PortfolioService['seenForPlanning']>[number];
+
+/** Noms communs à toutes les lignes : une personne et une direction gardent la même clé d'un projet à l'autre. */
+function namers({ session }: { session: WorkspaceSession }): { person: (name: string | null) => ReportKey | null; direction: (name: string | null) => ReportKey | null } {
+  // Les autres écritures d'un nom comptent pour la même personne, comme dans la charge partagée.
+  const people = personResolver(session.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
+  const person = (name: string | null) => named(name ? people.canonical(name) : null);
+  // La première écriture rencontrée nomme la direction.
+  const directions = new Map<string, ReportKey>();
+  const direction = (name: string | null): ReportKey | null => {
+    const label = name?.trim();
+    if (!label) return null;
+    const key = directionKey(label);
+    if (!directions.has(key)) directions.set(key, { key, label });
+    return directions.get(key)!;
+  };
+  return { person, direction };
+}
+
+/** Lignes d'origine de projets : le projet, puis ses éléments suivis ; `rows` : leur synthèse. */
+function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows: ReadonlyMap<string, PortfolioProjectRow>, { person, direction }: ReturnType<typeof namers>): ReportFact[] {
+  const facts: ReportFact[] = [];
+  for (const { project, def, items } of seen) {
+    const row = rows.get(project.id);
+    if (!row) continue;
+    const shared = {
+      project: { key: project.id, label: project.name },
+      program: row.program ? { key: row.program.id, label: row.program.name } : null,
+      direction: direction(row.direction),
+    };
+    // La synthèse ne rend plus d'alerte pour un projet clôturé ou archivé (D-578) ; ce que la méthode ne suit pas n'est pas zéro.
+    const open = project.status === 'active';
+    const follows = methodFollows(def);
+    const late = new Set(row.overdue.applicable ? row.overdue.value.map((x) => x.id) : []);
+    const blocked = new Set(row.blocked.applicable ? row.blocked.value.map((x) => x.id) : []);
+    const progress = row.progress.applicable ? row.progress.value : null;
+    const budget = row.budget.applicable ? row.budget.value : null;
+    const amount = (m: 'planned' | 'committed' | 'actual') => (budget?.entered?.includes(m) ? budget[m] : null);
+    const own: ReportFact = {
+      source: 'projects',
+      id: project.id,
+      projectId: project.id,
+      ref: project.code,
+      title: project.name,
+      project: project.name,
+      due: null,
+      late: follows.late ? late.size : null,
+      blocked: follows.blocked ? blocked.size : null,
+      done: progress?.done ?? 0,
+      counted: progress?.counted ?? 0,
+      nums: {
+        // Un total 0 sans aucune saisie n'est pas un montant : rien à montrer.
+        planned: amount('planned'),
+        committed: amount('committed'),
+        actual: amount('actual'),
+        risks: row.risks.applicable ? row.risks.value.open : null,
+      },
+      currency: budget?.currency ?? null,
+      dims: {
+        ...shared,
+        phase: named(row.phase.applicable ? row.phase.value.label : null),
+        method: named(row.methodName),
+        situation: situation(!open ? 'closed' : blocked.size ? 'blocked' : late.size ? 'late' : 'nodate'),
+        created_month: monthOf(project.createdAt),
+      },
+    };
+    facts.push(own);
+    const types = new Map(def.objectTypes.map((t) => [t.key, t]));
+    const flows = new Map(def.workflows.map((w) => [w.key, new Map(w.states.map((st) => [st.key, st]))]));
+    const blockable = new Set(def.workflows.filter((w) => w.states.some((x) => x.blocked)).map((w) => w.key));
+    const inProgress = progressTypeFilter(def);
+    const excluded = svc.progressExcluded(project.id, def, items);
+    const phases = new Map(def.phases.map((p) => [p.key, p.label]));
+    for (const i of items) {
+      const type = types.get(i.typeKey);
+      // Ni statut, ni échéance : l'élément n'est pas suivi.
+      if (!type || (!type.workflow && !type.roles?.due)) continue;
+      const state = i.state === null || !type.workflow ? undefined : flows.get(type.workflow)?.get(i.state);
+      const category = state?.category ?? null;
+      const raw = type.roles?.due ? i.fields[type.roles.due] : null;
+      const due = isIsoDate(raw) ? raw : null;
+      // La part terminée compte les mêmes éléments que l'avancement du projet.
+      const counts = inProgress(type) && !excluded?.has(i.id);
+      const closed = category === 'done' || category === 'cancelled';
+      if (due && !closed && own.dims.situation?.key === 'nodate') own.dims.situation = situation('ontime');
+      facts.push({
+        source: 'items',
+        id: i.id,
+        projectId: project.id,
+        ref: codedRef({ projectCode: project.code ?? undefined }, i.ref),
+        title: i.title,
+        project: project.name,
+        due,
+        late: type.roles?.due ? Number(late.has(i.id)) : null,
+        blocked: type.workflow && blockable.has(type.workflow) ? Number(blocked.has(i.id)) : null,
+        done: counts && category === 'done' ? 1 : 0,
+        counted: counts && category !== 'cancelled' ? 1 : 0,
+        nums: {},
+        currency: null,
+        dims: {
+          ...shared,
+          person: person(assigneeOf(def, i)),
+          type: named(type.label),
+          state: named(state?.label),
+          category: category ? { key: category, label: REPORT_CATEGORY_LABELS[category] } : null,
+          situation: situation(blocked.has(i.id) ? 'blocked' : closed ? 'closed' : !open ? 'over' : late.has(i.id) ? 'late' : due ? 'ontime' : 'nodate'),
+          phase: named(i.phase ? (phases.get(i.phase) ?? i.phase) : null),
+          due_month: month(due),
+          created_month: monthOf(i.createdAt),
+        },
+      });
+    }
+  }
+  return facts;
+}
+
 /** Lignes d'origine du moment, gardées tant que la base n'a pas changé. */
 function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ReportFact[] {
   return svc.remember(`report-facts|${today}|${includeClosed}`, () => {
-    const rows = new Map(svc.overview(today, includeClosed).rows.map((r) => [r.projectId, r]));
-    const facts: ReportFact[] = [];
-    // Les autres écritures d'un nom comptent pour la même personne, comme dans la charge partagée.
-    const people = personResolver(s.service<PeopleDirectorySource>(PEOPLE_DIRECTORY_SERVICE, () => NO_PEOPLE_SOURCE).directory());
-    const person = (name: string | null) => named(name ? people.canonical(name) : null);
-    // La première écriture rencontrée nomme la direction.
-    const directions = new Map<string, ReportKey>();
-    const direction = (name: string | null): ReportKey | null => {
-      const label = name?.trim();
-      if (!label) return null;
-      const key = directionKey(label);
-      if (!directions.has(key)) directions.set(key, { key, label });
-      return directions.get(key)!;
-    };
-    for (const { project, def, items } of svc.seenForPlanning(includeClosed)) {
-      const row = rows.get(project.id);
-      if (!row) continue;
-      const shared = {
-        project: { key: project.id, label: project.name },
-        program: row.program ? { key: row.program.id, label: row.program.name } : null,
-        direction: direction(row.direction),
-      };
-      // La synthèse ne rend plus d'alerte pour un projet clôturé ou archivé (D-578) ; ce que la méthode ne suit pas n'est pas zéro.
-      const open = project.status === 'active';
-      const follows = methodFollows(def);
-      const late = new Set(row.overdue.applicable ? row.overdue.value.map((x) => x.id) : []);
-      const blocked = new Set(row.blocked.applicable ? row.blocked.value.map((x) => x.id) : []);
-      const progress = row.progress.applicable ? row.progress.value : null;
-      const budget = row.budget.applicable ? row.budget.value : null;
-      const amount = (m: 'planned' | 'committed' | 'actual') => (budget?.entered?.includes(m) ? budget[m] : null);
-      const own: ReportFact = {
-        source: 'projects',
-        id: project.id,
-        projectId: project.id,
-        ref: project.code,
-        title: project.name,
-        project: project.name,
-        due: null,
-        late: follows.late ? late.size : null,
-        blocked: follows.blocked ? blocked.size : null,
-        done: progress?.done ?? 0,
-        counted: progress?.counted ?? 0,
-        nums: {
-          // Un total 0 sans aucune saisie n'est pas un montant : rien à montrer.
-          planned: amount('planned'),
-          committed: amount('committed'),
-          actual: amount('actual'),
-          risks: row.risks.applicable ? row.risks.value.open : null,
-        },
-        currency: budget?.currency ?? null,
-        dims: {
-          ...shared,
-          phase: named(row.phase.applicable ? row.phase.value.label : null),
-          method: named(row.methodName),
-          situation: situation(!open ? 'closed' : blocked.size ? 'blocked' : late.size ? 'late' : 'nodate'),
-          created_month: monthOf(project.createdAt),
-        },
-      };
-      facts.push(own);
-      const types = new Map(def.objectTypes.map((t) => [t.key, t]));
-      const flows = new Map(def.workflows.map((w) => [w.key, new Map(w.states.map((st) => [st.key, st]))]));
-      const blockable = new Set(def.workflows.filter((w) => w.states.some((x) => x.blocked)).map((w) => w.key));
-      const inProgress = progressTypeFilter(def);
-      const excluded = svc.progressExcluded(project.id, def, items);
-      const phases = new Map(def.phases.map((p) => [p.key, p.label]));
-      for (const i of items) {
-        const type = types.get(i.typeKey);
-        // Ni statut, ni échéance : l'élément n'est pas suivi.
-        if (!type || (!type.workflow && !type.roles?.due)) continue;
-        const state = i.state === null || !type.workflow ? undefined : flows.get(type.workflow)?.get(i.state);
-        const category = state?.category ?? null;
-        const raw = type.roles?.due ? i.fields[type.roles.due] : null;
-        const due = isIsoDate(raw) ? raw : null;
-        // La part terminée compte les mêmes éléments que l'avancement du projet.
-        const counts = inProgress(type) && !excluded?.has(i.id);
-        const closed = category === 'done' || category === 'cancelled';
-        if (due && !closed && own.dims.situation?.key === 'nodate') own.dims.situation = situation('ontime');
-        facts.push({
-          source: 'items',
-          id: i.id,
-          projectId: project.id,
-          ref: codedRef({ projectCode: project.code ?? undefined }, i.ref),
-          title: i.title,
-          project: project.name,
-          due,
-          late: type.roles?.due ? Number(late.has(i.id)) : null,
-          blocked: type.workflow && blockable.has(type.workflow) ? Number(blocked.has(i.id)) : null,
-          done: counts && category === 'done' ? 1 : 0,
-          counted: counts && category !== 'cancelled' ? 1 : 0,
-          nums: {},
-          currency: null,
-          dims: {
-            ...shared,
-            person: person(assigneeOf(def, i)),
-            type: named(type.label),
-            state: named(state?.label),
-            category: category ? { key: category, label: REPORT_CATEGORY_LABELS[category] } : null,
-            situation: situation(blocked.has(i.id) ? 'blocked' : closed ? 'closed' : !open ? 'over' : late.has(i.id) ? 'late' : due ? 'ontime' : 'nodate'),
-            phase: named(i.phase ? (phases.get(i.phase) ?? i.phase) : null),
-            due_month: month(due),
-            created_month: monthOf(i.createdAt),
-          },
-        });
-      }
-    }
+    const names = namers({ session: s });
+    const { person, direction } = names;
+    const facts = projectFacts(svc, svc.seenForPlanning(includeClosed), new Map(svc.overview(today, includeClosed).rows.map((r) => [r.projectId, r])), names);
     const programs = new Map(s.db.all<{ id: string; name: string }>('SELECT id, name FROM portfolio_programs').map((p) => [p.id, p.name]));
     for (const r of listRequests(s).requests) {
       facts.push({
@@ -174,15 +190,14 @@ function reportFacts(s: WorkspaceSession, svc: PortfolioService, today: string, 
 
 /** Statuts, types et étapes que proposent les méthodes des projets, même sans aucun élément : une valeur prévue n'est pas « disparue ». */
 function offered(svc: PortfolioService, includeClosed: boolean): Partial<Record<ReportDim, ReadonlySet<string>>> {
-  return svc.remember(`report-offered|${includeClosed}`, () => {
-    const defs = svc.seenForPlanning(includeClosed).map((x) => x.def);
-    return {
-      state: new Set(defs.flatMap((d) => d.workflows.flatMap((w) => w.states.map((x) => x.label)))),
-      type: new Set(defs.flatMap((d) => d.objectTypes.map((t) => t.label))),
-      phase: new Set(defs.flatMap((d) => d.phases.map((x) => x.label))),
-    };
-  });
+  return svc.remember(`report-offered|${includeClosed}`, () => offeredBy(svc.seenForPlanning(includeClosed).map((x) => x.def)));
 }
+
+const offeredBy = (defs: readonly MethodDefinition[]): Partial<Record<ReportDim, ReadonlySet<string>>> => ({
+  state: new Set(defs.flatMap((d) => d.workflows.flatMap((w) => w.states.map((x) => x.label)))),
+  type: new Set(defs.flatMap((d) => d.objectTypes.map((t) => t.label))),
+  phase: new Set(defs.flatMap((d) => d.phases.map((x) => x.label))),
+});
 
 /** Nom d'une valeur filtrée qu'aucune ligne comptée ne porte, lu là où elle existe encore, avec la raison. */
 function lookupOf(s: WorkspaceSession, svc: PortfolioService, today: string, includeClosed: boolean): ReportLookup {
@@ -217,6 +232,31 @@ export function computeReportRows(s: WorkspaceSession, svc: PortfolioService, p:
   const rows = reportRows(reportFacts(s, svc, p.today, p.definition.includeClosed), p.definition, p.reading, p.widgetId, p.group, p.split);
   if (!rows) throw new PosError('NOT_FOUND', 'Ce cadre n’est plus dans le rapport.');
   return rows;
+}
+
+/* ------------------------------------------------------------------ Graphiques d'un projet (D-699) */
+
+/** Un rapport d'un seul projet : ses lignes, la devise de son budget, et les valeurs que sa méthode prévoit. */
+function ofProject(s: WorkspaceSession, svc: PortfolioService, projectId: string, today: string) {
+  const seen = svc.seenForPlanning(true, projectId);
+  if (seen.length === 0) throw new PosError('NOT_FOUND', 'Projet introuvable');
+  const facts = svc.remember(`project-facts|${projectId}|${today}`, () => projectFacts(svc, seen, new Map(svc.projectOverview(projectId, today).rows.map((r) => [r.projectId, r])), namers({ session: s })));
+  const currency = facts.find((f) => f.source === 'projects')?.currency ?? '€';
+  const known = offeredBy(seen.map((x) => x.def));
+  const lookup: ReportLookup = (dim, key) => (dim === 'person' || known[dim]?.has(key) || facts.some((f) => f.dims[dim]?.key === key) ? { label: key, why: null } : { label: `${key} (n’existe plus)`, why: 'gone' });
+  const definition = (charts: readonly ProjectChart[]): ReportDefinition => ({ includeClosed: true, currency, filters: [], widgets: charts.map((c) => ({ ...c, wide: false })) });
+  return { facts, currency, lookup, definition };
+}
+
+export function computeProjectCharts(s: WorkspaceSession, svc: PortfolioService, p: { projectId: string; today: string; charts: ProjectChart[] }): ProjectChartsRun {
+  const { facts, currency, lookup, definition } = ofProject(s, svc, p.projectId, p.today);
+  const { widgets, options, filterNames } = runReport(facts, definition(p.charts), [], lookup);
+  return { widgets, options, filterNames, currency };
+}
+
+export function computeProjectChartRows(s: WorkspaceSession, svc: PortfolioService, p: { projectId: string; today: string; chart: ProjectChart; group?: string | undefined; split?: string | undefined }): ReportRows & { currency: string } {
+  const { facts, currency, definition } = ofProject(s, svc, p.projectId, p.today);
+  return { ...reportRows(facts, definition([p.chart]), [], p.chart.id, p.group, p.split)!, currency };
 }
 
 /* ------------------------------------------------------------------ Compositions enregistrées */

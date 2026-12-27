@@ -131,4 +131,19 @@ export const peopleMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'people.0009_profiles',
+    description: 'Profils à pourvoir et compétences (D-728, D-729) : fiche qui n’est encore personne, mots qui disent ce qu’une personne sait faire',
+    up(db) {
+      db.exec(`
+        ALTER TABLE people ADD COLUMN profile INTEGER NOT NULL DEFAULT 0 CHECK (profile IN (0, 1));
+        -- Demandées par un profil, ou notées pour une personne. Aucune clé étrangère : elles partent avec la fiche, dans la même transaction.
+        CREATE TABLE people_skills (
+          person_id TEXT NOT NULL,
+          skill TEXT NOT NULL,
+          PRIMARY KEY (person_id, skill)
+        );
+      `);
+    },
+  },
 ];

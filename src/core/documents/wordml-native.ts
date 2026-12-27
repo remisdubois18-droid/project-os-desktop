@@ -18,6 +18,7 @@ import {
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
 import { controlsWithMarker, rereadValue, withoutSignature } from './missing-marker';
 import { valueKey } from './sources';
+import { charterStyleOf } from './charter-styles';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 import { TRANSPARENT } from './wordml-slots';
 import { parseTag } from './wordml-render';
@@ -26,7 +27,7 @@ import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
-import { alignedProps, alignOfJc, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
+import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
 import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
@@ -194,8 +195,18 @@ function sameAttrs(e: XmlElement | undefined, want: Record<string, string>): boo
   return have.length === keys.length && keys.every((k) => have.some((a) => a.name === `w:${k}` && decodeXml(a.raw) === want[k]));
 }
 
-/** Lecture d'un paragraphe : genre, morceaux, passages ; ou motif du verrouillage. */
-function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' | 'image' }> | Refusal {
+type NativeParagraph = Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' | 'image' }>;
+const PARTICULAR_PARAGRAPH = 'mise en forme de paragraphe (style, alignement, retrait, liste…)';
+const isCharterTitle = (e: XmlElement): boolean => e.name === 'w:pStyle' && attr(e, 'w:val') === charterStyleOf();
+
+/** Lecture d'un paragraphe : genre, morceaux, passages ; ou motif du verrouillage. Le style de titre de la charte (D-691) ne va qu'à un titre. */
+function readNativeParagraph(p: XmlElement): NativeParagraph | Refusal {
+  const read = readPlainParagraph(p);
+  const pPr = firstElement(p, 'w:pPr');
+  return !isRefusal(read) && read.kind !== 'title' && pPr && elements(pPr).some(isCharterTitle) ? refuse(PARTICULAR_PARAGRAPH) : read;
+}
+
+function readPlainParagraph(p: XmlElement): NativeParagraph | Refusal {
   let spacing: XmlElement | undefined;
   let markLang: string | null = null;
   let jc: string | undefined;
@@ -210,6 +221,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
     if (c.type !== 'element') continue;
     if (c.name === 'w:pPr') {
       for (const x of elements(c)) {
+        if (isCharterTitle(x)) continue;
         if (x.name === 'w:spacing') spacing = x;
         else if (x.name === 'w:jc' && isPlainJc(attr(x, 'w:val') ?? '')) jc = attr(x, 'w:val');
         // Propriétés de la marque de paragraphe : l'écrivain n'en écrit aucune, sauf la langue (word-langue) ; une liste vide se perd
@@ -218,7 +230,7 @@ function readNativeParagraph(p: XmlElement): Exclude<NativeParsed, { kind: 'tabl
           const lang = langOf(x);
           if (lang === undefined || elements(x).length > (lang === null ? 0 : 1)) return refuse('mise en forme de la marque de paragraphe');
           markLang = lang;
-        } else return refuse('mise en forme de paragraphe (style, alignement, retrait, liste…)');
+        } else return refuse(PARTICULAR_PARAGRAPH);
       }
     } else if (c.name === 'w:r') {
       const info = readRun(c);
@@ -777,7 +789,10 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   /** Paragraphe écrit avec la mise en forme de `source` si le genre est le même, sinon avec celle de Project OS. */
   const styledXml = (shape: StyledShape, runs: readonly NativeRun[], from: NativeBodyBlock | null, like: number | undefined, align: NativeAlign | undefined): string => {
     /** Un paragraphe nouveau sans alignement demandé suit les réglages du fichier. */
-    const placed = (look: NativeLook): NativeLook => (from || like !== undefined || align ? { ...look, pPr: alignedProps(look.pPr, align, parts) } : look);
+    const placed = (bare: NativeLook): NativeLook => {
+      const look = charteredLook(shape, bare, parts);
+      return from || like !== undefined || align ? { ...look, pPr: alignedProps(look.pPr, align, parts) } : look;
+    };
     const source = from ?? (like === undefined ? null : (base.blocks[like] ?? null));
     const p = source?.parsed;
     if (p && (p.kind === 'title' || p.kind === 'heading' || p.kind === 'text') && p.look && p.kind === shape.kind) {
@@ -826,8 +841,8 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         const previous = from ? segmentsFrom(from) : [];
         const segments = alignSegments(previous, e.text);
         const linked = segments.some((s) => s.tag !== null);
-        if (!linked && (e.level || look)) emit(styledXml(e.kind === 'title' ? { kind: 'title' } : { kind: 'heading', level: e.level ?? 1 }, literal(segText(segments)), from, e.like, e.align));
-        else emit(nativeBlockXml({ kind: e.kind, segments, ...langFrom(from), ...jcFrom(from, e.align) }));
+        if (!linked && (e.level || look || (parts.chartered && e.kind === 'heading'))) emit(styledXml(e.kind === 'title' ? { kind: 'title' } : { kind: 'heading', level: e.level ?? 1 }, literal(segText(segments)), from, e.like, e.align));
+        else emit(nativeBlockXml({ kind: e.kind, segments, ...langFrom(from), ...jcFrom(from, e.align), ...(e.kind === 'title' && parts.chartered ? { style: charterStyleOf() } : {}) }));
         break;
       }
       case 'field':

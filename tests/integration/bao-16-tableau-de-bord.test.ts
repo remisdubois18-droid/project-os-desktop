@@ -487,7 +487,7 @@ describe('étape E5 : graphique du budget dans le PDF, ses valeurs en tableau da
   const spyCtx = async (calls: string[]) => {
     const detail = await app.call('projects.get', { id: projectId });
     return {
-      requireSession: () => ({ info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
+      requireSession: () => ({ db: app.requireSession().db, info: { directory: join(env.workspacesDir, 'ws') }, items: app.requireSession().items }),
       app: { call: async (m: string, a: unknown) => (calls.push(m), m === 'projects.get' ? detail : app.call(m as never, a as never)) },
       print: { htmlToPdf: async (html: string) => (printer.calls.push({ html, options: {} } as never), new TextEncoder().encode('%PDF-1.7')) },
     } as unknown as ModuleContext;

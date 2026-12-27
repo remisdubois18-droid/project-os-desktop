@@ -18,6 +18,7 @@ import { timelinePrintCounts, timelinePrintDocument, withRunningHeads, type Time
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { checkFileName } from './export-board';
 import type { ModuleContext } from '../types';
+import { charterHeads, charterPrint } from './charter';
 
 export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents.exportTimelinePdf'>): Promise<ApiResult<'documents.exportTimelinePdf'>> {
   const session = ctx.requireSession();
@@ -72,7 +73,7 @@ export async function exportTimeline(ctx: ModuleContext, p: ApiParams<'documents
 
   const footer = printedBy(new Date());
   const doc = timelinePrintDocument({ projectName: detail.project.name, viewLabel: view.label, level: p.scale, groupBy: p.groupBy, groupField: field?.label, groups, unplanned, footer });
-  const pdf = Buffer.from(await ctx.print.htmlToPdf(withRunningHeads(printHtml(doc), detail.project.name, footer), { orientation: 'landscape', pageSize: 'A4' }));
+  const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, charterHeads(session) ? printHtml(doc) : withRunningHeads(printHtml(doc), detail.project.name, footer), detail.project), { orientation: 'landscape', pageSize: 'A4' }));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
 
   let written;

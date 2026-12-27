@@ -4,6 +4,7 @@
  * - Jours : du début (rôle `start`) à la fin (rôle `due`) du sprint, jours de travail de l'équipe si un calendrier est fourni
  *   (`isWorkday`), sinon jours calendaires.
  * - Périmètre : éléments et points ACTUELS du sprint (question 1 de la fiche, proposition (a)), annulés aujourd'hui exclus.
+ *   Un sprint terminé garde ce qu'il a laissé à sa clôture (`carried`, D-710) : ces éléments comptent restants jusqu'au bout, même finis plus tard.
  * - Restant d'un jour : points des éléments dont l'état, à la fin de ce jour, n'est ni de catégorie `done` ni `cancelled`. L'état
  *   d'un jour est celui du dernier changement de `state` survenu ce jour-là ou avant, quelle que soit l'action (transition,
  *   migration, retour arrière de migration, état de création) ; un élément supprimé ce jour-là ne compte pas. Sans changement
@@ -16,6 +17,7 @@ import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays, isIsoDate, toIsoDate } from '../domain/dates';
 import { findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
+import type { CarriedItem } from './carried';
 import type { AgileConfig } from './config';
 import { pointsOf } from './sprints';
 
@@ -45,6 +47,8 @@ export interface BurndownInput {
   items: readonly Item[];
   /** Événements de genre `item` du projet, dans n'importe quel ordre (triés ici par jour local, puis par `seq`). */
   events: readonly BurndownEvent[];
+  /** Éléments que le sprint terminé a laissés à sa clôture. */
+  carried?: readonly CarriedItem[];
   /** Date du jour (AAAA-MM-JJ, locale). */
   today: string;
   /** Jours de travail de l'équipe ; `null` : jours calendaires. */
@@ -131,7 +135,7 @@ export function computeBurndown(input: BurndownInput): BurndownResult {
   if (end < start) return { ...base, status: 'invalid-dates', days: [], unknownStates: [] };
 
   const carriers = new Map(config.items.map((c) => [c.typeKey, c]));
-  const scope: { item: Item; points: number }[] = [];
+  const scope: { item: Item; points: number; leftOn?: string }[] = [];
   let withoutPoints = 0;
   for (const it of items) {
     const cfg = carriers.get(it.typeKey);
@@ -140,6 +144,11 @@ export function computeBurndown(input: BurndownInput): BurndownResult {
     const points = pointsOf(it, cfg.pointsField);
     if (points === null) withoutPoints += 1;
     else scope.push({ item: it, points });
+  }
+  for (const { item, at } of input.carried ?? []) {
+    const points = pointsOf(item, carriers.get(item.typeKey)?.pointsField ?? '');
+    if (points === null) withoutPoints += 1;
+    else scope.push({ item, points, leftOn: toIsoDate(new Date(at)) });
   }
   const total = roundPoints(scope.reduce((n, s) => n + s.points, 0));
 
@@ -154,7 +163,12 @@ export function computeBurndown(input: BurndownInput): BurndownResult {
     const ideal = n === 1 ? 0 : roundPoints((total * (n - 1 - i)) / (n - 1));
     if (!isIsoDate(today) || date > today) return { date, remaining: null, ideal };
     let remaining = 0;
-    for (const { item, points } of scope) {
+    for (const { item, points, leftOn } of scope) {
+      // Parti du sprint sans être fini : ce qu'il devient ailleurs ne regarde plus ce sprint.
+      if (leftOn !== undefined && date >= leftOn) {
+        remaining += points;
+        continue;
+      }
       const t = lines.get(item.id);
       if (deletedAt(t, date)) continue;
       const raw = stateAt(t, date, item.state);

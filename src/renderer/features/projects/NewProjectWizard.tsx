@@ -38,6 +38,7 @@ export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, ty
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
+import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
@@ -446,9 +447,12 @@ export function NewProjectWizard({
   onCreated,
   initialMethod,
   fromRequest,
+  onTemplate,
 }: {
   onClose: () => void;
   onCreated: (id: string) => void;
+  /** D-696 : partir d'un modèle de projet ; absent : aucun modèle n'est prêt. */
+  onTemplate?: (() => void) | undefined;
   /**
    * Projet créé pour une demande acceptée (audit du 2026-12-11, FUN-02) : nom et description préremplis ; `link` rattache le
    * projet à la demande **dans le même lot** que sa création (D-314) — le projet n'existe que si le rattachement réussit.
@@ -752,6 +756,11 @@ export function NewProjectWizard({
       </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />
+      {step === 1 && onTemplate && !dirty && (
+        <p>
+          Vous avez déjà des modèles de projet. <Button size="sm" onClick={onTemplate}>{FROM_TEMPLATE_ENTRY}</Button>
+        </p>
+      )}
       {step === 1 && (
         <fieldset className="method-choices">
           <legend>Méthode du projet</legend>

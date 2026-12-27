@@ -109,8 +109,8 @@
 .studio-module-row { border-bottom: 1px dashed var(--border); padding-bottom: 8px; margin-bottom: 8px; }
 
 /* Tableau de bord composé (UC-08, écart EC-13). */
-.studio-dashboard-item { border-bottom: 1px solid var(--border); padding: 6px 0; }
-.studio-dashboard-fields { margin: 4px 0 6px 12px; }
+.studio-dashboard-item { display: flex; flex-direction: column; gap: 4px; }
+.studio-dashboard-fields { margin: 0; }
 
 /* SM-09 — Frise des étapes (§16) et panneau d'étape (§17). Horizontale ; verticale en fenêtre étroite ; jamais de défilement horizontal de la page. */
 .studio-frise { margin: 0 0 12px; }

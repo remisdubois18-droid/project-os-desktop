@@ -14,6 +14,7 @@
 import { escapeXml } from '../documents/xml';
 import { diagramBounds, laneBands, LANE_HEADER, LANE_PADDING, nodeBox, shapeOf, type Box } from './geometry';
 import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
+import { shapeDrawing } from './shapes';
 import { attrs, borderPoint, CHAR_W, displayLabel, el, LINE, LINE_HEIGHT, MARGIN, num, PALETTE, signs, textBlock, wrapLabel } from './svg-parts';
 import { whiteboardSvg } from './whiteboard-svg';
 
@@ -26,7 +27,12 @@ function nodeSvg(model: DiagramModel, node: DiagramNode, at: (b: Box) => Box): s
   const paint = { fill: colors.fill, stroke: colors.stroke, 'stroke-width': 1.5 };
   let outline: string;
   let textWidth = b.w - 16;
-  if (shape === 'decision') {
+  const drawn = shapeDrawing(shape, b.w, b.h);
+  if (drawn) {
+    const at0 = { transform: `translate(${num(b.x)} ${num(b.y)})` };
+    outline = el('g', at0, el('path', { d: drawn.outline, ...paint }) + (drawn.lines ? el('path', { d: drawn.lines, ...paint, fill: 'none' }) : ''));
+    textWidth = b.w * drawn.textWidth;
+  } else if (shape === 'decision') {
     const cx = b.x + b.w / 2;
     const cy = b.y + b.h / 2;
     outline = el('polygon', { points: `${num(cx)},${num(b.y)} ${num(b.x + b.w)},${num(cy)} ${num(cx)},${num(b.y + b.h)} ${num(b.x)},${num(cy)}`, ...paint });
@@ -35,6 +41,14 @@ function nodeSvg(model: DiagramModel, node: DiagramNode, at: (b: Box) => Box): s
     // Début et fin : extrémités arrondies ; étape et idée : rectangle aux coins adoucis. Fin : trait double (jamais la seule couleur).
     const radius = shape === 'start' || shape === 'end' ? b.h / 2 : 6;
     outline = el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, rx: radius, ry: radius, ...paint, ...(shape === 'end' ? { 'stroke-width': 3 } : {}) });
+  }
+  const detail = node.detail?.trim();
+  if (detail) {
+    // Personne : le nom en gras, puis sa fonction.
+    const name = wrapLabel(displayLabel(node.label), textWidth / CHAR_W, 1);
+    const job = wrapLabel(detail, textWidth / CHAR_W, Math.max(1, (b.h - 8) / LINE_HEIGHT - 1));
+    const top = b.y + b.h / 2 - ((name.length + job.length) * LINE_HEIGHT) / 2;
+    return el('g', {}, outline + textBlock(name, b.x + b.w / 2, top + (name.length * LINE_HEIGHT) / 2, { 'font-weight': 600 }) + textBlock(job, b.x + b.w / 2, top + name.length * LINE_HEIGHT + (job.length * LINE_HEIGHT) / 2, { 'font-size': 12 }));
   }
   const lines = wrapLabel(displayLabel(node.label), textWidth / CHAR_W, Math.max(1, (b.h - 8) / LINE_HEIGHT));
   // Branche reliée à une tâche : une pastille, sans identifiant ni titre.
@@ -74,6 +88,15 @@ function linkSvg(a: Box, b: Box, opts: { arrow: boolean; aDiamond: boolean; bDia
   return out;
 }
 
+/** Lien hiérarchique d'un organigramme : du bas du responsable au haut de la personne, à angles droits. */
+function branchSvg(a: Box, b: Box): string {
+  const from = { x: a.x + a.w / 2, y: a.y + a.h };
+  const to = { x: b.x + b.w / 2, y: b.y };
+  // Même repère que l'écran : une personne placée plus haut que son responsable garde un trait lisible.
+  const middle = (from.y + to.y) / 2;
+  return el('path', { d: `M${num(from.x)},${num(from.y)}V${num(middle)}H${num(to.x)}V${num(to.y)}`, fill: 'none', stroke: LINE, 'stroke-width': 1.5 });
+}
+
 export interface DiagramSvg {
   svg: string;
   width: number;
@@ -100,9 +123,10 @@ export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = 
   const at = (b: Box): Box => ({ x: b.x + ox, y: b.y + oy, w: b.w, h: b.h });
 
   const parts: string[] = [];
-  const title = options.title?.trim() || (model.kind === 'mindmap' ? 'Carte d’idées' : 'Procédure');
+  const kind = { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme' }[model.kind];
+  const title = options.title?.trim() || kind;
   parts.push(el('title', {}, escapeXml(title)));
-  parts.push(el('desc', {}, escapeXml(`${model.kind === 'mindmap' ? 'Carte d’idées' : 'Procédure'} : ${model.nodes.length} nœud(s), ${model.edges.length} lien(s).`)));
+  parts.push(el('desc', {}, escapeXml(`${kind} : ${model.nodes.length} nœud(s), ${model.edges.length} lien(s).`)));
   parts.push(el('rect', { x: 0, y: 0, width, height, fill: '#ffffff' }));
 
   // Couloirs : bandes derrière les nœuds, nom de l'acteur dans l'en-tête de gauche.
@@ -120,6 +144,10 @@ export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = 
   for (const n of model.nodes) {
     const parent = n.parent === undefined ? undefined : byId.get(n.parent);
     if (!parent) continue;
+    if (model.kind === 'orgchart') {
+      parts.push(branchSvg(at(nodeBox(model, parent)), at(nodeBox(model, n))));
+      continue;
+    }
     parts.push(linkSvg(at(nodeBox(model, parent)), at(nodeBox(model, n)), { arrow: false, aDiamond: false, bDiamond: false }));
   }
   for (const e of model.edges) {

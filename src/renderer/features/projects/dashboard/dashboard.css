@@ -1,0 +1,10 @@
+@layer apparence {
+/* Barre de composition du tableau de bord (D-698) : elle reste en vue pendant qu'on range les encarts du bas. */
+.dashboard-composer { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); }
+/* Le curseur posé sur un encart ne le laisse pas sous la barre. */
+.dashboard-composer ~ .blocks :is(.block-grip, .block-corner) { scroll-margin: 140px 0 40px; }
+.dashboard-composer h2 { margin: 0; font-size: var(--size-lead); }
+.dashboard-composer p { margin: 4px 0 0; }
+.dashboard-composer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.dashboard-composer-words { flex: 1 1 16rem; }
+}

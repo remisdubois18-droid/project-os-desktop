@@ -172,6 +172,40 @@ describe('D-603 — automatismes en équipe', () => {
     expect(await commentaires(a, id)).toHaveLength(1);
   }, 60_000);
 
+  it('à heure fixe (D-705) : un seul message pour toute l’équipe, et un seul passage pour chaque élément', async () => {
+    const { a, b, liste, projet, scope, donner } = await equipe(partout('edit'));
+    const it = await creer(a, projet, 'Ouverte');
+    echanger(liste);
+    const JOURS = { unit: 'week', days: [0, 1, 2, 3, 4, 5, 6] } as const;
+    const quand = (each: boolean): FlowSpec['when'] => ({ kind: 'schedule', every: { ...JOURS, days: [...JOURS.days] }, at: '00:00', each });
+    await regler(b, projet, { when: quand(false), then: [{ kind: 'message', subject: 'Point', body: 'Bonjour' }] });
+    await regler(b, projet, { when: quand(true), then: [{ kind: 'comment', text: 'Chaque jour' }] });
+    // Réglés la veille.
+    b.s.tx(() => {
+      b.s.db.run('UPDATE flows SET since = ?', `${addDays(today, -1)}T12:00`);
+      b.s.db.run("UPDATE items SET created_at = '2020-01-01T00:00:00.000Z'");
+    });
+    echanger(liste);
+    expect((await etat(a, projet)).flows.map((f) => f.duty)).toMatchObject([{ by: 'other', owner: 'Bao' }, { by: 'other', owner: 'Bao' }]);
+    expect((await echeance(a)).done).toBe(0);
+    expect((await echeance(b)).done).toBe(2);
+    echanger(liste);
+    // Relayé ensuite, un autre ordinateur sait que ces moments sont traités.
+    for (const f of (await etat(a, projet)).flows) await a.app.call('flow.takeOver', { projectId: projet, id: f.id, rev: f.rev });
+    expect((await echeance(a)).done).toBe(0);
+    expect(await commentaires(a, it.id)).toEqual(['Chaque jour']);
+    expect(await a.app.call('communications.list', { projectId: projet })).toHaveLength(1);
+    echanger(liste);
+    memeEtat(liste, scope);
+    // Sans la Modification du pilotage, un message ne se prépare pas : la charge ne lui revient pas.
+    donner({ taches: 'edit' });
+    echanger(liste);
+    const [message, commentaire] = (await etat(b, projet)).flows;
+    await expect(b.app.call('flow.takeOver', { projectId: projet, id: message!.id, rev: message!.rev })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    expect([message!.duty, commentaire!.duty]).toMatchObject([{ by: 'other', owner: 'Ana' }, { by: 'other', owner: 'Ana' }]);
+    expect(liste.flatMap(refus)).toEqual([]);
+  }, 60_000);
+
   it('de retour après une absence, l’ordinateur attend l’échange : il ne refait pas ce que son remplaçant a fait', async () => {
     const { a, b, liste, projet } = await equipe(partout('edit'));
     const id = await dater(a, projet);

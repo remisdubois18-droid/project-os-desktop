@@ -627,12 +627,14 @@ export function withoutPeople(text: TeamValue): string | null {
 /** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `null` : illisible. */
 export function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null } | null {
   try {
-    const { typeKey, target, ...more } = JSON.parse(text) as { typeKey?: string; then?: unknown; steps?: unknown; target?: { template?: unknown } };
-    const steps = column === 'steps' ? more.steps : more.then;
-    if (!Array.isArray(steps)) return null;
+    const { typeKey, target, ...more } = JSON.parse(text) as { typeKey?: string; then?: unknown; otherwise?: unknown; steps?: unknown; target?: { template?: unknown } };
+    const first = column === 'steps' ? more.steps : more.then;
+    const other = more.otherwise ?? [];
+    if (!Array.isArray(first) || !Array.isArray(other)) return null;
+    const steps: unknown[] = [...first, ...other];
     const acts = steps as { kind: string; typeKey?: string }[];
     if (!acts.every((a) => typeof a.kind === 'string')) return null;
-    const types = acts.flatMap((a) => (a.kind === 'remind' ? [] : [a.typeKey ?? typeKey ?? '']));
+    const types = acts.flatMap((a) => (a.kind === 'remind' || a.kind === 'message' ? [] : [a.typeKey ?? typeKey ?? '']));
     if (!types.every((t) => typeof t === 'string')) return null;
     return { types: [...new Set(types)], archives: acts.some((a) => a.kind === 'archive'), template: typeof target?.template === 'string' ? target.template : null };
   } catch {

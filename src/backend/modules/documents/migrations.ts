@@ -302,4 +302,23 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0014_charte',
+    description: 'Charte de l’espace : couleurs, polices, logo, en-tête et pied de page (D-690)',
+    up(db) {
+      // Une seule ligne, au même identifiant partout : en équipe, la charte est commune. logo : image PNG ou JPEG en base64. Retirer la
+      // charte marque la ligne, sans la supprimer, comme les jours de travail.
+      db.exec(`
+        CREATE TABLE document_charter (
+          id TEXT PRIMARY KEY,
+          content TEXT NOT NULL,
+          logo TEXT,
+          removed_at TEXT,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+      `);
+    },
+  },
 ];

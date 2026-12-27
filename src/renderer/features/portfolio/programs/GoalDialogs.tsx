@@ -15,7 +15,7 @@ import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { closeForm } from './close-form';
+import { closeForm } from '../../../components/close-form';
 import { useEditElsewhere } from './edit-elsewhere';
 import { GoalTag } from './GoalList';
 import { typedNumber } from './program-text';

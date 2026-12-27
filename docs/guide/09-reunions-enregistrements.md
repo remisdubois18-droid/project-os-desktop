@@ -1131,6 +1131,16 @@ Si une réponse existe déjà sous ce nom, l’application vous laisse choisir :
 **Réponses reçues** montre qui a répondu, et quand. Tant que le sondage est ouvert, **Retirer** enlève une réponse, sans passer
 par la corbeille.
 
+### Faire répondre quelqu’un qui n’a pas Project OS
+
+Dans un sondage nominatif ouvert, dépliez **Réponse par fichier**, puis **La personne n’a pas Project OS**.
+
+1. Choisissez une page à ouvrir dans un navigateur ou un classeur Excel, puis **Enregistrer le fichier**.
+2. Joignez ce fichier à votre message. **Copier le message** en donne un, avec les consignes.
+3. Quand la réponse revient, cliquez sur **Importer un fichier de réponse**.
+
+La réponse porte le nom que la personne a écrit.
+
 ### Faire répondre par fichier
 
 Une personne qui a Project OS sur un autre poste peut répondre elle-même à un sondage nominatif. L’application n’envoie
@@ -1157,7 +1167,7 @@ rien : les fichiers passent par votre messagerie, une clé ou un dossier partag�
 - Importez les réponses avant de clore le sondage. S’il est déjà clos, cliquez sur **Rouvrir le sondage**.
 - Un fichier déjà importé est refusé tant que sa réponse est dans le sondage.
 - L’application ne vérifie pas le nom écrit dans le fichier. Assurez-vous de savoir qui vous l’a envoyé.
-- Si la personne n’a pas l’application, ou aucun projet, saisissez sa réponse vous-même.
+- Si la personne n’a pas l’application, ou aucun projet, envoyez-lui une page ou un classeur, comme ci-dessus.
 
 ### Tenir l’urne d’un sondage anonyme
 
@@ -1341,3 +1351,22 @@ Dans une équipe, chaque geste demande un droit :
 | Donner sa réponse dans la rubrique **Sondages** | **Modification** d’au moins une partie du projet |
 
 Le partage par fichier est décrit au [chapitre 16](16-partage-de-projet.md), l’équipe au [chapitre 17](17-equipe.md).
+
+## Formulaires
+
+Un formulaire fait remplir un risque, une action ou un autre élément par quelqu’un qui n’a pas Project OS. Ouvrez le projet, volet
+**Réunions et communication**, rubrique **Formulaires**.
+
+1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
+2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit.
+3. Cliquez sur **Enregistrer le formulaire**, puis sur **Envoyer** dans sa ligne.
+4. Enregistrez la page ou le classeur, et joignez-le à votre message.
+5. Quand la réponse revient, cliquez sur **Importer une réponse**. Relisez-la, puis créez la fiche.
+
+Le nom de la personne s’ajoute au texte de la fiche.
+
+**À savoir :**
+
+- Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
+- Dupliquer un projet ne copie pas ses formulaires.
+- Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).

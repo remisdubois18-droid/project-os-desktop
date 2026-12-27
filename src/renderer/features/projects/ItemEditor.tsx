@@ -19,6 +19,7 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { clearDependents } from '../../../core/domain/field-rules';
 import { useShownFields } from '../../components/use-shown-fields';
 import { findState, findType, findWorkflow, formSections } from '../../../core/domain/method-model';
+import { referenceChoices } from '../../../core/domain/reference-choices';
 import { evaluateRules } from '../../../core/domain/rules';
 import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -482,8 +483,7 @@ export function ItemEditor({
   const issues = !type ? new Map<string, string>() : engine ? heldMessages(type, auto.held, ruleErrors) : messagesByPlace(type, error?.issues ?? [], ruleErrors);
   const looseRules = type ? ruleErrors.filter((e) => issuePlace(type, e.path) === null) : [];
   const placedError = !!error && !!type && error.issues.length > 0 && error.reasons.length === 0 && error.issues.every((i) => issuePlace(type, i.path) !== null);
-  const referenceOptions = (refType: string | undefined) =>
-    items.filter((i) => i.typeKey === refType && i.id !== item?.id).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` }));
+  const referenceOptions = (refType: string | undefined) => referenceChoices(items, refType, item?.id);
 
   // Élément d'une copie partielle (`copy`, L5-3b) : fiche en lecture seule, avant toute lecture de la méthode
   // (le type peut être inconnu sur ce poste) et avant tout contrôle d'écriture ou de transition.

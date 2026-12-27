@@ -25,6 +25,8 @@ const CORE_FORBIDDEN_GLOBALS = [/\bprocess\./, /\bwindow\./, /\bdocument\./, /\b
 // un fichier absent, qui ne sert plus à aucun import ou dont un nom n'est plus importé fait échouer le contrôle
 // (ARCH-N03, D-426) : la liste ne garde que des passages réellement empruntés.
 const DECLARED_EXCEPTIONS = [
+  // D-704 : la demande née d'une réponse à un formulaire se crée comme une demande saisie, avec le même numéro et la même trace, dans la même transaction.
+  { from: 'backend/modules/forms/service.ts', to: 'backend/modules/portfolio/demand.ts', names: ['createRequest'] },
   // D-322 (audit FUN-09) : le texte d'une pièce jointe, pour la recherche plein texte, est lu par les lecteurs du module des
   // documents (une seule lecture de chaque format, jamais recopiée).
   { from: 'backend/modules/search/attachment-text.ts', to: 'backend/modules/documents/readers.ts', names: ['readerFor'] },
@@ -38,6 +40,13 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/meetings/index.ts', to: 'backend/modules/documents/pptx.ts', names: ['slideEffects'] },
   // D-552 : l'image jointe à une carte, montrée en couverture au Kanban, passe par le même contrôle unique de la visionneuse, sans le recopier.
   { from: 'backend/modules/cardfiles/service.ts', to: 'backend/modules/documents/view.ts', names: ['verifiedPdfOrImage'] },
+  // D-692 : la charte des documents (couleurs, polices, logo, en-tête et pied de page) est lue et posée par une seule fonction dans tous les PDF
+  // et les diaporamas de l'application, sans la recopier.
+  { from: 'backend/modules/analyses/export-pdf.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
+  { from: 'backend/modules/finance/budget-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
+  { from: 'backend/modules/reports/service.ts', to: 'backend/modules/documents/charter.ts', names: ['charterDeck', 'charterPrint'] },
+  // D-690 : à l'arrivée dans une équipe, la charte réglée ici laisse la place à celle de l'équipe ; seul le module des documents retire la sienne.
+  { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/documents/charter.ts', names: ['dropCharter'] },
   // Mandat D-288, s36a1 (S36-a, D-303) : le dossier d'un projet reprend les tables du projet par la règle unique du fichier du projet
   // (`collectProject`), sans la recopier ; F1A est clos, lecture seule de `select.ts`.
   { from: 'backend/modules/backup/project-dossier.ts', to: 'backend/modules/projectfile/select.ts', names: ['collectProject'] },

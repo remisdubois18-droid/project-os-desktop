@@ -107,6 +107,7 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: title,
+    project,
     typed: content.typed,
     failure: 'Le fichier n’a pas pu être écrit à cet emplacement.',
     notPdf: 'L’impression n’a pas produit un PDF ; rien n’a été écrit.',

@@ -52,6 +52,7 @@ const HOLDINGS: readonly Holding[] = [
 ];
 
 class PortfolioPersonNames implements PersonNameHolder {
+  readonly ofWorkspace = true;
   readonly what: readonly [string, string];
   constructor(
     private readonly s: WorkspaceSession,

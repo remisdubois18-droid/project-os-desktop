@@ -60,7 +60,7 @@ export function shownSections(sent: readonly DashboardExportSection[] | null, ah
 
 export function DashboardExportButton({ project, definition, moduleData }: { project: Project; definition: MethodDefinition; moduleData: Readonly<Record<string, boolean>> }) {
   const prefs = usePrefs();
-  const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.dashboard(project.methodKey) ?? null, methodVersion: project.methodVersion });
+  const plan = dashboardExportPlan({ def: definition, moduleData, overlay: prefs?.projectDashboard(project.id, project.methodKey) ?? null, methodVersion: project.methodVersion });
   const sectionsKey = plan.sections.join(',');
   // Lectures prévues, pour la phrase de la boîte : celles des encarts affichés. L'envoi les recalcule au clic.
   const ahead = dashboardExportSections(plan);

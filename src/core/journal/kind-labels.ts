@@ -7,6 +7,7 @@ export const KIND_LABELS: Record<string, string> = {
   label: 'Étiquette',
   comment: 'Commentaire',
   flow: 'Automatisme',
+  form: 'Formulaire',
   card_file: 'Pièce jointe',
   project_file: 'Fichier du projet',
   project_file_out: 'Fichier du projet déposé',
@@ -70,6 +71,8 @@ export const KIND_LABELS: Record<string, string> = {
   // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
   message_template: 'Modèle de message',
   diagram_template: 'Modèle de schéma',
+  document_charter: 'Charte',
+  project_template: 'Modèle de projet',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
   connector_channel: 'Canal de discussion',

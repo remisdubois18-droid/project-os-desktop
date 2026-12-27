@@ -107,7 +107,7 @@ export function InviteDialog({ team, place, member, onClose }: { team: TeamActiv
 
   const taken = new Set(team.members.flatMap((m) => (m.personId === null ? [] : [m.personId])));
   // Les membres restent dans la liste, sans pouvoir être choisis : un nom presque pareil tapé à la main les retrouve.
-  const all = (list.data?.people ?? []).map((p): PersonChoice => ({ name: p.name, aliases: p.aliases.map((a) => a.name), ...(p.me || taken.has(p.id) ? { off: IN_TEAM } : {}) }));
+  const all = (list.data?.people ?? []).map((p): PersonChoice => ({ name: p.name, aliases: p.aliases.map((a) => a.name), ...(p.profile ? { off: 'profil à pourvoir' } : {}), ...(p.me || taken.has(p.id) ? { off: IN_TEAM } : {}) }));
   const choices = list.data ? [...all.filter((c) => !c.off), ...all.filter((c) => c.off)] : null;
   const wanted = (typing ?? name).trim();
   const inTeam = all.some((c) => c.off && c.name === wanted);

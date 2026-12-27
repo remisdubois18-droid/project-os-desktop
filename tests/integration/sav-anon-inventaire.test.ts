@@ -39,13 +39,13 @@ const TABLES_FIGEES = [
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
   'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
-  'diagram_templates', 'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
+  'diagram_templates', 'document_charter', 'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
   'extension_versions', 'extensions', 'import_batches', 'import_mappings', 'import_rows', 'items',
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'message_templates', 'method_draft_archive',
-  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct',
-  'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'projects', 'proposals',
+  'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills',
+  'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'project_templates', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
@@ -55,7 +55,8 @@ const TABLES_FIGEES = [
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
-  'flows', 'flow_runs', 'flow_due', // D-603
+  'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',
@@ -422,6 +423,12 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     created_at: DATE,
     // D-319 : marque « moi » de la fiche de ce poste (0 ou 1).
     me: ETAT,
+    // D-728 : profil à pourvoir (0 ou 1).
+    profile: ETAT,
+  },
+  people_skills: {
+    person_id: ID,
+    skill: libre('compétence, saisie par une personne'),
   },
   // Présentation du tableau Kanban (D-551, D-552).
   board_column_looks: {
@@ -498,6 +505,26 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  form_defs: {
+    id: ID,
+    project_id: ID,
+    title: libre('titre du formulaire, saisi'),
+    definition: libre('JSON du questionnaire (libellés saisis) et de sa destination'),
+    sent: libre('la même forme, telle qu’envoyée'),
+    form_key: technique('clé du formulaire envoyé en fichier'),
+    sent_at: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+    removed_at: DATE,
+  },
+  form_receipts: {
+    id: ID,
+    project_id: ID,
+    form: ID,
+    item: ID,
+    at: DATE,
+  },
   flows: {
     id: ID,
     project_id: ID,
@@ -995,7 +1022,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       meeting_minutes: { speakers: ['[].speaker'] },
       projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
-      flows: { spec: ['only[].name', 'then[].name'] },
+      flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
       automation_buttons: { steps: ['steps[].name'] },
       board_views: { config: ['filter.people[]'] },
       portfolio_arbitrations: {

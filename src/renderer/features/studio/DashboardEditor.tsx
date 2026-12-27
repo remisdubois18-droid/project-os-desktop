@@ -1,12 +1,13 @@
 /**
  * Composition du tableau de bord des projets de la méthode (UC-08, écart EC-13) : encarts affichés et leur ordre,
- * listes d'éléments issues des vues (filtrées par catégorie d'état). Présentation seulement.
+ * listes d'éléments issues des vues (filtrées par catégorie d'état), graphiques (D-701), posés et étirés à la souris. Présentation seulement.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ProjectChart } from '../../../core/contracts/api/portfolio-reports';
 import {
   DASHBOARD_BUILTIN_CARDS,
+  DASHBOARD_CARDS_MAX,
   STATE_CATEGORIES,
-  type DashboardBuiltinCard,
   type DashboardCardDef,
   type MethodDefinition,
   type StateCategory,
@@ -16,17 +17,27 @@ import {
   DEFAULT_VIEW_CARD_LIMIT,
   OPEN_STATE_CATEGORIES,
   dashboardCardLabel,
+  defaultCardSize,
   defaultDashboard,
   moduleCardsFor,
 } from '../../../core/domain/dashboard';
-import { move } from '../../../core/studio/editing';
-import { Button } from '../../components/ui';
+import { toIsoDate } from '../../../core/domain/dates';
+import { blankChart, CHART_STARTERS, freeChartId, runExample } from '../../../core/portfolio/project-charts';
+import { composedCardIds, heldIds, type HeldIds } from '../../../core/ui/dashboard';
+import { BlockGrid } from '../../components/blocks/BlockGrid';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { WidgetCard } from '../../components/report/WidgetCard';
+import { WidgetDialog, type ChartScope } from '../../components/report/WidgetDialog';
+import { Button, Modal } from '../../components/ui';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
 
 type ViewCardDef = Extract<DashboardCardDef, { kind: 'view' }>;
 
-const KIND_LABELS: Record<DashboardCardDef['kind'], string> = { builtin: 'encart du logiciel', module: 'encart de module', view: 'liste d’une vue' };
+const KIND_LABELS: Record<Exclude<DashboardCardDef['kind'], 'view'>, string> = { builtin: 'Encart fourni', module: 'Encart fourni', chart: 'Graphique' };
+
+/** « Liste de la vue « Actions », 6 éléments au plus ». */
+const viewCardWords = (def: MethodDefinition, card: ViewCardDef): string => `Liste de la vue « ${def.views.find((v) => v.key === card.view)?.label ?? card.view} », ${card.limit ?? DEFAULT_VIEW_CARD_LIMIT} au plus`;
 
 const LIMIT_MIN = 1;
 const LIMIT_MAX = 20;
@@ -70,17 +81,6 @@ function LimitField({ id, value, onChange }: { id: string; value: number; onChan
       )}
     </>
   );
-}
-
-/** Clé de rendu stable d'un encart : elle suit l'encart quand il change de place (revue NOUVEAU-C-13). */
-function cardKeys(cards: DashboardCardDef[]): string[] {
-  const seen = new Map<string, number>();
-  return cards.map((c) => {
-    const id = c.kind === 'view' ? `view:${c.view}` : `${c.kind}:${c.key}`;
-    const n = seen.get(id) ?? 0;
-    seen.set(id, n + 1);
-    return `${id}#${n}`;
-  });
 }
 
 /** Réglages d'un encart « liste d'une vue » : vue, titre, catégories d'état, nombre d'éléments. */
@@ -154,9 +154,22 @@ function ViewCardFields({ def, card, index, onChange }: { def: MethodDefinition;
   );
 }
 
+/** Encart ouvert dans la fenêtre de réglage : une liste existante, ou un graphique, neuf ou non. */
+type Setting = { kind: 'view'; index: number } | { kind: 'chart'; chart: ProjectChart; index: number | null };
+
 export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
-  const [adding, setAdding] = useState('');
+  const [setting, setSetting] = useState<Setting | null>(null);
+  const [today] = useState(() => toIsoDate(new Date()));
   const cards = def.dashboard?.cards;
+  const held = useRef<HeldIds>({ cards: [], ids: [] });
+  if (cards && held.current.cards !== cards) held.current = heldIds(held.current, cards);
+  const { ids } = held.current;
+  // Une méthode n'a pas encore de projet : ses graphiques se dessinent sur des lignes d'exemple, avec ses vrais types et statuts.
+  const example = useMemo(() => {
+    const charts = (cards ?? []).flatMap((c) => (c.kind === 'chart' ? [c.chart] : []));
+    const run = charts.length > 0 ? runExample(def, today, charts) : null;
+    return new Map(run?.widgets.map((r) => [r.id, r]));
+  }, [def, cards, today]);
   const setCards = (next: DashboardCardDef[]) => onChange({ ...def, dashboard: { cards: next } });
 
   if (!cards) {
@@ -168,79 +181,70 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
         <p>
           <Button onClick={() => onChange({ ...def, dashboard: { cards: defaultDashboard(def) } })}>Composer le tableau de bord</Button>
         </p>
-        <p className="muted small">Composer permet de choisir les encarts, leur ordre et d’ajouter des listes d’éléments issues des vues. Aucune donnée n’en dépend.</p>
+        <p className="muted small">Composer permet de choisir les encarts, de les ranger à la souris et d’ajouter des listes et des graphiques. Aucune donnée n’en dépend.</p>
       </div>
     );
   }
 
-  const present = new Set(cards.filter((c) => c.kind !== 'view').map((c) => `${c.kind}:${c.key}`));
-  const keys = cardKeys(cards);
-  const options: { value: string; label: string }[] = [
-    ...DASHBOARD_BUILTIN_CARDS.filter((k) => !present.has(`builtin:${k}`)).map((k) => ({ value: `builtin:${k}`, label: BUILTIN_CARD_LABELS[k] })),
-    ...moduleCardsFor(def)
-      .filter((c) => !present.has(`module:${c.key}`))
-      .map((c) => ({ value: `module:${c.key}`, label: `${c.label} (module)` })),
-    ...def.views.map((v) => ({ value: `view:${v.key}`, label: `Liste de la vue « ${v.label} »` })),
-  ];
-  const add = () => {
-    const [kind, key] = adding.split(':') as [DashboardCardDef['kind'], string];
-    if (!key) return;
-    const card: DashboardCardDef =
-      kind === 'builtin' ? { kind: 'builtin', key: key as DashboardBuiltinCard } : kind === 'module' ? { kind: 'module', key } : { kind: 'view', view: key };
-    setCards([...cards, card]);
-    setAdding('');
-  };
+  const present = new Set(composedCardIds(cards));
+  const add = (card: DashboardCardDef) => setCards([...cards, card]);
+  // Jamais repris d'une version à l'autre : le graphique retiré par une personne ne cache pas un graphique plus récent.
+  const chartId = freeChartId(cards.flatMap((c) => (c.kind === 'chart' ? [c.chart.id] : [])), `g${Date.now().toString(36)}-`);
+  const full = cards.length >= DASHBOARD_CARDS_MAX;
+  const entries: MenuEntry[] = [
+    { key: 'chart', label: 'Nouveau graphique…', onSelect: () => setSetting({ kind: 'chart', chart: { id: chartId, ...blankChart() }, index: null }) },
+    ...CHART_STARTERS.map((c, i): MenuEntry => ({ key: `prêt-${i}`, label: `Graphique : ${c.title}`, separatorBefore: i === 0, onSelect: () => add({ kind: 'chart', chart: { id: chartId, ...c } }) })),
+    ...[
+      ...DASHBOARD_BUILTIN_CARDS.filter((k) => !present.has(`builtin:${k}`)).map((key) => ({ key: `builtin:${key}`, label: BUILTIN_CARD_LABELS[key], onSelect: () => add({ kind: 'builtin', key }) })),
+      ...moduleCardsFor(def)
+        .filter((c) => !present.has(`module:${c.key}`))
+        .map((c) => ({ key: `module:${c.key}`, label: c.label, onSelect: () => add({ kind: 'module', key: c.key }) })),
+    ].map((e, i): MenuEntry => ({ ...e, separatorBefore: i === 0 })),
+    ...def.views.map((v, i): MenuEntry => ({ key: `view:${v.key}`, label: `Liste de la vue « ${v.label} »`, separatorBefore: i === 0, onSelect: () => add({ kind: 'view', view: v.key }) })),
+  ].map((e) => (full ? { ...e, disabled: `Un tableau de bord a ${DASHBOARD_CARDS_MAX} encarts au plus.` } : e));
+  const scope: ChartScope = { project: true, run: (w) => Promise.resolve(runExample(def, today, [w])), runKey: today, hint: 'Aperçu dessiné sur des lignes d’exemple.' };
+  const viewCard = setting?.kind === 'view' ? cards[setting.index] : undefined;
 
   return (
     <div className="studio-panel" id={fid('dashboard')}>
       <p className="muted">
-        Encarts du tableau de bord, dans l’ordre d’affichage. Présentation seulement : aucune donnée n’en dépend. Un encart de module ne s’affiche que
-        pour les projets où il a un contenu possible (ex. « Documents à examiner » : projet qui gère des documents).
+        Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Présentation seulement : aucune donnée n’en dépend. Un encart ne s’affiche que dans les projets où il a quelque chose à montrer.
       </p>
-      <ol className="studio-list studio-dashboard" aria-label="Encarts du tableau de bord">
-        {cards.map((card, i) => {
+      <p>
+        <MenuButton label="Ajouter un encart" entries={entries} />
+      </p>
+      <BlockGrid
+        label="Encarts du tableau de bord"
+        editing
+        onOrder={(next) => setCards(next.map((id) => cards[ids.indexOf(id)]!))}
+        onSize={(id, size) => setCards(cards.map((c, i) => (ids[i] === id ? { ...c, size } : c)))}
+        blocks={cards.map((card, i) => {
           const label = dashboardCardLabel(def, card);
-          return (
-            <li key={keys[i]} className="studio-dashboard-item" id={fid('dashboard', 'cards', i)} data-dashboard-card={card.kind === 'view' ? `view:${card.view}` : `${card.kind}:${card.key}`}>
-              <div className="studio-row">
-                <span className="studio-grow">
-                  {label} <span className="muted small">({KIND_LABELS[card.kind]})</span>
-                </span>
-                <Button size="sm" variant="ghost" aria-label={`Monter l’encart ${label}`} atEdge={i === 0} onClick={() => setCards(move(cards, i, -1))}>
-                  ↑
-                </Button>
-                <Button size="sm" variant="ghost" aria-label={`Descendre l’encart ${label}`} atEdge={i === cards.length - 1} onClick={() => setCards(move(cards, i, 1))}>
-                  ↓
-                </Button>
-                <Button
-                  size="sm"
-                  variant="danger"
-                  aria-label={`Retirer l’encart ${label}`}
-                  disabled={cards.length === 1}
-                  title={cards.length === 1 ? 'Un tableau de bord composé garde au moins un encart.' : undefined}
-                  onClick={() => setCards(cards.filter((_, j) => j !== i))}
-                >
-                  Retirer
-                </Button>
-              </div>
-              {card.kind === 'view' && <ViewCardFields def={def} card={card} index={i} onChange={(next) => setCards(cards.map((c, j) => (j === i ? next : c)))} />}
-            </li>
-          );
+          const size = card.size ?? defaultCardSize(card);
+          const result = card.kind === 'chart' ? example.get(card.chart.id) : undefined;
+          return {
+            id: ids[i]!,
+            domId: fid('dashboard', 'cards', i),
+            label,
+            size,
+            entries: [
+              ...(card.kind === 'view' ? [{ key: 'settings', label: 'Régler…', onSelect: () => setSetting({ kind: 'view', index: i }) }] : []),
+              ...(card.kind === 'chart' ? [{ key: 'settings', label: 'Régler…', onSelect: () => setSetting({ kind: 'chart', chart: card.chart, index: i }) }] : []),
+              { key: 'remove', label: 'Retirer', onSelect: () => setCards(cards.filter((_, j) => j !== i)), ...(cards.length === 1 ? { disabled: 'Un tableau de bord composé garde au moins un encart.' } : {}) },
+            ],
+            render: (room) =>
+              card.kind === 'chart' && result ? (
+                <WidgetCard widget={card.chart} result={result} currency="€" preview wide={size.w >= 9} room={room} onPick={() => undefined} />
+              ) : (
+                <div className="studio-dashboard-item">
+                  <strong>{label}</strong>
+                  <span className="muted small">{card.kind === 'view' ? viewCardWords(def, card) : KIND_LABELS[card.kind]}</span>
+                </div>
+              ),
+          };
         })}
-      </ol>
-      <div className="studio-row">
-        <select aria-label="Encart à ajouter au tableau de bord" value={adding} onChange={(e) => setAdding(e.target.value)}>
-          <option value="">— encart à ajouter —</option>
-          {options.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <Button size="sm" disabled={!adding} onClick={add}>
-          Ajouter l’encart
-        </Button>
-      </div>
+      />
+      {[...example.values()].length > 0 && <p className="muted small">Les graphiques sont dessinés sur des lignes d’exemple : chaque projet y montrera les siennes.</p>}
       <p>
         <Button
           variant="ghost"
@@ -252,6 +256,24 @@ export function DashboardEditor({ def, onChange }: { def: MethodDefinition; onCh
           Revenir au tableau de bord par défaut
         </Button>
       </p>
+      {setting?.kind === 'chart' && (
+        <WidgetDialog
+          widget={setting.chart}
+          isNew={setting.index === null}
+          scope={scope}
+          onClose={() => setSetting(null)}
+          onSave={(chart) => {
+            if (setting.index === null) add({ kind: 'chart', chart });
+            else setCards(cards.map((c, j) => (j === setting.index ? { ...c, kind: 'chart', chart } : c)));
+            setSetting(null);
+          }}
+        />
+      )}
+      {setting?.kind === 'view' && viewCard?.kind === 'view' && (
+        <Modal title={`Régler « ${dashboardCardLabel(def, viewCard)} »`} ownQuestion onClose={() => setSetting(null)} footer={<Button variant="primary" onClick={() => setSetting(null)}>Terminer</Button>}>
+          <ViewCardFields def={def} card={viewCard} index={setting.index} onChange={(next) => setCards(cards.map((c, j) => (j === setting.index ? next : c)))} />
+        </Modal>
+      )}
     </div>
   );
 }

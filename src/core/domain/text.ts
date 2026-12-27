@@ -272,3 +272,6 @@ const FLAG_TAG = /^[\u{e0030}-\u{e0039}\u{e0061}-\u{e007a}]$/u;
 const FLAG_REGION = /^[\u{e0061}-\u{e007a}]$/u;
 /** Borne des étiquettes d'un drapeau (`gbsct` en a 5) : limite le texte qu'on peut y cacher. */
 const MAX_FLAG_TAGS = 6;
+
+/** Coupé sans séparer un caractère écrit sur deux unités. */
+export const cutText = (text: string, max: number): string => (text.length <= max ? text : [...text].slice(0, max).join('').slice(0, max));

@@ -22,7 +22,8 @@ import { sampleMindmap } from '../fixtures/schemas/models';
 import { sampleWhiteboard } from '../fixtures/tableau-blanc/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
-vi.mock('../../src/core/diagrams/model', async () => await import('../fixtures/tableau-blanc/lecteur-v1'));
+// Le plan écrit d'un schéma demande maintenant `isTreeKind` au modèle : pour les deux sortes d'alors, la carte d'idées est la seule en arbre.
+vi.mock('../../src/core/diagrams/model', async () => ({ ...(await import('../fixtures/tableau-blanc/lecteur-v1')), isTreeKind: (kind: string) => kind === 'mindmap' }));
 
 let env: TestEnv;
 let app: BackendApp;

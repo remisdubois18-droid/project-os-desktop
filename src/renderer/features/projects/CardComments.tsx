@@ -6,8 +6,8 @@
  * D-288 (Doc-C, ajout) : le même fil s'affiche sur la page d'un document ; `topics` y propose de rattacher le commentaire à une
  * version (mention « À propos de la version N : » placée en tête du texte, `commentWithTopic`), sans autre stockage.
  */
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
-import type { CommentThread } from '../../../core/contracts/api/comments';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
+import type { CommentPlace, CommentPlaceView, CommentRecord, CommentThread } from '../../../core/contracts/api/comments';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -29,6 +29,7 @@ import {
   COMMENT_PUBLISH,
   COMMENT_PUBLISHED,
   COMMENT_SAVE,
+  COMMENT_SHOW_PLACE,
   COMMENTS_PROJECT_CLOSED,
   COMMENTS_TITLE,
   commentAuthorLine,
@@ -43,6 +44,7 @@ import {
   type CommentsAbout,
 } from './card-notes-text';
 import './card-notes.css';
+import { commentPlaceText } from '../../../core/domain/card-notes';
 import { commentNote, itemRightNote, teamRightNote } from '../../../core/domain/project-writable';
 import type { TeamCellRight } from '../../../core/team/profiles';
 
@@ -87,6 +89,10 @@ export interface CommentsModel {
    * par-dessus) ; absent : identifiants de la fiche, inchangés.
    */
   idScope?: string;
+  /** Un commentaire commencé, ou repris et changé : fermer le perdrait. */
+  unsaved?: boolean;
+  /** Montre l'endroit d'un commentaire (page d'un document) ; absent : l'endroit se lit seulement. */
+  onShowPlace?: ((comment: CommentRecord) => void) | undefined;
   actions: {
     setTopic?: (topic: string | null) => void;
     setDraft: (text: string) => void;
@@ -117,7 +123,7 @@ export function useProjectWrite(projectId: string, typeKey?: string, right: Team
 }
 
 /** Chargement et gestes d'un fil. */
-export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string; typeKey?: string } = {}): CommentsModel {
+export function useCardComments(itemId: string, projectId: string, cardDeleted: boolean, options: { topics?: readonly string[]; idScope?: string; typeKey?: string; /** Endroit du prochain commentaire (D-727). */ place?: CommentPlace | null; onPublished?: () => void } = {}): CommentsModel {
   const topics = options.topics ?? NO_TOPICS;
   const { idScope } = options;
   const thread = useQuery(
@@ -150,7 +156,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   /** Commentaire repris et changé, pas encore enregistré. */
   const reworded = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
   // Élément supprimé ou projet clos entre-temps : le texte ne se publie plus, mais il se copie avant de partir.
-  useDirtyGuard(draft.trim() !== '' || reworded);
+  const unsaved = draft.trim() !== '' || reworded;
+  useDirtyGuard(unsaved);
   /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
   const leaveEdit = (go: () => void): void => {
     if (!reworded) return go();
@@ -199,6 +206,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     error: thread.error ?? error,
     status,
     fieldRef,
+    unsaved,
     ...(topics.length ? { topics, topic } : {}),
     ...(idScope ? { idScope } : {}),
     actions: {
@@ -207,8 +215,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
       publish: () => {
         if (!draft.trim()) return;
         const chosen = topic !== null && topics.includes(topic) ? topic : null;
-        void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft) }), COMMENT_PUBLISHED, () => {
+        void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft), ...(options.place ? { place: options.place } : {}) }), COMMENT_PUBLISHED, () => {
           setDraft('');
+          options.onPublished?.();
           setFocusAfter({ kind: 'field' });
         });
       },
@@ -250,9 +259,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 }
 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
-export function CardComments({ itemId, projectId, typeKey, deleted, said = false, topics, idScope }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; /** La fiche dit déjà, en tête, pourquoi rien ne s'y modifie. */ said?: boolean; topics?: readonly string[]; idScope?: string }) {
+export function CardComments({ itemId, projectId, typeKey, deleted, said = false, topics, idScope, onShowPlace }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; /** La fiche dit déjà, en tête, pourquoi rien ne s'y modifie. */ said?: boolean; topics?: readonly string[]; idScope?: string; onShowPlace?: (comment: CommentRecord) => void }) {
   const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}), ...(typeKey ? { typeKey } : {}) });
-  return <CommentsPanel model={said ? { ...model, readOnlyNote: null } : model} />;
+  return <CommentsPanel model={{ ...model, onShowPlace, ...(said ? { readOnlyNote: null } : {}) }} />;
 }
 
 const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -262,102 +271,104 @@ const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElemen
   }
 };
 
-/** Affichage pur du fil et de ses commandes. */
-export function CommentsPanel({ model }: { model: CommentsModel }) {
-  const { thread, canWrite, actions, about = 'card' } = model;
+/** Où le commentaire est posé dans le document (D-726). */
+function PlaceLine({ place, onShow }: { place: CommentPlaceView; onShow?: (() => void) | undefined }) {
+  return (
+    <p className="small card-comment-place" data-testid="comment-place">
+      <span>{commentPlaceText(place)}</span>
+      {onShow && place.version !== null && place.kind !== null && (
+        <Button size="sm" variant="ghost" aria-label={`${COMMENT_SHOW_PLACE} : ${commentPlaceText(place)}`} onClick={onShow}>
+          {COMMENT_SHOW_PLACE}
+        </Button>
+      )}
+    </p>
+  );
+}
+
+/** Un commentaire du fil et ses commandes. `place` : ce qui dit son endroit ; `active` : montré comme choisi. */
+export function CommentEntry({ model, comment: c, place, active = false }: { model: CommentsModel; comment: CommentRecord; place?: ReactNode; active?: boolean }) {
+  const { canWrite, actions, about = 'card' } = model;
   const scope = model.idScope ? `${model.idScope}-` : '';
-  const headingId = `comments-h-${scope}${model.itemId}`;
-  const fieldId = `comment-new-${scope}${model.itemId}`;
+  const date = formatDateTime(c.createdAt);
+  if (c.deletedAt) {
+    return (
+      <li className="card-comment" data-comment-id={c.id} data-deleted="true">
+        <p className="small muted card-comment-text">{deletedLine(c.deletedBy ?? c.authorName, formatDateTime(c.deletedAt))}</p>
+      </li>
+    );
+  }
+  const own = canWrite && c.mine;
+  const isEditing = model.editing?.id === c.id;
+  return (
+    <li className="card-comment" data-comment-id={c.id} data-active={active || undefined}>
+      <div className="card-comment-head small muted">
+        <span>{commentAuthorLine(c.authorName, date)}</span>
+        {c.editedAt && <span>{editedOn(formatDateTime(c.editedAt))}</span>}
+      </div>
+      {place}
+      {isEditing ? (
+        <div className="card-comment-edit">
+          <label className="small" htmlFor={`comment-edit-${scope}${c.id}`}>
+            {COMMENT_EDIT_FIELD}
+          </label>
+          <MentionTextarea
+            id={`comment-edit-${scope}${c.id}`}
+            rows={3}
+            value={model.editing!.text}
+            autoFocus
+            onChange={(e) => actions.setEditText(e.target.value)}
+            onKeyDown={onCtrlEnter(actions.saveEdit)}
+          />
+          {model.projectId && <MentionReach projectId={model.projectId} text={model.editing!.text} />}
+          <div className="card-comment-actions">
+            <Button size="sm" variant="primary" disabled={model.busy || !model.editing!.text.trim()} onClick={actions.saveEdit}>
+              {COMMENT_SAVE}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={model.busy} onClick={actions.cancelEdit}>
+              {COMMENT_CANCEL}
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <MentionText className="card-comment-text" text={c.text} />
+      )}
+      {own && !isEditing && model.confirming !== c.id && (
+        <div className="card-comment-actions">
+          <Button size="sm" variant="ghost" data-action="edit" aria-label={commentButtonName(COMMENT_EDIT, c.authorName)} disabled={model.busy} onClick={() => actions.startEdit(c.id, c.text)}>
+            {COMMENT_EDIT}
+          </Button>
+          <Button size="sm" variant="ghost" data-action="delete" aria-label={commentButtonName(COMMENT_DELETE, c.authorName)} disabled={model.busy} onClick={() => actions.askDelete(c.id)}>
+            {COMMENT_DELETE}
+          </Button>
+        </div>
+      )}
+      {model.confirming === c.id && (
+        <div className="card-comment-confirm" role="group" aria-label="Confirmer la suppression" data-testid="comment-delete-confirm">
+          <p>{commentDeleteAsk(about)}</p>
+          <div className="card-comment-actions">
+            <Button size="sm" variant="danger" disabled={model.busy} onClick={actions.confirmDelete}>
+              {COMMENT_DELETE_CONFIRM}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={model.busy} onClick={actions.cancelDelete}>
+              {COMMENT_CANCEL}
+            </Button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+}
+
+/** Écrire un commentaire : le champ et « Publier » ; en lecture seule, le texte commencé, à copier. `extra` : une commande de plus. */
+export function CommentWriting({ model, extra }: { model: CommentsModel; extra?: ReactNode }) {
+  const { canWrite, actions } = model;
+  const fieldId = `comment-new-${model.idScope ? `${model.idScope}-` : ''}${model.itemId}`;
   const submit = (e: FormEvent) => {
     e.preventDefault();
     actions.publish();
   };
   return (
-    <section className="card-comments" data-testid="comments-block" data-comments-scope={model.idScope ?? 'fiche'} aria-labelledby={headingId}>
-      <h3 id={headingId}>
-        {COMMENTS_TITLE}{' '}
-        {thread && (
-          <span className="small muted" data-testid="comments-counter">
-            {commentsCount(thread.count)}
-          </span>
-        )}
-      </h3>
-      <ErrorBanner error={model.error} />
-      {thread && thread.comments.length === 0 && <p className="small muted card-comments-note">{commentsEmpty(about)}</p>}
-      {thread && thread.comments.length > 0 && (
-        <ol className="card-comments-list">
-          {thread.comments.map((c) => {
-            const date = formatDateTime(c.createdAt);
-            if (c.deletedAt) {
-              return (
-                <li key={c.id} className="card-comment" data-comment-id={c.id} data-deleted="true">
-                  <p className="small muted card-comment-text">{deletedLine(c.deletedBy ?? c.authorName, formatDateTime(c.deletedAt))}</p>
-                </li>
-              );
-            }
-            const own = canWrite && c.mine;
-            const isEditing = model.editing?.id === c.id;
-            return (
-              <li key={c.id} className="card-comment" data-comment-id={c.id}>
-                <div className="card-comment-head small muted">
-                  <span>{commentAuthorLine(c.authorName, date)}</span>
-                  {c.editedAt && <span>{editedOn(formatDateTime(c.editedAt))}</span>}
-                </div>
-                {isEditing ? (
-                  <div className="card-comment-edit">
-                    <label className="small" htmlFor={`comment-edit-${scope}${c.id}`}>
-                      {COMMENT_EDIT_FIELD}
-                    </label>
-                    <MentionTextarea
-                      id={`comment-edit-${scope}${c.id}`}
-                      rows={3}
-                      value={model.editing!.text}
-                      autoFocus
-                      onChange={(e) => actions.setEditText(e.target.value)}
-                      onKeyDown={onCtrlEnter(actions.saveEdit)}
-                    />
-                    {model.projectId && <MentionReach projectId={model.projectId} text={model.editing!.text} />}
-                    <div className="card-comment-actions">
-                      <Button size="sm" variant="primary" disabled={model.busy || !model.editing!.text.trim()} onClick={actions.saveEdit}>
-                        {COMMENT_SAVE}
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={model.busy} onClick={actions.cancelEdit}>
-                        {COMMENT_CANCEL}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <MentionText className="card-comment-text" text={c.text} />
-                )}
-                {own && !isEditing && model.confirming !== c.id && (
-                  <div className="card-comment-actions">
-                    <Button size="sm" variant="ghost" data-action="edit" aria-label={commentButtonName(COMMENT_EDIT, c.authorName)} disabled={model.busy} onClick={() => actions.startEdit(c.id, c.text)}>
-                      {COMMENT_EDIT}
-                    </Button>
-                    <Button size="sm" variant="ghost" data-action="delete" aria-label={commentButtonName(COMMENT_DELETE, c.authorName)} disabled={model.busy} onClick={() => actions.askDelete(c.id)}>
-                      {COMMENT_DELETE}
-                    </Button>
-                  </div>
-                )}
-                {model.confirming === c.id && (
-                  <div className="card-comment-confirm" role="group" aria-label="Confirmer la suppression" data-testid="comment-delete-confirm">
-                    <p>{commentDeleteAsk(about)}</p>
-                    <div className="card-comment-actions">
-                      <Button size="sm" variant="danger" disabled={model.busy} onClick={actions.confirmDelete}>
-                        {COMMENT_DELETE_CONFIRM}
-                      </Button>
-                      <Button size="sm" variant="ghost" disabled={model.busy} onClick={actions.cancelDelete}>
-                        {COMMENT_CANCEL}
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      {model.readOnlyNote && <p className="small muted card-comments-note">{model.readOnlyNote}</p>}
+    <>
       {!canWrite && model.draft.trim() !== '' && (
         <div className="card-comment-edit" data-testid="comment-kept">
           <p className="small">{COMMENT_KEPT}</p>
@@ -397,12 +408,42 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
             <Button size="sm" variant="primary" type="submit" disabled={model.busy || !model.draft.trim()}>
               {COMMENT_PUBLISH}
             </Button>
+            {extra}
             <span id={`${fieldId}-hint`} className="small muted">
               {commentHint()}
             </span>
           </div>
         </form>
       )}
+    </>
+  );
+}
+
+/** Affichage pur du fil et de ses commandes. */
+export function CommentsPanel({ model }: { model: CommentsModel }) {
+  const { thread, about = 'card' } = model;
+  const headingId = `comments-h-${model.idScope ? `${model.idScope}-` : ''}${model.itemId}`;
+  return (
+    <section className="card-comments" data-testid="comments-block" data-comments-scope={model.idScope ?? 'fiche'} aria-labelledby={headingId}>
+      <h3 id={headingId}>
+        {COMMENTS_TITLE}{' '}
+        {thread && (
+          <span className="small muted" data-testid="comments-counter">
+            {commentsCount(thread.count)}
+          </span>
+        )}
+      </h3>
+      <ErrorBanner error={model.error} />
+      {thread && thread.comments.length === 0 && <p className="small muted card-comments-note">{commentsEmpty(about)}</p>}
+      {thread && thread.comments.length > 0 && (
+        <ol className="card-comments-list">
+          {thread.comments.map((c) => (
+            <CommentEntry key={c.id} model={model} comment={c} place={c.place && <PlaceLine place={c.place} onShow={model.onShowPlace && (() => model.onShowPlace!(c))} />} />
+          ))}
+        </ol>
+      )}
+      {model.readOnlyNote && <p className="small muted card-comments-note">{model.readOnlyNote}</p>}
+      <CommentWriting model={model} />
       <p className="sr-only" role="status" aria-live="polite" data-testid="comments-status">
         {model.status}
       </p>

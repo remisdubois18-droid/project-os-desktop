@@ -220,6 +220,32 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'charte',
+    title: 'Donner la même allure à tous mes documents (charte, logo, couleurs)',
+    words: 'charte graphique logo couleur police entete pied page identite visuelle apparence documents pdf modele',
+    entry: 'charter',
+    from: ['charter', 'studio-home'],
+    steps: [
+      'Dans la partie « Studio », ouvrez « Charte ».',
+      'Choisissez les couleurs, les polices et le logo : l’aperçu, à droite, change en même temps.',
+      'Écrivez l’en-tête et le pied de page, puis cliquez « Enregistrer la charte ».',
+      'Vos nouveaux modèles, vos PDF et vos diaporamas la prennent. Pour un modèle déjà écrit : « Modifier dans Project OS », puis « Appliquer la charte ».',
+    ],
+  },
+  {
+    id: 'modele-projet',
+    title: 'Préparer un modèle de projet et s’en servir',
+    words: 'modele projet type reutiliser taches durees dates enchainement role planning studio repartir copier',
+    entry: 'project-templates',
+    from: ['project-templates'],
+    steps: [
+      'Dans la partie « Studio », ouvrez « Modèles de projet », puis choisissez un projet ou une méthode comme point de départ.',
+      'Nommez les rôles, puis ajoutez les éléments : leur jour, leur durée, ce qu’ils attendent et qui les tient.',
+      'Cliquez « Enregistrer », puis « Retour aux modèles ».',
+      'Cliquez « Créer un projet… » : donnez la date de début et la personne de chaque rôle.',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',
