@@ -2,7 +2,30 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.2 — en préparation
+## 0.10.3 — en préparation
+
+### Studio
+
+- Dessinez le parcours des statuts à la souris : déplacez les cases et tirez les flèches.
+- Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
+- « Garder comme modèle… » fait d’un schéma de projet un modèle.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée ou un modèle de schéma.
+
+## 0.10.2
+
+### Studio
+
+- L’aperçu d’un modèle montre ses vraies pages, avec LibreOffice ou Office. Sans eux, il montre le texte rempli.
+- Un modèle PowerPoint reçoit des images, et un logo sur toutes ses diapositives.
+- Dans la page d’un modèle Word, une donnée placée se lit par son nom, comme « Projet — Nom ».
+- L’en-tête et le pied de page d’un modèle Word s’écrivent dans Project OS : texte, données, numéro de page et logo.
+
+### Travailler en équipe
+
+- Un collègue échange maintenant à un autre endroit ? « Échanger maintenant » vous le dit tout de suite.
+- Une fiche qui n’est plus modifiable le dit à la fermeture : vous y revenez pour copier votre saisie, ou vous fermez sans enregistrer.
+- Le dossier partagé de l’équipe grossit beaucoup moins vite : chaque envoi prend bien moins de place, et aucun n’est retiré.
+- Installez cette version sur tous les ordinateurs de l’équipe, et d’abord sur le petit serveur si vous en avez un. Un ordinateur plus ancien ne reçoit plus tout, sans rien perdre.
 
 ### Tâches, listes et fiches
 
@@ -12,16 +35,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Une réunion d’une série tombe un jour férié ou fermé ? Gardez la date, passez au jour de travail suivant, ou ne la créez pas.
 
-### Studio
-
-- L’aperçu d’un modèle montre ses vraies pages, avec LibreOffice ou Office. Sans eux, il montre le texte rempli.
-- Un modèle PowerPoint reçoit des images, et un logo sur toutes ses diapositives.
-- Dans la page d’un modèle Word, une donnée placée se lit par son nom, comme « Projet — Nom ».
-- L’en-tête et le pied de page d’un modèle Word s’écrivent dans Project OS : texte, données, numéro de page et logo.
-
 ### Assistant IA
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
+
+### Connecteurs et réseau
+
+- Project OS suit le proxy réglé dans Windows, comme votre navigateur : connecteurs, IA en ligne et messagerie. Il n’y a rien à régler.
+- Si le proxy ne laisse pas passer, le message en donne la raison, et rien n’a été envoyé.
 
 ## 0.10.1
 

@@ -72,7 +72,7 @@ function lines(sock: Socket | TLSSocket, onLine: (l: string) => void): () => voi
   };
 }
 
-export async function startSimulatedMail(): Promise<SimulatedMail> {
+export async function startSimulatedMail(tls: { key: string | Buffer; cert: string | Buffer } = TLS_OPTS): Promise<SimulatedMail> {
   const state: Omit<SimulatedMail, 'imapPort' | 'smtpPort' | 'imapsPort' | 'close'> = {
     user: 'alice@exemple.test',
     password: 'mot-de-passe-MESSAGERIE-simule',
@@ -138,7 +138,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (cmd === 'STARTTLS') {
         w(`${tag} OK Begin TLS negotiation now\r\n`);
         stop();
-        const secure = new TLSSocket(sock as Socket, { isServer: true, ...TLS_OPTS });
+        const secure = new TLSSocket(sock as Socket, { isServer: true, ...tls });
         secure.on('error', () => undefined);
         return imapSession(secure, false);
       }
@@ -260,7 +260,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
     sock.on('error', () => undefined);
     imapSession(sock, true);
   });
-  const imaps = createTlsServer(TLS_OPTS, (sock) => {
+  const imaps = createTlsServer(tls, (sock) => {
     sock.on('error', () => undefined);
     imapSession(sock, true);
   });
@@ -311,7 +311,7 @@ export async function startSimulatedMail(): Promise<SimulatedMail> {
       if (u === 'STARTTLS') {
         sock.write('220 2.0.0 prêt pour TLS\r\n');
         stop();
-        const secure = new TLSSocket(sock as Socket, { isServer: true, ...TLS_OPTS });
+        const secure = new TLSSocket(sock as Socket, { isServer: true, ...tls });
         secure.on('error', () => undefined);
         return void smtpSession(secure, false);
       }

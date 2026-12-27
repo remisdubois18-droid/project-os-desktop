@@ -147,7 +147,6 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await page.locator('button[data-template="Fiche maison"]').click();
   await page.getByTestId('template-see-pages').click();
   await expect(page.getByTestId('template-pages').or(page.getByText('En attendant, voici le texte du document rempli.'))).toBeVisible({ timeout: 90_000 });
-  await page.getByTestId('template-pages').screenshot({ path: '/tmp/photos/pages.png' });
 
   // Une version publiée se modifie dans un nouveau brouillon ; la publiée reste.
   await rubrique(page, 'Modèles de documents');

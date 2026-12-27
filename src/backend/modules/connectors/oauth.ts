@@ -18,7 +18,8 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { checkEndpoint } from '../../../core/providers/endpoint';
 import { TransportError, boundedFetch, scrubSecrets } from '../../../core/providers/transport';
-import { certificateCause, isCertificateRefusal } from '../../util/certificate';
+import { isLinkRefusal, linkCause } from '../../util/link-refusal';
+import { outboundFetch } from '../../util/outbound';
 
 export interface OAuthProvider {
   /** Identifiant court du fournisseur (messages). */
@@ -138,12 +139,12 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
   let res;
   try {
     res = await boundedFetch(
-      fetch,
+      outboundFetch,
       { method: 'POST', url: p.tokenEndpoint, headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' }, body: new URLSearchParams(form).toString() },
       { timeoutMs: TOKEN_TIMEOUT_MS, maxBytes: TOKEN_MAX_BYTES },
     );
   } catch (e) {
-    if (e instanceof TransportError && isCertificateRefusal(e.code)) throw new OAuthError('network', `Service de connexion : ${certificateCause(e.code)}.`);
+    if (e instanceof TransportError && isLinkRefusal(e.code)) throw new OAuthError('network', `Service de connexion : ${linkCause(e.code)}.`);
     if (e instanceof TransportError) throw new OAuthError('network', `Le service de connexion n’a pas répondu : ${e.message}`);
     throw new OAuthError('network', 'Le service de connexion n’a pas répondu.');
   }
@@ -321,7 +322,7 @@ export async function revokeToken(p: OAuthProvider, token: string, hint?: 'refre
   assertEndpoint(p.revocationEndpoint, 'Point de révocation');
   try {
     const res = await boundedFetch(
-      fetch,
+      outboundFetch,
       { method: 'POST', url: p.revocationEndpoint, headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token, ...(hint ? { token_type_hint: hint } : {}), client_id: p.clientId }).toString() },
       { timeoutMs: TOKEN_TIMEOUT_MS, maxBytes: TOKEN_MAX_BYTES },
     );

@@ -211,7 +211,7 @@ test('onglet « Temps » : saisie d’une semaine, correction, réestimation, ta
   await expect(unscheduled.filter({ hasText: 'Bilan' })).toContainText(': 1 j');
   await expect(unscheduled.filter({ hasText: 'Migration' })).toHaveCount(0);
   await expect(unscheduled.filter({ hasText: 'Recette' })).toHaveCount(0);
-  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('compte pour son reste à faire, réparti à partir du');
+  await expect(page.locator('[data-finance="explications-charge"]')).toContainText('Ce reste (rubrique « Temps ») est réparti à partir du');
   await expect(page.locator('[data-finance="explications-charge"]')).toContainText('la rubrique montre le travail qui reste à faire');
   await expect(page.locator('[data-finance="explications-charge"]')).not.toContainText('pas de « reste à faire » calculé');
   await shot(page, 'bao4-temps-07-charge-reste', { hideNotifications: true });
@@ -249,7 +249,7 @@ test('R-a (D-265, question 14) : méthode qui coche « compter les terminés » 
   await expect(unscheduled.filter({ hasText: 'Ouvert' })).toContainText(': 1 j');
   await expect(unscheduled.filter({ hasText: 'Livré' })).toHaveCount(0);
   const explain = page.locator('[data-finance="explications-charge"]');
-  await expect(explain).toContainText('éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré).');
+  await expect(explain).toContainText('Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire (1 élément terminé ignoré).');
   await expect(explain).not.toContainText('réglage de la méthode');
   await shot(page, 'bao4-temps-08-termines-exclus', { hideNotifications: true });
   await app.close();

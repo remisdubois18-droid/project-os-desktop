@@ -756,6 +756,8 @@ export function ItemEditor({
 
   /** Sections à demander avant de sortir ; « Enregistrer et fermer » s'il y a quelque chose que ce bouton enregistre. */
   const waiting = confirmExit ? sectionDrafts() : [];
+  /** La question de sortie parle des champs de la fiche, et non d'une section seule. */
+  const aboutFields = !!engine && (engine.blocked() || waiting.length === 0);
   const canSaveAll = canSave || (!engine?.blocked() && waiting.some((g) => g.save));
 
   // Sortie (UI-02, D-478) : croix, Échap, fond, « Fermer » et « Annuler » passent par `requestClose`.
@@ -1089,7 +1091,8 @@ export function ItemEditor({
     {confirmExit && (
       <ConfirmClose
         // Seule une section attend : la phrase générale. L'état de la fiche ne parle que de ses champs (« Le reste est enregistré »).
-        message={engine && (engine.blocked() || waiting.length === 0) ? exitMessage() : undefined}
+        message={aboutFields ? exitMessage() : undefined}
+        isLost={aboutFields && (!!readOnly || !!item?.deletedAt)}
         onContinue={() => {
           setConfirmExit(false);
           othersGivenUp.current = false;
