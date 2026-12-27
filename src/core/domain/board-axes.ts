@@ -3,13 +3,15 @@
  * champ de la méthode, en lignes ou à la place des colonnes. Fonctions pures : dans quels groupes est une carte, et quelle valeur elle
  * prend quand on la dépose dans un groupe. Rien n'est écrit ici ; un groupe qui ne correspond à aucune valeur précise dit pourquoi.
  */
-import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { addDays, dayNumber } from './dates';
 import type { LabelRecord } from './labels';
 import { foldText } from './text';
 import { isPersonField, namesIn, PEOPLE_MAX } from './fields';
+import { isLinkField, linkedIds, REFERENCES_MAX } from './link-fields';
+import { linkChoices } from './reference-choices';
 
-/** `field:<clé>` : un champ à liste, une personne ou un oui/non de la méthode. */
+/** `field:<clé>` : un champ à liste, une personne, un oui/non ou un lien vers des éléments (D-733). */
 export type BoardAxis = 'person' | 'priority' | 'label' | 'due' | 'type' | 'phase' | `field:${string}`;
 
 /** Clé du groupe des cartes sans valeur ; elle ne peut pas être une valeur (les autres clés commencent par « = »). */
@@ -36,6 +38,16 @@ export interface AxisContext {
   today: string;
   /** Jours travaillés du projet ; absent (pas encore lus, ou illisibles) : du lundi au vendredi. */
   isWorkday?: ((iso: string) => boolean) | undefined;
+  /** Éléments du projet qu'un champ « lien » peut désigner (D-733) ; absents : le champ est lu comme vide. */
+  linkable?: ReadonlyMap<string, LinkTarget> | undefined;
+}
+
+export interface LinkTarget {
+  id: string;
+  typeKey: string;
+  ref: string;
+  title: string;
+  deletedAt: string | null;
 }
 
 export interface AxisChoice {
@@ -81,7 +93,16 @@ export function roleLabel(types: readonly ObjectTypeDef[], axis: keyof typeof RO
   return name !== undefined && others.length === 0 ? name : ROLE_WORD[axis];
 }
 
-const GROUPABLE = new Set(['enum', 'person', 'people', 'boolean']);
+const GROUPABLE = new Set(['enum', 'person', 'people', 'boolean', 'reference', 'references']);
+/** Au-delà, seuls les éléments désignés par une carte ont leur groupe : le tableau resterait illisible (D-733). */
+export const LINK_GROUPS_MAX = 30;
+
+/** Éléments désignés que le champ peut encore désigner : un élément à la corbeille, ou d'un autre type que celui du champ, ne fait pas de groupe. */
+const liveLinks = (value: unknown, field: Pick<FieldDef, 'refType'>, ctx: Pick<AxisContext, 'linkable'>): string[] =>
+  linkedIds(value).filter((id) => {
+    const target = ctx.linkable?.get(id);
+    return target?.deletedAt === null && (!field.refType || target.typeKey === field.refType);
+  });
 
 /** Axes proposés pour ce tableau, les plus courants d'abord ; un axe qui ne ferait qu'un seul groupe n'est pas proposé. */
 export function axisChoices(ctx: Pick<AxisContext, 'def' | 'typeKeys' | 'labels'>): AxisChoice[] {
@@ -170,8 +191,8 @@ export function dueWritten(card: Pick<AxisCard, 'typeKey'>, changes: readonly Ax
   return (key === undefined ? null : changes.map((c) => text(c.fields?.[key])).find((v) => v !== null)) ?? null;
 }
 
-/** Vrai si une carte peut être dans plusieurs groupes de l'axe : étiquettes, et champ à plusieurs personnes (D-613). */
-export const manyGroups = (axis: BoardAxis | null, ctx: Pick<AxisContext, 'def' | 'typeKeys'>): boolean => axis === 'label' || (axis !== null && typesIn(ctx).some((t) => fieldOf(t, axis)?.type === 'people'));
+/** Vrai si une carte peut être dans plusieurs groupes de l'axe : étiquettes, champ à plusieurs personnes (D-613) ou à plusieurs éléments (D-732). */
+export const manyGroups = (axis: BoardAxis | null, ctx: Pick<AxisContext, 'def' | 'typeKeys'>): boolean => axis === 'label' || (axis !== null && typesIn(ctx).some((t) => ['people', 'references'].includes(fieldOf(t, axis)?.type ?? '')));
 
 /** Groupes d'une carte : un seul, sauf pour les étiquettes et les personnes citées (une carte est montrée sous chacune). */
 export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): string[] {
@@ -193,6 +214,10 @@ export function groupKeysOf(axis: BoardAxis, card: AxisCard, ctx: AxisContext): 
   if (field.type === 'people') {
     const names = [...new Set(namesIn(raw).map((n) => n.trim()))];
     return names.length > 0 ? names.map(keyOf) : [NO_VALUE];
+  }
+  if (isLinkField(field)) {
+    const ids = liveLinks(raw, field, ctx);
+    return ids.length > 0 ? ids.map(keyOf) : [NO_VALUE];
   }
   const value = text(raw);
   if (value === null || (field.type === 'enum' && !(field.options ?? []).some((o) => o.key === value))) return [NO_VALUE];
@@ -228,6 +253,10 @@ export function axisGroups(axis: BoardAxis, ctx: AxisContext): AxisGroup[] {
   }
   const options = new Map<string, string>();
   for (const f of fields) for (const o of f.options ?? []) if (!options.has(o.key)) options.set(o.key, o.label);
+  // Éléments liés (D-733) : ceux que le champ peut désigner, même sans carte, s'ils tiennent sur l'écran ; sinon ceux qui en ont.
+  const links = new Map<string, string>();
+  for (const f of fields.filter(isLinkField)) for (const c of linkChoices([...(ctx.linkable?.values() ?? [])], f.refType)) links.set(c.id, c.label);
+  for (const [id, label] of links) if (links.size <= LINK_GROUPS_MAX || used.has(keyOf(id))) options.set(id, label);
   // Personnes : les noms portés par les cartes (la méthode n'en liste aucun).
   const free = [...used].filter((k) => k !== NO_VALUE && !options.has(k.slice(1))).map((k) => k.slice(1));
   free.sort((a, b) => foldText(a).localeCompare(foldText(b)) || a.localeCompare(b));
@@ -280,6 +309,22 @@ export function planAxisChange(axis: BoardAxis, card: AxisCard, from: string, to
     const next = [...new Set(names.flatMap((n) => (n.trim() === left ? (value === null ? [] : [value]) : [n])))];
     if (value !== null && !next.some((n) => n.trim() === value)) next.push(value);
     if (next.length > PEOPLE_MAX) return refuse(`« ${field.label} » cite déjà ${PEOPLE_MAX} personnes.`);
+    if (next.length === 0 && field.required) return refuse(`« ${field.label} » est obligatoire.`);
+    return { ok: true, change: { fields: { [field.key]: next.length > 0 ? next : null } } };
+  }
+  if (isLinkField(field) && value !== null) {
+    const target = ctx.linkable?.get(value);
+    if (!target || target.deletedAt !== null || (field.refType && target.typeKey !== field.refType)) return refuse(`« ${field.label} » ne peut pas désigner cet élément pour ce type de carte.`);
+    if (value === card.id) return refuse('Une carte ne se désigne pas elle-même.');
+  }
+  if (field.type === 'references') {
+    // Comme pour les personnes : l'élément du groupe quitté est échangé, les autres restent à leur place, ceux de la corbeille compris.
+    const held = linkedIds(card.fields[field.key]);
+    const left = from === NO_VALUE ? null : from.slice(1);
+    if (value === null && liveLinks(held, field, ctx).some((id) => id !== left)) return refuse(`« ${field.label} » désigne plusieurs éléments : retirez-les dans la fiche.`);
+    const next = [...new Set(held.flatMap((id) => (id === left ? (value === null ? [] : [value]) : [id])))];
+    if (value !== null && !next.includes(value)) next.push(value);
+    if (next.length > REFERENCES_MAX) return refuse(`« ${field.label} » désigne déjà ${REFERENCES_MAX} éléments.`);
     if (next.length === 0 && field.required) return refuse(`« ${field.label} » est obligatoire.`);
     return { ok: true, change: { fields: { [field.key]: next.length > 0 ? next : null } } };
   }

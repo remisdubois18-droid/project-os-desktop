@@ -13,6 +13,7 @@ import { displayValue, isEmpty, normalizeFieldValue } from './fields';
 import { findState, findType, findWorkflow } from './method-model';
 import { evaluateRules } from './rules';
 import { plural } from './text';
+import { isLinkField, linkedIds } from './link-fields';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire, gardées si le type reste budgétaire.
 import { budgetToolFields } from '../finance/budget-outlook';
 
@@ -185,9 +186,11 @@ export function planMethodMigration(input: {
   /** Valeur retirée, en mots de la version quittée : un élément lié se lit par sa référence et son titre, jamais par son identifiant. */
   const shown = (defs: FieldDef[], key: string, value: FieldValue): string => {
     const def = defs.find((f) => f.key === key);
-    if (def?.type !== 'reference') return displayValue(def, value);
-    const linked = byId.get(String(value));
-    return linked ? `${linked.ref} ${linked.title}` : 'élément effacé';
+    if (!def || !isLinkField(def)) return displayValue(def, value);
+    return linkedIds(value).map((id) => {
+      const linked = byId.get(id);
+      return linked ? `${linked.ref} ${linked.title}` : 'élément effacé';
+    }).join(', ');
   };
 
   const typeKeys = new Set([...from.objectTypes.map((t) => t.key), ...to.objectTypes.map((t) => t.key)]);

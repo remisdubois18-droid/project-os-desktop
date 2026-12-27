@@ -9,6 +9,7 @@
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
 import { UUID_PATTERN } from '../../domain/ids';
+import { addedBoardId } from '../../domain/project-boards';
 import { memberNameKey } from '../names';
 import { TEAM_RIGHT_LABELS, TEAM_RUBRIC_LABELS, TEAM_RUBRICS, teamProfileRight, teamRightAtLeast, type TeamCellRight, type TeamProfileCells, type TeamRight, type TeamRubric } from '../profiles';
 import { ELEMENT_RUBRICS, rubricOfTraits } from './rubrics';
@@ -641,10 +642,6 @@ export function workOf(text: string, column: string): { types: string[]; archive
     return null;
   }
 }
-
-const ADDED_BOARD = /^tableau_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/;
-/** La clé d'un tableau ajouté est tirée de son identifiant (D-606). */
-const addedBoardId = (view: string): string | null => ADDED_BOARD.exec(view)?.slice(1).join('-') ?? null;
 
 /* ------------------------------------------------------------------ Portée de l'équipe */
 

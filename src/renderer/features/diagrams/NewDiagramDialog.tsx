@@ -12,6 +12,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_KIND_CHOICES } from './kinds';
 import { OrgChartStart } from './OrgChartStart';
+import { useProposedDiagram } from './proposed-diagram';
 import { VisioChoice } from './VisioChoice';
 import { useStartingPoint } from './starting-point';
 
@@ -29,6 +30,11 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   /** Page d'un fichier Visio reprise comme point de départ (D-725) ; la sorte du schéma vient alors du fichier. */
   const [visio, setVisio] = useState<(ApiResult<'documents.readVisioFile'> & { path: string }) | null>(null);
   const [proposed, setProposed] = useState('');
+  const ai = useProposedDiagram(kind, ctx.project.id, (d) => {
+    // Le titre proposé suit la proposition ; un titre écrit par la personne reste.
+    setTitle((t) => (t.trim() && t !== proposed ? t : d.title));
+    setProposed(d.title);
+  });
   // Un double clic ne crée qu'un schéma : le verrou est posé avant tout rendu.
   const submitting = useRef(false);
   const canSubmit = title.trim() !== '' && typeKey !== '' && !busy;
@@ -60,6 +66,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   /** Dessin de départ ; un organigramme part des personnes choisies, déjà rangé de haut en bas. */
   const content = async (): Promise<AnyDiagramModel> => {
     if (visio) return visio.content;
+    if (ai.picked) return ai.picked.content;
     if (kind === 'orgchart' && people.length > 0) {
       const { layoutDiagram } = await import('../../components/diagram/layout');
       return layoutDiagram(orgChartFrom(people));
@@ -84,11 +91,12 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     }
   };
 
+  if (ai.dialog) return ai.dialog;
   return (
     <Modal
       title="Nouveau schéma"
       wide={kind === 'orgchart' && !visio}
-      unsaved={people.length > 0}
+      unsaved={people.length > 0 || ai.picked !== null}
       onClose={onClose}
       footer={
         <>
@@ -119,13 +127,15 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
                 </label>
               ))}
             </fieldset>
-            <p>
+            <p className="diagrams-starts">
+              {ai.entry}{' '}
               <Button size="sm" onClick={() => void chooseVisio()} disabled={busy} data-testid="diagram-from-visio">
                 Partir d’un fichier Visio…
               </Button>
             </p>
-            {!(kind === 'orgchart' && people.length > 0) && start.field}
-            {kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
+            {ai.summary}
+            {!ai.picked && !(kind === 'orgchart' && people.length > 0) && start.field}
+            {!ai.picked && kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
           </>
         )}
         {types.length > 1 && (

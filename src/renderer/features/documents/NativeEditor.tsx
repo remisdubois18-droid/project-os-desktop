@@ -20,7 +20,10 @@
 import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
+import { KEEP_ENTRY } from '../../components/work-templates/KeepTemplateDialog';
+import { KeepPageDialog } from './KeepPageDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import type { NativeBlock, NativeDocument, NativePictures } from '../../../core/contracts/api/documents';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { ApiError, call } from '../../api/client';
@@ -32,6 +35,8 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { concernsDocuments, whileBusy } from './common';
 import { arrivedVersion, NativeMergePanel, type VersionRead } from './NativeMergePanel';
 // D-288 (natif-vues, CH-389) : lecture, bloc verrouillé et comparaison partagés avec la page du document (une seule vue).
+import { LiveContext, saveWithToday, useLiveData, type LiveKind, type LiveSetting } from './live/live-context';
+import { LiveDialog } from './live/LiveDialog';
 import { NativeReadView, NativeVersionsCompare } from './NativeCompare';
 import { contentOf, draftAgainst, draftChanged, draftEdit, draftForMerge, initialDraft, mergeDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../core/documents/native-draft';
 import { alignSavedVersion } from '../../../core/documents/native-merge';
@@ -120,6 +125,8 @@ export interface NativeEditorProps {
   /** Version lue (dernière par défaut). */
   versionId?: string | undefined;
   projectId: string;
+  /** Méthode du projet : les vues qu'une page peut montrer (D-717). */
+  definition: MethodDefinition;
   title: string;
   /** Faux : lecture seule (projet clos, document archivé, version ancienne consultée). */
   writable: boolean;
@@ -141,11 +148,16 @@ const EXPORT_FORMATS: readonly ExportFormat[] = ['docx', 'pdf', ...OPEN_FORMATS]
 const exportLabel = (format: ExportFormat) => (format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format]);
 const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version';
 
-export function NativeEditor({ documentId, versionId, projectId, title, writable, onClose, onOpenExternal, startInEdit, write, resume, onWriting }: NativeEditorProps) {
+/** D-715 : le modèle se prend sur la page enregistrée, telle qu'elle se lit. */
+const KEEP_AFTER_SAVE = 'Enregistrez la page, puis cliquez « Terminer ».';
+
+export function NativeEditor({ documentId, versionId, projectId, definition, title, writable, onClose, onOpenExternal, startInEdit, write, resume, onWriting }: NativeEditorProps) {
   const resumed = useMemo(() => (resume ? resumedText(resume) : null), [resume]);
   const [shown, setShown] = useState<string | undefined>(resumed?.sourceVersionId ?? versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
+  /** D-715 : la page lue devient un modèle. */
+  const [keeping, setKeeping] = useState(false);
   // La version lue est épinglée : une version arrivée d'un autre poste ou d'un autre auteur ne remplace jamais le brouillon à l'écran.
   useEffect(() => {
     if (!shown && d) setShown(d.versionId);
@@ -158,12 +170,13 @@ export function NativeEditor({ documentId, versionId, projectId, title, writable
     <>
       {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
       <ErrorBanner error={doc.error} />
-      <NativeEditorBody key={d.versionId} doc={d} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} />
+      <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} onKeep={() => setKeeping(true)} />
+      {keeping && <KeepPageDialog blocks={d.blocks} title={title} projectId={projectId} onClose={() => setKeeping(false)} />}
     </>
   );
 }
 
-function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting }: { onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, projectId, definition, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting, onKeep }: { projectId: string; definition: MethodDefinition; onKeep: () => void; onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error, setError } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => resumed?.draft ?? initialDraft(doc));
@@ -243,6 +256,20 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
   });
   const canEdit = writable && doc.editable && doc.versionId === doc.latestVersionId;
   const canResume = writable && doc.editable;
+  /** D-717 : la dernière version suit le projet ; une version ancienne, ou un document qui ne se modifie plus, garde les données de son fichier. */
+  const live = useLiveData(projectId, editing ? draft.map((x) => x.block) : doc.blocks, editing || canEdit);
+  const [setting, setSetting] = useState<LiveSetting | null>(null);
+  const liveNow = useMemo(() => ({ of: live.of, ...(editing ? { set: setSetting } : {}) }), [live.of, editing]);
+  const askLive = (kind: LiveKind, place: (block: NativeBlock) => void) => setSetting({ kind, source: null, apply: place });
+  /** Nouvelle version où seules les données du projet changent. */
+  const refreshFile = async () => {
+    const saved = await run(
+      () => saveWithToday(doc),
+      (r) => `Version ${r.currentVersion} enregistrée avec les données du moment`,
+    );
+    const last = saved?.versions.at(-1);
+    if (last) onShowVersion(last.id);
+  };
 
   const startEditing = () => {
     setPrevious(null);
@@ -591,7 +618,7 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             }))}
           />
         )}
-        {!editing && !office && doc.editable && doc.version > 1 && !previous ? (
+        {!office && doc.editable && (editing || !previous) ? (
           <MenuButton
             bare
             floating
@@ -599,13 +626,18 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
             ariaLabel="Autres gestes de la version lue"
             testId="native-menu"
             entries={[
-              {
-                key: 'compare',
-                label: <span title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">Comparer avec la version {doc.version - 1}</span>,
-                testId: 'native-compare-open',
-                onSelect: () => void openCompare(),
-                ...whileBusy(busy),
-              },
+              ...(doc.version > 1 && !editing
+                ? [
+                    {
+                      key: 'compare',
+                      label: <span title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">Comparer avec la version {doc.version - 1}</span>,
+                      testId: 'native-compare-open',
+                      onSelect: () => void openCompare(),
+                      ...whileBusy(busy),
+                    },
+                  ]
+                : []),
+              { key: 'keep', label: KEEP_ENTRY, testId: 'native-keep', onSelect: onKeep, ...(editing && (unsaved || written) ? { disabled: KEEP_AFTER_SAVE } : {}) },
               { key: 'external', label: <span title={EXTERNAL_HELP}>Ouvrir dans l’éditeur du poste</span>, onSelect: onOpenExternal },
             ]}
           />
@@ -619,20 +651,31 @@ function NativeEditorBody({ doc, title, writable, onClose, onOpenExternal, onSho
         </Button>
       </div>
 
-      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={doc.pictures}><NativeReadView blocks={doc.blocks} /></PagePictures>)}
+      {!editing && live.stale > 0 && (
+        <div className="banner banner-info" role="status" data-testid="live-stale">
+          <span>Les données du projet ont changé. Cette page montre celles du moment ; le fichier garde celles de la version {doc.version}.</span>{' '}
+          <Button size="sm" disabled={busy} onClick={() => void refreshFile()} data-testid="live-refresh">
+            Mettre le fichier à jour
+          </Button>
+        </div>
+      )}
+      {!editing && doc.editable && (office ? <OfficeView doc={doc} slideDraft={{}} cellDraft={{}} editing={false} onSlide={() => undefined} onCell={() => undefined} /> : <PagePictures pictures={doc.pictures}><LiveContext.Provider value={liveNow}><NativeReadView blocks={doc.blocks} /></LiveContext.Provider></PagePictures>)}
 
       {editing && (
         <div className="native-edit" data-testid="native-edit" inert={saving || joining}>
           {office && <OfficeView doc={doc} slideDraft={slideDraft} cellDraft={cellDraft} editing onSlide={(k, t) => setSlideDraft((x) => ({ ...x, [k]: t }))} onCell={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} slideOrder={slideOrder} onSlideOrder={setSlideOrder} />}
           {!office && (
             <PagePictures pictures={pictures}>
+              <LiveContext.Provider value={liveNow}>
               <PageEditor renderWidget={(view) => <PageWidget {...view} />} draft={draft} blocks={doc.blocks} pictures={pictures} onPicture={(id, picture) => {
                 latest.current.pictures = { ...latest.current.pictures, [id]: picture };
                 setPictures((x) => ({ ...x, [id]: picture }));
               }} onPreparing={setPreparing} onChange={(next) => {
                 latest.current.draft = next;
                 setDraft(next);
-              }} label="Mise en forme du texte" api={page} autoFocus={focusPage} />
+              }} label="Mise en forme du texte" api={page} autoFocus={focusPage} project={projectId} onLive={askLive} />
+              </LiveContext.Provider>
+              {setting && <LiveDialog projectId={projectId} definition={definition} setting={setting} onClose={() => setSetting(null)} />}
             </PagePictures>
           )}
           <div ref={bar} className="native-save-bar">

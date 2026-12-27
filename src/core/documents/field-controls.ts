@@ -23,6 +23,8 @@ export const FIELD_TYPE_WORDS: Record<FieldType, string> = {
   person: 'Personne',
   people: 'Plusieurs personnes',
   reference: 'Référence à un élément',
+  references: 'Plusieurs éléments',
+  file: 'Fichier ou image',
   url: 'Lien (URL)',
 };
 

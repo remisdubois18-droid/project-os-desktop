@@ -9,6 +9,8 @@ import type { GroupLabel } from './card-groups';
 import { DUE_GROUPS, dueGroupOf, roleLabel, type DueKey } from './board-axes';
 import { computeCockpit } from './cockpit';
 import { isPersonField, namesIn } from './fields';
+import { isLinkField, linkedIds } from './link-fields';
+import { linkChoices } from './reference-choices';
 import { findType, findWorkflow } from './method-model';
 import { citedPeople, withoutField } from './people-groups';
 import { moduleColumnsFor } from './view-columns';
@@ -55,7 +57,7 @@ export function groupChoices(def: MethodDefinition, view: ViewDef, withLabels: b
     { key: 'none', label: 'Aucun' },
     ...(types.some((t) => t.workflow) ? [{ key: 'state', label: 'Statut' }] : []),
     ...(types.some((t) => dueKey(def, t.key)) ? [{ key: 'due', label: roleLabel(types, 'due') }] : []),
-    ...fieldsOf(def, view).filter((f) => isPersonField(f) || f.type === 'enum').map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
+    ...fieldsOf(def, view).filter((f) => isPersonField(f) || f.type === 'enum' || isLinkField(f)).map((f) => ({ key: `${FIELD_GROUP}${f.key}`, label: f.label })),
     ...(def.phases.length > 0 ? [{ key: 'phase', label: 'Étape' }] : []),
     ...(withLabels ? [{ key: 'label', label: 'Étiquette' }] : []),
   ];
@@ -85,6 +87,8 @@ export interface GroupListInput {
   today: string;
   labels?: readonly GroupLabel[];
   labelsOf?: (id: string) => readonly GroupLabel[];
+  /** Tous les éléments du projet : les noms des groupes d'un champ « lien » (D-733). Absent : `items`. */
+  linkable?: readonly Item[] | undefined;
 }
 
 /** Groupes non vides, dans l'ordre de la méthode ; « Sans … » en dernier. `null` : pas de regroupement. */
@@ -135,6 +139,19 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
   } else if (by.startsWith(FIELD_GROUP)) {
     const key = by.slice(FIELD_GROUP.length);
     const field = fieldsOf(def, view).find((f) => f.key === key);
+    if (field && isLinkField(field)) {
+      // Lien (D-733) : un groupe par élément désigné, sous chacun s'il y en a plusieurs. Un élément supprimé ne fait pas de groupe.
+      const sameKey = fieldsNamed(def, view, key);
+      const names = new Map([...sameKey.values()].filter(isLinkField).flatMap((f) => linkChoices(a.linkable ?? items, f.refType)).map((c): [string, string] => [c.id, c.label]));
+      for (const [id, label] of names) order.push({ key: id, label, preset: { fields: { [key]: field.type === 'references' ? [id] : id } } });
+      keysOf = (i) => {
+        const f = sameKey.get(i.typeKey);
+        const ids = f && isLinkField(f) ? linkedIds(i.fields[key]).filter((id) => names.has(id)) : [];
+        return ids.length > 0 ? ids : [NONE];
+      };
+      order.push({ key: NONE, label: withoutField(field.label), preset: {} });
+      return grouped(order, items, keysOf);
+    }
     if (!field || (!isPersonField(field) && field.type !== 'enum')) return null;
     // Plusieurs personnes (D-613) : un élément est dans le groupe de chacune, comme pour les étiquettes.
     // Lu selon le type de l'élément : un autre type de la vue peut porter cette clé avec une seule personne, un choix, ou un texte (jamais un groupe).
@@ -149,7 +166,10 @@ export function groupList(a: GroupListInput): ListGroup[] | null {
     keysOf = (i) => (values(i).length > 0 ? values(i) : [NONE]);
     order.push({ key: NONE, label: withoutField(field.label), preset: {} });
   } else return null;
+  return grouped(order, items, keysOf);
+}
 
+function grouped(order: readonly Omit<ListGroup, 'items'>[], items: readonly Item[], keysOf: (i: Item) => string[]): ListGroup[] {
   const members = new Map<string, Item[]>();
   for (const i of items)
     for (const k of keysOf(i)) {
@@ -177,7 +197,8 @@ export function presetFields(type: ObjectTypeDef, preset: GroupPreset, types: re
     if (!field || first === undefined) continue;
     if (isPersonField(field) && isChoice(key, first)) continue;
     if (field.type === 'enum' && !field.options?.some((o) => o.key === first)) continue;
-    out[key] = field.type === 'people' ? [...new Set([...namesIn(start[key]), ...names])] : first;
+    if (field.type === 'references') out[key] = [...new Set([...linkedIds(start[key]), ...names])];
+    else out[key] = field.type === 'people' ? [...new Set([...namesIn(start[key]), ...names])] : first;
   }
   return out;
 }

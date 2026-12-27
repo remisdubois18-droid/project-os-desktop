@@ -429,7 +429,7 @@ Après **Modifier**, d’autres réglages paraissent :
 - **Garder ces filtres dans le rapport** les pose à chaque ouverture. **Tout reprendre** les enlève.
   Un filtre sur une personne ne se garde jamais.
 - **Compter aussi les projets clôturés et archivés** les ajoute. Sans cette case, ils ne comptent pas.
-- **Autres gestes** propose **Copier ce rapport** et **Mettre ce rapport de côté**. **Remettre** le fait revenir.
+- **Autres gestes** propose **Copier ce rapport**, **Garder comme modèle…** et **Mettre ce rapport de côté**. **Remettre** le fait revenir.
 
 **À savoir :**
 

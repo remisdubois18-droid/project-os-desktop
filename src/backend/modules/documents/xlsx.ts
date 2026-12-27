@@ -11,7 +11,7 @@ import { NATIVE_LIMITS, type ContentReview, type NativeSheet } from '../../../co
 import { editSheetXml, requestRecalcOnLoad, sheetHasFormula } from '../../../core/connectors/xlsx-sheet';
 import { cellValues, numberFormatStyles, parseRef, readSheetGrid, richStringIndexes, SHEET_LOSSES, SheetCellError, type SheetCellContext, type SheetGrid } from '../../../core/spreadsheets/sheet-cells';
 import { depthError, findActiveContent, sizeError } from '../../../core/documents/active-content';
-import { decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
+import { XmlError, decodeXml, depthExceeds, parseXml, rawDepthExceeds, rawElementsExceed, rootElement, type XmlElement, type XmlNode } from '../../../core/documents/xml';
 import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import type { CsvParseResult } from '../../../core/imports/csv';
@@ -21,6 +21,8 @@ import { sheetPreviewLines } from '../../../core/spreadsheets/ods';
 import { inspectXlsxTemplate, readTemplateSheets, readXlsxControls, renderXlsxTemplate, headerFooterPlaceholders, reservedDefinedNames, type SheetContext, type TemplateSheet } from '../../../core/spreadsheets/xlsx-template';
 import { PosError } from '../../../core/contracts/errors';
 import { PLACEHOLDER_RE } from '../../../core/documents/wordml';
+import { sheetCells } from '../../../core/spreadsheets/calc-results';
+import { filledChart, type FilledSheet } from '../../../core/spreadsheets/sheet-charts';
 import { CellStyles } from '../../../core/spreadsheets/typed-cells';
 import type { DocumentFormatAdapter } from './adapters';
 import { relatedPart, relationshipsOf } from './pptx';
@@ -36,6 +38,7 @@ const TEMPLATE_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheet
 const SHEET_MAIN = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml';
 /** Dessins (zones de texte, formes) : leur texte n'est pas traité par la génération. */
 const DRAWING_PART = /^xl\/drawings\/[^/]+\.xml$/i;
+const CHART_PART = /^xl\/charts\/chart[^/]*\.xml$/i;
 
 /** Types principaux avec macros (mission 3 de L : `.xlsm`, `.xltm`). */
 const MACRO_TEMPLATE_MAIN = 'application/vnd.ms-excel.template.macroEnabled.main+xml';
@@ -106,14 +109,40 @@ function modelOf(entries: Entry[], invalid: Invalid = defaultInvalid): Model {
   }
 }
 
+/** Graphiques liés aux feuilles : leurs plages suivent les lignes ajoutées (D-713). Un graphique illisible reste tel quel. */
+function chartsOf(entries: Entry[], m: Model, result: ReturnType<typeof renderXlsxTemplate>, styles: CellStyles | null): Map<string, string> {
+  const out = new Map<string, string>();
+  const parts = entries.filter((e) => CHART_PART.test(e.name));
+  if (parts.length === 0) return out;
+  const sheets = new Map(
+    m.sheets.map((s): [string, FilledSheet] => [
+      s.name,
+      { grown: result.grown.get(s.path) ?? new Map<number, number>(), cells: new Map(sheetCells(rootElement(parseXml(result.sheets.get(s.path) ?? s.xml)), m.ctx.strings).map((c) => [`${c.line}:${c.col}`, c])) },
+    ]),
+  );
+  for (const e of parts) {
+    const text = partText(e);
+    if (!text || rawDepthExceeds(text) || rawElementsExceed(text)) continue;
+    try {
+      const next = filledChart(text, sheets, styles, m.ctx.date1904);
+      if (next !== null) out.set(e.name, next);
+    } catch (error) {
+      if (!(error instanceof XmlError)) throw error;
+    }
+  }
+  return out;
+}
+
 function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: Invalid): { entries: Entry[]; report: RenderReport; sheets: TemplateSheet[]; ctx: SheetContext; shown: Map<string, Map<string, string>> } {
   const m = modelOf(entries, invalid);
   let result: ReturnType<typeof renderXlsxTemplate>;
   let stylesXml = m.stylesXml;
   let workbook: string;
+  let charts = new Map<string, string>();
   try {
     const styles = stylesXml === null ? null : new CellStyles(stylesXml);
     result = renderXlsxTemplate(m.sheets, m.ctx, m.workbookXml, model, undefined, styles);
+    charts = chartsOf(entries, m, result, styles);
     stylesXml = styles?.xml() ?? null;
     // Un calcul du modèle compte désormais de vrais nombres : le tableur le refait à l'ouverture.
     workbook = m.sheets.some((s) => sheetHasFormula(result.sheets.get(s.path) ?? s.xml)) ? requestRecalcOnLoad(result.workbookXml) : result.workbookXml;
@@ -128,6 +157,8 @@ function render(entries: Entry[], model: RenderModel, v: SheetVariant, invalid: 
   const out = entries.map((e) => {
     const sheet = result.sheets.get(e.name);
     if (sheet !== undefined) return { name: e.name, data: encodeLike(e, sheet) };
+    const chart = charts.get(e.name);
+    if (chart !== undefined) return { name: e.name, data: encodeLike(e, chart) };
     if (e.name === WORKBOOK) return { name: e.name, data: encodeLike(e, workbook) };
     if (e === stylesEntry) return { name: e.name, data: encodeLike(e, stylesXml!) };
     // Un modèle produit un classeur de la même variante (.xltx → .xlsx, .xltm → .xlsm).

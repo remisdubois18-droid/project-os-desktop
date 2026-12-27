@@ -34,6 +34,7 @@ export const TEAM_TABLES = [
   'diagram_templates',
   'document_charter',
   'project_templates',
+  'work_templates',
   'portfolio_criteria',
   'workcal_team',
   'workcal_team_days',

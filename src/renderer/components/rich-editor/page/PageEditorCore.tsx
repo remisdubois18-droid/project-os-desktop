@@ -21,7 +21,7 @@ import { $loadPage, $readPage, $renameSlots, FORMATS } from './convert';
 import { newPictureId, preparePicture, type PictureFile } from './picture';
 import type { DraftBlock } from '../../../../core/documents/native-draft';
 import { $isPageNode, $isPageTextNode, $isPageWidgetNode, PAGE_NODES, type PageNode, type WidgetData } from './nodes';
-import { $addChoice, $duplicate, $focusBlock, $insertPlaced, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $setAlign, $setPaint, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, findChoices, type BlockChoice } from './ops';
+import { $addChoice, $duplicate, $focusBlock, $insertPlaced, $moveBlocks, $newLine, $pageNodeOf, $pageNodes, $placeBefore, $removeBlock, $selectedBlocks, $setAlign, $setPaint, $toggleDone, $toggleShape, BLOCK_CHOICES, choiceOf, choicesFor, findChoices, type BlockChoice } from './ops';
 import { PagePlan } from './PagePlan';
 import './page-editor.css';
 
@@ -64,6 +64,10 @@ export interface PageEditorProps {
   onChange(draft: DraftBlock[]): void;
   label: string;
   api?: MutableRefObject<PageEditorApi | null>;
+  /** Projet de la page, s'il en a un. */
+  project?: string | undefined;
+  /** Une liste ou un graphique du projet est demandé : l'écran le règle, puis le pose là où le curseur se trouvait (`place`). Absent : la page n'en propose pas. */
+  onLive?: ((kind: 'list' | 'chart', place: (block: NativeBlock) => void) => void) | undefined;
   /** Place le curseur dans la page à l'ouverture (page qui vient d'être créée). */
   autoFocus?: boolean;
 }
@@ -127,7 +131,7 @@ function $chooseSlash(choice: BlockChoice): void {
   selection.anchor.set(slash.key, selection.anchor.offset - slash.query.length - 1, 'text');
   selection.removeText();
   const block = $selectedBlocks()[0];
-  if (block && !choice.image) $addChoice(block, choice);
+  if (block && !choice.image && !choice.live) $addChoice(block, choice);
 }
 
 /** Repères dessinés sur les blocs : place, puce ou numéro, ligne vide, bloc choisi. Des attributs seulement, jamais du contenu. */
@@ -170,7 +174,7 @@ const wordsIn = (blocks: readonly NativeBlock[]): number =>
     .split(/\s+/)
     .filter((w) => /[\p{L}\d]/u.test(w)).length;
 
-export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, nameOf, onPreparing, onChange, label, api, autoFocus }: PageEditorProps) {
+export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPicture, nameOf, onPreparing, onChange, label, api, autoFocus, onLive, project }: PageEditorProps) {
   const [editor] = useState(() =>
     createEditor({
       namespace: 'project-os-page',
@@ -198,7 +202,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   const [hover, setHover] = useState<string | null>(null);
   const [drop, setDrop] = useState<{ before: string | null; top: number } | null>(null);
   const position = useMemo(() => new Map(order.split(' ').map((k, i) => [k, i])), [order]);
-  const choices = useMemo(() => (slash ? findChoices(slash.query) : []), [slash]);
+  const choices = useMemo(() => (slash ? findChoices(slash.query, !!onLive) : []), [slash, onLive]);
   const open = slash !== null && choices.length > 0;
 
   const act = (fn: () => void): void => {
@@ -230,6 +234,28 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     setSlash(null);
     act(() => $chooseSlash(choice));
     if (choice.image) file.current?.click();
+    if (choice.live) askLive(choice.live);
+  };
+  /** Le réglage s'ouvre par-dessus la page, qui perd son curseur : sa place est retenue à la demande. */
+  const askLive = (kind: 'list' | 'chart'): void => {
+    // Le « /mot » retiré à l'instant doit l'être aussi dans l'état relu.
+    editor.update(() => undefined, { discrete: true });
+    const [last, asked] = editor.getEditorState().read(() => [$selectedBlocks().at(-1)?.getKey() ?? null, $getSelection()?.clone() ?? null] as const);
+    onLive?.(kind, (block) =>
+      act(() => {
+        const at = last ? $getNodeByKey(last) : null;
+        if ($isRangeSelection(asked) && $getNodeByKey(asked.anchor.key) && $getNodeByKey(asked.focus.key)) {
+          // « Insérer » ajoute : un texte choisi n'est pas remplacé.
+          const { key, offset, type } = asked.isBackward() ? asked.anchor : asked.focus;
+          const caret = asked.clone();
+          caret.anchor.set(key, offset, type);
+          caret.focus.set(key, offset, type);
+          $setSelection(caret);
+        } else if ($isPageNode(at)) $focusBlock(at);
+        else $getRoot().selectEnd();
+        $insertPlaced([{ block, from: null, like: null }], false);
+      }),
+    );
   };
   /** Images en préparation : l'enregistrement et le verrouillage de l'espace les attendent. */
   const preparing = useRef(new Set<Promise<void>>());
@@ -310,6 +336,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       registerHistory(editor, createEmptyHistoryState(), 400),
       registerPage(editor, {
         blocks,
+        live: onLive && project,
         images: {
           known: () => live.current.pictures,
           add: (id, picture) => live.current.onPicture(id, picture),
@@ -452,9 +479,11 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     if (done === false) setNotice(TIED_NOTICE);
   };
   const isLocked = handleKey !== null && widgets[handleKey]?.block.kind === 'locked';
+  const chosen = handleKey === null ? undefined : widgets[handleKey]?.block;
+  const isFrozen = chosen?.kind === 'live' && (!chosen.source || !!chosen.elsewhere);
   const blockEntries: MenuEntry[] = [
     { key: 'below', label: 'Ajouter une ligne dessous', onSelect: () => act(() => { const last = $targets().at(-1); if (last) { const fresh = last.insertAfter($newLine(last)) as PageNode; $focusBlock(fresh); } }) },
-    { key: 'copy', label: 'Dupliquer', onSelect: () => act(() => { for (const n of $targets().reverse()) $duplicate(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé ne se copie pas ici.' } : {}) },
+    { key: 'copy', label: 'Dupliquer', onSelect: () => act(() => { for (const n of $targets().reverse()) $duplicate(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé ne se copie pas ici.' } : isFrozen ? { disabled: 'Cliquez d’abord sur « Régler… » : ce bloc ne suit plus le projet.' } : {}) },
     { key: 'up', label: 'Monter', onSelect: () => act(() => { told($moveBlocks($targets(), -1)); }) },
     { key: 'down', label: 'Descendre', onSelect: () => act(() => { told($moveBlocks($targets(), 1)); }) },
     { key: 'remove', label: 'Supprimer', separatorBefore: true, onSelect: () => act(() => { for (const n of $targets()) $removeBlock(n); }), ...(isLocked ? { disabled: 'Un passage verrouillé reste dans le document.' } : {}) },
@@ -537,7 +566,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
         />
         <MenuButton size="sm" ariaLabel={`Alignement : ${ALIGNS.find(([k]) => k === bar.align)![1].toLowerCase()}`} label={ALIGNS.find(([k]) => k === bar.align)![1]} testId="page-align" entries={ALIGNS.map(([key, name]) => ({ key, label: name, onSelect: () => align(key) }))} />
         <input ref={file} type="file" accept="image/png,image/jpeg" multiple hidden aria-label="Image à ajouter à la page" data-testid="page-picture-file" onChange={(e) => { const chosen = [...(e.target.files ?? [])]; e.target.value = ''; if (chosen.length) addPictures(chosen, false); }} />
-        <MenuButton size="sm" label="Insérer" testId="page-insert" entries={BLOCK_CHOICES.filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => c.image ? file.current?.click() : act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
+        <MenuButton size="sm" label="Insérer" testId="page-insert" entries={choicesFor(!!onLive).filter((c) => c.key !== 'text').map((c) => ({ key: c.key, label: c.label, onSelect: () => c.image ? file.current?.click() : c.live ? askLive(c.live) : act(() => { const at = $selectedBlocks().at(-1) ?? $pageNodes().at(-1); if (at) $addChoice(at, c); }) }))} />
         <span className="page-editor-steps">
           <button type="button" className="btn btn-sm btn-ghost" aria-label="Annuler la dernière modification" title="Annuler (Ctrl+Z)" onClick={() => editor.dispatchCommand(UNDO_COMMAND, undefined)}><Sign kind="undo" /></button>
           <button type="button" className="btn btn-sm btn-ghost" aria-label="Rétablir la modification annulée" title="Rétablir (Ctrl+Y)" onClick={() => editor.dispatchCommand(REDO_COMMAND, undefined)}><Sign kind="redo" /></button>

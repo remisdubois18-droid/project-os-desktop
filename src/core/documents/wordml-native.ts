@@ -28,6 +28,9 @@ import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
 import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
+import { liveBlockXml, readLiveBlock, regroupLive, retagged, type NativeLive } from './wordml-live';
+import type { LiveData, LiveResult, LiveSource } from '../contracts/api/documents-live';
+import type { LiveSettings } from './wordml-parts';
 import { changedImageParagraph, imageParagraphXml, drawingIds, readImageParagraph, type NativeImage } from './wordml-image';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
@@ -50,6 +53,7 @@ export type NativeParsed =
   | { kind: 'table'; columns: string[]; rows: NativeSegment[][][]; element: XmlElement; langs?: (NativeLang | undefined)[][]; looks?: (NativeLook | undefined)[][] }
   | { kind: 'divider'; page?: true }
   | NativeImage
+  | NativeLive
   | { kind: 'locked'; reason: string; preview: string; tied?: string[] };
 
 /** Bloc du corps : sa lecture et ses nœuds (l'élément principal `main`, plus signets et blancs qui l'accompagnent). */
@@ -195,7 +199,7 @@ function sameAttrs(e: XmlElement | undefined, want: Record<string, string>): boo
   return have.length === keys.length && keys.every((k) => have.some((a) => a.name === `w:${k}` && decodeXml(a.raw) === want[k]));
 }
 
-type NativeParagraph = Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' | 'image' }>;
+type NativeParagraph = Exclude<NativeParsed, { kind: 'table' | 'locked' | 'divider' | 'image' | 'live' }>;
 const PARTICULAR_PARAGRAPH = 'mise en forme de paragraphe (style, alignement, retrait, liste…)';
 const isCharterTitle = (e: XmlElement): boolean => e.name === 'w:pStyle' && attr(e, 'w:val') === charterStyleOf();
 
@@ -493,7 +497,7 @@ export function readNativeBody(doc: XmlDocument, parts: NativeParts = new Native
   const blocks: NativeBodyBlock[] = [];
   let pending: XmlNode[] = [];
   const tailStart = body.children.findIndex((c) => c.type === 'element' && c.name === 'w:sectPr');
-  const content = tailStart < 0 ? body.children : body.children.slice(0, tailStart);
+  const content = regroupLive(tailStart < 0 ? body.children : body.children.slice(0, tailStart));
   for (const c of content) {
     if (c.type !== 'element' || TRANSPARENT.has(c.name)) {
       const last = blocks[blocks.length - 1];
@@ -514,7 +518,9 @@ export function readNativeBody(doc: XmlDocument, parts: NativeParts = new Native
       const r = readNativeTable(c, parts);
       parsed = isRefusal(r) ? { kind: 'locked', reason: `Tableau : ${r.reason}`, preview: lockedPreview(c) } : r;
     } else {
-      parsed = { kind: 'locked', reason: c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name), preview: lockedPreview(c) };
+      // Un repère à cheval sur le bord du bloc se casserait à la mise à jour : le bloc reste alors verrouillé.
+      const live = c.name === 'w:sdt' && rangesOut([c], true).size === 0 ? readLiveBlock(c, parts) : null;
+      parsed = live ?? { kind: 'locked', reason: c.name === 'w:sdt' ? 'contrôle de contenu' : reasonOf(c.name), preview: lockedPreview(c) };
     }
     blocks.push({ parsed, main: c, nodes: [...pending, c] });
     pending = [];
@@ -569,10 +575,24 @@ export function nativeLinkKey(tag: string): string {
 }
 
 const segText = (segments: readonly NativeSegment[]) => segments.map((s) => s.text).join('');
-const linksOf = (segments: readonly NativeSegment[]): NativeLink[] => segments.filter((s) => s.tag !== null).map((s) => ({ key: nativeLinkKey(s.tag!), text: s.text, missing: s.marker }));
+function linksOf(segments: readonly NativeSegment[]): NativeLink[] {
+  const whole = segText(segments);
+  const out: NativeLink[] = [];
+  let start = 0;
+  let after = 0;
+  for (const s of segments) {
+    if (s.tag !== null) {
+      // Le même texte, écrit à la main, peut précéder la valeur : sa place est alors dite.
+      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker, ...(whole.indexOf(s.text, after) === start ? {} : { at: start }) });
+      after = start + s.text.length;
+    }
+    start += s.text.length;
+  }
+  return out;
+}
 
-/** Blocs rendus par `documents.readNative`. */
-export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
+/** Blocs rendus par `documents.readNative`. `projectId` : projet du document, sans lequel aucun bloc du projet ne se met à jour. */
+export function nativeApiBlocks(body: NativeBody, projectId: string | null = null): NativeBlock[] {
   const aligned = (b: Extract<NativeParsed, { kind: 'title' | 'heading' | 'text' }>): { align?: NativeAlign } => {
     const align = b.look ? b.align : alignOfJc(b.jc ?? body.parts.defaultJc);
     return align ? { align } : {};
@@ -593,6 +613,8 @@ export function nativeApiBlocks(body: NativeBody): NativeBlock[] {
         return { kind: 'divider', ...(b.page ? { page: true } : {}) };
       case 'image':
         return b;
+      case 'live':
+        return { kind: 'live', source: b.source, data: b.data, ...(b.source && b.projectId !== projectId ? { elsewhere: true } : {}) };
       case 'locked': {
         const full = lockedCopyText(block);
         return { kind: 'locked', reason: b.reason, preview: b.preview, ...(b.tied ? { tied: b.tied } : {}), ...(full && full !== b.preview ? { full } : {}) };
@@ -741,7 +763,14 @@ function safeRuns(spans: readonly NativeRun[]): NativeRun[] {
  * bloc cité par `like`, sinon celle de Project OS. Les listes et liens nouveaux sont demandés à `base.parts`, dont l'appelant range
  * les changements dans le paquet (`parts.changes()`).
  */
-export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlock[]): XmlNode[] {
+/** Données du projet au moment d'écrire la page (D-717). `newId` : repère d'un bloc nouveau, unique d'un document à l'autre. */
+export interface LiveWrite {
+  projectId: string;
+  newId: () => string;
+  data: (source: LiveSource) => LiveResult;
+}
+
+export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlock[], live: LiveWrite | null = null): XmlNode[] {
   const { parts } = base;
   const used = new Set<number>();
   const take = (from: number): NativeBodyBlock => {
@@ -770,7 +799,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   const segmentsFrom = (b: NativeBodyBlock): NativeSegment[] => {
     if (b.parsed.kind === 'table') throw badEdit('Un tableau ne devient pas un paragraphe.');
     if (b.parsed.kind === 'locked') throw badEdit('Un passage verrouillé ne se modifie pas dans Project OS.');
-    return b.parsed.kind === 'divider' || b.parsed.kind === 'image' ? [] : b.parsed.segments;
+    return b.parsed.kind === 'divider' || b.parsed.kind === 'image' || b.parsed.kind === 'live' ? [] : b.parsed.segments;
   };
   /** Liste numérotée en cours : ses éléments voisins, même ajoutés, se suivent ; tout autre bloc l'interrompt. */
   let numbering: string | null = null;
@@ -815,6 +844,22 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     const marks = p && from && 'look' in p && p.look ? { lead: p.look.lead, trail: p.look.trail } : {};
     return styledParagraphXml(shape.kind === 'text' ? notAField(runs) : runs, placed({ ...withLanguage(ownLook(shape, listOf(shape)), langFrom(from).lang?.text ?? null, langFrom(from).lang?.mark ?? null), ...marks }), parts);
   };
+  /** Réglages des blocs du projet que la page porte encore. */
+  const settings = new Map<string, LiveSettings>();
+  const drawing = () => (nextDrawing ??= drawingIds(base.body.children))();
+  /** Repère libre : une copie faite dans Word porte celui de l'original, et leurs réglages se confondraient. */
+  const freeId = (id: string): string => (settings.has(id) ? freeId(`${id}b`) : id);
+  const liveNode = (wanted: string, source: LiveSource, projectId: string, data: LiveData): XmlNode => {
+    const id = freeId(wanted);
+    settings.set(id, { projectId, source: JSON.stringify(source) });
+    return raw(liveBlockXml(id, data, parts, drawing));
+  };
+  /** Bloc du projet gardé avec ses données. */
+  const keptLive = (b: NativeBodyBlock, { id: own, source, projectId }: NativeLive): XmlNode[] => {
+    const id = freeId(own);
+    if (source) settings.set(id, { projectId: projectId!, source: JSON.stringify(source) });
+    return id === own ? withOrphans(base.blocks.indexOf(b), b.nodes) : replaceMain(b, [retagged(b.main as XmlElement, id)]);
+  };
   const out: XmlNode[] = orphans(0);
   /** Tableau réécrit : celui du fichier dont il tient la place. */
   const rewritten = new Map<XmlNode, XmlNode>();
@@ -823,7 +868,13 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     if (!(listed && 'role' in listed && listed.role && LIST_ROLES.has(listed.role))) numbering = null;
     if (e.kind === 'keep') {
       if (listed && 'list' in listed && listed.list) numbering = listed.list;
-      out.push(...withOrphans(e.from, take(e.from).nodes));
+      const b = take(e.from);
+      const { parsed } = b;
+      // D-717 : un bloc du projet gardé prend les données du moment ; il garde les siennes si elles ne se lisent pas.
+      const now = parsed.kind === 'live' && parsed.source && live && parsed.projectId === live.projectId ? live.data(parsed.source) : null;
+      if (parsed.kind === 'live' && now && 'data' in now) out.push(...replaceMain(b, [liveNode(parsed.id, parsed.source!, live!.projectId, now.data)]));
+      else if (parsed.kind === 'live') out.push(...keptLive(b, parsed));
+      else out.push(...withOrphans(e.from, b.nodes));
       continue;
     }
     if (e.kind === 'divider') {
@@ -865,8 +916,21 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
         }
         const relation = parts.pictureId(e.picture);
         if (!relation) throw badEdit('Une image de la page n’a pas été reçue.');
-        nextDrawing ??= drawingIds(base.body.children);
-        emit(imageParagraphXml(e, relation, nextDrawing(), parts));
+        emit(imageParagraphXml(e, relation, drawing(), parts));
+        break;
+      }
+      case 'live': {
+        if (!live) throw badEdit('Une liste ou un graphique du projet se place dans une page du projet, pas dans un modèle.');
+        if (from && from.parsed.kind !== 'live') throw badEdit('Une liste ou un graphique du projet ne prend la place que d’un autre.');
+        const now = live.data(e.source);
+        const same = from?.parsed.kind === 'live' && from.parsed.projectId === live.projectId && JSON.stringify(from.parsed.source) === JSON.stringify(e.source);
+        if (same && !('data' in now)) {
+          out.push(...keptLive(from, from.parsed as NativeLive));
+          break;
+        }
+        const data: LiveData = 'data' in now ? now.data : { title: e.source.kind === 'list' ? e.source.title : e.source.chart.title, body: { kind: 'empty', text: now.problem }, notes: [], asOf: null };
+        const node = liveNode(from?.parsed.kind === 'live' ? from.parsed.id : live.newId(), e.source, live.projectId, data);
+        out.push(...(from ? replaceMain(from, [node]) : [node]));
         break;
       }
       case 'table': {
@@ -903,6 +967,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
   base.blocks.forEach((b, i) => {
     if (b.parsed.kind === 'locked' && !used.has(i)) throw badEdit('Un passage verrouillé (hors de ce que Project OS modifie) doit être gardé.');
   });
+  parts.setLiveSettings(settings);
   // Un corps compte au moins un paragraphe (exigence de Word).
   if (!out.some((n) => n.type === 'raw' || (n.type === 'element' && (n.name === 'w:p' || n.name === 'w:tbl')))) out.push(raw('<w:p></w:p>'));
   const written = settledRanges(spacedTables(out, base.body.children, rewritten), base.body.children);

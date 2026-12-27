@@ -101,7 +101,7 @@ export function ViewStartEditor({ def, view, base, onChange }: { def: MethodDefi
           )}
         </div>
       )}
-      {view.kind === 'list' && states.length > 0 && (
+      {(view.kind === 'list' || view.kind === 'gallery') && states.length > 0 && (
         <label className="checkbox">
           <input type="checkbox" id={id('hideClosed')} checked={view.hideClosed === true} onChange={(e) => onChange(withStart(view, 'hideClosed', e.target.checked ? true : undefined))} />
           Masquer les éléments terminés ou annulés

@@ -115,6 +115,8 @@ export function operatorsFor(field: FieldDef | 'title' | 'state' | undefined): B
       return ['filled', 'empty', 'eq', 'neq', 'in'];
     case 'longtext':
     case 'reference':
+    case 'references':
+    case 'file':
     case 'url':
       return ['filled', 'empty'];
     default:

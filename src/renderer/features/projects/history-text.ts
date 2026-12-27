@@ -14,6 +14,7 @@ import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
 import { isPurgedEventData, PURGED_EVENT_LABEL } from '../../../core/trash';
+import { isLinkField, linkedIds } from '../../../core/domain/link-fields';
 
 export const ACTION_LABELS: Record<string, string> = {
   created: 'création',
@@ -175,11 +176,15 @@ const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', ac
 
 type ItemNames = ReadonlyMap<string, Pick<Item, 'ref' | 'title'>>;
 
-/** Champ « lien » : l'élément nommé, jamais son identifiant, pour pouvoir retrouver un ancien choix (D-478) ; `null` : autre sorte de champ. */
+/** Champ « lien » : chaque élément nommé, jamais son identifiant, pour pouvoir retrouver un ancien choix (D-478) ; `null` : autre sorte de champ. */
 function referenceText(def: FieldDef | undefined, v: unknown, itemsById: ItemNames | undefined): string | null {
-  if (def?.type !== 'reference' || !itemsById) return null;
-  const linked = itemsById.get(String(v));
-  return linked ? `${linked.ref} « ${linked.title} »` : 'un élément supprimé';
+  if (!def || !isLinkField(def) || !itemsById) return null;
+  return linkedIds(v)
+    .map((id) => {
+      const linked = itemsById.get(id);
+      return linked ? `${linked.ref} « ${linked.title} »` : 'un élément supprimé';
+    })
+    .join(', ');
 }
 const phaseLabel = (def: MethodDefinition, v: unknown) => def.phases.find((p) => p.key === v)?.label ?? String(v);
 

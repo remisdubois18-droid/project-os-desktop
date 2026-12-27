@@ -4,6 +4,9 @@
  */
 import { z } from 'zod';
 import type { VersionOriginal } from './documents-versions';
+import { liveSourceSchema, type LiveData, type LiveSource } from './documents-live';
+
+export * from './documents-live';
 
 /* ------------------------------------------------------------------ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
 
@@ -68,6 +71,8 @@ export interface NativeLink {
   text: string;
   /** Vrai : la valeur est encore le marqueur visible d'une valeur absente (à saisir par une personne). */
   missing: boolean;
+  /** D-715 (ajout) — début de la valeur dans le texte du bloc ou de la cellule, donné seulement si le même texte y figure avant elle. */
+  at?: number;
 }
 
 /**
@@ -90,6 +95,11 @@ export type NativeBlock =
   | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
   | { kind: 'divider'; page?: true }
   | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign; styled?: true }
+  /**
+   * D-717, D-718 — liste ou graphique du projet. `data` : ce que porte le fichier, à sa date. `source` : ce qui le tient à jour, `null` si
+   * le fichier l'a perdu. `elsewhere` : il vient d'un autre projet ; il garde ses données tant que personne ne le règle ici.
+   */
+  | { kind: 'live'; source: LiveSource | null; data: LiveData; elsewhere?: true }
   /**
    * `tied` : repères partagés avec un autre passage verrouillé (sommaire, signet) ; deux passages du même repère gardent leur ordre.
    * `full` : texte entier, présent s'il diffère de `preview` (une ligne par paragraphe ou par ligne de tableau, une tabulation entre deux
@@ -340,6 +350,8 @@ export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
   }),
   z.strictObject({ kind: z.literal('divider'), page: z.literal(true).optional() }),
   z.strictObject({ kind: z.literal('image'), picture: pictureId, alt: z.string().max(1000, 'La description d’une image compte au plus 1 000 caractères.'), width: pictureSide, height: pictureSide, align: nativeAlign, from: nativeFrom.optional() }),
+  /** D-717, D-718 — les données ne viennent jamais de l'écran : le service les lit au moment d'enregistrer. */
+  z.strictObject({ kind: z.literal('live'), source: liveSourceSchema, from: nativeFrom.optional() }),
   z.strictObject({
     kind: z.literal('table'),
     from: nativeFrom.optional(),

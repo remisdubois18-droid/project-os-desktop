@@ -65,6 +65,8 @@ import { projectfolderModule } from './projectfolder';
 import { teamModule } from './team';
 // Modèles de projet (D-695).
 import { projectTemplatesModule } from './projecttemplates';
+// Modèles de page, de rapport, de sondage et de tâche (D-714).
+import { workTemplatesModule } from './worktemplates';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -120,6 +122,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   retentionModule,
   projectfolderModule,
   projectTemplatesModule,
+  workTemplatesModule,
   projectcopyModule,
   remindersModule,
   flowsModule,

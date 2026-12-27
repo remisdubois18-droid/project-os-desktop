@@ -80,7 +80,7 @@ export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: 
     targets.push({ key: 'phase', label: 'Étape', kind: 'phase', fieldType: null, required: false, values: def.phases.map((p) => ({ key: p.key, label: p.label })) });
   }
   for (const f of type.fields) {
-    if (f.formula) continue; // champ calculé : jamais importé
+    if (f.formula || f.type === 'file') continue; // champ calculé, ou fichier à joindre dans la fiche (D-731) : jamais importé
     targets.push({
       key: `field:${f.key}`,
       label: f.label,

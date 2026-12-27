@@ -18,6 +18,16 @@
   .people-list { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
   .people-list > li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 10px 4px 6px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow-wrap: anywhere; }
   .people-add > select, .people-add > input { max-width: 320px; }
+  /* Plusieurs éléments (D-732) et fichiers (D-731). */
+  .pick-to-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+  .pick-to-add > select { flex: 0 1 320px; min-width: 0; }
+  .people-list > .linked-item { padding-left: 10px; }
+  .files-input-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .files-input-list > li { display: grid; gap: 4px; align-content: start; width: 176px; padding: 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+  .files-input-list .kanban-cover-image { height: 96px; border-radius: 6px; }
+  .files-input-name { overflow-wrap: anywhere; }
+  .files-input-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+  .files-input-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   /* « Ajouter une personne… » : le champ, puis ses boutons, sans toucher la liste du dessus. */
   .person-add { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
   .person-add > :is(label, input, .error) { flex-basis: 100%; margin: 0; }

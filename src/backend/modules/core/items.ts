@@ -15,6 +15,7 @@ import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
+import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
 import { transitionOptions } from '../../../core/domain/workflow';
 import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
@@ -282,8 +283,13 @@ export class ItemService {
     return { project, def, type };
   }
 
-  /** Vérifie les champs `reference` : objet existant, du bon type, dans le même projet. */
-  private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, selfId?: string): Issue[] {
+  /**
+   * Vérifie les champs qui désignent autre chose : élément existant, du bon type, dans le même projet ; pièce jointe à cet élément (D-731).
+   * Dans une liste (D-732), seuls les éléments ajoutés se jugent : un ancien, parti à la corbeille, n'empêche pas d'écrire le reste.
+   * `undo` : « Annuler » remet une liste telle qu'elle était, même si l'un de ses éléments est à la corbeille. Une référence simple, elle, est refusée.
+   */
+  private checkReferences(type: ObjectTypeDef, projectId: string, values: FieldValues, current?: Pick<Item, 'id' | 'fields'>, undo = false): Issue[] {
+    const selfId = current?.id;
     const issues: Issue[] = [];
     for (const f of type.fields.filter((x) => x.type === 'reference')) {
       const target = values[f.key];
@@ -298,7 +304,43 @@ export class ItemService {
         issues.push({ path: `fields.${f.key}`, message: `« ${f.label} » doit référencer un élément du type attendu.` });
       }
     }
+    for (const f of type.fields) {
+      if (f.type !== 'references' && f.type !== 'file') continue;
+      const known = new Set(linkedIds(current?.fields[f.key]));
+      const added = linkedIds(values[f.key]).filter((v) => !known.has(v));
+      if (added.length === 0) continue;
+      const wrong = f.type === 'file' ? added.filter((v) => !this.isOwnFile(selfId, v)) : added.filter((id) => !this.isCitable(projectId, f.refType, id, selfId, undo));
+      if (wrong.length === 0) continue;
+      const message = f.type === 'file' ? `« ${f.label} » désigne un fichier qui n’est pas joint à cet élément.` : `« ${f.label} » désigne un élément introuvable ou d’un autre type.`;
+      issues.push({ path: `fields.${f.key}`, message });
+    }
     return issues;
+  }
+
+  private isCitable(projectId: string, refType: string | undefined, id: string, selfId: string | undefined, undo: boolean): boolean {
+    const row = this.s.db.get<{ type_key: string; deleted_at: string | null }>('SELECT type_key, deleted_at FROM items WHERE id = ? AND project_id = ?', id, projectId);
+    return row !== undefined && (row.deleted_at === null || undo) && id !== selfId && (!refType || row.type_key === refType);
+  }
+
+  private isOwnFile(itemId: string | undefined, link: string): boolean {
+    const row = itemId === undefined ? undefined : this.s.db.get<{ file_name: string }>('SELECT file_name FROM card_files WHERE id = ? AND item_id = ?', fileLinkId(link), itemId);
+    return row?.file_name === fileLinkName(link);
+  }
+
+  /** Une pièce jointe est retirée : les champs « Fichier ou image » de son élément ne la désignent plus (D-731). Dans la transaction du retrait. */
+  forgetFile(itemId: string, fileId: string): void {
+    const current = this.get(itemId);
+    const { project, def, type } = this.context(current.projectId, current.typeKey);
+    const fields = { ...current.fields };
+    for (const f of type.fields) {
+      if (f.type === 'file') fields[f.key] = mapLinked(fields[f.key] ?? null, (v) => (fileLinkId(v) === fileId ? null : v));
+    }
+    if (diffRecords(current.fields, fields).length === 0) return;
+    const defs = [...type.fields, ...budgetToolFields(def, type.key)];
+    const { values } = settleComputed(defs, current, applyFormulas(defs, fields, current.title));
+    this.s.db.run('UPDATE items SET fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(values), this.s.now(), this.s.actor.name, itemId);
+    this.s.record({ projectId: project.id, entityKind: 'item', entityId: itemId, action: 'updated', changes: diffRecords(current.fields, values, 'fields.'), data: { ref: current.ref } });
+    for (const hook of this.s.itemHooks.updated) hook(this.s, { item: this.get(itemId), before: current, undo: false });
   }
 
   /** Phase de rattachement : explicite, sinon phase courante du projet ; contrôlée contre la méthode. */
@@ -448,7 +490,7 @@ export class ItemService {
       issues.push(
         ...missingRequired(type.fields, judged, { title, state: current.state }),
         ...dependentIssues(type.fields, values, Object.keys(params.fields ?? {})),
-        ...this.checkReferences(type, project.id, values, current.id),
+        ...this.checkReferences(type, project.id, values, current, params.undo === true),
         ...resolved.issues,
       );
       if (issues.length === 0) issues.push(...evaluateRules(type, { title, state: current.state, fields: judged }).errors);
@@ -531,7 +573,7 @@ export class ItemService {
         derogation: params.derogation,
         linked: itemLinkedResolver(this.s, def, current),
         fields: params.fields,
-        references: (v) => this.checkReferences(type, project.id, v, current.id),
+        references: (v) => this.checkReferences(type, project.id, v, current),
         today: toIsoDate(new Date(this.s.now())),
         me: ownPersonName(this.s),
         who: passageWhoOf(this.s, def, project.id, () => this.lastStateAuthor(current)),

@@ -144,7 +144,9 @@ describe('aiguillage et points d’entrée (sources)', () => {
     expect(losses).toBeLessThan(body.indexOf('data-testid="native-edit"'));
     expect(body).toMatch(/\{!office && \(\s*<Button[\s\S]{0,160}?data-testid="native-merge-open"/);
     expect(body).toContain('{editing && !office && (');
-    expect(body).toContain('{!editing && !office && doc.editable && doc.version > 1 && !previous ? (');
+    // D-715 : le menu sert aussi à la première version et à l'écriture (« Garder comme modèle… ») ; la comparaison, en lecture dès la deuxième.
+    expect(body).toContain('{!office && doc.editable && (editing || !previous) ? (');
+    expect(body).toMatch(/\.\.\.\(doc\.version > 1 && !editing\s*\? \[\s*\{\s*key: 'compare'/);
     expect(body).toContain('{!editing && !office && doc.editable && (');
     // Un seul enregistrement : `documents.saveNativeVersion`, appelé une fois dans le corps de l'éditeur.
     expect(body.match(/call\('documents\.saveNativeVersion'/g)).toHaveLength(1);

@@ -7,7 +7,7 @@ import type { FieldValue, FieldValues } from '../../../../core/contracts/entitie
 import { PROJECT_NAME_MAX } from '../../../../core/domain/board-copy';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { changeField } from '../../../../core/domain/field-rules';
-import { neededRoles, openRoles, planFromTemplate } from '../../../../core/project-templates';
+import { neededRoles, openRoles, planFromTemplate, type ProjectTemplateContent } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -26,16 +26,22 @@ import './project-templates.css';
 const callAny = call as unknown as CopyCall;
 const atomic = withBatch as unknown as Atomic<CopyCall>;
 
-export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage }: {
+const PROPOSED = 'propose';
+
+export function CreateFromTemplateDialog({ templateId, proposed, onClose, onMade, onOpen, onManage }: {
   /** Modèle déjà choisi ; sinon il se choisit ici. */
   templateId?: string | undefined;
+  /** Plan proposé par l'IA et relu (D-720), sans modèle enregistré. */
+  proposed?: { title: string; content: ProjectTemplateContent } | undefined;
   onClose: () => void;
+  /** Fermeture alors qu'un projet existe déjà, même incomplet ; sinon `onClose`. */
+  onMade?: (() => void) | undefined;
   onOpen: (projectId: string) => void;
   /** Mène à la rubrique du Studio, quand il n'y a encore aucun modèle. */
   onManage?: (() => void) | undefined;
 }) {
-  const [chosen, setChosen] = useState(templateId ?? '');
-  const [name, setName] = useState('');
+  const [chosen, setChosen] = useState(proposed ? PROPOSED : (templateId ?? ''));
+  const [name, setName] = useState(proposed?.title.slice(0, PROJECT_NAME_MAX) ?? '');
   const [startsOn, setStartsOn] = useState(() => toIsoDate(new Date()));
   const [people, setPeople] = useState<ReadonlyMap<string, string>>(new Map());
   const [sheet, setSheet] = useState<FieldValues>({});
@@ -51,7 +57,7 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
   // Lu une fois par modèle : ce que la personne a sous les yeux est ce qui sera créé.
   const read = useQuery(async () => {
     if (!chosen) return null;
-    const [t, calendar] = await Promise.all([call('projecttemplate.read', { id: chosen }), readTeamCalendar(callAny)]);
+    const [t, calendar] = await Promise.all([proposed ?? call('projecttemplate.read', { id: chosen }), readTeamCalendar(callAny)]);
     return { id: chosen, calendar, method: await readTemplateMethod(callAny, t.content) };
   }, [chosen], () => false);
   const data = read.data?.id === chosen ? read.data : null;
@@ -109,7 +115,9 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
   };
 
   const templates = (list.data ?? []).filter((t) => t.items > 0);
-  if (!templateId && list.data && templates.length === 0) {
+  const isChosen = proposed !== undefined || templateId !== undefined;
+  const title = proposed ? 'Créer le projet proposé' : 'Partir d’un modèle de projet';
+  if (!isChosen && list.data && templates.length === 0) {
     return (
       <Modal title="Partir d’un modèle de projet" onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
         <EmptyState title="Aucun modèle de projet" action={onManage && <Button variant="primary" onClick={onManage}>Créer un modèle</Button>}>
@@ -118,25 +126,26 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
       </Modal>
     );
   }
+  const close = result?.project && onMade ? onMade : onClose;
   const total = progress?.itemsTotal ?? 0;
   const losses = method ? lossSentences(method.lost) : [];
   return (
     <Modal
-      title="Partir d’un modèle de projet"
-      onClose={phase === 'running' ? () => (isStopping.current = true) : onClose}
+      title={title}
+      onClose={phase === 'running' ? () => (isStopping.current = true) : close}
       ownQuestion={phase !== 'form'}
       wide
       footer={
         phase === 'form' ? (
           <>
-            <Button onClick={onClose}>Annuler</Button>
+            <Button onClick={onClose}>{proposed ? 'Retour au plan' : 'Annuler'}</Button>
             <Button variant="primary" type="submit" form="from-template" disabled={!canCreate}>Créer le projet</Button>
           </>
         ) : phase === 'running' ? (
           <Button onClick={() => (isStopping.current = true)} data-testid="from-template-stop">Arrêter</Button>
         ) : (
           <>
-            <Button onClick={onClose} data-testid="from-template-close">Fermer</Button>
+            <Button onClick={close} data-testid="from-template-close">Fermer</Button>
             {result?.project && <Button variant="primary" onClick={() => onOpen(result.project!.id)} data-testid="from-template-open">Ouvrir le projet</Button>}
           </>
         )
@@ -154,7 +163,7 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
       {phase === 'form' && (
         <form id="from-template" onSubmit={submit}>
           <ErrorBanner error={refusal ?? list.error ?? read.error} />
-          {!templateId && (
+          {!isChosen && (
             <FormField label="Modèle" htmlFor="pft-template" required>
               <select
                 id="pft-template"
@@ -177,9 +186,9 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
             <>
               {losses.length > 0 && <p className="rule rule-warning" role="status">La méthode a changé depuis ce modèle. Ne sera pas repris : {losses.join(' ')}</p>}
               <FormField label="Nom du projet" htmlFor="pft-name" required>
-                <input id="pft-name" value={name} maxLength={PROJECT_NAME_MAX} onChange={(e) => setName(e.target.value)} {...(templateId ? { 'data-autofocus': true } : {})} />
+                <input id="pft-name" value={name} maxLength={PROJECT_NAME_MAX} onChange={(e) => setName(e.target.value)} {...(isChosen ? { 'data-autofocus': true } : {})} />
               </FormField>
-              <FormField label="Date de début" htmlFor="pft-start" required hint="Les dates du modèle se comptent en jours de travail depuis ce jour.">
+              <FormField label="Date de début" htmlFor="pft-start" required hint={`Les dates du ${proposed ? 'plan' : 'modèle'} se comptent en jours de travail depuis ce jour.`}>
                 <input id="pft-start" type="date" value={startsOn} onChange={(e) => setStartsOn(e.target.value)} />
               </FormField>
               {base.content.roles.length > 0 && (
@@ -209,7 +218,7 @@ export function CreateFromTemplateDialog({ templateId, onClose, onOpen, onManage
                 <div className="rule rule-warning" role="status" data-testid="from-template-obstacles">
                   <strong>À compléter avant de créer :</strong>
                   <ul>
-                    {obstacles.slice(0, 5).map((o, n) => <li key={n}>{`« ${o.title} » : ${o.roles.length > 0 ? `choisissez qui est « ${base.content.roles.find((r) => r.key === o.roles[0])?.label} ».` : `${o.message} Complétez le modèle dans le Studio.`}`}</li>)}
+                    {obstacles.slice(0, 5).map((o, n) => <li key={n}>{`« ${o.title} » : ${o.roles.length > 0 ? `choisissez qui est « ${base.content.roles.find((r) => r.key === o.roles[0])?.label} ».` : `${o.message} ${proposed ? 'Gardez le plan comme modèle, puis complétez-le dans le Studio.' : 'Complétez le modèle dans le Studio.'}`}`}</li>)}
                   </ul>
                   {obstacles.length > 5 && <p>Et {obstacles.length - 5} de plus.</p>}
                 </div>

@@ -10,8 +10,8 @@ import { FIELD_TYPE_LABELS } from '../../src/renderer/features/studio/labels';
 const base = (type: FieldDef['type'], extra: Partial<FieldDef> = {}): FieldDef => ({ key: 'k', label: 'Champ', type, ...extra }) as FieldDef;
 
 describe('libellés de type', () => {
-  it('les onze libellés égalent ceux de Méthodes, un à un', () => {
-    expect(FIELD_TYPES).toHaveLength(11);
+  it('les treize libellés égalent ceux de Méthodes, un à un', () => {
+    expect(FIELD_TYPES).toHaveLength(13);
     for (const t of FIELD_TYPES) expect(FIELD_TYPE_WORDS[t], t).toBe(FIELD_TYPE_LABELS[t]);
     expect(Object.keys(FIELD_TYPE_WORDS).sort()).toEqual([...FIELD_TYPES].sort());
   });

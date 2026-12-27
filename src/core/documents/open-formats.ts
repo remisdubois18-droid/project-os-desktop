@@ -5,6 +5,7 @@
  */
 import type { NativeAlign, NativeBlock, NativeDocument, NativeFormat, NativePictures, NativeSpan } from '../contracts/api/documents-native';
 import { alignCss, blockMark, imageText, listNumbers, paintCss, paintOf, oneLineText, spanFormats } from './native-spans';
+import { flatLive } from './live-flat';
 import { escapeXml, xmlLineText } from './xml';
 
 export const OPEN_FORMATS = ['odt', 'html', 'md', 'txt'] as const;
@@ -32,6 +33,7 @@ export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments'
     ...(styled ? ['les polices, les tailles et les styles choisis dans Word ne sont pas repris'] : []),
     ...(plain && doc.blocks.some((b) => b.kind === 'image') ? ['les images sont remplacées par leur description'] : []),
     ...(plain && doc.blocks.some((b) => ('align' in b && b.align) || (b.kind === 'text' && b.spans.some((s) => s.color || s.fill))) ? ['les couleurs et les alignements ne sont pas repris'] : []),
+    ...(doc.blocks.some((b) => b.kind === 'live' && b.data.body.kind === 'chart') ? ['les graphiques du projet sont remplacés par leurs valeurs, en tableau'] : []),
     ...(doc.comments?.length || doc.revisions?.length ? ['les commentaires et les marques de révision ne sont pas repris'] : []),
     ...(doc.header || doc.footer ? ['l’en-tête et le pied de page ne sont pas repris'] : []),
     ...(plain && doc.blocks.some((b) => b.kind === 'divider' && b.page) ? ['les sauts de page deviennent un simple trait'] : []),
@@ -42,11 +44,13 @@ export function openFormatLosses(doc: Pick<NativeDocument, 'blocks' | 'comments'
 /** Paragraphe vide, posé après un tableau ou pour aérer : chaque format espace déjà les blocs. */
 const isEmpty = (b: NativeBlock) => b.kind === 'text' && !b.role && !b.text.trim();
 
+type PlainBlock = Exclude<NativeBlock, { kind: 'live' }>;
 /** Titre de la page et le reste : le premier bloc, s'il est un titre, sinon le titre du document. */
-function split(title: string, blocks: readonly NativeBlock[]): { title: string; rest: readonly NativeBlock[] } {
+function split(title: string, page: readonly NativeBlock[]): { title: string; rest: readonly PlainBlock[] } {
+  const blocks = flatLive(page);
   const first = blocks[0];
   const own = first?.kind === 'title' && first.text.trim() !== '';
-  return { title: own ? first.text : title, rest: blocks.slice(own ? 1 : 0).filter((b) => !isEmpty(b)) };
+  return { title: own ? first.text : title, rest: blocks.slice(own ? 1 : 0).filter((b): b is PlainBlock => b.kind !== 'live' && !isEmpty(b)) };
 }
 const spansOf = (b: TextBlock): readonly NativeSpan[] => (b.spans.length ? b.spans : b.text ? [{ kind: 'text', text: b.text }] : []);
 type ItemBlock = TextBlock & { role: 'bullet' | 'number' | 'todo' | 'done' };

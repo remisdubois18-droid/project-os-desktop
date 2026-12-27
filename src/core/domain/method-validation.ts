@@ -18,6 +18,7 @@ import { checkDashboard } from './dashboard';
 import type { Condition, Expression, LinkedCondition } from '../contracts/method';
 import { jsonByteLength } from '../contracts/api/common';
 import { readDeclared, readDraft, type MethodReading } from './method-reader';
+import { isLinkField } from './link-fields';
 
 export type MethodValidation =
   | { ok: true; definition: MethodDefinition; issues: [] }
@@ -311,11 +312,11 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
     } else if (f.options) {
       issues.push({ path: `${p}.options`, message: `Le champ « ${f.label} » (${f.type}) ne prend pas d’options.` });
     }
-    if (f.type === 'reference') {
+    if (isLinkField(f)) {
       if (!f.refType) issues.push({ path: `${p}.refType`, message: `Le champ « ${f.label} » doit indiquer le type référencé.` });
       else if (!typeKeys.has(f.refType)) issues.push({ path: `${p}.refType`, message: `Type référencé inconnu : ${f.refType}.` });
     } else if (f.refType) {
-      issues.push({ path: `${p}.refType`, message: `Seul un champ « reference » indique un type référencé.` });
+      issues.push({ path: `${p}.refType`, message: `Seul un champ qui désigne des éléments indique un type référencé.` });
     }
     if (f.min !== undefined && f.max !== undefined && f.min > f.max) {
       issues.push({ path: p, message: `Le champ « ${f.label} » a un minimum supérieur au maximum.` });
@@ -324,6 +325,9 @@ function checkFields(fields: FieldDef[], path: string, typeKeys: Set<string>, is
       const r = normalizeFieldValue(f, f.defaultValue);
       if (r.issue) issues.push({ path: `${p}.defaultValue`, message: `Valeur par défaut invalide : ${r.issue}` });
     }
+    // Une pièce se joint à un élément qui existe déjà : exigée d'office, elle rendrait la création impossible. Un passage de statut peut la demander.
+    if (f.type === 'file' && (f.required || f.requiredWhen)) issues.push({ path: p, message: `« ${f.label} » ne peut pas être obligatoire : un fichier se joint une fois l’élément créé. Demandez-le plutôt au changement de statut, avec la condition « est renseigné ».` });
+    if (f.type === 'file' && f.defaultValue !== undefined) issues.push({ path: `${p}.defaultValue`, message: `« ${f.label} » n’a pas de valeur par défaut : un fichier appartient à un élément.` });
     if (f.formula) checkFormula(f.formula, f, fields, `${p}.formula`, issues);
     checkFieldRules(f, fields, withState, p, issues);
   });
@@ -406,7 +410,7 @@ function checkLinked(c: LinkedCondition, def: MethodDefinition, path: string, is
     const key = c.via.reference;
     const f = type.fields.find((x) => x.key === key);
     if (!f) issues.push({ path, message: `La condition sur les éléments liés cite un champ absent du type « ${type.label} » : ${key}.` });
-    else if (f.type !== 'reference') issues.push({ path, message: `La condition sur les éléments liés exige un champ de type référence : « ${f.label} » n’en est pas un.` });
+    else if (!isLinkField(f)) issues.push({ path, message: `La condition sur les éléments liés exige un champ de type référence : « ${f.label} » n’en est pas un.` });
   }
   const workflow = def.workflows.find((w) => w.key === type.workflow);
   if (c.states?.length) {
@@ -457,6 +461,12 @@ const ROLE_TYPES: Record<string, string[]> = {
 function checkType(t: ObjectTypeDef, i: number, def: MethodDefinition, typeKeys: Set<string>, issues: Issue[]) {
   const p = `objectTypes[${i}]`;
   checkFields(t.fields, `${p}.fields`, typeKeys, issues, t.workflow !== undefined);
+  // Un document et une réunion ont leurs propres fichiers : ils n'ont pas de pièces jointes (D-731).
+  if (t.traits.includes('document') || t.traits.includes('meeting')) {
+    t.fields.forEach((f, j) => {
+      if (f.type === 'file') issues.push({ path: `${p}.fields[${j}]`, message: `« ${f.label} » : un élément de type ${t.traits.includes('document') ? 'document' : 'réunion'} ne reçoit pas de pièce jointe. Mettez ce champ sur une autre sorte d’élément.` });
+    });
+  }
   if (t.workflow && !def.workflows.some((w) => w.key === t.workflow)) {
     issues.push({ path: `${p}.workflow`, message: `Statuts inconnus pour « ${t.label} » : ${t.workflow}.` });
   }
@@ -505,7 +515,7 @@ function checkTransitionFields(t: TransitionDef, scope: readonly ObjectTypeDef[]
       if (e.to === 'me' && f.type !== 'person') issues.push({ path, message: `${where} : la personne qui change le statut demande un champ personne, « ${f.label} » n’en est pas un.` });
       if (e.to === 'clear' && f.required) issues.push({ path, message: `${where} ne peut pas vider « ${f.label} », qui est obligatoire.` });
       if (e.to === 'value' && e.value !== undefined) {
-        const r = f.type === 'reference' ? { issue: `« ${f.label} » désigne un élément d’un projet.` } : normalizeFieldValue(f, e.value);
+        const r = isLinkField(f) || f.type === 'file' ? { issue: `« ${f.label} » désigne ${f.type === 'file' ? 'un fichier d’un élément' : 'un élément d’un projet'}.` } : normalizeFieldValue(f, e.value);
         if (r.issue) issues.push({ path, message: `${where} : valeur invalide. ${r.issue}` });
         else if ('value' in r && isEmpty(r.value)) issues.push({ path, message: `${where} : choisissez la valeur à écrire dans « ${f.label} », ou « est vidé ».` });
       }
@@ -545,7 +555,10 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
   checkFields(def.projectFields, 'projectFields', typeKeys, issues);
   // Aucun élément n'existe à la création d'un projet : un champ de référence obligatoire rendrait la création impossible.
   def.projectFields.forEach((f, i) => {
-    if (f.type === 'reference' && (f.required || f.requiredWhen)) {
+    if (f.type === 'file') {
+      issues.push({ path: `projectFields[${i}]`, message: `« ${f.label} » : la fiche du projet ne reçoit pas de fichier. Mettez ce champ sur une sorte d’élément.` });
+    }
+    if (isLinkField(f) && (f.required || f.requiredWhen)) {
       issues.push({ path: `projectFields[${i}]`, message: 'Un champ « Référence à un élément » ne peut pas être obligatoire sur la fiche projet : aucun élément n’existe encore à la création du projet. Rendez-le facultatif.' });
     }
   });
@@ -683,7 +696,11 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
     if (v.groupBy && !startGroups(def, v).some((g) => g.key === v.groupBy)) {
       issues.push({ path: `${p}.groupBy`, message: `La vue « ${v.label} » ne peut pas être regroupée ainsi : ${v.groupBy}.` });
     }
-    if (v.hideClosed && v.kind !== 'list') issues.push({ path: `${p}.hideClosed`, message: `Seule une liste cache les éléments terminés au départ (vue « ${v.label} »).` });
+    if (v.imageField !== undefined) {
+      if (v.kind !== 'gallery') issues.push({ path: `${p}.imageField`, message: `Seule une galerie choisit son image (vue « ${v.label} »).` });
+      else if (!known.some((t) => t.fields.some((f) => f.key === v.imageField && f.type === 'file'))) issues.push({ path: `${p}.imageField`, message: `La galerie « ${v.label} » prend son image dans un champ « Fichier ou image » inconnu : ${v.imageField}.` });
+    }
+    if (v.hideClosed && v.kind !== 'list' && v.kind !== 'gallery') issues.push({ path: `${p}.hideClosed`, message: `Seule une liste ou une galerie cache les éléments terminés au départ (vue « ${v.label} »).` });
   });
 
   // Tableau de bord composé (UC-08, écart EC-13).

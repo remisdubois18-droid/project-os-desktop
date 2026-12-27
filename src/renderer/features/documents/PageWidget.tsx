@@ -11,6 +11,8 @@ import { Sign } from '../../components/icons';
 import { Badge, Button, FormField } from '../../components/ui';
 import { PagePicture } from '../../components/page-picture';
 import { PAGE_WIDTH, sizedTo } from '../../components/rich-editor/page/picture';
+import { LiveContext, type LiveBlockData } from './live/live-context';
+import { LiveView } from './live/LiveView';
 import { isMarker, LockedBlock } from './NativeCompare';
 import { PlacedData, SlotArea, SlotInput } from './template-editor/SlotInput';
 import type { TableBlock, TableRanks } from '../../../core/documents/native-draft';
@@ -38,6 +40,7 @@ function LinkedBadge({ links }: { links: readonly NativeLink[] }) {
 export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, columnsFrom }: PageWidgetProps) {
   const placed = useContext(PlacedData);
   if (b.kind === 'locked') return <LockedBlock block={{ ...b, preview: readableText(b.preview, placed) }} />;
+  if (b.kind === 'live') return <LiveWidget block={b} id={id} onChange={onChange} />;
   if (b.kind === 'divider') return b.page ? <p className="page-break small muted">Saut de page</p> : <hr />;
   if (b.kind === 'image') return <ImageWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} />;
   if (b.kind === 'table') return <TableWidget block={b} id={id} index={index} onChange={onChange} onBelow={onBelow} {...(rowsFrom ? { rowsFrom } : {})} {...(columnsFrom ? { columnsFrom } : {})} />;
@@ -81,6 +84,12 @@ export function PageWidget({ block: b, id, index, onChange, onBelow, rowsFrom, c
       </div>
     </FormField>
   );
+}
+
+function LiveWidget({ block: b, id, onChange }: Pick<PageWidgetProps, 'id' | 'onChange'> & { block: LiveBlockData }) {
+  const { set } = useContext(LiveContext);
+  const kind = b.source?.kind ?? (b.data.body.kind === 'table' ? 'list' : 'chart');
+  return <LiveView block={b} name={id} onSet={set && (() => set({ kind, source: b.source, apply: (block) => onChange({ block }) }))} />;
 }
 
 const SIZES: readonly [number, string][] = [[25, 'Un quart de la page'], [50, 'La moitié de la page'], [75, 'Trois quarts de la page'], [100, 'Toute la largeur']];

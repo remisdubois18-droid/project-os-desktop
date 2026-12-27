@@ -9,6 +9,7 @@ import { changeField } from '../../../core/domain/field-rules';
 import { isEmpty } from '../../../core/domain/fields';
 import { asksWithAnswers } from '../../../core/domain/workflow';
 import { FieldInput, type ReferenceOption } from '../../components/FieldInput';
+import { FileOwnerContext } from '../../components/FilesInput';
 import { FormField } from '../../components/ui';
 import { YesNoInput } from '../../components/YesNoInput';
 
@@ -20,11 +21,13 @@ export interface TransitionAnswers {
   asks: NonNullable<TransitionOption['ask']>;
   /** Il manque une réponse exigée. */
   incomplete: boolean;
+  /** Élément qui change de statut : un fichier demandé lui est joint (D-731). */
+  itemId: string | null;
   /** Réponses à envoyer : les champs demandés qui ont changé ; `undefined` s'il n'y en a aucun. */
   fields: FieldValues | undefined;
 }
 
-export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: ObjectTypeDef | undefined, item: Pick<Item, 'title' | 'state' | 'fields'> | null | undefined, option: TransitionOption | null | undefined): TransitionAnswers {
+export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: ObjectTypeDef | undefined, item: (Pick<Item, 'title' | 'state' | 'fields'> & Partial<Pick<Item, 'id'>>) | null | undefined, option: TransitionOption | null | undefined): TransitionAnswers {
   // Seulement ce que la personne a saisi ici : le reste de l'élément peut changer pendant ce temps (fiche ouverte).
   const [typed, setTyped] = useState<FieldValues>({});
   const base = item?.fields ?? {};
@@ -33,6 +36,7 @@ export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: Ob
   const asks = !option ? [] : workflow && type && item ? asksWithAnswers(workflow, type, item, option, typed) : (option.ask ?? []);
   const changed = asks.filter((a) => JSON.stringify(values[a.field] ?? null) !== JSON.stringify(base[a.field] ?? null));
   return {
+    itemId: item?.id ?? null,
     values,
     asks,
     set: (key, value) => {
@@ -56,7 +60,7 @@ export function TransitionAskFields({
   referenceOptions: (refType: string | undefined) => ReferenceOption[];
 }) {
   return (
-    <>
+    <FileOwnerContext value={answers.itemId === null ? null : { itemId: answers.itemId }}>
       {answers.asks.map((a) => {
         const f = type.fields.find((x) => x.key === a.field);
         if (!f) return null;
@@ -71,6 +75,6 @@ export function TransitionAskFields({
           </FormField>
         );
       })}
-    </>
+    </FileOwnerContext>
   );
 }

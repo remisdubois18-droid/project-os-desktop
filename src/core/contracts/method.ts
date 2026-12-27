@@ -59,6 +59,8 @@ export const FIELD_TYPES = [
   'person', // v1 : nom libre ; deviendra une référence d'acteur avec UC-36
   'people', // plusieurs noms de fiches de personnes (D-613) ; jamais le responsable
   'reference', // identifiant d'un objet du même projet, du type `refType`
+  'references', // plusieurs identifiants d'objets du même projet, du type `refType` (D-732)
+  'file', // pièces jointes de l'élément, « identifiant/nom » (D-731) ; un élément seulement, jamais la fiche du projet
   'url',
 ] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -91,7 +93,7 @@ export const FieldDefSchema = z.strictObject({
   description: z.string().max(2000).optional(),
   /** Options pour `enum` et `multienum`. */
   options: z.array(OptionSchema).optional(),
-  /** Type cible pour `reference`. */
+  /** Type cible pour `reference` et `references`. */
   refType: keySchema.optional(),
   min: z.number().optional(),
   max: z.number().optional(),
@@ -564,7 +566,7 @@ export type PhaseDef = z.infer<typeof PhaseSchema>;
 
 /* ------------------------------------------------------------------- Vues */
 
-export const VIEW_KINDS = ['list', 'kanban', 'timeline', 'calendar'] as const;
+export const VIEW_KINDS = ['list', 'kanban', 'timeline', 'calendar', 'gallery'] as const;
 export type ViewKind = (typeof VIEW_KINDS)[number];
 
 export const ViewSchema = z.strictObject({
@@ -574,7 +576,7 @@ export const ViewSchema = z.strictObject({
   typeKeys: z.array(keySchema).min(1),
   /**
    * Liste : colonnes (clés de champ, `ref`, `title`, `state`, `phase`, ou colonne calculée par un module
-   * `<module>.<colonne>`, écarts EC-09 et EC-16).
+   * `<module>.<colonne>`, écarts EC-09 et EC-16). Galerie : informations écrites sous l'image.
    */
   columns: z
     .array(
@@ -596,6 +598,8 @@ export const ViewSchema = z.strictObject({
   groupBy: z.string().min(1).max(120).optional(),
   /** Liste : éléments terminés ou annulés cachés à la première ouverture. */
   hideClosed: z.boolean().optional(),
+  /** Galerie (D-734) : champ « Fichier ou image » dont la première image illustre la fiche ; absent : premier champ de ce genre, puis couverture, puis première image jointe. */
+  imageField: keySchema.optional(),
 });
 export type ViewDef = z.infer<typeof ViewSchema>;
 

@@ -8,6 +8,8 @@ import type { DocumentDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
 import { checkMainType, encodeLike, invalidPackage, packageBytes, parsePart as parsePackagePart, readEntries as readPackageEntries, type Entry, type InvalidPackage } from './package';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody, type NativeBody } from '../../../core/documents/wordml';
+import type { LiveWrite } from '../../../core/documents/wordml-native';
+import type { LiveSource } from '../../../core/contracts/api/documents-live';
 import { lockedFullText } from '../../../core/documents/wordml-native';
 import { nativePrintDocument, printedBy, type PrintDocument } from '../../../core/documents/print-html';
 import type { PageLogo } from '../../../core/documents/charter';
@@ -31,6 +33,8 @@ import { OPEN_FORMAT_LABELS, openFormatLosses, pageHtml, pageMarkdown, pageOdtPa
 import { PAGE_FILE_EXTENSIONS, PAGE_FILE_MAX_BYTES, PAGE_PACKAGE_MAX_BYTES, pageFromMarkdown, pageFromText, pageTooLong, type ImportedPage, type Lost } from '../../../core/documents/page-import';
 import { decodeBytes, detectUtf16WithoutBom, hasNulBytes } from '../../../core/imports/encoding';
 import type { FieldValues } from '../../../core/contracts/entities';
+import { restoreLive } from '../../../core/documents/wordml-live';
+import type { VersionRow } from './service-support';
 import { DocumentSync } from './service-sync';
 import { DocumentShelving } from './shelves';
 import { removeWhatCan, temporaryFolder } from '../../util/private-dir';
@@ -46,6 +50,9 @@ export interface WordPackage {
   doc: XmlDocument;
   body: NativeBody;
 }
+
+/** Listes et graphiques du projet que ces blocs demandent (D-717). */
+export const liveSourcesIn = (blocks: readonly NativeEditBlock[]): LiveSource[] => blocks.flatMap((b) => (b.kind === 'live' ? [b.source] : []));
 
 /** Parties d'une page vide. */
 export const blankWordEntries = (): Entry[] => blankPageParts().map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') }));
@@ -68,10 +75,35 @@ export abstract class DocumentNative extends DocumentSync {
     const size = statSync(v.path).size;
     if (size > NATIVE_LIMITS.fileBytes) return { file, refusal: `Ce document dépasse ${NATIVE_LIMITS.fileBytes / 1024 / 1024} Mio : il se modifie dans l’éditeur du poste (« Ouvrir pour modifier »).` };
     try {
-      return { file, package: this.wordPackage(v.path), refusal: null };
+      const found = this.wordPackage(v.path);
+      this.restoreLives(documentId, rows.slice(0, rows.indexOf(row!)), found.body);
+      return { file, package: found, refusal: null };
     } catch (e) {
       if (!PosError.is(e)) throw e;
       return { file, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}` };
+    }
+  }
+
+  /**
+   * D-717 : LibreOffice garde les listes et graphiques du projet, pas leurs réglages. Ils se reprennent dans la version la plus récente,
+   * parmi celles d'avant, qui les a encore.
+   */
+  private restoreLives(documentId: string, before: readonly VersionRow[], body: NativeBody): void {
+    let lost = body.blocks.flatMap((b) => (b.parsed.kind === 'live' && !b.parsed.source ? [b.parsed] : []));
+    for (const row of [...before].reverse().slice(0, 20)) {
+      if (lost.length === 0) return;
+      if (extname(row.file_name).toLowerCase() !== '.docx') continue;
+      try {
+        const { parts } = this.wordPackage(this.versionFile(documentId, row.id).path).body;
+        for (const b of lost) {
+          const kept = parts.liveSettings(b.id);
+          if (kept) restoreLive(b, kept);
+        }
+      } catch (e) {
+        // Version pas encore arrivée, ou abîmée : une plus ancienne les a peut-être.
+        if (!PosError.is(e)) throw e;
+      }
+      lost = lost.filter((b) => !b.source);
     }
   }
 
@@ -86,17 +118,17 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** Page neuve faite des blocs donnés. */
-  protected newWordPage(blocks: readonly NativeEditBlock[]): Buffer {
-    return packageBytes(this.wordEntries(blankWordEntries(), () => blocks), ['[Content_Types].xml']);
+  protected newWordPage(blocks: readonly NativeEditBlock[], live: LiveWrite | null = null): Buffer {
+    return packageBytes(this.wordEntries(blankWordEntries(), () => blocks, live), ['[Content_Types].xml']);
   }
 
   /** Paquet Word dont la page est réécrite par ces blocs, tirés de ce qu'elle porte. */
-  protected wordEntries(entries: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[]): Entry[] {
+  protected wordEntries(entries: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[], live: LiveWrite | null = null): Entry[] {
     const invalid = invalidPackage('un document Word (.docx)');
     const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
     const doc = parsePackagePart(main, invalid);
     const body = readNativeBody(doc, this.nativeParts(entries, invalid));
-    return this.nativeEntries({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocksOf(body))), []);
+    return this.nativeEntries({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocksOf(body), live)), []);
   }
 
   /** D-590 : styles, listes et liens du paquet. Une partie est lue par le lecteur borné du module ; illisible, elle est nommée. */
@@ -181,7 +213,7 @@ export abstract class DocumentNative extends DocumentSync {
       return { ...head, editable: false, refusal: `Ce fichier ne peut pas être lu en blocs : ${e.message}`, blocks: [] };
     }
     const { runningRevision: _revised, ...shown } = extras as typeof extras & { runningRevision?: true };
-    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body), ...shownPictures(src.package.entries, src.package.body), ...shown };
+    return { ...head, editable: true, refusal: null, blocks: nativeApiBlocks(src.package.body, c.item.projectId), ...shownPictures(src.package.entries, src.package.body), ...shown };
   }
 
   /**
@@ -256,7 +288,7 @@ export abstract class DocumentNative extends DocumentSync {
    * `CONFLICT`, à réessayer). Le fichier est le paquet de la version de départ dont seule la partie principale est réécrite
    * (`applyNativeEdits`) ; texte de recherche lu par l'adaptateur DOCX.
    */
-  saveNativeVersion(p: ApiParams<'documents.saveNativeVersion'>): DocumentDetail {
+  saveNativeVersion(p: ApiParams<'documents.saveNativeVersion'>, live: LiveWrite | null = null): DocumentDetail {
     const written: string[] = [];
     try {
       // Copie de travail relue (refus si elle est illisible, verrouillée par un éditeur) : elle sera remplacée par la version.
@@ -305,7 +337,7 @@ export abstract class DocumentNative extends DocumentSync {
           if (!src.package) throw new PosError('VALIDATION', `${src.refusal ?? 'Cette version ne se modifie pas dans Project OS.'} Rien n’a été enregistré.`);
           const { doc, body } = src.package;
           const offered = offerPictures(body.parts, p.blocks, p.pictures ?? [], () => this.otherPackages(c.item.id, sourceRow.id));
-          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks)), offered);
+          content = this.nativePackage(src.package, nativeDocumentXml(doc, body, applyNativeEdits(body, p.blocks, live)), offered);
           if (offered.length > 0) assertPageSize(content);
         } else {
           // D-288 (Doc-G) : paquet de la version de départ dont seules les parties touchées sont réécrites (adaptateur).
@@ -339,6 +371,19 @@ export abstract class DocumentNative extends DocumentSync {
     }
   }
 
+  /** D-717 : ce que la page enregistrée tiendra à jour, blocs gardés de la version de départ compris. */
+  liveSources(p: ApiParams<'documents.saveNativeVersion'>): { projectId: string; sources: LiveSource[] } {
+    const { projectId } = this.docContext(p.documentId).item;
+    const rows = this.versionRows(p.documentId);
+    const row = p.sourceVersionId === undefined && p.sourceVersion === undefined ? rows.at(-1) : versionRead(rows, p.sourceVersion ?? p.baseVersion, p.sourceVersionId);
+    const kept = row && p.blocks.length && extname(row.file_name).toLowerCase() === '.docx' ? (this.nativeSource(p.documentId, row.id).package?.body.blocks ?? []) : [];
+    const own = p.blocks.flatMap((b) => {
+      const parsed = b.kind === 'keep' ? kept[b.from]?.parsed : undefined;
+      return parsed?.kind === 'live' && parsed.source && parsed.projectId === projectId ? [parsed.source] : [];
+    });
+    return { projectId, sources: [...own, ...liveSourcesIn(p.blocks)] };
+  }
+
   /** D-608 : paquets des autres versions Word du document, la plus récente d'abord. */
   private *otherPackages(documentId: string, except: string): Iterable<Entry[]> {
     const rows = this.versionRows(documentId).filter((r) => r.id !== except && extname(r.file_name).toLowerCase() === '.docx').reverse().slice(0, 20);
@@ -349,10 +394,10 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** `documents.createPage` (D-590) : page écrite dans Project OS, document Word d'une version. */
-  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; folderId?: string | undefined }): DocumentDetail {
+  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; folderId?: string | undefined }, live: LiveWrite | null = null): DocumentDetail {
     const written: string[] = [];
     try {
-      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])]);
+      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])], live);
       const text = this.nativeText(content, PAGE_EXTENSION);
       const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);

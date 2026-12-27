@@ -9,13 +9,14 @@ import { ConditionsEditor } from './ConditionsEditor';
 import { conditionList, conditionOf } from './FieldRulesEditor';
 import { Fold, useFolds } from './Fold';
 import { fid } from './paths';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 /** Manières de relier les éléments d'un type à ceux-ci ; un champ référence se choisit par son nom. */
 function viaChoices(source: ObjectTypeDef | undefined, owner: ObjectTypeDef): { value: string; label: string }[] {
   return [
     { value: 'children', label: 'Ses sous-éléments' },
     { value: 'links', label: 'Un lien entre les deux fiches' },
-    ...(source?.fields ?? []).filter((f) => f.type === 'reference' && f.refType === owner.key).map((f) => ({ value: `ref:${f.key}`, label: `Leur champ « ${f.label} »` })),
+    ...(source?.fields ?? []).filter((f) => isLinkField(f) && f.refType === owner.key).map((f) => ({ value: `ref:${f.key}`, label: `Leur champ « ${f.label} »` })),
   ];
 }
 const viaValue = (via: RollupDef['via']): string => (typeof via === 'object' ? `ref:${via.reference}` : via);
@@ -55,7 +56,7 @@ export function RollupsEditor({ def, ti, onChange }: { def: MethodDefinition; ti
     // Une clé neuve dans toute la méthode : deux types ne partagent une colonne que si leur auteur l'a voulu.
     const key = uniqueKey(label, def.objectTypes.flatMap((t) => (t.rollups ?? []).map((r) => r.key)));
     // Le type qui désigne déjà celui-ci par un champ référence est le plus probable.
-    const source = def.objectTypes.find((t) => t.fields.some((f) => f.type === 'reference' && f.refType === type.key)) ?? type;
+    const source = def.objectTypes.find((t) => t.fields.some((f) => isLinkField(f) && f.refType === type.key)) ?? type;
     set([...rollups, refit(def, type, { key, label: label.trim(), typeKey: source.key, via: 'children', op: 'count' }, true)]);
     folds.toggle(rollups.length, true);
     setLabel('');

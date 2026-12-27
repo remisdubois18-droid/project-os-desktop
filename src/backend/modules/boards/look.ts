@@ -4,7 +4,7 @@
  * valeur identique n'écrit rien. À la lecture, une ligne dont la colonne, la carte ou la pièce n'existe plus est écartée.
  */
 import type { ApiParams } from '../../../core/contracts/api';
-import type { BoardCover, BoardFlowState, BoardLookState, BoardSavedView, BoardViewConfig } from '../../../core/contracts/api/boards';
+import type { BoardCover, BoardFlowState, BoardImages, BoardLookState, BoardSavedView, BoardViewConfig } from '../../../core/contracts/api/boards';
 import { boardParams } from '../../../core/contracts/api/boards';
 import { PosError } from '../../../core/contracts/errors';
 import type { Project } from '../../../core/contracts/entities';
@@ -85,6 +85,18 @@ export class BoardLookService {
       )
       .map((r) => ({ columnId: r.column_id, color: r.color === null ? null : displayColor(r.color), note: readNote(r.note), minCards: r.min_cards === null ? null : Number(r.min_cards) }));
     return { projectId: project.id, viewKey: view.key, columns, covers: this.covers(project.id), views: this.views(project.id, view.key) };
+  }
+
+  /** Galerie (D-734) : l'image de chaque élément, sa couverture si c'est une image, sinon la première image jointe qui se montre. */
+  getImages(projectId: string): BoardImages {
+    const project = this.s.projects.get(projectId);
+    if (project.copy) throw new PosError('FORBIDDEN', 'Une copie partielle se consulte seulement : ses images ne sont pas rendues.');
+    const images: Record<string, string> = {};
+    const files = this.s.db.all<{ id: string; item_id: string; file_name: string }>('SELECT id, item_id, file_name FROM card_files WHERE project_id = ? AND size <= ? ORDER BY added_at, id', project.id, COVER_IMAGE_MAX_BYTES);
+    const pictures = files.filter((f) => isCoverImage(f.file_name));
+    for (const f of pictures) images[f.item_id] ??= f.id;
+    for (const c of this.covers(project.id)) if ('fileId' in c) images[c.itemId] = c.fileId;
+    return { projectId: project.id, images, shown: pictures.map((f) => f.id) };
   }
 
   private covers(projectId: string, itemId?: string): BoardCover[] {
