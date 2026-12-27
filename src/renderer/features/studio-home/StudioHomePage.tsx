@@ -10,7 +10,7 @@ import { useCharter } from '../../components/charter';
 import { formatDayOf } from '../../components/dates';
 import { MenuIcon } from '../../components/icons';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { NavigationContext, type Route } from '../../shell/navigation';
+import { NavigationContext, NEW_FORM_ANCHOR, type Route } from '../../shell/navigation';
 import { useMessageTemplates } from '../../components/message-templates';
 import { CreateCard } from '../../components/CreateCard';
 import { useWorkTemplates } from '../../components/work-templates/use-work-templates';
@@ -25,6 +25,7 @@ const CARDS: readonly { key: string; label: string; hint: string; route: Route }
   { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
   { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, organigramme, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
   { key: 'project-template', label: 'Modèle de projet', hint: 'Tâches, durées, enchaînements et rôles', route: { kind: 'section', key: 'project-templates', anchor: 'creer' } },
+  { key: 'form', label: 'Formulaire à remplir', hint: 'Une demande, saisie par quelqu’un sans Project OS', route: { kind: 'section', key: 'requests', anchor: NEW_FORM_ANCHOR } },
   { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
 ];
 

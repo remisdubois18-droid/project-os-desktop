@@ -201,6 +201,7 @@ Si l’intitulé ressemble à une demande existante, l’écran la cite. Vous po
 ### Faire remplir une demande par quelqu’un qui n’a pas Project OS
 
 En bas de la page, dépliez **Faire remplir une demande par quelqu’un qui n’a pas Project OS**.
+Depuis le Studio, la carte **Formulaire à remplir** ouvre directement un nouveau formulaire.
 
 1. Cliquez **Nouveau formulaire**. Les questions d’une demande y sont déjà : ouvrez-en une pour la changer, ou retirez-la.
 2. Cliquez **Enregistrer le formulaire**, puis **Envoyer** sur sa ligne.

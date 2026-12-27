@@ -33,6 +33,7 @@ export function FormsPanel({
   writable = true,
   removable = writable,
   canFile = true,
+  startNew = false,
   actions,
   onMade,
 }: {
@@ -45,12 +46,17 @@ export function FormsPanel({
   removable?: boolean;
   /** Peut classer une réponse. */
   canFile?: boolean;
+  /** Ouvre un nouveau formulaire dès l'arrivée (accueil du Studio). Pour les demandes seulement. */
+  startNew?: boolean;
   /** Pose les boutons de tête ailleurs que sur la page (en-tête du projet). */
   actions?: (buttons: ReactNode, empty: boolean) => ReactNode;
   onMade: (id: string) => void;
 }) {
   const toast = useToast();
-  const [open, setOpen] = useState<Open | null>(null);
+  const [open, setOpen] = useState<Open | null>(() => {
+    const start = startNew && projectId === null ? startOf({ kind: 'request' }, []) : null;
+    return start && { kind: 'edit', form: null, start };
+  });
   const busy = useRef(false);
   const q = useQuery<FormRecord[]>(() => call('form.list', { projectId }), [projectId], (notices) => notices.some((n) => n.entityKind === 'form'));
   const request = projectId === null;
@@ -117,7 +123,7 @@ export function FormsPanel({
     <>
       <div className="forms-panel" data-testid="forms">
         <p className="muted">
-          Pour quelqu’un qui n’a pas Project OS : il remplit une page ou un classeur Excel et vous renvoie sa réponse. {request ? 'Vous la relisez, puis elle devient une demande.' : 'Vous la relisez, puis elle rejoint le projet.'}
+          Pour quelqu’un qui n’a pas Project OS : il remplit une page ou un classeur Excel et vous renvoie sa réponse. {request ? 'Vous la relisez, puis elle devient une demande. Pour un risque ou une action, ouvrez « Formulaires » dans le projet.' : 'Vous la relisez, puis elle rejoint le projet.'}
         </p>
         {q.failed && <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} stale />}
         {actions ? actions(buttons, forms.length === 0) : <div className="forms-buttons">{buttons}</div>}
