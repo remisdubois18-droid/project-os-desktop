@@ -204,6 +204,7 @@ export type DiagramLane = NonNullable<DiagramModel['lanes']>[number];
 /** Tout schéma rangé : carte d'idées ou procédure (`DiagramModel`, inchangé), ou tableau blanc. Se distingue par `kind`. */
 export type AnyDiagramModel = DiagramModel | WhiteboardModel;
 export type AnyDiagramKind = DiagramKind | typeof WHITEBOARD_KIND;
+export const DIAGRAM_KIND_LABELS: Readonly<Record<AnyDiagramKind, string>> = { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' };
 
 /** Vrai si la valeur se présente comme un tableau blanc : `kind` vaut exactement `whiteboard` (toute autre valeur suit la règle des schémas). */
 const presentsWhiteboard = (value: unknown): boolean => typeof value === 'object' && value !== null && !Array.isArray(value) && (value as { kind?: unknown }).kind === WHITEBOARD_KIND;
