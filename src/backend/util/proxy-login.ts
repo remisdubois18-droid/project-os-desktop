@@ -45,8 +45,10 @@ export interface AskingProxy {
 const PROVEN_MS = 5 * 60_000;
 /** Windows sans réponse (ordinateur hors du réseau de l'organisation) : pas redemandé à chaque liaison. */
 const QUIET_MS = 5 * 60_000;
-/** Liaison coupée après l'envoi, deux fois de suite : pause, doublée à chaque nouvelle coupure. */
+/** Envoi resté sans réponse, deux fois pour la même adresse : pause, doublée à chaque nouvelle fois. */
 const CUT_QUIET_MS = 10 * 60_000;
+/** Autant d'adresses sans réponse, sans aucune réussite : le compte lui-même est mis en pause. */
+const CUT_TARGETS = 3;
 const MAX_TURNS = 8;
 const MAX_KNOWN = 50;
 
@@ -56,12 +58,12 @@ let accounts: ProxyAccounts | null = null;
 let windows: OpenWindowsLogin | null = null;
 const asking = new Map<string, AskingProxy>();
 const proven = new Map<string, number>();
-/** Compte à ne pas renvoyer pour l'instant, et ce qui est dit pendant ce temps. */
+/** Compte à ne pas renvoyer pour l'instant, au proxy entier ou pour une adresse, et ce qui est dit pendant ce temps. */
 const quiet = new Map<string, { print: string; until: number; code: ProxyCode }>();
 /** Compte refusé depuis le lancement : retenu même si le coffre n'a pas pu le noter. */
 const dead = new Map<string, string>();
-/** Coupures de suite après l'envoi, sans réponse du proxy. */
-const cuts = new Map<string, { print: string; count: number }>();
+/** Envois sans réponse depuis la dernière réussite, par adresse demandée. */
+const cuts = new Map<string, { print: string; targets: Map<string, number> }>();
 const trials = new Map<string, Promise<unknown>>();
 
 export const proxyKey = (h: ProxyHop): string => `${h.secure ? 'https' : 'http'}://${h.host.toLowerCase()}:${h.port}`;
@@ -82,7 +84,7 @@ export const askingProxies = (): AskingProxy[] => [...asking.values()];
 /** Choix changé pour ce proxy : tout ce qui avait été appris est oublié. */
 export function forgetProxyState(key: string): void {
   proven.delete(key);
-  quiet.delete(key);
+  for (const k of quiet.keys()) if (k === key || k.startsWith(`${key} `)) quiet.delete(k);
   dead.delete(key);
   cuts.delete(key);
 }
@@ -236,17 +238,17 @@ function waitFor(work: Promise<unknown>, signal?: AbortSignal | null): Promise<v
   });
 }
 
+const isProven = (key: string): boolean => now() - (proven.get(key) ?? -Infinity) < PROVEN_MS;
+
 /** Pause en cours pour ce compte. */
-const paused = (key: string, account: ProxyAccount) => {
-  const q = quiet.get(key);
-  return q && now() < q.until && q.print === printOf(account) ? q : null;
-};
+const paused = (key: string, account: ProxyAccount, target: ProxyTarget) =>
+  [key, `${key} ${target.authority}`].map((k) => quiet.get(k)).find((q) => q && now() < q.until && q.print === printOf(account)) ?? null;
 
 /** Le compte choisi pour ce proxy partirait à la demande suivante. Coffre fermé : dit seulement si le proxy le demande. */
-const wouldSend = (hop: ProxyHop): boolean => {
+const wouldSend = (hop: ProxyHop, target: ProxyTarget): boolean => {
   try {
     const kept = chosen(hop);
-    return kept !== null && !kept.refused && !paused(proxyKey(hop), kept.account);
+    return kept !== null && !kept.refused && !paused(proxyKey(hop), kept.account, target);
   } catch {
     return false;
   }
@@ -255,7 +257,7 @@ const wouldSend = (hop: ProxyHop): boolean => {
 /** Passage par `hop` vers `target`, identification comprise. */
 export async function passThrough(hop: ProxyHop, target: ProxyTarget, signal?: AbortSignal | null): Promise<Passage> {
   const key = proxyKey(hop);
-  while (now() - (proven.get(key) ?? -Infinity) >= PROVEN_MS && wouldSend(hop)) {
+  while (!isProven(key) && wouldSend(hop, target)) {
     const other = trials.get(key);
     if (!other) {
       const mine = attempt(hop, target, signal);
@@ -283,7 +285,7 @@ async function confirmed(hop: ProxyHop, target: ProxyTarget, signal?: AbortSigna
   const socket = await dial(hop, signal);
   try {
     const reply = await askProxy(socket, 'CONNECT', linesOf({ secure: true, authority }, null), signal);
-    if (reply.status !== 407) throw new ProxyFailure('POS_PROXY_REFUSED_407');
+    if (reply.status !== 407) throw new ProxyFailure('POS_PROXY_UNCONFIRMED');
     return parseChallenges(reply.challenges);
   } finally {
     socket.destroy();
@@ -316,7 +318,7 @@ export async function attempt(hop: ProxyHop, target: ProxyTarget, signal?: Abort
     for (let turn = 0; turn < MAX_TURNS; turn++) {
       socket ??= await dial(hop, signal);
       const reply: ProxyReply = await askProxy(socket, ask.method, linesOf(target, value), signal).catch((e: unknown) => {
-        if (value !== null && account && e instanceof ProxyFailure && e.code === 'POS_PROXY_UNREACHABLE') noteCut(key, account);
+        if (value !== null && account && e instanceof ProxyFailure && (e.code === 'POS_PROXY_UNREACHABLE' || e.code === 'POS_PROXY_SLOW')) noteCut(key, account, target);
         throw e;
       });
       if (reply.status !== 407) {
@@ -345,7 +347,7 @@ export async function attempt(hop: ProxyHop, target: ProxyTarget, signal?: Abort
         if (!choice) throw waitingFor(hop, 'POS_PROXY_AUTH');
         if (choice.refused) throw waitingFor(hop, 'POS_PROXY_LOGIN');
         account = choice.account;
-        const pause = forced ? null : paused(key, account);
+        const pause = forced ? null : paused(key, account, target);
         if (pause) throw new ProxyFailure(pause.code);
         queue = proofsFor(hop, account, ask);
       }
@@ -390,13 +392,21 @@ function waitingFor(hop: ProxyHop, code: ProxyCode): ProxyFailure {
   return new ProxyFailure(code);
 }
 
-function noteCut(key: string, account: ProxyAccount): void {
+/**
+ * Compte parti, sans réponse : un proxy peut couper parce que le mot de passe est faux, ou parce que le serveur demandé ne répond pas. Un compte
+ * accepté récemment n'est pas en cause ; sinon la pause porte sur l'adresse, puis sur le proxy entier si plusieurs adresses échouent.
+ */
+function noteCut(key: string, account: ProxyAccount, target: ProxyTarget): void {
+  if (isProven(key)) return;
   const print = printOf(account);
   const before = cuts.get(key);
-  const count = before?.print === print ? before.count + 1 : 1;
-  cuts.set(key, { print, count });
-  proven.delete(key);
-  if (count > 1) quiet.set(key, { print, until: now() + CUT_QUIET_MS * 2 ** Math.min(count - 2, 6), code: 'POS_PROXY_UNREACHABLE' });
+  const targets = before?.print === print ? before.targets : new Map<string, number>();
+  const count = (targets.get(target.authority) ?? 0) + 1;
+  targets.set(target.authority, count);
+  cuts.set(key, { print, targets });
+  const pause = { print, until: now() + CUT_QUIET_MS * 2 ** Math.min(Math.max(count - 2, 0), 5), code: 'POS_PROXY_UNREACHABLE' as const };
+  if (count > 1) quiet.set(`${key} ${target.authority}`, pause);
+  if (targets.size >= CUT_TARGETS) quiet.set(key, pause);
 }
 
 /** `unfit` : le proxy ne demande rien que ce compte sache donner ; rien n'est parti. */
@@ -405,7 +415,13 @@ function givenUp(hop: ProxyHop, account: ProxyAccount, why: 'rejected' | 'broken
   const code = why === 'rejected' ? 'POS_PROXY_LOGIN' : why === 'broken' ? 'POS_PROXY_WINDOWS' : trial ? 'POS_PROXY_AUTH_KIND' : 'POS_PROXY_AUTH';
   if (trial) return new ProxyFailure(code);
   const print = printOf(account);
-  const kept = chosen(hop);
+  let kept: ReturnType<typeof chosen> = null;
+  try {
+    kept = chosen(hop);
+  } catch {
+    // Coffre fermé pendant l'essai : le refus est retenu quand même, pour ce compte seulement.
+    if (why === 'rejected') dead.set(key, print);
+  }
   // Choix changé pendant l'essai : l'ancien compte ne condamne pas le nouveau.
   if (!kept || printOf(kept.account) !== print) return new ProxyFailure(code);
   proven.delete(key);

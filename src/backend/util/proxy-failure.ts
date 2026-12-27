@@ -5,6 +5,7 @@ export type ProxyCode =
   | 'POS_PROXY_LOGIN'
   | 'POS_PROXY_VAULT'
   | 'POS_PROXY_WINDOWS'
+  | 'POS_PROXY_UNCONFIRMED'
   | 'POS_PROXY_UNREACHABLE'
   | 'POS_PROXY_KIND'
   | 'POS_PROXY_SLOW'
@@ -30,6 +31,7 @@ export function proxyCause(code: string): string {
   if (code === 'POS_PROXY_AUTH_KIND') return 'le proxy de votre réseau demande une identification d’un genre que Project OS ne sait pas donner';
   if (code === 'POS_PROXY_LOGIN') return `le proxy de votre réseau a refusé votre identification, à corriger ${WHERE}`;
   if (code === 'POS_PROXY_WINDOWS') return 'Windows n’a pas pu préparer votre identification auprès du proxy, par exemple loin du réseau de l’organisation';
+  if (code === 'POS_PROXY_UNCONFIRMED') return 'le proxy de votre réseau refuse cette adresse (réponse 407)';
   if (code === 'POS_PROXY_VAULT') return `votre identification auprès du proxy n’a pas pu être lue : ouvrez le coffre ${WHERE}`;
   if (code === 'POS_PROXY_UNREACHABLE') return 'le proxy réglé dans Windows ne répond pas';
   if (code === 'POS_PROXY_KIND') return 'le proxy réglé dans Windows est d’un genre que Project OS ne gère pas (SOCKS)';

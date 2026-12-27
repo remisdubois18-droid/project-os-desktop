@@ -154,7 +154,7 @@ function ProxyRow({ proxy }: { proxy: ProxyEntry }) {
         <Button variant={proxy.state === 'ready' ? 'secondary' : 'primary'} disabled={busy} onClick={() => setOpen(true)}>
           {proxy.choice ? 'Changer…' : 'S’identifier…'}
         </Button>
-        {proxy.state === 'refused' && (
+        {proxy.choice && (
           <Button disabled={busy} onClick={() => void run(() => call('network.proxyRetry', { id: proxy.id }), DONE)}>
             Essayer de nouveau
           </Button>

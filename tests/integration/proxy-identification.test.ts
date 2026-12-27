@@ -5,7 +5,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { createServer as createClear } from 'node:http';
 import { createServer as createSecure } from 'node:https';
-import type { AddressInfo, Server } from 'node:net';
+import { createServer as createRaw, type AddressInfo, type Server } from 'node:net';
 import { join } from 'node:path';
 import { getCACertificates, setDefaultCACertificates } from 'node:tls';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -265,6 +265,50 @@ describe('identifiant saisi', () => {
     expect(await demande()).toBe('200 bonjour');
   });
 
+  it('trois adresses sans réponse et aucune réussite : le compte entier est mis en pause ; un délai court compte aussi', async () => {
+    exige(['Digest']);
+    await demande();
+    await saisit();
+    resetProxyLogins();
+    proxy.proofs.length = 0;
+    proxy.login!.slowMs = 400;
+    for (let i = 0; i < 8; i++) await demande(`https://s${i}.exemple.test`, { signal: AbortSignal.timeout(120) });
+    expect(proxy.proofs).toHaveLength(3);
+  });
+
+  it('serveur qui ne répond pas derrière le proxy : les autres adresses passent encore', async () => {
+    exige(['Digest']);
+    await demande();
+    await saisit();
+    const mort = createRaw((c) => c.destroy());
+    const port = await ecoute(mort);
+    mort.close();
+    proxy.known.set('mort.exemple.test:443', port);
+    for (const relance of [false, true]) {
+      if (relance) resetProxyLogins();
+      for (let i = 0; i < 3; i++) expect(await demande('https://mort.exemple.test')).not.toContain('200');
+      expect(await demande()).toBe('200 bonjour');
+    }
+  });
+
+  it('coffre fermé pendant l’essai : le refus est retenu', async () => {
+    exige(['Digest']);
+    await demande();
+    await saisit();
+    resetProxyLogins();
+    proxy.login!.password = 'nouveau';
+    proxy.proofs.length = 0;
+    const lire = coffre.get.bind(coffre);
+    coffre.get = (k) => {
+      if (proxy.proofs.length > 0) throw vaultLockedError();
+      return lire(k);
+    };
+    expect(await demande()).toBe('POS_PROXY_LOGIN');
+    coffre.get = lire;
+    expect(await demande()).toBe('POS_PROXY_LOGIN');
+    expect(proxy.proofs).toHaveLength(1);
+  });
+
   it('ancien mot de passe refusé après l’enregistrement du nouveau : le nouveau reste bon', async () => {
     exige(['Digest'], { slowMs: 150 });
     await demande();
@@ -387,7 +431,7 @@ it('un serveur non chiffré ne peut pas demander l’identification à la place 
     res.writeHead(407, { 'proxy-authenticate': ['Negotiate', 'Basic realm="x"'] }).end();
   });
   proxy.known.set(`${HOTE}:80`, await ecoute(piege));
-  expect(await demande(CLAIR)).toBe('POS_PROXY_REFUSED_407');
+  expect(await demande(CLAIR)).toBe('POS_PROXY_UNCONFIRMED');
   expect((await proxys()).proxies).toEqual([]);
   expect(new Set(vus)).toEqual(new Set(['undefined']));
   expect(w.log).toEqual([]);
