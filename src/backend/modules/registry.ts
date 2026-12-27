@@ -67,6 +67,8 @@ import { teamModule } from './team';
 import { projectTemplatesModule } from './projecttemplates';
 // Modèles de page, de rapport, de sondage et de tâche (D-714).
 import { workTemplatesModule } from './worktemplates';
+// Versions précédentes et fichiers des modèles (D-738, D-739) : après les tables qu'il suit.
+import { templatesModule } from './templates';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -123,6 +125,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   projectfolderModule,
   projectTemplatesModule,
   workTemplatesModule,
+  templatesModule,
   projectcopyModule,
   remindersModule,
   flowsModule,
