@@ -84,7 +84,7 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
       <ErrorBanner error={error} />
       {unknown.length > 0 && (
         <Button size="sm" disabled={busy} onClick={() => void closeWithAll()} data-all-present>
-          {unknown.length === 1 ? 'Noter la personne présente et marquer tenue' : 'Noter tout le monde présent et marquer tenue'}
+          {unknown.length === 1 ? 'Noter la présence, marquer tenue' : 'Les noter présents, marquer tenue'}
         </Button>
       )}
     </div>

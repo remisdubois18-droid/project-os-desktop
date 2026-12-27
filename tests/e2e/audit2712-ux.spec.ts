@@ -66,6 +66,9 @@ test('audit du 27/12, UX : trouver, créer, inviter, être prévenu', async () =
     await api(page, 'items.create', { projectId: id, typeKey: 'action', title: 'À moi', fields: { echeance: jour(-14), responsable: 'Claire' } });
     await api(page, 'items.create', { projectId: id, typeKey: 'action', title: 'À Paul', fields: { echeance: jour(-14), responsable: 'Paul' } });
 
+    await ouvrirProjet(page, 'Portail');
+    await expect(page.locator('.project-menu-name')).toHaveText('Portail');
+
     // D-643 : le nombre ne compte que ce qui est à son nom ; le reste se déplie.
     await rubrique(page, 'Mon travail');
     await page.locator('.reminders-button').click();

@@ -265,7 +265,7 @@ function plannedPhaseLabel(def: MethodDefinition, item: StarterItemDef): string 
 
 export const INVITATION_TEXTS = {
   button: 'Importer une invitation (.ics)…',
-  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures et lien qu’elle donne sont repris ci-dessous, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
+  hint: 'Invitation reçue d’un partenaire (Teams, Zoom, Meet ou autre) : titre, date, heures et lien qu’elle donne sont repris ci-dessus, à vérifier avant de planifier. Rien n’est écrit chez le partenaire.',
 } as const;
 
 /** Résumé d'une invitation lue, dit dans le dialogue. */
