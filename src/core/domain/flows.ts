@@ -49,7 +49,7 @@ export const triggerFields = (t: ObjectTypeDef): FieldDef[] => watchableFields(t
 export const personFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'person');
 export const dateFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && f.type === 'date');
 /** Champs comparés ou remplis avec une valeur fixe. */
-export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'people', 'reference', 'date'].includes(f.type));
+export const valueFields = (t: ObjectTypeDef): FieldDef[] => t.fields.filter((f) => editable(f) && !['person', 'people', 'reference', 'references', 'file', 'date'].includes(f.type));
 
 export const dueOf = (type: ObjectTypeDef | undefined, item: Pick<Item, 'fields'>): string | null => roleDate(type, item.fields, 'due', 'date');
 /** Une date à surveiller (déclencheur, `dueOf`) : aussi celle d'un jalon ou d'une réunion. Une échéance à écrire suit `dueField` (work-due.ts). */

@@ -87,7 +87,10 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const columns = viewColumnKeys(def, view, options.columns);
   const wanted = [...new Set([...columns, options.sort.key])];
   // Un élément lié est souvent d'un autre type que la vue : son nom se lit dans tout le projet.
-  const names = itemNames(wanted.some((k) => isLinkColumn(def, view, k)) ? await ctx.app.call('items.list', { projectId: p.projectId }) : []);
+  const by = options.groupBy ?? 'none';
+  const byLink = by.startsWith('field:') && isLinkColumn(def, view, by.slice('field:'.length));
+  const linkable = byLink || wanted.some((k) => isLinkColumn(def, view, k)) ? await ctx.app.call('items.list', { projectId: p.projectId }) : [];
+  const names = itemNames(linkable);
   // Valeurs des colonnes calculées affichées, et de la colonne de tri si elle est calculée.
   const keys = wanted.filter(isModuleColumn);
   const cells: ModuleColumnValues = {};
@@ -98,13 +101,12 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
   const spanTypes = spanTypeKeys(def, view);
   const spans = rollsDates(view, columns) ? shownSpans(def, await ctx.app.call('items.list', { projectId: p.projectId, typeKeys: [...spanTypes] }), spanTypes) : undefined;
   // Regroupement de l'écran : même ordre de lignes, chaque élément une seule fois (il peut porter deux étiquettes).
-  const by = options.groupBy ?? 'none';
   const tags = by === 'label' ? await ctx.app.call('label.get', { projectId: p.projectId }) : null;
   const tagById = new Map((tags?.labels ?? []).map((l) => [l.id, l]));
   const today = toIsoDate(new Date());
   const labelsOf = (id: string) => (tags?.assignments ?? []).flatMap((a) => (a.itemId === id ? (tagById.get(a.labelId) ?? []) : []));
   const arrange = (sorted: Item[]): Item[] => {
-    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf });
+    const groups = groupList({ def, view, items: sorted, by, today, labels: tags?.labels ?? [], labelsOf, linkable });
     return groups ? [...new Set(groups.flatMap((g) => g.items))] : sorted;
   };
   // Un PDF se lit : mêmes textes qu'à l'écran. Un classeur ou un CSV garde les nombres exacts (D-595).

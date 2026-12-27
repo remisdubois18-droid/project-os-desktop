@@ -39,6 +39,7 @@ import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
 import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
@@ -64,7 +65,7 @@ export function requiredFieldsSentence(record: MethodVersionRecord | undefined):
  */
 export function WizardProjectField({ def, value, siblings, onChange, error }: { def: FieldDef; value: FieldValue | undefined; siblings?: FieldValues; onChange: (v: FieldValue) => void; error?: string | undefined }) {
   const id = `np-f-${def.key}`;
-  if (def.type === 'reference') {
+  if (isLinkField(def)) {
     return (
       <FormField label={def.label} htmlFor={id} required={def.required} hint={def.description} error={error}>
         <p id={id} className="muted">

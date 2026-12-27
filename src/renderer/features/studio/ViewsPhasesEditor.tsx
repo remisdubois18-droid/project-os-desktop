@@ -3,7 +3,7 @@
  * ERG-01 : une liste à gauche, une seule fiche à droite (une vue ; une étape, la clôture, les rôles de projet ou les durées).
  */
 import { Fragment, useState, type FormEvent } from 'react';
-import { VIEW_KINDS, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
+import { VIEW_KINDS, type FieldDef, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { addStep, removeStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
@@ -34,6 +34,8 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   const computed = moduleColumnsFor(def, view.typeKeys);
   for (const c of computed) available[c.key] = isRollupColumn(c.key) ? `${c.label} (total)` : `${c.label} (calculée par le module)`;
   const columns = view.columns;
+  /** Champs « Fichier ou image » des types montrés (D-734). */
+  const images = [...new Map(def.objectTypes.filter((t) => view.typeKeys.includes(t.key)).flatMap((t) => t.fields.filter((f) => f.type === 'file').map((f): [string, FieldDef] => [f.key, f]))).values()];
   const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
 
   return (
@@ -73,8 +75,8 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
             value={view.kind}
             onChange={(e) => {
               const kind = e.target.value as ViewKind;
-              const { columns: _c, ...rest } = view;
-              reshape(kind === 'list' ? { ...rest, kind, ...(columns ? { columns } : {}) } : { ...rest, kind });
+              const { columns: _c, imageField: _i, ...rest } = view;
+              reshape(kind === 'list' || kind === 'gallery' ? { ...rest, kind, ...(columns ? { columns } : {}) } : { ...rest, kind });
             }}
           >
             {VIEW_KINDS.map((k) => (
@@ -105,7 +107,28 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
           {FREE_BOARD_MESSAGE}
         </p>
       )}
-      {view.kind === 'list' && (
+      {view.kind === 'gallery' && (
+        <div className="studio-label">
+          <label htmlFor={fid(...base, 'imageField')}>Image de chaque fiche</label>
+          <select
+            id={fid(...base, 'imageField')}
+            value={view.imageField ?? ''}
+            onChange={(e) => {
+              const { imageField: _i, ...rest } = view;
+              setView(e.target.value ? { ...rest, imageField: e.target.value } : rest);
+            }}
+          >
+            <option value="">La couverture, sinon la première image jointe</option>
+            {view.imageField && !images.some((f) => f.key === view.imageField) && <option value={view.imageField}>{view.imageField} (inconnu)</option>}
+            {images.map((f) => (
+              <option key={f.key} value={f.key}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+      {(view.kind === 'list' || view.kind === 'gallery') && (
         <div className="studio-label" id={fid(...base, 'columns')} role="group" aria-label={`Colonnes de la vue ${view.label}`}>
           <span>Colonnes {columns ? '' : '(par défaut : référence, titre, statut et champs principaux)'}</span>
           {columns && (

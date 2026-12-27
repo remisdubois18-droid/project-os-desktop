@@ -44,6 +44,7 @@ import { ProjectSheet } from './ProjectSheet';
 import { CalendarView } from './views/CalendarView';
 import { KanbanView } from './views/KanbanView';
 import { ListTreeSwitch } from './wbs/ListTreeSwitch';
+import { GalleryView } from './gallery/GalleryView';
 import { PlanningSwitch } from './gantt/PlanningSwitch';
 import { ViewActions } from './views/view-actions';
 import { ViewToolbarExtra } from './views/view-toolbar-extra';
@@ -92,6 +93,8 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
       return <PlanningSwitch view={view} ctx={ctx} />;
     case 'calendar':
       return <CalendarView view={view} ctx={ctx} />;
+    case 'gallery':
+      return <GalleryView key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
   }
 }
 

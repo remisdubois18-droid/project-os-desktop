@@ -9,6 +9,9 @@ import './field-input.css';
 import { usePeople } from './people-context';
 import { PersonInput } from './PersonInput';
 import { PeopleInput } from './PeopleInput';
+import { FilesInput } from './FilesInput';
+import { ReferencesInput } from './ReferencesInput';
+import { fileLinks, linkedIds } from '../../core/domain/link-fields';
 
 export interface ReferenceOption {
   id: string;
@@ -143,6 +146,10 @@ export function FieldInput({
           ))}
         </select>
       );
+    case 'references':
+      return <ReferencesInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} required={def.required === true} value={linkedIds(value)} onChange={(ids) => onChange(ids.length ? ids : null)} choices={referenceOptions ?? []} />;
+    case 'file':
+      return <FilesInput id={id} label={def.label} labelledBy={labelledBy} describedBy={describedBy} invalid={invalid} disabled={disabled} value={fileLinks(value)} onChange={(links) => onChange(links.length ? links : null)} />;
     case 'url':
       return <input {...common} type="url" value={(value as string) ?? ''} onChange={(e) => onChange(e.target.value)} />;
     case 'person':

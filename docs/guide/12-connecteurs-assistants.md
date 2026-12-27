@@ -1072,7 +1072,7 @@ L’assistant propose la valeur d’un champ et l’écrit dans la fiche, après
 Le champ porte la marque **Rempli par l’assistant**, avec la connexion et la date. **Annuler** rend la valeur précédente. Le remplissage et son
 annulation figurent dans l’historique de l’élément. La rubrique **Assistant IA** du projet liste tous les champs remplis.
 
-Tous les champs peuvent être choisis, sauf un champ calculé. La réponse doit convenir au champ :
+Tous les champs peuvent être choisis, sauf un champ calculé, « Fichier ou image » et « Plusieurs éléments ». La réponse doit convenir au champ :
 
 | Champ | Réponse acceptée |
 |---|---|

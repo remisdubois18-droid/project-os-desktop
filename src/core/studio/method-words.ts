@@ -24,6 +24,8 @@ export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   person: 'Personne',
   people: 'Plusieurs personnes',
   reference: 'Référence à un élément',
+  references: 'Plusieurs éléments',
+  file: 'Fichier ou image',
   url: 'Lien (URL)',
 };
 
@@ -48,6 +50,7 @@ export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
   kanban: 'Kanban',
   timeline: 'Planning',
   calendar: 'Calendrier',
+  gallery: 'Galerie',
 };
 
 /** Colonnes fixes disponibles dans une vue liste. */

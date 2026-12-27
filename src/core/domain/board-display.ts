@@ -66,7 +66,7 @@ export function extraFieldChoices(def: MethodDefinition, typeKeys: readonly stri
     typesIn(def, typeKeys).flatMap((t) => {
       const shown = new Set([t.roles?.assignee, t.roles?.priority, t.roles?.due, t.roles?.description]);
       return [
-        ...t.fields.filter((f) => !shown.has(f.key) && !['longtext', 'reference', 'url'].includes(f.type)).map((f) => ({ key: f.key, label: f.label })),
+        ...t.fields.filter((f) => !shown.has(f.key) && !['longtext', 'reference', 'references', 'url'].includes(f.type)).map((f) => ({ key: f.key, label: f.label })),
         // Totaux de la méthode (D-611) : choisis un par un, pour ne pas charger la carte.
         ...(t.rollups ?? []).map((r) => ({ key: rollupColumn(r.key), label: r.label })),
       ];

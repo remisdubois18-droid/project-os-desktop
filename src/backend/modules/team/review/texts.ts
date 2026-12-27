@@ -1,4 +1,5 @@
 /** Ce qu'une ligne échangée dit à la personne (D-537) : de quoi il s'agit, quelle information, quelle valeur. Aucun nom de table ni de colonne n'en sort. */
+import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
 import { ABSENT_PROJECT } from '../../../../core/contracts/api/portfolio-demand';
 import type { SelectionEntry } from '../../../../core/contracts/api/portfolio-selection';
@@ -180,7 +181,7 @@ export class ReviewTexts {
   private fieldText(def: FieldDef | undefined, value: unknown, against: unknown): string {
     if (value === null || value === undefined) return '';
     if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
-    if (def?.type === 'reference') return this.cited(String(value));
+    if (def && isLinkField(def)) return linkedIds(value).map((id) => this.cited(id)).join(', ');
     if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
     if (typeof value === 'number' && !(def && isFormattedNumber(def))) return plainNumber(value);
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);

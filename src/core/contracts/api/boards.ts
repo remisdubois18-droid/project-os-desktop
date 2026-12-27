@@ -48,6 +48,7 @@
  *   portée projet : `board_column_looks` (couleur, consigne, minimum d'une colonne), `board_card_covers` (couverture d'une carte : une couleur
  *   ou une image parmi ses pièces jointes) et `board_views` (affichages gardés sous un nom). Toutes les écritures posent des valeurs absolues.
  * - D-553 (ajout seul) : `board.getFlow` relit au Journal les changements de statut des cartes du tableau ; aucune écriture, aucune table.
+ * - D-734 (ajout seul) : `board.getImages` rend l'image de chaque élément du projet, pour la galerie ; aucune écriture, aucune table.
  */
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
@@ -354,6 +355,7 @@ export const boardParams = {
   'board.setDefaultView': z.strictObject({ projectId: idSchema, viewKey, id: idSchema.nullable() }),
   /** D-553 : statuts passés des cartes du tableau, relus au Journal. */
   'board.getFlow': z.strictObject({ projectId: idSchema, viewKey }),
+  'board.getImages': z.strictObject({ projectId: idSchema }),
   /** D-606 : ajouter un tableau au projet ; `labelId` : seulement les cartes de cette étiquette ; `statusColumns` : une colonne par statut. */
   'board.addBoard': z.strictObject({
     projectId: idSchema,
@@ -385,6 +387,12 @@ export interface BoardLookState {
   columns: ({ columnId: string } & ColumnLook)[];
   covers: BoardCover[];
   views: BoardSavedView[];
+}
+
+/** Image de chaque élément qui en a une : élément → pièce jointe (D-734). */
+export interface BoardImages {
+  projectId: string;
+  images: Record<string, string>;
 }
 
 export interface BoardFlowState {
@@ -458,6 +466,7 @@ export interface BoardResults {
   'board.removeView': null;
   'board.setDefaultView': null;
   'board.getFlow': BoardFlowState;
+  'board.getImages': BoardImages;
   'board.addBoard': ProjectBoard;
   'board.updateBoard': ProjectBoard;
   'board.retireBoard': ProjectBoard;

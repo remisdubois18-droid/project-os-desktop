@@ -17,6 +17,7 @@ import { FieldInput } from '../../components/FieldInput';
 import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 function StarterItemCard({
   def,
@@ -164,7 +165,7 @@ export function StarterItemsEditor({
   const raws = rows.map((r) => r.raw);
   const issues = starterPublicationIssues(def);
   // Un type qui exige une référence ne peut pas servir d'élément de départ (refusé par le contrôle) : non proposé.
-  const types = def.objectTypes.filter((t) => !t.fields.some((f) => f.required && f.type === 'reference' && !f.formula));
+  const types = def.objectTypes.filter((t) => !t.fields.some((f) => f.required && isLinkField(f) && !f.formula));
   const [typeKey, setTypeKey] = useState(types[0]?.key ?? '');
   const [title, setTitle] = useState('');
   const raw = def.modules?.[STARTER_MODULE_ID];

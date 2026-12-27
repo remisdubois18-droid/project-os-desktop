@@ -1,8 +1,8 @@
 /**
- * Choix « Liste | Arbre » d'une vue Liste (BAO-2), gardé pour la session de l'application, par projet et par vue, comme
+ * Choix « Liste | Arbre | Galerie » d'une vue Liste (BAO-2), gardé pour la session de l'application, par projet et par vue, comme
  * « Frise | Gantt » (BAO-3) : mémoire du module seulement, jamais écrite ni envoyée ; la liste est le choix par défaut.
  */
-export type ListMode = 'list' | 'tree';
+export type ListMode = 'list' | 'tree' | 'gallery';
 
 const modes = new Map<string, ListMode>();
 const keyOf = (projectId: string, viewKey: string): string => `${projectId}\u0000${viewKey}`;

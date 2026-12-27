@@ -22,6 +22,7 @@ import { WorkflowSchema } from './WorkflowSchema';
 import { CATEGORY_LABELS } from './labels';
 import { fid } from './paths';
 import { askConfirm } from '../../components/confirm-dialog';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 /** Conditions sur les objets liés à l'objet qui change d'état (UC-10, fiche SCR-A1) : une carte par condition. */
 export function LinkedConditionsEditor({
@@ -44,7 +45,7 @@ export function LinkedConditionsEditor({
       {linked.map((c, i) => {
         const type = def.objectTypes.find((t) => t.key === c.typeKey);
         const workflow = type?.workflow ? def.workflows.find((w) => w.key === type.workflow) : undefined;
-        const refFields = (type?.fields ?? []).filter((f) => f.type === 'reference');
+        const refFields = (type?.fields ?? []).filter(isLinkField);
         const id = (name: string) => fid(...idBase, 'linked', i, name);
         return (
           <fieldset key={i} className="studio-card" id={id('card')}>

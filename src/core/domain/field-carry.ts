@@ -18,6 +18,9 @@ export function carryValue(from: FieldDef, to: FieldDef, value: FieldValue): Fie
   const pair = `${from.type} → ${to.type}`;
   if (pair === 'enum → multienum') return typeof value === 'string' ? [value] : null;
   if (pair === 'person → people') return namesIn(value);
+  // Le type désigné doit rester le même : le passage de version ne relit pas chaque élément cité.
+  if (pair === 'reference → references') return from.refType === to.refType && typeof value === 'string' ? [value] : null;
+  if (pair === 'references → reference') return from.refType === to.refType && Array.isArray(value) && value.length === 1 ? value[0]! : null;
   // Une liste ne devient une seule valeur que si elle n'en a qu'une.
   if (pair === 'multienum → enum' || pair === 'people → person') return Array.isArray(value) && value.length === 1 ? value[0]! : null;
   return null;
@@ -34,8 +37,10 @@ function textOf(from: FieldDef, value: FieldValue): string | null {
       const labels = (Array.isArray(value) ? value : []).map((key) => displayValue({ ...from, type: 'enum' }, key));
       return labels.length > 1 && labels.some((l) => l.includes(',')) ? null : labels.join(', ');
     }
-    // L'identifiant d'un élément lié ne veut rien dire dans un texte.
+    // L'identifiant d'un élément lié ne veut rien dire dans un texte ; le nom d'un fichier n'y mènerait plus à rien.
     case 'reference':
+    case 'references':
+    case 'file':
       return null;
     default:
       return displayValue(from, value);

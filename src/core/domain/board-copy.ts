@@ -19,6 +19,7 @@ import { boardContentProblem, type BoardContent, type ContentCard, type ContentC
 import { copyRecipe, type CopyList } from './card-copy';
 import { compareItemsByRank, rankFromIndex } from './rank';
 import { hasScheduling, type TaskScheduling } from './task-constraint';
+import { isLinkField } from './link-fields';
 
 /** Borne [H] : cartes copiées d'un tableau vivant. */
 export const BOARD_COPY_CARDS_MAX = 200;
@@ -52,7 +53,7 @@ export const boardNameFromModel = (modelName: string): string => cutName(modelNa
 
 /** Un tableau libre = un projet de méthode fournie `builtin.board`, sans phase ni champ `reference` (choix 5). Prédicat unique. */
 export function isFreeBoardProject(input: { methodKey: string; phases: number; types: readonly Pick<ObjectTypeDef, 'fields'>[] }): boolean {
-  return input.methodKey === 'builtin.board' && input.phases === 0 && input.types.every((t) => t.fields.every((f) => f.type !== 'reference'));
+  return input.methodKey === 'builtin.board' && input.phases === 0 && input.types.every((t) => t.fields.every((f) => !isLinkField(f)));
 }
 
 /* --------------------------------------------------------------------------------------------- Lecture d'un tableau vivant */
@@ -83,7 +84,7 @@ export type ContentResult = { ok: true; content: BoardContent; skipped: { templa
 export const REFERENCE_REFUSED = 'Une carte renvoie à une autre carte : ce tableau ne se copie pas avec ses cartes. Copiez seulement la structure.';
 export const TOO_MANY_CARDS = (n: number): string => `Ce tableau compte ${n} cartes : on en copie ${BOARD_COPY_CARDS_MAX} au plus. Rien n’a été créé ; copiez seulement la structure.`;
 
-const referenceKeys = (type: Pick<ObjectTypeDef, 'fields'> | undefined): Set<string> => new Set((type?.fields ?? []).filter((f) => f.type === 'reference').map((f) => f.key));
+const referenceKeys = (type: Pick<ObjectTypeDef, 'fields'> | undefined): Set<string> => new Set((type?.fields ?? []).filter(isLinkField).map((f) => f.key));
 
 /** Le contenu à copier d'un tableau lu. Les cartes archivées ou supprimées, les colonnes archivées n'y sont jamais. */
 export function boardContentFromSource(input: SourceInput): ContentResult {

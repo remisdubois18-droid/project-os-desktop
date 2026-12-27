@@ -25,6 +25,7 @@ import { failureCauseText } from '../../../core/connectors/failure-cause';
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { FieldInput } from '../../components/FieldInput';
+import { FileOwnerContext } from '../../components/FilesInput';
 import { typingRecord } from '../../components/typing-record';
 import { leaveAnswered, typingWatch } from '../../components/window-typing';
 import { Badge, Button, ConfirmClose, ErrorBanner, FormField, Modal, formatDateTime } from '../../components/ui';
@@ -918,6 +919,7 @@ export function ItemEditor({
             {/* ERG-12 : encarts des modules juste après le statut (traitement d'un risque). */}
             {marks('status')}
             {item && type.traits.includes('meeting') && <HeldParticipants meetingId={item.id} projectId={projectId} />}
+        <FileOwnerContext value={item ? { itemId: item.id } : null}>
         <form
           id="item-form"
           className="editor-form"
@@ -983,6 +985,7 @@ export function ItemEditor({
           <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
           </fieldset>
         </form>
+        </FileOwnerContext>
         {item && (
           <div className="item-content">
             <ItemRollups item={item} type={type} projectId={projectId} />

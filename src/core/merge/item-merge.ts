@@ -18,6 +18,7 @@ import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
+import { isLinkField, linkedIds, mapLinked } from '../domain/link-fields';
 import { withDescendants } from '../transfer/project-transfer';
 
 /** Un des deux éléments, avec ce que les autres rubriques gardent pour lui. */
@@ -83,12 +84,12 @@ export interface MergeDifference {
 
 const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolean =>
   Array.isArray(a) && Array.isArray(b) ? a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n') : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
-const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people';
+const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people' || f.type === 'references' || f.type === 'file';
 
 /** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. */
 function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>): FieldValue {
   const value = side.item.fields[f.key] ?? null;
-  return isEmpty(value) || (f.type === 'reference' && pair.has(value as string)) ? null : value;
+  return isEmpty(value) ? null : isLinkField(f) ? mapLinked(value, (id) => (pair.has(id) ? null : id)) : value;
 }
 const ownFields = (def: MethodDefinition, item: Item): FieldDef[] => (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula);
 const pairOf = (keep: MergeSide, drop: MergeSide): Set<string> => new Set([keep.item.id, drop.item.id]);
@@ -268,8 +269,8 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
     const pick = a === null ? 'drop' : b === null || sameValue(a, b) ? 'keep' : (picks[f.key] ?? 'keep');
     if (pick === 'drop' && b !== null) fields[f.key] = b;
     else if (pick === 'both' && canJoin(f)) fields[f.key] = f.type === 'longtext' ? `${a as string}\n\n${b as string}` : [...new Set([...(a as string[]), ...(b as string[])])];
-    // L'élément gardé désignait celui qui part, et n'a rien d'autre à dire ici.
-    else if (a === null && !isEmpty(keep.item.fields[f.key])) fields[f.key] = null;
+    // L'élément gardé désignait celui qui part : il ne le désigne plus.
+    else if (isLinkField(f) && linkedIds(keep.item.fields[f.key]).some((id) => pair.has(id))) fields[f.key] = a;
   }
   // Une liste qui dépend d'une autre : la valeur venue de l'autre élément ne va pas toujours avec celle qui reste.
   const left: string[] = [];
@@ -297,7 +298,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
-  const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter((f) => f.type === 'reference').map((f) => f.key)]));
+  const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter(isLinkField).map((f) => f.key)]));
   const live = input.items.filter((i) => !i.deletedAt && !pair.has(i.id));
   const lists = mergeLists(keep.lists, drop.lists, other);
   if (links.retimed > 0) other.push('délai ou type d’une dépendance déjà présente');
@@ -317,7 +318,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
       links: links.links,
-      refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => i.fields[k] === drop.item.id).map((key) => ({ itemId: i.id, key }))),
+      refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => linkedIds(i.fields[k]).includes(drop.item.id)).map((key) => ({ itemId: i.id, key }))),
       children: live.filter((i) => i.parentId === drop.item.id).map((i) => i.id),
       left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left, other },
     },

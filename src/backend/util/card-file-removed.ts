@@ -4,4 +4,4 @@
  */
 import type { WorkspaceSession } from '../workspace/session';
 
-export const cardFileFollowers = (session: WorkspaceSession): Map<string, (fileId: string) => void> => session.service('cardfiles.followers', () => new Map<string, (fileId: string) => void>());
+export const cardFileFollowers = (session: WorkspaceSession): Map<string, (fileId: string, itemId: string) => void> => session.service('cardfiles.followers', () => new Map<string, (fileId: string, itemId: string) => void>());

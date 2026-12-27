@@ -22,6 +22,7 @@ import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
 import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { undoWithGesture } from '../status-repeat/status-repeat-screen';
 import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
+import { isLinkField } from '../../../../core/domain/link-fields';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
 
@@ -188,7 +189,7 @@ function AskFields({ projectId, def, item, option, error, busy, onAnswer }: { pr
   const type = findType(def, item.typeKey)!;
   const answers = useTransitionAnswers(findWorkflow(def, item.typeKey), type, item, option);
   // Les autres éléments ne servent qu'à un champ qui en désigne un.
-  const refers = type.fields.some((f) => f.type === 'reference');
+  const refers = type.fields.some(isLinkField);
   const others = useQuery(() => (refers ? call('items.list', { projectId }) : Promise.resolve([])), [projectId, refers], () => false);
   const missing = answers.incomplete || (option.commentRequired && !comment.trim());
   return (
