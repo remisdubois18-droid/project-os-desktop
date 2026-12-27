@@ -82,9 +82,9 @@
 .template-slide-table th { background: var(--template-accent); }
 .template-slide-table th :is(input, .slot-input-shown) { color: var(--paper); font-weight: var(--weight-strong); }
 .template-slide-table th input:hover { background: transparent; }
+.template-warning { margin: 8px 0 0; padding: 8px; border-radius: 6px; background: var(--warning-soft); }
 @media (max-width: 1180px) {
   .template-editor-body, .template-deck-body { grid-template-columns: minmax(0, 1fr); }
   .template-side { position: static; max-height: none; }
 }
 }
-.template-warning { margin: 8px 0 0; padding: 8px; border-radius: 6px; background: var(--warning-soft); }
