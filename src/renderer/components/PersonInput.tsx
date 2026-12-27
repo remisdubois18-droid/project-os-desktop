@@ -9,6 +9,7 @@
  */
 import { useId, useState, type InputHTMLAttributes, type KeyboardEvent } from 'react';
 import { aliasChoice, addPerson, closeChoice, type PersonChoice } from './people-context';
+import { PROFILE_CHECK, PROFILE_SUFFIX } from './profile-text';
 import './field-input.css';
 
 type InputProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'list' | 'type'>;
@@ -27,6 +28,7 @@ export function PersonInput({
   onAdded,
   onTyping,
   startsAdding = false,
+  noProfile = false,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps & {
@@ -45,8 +47,11 @@ export function PersonInput({
   onTyping?: (name: string | null) => void;
   /** S'ouvre sur la saisie d'un nom nouveau : personne à proposer. */
   startsAdding?: boolean;
+  /** Seule une vraie personne convient ici : un profil à pourvoir n'est ni proposé ni inscrit. */
+  noProfile?: boolean;
 }) {
   const [adding, setTyped] = useState<string | null>(startsAdding ? '' : null);
+  const [profile, setProfile] = useState(false);
   const setAdding = (name: string | null) => {
     setTyped(name);
     onTyping?.(name);
@@ -91,7 +96,7 @@ export function PersonInput({
     setBusy(true);
     setError(null);
     try {
-      await addPerson(name);
+      await addPerson(name, profile);
       pick(name);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -129,15 +134,17 @@ export function PersonInput({
         onChange={(e) => {
           if (e.target.value === PERSON_ADD) {
             setAdding('');
+            setProfile(false);
             setError(null);
           } else choose(e.target.value);
         }}
       >
         <option value="">{emptyLabel}</option>
         {!listed && <option value={current}>{current} (hors liste)</option>}
-        {choices.map((c) => (
+        {choices.filter((c) => !noProfile || !c.profile).map((c) => (
           <option key={c.name} value={c.name} disabled={c.off !== undefined}>
             {c.self ? `Moi (${c.name})` : c.name}
+            {c.profile && ` ${PROFILE_SUFFIX}`}
             {c.off !== undefined && ` (${c.off})`}
           </option>
         ))}
@@ -146,9 +153,14 @@ export function PersonInput({
       {adding !== null && (
         <span className="person-add" data-person-add="">
           <label htmlFor={addId} className="small">
-            Nom de la nouvelle personne
+            {profile ? 'Nom du profil' : 'Nom de la nouvelle personne'}
           </label>{' '}
           <input id={addId} type="text" autoComplete="off" maxLength={200} value={typed} disabled={busy} onChange={(e) => setAdding(e.target.value)} onKeyDown={onAddKey} autoFocus />{' '}
+          {!onTyping && !noProfile && (
+            <label className="check small person-add-profile">
+              <input type="checkbox" checked={profile} disabled={busy} onChange={(e) => setProfile(e.target.checked)} /> {PROFILE_CHECK}
+            </label>
+          )}
           {(!onTyping || near || alias) && (
             <button type="button" className="btn btn-sm" disabled={busy || typed.trim() === ''} onClick={() => void confirmAdd()}>
               {exact ? `Choisir « ${exact.name} »` : 'Ajouter à la liste'}

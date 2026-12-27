@@ -28,7 +28,7 @@ function TakeOverDialog({ project, work, without, onClose, onDone }: { project: 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   useLockGuard(to !== '', 'refuse');
-  const choices = (people.data?.people ?? []).filter((p) => !without.includes(p.id));
+  const choices = (people.data?.people ?? []).filter((p) => !p.profile && !without.includes(p.id));
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (to === '') return;

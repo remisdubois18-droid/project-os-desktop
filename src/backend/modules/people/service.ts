@@ -14,7 +14,8 @@
  * reste permise, toujours confirmée) et ne les efface pas ; `rename` et `remove` ne les touchent pas (ils valent pour deux noms écrits ainsi).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
+import type { Project } from '../../../core/contracts/entities';
+import type { OpenProfile, PeopleState, PersonDistinctRecord, PersonRecord } from '../../../core/contracts/api/people';
 import { directoryOf, distinctPairOf, PEOPLE_DISTINCT_MAX, PEOPLE_MAX, PERSON_ALIASES_MAX, personResolver, planDistinct, planMerge, validatePersonName } from '../../../core/people';
 import { normalizeName, sameName } from '../../../core/domain/workcal-resolve';
 import { newId } from '../../../core/domain/ids';
@@ -22,7 +23,9 @@ import { NO_TIMESHEETS_PEOPLE, TIMESHEETS_PEOPLE_SERVICE, type TimesheetsPeopleP
 import { NO_PERSON_NAMES, PERSON_NAME_HOLDERS_SERVICE, PERSON_NAMES_SERVICE, PersonNameHolders, type PersonNamesPort, type ProjectFilter } from '../../../core/people/fields';
 import { isPersonName } from '../../../core/team/rights/values';
 import { NO_TEAM_PEOPLE, TEAM_PEOPLE_SERVICE, type PeopleFollow, type PeopleFollowing, type TeamPeople } from '../../../core/people/team';
-import { everyRubricWritable } from '../../../core/domain/project-writable';
+import { everyRubricWritable, everyTypeWritable, projectWritable } from '../../../core/domain/project-writable';
+import { settleSkills } from '../../../core/people/profiles';
+import { NO_RESOURCES_PEOPLE, RESOURCES_PEOPLE_SERVICE, type ResourcesPeoplePort } from '../../../core/resources';
 import type { WorkspaceSession } from '../../workspace/session';
 import { removeCard } from './fiches';
 import { readPeople } from './read';
@@ -39,7 +42,7 @@ export class PeopleService implements PeopleFollow {
   list(): PeopleState {
     const state = readPeople(this.s.db);
     if (state.people.some((p) => p.me)) return state;
-    const own = state.people.find((p) => sameName(p.name, this.s.actor.name));
+    const own = state.people.find((p) => !p.profile && sameName(p.name, this.s.actor.name));
     return own ? { ...state, people: state.people.map((p) => (p === own ? { ...p, me: true } : p)) } : state;
   }
 
@@ -92,7 +95,7 @@ export class PeopleService implements PeopleFollow {
   /** D-319 — désigne la fiche « moi » de ce poste. */
   setMe(id: string): PeopleState {
     return this.s.tx(() => {
-      this.person(this.list(), id);
+      if (this.person(this.list(), id).profile) throw new PosError('VALIDATION', 'Un profil à pourvoir n’est encore personne : il ne peut pas être « moi ».');
       const mine = this.team().mine();
       if (mine === null && this.team().isMember(id)) throw new PosError('VALIDATION', 'Cette fiche est celle d’un autre membre de l’équipe.');
       if (mine !== null && mine !== id && this.s.db.get('SELECT 1 AS x FROM people WHERE id = ?', mine)) {
@@ -253,6 +256,10 @@ export class PeopleService implements PeopleFollow {
       const state = this.list();
       const plan = planMerge(directoryOf(state), keep, absorb);
       if (!plan.ok) throw new PosError('VALIDATION', plan.message);
+      const absorbed = state.people.find((p) => p.id === plan.removePersonId);
+      if (absorbed && absorbed.profile !== state.people.find((p) => p.id === plan.keep.id)?.profile) {
+        throw new PosError('VALIDATION', 'Un profil à pourvoir ne se fusionne pas avec une personne. Pour lui donner ce travail, utilisez « Confier à une personne… ».');
+      }
       let keepId = plan.keep.id;
       if (plan.create) {
         if (plan.removePersonId === null && state.people.length >= PEOPLE_MAX) throw new PosError('VALIDATION', `La liste garde ${PEOPLE_MAX} personnes au plus.`);
@@ -265,6 +272,7 @@ export class PeopleService implements PeopleFollow {
       if (plan.removePersonId !== null) {
         this.s.db.run('DELETE FROM people WHERE id = ?', plan.removePersonId);
         this.moveAliases(plan.removePersonId, plan.alias, keepId!);
+        this.moveSkills(plan.removePersonId, keepId!);
       }
       this.addAlias(keepId!, plan.alias, plan.alias, plan.removePersonId);
       // D-319 : l'écriture absorbée (fiche ou nom hors liste) est remplacée par le nom de la fiche gardée dans tous les champs
@@ -278,6 +286,110 @@ export class PeopleService implements PeopleFollow {
         this.times().personMerged(plan.removePersonId, keepId!);
       }
       return this.list();
+    });
+  }
+
+  /** Une fusion réunit les compétences des deux fiches. */
+  private moveSkills(from: string, to: string): void {
+    this.s.db.run('INSERT OR IGNORE INTO people_skills (person_id, skill) SELECT ?, skill FROM people_skills WHERE person_id = ?', to, from);
+    this.s.db.run('DELETE FROM people_skills WHERE person_id = ?', from);
+  }
+
+  /* ------------------------------------------------------------------------------------ Profils à pourvoir, compétences (D-728 à D-730) */
+
+  /** Inscrit un profil. Un profil de ce nom exact existe déjà : rien ne change ; une personne porte ce nom : refusé. */
+  ensureProfile(rawName: string): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      const known = state.people.find((p) => sameName(p.name, rawName));
+      if (known?.profile) return state;
+      if (known) throw new PosError('VALIDATION', `« ${known.name} » est déjà une personne de la liste. Donnez un autre nom à ce profil.`);
+      const { people } = this.add(rawName);
+      this.s.db.run('UPDATE people SET profile = 1 WHERE id = ?', people.find((p) => sameName(p.name, rawName))!.id);
+      return this.list();
+    });
+  }
+
+  setProfile(id: string, profile: boolean): PeopleState {
+    return this.s.tx(() => {
+      const person = this.person(this.list(), id);
+      if (profile && person.me) throw new PosError('VALIDATION', 'Cette fiche est la vôtre : elle ne peut pas devenir un profil à pourvoir.');
+      if (profile && this.team().isMember(id)) throw new PosError('VALIDATION', `« ${person.name} » est la fiche d’un membre de l’équipe : elle ne peut pas devenir un profil à pourvoir.`);
+      this.s.db.run('UPDATE people SET profile = ? WHERE id = ?', profile ? 1 : 0, id);
+      return this.list();
+    });
+  }
+
+  setSkills(id: string, wanted: readonly string[]): PeopleState {
+    return this.s.tx(() => {
+      const state = this.list();
+      const person = this.person(state, id);
+      // L'écriture des autres fiches vaut ; une compétence que personne d'autre n'a prend celle qui vient d'être saisie.
+      const skills = settleSkills(wanted, state.people.filter((p) => p.id !== person.id).flatMap((p) => p.skills ?? []));
+      this.s.db.run('DELETE FROM people_skills WHERE person_id = ?', id);
+      for (const skill of skills) this.s.db.run('INSERT INTO people_skills (person_id, skill) VALUES (?, ?)', id, skill);
+      return this.list();
+    });
+  }
+
+  /** Tout ce qui cite un profil peut-il être réécrit dans ce projet ? Ses parts de charge relèvent des temps. */
+  private replaceable(project: Pick<Project, 'id' | 'status'>, parts: number): boolean {
+    const seen = { status: project.status, handedBack: this.s.handedBack(project.id) ?? undefined, teamRights: this.s.teamRightsOf?.(this.s, project.id) ?? undefined };
+    return everyTypeWritable(seen) && (parts === 0 || projectWritable(seen, 'temps'));
+  }
+
+  private resources(): ResourcesPeoplePort {
+    return this.s.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, () => NO_RESOURCES_PEOPLE);
+  }
+
+  openProfiles(): OpenProfile[] {
+    const profiles = readPeople(this.s.db).people.filter((p) => p.profile);
+    if (profiles.length === 0) return [];
+    const namesOf = (p: PersonRecord) => [p.name, ...p.aliases.map((a) => a.name)];
+    const places = this.names().where(profiles.flatMap(namesOf));
+    const projects = this.s.projects.list().sort((a, b) => a.name.localeCompare(b.name, 'fr') || (a.id < b.id ? -1 : 1));
+    return profiles.map((p) => {
+      const names = new Set(namesOf(p));
+      const parts = this.resources().assignmentsOf(p.id);
+      return {
+        personId: p.id,
+        projects: projects.flatMap((project) => {
+          const here = places.filter((x) => x.projectId === project.id && names.has(x.name));
+          const items = here.reduce((n, x) => n + x.items, 0);
+          const elsewhere = here.reduce((n, x) => n + x.elsewhere, 0);
+          const assignments = parts.get(project.id) ?? 0;
+          if (items + elsewhere + assignments === 0) return [];
+          return [{ projectId: project.id, name: project.name, items, elsewhere, assignments, writable: this.replaceable(project, assignments) }];
+        }),
+      };
+    });
+  }
+
+  /** Confie un profil à une personne dans un projet : tout ce qui y citait le profil, en une transaction. */
+  fillProfile(projectId: string, from: string, to: string): OpenProfile[] {
+    return this.s.tx(() => {
+      const project = this.s.projects.get(projectId);
+      this.s.projects.assertWritable(project);
+      const state = this.list();
+      const profile = this.person(state, from);
+      const person = this.person(state, to);
+      if (!profile.profile) throw new PosError('VALIDATION', `« ${profile.name} » n’est plus un profil à pourvoir : rouvrez la liste et recommencez.`);
+      if (person.profile) throw new PosError('VALIDATION', `« ${person.name} » est un profil à pourvoir. Choisissez une personne.`);
+      if (this.team().without(projectId)?.has(to)) throw new PosError('VALIDATION', `« ${person.name} » n’a pas accès à ce projet. Choisissez une autre personne, ou donnez-lui d’abord un accès.`);
+      const parts = this.resources().assignmentsOf(from).get(projectId) ?? 0;
+      // Le nom peut être dans n'importe quelle rubrique : un remplacement à moitié laisserait le profil et la personne côte à côte.
+      if (!this.replaceable(project, parts)) throw new PosError('FORBIDDEN', 'Pour confier un profil, il faut pouvoir modifier toutes les rubriques de ce projet.');
+      const correlationId = newId();
+      const here: ProjectFilter = (id) => id === projectId;
+      let changed = this.resources().handOver(projectId, from, to);
+      for (const name of [profile.name, ...profile.aliases.map((a) => a.name)]) {
+        const { items, projects } = this.names().replace(name, person.name, correlationId, here);
+        changed += items + projects;
+        for (const h of this.holders()) if (!h.ofWorkspace) changed += h.replace(name, person.name, correlationId, here);
+      }
+      if (changed === 0) throw new PosError('NOT_FOUND', `« ${profile.name} » n’est plus cité dans ce projet : quelqu’un l’a peut-être déjà confié.`);
+      this.s.record({ projectId, entityKind: 'project', entityId: projectId, action: 'people.profile_filled', data: { summary: `Profil « ${profile.name} » confié à « ${person.name} »` }, correlationId });
+      return this.openProfiles();
     });
   }
 
@@ -321,6 +433,7 @@ export class PeopleService implements PeopleFollow {
       if (absorbs) {
         this.s.db.run('DELETE FROM people WHERE id = ?', before.id);
         this.moveAliases(before.id, before.name, card.id);
+        this.moveSkills(before.id, card.id);
         this.addAlias(card.id, before.name, before.name, before.id);
         this.times().personMerged(before.id, card.id);
       }

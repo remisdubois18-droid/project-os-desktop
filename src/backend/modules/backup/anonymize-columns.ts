@@ -163,9 +163,10 @@ const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
 const EVENT_NAME_PHRASES: readonly [action: RegExp, phrase: RegExp][] = [
   [/^timesheets\.entries_set$/, /^Temps passés de (.+) saisis$/],
   [/^meetings\.participant_/, /^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/],
+  [/^people\.profile_filled$/, /^Profil « ([^«»]+) » confié à « ([^«»]+) »$/],
   [/^resources\.taken_over$/, / reprise par (.+) \(avant : (.+)\)$/],
-  // Personne renommée ou fusionnée : l'objet réécrit garde les deux noms.
-  [/./, /« ([^«»]+) » renommée « ([^«»]+) »$/],
+  // Personne renommée ou fusionnée, profil confié : l'objet réécrit garde les deux noms (« renommée » : lignes d'avant la 0.10.3).
+  [/./, /« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/],
 ];
 /** Affectations d'un élément, « Nom 60 % » : le texte de chaque part. */
 const PART_TEXT = /^(.+) [\d\s.,]+ %$/;

@@ -121,11 +121,15 @@ export interface StoredPersonCapacity {
  */
 export const RESOURCES_PEOPLE_SERVICE = 'resources.people';
 export interface ResourcesPeoplePort {
+  /** D-730 : les parts de `from` dans ce projet passent à `to`, dans la transaction en cours ; rend le nombre de parts. */
+  handOver(projectId: string, from: string, to: string): number;
+  /** Nombre de parts de cette personne, par projet. */
+  assignmentsOf(personId: string): ReadonlyMap<string, number>;
   /** `cited` : un projet partagé la cite encore ; sa capacité, vue de l'équipe, y reste. */
   personRemoved(personId: string, cited: boolean): void;
 }
 /** Repli quand le module des ressources n'est pas inscrit : rien à retirer. */
-export const NO_RESOURCES_PEOPLE: ResourcesPeoplePort = { personRemoved: () => undefined };
+export const NO_RESOURCES_PEOPLE: ResourcesPeoplePort = { handOver: () => 0, assignmentsOf: () => new Map(), personRemoved: () => undefined };
 export interface ResourceCapacitiesSource {
   list(): readonly StoredPersonCapacity[];
 }
