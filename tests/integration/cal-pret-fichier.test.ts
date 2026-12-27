@@ -93,7 +93,8 @@ describe('CAL-i : fichiers selon leur genre', () => {
     // + 3 : `board_column_looks`, `board_card_covers`, `board_views` (D-551, D-552 : la présentation du tableau part avec le fichier).
     // + 1 : `board_extra` (D-606 : les tableaux ajoutés au projet partent avec le fichier).
     // + 3 : `flows`, `flow_runs` et `flow_due` (D-603 : les automatismes d'un projet partent avec son fichier).
-    expect(tables).toHaveLength(70);
+    // + 1 : `flow_times` (D-705 : les moments déjà traités d'un automatisme à heure fixe).
+    expect(tables).toHaveLength(71);
     expect(tables.length).toBeLessThanOrEqual(PROJECT_FILE_LIMITS.tables);
   });
 });

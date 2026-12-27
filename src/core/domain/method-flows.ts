@@ -6,7 +6,7 @@ import { z } from 'zod';
 import { FLOW_NAME_MAX, FlowSpecSchema, type FlowSpec } from '../contracts/api/flows';
 import type { Issue } from '../contracts/errors';
 import { keySchema, type MethodDefinition } from '../contracts/method';
-import { flowProblem, flowSentence } from './flows';
+import { actionsOf, flowProblem, flowSentence, sentenceText } from './flows';
 
 export const FLOWS_MODULE_ID = 'flows';
 export const METHOD_FLOWS_MAX = 20;
@@ -28,7 +28,7 @@ export function methodFlows(def: Pick<MethodDefinition, 'modules'>): MethodFlow[
 /** Ceux que la méthode permet encore, à proposer dans un projet. */
 export const offeredFlows = (def: MethodDefinition): MethodFlow[] => methodFlows(def).filter((f) => !namesSomeone(f.spec) && flowProblem(f.spec, def) === null);
 
-export const namesSomeone = (spec: FlowSpec): boolean => spec.only.some((c) => c.kind === 'person') || spec.then.some((a) => a.kind === 'person');
+export const namesSomeone = (spec: FlowSpec): boolean => spec.only.some((c) => c.kind === 'person') || actionsOf(spec).some((a) => a.kind === 'person');
 
 /** Contrôle du bloc à la validation, à la publication et à l'import. */
 export function validateFlowsBlock(block: unknown, def: MethodDefinition): Issue[] {
@@ -53,7 +53,4 @@ export function withMethodFlows(def: MethodDefinition, items: MethodFlow[]): Met
 }
 
 /** La phrase entière d'un automatisme. */
-export function flowText(spec: FlowSpec, def: MethodDefinition): string {
-  const said = flowSentence(spec, def);
-  return `${said.when}${said.only ? `, si ${said.only}` : ''}, ${said.then.join(', puis ')}.`;
-}
+export const flowText = (spec: FlowSpec, def: MethodDefinition): string => sentenceText(flowSentence(spec, def));

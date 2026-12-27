@@ -65,6 +65,11 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
     (n) => n.some((x) => x.entityKind === 'communication'),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  // Ouvert depuis l'avis d'un automatisme (D-707) : le message préparé, déjà choisi.
+  const opening = ctx.opening;
+  useEffect(() => {
+    if (opening?.anchor) setSelectedId(opening.anchor);
+  }, [opening]);
   // Textes modifiés et non enregistrés, par communication : ouvrir une autre communication ne les perd pas (AUD-4).
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const keepDraft = (id: string, d: Draft | null) =>

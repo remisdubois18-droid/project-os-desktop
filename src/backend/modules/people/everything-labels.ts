@@ -147,6 +147,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   form_defs: ['autres', 'Formulaire à remplir'],
   form_receipts: ['autres', 'Réponse classée d’un formulaire'],
   flow_runs: ['autres', 'Exécution d’un automatisme'],
+  flow_times: ['autres', 'Exécution d’un automatisme à heure fixe'],
   automation_buttons: ['autres', 'Bouton de carte'],
   board_models: ['autres', 'Modèle de tableau'],
   ui_preferences: ['autres', 'Recherche enregistrée ou réglage d’affichage (de cet Espace de travail)'],

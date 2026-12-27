@@ -35,6 +35,9 @@
 .flow-line-fields select { width: auto; max-width: 100%; }
 .flow-line-fields .form-field { flex: 1 1 100%; margin: 0; }
 .flow-days { width: 5.5em; }
+.flow-line-fields input[type='time'] { width: auto; }
+.flow-weekdays { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin: 0; padding: 0; border: 0; }
+.flow-line-fields textarea { width: 100%; }
 .flow-inline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .flow-preview { margin: 0; padding: var(--space-3) var(--space-4); border-radius: var(--radius); background: var(--primary-soft); overflow-wrap: anywhere; }
 }

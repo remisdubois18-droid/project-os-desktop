@@ -148,6 +148,7 @@ document_versions source file_name bindings state_at_creation note made_from
 events action
 flow_due flow item
 flow_runs flow flow_name item detail
+flow_times flow flow_name detail
 flows name since device
 form_defs title definition sent
 form_receipts form digest item
