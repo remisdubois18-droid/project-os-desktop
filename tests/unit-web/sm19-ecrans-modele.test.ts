@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import generateSource from '../../src/renderer/features/documents/GenerateDialog.tsx?raw';
-import deliverablesSource from '../../src/renderer/features/studio/StepDeliverables.tsx?raw';
+import deliverablesSource from '../../src/renderer/features/studio/DeliverableTemplate.tsx?raw';
 
 describe('SM-19 — fiche d’un document attendu (Studio)', () => {
   it('propose « Modèle de document » et écrit le lien par le module Documents', () => {

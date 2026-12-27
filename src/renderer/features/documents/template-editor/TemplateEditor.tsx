@@ -73,6 +73,7 @@ export function resumedTemplate(copy: Pick<DraftCopy, 'id' | 'content'>, content
   return { ...(kept as Kept), draft: kept.draft.map((x) => ({ ...x, key: `r:${x.key}` })), id: copy.id };
 }
 
+const BACK = 'Retour aux modèles';
 const designIds = (d: TemplateDesign): string[] => (d.kind === 'pptx' ? picturesIn(d).map((p) => p.id) : []);
 const logosOf = (r: TemplateRunning | undefined): string[] => [r?.header?.logo, r?.footer?.logo].filter((x) => x !== undefined);
 
@@ -81,6 +82,8 @@ export interface TemplateEditorProps {
   versionId: string;
   /** Modèle de compte rendu de réunion : ses données viennent d'une réunion, pas d'une méthode. */
   minutes?: boolean;
+  /** Écran où l'on revient. */
+  backLabel?: string;
   /** Fin de l'écriture ; `versionId` : version montrée ensuite. */
   onClose: (versionId: string) => void;
 }
@@ -101,7 +104,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
     return (
       <div className="page">
         <div className="banner banner-warning" role="status">{content.refusal}</div>
-        <Button onClick={() => onClose(versionId)}>Retour aux modèles</Button>
+        <Button onClick={() => onClose(versionId)}>{props.backLabel ?? BACK}</Button>
       </div>
     );
   }
@@ -123,7 +126,7 @@ export function TemplateEditor(props: TemplateEditorProps) {
   );
 }
 
-function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, onDressed }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null; onSaved: () => void; onDressed: (next: TemplateContent) => void }) {
+function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, resumed, onSaved, onDressed }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null; onSaved: () => void; onDressed: (next: TemplateContent) => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
@@ -413,7 +416,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, o
   return (
     <div ref={root}>
       <header className="template-editor-head">
-        <Button variant="ghost" onClick={() => void back()} data-testid="template-back">Retour aux modèles</Button>
+        <Button variant="ghost" onClick={() => void back()} data-testid="template-back">{backLabel}</Button>
         <h1>{start.name}</h1>
         <Badge tone={saved.status === 'published' ? 'success' : 'info'}>{saved.status === 'published' ? `Publiée v${saved.version}` : `Brouillon v${saved.version}`}</Badge>
         <span className="small muted" role="status">{unsaved ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
