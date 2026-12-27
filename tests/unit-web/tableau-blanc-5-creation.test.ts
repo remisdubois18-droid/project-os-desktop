@@ -5,7 +5,7 @@
  * aucun élément), jamais un schéma de carte ou de procédure. Le dialogue réel est joué par le moteur de crochets (TB-D13).
  */
 import { describe, expect, it, vi } from 'vitest';
-import { emptyWhiteboard } from '../../src/core/diagrams';
+import { emptyDiagram, emptyWhiteboard } from '../../src/core/diagrams';
 import { DIAGRAM_KIND_CHOICES, DIAGRAM_KIND_LABELS } from '../../src/renderer/features/diagrams/kinds';
 import { elements, find, renderWith, type FakeHooks, type ReactNode } from '../fixtures/tableau-blanc/crochets';
 
@@ -20,9 +20,12 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
   ...(await orig<object>()),
   call: async (method: string, params: unknown) => {
     calls.push({ method, params });
+    if (method === 'documents.readDiagramTemplate') return { content: emptyDiagram('procedure', 'Accueil') };
     return { item: { id: 'doc-9' } };
   },
 }));
+// Modèles du Studio (D-687) : une procédure.
+vi.mock('../../src/renderer/api/hooks', async (orig) => ({ ...(await orig<object>()), useQuery: () => ({ data: [{ id: 'm1', title: 'Accueil', kind: 'procedure' }] }) }));
 
 const { NewDiagramDialog } = await import('../../src/renderer/features/diagrams/NewDiagramDialog');
 
@@ -67,5 +70,23 @@ describe('TB-5 — sorte « Tableau blanc »', () => {
     tree = render();
     await (find(tree, 'id', 'diagrams-new').props.onSubmit as (e: unknown) => Promise<void>)({ preventDefault() {} });
     expect((calls[0]!.params as { content: { kind: string; nodes: { label: string }[] } }).content).toMatchObject({ kind: 'mindmap', nodes: [{ label: 'Carte' }] });
+  });
+
+  it('un modèle du Studio n’est proposé que pour sa sorte, et son dessin part tel quel (D-688)', async () => {
+    fake.reset();
+    calls.length = 0;
+    const ctx = { project: { id: 'p1', status: 'active' }, method: { definition: { objectTypes: [{ key: 'doc', label: 'Document', traits: ['document'] }] } } } as never;
+    const props = { ctx, onClose: () => undefined, onDone: () => undefined };
+    const render = () => renderWith(fake, NewDiagramDialog as unknown as (p: unknown) => ReactNode, props);
+    let tree = render();
+    expect(elements(tree).some((e) => e.props['id'] === 'diagrams-new-template')).toBe(false);
+    (find(tree, 'id', 'diagrams-new-title').props.onChange as (e: unknown) => void)({ target: { value: 'Guichet' } });
+    (find(tree, 'value', 'procedure').props.onChange as () => void)();
+    tree = render();
+    (find(tree, 'id', 'diagrams-new-template').props.onChange as (e: unknown) => void)({ target: { value: 'modele:m1' } });
+    tree = render();
+    await (find(tree, 'id', 'diagrams-new').props.onSubmit as (e: unknown) => Promise<void>)({ preventDefault() {} });
+    expect(calls.map((c) => c.method)).toEqual(['documents.readDiagramTemplate', 'documents.createDiagram']);
+    expect(calls[1]!.params).toMatchObject({ title: 'Guichet', content: { kind: 'procedure', nodes: [{ label: 'Accueil' }] } });
   });
 });

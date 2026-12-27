@@ -133,7 +133,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
 | **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
-| **Studio** | Votre façon de gérer les projets | **Méthodes**, **Modèles de documents** |
+| **Studio** | Votre façon de gérer les projets | **Méthodes**, **Modèles de documents**, **Modèles de schémas** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
 ### La barre de gauche
@@ -181,8 +181,8 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 ### Studio et Paramètres
 
-**Studio** contient les **Méthodes** ([chapitre 3](03-methodes-studio.md)) et les **Modèles de documents**
-([chapitre 8](08-documents-modeles.md)).
+**Studio** contient les **Méthodes** ([chapitre 3](03-methodes-studio.md)), les **Modèles de documents**
+([chapitre 8](08-documents-modeles.md)) et les **Modèles de schémas** ([chapitre 18](18-schemas.md)).
 
 **Paramètres** s’ouvre sur **Sauvegarde et restauration**. Ses rubriques sont en trois groupes :
 
