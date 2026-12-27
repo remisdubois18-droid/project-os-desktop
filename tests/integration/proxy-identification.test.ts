@@ -388,7 +388,7 @@ describe('identifiant saisi', () => {
     exige(['Digest']);
     await demande();
     await demande();
-    expect(avis).toEqual(['proxy']);
+    expect(avis).toEqual(['updated']);
   });
 });
 
