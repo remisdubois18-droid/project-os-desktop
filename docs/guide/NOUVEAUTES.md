@@ -257,7 +257,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
-- Avec beaucoup de projets, « Mon travail », le Journal et les dépendances s’affichent nettement plus vite.
+- Avec beaucoup de projets, l’ouverture, « Mon travail », « Projets », le Journal et les dépendances s’affichent nettement plus vite.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
 - Un enregistrement arrêté par le retrait d’un accord dit pourquoi, même si vous cliquez sur « Pause » au même moment.
 - Un réglage de « Me prévenir » changé deux fois de suite garde votre dernier choix.

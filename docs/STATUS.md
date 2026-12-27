@@ -199,8 +199,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
 ## Mesures à la demande
 
 Couverture des essais (EFC-14, audit du 21/12/2026) : part du code exercée par les essais unitaires, publiée par dossier
-dans le résumé de chaque passage « Vérifications automatiques » (tâche « couverture des essais »), sans seuil pour
-commencer. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
+dans le résumé des passages « Vérifications automatiques » lancés par une fusion ou à la main (tâche « couverture des essais », D-667),
+sans seuil pour commencer. Les essais d'intégration n'y sont pas comptés. Un `test.only` oublié fait échouer les parcours d'écran sur GitHub (`forbidOnly`).
 
 `npm run mesures` (PERF-N01, D-426) : build, puis banc du Studio et parcours de qualité de `tests/qualite/` (17 essais,
 environ 2 min). Lancé à la demande, avant une remise par exemple ; aucun passage programmé ni récurrent (choix du
@@ -231,4 +231,15 @@ après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de secon
 Sans correction : lancement 2 s environ, « Toutes les tâches » 1,2 à 1,5 s, ouverture du projet de 3 000 éléments 0,4 s, recherche 0,6 s, autres
 écrans une seconde environ, ou moins.
 
-Non mesurés par ce banc : temps de démarrage et mémoire au repos (aucun budget écrit à ce jour).
+Lectures de la base (D-665, D-666), même espace, un passage avant et un après le 2026-12-27 :
+
+| Écran, jusqu'à ce que plus rien ne bouge | Avant | Après |
+|---|---|---|
+| Lancement, jusqu'à l'espace rouvert | 2,4 s | 2,0 s |
+| « Mon travail » / « Toutes les tâches », première visite | 1,3 s / 1,1 s | 1,1 s / 0,8 s |
+| Projets / Journal, première visite | 0,8 s / 1,0 s | 0,5 s / 0,7 s |
+| Projet de 3 000 éléments : ouverture / Registre des décisions | 0,6 s / 1,7 s | 0,3 s / 1,0 s |
+| Vue d'ensemble ouverte, après une écriture | 0,4 s | 0,2 s |
+
+Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les écrans ; 1,1 Go environ pour tous les processus, dont 300 à 390 Mo
+pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.

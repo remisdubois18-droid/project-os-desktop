@@ -441,11 +441,12 @@ export function requireFilesOnDisk(db: Db, directory: string, skipDocuments?: Sk
  * Documents rangés hors de l'espace (dossier partagé, P4B) d'après le dernier réglage tracé au Journal
  * (`documents.folder.changed`, champ `outside` ; résumé pour une trace plus ancienne). Sert à l'ouverture (D-372) : sans dossier
  * réglé sur ce poste, un document absent d'un tel espace peut être dans le partage, et l'accueil propose de régler le dossier.
+ * La trace n'a jamais de projet : `project_id IS NULL` la fait lire par `events_project`, sans parcourir tout le Journal (D-665).
  */
 export function documentsRangedOutside(db: Db): boolean {
   const row = db.get<{ outside: number | null; summary: string | null }>(
     `SELECT json_extract(data, '$.outside') AS outside, json_extract(data, '$.summary') AS summary FROM events
-      WHERE action = 'documents.folder.changed' AND json_valid(data) ORDER BY seq DESC LIMIT 1`,
+      WHERE project_id IS NULL AND action = 'documents.folder.changed' AND json_valid(data) ORDER BY seq DESC LIMIT 1`,
   );
   if (!row) return false;
   if (row.outside !== null) return row.outside === 1;

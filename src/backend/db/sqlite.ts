@@ -308,6 +308,9 @@ export class SqliteDb implements Db {
       }
       db.exec('PRAGMA foreign_keys = ON');
       db.exec('PRAGMA busy_timeout = 5000');
+      // Pages gardées en mémoire (D-665) : 64 Mio au lieu de 16. Une page relue sur le disque est aussi déchiffrée. La mémoire n'est
+      // prise qu'à mesure des lectures : une petite base n'en consomme pas plus.
+      db.exec('PRAGMA cache_size = -65536');
       if (!readonly) {
         // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
         // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
