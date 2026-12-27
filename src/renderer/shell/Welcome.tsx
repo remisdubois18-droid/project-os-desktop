@@ -226,16 +226,28 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
     void call('profile.nameStatus').then((s) => setNameConfirmed(s.confirmed), () => undefined);
   }, []);
 
-  // Curseur dans le champ : la proposition attend, sinon elle s'ajoutait à un chemin en cours de saisie (poste lent).
-  const [inDirectory, setInDirectory] = useState(false);
+  // Curseur dans le champ : la proposition attend qu'il en sorte, sinon elle s'ajoutait à un chemin en cours de saisie (poste lent).
+  // Des références, pas un état : redessiner le champ au moment où il prend le curseur défait la sélection.
+  const inDirectory = useRef(false);
+  const waitingDirectory = useRef<string | null>(null);
   useEffect(() => {
-    if (dirEdited || inDirectory) return;
+    waitingDirectory.current = null;
+    if (dirEdited) return;
     let active = true;
-    void call('workspace.suggestDirectory', { name: sanitize(name) }).then((d) => active && setDirectory(d));
+    void call('workspace.suggestDirectory', { name: sanitize(name) }).then((d) => {
+      if (!active) return;
+      if (inDirectory.current) waitingDirectory.current = d;
+      else setDirectory(d);
+    });
     return () => {
       active = false;
     };
-  }, [name, dirEdited, inDirectory]);
+  }, [name, dirEdited]);
+  const leaveDirectory = () => {
+    inDirectory.current = false;
+    if (waitingDirectory.current !== null) setDirectory(waitingDirectory.current);
+    waitingDirectory.current = null;
+  };
 
   const run = async (fn: () => Promise<unknown>) => {
     setBusy(true);
@@ -710,9 +722,10 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
               <input
                 id="ws-dir"
                 value={directory}
-                onFocus={() => setInDirectory(true)}
-                onBlur={() => setInDirectory(false)}
+                onFocus={() => (inDirectory.current = true)}
+                onBlur={leaveDirectory}
                 onChange={(e) => {
+                  waitingDirectory.current = null;
                   setDirectory(e.target.value);
                   setDirEdited(true);
                   edited('ws-dir');
