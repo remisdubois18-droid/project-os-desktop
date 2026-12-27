@@ -90,14 +90,14 @@ function question(q: SurveyQuestion, id: string): string {
 
 const NAME_QUESTION = `<div class="question" data-type="text" data-required><label class="label" for="name">Votre nom${mark(true)}</label><p class="help" id="name-help">Prénom et nom, pour savoir qui répond.</p><div class="answer"><input type="text" id="name" name="name" autocomplete="name" maxlength="${SURVEY_FILE_NAME_MAX}" aria-describedby="name-help name-error" required><p class="error" id="name-error" hidden></p></div></div>`;
 
-export function formPage({ formKey, questionnaire: q }: FormSheet, style: string = PAGE_STYLE): string {
+export function formPage({ formKey, questionnaire: q }: FormSheet): string {
   const byKey = new Map(q.questions.map((x) => [x.field.key, x]));
   let n = 0;
   const sections = layoutSections(questionFields(q.questions), q.layout).map((s) => {
     const inside = s.fields.map((f) => question(byKey.get(f.key)!, `q${++n}`)).join('\n');
     return s.label === null ? inside : `<section><h2>${esc(s.label)}</h2>${paragraphs(s.description ?? '', 'help')}\n${inside}</section>`;
   });
-  const csp = `default-src 'none'; script-src ${hashOf(PAGE_SCRIPT)}; style-src ${hashOf(style)}; base-uri 'none'; form-action 'none'`;
+  const csp = `default-src 'none'; script-src ${hashOf(PAGE_SCRIPT)}; style-src ${hashOf(PAGE_STYLE)}; base-uri 'none'; form-action 'none'`;
   return `<!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -107,7 +107,7 @@ export function formPage({ formKey, questionnaire: q }: FormSheet, style: string
 <meta name="referrer" content="no-referrer">
 <meta name="color-scheme" content="light dark">
 <title>${esc(q.title)}</title>
-<style>${style}</style>
+<style>${PAGE_STYLE}</style>
 </head>
 <body>
 <main>

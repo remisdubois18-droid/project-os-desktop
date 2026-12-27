@@ -57,34 +57,4 @@ form .actions{display:grid;gap:.5rem;justify-items:start;margin-top:.5rem}
 .blocked{margin-top:1.5rem}
 @media (max-width:40rem){main{padding:1.5rem .75rem 3rem}form,.done{padding:1.25rem 1rem}form .primary,.done button{width:100%}}`;
 
-/** Des cartes : une carte par question, l'intitulé en tête sur un bandeau de couleur. */
-const CARDS = `main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 4rem}
-header{padding:2rem;border-radius:14px;background:var(--primary);color:var(--on-primary)}
-header .intro,header .info{color:inherit}
-form{margin-top:.75rem}
-.question,.done{margin-bottom:.75rem;padding:1.35rem 2rem;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
-.question:focus-within{border-color:var(--primary);box-shadow:inset 4px 0 0 var(--primary)}
-.wrong{border-color:var(--danger)}
-section>h2{margin:1.75rem 0 .75rem}
-.done{margin-top:.75rem;padding:2rem}
-form .actions{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:1.25rem}
-.summary,.blocked{margin:.75rem 0}
-@media (max-width:40rem){main{padding:.75rem .5rem 3rem}header{padding:1.25rem}.question,.done{padding:1.1rem 1rem}form .primary,.done button{width:100%}}`;
-
-/** Un formulaire administratif : l'intitulé à gauche, la réponse à droite, des traits fins. */
-const COLUMNS = `body{background:var(--surface)}
-main{max-width:60rem;margin:0 auto;padding:3rem 1.5rem 4rem}
-header{padding-bottom:1.5rem;border-bottom:2px solid var(--text)}
-header .intro,header .info{max-width:44rem}
-.question{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr);column-gap:2.5rem;padding:1.35rem 0;border-bottom:1px solid var(--border)}
-.question .label,.question .help{grid-column:1;clear:none}
-.question .answer{grid-column:2;grid-row:1/span 3;margin-top:0}
-section>h2{margin:2.25rem 0 .25rem}
-.done{margin-top:2rem}
-form .actions{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;align-items:center;margin-top:1.75rem}
-.summary,.blocked{margin-top:1.25rem}
-@media (max-width:44rem){main{padding:1.5rem 1rem 3rem}.question{display:block}.question .answer{margin-top:.5rem}form .primary,.done button{width:100%}}`;
-
-const styled = (look: string): string => `\n${COLORS}\n${BASE}\n${look}\n`;
-export const PAGE_LOOKS = { sheet: styled(SHEET), cards: styled(CARDS), columns: styled(COLUMNS) };
-export const PAGE_STYLE = PAGE_LOOKS.sheet;
+export const PAGE_STYLE = `\n${COLORS}\n${BASE}\n${SHEET}\n`;
