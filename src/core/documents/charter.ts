@@ -25,6 +25,13 @@ export const DEFAULT_CHARTER: Charter = {
   skipFirst: false,
 };
 
+/** Trois points de départ, pour qui n'a pas encore de charte. */
+export const CHARTER_STARTERS: readonly { key: string; label: string; charter: Charter }[] = [
+  { key: 'sobre', label: 'Sobre', charter: DEFAULT_CHARTER },
+  { key: 'classique', label: 'Classique', charter: { ...DEFAULT_CHARTER, accent: '1F3A5F', second: '7A4B12', titleFont: 'Georgia', textFont: 'Cambria' } },
+  { key: 'affirme', label: 'Affirmé', charter: { ...DEFAULT_CHARTER, accent: '0F6A73', second: 'A33B12', titleFont: 'Trebuchet MS', textFont: 'Segoe UI' } },
+];
+
 /** Polices proposées : présentes sur un poste Windows avec Office. Une autre s'écrit à la main. */
 export const CHARTER_FONTS = ['Aptos', 'Arial', 'Calibri', 'Cambria', 'Garamond', 'Georgia', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS', 'Verdana'] as const;
 
@@ -80,7 +87,7 @@ export function charterRunning(c: Charter, logo: string | null, bindings: readon
 }
 
 /** Pied d'une diapositive : les places du pied de page sur une ligne, sans le numéro, que chaque diapositive porte déjà. */
-function deckFooter(c: Charter): string {
+export function charterFooterLine(c: Charter): string {
   const numbered = new RegExp(`(?:[Pp]age\\s+)?${RUNNING_PAGE}(?:\\s*(?:sur|/)\\s*${RUNNING_PAGES})?|${RUNNING_PAGES}`, 'g');
   return PLACES.map((p) => c.footer[p].replace(numbered, '').trim()).filter(Boolean).join(' · ');
 }
@@ -90,14 +97,14 @@ export function charterDesign(d: TemplateDesign, c: Charter, logo: string | null
   const fonts = { title: c.titleFont, text: c.textFont };
   if (d.kind === 'xlsx') return { design: { ...d, accent: c.accent, fonts }, bindings: [...bindings] };
   const w = new SlotWriter([...bindings], used);
-  const footer = w.text(deckFooter(c));
+  const footer = w.text(charterFooterLine(c));
   const { logo: _logo, footer: _footer, ...rest } = d;
   return { design: { ...rest, accent: c.accent, second: c.second, fonts, ...(footer ? { footer } : {}), ...(logo === null ? {} : { logo: { id: logo, alt: c.logoAlt } }) }, bindings: w.bindings };
 }
 
 /** Aspect d'un diaporama écrit par l'application. */
 export function charterLook(c: Charter, logo: Uint8Array | null, v: CharterValues): DeckLook {
-  const footer = charterText(deckFooter(c), v);
+  const footer = charterText(charterFooterLine(c), v);
   const picture: DeckPicture | undefined = logo ? { image: logo, alt: c.logoAlt || 'Logo' } : undefined;
   return { accent: c.accent, second: c.second, fonts: { title: c.titleFont, text: c.textFont }, ...(footer ? { footer } : {}), ...(picture ? { logo: picture } : {}) };
 }
@@ -174,9 +181,11 @@ export interface CharterPrintOptions {
 export function charteredHtml(html: string, c: Charter, logo: string | null, v: CharterValues, opts: CharterPrintOptions = {}): string {
   const heads = `font-family: "${c.titleFont}", ${FALLBACK};`;
   const running = opts.running !== false;
+  // Dans une page Word imprimée, `h2` est un titre de niveau 1 : mêmes couleurs que `CHARTER_STYLES`.
+  const [even, odd] = running ? [c.second, c.accent] : [c.accent, c.second];
   const css =
     `<style>body { font-family: "${c.textFont}", ${FALLBACK}; }\n${FITS_TABLES.has(c.textFont) ? '' : `table { font-family: ${FALLBACK}; }\n`}` +
-    `h1 { ${heads} color: #${c.accent}; }\nh2, h4 { ${heads} color: #${c.second}; }\nh3 { ${heads} color: #${c.accent}; }\n` +
+    `h1 { ${heads} color: #${c.accent}; }\nh2, h4 { ${heads} color: #${even}; }\nh3 { ${heads} color: #${odd}; }\n` +
     (running ? `th { background: #${c.accent}; color: #${inkOn(c.accent)}; }\n${pageCss(c, logo, v)}` : '') +
     '</style>';
   // Remplacement par fonction : un nom contenant `$&` n'est pas lu comme un motif.
