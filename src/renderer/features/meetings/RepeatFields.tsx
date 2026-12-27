@@ -1,6 +1,6 @@
 /** Répétition d'une réunion (D-566) : quand, jusqu'à quand, et ce que cela donne en mots avant de créer quoi que ce soit. */
 import { useMemo } from 'react';
-import type { MeetingRepeat, RepeatUnit } from '../../../core/contracts/api/meetings';
+import type { MeetingRepeat, RepeatOffDays, RepeatUnit } from '../../../core/contracts/api/meetings';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../core/domain/workdays';
@@ -27,8 +27,16 @@ export interface RepeatChoice {
   end: 'count' | 'until';
   count: string;
   until: string;
+  /** Réunion suivante qui tombe un jour non travaillé (D-680). */
+  offDays: RepeatOffDays;
 }
-export const NO_REPEAT: RepeatChoice = { rhythm: '', end: 'count', count: '6', until: '' };
+export const NO_REPEAT: RepeatChoice = { rhythm: '', end: 'count', count: '6', until: '', offDays: 'keep' };
+
+const OFF_DAYS: { value: RepeatOffDays; label: string }[] = [
+  { value: 'keep', label: 'Garder la date' },
+  { value: 'next', label: 'Passer au jour de travail suivant' },
+  { value: 'skip', label: 'Ne pas créer la réunion' },
+];
 
 /** Jours de travail du projet ; `calendar` nul tant qu'ils ne sont pas lus, `failed` si la lecture a échoué. */
 export interface Workdays {
@@ -42,12 +50,16 @@ export function useWorkdays(projectId: string): Workdays {
 }
 
 /** « Un jour non travaillé : 10/02/2027. », ou vide. La personne le sait avant de créer ; rien n'est déplacé à sa place. */
-function nonWorkedWords(dates: readonly string[], calendar: WorkCalendar | null): string {
+export function nonWorkedWords(dates: readonly string[], calendar: WorkCalendar | null): string {
   const off = calendar ? nonWorkedDates(dates, calendar) : [];
   if (off.length === 0) return '';
   if (off.length > 3) return ` ${off.length} jours non travaillés, le premier le ${formatDate(off[0]!)}.`;
   return ` ${off.length === 1 ? 'Un jour non travaillé' : `${off.length} jours non travaillés`} : ${off.map((d) => formatDate(d)).join(', ')}.`;
 }
+
+/** Une réunion suivante tombe-t-elle un jour non travaillé ? La première, choisie par la personne, ne compte pas. */
+const meetsOffDays = (date: string, repeat: MeetingRepeat, origin: string | null | undefined, calendar: WorkCalendar | null | undefined): boolean =>
+  !!calendar && repeat.unit !== 'day' && nonWorkedDates(seriesDates(date, repeat, origin, calendar).slice(1), calendar).length > 0;
 
 /**
  * Répétition à envoyer : `null` sans répétition, `undefined` si la saisie n'est pas complète, ou si « chaque jour de travail » est choisi
@@ -62,7 +74,9 @@ export function repeatToSend(c: RepeatChoice, date: string, origin?: string | nu
   const count = Number(c.count);
   const repeat: MeetingRepeat | null =
     c.end === 'count' ? (Number.isInteger(count) && count >= 2 && count <= SERIES_MAX ? { ...base, count } : null) : isIsoDate(c.until) && c.until > date ? { ...base, until: c.until } : null;
-  return repeat && seriesDates(date, repeat, origin, calendar).length > 1 ? repeat : undefined;
+  if (!repeat) return undefined;
+  const sent = c.offDays !== 'keep' && meetsOffDays(date, repeat, origin, calendar) ? { ...repeat, offDays: c.offDays } : repeat;
+  return seriesDates(date, sent, origin, calendar).length > 1 ? sent : undefined;
 }
 
 interface RepeatFieldsProps {
@@ -81,6 +95,9 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
   const { calendar, failed } = workdays;
   const repeat = repeatToSend(choice, date, origin, calendar);
   const dates = repeat ? seriesDates(date, repeat, origin, calendar) : [];
+  // Le choix ne se pose que s'il change quelque chose ; il reste affiché une fois fait, même s'il ne laisse aucune réunion à créer.
+  const plain = repeatToSend({ ...choice, offDays: 'keep' }, date, origin, calendar);
+  const asksOffDays = !!plain && meetsOffDays(date, plain, origin, calendar);
   // « Chaque jour de travail » attend la lecture des jours de travail : ce n'est pas une saisie fautive.
   const waiting = !calendar && RHYTHMS.find((r) => r.key === chosen)?.unit === 'day';
   const set = (patch: Partial<RepeatChoice>) => onChange({ ...choice, ...patch });
@@ -93,7 +110,7 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
             {optional && <option value="">Ne se répète pas</option>}
             {dated &&
               RHYTHMS.map((r) => {
-                const words = repeatWords(patternDate(date, origin, r.unit), r);
+                const words = repeatWords(patternDate(date, origin, r.unit, calendar), r);
                 return (
                   <option key={r.key} value={r.key}>
                     {words.charAt(0).toUpperCase() + words.slice(1)}
@@ -122,6 +139,18 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
                 <input id={`${idPrefix}-until`} type="date" min={date} value={choice.until} onChange={(e) => set({ until: e.target.value })} aria-invalid={repeat === undefined && !waiting ? true : undefined} />
               </div>
             )}
+            {asksOffDays && (
+              <div>
+                <label htmlFor={`${idPrefix}-off-days`}>Si le jour n’est pas travaillé</label>
+                <select id={`${idPrefix}-off-days`} value={choice.offDays} onChange={(e) => set({ offDays: e.target.value as RepeatOffDays })}>
+                  {OFF_DAYS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </>
         )}
       </div>
@@ -129,11 +158,13 @@ export function RepeatFields({ idPrefix, date, origin, choice, onChange, optiona
         <p className={repeat || (waiting && !failed) ? 'small muted repeat-summary' : 'small before-session-problem'} role={repeat || (waiting && !failed) ? undefined : 'alert'} data-repeat-summary>
           {repeat
             ? `${seriesWords(dates)}.${nonWorkedWords(dates, calendar)}`
-            : !waiting
-              ? `Donnez de 2 à ${SERIES_MAX} réunions, ou une date assez éloignée.`
-              : failed
-                ? 'Jours de travail non lus : choisissez un autre rythme, ou réessayez plus tard.'
-                : 'Lecture des jours de travail…'}
+            : asksOffDays
+              ? 'Toutes les réunions suivantes tombent un jour non travaillé : aucune ne serait créée.'
+              : !waiting
+                ? `Donnez de 2 à ${SERIES_MAX} réunions, ou une date assez éloignée.`
+                : failed
+                  ? 'Jours de travail non lus : choisissez un autre rythme, ou réessayez plus tard.'
+                  : 'Lecture des jours de travail…'}
         </p>
       )}
     </div>

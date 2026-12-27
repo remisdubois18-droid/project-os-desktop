@@ -54,7 +54,7 @@ const ouvre = async (url: string) => {
   const r = await exchangeTyped(fichier(url), null, 'GET');
   return r.ok ? r.response.status : r.failure;
 };
-const refuse = (code: string) => ({ kind: 'certificate', sent: 'no', code });
+const refuse = (code: string) => ({ kind: 'refused-link', sent: 'no', code });
 
 /** Liste de Node, telle que le programme l'a reçue ; remise après chaque essai. */
 const depart = getCACertificates('default');
@@ -163,7 +163,7 @@ describe('certificat refusé : dit comme tel, rien n’est parti', () => {
   const message = async (p: Promise<unknown>): Promise<string> => p.then(() => 'aucune erreur', (e: unknown) => (e as Error).message);
 
   it('fichier d’échange, dossier en ligne et agenda : jamais une issue inconnue, même en écriture', async () => {
-    expect(await exchangeTyped(fichier(interne), null, 'PUT', {}, 'contenu')).toMatchObject({ ok: false, failure: { kind: 'certificate', sent: 'no' } });
+    expect(await exchangeTyped(fichier(interne), null, 'PUT', {}, 'contenu')).toMatchObject({ ok: false, failure: { kind: 'refused-link', sent: 'no' } });
     expect(await message(exchange(fichier(interne), null, 'GET'))).toBe(`Serveur « ${new URL(interne).host} » : ${CAUSE}. Voyez avec votre service informatique. Rien n’a été envoyé ni modifié.`);
     const dossierEnLigne = webdavStore({ id: 'c1', label: 'Dossier', url: `${interne}/dav/`, username: 'ana' }, 'mot-de-passe');
     expect(await message(dossierEnLigne.folder('dossier', STORAGE_ROOT))).toContain(CAUSE);
