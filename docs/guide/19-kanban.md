@@ -941,7 +941,7 @@ Un modèle de carte sert à refaire vite une carte qui revient souvent.
 4. Cliquez sur **Enregistrer**.
 
 Ce modèle sert dans ce projet. Pour tous vos projets, sous-tâches comprises, cliquez plutôt sur **Garder pour tous les projets…**
-([chapitre 8](08-documents-modeles.md#autres-modèles--page-rapport-sondage-tâche)).
+([chapitre 8](08-documents-modeles.md#modèles-de-page-de-rapport-de-sondage-et-de-tâche)).
 
 Le bouton est grisé tant qu’une saisie de la fiche n’est pas enregistrée. Une carte archivée se restaure d’abord.
 

@@ -378,6 +378,8 @@ export const documentsParams = {
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
+    /** D-737 : images que citent les blocs, celles d'un modèle de page ; jugées de nouveau par leurs octets. */
+    pictures: nativePicturesSchema.optional(),
     /** D-591 : dossier où ranger la page, dans la même transaction. */
     folderId: idSchema.optional(),
   }),

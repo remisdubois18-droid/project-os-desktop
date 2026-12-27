@@ -123,9 +123,9 @@ describe('PIL-P — personnes proposées', () => {
     expect(open).toBeGreaterThan(-1);
     const inside = src.slice(open, close);
     for (const kind of ["'my-work'", "'meetings'", "'projects'", "'project'"]) expect(inside).toContain(`route.kind === ${kind}`);
-    // D-575 : seules les rubriques de `PEOPLE_SECTIONS` y sont rendues ; du Studio, les modèles de projet seulement (D-696).
+    // D-575 : seules les rubriques de `PEOPLE_SECTIONS` y sont rendues ; du Studio, les pages des modèles (D-696, D-735).
     for (const line of inside.split('\n').filter((l) => l.includes("route.kind === 'section'"))) expect(line).toContain('PEOPLE_SECTIONS.has(current.key) && current.render()');
-    expect(/PEOPLE_SECTIONS[^=]*= new Set\(\[([^\]]*)\]\)/.exec(src)![1]).toBe("'requests', 'portfolio', 'all-tasks', 'project-templates'");
+    expect(/PEOPLE_SECTIONS[^=]*= new Set\(\[([^\]]*)\]\)/.exec(src)![1]).toBe("'requests', 'portfolio', 'all-tasks', 'studio-home', 'project-templates', 'work-templates'");
     expect(src.slice(close)).toContain("route.kind === 'section' && current && !PEOPLE_SECTIONS.has(current.key)");
   });
 });

@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
+import type { WorkTemplateContent, WorkTemplateOf } from '../../core/work-templates/model';
+import type { TemplateHead } from '../components/templates/template-gestures';
 import type { ProposalNature } from '../../core/meetings/proposable';
 
 export interface WorkspaceSection {
@@ -284,6 +286,18 @@ export interface ModuleBanner {
   render(): ReactNode;
 }
 
+/** D-736 : ce que reçoit l'éditeur d'un modèle de page, de rapport, de sondage ou de tâche. */
+export interface WorkTemplateEditorProps<C = WorkTemplateContent> {
+  template: TemplateHead;
+  content: C;
+  /** Retour à la page « Modèles ». */
+  onClose: () => void;
+  /** Une copie vient d'être faite : elle s'ouvre. */
+  onCopied: (id: string) => void;
+  /** Une version précédente est revenue : le modèle se relit. */
+  onRestored: () => void;
+}
+
 export interface FeatureModule {
   id: string;
   sections?: WorkspaceSection[];
@@ -305,6 +319,8 @@ export interface FeatureModule {
   welcomeActions?: WelcomeAction[];
   /** D-274 : fenêtre de génération d'un document ouverte par `ProjectContext.generateDocument` (un seul module la fournit). */
   documentGenerator?: DocumentGenerator;
+  /** D-736 : éditeur d'un modèle de page, fourni par le module des documents à la page des modèles (un seul module le fournit). */
+  pageTemplateEditor?: (props: WorkTemplateEditorProps<WorkTemplateOf<'page'>>) => ReactNode;
   /**
    * Mandat D-288, r2-source (RD-3a, D-300) : transcription par le moteur du poste pour le bloc de clôture d'une réunion (un seul
    * module la fournit ; le module « meetings » la lit par `meetingTranscriber()` du registre, sans importer le module qui la fournit).

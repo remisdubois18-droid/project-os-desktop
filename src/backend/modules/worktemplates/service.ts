@@ -81,7 +81,7 @@ export class WorkTemplateService {
     return this.s.tx(() => {
       const before = this.row(id);
       if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle est archivé : restaurez-le avant de le modifier.');
-      if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré : fermez cette fenêtre, puis recommencez.', { currentRev: before.rev });
+      if (rev !== before.rev) throw new PosError('CONFLICT', `Ce modèle a été modifié entre-temps. Rien n’a été enregistré : ${next ? 'gardez votre saisie comme un nouveau modèle.' : 'fermez cette fenêtre, puis recommencez.'}`, { currentRev: before.rev });
       if (next && next.content.kind !== before.kind) throw new PosError('VALIDATION', 'Un modèle garde sa sorte : créez un autre modèle.');
       const title = input.title ?? before.title;
       const old = this.text(id);

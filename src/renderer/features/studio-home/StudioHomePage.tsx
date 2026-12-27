@@ -1,93 +1,200 @@
 /**
- * Accueil du Studio (D-625) : un geste par chose à créer, puis les derniers modèles et brouillons. Les gestes s'ouvrent dans
- * leur propre page (« Modèles de documents », « Méthodes ») : rien n'est créé ici.
+ * « Modèles » (D-735) : tout ce qui se prépare une fois pour le reprendre dans les projets. En haut, une carte par sorte à créer ; dessous, tous les
+ * modèles de l'espace dans une seule liste, avec les mêmes gestes pour chacun. Un modèle s'ouvre dans l'éditeur de sa sorte.
  */
-import { useContext } from 'react';
-import type { CharterRead } from '../../../core/contracts/api/documents';
-import { call } from '../../api/client';
+import { useContext, useMemo, useState } from 'react';
+import type { WorkTemplateKind } from '../../../core/work-templates/model';
+import { plural } from '../../../core/domain/text';
+import type { TemplateFamily } from '../../../core/templates';
+import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
-import { useCharter } from '../../components/charter';
-import { formatDayOf } from '../../components/dates';
-import { MenuIcon } from '../../components/icons';
-import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { NavigationContext, NEW_FORM_ANCHOR, type Route } from '../../shell/navigation';
-import { useMessageTemplates } from '../../components/message-templates';
 import { CreateCard } from '../../components/CreateCard';
-import { useWorkTemplates } from '../../components/work-templates/use-work-templates';
-import { recentItems } from './recent';
+import { formatDayOf } from '../../components/dates';
+import { MenuIcon, Sign } from '../../components/icons';
+import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { useInTeam } from '../../components/message-templates';
+import { archiveTemplate, askShareTemplate, copyTitle, duplicateTemplate, exportTemplate, shareTemplate } from '../../components/templates/template-gestures';
+import { TemplateContentDialog } from './TemplateContentDialog';
+import { TemplateVersionsDialog } from '../../components/templates/TemplateVersionsDialog';
+import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
+import { NavigationContext, NEW_FORM_ANCHOR, type Route } from '../../shell/navigation';
+import { CreateFromTemplateDialog } from '../projects/project-templates/CreateFromTemplateDialog';
+import { kindCounts, shownTemplates, TEMPLATE_KINDS, templateRows, type TemplateKind, type TemplateOrder, type TemplateRow } from './catalog';
+import { ImportTemplateDialog } from './ImportTemplateDialog';
+import { NewWorkTemplateDialog } from './NewWorkTemplateDialog';
+import { RenameTemplateDialog } from './RenameTemplateDialog';
 
-const create = (what: string): Route => ({ kind: 'section', key: 'documents', anchor: `creer-${what}` });
+const section = (key: string, anchor?: string): Route => ({ kind: 'section', key, ...(anchor ? { anchor } : {}) });
 
-const CARDS: readonly { key: string; label: string; hint: string; route: Route }[] = [
-  { key: 'docx', label: 'Modèle Word', hint: 'Note, fiche, procédure, compte rendu', route: create('docx') },
-  { key: 'xlsx', label: 'Modèle Excel', hint: 'Tableau de suivi, grille à remplir', route: create('xlsx') },
-  { key: 'pptx', label: 'Modèle PowerPoint', hint: 'Point d’avancement, demande de décision', route: create('pptx') },
-  { key: 'message', label: 'Modèle de message', hint: 'Mail, Teams, relance, invitation', route: create('message') },
-  { key: 'diagram', label: 'Modèle de schéma', hint: 'Carte d’idées, procédure, organigramme, tableau blanc', route: { kind: 'section', key: 'diagram-templates', anchor: 'creer' } },
-  { key: 'project-template', label: 'Modèle de projet', hint: 'Tâches, durées, enchaînements et rôles', route: { kind: 'section', key: 'project-templates', anchor: 'creer' } },
-  { key: 'form', label: 'Formulaire à remplir', hint: 'Une demande, saisie par quelqu’un sans Project OS', route: { kind: 'section', key: 'requests', anchor: NEW_FORM_ANCHOR } },
-  { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
-];
+const HINTS: Record<TemplateKind, string> = {
+  docx: 'Note, compte rendu',
+  xlsx: 'Suivi, grille à remplir',
+  pptx: 'Point d’avancement',
+  message: 'Mail, Teams, relance',
+  project: 'Tâches, durées et rôles',
+  task: 'Avec ses sous-tâches',
+  page: 'Écrite dans Project OS',
+  diagram: 'Carte d’idées, procédure',
+  report: 'Encarts et graphiques',
+  survey: 'Questions prêtes',
+};
+/** Ces sortes demandent un nom ici même ; les autres se créent dans leur page. */
+const CREATED_ELSEWHERE: Partial<Record<TemplateKind, Route>> = {
+  docx: section('documents', 'creer-docx'),
+  xlsx: section('documents', 'creer-xlsx'),
+  pptx: section('documents', 'creer-pptx'),
+  message: section('documents', 'creer-message'),
+  project: section('project-templates', 'creer'),
+  diagram: section('diagram-templates', 'creer'),
+};
+const SECTION_OF: Record<Exclude<TemplateFamily, 'message'>, string> = { project: 'project-templates', diagram: 'diagram-templates', work: 'work-templates' };
+export const routeOfTemplate = (family: TemplateFamily, id: string): Route => (family === 'message' ? section('documents', `message-${id}`) : section(SECTION_OF[family], `modele-${id}`));
 
-/** La charte (D-690) habille ce qui se crée au-dessus : son état, et le chemin pour la régler. */
-function CharterLine({ read }: { read: CharterRead }) {
-  const navigate = useContext(NavigationContext)?.navigate;
-  const c = read.charter;
-  return (
-    <button type="button" className="studio-home-charter" onClick={() => navigate?.({ kind: 'section', key: 'charter' })} data-testid="studio-home-charter">
-      <MenuIcon entryKey="charter" />
-      <span>
-        <strong>Charte de vos documents</strong>
-        <span className="small muted">{c ? `Titres en ${c.titleFont}, texte en ${c.textFont}${read.logo ? ', avec votre logo' : ''}` : 'Donnez la même allure à tous : logo, couleurs, polices, en-tête et pied de page'}</span>
-      </span>
-      {c && <span className="studio-home-swatches" aria-hidden="true">{[c.accent, c.second].map((x, i) => <span key={i} style={{ background: `#${x}` }} />)}</span>}
-    </button>
+const KEPT: ReadonlySet<string> = new Set(['document_template', 'message_template', 'diagram_template', 'project_template', 'work_template']);
+
+function useTemplateRows() {
+  const read = useQuery(
+    async () => {
+      // Une sorte illisible n'empêche pas de montrer les autres ; l'erreur reste dite.
+      const failures: unknown[] = [];
+      const list = <T,>(reading: Promise<T[]>): Promise<T[]> => reading.catch((e: unknown) => (failures.push(e), []));
+      const [files, messages, diagrams, projects, others] = await Promise.all([
+        list(call('documents.listTemplates', { includeArchived: true })),
+        list(call('communications.listTemplates', { includeArchived: true })),
+        list(call('documents.listDiagramTemplates', { includeArchived: true })),
+        list(call('projecttemplate.list', { includeArchived: true })),
+        list(call('worktemplate.list', { includeArchived: true })),
+      ]);
+      const rows = templateRows({ files, messages, diagrams, projects, others });
+      if (rows.length === 0 && failures.length > 0) throw failures[0];
+      return { rows, failure: failures[0] ?? null };
+    },
+    [],
+    // Après un échange avec l'équipe, l'avis reçu ne dit pas ce qui a changé.
+    (n) => n.some((x) => KEPT.has(x.entityKind) || (x.entityKind === 'project' && x.entityId === 'team')),
   );
+  return { rows: read.data?.rows, error: read.error ?? (read.data?.failure as ApiError | null | undefined) ?? null };
 }
 
+type Opened = { what: 'create'; kind: WorkTemplateKind } | { what: 'import' } | { what: 'rename' | 'versions' | 'use' | 'content'; row: TemplateRow };
+
 export function StudioHomePage() {
-  const charter = useCharter();
   const navigate = useContext(NavigationContext)?.navigate;
-  const templates = useQuery(() => call('documents.listTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'document_template'));
-  const messages = useMessageTemplates();
-  const diagrams = useQuery(() => call('documents.listDiagramTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'diagram_template'));
-  const plans = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
-  const others = useWorkTemplates();
-  const methods = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
-  const error = templates.error ?? messages.error ?? diagrams.error ?? plans.error ?? others.error ?? methods.error;
-  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!plans.data && !!others.data && !!methods.data;
-  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? [], plans.data ?? [], others.data ?? []);
+  const { rows, error: readError } = useTemplateRows();
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState<TemplateKind | null>(null);
+  const [order, setOrder] = useState<TemplateOrder>('recent');
+  const [archived, setArchived] = useState(false);
+  const [opened, setOpened] = useState<Opened | null>(null);
+  const { run, error } = useRunner();
+  const inTeam = useInTeam();
+  const kept = useMemo(() => (rows ?? []).filter((r) => archived || !r.archived), [rows, archived]);
+  const counts = kindCounts(kept);
+  // La dernière d'une sorte vient d'être archivée : le filtre ne montrerait plus rien.
+  const filter = counts.some((c) => c.kind === kind) ? kind : null;
+  const shown = shownTemplates(kept, { query, kind: filter, order });
+  const close = () => setOpened(null);
+  const open = (route: Route) => {
+    setOpened(null);
+    navigate?.(route);
+  };
+
+  const entriesOf = (r: TemplateRow): MenuEntry[] => {
+    const { family } = r;
+    const setArchive = (to: boolean) => run((): Promise<unknown> => (family === 'office' ? call('documents.updateTemplate', { templateId: r.id, archived: to }) : archiveTemplate(family, r.id, to)), to ? 'Modèle archivé' : 'Modèle restauré');
+    const versions: MenuEntry = { key: 'versions', label: 'Versions précédentes…', onSelect: () => setOpened({ what: 'versions', row: r }) };
+    if (r.archived) return [...(family === 'office' ? [] : [{ key: 'content', label: 'Voir son contenu…', onSelect: () => setOpened({ what: 'content', row: r }) }, versions]), { key: 'restore', label: 'Restaurer', onSelect: () => void setArchive(false) }];
+    return [
+      ...(family === 'project' ? [{ key: 'use', label: 'Créer un projet…', onSelect: () => setOpened({ what: 'use', row: r }), ...(r.usable ? {} : { disabled: 'Ce modèle est encore vide.' }) }] : []),
+      { key: 'open', label: family === 'office' ? 'Ouvrir sa fiche' : 'Modifier', onSelect: () => open(r.route) },
+      { key: 'rename', label: 'Renommer…', onSelect: () => setOpened({ what: 'rename', row: r }) },
+      { key: 'copy', label: 'Dupliquer', onSelect: () => void run((): Promise<unknown> => (family === 'office' ? call('documents.copyTemplate', { templateId: r.id, name: copyTitle(r.title) }) : duplicateTemplate(family, r.id)), 'Copie ajoutée à la liste') },
+      ...(family === 'office'
+        ? []
+        : [
+            versions,
+            { key: 'export', label: 'Exporter…', onSelect: () => void run(() => exportTemplate(family, r.id, r.title), (path) => (path ? 'Modèle exporté' : '')) },
+          ]),
+      ...(family !== 'office' && inTeam && !r.shared ? [{ key: 'share', label: 'Proposer à l’équipe…', onSelect: () => void askShareTemplate(r.title).then((yes) => (yes ? run(() => shareTemplate(family, r.id), 'Modèle proposé à l’équipe') : null)) }] : []),
+      { key: 'archive', label: 'Archiver', separatorBefore: true, onSelect: () => void setArchive(true) },
+    ];
+  };
+
   return (
-    <div className="page studio-home">
+    <div className="page studio-home" data-testid="templates-hub">
       <header className="page-header">
-        <h1>Que voulez-vous créer ?</h1>
+        <div>
+          <h1>Modèles</h1>
+          <p className="muted">Tout ce que vous préparez une fois pour le reprendre dans vos projets.</p>
+        </div>
+        <Button onClick={() => setOpened({ what: 'import' })}>Importer un modèle…</Button>
       </header>
-      <div className="studio-home-cards">
-        {CARDS.map((c) => (
-          <CreateCard key={c.key} kind={c.key} label={c.label} hint={c.hint} onClick={() => navigate?.(c.route)} />
-        ))}
-      </div>
-      {charter.data && <CharterLine read={charter.data} />}
-      <section aria-labelledby="studio-home-recent">
-        <h2 id="studio-home-recent">Modifiés récemment</h2>
-        <ErrorBanner error={error} />
-        {!loaded && !error && <Spinner />}
-        {loaded && recent.length === 0 && <EmptyState title="Rien à reprendre pour l’instant">Vos modèles et vos brouillons de méthode s’afficheront ici.</EmptyState>}
-        {recent.length > 0 && (
-          <ul className="studio-home-recent">
-            {recent.map((r) => (
-              <li key={r.id}>
-                <button type="button" onClick={() => navigate?.(r.route)}>
-                  <span className="studio-home-title">{r.title}</span>
-                  <span className="small muted">{r.kind}</span>
-                  <span>{r.draft && <Badge tone="info">À finir</Badge>}</span>
-                  <span className="small muted">{formatDayOf(r.at)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+      <section aria-labelledby="templates-create">
+        <h2 id="templates-create">Créer un modèle</h2>
+        <div className="studio-home-cards">
+          {(Object.keys(TEMPLATE_KINDS) as TemplateKind[]).map((k) => (
+            <CreateCard key={k} kind={k} label={TEMPLATE_KINDS[k]} hint={HINTS[k]} onClick={() => (CREATED_ELSEWHERE[k] ? open(CREATED_ELSEWHERE[k]) : setOpened({ what: 'create', kind: k as WorkTemplateKind }))} />
+          ))}
+        </div>
+        <p className="studio-home-more small muted">
+          Voir aussi :{' '}
+          <button type="button" className="link-button" onClick={() => open(section('documents'))}>Modèles de documents</button> (exemples fournis, fichiers et réglages){' '}
+          et{' '}
+          <button type="button" className="link-button" onClick={() => open(section('requests', NEW_FORM_ANCHOR))}>Formulaire à remplir</button> (sans Project OS).
+        </p>
+      </section>
+      <section aria-labelledby="templates-list">
+        <h2 id="templates-list">Vos modèles</h2>
+        <ErrorBanner error={readError ?? error} />
+        {!rows && !readError && <Spinner />}
+        {rows && rows.length === 0 && <EmptyState title="Aucun modèle pour l’instant">Choisissez ci-dessus ce que vous voulez préparer. Une page, un rapport, un sondage ou une tâche d’un projet peut aussi être gardé comme modèle.</EmptyState>}
+        {rows && rows.length > 0 && (
+          <>
+            <div className="studio-home-tools">
+              <input type="search" value={query} placeholder="Chercher un modèle" aria-label="Chercher un modèle" onChange={(e) => setQuery(e.target.value)} />
+              <div className="studio-home-kinds" role="group" aria-label="Sorte de modèle">
+                <button type="button" aria-pressed={filter === null} onClick={() => setKind(null)}>Tous ({kept.length})</button>
+                {counts.map((c) => <button key={c.kind} type="button" aria-pressed={filter === c.kind} onClick={() => setKind(filter === c.kind ? null : c.kind)}>{TEMPLATE_KINDS[c.kind]} ({c.count})</button>)}
+              </div>
+              <select value={order} aria-label="Ordre de la liste" onChange={(e) => setOrder(e.target.value as TemplateOrder)}>
+                <option value="recent">Les plus récents d’abord</option>
+                <option value="name">Par nom</option>
+              </select>
+            </div>
+            {/* Sans modèle montré, la liste reste vide sous sa phrase : la recherche garde sa place. */}
+            <p className="sr-only" role="status">{plural(shown.length, 'modèle montré', 'modèles montrés')}</p>
+            {shown.length === 0 && <p className="muted">{kept.length === 0 ? 'Tous vos modèles sont archivés.' : 'Aucun modèle ne répond à cette recherche.'}</p>}
+            <ul className="studio-home-list" aria-label="Vos modèles">
+              {shown.map((r) => (
+                <li key={`${r.family}-${r.id}`} data-template={r.title}>
+                  <button type="button" className="studio-home-row" disabled={r.archived} onClick={() => open(r.route)}>
+                    <MenuIcon entryKey={`creer:${r.kind}`} />
+                    <span className="studio-home-title">{r.title}</span>
+                    <span className="small muted">{TEMPLATE_KINDS[r.kind]}{r.detail && ` · ${r.detail}`}</span>
+                    <span className="studio-home-marks">
+                      {r.archived && <Badge tone="muted">Archivé</Badge>}
+                      {!r.archived && r.draft && <Badge tone="info">À finir</Badge>}
+                      {!r.archived && inTeam && !r.shared && <Badge tone="neutral">Sur cet ordinateur seulement</Badge>}
+                    </span>
+                    <span className="small muted" >{formatDayOf(r.at)}{inTeam && r.by && ` · ${r.by}`}</span>
+                  </button>
+                  <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Actions pour ${r.title}`} entries={entriesOf(r)} />
+                </li>
+              ))}
+            </ul>
+            <label className="checkbox small">
+              <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les modèles archivés
+            </label>
+          </>
         )}
       </section>
+      {opened?.what === 'create' && <NewWorkTemplateDialog kind={opened.kind} onClose={close} onDone={(t) => open(routeOfTemplate('work', t.id))} />}
+      {opened?.what === 'import' && <ImportTemplateDialog onClose={close} onDone={(family, id) => open(routeOfTemplate(family, id))} onOfficeFile={() => open(section('documents'))} />}
+      {opened?.what === 'rename' && <RenameTemplateDialog row={opened.row} onClose={close} />}
+      {opened?.what === 'versions' && opened.row.family !== 'office' && <TemplateVersionsDialog family={opened.row.family} id={opened.row.id} title={opened.row.title} readOnly={opened.row.archived} onClose={close} />}
+      {opened?.what === 'content' && opened.row.family !== 'office' && <TemplateContentDialog family={opened.row.family} id={opened.row.id} title={opened.row.title} onClose={close} />}
+      {opened?.what === 'use' && <CreateFromTemplateDialog templateId={opened.row.id} onClose={close} onOpen={(projectId) => open({ kind: 'project', projectId })} />}
     </div>
   );
 }

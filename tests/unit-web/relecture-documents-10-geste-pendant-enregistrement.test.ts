@@ -40,7 +40,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
   },
 }));
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({ success: () => undefined, error: () => undefined, info: () => undefined }) }));
-vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(await orig<object>()), useDirtyGuard: (dirty: boolean, save: () => Promise<boolean>) => void (world.guard = { dirty, save }) }));
+vi.mock('../../src/renderer/components/leave-guard', async (orig) => ({ ...(await orig<object>()), useDirtyGuard: (dirty: boolean | (() => boolean), save: () => Promise<boolean>) => void (world.guard = { get dirty() { return typeof dirty === 'function' ? dirty() : dirty; }, save }) }));
 vi.mock('../../src/renderer/components/confirm-dialog', async (orig) => ({ ...(await orig<object>()), askConfirm: () => Promise.resolve(void (world.asked += 1)).then(() => false) }));
 
 const { default: WhiteboardEditor } = await import('../../src/renderer/features/diagrams/WhiteboardEditor');

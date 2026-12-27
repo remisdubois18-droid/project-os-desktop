@@ -155,6 +155,11 @@ export function documentGenerator(): DocumentGenerator | null {
   return FEATURES.find((f) => f.documentGenerator)?.documentGenerator ?? null;
 }
 
+/** Éditeur de modèle de page du module des documents (D-736). */
+export function pageTemplateEditor(): FeatureModule['pageTemplateEditor'] | null {
+  return FEATURES.find((f) => f.pageTemplateEditor)?.pageTemplateEditor ?? null;
+}
+
 /** Actions des modules sur l'accueil sans espace ouvert (pré-câblage P-2). */
 export function welcomeActions(): WelcomeAction[] {
   return FEATURES.flatMap((f) => f.welcomeActions ?? []).sort((a, b) => a.order - b.order);

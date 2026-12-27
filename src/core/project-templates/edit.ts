@@ -8,9 +8,10 @@
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { dayNumber, fromDayNumber } from '../domain/dates';
-import { effectiveTiming, isMilestoneType } from '../domain/link-timing';
+import { effectiveTiming, isMilestoneType, LAG_MAX, LAG_MIN } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
 import { reschedule } from '../domain/reschedule';
+import { WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { createWorkCalendar } from '../domain/workdays';
 import { mapLinked } from '../domain/link-fields';
 import { nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink } from './model';
@@ -85,6 +86,11 @@ function withSpan(type: ObjectTypeDef, item: ProjectTemplateItem, span: Template
  * sous-élément porte celle de son parent, et ce qu'attend un parent retient ses sous-éléments.
  */
 function movedBy(content: ProjectTemplateContent, key: string): Set<string> {
+  return reachable(effects(content), `s ${key}`);
+}
+
+/** Ce que déplace chaque début (`s`) et chaque fin (`e`). */
+function effects(content: ProjectTemplateContent): Map<string, string[]> {
   const next = new Map<string, string[]>();
   const edge = (from: string, to: string): void => void next.set(from, [...(next.get(from) ?? []), to]);
   for (const i of content.items) {
@@ -98,7 +104,10 @@ function movedBy(content: ProjectTemplateContent, key: string): Set<string> {
     const { type } = effectiveTiming(l);
     edge(`${type[0] === 's' ? 's' : 'e'} ${l.to}`, `${type[1] === 's' ? 's' : 'e'} ${l.from}`);
   }
-  const seen = new Set([`s ${key}`]);
+  return next;
+}
+function reachable(next: ReadonlyMap<string, readonly string[]>, from: string): Set<string> {
+  const seen = new Set([from]);
   for (const k of seen) for (const n of next.get(k) ?? []) seen.add(n);
   return seen;
 }
@@ -154,11 +163,72 @@ export function addItem(content: ProjectTemplateContent, type: ObjectTypeDef, ti
   return { key, content: { ...content, items: [...content.items, hasDates(type) ? withSpan(type, bare, { start: 0, end: 0 }) : bare] } };
 }
 
+/* ------------------------------------------------------------------------------------------------- Rangement et ordre (D-736) */
+
+/** Éléments comme on les lit : chacun suivi de ce qui est rangé dedans, dans l'ordre du modèle. */
+export function inOrder(content: ProjectTemplateContent): ProjectTemplateItem[] {
+  const below = new Map<string | undefined, ProjectTemplateItem[]>();
+  for (const i of content.items) below.set(i.parent, [...(below.get(i.parent) ?? []), i]);
+  const visit = (parent: string | undefined): ProjectTemplateItem[] => (below.get(parent) ?? []).flatMap((i) => [i, ...visit(i.key)]);
+  return visit(undefined);
+}
+
+/** Niveau de chaque élément : 1 pour celui qui n'est rangé nulle part. */
+export function levels(content: ProjectTemplateContent): Map<string, number> {
+  const out = new Map<string, number>();
+  for (const i of inOrder(content)) out.set(i.key, i.parent === undefined ? 1 : out.get(i.parent)! + 1);
+  return out;
+}
+
+/**
+ * Éléments où celui-ci peut se ranger : ni lui, ni ce qu'il contient, ni ce qui l'attend ou qu'il attend, ni un rangement qui passerait les niveaux
+ * qu'un projet accepte. `null` : un élément pas encore ajouté.
+ */
+export function possibleParents(content: ProjectTemplateContent, key: string | null): ProjectTemplateItem[] {
+  const level = levels(content);
+  if (key === null) return inOrder(content).filter((i) => level.get(i.key)! < WBS_MAX_DEPTH);
+  const below = new Set([key]);
+  for (const i of inOrder(content)) if (i.parent !== undefined && below.has(i.parent)) below.add(i.key);
+  const height = Math.max(...[...below].map((k) => level.get(k)!)) - level.get(key)! + 1;
+  // Rangé dedans, il suivrait le début de l'autre et porterait sa fin : ni l'un ni l'autre ne doit déjà venir de lui.
+  const next = effects(change(content, key, ({ parent: _before, ...i }) => i));
+  const moved = reachable(next, `s ${key}`);
+  return inOrder(content).filter((i) => !below.has(i.key) && level.get(i.key)! + height <= WBS_MAX_DEPTH && !moved.has(`s ${i.key}`) && !reachable(next, `e ${i.key}`).has(`e ${key}`));
+}
+
+/** Range un élément dans un autre ; `null` : au premier niveau. Un rangement impossible ne change rien ; un élément trop tôt est repoussé. */
+export function setParent(content: ProjectTemplateContent, def: MethodDefinition, key: string, parent: string | null): ProjectTemplateContent {
+  if (parent !== null && !possibleParents(content, key).some((i) => i.key === parent)) return content;
+  const old = content.items.find((i) => i.key === key)?.parent;
+  const next = pushFrom(change(content, key, ({ parent: _before, ...i }) => (parent === null ? i : { ...i, parent })), def, key);
+  // Vidé, l'ancien groupe retrouve ses propres jours : ils peuvent être trop tôt.
+  return old === undefined ? next : pushFrom(next, def, old);
+}
+
+/** Éléments du même rangement, dans leur ordre. */
+const siblings = (content: ProjectTemplateContent, key: string): ProjectTemplateItem[] => {
+  const parent = content.items.find((i) => i.key === key)?.parent;
+  return content.items.filter((i) => i.parent === parent);
+};
+export function canMove(content: ProjectTemplateContent, key: string, delta: -1 | 1): boolean {
+  const all = siblings(content, key);
+  const to = all.findIndex((i) => i.key === key) + delta;
+  return to >= 0 && to < all.length;
+}
+/** Monte ou descend un élément parmi ceux du même rangement ; ce qu'il contient le suit. */
+export function moveItem(content: ProjectTemplateContent, key: string, delta: -1 | 1): ProjectTemplateContent {
+  if (!canMove(content, key, delta)) return content;
+  const all = siblings(content, key);
+  const item = all.find((i) => i.key === key)!;
+  const other = all[all.indexOf(item) + delta]!;
+  return { ...content, items: content.items.map((i) => (i === item ? other : i === other ? item : i)) };
+}
+
 /** Retire un élément, ses enchaînements et ce qui le citait ; ses sous-éléments remontent d'un niveau. */
-export function removeItem(content: ProjectTemplateContent, key: string): ProjectTemplateContent {
+export function removeItem(content: ProjectTemplateContent, def: MethodDefinition, key: string): ProjectTemplateContent {
   const gone = content.items.find((i) => i.key === key);
   if (!gone) return content;
-  return {
+  const next: ProjectTemplateContent = {
     ...content,
     links: content.links.filter((l) => l.from !== key && l.to !== key),
     items: content.items.filter((i) => i.key !== key).map((i) => {
@@ -170,9 +240,12 @@ export function removeItem(content: ProjectTemplateContent, key: string): Projec
       })), ...(above === undefined ? {} : { parent: above }) };
     }),
   };
+  return gone.parent === undefined ? next : pushFrom(next, def, gone.parent);
 }
 
 /* ------------------------------------------------------------------------------------------------------- Enchaînements */
+
+const readableLag = (lag: number): number => Math.max(LAG_MIN, Math.min(LAG_MAX, Math.trunc(lag)));
 
 /** Éléments après lesquels celui-ci commence. */
 export const linksInto = (content: ProjectTemplateContent, key: string): ProjectTemplateLink[] => content.links.filter((l) => l.from === key);
@@ -185,9 +258,22 @@ export function followable(content: ProjectTemplateContent, from: string | null)
   return content.items.filter((i) => !already.has(i.key) && !moved.has(`e ${i.key}`));
 }
 
-/** `from` commence après la fin de `to` ; il est repoussé s'il le faut. */
-export function addLink(content: ProjectTemplateContent, def: MethodDefinition, from: string, to: string): ProjectTemplateContent {
-  return followable(content, from).some((i) => i.key === to) ? pushFrom({ ...content, links: [...content.links, { from, to }] }, def, from) : content;
+/** `from` commence après la fin de `to`, avec ce délai ; il est repoussé s'il le faut. */
+export function addLink(content: ProjectTemplateContent, def: MethodDefinition, from: string, to: string, lag = 0): ProjectTemplateContent {
+  return followable(content, from).some((i) => i.key === to) ? pushFrom({ ...content, links: [...content.links, { from, to, ...(readableLag(lag) === 0 ? {} : { lag: readableLag(lag) }) }] }, def, from) : content;
+}
+
+/** Jours de travail entre les deux ; négatif : l'élément commence avant la fin de l'autre. Il est repoussé s'il le faut. */
+export function setLag(content: ProjectTemplateContent, def: MethodDefinition, from: string, to: string, lag: number): ProjectTemplateContent {
+  const wanted = readableLag(lag);
+  // Rien à poser : un élément placé à la main sur ce qu'il attend ne bouge pas.
+  if (!content.links.some((l) => l.from === from && l.to === to && (l.lag ?? 0) !== wanted)) return content;
+  const links = content.links.map((l) => {
+    if (l.from !== from || l.to !== to) return l;
+    const { lag: _before, ...rest } = l;
+    return wanted === 0 ? rest : { ...rest, lag: wanted };
+  });
+  return pushFrom({ ...content, links }, def, from);
 }
 
 export const removeLink = (content: ProjectTemplateContent, from: string, to: string): ProjectTemplateContent => ({ ...content, links: content.links.filter((l) => l.from !== from || l.to !== to) });

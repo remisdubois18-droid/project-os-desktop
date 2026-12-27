@@ -149,7 +149,7 @@ cliquez sur **Préciser davantage**.
 2. **Ce que vous suivez** : actions, décisions, risques, documents, réunions, et jusqu’à trois autres choses.
 3. **Les statuts** : sept modèles de statuts, vos propres statuts, ou un tableau libre dont chaque projet crée les colonnes.
 4. **Les informations** : responsable, échéance, priorité, et celles que vous ajoutez.
-5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles de documents**.
+5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles**, puis **Modèles de documents**.
 6. **Les vues** : liste, tableau (Kanban), planning, calendrier.
 7. **Récapitulatif** : relisez, puis cliquez sur **Créer le brouillon**.
 

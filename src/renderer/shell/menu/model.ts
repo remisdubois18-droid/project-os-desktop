@@ -3,7 +3,7 @@
  * espace de chaque écran.
  */
 import { SHELL_KEYS } from '../../../core/ui/templates';
-import { spaceOfEntry, type SpaceKey } from '../../../core/ui/spaces';
+import { entryToReopen, spaceOfEntry, type SpaceKey } from '../../../core/ui/spaces';
 import { maySpaceExit } from '../../components/before-close';
 import type { LeaveGuard, Route } from '../navigation';
 
@@ -57,7 +57,7 @@ export function spaceOfRoute(route: Route): SpaceKey | null {
  */
 export function routeToRemember(route: Route): Route {
   if (route.kind === 'project') return { kind: 'project', projectId: route.projectId };
-  if (route.kind === 'section') return { kind: 'section', key: route.key };
+  if (route.kind === 'section') return { kind: 'section', key: entryToReopen(route.key) };
   return route;
 }
 
