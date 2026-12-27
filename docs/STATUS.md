@@ -124,6 +124,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Programmes et objectifs (branche `version-2`) : fiche d’un programme, enveloppe face aux budgets, objectifs mesurés dans le temps, calendrier de ses projets, export PDF et Excel | D-578 |
 | — | Studio (branche `version-2`) : accueil « Créer », modèles Word, Excel et PowerPoint écrits et publiés dans Project OS, modèles de messages communs à tous les projets | D-622 à D-625 |
 | — | Studio, suite (branche `version-2`) : aperçu avec la mise en page, images et logo dans PowerPoint, données par leur nom et en-tête ou pied de page dans Word | D-675 à D-678 |
+| — | Studio graphique (branche `version-2`) : parcours des statuts dessiné à la souris, modèles de cartes d’idées, de procédures et de tableaux blancs repris dans les projets | D-686 à D-688 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -144,7 +145,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.2 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.3 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
