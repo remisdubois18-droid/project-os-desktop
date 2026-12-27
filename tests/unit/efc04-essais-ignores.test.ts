@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PLAFOND, comparer, composant, ignoresParFichier, tableau } from '../../scripts/ci/essais-ignores.mjs';
-import { AILLEURS, AVEC_COMPOSANTS, DUREES, deLaSuite, repartir, tousLesEssais } from '../../scripts/ci/repartir-essais.mjs';
+import { AILLEURS, DUREES, deLaSuite, repartir, tousLesEssais } from '../../scripts/ci/repartir-essais.mjs';
 import { JOUES_AU_MOINS, releverDroits } from '../../scripts/windows/essais-droits.mjs';
 
 const rapport = (fichiers: Record<string, string[]>) => ({
@@ -136,11 +136,12 @@ describe('parts de la suite complète (D-667)', () => {
     expect(repartir([...f].reverse(), { a: 100, b: 90, c: 20, d: 10 }, 2)).toEqual(parts);
   });
 
-  it('un essai unitaire que LibreOffice seul débloque est rejoué par la suite complète', () => {
-    const plafond = Object.keys(JSON.parse(readFileSync(PLAFOND, 'utf8')) as object);
-    const bloques = plafond.filter((f) => f.startsWith('tests/unit') && /REQUIRE_LIBREOFFICE|exigerLibreOffice|soffice/i.test(readFileSync(f, 'utf8')));
-    expect(AVEC_COMPOSANTS).toEqual(expect.arrayContaining(bloques));
-    for (const f of AVEC_COMPOSANTS) expect(tous).toContain(f);
+  it('un essai unitaire qui cite LibreOffice ou le Java livré est rejoué par la suite complète, seule à les préparer', () => {
+    const suite = deLaSuite(tous);
+    // Sans le composant, ces fichiers ignorent des cas, ou réussissent sans rien jouer : aucun plafond ne le voit.
+    for (const f of ['formats-conversion', 'formats-plat', 'formats-robustesse-7', 'formats-reels', 'check-package-extra-resources']) expect(suite).toContain(`tests/unit/${f}.test.ts`);
+    const textes: Record<string, string> = { 'tests/unit/a.test.ts': 'locateConverter() // LibreOffice', 'tests/unit/b.test.ts': "join(root, 'build', 'java')", 'tests/unit/c.test.ts': 'rien' };
+    expect(deLaSuite(Object.keys(textes), (f) => textes[f]!)).toEqual(['tests/unit/a.test.ts', 'tests/unit/b.test.ts']);
   });
 });
 
