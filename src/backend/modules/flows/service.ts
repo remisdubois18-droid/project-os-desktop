@@ -14,6 +14,7 @@
 import type { ApiParsedParams } from '../../../core/contracts/api';
 import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrigger } from '../../../core/contracts/api/flows';
 import type { FieldValues, Item, Project } from '../../../core/contracts/entities';
+import { neutralizeBraces } from '../../../core/communications';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
@@ -74,6 +75,7 @@ type Target = Pick<Item, 'id' | 'ref' | 'projectId'>;
 /** Un import, une synchronisation ou son annulation reprend un travail déjà fait ailleurs : il ne réveille aucun automatisme. */
 const REPRISE = /^(imports|connectors)\./;
 const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
 /** Moments programmés gardés par automatisme. */
 const TIMES_KEPT = 20;
 const RUNS_LISTED = 50;
@@ -145,10 +147,12 @@ export class FlowService {
         const row = this.expect(project.id, id, p.rev);
         const before = readSpec(row.spec);
         const rearmed = JSON.stringify([before?.typeKey, before?.when]) !== JSON.stringify([p.spec.typeKey, p.spec.when]);
+        // Un « sinon » ajouté à une échéance ne vaut que pour la suite : tout ce qui attendait encore une condition serait traité d'un coup.
+        const fresh = rearmed || (settled.when.kind === 'due' && !!settled.otherwise && !before?.otherwise);
         if (rearmed) this.s.db.run('DELETE FROM flow_due WHERE flow = ?', id);
         this.s.db.run(
           'UPDATE flows SET name = ?, spec = ?, enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ?, device = ? WHERE id = ?',
-          p.name, spec, p.enabled === undefined ? row.enabled : p.enabled ? 1 : 0, rearmed ? this.since(settled) : row.since, now, who, rearmed ? this.device(project.id) : row.device, id,
+          p.name, spec, p.enabled === undefined ? row.enabled : p.enabled ? 1 : 0, fresh ? this.since(settled) : row.since, now, who, rearmed ? this.device(project.id) : row.device, id,
         );
       }
       this.record(project.id, id, 'flows.saved', 'Automatisme réglé', p.name);
@@ -325,7 +329,8 @@ export class FlowService {
 
   /** Un message préparé (D-707) : l'écran le dit, et propose de l'ouvrir. */
   private tellMessages(projectId: string, effects: readonly Effect[]): void {
-    for (const e of effects) if (e.kind === 'made' && e.gesture === 'message') this.s.notify({ entityKind: 'communication', entityId: e.id, projectId, action: 'flows.message' });
+    const what = 'flows.message';
+    for (const e of effects) if (e.kind === 'made' && e.gesture === 'message') this.s.notify({ entityKind: 'communication', entityId: e.id, projectId, action: what });
   }
 
   /** Automatismes que ce geste peut réveiller, sinon `null` : rien d'autre n'est lu. */
@@ -374,11 +379,14 @@ export class FlowService {
       if (flows.length > 0) count.waiting = true;
       return;
     }
-    for (const f of flows) {
+    for (const { spec: { when } } of flows) {
+      const next = when.kind === 'schedule' ? nextTime(when.every, when.at, this.minute()) : null;
+      if (next !== null && (count.next === undefined || next < count.next)) count.next = next;
+    }
+    // Ceux qui agissent une fois pour le projet d'abord : le plafond atteint par un autre ne les retarde pas.
+    for (const f of [...flows.filter((x) => actsOnce(x.spec)), ...flows.filter((x) => !actsOnce(x.spec))]) {
       const { when, typeKey } = f.spec;
       if (when.kind === 'schedule') {
-        const next = nextTime(when.every, when.at, this.minute());
-        if (next !== null && (count.next === undefined || next < count.next)) count.next = next;
         if (this.runTime(f, when, project, def, marks, count) === 'capped') return;
         continue;
       }
@@ -415,9 +423,20 @@ export class FlowService {
    */
   private runTime(f: Ready, when: Extract<FlowTrigger, { kind: 'schedule' }>, project: Project, def: MethodDefinition, marks: ReturnType<typeof boardMarks>, count: DueCount): 'capped' | null {
     const at = lastTime(when.every, when.at, this.minute());
-    if (at === null || at <= f.row.since || this.s.db.get('SELECT 1 AS x FROM flow_times WHERE flow = ? AND at = ?', f.row.id, at) || flowProblem(f.spec, def) !== null) return null;
+    if (at === null || at <= f.row.since || flowProblem(f.spec, def) !== null) return null;
+    // Une heure reculée (heure d'hiver, voyage) ne refait pas un moment d'avant le dernier traité ; une date fausse, loin devant, ne bloque rien.
+    const soon = localMinute(new Date(Date.parse(this.s.now()) + DAY_MS));
+    if (this.s.db.get('SELECT 1 AS x FROM flow_times WHERE flow = ? AND (at = ? OR (at > ? AND at <= ?))', f.row.id, at, at, soon)) return null;
     if (actsOnce(f.spec)) {
-      counted(count, () => this.s.tx(() => this.actForProject(f, project.id, at, def)));
+      counted(count, () => {
+        try {
+          return this.s.tx(() => this.actForProject(f, project.id, at, def));
+        } catch (e) {
+          // Refusé à la validation : tout est annulé, et l'échec est écrit à part, sinon il reviendrait à chaque vérification.
+          this.s.tx(() => this.markTime(f, project.id, at, 'failed', reasonOf(e)));
+          return 'failed';
+        }
+      });
       return null;
     }
     const { typeKey } = f.spec;
@@ -559,7 +578,7 @@ export class FlowService {
         return make(a.kind, { text: cutText(said(a.text), TITLE_MAX) });
       case 'message': {
         // Le titre d'un élément reste un texte : « {{…}} » n'y appelle aucune valeur du projet.
-        const plain = item && { title: item.title.replaceAll('{{', '{ {'), ref: item.ref };
+        const plain = item && { title: neutralizeBraces(item.title), ref: item.ref };
         const filled = (text: string) => fillText(text, plain, due, today);
         return make(a.kind, { title: [f.row.name || 'Message préparé', ...(item ? [item.ref] : []), formatDateFr(today)].join(' · '), subject: filled(a.subject), text: filled(a.body) });
       }

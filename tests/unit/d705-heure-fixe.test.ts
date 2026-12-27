@@ -5,7 +5,7 @@ import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { lastTime, localMinute, nextTime, rhythmText } from '../../src/core/domain/flow-times';
 import { conditionHolds, fillText, flowProblem, flowRecipes, NO_ITEM } from '../../src/core/domain/flows';
 import { flowText } from '../../src/core/domain/method-flows';
-import { actionChoices, checkSpec, newAction, newTrigger, refit } from '../../src/renderer/features/flows/flow-draft';
+import { actionChoices, checkSpec, newAction, newTrigger, refit, refitter } from '../../src/renderer/features/flows/flow-draft';
 
 const def = BUILTIN_METHODS.find((m) => m.key === 'builtin.simple')!;
 const lundi: FlowRhythm = { unit: 'week', days: [0] };
@@ -89,6 +89,18 @@ describe('saisie', () => {
     expect(refit({ ...start, only: [], then: [{ kind: 'comment', text: 'x' }], when: newTrigger('schedule') }, def).then).toEqual([{ kind: 'remind', text: '' }]);
     // Aucun jour coché : le reste de la saisie n'est pas perdu pour autant.
     expect(refit({ ...once, when: { kind: 'schedule', every: { unit: 'week', days: [] }, at: '09:00', each: false } }, def).then).toEqual(once.then);
+  });
+  it('essayer une heure fixe puis revenir ne perd rien, sauf si la suite a été retouchée', () => {
+    const start: FlowSpec = { ...each, when: { kind: 'due', days: 1 }, only: [{ kind: 'late', is: true }], then: [{ kind: 'comment', text: 'x' }], otherwise: [{ kind: 'comment', text: 'y' }] };
+    const change = refitter(def);
+    const fixe = change(start, { when: once.when });
+    expect(fixe.only).toEqual([]);
+    expect(change(fixe, { when: start.when })).toEqual(start);
+    const retouche: FlowSpec = { ...change(start, { when: once.when }), then: [{ kind: 'remind', text: 'À moi' }] };
+    expect(change(retouche, { when: start.when })).toEqual({ ...start, only: [], then: retouche.then, otherwise: undefined });
+  });
+  it('une fois pour le projet : un type retiré de la méthode n’empêche pas d’enregistrer', () => {
+    expect(checkSpec({ ...once, typeKey: 'disparu' }, def)).toMatchObject({ ok: true });
   });
   it('gestes proposés sans élément', () => {
     expect(actionChoices(def, null).map((c) => c.kind)).toEqual(['remind', 'message', 'create']);

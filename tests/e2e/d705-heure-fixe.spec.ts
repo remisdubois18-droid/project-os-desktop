@@ -67,6 +67,7 @@ test('D-705 à D-707 : un message se prépare à l’heure dite, « sinon » agi
     await fen.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(fen.getByRole('alert')).toContainText('Complétez chaque ligne');
     await fen.getByLabel('Partir d’un modèle').selectOption({ label: 'Point d’avancement' });
+    await fen.getByRole('button', { name: 'Reprendre ce modèle' }).click();
     await expect(fen.getByLabel('Texte du message')).toHaveValue(/\{\{retards\}\}/);
     await fen.getByLabel('Objet').fill('Point du {date}');
     await fen.getByLabel('Nom (facultatif)').fill('Point du jour');

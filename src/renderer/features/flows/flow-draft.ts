@@ -112,10 +112,26 @@ export function refit(spec: FlowSpec, def: MethodDefinition): FlowSpec {
   return { typeKey: spec.typeKey, when: fits({ when: spec.when }) ? spec.when : start.when, only, then: then.length > 0 ? then : start.then, ...(otherwise.length > 0 ? { otherwise } : {}) };
 }
 
+/**
+ * Changements de départ d'une même fenêtre : ce qu'un choix a retiré revient avec un choix qui le permet, tant que la personne n'a pas retouché
+ * le reste. Essayer « une heure fixe » puis revenir ne fait rien perdre.
+ */
+export function refitter(def: MethodDefinition): (spec: FlowSpec, change: Partial<FlowSpec>) => FlowSpec {
+  const parts = ({ only, then, otherwise }: FlowSpec) => ({ only, then, ...(otherwise ? { otherwise } : {}) });
+  let last: { shown: string; whole: ReturnType<typeof parts> } | null = null;
+  return (spec, change) => {
+    const { typeKey, when } = { ...spec, ...change };
+    const whole = last && last.shown === JSON.stringify(parts(spec)) ? last.whole : parts(spec);
+    const next = refit({ typeKey, when, ...whole }, def);
+    last = { shown: JSON.stringify(parts(next)), whole };
+    return next;
+  };
+}
+
 /** Automatisme prêt à enregistrer, ou ce qu'il reste à corriger. */
 export function checkSpec(draft: FlowSpec, def: MethodDefinition): { ok: true; spec: FlowSpec } | { ok: false; message: string } {
   const parsed = FlowSpecSchema.safeParse(draft);
-  if (!parsed.success || !findType(def, draft.typeKey)) return { ok: false, message: TO_COMPLETE };
+  if (!parsed.success || (!actsOnce(draft) && !findType(def, draft.typeKey))) return { ok: false, message: TO_COMPLETE };
   const problem = flowProblem(parsed.data, def);
   return problem ? { ok: false, message: problem } : { ok: true, spec: parsed.data };
 }

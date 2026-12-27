@@ -624,7 +624,7 @@ La ligne de l’automatisme montre la **Prochaine fois**.
 L’action **préparer un message** écrit un message dans la rubrique **Communications** du projet. **Il n’est jamais envoyé tout seul.**
 
 1. Dans **Alors**, choisissez **préparer un message**.
-2. Écrivez l’objet et le texte, ou reprenez un texte avec **Partir d’un modèle**.
+2. Écrivez l’objet et le texte, ou choisissez un texte dans **Partir d’un modèle**, puis **Reprendre ce modèle**.
 3. Avec **Insérer une valeur du projet**, ajoutez par exemple l’avancement ou les retards.
 
 Quand le message est prêt, un avis le dit. Cliquez sur **Ouvrir**, relisez, puis copiez ou envoyez vous-même
@@ -660,6 +660,7 @@ Project OS vérifie les échéances à son ouverture, puis tous les quarts d’h
 - S’il n’a pas pu agir, il réessaie le lendemain, pendant une semaine.
 - Un nouvel automatisme ne revient pas sur les jours déjà passés.
 - « Avant l’échéance » n’agit plus une fois la date passée.
+- Un « Sinon » ajouté plus tard ne vaut que pour les échéances à venir.
 
 ### Dans un projet partagé avec une équipe
 
