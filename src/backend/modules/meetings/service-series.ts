@@ -42,7 +42,7 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     return { created, detail: this.get(meetingId) };
   }
 
-  /** Jours de travail du projet, lus par le serveur : ils portent le rythme « chaque jour de travail ». */
+  /** Jours de travail du projet, lus par le service : ils portent « chaque jour de travail » et le choix des jours non travaillés (D-680). */
   private workdays(c: MeetingContext): WorkCalendar {
     return readCalendarOf(this.s.db, null, { projectId: c.project.id }).calendar;
   }
@@ -58,13 +58,14 @@ export abstract class MeetingAcrossSessions extends MeetingContent {
     if (details.series_id && this.following(c, details).length > 0) {
       throw new PosError('CONFLICT', 'Cette réunion a déjà des réunions suivantes dans sa série. Répétez la dernière réunion pour prolonger la série.');
     }
-    const dates = seriesDates(first, repeat, details.series_origin, repeat.unit === 'day' ? this.workdays(c) : null).slice(1);
+    const calendar = this.workdays(c);
+    const dates = seriesDates(first, repeat, details.series_origin, calendar).slice(1);
     if (dates.length === 0) throw new PosError('VALIDATION', 'Cette répétition ne donne aucune autre réunion : changez la dernière date ou le nombre de réunions.');
     const total = this.seriesRows(c, details).length + dates.length;
     if (total > SERIES_MAX) throw new PosError('VALIDATION', `Une série compte au plus ${SERIES_MAX} réunions.`);
 
     const seriesId = details.series_id ?? this.s.newEntityId();
-    const origin = patternDate(first, details.series_origin, repeat.unit);
+    const origin = patternDate(first, details.series_origin, repeat.unit, calendar);
     const mark = (id: string) =>
       this.s.db.run('UPDATE meeting_details SET series_id = ?, series_unit = ?, series_interval = ?, series_origin = ? WHERE meeting_id = ?', seriesId, repeat.unit, repeat.interval, origin, id);
     mark(meetingId);
