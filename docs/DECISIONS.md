@@ -324,3 +324,5 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-676 | Studio : images et logo dans une présentation composée | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-676.md) |
 | D-677 | Studio : une donnée placée se lit par son nom dans la page Word | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-677.md) |
 | D-678 | Studio : en-tête et pied de page d’un modèle Word | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-678.md) |
+| D-683 | Équipe : chaque envoi est réduit avant d'être chiffré | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-683.md) |
+| D-684 | Équipe : aucun envoi ne quitte le dossier partagé, même après un effacement définitif | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-684.md) |
