@@ -1,5 +1,5 @@
 /** Pièces d'affichage de la visionneuse (barre de pages, vignettes, image) : sans état de document, essayées en rendu statique. */
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Button } from '../ui';
 import { clampPage } from './deck-window';
 
@@ -70,7 +70,7 @@ export function ThumbnailStrip({
   );
 }
 
-export function ImageView({ src, alt }: { src: string; alt: string }) {
+export function ImageView({ src, alt, layer }: { src: string; alt: string; layer?: ((page: number) => ReactNode) | undefined }) {
   const [fit, setFit] = useState(true);
   return (
     <div className="viewer-image" data-viewer-image-box>
@@ -80,7 +80,10 @@ export function ImageView({ src, alt }: { src: string; alt: string }) {
         </Button>
       </div>
       <div className={fit ? 'viewer-image-scroll viewer-image-fit' : 'viewer-image-scroll'}>
-        <img src={src} alt={alt} data-viewer-image data-fit={fit ? 'true' : 'false'} />
+        <div className="viewer-sheet">
+          <img src={src} alt={alt} data-viewer-image data-fit={fit ? 'true' : 'false'} />
+          {layer?.(1)}
+        </div>
       </div>
     </div>
   );

@@ -9,6 +9,7 @@
 .card-comment[data-deleted='true'] { background: var(--surface-2); }
 .card-comment-head { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .card-comment-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-comment-place { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--muted); }
 .card-comment-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .card-comment-actions .btn-sm { min-height: 24px; min-width: 24px; }
 .card-comment-confirm { margin-top: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }

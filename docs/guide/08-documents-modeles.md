@@ -757,7 +757,7 @@ La mention **fichier en chemin** dit que le fichier d’un collègue n’est pas
 
 ## Voir un document dans l’application
 
-**Voir dans l’application** montre la dernière version sans ouvrir Word, Excel ou PowerPoint. **Voir**, sur la ligne d’une version, montre
+**Voir ici** montre la dernière version sans ouvrir Word, Excel ou PowerPoint. **Voir**, sur la ligne d’une version, montre
 celle-là. **Fermer la visionneuse** referme le cadre.
 
 | Fichier | Ce que vous voyez |
@@ -786,6 +786,23 @@ Sous Windows, Word, Excel et PowerPoint conviennent aussi, sauf pour les dessins
 - Un classeur s’affiche comme il s’imprime. La conversion peut prendre quelques secondes.
 - Un PDF avec mot de passe, une image SVG, BMP, TIFF ou HEIC et un fichier de plus de 50 Mo ne s’affichent pas.
 - Si rien ne s’affiche, essayez **Ouvrir dans l’éditeur du poste** ou **Aperçu du texte**.
+
+## Commenter un endroit d’un PDF ou d’une image
+
+1. Ouvrez le PDF ou l’image avec **Voir ici**, puis cliquez sur **Commenter un endroit**.
+2. Cliquez à l’endroit voulu. Au clavier, les flèches déplacent la cible et **Entrée** la pose.
+3. Écrivez, puis cliquez sur **Publier**. Un repère numéroté reste sur la page.
+4. Continuez ailleurs, ou cliquez sur **Terminer**.
+
+Cliquez sur un repère pour retrouver son texte, ou sur **Repère 2** à côté du texte pour retrouver l’endroit.
+Le commentaire est aussi dans **Commentaires**, avec le reste de l’échange. **Voir l’endroit** y rouvre la bonne version, à la bonne page.
+
+**À savoir :**
+
+- Un repère reste sur la version commentée. Une nouvelle version s’ouvre sans repère.
+- L’endroit ne change plus après la publication. Pour le changer, supprimez le commentaire et refaites-le.
+- Le fichier n’est pas modifié : une copie donnée à quelqu’un ne porte pas les repères.
+- Un fichier Word, Excel ou PowerPoint ne se commente pas ainsi : ses pages changent d’un ordinateur à l’autre. Exportez-le d’abord en PDF.
 
 ## Donner une copie à quelqu’un
 

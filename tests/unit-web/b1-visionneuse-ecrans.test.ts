@@ -96,7 +96,7 @@ describe('image', () => {
 
 describe('panneau d’un document', () => {
   const panel = (fileName: string, savedOnly = false) =>
-    renderToStaticMarkup(createElement(DocumentViewerPanel, { documentId: 'd1', versionId: 'v1', version: 2, fileName, title: 'rapport', savedOnly, onClose: noop, onOpenInEditor: noop }));
+    renderToStaticMarkup(createElement(DocumentViewerPanel, { documentId: 'd1', versionId: 'v1', version: 2, fileName, title: 'rapport', savedOnly, comments: { projectId: 'p1', typeKey: 'note', deleted: false }, leave: { current: null }, onClose: noop, onOpenInEditor: noop }));
   it('attente : « Préparation de l’aperçu… » ; la durée n’est annoncée que pour un fichier à convertir', () => {
     const pdf = panel('v1-N-1 rapport.pdf.pdf');
     expect(pdf).toContain('Visionneuse — rapport, version 2');

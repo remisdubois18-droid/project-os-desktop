@@ -89,6 +89,11 @@ export function fillProject(app: BackendApp, projectId: string): void {
         const info = schema.get(table)!;
         for (const c of info.columns) {
           if (!c.name.endsWith('_id') || db.get(`SELECT 1 AS x FROM ${place.from} AND t."${c.name}" IS NOT NULL LIMIT 1`, ...place.params)) continue;
+          // D-726 : un endroit commenté s'écrit en entier, à la création ; un commentaire ordinaire n'en reçoit pas un morceau.
+          if (table === 'card_comments' && c.name === 'version_id') {
+            add(table);
+            continue;
+          }
           const key = primaryKeyOf(info);
           const row = db.get<Record<string, Value>>(`SELECT ${key.map((k) => `t."${k}" AS "${k}"`).join(', ')} FROM ${place.from} ORDER BY t.rowid LIMIT 1`, ...place.params)!;
           const self = row[key[0]!]!;
