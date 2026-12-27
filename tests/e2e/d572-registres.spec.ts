@@ -71,7 +71,7 @@ test('décision remplacée, changement en retard, livrable validé avec réserve
   await capture(page, 'decisions');
   await interne.getByRole('button', { name: /^Créer une action/ }).click();
   await expect(interne).toContainText('1 action');
-  await interne.getByRole('button', { name: /^Remplacer .* par une nouvelle décision/ }).click();
+  await interne.getByRole('button', { name: /^Remplacer cette décision/ }).click();
   await expect(interne).toContainText('Remplacement à l’étude');
 
   // Changements : la réponse en retard, et ce que l'enveloppe deviendrait.

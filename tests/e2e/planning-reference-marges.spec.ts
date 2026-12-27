@@ -75,7 +75,8 @@ test('Planning : marges dessinées, chemin critique seul, référence comparée,
   await expect(row(C)).toHaveCount(1);
 
   // Enregistrer une référence depuis le Gantt : elle est aussitôt montrée.
-  await view.getByRole('button', { name: 'Enregistrer une référence…' }).click();
+  await view.getByTestId('gantt-more').click();
+  await view.getByRole('menuitem', { name: 'Enregistrer une référence…' }).click();
   await view.getByTestId('gantt-ref-name').fill('Planning validé');
   await view.getByTestId('gantt-ref-save').click();
   await expect(view.getByTestId('gantt-announce')).toHaveText('Référence n° 1 « Planning validé » enregistrée ; le Gantt la montre sous les barres.');

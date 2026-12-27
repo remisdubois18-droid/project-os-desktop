@@ -116,7 +116,7 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
         </p>
       )}
       {reg.rows.length === 0 ? (
-        <p className="muted small">Aucune partie prenante pour l’instant.</p>
+        <EmptyState title="Aucune partie prenante pour l’instant" />
       ) : (
         <div className="table-wrap">
           <table aria-label="Registre des parties prenantes" className="table stk-register">

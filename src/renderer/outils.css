@@ -60,7 +60,7 @@
 .list-person { display: inline-flex; align-items: center; gap: 8px; }
 .timeline-label-col .link-button { color: var(--text); }
 /* La frise prend toute la largeur sous « Frise / Gantt / Équipe » ; le mois reste écrit quand ses premiers jours ont défilé. */
-.timeline-scroll { clear: both; }
+.timeline-scroll, .gantt-stage { clear: both; }
 .timeline-month { overflow: clip; }
 .timeline-month > span { position: sticky; left: calc(var(--timeline-names) + 6px); }
 
@@ -81,10 +81,12 @@
 
 .view.calendar > .view-toolbar > .btn-secondary { border-color: transparent; background: var(--surface-2); box-shadow: none; }
 .view.calendar > .view-toolbar > .btn-secondary:hover { background: var(--sidebar-active); }
-.calendar-mode { gap: 0; padding: 2px; border-radius: 9px; background: var(--surface-2); }
-.calendar-mode .btn { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); font-weight: var(--weight-normal); }
-.calendar-mode .btn[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface); color: var(--text); font-weight: var(--weight-strong); }
-.calendar-chip { padding: 3px 7px; }
+/* Choisir une vue (D-646) : même dessin que « Frise, Gantt, Équipe ». La sélection a un cadre et du gras, pas de coche. */
+.view-choice { display: inline-flex; width: fit-content; max-width: 100%; flex-wrap: wrap; gap: 0; padding: 2px; border-radius: 9px; background: var(--surface-2); }
+.view-choice > .btn { min-height: 28px; border-color: transparent; background: transparent; box-shadow: none; color: var(--text-2); font-weight: var(--weight-normal); }
+.view-choice > .btn[aria-pressed='true'] { border-color: var(--border-strong); background: var(--surface); color: var(--text); font-weight: var(--weight-strong); }
+/* `relative` : le texte lu seulement (`sr-only`) reste rogné avec la pastille ; sinon il élargit la page. */
+.calendar-chip { position: relative; padding: 3px 7px; }
 .calendar-chip.is-blocked { background: var(--danger-soft); }
 /* La marque sur sa ligne : le titre garde toute la largeur de la case. */
 .calendar-chip > :is(.overdue-word, .blocked-word) { display: flex; align-items: center; gap: 4px; }
@@ -93,8 +95,8 @@
 /* Au bout d'une barre, la pastille reste sur une ligne (calendar-frise.css). */
 .calendar-week-grid li:not(.is-lane) > .calendar-chip { white-space: normal; overflow-wrap: anywhere; }
 @media (forced-colors: active) {
-  .timeline-late-tail { border: 1px solid CanvasText; }
-  .calendar-mode .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .timeline-late-tail, .timeline-bar:not(.is-milestone), .frise-bar { border: 1px solid CanvasText; }
+  .view-choice > .btn[aria-pressed='true'] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
 /* ---------- Documents (D-516) ---------- */
@@ -141,13 +143,14 @@
 .kanban-foot { display: grid; gap: 4px; margin-top: 12px; }
 .kanban-foot .kanban-mode { margin: 0; }
 
+/* Historique et Journal : la page défile seule, pas le tableau dans la page (D-647). */
+:is(.project-history, .history-audit) .table-wrap { max-height: none; }
+
 /* ---------- Pages de réglage d'un projet (Étapes et jalons, Dépendances, Fiche projet) : des parties séparées par un trait, plus de cadres empilés ---------- */
 :is(.phases-tab, .sheet-layout) > :is(.card, .sheet), .portfolio-tab > .portfolio-block { margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }
 :is(.phases-tab, .sheet-layout) > :is(.card, .sheet):first-child { padding-top: 8px; border-top: 0; }
 :is(.phases-tab, .sheet-layout) { gap: 0; }
 :is(.phases-tab, .sheet-layout) > .card > h2, :is(.phases-tab, .sheet-layout) > .card > .title-with-help > h2, .portfolio-tab > .portfolio-block > h3 { font-size: var(--size-lead); }
-:is(.phases-tab, .portfolio-tab) .table-wrap { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
-:is(.phases-tab, .portfolio-tab) .table :is(th, td):first-child { padding-left: 0; }
 :is(.phases-tab, .portfolio-tab) :is(.cockpit-list, .check-failing, .table) .link-button { color: var(--text); font-weight: var(--weight-medium); }
 :is(.phases-tab, .portfolio-tab) :is(.cockpit-list, .check-failing, .table) .link-button:hover { color: var(--primary); }
 .portfolio-tab .portfolio-conflict-row { background: transparent; }
@@ -170,7 +173,6 @@
 .changes-tab, .quality, .stk { gap: 0; }
 :is(.baselines-tab, .changes-tab) > .card > h2, .quality-block > h2, .stk-block > h2, .comm h2 { margin: 0 0 10px; font-size: var(--size-lead); }
 .stk > .stk-toolbar { margin-bottom: 16px; }
-:is(.baselines-tab, .changes-tab, .quality, .stk, .comm-plan) .table-wrap { border-width: 1px 0 0; border-radius: 0; box-shadow: none; }
 :is(.comm-side, .comm-main) { padding: 0; border: 0; border-radius: 0; background: transparent; }
 .comm-main { padding-left: 20px; border-left: 1px solid var(--border); }
 .comm-item[aria-current='true'] { border-color: transparent; background: var(--primary-soft); }

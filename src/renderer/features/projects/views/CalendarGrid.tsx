@@ -114,7 +114,7 @@ export function CalendarModes({ display: { mode, anchor }, onDisplay, current }:
     </button>
   );
   return (
-    <span className="calendar-mode" role="group" aria-label={MODE_GROUP}>
+    <span className="calendar-mode view-choice" role="group" aria-label={MODE_GROUP}>
       {button('month', MODE_MONTH)}
       {button('week', MODE_WEEK)}
       {button('list', MODE_LIST)}

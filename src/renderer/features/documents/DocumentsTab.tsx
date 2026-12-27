@@ -231,6 +231,12 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
 
+  // Un seul geste principal, dans l'en-tête : sans modèle, « Générer un document » reste dans la page.
+  const generateButton = (
+    <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
+      Générer un document
+    </Button>
+  );
   return (
     <div className="documents">
       <div className="documents-bar">
@@ -242,18 +248,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               </Button>
             </PageActions>
           )}
-          {writable && !noTemplate && (
-            <PageActions>
-              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" onClick={() => setGenerating(true)}>
-                Générer un document
-              </Button>
-            </PageActions>
-          )}
-          {writable && noTemplate && (
-            <Button onClick={() => setGenerating(true)}>
-              Générer un document
-            </Button>
-          )}
+          {writable && (noTemplate ? generateButton : <PageActions>{generateButton}</PageActions>)}
           {canAdd && (
             <Button onClick={() => setWriting(true)} data-documents-page>
               Écrire une page

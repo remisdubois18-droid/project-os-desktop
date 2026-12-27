@@ -20,7 +20,7 @@ const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsCockpitCard } = await import('../../src/renderer/features/reports/ReportsCockpitCard');
 const { ReportsTab } = await import('../../src/renderer/features/reports/ReportsTab');
 const { reportsFeature } = await import('../../src/renderer/features/reports');
-const { WEATHER_DISPLAY, weatherCardText } = await import('../../src/core/reports');
+const { weatherCardText } = await import('../../src/core/reports');
 
 const ctxOf = (status: string) => ({ project: { id: 'p', status }, showTab: () => undefined }) as never;
 const ctx = ctxOf('active');
@@ -61,7 +61,7 @@ describe('BAO-7 — encart « Météo du projet »', () => {
   it('dernier point : symbole ET mot, date, auteur, commentaire', () => {
     state.data = { report: summary() };
     const html = card();
-    expect(html).toContain(WEATHER_DISPLAY.watch.symbol);
+    expect(html).toContain('sign-weather-watch');
     expect(plain(html)).toContain('À surveiller');
     expect(plain(html)).toContain('19/11/2026');
     expect(plain(html)).toContain('Comité jeudi');
@@ -70,7 +70,11 @@ describe('BAO-7 — encart « Météo du projet »', () => {
 });
 
 describe('BAO-7 — l’encart montre le texte de la règle du noyau `weatherCardText` (Demande BAO-16-R2)', () => {
-  const lines = (report: unknown) => weatherCardText(report as Parameters<typeof weatherCardText>[0]).lines;
+  /** À l'écran, le symbole est dessiné : le caractère de l'aide, gardé pour les fichiers, n'y est pas. */
+  const lines = (report: unknown) => {
+    const text = weatherCardText(report as Parameters<typeof weatherCardText>[0]);
+    return text.kind === 'point' ? [text.label, ...text.lines.slice(1)] : text.lines;
+  };
   const cardLines = (html: string) =>
     [...html.matchAll(/<p class="(?:weather-current|small muted|small weather-note|muted small)">(.*?)<\/p>/g)].map((m) => plain(m[1] ?? '').trim());
   it('dernier point : mêmes lignes, dans le même ordre, que l’aide du noyau', () => {
@@ -103,7 +107,7 @@ describe('BAO-7 — onglet « Points d’avancement »', () => {
     expect(plain(html)).toContain('Nouveau point');
     expect((html.match(/Modifier la météo/g) ?? []).length).toBeGreaterThanOrEqual(2);
     expect(plain(html)).toContain('Bon');
-    expect(html).toContain(WEATHER_DISPLAY.good.symbol);
+    expect(html).toContain('sign-weather-good');
     expect(plain(html)).toMatch(/19\/11\/2026.*01\/11\/2026/);
     // Étape 2 : rapport du point (lectures, présents pour tout lecteur).
     // MANDAT-AUTONOMIE l3-1 (L3.8-a ; ajusté par la coordination, CH-329) : « Préparer le rapport » sur chaque point, et

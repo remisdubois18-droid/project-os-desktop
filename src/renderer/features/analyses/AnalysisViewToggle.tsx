@@ -131,7 +131,7 @@ export function AnalysisViewToggle({ kind, state }: ToggleProps) {
   const draw = (d: MatrixDrawing) => () => void state.setMatrixDrawing(d);
   return (
     <div className="analyses-dessin-toggles" data-analyses-vue={kind}>
-      <div className="analyses-dessin-toggle" role="group" aria-label={`Affichage ${KIND_NAMES[kind]}`}>
+      <div className="view-choice" role="group" aria-label={`Affichage ${KIND_NAMES[kind]}`}>
         <button type="button" className="btn btn-secondary btn-sm" aria-pressed={current === 'table'} data-vue="table" onClick={press('table')}>
           Tableau
         </button>
@@ -140,7 +140,7 @@ export function AnalysisViewToggle({ kind, state }: ToggleProps) {
         </button>
       </div>
       {kind === 'decision_matrix' && current === 'drawing' && (
-        <div className="analyses-dessin-toggle" role="group" aria-label="Dessin de la matrice">
+        <div className="view-choice" role="group" aria-label="Dessin de la matrice">
           <button type="button" className="btn btn-secondary btn-sm" aria-pressed={state.view.matrixDrawing === 'bars'} data-dessin="bars" onClick={draw('bars')}>
             Barres des scores
           </button>

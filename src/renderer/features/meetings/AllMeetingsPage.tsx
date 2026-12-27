@@ -116,12 +116,14 @@ export function AllMeetingsPage({ initialPeriod = 'week' }: { initialPeriod?: Pe
       </header>
       {/* Audit de simplicité (S4, D-450) : sans aucune réunion dans les projets, ni période ni recherche. */}
       {(data.data?.rows.length ?? 0) > 0 && (
-      <div className="view-toolbar" role="group" aria-label="Période">
-        {PERIODS.map(([key, label]) => (
-          <button key={key} type="button" className="btn btn-secondary btn-sm" aria-pressed={period === key} onClick={() => setPeriod(key)}>
-            {label}
-          </button>
-        ))}
+      <div className="view-toolbar">
+        <span className="view-choice" role="group" aria-label="Période">
+          {PERIODS.map(([key, label]) => (
+            <button key={key} type="button" className="btn btn-secondary btn-sm" aria-pressed={period === key} onClick={() => setPeriod(key)}>
+              {label}
+            </button>
+          ))}
+        </span>
         <label className="sr-only" htmlFor="meetings-all-search">
           Rechercher une réunion
         </label>

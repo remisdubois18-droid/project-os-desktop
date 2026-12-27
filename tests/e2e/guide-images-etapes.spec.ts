@@ -277,7 +277,7 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     const etape = page.getByRole('region', { name: /^Étape en cours/ });
     await expect(etape.getByText(/^Non rempli/)).toHaveCount(1);
     // Sous Windows, les lettres sont un peu plus hautes : le bouton peut commencer sous le bas de la fenêtre.
-    const suggeree = page.getByRole('button', { name: 'Utiliser la date suggérée pour le jalon « Fin de réalisation »' });
+    const suggeree = page.getByRole('button', { name: 'Utiliser cette date pour le jalon « Fin de réalisation »' });
     await suggeree.scrollIntoViewIfNeeded();
     await expect(suggeree).toBeInViewport({ ratio: 1 });
     await photo('img-etapes');

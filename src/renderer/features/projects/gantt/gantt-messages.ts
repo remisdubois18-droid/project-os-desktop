@@ -253,7 +253,7 @@ export const rescheduleDone = (n: number, finish: string) => `Planning recalcul�
 
 /* D-329 : marge dessinée, chemin critique seul, planning de référence. */
 export const floatTitle = (n: number): string => `Marge totale : ${days(n)}`;
-export const CRITICAL_ONLY = 'Chemin critique seulement';
+export const CRITICAL_ONLY = 'Chemin critique';
 export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critique est vide.';
 export const CRITICAL_ONLY_HIDDEN = 'Les éléments critiques sont archivés ou masqués : aucun n’est montré ici.';
 export const REF_LABEL = 'Comparer à la référence';
@@ -261,6 +261,7 @@ export const REF_NONE = 'aucune';
 export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
 export const REF_UNREAD = 'La référence choisie ne se lit pas : aucune barre de référence.';
 export const REF_LEGEND = 'Trait fin après une barre : marge totale. Barre grise sous la barre : dates de la référence.';
+export const MORE_ACTIONS = 'Autres gestes sur le planning';
 export const REF_CAPTURE = 'Enregistrer une référence…';
 export const REF_CAPTURE_TITLE = 'Enregistrer le planning actuel comme référence';
 export const REF_CAPTURE_NAME = 'Nom de la référence';

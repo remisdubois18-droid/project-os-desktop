@@ -405,7 +405,7 @@ function MilestonePlanning({ ctx, overview, reload }: { ctx: ProjectContext; ove
                           {p.plannedEnd === p.suggestedEnd ? ' — retenue' : ''}
                         </span>
                         {writable && p.plannedEnd !== p.suggestedEnd && (
-                          <Button size="sm" onClick={() => void plan(p.key, p.suggestedEnd!, p.plannedEnd, true)} aria-label={`Utiliser la date suggérée pour le jalon « ${label} »`}>
+                          <Button size="sm" onClick={() => void plan(p.key, p.suggestedEnd!, p.plannedEnd, true)} aria-label={`Utiliser cette date pour le jalon « ${label} »`}>
                             Utiliser cette date
                           </Button>
                         )}

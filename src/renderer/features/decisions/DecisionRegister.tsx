@@ -10,7 +10,7 @@ import { KeyFigures, type KeyFigure } from '../../components/KeyFigures';
 import { DecisionDetails, DecisionSigns, type DecisionProject } from './DecisionFollow';
 import { plural } from '../../components/text';
 import { MoreButton, useSlices } from '../../components/slices';
-import { Badge, FormField } from '../../components/ui';
+import { Badge, EmptyState, FormField } from '../../components/ui';
 
 const TONES: Readonly<Record<DecisionOutcome, string>> = {
   pending: 'neutral',
@@ -177,7 +177,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
         )}
       </p>
       {register.entries.length === 0 ? (
-        <p className="muted">Aucune décision pour l’instant. Les décisions, les jalons prononcés et les visas de documents apparaîtront ici.</p>
+        <EmptyState title="Aucune décision pour l’instant">Les décisions, les jalons prononcés et les visas de documents apparaîtront ici.</EmptyState>
       ) : shown.length === 0 ? (
         <p className="muted">Aucune décision ne correspond à ces filtres.</p>
       ) : (

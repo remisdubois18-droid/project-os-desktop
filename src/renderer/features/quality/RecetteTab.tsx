@@ -528,9 +528,9 @@ export function RecetteView(p: {
   return (
     <div className="quality" data-quality="onglet">
       {nothingYet && (
-        <p className="muted" data-quality="vide">
-          Aucune campagne, anomalie ni réserve pour l’instant.
-        </p>
+        <div data-quality="vide">
+          <EmptyState title="Aucune campagne, anomalie ni réserve pour l’instant" />
+        </div>
       )}
       {nothingYet && writable && emptyTypes.length > 0 && (
         <PageActions>

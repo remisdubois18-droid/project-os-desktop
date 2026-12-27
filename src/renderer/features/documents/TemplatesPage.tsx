@@ -530,7 +530,7 @@ export function TemplatesPage() {
           <LibraryPanel onAdded={show} />
         </div>
       </details>
-      <div className="template-views" role="group" aria-label="Modèles à montrer">
+      <div className="view-choice template-views" role="group" aria-label="Modèles à montrer">
         <Button size="sm" aria-pressed={view === 'documents'} onClick={() => setView('documents')}>Documents{any.data ? ` (${any.data.filter((t) => !t.archived).length})` : ''}</Button>
         <Button size="sm" aria-pressed={view === 'messages'} onClick={() => setView('messages')}>Messages{messages.data ? ` (${messages.data.length})` : ''}</Button>
       </div>

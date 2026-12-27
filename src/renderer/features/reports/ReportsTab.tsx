@@ -62,6 +62,7 @@ import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../.
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { isPresentationName } from '../../components/viewer/viewer-text';
 import { PageActions } from '../../components/page-actions';
+import { Sign } from '../../components/icons';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import type { ProjectContext } from '../types';
@@ -362,7 +363,7 @@ function WeatherChoice({ value, onChange, name }: { value: WeatherLevel | null; 
       {WEATHER_LEVELS.map((level) => (
         <label key={level} className={`weather-option weather-${level}`}>
           <input type="radio" name={name} value={level} checked={value === level} onChange={() => onChange(level)} />
-          <span aria-hidden="true">{WEATHER_DISPLAY[level].symbol}</span> {WEATHER_DISPLAY[level].label}
+          <Sign kind={`weather-${level}`} /> {WEATHER_DISPLAY[level].label}
         </label>
       ))}
     </fieldset>
@@ -960,7 +961,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
       {deckError && <ErrorBanner error={deckError} />}
       {rows === undefined ? (
         !list.error && <Spinner />
-      ) : rows.length === 0 ? (
+      ) : rows.length === 0 && creating ? null : rows.length === 0 ? (
         <EmptyState title="Aucun point d’avancement.">{writable ? 'Faites un premier point pour poser la météo du projet.' : null}</EmptyState>
       ) : (
         <ul className="report-list">
