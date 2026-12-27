@@ -292,7 +292,8 @@ export class TimesheetsService {
       projectId,
       days,
       self: self ? named(self) : null,
-      people: dir.people.map(named).sort(byName),
+      // Un profil à pourvoir n'est encore personne : il ne note pas d'heures (D-728).
+      people: dir.people.filter((p) => !p.profile).map(named).sort(byName),
       person: person ? named(person) : null,
       personAliases: person ? [...person.aliases] : [],
     };
@@ -488,6 +489,7 @@ export class TimesheetsService {
       } else {
         const found = dir.people.find((p) => p.id === personId);
         if (!found) throw new PosError('VALIDATION', 'Cette personne n’est pas dans la liste des personnes : choisissez une personne de la liste.', [{ path: 'personId', message: 'Personne hors liste.' }]);
+        if (found.profile) throw new PosError('VALIDATION', `« ${found.name} » est un profil à pourvoir : il ne note pas d’heures. Confiez-le d’abord à une personne.`, [{ path: 'personId', message: 'Profil à pourvoir.' }]);
         person = found;
       }
       // 4. R-a (D-264, question 9 : « Autorisé ») : un temps nouveau se saisit aussi sur un élément terminé ou annulé (saisie tardive) ;

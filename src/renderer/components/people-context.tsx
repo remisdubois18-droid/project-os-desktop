@@ -23,6 +23,10 @@ export interface PersonChoice {
   self?: true;
   /** Montrée, mais pas à choisir ici, avec cette raison : « Bo Lambert (déjà dans l’équipe) ». Un nom presque pareil la propose quand même. */
   off?: string;
+  /** Profil à pourvoir (D-728) : se choisit comme une personne, et se confie plus tard à quelqu'un. */
+  profile?: true;
+  /** Compétences de la fiche (D-729). */
+  skills?: readonly string[];
 }
 
 export const PeopleContext = createContext<readonly PersonChoice[] | null>(null);
@@ -80,9 +84,10 @@ export function withPeopleList(base: readonly PersonChoice[] | null, list: Peopl
     const known = out.find((c) => sameName(c.name, p.name));
     if (known) {
       known.aliases = [...(known.aliases ?? []), ...aliases];
+      if (p.skills) known.skills = p.skills;
       if (p === me) known.self = true;
     } else if (p.name.trim() !== '') {
-      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}) });
+      out.push({ name: p.name, aliases, ...(p === me ? { self: true as const } : {}), ...(p.profile ? { profile: true as const } : {}), ...(p.skills ? { skills: p.skills } : {}) });
     }
   }
   return out.sort((a, b) => Number(!!b.self) - Number(!!a.self) || a.name.localeCompare(b.name, 'fr'));
@@ -109,13 +114,14 @@ export function usePeopleChanged(onChange: () => void): void {
  * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
  * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
  */
-let personAdder: ((name: string) => Promise<void>) | null = null;
-export function registerPersonAdder(adder: ((name: string) => Promise<void>) | null): void {
+type PersonAdder = (name: string, profile?: boolean) => Promise<void>;
+let personAdder: PersonAdder | null = null;
+export function registerPersonAdder(adder: PersonAdder | null): void {
   personAdder = adder;
 }
-/** Inscrit `name` comme nouvelle fiche (erreur lisible si la liste le refuse). */
-export async function addPerson(name: string): Promise<void> {
-  if (personAdder) await personAdder(name);
+/** Inscrit `name` comme nouvelle fiche, personne ou profil à pourvoir (erreur lisible si la liste le refuse). */
+export async function addPerson(name: string, profile = false): Promise<void> {
+  if (personAdder) await personAdder(name, profile);
 }
 
 /* ------------------------------------------------------------------------------------------------ RES-PERS : propositions de fusion */
