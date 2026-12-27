@@ -27,13 +27,8 @@ export function carriedOver(def: MethodDefinition, config: AgileConfig, items: r
   const fieldOf = new Map(config.items.map((c) => [c.typeKey, c.sprintField]));
   const carriers = new Map(items.filter((i) => fieldOf.has(i.typeKey)).map((i) => [i.id, i]));
   const sorted = [...events].sort(byTime);
-  // Dernière arrivée dans un statut terminé : un sprint rouvert puis terminé de nouveau se juge sur la seconde fois.
-  const closedAt = new Map<string, string>();
-  for (const e of sorted) {
-    if (!finished.has(e.entityId)) continue;
-    const state = e.changes.find((c) => c.field === 'state');
-    if (state && typeof state.after === 'string' && stateCategory(def, config.sprintType, state.after) === 'done') closedAt.set(e.entityId, e.at);
-  }
+  /** Sprints terminés à l'instant lu : un départ pendant une réouverture ne compte pas ; passer de « Terminé » à « Archivé » n'efface rien. */
+  const closed = new Set<string>();
   /** Statut au moment du départ : le dernier changement déjà vu ; sinon celui d'avant le premier à venir ; sinon le statut actuel. */
   const seen = new Map<string, unknown>();
   const first = new Map<string, unknown>();
@@ -44,14 +39,18 @@ export function carriedOver(def: MethodDefinition, config: AgileConfig, items: r
   };
   const left = new Map<string, Map<string, string>>();
   for (const e of sorted) {
+    if (finished.has(e.entityId)) {
+      const state = e.changes.find((c) => c.field === 'state');
+      if (state && typeof state.after === 'string' && stateCategory(def, config.sprintType, state.after) === 'done') closed.add(e.entityId);
+      else if (state) closed.delete(e.entityId);
+    }
     const item = carriers.get(e.entityId);
     const moved = item && e.changes.find((c) => c.field === 'state');
     if (moved) seen.set(item.id, moved.after);
     const key = item && fieldOf.get(item.typeKey);
     const change = key && e.changes.find((c) => c.field === `fields.${key}`);
     if (!item || !change || typeof change.before !== 'string') continue;
-    const closed = closedAt.get(change.before);
-    if (closed === undefined || e.at < closed || doneThen(item)) continue;
+    if (!closed.has(change.before) || doneThen(item)) continue;
     left.set(change.before, (left.get(change.before) ?? new Map<string, string>()).set(item.id, e.at));
   }
   for (const [sprintId, gone] of left) {

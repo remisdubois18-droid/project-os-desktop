@@ -52,7 +52,7 @@ export function useSprintClose(projectId: string, def: MethodDefinition, config:
         const done = await closeSprint(withBatch, def, config, { ...request, projectId });
         const next = request.to !== null && done.sprint.state !== null ? publishUndoable({ projectId, itemId: done.sprint.id, state: done.sprint.state }) : null;
         const text = closedSentence({ name: done.sprint.title, closed: request.to !== null, moved: done.moved.length, destination: done.created ? `« ${done.created.title} »` : destination });
-        toast.success([text, skippedLine(done.skipped)].filter(Boolean).join(' '), { actions: [{ label: 'Annuler', run: () => void undo(done, next) }], about: [done.sprint.id, ...done.moved.map((i) => i.id)] });
+        toast.success(text, { actions: [{ label: 'Annuler', run: () => void undo(done, next) }], about: [done.sprint.id, ...done.moved.map((i) => i.id)] });
         return true;
       } catch (e) {
         const err = toApiError(e);

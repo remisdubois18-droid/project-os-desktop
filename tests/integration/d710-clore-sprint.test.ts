@@ -106,6 +106,18 @@ describe('clore', () => {
     await expect(closeSprint(atomic, def, config(), request({ kind: 'sprint', id: s2.id }))).rejects.toThrow('n’est plus ouvert');
     expect((await get(s1.id)).state).toBe('en_cours');
   });
+  it('un seul élément qui ne peut pas partir : rien n’est écrit, et il est nommé', async () => {
+    const before = (await list()).map((i) => `${i.id} ${i.rev}`);
+    const refusing = (await lotOf<CallFn>(app, { fail: (m, p) => m.startsWith('items.') && m !== 'items.list' && m !== 'items.get' && JSON.stringify(p).includes(other.id) })) as never as Atomic<CallFn>;
+    await expect(closeSprint(refusing, def, config(), request({ kind: 'new', title: 'Sprint 3', fields: {} }))).rejects.toThrow(`${other.ref} ne peut pas être reporté`);
+    expect((await list()).map((i) => `${i.id} ${i.rev}`)).toEqual(before);
+  });
+  it('sprint modifié depuis la clôture : « Annuler » ne remet rien à moitié', async () => {
+    const r = await closeSprint(atomic, def, config(), request({ kind: 'sprint', id: s2.id }));
+    await app.call('items.update', { id: s1.id, rev: (await get(s1.id)).rev, fields: { bilan: 'Revue corrigée.' } });
+    await expect(undoClose(atomic, config(), projectId, r.undo)).rejects.toThrow('a changé depuis sa clôture');
+    expect([(await get(s1.id)).state, (await get(left.id)).fields.sprint]).toEqual(['termine', s2.id]);
+  });
   it('reporter sans clore : le sprint garde son statut', async () => {
     const r = await closeSprint(atomic, def, config(), request({ kind: 'sprint', id: s2.id }, { to: null }));
     expect([r.sprint.state, r.moved.length]).toEqual(['en_cours', 2]);
