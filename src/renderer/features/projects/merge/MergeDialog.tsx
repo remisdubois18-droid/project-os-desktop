@@ -105,20 +105,21 @@ export function mergeGains(plan: MergePlan): string {
 /** Ce qui se passe et ce qui ne suit pas. */
 export function mergeNotes(plan: MergePlan, keep: Item, drop: Item): string[] {
   const gains = mergeGains(plan);
-  const { files, links, fields } = plan.left;
+  const { files, links, fields, other } = plan.left;
   return [
     gains ? `${keep.ref} reçoit de ${drop.ref} : ${gains}.` : `${drop.ref} n’apporte rien de plus à ${keep.ref}.`,
     ...(plan.refs.length > 0 ? [`${plural(new Set(plan.refs.map((r) => r.itemId)).size, 'élément qui désignait', 'éléments qui désignaient')} ${drop.ref} ${new Set(plan.refs.map((r) => r.itemId)).size > 1 ? 'désigneront' : 'désignera'} ${keep.ref}.`] : []),
-    `${drop.ref} part à la corbeille avec son historique, son avancement, son reste à faire, ses rappels et ses points de réunion.`,
+    `${drop.ref} part à la corbeille avec son historique, son avancement, son reste à faire, ses rappels, sa couverture et ses points de réunion.`,
     `${keep.ref} garde son statut et son avancement.`,
     ...(files.length > 0 ? [`${files.length > 1 ? 'Non reprises, car absentes de ce poste ou modifiées hors de l’application' : 'Non reprise, car absente de ce poste ou modifiée hors de l’application'} : ${files.map((f) => `« ${f} »`).join(', ')}.`] : []),
     ...(links > 0 ? [`${plural(links, 'lien non repris', 'liens non repris')} : venu d’un autre projet, ou qui tournerait en rond.`] : []),
-    ...(fields.length > 0 ? [`Non repris, car le choix ne va pas avec le reste de la fiche : ${fields.map((f) => `« ${f} »`).join(', ')}.`] : []),
+    ...(fields.length > 0 ? [`Vide ou non repris, car le choix ne va pas avec le reste de la fiche : ${fields.map((f) => `« ${f} »`).join(', ')}.`] : []),
+    ...(other.length > 0 ? [`${keep.ref} a déjà les siens, donc restent avec ${drop.ref} : ${other.join(' ; ')}.`] : []),
   ];
 }
 
 export const mergedText = (done: MergeDone): string =>
-  `${done.drop.ref} est fusionné dans ${done.keep.ref} « ${done.keep.title} ».${done.linksRefused > 0 ? ` ${plural(done.linksRefused, 'lien refusé par le projet n’a pas été repris', 'liens refusés par le projet n’ont pas été repris')}.` : ''}`;
+  `${done.drop.ref} est fusionné dans ${done.keep.ref} « ${done.keep.title} ».${done.linksRefused > 0 ? ` ${plural(done.linksRefused, 'lien refusé par le projet n’a pas été repris', 'liens refusés par le projet n’ont pas été repris')}.` : ''}${done.filesLeft.length > 0 ? ` Pièce jointe modifiée hors de l’application, restée avec ${done.drop.ref} : ${done.filesLeft.map((f) => `« ${f} »`).join(', ')}.` : ''}`;
 
 const PICKS: readonly MergePick[] = ['keep', 'drop', 'both'];
 

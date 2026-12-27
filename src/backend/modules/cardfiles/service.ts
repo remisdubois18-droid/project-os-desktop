@@ -11,7 +11,8 @@
  * projet de la référence. **À l'origine et au point seulement** (jamais au rejeu d'une opération reçue du point, qui l'a déjà
  * acceptée) : le nombre de pièces, la taille, le programme.
  */
-import { existsSync, lstatSync } from '../../util/fs';
+import { existsSync, lstatSync, readFileSync } from '../../util/fs';
+import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
 import type { CardFile, CardFileCounts, CardFileImage, CardFileList } from '../../../core/contracts/api/cardfiles';
@@ -210,6 +211,15 @@ export class CardFileService {
     return this.addFromRef(c, p.fileRef!, p.projectId);
   }
 
+  /** Le fichier posé est-il encore, octet pour octet, celui qui a été enregistré ? L'état d'une pièce ne compare que sa taille. */
+  private async assertUnchanged(row: Row): Promise<void> {
+    await onShares(this.s, () => {
+      const { absolutePath, state } = this.toFile(row);
+      if (state === 'available' && absolutePath !== null && createHash('sha256').update(readFileSync(absolutePath)).digest('hex') === row.sha256) return;
+      throw new PosError('CONFLICT', `La pièce jointe « ${row.file_name} » a changé hors de l’application, ou n’est plus accessible.`);
+    });
+  }
+
   private async addCopy(itemId: string, id: string): Promise<CardFileList> {
     const c = this.writable(itemId);
     assertPathId(c.item.id, CARD_FILE_INVALID_MESSAGE);
@@ -217,6 +227,7 @@ export class CardFileService {
     // Une ligne reçue d'un autre poste peut être mal formée : `derived` la refuse, comme pour l'ouvrir.
     if (!row || row.project_id !== c.project.id || !this.derived(row)) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
     if (!this.contentHere(row)) throw new PosError('NOT_FOUND', CARD_FILE_CONTENT_ABSENT_MESSAGE);
+    await this.assertUnchanged(row);
     return this.addFromRef(c, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, c.project.id);
   }
 
@@ -295,9 +306,10 @@ export class CardFileService {
     return onShares(this.s, () => this.list_(c.item.id));
   }
 
-  remove(id: string): CardFileList | Promise<CardFileList> {
+  remove(id: string, unchanged?: true): CardFileList | Promise<CardFileList> {
     const row = this.s.db.get<Row>('SELECT * FROM card_files WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', CARD_FILE_NOT_FOUND_MESSAGE, { id });
+    if (unchanged) return this.assertUnchanged(row).then(() => this.remove(id));
     // Chemin recalculé, jamais lu tel quel : une ligne reçue d'un autre poste peut porter un chemin hostile.
     const path = this.derived(row);
     if (!path) throw new PosError('VALIDATION', CARD_FILE_INVALID_MESSAGE);

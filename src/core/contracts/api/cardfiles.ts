@@ -8,7 +8,7 @@
  * - `cardfile.add` a deux formes d'une même méthode : `sourcePath` (fichier de ce poste, jamais captée ni transportée : le contenu
  *   est déposé dans le magasin de l'espace puis la forme `fileRef` est appelée) et `fileRef` + `projectId` (forme transportée et
  *   rejouée) ; le chemin du fichier est **dérivé** (`files/cards/<carte>/<pièce>-<nom>`), jamais reçu ;
- * - `copyOf` (D-681) recopie une pièce du même projet depuis le contenu gardé par l'espace, sans relire le fichier posé ;
+ * - `copyOf` (D-681) recopie une pièce du même projet depuis le contenu gardé par l'espace ; refusé (`CONFLICT`) si le fichier posé a changé depuis ;
  * - jamais un programme (liste unique de `core/documents/program-files.ts`) ; pas de pièce sur une réunion ni un document ;
  * - chaque méthode d'écriture rend la liste à jour des pièces de la carte ; `cardfile.counts` rend le décompte par carte d'un projet.
  */
@@ -68,7 +68,8 @@ export const cardfileParams = {
     /** D-681 : pièce d'un autre élément du même projet, dont le contenu enregistré est recopié ici sous le même nom. */
     copyOf: idSchema.optional(),
   }),
-  'cardfile.remove': z.strictObject({ id: idSchema }),
+  /** `unchanged` (D-681) : refusé (`CONFLICT`) si le fichier posé n'est plus celui qui a été enregistré ; un travail fait dessus ne s'efface pas. */
+  'cardfile.remove': z.strictObject({ id: idSchema, unchanged: z.literal(true).optional() }),
   'cardfile.counts': z.strictObject({ projectId: idSchema }),
   /** D-552 : octets vérifiés d'une image jointe (PNG, JPEG, GIF ou WebP, 5 Mo au plus), pour la montrer en couverture. */
   'cardfile.image': z.strictObject({ id: idSchema }),

@@ -71,7 +71,7 @@ export function mergePlan(source: MergeSource, r: MergeRequest): ReturnType<type
   return planMerge({ def: source.def, items: source.items, links: source.links, keep, drop, picks: r.picks, dayOf: localDay });
 }
 
-/** Écriture qui en défait une autre ; `rev` : la version de l'élément se lit au moment d'écrire. */
+/** Écriture qui en défait une autre ; `rev` : la version de l'élément se lit au moment d'écrire, et les automatismes réveillés sont défaits avec elle (D-603). */
 interface UndoStep {
   method: string;
   params: Record<string, unknown>;
@@ -87,6 +87,8 @@ export interface MergeDone {
   undo: UndoStep[];
   /** Pièces jointes copiées sur l'élément gardé. */
   fileIds: string[];
+  /** Pièces qui avaient changé hors de l'application, donc laissées avec l'élément retiré. */
+  filesLeft: string[];
   /** Éléments touchés, tels qu'ils sont à la fin du geste. */
   touched: Item[];
   projectId: string;
@@ -112,16 +114,21 @@ export async function performMerge(call: CopyCall, atomic: Atomic<CopyCall>, see
   const [keep, drop] = (source.sides[0].item.id === request.keepId ? source.sides : [source.sides[1], source.sides[0]]) as [MergeSide, MergeSide];
   const itemId = keep.item.id;
   const fileIds: string[] = [];
+  const filesLeft: string[] = [];
   try {
     const known = new Set(keep.files.map((f) => f.id));
     for (const file of plan.files) {
-      const list = (await call('cardfile.add', { itemId, copyOf: file.id })) as CardFileList;
-      for (const f of list.files.filter((x) => !known.has(x.id))) {
+      const list = (await call('cardfile.add', { itemId, copyOf: file.id }).catch((e: unknown) => {
+        if ((e as { code?: string }).code !== 'CONFLICT') throw e;
+        filesLeft.push(file.name);
+        return null;
+      })) as CardFileList | null;
+      for (const f of (list?.files ?? []).filter((x) => !known.has(x.id))) {
         known.add(f.id);
         fileIds.push(f.id);
       }
     }
-    return await writeMerge(atomic, { projectId, plan, keep, drop, fileIds });
+    return await writeMerge(atomic, { projectId, plan, keep, drop, fileIds, filesLeft });
   } catch (e) {
     const stuck = await removeFiles(call, fileIds);
     if (stuck > 0) throw new Error(`${message(e)} ${stuck > 1 ? 'Des pièces jointes déjà copiées restent' : 'Une pièce jointe déjà copiée reste'} sur ${keep.item.ref} : retirez-${stuck > 1 ? 'les' : 'la'} à la main.`, { cause: e });
@@ -129,14 +136,14 @@ export async function performMerge(call: CopyCall, atomic: Atomic<CopyCall>, see
   }
 }
 
-/** Retire des pièces copiées par la fusion ; rend le nombre de celles qui n'ont pas pu l'être. */
+/** Retire des pièces copiées par la fusion ; rend le nombre de celles qui restent : une pièce modifiée depuis ne s'efface pas. */
 async function removeFiles(call: CopyCall, ids: readonly string[]): Promise<number> {
   let stuck = 0;
-  for (const id of ids) await call('cardfile.remove', { id }).catch(() => (stuck += 1));
+  for (const id of ids) await call('cardfile.remove', { id, unchanged: true }).catch(() => (stuck += 1));
   return stuck;
 }
 
-function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fileIds }: { projectId: string; plan: MergePlan; keep: MergeSide; drop: MergeSide; fileIds: string[] }): Promise<MergeDone> {
+function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fileIds, filesLeft }: { projectId: string; plan: MergePlan; keep: MergeSide; drop: MergeSide; fileIds: string[]; filesLeft: string[] }): Promise<MergeDone> {
   const itemId = keep.item.id;
   return atomic(async (inBatch) => {
     const undo: UndoStep[] = [];
@@ -191,7 +198,7 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
     const touched: Item[] = [];
     for (const id of new Set([itemId, last.id, ...plan.children, ...plan.refs.map((r) => r.itemId)])) touched.push(await getItem(inBatch, id));
     const [latest] = (await inBatch('history.list', { projectId, limit: 1 })) as HistoryEvent[];
-    return { plan, keep: touched[0]!, drop: drop.item, linksRefused, undo: undo.reverse(), fileIds, touched, projectId, lastSeq: latest?.seq ?? 0 };
+    return { plan, keep: touched[0]!, drop: drop.item, linksRefused, undo: undo.reverse(), fileIds, filesLeft, touched, projectId, lastSeq: latest?.seq ?? 0 };
   });
 }
 
@@ -200,6 +207,10 @@ async function writeLists(call: CopyCall, itemId: string, plan: MergePlan, did: 
     for (const id of list.tick) {
       await call('checklist.toggle', { id, done: true });
       did('checklist.toggle', { id, done: false });
+    }
+    for (const { id, assignee, dueOn, was } of list.fill) {
+      await call('checklist.setDetails', { id, assignee, dueOn });
+      did('checklist.setDetails', { id, ...was });
     }
     let listId = list.into;
     if (listId === null) {
@@ -234,7 +245,7 @@ export async function undoMerge(call: CopyCall, atomic: Atomic<CopyCall>, done: 
       const edited = files.find((f) => done.fileIds.includes(f.id) && f.state !== 'available');
       if (edited) throw new Error(`La pièce jointe « ${edited.fileName} » a changé depuis : la fusion ne s’annule plus. ${done.drop.ref} reste dans la corbeille.`);
     }
-    for (const step of done.undo) await inBatch(step.method, step.rev ? { ...step.params, rev: (await getItem(inBatch, step.params.id as string)).rev } : step.params);
+    for (const step of done.undo) await inBatch(step.method, step.rev ? { ...step.params, rev: (await getItem(inBatch, step.params.id as string)).rev, ...(step.method === 'items.update' ? { undo: true } : {}) } : step.params);
   }).catch(readable);
   return removeFiles(call, done.fileIds);
 }

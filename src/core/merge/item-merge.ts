@@ -13,10 +13,10 @@ import { cardHasDoneBox } from '../domain/board-done';
 import { characterCount, COMMENT_TEXT_MAX } from '../domain/card-notes';
 import { formatDateFr } from '../domain/dates';
 import { isEmpty } from '../domain/empty';
-import { dependentIssues } from '../domain/field-rules';
+import { clearDependents, dependentIssues } from '../domain/field-rules';
 import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
-import { hasScheduling, schedulingOf, type TaskScheduling } from '../domain/task-constraint';
+import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
 import { withDescendants } from '../transfer/project-transfer';
 
@@ -115,6 +115,8 @@ export interface MergeList {
   add: { text: string; done: boolean; assignee: string | null; dueOn: string | null; convertedItemId: string | null }[];
   /** Cases de l'élément gardé à cocher : la même case était cochée sur l'autre. */
   tick: string[];
+  /** Cases de l'élément gardé dont le responsable ou l'échéance, vides, se remplissent ; `was` : ce qu'elles portaient. */
+  fill: { id: string; assignee: string | null; dueOn: string | null; was: { assignee: string | null; dueOn: string | null } }[];
 }
 
 export interface MergeLink {
@@ -142,25 +144,36 @@ export interface MergePlan {
   refs: { itemId: string; key: string }[];
   children: string[];
   /** Ce qui ne suivra pas, compté ou nommé. */
-  left: { files: string[]; links: number; fields: string[] };
+  left: { files: string[]; links: number; fields: string[]; other: string[] };
 }
 
 /** Cases de `drop` qui manquent à `keep`. Une liste du même nom se complète ; une case déjà là ne se double pas, et reste cochée si l'une l'était. */
-export function mergeLists(keep: readonly ChecklistList[], drop: readonly ChecklistList[]): MergeList[] {
+export function mergeLists(keep: readonly ChecklistList[], drop: readonly ChecklistList[], left: string[] = []): MergeList[] {
   const free = [...keep];
   return drop.flatMap((list) => {
     const at = free.findIndex((l) => foldText(l.title) === foldText(list.title));
     const target = at < 0 ? null : free.splice(at, 1)[0]!;
     const known: ChecklistEntry[] = [...(target?.entries ?? [])];
     const tick: string[] = [];
+    const fill: MergeList['fill'] = [];
     const add: MergeList['add'] = [];
     for (const e of [...list.entries].sort((a, b) => a.position - b.position)) {
       const n = known.findIndex((k) => foldText(k.text) === foldText(e.text));
       const same = n < 0 ? null : known.splice(n, 1)[0]!;
       if (!same) add.push({ text: e.text, done: e.done, assignee: e.assignee, dueOn: e.dueOn, convertedItemId: e.convertedItemId });
-      else if (e.done && !same.done) tick.push(same.id);
+      else {
+        if (e.done && !same.done) tick.push(same.id);
+        const next = { assignee: same.assignee ?? e.assignee, dueOn: same.dueOn ?? e.dueOn };
+        if (next.assignee !== same.assignee || next.dueOn !== same.dueOn) fill.push({ id: same.id, ...next, was: { assignee: same.assignee, dueOn: same.dueOn } });
+        const lost = [
+          ...(e.assignee !== null && e.assignee !== next.assignee ? [`responsable ${e.assignee}`] : []),
+          ...(e.dueOn !== null && e.dueOn !== next.dueOn ? [`échéance ${formatDateFr(e.dueOn)}`] : []),
+          ...(e.converted && e.convertedItemId !== same.convertedItemId ? ['la carte créée depuis cette case'] : []),
+        ];
+        if (lost.length > 0) left.push(`case « ${e.text} » : ${lost.join(', ')}`);
+      }
     }
-    return target && add.length === 0 && tick.length === 0 ? [] : [{ title: list.title, into: target?.id ?? null, add, tick }];
+    return target && add.length === 0 && tick.length === 0 && fill.length === 0 ? [] : [{ title: list.title, into: target?.id ?? null, add, tick, fill }];
   });
 }
 
@@ -178,10 +191,11 @@ export function copiedComment(c: Pick<CommentRecord, 'authorName' | 'createdAt' 
 }
 
 /** Liens de `drop` refaits sur `keep` : ni vers lui-même, ni en double, ni en boucle. Le lien d'un autre projet lui appartient : il ne suit pas. */
-function mergeLinks(links: readonly Link[], keep: Item, drop: Item): { links: MergeLink[]; left: number } {
+function mergeLinks(links: readonly Link[], keep: Item, drop: Item): { links: MergeLink[]; left: number; retimed: number } {
   const swap = (id: string): string => (id === drop.id ? keep.id : id);
   const pair = (l: { fromId: string; toId: string; kind: string }): string => [l.fromId, l.toId, l.kind].join('|');
-  const known = new Set(links.map(pair));
+  const timing = (l: Link): string => `${l.dependencyType ?? 'fs'}|${l.lagDays ?? 0}`;
+  const known = new Map(links.map((l) => [pair(l), timing(l)]));
   const next = new Map<string, Set<string>>();
   const edge = (from: string, to: string) => next.set(from, (next.get(from) ?? new Set()).add(to));
   for (const l of links) if (l.kind === LINK_DEPENDS && l.fromId !== drop.id && l.toId !== drop.id) edge(l.fromId, l.toId);
@@ -199,19 +213,25 @@ function mergeLinks(links: readonly Link[], keep: Item, drop: Item): { links: Me
   };
   const out: MergeLink[] = [];
   let left = 0;
+  let retimed = 0;
   for (const l of links) {
     if (l.fromId !== drop.id && l.toId !== drop.id) continue;
     const made = { fromId: swap(l.fromId), toId: swap(l.toId), kind: l.kind };
-    if (made.fromId === made.toId || known.has(pair(made))) continue;
+    if (made.fromId === made.toId) continue;
+    const there = known.get(pair(made));
+    if (there !== undefined) {
+      if (there !== timing(l)) retimed += 1;
+      continue;
+    }
     if (l.projectId !== keep.projectId || (l.kind === LINK_DEPENDS && reaches(made.toId, made.fromId))) {
       left += 1;
       continue;
     }
-    known.add(pair(made));
+    known.set(pair(made), timing(l));
     if (l.kind === LINK_DEPENDS) edge(made.fromId, made.toId);
     out.push({ projectId: l.projectId, ...made, ...(l.dependencyType ? { dependencyType: l.dependencyType } : {}), ...(l.lagDays ? { lagDays: l.lagDays } : {}) });
   }
-  return { links: out, left };
+  return { links: out, left, retimed };
 }
 
 export interface MergeInput {
@@ -245,34 +265,53 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   }
   // Une liste qui dépend d'une autre : la valeur venue de l'autre élément ne va pas toujours avec celle qui reste.
   const left: string[] = [];
-  for (const issue of dependentIssues(defs, { ...keep.item.fields, ...fields }, Object.keys(fields))) {
-    const key = issue.path!.slice('fields.'.length);
-    delete fields[key];
-    left.push(defs.find((f) => f.key === key)?.label ?? key);
+  const labelOf = (key: string): string => defs.find((f) => f.key === key)?.label ?? key;
+  const merged = (): FieldValues => Object.fromEntries(Object.entries({ ...keep.item.fields, ...fields }).filter(([, v]) => !isEmpty(v)));
+  // Retirer un choix peut en gêner un autre qui en dépend : de proche en proche.
+  for (let issues = dependentIssues(defs, merged(), Object.keys(fields)); issues.length > 0; issues = dependentIssues(defs, merged(), Object.keys(fields)))
+    for (const issue of issues) {
+      const key = issue.path!.slice('fields.'.length);
+      delete fields[key];
+      left.push(labelOf(key));
+    }
+  // Un choix de l'élément gardé qui ne va plus avec la valeur reprise s'efface à l'enregistrement : il est écrit ici, donc dit et remis par « Annuler ».
+  const fitted = clearDependents(defs, keep.item.fields, merged(), new Set(Object.keys(fields)));
+  for (const [key, value] of Object.entries(merged())) {
+    if (key in fields || sameValue(value, fitted[key])) continue;
+    fields[key] = fitted[key] ?? null;
+    left.push(labelOf(key));
   }
-  const scheduling = schedulingOf(drop.item);
+  const other: string[] = [];
+  const [mine, theirs] = [schedulingOf(keep.item), schedulingOf(drop.item)];
+  const scheduling = { constraint: mine.constraint ?? theirs.constraint, deadline: mine.deadline ?? theirs.deadline };
+  if (theirs.constraint && (theirs.constraint.type !== scheduling.constraint!.type || theirs.constraint.date !== scheduling.constraint!.date)) other.push('contrainte de date');
+  if (theirs.deadline && theirs.deadline !== scheduling.deadline) other.push(`date limite du ${formatDateFr(theirs.deadline)}`);
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
   const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter((f) => f.type === 'reference').map((f) => f.key)]));
   const live = input.items.filter((i) => !i.deletedAt && !pair.has(i.id));
+  const lists = mergeLists(keep.lists, drop.lists, other);
+  if (links.retimed > 0) other.push('délai ou type d’une dépendance déjà présente');
+  const sameParts = JSON.stringify(keep.parts) === JSON.stringify(drop.parts);
   const parts = keep.parts.length === 0 && drop.parts.every((p) => p.personId !== null) ? drop.parts.map((p) => ({ personId: p.personId!, percent: p.percent })) : [];
+  if (drop.parts.length > 0 && parts.length === 0 && !sameParts) other.push('personnes affectées');
   return {
     ok: true,
     plan: {
       title: picks[TITLE_KEY] === 'drop' && drop.item.title !== keep.item.title ? drop.item.title : null,
       fields,
       phase: drop.item.phase !== null && drop.item.phase !== keep.item.phase && (keep.item.phase === null || picks[PHASE_KEY] === 'drop') ? drop.item.phase : null,
-      scheduling: hasScheduling(scheduling) && !hasScheduling(schedulingOf(keep.item)) ? scheduling : null,
+      scheduling: scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
       labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
-      lists: mergeLists(keep.lists, drop.lists),
+      lists,
       comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
       links: links.links,
       refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => i.fields[k] === drop.item.id).map((key) => ({ itemId: i.id, key }))),
       children: live.filter((i) => i.parentId === drop.item.id).map((i) => i.id),
-      left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left },
+      left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left, other },
     },
   };
 }
