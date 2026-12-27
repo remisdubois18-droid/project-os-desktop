@@ -30,6 +30,8 @@ import { copyLimit } from './views/kanban-select-messages';
 import { copyCards, useCopyBoard } from './views/use-card-copy';
 import { useLimitGuard } from './views/use-limit-guard';
 import { TRANSFER_ENTRY, TransferDialog } from './transfer/TransferDialog';
+import { mergeableType } from '../../../core/merge/item-merge';
+import { MERGE_CARD_ENTRY, MergeWithDialog } from './merge/MergeDialog';
 import { useArchiveState } from './views/use-archive-state';
 import { itemWritable } from '../../../core/domain/project-writable';
 
@@ -43,6 +45,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
   const [leaving, setLeaving] = useState(false);
+  const [merging, setMerging] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   const focusCopy = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-copy"]')?.focus();
   const [busy, setBusy] = useState(false);
@@ -108,6 +111,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
         }}
         saveMessage={saveMessage}
         onTransfer={() => setLeaving(true)}
+        onMerge={mergeableType(def, item.typeKey) && itemWritable(project.data!, def, item.typeKey, 'delete') ? () => setMerging(true) : undefined}
         onOpenCopy={onOpenItem ? openCopy : undefined}
         onClose={() => {
           setOutcome(null);
@@ -130,6 +134,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
         />
       )}
       {leaving && <TransferDialog projectId={projectId} itemIds={[item.id]} openMoved onClose={() => setLeaving(false)} />}
+      {merging && <MergeWithDialog item={item} items={items} onClose={() => setMerging(false)} onMerged={(id) => id !== item.id && onOpenItem?.(id)} />}
       {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
     </>
   );
@@ -150,10 +155,12 @@ export interface CardReuseViewProps {
   saveMessage?: string | undefined;
   /** D-637 : copier ou déplacer vers un autre projet. */
   onTransfer?: (() => void) | undefined;
+  /** D-681 : fusionner avec un élément en double. */
+  onMerge?: (() => void) | undefined;
 }
 
 /** Affichage pur de la section (essai de rendu statique) : états « archivée », « à enregistrer d'abord », « en cours », message de résultat. */
-export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage, onTransfer }: CardReuseViewProps) {
+export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage, onTransfer, onMerge }: CardReuseViewProps) {
   return (
     <section className="card-reuse" data-testid="card-reuse" aria-labelledby="card-reuse-title">
       <h3 id="card-reuse-title">{REUSE_TITLE}</h3>
@@ -180,6 +187,11 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
             {onTransfer && (
               <Button onClick={onTransfer} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : undefined} data-testid="card-reuse-transfer">
                 {TRANSFER_ENTRY}
+              </Button>
+            )}
+            {onMerge && (
+              <Button onClick={onMerge} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : undefined} data-testid="card-reuse-merge">
+                {MERGE_CARD_ENTRY}
               </Button>
             )}
           </div>
