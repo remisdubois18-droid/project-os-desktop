@@ -172,7 +172,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
 
   const mayEdit = opened.mayWrite && (!ctx || projectWritable(ctx.project, 'documents'));
   const readOnly = !mayEdit || (older !== null && !older.restarted);
-  const tasks = useMemo(() => (ctx ? linkableTasks(ctx.items, ctx.method.definition) : []), [ctx?.items, ctx?.method.definition]);
+  const items = ctx?.items;
+  const definition = ctx?.method.definition;
+  const tasks = useMemo(() => (items && definition ? linkableTasks(items, definition) : []), [items, definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
   const entries = useMemo(() => whiteboardOutlineEntries(model), [model]);
   const elementEntries = entries.filter((e) => e.nodeId !== undefined && e.depth === 0);

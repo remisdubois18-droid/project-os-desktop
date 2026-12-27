@@ -144,12 +144,14 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     return () => {
       current = false;
     };
-  }, [documentId, projectId]);
+  }, [documentId, projectId, place]);
 
   latest.current = { model, selectedId };
   const mayEdit = mayWrite && (!ctx || projectWritable(ctx.project, 'documents'));
   const readOnly = !mayEdit || (older !== null && !older.restarted);
-  const tasks = useMemo(() => (ctx ? linkableTasks(ctx.items, ctx.method.definition) : []), [ctx?.items, ctx?.method.definition]);
+  const items = ctx?.items;
+  const definition = ctx?.method.definition;
+  const tasks = useMemo(() => (items && definition ? linkableTasks(items, definition) : []), [items, definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
   const selected = model && selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && labelDraft?.id === selected.id ? labelDraft.text : (selected?.label ?? '');
