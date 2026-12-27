@@ -4,6 +4,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.2 — en préparation
 
+### Travailler en équipe
+
+- Le dossier partagé de l’équipe grossit beaucoup moins vite : chaque envoi prend bien moins de place, et aucun n’est retiré.
+- Installez cette version sur tous les ordinateurs de l’équipe, et d’abord sur le petit serveur si vous en avez un. Un ordinateur plus ancien ne reçoit plus tout, sans rien perdre.
+
 ### Assistant IA
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
