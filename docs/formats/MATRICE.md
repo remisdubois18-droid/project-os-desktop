@@ -558,7 +558,7 @@ Aucun écart bloquant.
 - Limite : Lecture dans une page isolée : ni réseau, ni fichier du poste, 30 secondes et mémoire bornée. Rien n’est exécuté : formulaires, requêtes, rapports, macros et réglages ne sont pas lus. Sur un Debian 13 amd64 où LibreOffice est installé, le lecteur facultatif qui passe par LibreOffice Base 25.2 reste en place.
 - Limite : Source 10 Mio, données développées 32 Mio, 500 tables et colonnes, 5 000 lignes par table.
 - Limite : Refusés avec une phrase claire : base chiffrée ou protégée par un mot de passe, tables rangées dans un autre fichier ou sur un serveur, base Firebird non enregistrée par LibreOffice, version inconnue, journal dont une instruction n’est pas connue. Vues et tables reliées montrées, non sélectionnables. Colonnes heure, binaires ou calculées à écarter.
-- Limite : NULL, texte vide, espaces, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne.
+- Limite : NULL, texte vide ou fait de blancs, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne.
 - Limite : Dates HSQLDB rangées selon le fuseau du poste d’origine : le jour reste juste dans un fuseau voisin, une date-heure écrite dans un autre fuseau est décalée sans pouvoir être reconnue. Table sans clé : l’ordre des lignes n’est pas garanti.
 - Limite : Comparé à LibreOffice 24.2 sur des bases fictives tirées au hasard (HSQLDB 1.8, Firebird 3.0) ; bases réelles de toutes les versions de LibreOffice non éprouvées.
 

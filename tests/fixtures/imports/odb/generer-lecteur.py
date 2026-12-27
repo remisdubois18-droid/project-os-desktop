@@ -3,7 +3,8 @@
 À lancer à la main, hors de l'application, sur un poste Linux avec LibreOffice Base et ses pilotes HSQLDB et Firebird :
     TZ=Europe/Paris /usr/bin/python3 generer-lecteur.py <dossier de sortie>
 Produit `lecteur-ferme.odb` (base fermée puis enregistrée), `lecteur-ouvert.odb` (enregistrée pendant qu'elle est ouverte : journal
-seul), `lecteur-repris.odb` (rouverte, changée, enregistrée ouverte : données et journal) et `lecteur-firebird.odb`.
+seul), `lecteur-repris.odb` (rouverte, changée, enregistrée ouverte : données et journal) `lecteur-firebird.odb`
+et `lecteur-firebird-vide.odb` (ouverte, sans aucune table).
 Fichiers versionnés écrits avec LibreOffice 24.2.7, HSQLDB 1.8.0.10 et Firebird 3.0.11.
 """
 import os
@@ -98,6 +99,10 @@ for sql in [*[r.replace('{big}', '1.0E300').replace('"Sujets" VALUES', f'"Sujets
     statement.execute(sql)
 connection.commit()
 document.store()
+connection.close()
+document.close(True)
+
+document, connection, path = create('lecteur-firebird-vide.odb', 'firebird', [])
 connection.close()
 document.close(True)
 try:

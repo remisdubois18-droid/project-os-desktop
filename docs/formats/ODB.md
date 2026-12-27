@@ -21,7 +21,8 @@ puis l’import suit la même route qu’une table Access.
 
 **Base enregistrée pendant qu’elle est ouverte.** LibreOffice y laisse un journal (`log`) d’instructions. Elles sont relues
 dans l’ordre, sans rien exécuter ; ce qui n’a pas été validé est abandonné, comme le fait HSQLDB. Une instruction inconnue qui
-pourrait changer une table arrête la lecture, avec la conduite à tenir : ouvrir la base, l’enregistrer, la fermer.
+pourrait changer une table, une colonne raccourcie qui couperait un texte, ou une table refaite pendant la saisie non validée d’une
+autre session arrête la lecture, avec la conduite à tenir : ouvrir la base, l’enregistrer, la fermer.
 
 **Valeurs.** Mêmes règles que plus bas (NULL, texte vide, nombres exacts). À écarter avant l’import : heure seule, binaire, objet,
 colonne calculée, tableau Firebird, entier de 128 bits, DECFLOAT, types avec fuseau, et une colonne dont une valeur ne se

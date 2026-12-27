@@ -7,7 +7,7 @@
 import { fail } from './errors';
 import { SqlReader, type SqlToken } from './sql';
 import type { RawColumn, RawValue } from './table';
-import { kindOf, UNUSABLE } from './table';
+import { kindOf, UNUSABLE, withoutPadding } from './table';
 import { dateTime, decimalLiteral } from './values';
 
 /** Lignes gardées en mémoire pendant la lecture ; la table finale doit tenir dans la limite d'un import. */
@@ -22,6 +22,8 @@ const TYPES: Record<string, string> = {
 interface Column extends RawColumn {
   notNull: boolean;
   default: SqlToken[];
+  /** Longueur déclarée d'un texte. */
+  length?: number;
 }
 export interface HsqldbTable {
   /** Rang de création : il suit la table même si elle change de nom. */
@@ -250,7 +252,7 @@ export class HsqldbModel {
       if (sql.sign(',')) scale = sql.integer();
       sql.need(sql.sign(')'));
     }
-    const column: Column = { name, type, nullable: true, notNull: false, default: [], ...(kindOf(type) === 'decimal' ? { precision, scale: scale ?? 0 } : {}) };
+    const column: Column = { name, type, nullable: true, notNull: false, default: [], ...(kindOf(type) === 'decimal' ? { precision, scale: scale ?? 0 } : {}), ...(kindOf(type) === 'text' && precision ? { length: precision } : {}) };
     let key = written === 'IDENTITY';
     for (;;) {
       const token = sql.peek();
@@ -394,7 +396,15 @@ export class HsqldbModel {
     const sql = new SqlReader(quoted);
     const value = this.value(sql, column.type);
     sql.end();
-    return value;
+    return this.fits(column, value) ? value : fail('journal');
+  }
+
+  /** Faux quand le moteur raccourcirait ou arrondirait cette valeur pour la ranger dans la colonne. */
+  private fits(column: Column, value: RawValue): boolean {
+    if (value === null || value === UNUSABLE) return true;
+    if (kindOf(column.type) === 'text') return value.length <= (column.length ?? (column.type === 'CHAR' ? 1 : Infinity));
+    if (kindOf(column.type) === 'decimal') return (value.split('.')[1]?.length ?? 0) <= (column.scale ?? 0);
+    return true;
   }
 
   private alter(sql: SqlReader): void {
@@ -404,6 +414,8 @@ export class HsqldbModel {
     const mine = this.isWanted(table);
     const reshape = (change: (row: RawValue[]) => void): void => {
       if (!mine) return;
+      // Une autre session a des changements en attente, écrits pour l'ancienne forme de la table.
+      if ([...this.sessions.values()].some((s) => s.pending?.length)) return fail('journal');
       if (this.rows.size) this.changed = true;
       this.rows.reshape(change);
     };
@@ -475,8 +487,13 @@ export class HsqldbModel {
     table.columns[at] = changed;
     const [from, to] = [kindOf(column.type), kindOf(changed.type)];
     const same = from === to
-      ? from === 'integer' || from === 'text' || from === 'float' || from === 'boolean' || (from === 'decimal' && (changed.scale ?? 0) >= (column.scale ?? 0))
+      ? from === 'integer' || (from === 'text' && (column.type !== 'CHAR' || changed.type === 'CHAR')) || from === 'float' || from === 'boolean' || (from === 'decimal' && (changed.scale ?? 0) >= (column.scale ?? 0))
       : from === 'integer' && (to === 'text' || to === 'float');
-    reshape((row) => { if (!same && row[at] !== null) fail('journal'); });
+    reshape((row) => {
+      const value = row[at]!;
+      if (value === null) return;
+      if (!same || !this.fits(changed, column.type === 'CHAR' ? withoutPadding(value) : value)) return fail('journal');
+      if (from === 'integer' && to === 'float') row[at] = String(Number(value));
+    });
   }
 }

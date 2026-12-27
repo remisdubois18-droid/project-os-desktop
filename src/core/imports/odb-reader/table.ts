@@ -59,7 +59,7 @@ export const selectableTable = (tables: OdbTableEntry[], name: string | null): s
 export function tableResult(
   head: Pick<IntegratedOdbResult, 'engine' | 'databaseVersion' | 'fileFormat'>,
   tables: OdbTableEntry[],
-  read: { name: string; columns: RawColumn[]; rows: RawValue[][]; warnings: string[] },
+  read: { name: string; columns: RawColumn[]; rows: RawValue[][]; warnings: { columnIndex: number; message: string }[] },
   excluded: readonly number[],
 ): IntegratedOdbResult {
   const diagnostics: Diagnostic[] = [];
@@ -68,7 +68,7 @@ export function tableResult(
   if (!columns.length) return fail('table');
   if (columns.length > 500 || columns.some((c) => !c.name || c.name.length > 200)) return fail('limits');
   if (rows.length > IMPORT_MAX_ROWS) return fail('rows');
-  for (const message of read.warnings) diagnostics.push({ code: 'VALUES_TO_CHECK', severity: 'warning', table: name, message });
+  for (const warning of read.warnings) diagnostics.push({ code: 'VALUES_TO_CHECK', severity: 'warning', table: name, ...warning });
   let characters = 0;
   const kinds = columns.map((column, index) => {
     const kind = column.calculated ? undefined : kindOf(column.type);

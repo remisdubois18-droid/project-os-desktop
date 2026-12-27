@@ -32,6 +32,11 @@ export const INTEGRATED_DATABASE_VERSIONS: Record<'hsqldb' | 'firebird', readonl
 const invalid = (): never => { throw new PosError('VALIDATION', 'Le lecteur ODB a fourni un résultat incohérent. Rien n’est importé.', { reason: 'PROTOCOL_INVALID' }); };
 
 export function parseOdbResult(value: unknown, operation: 'tables' | 'export-table', excluded: readonly number[] = []): OdbResult {
+  // Longueurs d'abord : la vérification de forme décrit chaque élément refusé, ce qui coûte cher sur une liste démesurée.
+  const lists = (value ?? {}) as Record<string, unknown>;
+  const short = (list: unknown, max: number): boolean => Array.isArray(list) && list.length <= max;
+  if (!short(lists.tables, 500) || !short(lists.columns, 500) || !short(lists.diagnostics, 1000) || !short(lists.rows, IMPORT_MAX_ROWS) ||
+      !(lists.rows as { cells?: unknown }[]).every((row) => short(row?.cells, 500))) return invalid();
   const parsed = envelope.safeParse(value);
   if (!parsed.success) return invalid();
   const r = parsed.data;

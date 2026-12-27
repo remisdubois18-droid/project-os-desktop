@@ -6,9 +6,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Import
 
-- Une base LibreOffice `.odb` s’importe directement, comme une base Access : choisissez le fichier, puis une table. LibreOffice n’est pas nécessaire.
+- Une base LibreOffice (.odb) s’importe directement, comme une base Access : choisissez le fichier, puis une table. LibreOffice n’est pas nécessaire.
 
-## 0.10.3 — en préparation
+## 0.10.3
 
 ### Assistant IA
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { ZipReader, ZipWriter } from '../../src/backend/util/zip';
 
-export type BaseOdb = 'lecteur-ferme' | 'lecteur-ouvert' | 'lecteur-repris' | 'lecteur-firebird' | 'external' | 'macro' | 'linked-firebird';
+export type BaseOdb = 'lecteur-ferme' | 'lecteur-ouvert' | 'lecteur-repris' | 'lecteur-firebird' | 'lecteur-firebird-vide' | 'external' | 'macro' | 'linked-firebird';
 export const cheminOdb = (nom: BaseOdb): string => join('tests/fixtures/imports/odb', `${nom}.odb`);
 export const octetsOdb = (nom: BaseOdb): Uint8Array => new Uint8Array(readFileSync(cheminOdb(nom)));
 
