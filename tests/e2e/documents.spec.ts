@@ -74,7 +74,8 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Refonte intranet/ })).toBeVisible();
   const project = (await api<{ id: string; rev: number }[]>(page, 'projects.list', undefined))[0]!;
-  await api(page, 'projects.update', { id: project.id, rev: project.rev, fields: { objectif: 'Moderniser l’intranet' } });
+  // Le responsable, rempli à la création, est retiré : l'essai suit une donnée absente jusque dans le document.
+  await api(page, 'projects.update', { id: project.id, rev: project.rev, fields: { objectif: 'Moderniser l’intranet', responsable: null } });
   const dialog = page.getByRole('dialog');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Recenser les besoins');

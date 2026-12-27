@@ -63,9 +63,13 @@ const dates = async (page: Page, id: string) => {
   return [f.debut, f.echeance];
 };
 
-async function openCalendar(page: Page) {
+async function openCalendar(page: Page, closed = false) {
   await rubrique(page, 'Projets');
-  await ouvrirProjet(page, 'Chantier');
+  if (closed) {
+    // Un projet clôturé se retrouve par ce choix : « Récents » ne paraît qu'à partir de six projets actifs (D-644).
+    await page.getByRole('button', { name: 'Clôturés', exact: true }).click();
+    await page.locator('#contenu').getByRole('button', { name: 'Chantier' }).first().click();
+  } else await ouvrirProjet(page, 'Chantier');
   await ongletProjet(page, 'Calendrier', { exact: true });
   const title = page.locator('.calendar-title');
   for (let k = 0; k < 120 && (await title.textContent()) !== 'mars 2027'; k += 1) {
@@ -158,7 +162,7 @@ test('glisser une date dans le calendrier : souris, suivantes par le bouton, un 
   // 6. Projet clos : ni glisser ni raccourci, une phrase ; aucune date écrite.
   const closing = (await api<{ id: string; rev: number }[]>(page, 'projects.list', {})).find((p) => p.id === project.id)!;
   await api(page, 'projects.close', { id: project.id, rev: closing.rev, kind: 'approved', comment: 'Terminé' });
-  await openCalendar(page);
+  await openCalendar(page, true);
   const readonly = 'Ce projet n’est pas modifiable : les dates ne se changent pas ici.';
   await expect(page.getByTestId('calendar-move')).toContainText(readonly);
   await expect(chip(page, '2027-03-19', 'A-1')).toHaveAttribute('draggable', 'false');

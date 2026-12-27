@@ -78,7 +78,9 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   // Avant de générer : les rubriques vides de la fiche reprises par la note sont nommées.
   const avant = page.getByRole('dialog', { name: 'Avant de générer : Note de cadrage' });
   await expect(avant).toContainText('rubriques de la fiche projet reprises par « Note de cadrage » sont vides : les remplir maintenant ?');
-  await expect(avant.getByRole('listitem')).toContainText(['Objectifs', 'Responsable du projet', 'Contexte', 'Critères de réussite']);
+  await expect(avant.getByRole('listitem')).toContainText(['Objectifs', 'Contexte', 'Critères de réussite']);
+  // La personne qui crée le projet en est déjà responsable : rien à remplir là.
+  await expect(avant.getByRole('listitem').filter({ hasText: 'Responsable du projet' })).toHaveCount(0);
   await shot(page, 'nov01-rubriques-vides');
   await avant.getByRole('button', { name: 'Remplir la fiche projet' }).click();
   await expect(avant).toBeHidden();

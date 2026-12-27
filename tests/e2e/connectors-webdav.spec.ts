@@ -57,7 +57,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     await page.getByLabel('Sur un serveur WebDAV (dont Nextcloud)').check();
     await page.getByLabel('Adresse du fichier d’échange sur le serveur (.csv ou .xlsx)').fill(`${dav.url}${PATH}`);
     await page.getByLabel('Authentification').selectOption('none');
-    for (const label of ['Description', 'Début', 'Priorité', 'Responsable']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
+    for (const label of ['Description', 'Début', 'Priorité', 'Responsable', 'Charge (j)']) await page.getByLabel(`Synchroniser « ${label} »`).uncheck();
     await page.getByLabel('Maître de « Échéance »').selectOption('file');
     await page.getByLabel('Maître de « Statut »').selectOption('file');
     await page.getByRole('button', { name: 'Créer la connexion' }).click();

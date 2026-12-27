@@ -90,8 +90,9 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     // Outils offerts à tout projet depuis D-259 (intégration D-260) ; « Analyses » selon la méthode depuis D-264 (BAO-22 R-1).
     // D-393 (FUN-N17) : budget générique de la Méthode simple (depuis la 1.12.0).
     { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
-    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier'] },
-    { famille: 'Planning', onglets: ['Planning', 'Dépendances'] },
+    // D-674 : la Méthode simple 1.17.0 suit la charge (« Temps », « Charge », « Ressources », « Lissage »).
+    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier', 'Temps'] },
+    { famille: 'Planning', onglets: ['Planning', 'Dépendances', 'Charge', 'Ressources', 'Lissage'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
     // D-363 : « Registre des réunions » est un onglet de l'écran « Réunions », plus une rubrique.

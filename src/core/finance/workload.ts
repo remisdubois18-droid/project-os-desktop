@@ -309,11 +309,11 @@ export function workloadFallbackText(count: number): string | null {
 
 /** Phrases communes aux deux onglets : les jours qui servent, et la capacité de la période. */
 export const WORKLOAD_DAYS_TEXT =
-  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe, sinon ' +
+  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe. Sans les uns ni les autres : ' +
   DEPARTURE_DAYS +
-  ' ; les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.';
+  '. Les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.';
 export const WORKLOAD_CAPACITY_TEXT =
-  'La capacité saisie vaut pour une période pleine : elle est réduite des jours non travaillés de la ressource (jours notés, fermetures de l’équipe, jours fériés), à 0 pour une période sans aucun jour de travail, et jamais au-dessus de la capacité saisie ; le rythme habituel (temps partiel, après-midi) définit la période pleine et ne la réduit pas.';
+  'La capacité saisie vaut pour une période pleine. Elle est réduite des jours non travaillés de la ressource : jours notés, fermetures de l’équipe, jours fériés. Elle vaut 0 pour une période sans aucun jour de travail, et ne dépasse jamais la capacité saisie. Le rythme habituel (temps partiel, après-midi) définit la période pleine et ne la réduit pas.';
 
 interface Resolved {
   cfg: WorkloadTypeConfig;
@@ -633,8 +633,11 @@ export function computeWorkloadDetailed(
   const fallbackText = workloadFallbackText(calendarFallback);
   const unusableText = workloadUnusableDatesText(unusableDates);
   const lateText = asOf !== null ? workloadLateRemainingText(lateRemaining, asOf) : null;
-  const doneText = `éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
-  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à sa fin` : null;
+  const capacityRule =
+    'La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets. La charge partagée du portefeuille l’utilise aussi, et additionne la charge de tous les projets.';
+  const datesRule = 'Avec une seule date, la charge entière est dans sa période ; sans date, elle est « non planifiée ».';
+  const doneText = `Éléments terminés et annulés exclus : la rubrique montre le travail qui reste à faire${skippedDone ? ` (${plural(skippedDone, 'élément terminé ignoré', 'éléments terminés ignorés')})` : ''}.`;
+  const remainingRule = asOf !== null ? `Un élément non terminé qui a des temps passés ou un reste à faire réestimé compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du ${formatDateFr(asOf)} inclus jusqu’à la fin de l’élément.` : null;
   const summary: WorkloadSummary = {
     configured: true,
     issues: [],
@@ -648,8 +651,8 @@ export function computeWorkloadDetailed(
     ignoredCapacities: [],
     explanations: [
       days === null
-        ? `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours du calendrier (jours de travail non lus) entre début et fin (une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`
-        : `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours de travail de la ressource entre début et fin (journée entière 1, demi-journée 0,5, jour non travaillé 0 ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).`,
+        ? `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource. Chaque charge est répartie au prorata des jours du calendrier (jours de travail non lus), du début à la fin de l’élément. ${datesRule}`
+        : `Charge d’une ressource sur une ${kind === 'week' ? 'semaine' : 'période mensuelle'} = somme des charges des éléments dont elle est la ressource. Chaque charge est répartie au prorata des jours de travail de la ressource, du début à la fin de l’élément. Une journée entière compte 1, une demi-journée 0,5, un jour non travaillé 0. ${datesRule}`,
       ...(days === null ? [] : [WORKLOAD_DAYS_TEXT, ...(reduced || Object.keys(capacities).length > 0 ? [WORKLOAD_CAPACITY_TEXT] : [])]),
       ...(fallbackText ? [fallbackText] : []),
       ...(unusableText ? [unusableText] : []),
@@ -657,12 +660,12 @@ export function computeWorkloadDetailed(
       `${typeTexts.join(' ; ')}.`,
       // R-a (D-265) : une seule phrase, que la méthode coche ou non « compter les terminés » (`includeDone` sans effet sur cet onglet).
       remainingRule !== null
-        ? `${remainingRule} ; les autres éléments non terminés comptent pour leur charge saisie, en entier : ${doneText}`
-        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé) : ${doneText}`,
+        ? `${remainingRule} Les autres éléments non terminés comptent pour leur charge saisie, en entier. ${doneText}`
+        : `Seule la charge saisie des éléments non terminés compte, en entier (pas de « reste à faire » calculé). ${doneText}`,
       ...(lateText ? [lateText] : []),
       days === null
-        ? `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne (en ${unit} par ${periodWord}). La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets et dans la charge partagée du portefeuille, qui additionne la charge de tous les projets.`
-        : `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne pour cette période : sa capacité (en ${unit} par ${periodWord}), réduite de ses jours non travaillés. La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets et dans la charge partagée du portefeuille, qui additionne la charge de tous les projets.`,
+        ? `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne (en ${unit} par ${periodWord}). ${capacityRule}`
+        : `Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne (en ${unit} par ${periodWord}). Cette capacité est réduite de ses jours non travaillés. ${capacityRule}`,
     ],
   };
   return { summary, calendarFallback, unusableDates, grouped, lateItems };
