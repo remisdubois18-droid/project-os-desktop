@@ -25,6 +25,23 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une personne sans Project OS remplit maintenant votre formulaire, dans une page de navigateur ou un classeur Excel.
 - Sa réponse devient une demande, un risque ou une autre fiche, après votre relecture. Un sondage nominatif se remplit de la même façon.
 
+### Tâches, listes et fiches
+
+- « Préparer un sprint » : le travail à faire à gauche, le sprint à droite. Ses points sont comparés à ce que vous finissez d’habitude.
+- « Clore… » un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
+- Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
+- Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
+
+### Personnes et charge
+
+- Vous ne savez pas encore qui fera le travail ? Inscrivez un « profil à pourvoir », comme « Développeur ». Il se choisit comme une personne.
+- « Confier… » donne ensuite tout ce travail à une personne, dans un projet.
+- Notez les compétences de chacun, puis cherchez dans la liste des personnes par nom ou par compétence.
+
+### Tableau de bord et rapports
+
+- Composez le tableau de bord de chaque projet à la souris : glissez ses encarts, étirez-les, ajoutez-y vos graphiques. Rapports et Studio font pareil.
+
 ## 0.10.2
 
 ### Studio
@@ -41,16 +58,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le dossier partagé de l’équipe grossit beaucoup moins vite : chaque envoi prend bien moins de place, et aucun n’est retiré.
 - Installez cette version sur tous les ordinateurs de l’équipe, et d’abord sur le petit serveur si vous en avez un. Un ordinateur plus ancien ne reçoit plus tout, sans rien perdre.
 
-### Tableau de bord et rapports
-
-- Composez le tableau de bord de chaque projet à la souris : glissez ses encarts, étirez-les, ajoutez-y vos graphiques. Rapports et Studio font pareil.
-
 ### Tâches, listes et fiches
 
-- « Préparer un sprint » : le travail à faire à gauche, le sprint à droite. Ses points sont comparés à ce que vous finissez d’habitude.
-- « Clore… » un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
-- Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
-- Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
 
 ### Réunions
