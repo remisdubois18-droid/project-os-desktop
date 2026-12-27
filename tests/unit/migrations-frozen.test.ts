@@ -515,6 +515,8 @@ const INTEGRATED: Record<string, string> = {
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
   'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
+  // Formulaires à remplir sans Project OS (D-702) : deux tables nouvelles, aucune lecture.
+  'forms.0001_init': 'd5b00db6dfacf1b05f26b8296769f7b06f127c65240405d952b352e6ca1feecd',
   // Projet partagé : l'ordinateur chargé des échéances ; colonne vide, aucune lecture.
   'flows.0002_device': '07942f033da00849c34d9208c2c3c488c32680fdb9aade470dc493d9332337b7',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.

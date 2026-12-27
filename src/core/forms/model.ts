@@ -84,9 +84,12 @@ export function slotsOf(target: FormTarget, types: readonly Pick<ObjectTypeDef, 
 /** Longueur proposée pour une réponse : assez pour s'expliquer, assez court pour que le texte principal les reçoive toutes. */
 const ANSWER_MAX = { text: 200, longtext: 5000 } as const;
 
+/** Clé d'une question : celle de sa rubrique, sous la forme admise (« expectedResult » d'une demande devient « expected_result »). */
+const questionKey = (field: string): string => field.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`);
+
 /** Question proposée pour une rubrique : même sorte, mêmes choix, mêmes bornes. */
 export function questionFor(f: FieldDef, required = f.required === true): SurveyQuestion {
-  const field: SurveyQuestion['field'] = { key: f.key, label: f.label, type: f.type as SurveyQuestionType };
+  const field: SurveyQuestion['field'] = { key: questionKey(f.key), label: f.label, type: f.type as SurveyQuestionType };
   if (required) field.required = true;
   if (f.description) field.description = f.description;
   if (f.type === 'enum' || f.type === 'multienum') field.options = openOptions(f).map((o) => ({ key: o.key, label: o.label }));
@@ -118,7 +121,7 @@ export function starterForm(target: FormTarget, slots: FormSlots): FormDefinitio
       ],
     },
     target,
-    places: { [title]: FORM_TITLE_PLACE, ...Object.fromEntries(fields.map((f) => [f.key, fieldPlace(f.key)])) },
+    places: { [title]: FORM_TITLE_PLACE, ...Object.fromEntries(fields.map((f) => [questionKey(f.key), fieldPlace(f.key)])) },
   };
 }
 

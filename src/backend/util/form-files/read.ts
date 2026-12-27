@@ -32,6 +32,10 @@ export interface ReceivedResponse {
   answersTo: (questions: readonly SurveyQuestion[]) => Record<string, unknown>;
 }
 
+/** Contrôles (sauf la tabulation et les sauts de ligne) et marques de sens de lecture : invisibles, ils maquillent un nom ou un texte. */
+const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
+const visible = (text: string): string => text.replace(HIDDEN, '');
+
 const refused = (message = NOT_A_RESPONSE) => new PosError('VALIDATION', message);
 
 /** Cellules de la première feuille : clé de ligne (colonne A) → réponse (colonne C). */
@@ -46,7 +50,7 @@ function readWorkbook(bytes: Buffer): { mark: string; cells: Map<string, string>
   const styles = part('xl/styles.xml');
   const sheet = readSheet(part(sheets[0]?.path ?? '') ?? '', strings ? sharedStrings(strings) : [], styles ? dateStyles(styles) : new Set(), date1904, { maxRows: ROWS_MAX, maxCells: CELLS_MAX });
   const cells = new Map<string, string>();
-  for (const { cells: [id = '', , value = ''] } of sheet.records) if (id !== '' && !cells.has(id)) cells.set(id, value);
+  for (const { cells: [id = '', , value = ''] } of sheet.records) if (id !== '' && !cells.has(id)) cells.set(id, visible(value));
   return { mark: sheet.records[0]?.cells[0] ?? '', cells };
 }
 
@@ -80,7 +84,10 @@ export function readReceivedResponse(path: string): ReceivedResponse {
   if (workbook) return fromWorkbook(bytes);
   const read = parseResponseFile(bytes.toString('utf8'));
   if (!read.ok) throw refused();
-  const { formKey, respondentName, nonce, answers } = read.file;
+  const { formKey, nonce } = read.file;
+  const respondentName = visible(read.file.respondentName).trim();
+  if (respondentName === '') throw refused();
+  const answers = Object.fromEntries(Object.entries(read.file.answers).map(([k, v]) => [k, typeof v === 'string' ? visible(v) : v]));
   return { formKey, respondentName, nonce, answersTo: () => answers };
 }
 
