@@ -297,13 +297,14 @@ export class PeopleService implements PeopleFollow {
 
   /* ------------------------------------------------------------------------------------ Profils à pourvoir, compétences (D-728 à D-730) */
 
-  /** Inscrit un profil. Un profil de ce nom exact existe déjà : rien ne change ; une personne porte ce nom : refusé. */
+  /** Inscrit un profil. Un profil porte ou a porté ce nom : rien ne change ; une personne le porte : refusé. */
   ensureProfile(rawName: string): PeopleState {
     return this.s.tx(() => {
       const state = this.list();
-      const known = state.people.find((p) => sameName(p.name, rawName));
+      const known = state.people.find((p) => sameName(p.name, rawName) || p.aliases.some((a) => sameName(a.name, rawName)));
       if (known?.profile) return state;
       if (known) throw new PosError('VALIDATION', `« ${known.name} » est déjà une personne de la liste. Donnez un autre nom à ce profil.`);
+      if (sameName(this.s.actor.name, rawName)) throw new PosError('VALIDATION', 'C’est votre nom : il ne peut pas devenir un profil à pourvoir.');
       const { people } = this.add(rawName);
       this.s.db.run('UPDATE people SET profile = 1 WHERE id = ?', people.find((p) => sameName(p.name, rawName))!.id);
       return this.list();
@@ -315,6 +316,7 @@ export class PeopleService implements PeopleFollow {
       const person = this.person(this.list(), id);
       if (profile && person.me) throw new PosError('VALIDATION', 'Cette fiche est la vôtre : elle ne peut pas devenir un profil à pourvoir.');
       if (profile && this.team().isMember(id)) throw new PosError('VALIDATION', `« ${person.name} » est la fiche d’un membre de l’équipe : elle ne peut pas devenir un profil à pourvoir.`);
+      if (profile && this.times().hasTimes(id)) throw new PosError('VALIDATION', `« ${person.name} » a déjà noté des heures : cette fiche reste celle d’une personne.`);
       this.s.db.run('UPDATE people SET profile = ? WHERE id = ?', profile ? 1 : 0, id);
       return this.list();
     });
@@ -357,9 +359,9 @@ export class PeopleService implements PeopleFollow {
           const here = places.filter((x) => x.projectId === project.id && names.has(x.name));
           const items = here.reduce((n, x) => n + x.items, 0);
           const elsewhere = here.reduce((n, x) => n + x.elsewhere, 0);
-          const assignments = parts.get(project.id) ?? 0;
+          const { all, live: assignments } = parts.get(project.id) ?? { all: 0, live: 0 };
           if (items + elsewhere + assignments === 0) return [];
-          return [{ projectId: project.id, name: project.name, items, elsewhere, assignments, writable: this.replaceable(project, assignments) }];
+          return [{ projectId: project.id, name: project.name, items, elsewhere, assignments, writable: this.replaceable(project, all) }];
         }),
       };
     });
@@ -376,7 +378,7 @@ export class PeopleService implements PeopleFollow {
       if (!profile.profile) throw new PosError('VALIDATION', `« ${profile.name} » n’est plus un profil à pourvoir : rouvrez la liste et recommencez.`);
       if (person.profile) throw new PosError('VALIDATION', `« ${person.name} » est un profil à pourvoir. Choisissez une personne.`);
       if (this.team().without(projectId)?.has(to)) throw new PosError('VALIDATION', `« ${person.name} » n’a pas accès à ce projet. Choisissez une autre personne, ou donnez-lui d’abord un accès.`);
-      const parts = this.resources().assignmentsOf(from).get(projectId) ?? 0;
+      const parts = this.resources().assignmentsOf(from).get(projectId)?.all ?? 0;
       // Le nom peut être dans n'importe quelle rubrique : un remplacement à moitié laisserait le profil et la personne côte à côte.
       if (!this.replaceable(project, parts)) throw new PosError('FORBIDDEN', 'Pour confier un profil, il faut pouvoir modifier toutes les rubriques de ce projet.');
       const correlationId = newId();
@@ -399,6 +401,14 @@ export class PeopleService implements PeopleFollow {
     const mine = this.team().mine();
     const card = mine === null ? undefined : this.list().people.find((p) => p.id === mine);
     if (card && !db.get('SELECT 1 AS x FROM people WHERE id = ? AND me = 1', card.id)) this.becomeMe(card, team);
+    // Un profil qui portait le nom d'un nouveau membre est devenu cette personne (D-728).
+    const members = JSON.stringify(team.members);
+    if (db.get('SELECT 1 AS x FROM people WHERE profile = 1 AND id IN (SELECT value FROM json_each(?))', members)) {
+      team.locally(() => {
+        db.run('UPDATE people SET profile = 0 WHERE profile = 1 AND id IN (SELECT value FROM json_each(?))', members);
+        this.s.notify({ entityKind: 'workspace', entityId: this.s.info.id, projectId: null, action: 'updated' });
+      });
+    }
     const names = (id: string): boolean => team.names(id) && this.isFree(id);
     for (const p of db.all<{ id: string; name: string; followed: string | null }>('SELECT id, name, followed FROM people WHERE followed IS NOT name AND id IN (SELECT value FROM json_each(?))', JSON.stringify(team.members))) {
       const { people } = readPeople(db);
@@ -467,6 +477,8 @@ export class PeopleService implements PeopleFollow {
         const back = cited?.id ?? this.insert(alias.name);
         this.s.db.run("UPDATE people_aliases SET person_id = ?, came_with = CASE came_with WHEN ? THEN '' ELSE came_with END WHERE alias IN (SELECT value FROM json_each(?))", back, alias.name, JSON.stringify(followers));
       }
+      // Seules deux fiches de même nature se fusionnent : celle qui revient a celle de la fiche gardée.
+      if (person.profile) this.s.db.run('UPDATE people SET profile = 1 WHERE name = ?', alias.name);
       return this.list();
     });
   }

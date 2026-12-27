@@ -106,17 +106,17 @@ export function usePeopleChanged(onChange: () => void): void {
   }, [onChange]);
 }
 
-/* ------------------------------------------------------------------------------------- D-319 : inscription d'une nouvelle fiche */
-/**
- * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
- * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
- */
 /** Ce nom est-il celui d'un profil à pourvoir (D-728) ? */
 export function useProfileNames(): ReadonlySet<string> {
   const people = usePeople();
   return useMemo(() => new Set((people ?? []).filter((p) => p.profile).map((p) => p.name)), [people]);
 }
 
+/* ------------------------------------------------------------------------------------- D-319 : inscription d'une nouvelle fiche */
+/**
+ * Inscripteur d'une nouvelle fiche, posé par le module d'interface des personnes à son chargement (`features/people/index.ts`) : ce fichier
+ * n'appelle aucune méthode lui-même. Sans inscripteur, le nom choisi est inscrit par le noyau à l'enregistrement du champ.
+ */
 type PersonAdder = (name: string, profile?: boolean) => Promise<void>;
 let personAdder: PersonAdder | null = null;
 export function registerPersonAdder(adder: PersonAdder | null): void {

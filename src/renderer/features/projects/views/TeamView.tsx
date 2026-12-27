@@ -199,22 +199,24 @@ export function TeamView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           </div>
           {rows.map((r, rowIndex) => (
             <section key={r.person ?? ''} className="team-plan-row" data-person={r.person ?? ''} aria-label={r.person ?? T.NO_ONE}>
-              <h3 className="team-person">
+              <div className="team-person">
                 <Avatar name={r.person} />
-                <span>
+                <div>
+                  <h3>
                   {r.person ?? T.NO_ONE}
                   {r.person && profiles.has(r.person) && <small data-team="profil">{PROFILE_BADGE}</small>}
                   {r.person && <small>{T.busyText(r.busy, r.worked)}</small>}
                   {alerts(r.person).blocked > 0 && <small className="team-blocked">{T.blockedText(alerts(r.person).blocked)}</small>}
                   {alerts(r.person).late > 0 && <small className="team-late">{T.lateText(alerts(r.person).late)}</small>}
                   {r.person && r.several > 0 && <small className="team-several">{T.severalText(r.several)}</small>}
+                  </h3>
                   {r.person && profiles.has(r.person) && everyTypeWritable(ctx.project) && (
                     <Button size="sm" onClick={() => setFilling(r.person)} aria-label={fillLabel(r.person)}>
                       {FILL}
                     </Button>
                   )}
-                </span>
-              </h3>
+                </div>
+              </div>
               <div
                 className="team-track"
                 style={{ ...columns, gridTemplateRows: `20px repeat(${Math.max(1, r.lanes)}, 28px) 1fr` }}

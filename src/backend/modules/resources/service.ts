@@ -726,18 +726,21 @@ export class ResourcesService {
     }
   }
 
-  /** Parts d'une personne, celles des fiches qu'elle a absorbées comprises, sur les éléments qui ne sont pas à la corbeille. */
-  private partsHeldBy(personId: string, dir: PeopleDirectory): AssignmentRow[] {
+  /** Parts d'une personne, celles des fiches qu'elle a absorbées comprises, éléments à la corbeille compris : restaurés, ils citent la même personne. */
+  private partsHeldBy(personId: string, dir: PeopleDirectory): (AssignmentRow & { deleted: number })[] {
     const resolve = this.resolver(dir);
     return this.s.db
-      .all<AssignmentRow>('SELECT a.project_id, a.item_id, a.person_id, a.percent FROM resources_assignments a JOIN items i ON i.id = a.item_id AND i.deleted_at IS NULL')
+      .all<AssignmentRow & { deleted: number }>('SELECT a.project_id, a.item_id, a.person_id, a.percent, i.deleted_at IS NOT NULL AS deleted FROM resources_assignments a JOIN items i ON i.id = a.item_id')
       .filter((r) => (resolve(r.person_id) ?? r.person_id) === personId);
   }
 
   /** D-730 : nombre de parts d'une personne, par projet. */
-  assignmentsOf(personId: string): Map<string, number> {
-    const out = new Map<string, number>();
-    for (const r of this.partsHeldBy(personId, this.directory())) out.set(r.project_id, (out.get(r.project_id) ?? 0) + 1);
+  assignmentsOf(personId: string): Map<string, { all: number; live: number }> {
+    const out = new Map<string, { all: number; live: number }>();
+    for (const r of this.partsHeldBy(personId, this.directory())) {
+      const n = out.get(r.project_id) ?? { all: 0, live: 0 };
+      out.set(r.project_id, { all: n.all + 1, live: n.live + (r.deleted ? 0 : 1) });
+    }
     return out;
   }
 

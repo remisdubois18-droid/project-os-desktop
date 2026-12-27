@@ -354,7 +354,7 @@ export function PeopleList() {
                 <input type="checkbox" checked={asProfile} disabled={busy} onChange={(e) => setAsProfile(e.target.checked)} /> {PROFILE_CHECK}
               </label>
             </form>
-            {people.length >= SEARCH_FROM && (
+            {(people.length >= SEARCH_FROM || search !== '') && (
               <div className="people-form" role="search">
                 <div>
                   <label htmlFor="people-search">Chercher un nom ou une compétence</label>

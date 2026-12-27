@@ -158,14 +158,14 @@ export class PersonNames implements PersonNamesPort {
   }
 
   where(names: readonly string[]): PersonPlace[] {
-    const roles = new RoleNames(this.s);
+    const roles = new RoleNames(this.s).byProject();
     const out: PersonPlace[] = [];
     for (const { project, projectDefs, items } of this.rows()) {
       if (this.s.handedBack(project.id)) continue;
       const fields = parseJson<FieldValues>(project.fields, {});
       const live = items.filter(({ row }) => row.deleted_at === null).map(({ row, defs }) => ({ defs, values: parseJson<FieldValues>(row.fields, {}) }));
       for (const name of names) {
-        const place = { name, projectId: project.id, items: live.filter((i) => usesPerson(i.defs, i.values, name)).length, elsewhere: Number(usesPerson(projectDefs, fields, name)) + roles.usage(name, project.id) };
+        const place = { name, projectId: project.id, items: live.filter((i) => usesPerson(i.defs, i.values, name)).length, elsewhere: Number(usesPerson(projectDefs, fields, name)) + rolesOf(roles.get(project.id) ?? {}, name) };
         if (place.items + place.elsewhere > 0) out.push(place);
       }
     }
@@ -218,6 +218,12 @@ export class PersonNames implements PersonNamesPort {
 
 type RoleEntry = { person: string | null; absences?: { holder?: { person: string }; delegates?: { person: string | null }[] }[] } & Record<string, unknown>;
 
+/** Rôles qui citent ce nom : le titulaire, et ceux relevés dans les absences. `replace` les réécrit tous, `people.remove` les compte tous. */
+function rolesOf(roles: Record<string, RoleEntry>, name: string): number {
+  const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
+  return Object.values(roles).filter((e) => cites(e.person) || (e.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))).length;
+}
+
 /** D-328 : personnes des rôles de projet (colonne `projects.role_assignments`) — comptées avant un retrait, réécrites au renommage et à la fusion. */
 export class RoleNames implements PersonNameHolder {
   readonly what = ['rôle de projet', 'rôles de projet'] as const;
@@ -249,18 +255,13 @@ export class RoleNames implements PersonNameHolder {
     return changed.length || touched ? { next, changed } : null;
   }
 
-  /** `only` : dans ce projet seulement. */
-  usage(name: string, only?: string): number {
-    let n = 0;
-    const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
-    for (const p of this.projects()) {
-      if (this.s.handedBack(p.id) || (only !== undefined && p.id !== only)) continue;
-      for (const entry of Object.values(p.roles)) {
-        // Le titulaire, et les titulaires et délégataires relevés dans les absences : `replace` les réécrit tous, `people.remove` les compte tous.
-        if (cites(entry.person) || (entry.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))) n += 1;
-      }
-    }
-    return n;
+  /** Rôles de tous les projets, lus une fois : pour chercher plusieurs noms. */
+  byProject(): Map<string, Record<string, RoleEntry>> {
+    return new Map(this.projects().map((p) => [p.id, p.roles]));
+  }
+
+  usage(name: string): number {
+    return this.projects().reduce((n, p) => (this.s.handedBack(p.id) ? n : n + rolesOf(p.roles, name)), 0);
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
