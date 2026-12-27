@@ -18,6 +18,7 @@ import { plural } from '../../components/text';
 import { RichLinkButton } from '../../components/rich-editor/RichLinkButton';
 import { Button } from '../../components/ui';
 import { PagePicture, PagePictures } from '../../components/page-picture';
+import { LiveView } from './live/LiveView';
 import { PagePlan } from '../../components/rich-editor/page/PagePlan';
 import '../../components/rich-editor/page/page-editor.css';
 
@@ -96,6 +97,8 @@ function blockView(b: NativeBlock, whole: boolean, key?: number, number: number 
       );
     case 'image':
       return <p key={key} className="page-block page-image" style={{ textAlign: b.align }}><PagePicture block={b} /></p>;
+    case 'live':
+      return <LiveView key={key} block={b} name={`page-${key ?? 'seul'}`} />;
     case 'locked':
       return <LockedBlock key={key} block={b} />;
   }
