@@ -6,19 +6,20 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { handleInterface, INTERFACE_CSP, INTERFACE_SCHEME_PRIVILEGES, interfaceFileOf, interfaceUrl, isInterfaceUrl, serveInterface } from '../../src/main/interface-protocol';
+import { handleInterface, INTERFACE_CSP, INTERFACE_SCHEME_PRIVILEGES, interfaceFileOf, interfaceUrl, isInterfaceUrl, serveInterface, type InterfacePage } from '../../src/main/interface-protocol';
 
 const base = mkdtempSync(join(tmpdir(), 'pos-interface-'));
 const root = join(base, 'renderer');
 mkdirSync(join(root, 'assets'), { recursive: true });
 writeFileSync(join(root, 'index.html'), '<p>interface</p>');
 writeFileSync(join(root, 'public.html'), '<p>public</p>');
+writeFileSync(join(root, 'quick-add.html'), '<p>ajout</p>');
 writeFileSync(join(root, 'assets', 'index-A_b-1.js'), 'export {}');
 writeFileSync(join(root, '.cache'), 'caché');
 writeFileSync(join(base, 'secret.txt'), 'contenu personnel');
 afterAll(() => rmSync(base, { recursive: true, force: true }));
 
-const get = (url: string, page: 'index.html' | 'public.html' = 'index.html', method = 'GET') => serveInterface({ url, method }, root, page);
+const get = (url: string, page: InterfacePage = 'index.html', method = 'GET') => serveInterface({ url, method }, root, page);
 
 describe('adresses de l’interface', () => {
   it('protocole et hôte exacts', () => {
@@ -36,6 +37,10 @@ describe('adresses de l’interface', () => {
       expect(r.headers.get('x-content-type-options')).toBe('nosniff');
     }
     expect((await get('app://project-os/public.html', 'public.html')).status).toBe(200);
+    // Petite fenêtre d'ajout (D-747) : sa page, et elle seule.
+    expect((await get('app://project-os/quick-add.html', 'quick-add.html')).status).toBe(200);
+    expect((await get('app://project-os/index.html', 'quick-add.html')).status).toBe(404);
+    expect((await get('app://project-os/quick-add.html')).status).toBe(404);
   });
 
   it('une session ne sert que sa page', async () => {

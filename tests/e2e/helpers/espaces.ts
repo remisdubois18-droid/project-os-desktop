@@ -45,6 +45,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Types de fichiers lus': 'Paramètres',
   'Partage de projets': 'Paramètres',
   Apparence: 'Paramètres',
+  'Raccourci d’ajout': 'Paramètres',
   'Mes jours de travail': 'Paramètres',
   'Sauvegarde et restauration': 'Paramètres',
   'Mises à jour': 'Paramètres',

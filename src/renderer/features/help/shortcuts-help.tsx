@@ -21,6 +21,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Partout',
     rows: [
       { keys: 'Ctrl + K', does: 'Rechercher, aller à un écran ou demander à l’assistant.' },
+      { keys: 'Ctrl + Alt + T', does: 'Ajouter une tâche, même depuis un autre logiciel. Ces touches se changent dans Paramètres, rubrique « Raccourci d’ajout ».' },
       { keys: 'Ctrl + N', does: 'Créer avec le bouton de l’écran : un projet, un élément, une réunion, un document, un sondage, un automatisme…' },
       { keys: 'Ctrl + S', does: 'Enregistrer la saisie en cours. Une décision, un visa ou un vote se valide toujours avec son bouton.' },
       ...SPACES.map((s, i) => ({ keys: `Ctrl + ${i + 1}`, does: `Ouvrir la partie « ${s.label} ».` })),

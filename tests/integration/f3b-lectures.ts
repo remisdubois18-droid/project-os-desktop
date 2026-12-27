@@ -305,6 +305,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.chooseSaveFile',
   'shell.chooseSaveTarget',
   'shell.getBoardReminderSettings',
+  'shell.getQuickAddShortcut',
   'shell.getReminderSettings',
   'shell.getShortcutSettings',
   'shell.notifyBoardCards',

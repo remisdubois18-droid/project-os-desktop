@@ -53,7 +53,7 @@ export const SPACES: readonly SpaceDef[] = [
     // Audit de simplicité (17/12/2026, lot S5) : la partie s'ouvre sur la sauvegarde, le réglage qui compte pour tous (et non
     // plus sur Services d'IA, la page la plus lourde) ; les rubriques rares sont rangées en dernier, sous « Avancé ».
     groups: [
-      { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
+      { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'quick-add', 'vault', 'updates'] },
       { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
       { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'conservation', 'journal'] },
     ],

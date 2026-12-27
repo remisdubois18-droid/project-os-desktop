@@ -2,7 +2,14 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.3 — en préparation
+## 0.10.4 — en préparation
+
+### Ma journée
+
+- Ajoutez une tâche sans quitter votre logiciel : Ctrl + Alt + T ouvre une petite fenêtre, même quand Project OS n’est pas devant.
+- Ce raccourci se change ou se coupe dans Paramètres, rubrique « Raccourci d’ajout ». Project OS vous prévient si un autre logiciel tient déjà ces touches.
+
+## 0.10.3
 
 ### Assistant IA
 
