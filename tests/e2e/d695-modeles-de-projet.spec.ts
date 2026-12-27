@@ -89,7 +89,7 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await dialog.getByLabel('Date de début').fill('2027-03-01');
   await pickPerson(dialog.getByLabel('Technicien'), 'Camille Petit');
   await expect(dialog.getByTestId('from-template-preview')).toContainText('2 éléments, 1 enchaînement, 1 rôle');
-  await expect(dialog.getByTestId('from-template-preview')).toContainText('11/03/2027');
+  await expect(dialog.getByTestId('from-template-preview')).toContainText('12/03/2027'); // fin de l'étape « Cadrage », jour 10
   await shot(page, 'd696-01-creer');
   await sain('fenêtre de création');
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
