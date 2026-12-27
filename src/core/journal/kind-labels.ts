@@ -70,6 +70,7 @@ export const KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   // Listes à cocher des fiches et comptes de messagerie (V2-6, D-7 d'AUD-8).
   message_template: 'Modèle de message',
+  diagram_template: 'Modèle de schéma',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
   connector_channel: 'Canal de discussion',

@@ -2,7 +2,21 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.2 — en préparation
+## 0.10.3 — en préparation
+
+### Studio
+
+- Dessinez le parcours des statuts à la souris : déplacez les cases et tirez les flèches.
+- Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
+- « Garder comme modèle… » fait d’un schéma de projet un modèle.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée ou un modèle de schéma.
+
+### Demandes, projets et sondages
+
+- Une personne sans Project OS remplit maintenant votre formulaire, dans une page de navigateur ou un classeur Excel.
+- Sa réponse devient une demande, un risque ou une autre fiche, après votre relecture. Un sondage nominatif se remplit de la même façon.
+
+## 0.10.2
 
 ### Studio
 

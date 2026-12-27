@@ -110,6 +110,7 @@ export const HISTORY_KINDS = [
   'document_review',
   'document_template',
   'message_template',
+  'diagram_template',
   'element_pack',
   'extension',
   'google_account',
