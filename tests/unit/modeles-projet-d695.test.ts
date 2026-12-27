@@ -5,8 +5,8 @@ import { phasesMethod } from '../../src/core/methods/builtin';
 import type { ProjectCopyInput, SourceItem } from '../../src/core/domain/project-copy';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import {
-  addItem, addLink, addRole, canFollow, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, heldBy, lossCount, nameRoles, neededRoles, nextKey, parseProjectTemplate,
-  pickVersion, planFromTemplate, removeItem, setHolder, setLength, setMethodRole, setSpan, setStart, shownSpans, templateFromProject, versionsToTry, type ProjectTemplateContent,
+  addItem, addLink, addRole, canFollow, checkProjectTemplate, dateOf, dayLabel, dayOf, emptyProjectTemplate, encodeProjectTemplate, fitTemplate, followable, heldBy, lossCount, nameRoles, neededRoles, nextKey, parseProjectTemplate,
+  pickVersion, planFromTemplate, removeItem, setItem, setMethodRole, setSpan, shownSpans, templateFromProject, versionsToTry, type ProjectTemplateContent,
 } from '../../src/core/project-templates';
 
 const def = structuredClone(phasesMethod) as MethodDefinition;
@@ -217,11 +217,11 @@ describe('composer un modèle', () => {
   it('une durée allongée repousse toute la suite, jamais l’inverse', () => {
     let t = addLink(addLink(three.content, def, b, a), def, c, b);
     expect([a, b, c].map((k) => days(t, k))).toEqual([{ debut: 0, echeance: 0 }, { debut: 1, echeance: 1 }, { debut: 2, echeance: 2 }]);
-    t = setLength(t, def, a, 5);
+    t = setSpan(t, def, a, { start: 0, end: 4 });
     expect([a, b, c].map((k) => days(t, k).debut)).toEqual([0, 5, 6]);
-    t = setLength(t, def, a, 1);
+    t = setSpan(t, def, a, { start: 0, end: 0 });
     expect(days(t, b).debut).toBe(5);
-    t = setStart(t, def, b, 0);
+    t = setSpan(t, def, b, { start: 0, end: 0 });
     expect(days(t, b)).toEqual({ debut: 1, echeance: 1 });
     expect(() => checkProjectTemplate(t)).not.toThrow();
   });
@@ -234,6 +234,8 @@ describe('composer un modèle', () => {
     expect(addLink(t, def, a, c)).toBe(t);
     const nested = { ...three.content, items: three.content.items.map((i) => (i.key === b ? { ...i, parent: a } : i)) };
     expect(canFollow(nested, b, a)).toBe(false);
+    for (const x of [t, nested]) for (const k of [a, b, c]) expect(followable(x, k).map((i) => i.key)).toEqual([a, b, c].filter((o) => canFollow(x, k, o)));
+    expect(followable(t, null)).toHaveLength(3);
   });
   it('un élément retiré emporte ses liens ; ses sous-éléments remontent', () => {
     const linked = addLink(three.content, def, b, a);
@@ -248,10 +250,9 @@ describe('composer un modèle', () => {
   });
   it('rôles : ajoutés, posés, comptés ; les autres données de la tâche restent', () => {
     const { content: withRole, key } = addRole(made().content, 'Testeur');
-    const t = setMethodRole(setHolder(withRole, def, 'e1', key), 'sponsor', key);
+    const t = setMethodRole(setItem(withRole, 'e1', { people: { responsable: [key] } }), 'sponsor', key);
     expect(t.items[0]).toMatchObject({ people: { responsable: [key] }, labels: ['Urgent'], fields: { charge: 3 } });
     expect(heldBy(t, key)).toBe(2);
-    expect(setHolder(t, def, 'e1', null).items[0]!.people).toEqual({});
     expect(nextKey('e', ['e1', 'e9', 'x'])).toBe('e10');
   });
 });
