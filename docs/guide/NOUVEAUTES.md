@@ -8,6 +8,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
 
+### Connecteurs et réseau
+
+- Project OS suit le proxy réglé dans Windows, comme votre navigateur : connecteurs, IA en ligne et messagerie. Il n’y a rien à régler.
+- Si le proxy ne laisse pas passer, le message en donne la raison, et rien n’a été envoyé.
+
 ## 0.10.1
 
 ### En bref
