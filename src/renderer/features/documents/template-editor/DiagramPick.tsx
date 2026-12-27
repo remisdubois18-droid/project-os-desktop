@@ -5,8 +5,7 @@ import { useQuery } from '../../../api/hooks';
 import { drawDiagramPng } from '../../../components/diagram/png-export';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-
-const KINDS = { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' } as const;
+import { DIAGRAM_KIND_LABELS } from '../../diagrams/kinds';
 
 export function DiagramPick({ onClose, onPicked }: { onClose: () => void; onPicked: (file: File, title: string) => void }) {
   const list = useQuery(() => call('documents.listDiagramTemplates', {}), []);
@@ -36,7 +35,7 @@ export function DiagramPick({ onClose, onPicked }: { onClose: () => void; onPick
             {list.data.map((t) => (
               <li key={t.id}>
                 <button type="button" className="template-value" disabled={busy} onClick={() => void pick(t.id, t.title)}>
-                  <strong>{t.title}</strong> <span className="small muted">{drawing === t.id ? 'Préparation…' : KINDS[t.kind]}</span>
+                  <strong>{t.title}</strong> <span className="small muted">{drawing === t.id ? 'Préparation…' : DIAGRAM_KIND_LABELS[t.kind]}</span>
                 </button>
               </li>
             ))}
