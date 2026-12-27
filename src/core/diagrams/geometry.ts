@@ -11,11 +11,21 @@ export const DEFAULT_NODE_SIZE: Readonly<Record<DiagramShape, { w: number; h: nu
   step: { w: 180, h: 60 },
   decision: { w: 180, h: 96 },
   end: { w: 140, h: 48 },
+  document: { w: 180, h: 72 },
+  data: { w: 180, h: 60 },
+  database: { w: 150, h: 80 },
+  subprocess: { w: 180, h: 60 },
+  manual: { w: 180, h: 60 },
+  delay: { w: 160, h: 60 },
+  reference: { w: 64, h: 64 },
+  note: { w: 180, h: 72 },
+  person: { w: 200, h: 64 },
 };
 
-/** Forme effective d'un nœud : `topic` dans une carte d'idées, `step` par défaut dans une procédure. */
+/** Forme effective d'un nœud : `topic` dans une carte d'idées, `person` dans un organigramme, `step` par défaut dans une procédure. */
 export function shapeOf(model: Pick<DiagramModel, 'kind'>, node: Pick<DiagramNode, 'shape'>): DiagramShape {
   if (model.kind === 'mindmap') return 'topic';
+  if (model.kind === 'orgchart') return 'person';
   return node.shape ?? 'step';
 }
 

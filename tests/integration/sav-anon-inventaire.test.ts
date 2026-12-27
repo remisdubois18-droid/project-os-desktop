@@ -55,8 +55,8 @@ const TABLES_FIGEES = [
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
-  'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603
-  'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS., D-705
+  'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
   'resources_rates', 'resources_capacities', 'survey_ballot_answers', 'survey_ballot_counts', 'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining',

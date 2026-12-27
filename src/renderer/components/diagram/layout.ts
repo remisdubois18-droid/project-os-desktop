@@ -1,21 +1,92 @@
 /**
  * Disposition automatique d'un schéma (chantier SCHEMAS) par dagre, de gauche à droite : arbre de la carte d'idées, flux de
- * la procédure. dagre est déterministe : les positions calculées sont **rangées dans le modèle** (`x`, `y`), pour que l'export
+ * la procédure. Un organigramme se dispose ici même, de haut en bas. dagre est déterministe : les positions calculées sont **rangées dans le modèle** (`x`, `y`), pour que l'export
  * du noyau dessine ce que l'écran montre. Couloirs d'une procédure : l'abscisse vient de dagre (l'ordre du flux), l'ordonnée
  * est recalculée pour que chaque couloir soit une bande horizontale, dans l'ordre des couloirs, sans chevauchement.
  * Seul ce dossier importe dagre (`scripts/dependency-scopes.mjs`).
  */
 import dagre from '@dagrejs/dagre';
-import { LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_LIMITS, isTreeKind, LANE_PADDING, nodeBox, type DiagramModel } from '../../../core/diagrams';
 
 const NODE_SEP = 24;
 const RANK_SEP = 80;
+/** Organigramme : entre un responsable et son équipe. */
+const LEVEL_SEP = 56;
+/** Largeur d'une rangée d'équipe : une quarantaine de personnes. */
+const MAX_ROW = 9_000;
 const STACK_GAP = 16;
 /** Clé du groupe des nœuds sans couloir (aucun identifiant de couloir ne peut valoir une chaîne vide). */
 const NO_LANE = '';
 
-export function layoutDiagram(model: DiagramModel): DiagramModel {
+/** Organigramme : chaque équipe sous son responsable, dans l'ordre du plan (dagre ne garantit pas cet ordre). */
+function layoutOrgChart(model: DiagramModel): DiagramModel {
+  const ids = new Set(model.nodes.map((n) => n.id));
+  const teams = new Map<string, DiagramModel['nodes']>();
+  const tops: DiagramModel['nodes'] = [];
+  for (const n of model.nodes) {
+    if (n.parent === undefined || !ids.has(n.parent)) tops.push(n);
+    else teams.set(n.parent, [...(teams.get(n.parent) ?? []), n]);
+  }
+  // Chaque personne et son équipe forment un bloc ; les blocs d'une équipe se suivent, sur plusieurs rangées quand elle est très large.
+  type Row = { members: DiagramModel['nodes']; w: number; h: number };
+  type Block = { w: number; h: number; rows: Row[] };
+  const blocks = new Map<string, Block>();
+  const rowsOf = (team: DiagramModel['nodes']): Row[] => {
+    const rows: Row[] = [];
+    for (const member of team) {
+      const b = measure(member);
+      const row = rows.at(-1);
+      if (row && row.w + NODE_SEP + b.w <= MAX_ROW) {
+        row.members.push(member);
+        row.w += NODE_SEP + b.w;
+        row.h = Math.max(row.h, b.h);
+      } else rows.push({ members: [member], w: b.w, h: b.h });
+    }
+    return rows;
+  };
+  const measure = (n: DiagramModel['nodes'][number]): Block => {
+    const { w, h } = nodeBox(model, n);
+    const rows = rowsOf(teams.get(n.id) ?? []);
+    const block = { w: Math.max(w, ...rows.map((r) => r.w)), h: h + rows.reduce((sum, r) => sum + LEVEL_SEP + r.h, 0), rows };
+    blocks.set(n.id, block);
+    return block;
+  };
+  const at = new Map<string, { x: number; y: number }>();
+  const placeRow = (row: Row, left: number, y: number): void => {
+    let next = left;
+    for (const member of row.members) {
+      const block = blocks.get(member.id)!;
+      const { w, h } = nodeBox(model, member);
+      at.set(member.id, { x: Math.round(next + (block.w - w) / 2), y: Math.round(y) });
+      let under = y + h + LEVEL_SEP;
+      for (const r of block.rows) {
+        placeRow(r, next + (block.w - r.w) / 2, under);
+        under += r.h + LEVEL_SEP;
+      }
+      next += block.w + NODE_SEP;
+    }
+  };
+  let y = 0;
+  for (const row of rowsOf(tops)) {
+    placeRow(row, 0, y);
+    y += row.h + LEVEL_SEP;
+  }
+  return { ...model, nodes: model.nodes.map((n) => ({ ...n, ...at.get(n.id) })) };
+}
+
+/** Un dessin démesuré est resserré : au-delà de la borne des positions, il ne s'enregistrerait plus. */
+function withinBounds(model: DiagramModel): DiagramModel {
+  const far = model.nodes.reduce((max, n) => Math.max(max, Math.abs(n.x), Math.abs(n.y)), 0);
+  if (far <= DIAGRAM_LIMITS.coord) return model;
+  const ratio = DIAGRAM_LIMITS.coord / far;
+  return { ...model, nodes: model.nodes.map((n) => ({ ...n, x: Math.trunc(n.x * ratio), y: Math.trunc(n.y * ratio) })) };
+}
+
+export const layoutDiagram = (model: DiagramModel): DiagramModel => withinBounds(arrange(model));
+
+function arrange(model: DiagramModel): DiagramModel {
   if (model.nodes.length === 0) return model;
+  if (model.kind === 'orgchart') return layoutOrgChart(model);
   const g = new dagre.graphlib.Graph();
   g.setGraph({ rankdir: 'LR', nodesep: NODE_SEP, ranksep: RANK_SEP, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
@@ -24,7 +95,7 @@ export function layoutDiagram(model: DiagramModel): DiagramModel {
     const b = nodeBox(model, n);
     g.setNode(n.id, { width: b.w, height: b.h });
   }
-  if (model.kind === 'mindmap') {
+  if (isTreeKind(model.kind)) {
     // L'arbre seul décide de la disposition ; les liens libres ne la déforment pas.
     for (const n of model.nodes) if (n.parent !== undefined && ids.has(n.parent)) g.setEdge(n.parent, n.id);
   } else {

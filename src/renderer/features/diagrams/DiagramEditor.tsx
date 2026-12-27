@@ -11,7 +11,7 @@
  *   mis en forme est seul gardé).
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, newerDiagramFormat, outlineEntries, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, isTreeKind, newerDiagramFormat, outlineEntries, treeLinksTitle, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
 import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
@@ -20,13 +20,15 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
-import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
 import { isInDialog } from './in-dialog';
 import { KeepAsTemplate } from './KeepAsTemplate';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
+import { ShownDataPanel } from './ShownDataPanel';
+import { taskFacts } from './task-facts';
 import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
@@ -36,6 +38,11 @@ const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'
 // TABLEAU-BLANC (TB-5) : un tableau blanc a son propre éditeur, chargé à la demande (aucun import statique en retour).
 const WhiteboardEditor = lazy(() => import('./WhiteboardEditor'));
 
+const KIND_WORDS: Readonly<Record<DiagramModel['kind'], { add: string; newOne: string; addFree: string; freeOne: string; chosen: string; label: string; remove: string }>> = {
+  mindmap: { add: 'Ajouter une branche', newOne: 'Nouvelle idée', addFree: 'Ajouter une idée libre', freeOne: 'Idée libre', chosen: 'Nœud choisi', label: 'Libellé', remove: 'Supprimer le nœud' },
+  procedure: { add: 'Ajouter une étape', newOne: 'Nouvelle étape', addFree: 'Ajouter une étape libre', freeOne: 'Étape libre', chosen: 'Nœud choisi', label: 'Libellé', remove: 'Supprimer le nœud' },
+  orgchart: { add: 'Ajouter une personne', newOne: 'Nouvelle personne', addFree: 'Ajouter une personne en haut', freeOne: 'Nouvelle personne', chosen: 'Personne choisie', label: 'Nom', remove: 'Retirer la personne' },
+};
 const UNDO_MAX = 50;
 const PASTE_REFUSED = 'Collage refusé : une image ou un fichier ne se colle pas dans un schéma. Saisissez du texte.';
 const PASTE_PLAIN = 'Mise en forme retirée : seul le texte a été collé.';
@@ -66,7 +73,7 @@ export interface EditorExtras {
   /** Champs propres à la sorte du schéma, dans le panneau du nœud choisi. */
   nodeFields?(p: { model: DiagramModel; selectedId: string; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
   /** Panneaux de plus dans la colonne (couloirs…). */
-  panels?(p: { model: DiagramModel; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
+  panels?(p: { model: DiagramModel; selectedId: string | null; readOnly: boolean; apply(op: OpResult): void }): ReactNode;
   /** Boutons d'export ; `dirty` : des changements ne sont pas enregistrés (l'export part de la version enregistrée). */
   exports?(p: { documentId: string; title: string; version: number; versionId: string; dirty: boolean; model: DiagramModel }): ReactNode;
   /** Actions de plus sur le nœud choisi (créer une tâche depuis la branche…). */
@@ -99,6 +106,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const [labelDraft, setLabelDraft] = useState<{ id: string; text: string } | null>(null);
   // Saisie en cours du libellé d'un lien (champ tenu par le modèle : Ctrl + Z le ramène à l'écran).
   const [linkDraft, setLinkDraft] = useState<{ from: string; to: string; text: string } | null>(null);
+  // Saisie en cours de la fonction d'une personne (organigramme), tenue comme le libellé.
+  const [detailDraft, setDetailDraft] = useState<{ id: string; text: string } | null>(null);
   // Demande de renommage du nœud choisi (après un ajout, ou F2) : le champ reçoit le focus dès le rendu suivant.
   const [renameAsk, setRenameAsk] = useState(0);
   const [linkTarget, setLinkTarget] = useState('');
@@ -154,6 +163,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const definition = ctx?.method.definition;
   const tasks = useMemo(() => (items && definition ? linkableTasks(items, definition) : []), [items, definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
+  const shown = model?.show;
+  const taskFactsOf = useMemo(() => (items && definition && shown ? taskFacts(items, definition, shown) : () => []), [items, definition, shown]);
   const selected = model && selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && labelDraft?.id === selected.id ? labelDraft.text : (selected?.label ?? '');
   const setDraft = (text: string) => selected && setLabelDraft({ id: selected.id, text });
@@ -192,6 +203,16 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       setLabelDraft(null);
       if (cleanLabel(text) !== selected.label) {
         const op = renameNode(current, selected.id, text);
+        if (!apply(op, current) || !op.ok) return null;
+        current = op.model;
+      }
+    }
+    if (detailDraft && !readOnly) {
+      const { id, text } = detailDraft;
+      setDetailDraft(null);
+      const person = current.nodes.find((n) => n.id === id);
+      if (person && cleanLabel(text) !== (person.detail ?? '')) {
+        const op = setNodeDetail(current, id, text);
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
       }
@@ -237,7 +258,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   };
 
   // Un libellé saisi et pas encore validé compte comme un changement non enregistré.
-  const draftPending = !readOnly && ((selected !== null && labelDraft?.id === selected.id && cleanLabel(labelDraft.text) !== selected.label) || linkDraft !== null);
+  const draftPending = !readOnly && ((selected !== null && labelDraft?.id === selected.id && cleanLabel(labelDraft.text) !== selected.label) || linkDraft !== null || detailDraft !== null);
   // En lecture seule (projet non actif, version ancienne), la garde de sortie ne propose pas d'enregistrer.
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
   // Un tableau blanc a le sien, dans son éditeur : ici, rien n'est alors modifié.
@@ -287,7 +308,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     const base = flushLabel();
     if (base && apply(make(base), base)) setRenameAsk((n) => n + 1);
   };
-  const add = () => addNode((base) => addBranch(base, selectedId, base.kind === 'mindmap' ? 'Nouvelle idée' : 'Nouvelle étape'));
+  const add = () => addNode((base) => addBranch(base, selectedId, KIND_WORDS[base.kind].newOne));
 
   const commitLabel = () => {
     flushLabel();
@@ -434,7 +455,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const linkable = selected ? model.nodes.filter((n) => n.id !== selected.id && !outgoing.some((e) => e.to === n.id)) : [];
   const labelOfNode = (id: string) => displayLabel(model.nodes.find((n) => n.id === id)?.label ?? '');
   const shortcuts = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+Y Control+S';
-  const addLabel = model.kind === 'mindmap' ? 'Ajouter une branche' : 'Ajouter une étape';
+  const words = KIND_WORDS[model.kind];
+  const addLabel = words.add;
 
   return (
     <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
@@ -476,15 +498,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           <Button size="sm" variant="ghost" onClick={add} aria-keyshortcuts="Alt+N" data-testid="diagram-add">
             {addLabel}
           </Button>
-          <Button size="sm" variant="ghost" onClick={() => addNode((base) => addFree(base, base.kind === 'mindmap' ? 'Idée libre' : 'Étape libre'))} data-testid="diagram-add-free">
-            {model.kind === 'mindmap' ? 'Ajouter une idée libre' : 'Ajouter une étape libre'}
+          <Button size="sm" variant="ghost" onClick={() => addNode((base) => addFree(base, KIND_WORDS[base.kind].freeOne))} data-testid="diagram-add-free">
+            {words.addFree}
           </Button>
           <LayoutButton
             disabled={model.nodes.length === 0}
             onLayout={(layout) => {
               // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
               const base = latest.current.model;
-              if (base && apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: 'Schéma disposé automatiquement, de gauche à droite.' }, base)) setLaidOut((n) => n + 1);
+              if (base && apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: `Schéma disposé automatiquement, ${base.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.` }, base)) setLaidOut((n) => n + 1);
             }}
           />
         </div>
@@ -508,6 +530,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             readOnly={readOnly}
             label={loaded.title}
             taskLabelOf={taskLabelOf}
+            taskFactsOf={taskFactsOf}
             onSelect={setSelectedId}
             onPlace={(id, x, y) => apply(placeNode(model, id, x, y))}
             onLink={(from, to) => apply(linkNodes(model, from, to))}
@@ -530,9 +553,10 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   const task = node?.itemId !== undefined ? taskLabelOf(node.itemId) : null;
                   return (
                     <li key={entry.nodeId} id={`diagrams-plan-${entry.nodeId}`} role="option" aria-selected={entry.nodeId === selectedId} style={{ paddingLeft: 6 + Math.min(entry.depth, 12) * 14 }} onClick={() => setSelectedId(entry.nodeId!)} data-plan-node={entry.nodeId}>
-                      {model.kind === 'mindmap' && entry.depth > 0 ? <span className="diagrams-sr-only">Niveau {entry.depth + 1} : </span> : null}
+                      {isTreeKind(model.kind) && entry.depth > 0 ? <span className="diagrams-sr-only">Niveau {entry.depth + 1} : </span> : null}
                       {entry.text}
                       {task !== null ? <span className="muted small"> — tâche : {task}</span> : null}
+                      {task !== null && model.show ? <span className="muted small"> ({taskFactsOf(node!.itemId!).map((f) => f.text).join(' ; ') || 'rien à afficher'})</span> : null}
                     </li>
                   );
                 })}
@@ -541,7 +565,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             {linkLines.length > 0 && (
               <>
                 <p className="small" style={{ margin: '8px 0 0' }}>
-                  Liens entre les idées :
+                  {treeLinksTitle(model)}
                 </p>
                 <ul className="diagrams-plan-links small" data-testid="diagram-plan-links">
                   {linkLines.map((l, k) => (
@@ -567,8 +591,8 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           </section>
           {selected && (
             <section className="diagrams-panel" aria-labelledby="diagrams-node-title" data-testid="diagram-node-panel">
-              <h3 id="diagrams-node-title">Nœud choisi</h3>
-              <FormField label="Libellé" htmlFor="diagrams-node-label">
+              <h3 id="diagrams-node-title">{words.chosen}</h3>
+              <FormField label={words.label} htmlFor="diagrams-node-label">
                 <input
                   id="diagrams-node-label"
                   ref={labelInput}
@@ -595,6 +619,27 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   }}
                 />
               </FormField>
+              {model.kind === 'orgchart' && (
+                <FormField label="Fonction" htmlFor="diagrams-node-detail">
+                  <input
+                    id="diagrams-node-detail"
+                    value={detailDraft?.id === selected.id ? detailDraft.text : (selected.detail ?? '')}
+                    maxLength={DIAGRAM_LIMITS.labelChars}
+                    readOnly={readOnly}
+                    onChange={(e) => setDetailDraft({ id: selected.id, text: e.target.value })}
+                    onBlur={() => void flushLabel()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        flushLabel();
+                      } else if (e.key === 'Escape') {
+                        e.stopPropagation();
+                        setDetailDraft(null);
+                      }
+                    }}
+                  />
+                </FormField>
+              )}
               <FormField label="Couleur" htmlFor="diagrams-node-color">
                 <select id="diagrams-node-color" value={selected.color ?? 'neutral'} disabled={readOnly} onChange={(e) => apply(setNodeColor(model, selected.id, e.target.value === 'neutral' ? null : (e.target.value as DiagramColor)))}>
                   {DIAGRAM_COLORS.map((c) => (
@@ -605,7 +650,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 </select>
               </FormField>
               {extras.nodeFields?.({ model, selectedId: selected.id, readOnly, apply })}
-              {ctx && (
+              {ctx && model.kind !== 'orgchart' && (
               <FormField label="Tâche reliée" htmlFor="diagrams-node-task" hint={`${model.kind === 'mindmap' ? 'La branche' : 'L’étape'} désigne une tâche du projet ; son titre suit la tâche. Seul un lien est rangé dans le schéma.`}>
                 <select id="diagrams-node-task" value={selected.itemId ?? ''} disabled={readOnly} onChange={(e) => apply(setNodeItem(model, selected.id, e.target.value === '' ? null : e.target.value))}>
                   <option value="">{model.kind === 'mindmap' ? 'Aucune (branche libre)' : 'Aucune (étape libre)'}</option>
@@ -625,7 +670,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   </Button>
                 </div>
               )}
-              {ctx && extras.nodeActions?.({
+              {ctx && model.kind !== 'orgchart' && extras.nodeActions?.({
                 ctx,
                 model,
                 selectedId: selected.id,
@@ -651,7 +696,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 },
                 announce: setMessage,
               })}
-              <h3>Liens qui partent de ce nœud</h3>
+              <h3>{model.kind === 'orgchart' ? 'Autres liens de cette personne' : 'Liens qui partent de ce nœud'}</h3>
               {outgoing.length === 0 ? (
                 <p className="muted small">Aucun lien.</p>
               ) : (
@@ -712,14 +757,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                       Relier
                     </Button>
                     <Button size="sm" variant="danger" onClick={() => void remove()} aria-keyshortcuts="Delete" data-testid="diagram-remove">
-                      Supprimer le nœud
+                      {words.remove}
                     </Button>
                   </div>
                 </>
               )}
             </section>
           )}
-          {extras.panels?.({ model, readOnly, apply })}
+          {ctx && <ShownDataPanel model={model} selectedId={selectedId} readOnly={readOnly} apply={apply} />}
+          {extras.panels?.({ model, selectedId, readOnly, apply })}
         </div>
       </div>
     </div>
