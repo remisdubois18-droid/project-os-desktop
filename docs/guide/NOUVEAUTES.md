@@ -9,9 +9,22 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un collègue échange maintenant à un autre endroit ? « Échanger maintenant » vous le dit tout de suite.
 - Une fiche qui n’est plus modifiable le dit à la fermeture : vous y revenez pour copier votre saisie, ou vous fermez sans enregistrer.
 
+### Tâches, listes et fiches
+
+- « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
+
+### Réunions
+
+- Une réunion d’une série tombe un jour férié ou fermé ? Gardez la date, passez au jour de travail suivant, ou ne la créez pas.
+
 ### Assistant IA
 
 - Dans « Tous mes projets », une réponse gardée qui n’est plus lisible s’efface aussi, comme dans l’assistant d’un projet.
+
+### Connecteurs et réseau
+
+- Project OS suit le proxy réglé dans Windows, comme votre navigateur : connecteurs, IA en ligne et messagerie. Il n’y a rien à régler.
+- Si le proxy ne laisse pas passer, le message en donne la raison, et rien n’a été envoyé.
 
 ## 0.10.1
 

@@ -144,19 +144,22 @@ export async function performTransfer(call: CopyCall, atomic: Atomic<CopyCall>, 
 }
 
 const UNDO_HISTORY = 1000;
-/** Commentaire, pièce jointe, case, étiquette… ajoutés là-bas depuis : ils ne changent pas la version de l'élément, mais partiraient avec lui. */
-async function touchedSince(call: CopyCall, done: TransferDone): Promise<Item | null> {
-  const since = ((await call('history.list', { projectId: done.targetId, limit: UNDO_HISTORY })) as HistoryEvent[]).filter((e) => e.seq > done.lastSeq);
+/**
+ * Premier de ces éléments touché depuis l'événement `lastSeq` du Journal, `null` si aucun. Commentaire, pièce jointe, case ou étiquette : ils ne
+ * changent pas la version de l'élément, mais un « Annuler » les emporterait.
+ */
+export async function changedSince(call: CopyCall, p: { projectId: string; lastSeq: number; items: readonly Item[] }): Promise<Item | null> {
+  const since = ((await call('history.list', { projectId: p.projectId, limit: UNDO_HISTORY })) as HistoryEvent[]).filter((e) => e.seq > p.lastSeq);
   // Trop de changements pour tout relire, ou des temps saisis (l'événement ne dit pas sur quel élément) : on ne défait pas à l'aveugle.
-  if (since.length >= UNDO_HISTORY || since.some((e) => e.action === 'timesheets.entries_set')) return done.made[0]!;
-  return done.made.find((i) => since.some((e) => e.entityId === i.id || JSON.stringify([e.data, e.changes]).includes(i.id))) ?? null;
+  if (since.length >= UNDO_HISTORY || since.some((e) => e.action === 'timesheets.entries_set')) return p.items[0]!;
+  return p.items.find((i) => since.some((e) => e.entityId === i.id || JSON.stringify([e.data, e.changes]).includes(i.id))) ?? null;
 }
 
 /** Défait un déplacement : les éléments d'ici reviennent, ceux de là-bas vont à la corbeille. Refusé dès que l'un d'eux a changé depuis. */
 export async function undoTransfer(atomic: Atomic<CopyCall>, done: TransferDone): Promise<void> {
   const changed = (item: Item): Error => new Error(`${item.ref} a changé depuis dans l’autre projet : ${done.mode === 'move' ? 'le déplacement' : 'la copie'} ne s’annule plus.`);
   await atomic(async (inBatch) => {
-    const touched = await touchedSince(inBatch, done);
+    const touched = await changedSince(inBatch, { projectId: done.targetId, lastSeq: done.lastSeq, items: done.made });
     if (touched) throw changed(touched);
     for (const item of [...done.made].reverse()) {
       const now = (await inBatch('items.get', { id: item.id })) as Item;
