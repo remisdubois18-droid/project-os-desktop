@@ -9,6 +9,7 @@ function createTemplateHandlers(ctx: ModuleContext): Handlers<keyof TemplateApi 
   return {
     'template.versions': (p) => svc().versions(p.family, p.id),
     'template.readVersion': (p) => svc().readVersion(p.versionId),
+    'template.forgetVersions': (p) => svc().forgetVersions(p.family, p.id),
     'template.exportFile': (p) => svc().exportFile(p),
     'template.readFile': (p) => svc().readFile(p.filePath),
   };

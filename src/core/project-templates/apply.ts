@@ -22,9 +22,10 @@ import type { TaskScheduling } from '../domain/task-constraint';
 import type { DetailedCopyList } from '../domain/card-copy';
 import type { WorkCalendar } from '../domain/workdays';
 import { isLinkField } from '../domain/link-fields';
+import { WBS_DEPTH_MESSAGE, WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { closeNames } from '../people';
 import { dateOf, isProjectStart, onWorkday } from './days';
-import { heldBy } from './edit';
+import { heldBy, levels } from './edit';
 import type { ProjectTemplateContent, ProjectTemplateItem } from './model';
 
 /* ------------------------------------------------------------------------------------------- Le modèle et sa méthode */
@@ -251,7 +252,9 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   if (!planned.ok) return planned;
   const { plan } = planned;
 
-  const obstacles: TemplateObstacle[] = [];
+  // Un modèle déjà gardé reste ouvrable et réparable : trop de niveaux se dit ici, pas à la lecture.
+  const level = levels(content);
+  const obstacles: TemplateObstacle[] = content.items.filter((i) => level.get(i.key)! > WBS_MAX_DEPTH).map((i) => ({ title: i.title, message: WBS_DEPTH_MESSAGE, roles: [] }));
   let finish: string | null = null;
   for (const i of plan.items) {
     const type: ObjectTypeDef = typeOf.get(i.typeKey)!;

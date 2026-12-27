@@ -125,6 +125,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Studio (branche `version-2`) : accueil « Créer », modèles Word, Excel et PowerPoint écrits et publiés dans Project OS, modèles de messages communs à tous les projets | D-622 à D-625 |
 | — | Studio, suite (branche `version-2`) : aperçu avec la mise en page, images et logo dans PowerPoint, données par leur nom et en-tête ou pied de page dans Word | D-675 à D-678 |
 | — | Studio graphique (branche `version-2`) : parcours des statuts dessiné à la souris, modèles de cartes d’idées, de procédures et de tableaux blancs repris dans les projets | D-686 à D-688 |
+| — | « Modèles » (branche `version-2`) : tous les modèles créés, cherchés et rangés dans une page ; éditeurs de page, rapport, sondage et tâche ; versions précédentes ; export et import d’un modèle | D-735 à D-739 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

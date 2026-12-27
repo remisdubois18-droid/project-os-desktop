@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { AnyTemplate } from '../../../core/templates';
 import { ApiError } from '../../api/client';
-import { confirmLeaveGuards, useDirtyGuard } from '../leave-guard';
+import { useDirtyGuard } from '../leave-guard';
 import { useRunner } from '../use-runner';
 import { copyTitle, createTemplate, saveTemplate, type TemplateHead } from './template-gestures';
 
@@ -19,7 +19,7 @@ export interface TemplateDraft<C> {
   error: ApiError | null;
   save: () => Promise<boolean>;
   saveCopy: () => Promise<void>;
-  back: () => Promise<void>;
+  back: () => void;
 }
 
 export function useTemplateDraft<C>({ template, content: first, ready, onClose, onCopied }: {
@@ -85,8 +85,7 @@ export function useTemplateDraft<C>({ template, content: first, ready, onClose, 
     error,
     save,
     saveCopy,
-    back: async () => {
-      if (!isDirty || (await confirmLeaveGuards())) onClose();
-    },
+    // Revenir à la liste change d'écran : la garde pose la question, une seule fois.
+    back: onClose,
   };
 }

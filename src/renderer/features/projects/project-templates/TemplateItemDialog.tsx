@@ -110,7 +110,7 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
     // Les jours d'abord, puis les enchaînements : un élément trop tôt est repoussé après ce qu'il attend.
     const isMoved = !item || start !== (span ? shownDay(span.start) : '') || length !== (span ? String(span.end - span.start + 1) : '1');
     if (isDated && isMoved) next = setSpan(next, def, key, from === null ? null : { start: from, end: from + (lasts ?? 1) - 1 });
-    for (const to of after) next = setLag(addLink(next, def, key, to), def, key, to, readLag(lags[to]));
+    for (const to of after) next = setLag(addLink(next, def, key, to, readLag(lags[to])), def, key, to, readLag(lags[to]));
     const made = next.items.find((i) => i.key === key)!;
     if ((made.parent ?? '') !== parent || after.some((to) => !next.links.some((l) => l.from === key && l.to === to))) {
       setRefusal('Ces réglages se contredisent : un élément ne peut pas attendre celui où il est rangé, ni ce qui l’attend déjà.');
@@ -181,7 +181,7 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
         )}
         {candidates.length + after.length > 0 && (
           <div className="span-2">
-            <FormField label="Commence après" htmlFor="pti-after" hint="L’élément est repoussé s’il commence trop tôt. Le délai compte des jours de travail ; négatif, il avance l’élément." error={lagWrong ? `Écrivez un délai entier, de ${LAG_MIN} à ${LAG_MAX}.` : undefined}>
+            <FormField label="Commence après" htmlFor="pti-after" hint="L’élément est repoussé s’il commence trop tôt. Le délai compte des jours de travail ; négatif, l’élément peut commencer avant la fin de l’autre. Il n’est jamais avancé tout seul : changez aussi son début." error={lagWrong ? `Écrivez un délai entier, de ${LAG_MIN} à ${LAG_MAX}.` : undefined}>
               <select id="pti-after" value="" onChange={(e) => e.target.value && setAfter([...after, e.target.value])}>
                 <option value="">{after.length > 0 ? 'Ajouter un autre élément…' : 'Choisir un élément…'}</option>
                 {candidates.filter((i) => !after.includes(i.key)).map((i) => <option key={i.key} value={i.key}>{i.title}</option>)}
