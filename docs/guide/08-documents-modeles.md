@@ -285,6 +285,8 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
 5. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode.
 
+![Page « Créer » du Studio : ce qu’on peut créer, puis les derniers modèles](images/img-creer.webp)
+
 | Modèle | Ce que vous composez |
 |---|---|
 | Word | Une page, avec les mêmes blocs que **Écrire une page** |
@@ -293,6 +295,8 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 
 Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
 **Placer ce tableau**. La ligne se répète pour chaque élément.
+
+![Modèle Word en cours d’écriture, avec le nom du projet placé](images/img-modele-word.webp)
 
 **À savoir :**
 
@@ -310,6 +314,8 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 3. Écrivez l’**Objet** et le **Message**. Cliquez sur une donnée, à droite, pour la placer.
 4. Relisez l’aperçu : il montre un projet imaginaire, en mail, pour Teams ou pour Word.
 5. Cliquez sur **Enregistrer et terminer**.
+
+![Modèle de message : l’objet, le texte et les données à placer](images/img-modele-message.webp)
 
 Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
 Pour le retrouver, cliquez sur **Messages** dans **Modèles de documents**.
