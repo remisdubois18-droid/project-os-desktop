@@ -10,7 +10,7 @@ import { blockChanged, blockRaised, blockRemoved, freeTableHeight, heldFrame, sn
 import { linkedColumn, type ListChoice } from '../../../../core/documents/template-slots';
 import { MenuButton } from '../../../components/Menu';
 import { Button } from '../../../components/ui';
-import { BlockContent, points } from './FreeBlocks';
+import { CHART_LABELS, BlockContent, points } from './FreeBlocks';
 import { DiagramPick } from './DiagramPick';
 import { choiceOf, firstCategory, firstTimeline, FREE_LAYOUTS, freeLists, newChart, newText, newTimeline, type FreeData } from './free-layouts';
 import { usePictureChoice } from './SlidePicture';
@@ -18,7 +18,6 @@ import { PlacedData, SlotInput } from './SlotInput';
 import './free-slide.css';
 
 const NAMES: Readonly<Record<FreeBlock['kind'], string>> = { text: 'Texte', image: 'Image', table: 'Tableau', chart: 'Graphique', timeline: 'Frise' };
-const FORMS: Readonly<Record<ChartForm, string>> = { column: 'Colonnes', bar: 'Barres', line: 'Courbe', pie: 'Secteurs' };
 const NO_METHOD = 'Choisissez d’abord, à droite, la méthode des projets.';
 const STEP = 10;
 const HELP = 'free-slide-help';
@@ -147,7 +146,7 @@ function BlockTools({ block, edit, data, onPicture }: { block: FreeBlock; edit: 
     <>
       {block.kind === 'chart' && (
         <>
-          <Pick label="Forme" value={block.form} options={CHART_FORMS.map((f) => [f, FORMS[f]])} onChange={(v) => edit({ ...block, form: v as ChartForm })} />
+          <Pick label="Forme" value={block.form} options={CHART_FORMS.map((f) => [f, CHART_LABELS[f]])} onChange={(v) => edit({ ...block, form: v as ChartForm })} />
           <label className="free-pick free-pick-wide">
             <span className="small">Titre du graphique</span>
             <SlotInput value={block.title} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, title: e.target.value }, 'title')} />

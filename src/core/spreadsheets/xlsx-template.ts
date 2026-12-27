@@ -11,7 +11,8 @@
  *   formules) ; exceptions : une date dans une cellule déjà au format date, et une donnée du projet seule dans sa cellule,
  *   nombre ou date, écrite comme telle avec son format (`typed-cells.ts`, D-670) ;
  * - une liste (`{{liste.colonne}}`) occupe une ligne, qui doit être la DERNIÈRE ligne remplie de sa feuille (les lignes
- *   ajoutées suivent, sans décaler de ligne ni de formule) et ne pas contenir de formule ; une seule liste par ligne ;
+ *   ajoutées suivent, sans décaler de ligne ni de formule) ;
+ *   une formule simple de cette ligne se recopie sur les lignes ajoutées (D-711) ; une seule liste par ligne ;
  * - chaque valeur générée est repérée par un nom défini du classeur (`_pos.<étiquette en hexadécimal>.<n>`), que les
  *   tableurs conservent et déplacent avec la cellule : la relecture (divergences, UC-28) lit la cellule nommée et
  *   retrouve la valeur grâce au texte d'origine de la cellule (commentaire du nom) ;
@@ -25,7 +26,7 @@
  *   emplacement, liste dans une feuille à tableau Excel, liste à la dernière ligne du tableur, emplacement dans l'en-tête
  *   ou le pied de page : problèmes du fichier dès l'inspection (M2-L-9, M2-L-10).
  */
-import { decodeXml, el, elements, escapeXml, parseXml, rootElement, serializeXml, type XmlElement, type XmlNode } from '../documents/xml';
+import { decodeXml, el, elements, escapeXml, innerText, parseXml, rootElement, serializeXml, type XmlElement, type XmlNode } from '../documents/xml';
 import {
   cellTag,
   emptyListTag,
@@ -46,7 +47,9 @@ import { columnLetters, editSheetXml, type XlsxCellEdit, type XlsxSheetEdits } f
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
 import { MAX_CELL_CHARS } from './ods';
-import { cellNumber, withResults, type CellStyles, type TypedCell } from './typed-cells';
+import { copiedDown, fileText, readFileCalc, type CalcNode } from './calc';
+import { withResults } from './calc-results';
+import { cellNumber, type CellStyles, type TypedCell } from './typed-cells';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import type { CsvParseResult } from '../imports/csv';
 
@@ -129,7 +132,7 @@ const colIndex = (ref: string): number | null => {
 interface SheetFacts {
   /** Dernière ligne remplie au sens de l'écrivain (`xlsx-sheet.ts`) : une cellule avec `<f>`, `<is>` ou `<v>` non vide. */
   lastFilled: number;
-  /** Cellules à formule (`ligne:colonne`) et lignes qui en portent. */
+  /** Cellules à formule (`ligne:colonne`) ; lignes dont une formule ne sait pas se répéter (D-711). */
   formulaCells: Set<string>;
   formulaRows: Set<number>;
   /** Plages calculées par une formule matricielle ou une table de données (`t="array"`, `t="dataTable"`), comme l'écrivain. */
@@ -202,6 +205,9 @@ export function headerFooterPlaceholders(sheetXml: string): string[] {
   return [...sheetFacts(sheetXml).headerFooter.matchAll(PLACEHOLDER_RE)].map((m) => m[0]);
 }
 
+/** Formule d'une ligne de liste, si elle sait se recopier sur les lignes ajoutées : simple, et dans la grammaire commune (`calc.ts`). */
+const repeatedCalc = (f: XmlElement): CalcNode | null => (f.attrs.length === 0 ? readFileCalc(innerText(f)) : null);
+
 function sheetFacts(sheetXml: string): SheetFacts {
   const root = rootElement(parseXml(sheetXml));
   const facts: SheetFacts = { lastFilled: 0, formulaCells: new Set(), formulaRows: new Set(), computedRanges: [], tables: false, headerFooter: '' };
@@ -238,7 +244,7 @@ function sheetFacts(sheetXml: string): SheetFacts {
         if (filled && line > facts.lastFilled) facts.lastFilled = line;
         for (const f of kids.filter((x) => localName(x) === 'f')) {
           facts.formulaCells.add(`${line}:${col}`);
-          facts.formulaRows.add(line);
+          if (!repeatedCalc(f)) facts.formulaRows.add(line);
           const kind = attrOf(f, 't');
           const range = kind === 'array' || kind === 'dataTable' ? parseRange(attrOf(f, 'ref') ?? '') : null;
           if (range) facts.computedRanges.push(range);
@@ -340,7 +346,7 @@ export function inspectXlsxTemplate(
       if (line !== facts.lastFilled) {
         problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) doit être la dernière ligne remplie : les lignes ajoutées décaleraient les lignes suivantes (et les formules qui les désignent). Déplacez la liste en bas de la feuille, puis importez une nouvelle version.`);
       }
-      if (facts.formulaRows.has(line) || lineInRange.get(line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule : elle ne peut pas être répétée à l’identique. Retirez la formule de cette ligne.`);
+      if (facts.formulaRows.has(line) || lineInRange.get(line)) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) contient une formule que Project OS ne sait pas répéter. Retirez cette formule, ou remplacez-la par un calcul simple comme =B6-C6.`);
       if (line >= MAX_SHEET_LINES) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est la dernière ligne du tableur : aucune ligne ne peut y être ajoutée. Remontez la liste, puis importez une nouvelle version.`);
       if (facts.tables) problems.push(`Dans la feuille « ${sheet.name} », la ligne de liste (ligne ${line}) est dans une feuille qui contient un tableau Excel (objet « Tableau ») : les lignes ajoutées resteraient hors de sa plage. Convertissez le tableau en plage ou placez la liste dans une autre feuille, puis importez une nouvelle version.`);
     }
@@ -369,6 +375,8 @@ export interface XlsxRenderResult {
   report: RenderReport;
   /** Texte à montrer d'une cellule qui porte un nombre ou une date (chemin → « ligne:colonne »). */
   shown: Map<string, Map<string, string>>;
+  /** Lignes de liste de chaque feuille : ligne du modèle → dernière ligne écrite. */
+  grown: Map<string, Map<number, number>>;
 }
 
 /** Nœuds XML d'une cellule écrite au rendu (`<c r t><is><t>texte</t></is></c>`), pour le budget du rendu. */
@@ -380,6 +388,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
   const names: NamedValue[] = [];
   const out = new Map<string, string>();
   const shown: XlsxRenderResult['shown'] = new Map();
+  const grown: XlsxRenderResult['grown'] = new Map();
   const filled = (slot: string) => {
     if (!report.filled.includes(slot)) report.filled.push(slot);
   };
@@ -390,6 +399,8 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     const edits: XlsxCellEdit[] = [];
     const appended: XlsxSheetEdits['appended'] = [];
     const looks = styles ? cellStyles(sheet.xml) : new Map<string, number>();
+    const calcs = lineCalcs(sheet.xml, new Set(cells.filter((c) => listSlotsOf(c.text).length > 0).map((c) => c.line)));
+    const copies: { line: number; lines: number; empty: boolean }[] = [];
     const said = new Map<string, string>();
     shown.set(sheet.path, said);
     /** Donnée qui vient d'être écrite, quand elle est un nombre ou une date. */
@@ -480,6 +491,8 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
       if (line + rows.length - 1 > MAX_SHEET_LINES) {
         throw new Error(`la liste « ${slot} » (${rows.length} lignes à partir de la ligne ${line}) dépasserait la dernière ligne du tableur (${MAX_SHEET_LINES.toLocaleString('fr-FR')}) dans la feuille « ${sheet.name} »`);
       }
+      copies.push({ line, lines: rows.length, empty: rows[0] === null });
+      grown.set(sheet.path, (grown.get(sheet.path) ?? new Map<number, number>()).set(line, line + rows.length - 1));
       rows.forEach((row, k) => {
         const target = line + k;
         const ctxList = list ? { slot, row, label: list.label } : undefined;
@@ -491,7 +504,8 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
             const c = rowCells.find((x) => x.col === col);
             if (c) return fill(c, target, ctxList);
             budget.spend(text.length, CELL_NODES);
-            return text;
+            // Un calcul se recopie plus bas (`withLineCalcs`) : sa dernière valeur n'est pas un texte à répéter.
+            return calcs.get(line)?.has(col) ? '' : text;
           }));
         }
       });
@@ -502,12 +516,12 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     if (result.blocked.length) {
       throw new Error(`cellules calculées visées par un emplacement (${result.blocked.join(', ')}) dans la feuille « ${sheet.name} »`);
     }
-    out.set(sheet.path, result.xml);
+    out.set(sheet.path, calcs.size ? withLineCalcs(result.xml, calcs, copies, budget) : result.xml);
   }
   // Calculs tapés dans le modèle : leur résultat est écrit, avec les nombres de ce document.
   if (styles) {
     for (const s of sheets) {
-      const done = withResults(out.get(s.path) ?? s.xml, styles, ctx.date1904);
+      const done = withResults(out.get(s.path) ?? s.xml, styles, ctx.date1904, ctx.strings);
       if (done.shown.size === 0) continue;
       out.set(s.path, done.xml);
       shown.set(s.path, new Map([...(shown.get(s.path) ?? []), ...done.shown]));
@@ -519,11 +533,67 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     void sheet;
     for (const r of parsed.records) for (const c of r.cells) for (const m of c.matchAll(PLACEHOLDER_RE)) if (!report.leftover.includes(m[0])) report.leftover.push(m[0]);
   }
-  return { sheets: out, workbookXml: withDefinedNames(workbookXml, names), report, shown };
+  return { sheets: out, workbookXml: withDefinedNames(workbookXml, names), report, shown, grown };
 }
 
 /** Une donnée seule dans sa cellule : elle seule devient un nombre ou une date. */
 const ONE_SLOT = /^\s*\{\{[^{}]*\}\}\s*$/;
+
+type LineCalcs = Map<number, Map<number, { node: CalcNode; style: string | undefined }>>;
+/** Calculs des lignes de liste d'un modèle (ligne → colonne). */
+function lineCalcs(sheetXml: string, lines: ReadonlySet<number>): LineCalcs {
+  const out: LineCalcs = new Map();
+  if (lines.size === 0) return out;
+  for (const data of elements(rootElement(parseXml(sheetXml))).filter((e) => localName(e) === 'sheetData')) {
+    for (const c of elements(data).flatMap((row) => elements(row))) {
+      const at = parseRange(attrOf(c, 'r') ?? '');
+      const f = at && lines.has(at.r1) ? elements(c).find((x) => localName(x) === 'f') : undefined;
+      const node = f && repeatedCalc(f);
+      if (at && node) out.set(at.r1, (out.get(at.r1) ?? new Map<number, { node: CalcNode; style: string | undefined }>()).set(at.c1, { node, style: attrOf(c, 's') }));
+    }
+  }
+  return out;
+}
+
+/** Recopie les calculs d'une ligne de liste sur ses lignes ajoutées, comme le tableur ; une liste vide n'en garde aucun. */
+function withLineCalcs(sheetXml: string, calcs: LineCalcs, copies: readonly { line: number; lines: number; empty: boolean }[], budget: RenderBudget): string {
+  const doc = parseXml(sheetXml);
+  const data = elements(rootElement(doc)).find((e) => localName(e) === 'sheetData')!;
+  const prefix = data.name.slice(0, data.name.length - localName(data).length);
+  const rows = new Map(elements(data).map((r) => [Number(attrOf(r, 'r')), r]));
+  for (const { line, lines, empty } of copies) {
+    for (const [col, { node, style }] of calcs.get(line) ?? []) {
+      if (empty) {
+        const cell = elements(rows.get(line)!).find((c) => attrOf(c, 'r') === `${columnLetters(col)}${line}`);
+        if (cell) {
+          cell.children = [];
+          cell.attrs = cell.attrs.filter((a) => a.name !== 't');
+        }
+        continue;
+      }
+      for (let k = 1; k < lines; k++) {
+        const copy = copiedDown(node, k);
+        if (!copy) continue;
+        const text = fileText(copy);
+        budget.spend(text.length, CELL_NODES);
+        let row = rows.get(line + k);
+        if (!row) {
+          row = el(`${prefix}row`, { r: String(line + k) });
+          const after = [...rows].filter(([n]) => n > line + k).sort(([a], [b]) => a - b)[0];
+          data.children.splice(after ? data.children.indexOf(after[1]) : data.children.length, 0, row);
+          rows.set(line + k, row);
+        }
+        const made = el(`${prefix}c`, { r: `${columnLetters(col)}${line + k}`, ...(style === undefined ? {} : { s: style }) }, [el(`${prefix}f`, {}, [{ type: 'text', raw: escapeXml(text) }])]);
+        const at = (c: XmlNode) => (c.type === 'element' ? (colIndex(attrOf(c, 'r') ?? '') ?? -1) : -1);
+        row.children = row.children.filter((c) => at(c) !== col);
+        const next = row.children.findIndex((c) => at(c) > col);
+        row.children.splice(next < 0 ? row.children.length : next, 0, made);
+        row.attrs = row.attrs.filter((a) => a.name !== 'spans');
+      }
+    }
+  }
+  return serializeXml(doc);
+}
 
 /** Aspect de chaque cellule d'une feuille (« ligne:colonne »). */
 function cellStyles(sheetXml: string): Map<string, number> {

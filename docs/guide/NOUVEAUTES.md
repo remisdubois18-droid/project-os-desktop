@@ -15,6 +15,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Réglez une fois votre charte : logo, couleurs, polices, en-tête et pied de page. Vos nouveaux modèles, vos PDF et vos diaporamas la prennent.
 - « Appliquer la charte… » la donne aussi à un modèle déjà écrit.
 - Composez une diapositive libre : posez et déplacez texte, image, tableau, graphique du projet, frise des étapes et schéma.
+- Vos modèles Excel calculent davantage : écart entre deux colonnes, part d’un total, mot selon la valeur, nombre de lignes terminées.
+- Ils se colorent selon la valeur : un dépassement en rouge, une date dépassée, un dégradé ou des barres.
+- Ils portent de vrais graphiques Excel, qui suivent les lignes ajoutées par votre projet.
 - Dessinez le parcours des statuts à la souris : déplacez les cases et tirez les flèches.
 - Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
