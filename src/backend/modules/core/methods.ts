@@ -227,7 +227,7 @@ export class MethodService {
     const installed: string[] = [];
     this.s.tx(() => {
       for (const def of defs) {
-        // Déjà là : rien à installer, donc rien à contrôler. Contrôler les 35 versions coûtait 0,1 s à chaque ouverture (D-668).
+        // Déjà là : rien à installer, donc rien à contrôler. Contrôler toutes les versions doublait le temps de chaque réouverture (D-668).
         const exists = this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ? AND version = ?', def.key, def.version);
         if (exists) continue;
         const v = validateMethodDefinition(def);
