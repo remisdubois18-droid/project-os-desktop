@@ -8,7 +8,10 @@ import { displayValue, normalizeFieldValue } from '../../src/core/domain/fields'
 import { galleryImage } from '../../src/core/domain/gallery';
 import { fileLink, FILES_IN_FIELD_MAX, mapLinked, REFERENCES_MAX } from '../../src/core/domain/link-fields';
 import { groupList } from '../../src/core/domain/list-display';
+import { diffMethods } from '../../src/core/domain/method-diff';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import { withoutLostStart } from '../../src/core/domain/view-start';
+import { importTargets } from '../../src/core/imports';
 import { methodeTotaux } from '../fixtures/totaux';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -36,6 +39,22 @@ describe('méthode', () => {
     expect(messages({ ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'reserve' ? { ...t, traits: ['document' as const], fields: [PHOTO] } : t)) }).join()).toContain('ne reçoit pas de pièce jointe');
     expect(messages({ ...def, views: [{ key: 'album', label: 'Album', kind: 'gallery', typeKeys: ['action'], imageField: 'cout' }] })).not.toEqual([]);
     expect(messages(methode([{ ...LOTS, refType: 'inconnu' }]))).not.toEqual([]);
+  });
+});
+
+describe('Studio', () => {
+  it('l’image d’une vue suit le champ retiré, et la comparaison de deux versions la voit', () => {
+    const view: ViewDef = { key: 'album', label: 'Album', kind: 'gallery', typeKeys: ['action'], imageField: 'photo' };
+    const def = { ...methode(), views: [view] };
+    expect(withoutLostStart(def, view).imageField).toBe('photo');
+    expect(withoutLostStart(methode([LOTS]), view).imageField).toBeUndefined();
+    const { imageField: _i, ...sans } = view;
+    expect(JSON.stringify(diffMethods(def, { ...def, views: [sans] }))).toContain('image des fiches modifiée');
+  });
+  it('un fichier ne s’importe pas depuis un tableau', () => {
+    const def = methode();
+    expect(importTargets(def, def.objectTypes.find((t) => t.key === 'action')!).map((t) => t.key)).toEqual(expect.arrayContaining(['field:lots']));
+    expect(importTargets(def, def.objectTypes.find((t) => t.key === 'action')!).map((t) => t.key)).not.toContain('field:photo');
   });
 });
 
@@ -92,6 +111,14 @@ describe('groupes par élément lié', () => {
     expect(planAxisChange('field:lot', card('x', { lot: 'a' }), '=a', '=b', ctx)).toEqual({ ok: true, change: { fields: { lot: 'b' } } });
     expect(planAxisChange('field:lot', card('x'), NO_VALUE, '=c', ctx)).toMatchObject({ ok: false });
   });
+  it('un élément à la corbeille reste désigné pendant un déplacement ; un élément d’un autre type n’a pas de groupe', () => {
+    const ctx = ctxOf([card('z', { lots: ['r'] })], [...targets, lot('r', 9, { typeKey: 'reserve' })]);
+    const c = card('x', { lots: ['a', 'c'] });
+    expect(planAxisChange('field:lots', c, '=a', '=b', ctx)).toEqual({ ok: true, change: { fields: { lots: ['b', 'c'] } } });
+    expect(planAxisChange('field:lots', c, '=a', NO_VALUE, ctx)).toEqual({ ok: true, change: { fields: { lots: ['c'] } } });
+    expect(axisGroups('field:lots', ctx).map((g) => g.label).join()).not.toContain('r,');
+    expect(groupKeysOf('field:lots', ctx.cards[0]!, ctx)).toEqual([NO_VALUE]);
+  });
   it('la liste se groupe comme le tableau', () => {
     const def = methode();
     const items = [{ id: 'x', typeKey: 'action', fields: { lots: ['a', 'b'] }, phase: null, deletedAt: null }] as unknown as Item[];
@@ -104,13 +131,13 @@ describe('groupes par élément lié', () => {
 describe('image d’une fiche', () => {
   const def = methode();
   const item = (fields: FieldValues) => ({ id: 'x', typeKey: 'action', fields });
-  const attached = { x: uuid(9) };
+  const attached = { images: { x: uuid(9) }, shown: new Set([uuid(2), uuid(9)]) };
   it('le champ choisi seul ; sinon un champ fichier, puis la couverture ou la première image jointe', () => {
-    const fields = { photo: [fileLink(uuid(1), 'note.pdf'), fileLink(uuid(2), 'vue.PNG')] };
+    const fields = { photo: [fileLink(uuid(1), 'trop-lourde.png'), fileLink(uuid(2), 'vue.PNG')] };
     expect(galleryImage(def, { imageField: 'photo' }, item(fields), attached)).toBe(uuid(2));
     expect(galleryImage(def, { imageField: 'photo' }, item({}), attached)).toBeNull();
     expect(galleryImage(def, {}, item(fields), attached)).toBe(uuid(2));
     expect(galleryImage(def, {}, item({}), attached)).toBe(uuid(9));
-    expect(galleryImage(def, {}, item({}), {})).toBeNull();
+    expect(galleryImage(def, {}, item({}), { images: {}, shown: new Set() })).toBeNull();
   });
 });

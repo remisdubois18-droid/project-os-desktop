@@ -488,9 +488,9 @@ export function ProjectPage({
             openItem={(pid, itemId) => (pid === project.id ? setPendingItem(itemId) : navigate({ kind: 'project', projectId: pid, itemId }))}
           />
         )}
-        {/* F1 (UI-R01) : « Exporter… » des vues autres que la Liste rejoint la ligne du bouton « Filtrer » (la Liste a le sien, avec ses options). */}
+        {/* F1 (UI-R01) : « Exporter… » des vues autres que la Liste rejoint la ligne du bouton « Filtrer » (la Liste et la Galerie ont le leur, avec leurs options). */}
         {activeView && (
-          <ViewToolbarExtra.Provider value={activeView.kind !== 'list' ? <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} /> : null}>
+          <ViewToolbarExtra.Provider value={activeView.kind !== 'list' && activeView.kind !== 'gallery' ? <ViewActions view={activeView} ctx={ctx} options={DEFAULT_VIEW_TABLE_OPTIONS} /> : null}>
             {renderView(activeView, ctx)}
           </ViewToolbarExtra.Provider>
         )}

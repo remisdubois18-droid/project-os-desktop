@@ -24,6 +24,7 @@ export interface FilesInputProps {
   describedBy: string | undefined;
   invalid: boolean | undefined;
   disabled: boolean | undefined;
+  required: boolean;
   value: readonly string[];
   onChange: (links: string[]) => void;
 }
@@ -39,7 +40,7 @@ export function FilesInput(props: FilesInputProps) {
   );
 }
 
-function OwnedFiles({ itemId, id, label, labelledBy, describedBy, invalid, disabled, value, onChange }: FilesInputProps & { itemId: string }) {
+function OwnedFiles({ itemId, id, label, labelledBy, describedBy, invalid, disabled, required, value, onChange }: FilesInputProps & { itemId: string }) {
   const box = useRef<HTMLDivElement>(null);
   const files = useQuery(() => call('cardfile.list', { itemId }), [itemId], (n) => n.some((x) => x.entityId === itemId || x.entityKind === 'card_file'));
   const [busy, setBusy] = useState(false);
@@ -122,7 +123,7 @@ function OwnedFiles({ itemId, id, label, labelledBy, describedBy, invalid, disab
       {disabled && value.length === 0 && <span className="muted">Aucun fichier</span>}
       {open && (
         <div className="files-input-add">
-          <button type="button" id={id} className="btn btn-sm" data-files-add="" disabled={busy} aria-describedby={describedBy} aria-invalid={invalid} aria-label={`Ajouter un fichier à « ${label} »`} onClick={() => void attach()}>
+          <button type="button" id={id} className="btn btn-sm" data-files-add="" disabled={busy} aria-describedby={describedBy} aria-invalid={invalid} aria-label={`Ajouter un fichier à « ${label} »${required && value.length === 0 ? ', obligatoire' : ''}`} onClick={() => void attach()}>
             Ajouter un fichier…
           </button>
           {others.length > 0 && <PickToAdd label={`Prendre une pièce déjà jointe pour « ${label} »`} empty="Ou une pièce déjà jointe" disabled={busy} choices={others.map((f) => ({ id: f.id, label: f.fileName }))} onAdd={(fileId) => {

@@ -118,7 +118,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
               setView(e.target.value ? { ...rest, imageField: e.target.value } : rest);
             }}
           >
-            <option value="">La couverture, sinon la première image jointe</option>
+            <option value="">Un champ « Fichier ou image », sinon la couverture ou la première image jointe</option>
             {view.imageField && !images.some((f) => f.key === view.imageField) && <option value={view.imageField}>{view.imageField} (inconnu)</option>}
             {images.map((f) => (
               <option key={f.key} value={f.key}>

@@ -7,6 +7,7 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { fileLink } from '../../src/core/domain/link-fields';
 import { performMerge, readMergeSource, undoMerge } from '../../src/renderer/features/projects/merge/merge-run';
+import { runCardCopy } from '../../src/renderer/features/projects/views/card-copy-run';
 import type { CopyCall } from '../../src/renderer/features/projects/project-copy/project-copy-run';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { lotOf } from '../helpers/lot-ecran';
@@ -50,6 +51,38 @@ describe('plusieurs éléments', () => {
     expect((await set(x, { lots: [b.id, a.id, c.id] })).fields.lots).toEqual([b.id, a.id, c.id]);
     await expect(set(other, { lots: [a.id] })).rejects.toMatchObject({ code: 'VALIDATION' });
     expect((await set(x, { lots: [] })).fields.lots).toBeUndefined();
+  });
+});
+
+describe('un élément désigné est à la corbeille', () => {
+  const pair = async () => {
+    const [a, b, c] = [await make('Lot A', {}, 'lot'), await make('Lot B', {}, 'lot'), await make('Lot C', {}, 'lot')];
+    const x = await make('Action', { lots: [a.id, c.id], lot: a.id });
+    await app.call('items.delete', { id: c.id, rev: (await get(c)).rev });
+    return { a, b, c, x };
+  };
+  it('« Annuler » le remet, une écriture ordinaire non', async () => {
+    const { a, b, c, x } = await pair();
+    await set(x, { lots: [b.id] });
+    await expect(set(x, { lots: [a.id, c.id] })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect((await app.call('items.update', { id: x.id, rev: (await get(x)).rev, fields: { lots: [a.id, c.id] }, undo: true })).fields.lots).toEqual([a.id, c.id]);
+  });
+  it('la carte se copie sans lui', async () => {
+    const { a, x } = await pair();
+    const type = methode().objectTypes.find((t) => t.key === 'action')!;
+    const done = await runCardCopy(app.call.bind(app) as unknown as CopyCall, await get(x), type, null);
+    expect(done.failures).toEqual([]);
+    expect(done.item!.fields).toMatchObject({ lots: [a.id], lot: a.id });
+  });
+  it('deux doublons se fusionnent sans lui', async () => {
+    const { a, x } = await pair();
+    const keep = await make('Action');
+    const call = app.call.bind(app) as unknown as CopyCall;
+    const atomic = await lotOf<CopyCall>(app);
+    const done = await performMerge(call, atomic, await readMergeSource(call, projectId, [keep.id, x.id]), { keepId: keep.id, picks: {} });
+    expect((await get(keep)).fields.lots).toEqual([a.id]);
+    await undoMerge(call, atomic, done);
+    expect((await get(keep)).fields.lots ?? null).toBeNull();
   });
 });
 
@@ -113,7 +146,7 @@ describe('images de la galerie', () => {
     await attach(x, 'note.txt', Buffer.from('texte'));
     await attach(sans, 'note2.txt', Buffer.from('texte'));
     const [un, deux] = [await attach(x, 'un.png'), await attach(x, 'deux.png')];
-    expect(await app.call('board.getImages', { projectId })).toEqual({ projectId, images: { [x.id]: un.id } });
+    expect(await app.call('board.getImages', { projectId })).toEqual({ projectId, images: { [x.id]: un.id }, shown: [un.id, deux.id] });
     await app.call('board.setCover', { itemId: x.id, cover: { fileId: deux.id } });
     expect((await app.call('board.getImages', { projectId })).images).toEqual({ [x.id]: deux.id });
     await app.call('board.setCover', { itemId: x.id, cover: { color: 'rose' } });

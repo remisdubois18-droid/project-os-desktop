@@ -30,7 +30,8 @@ export function PickToAdd({ id, label, empty, choices, disabled, onAdd, ...aria 
     <span
       className="pick-to-add"
       onBlur={(e) => {
-        if (shown && !e.currentTarget.contains(e.relatedTarget as Node | null)) add(shown);
+        // Une fenêtre qui passe derrière une autre n'est pas un champ quitté.
+        if (shown && document.hasFocus() && !e.currentTarget.contains(e.relatedTarget as Node | null)) add(shown);
       }}
     >
       <select

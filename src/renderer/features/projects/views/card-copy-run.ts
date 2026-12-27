@@ -14,11 +14,12 @@ import type { Atomic } from '../../../api/atomic';
 import { refusalText } from '../../../api/refusal';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
-import type { FieldValue, Item } from '../../../../core/contracts/entities';
+import type { FieldValue, FieldValues, Item } from '../../../../core/contracts/entities';
 import type { ObjectTypeDef } from '../../../../core/contracts/method';
 import { compareFreeColumns } from '../../../../core/domain/board';
 import { intakeColumnId } from '../../../../core/domain/board-archive';
 import { copyRecipe, planCopyRanks, type CopyList } from '../../../../core/domain/card-copy';
+import { isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { compareItemsByRank } from '../../../../core/domain/rank';
 import { hasScheduling, schedulingOf, type TaskScheduling } from '../../../../core/domain/task-constraint';
 
@@ -122,6 +123,26 @@ export async function readCopySource(call: CopyCall, item: Item, type: ObjectTyp
   return { labels, entries, lists };
 }
 
+/** Sans les éléments désignés partis à la corbeille ou hors du projet : une création les refuserait, et la copie avec (D-732). */
+async function withoutLostLinks(call: CopyCall, item: Item, type: ObjectTypeDef, fields: FieldValues): Promise<FieldValues> {
+  const out = { ...fields };
+  for (const f of type.fields.filter(isLinkField)) {
+    const lost = new Set<string>();
+    for (const id of linkedIds(out[f.key])) {
+      const target = await (call('items.get', { id }) as Promise<Item>).catch((e: unknown) => {
+        if ((e as { code?: unknown }).code !== 'NOT_FOUND') throw e;
+        return null;
+      });
+      if (!target || target.deletedAt || target.projectId !== item.projectId || (f.refType && target.typeKey !== f.refType)) lost.add(id);
+    }
+    if (lost.size === 0) continue;
+    const kept = mapLinked(out[f.key] ?? null, (id) => (lost.has(id) ? null : id));
+    if (kept === null) delete out[f.key];
+    else out[f.key] = kept;
+  }
+  return out;
+}
+
 /** Copie une carte. Ne lève jamais : tout échec est dans `failures`. */
 export async function runCardCopy(
   call: CopyCall,
@@ -132,8 +153,10 @@ export async function runCardCopy(
 ): Promise<CopyResult> {
   const result: CopyResult = { item: null, placed: false, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, parentDropped: false, failures: [] };
   let source: Awaited<ReturnType<typeof readCopySource>>;
+  let fields: FieldValues;
   try {
     source = await readCopySource(call, item, type);
+    fields = await withoutLostLinks(call, item, type, copyRecipe(item, type, [], []).fields);
   } catch (e) {
     result.failures.push(failureOf('create', e));
     return result;
@@ -142,7 +165,7 @@ export async function runCardCopy(
   result.labelsTotal = recipe.labelNames.length;
   result.entriesTotal = recipe.entries.length;
   let copy: Item;
-  const base = { projectId: item.projectId, typeKey: recipe.typeKey, title: recipe.title, fields: recipe.fields };
+  const base = { projectId: item.projectId, typeKey: recipe.typeKey, title: recipe.title, fields };
   const parentId = options.keepParent ? item.parentId : undefined;
   try {
     copy = (await call('items.create', parentId ? { ...base, parentId } : base)) as Item;
