@@ -132,7 +132,7 @@ test('un élément puis une demande naissent d’un formulaire rempli sans Proje
   // 4. Depuis l'accueil du Studio : une demande, avec le classeur Excel.
   await partie(page, 'Studio');
   await shot(page, 'formulaires-07-studio');
-  await page.locator('main [data-create="form"]').click();
+  await page.getByRole('button', { name: 'Formulaire à remplir' }).click();
   await expect(dialog.getByLabel('Titre du formulaire')).toHaveValue('Demande de projet');
   await dialog.getByRole('button', { name: 'Enregistrer le formulaire' }).click();
   const demande = contenu.locator('[data-form="Demande de projet"]');

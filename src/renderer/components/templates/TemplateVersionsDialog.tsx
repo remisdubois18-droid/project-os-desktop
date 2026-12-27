@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { TemplateFamily } from '../../../core/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { askConfirm } from '../confirm-dialog';
 import { formatDateTime } from '../dates';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../ui';
 import { useRunner } from '../use-runner';
@@ -35,6 +36,10 @@ export function TemplateVersionsDialog({ family, id, title, readOnly = false, on
     onRestored?.();
     onClose();
   };
+  const forget = async () => {
+    if (!(await askConfirm({ title: 'Effacer les versions précédentes ?', message: `Les versions précédentes de « ${title} » seront effacées de cet ordinateur, pour de bon. Le modèle d’aujourd’hui ne change pas.`, confirmLabel: 'Effacer les versions', cancelLabel: 'Garder' }))) return;
+    if (await run(() => call('template.forgetVersions', { family, id }), 'Versions effacées')) onClose();
+  };
   return (
     <Modal
       title={`Versions précédentes de « ${title} »`}
@@ -42,6 +47,7 @@ export function TemplateVersionsDialog({ family, id, title, readOnly = false, on
       wide
       footer={
         <>
+          {shown && <Button variant="ghost" disabled={busy} onClick={() => void forget()}>Tout effacer…</Button>}
           <Button onClick={onClose}>Fermer</Button>
           {!readOnly && shown && <Button variant="primary" disabled={busy || !version} onClick={() => void restore()}>Reprendre cette version</Button>}
         </>

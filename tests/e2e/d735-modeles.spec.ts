@@ -106,7 +106,17 @@ test('D-735 à D-739 : tous les modèles au même endroit', async () => {
   // Partir sans enregistrer se demande.
   await page.getByRole('button', { name: 'Retour aux modèles' }).click();
   await dialog.getByRole('button', { name: 'Continuer la saisie' }).click();
+  // Même question par l'onglet déjà ouvert de la partie.
+  await page.getByRole('navigation', { name: 'Parties de l’application' }).getByRole('button', { name: 'Studio' }).click();
+  await dialog.getByRole('button', { name: 'Continuer la saisie' }).click();
+  await expect(tache.locator('[data-template-item="Préparer le poste"]')).toBeVisible();
   await enregistrer();
+  // Accepter de partir ne se demande qu'une fois.
+  await page.getByLabel('Nom du modèle').fill('Nom perdu');
+  await page.getByRole('button', { name: 'Retour aux modèles' }).click();
+  await dialog.getByRole('button', { name: 'Quitter sans enregistrer' }).click();
+  await expect(dialog).toBeHidden();
+  await ligne('Accueillir un nouvel arrivant').locator('.studio-home-row').click();
   await page.getByRole('button', { name: 'Retour aux modèles' }).click();
 
   // La liste : les quatre, le plus récent d'abord ; chercher, filtrer.
@@ -135,6 +145,16 @@ test('D-735 à D-739 : tous les modèles au même endroit', async () => {
   expect(await contenu('Mode d’emploi')).not.toContain('Puis éteindre.');
   expect(await contenu('Mode d’emploi')).toContain('Plan des volets');
   expect(JSON.parse(await contenu('Mode d’emploi')).pictures).toHaveLength(1);
+
+  // Effacer pour de bon ce que gardaient les versions.
+  await geste(page, 'Mode d’emploi', 'Versions précédentes…');
+  await expect(dialog.getByTestId('template-versions')).toContainText('Puis éteindre.');
+  await dialog.getByRole('button', { name: 'Tout effacer…' }).click();
+  await page.getByRole('button', { name: 'Effacer les versions' }).click();
+  await expect(dialog).toBeHidden();
+  await geste(page, 'Mode d’emploi', 'Versions précédentes…');
+  await expect(dialog).toContainText('Aucune version précédente');
+  await dialog.getByRole('button', { name: 'Fermer' }).last().click();
 
   // Copier, renommer.
   await geste(page, 'Mode d’emploi', 'Dupliquer');
@@ -167,6 +187,10 @@ test('D-735 à D-739 : tous les modèles au même endroit', async () => {
   await expect(ligne('Consignes')).toHaveCount(0);
   await hub.getByLabel('Afficher les modèles archivés').check();
   await expect(ligne('Consignes')).toContainText('Archivé');
+  await geste(page, 'Consignes', 'Voir son contenu…');
+  await expect(dialog).toContainText('Fermer les volets.');
+  await sain('contenu d’un modèle archivé');
+  await dialog.getByRole('button', { name: 'Fermer' }).last().click();
   await geste(page, 'Consignes', 'Restaurer');
   await expect(ligne('Consignes')).not.toContainText('Archivé');
 

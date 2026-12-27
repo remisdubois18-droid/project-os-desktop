@@ -7,6 +7,7 @@ import { DIAGRAM_KIND_LABELS } from '../../../core/diagrams';
 import { plural } from '../../../core/domain/text';
 import { searchFold } from '../../../core/domain/search-text';
 import type { TemplateFamily } from '../../../core/templates';
+import { partsOf } from '../../components/work-templates/use-work-templates';
 import type { Route } from '../../shell/navigation';
 
 /** Sortes montrées, dans l'ordre des cartes de création. */
@@ -72,7 +73,8 @@ export function templateRows({ files, messages, diagrams, projects, others }: Te
       detail: t.methodName ?? '',
       draft: t.draftVersion !== null || t.publishedVersion === null,
       archived: t.archived,
-      shared: true,
+      // Un brouillon jamais publié reste chez son auteur.
+      shared: t.publishedVersion !== null,
       rev: null,
       at: t.updatedAt,
       by: null,
@@ -82,7 +84,7 @@ export function templateRows({ files, messages, diagrams, projects, others }: Te
     ...messages.map((t): TemplateRow => ({ ...mine(t), family: 'message', kind: 'message', detail: '', route: at('documents', `message-${t.id}`) })),
     ...projects.map((t): TemplateRow => ({ ...mine(t), family: 'project', kind: 'project', detail: `${t.methodName} · ${plural(t.items, 'élément', 'éléments')}`, route: at('project-templates', `modele-${t.id}`), usable: t.items > 0 })),
     ...diagrams.map((t): TemplateRow => ({ ...mine(t), family: 'diagram', kind: 'diagram', detail: DIAGRAM_KIND_LABELS[t.kind] ?? '', route: at('diagram-templates', `modele-${t.id}`) })),
-    ...others.map((t): TemplateRow => ({ ...mine(t), family: 'work', kind: t.kind, detail: '', route: at('work-templates', `modele-${t.id}`) })),
+    ...others.map((t): TemplateRow => ({ ...mine(t), family: 'work', kind: t.kind, detail: partsOf(t), route: at('work-templates', `modele-${t.id}`) })),
   ];
 }
 

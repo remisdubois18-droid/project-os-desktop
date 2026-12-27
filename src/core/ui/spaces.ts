@@ -66,6 +66,9 @@ export const isInnerPage = (key: string): boolean => Object.hasOwn(INNER_PAGES, 
 /** Entrée du menu marquée pour un écran. */
 export const menuEntryOf = (key: string): string => (isInnerPage(key) ? INNER_PAGES[key]! : key);
 
+/** Rubrique à rouvrir : l'éditeur d'un modèle ne sait plus lequel il montrait, on revient à la liste ; « Modèles de documents » se rouvre tel quel. */
+export const entryToReopen = (key: string): string => (key === 'documents' ? key : menuEntryOf(key));
+
 export const DEFAULT_SPACE: SpaceKey = 'journee';
 
 export function spaceDef(key: SpaceKey): SpaceDef {

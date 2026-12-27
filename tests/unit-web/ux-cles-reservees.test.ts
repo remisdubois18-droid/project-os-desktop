@@ -78,6 +78,9 @@ describe('D-348 : cinq parties', () => {
   it('retour dans une partie : l’écran gardé ne rejoue pas le lien direct (fiche, retour, onglet, ancre)', () => {
     expect(routeToRemember({ kind: 'project', projectId: 'p', tab: 'tab:raid', itemId: 'i', returnTo: 'my-work', anchor: 'a' })).toEqual({ kind: 'project', projectId: 'p' });
     expect(routeToRemember({ kind: 'section', key: 'decisions', anchor: 'd-1' })).toEqual({ kind: 'section', key: 'decisions' });
+    // L'éditeur d'un modèle a perdu ce qu'elle montrait : on revient à « Modèles ».
+    expect(routeToRemember({ kind: 'section', key: 'work-templates', anchor: 'modele-1' })).toEqual({ kind: 'section', key: 'studio-home' });
+    expect(routeToRemember({ kind: 'section', key: 'documents', anchor: 'fiche-1' })).toEqual({ kind: 'section', key: 'documents' });
     expect(routeToRemember({ kind: 'my-work' })).toEqual({ kind: 'my-work' });
     expect(routeToRemember({ kind: 'project-choice' })).toEqual({ kind: 'project-choice' });
   });

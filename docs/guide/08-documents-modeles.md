@@ -323,7 +323,7 @@ Un clic sur un modèle l’ouvre. Son menu **…** propose :
 |---|---|
 | **Renommer…** | Change son nom |
 | **Dupliquer** | Ajoute une copie à la liste |
-| **Versions précédentes…** | Montre ce qu’il contenait avant. **Reprendre cette version** y revient |
+| **Versions précédentes…** | Montre ce qu’il contenait avant. **Reprendre cette version** y revient ; **Tout effacer…** les retire de cet ordinateur |
 | **Exporter…** | Écrit le modèle dans un fichier, pour un autre ordinateur |
 | **Proposer à l’équipe…** | Le donne à vos collègues, si vous travaillez en équipe |
 | **Archiver** | Le retire des choix, sans l’effacer. **Afficher les modèles archivés** permet de le restaurer |

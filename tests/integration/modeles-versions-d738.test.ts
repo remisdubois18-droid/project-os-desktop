@@ -74,6 +74,22 @@ describe('sur un ordinateur', () => {
     await expect(app.call('template.readVersion', { versionId: all.at(-1)!.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 
+  it('les versions s’effacent pour de bon : un nom retiré du modèle n’y reste pas', async () => {
+    let t = await app.call('worktemplate.create', { title: 'Note', content: page('Appeler Alix Martin') });
+    const other = await app.call('worktemplate.create', { title: 'Autre', content: page('a') });
+    await app.call('worktemplate.update', { id: other.id, content: page('b'), rev: other.rev });
+    t = await app.call('worktemplate.update', { id: t.id, content: page('Appeler'), rev: t.rev });
+    await app.call('worktemplate.archive', { id: t.id, archived: true });
+    expect(await app.call('template.forgetVersions', { family: 'work', id: t.id })).toEqual({ removed: 1 });
+    expect(await app.call('template.forgetVersions', { family: 'work', id: t.id })).toEqual({ removed: 0 });
+    expect(await app.call('template.versions', { family: 'work', id: t.id })).toEqual([]);
+    expect(await app.call('template.versions', { family: 'work', id: other.id })).toHaveLength(1);
+    expect((await app.call('worktemplate.read', { id: t.id })).content).toEqual(page('Appeler'));
+    const said = JSON.stringify(await app.call('history.list', {}));
+    expect(said).toContain('versions précédentes effacées');
+    expect(said).not.toContain('Alix');
+  });
+
   it('projet, schéma et message gardent aussi leurs états, sans se mélanger', async () => {
     const m = await app.call('communications.createTemplate', { title: 'Relance', subject: 'Un', body: 'Bonjour' });
     await app.call('communications.updateTemplate', { id: m.id, title: 'Relance', subject: 'Deux', body: 'Bonjour', rev: m.rev });

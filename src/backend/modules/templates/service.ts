@@ -45,6 +45,19 @@ export class TemplateService {
     return { ...told(row), family: row.family, templateId: row.template_id, template, outline: templateOutline(template) };
   }
 
+  forgetVersions(family: TemplateFamily, id: string): { removed: number } {
+    const { kind, table } = SOURCES[family];
+    return this.s.tx(() => {
+      const removed = this.versions(family, id).length;
+      if (removed === 0) return { removed };
+      this.s.db.run('DELETE FROM template_versions WHERE family = ? AND template_id = ?', family, id);
+      const title = this.s.db.get<{ title: string }>(`SELECT title FROM ${table} WHERE id = ?`, id)?.title ?? '';
+      const ref = SOURCES[family].label;
+      this.s.record({ projectId: null, entityKind: kind, entityId: id, action: `${kind}.versions_forgotten`, data: { ref, title, summary: `${ref} « ${title} » : versions précédentes effacées sur un ordinateur` } });
+      return { removed };
+    });
+  }
+
   exportFile(p: ApiParsedParams<'template.exportFile'>): { path: string; replaced: boolean } {
     const source = SOURCES[p.family];
     const row = this.s.db.get<{ title: string; content: string }>(`SELECT title, ${source.content} AS content FROM ${source.table} WHERE id = ?`, p.id);

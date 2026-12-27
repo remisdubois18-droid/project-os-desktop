@@ -6,7 +6,7 @@ import { useContext, useMemo, useState } from 'react';
 import type { WorkTemplateKind } from '../../../core/work-templates/model';
 import { plural } from '../../../core/domain/text';
 import type { TemplateFamily } from '../../../core/templates';
-import { call } from '../../api/client';
+import { call, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { CreateCard } from '../../components/CreateCard';
 import { formatDayOf } from '../../components/dates';
@@ -14,6 +14,7 @@ import { MenuIcon, Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { useInTeam } from '../../components/message-templates';
 import { archiveTemplate, askShareTemplate, copyTitle, duplicateTemplate, exportTemplate, shareTemplate } from '../../components/templates/template-gestures';
+import { TemplateContentDialog } from './TemplateContentDialog';
 import { TemplateVersionsDialog } from '../../components/templates/TemplateVersionsDialog';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
@@ -55,23 +56,28 @@ const KEPT: ReadonlySet<string> = new Set(['document_template', 'message_templat
 function useTemplateRows() {
   const read = useQuery(
     async () => {
+      // Une sorte illisible n'empêche pas de montrer les autres ; l'erreur reste dite.
+      const failures: unknown[] = [];
+      const list = <T,>(reading: Promise<T[]>): Promise<T[]> => reading.catch((e: unknown) => (failures.push(e), []));
       const [files, messages, diagrams, projects, others] = await Promise.all([
-        call('documents.listTemplates', { includeArchived: true }),
-        call('communications.listTemplates', { includeArchived: true }),
-        call('documents.listDiagramTemplates', { includeArchived: true }),
-        call('projecttemplate.list', { includeArchived: true }),
-        call('worktemplate.list', { includeArchived: true }),
+        list(call('documents.listTemplates', { includeArchived: true })),
+        list(call('communications.listTemplates', { includeArchived: true })),
+        list(call('documents.listDiagramTemplates', { includeArchived: true })),
+        list(call('projecttemplate.list', { includeArchived: true })),
+        list(call('worktemplate.list', { includeArchived: true })),
       ]);
-      return templateRows({ files, messages, diagrams, projects, others });
+      const rows = templateRows({ files, messages, diagrams, projects, others });
+      if (rows.length === 0 && failures.length > 0) throw failures[0];
+      return { rows, failure: failures[0] ?? null };
     },
     [],
     // Après un échange avec l'équipe, l'avis reçu ne dit pas ce qui a changé.
     (n) => n.some((x) => KEPT.has(x.entityKind) || (x.entityKind === 'project' && x.entityId === 'team')),
   );
-  return { rows: read.data, error: read.error };
+  return { rows: read.data?.rows, error: read.error ?? (read.data?.failure as ApiError | null | undefined) ?? null };
 }
 
-type Opened = { what: 'create'; kind: WorkTemplateKind } | { what: 'import' } | { what: 'rename' | 'versions' | 'use'; row: TemplateRow };
+type Opened = { what: 'create'; kind: WorkTemplateKind } | { what: 'import' } | { what: 'rename' | 'versions' | 'use' | 'content'; row: TemplateRow };
 
 export function StudioHomePage() {
   const navigate = useContext(NavigationContext)?.navigate;
@@ -97,7 +103,8 @@ export function StudioHomePage() {
   const entriesOf = (r: TemplateRow): MenuEntry[] => {
     const { family } = r;
     const setArchive = (to: boolean) => run((): Promise<unknown> => (family === 'office' ? call('documents.updateTemplate', { templateId: r.id, archived: to }) : archiveTemplate(family, r.id, to)), to ? 'Modèle archivé' : 'Modèle restauré');
-    if (r.archived) return [{ key: 'restore', label: 'Restaurer', onSelect: () => void setArchive(false) }];
+    const versions: MenuEntry = { key: 'versions', label: 'Versions précédentes…', onSelect: () => setOpened({ what: 'versions', row: r }) };
+    if (r.archived) return [...(family === 'office' ? [] : [{ key: 'content', label: 'Voir son contenu…', onSelect: () => setOpened({ what: 'content', row: r }) }, versions]), { key: 'restore', label: 'Restaurer', onSelect: () => void setArchive(false) }];
     return [
       ...(family === 'project' ? [{ key: 'use', label: 'Créer un projet…', onSelect: () => setOpened({ what: 'use', row: r }), ...(r.usable ? {} : { disabled: 'Ce modèle est encore vide.' }) }] : []),
       { key: 'open', label: family === 'office' ? 'Ouvrir sa fiche' : 'Modifier', onSelect: () => open(r.route) },
@@ -106,7 +113,7 @@ export function StudioHomePage() {
       ...(family === 'office'
         ? []
         : [
-            { key: 'versions', label: 'Versions précédentes…', onSelect: () => setOpened({ what: 'versions', row: r }) },
+            versions,
             { key: 'export', label: 'Exporter…', onSelect: () => void run(() => exportTemplate(family, r.id, r.title), (path) => (path ? 'Modèle exporté' : '')) },
           ]),
       ...(family !== 'office' && inTeam && !r.shared ? [{ key: 'share', label: 'Proposer à l’équipe…', onSelect: () => void askShareTemplate(r.title).then((yes) => (yes ? run(() => shareTemplate(family, r.id), 'Modèle proposé à l’équipe') : null)) }] : []),
@@ -170,7 +177,7 @@ export function StudioHomePage() {
                       {!r.archived && r.draft && <Badge tone="info">À finir</Badge>}
                       {!r.archived && inTeam && !r.shared && <Badge tone="neutral">Sur cet ordinateur seulement</Badge>}
                     </span>
-                    <span className="small muted" title={r.by ? `Modifié par ${r.by}` : undefined}>{formatDayOf(r.at)}</span>
+                    <span className="small muted" >{formatDayOf(r.at)}{inTeam && r.by && ` · ${r.by}`}</span>
                   </button>
                   <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Actions pour ${r.title}`} entries={entriesOf(r)} />
                 </li>
@@ -185,7 +192,8 @@ export function StudioHomePage() {
       {opened?.what === 'create' && <NewWorkTemplateDialog kind={opened.kind} onClose={close} onDone={(t) => open(routeOfTemplate('work', t.id))} />}
       {opened?.what === 'import' && <ImportTemplateDialog onClose={close} onDone={(family, id) => open(routeOfTemplate(family, id))} onOfficeFile={() => open(section('documents'))} />}
       {opened?.what === 'rename' && <RenameTemplateDialog row={opened.row} onClose={close} />}
-      {opened?.what === 'versions' && opened.row.family !== 'office' && <TemplateVersionsDialog family={opened.row.family} id={opened.row.id} title={opened.row.title} onClose={close} />}
+      {opened?.what === 'versions' && opened.row.family !== 'office' && <TemplateVersionsDialog family={opened.row.family} id={opened.row.id} title={opened.row.title} readOnly={opened.row.archived} onClose={close} />}
+      {opened?.what === 'content' && opened.row.family !== 'office' && <TemplateContentDialog family={opened.row.family} id={opened.row.id} title={opened.row.title} onClose={close} />}
       {opened?.what === 'use' && <CreateFromTemplateDialog templateId={opened.row.id} onClose={close} onOpen={(projectId) => open({ kind: 'project', projectId })} />}
     </div>
   );

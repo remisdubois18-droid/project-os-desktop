@@ -148,7 +148,7 @@ export function TemplateComposer({ content, def, single = false, onChange: setCo
           itemKey={editing.key}
           onClose={() => setEditing(null)}
           onRemove={(key) => {
-            setContent(removeItem(content, key));
+            setContent(removeItem(content, def, key));
             setEditing(null);
           }}
           onApply={(next, addAnother) => {

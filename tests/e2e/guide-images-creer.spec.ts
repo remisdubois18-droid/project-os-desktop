@@ -53,6 +53,23 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await photoGuide(page, 'img-creer');
 
     // Après l'accueil : son image reste celle de deux modèles.
+    await page.locator('main [data-create="task"]').click();
+    const nouveau = page.getByRole('dialog');
+    await nouveau.getByLabel('Nom du modèle').fill('Accueillir un nouvel arrivant');
+    await nouveau.getByRole('button', { name: /^Créer et / }).click();
+    const tache = page.getByTestId('task-template-editor');
+    for (const titre of ['Préparer le poste', 'Présenter l’équipe', 'Faire le point du premier mois']) {
+      await tache.getByRole('button', { name: 'Ajouter un élément' }).click();
+      await nouveau.getByLabel('Titre').fill(titre);
+      await nouveau.getByRole('button', { name: 'Ajouter', exact: true }).click();
+      await expect(tache.locator(`[data-template-item="${titre}"]`)).toBeVisible();
+    }
+    await page.keyboard.press('Control+s');
+    await expect(page.locator('.template-frame-head')).toContainText('Tout est enregistré');
+    await reposer(page);
+    await photoGuide(page, 'img-modele-tache');
+
+    await rubrique(page, 'Modèles');
     await page.locator('main [data-create="pptx"]').click();
     await fenetre.getByLabel(/^Nom du modèle/).fill('Point au comité');
     await fenetre.getByRole('button', { name: 'Créer et écrire' }).click();

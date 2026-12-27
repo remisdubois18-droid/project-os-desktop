@@ -46,6 +46,9 @@ export const templatesMigrations: Migration[] = [
               ) WHERE n = 1 OR (n <= ${KEPT.count} AND chars <= ${KEPT.chars})
             );
           END;
+          CREATE TRIGGER ${t.table}_drop_versions AFTER DELETE ON ${t.table} BEGIN
+            DELETE FROM template_versions WHERE family = '${t.family}' AND template_id = OLD.id;
+          END;
         `);
       }
     },
