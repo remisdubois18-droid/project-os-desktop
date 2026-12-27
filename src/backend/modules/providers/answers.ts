@@ -54,6 +54,17 @@ interface StoredSources {
 
 const strings = (list: unknown): string[] => (Array.isArray(list) ? list.filter((x): x is string => typeof x === 'string') : []);
 
+/** Vide le contenu d'une réponse gardée ; la ligne reste comme trace. Rend le nombre de lignes vidées. */
+export function emptyAnswer(session: WorkspaceSession, id: string): number {
+  return Number(
+    session.db.run(
+      `UPDATE provider_answers SET question = '', answer = '', sources = '[]', warnings = '[]', context_reads = '[]', deleted_at = ? WHERE id = ? AND deleted_at IS NULL`,
+      session.now(),
+      id,
+    ).changes,
+  );
+}
+
 export class AnswerStore {
   constructor(
     readonly session: WorkspaceSession,
@@ -120,11 +131,7 @@ export class AnswerStore {
   erase(id: string): { id: string } {
     const row = this.session.db.get<{ id: string }>('SELECT id FROM provider_answers WHERE id = ? AND deleted_at IS NULL', id);
     if (!row) throw new PosError('NOT_FOUND', ANSWER_MISSING);
-    this.session.db.run(
-      `UPDATE provider_answers SET question = '', answer = '', sources = '[]', warnings = '[]', context_reads = '[]', deleted_at = ? WHERE id = ? AND deleted_at IS NULL`,
-      this.session.now(),
-      id,
-    );
+    emptyAnswer(this.session, id);
     return { id };
   }
 
