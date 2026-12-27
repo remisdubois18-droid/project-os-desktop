@@ -25,7 +25,7 @@ const box = (id: number, x: number, y: number, text = `Forme ${id}`) => shape({ 
 describe('D-725 — ce qui est repris', () => {
   it('formes, textes, couloirs, couleurs, liens accrochés, et ce qui manque est dit', async () => {
     const r = await read(CIRCUIT);
-    expect(r).toMatchObject({ fileName: 'circuit.vsdx', page: 0, pages: [{ name: 'Circuit', shapes: 6, links: 6 }, { name: 'Vide', shapes: 0, links: 0 }], losses: ['1 image', '1 forme sans texte ni lien'] });
+    expect(r).toMatchObject({ fileName: 'circuit.vsdx', page: 0, pages: [{ name: 'Circuit', shapes: 6, links: 6 }, { name: 'Vide', shapes: 0, links: 0 }], losses: ['1 image', '1 forme sans texte ni lien', '1 titre de cadre ou de groupe'] });
     const m = r.content;
     expect(m.lanes!.map((l) => l.label)).toEqual(['Accueil', 'Service']);
     expect(m.nodes.map((n) => [n.label, n.shape, n.lane, n.color])).toEqual([
@@ -68,6 +68,28 @@ describe('D-725 — ce qui est repris', () => {
     expect(b!.x - a!.x).toBe(Math.round(4 * 14.4));
   });
 
+  it('un groupe titré rend ses étapes et son lien ; son titre est dit perdu', async () => {
+    const inside = box(11, 0.5, 0.375, 'Recevoir') + box(12, 4.5, 0.375, 'Signer') + connector(13, [0, 0], [0, 0]);
+    const r = await read(one(shape({ id: 1, x: 5, y: 5, w: 6, h: 2, text: 'Service instruction', inside }), glue(13, 11, 12)));
+    expect(r.content.nodes.map((n) => n.label)).toEqual(['Recevoir', 'Signer']);
+    expect(r.content.edges).toEqual([{ from: 'n1', to: 'n2' }]);
+    expect(r.losses).toEqual(['1 titre de cadre ou de groupe']);
+  });
+
+  it('couloirs en trop, textes dans une forme : dits', async () => {
+    const lanes = Array.from({ length: 60 }, (_, k) => shape({ id: 100 + k, master: 7, x: 5, y: k, w: 10, h: 1, text: `Service ${k}` })).join('');
+    const r = await read(one(lanes + shape({ id: 1, master: 2, x: 5, y: 5, text: 'Étape', inside: shape({ id: 2, x: 0, y: 0, text: 'note' }) }), '', { masters: [{ id: 7, name: 'Swimlane' }, { id: 2, name: 'Process' }] }));
+    expect(r.losses).toEqual(['1 texte placé dans une forme qui a déjà le sien', '10 couloirs']);
+  });
+
+  it('une page trop grande n’empêche pas de reprendre les autres', async () => {
+    const big = pageXml(Array.from({ length: DIAGRAM_LIMITS.nodes + 1 }, (_, k) => box(k + 1, k, 1)).join(''));
+    const file: VisioFile = { pages: [{ name: 'Grande', xml: big }, { name: 'Utile', xml: pageXml(box(1, 1, 1)) }] };
+    const r = await read(file);
+    expect([r.page, r.pages[0]!.problem]).toEqual([1, expect.stringMatching(/plus de 2\s000 formes/)]);
+    await expect(read(file, 0)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(/plus de 2\s000 formes/) as string });
+  });
+
   it('couloirs verticaux : le dessin est tourné, chaque couloir devient une bande', async () => {
     const lane = (id: number, x: number, text: string) => shape({ id, master: 7, x, y: 5, w: 3, h: 10, text });
     const r = await read(one(lane(1, 1.5, 'Gauche') + lane(2, 4.5, 'Droite') + box(3, 1.5, 9, 'Haut') + box(4, 4.5, 2, 'Bas'), '', { masters: [{ id: 7, name: 'Swimlane (vertical)' }] }));
@@ -83,6 +105,13 @@ describe('D-725 — ce qui est repris', () => {
     const org = (extra = '') => one(shape({ id: 1, master: 1, x: 4, y: 8, text: 'Alix Morel\nDirection' }) + shape({ id: 2, master: 2, x: 2, y: 5, text: 'Sacha Petit\nÉtudes' }) + shape({ id: 3, master: 2, x: 6, y: 5, text: 'Noa Girard' }) + [4, 5, 6].map((id) => connector(id, [0, 0], [0, 0])).join(''), glue(4, 1, 2) + glue(5, 3, 1) + extra, { masters });
     const { content } = await read(org());
     expect(content.kind).toBe('orgchart');
+    // Gabarits récents (« Executive Belt ») ; un mot sur un trait garde la page en procédure, sans rien perdre.
+    const recent = org();
+    recent.masters = masters.map((m) => ({ ...m, name: `${m.name} Belt` }));
+    expect((await read(recent)).content.kind).toBe('orgchart');
+    const worded = org();
+    worded.pages[0]!.xml = worded.pages[0]!.xml.replace('<Text></Text>', '<Text>intérim</Text>');
+    expect((await read(worded)).content).toMatchObject({ kind: 'procedure', edges: expect.arrayContaining([expect.objectContaining({ label: 'intérim' })]) as unknown });
     expect(content.nodes.map((n) => [n.label, n.detail, n.parent])).toEqual([['Alix Morel', 'Direction', undefined], ['Sacha Petit', 'Études', 'n1'], ['Noa Girard', undefined, 'n1']]);
   });
 });
@@ -118,6 +147,20 @@ describe('D-725 — fichier non fiable', () => {
     expect(r.content.nodes).toHaveLength(6);
     expect(r.losses).toContain('1 texte raccourci à 300 signes');
     for (const n of r.content.nodes) expect([Number.isFinite(n.x), Number.isFinite(n.y)]).toEqual([true, true]);
+  });
+
+  it('gabarit énorme cité par toute la page : lu une seule fois', async () => {
+    const shapes = Array.from({ length: 1_500 }, (_, k) => `<Shape ID="${k + 1}" Master="1"/>`).join('');
+    const t0 = performance.now();
+    const text = await read(one(shapes, '', { masters: [{ id: 1, name: 'Process', extra: `<Text>${'&amp;'.repeat(400_000)}</Text>` }] }));
+    expect(text.content.nodes).toHaveLength(1_500);
+    await refused(read(one(shapes, '', { masters: [{ id: 1, name: 'Process', extra: cell('Width', 1).repeat(200_000) }] })), /aucune forme/);
+    expect(performance.now() - t0).toBeLessThan(15_000);
+  });
+
+  it('signe qui n’existe pas, demi-signe : remplacé ou retiré', async () => {
+    const r = await read(one(box(1, 1, 1, 'A&#x110000;&#xD800;B')));
+    expect(r.content.nodes[0]!.label).toBe('A\ufffdB');
   });
 
   it('trop de formes ou de pages : refus rapide', async () => {

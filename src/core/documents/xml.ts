@@ -194,10 +194,13 @@ export function hasXml10ForbiddenChar(xml: string): boolean {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
+/** Numéro de signe qui n'existe pas (fichier abîmé ou fabriqué) : le signe de remplacement, plutôt qu'un arrêt. */
+const signOf = (code: number): string => (code <= 0x10ffff ? String.fromCodePoint(code) : '\ufffd');
+
 export function decodeXml(raw: string): string {
   return raw.replace(/&(#x[0-9a-fA-F]+|#\d+|amp|lt|gt|quot|apos);/g, (_, e: string) => {
-    if (e.startsWith('#x')) return String.fromCodePoint(parseInt(e.slice(2), 16));
-    if (e.startsWith('#')) return String.fromCodePoint(parseInt(e.slice(1), 10));
+    if (e.startsWith('#x')) return signOf(parseInt(e.slice(2), 16));
+    if (e.startsWith('#')) return signOf(parseInt(e.slice(1), 10));
     return ENTITIES[e]!;
   });
 }

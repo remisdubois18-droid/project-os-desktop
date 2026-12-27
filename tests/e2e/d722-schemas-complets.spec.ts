@@ -56,6 +56,12 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   };
   const plan = page.getByTestId('diagram-plan');
   const canvas = page.getByTestId('diagram-canvas');
+  // Le dessin glisse vers sa place : la photo attend qu'il ne bouge plus.
+  const atRest = async () => {
+    const place = () => canvas.locator('.react-flow__viewport').getAttribute('style');
+    let before: string | null = '';
+    await expect.poll(async () => { const now = await place(); const same = now === before; before = now; return same; }, { intervals: [150] }).toBe(true);
+  };
   const saveAndClose = async () => {
     await page.getByTestId('diagram-save').click();
     await expect(page.getByTestId('diagram-version')).not.toContainText('non enregistré');
@@ -84,10 +90,10 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   await expect(facts).toContainText('Sacha Petit');
   await expect(facts).toContainText('12/01/2026, en retard');
   await page.getByTestId('diagram-layout').click();
-  await page.waitForTimeout(400);
+  await atRest();
   await shot(page, 'd722-procedure-formes');
   for (let i = 0; i < 4; i += 1) await canvas.locator('.react-flow__controls-zoomin').click();
-  await page.waitForTimeout(400);
+  await atRest();
   await canvas.screenshot({ path: 'test-results/screens/d722-dessin-formes.png' });
   await saveAndClose();
   const documentId = (await api<{ item: { id: string } }[]>(page, 'documents.listDiagrams', { projectId }))[0]!.item.id;
@@ -115,7 +121,7 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   await expect(plan.getByRole('option').nth(2)).toContainText('Niveau 3 : Lou Fabre, Développement');
   await expect(page.getByTestId('diagram-version')).toContainText('version 2');
   await page.getByTestId('diagram-layout').click();
-  await page.waitForTimeout(400);
+  await atRest();
   await shot(page, 'd724-organigramme');
   await page.locator('#diagrams-node-parent').selectOption('');
   await saveAndClose();
@@ -138,13 +144,13 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   await page.getByTestId('diagram-new').click();
   await dialog.getByTestId('diagram-from-visio').click();
   await expect(dialog.getByTestId('diagram-visio')).toContainText('Procédure de 6 formes et 6 liens');
-  await expect(dialog.getByTestId('diagram-visio')).toContainText('Non repris : 1 image ; 1 forme sans texte ni lien.');
+  await expect(dialog.getByTestId('diagram-visio')).toContainText('Non repris : 1 image ; 1 forme sans texte ni lien ; 1 titre de cadre ou de groupe.');
   await expect(dialog.getByLabel('Titre du schéma')).toHaveValue('Circuit de validation');
   await shot(page, 'd725-visio-choix');
   await dialog.getByRole('button', { name: 'Créer le schéma' }).click();
   await expect(plan.getByRole('option')).toHaveCount(6);
   await expect(plan.getByRole('option').nth(3)).toContainText('Document : Réponse (couloir : Service)');
-  await page.waitForTimeout(400);
+  await atRest();
   await shot(page, 'd725-visio-repris');
   expect(errors).toEqual([]);
   await app.close();

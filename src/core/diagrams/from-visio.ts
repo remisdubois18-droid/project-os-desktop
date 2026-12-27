@@ -5,10 +5,11 @@
  * - Rien n'est suivi : ni lien, ni image, ni macro, ni formule (`F`) ; seules les valeurs écrites (`V`) sont lues, une fois chacune.
  * - Le résultat passe par la porte de tout schéma (`checkDiagram`) : textes nettoyés, nombres bornés, identifiants écrits par le produit.
  * - Ce qui ne se reprend pas est dit (`losses`), jamais passé sous silence.
+ * - Un gabarit peut être énorme et cité par des milliers de formes : ses cellules et son texte ne sont calculés qu'une fois (`onceFor`).
  *
  * Repère de Visio : pouces, ordonnée vers le haut, position au point d'ancrage (`Pin`), dans le repère du groupe pour une forme groupée.
  */
-import { attr, elements, innerText, type XmlElement } from '../documents/xml';
+import { attr, decodeXml, elements, type XmlElement } from '../documents/xml';
 import { PosError } from '../contracts/errors';
 import { foldText } from '../domain/text';
 import { checkDiagram, diagramVersionOf, PROCEDURE_SHAPES, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from './model';
@@ -69,6 +70,18 @@ export function visioMaster(name: string, content: XmlElement | undefined): Visi
   return { name: name.slice(0, 200), root: first[0], byId };
 }
 
+/** Garde un calcul par élément XML : il n'est fait qu'une fois, et part avec le fichier lu. */
+function onceFor<T>(compute: (e: XmlElement) => T): (e: XmlElement) => T {
+  const kept = new WeakMap<XmlElement, { value: T }>();
+  return (e) => {
+    const known = kept.get(e);
+    if (known) return known.value;
+    const value = compute(e);
+    kept.set(e, { value });
+    return value;
+  };
+}
+
 /** Cellules d'une forme : la valeur écrite dans la page, sinon celle du gabarit. */
 class Cells {
   private readonly own: Map<string, string>;
@@ -96,16 +109,38 @@ class Cells {
   }
 }
 
+const masterCells = onceFor((e) => new Cells(e, null));
+
+/** Texte brut lu au plus, avant tout décodage : un libellé en garde 300 signes. */
+const MAX_RAW_TEXT = 20_000;
+function startOfText(text: XmlElement): string {
+  let raw = '';
+  let out = '';
+  for (const c of text.children) {
+    if (raw.length + out.length >= MAX_RAW_TEXT) break;
+    if (c.type === 'text') raw += c.raw.slice(0, MAX_RAW_TEXT);
+    else if (c.type === 'raw' && c.raw.startsWith('<![CDATA[')) {
+      out += decodeXml(raw) + c.raw.slice(9, Math.min(c.raw.length - 3, MAX_RAW_TEXT));
+      raw = '';
+    }
+  }
+  return out + decodeXml(raw);
+}
+
 /** Texte d'une forme : une ligne par paragraphe, sans signe de contrôle. Seul le début est lu : un libellé en garde 300 signes. */
-function linesOf(shape: XmlElement, master: XmlElement | undefined): string[] {
-  const text = childNamed(shape, 'Text') ?? (master && childNamed(master, 'Text'));
-  if (!text) return [];
-  return innerText(text)
+const ownLines = onceFor((shape): string[] | null => {
+  const text = childNamed(shape, 'Text');
+  if (!text) return null;
+  return startOfText(text)
     .slice(0, 5_000)
+    .replace(/\p{Surrogate}/gu, '')
     .split(/[\r\n\u2028\u2029]/)
     .map((l) => l.replace(new RegExp(CONTROL.source, 'g'), ' ').replace(/ {2,}/g, ' ').trim())
     .filter((l) => l !== '');
-}
+});
+const linesOf = (shape: XmlElement, master: XmlElement | undefined): string[] => ownLines(shape) ?? (master ? ownLines(master) : null) ?? [];
+/** Vrai si une forme contient, à n'importe quelle profondeur, un texte écrit dans la page. */
+const writesInside: (shape: XmlElement) => boolean = onceFor((shape) => shapesIn(shape).some((s) => (ownLines(s)?.length ?? 0) > 0 || writesInside(s)));
 
 const cut = (text: string): string => {
   const signs = Array.from(text);
@@ -130,6 +165,8 @@ const SHAPE_WORDS: readonly (readonly [DiagramShape | 'terminator', readonly str
 const ORG_WORDS = ['executive', 'manager', 'position', 'consultant', 'vacancy', 'assistant', 'cadre', 'directeur', 'responsable', 'poste', 'poste vacant'];
 /** Cadres des diagrammes à couloirs : ils entourent le dessin, sans être une étape. */
 const FRAME_WORDS = ['cff container', 'swimlane list', 'phase list', 'separator', 'separateur', 'conteneur cff'];
+/** Les organigrammes récents nomment leurs gabarits « Executive Belt », « Position Belt »… */
+const isOrgShape = (master: string) => ORG_WORDS.some((w) => master === w || master.startsWith(`${w} `));
 const LANE_WORDS = ['swimlane', 'couloir'];
 
 const fold = (name: string) => foldText(name.slice(0, 200)).trim();
@@ -181,7 +218,7 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
   const connectors: Connector[] = [];
   /** Élément repris qui contient chaque forme : un lien accroché à une partie d'un groupe vise le groupe. */
   const holder = new Map<string, string>();
-  const lost = { pictures: 0, bare: 0, loose: 0, doubled: 0, cut: 0 };
+  const lost = { pictures: 0, bare: 0, loose: 0, doubled: 0, cut: 0, titles: 0, inner: 0, lanes: 0 };
 
   /** Formes citées par un lien : une forme sans texte y reste. */
   const glued = new Map<string, { begin?: string; end?: string }>();
@@ -204,20 +241,22 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
     oy: number;
     master: VisioMaster | undefined;
     parent: string | null;
+    /** L'élément repris a son propre texte : celui de ses parties ne s'y ajoute pas. */
+    covered: boolean;
   }
   const stack: Pending[] = shapesIn(page.content)
     .reverse()
-    .map((shape) => ({ shape, ox: 0, oy: 0, master: undefined, parent: null }));
+    .map((shape) => ({ shape, ox: 0, oy: 0, master: undefined, parent: null, covered: false }));
   let read = 0;
   while (stack.length > 0) {
-    const { shape, ox, oy, master: above, parent } = stack.pop()!;
+    const { shape, ox, oy, master: above, parent, covered } = stack.pop()!;
     if (++read > VISIO_MAX_SHAPES)
       throw new PosError('VALIDATION', `Cette page Visio contient plus de ${VISIO_MAX_SHAPES.toLocaleString('fr-FR')} formes. Partagez-la en plusieurs pages, puis recommencez.`);
     const visioId = attr(shape, 'ID') ?? '';
     const masterId = attr(shape, 'Master');
     const master = masterId !== undefined ? page.masters.get(masterId) : above;
     const model = masterId !== undefined ? master?.root : above?.byId.get(attr(shape, 'MasterShape') ?? '');
-    const cells = new Cells(shape, model ? new Cells(model, null) : null);
+    const cells = new Cells(shape, model ? masterCells(model) : null);
     const name = plainName((masterId !== undefined ? master?.name : undefined) ?? attr(shape, 'NameU') ?? attr(shape, 'Name') ?? '');
     const w = Math.abs(cells.number('Width') ?? 0);
     const h = Math.abs(cells.number('Height') ?? 0);
@@ -228,7 +267,9 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
     // Une partie d'un élément déjà repris : seul son identifiant compte, pour les liens.
     if (parent !== null) {
       holder.set(visioId, parent);
-      for (const c of inside) stack.push({ shape: c, ox: x, oy: y, master, parent });
+      if (covered && (ownLines(shape)?.length ?? 0) > 0) lost.inner += 1;
+      if (glued.has(visioId)) lost.loose += 1;
+      for (const c of inside) stack.push({ shape: c, ox: x, oy: y, master, parent, covered });
       continue;
     }
     const [bx, by, ex, ey] = [cells.number('BeginX'), cells.number('BeginY'), cells.number('EndX'), cells.number('EndY')];
@@ -238,14 +279,18 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
       connectors.push({ visioId, label: lines.join(' '), begin: { x: ox + bx, y: oy + (by ?? 0) }, end: { x: ox + ex, y: oy + (ey ?? 0) }, reversed: starts && !ends });
       continue;
     }
-    if (FRAME_WORDS.some((f) => name.startsWith(f))) continue;
+    if (FRAME_WORDS.some((f) => name.startsWith(f))) {
+      if (lines.length > 0) lost.titles += 1;
+      continue;
+    }
     if (attr(shape, 'Type') === 'Foreign') {
       lost.pictures += 1;
       continue;
     }
-    // Un simple regroupement (sans gabarit ni texte) : chacune de ses formes est reprise à sa place.
-    if (inside.length > 0 && masterId === undefined && above === undefined && lines.length === 0) {
-      for (const c of [...inside].reverse()) stack.push({ shape: c, ox: x, oy: y, master, parent: null });
+    // Un simple regroupement (sans gabarit) : chacune de ses formes est reprise à sa place ; son titre, s'il en a un, est dit perdu.
+    if (inside.length > 0 && masterId === undefined && above === undefined && (lines.length === 0 || writesInside(shape))) {
+      if (lines.length > 0) lost.titles += 1;
+      for (const c of [...inside].reverse()) stack.push({ shape: c, ox: x, oy: y, master, parent: null, covered: false });
       continue;
     }
     // Texte d'un groupe : le sien, sinon celui de ses parties.
@@ -260,7 +305,7 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
     }
     const item: Found = { visioId, master: name, lines: lines.length > 0 ? lines : partLines, color: colorOf(cells.text('FillForegnd')), x, y, w, h };
     holder.set(visioId, visioId);
-    for (const c of inside) stack.push({ shape: c, ox: x, oy: y, master, parent: visioId });
+    for (const c of inside) stack.push({ shape: c, ox: x, oy: y, master, parent: visioId, covered: lines.length > 0 });
     if (LANE_WORDS.some((l) => name.startsWith(l))) lanes.push(item);
     else found.push(item);
   }
@@ -296,6 +341,9 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
   const losses: string[] = [];
   if (lost.pictures) losses.push(plural(lost.pictures, 'image', 'images'));
   if (lost.bare) losses.push(plural(lost.bare, 'forme sans texte ni lien', 'formes sans texte ni lien'));
+  if (lost.titles) losses.push(plural(lost.titles, 'titre de cadre ou de groupe', 'titres de cadre ou de groupe'));
+  if (lost.inner) losses.push(plural(lost.inner, 'texte placé dans une forme qui a déjà le sien', 'textes placés dans une forme qui a déjà le sien'));
+  if (lost.lanes) losses.push(plural(lost.lanes, 'couloir', 'couloirs'));
   if (lost.loose) losses.push(plural(lost.loose, 'trait qui ne relie pas deux formes', 'traits qui ne relient pas deux formes'));
   if (lost.doubled) losses.push(plural(lost.doubled, 'lien en double', 'liens en double'));
   if (lost.cut) losses.push(plural(lost.cut, 'texte raccourci à 300 signes', 'textes raccourcis à 300 signes'));
@@ -321,7 +369,7 @@ function toModel(
   lanes: readonly Found[],
   links: readonly { from: string; to: string; label: string }[],
   sheet: XmlElement | undefined,
-  lost: { doubled: number; cut: number; loose: number },
+  lost: { doubled: number; cut: number; loose: number; lanes: number },
 ): DiagramModel {
   const label = (text: string): string => {
     const out = cut(text);
@@ -350,12 +398,14 @@ function toModel(
   const into = new Set(links.map((l) => l.to));
   const place = (k: number, w: number, h: number) => ({ x: Math.round((finite(centers[k]!.x) - left) * scale - w / 2), y: Math.round((finite(centers[k]!.y) - top) * scale - h / 2) });
 
-  // Organigramme : la plupart des formes viennent des gabarits d'organigramme, et personne n'a deux responsables.
-  if (kept.filter((f) => ORG_WORDS.includes(f.master)).length * 2 > kept.length) {
+  // Organigramme : la plupart des formes viennent des gabarits d'organigramme, et personne n'a deux responsables. Il n'a ni couloir ni
+  // mot sur ses traits : une page qui en a reste une procédure, sans rien perdre.
+  if (lanes.length === 0 && links.every((l) => l.label === '') && kept.filter((f) => isOrgShape(f.master)).length * 2 > kept.length) {
     const chart = orgModel(kept, links, ids, centers, (k) => ({ ...place(k, 200, 64) }), label);
     if (chart) return chart;
   }
 
+  lost.lanes = Math.max(0, lanes.length - DIAGRAM_LIMITS.lanes);
   const bands = lanes
     .slice(0, DIAGRAM_LIMITS.lanes)
     .sort((a, b) => (turned ? a.x - b.x : b.y - a.y))

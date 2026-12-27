@@ -15,7 +15,7 @@ export function VisioChoice({ read, busy, onPage, onDrop }: { read: ApiResult<'d
     <div className="form-field" data-testid="diagram-visio">
       <p>
         <strong>{read.fileName}</strong>{' '}
-        <Button size="sm" variant="ghost" onClick={onDrop}>
+        <Button size="sm" variant="ghost" onClick={onDrop} disabled={busy}>
           Ne pas partir de ce fichier
         </Button>
       </p>
@@ -24,12 +24,13 @@ export function VisioChoice({ read, busy, onPage, onDrop }: { read: ApiResult<'d
           <select id="diagrams-visio-page" value={read.page} disabled={busy} onChange={(e) => onPage(Number(e.target.value))}>
             {read.pages.map((p, k) => (
               <option key={k} value={k} disabled={p.shapes === 0}>
-                {p.name} ({p.shapes === 0 ? 'rien à reprendre' : count(p.shapes, 'forme')})
+                {p.name} ({p.problem ? 'trop grande' : p.shapes === 0 ? 'rien à reprendre' : count(p.shapes, 'forme')})
               </option>
             ))}
           </select>
         </FormField>
       )}
+      {read.pages.some((p) => p.problem) && <p className="muted small">Une page est trop grande pour être reprise. Partagez-la en plusieurs pages dans Visio, puis recommencez.</p>}
       <p className="small" role="status">
         {visioSentence(read)}
       </p>

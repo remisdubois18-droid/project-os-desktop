@@ -12,7 +12,8 @@ export function OrgChartStart({ rows, onChange }: { rows: readonly OrgPerson[]; 
   const [pasted, setPasted] = useState('');
   const [said, setSaid] = useState('');
   // Une personne choisie hors de la liste vient d'un tableau collé : elle se montre après les autres.
-  const shown = [...people.map((p) => p.name), ...rows.filter((r) => !people.some((p) => samePerson(p.name, r.name))).map((r) => r.name)];
+  const listed = people.map((p) => p.name).filter((name, k, all) => all.findIndex((n) => samePerson(n, name)) === k);
+  const shown = [...listed, ...rows.filter((r) => !people.some((p) => samePerson(p.name, r.name))).map((r) => r.name)];
   const rowOf = (name: string) => rows.find((r) => samePerson(r.name, name));
   const change = (name: string, patch: Partial<OrgPerson>) => onChange(rows.map((r) => (samePerson(r.name, name) ? { ...r, ...patch } : r)));
   const toggle = (name: string, on: boolean) =>
@@ -27,6 +28,7 @@ export function OrgChartStart({ rows, onChange }: { rows: readonly OrgPerson[]; 
         [
           `${table.people.length} personne${table.people.length > 1 ? 's' : ''} reprise${table.people.length > 1 ? 's' : ''}.`,
           table.added.length > 0 ? `Sans ligne à leur nom, placés en haut : ${names(table.added)}.` : '',
+          table.selfManaged.length > 0 ? `Notés comme leur propre responsable, placés en haut : ${names(table.selfManaged)}.` : '',
           table.doubled.length > 0 ? `Écrits deux fois, première ligne gardée : ${names(table.doubled)}.` : '',
         ]
           .filter(Boolean)
@@ -45,6 +47,7 @@ export function OrgChartStart({ rows, onChange }: { rows: readonly OrgPerson[]; 
       ) : (
         <div className="diagrams-people-list">
           <table>
+            <caption className="sr-only">Personnes de l’organigramme</caption>
             <thead>
               <tr>
                 <th scope="col">Nom</th>

@@ -874,7 +874,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
   'documents.readPageFile': ImportedPage & { fileName: string };
-  'documents.readVisioFile': { fileName: string; pages: { name: string; shapes: number; links: number }[]; page: number; content: DiagramModel; losses: string[] };
+  'documents.readVisioFile': { fileName: string; pages: { name: string; shapes: number; links: number; /** Pourquoi cette page ne se reprend pas (trop de formes, trop de liens). */ problem?: string }[]; page: number; content: DiagramModel; losses: string[] };
   /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
   'documents.versionChanges': VersionChanges;
   'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };
