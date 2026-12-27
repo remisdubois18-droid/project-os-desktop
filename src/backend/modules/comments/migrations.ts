@@ -28,4 +28,20 @@ export const commentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'comments.0002_place',
+    description: 'Commentaire posé à un endroit d’un PDF ou d’une image (D-726)',
+    up(db) {
+      db.exec(`
+        -- Endroit commenté, écrit une fois à la création : version du document, page (1 pour une image), position en dix-millièmes de la
+        -- largeur et de la hauteur. Les quatre valeurs sont remplies, ou toutes NULL pour un commentaire sur l'élément entier. version_id n'est pas une clé étrangère : la
+        -- version peut arriver après le commentaire.
+        ALTER TABLE card_comments ADD COLUMN version_id TEXT;
+        ALTER TABLE card_comments ADD COLUMN place_page INTEGER CHECK (place_page IS NULL OR (typeof(place_page) = 'integer' AND place_page BETWEEN 1 AND 100000));
+        ALTER TABLE card_comments ADD COLUMN place_x INTEGER CHECK (place_x IS NULL OR (typeof(place_x) = 'integer' AND place_x BETWEEN 0 AND 10000));
+        ALTER TABLE card_comments ADD COLUMN place_y INTEGER CHECK (place_y IS NULL OR (typeof(place_y) = 'integer' AND place_y BETWEEN 0 AND 10000))
+          CHECK ((version_id IS NULL) = (place_page IS NULL) AND (place_page IS NULL) = (place_x IS NULL) AND (place_x IS NULL) = (place_y IS NULL));
+      `);
+    },
+  },
 ];

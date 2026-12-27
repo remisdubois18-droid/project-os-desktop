@@ -55,6 +55,7 @@ const RULES_BLOCK = new Set(['projects.close']);
 const TESTED_IN: Record<string, string> = {
   'projects.restore': 'f3-gardes-usage.test.ts (restauration d’un projet prêté, geste d’accord compris)',
   'projects.reopen': 'f3b-garde-api.test.ts (réouverture : même fonction `setStatus` que la clôture, balayage ci-dessous)',
+  'people.fillProfile': 'd728-profils.test.ts (projet clôturé refusé, rien de changé ; `assertWritable` avant toute écriture)',
 };
 
 /** Modules dont le service appelle le garde : les sources du dossier doivent contenir un appel. */
@@ -104,6 +105,9 @@ BY_SERVICE.connectors!.push('connectors.agendaCreate', 'connectors.agendaUpdate'
 // D-589 (ajout seul) : renvoi vers l'outil — `writeback/settings.ts` (`save`, `ready`) passe par `assertWritable` avant tout envoi.
 BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrepare', 'connectors.writebackApply');
 
+// Formulaires à remplir sans Project OS (D-702) : toute écriture passe par `writable`, donc par `assertWritable`, dès qu'il y a un projet.
+MODULE_DIR.form = 'src/backend/modules/forms';
+BY_SERVICE.form = ['form.save', 'form.remove', 'form.restore', 'form.exportFile', 'form.acceptResponse'];
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';
@@ -171,6 +175,7 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.updateTemplate': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.createTemplate': 'modèles de documents de l’espace (D-622), pas d’un projet',
   'documents.saveTemplateContent': 'modèles de documents de l’espace (D-622), pas d’un projet',
+  'documents.applyCharter': 'modèles de documents de l’espace (D-691), pas d’un projet',
   'communications.createTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
   'communications.updateTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
   'communications.archiveTemplate': 'modèles de messages de l’espace (D-624), pas d’un projet',
@@ -179,6 +184,12 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.updateDiagramTemplate': 'modèles de schémas de l’espace (D-687), pas d’un projet',
   'documents.archiveDiagramTemplate': 'modèles de schémas de l’espace (D-687), pas d’un projet',
   'documents.shareDiagramTemplate': 'modèles de schémas de l’espace (D-687), pas d’un projet',
+  'documents.saveCharter': 'charte de l’espace (D-690), pas d’un projet',
+  'documents.removeCharter': 'charte de l’espace (D-690), pas d’un projet',
+  'projecttemplate.create': 'modèles de projet de l’espace (D-695), pas d’un projet',
+  'projecttemplate.update': 'modèles de projet de l’espace (D-695), pas d’un projet',
+  'projecttemplate.archive': 'modèles de projet de l’espace (D-695), pas d’un projet',
+  'projecttemplate.share': 'modèles de projet de l’espace (D-695), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
@@ -364,6 +375,10 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-319 : la fiche « moi » est propre au poste. (`people.rename` et `people.merge` réécrivent les champs « personne » par le noyau,
   // qui passe par la garde d'un projet donné : `PersonNames.replace`.)
   'people.setMe',
+  // D-728, D-729 : la mention « profil à pourvoir » et les compétences sont propres au poste.
+  'people.ensureProfile',
+  'people.setProfile',
+  'people.setSkills',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',

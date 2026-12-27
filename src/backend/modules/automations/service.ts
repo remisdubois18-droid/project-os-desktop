@@ -736,7 +736,7 @@ export class ButtonPersonNames implements PersonNameHolder {
       if (text === null || text === r.steps || this.s.handedBack(r.project_id) || within?.(r.project_id) === false) continue;
       this.s.projects.assertLentConfirmed({ id: r.project_id });
       this.s.db.run('UPDATE automation_buttons SET steps = ?, updated_at = ?, updated_by = ? WHERE id = ?', text, now, this.s.actor.name, r.id);
-      this.s.record({ projectId: r.project_id, entityKind: 'board', entityId: r.project_id, action: 'automation.button_saved', data: { summary: `Bouton « ${r.title} » : « ${from} » renommée « ${to} »`, Bouton: r.title }, correlationId });
+      this.s.record({ projectId: r.project_id, entityKind: 'board', entityId: r.project_id, action: 'automation.button_saved', data: { summary: `Bouton « ${r.title} » : « ${from} » devient « ${to} »`, Bouton: r.title }, correlationId });
       n += 1;
     }
     return n;

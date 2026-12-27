@@ -321,6 +321,8 @@ const INTEGRATED: Record<string, string> = {
   'boards.0011_extra_boards': 'd608671d1dadb3af0cdfe7cb8834f344f727ab766986f736c0a09d37b6fc202e',
   // D2B (2026-10-28) : commentaires libres d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'comments.0001_init': 'f16d89328a5aeed1862ac8b4ee3d2b5d10423b7de014da6e27a3deb87bd49af0',
+  // D-726 (2026-12-27) : endroit commenté d'un PDF ou d'une image, quatre colonnes facultatives (DDL seul, aucune lecture).
+  'comments.0002_place': '2030a1fbac5ad74db8baebdf7b4ddd788e1dcc4d90b5b8988f7245f5e89303bb',
   // D2B (2026-10-28) : pièces jointes d'une carte, une table répliquée créée vide (DDL seul) ; figée dès l'intégration (règle 11).
   'cardfiles.0001_init': 'd07725fbbedc2a1982f95ad9435a1bd2f836a74e54a04dbb263c86df6595e3ad',
   // T11a (2026-11-02) : boutons du Kanban, interrupteur de pause, exécutions ; trois tables répliquées créées vides (DDL seul) ; figée dès l'intégration (règle 11).
@@ -481,6 +483,10 @@ const INTEGRATED: Record<string, string> = {
   'documents.0012_ouvertures_reconnues': '21c72cab5daa7f04cb6468728ed096e789bcafeadc51307589596f723b1c87c6',
   // D-687 (2026-12-27) : modèles de schémas communs à tous les projets, table neuve (DDL seul).
   'documents.0013_modeles_de_schemas': '9f889654b8d6763c70dbb00a2356841606ffd7bcf5fb796ee9447ec004db1e99',
+  // D-690 (2026-12-27) : charte de l'espace, table neuve (DDL seul).
+  'documents.0014_charte': '625e6029d5c90ece07f8d9fa16378d6d60927489144946af35288d5e895f1d90',
+  // D-695 (2026-12-27) : modèles de projet, table neuve (DDL seul).
+  'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
@@ -517,8 +523,12 @@ const INTEGRATED: Record<string, string> = {
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
   'flows.0001_init': '1a54969d1abf043f46aa50e03220314407f782001969709ab2be21c56294c4c4',
+  // Formulaires à remplir sans Project OS (D-702) : deux tables nouvelles, aucune lecture.
+  'forms.0001_init': 'f2bab5edf3152cd327ceb16fcc0680cdfe34b64eea94b8f3369c28638ff92290',
   // Projet partagé : l'ordinateur chargé des échéances ; colonne vide, aucune lecture.
   'flows.0002_device': '07942f033da00849c34d9208c2c3c488c32680fdb9aade470dc493d9332337b7',
+  // Automatismes à heure fixe (D-705) : table nouvelle, aucune lecture.
+  'flows.0003_times': '009d8230280e825c611fae05740a38a678062167040e44121ec70294460642fa',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',
@@ -539,6 +549,8 @@ const INTEGRATED: Record<string, string> = {
   'people.0007_team': 'e85dcc32224885ca715cd9be146c364c6f100c041920e3411e69d78d4abcc8c3',
   // Fiche fusionnée avec laquelle une autre écriture est arrivée : colonne vide ajoutée, aucune lecture.
   'people.0008_came_with': 'dd7e1c582f53910a1cb0cb7c3c4f6e130887325be4759e38220ae1888cece355',
+  // D-728, D-729 : profils à pourvoir et compétences.
+  'people.0009_profiles': 'e7ae330614eb2b6436e096f179050a9b78190695f3c0bdfa700470921ef74e05',
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',

@@ -10,7 +10,9 @@
  * écrite comme le marqueur visible, jamais inventée. Limite : les valeurs ne sont pas repérées dans le fichier produit
  * (pas de relecture des divergences pour les présentations PowerPoint).
  */
+import { chartSources, fillCharts } from './deck-chart';
 import type { GrownRows } from './table-pages';
+import { isTimelineItem, layTimeline, moreItem, timelineDate, timelineRows } from './timeline';
 import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
 import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
@@ -155,7 +157,7 @@ export function inspectDrawingPart(doc: XmlDocument, acc: PartInspection): void 
   };
   const visit = (x: XmlElement, rowSlot: string | null) => {
     for (const c of elements(x)) {
-      if (c.name === 'a:tr') {
+      if (c.name === 'a:tr' || isTimelineItem(c)) {
         const slots = rowListSlots(c);
         visit(c, slots[0] ?? null);
         for (const other of slots.slice(1)) entry(other).rowsWithOtherList++;
@@ -179,11 +181,20 @@ export function inspectDrawingPart(doc: XmlDocument, acc: PartInspection): void 
     }
   };
   visit(rootElement(doc), null);
+  // Graphique du projet (D-694) : ses parts naissent de la liste entière.
+  for (const s of chartSources(doc)) {
+    const e = entry(s.slot);
+    for (const column of [s.category, s.sum]) {
+      if (column === null) continue;
+      e.list++;
+      e.columns.add(column);
+    }
+  }
 }
 
 /** Plan du rendu DrawingML : une valeur insérée compte au moins 3 nœuds (`a:r`, `a:t`, texte). */
 const DRAWING_PLAN: RenderPlanEngine = {
-  rowListSlots: (e) => (e.name === 'a:tr' ? rowListSlots(e) : null),
+  rowListSlots: (e) => (e.name === 'a:tr' || isTimelineItem(e) ? rowListSlots(e) : null),
   rowParagraphs: (tr) => paragraphsOf(tr),
   isParagraph: (e) => e.name === 'a:p',
   intoParagraphs: false,
@@ -202,6 +213,10 @@ export class DrawingRenderer {
   /** Tableaux de la dernière partie remplie dont une liste a ajouté des lignes (D-671). */
   grown: GrownRows[] = [];
   private readonly plan: RenderBudget;
+  /** Colonnes écrites en toutes lettres, avec leurs repères ; colonnes montrées sans l'être (graphique, fin d'une longue frise). */
+  private readonly written = new Set<string>();
+  private readonly drawn = new Set<string>();
+  private readonly cut = new Set<string>();
 
   constructor(
     private readonly model: RenderModel,
@@ -213,6 +228,7 @@ export class DrawingRenderer {
   private value(cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlNode[] {
     if (cell.text === null) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
+    if (this.markers !== null) this.written.add(where.column ? `${where.slot}.${where.column}` : where.slot);
     const text = cell.text === null ? missingMarker(cell.label) : cell.text;
     const out = textRuns(text, rPr);
     // FMT-PPTX, relance 1 (m1) : les caractères des repères comptent dans le budget du rendu.
@@ -232,7 +248,7 @@ export class DrawingRenderer {
     return this.value(cell ?? { text: null, label: m.name.slot }, rPr, { slot: m.name.slot, rowKey: null, column: null });
   }
 
-  private renderRow(tr: XmlElement, slot: string): XmlElement[] {
+  private renderRow(tr: XmlElement, slot: string, rows = this.model.lists[slot]?.rows ?? []): XmlElement[] {
     const list = this.model.lists[slot];
     const fill = (clone: XmlElement, cellOf: (column: string, rPr: XmlElement | undefined) => XmlNode[]) => {
       for (const p of paragraphsOf(clone)) rewriteParagraph(p, (m, rPr) => (m.name?.slot === slot && m.name.column ? cellOf(m.name.column, rPr) : this.scalar(m, rPr)));
@@ -242,7 +258,7 @@ export class DrawingRenderer {
       if (!this.report.unbound.includes(slot)) this.report.unbound.push(slot);
       return [fill(cloneNode(tr), (column, rPr) => this.value({ text: null, label: `${slot}.${column}` }, rPr, { slot, rowKey: null, column }))];
     }
-    if (list.rows.length === 0) {
+    if (rows.length === 0) {
       let first = true;
       const clone = fill(cloneNode(tr), (_c, rPr) => {
         const nodes = first ? textRuns(EMPTY_LIST_TEXT, rPr) : [];
@@ -254,15 +270,60 @@ export class DrawingRenderer {
     }
     const rowSize = elementTextSize(tr);
     const rowNodes = elementNodeCount(tr);
-    return list.rows.map((row) => {
+    return rows.map((row) => {
       this.budget.spend(rowSize, rowNodes);
       return fill(cloneNode(tr), (column, rPr) => this.value(row.cells[column] ?? { text: null, label: `${list.label} — ${column}` }, rPr, { slot, rowKey: row.key, column }));
     });
   }
 
+  /** Frise (D-694) : un élément par ligne, rangés sur sa largeur. */
+  private renderTimeline(item: XmlElement, slot: string): XmlElement[] {
+    const zone = timelineDate(item);
+    const columns = (e: XmlElement) => paragraphsOf(e).flatMap((p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name?.slot === slot && m.name.column ? [m.name.column] : [])));
+    const { shown, more } = timelineRows(this.model.lists[slot]?.rows ?? [], (zone && columns(zone)[0]) ?? null);
+    const made = this.renderRow(item, slot, shown);
+    if (more > 0) {
+      made.push(moreItem(made.at(-1)!, more));
+      for (const c of columns(item)) this.cut.add(`${slot}.${c}`);
+    }
+    layTimeline(made, () => ++this.lastId);
+    return made;
+  }
+  /** Identifiants des formes ajoutées : loin de ceux d'un modèle, uniques dans le fichier. */
+  private lastId = 100_000;
+
+  /** Remplit une partie de graphique (D-694). Rien n'y est repéré : la relecture ne compare ces données qu'à celles du projet. */
+  renderChart(doc: XmlDocument): void {
+    const marked = this.markers;
+    this.markers = null;
+    for (const p of paragraphsOf(rootElement(doc))) for (const m of matchesOf(atomsOf(p))) if (m.name && !m.name.column) this.drawn.add(m.name.slot);
+    this.renderPart(doc);
+    this.markers = marked;
+    for (const c of fillCharts(doc, this.model, EMPTY_LIST_TEXT)) {
+      if (c.state === 'unbound') {
+        if (!this.report.unbound.includes(c.slot)) this.report.unbound.push(c.slot);
+        continue;
+      }
+      if (!this.report.filled.includes(c.slot)) this.report.filled.push(c.slot);
+      for (const column of [c.category, c.sum]) if (column !== null) this.drawn.add(`${c.slot}.${column}`);
+    }
+  }
+
+  /** À lire une fois toutes les parties remplies : ce que le fichier montre sans qu'on puisse l'y relire. */
+  unread(): string[] {
+    return [...new Set([...[...this.drawn].filter((x) => !this.written.has(x)), ...this.cut])];
+  }
+
   private renderContainer(container: XmlElement): void {
     const out: XmlNode[] = [];
     for (const c of container.children) {
+      if (c.type === 'element' && isTimelineItem(c)) {
+        const slot = rowListSlots(c)[0];
+        if (slot !== undefined) {
+          out.push(...this.renderTimeline(c, slot));
+          continue;
+        }
+      }
       if (c.type === 'element' && c.name === 'a:tr') {
         const slots = rowListSlots(c);
         if (slots.length) {

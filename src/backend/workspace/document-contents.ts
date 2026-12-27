@@ -39,6 +39,11 @@ export interface DocumentContent {
  */
 export const versionNumberNow = (idColumn: string): string => `(SELECT v.version FROM document_versions v WHERE v.id = ${idColumn})`;
 
+/** Version de ce document que cite un autre module ; `null` : inconnue ici, ou d'un autre document. */
+export function versionCitedBy(db: Db, documentId: string, versionId: string): { version: number; fileName: string } | null {
+  return db.get<{ version: number; fileName: string }>('SELECT version, file_name AS fileName FROM document_versions WHERE id = ? AND document_id = ?', versionId, documentId) ?? null;
+}
+
 /** Place du fichier d'origine d'une version. Nom court et sûr : le nom d'origine n'est gardé que dans l'historique. */
 export const originalRel = (documentId: string, versionId: string, fileName: string): string =>
   `files/documents/${documentId}/originals/${versionId}/original${/^\.[a-z0-9]{1,8}$/i.test(extname(fileName)) ? extname(fileName).toLowerCase() : ''}`;

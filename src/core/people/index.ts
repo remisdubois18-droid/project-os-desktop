@@ -35,6 +35,8 @@ export interface PersonEntry {
   readonly aliases: readonly string[];
   /** La fiche marquée « moi » (D-319) ; absent : elle ne l'est pas. */
   readonly me?: true;
+  /** Profil à pourvoir (D-728) : la fiche n'est encore personne. */
+  readonly profile?: true;
   /**
    * D'où vient chaque autre écriture : '' (son ancien nom, laissé par un renommage), ou le nom de la fiche fusionnée avec laquelle elle est
    * arrivée (ce nom même compris). Une écriture absente ne le dit pas : elle a été posée avant que ce soit noté.
@@ -55,7 +57,7 @@ export interface PeopleDirectory {
 
 /** Ce que la fabrique lit d'un état de la liste (`people.list`) : les personnes, leurs autres écritures, les refus mémorisés. */
 export interface PeopleDirectoryInput {
-  readonly people: readonly { readonly id: string; readonly name: string; readonly aliases: readonly { readonly name: string }[]; readonly me?: boolean }[];
+  readonly people: readonly { readonly id: string; readonly name: string; readonly aliases: readonly { readonly name: string }[]; readonly me?: boolean; readonly profile?: true }[];
   readonly distinct?: readonly { readonly names: readonly [string, string] }[];
 }
 
@@ -65,7 +67,7 @@ export interface PeopleDirectoryInput {
  */
 export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
   return {
-    people: state.people.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases.map((a) => a.name), ...(p.me ? { me: true as const } : {}) })),
+    people: state.people.map((p) => ({ id: p.id, name: p.name, aliases: p.aliases.map((a) => a.name), ...(p.me ? { me: true as const } : {}), ...(p.profile ? { profile: true as const } : {}) })),
     distinct: (state.distinct ?? []).map((d) => [d.names[0], d.names[1]] as const),
   };
 }
@@ -73,8 +75,8 @@ export function directoryOf(state: PeopleDirectoryInput): PeopleDirectory {
 export const EMPTY_PEOPLE: PeopleDirectory = { people: [] };
 
 /** La fiche « moi » (D-319) : celle marquée, sinon celle qui porte le nom exact du profil. `null` : aucune, rien n'est créé. */
-export function selfEntryOf<T extends { readonly name: string; readonly me?: boolean }>(people: readonly T[], profileName: string | null | undefined): T | null {
-  return people.find((p) => p.me === true) ?? people.find((p) => sameName(p.name, profileName)) ?? null;
+export function selfEntryOf<T extends { readonly name: string; readonly me?: boolean; readonly profile?: true }>(people: readonly T[], profileName: string | null | undefined): T | null {
+  return people.find((p) => p.me === true) ?? people.find((p) => !p.profile && sameName(p.name, profileName)) ?? null;
 }
 
 /**

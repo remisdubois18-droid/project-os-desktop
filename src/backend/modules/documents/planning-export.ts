@@ -21,6 +21,7 @@ import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { planningOf } from './readers';
 import type { Documents } from './on-shares';
+import { charterPrint, projectOfDocument } from './charter';
 
 const WHAT = 'Export en XML de projet';
 
@@ -46,7 +47,7 @@ export async function exportPlanningPdf(ctx: ModuleContext, d: Documents, p: Api
   const v = await d.versionFile(p.documentId, p.versionId);
   const model = planningOf(v.path, v.fileName, what);
   const html = printHtml(planningPrintDocument(model, printedBy(new Date())));
-  const pdf = Buffer.from(await ctx.print.htmlToPdf(html, { orientation: 'landscape', pageSize: 'A4' }));
+  const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, projectOfDocument(session, p.documentId)), { orientation: 'landscape', pageSize: 'A4' }));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', `${what} : l’impression n’a pas produit un PDF ; rien n’a été écrit.`);
   const w = writeExportFile(target, pdf, 'Le fichier PDF du planning n’a pas pu être écrit à cet emplacement.');
   return { path: w.path, sha256: w.sha256, size: w.size, version: v.version, tasks: model.tasks.length, resources: model.resources.length, replaced: w.replaced };

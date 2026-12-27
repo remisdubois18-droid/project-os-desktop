@@ -1,13 +1,14 @@
 /**
  * Plan textuel d'un schéma (chantier SCHEMAS) : l'équivalent lisible par un lecteur d'écran, écrit par le produit depuis
- * son modèle. Carte d'idées : liste imbriquée. Procédure : étapes numérotées avec « si… alors… ».
+ * son modèle. Carte d'idées et organigramme : liste imbriquée. Procédure : étapes numérotées avec « si… alors… ».
  *
  * Le plan est rangé comme texte de recherche du document (`content_text`) et suit la figure à l'impression : il ne
  * contient **ni titre de tâche ni identifiant de tâche** (`itemId`) — un lecteur du schéma peut ne pas lire la tâche.
  * Fonctions pures, itératives (un arbre de 2 000 niveaux ne creuse pas la pile).
  */
 import { shapeOf } from './geometry';
-import type { AnyDiagramModel, DiagramModel, DiagramNode } from './model';
+import { isTreeKind, type AnyDiagramModel, type DiagramModel, type DiagramNode } from './model';
+import { SHAPE_NAMES } from './shapes';
 import { displayLabel } from './svg-parts';
 import { whiteboardOutline, whiteboardOutlineEntries } from './whiteboard-outline';
 
@@ -21,7 +22,10 @@ export interface OutlineEntry {
 
 const quote = (text: string) => `« ${displayLabel(text)} »`;
 
-function mindmapEntries(model: DiagramModel): OutlineEntry[] {
+/** Titre des liens libres d'un arbre, au plan et à l'écran. */
+export const treeLinksTitle = (model: Pick<DiagramModel, 'kind'>): string => (model.kind === 'mindmap' ? 'Liens entre les idées :' : 'Autres liens entre les personnes :');
+
+function treeEntries(model: DiagramModel): OutlineEntry[] {
   const children = new Map<string, DiagramNode[]>();
   const roots: DiagramNode[] = [];
   const ids = new Set(model.nodes.map((n) => n.id));
@@ -38,13 +42,13 @@ function mindmapEntries(model: DiagramModel): OutlineEntry[] {
   const stack: { node: DiagramNode; depth: number }[] = roots.map((node) => ({ node, depth: 0 })).reverse();
   while (stack.length > 0) {
     const { node, depth } = stack.pop()!;
-    out.push({ depth, text: displayLabel(node.label), nodeId: node.id });
+    out.push({ depth, text: `${displayLabel(node.label)}${node.detail?.trim() ? `, ${node.detail.trim()}` : ''}`, nodeId: node.id });
     const kids = children.get(node.id) ?? [];
     for (let k = kids.length - 1; k >= 0; k--) stack.push({ node: kids[k]!, depth: depth + 1 });
   }
   if (model.edges.length > 0) {
     const byId = new Map(model.nodes.map((n) => [n.id, n]));
-    out.push({ depth: 0, text: 'Liens entre les idées :' });
+    out.push({ depth: 0, text: treeLinksTitle(model) });
     for (const e of model.edges) {
       const a = byId.get(e.from);
       const b = byId.get(e.to);
@@ -55,8 +59,6 @@ function mindmapEntries(model: DiagramModel): OutlineEntry[] {
   }
   return out;
 }
-
-const KIND_LABEL = { start: 'Début', step: 'Étape', decision: 'Décision', end: 'Fin', topic: 'Étape' } as const;
 
 /** Ordre de lecture d'une procédure : depuis les débuts, en largeur, par les liens ; puis le reste, dans l'ordre du modèle. */
 export function procedureOrder(model: DiagramModel): DiagramNode[] {
@@ -102,7 +104,7 @@ function procedureEntries(model: DiagramModel): OutlineEntry[] {
     }
     const lane = n.lane !== undefined && lanes.has(n.lane) ? ` (couloir : ${displayLabel(lanes.get(n.lane)!)})` : '';
     const tail = follow.length > 0 ? ` — ${follow.join(' ; ')}` : '';
-    out.push({ depth: 0, text: `${rank.get(n.id)}. ${KIND_LABEL[shapeOf(model, n)]} : ${displayLabel(n.label)}${lane}${tail}`, nodeId: n.id });
+    out.push({ depth: 0, text: `${rank.get(n.id)}. ${SHAPE_NAMES[shapeOf(model, n)]} : ${displayLabel(n.label)}${lane}${tail}`, nodeId: n.id });
   }
   return out;
 }
@@ -110,13 +112,13 @@ function procedureEntries(model: DiagramModel): OutlineEntry[] {
 /** Lignes du plan, avec leur niveau : l'écran en fait une liste, l'impression un texte. Un tableau blanc est renvoyé à son propre plan. */
 export function outlineEntries(model: AnyDiagramModel): OutlineEntry[] {
   if (model.kind === 'whiteboard') return whiteboardOutlineEntries(model);
-  return model.kind === 'mindmap' ? mindmapEntries(model) : procedureEntries(model);
+  return isTreeKind(model.kind) ? treeEntries(model) : procedureEntries(model);
 }
 
-/** Plan en texte brut : une ligne par entrée, deux espaces par niveau ; les entrées d'une carte d'idées portent un tiret. */
+/** Plan en texte brut : une ligne par entrée, deux espaces par niveau ; les entrées d'un arbre portent un tiret. */
 export function diagramOutline(model: AnyDiagramModel): string {
   if (model.kind === 'whiteboard') return whiteboardOutline(model);
-  const bullet = model.kind === 'mindmap';
+  const bullet = isTreeKind(model.kind);
   return outlineEntries(model)
     .map((e) => `${'  '.repeat(e.depth)}${bullet && e.nodeId !== undefined ? '- ' : ''}${e.text}`)
     .join('\n');

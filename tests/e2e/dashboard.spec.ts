@@ -7,6 +7,8 @@ import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
+import { ajouterEncart, encart, gesteEncart } from './helpers/encarts';
 import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
@@ -44,33 +46,42 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
   await expect(page.getByText(/Par défaut : Blocages, En retard, À venir, Décisions attendues, Prochaine réunion, Prochain jalon, Prochaine action, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392), ERG-11
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
-  const list = page.getByRole('list', { name: 'Encarts du tableau de bord' });
+  const grille = page.getByRole('group', { name: 'Encarts du tableau de bord' });
   // Défaut : onze encarts du logiciel, « Documents à examiner » (NOUVEAU-C-9) et « Météo du projet » (BAO-7, D-259),
   // possibles pour toute méthode.
-  await expect(list.locator(':scope > li')).toHaveCount(13);
-  await expect(list.locator('li[data-dashboard-card="module:documents"]')).toHaveCount(1);
-  await expect(list.locator('li[data-dashboard-card="module:reports"]')).toHaveCount(1);
-  await page.getByRole('button', { name: 'Retirer l’encart Dernières modifications' }).click();
-  await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Actions »' });
-  await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
-  await expect(list.locator(':scope > li')).toHaveCount(13);
-  const added = list.locator('li[data-dashboard-card="view:actions"]');
-  await added.getByLabel('Titre de l’encart').fill('Actions en cours');
-  await page.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
+  await expect(grille.locator('[data-block]')).toHaveCount(13);
+  await expect(grille.locator('[data-block="module:documents"]')).toHaveCount(1);
+  await expect(grille.locator('[data-block="module:reports"]')).toHaveCount(1);
+  await gesteEncart(page, 'Dernières modifications', 'Retirer');
+  await ajouterEncart(page, 'Liste de la vue « Actions »');
+  await expect(grille.locator('[data-block]')).toHaveCount(13);
+  await gesteEncart(page, 'Actions', 'Régler…');
+  const reglage = page.getByRole('dialog', { name: /^Régler « / });
+  await reglage.getByLabel('Titre de l’encart').fill('Actions en cours');
+  await reglage.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
   // Nombre d'éléments hors limites : signalé, la valeur retenue ne change pas en silence (NOUVEAU-C-13).
-  await added.getByLabel('Éléments listés (au plus)').fill('25');
-  await expect(added.getByRole('alert')).toContainText('la valeur retenue reste 6');
-  await added.getByLabel('Éléments listés (au plus)').fill('6');
-  await expect(added.getByRole('alert')).toHaveCount(0);
-  // Treize encarts : l'encart ajouté, dernier, monte de douze places.
-  for (let i = 0; i < 12; i++) await page.getByRole('button', { name: 'Monter l’encart Actions en cours' }).click();
-  await expect(list.locator(':scope > li').first()).toHaveAttribute('data-dashboard-card', 'view:actions');
+  await reglage.getByLabel('Éléments listés (au plus)').fill('25');
+  await expect(reglage.getByRole('alert')).toContainText('la valeur retenue reste 6');
+  await reglage.getByLabel('Éléments listés (au plus)').fill('6');
+  await expect(reglage.getByRole('alert')).toHaveCount(0);
+  await reglage.getByRole('button', { name: 'Terminer' }).click();
+  // Treize encarts : l'encart ajouté, dernier, avance de douze places au clavier ; il garde le curseur.
+  await page.getByRole('button', { name: 'Déplacer « Actions en cours »' }).focus();
+  for (let i = 0; i < 12; i++) await page.keyboard.press('ArrowUp');
+  await expect(grille.locator('[data-block]').first()).toHaveAttribute('data-block', 'view:actions#1');
+  // Un graphique, dessiné sur des lignes d'exemple, puis élargi au clavier (D-701).
+  await ajouterEncart(page, 'Graphique : Éléments par statut');
+  await expect(encart(page, 'Éléments par statut').locator('[data-cadre]')).toBeVisible();
+  await page.getByRole('button', { name: 'Étirer « Éléments par statut »' }).focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(encart(page, 'Éléments par statut')).toHaveAttribute('data-size', '7');
   // D-363 : encart d'une vue reprise par l'écran « Réunions » (son lien ouvre cet écran, sur l'onglet de la vue).
-  await page.getByLabel('Encart à ajouter au tableau de bord').selectOption({ label: 'Liste de la vue « Registre des réunions »' });
-  await page.getByRole('button', { name: 'Ajouter l’encart' }).click();
-  await expect(list.locator('li[data-dashboard-card="view:reunions"]')).toHaveCount(1);
+  await ajouterEncart(page, 'Liste de la vue « Registre des réunions »');
+  await expect(grille.locator('[data-block="view:reunions#1"]')).toHaveCount(1);
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
+  await page.evaluate(`document.querySelector('.blocks').scrollIntoView()`);
   await shot(page, 'ec13-01-studio');
+  await lisibleClairEtSombre(page, 'tableau de bord d’une méthode');
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await page.getByRole('button', { name: 'Publier…' }).click();
@@ -101,6 +112,8 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await expect(first.locator('.cockpit-entry')).toContainText('Rédiger le plan');
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
   await expect(page.locator('[data-cockpit="retards"]')).toBeVisible();
+  await expect(page.locator('[data-block^="chart:"]')).toHaveAttribute('data-size', '7');
+  await expect(page.locator('[data-block^="chart:"]').getByRole('button', { name: 'Voir les lignes : Éléments par statut' })).toBeVisible();
   await shot(page, 'ec13-02-projet');
   await first.getByRole('button', { name: 'Ouvrir la vue « Actions »' }).click();
   await expect(rubriqueProjet(page, 'Actions', { exact: true })).toHaveAttribute('aria-current', 'page');

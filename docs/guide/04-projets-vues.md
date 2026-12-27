@@ -14,7 +14,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Temps |
 | **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Références, Dépendances, Charge, Ressources, Lissage |
 | **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements |
-| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages |
+| **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
 | **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
 | **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
@@ -246,7 +246,7 @@ Pour changer plusieurs lignes d’un coup :
 ![Trois lignes cochées et, au-dessus, les boutons pour les changer ensemble](images/img-actions-lot.webp)
 
 **Changer l’échéance…** pose une nouvelle date, efface la date ou la décale d’un nombre de jours. Un nombre négatif l’avance.
-**Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité. Il met aussi à la corbeille.
+**Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité ou le sprint. Il met aussi à la corbeille.
 **Vers un autre projet…** y déplace ou y copie les lignes (voir [plus bas](#envoyer-un-élément-dans-un-autre-projet)).
 Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voir [plus bas](#fusionner-deux-éléments-en-double)).
 **Ne plus choisir** décoche toutes les lignes.
@@ -395,26 +395,40 @@ Pour savoir comment une mesure est calculée, ouvrez **Unité, date d’arrêté
 
 ### Personnaliser le tableau de bord
 
-La méthode peut choisir les encarts et leur ordre, et ajouter une liste comme « Actions en cours »
+La méthode peut choisir les encarts, leur place et leur taille, et ajouter une liste ou un graphique
 (voir le [chapitre 3](03-methodes-studio.md)).
 
 Vous pouvez aussi l’adapter pour vous :
 
 1. Cliquez sur **Personnaliser le tableau de bord**.
-2. Décochez un encart pour le retirer.
-3. Changez l’ordre avec **↑** et **↓**.
-4. Cliquez sur **Enregistrer le tableau de bord**.
+2. Glissez un encart pour le déplacer. Tirez son coin, en bas à droite, pour l’étirer.
+3. **Ajouter un encart** propose des graphiques et les encarts que vous aviez retirés.
+4. Le bouton **…** d’un encart permet de le **Retirer**, de le déplacer ou de choisir sa largeur sans glisser.
+5. Cliquez sur **Enregistrer le tableau de bord**.
 
-Le bouton **Revenir à la méthode** annule vos choix.
+Le bouton **…** de la barre propose deux autres gestes :
+
+- **Enregistrer pour tous mes projets de cette méthode** ;
+- **Revenir à la méthode**, qui annule vos choix.
+
+Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étirent depuis son coin. **Début** rend la hauteur au contenu.
+
+#### Ajouter un graphique
+
+1. Dans **Ajouter un encart**, prenez un graphique tout prêt, comme **Qui fait quoi**, ou **Nouveau graphique…**.
+2. **Régler…**, dans le menu de l’encart, change ce qu’il compte. Les réglages sont ceux des [Rapports](07-portefeuille.md).
+
+Un graphique ne compte que le projet ouvert. Cliquez sur une barre ou un nombre pour voir ses lignes.
 
 **À savoir :**
 
-- Vos choix valent pour tous vos projets de la même méthode. La méthode, elle, ne change pas.
+- Vos choix valent pour ce projet. Vos autres projets et la méthode ne changent pas.
+- **Exporter** revient une fois le tableau de bord enregistré.
 - Un tableau de bord personnalisé, ou composé par la méthode, montre tous ses encarts côte à côte. **À venir** et le repli
   **Voir le détail** du bas n’y sont pas. C’est le cas de la plupart des méthodes prêtes à l’emploi.
 - Pour avoir **À venir** malgré tout, ajoutez cet encart dans une méthode à vous, onglet **Tableau de bord** de « Méthodes ».
 - Si la méthode change de version, un message vous invite à vérifier votre tableau de bord. Cliquez sur **Compris** pour le fermer.
-- Un encart ajouté par la méthode porte la mention **Nouveau dans la méthode** dans la liste des encarts.
+- Un encart ajouté par la méthode est entouré d’un trait. Il porte la mention **Nouveau dans la méthode** pendant la personnalisation.
 
 ### Voir la répartition des cartes
 
@@ -575,19 +589,23 @@ Un automatisme fait à votre place un geste répété. Par exemple, il donne une
 
 1. Dans le projet, ouvrez le volet **Fiche projet**, puis la rubrique **Automatismes**.
 2. Cliquez sur un des **Modèles prêts**, ou sur **Nouvel automatisme**.
-3. Réglez les trois parties ci-dessous.
+3. Réglez les parties ci-dessous.
 4. Relisez la phrase écrite en bas de la fenêtre. Au besoin, donnez un nom à l’automatisme.
 5. Cliquez sur **Enregistrer**.
 
 | Partie | Vos choix |
 |---|---|
-| **Quand** | Le type d’élément, puis ce qui arrive : il est créé, son statut change, un de ses champs change, son échéance approche ou est passée, tous ses sous-éléments sont terminés |
-| **Seulement si** | Facultatif. Trois conditions au plus, sur le statut, une personne ou un champ |
-| **Alors** | Une à cinq actions : vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ, écrire un commentaire, créer un élément |
+| **Quand** | **un élément** : son type, puis ce qui arrive. Il est créé, son statut change, un de ses champs change, son échéance approche ou est passée, tous ses sous-éléments sont terminés |
+| **Quand** | **une heure fixe arrive** : des jours de la semaine ou un jour du mois, puis l’heure |
+| **Seulement si** | Facultatif. Trois conditions au plus, sur le statut, une personne, un champ ou le retard |
+| **Alors** | Une à cinq actions : vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ, écrire un commentaire, préparer un message, créer un élément |
+| **Sinon** | Facultatif, dès qu’il y a une condition. Une à cinq actions quand une condition n’est pas remplie |
 
 Les modèles prêts couvrent les besoins courants :
 
 - être prévenu 3 jours avant une échéance, ou le lendemain d’une échéance dépassée ;
+- se faire rappeler chaque lundi ce qui est en retard ;
+- préparer le point d’avancement chaque vendredi ;
 - donner une échéance de 7 jours à un élément créé sans échéance ;
 - terminer un élément quand tous ses sous-éléments le sont ;
 - créer une vérification quand un élément est terminé.
@@ -595,15 +613,42 @@ Les modèles prêts couvrent les besoins courants :
 **À savoir :**
 
 - « Me prévenir » pose un rappel dans la partie **Rappels** (voir le [chapitre 21](21-ma-journee-rappels.md)).
-- Dans un texte, `{titre}` et `{référence}` sont remplacés par ceux de l’élément.
+- Dans un texte, `{titre}`, `{référence}` et `{échéance}` sont remplacés par ceux de l’élément. `{date}` donne le jour même.
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
 
+### Agir à heure fixe
+
+1. Dans **Quand**, choisissez **une heure fixe arrive**.
+2. Choisissez **chaque semaine** et cochez les jours, ou **chaque mois** et le jour du mois.
+3. Réglez l’heure.
+4. Choisissez **une seule fois, pour tout le projet** ou **pour chaque élément encore ouvert**.
+
+La ligne de l’automatisme montre la **Prochaine fois**.
+
+- Une seule fois pour tout le projet, il peut vous prévenir, préparer un message ou créer un élément. Il n’a ni condition ni « Sinon ».
+- Pour chaque élément, il laisse de côté ce qui est terminé, ce qui est écarté et ce qui a été créé après l’heure.
+- Dans un mois trop court, le 30 ou le 31 devient le dernier jour du mois.
+- Les jours fériés comptent comme les autres jours.
+- Project OS doit être ouvert. Sinon, l’automatisme agit à l’ouverture suivante, une seule fois, même après plusieurs semaines.
+- S’il n’a pas pu agir, il attend la fois suivante.
+
+### Préparer un message
+
+L’action **préparer un message** écrit un message dans la rubrique **Communications** du projet. **Il n’est jamais envoyé tout seul.**
+
+1. Dans **Alors**, choisissez **préparer un message**.
+2. Écrivez l’objet et le texte, ou choisissez un texte dans **Partir d’un modèle**, puis **Reprendre ce modèle**.
+3. Avec **Insérer une valeur du projet**, ajoutez par exemple l’avancement ou les retards.
+
+Quand le message est prêt, un avis le dit. Cliquez sur **Ouvrir**, relisez, puis copiez ou envoyez vous-même
+(voir le [chapitre 15](15-communications.md)). Les valeurs du projet sont celles du moment où vous l’ouvrez.
+
 ### Suivre et arrêter les automatismes
 
-- L’interrupteur de chaque ligne arrête l’automatisme ou le relance. Relancé, il ne rattrape pas les échéances passées entre-temps.
+- L’interrupteur de chaque ligne arrête l’automatisme ou le relance. Relancé, il ne rattrape ni les échéances ni les heures passées entre-temps.
 - **Mettre les automatismes en pause** arrête tous les automatismes du projet, y compris ceux du Kanban. **Reprendre les automatismes** les relance
-  et traite les échéances passées pendant la pause.
+  et traite les échéances passées pendant la pause. À heure fixe, seule la dernière fois manquée est rattrapée.
 - **Modifier** rouvre la fenêtre. Après **Supprimer**, le message propose **Annuler**.
 - **Ce qui s’est passé** montre les dernières fois où ils ont agi. Si rien n’a pu être fait, la raison est écrite.
 - « N’agit plus » signale un automatisme à corriger, par exemple si la méthode n’a plus le statut choisi.
@@ -629,15 +674,18 @@ Project OS vérifie les échéances à son ouverture, puis tous les quarts d’h
 - S’il n’a pas pu agir, il réessaie le lendemain, pendant une semaine.
 - Un nouvel automatisme ne revient pas sur les jours déjà passés.
 - « Avant l’échéance » n’agit plus une fois la date passée.
+- Un « Sinon » ajouté plus tard ne vaut que pour les échéances à venir.
 
 ### Dans un projet partagé avec une équipe
 
-Quand une personne fait un geste, les automatismes agissent sur son ordinateur. Les échéances, elles, sont vérifiées par un seul
-ordinateur de l’équipe, pour ne rien faire en double.
+Quand une personne fait un geste, les automatismes agissent sur son ordinateur. Les échéances et les heures fixes, elles, sont
+suivies par un seul ordinateur de l’équipe, pour ne rien faire en double.
 
 - Une phrase sous l’automatisme nomme cet ordinateur : « Échéances vérifiées par l’ordinateur de Hugo Bernard (Portable du bureau). »
 - C’est celui où l’automatisme a été créé. Si vous le relancez, ou si vous changez son **Quand**, c’est le vôtre qui s’en charge.
 - Cet ordinateur doit être ouvert. S’il reste fermé longtemps, cliquez sur **Vérifier depuis cet ordinateur** pour prendre le relais.
+- À heure fixe, la phrase dit « Lancé par l’ordinateur de… », et le bouton est **Lancer depuis cet ordinateur**.
+- Installez la même version de Project OS sur tous les ordinateurs. Une version plus ancienne ne lit pas ces nouveaux automatismes.
 - Il attend d’avoir échangé avec l’équipe avant d’agir, pour ne rien refaire.
 - « Me prévenir » prévient la personne dont l’ordinateur a agi.
 
@@ -758,6 +806,45 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 - Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».
 - Les deux éléments doivent être du même type. Une réunion, un document ou une décision ne se fusionne pas.
+
+## Partir d’un modèle de projet
+
+Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il ne contient ni date ni personne.
+
+### Garder un projet comme modèle
+
+1. Ouvrez la **Fiche projet**, puis cliquez sur **Garder comme modèle…**.
+2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons et les livrables le sont déjà.
+3. Sous **Rôles**, nommez le rôle de chaque personne, par exemple « Technicien ». Le même nom réunit deux rôles.
+4. Cliquez sur **Garder le modèle**.
+
+Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un texte, la fenêtre dit où. Corrigez-le dans le modèle.
+
+### Composer un modèle
+
+1. Dans la partie **Studio**, ouvrez **Modèles de projet**, puis cliquez sur **À partir d’une méthode**.
+2. Donnez un nom, choisissez la méthode, puis cliquez sur **Créer et composer**.
+3. Cliquez sur **Ajouter un rôle** et nommez-le.
+4. Cliquez sur **Ajouter un élément**. Donnez son titre, son jour, sa durée et le rôle qui le tient.
+5. Sous **Commence après**, choisissez ce que l’élément attend. Il est repoussé s’il commence trop tôt.
+6. Cliquez sur **Enregistrer**.
+
+**Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
+
+### Créer le projet
+
+1. Dans **Projets**, dépliez **Autres façons de créer**, puis cliquez sur **Partir d’un modèle de projet…**.
+2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
+3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** laisse la place vide.
+4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+
+**À savoir :**
+
+- Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.
+- Si la création s’arrête, rien n’est créé.
+- Statuts, commentaires, fichiers, réunions, temps passés et automatismes ne viennent pas du modèle.
+- **Archiver** retire un modèle des choix, sans l’effacer.
+- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
 ## Dupliquer un projet
 

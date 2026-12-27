@@ -28,9 +28,13 @@
  * - `people.remove` est **refusé** tant qu'un champ « personne » cite la fiche (le message dit combien d'éléments et de projets) ;
  * - **« moi »** : une fiche au plus est la personne de ce poste (`PersonRecord.me`, `people.setMe`) ; « Mon travail » lit ses éléments.
  *   Sans fiche choisie, c'est la fiche qui porte le nom du profil. La marque suit la fiche quand elle est renommée.
+ *
+ * Profils à pourvoir et compétences (D-728 à D-730, `core/people/profiles.ts`) : un profil est une fiche marquée ; les compétences sont la
+ * seule donnée qui s'ajoute au nom. Ni niveau ni note, jamais dans le fichier d'un projet ni dans l'équipe.
  */
 import { z } from 'zod';
 import { PERSON_NAME_MAX } from '../../people';
+import { SKILL_MAX, SKILLS_MAX } from '../../people/profiles';
 import type { PersonTraces } from '../../people/everything';
 import { backupPassword } from './backup';
 import { idSchema, noParams, type ModuleApi } from './common';
@@ -49,6 +53,26 @@ export interface PersonRecord {
   aliases: PersonAliasRecord[];
   /** La personne de ce poste (« moi », D-319) : celle dont « Mon travail » lit les éléments. Une fiche au plus. */
   me: boolean;
+  /** Profil à pourvoir (D-728) : la fiche n'est encore personne. Absent : une personne. */
+  profile?: true;
+  /** Compétences (D-729), triées : demandées par un profil, notées pour une personne. Absent : aucune. Gardées sur ce poste. */
+  skills?: string[];
+}
+
+/** Un profil à pourvoir et les projets qui le citent (D-730). */
+export interface OpenProfile {
+  personId: string;
+  /** Projets non supprimés, triés par nom. */
+  projects: {
+    projectId: string;
+    name: string;
+    /** Éléments cités, terminés compris ; informations et rôles du projet ; parts de charge affectées. */
+    items: number;
+    elsewhere: number;
+    assignments: number;
+    /** Faux : projet clos, archivé, rendu ou en lecture ; le profil n'y change pas. */
+    writable: boolean;
+  }[];
 }
 
 /** Refus mémorisé (RES-PERS2) : deux écritures dites « deux personnes différentes », pour lesquelles la fusion n'est plus proposée. */
@@ -108,6 +132,22 @@ export const peopleParams = {
   /** D-319 — désigne la fiche « moi » de ce poste (la marque quitte l'ancienne). */
   'people.setMe': z.strictObject({ id: idSchema }),
   /**
+   * D-728 — inscrit un profil à pourvoir. Il existe déjà : rien ne change. Le nom est celui d'une personne : refusé.
+   * Appelable dans un lot (création d'un projet depuis un modèle).
+   */
+  'people.ensureProfile': z.strictObject({ name }),
+  /** D-728 — dit qu'une fiche est un profil à pourvoir, ou une personne. Refusé pour « moi » et pour un membre de l'équipe. */
+  'people.setProfile': z.strictObject({ id: idSchema, profile: z.boolean() }),
+  /** D-729 — remplace les compétences d'une fiche (liste vide : aucune). Une compétence déjà écrite ailleurs garde son écriture. */
+  'people.setSkills': z.strictObject({ id: idSchema, skills: z.array(z.string().trim().min(1).max(SKILL_MAX, `Une compétence tient en ${SKILL_MAX} signes au plus.`)).max(SKILLS_MAX, `Une fiche garde ${SKILLS_MAX} compétences au plus.`) }),
+  /** D-730 — les profils à pourvoir et les projets qui les citent. Lecture seule. */
+  'people.openProfiles': noParams,
+  /**
+   * D-730 — confie un profil à une personne dans un projet : partout où ce projet citait le profil, le nom de la personne le remplace, en une fois.
+   * Les autres projets et le profil lui-même ne changent pas.
+   */
+  'people.fillProfile': z.strictObject({ projectId: idSchema, from: idSchema, to: idSchema }),
+  /**
    * FDP-08 (D-469) — « Tout ce qui la concerne » : données de l'espace qui citent la personne (nom et autres écritures), rattachées à sa
    * fiche ou écrites par elle. Lecture seule ; `EVERYTHING_SHOWN_MAX` lignes rendues par famille, totaux entiers.
    */
@@ -134,6 +174,11 @@ export interface PeopleResults {
   'people.markDistinct': PeopleState;
   'people.unmarkDistinct': PeopleState;
   'people.setMe': PeopleState;
+  'people.ensureProfile': PeopleState;
+  'people.setProfile': PeopleState;
+  'people.setSkills': PeopleState;
+  'people.openProfiles': OpenProfile[];
+  'people.fillProfile': OpenProfile[];
   'people.everything': PersonTraces;
   'people.exportEverything': { path: string; total: number; privateCount: number; replaced: boolean };
   'people.openEverything': { path: string; replaced: boolean };

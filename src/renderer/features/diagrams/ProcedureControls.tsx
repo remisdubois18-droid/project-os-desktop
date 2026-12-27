@@ -13,7 +13,7 @@ export function ProcedureNodeFields({ model, selectedId, readOnly, apply }: { mo
   const lanes = model.lanes ?? [];
   return (
     <>
-      <FormField label="Forme" htmlFor="diagrams-node-shape" hint="Début et fin : arrondis (la fin a un trait épais) ; décision : losange.">
+      <FormField label="Forme" htmlFor="diagrams-node-shape" hint="Les formes courantes des logigrammes : document, base de données, attente…">
         <select id="diagrams-node-shape" value={shapeOf(model, node)} disabled={readOnly} onChange={(e) => apply(setNodeShape(model, node.id, e.target.value as DiagramShape))}>
           {PROCEDURE_SHAPES.map((s) => (
             <option key={s} value={s}>

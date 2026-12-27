@@ -32,6 +32,8 @@ export const TEAM_TABLES = [
   'document_template_links',
   'message_templates',
   'diagram_templates',
+  'document_charter',
+  'project_templates',
   'portfolio_criteria',
   'workcal_team',
   'workcal_team_days',
@@ -53,9 +55,11 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   items: [['ref', 'seq']],
   projects: [['method_key', 'method_version']],
   proposals: [['status', 'decided_at', 'decided_by', 'decision_note', 'decision_mode', 'decision_ref', 'decision_operation', 'result_item_id']],
+  card_comments: [['version_id', 'place_page', 'place_x', 'place_y']],
   checklist_items: [['done', 'done_at', 'done_by']],
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],
+  form_defs: [['title', 'definition'], ['sent_at', 'sent']],
   meeting_minutes_drafts: [['day_items', 'day_items_at']],
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],
@@ -67,6 +71,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   timesheets_entries: [['quantity', 'unit']],
   timesheets_remaining: [['remaining', 'unit']],
   people_cited: [['name', 'capacities']],
+  flow_times: [['status', 'detail', 'ran_at']],
   timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
   timesheets_review_settings: [['mode', 'period']],
   portfolio_requests: [['status', 'project_id', 'converted_at'], ['ref', 'seq'], ['cost', 'currency']],
@@ -79,7 +84,7 @@ const STATION: Readonly<Record<string, readonly string[]>> = {
   events: ['seq'],
   // Une note accompagne un temps pour la personne et qui gère les temps (D-265) : elle part fermée pour eux seuls, à part (`sealed_notes`, D-544).
   timesheets_entries: ['note'],
-  people: ['me', 'followed'],
+  people: ['me', 'followed', 'profile'],
 };
 
 /**
@@ -184,6 +189,7 @@ export const UNIQUE_RULES: Readonly<Record<string, readonly UniqueRule[]>> = {
   automation_runs: [{ kind: 'hide', columns: ['source_kind', 'source_id', 'occurrence_on'] }],
   survey_responses: [{ kind: 'hide', columns: ['survey_id', 'nonce'] }],
   survey_defs: [{ kind: 'random', columns: ['form_key'] }],
+  form_defs: [{ kind: 'random', columns: ['form_key'] }],
   // La clé de vue d'un tableau ajouté est tirée de son identifiant.
   board_extra: [{ kind: 'random', columns: ['project_id', 'view_key'] }],
   meeting_attachments: [{ kind: 'random', columns: ['relative_path'] }],

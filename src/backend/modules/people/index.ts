@@ -47,6 +47,11 @@ function createPeopleHandlers(ctx: ModuleContext): Handlers<keyof PeopleApi & st
     'people.markDistinct': (p) => svc().markDistinct(p.names[0], p.names[1]),
     'people.unmarkDistinct': (p) => svc().unmarkDistinct(p.names[0], p.names[1]),
     'people.setMe': (p) => svc().setMe(p.id),
+    'people.ensureProfile': (p) => svc().ensureProfile(p.name),
+    'people.setProfile': (p) => svc().setProfile(p.id, p.profile),
+    'people.setSkills': (p) => svc().setSkills(p.id, p.skills),
+    'people.openProfiles': () => svc().openProfiles(),
+    'people.fillProfile': (p) => svc().fillProfile(p.projectId, p.from, p.to),
     // FDP-08 (D-469) : demande d'accès d'une personne ; lecture seule de l'espace.
     'people.everything': (p) => everything(p.id, EVERYTHING_SHOWN_MAX, false),
     'people.exportEverything': async (p) => {
@@ -99,5 +104,5 @@ export const peopleModule: BackendModule = {
   },
   /** Effacement d'un projet : les noms notés pour lui (D-539). */
   purgeProjectData: (session, projectId) => Number(session.db.run('DELETE FROM people_cited WHERE project_id = ?', projectId).changes),
-  replication: { stationTables: ['people', 'people_aliases', 'people_cited', 'people_distinct'] },
+  replication: { stationTables: ['people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills'] },
 };

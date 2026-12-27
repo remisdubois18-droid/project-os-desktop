@@ -28,9 +28,12 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'documents.0010_depart': { document_versions: ['made_from'] },
   'boards.0010_look': { board_card_covers: 'table', board_column_looks: 'table', board_views: 'table' },
   'boards.0011_extra_boards': { board_extra: 'table' },
+  'comments.0002_place': { card_comments: ['version_id', 'place_page', 'place_x', 'place_y'] },
   'docreviews.0003_un_par_un': { doc_review_circuits: ['in_turn'] },
   'flows.0001_init': { flow_due: 'table', flow_runs: 'table', flows: 'table' },
   'flows.0002_device': { flows: ['device'] },
+  'forms.0001_init': { form_defs: 'table', form_receipts: 'table' },
+  'flows.0003_times': { flow_times: 'table' },
 };
 
 const ID = /^([a-z]+)\.(\d{4})_/;

@@ -78,6 +78,7 @@ import { meetingHoursOf } from '../../workspace/meeting-hours';
 import type { WorkspaceSession } from '../../workspace/session';
 import { scrubPurgedJson, type TrashEntry } from '../../../core/trash';
 import type { PurgeOwned } from '../types';
+import { charterDeck, charterPrint } from '../documents/charter';
 
 type RecordParams = ReportRecordParams;
 
@@ -532,7 +533,7 @@ export class ReportService {
     // Tranche b3-editeur : sans choix envoyés, ceux gardés avec le point (aucun : le diaporama d'avant).
     const choices = p.deck ?? storedDeck(r) ?? undefined;
     const slides = reportDeckSlides({ projectLabel, reportDate: r.report_date, context, ...pointDeckInput(frozen, snapshot, indicators, annex), ...deckChoices(choices, () => pointMilestones(this.s.projects.methodOf(project), snapshot)) });
-    return this.written(target, packageBytes(buildDeckParts(slides)), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
+    return this.written(target, packageBytes(buildDeckParts(slides, charterDeck(this.s, project))), 'Le diaporama n’a pas pu être écrit à cet emplacement.');
   }
 
   /**
@@ -552,7 +553,7 @@ export class ReportService {
     const rendered = renderedBlocks(await this.reportTemplate(project.id), context);
     const doc = reportPrintDocument(rendered.subject, [...rendered.blocks, ...pointAnnexBlocks(indicators, frozen, annex)], printedBy(new Date()));
     // Bornes du document imprimable (lignes, cellules, octets) contrôlées par `printHtml` avant tout appel au port.
-    const pdf = Buffer.from(await this.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
+    const pdf = Buffer.from(await this.print.htmlToPdf(charterPrint(this.s, printHtml(doc), project), { orientation: 'portrait', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du rapport n’a pas produit un PDF ; rien n’a été écrit.');
     return this.written(target, pdf, 'Le rapport n’a pas pu être écrit à cet emplacement.');
   }

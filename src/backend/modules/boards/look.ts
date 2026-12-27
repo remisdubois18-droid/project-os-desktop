@@ -282,7 +282,7 @@ export class ViewPersonNames implements PersonNameHolder {
       if (JSON.stringify(people) === JSON.stringify(filter.people) || this.s.handedBack(r.projectId) || within?.(r.projectId) === false) continue;
       this.s.projects.assertLentConfirmed({ id: r.projectId });
       this.s.db.run('UPDATE board_views SET config = ?, updated_at = ?, updated_by = ? WHERE id = ?', JSON.stringify({ ...r.config, filter: { ...filter, people } }), this.s.now(), this.s.actor.name, r.id);
-      this.s.record({ projectId: r.projectId, entityKind: 'board', entityId: r.projectId, action: 'board.viewSaved', data: { summary: `Affichage « ${r.name} » : « ${from} » renommée « ${to} »` }, correlationId });
+      this.s.record({ projectId: r.projectId, entityKind: 'board', entityId: r.projectId, action: 'board.viewSaved', data: { summary: `Affichage « ${r.name} » : « ${from} » devient « ${to} »` }, correlationId });
       n += 1;
     }
     return n;

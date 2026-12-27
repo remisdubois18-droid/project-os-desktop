@@ -1,0 +1,101 @@
+/**
+ * Modèles de projet, côté lectures et écritures (D-695, D-696), sans React, avec `call` injecté : un essai d'intégration rejoue ces suites contre le
+ * vrai module. Un projet tiré d'un modèle est écrit par la suite de la duplication (`runProjectCopy`), puis ses rôles sont attribués, dans le même
+ * lot : en entier ou pas du tout.
+ */
+import type { WorkcalState } from '../../../../core/contracts/api/workcal';
+import type { MethodVersionRecord, MethodVersionSummary, PhaseOverview, ProjectRoleView } from '../../../../core/contracts/entities';
+import { compareSemver } from '../../../../core/domain/semver';
+import { sourceRefusal, SOURCE_DELETED, SOURCE_FREE_BOARD, SOURCE_HANDED_BACK, SOURCE_LENT_HERE, SOURCE_PARTIAL_COPY } from '../../../../core/domain/project-copy';
+import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
+import type { WorkCalendar } from '../../../../core/domain/workdays';
+import { pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
+import type { Atomic } from '../../../api/atomic';
+import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
+
+/** Jours de travail de l'équipe : ceux qui comptent les jours d'un modèle. */
+export async function readTeamCalendar(call: CopyCall): Promise<WorkCalendar> {
+  return calendarFor(null, calendarsOf((await call('workcal.get')) as WorkcalState)).calendar;
+}
+
+const REFUSALS: Readonly<Record<string, string>> = {
+  [SOURCE_PARTIAL_COPY]: 'Ce projet est une copie partielle : son contenu est incomplet, il ne peut pas servir de modèle.',
+  [SOURCE_HANDED_BACK]: 'Vous avez rendu ce projet : il ne vous appartient plus, il ne peut pas servir de modèle.',
+  [SOURCE_LENT_HERE]: 'Ce projet vous est prêté : seule la personne qui l’a prêté peut en garder un modèle.',
+  [SOURCE_DELETED]: 'Ce projet est supprimé : restaurez-le pour en garder un modèle.',
+  [SOURCE_FREE_BOARD]: 'Ce projet est un tableau libre : choisissez « Garder comme modèle de tableau… » dans le menu du tableau.',
+};
+
+export interface TemplateSource {
+  source: SourceRead['input'];
+  method: { key: string; version: string; name: string };
+  methodRoles: ProjectRoleView[];
+  calendar: WorkCalendar;
+}
+
+/** Lit un projet pour en tirer un modèle (lectures seulement) ; `refusal` : il ne peut pas en servir. */
+export async function readTemplateSource(call: CopyCall, projectId: string): Promise<{ refusal: string; read: null } | { refusal: null; read: TemplateSource }> {
+  const lentHere = await readLentHere(call, projectId);
+  const { detail, input } = await readProjectSource(call, projectId);
+  const { project, method } = detail;
+  const refusal = sourceRefusal({
+    copy: project.copy,
+    handedBack: project.handedBack,
+    deletedAt: project.deletedAt,
+    methodKey: project.methodKey,
+    // Une version archivée ne gêne pas : le modèle servira avec une version encore publiée de la méthode.
+    methodStatus: 'published',
+    methodVersion: project.methodVersion,
+    phases: method.definition.phases.length,
+    types: method.definition.objectTypes,
+    lentHere,
+  });
+  if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
+  const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
+  const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
+  return { refusal: null, read: { source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
+}
+
+export interface TemplateMethod {
+  record: MethodVersionRecord;
+  /** Le modèle à la forme de cette version. */
+  content: ProjectTemplateContent;
+  lost: TemplateLosses;
+}
+
+/** Version de la méthode qui reçoit le modèle ; `null` : la méthode n'est plus proposée dans cet Espace de travail. */
+export async function readTemplateMethod(call: CopyCall, content: ProjectTemplateContent): Promise<TemplateMethod | null> {
+  const published = ((await call('methods.list')) as MethodVersionSummary[]).filter((m) => m.key === content.methodKey && m.status === 'published').map((m) => m.version).sort((a, b) => compareSemver(b, a));
+  const tried = await Promise.all(versionsToTry(content, published).map(async (version) => {
+    const record = (await call('methods.get', { key: content.methodKey, version })) as MethodVersionRecord;
+    return { record, definition: record.definition };
+  }));
+  const picked = pickVersion(content, tried);
+  return picked && { record: picked.method.record, content: picked.content, lost: picked.lost };
+}
+
+export interface CreateFromTemplate {
+  name: string;
+  method: MethodVersionRecord;
+  planned: Extract<FromTemplateResult, { ok: true }>;
+}
+
+/** Écrit le projet, puis attribue ses rôles. Avec `atomic` : tout, ou rien. */
+export async function createFromTemplate(call: CopyCall, a: CreateFromTemplate, atomic?: Atomic<CopyCall>, options: ProjectCopyOptions = {}): Promise<ProjectCopyResult> {
+  const { definition, key, version } = a.method;
+  return copyInOneGo(
+    call,
+    async (c) => {
+      const r = await runProjectCopy(c, { name: a.name, methodKey: key, methodVersion: version, types: definition.objectTypes, projectFields: definition.projectFields }, a.planned.plan, options);
+      if (!r.complete || !r.project) return r;
+      try {
+        for (const { roleKey, person } of a.planned.methodRoles) await c('phases.assignRole', { projectId: r.project.id, roleKey, person });
+      } catch (e) {
+        const err = e as { message?: string; code?: string };
+        return { ...r, complete: false, failure: { stage: 'project', message: err.message ?? 'Un rôle du projet n’a pas pu être attribué.', code: err.code ?? null } };
+      }
+      return r;
+    },
+    atomic,
+  );
+}

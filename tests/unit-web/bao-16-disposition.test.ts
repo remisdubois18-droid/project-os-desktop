@@ -16,7 +16,7 @@ import type { DashboardOverlay } from '../../src/core/ui/layout';
 const state: { overlay: DashboardOverlay | null; allowed: Set<string> } = { overlay: null, allowed: new Set() };
 vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: undefined, error: null, loading: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
-  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => state.overlay, save: async () => undefined, reset: async () => undefined }),
+  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => state.overlay, projectDashboard: () => state.overlay, hasOwnDashboard: () => false, save: async () => undefined, reset: async () => undefined }),
 }));
 vi.mock('../../src/renderer/features/registry', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../src/renderer/features/registry')>();
@@ -37,7 +37,7 @@ const { dashboardExportText } = await import('../../src/renderer/components/prin
 
 const emptyOverlay = (def: MethodDefinition, over: Partial<DashboardOverlay> = {}): DashboardOverlay => ({ format: 'project-os/ui-dashboard', version: 1, methodKey: def.key, seenMethodVersion: def.version, order: [], hidden: [], known: [], ...over });
 
-/** Identifiants des encarts affichés par l'écran, dans l'ordre (`data-card-id` du quadrillage personnel). */
+/** Identifiants des encarts affichés par l'écran, dans l'ordre (`data-block` de la grille). */
 function screenHtml(def: MethodDefinition, moduleData: Record<string, boolean>): string {
   const ctx = {
     project: { id: 'p', name: 'Projet', code: null, status: 'active', methodKey: def.key, methodVersion: def.version },
@@ -52,7 +52,7 @@ function screenHtml(def: MethodDefinition, moduleData: Record<string, boolean>):
   return renderToStaticMarkup(createElement(ToastProvider, null, createElement(CockpitView, { ctx })));
 }
 function screenIds(def: MethodDefinition, moduleData: Record<string, boolean>): string[] {
-  return [...screenHtml(def, moduleData).matchAll(/<div[^>]*data-card-id="([^"]+)"/g)].map((m) => m[1]!);
+  return [...screenHtml(def, moduleData).matchAll(/<div[^>]*data-block="([^"]+)"/g)].map((m) => m[1]!);
 }
 
 /**

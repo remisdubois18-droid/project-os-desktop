@@ -35,6 +35,8 @@ export interface RenderCell {
 export interface RenderModel {
   scalars: Record<string, RenderCell>;
   lists: Record<string, { label: string; rows: { key: string; cells: Record<string, RenderCell> }[] }>;
+  /** Données d'exemple, sans nombre : un graphique montre alors des parts inventées (aperçu d'un modèle). */
+  sample?: true;
 }
 
 /**

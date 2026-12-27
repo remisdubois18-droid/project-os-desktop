@@ -45,6 +45,7 @@ import { deliverablesModule } from './deliverables';
 import { agileModule } from './agile';
 import { activityModule } from './activity';
 import { flowsModule } from './flows';
+import { formsModule } from './forms';
 import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
@@ -62,6 +63,8 @@ import { projectcopyModule } from './projectcopy';
 import { projectfolderModule } from './projectfolder';
 // Mode équipe (D-531).
 import { teamModule } from './team';
+// Modèles de projet (D-695).
+import { projectTemplatesModule } from './projecttemplates';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -116,8 +119,10 @@ export const BACKEND_MODULES: BackendModule[] = [
   trashModule,
   retentionModule,
   projectfolderModule,
+  projectTemplatesModule,
   projectcopyModule,
   remindersModule,
   flowsModule,
+  formsModule,
   teamModule,
 ];

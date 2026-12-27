@@ -8,6 +8,7 @@ import { readDocument } from '../../../core/ui/layout';
 import type { WorkspaceSession } from '../../workspace/session';
 
 export class SavedSearchNames implements PersonNameHolder {
+  readonly ofWorkspace = true;
   readonly what = ['recherche enregistrée', 'recherches enregistrées'] as const;
   constructor(private readonly s: WorkspaceSession) {}
 

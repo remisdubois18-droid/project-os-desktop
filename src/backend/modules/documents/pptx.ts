@@ -15,6 +15,7 @@ import { reviewParagraphs } from '../../../core/documents/content-review';
 import { summarizeInspection, type PartInspection, type RenderModel, type RenderReport } from '../../../core/documents/wordml';
 import { serializeXml, type XmlDocument } from '../../../core/documents/xml';
 import { DOCUMENTS_FORMATS } from '../../../core/formats/documents';
+import { chartSources } from '../../../core/presentations/deck-chart';
 import { DrawingRenderer, drawingParagraphTexts, inspectDrawingPart } from '../../../core/presentations/drawingml';
 import { readPresentationMarkers, stripMarkers, stripPartMarkers } from '../../../core/documents/pptx-divergence';
 import type { ReadControl } from '../../../core/documents/wordml';
@@ -66,6 +67,14 @@ function textParts(entries: Entry[]): { entry: Entry; kind: string; n: number }[
     .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.n - b.n);
 }
 
+/** Graphiques qu'un modèle remplit (D-694) ; les autres gardent leurs octets. Lus seulement s'ils portent un emplacement. */
+function chartsToFill(entries: Entry[], invalid = defaultInvalid): { entry: Entry; doc: XmlDocument }[] {
+  return entries
+    .filter((e) => /^ppt\/charts\/chart[^/]*\.xml$/i.test(e.name) && e.data.includes('{{'))
+    .map((entry) => ({ entry, doc: parsePart(entry, invalid) }))
+    .filter(({ doc }) => chartSources(doc).length > 0);
+}
+
 function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid: ReturnType<typeof invalidPackage>, mark = false): { entries: Entry[]; report: RenderReport; slides: { n: number; paragraphs: string[] }[] } {
   const renderer = new DrawingRenderer(model);
   // Repères seulement dans la présentation produite d'une variante relue, jamais dans l'aperçu (FMT-PPTX).
@@ -91,6 +100,12 @@ function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid:
     if (pages.length > 1) paged.set(entry.name, pages.slice(1).map((x) => encodeLike(entry, x)));
     if (kind === 'slides/slide') slides.push({ n, paragraphs: drawingParagraphTexts(doc).map(stripMarkers) });
   }
+  for (const { entry, doc } of chartsToFill(entries, invalid)) {
+    renderer.renderChart(doc);
+    rendered.set(entry.name, encodeLike(entry, serializeXml(doc)));
+  }
+  const unread = mark && v.readsBack ? renderer.unread() : [];
+  if (unread.length) renderer.report.hidden = unread;
   const out = entries.map((e) => {
     const data = rendered.get(e.name);
     if (data) return { name: e.name, data };
@@ -135,6 +150,8 @@ const LABELS: Record<string, string> = {
 
 function reviewOf(entries: Entry[]): ContentReview {
   const groups = textParts(entries).map(({ entry, kind }) => ({ label: LABELS[kind]!, paragraphs: drawingParagraphTexts(parsePart(entry)).map(stripMarkers) }));
+  const charts = chartsToFill(entries).flatMap(({ doc }) => drawingParagraphTexts(doc));
+  if (charts.length) groups.push({ label: 'Graphiques', paragraphs: charts });
   const images = entries.filter((e) => isImage(e.name)).map((e) => ({ name: e.name.slice('ppt/media/'.length), bytes: e.data.length }));
   return reviewParagraphs(groups, images);
 }
@@ -158,6 +175,7 @@ function slidesAdapter(v: SlidesVariant): DocumentFormatAdapter {
       const entries = readEntries(file);
       const acc: PartInspection = { slots: new Map(), malformed: [] };
       for (const { entry } of textParts(entries)) inspectDrawingPart(parsePart(entry, invalid), acc);
+      for (const { doc } of chartsToFill(entries, invalid)) inspectDrawingPart(doc, acc);
       const { slots, problems } = summarizeInspection(acc);
       // Toutes les parties XML, type déclaré compris : actions `ppaction://` et contrôles, quel que soit le nom (M2R1-L-4).
       const activeContent = findActiveContent(packageParts(entries, ooxmlXmlParts(entries)));

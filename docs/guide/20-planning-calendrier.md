@@ -535,6 +535,7 @@ Cliquez une tâche pour ouvrir sa fiche. Aucun réglage n’est nécessaire.
 | Des hachures | Un jour où cette personne ne travaille pas, alors que l’équipe travaille |
 | Une colonne grise | Un jour que l’équipe ne travaille pas |
 | Une barre en pointillés | Une tâche d’un autre projet |
+| « Profil à pourvoir » et **Confier…** | Du travail prévu avant de savoir qui le fera. **Confier…** le donne à une personne ([chapitre 6](06-risques-budget.md)). |
 
 Les réglages sont au-dessus des lignes :
 
@@ -563,12 +564,41 @@ La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
 
 Un sprint est une courte période de travail avec un objectif. La rubrique **Suivi des sprints** compte ce qui est fait.
 
-Elle paraît dans le volet **Tâches** quand le suivi est réglé dans la méthode du projet (voir « Préparer la méthode », plus bas).
-Ce réglage est à faire aussi avec la méthode fournie **Scrum : itérations courtes**.
+Elle paraît dans le volet **Tâches** quand le suivi est réglé dans la méthode du projet. C’est déjà fait dans trois méthodes fournies :
+**Scrum : itérations courtes** (version 2.5.0), **Agile itératif** et **Hybride : jalons et itérations** (version 1.5.0).
+Pour une version plus ancienne, changez de version dans la **Fiche projet**. Pour une autre méthode, voyez « Préparer la méthode », plus bas.
 
-1. Créez un élément pour le sprint, avec un début et une fin.
-2. Ouvrez la fiche de chaque élément à y faire. Remplissez le champ qui désigne le sprint.
-3. Donnez ses points à l’élément : un nombre qui estime l’effort.
+### Préparer un sprint
+
+Le travail à faire est à gauche, le sprint à droite. Chaque élément porte des points : un nombre qui estime l’effort.
+
+1. Cliquez **Préparer un sprint**. S’il n’y en a pas encore, créez-le avec son début et sa fin.
+2. Cliquez **Ajouter** sur un élément, ou glissez-le dans le sprint. Pour en ranger plusieurs, cochez-les puis cliquez **Ajouter au sprint**.
+3. Cliquez les points d’un élément pour les écrire ou les corriger.
+4. Lisez le total : il est comparé à ce que vos derniers sprints ont fini. L’écran prévient quand il y en a plus que d’habitude.
+5. Cliquez **Démarrer ce sprint** quand il est prêt.
+
+**À savoir :**
+
+- **Retirer** remet l’élément au carnet, c’est-à-dire hors sprint. **Annuler** défait chaque geste.
+- La liste de gauche se trie par ordre des cartes, priorité ou points. Elle montre aussi ce qu’un autre sprint n’a pas fini.
+- Le repère vient des sprints passés. Il ne connaît pas les absences prévues : tenez-en compte vous-même.
+- Le champ du sprint se change aussi dans une liste, et sur plusieurs lignes à la fois.
+
+### Clore un sprint
+
+1. Dans **Totaux par sprint**, cliquez **Clore…** sur la ligne du sprint.
+2. Choisissez où vont les éléments non finis : un sprint déjà prévu, un nouveau sprint ou le carnet.
+   Pour un nouveau sprint, le nom et les dates sont proposés. Corrigez-les si besoin.
+3. Remplissez ce que la méthode demande, par exemple le bilan de la revue.
+4. Cliquez **Clore le sprint**.
+
+**À savoir :**
+
+- Tout se fait ensemble, ou rien. **Annuler** rouvre le sprint et remet les éléments.
+- Le statut des éléments reportés ne change pas.
+- Le sprint ne peut pas encore être terminé ? L’écran dit pourquoi, et **Reporter sans clore** reste possible.
+- Un sprint terminé depuis sa fiche garde ses restes. **Reporter les restes…** les range ensuite.
 
 ### Lire les totaux
 
@@ -577,7 +607,7 @@ Cliquez un sprint pour ouvrir sa fiche. Sous le tableau, dépliez **Éléments d
 
 | Colonne | Ce qu’elle compte |
 |---|---|
-| **Engagé** | Les points de tous les éléments du sprint |
+| **Engagé** | Les points de tous les éléments du sprint, avec ce qu’un sprint terminé n’avait pas fini |
 | **Fait** | Les points des éléments terminés |
 | **Restant** | Les points encore à faire |
 | **Sans points** | Le nombre d’éléments sans points |
@@ -597,11 +627,12 @@ Le sprint en cours est choisi au départ. **Sprint du burndown** permet d’en p
 - Le burndown compte les jours de travail de l’équipe. Il demande un début et une fin au sprint.
 - Un sprint compte dans la vélocité dès que son statut est terminé.
 - Ces calculs partent des éléments et des points actuels du sprint. Une phrase sous le graphique le rappelle.
+- Un élément reporté reste compté dans le sprint terminé qui ne l’a pas fini, même s’il est fini plus tard.
 - Sous chaque graphique, **Voir les données du graphique** ouvre un tableau des mêmes chiffres.
 
 ### Préparer la méthode
 
-Ce réglage se fait une fois, dans le Studio de méthodes (voir le [chapitre 3](03-methodes-studio.md)).
+Pour vos propres méthodes, ce réglage se fait une fois, dans le Studio (voir le [chapitre 3](03-methodes-studio.md)).
 
 1. Ouvrez un brouillon de la méthode, puis **Réglages avancés**.
 2. Dans l’onglet **Types d’éléments**, dépliez **Suivi agile (sprints et points)**.

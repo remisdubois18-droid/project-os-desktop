@@ -15,7 +15,7 @@ import type { FieldDef } from '../../../core/contracts/method';
 import { diffRecords } from '../../../core/domain/diff';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { findType } from '../../../core/domain/method-model';
-import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
+import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, replacePersonValues, settlePersonName, settlePersonValues, usesPerson, type PeopleRegistry, type PersonNameHolder, type PersonNamesPort, type PersonPlace, type PersonUsage, type ProjectFilter } from '../../../core/people/fields';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames, NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource, type PersonResolver } from '../../../core/people';
 import { parseJson } from '../../util/json';
@@ -157,6 +157,21 @@ export class PersonNames implements PersonNamesPort {
     return out;
   }
 
+  where(names: readonly string[]): PersonPlace[] {
+    const roles = new RoleNames(this.s).byProject();
+    const out: PersonPlace[] = [];
+    for (const { project, projectDefs, items } of this.rows()) {
+      if (this.s.handedBack(project.id)) continue;
+      const fields = parseJson<FieldValues>(project.fields, {});
+      const live = items.filter(({ row }) => row.deleted_at === null).map(({ row, defs }) => ({ defs, values: parseJson<FieldValues>(row.fields, {}) }));
+      for (const name of names) {
+        const place = { name, projectId: project.id, items: live.filter((i) => usesPerson(i.defs, i.values, name)).length, elsewhere: Number(usesPerson(projectDefs, fields, name)) + rolesOf(roles.get(project.id) ?? {}, name) };
+        if (place.items + place.elsewhere > 0) out.push(place);
+      }
+    }
+    return out;
+  }
+
   /**
    * Réécrit `from` en `to` dans tous les champs « personne » (éléments, supprimés compris, et informations des projets ; une copie
    * rendue, en lecture seule, n'est pas réécrite). Un événement
@@ -203,6 +218,12 @@ export class PersonNames implements PersonNamesPort {
 
 type RoleEntry = { person: string | null; absences?: { holder?: { person: string }; delegates?: { person: string | null }[] }[] } & Record<string, unknown>;
 
+/** Rôles qui citent ce nom : le titulaire, et ceux relevés dans les absences. `replace` les réécrit tous, `people.remove` les compte tous. */
+function rolesOf(roles: Record<string, RoleEntry>, name: string): number {
+  const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
+  return Object.values(roles).filter((e) => cites(e.person) || (e.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))).length;
+}
+
 /** D-328 : personnes des rôles de projet (colonne `projects.role_assignments`) — comptées avant un retrait, réécrites au renommage et à la fusion. */
 export class RoleNames implements PersonNameHolder {
   readonly what = ['rôle de projet', 'rôles de projet'] as const;
@@ -234,17 +255,13 @@ export class RoleNames implements PersonNameHolder {
     return changed.length || touched ? { next, changed } : null;
   }
 
+  /** Rôles de tous les projets, lus une fois : pour chercher plusieurs noms. */
+  byProject(): Map<string, Record<string, RoleEntry>> {
+    return new Map(this.projects().map((p) => [p.id, p.roles]));
+  }
+
   usage(name: string): number {
-    let n = 0;
-    const cites = (v: unknown) => typeof v === 'string' && sameName(v, name);
-    for (const p of this.projects()) {
-      if (this.s.handedBack(p.id)) continue;
-      for (const entry of Object.values(p.roles)) {
-        // Le titulaire, et les titulaires et délégataires relevés dans les absences : `replace` les réécrit tous, `people.remove` les compte tous.
-        if (cites(entry.person) || (entry.absences ?? []).some((a) => cites(a.holder?.person) || (a.delegates ?? []).some((d) => cites(d.person)))) n += 1;
-      }
-    }
-    return n;
+    return this.projects().reduce((n, p) => (this.s.handedBack(p.id) ? n : n + rolesOf(p.roles, name)), 0);
   }
 
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
@@ -261,7 +278,7 @@ export class RoleNames implements PersonNameHolder {
         entityId: p.id,
         action: 'role_assigned',
         changes: plan.changed.map((c) => ({ field: `roles.${c.key}`, before: c.before, after: c.after })),
-        data: { summary: `Rôles du projet : « ${from} » renommée « ${to} »` },
+        data: { summary: `Rôles du projet : « ${from} » devient « ${to} »` },
         correlationId,
       });
       n += plan.changed.length;

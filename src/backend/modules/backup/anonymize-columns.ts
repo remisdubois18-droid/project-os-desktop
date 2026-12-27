@@ -70,6 +70,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   people_distinct: new Set(['name_a', 'name_b', 'decided_by']),
   // SONDAGES (D1, D11) : nom saisi du répondant d'un sondage nominatif (souvent écrit nulle part ailleurs).
   survey_responses: new Set(['respondent_name']),
+  // D-704 : personne qui a rempli un formulaire ; l'élément créé la cite dans son texte (« Transmis par… »).
+  form_receipts: new Set(['respondent_name']),
   // BAO-21 étape 3 (D8, CH-242, D-274) : nom du relecteur d'un circuit de visa, souvent une personne sans compte (« Maître Durand »).
   // Relevé ici, il est aussi remplacé par le passage général dans les données et le résumé des événements `document_review`.
   doc_review_reviewers: new Set(['reviewer_name']),
@@ -104,7 +106,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
   // D-603 : personnes citées par un automatisme.
-  flows: { spec: ['only[].name', 'then[].name'] },
+  flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
   // Personne posée par un bouton du tableau ; personnes d'un filtre gardé.
   automation_buttons: { steps: ['steps[].name'] },
   board_views: { config: ['filter.people[]'] },
@@ -163,9 +165,10 @@ const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
 const EVENT_NAME_PHRASES: readonly [action: RegExp, phrase: RegExp][] = [
   [/^timesheets\.entries_set$/, /^Temps passés de (.+) saisis$/],
   [/^meetings\.participant_/, /^Participant (?:ajouté|modifié|retiré) : (.+?)(?: \(adresse (?:ajoutée|modifiée|retirée)\))?$/],
+  [/^people\.profile_filled$/, /^Profil « ([^«»]+) » confié à « ([^«»]+) »$/],
   [/^resources\.taken_over$/, / reprise par (.+) \(avant : (.+)\)$/],
-  // Personne renommée ou fusionnée : l'objet réécrit garde les deux noms.
-  [/./, /« ([^«»]+) » renommée « ([^«»]+) »$/],
+  // Personne renommée ou fusionnée, profil confié : l'objet réécrit garde les deux noms (« renommée » : lignes d'avant la 0.10.3).
+  [/./, /« ([^«»]+) » (?:renommée|devient) « ([^«»]+) »$/],
 ];
 /** Affectations d'un élément, « Nom 60 % » : le texte de chaque part. */
 const PART_TEXT = /^(.+) [\d\s.,]+ %$/;
@@ -276,6 +279,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   timesheets_visas: new Set(['reason']),
   // D-602 : note d'un rappel personnel, texte libre lu par la personne seulement.
   personal_reminders: new Set(['note']),
+  // D-704 : l'empreinte d'une réponse courte permet de vérifier un nom que l'on suppose.
+  form_receipts: new Set(['digest']),
   // Mandat D-288, r3-avant (RD-1a) : lien d'accès d'une réunion à distance ; il peut porter un code de réunion (passage de la
   // coordination). La modalité (« À distance »…) est technique et reste.
   meeting_details: new Set(['access_link']),

@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 import { PNG_MAX_PIXELS } from '../../src/core/diagrams';
 import { olderOpenSentence, openLatestValid, type OpenCall } from '../../src/renderer/features/diagrams/open-latest-valid';
-import { PNG_REDUCED, PNG_TOO_LARGE, pngRefusalSentence } from '../../src/renderer/features/diagrams/png-export';
+import { PNG_REDUCED, PNG_TOO_LARGE, pngRefusalSentence } from '../../src/renderer/components/diagram/png-export';
 import { unsavedLink, type TaskFromBranchResult } from '../../src/renderer/features/diagrams/task-from-branch-run';
 import { sampleMindmap } from '../fixtures/schemas/models';
 

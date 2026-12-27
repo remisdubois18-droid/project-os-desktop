@@ -18,7 +18,7 @@ const OWN_EVENT_KINDS: ReadonlySet<unknown> = new Set(['resource_capacity', 'res
  * Tables qui décrivent la fiche elle-même : y figurer n'est pas être cité. Effacées avec elle (`removeCard`).
  * `ui_preferences` : une recherche enregistrée au nom d'une personne (D-600) est un raccourci, pas une citation ; elle part avec la fiche.
  */
-const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'actors', 'ui_preferences', 'people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people', ...OWN_BY_ID, ...SEALED_BY_ID]);
+const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'people_skills', 'actors', 'ui_preferences', 'people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people', ...OWN_BY_ID, ...SEALED_BY_ID]);
 
 /** Retire les recherches enregistrées qui portent un de ces noms (nom, mots, responsable) ; un document illisible reste comme il est. */
 function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
@@ -37,6 +37,7 @@ export function removeCard(s: WorkspaceSession, id: string): number {
   const cited = s.db.get('SELECT 1 AS x FROM people_cited WHERE person_id = ?', id) !== undefined;
   s.service<ResourcesPeoplePort>(RESOURCES_PEOPLE_SERVICE, () => NO_RESOURCES_PEOPLE).personRemoved(id, cited);
   s.db.run('DELETE FROM people_aliases WHERE person_id = ?', id);
+  s.db.run('DELETE FROM people_skills WHERE person_id = ?', id);
   return s.db.run('DELETE FROM people WHERE id = ?', id).changes;
 }
 

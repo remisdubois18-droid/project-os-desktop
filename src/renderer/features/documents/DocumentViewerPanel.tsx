@@ -12,6 +12,7 @@ import { call } from '../../api/client';
 import { Button } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
 import { helpNeeded, LibreOfficeHelp, type HelpNeeded } from '../../components/viewer/LibreOfficeHelp';
+import { PlacedComments, type LeaveViewer, type PlacedCommentsAsk } from './PlacedComments';
 import { isPresentationName, savedVersionNote, TEXT_PREVIEW_HINT, VIEWER_WAIT, VIEWER_WAIT_CONVERTED, viewerTitle } from '../../components/viewer/viewer-text';
 
 type View = ApiResult<'documents.viewVersion'>;
@@ -25,6 +26,8 @@ export function DocumentViewerPanel({
   fileName,
   title,
   savedOnly,
+  comments,
+  leave,
   onClose,
   onOpenInEditor,
 }: {
@@ -36,6 +39,9 @@ export function DocumentViewerPanel({
   title: string;
   /** La copie de travail a des modifications non enregistrées : la visionneuse montre la version enregistrée. */
   savedOnly: boolean;
+  /** Commentaires posés sur la page (D-727) : un PDF ou une image montrés tels quels, jamais une page convertie. */
+  comments: PlacedCommentsAsk;
+  leave: LeaveViewer;
   onClose: () => void;
   /** Ouvre la version dans l'éditeur du poste (avertissement des macros compris : celui de la page du document). */
   onOpenInEditor: () => void;
@@ -90,7 +96,8 @@ export function DocumentViewerPanel({
           </div>
         </div>
       )}
-      {state.kind === 'ready' && <ViewerContentView content={state.view} presentation={isPresentationName(fileName)} alt={title} onError={fail} />}
+      {state.kind === 'ready' && !state.view.converted && <PlacedComments documentId={documentId} versionId={versionId} content={state.view} title={title} ask={comments} leave={leave} onError={fail} />}
+      {state.kind === 'ready' && state.view.converted && <ViewerContentView content={state.view} presentation={isPresentationName(fileName)} alt={title} onError={fail} />}
     </ViewerFrame>
   );
 }

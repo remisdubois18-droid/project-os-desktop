@@ -45,6 +45,6 @@ export const flowsModule: BackendModule = {
   afterItemMarked: (session, e) => flowsOf(session).marked(e.item, e.done),
   beforeItemUndo: (session, e) => flowsOf(session).undo(e.item, e.to),
   purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'flow_runs', 'item', itemIds), deleteRowsWhere(session.db, 'flow_due', 'item', itemIds)),
-  replication: { replicatedTables: ['flows', 'flow_runs', 'flow_due'] },
-  tableScopes: { flows: scope, flow_runs: scope, flow_due: scope },
+  replication: { replicatedTables: ['flows', 'flow_runs', 'flow_due', 'flow_times'] },
+  tableScopes: { flows: scope, flow_runs: scope, flow_due: scope, flow_times: scope },
 };

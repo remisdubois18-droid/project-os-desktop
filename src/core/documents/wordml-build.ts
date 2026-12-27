@@ -127,7 +127,8 @@ export interface NativeLang {
  * `lang` : langue du paragraphe à réécrire (absente pour un paragraphe ajouté : langue du document). `jc` (D-608) : son alignement.
  */
 export type NativeWriteBlock =
-  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
+  /** `style` (D-691) : style de titre de la charte. */
+  | { kind: 'title' | 'heading'; segments: NativeSegment[]; lang?: NativeLang; jc?: string; style?: string }
   | { kind: 'field'; label: string; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
   | { kind: 'text'; segments: NativeSegment[]; lang?: NativeLang; jc?: string }
   | { kind: 'rich'; runs: NativeRun[]; lang?: NativeLang }
@@ -177,8 +178,8 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
 }
 
 /** Propriétés d'un paragraphe : espacement éventuel, puis langue de la marque de paragraphe (ordre du schéma) ; rien si aucune. */
-const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined, jc?: string) => {
-  const inner = `${spacing ? spacingProps(spacing) : ''}${jc ? `<w:jc w:val="${jc}"/>` : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
+const paragraphProps = (spacing: { before?: string; after?: string } | null, lang: NativeLang | undefined, jc?: string, style?: string) => {
+  const inner = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${spacing ? spacingProps(spacing) : ''}${jc ? `<w:jc w:val="${jc}"/>` : ''}${lang?.mark ? `<w:rPr>${lang.mark}</w:rPr>` : ''}`;
   return inner ? `<w:pPr>${inner}</w:pPr>` : '';
 };
 
@@ -196,7 +197,7 @@ export function nativeBlockXml(b: NativeWriteBlock): string {
   const l = lang ?? '';
   switch (b.kind) {
     case 'title':
-      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
+      return `<w:p>${paragraphProps(NATIVE_SPACING.title, b.lang, b.jc, b.style)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.title, lang)}</w:p>`;
     case 'heading':
       return `<w:p>${paragraphProps(NATIVE_SPACING.heading, b.lang, b.jc)}${nativeSegmentsXml(b.segments, NATIVE_RUN_PROPS.heading, lang)}</w:p>`;
     case 'field':

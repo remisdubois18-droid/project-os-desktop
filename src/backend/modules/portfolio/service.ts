@@ -694,14 +694,19 @@ export class PortfolioService {
     return value;
   }
 
+  /** Synthèse d'un seul projet, clôturé ou non (graphiques de son tableau de bord, D-699) : les autres projets ne sont pas lus. */
+  projectOverview(projectId: string, today: string): PortfolioOverview {
+    return this.keep(`project-overview|${projectId}|${today}`, () => this.computeOverview(today, true, projectId), false);
+  }
+
   /**
    * Synthèse calculée sur les projets retenus par le filtre et tous leurs objets vivants — compteurs, avancement, risques, budget,
    * prochain jalon porté par un objet, conflits de dépendance ; totaux = règle du module appliquée aux lignes rendues. V1 sans équipe
    * (D-313) : la seule personne du poste lit tout (la règle « projet vu » du chantier SEC est retirée, D-428).
    */
-  private computeOverview(today: string, includeClosed: boolean): PortfolioOverview {
+  private computeOverview(today: string, includeClosed: boolean, only?: string): PortfolioOverview {
     const cache = this.readCache();
-    const candidates = this.selected(cache, includeClosed);
+    const candidates = this.selected(cache, includeClosed).filter((p) => only === undefined || p.id === only);
     // Chargement groupé avant tout calcul : mêmes lignes que les lectures projet par projet (EC-19).
     const seen = this.seenProjects(cache, candidates);
     const ids = seen.map((x) => x.project.id);
@@ -991,9 +996,9 @@ export class PortfolioService {
    * `priorities.ts`), avec les mêmes projets que la synthèse (`selected`, `seenProjects`) : projets, éléments vivants, définition de la méthode et vue des étapes
    * (`phaseViews`). Rien n'est écrit ni recompté (conflits de dépendance : lus dans `overview`).
    */
-  seenForPlanning(includeClosed: boolean): { project: ProjectSummary; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
+  seenForPlanning(includeClosed: boolean, only?: string): { project: ProjectSummary; def: MethodDefinition; items: Item[]; phases: PortfolioPhasesView | null }[] {
     const cache = this.readCache();
-    const seen = this.seenProjects(cache, this.selected(cache, includeClosed));
+    const seen = this.seenProjects(cache, this.selected(cache, includeClosed).filter((p) => only === undefined || p.id === only));
     const phases = this.phaseViews(seen.map((x) => x.project), cache);
     return seen.map(({ project, items }) => ({ project, def: cache.def(project), items, phases: phases.get(project.id) ?? null }));
   }

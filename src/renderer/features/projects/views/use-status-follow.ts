@@ -18,6 +18,7 @@ import type { FieldValues, Item, TransitionOption } from '../../../../core/contr
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectivePlacement, effectivePlacements, followsStatusOf, layoutFromBoard, type StatusLayout } from '../../../../core/domain/board-status';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
+import { referenceChoices } from '../../../../core/domain/reference-choices';
 import { call, toApiError, withBatch, type CallFn } from '../../../api/client';
 import { refusal } from '../../../api/refusal';
 import { publishStatusReached, publishUndoable } from '../status-repeat/status-events';
@@ -274,7 +275,7 @@ export function useStatusDrop(opts: {
   const askOf = ({ req: { item }, option }: Pending): KanbanTransitionDialogProps['ask'] => {
     const type = findType(opts.def, item.typeKey);
     if (!type || !option?.ask?.length) return undefined;
-    return { workflow: findWorkflow(opts.def, item.typeKey), item, type, option, referenceOptions: (refType) => opts.items.filter((i) => i.typeKey === refType && i.id !== item.id && !i.deletedAt).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) };
+    return { workflow: findWorkflow(opts.def, item.typeKey), item, type, option, referenceOptions: (refType) => referenceChoices(opts.items, refType, item.id) };
   };
   const dialog: KanbanTransitionDialogProps | null = pending
     ? {

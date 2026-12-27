@@ -25,6 +25,7 @@ export const COMMENT_DELETE = 'Supprimer';
 export const COMMENT_SAVE = 'Enregistrer le commentaire';
 export const COMMENT_CANCEL = 'Annuler';
 export const COMMENT_EDIT_FIELD = 'Modifier votre commentaire';
+export const COMMENT_SHOW_PLACE = 'Voir l’endroit';
 /** Nom accessible d'un bouton d'un commentaire : cite l'auteur, sans « de » devant son nom (« de Inès »). */
 export const commentButtonName = (verb: string, author: string): string => `${verb} le commentaire écrit par ${author}`;
 

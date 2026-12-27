@@ -699,26 +699,59 @@ export class ResourcesService {
       this.reconcile(dir);
       const { parts, items } = this.plannedFor(projectId, from, dir);
       if (parts.length + items.length === 0) throw new PosError('NOT_FOUND', 'Il ne reste rien à reprendre : quelqu’un l’a peut-être déjà fait.');
-      const [now, who] = [this.s.now(), this.s.actor.name];
-      for (const p of parts) {
-        this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, p.person_id);
-        const own = this.s.db.get<{ percent: number }>('SELECT percent FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, to);
-        const percent = Math.min(100, roundAmount((own?.percent ?? 0) + p.percent));
-        this.s.db.run(
-          `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
-           ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
-          projectId, p.item_id, to, percent, now, who,
-        );
-      }
       const name = normalizeName(next.name);
+      this.giveParts(projectId, parts, to, name, dir.people.find((p) => p.id === from)?.name ?? REMOVED_PERSON_LABEL);
       for (const { item, keys } of items) this.s.items.update({ id: item.id, rev: item.rev, fields: Object.fromEntries(keys.map((k) => [k, name])) });
       this.syncKnown(dir, this.resolver(dir));
-      const before = dir.people.find((p) => p.id === from)?.name ?? REMOVED_PERSON_LABEL;
-      for (const itemId of new Set(parts.map((p) => p.item_id))) {
-        const { ref, title } = this.s.items.get(itemId);
-        this.s.record({ projectId, entityKind: 'resource_assignment', entityId: itemId, action: 'resources.taken_over', changes: [], data: { ref, title, summary: `Affectation de ${ref} reprise par ${name} (avant : ${normalizeName(before)})` } });
-      }
       return this.leftovers(projectId);
     });
+  }
+
+  /** Ces parts passent à `to`, ajoutées à celle que cette personne avait déjà sur l'élément. */
+  private giveParts(projectId: string, parts: readonly AssignmentRow[], to: string, name: string, before: string): void {
+    const [now, who] = [this.s.now(), this.s.actor.name];
+    for (const p of parts) {
+      this.s.db.run('DELETE FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, p.person_id);
+      const own = this.s.db.get<{ percent: number }>('SELECT percent FROM resources_assignments WHERE item_id = ? AND person_id = ?', p.item_id, to);
+      const percent = Math.min(100, roundAmount((own?.percent ?? 0) + p.percent));
+      this.s.db.run(
+        `INSERT INTO resources_assignments (project_id, item_id, person_id, percent, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT (item_id, person_id) DO UPDATE SET percent = excluded.percent, updated_at = excluded.updated_at, updated_by = excluded.updated_by`,
+        projectId, p.item_id, to, percent, now, who,
+      );
+    }
+    for (const itemId of new Set(parts.map((p) => p.item_id))) {
+      const { ref, title } = this.s.items.get(itemId);
+      this.s.record({ projectId, entityKind: 'resource_assignment', entityId: itemId, action: 'resources.taken_over', changes: [], data: { ref, title, summary: `Affectation de ${ref} reprise par ${name} (avant : ${normalizeName(before)})` } });
+    }
+  }
+
+  /** Parts d'une personne, celles des fiches qu'elle a absorbées comprises, éléments à la corbeille compris : restaurés, ils citent la même personne. */
+  private partsHeldBy(personId: string, dir: PeopleDirectory): (AssignmentRow & { deleted: number })[] {
+    const resolve = this.resolver(dir);
+    return this.s.db
+      .all<AssignmentRow & { deleted: number }>('SELECT a.project_id, a.item_id, a.person_id, a.percent, i.deleted_at IS NOT NULL AS deleted FROM resources_assignments a JOIN items i ON i.id = a.item_id')
+      .filter((r) => (resolve(r.person_id) ?? r.person_id) === personId);
+  }
+
+  /** D-730 : nombre de parts d'une personne, par projet. */
+  assignmentsOf(personId: string): Map<string, { all: number; live: number }> {
+    const out = new Map<string, { all: number; live: number }>();
+    for (const r of this.partsHeldBy(personId, this.directory())) {
+      const n = out.get(r.project_id) ?? { all: 0, live: 0 };
+      out.set(r.project_id, { all: n.all + 1, live: n.live + (r.deleted ? 0 : 1) });
+    }
+    return out;
+  }
+
+  /** D-730 : un profil est confié à une personne ; ses parts la suivent, éléments terminés compris. Dans la transaction de l'appelant. */
+  handOver(projectId: string, from: string, to: string): number {
+    const dir = this.directory();
+    this.reconcile(dir);
+    const parts = this.partsHeldBy(from, dir).filter((r) => r.project_id === projectId);
+    const nameOf = (id: string) => dir.people.find((p) => p.id === id)?.name ?? REMOVED_PERSON_LABEL;
+    this.giveParts(projectId, parts, to, normalizeName(nameOf(to)), nameOf(from));
+    this.syncKnown(dir, this.resolver(dir));
+    return parts.length;
   }
 }

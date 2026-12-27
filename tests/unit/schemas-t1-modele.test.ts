@@ -56,7 +56,7 @@ describe('SCHEMAS T1 — refus de forme', () => {
     ['pas un objet', 'du texte', /forme inattendue/],
     ['un tableau', [], /forme inattendue/],
     ['nul', null, /forme inattendue/],
-    ['version 2 (format plus récent, relance 2)', { ...sampleMindmap(), schemaVersion: 2 }, /écrit par une version plus récente de l’application/],
+    ['version 3 (format plus récent, relance 2)', { ...sampleMindmap(), schemaVersion: 3 }, /écrit par une version plus récente de l’application/],
     ['version 0', { ...sampleMindmap(), schemaVersion: 0 }, /Version de format inconnue/],
     ['version en texte', { ...sampleMindmap(), schemaVersion: '1' }, /Version de format inconnue/],
     ['sorte inconnue', { ...sampleMindmap(), kind: 'bpmn' }, /Sorte de schéma inconnue/],

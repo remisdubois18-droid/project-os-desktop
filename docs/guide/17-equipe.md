@@ -290,14 +290,14 @@ publient quand même : ils restent sur votre ordinateur et servent à vos propre
 
 Un modèle de message commence toujours chez vous, avec la mention « Sur cet ordinateur seulement ». Pour le donner aux autres, cliquez sur
 **Proposer à l’équipe…**, dans **Modèles de documents**, onglet **Messages**. Vos collègues le voient alors dans tous leurs projets.
-Un modèle de schéma suit la même règle, dans **Modèles de schémas**.
+Un modèle de schéma suit la même règle, dans **Modèles de schémas**. Un modèle de projet aussi, dans **Modèles de projet**.
 
 ### Ce qui est commun, ce qui reste chez vous
 
 **Commun à toute l’équipe :**
 
 - les méthodes et les modèles de documents publiés ;
-- les modèles de message et de schéma proposés à l’équipe ;
+- les modèles de message, de schéma et de projet proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
@@ -719,7 +719,7 @@ pendant vingt secondes. Au-delà, vérifiez l’endroit choisi, attendez une min
 **J’ai restauré une sauvegarde sur le même ordinateur.** Les échanges reprennent tout seuls. Si cet ordinateur est alors deux fois dans votre
 liste, retirez la ligne qui ne porte pas « (celui-ci) ».
 
-**Qui lance les automatismes d’un projet partagé ?** Un seul ordinateur vérifie les échéances, et l’écran dit lequel. Il doit être ouvert.
+**Qui lance les automatismes d’un projet partagé ?** Un seul ordinateur suit les échéances et les heures fixes, et l’écran dit lequel. Il doit être ouvert.
 **Vérifier depuis cet ordinateur** prend le relais ([chapitre 4](04-projets-vues.md)).
 
 **Qui change les jours de travail de l’équipe ?** Un administrateur. Chacun note ses propres jours ([chapitre 13](13-jours-de-travail.md)).

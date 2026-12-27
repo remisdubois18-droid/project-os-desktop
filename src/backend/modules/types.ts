@@ -328,7 +328,7 @@ export interface BackendModule {
    */
   beforeItemUndo?(session: WorkspaceSession, e: { item: Item; to: UndoTarget }): void;
   /**
-   * Gestes sur un élément que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
+   * Gestes sur un élément ou un projet que ce module prête aux automatismes (D-603), par nom : un module n'en importe pas un autre. `text` : ce qu'il faut
    * écrire. Dans la transaction de l'appelant ; une erreur annule l'automatisme.
    */
   itemGestures?: Readonly<Record<string, ItemGesture>>;
@@ -412,8 +412,8 @@ export interface ItemHooks {
 export type UndoTarget = { fields: FieldValues } | { state: string } | null;
 
 export interface ItemGesture {
-  /** Rend l'identifiant de ce qui est écrit. */
-  run(session: WorkspaceSession, e: { itemId: string; text: string }): string;
+  /** Rend l'identifiant de ce qui est écrit. `itemId` `null` : pour le projet, sans élément. `title` et `subject` : pour un message (D-707). */
+  run(session: WorkspaceSession, e: { projectId: string; itemId: string | null; text: string; title?: string; subject?: string }): string;
   /** Retire ce que `run` a écrit ; sans effet s'il n'y est plus. */
   undo(session: WorkspaceSession, id: string): void;
 }

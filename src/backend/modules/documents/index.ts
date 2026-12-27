@@ -50,6 +50,9 @@ import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
 import { listDiagrams, readDiagram, storedDrawing } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
+import { withPageLogo } from '../../../core/documents/charter';
+import { charterPrint, readCharter, removeCharter, saveCharter } from './charter';
+import { readVisioFile } from './visio-import';
 import { DiagramTemplateService } from './diagram-templates';
 import { exportDashboard } from './bao16-dashboard';
 import { exportRegister } from './export-register';
@@ -157,6 +160,13 @@ async function syncWithOne(documents: Documents, params: ExternalSyncParams, rec
   return documents.externalSyncResult(params, recorded, refused);
 }
 
+/** Page Word à imprimer : son logo, et les couleurs et polices de la charte si elle les porte. */
+function pagePrintHtml(session: WorkspaceSession, v: Awaited<ReturnType<Documents['nativeExport']>>): string {
+  const html = printHtml(v.print!);
+  const dressed = v.chartered ? charterPrint(session, html, null, { running: false }) : html;
+  return v.logo ? withPageLogo(dressed, v.logo) : dressed;
+}
+
 /**
  * D-288 (Doc-A, ajout) — `documents.exportNative` : copie à l'identique (`docx`, octets relus et comparés à l'empreinte de la
  * version) ou impression par le port de l'application (`pdf`, depuis les blocs ; contrôle `%PDF-`). Destination d'abord (R-41,
@@ -179,7 +189,7 @@ async function exportNative(ctx: ModuleContext, documents: Documents, p: ApiPars
   const v = await documents.nativeExport(p.documentId, p.versionId, p.format);
   let bytes: Buffer;
   if (v.print) {
-    bytes = Buffer.from(await ctx.print.htmlToPdf(printHtml(v.print), { orientation: 'portrait', pageSize: 'A4' }));
+    bytes = Buffer.from(await ctx.print.htmlToPdf(pagePrintHtml(session, v), { orientation: 'portrait', pageSize: 'A4' }));
     if (bytes.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
   } else {
     bytes = (await identicalVersionCopy(v, 'Copie DOCX')).bytes;
@@ -261,6 +271,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       await documents.refuseLinkElsewhere(p.sourcePath);
       return documents.withChosenSourceCopy(p.sourcePath, (path) => documents.readPageFile(path));
     },
+    'documents.readVisioFile': async (p) => {
+      const documents = d();
+      await documents.refuseLinkElsewhere(p.sourcePath);
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => readVisioFile(path, p.page));
+    },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),
     'documents.addFromLibrary': (p) => d().addFromLibrary(p),
@@ -291,6 +306,10 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // D-288 (Doc-F, ajout) : relevé de préservation (lecture seule) et export à l'identique du fichier d'origine gardé.
     'documents.versionChanges': (p) => d().versionChanges(p),
     'documents.exportOriginal': (p) => exportOriginal(ctx, d(), p),
+    'documents.getCharter': () => readCharter(ctx.requireSession()),
+    'documents.saveCharter': (p) => saveCharter(ctx.requireSession(), p),
+    'documents.removeCharter': (p) => removeCharter(ctx.requireSession(), p.rev),
+    'documents.applyCharter': (p) => d().applyCharter(p),
     'documents.listDiagramTemplates': (p) => diagramTemplates().list(p.includeArchived ?? false),
     'documents.createDiagramTemplate': (p) => diagramTemplates().create(p.title, p.content),
     'documents.readDiagramTemplate': (p) => diagramTemplates().read(p.id),
@@ -592,7 +611,7 @@ export const documentsModule: BackendModule = {
    * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {
-    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions', 'diagram_templates'],
+    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions', 'diagram_templates', 'document_charter'],
     // `document_template_links` (SM-19) : hors du fichier d'un projet ; une équipe l'échange (D-618, `team/changes/catalog.ts`).
     stationTables: ['document_working_copies', 'document_openings', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
@@ -624,6 +643,7 @@ export const documentsModule: BackendModule = {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },
     diagram_templates: { kind: 'workspace' },
+    document_charter: { kind: 'workspace' },
     document_details: { kind: 'project', project: { column: 'project_id' } },
     document_folders: { kind: 'project', project: { column: 'project_id' } },
     document_shelves: { kind: 'project', project: { column: 'project_id' } },

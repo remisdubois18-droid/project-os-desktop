@@ -60,9 +60,9 @@ describe('TB-1 — modèles valides', () => {
     }
   });
 
-  it('branché par l’index (TB-3) ; formes et sortes des schémas inchangées', () => {
-    expect([...DIAGRAM_SHAPES]).toEqual(['topic', 'start', 'step', 'decision', 'end']);
-    expect([...diagrams.DIAGRAM_KINDS]).toEqual(['mindmap', 'procedure']);
+  it('branché par l’index (TB-3) ; formes et sortes des schémas : celles d’avant d’abord, puis D-722 et D-724', () => {
+    expect([...DIAGRAM_SHAPES]).toEqual(['topic', 'start', 'step', 'decision', 'end', 'document', 'data', 'database', 'subprocess', 'manual', 'delay', 'reference', 'note', 'person']);
+    expect([...diagrams.DIAGRAM_KINDS]).toEqual(['mindmap', 'procedure', 'orgchart']);
     expect(diagrams.DIAGRAM_SCHEMA_VERSION).toBe(1);
     expect(diagrams.checkWhiteboard).toBe(checkWhiteboard);
     expect(diagrams.whiteboardModelSchema).toBe(whiteboardModelSchema);

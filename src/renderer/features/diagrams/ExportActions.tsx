@@ -13,7 +13,7 @@ import { call, toApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { MenuButton } from '../../components/Menu';
-import { drawDiagramPng, PNG_REDUCED, pngRefusalSentence } from './png-export';
+import { drawDiagramPng, PNG_REDUCED, pngRefusalSentence } from '../../components/diagram/png-export';
 
 interface ServiceFormat {
   format: DiagramExportFormat;

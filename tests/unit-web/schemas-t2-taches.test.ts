@@ -77,7 +77,7 @@ describe('SCHEMAS T2a — du modèle vers la brique d’affichage', () => {
   it('libellés hostiles : passés tels quels, comme texte (aucun champ HTML dans les données d’affichage)', () => {
     const nodes = toFlowNodes(hostileMindmap(), null, neutral, false);
     expect(nodes[0]!.data.label).toBe('<script>alert(1)</script>');
-    for (const n of nodes) expect(Object.keys(n.data).sort()).toEqual(['color', 'connectable', 'h', 'label', 'shape', 'task', 'w']);
+    for (const n of nodes) expect(Object.keys(n.data).sort()).toEqual(['color', 'connectable', 'detail', 'facts', 'h', 'label', 'shape', 'task', 'vertical', 'w']);
   });
 });
 

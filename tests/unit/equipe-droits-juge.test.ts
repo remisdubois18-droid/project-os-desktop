@@ -137,6 +137,8 @@ describe('rubrique et droit d’une ligne', () => {
   });
   it('ne change jamais le nom affiché d’une ligne, et ne recrée pas un commentaire', () => {
     expect(judge(edits, row('update', 'card_comments', ['mine'], { created_by: 'Alex Petit' }))).toEqual({ code: 'unexpected', table: 'card_comments' });
+    // D-726 : l'endroit commenté se fixe à la création, même pour son auteur.
+    for (const [column, value] of [['version_id', 'v2'], ['place_page', 2], ['place_x', 1], ['place_y', 1]] as const) expect(judge(edits, row('update', 'card_comments', ['mine'], { [column]: value }))).toEqual({ code: 'unexpected', table: 'card_comments' });
     expect(judge(edits, row('insert', 'card_comments', ['theirs'], { id: 'theirs', project_id: P, item_id: 't1', author_id: 'membre-2', text: 'autre' }))).toEqual({ code: 'unexpected', table: 'card_comments' });
   });
   it('demande la Suppression pour remettre une ligne retirée', () => {
@@ -463,6 +465,12 @@ describe('au nom d’un autre', () => {
     expect(flow('update', 'f1', { spec: automatisme({ kind: 'create', typeKey: 'risk', title: 'Autre' }) })).toEqual(manque);
     expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'comment', text: 'x' }) }))).toMatchObject({ code: 'right' });
     expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'remind', text: 'x' }) }))).toBeNull();
+  });
+  it('« sinon » compte comme le reste ; préparer un message ne demande que le pilotage', () => {
+    const spec = JSON.stringify({ typeKey: 'task', then: [{ kind: 'remind', text: 'x' }], otherwise: [{ kind: 'create', typeKey: 'risk' }] });
+    expect(flow('insert', 'n', { spec })).toEqual(manque);
+    expect(judge(author({ pilotage: 'edit' }), row('insert', 'flows', ['n'], { id: 'n', project_id: P, spec: automatisme({ kind: 'message', subject: 'x', body: 'x' }) }))).toBeNull();
+    expect(flow('insert', 'n', { spec: '{"typeKey":"task","then":[],"otherwise":3}' })).toEqual({ code: 'unexpected', table: 'flows' });
   });
   it('le remettre en service aussi, mais pas l’arrêter', () => {
     expect(flow('update', 'f1', { enabled: 1 })).toEqual(manque);

@@ -40,6 +40,9 @@ const LUE = 'relu par les autres écritures de la fiche : rien à réécrire';
 const LIBRE = 'nom écrit librement, jamais choisi dans la liste';
 const ECARTEES: Record<string, string> = {
   'diagram_templates.content': LIBRE,
+  'document_charter.content': LIBRE,
+  'document_charter.logo': 'empreinte du logo : aucun nom',
+  'project_templates.content': LIBRE,
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,
@@ -70,6 +73,7 @@ const ECARTEES: Record<string, string> = {
   'recording_transcripts.segments': LIBRE,
   'recordings.authorized_by': LIBRE,
   'survey_responses.respondent_name': LIBRE,
+  'form_receipts.respondent_name': LIBRE,
   'project_relays.counterpart_name': 'compte de l’autre poste, pas une personne de la liste',
   'doc_review_reviewers.given_as': FIGE,
   'project_baselines.snapshot': FIGE,
@@ -144,7 +148,10 @@ document_versions source file_name bindings state_at_creation note made_from
 events action
 flow_due flow item
 flow_runs flow flow_name item detail
+flow_times flow flow_name detail
 flows name since device
+form_defs title definition sent
+form_receipts form digest item
 import_batches file_name settings counts revert_reason decision_confirmation links
 import_mappings name entries value_mappings sheet
 import_rows item_ref title message external_source
@@ -165,6 +172,7 @@ meeting_session_log file_name
 meeting_unsaved_copies value
 message_templates title subject body
 diagram_templates title
+project_templates title method_name
 method_draft_archive name description method_uid applies_to reason
 method_versions name description deprecation_reason release_note applies_to method_uid
 migration_resolutions element_label decision
@@ -172,6 +180,7 @@ milestone_decisions comment reserves checks
 myday_tasks title
 packs_versions name description author software content source
 people_cited capacities
+people_skills skill
 personal_reminders note notified_for
 portfolio_arbitration_projects note
 portfolio_arbitrations ref title decision rationale

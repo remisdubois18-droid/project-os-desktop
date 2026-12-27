@@ -6,6 +6,8 @@ import { studioHomeFeature } from './studio-home';
 import { studioFeature } from './studio';
 import { documentsFeature } from './documents';
 import { diagramsFeature } from './diagrams';
+// Modèles de projet (D-695).
+import { projectTemplatesFeature } from './projects/project-templates';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
@@ -27,6 +29,7 @@ import { appearanceFeature } from './appearance';
 import { retentionFeature } from './retention';
 import { peopleFeature } from './people';
 import { surveysFeature } from './surveys';
+import { formsFeature } from './forms';
 import { timesheetsFeature } from './timesheets';
 import { resourcesFeature } from './resources';
 import { reportsFeature } from './reports';
@@ -61,6 +64,7 @@ export const FEATURES: FeatureModule[] = [
   meetingsFeature,
   documentsFeature,
   diagramsFeature,
+  projectTemplatesFeature,
   financeFeature,
   procurementFeature,
   portfolioFeature,
@@ -84,6 +88,7 @@ export const FEATURES: FeatureModule[] = [
   retentionFeature,
   peopleFeature,
   surveysFeature,
+  formsFeature,
   timesheetsFeature,
   resourcesFeature,
   reportsFeature,

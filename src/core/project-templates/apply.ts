@@ -1,0 +1,274 @@
+/**
+ * Créer un projet depuis un modèle (D-696) : règles pures. Le modèle, une date de début et qui tient chaque rôle donnent un **plan** de même
+ * forme que celui d'une duplication (`ProjectCopyPlan`) : la même suite d'opérations l'écrit (`runProjectCopy`), en entier ou pas du tout.
+ *
+ * Deux temps :
+ * - `fitTemplate` met le modèle à la forme de la méthode telle qu'elle est aujourd'hui, et compte ce qui n'y a plus de place ;
+ * - `planFromTemplate` pose les dates (jours de travail de l'équipe) et les noms, puis demande au noyau si chaque élément pourrait être créé
+ *   (`decideCreation`, la règle même de la création) : un refus se dit avant le premier clic.
+ */
+import type { FieldValues } from '../contracts/entities';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
+import { isRequiredNow } from '../domain/field-rules';
+import { applyFormulas } from '../domain/expressions';
+import { initialFieldValues, isEmpty, isPersonField, normalizeFieldValue } from '../domain/fields';
+import { decideCreation } from '../domain/item-decisions';
+import { interpretMethod } from '../domain/method-reader';
+import { findWorkflow } from '../domain/method-model';
+import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
+import { planProjectCopy, type ProjectCopyPlan, type SourceItem } from '../domain/project-copy';
+import type { TaskScheduling } from '../domain/task-constraint';
+import type { DetailedCopyList } from '../domain/card-copy';
+import type { WorkCalendar } from '../domain/workdays';
+import { dateOf, isProjectStart, onWorkday } from './days';
+import type { ProjectTemplateContent, ProjectTemplateItem } from './model';
+
+/* ------------------------------------------------------------------------------------------- Le modèle et sa méthode */
+
+/** Ce que la méthode d'aujourd'hui ne sait plus recevoir. */
+export interface TemplateLosses {
+  /** Titres des éléments dont la sorte n'existe plus. */
+  items: string[];
+  /** Réponses retirées : champ disparu, devenu calculé, d'une autre nature, ou choix qui n'existe plus. */
+  values: number;
+  /** Étapes disparues : fin prévue retirée, ou élément rangé dans la première étape. */
+  phases: number;
+  /** Enchaînements dont un bout est retiré. */
+  links: number;
+  /** Rôles de projet de la méthode qui n'existent plus. */
+  roles: number;
+}
+
+export const lossCount = (l: TemplateLosses): number => l.items.length + l.values + l.phases + l.links + l.roles;
+
+type Kept = Pick<ProjectTemplateItem, 'fields' | 'days' | 'people' | 'refs'>;
+
+/** Valeurs qui ont encore leur place dans les champs donnés. */
+function fitValues(defs: readonly FieldDef[], from: Kept, targets: ReadonlySet<string>, lost: TemplateLosses): Kept {
+  const byKey = new Map(defs.filter((d) => !d.formula).map((d) => [d.key, d]));
+  const out: Kept = { fields: {}, days: {}, people: {}, refs: {} };
+  for (const [key, value] of Object.entries(from.fields)) {
+    const def = byKey.get(key);
+    const isPlain = def !== undefined && def.type !== 'date' && def.type !== 'reference' && !isPersonField(def);
+    const read = isPlain ? normalizeFieldValue(def, value) : null;
+    if (read && !read.issue && read.value !== null) out.fields[key] = read.value;
+    else lost.values += 1;
+  }
+  for (const [key, n] of Object.entries(from.days)) {
+    if (byKey.get(key)?.type === 'date') out.days[key] = n;
+    else lost.values += 1;
+  }
+  for (const [key, roles] of Object.entries(from.people)) {
+    const def = byKey.get(key);
+    if (!def || !isPersonField(def)) {
+      lost.values += 1;
+      continue;
+    }
+    out.people[key] = def.type === 'person' ? roles.slice(0, 1) : roles;
+    lost.values += roles.length - out.people[key].length;
+  }
+  for (const [key, target] of Object.entries(from.refs)) {
+    if (byKey.get(key)?.type === 'reference' && targets.has(target)) out.refs[key] = target;
+    else lost.values += 1;
+  }
+  return out;
+}
+
+/** Le modèle à la forme de cette version de la méthode, et ce qui n'y a plus de place. Le modèle reçu n'est jamais changé. */
+export function fitTemplate(content: ProjectTemplateContent, def: MethodDefinition): { content: ProjectTemplateContent; lost: TemplateLosses } {
+  const lost: TemplateLosses = { items: [], values: 0, phases: 0, links: 0, roles: 0 };
+  const types = new Map(def.objectTypes.filter((t) => !t.traits.includes('meeting')).map((t) => [t.key, t]));
+  const phases = new Set(def.phases.map((p) => p.key));
+  const expected = new Map(interpretMethod(def).deliverables.map((d) => [d.id, d.typeKey]));
+  const kept = content.items.filter((i) => types.has(i.typeKey));
+  for (const i of content.items) if (!types.has(i.typeKey)) lost.items.push(i.title);
+  const keys = new Set(kept.map((i) => i.key));
+  const items = kept.map((i): ProjectTemplateItem => {
+    const type = types.get(i.typeKey)!;
+    const { parent, methodElement, ...rest } = i;
+    const phase = i.phase !== null && !phases.has(i.phase) ? (def.phases[0]?.key ?? null) : i.phase;
+    if (phase !== i.phase) lost.phases += 1;
+    const hasElement = methodElement !== undefined && expected.get(methodElement) === i.typeKey;
+    if (methodElement !== undefined && !hasElement) lost.values += 1;
+    // Les listes à cocher n'existent que pour une tâche.
+    const lists = type.traits.includes('action') ? i.lists : [];
+    if (lists.length !== i.lists.length) lost.values += i.lists.length;
+    return { ...rest, ...fitValues(type.fields, i, keys, lost), phase, lists, ...(hasElement ? { methodElement } : {}), ...(parent !== undefined && keys.has(parent) ? { parent } : {}) };
+  });
+  const sheet = fitValues(def.projectFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople, refs: {} }, keys, lost);
+  const ends = content.phases.filter((p) => phases.has(p.phaseKey));
+  lost.phases += content.phases.length - ends.length;
+  const links = content.links.filter((l) => keys.has(l.from) && keys.has(l.to));
+  lost.links = content.links.length - links.length;
+  const projectRoles = new Set((def.projectRoles ?? []).map((r) => r.key));
+  const methodRoles = Object.fromEntries(Object.entries(content.methodRoles).filter(([k]) => projectRoles.has(k)));
+  lost.roles = Object.keys(content.methodRoles).length - Object.keys(methodRoles).length;
+  return { content: { ...content, items, links, phases: ends, projectFields: sheet.fields, projectDays: sheet.days, projectPeople: sheet.people, methodRoles }, lost };
+}
+
+/** Versions publiées à essayer, la meilleure d'abord : la plus récente, puis celle du modèle. */
+export function versionsToTry(content: Pick<ProjectTemplateContent, 'methodVersion'>, publishedNewestFirst: readonly string[]): string[] {
+  const newest = publishedNewestFirst[0];
+  if (newest === undefined) return [];
+  return newest !== content.methodVersion && publishedNewestFirst.includes(content.methodVersion) ? [newest, content.methodVersion] : [newest];
+}
+
+/** La version retenue : la plus récente si rien ne s'y perd, sinon celle du modèle si elle est encore publiée, sinon la plus récente avec ses pertes. */
+export function pickVersion<T extends { definition: MethodDefinition }>(content: ProjectTemplateContent, tried: readonly T[]): { method: T; content: ProjectTemplateContent; lost: TemplateLosses } | null {
+  const fitted = tried.map((method) => ({ method, ...fitTemplate(content, method.definition) }));
+  return fitted.find((f) => lossCount(f.lost) === 0) ?? fitted.at(-1) ?? null;
+}
+
+/* ------------------------------------------------------------------------------------------------------------- Plan */
+
+export interface FromTemplateInput {
+  /** Modèle déjà mis à la forme de la méthode (`fitTemplate`). */
+  content: ProjectTemplateContent;
+  def: MethodDefinition;
+  /** Date de début choisie (AAAA-MM-JJ). */
+  startsOn: string;
+  /** Jours de travail de l'équipe. */
+  calendar: WorkCalendar;
+  /** Personne de chaque rôle ; rôle absent : à pourvoir plus tard, le champ reste vide. */
+  people: ReadonlyMap<string, string>;
+  /** Réponses données à la création pour la fiche du projet ; elles l'emportent sur celles du modèle. */
+  sheet?: FieldValues | undefined;
+}
+
+/** Ce qui empêcherait un élément d'être créé. */
+export interface TemplateObstacle {
+  title: string;
+  message: string;
+  /** Rôles à pourvoir pour le lever ; vide : c'est le modèle qu'il faut compléter. */
+  roles: string[];
+}
+
+export type FromTemplateResult =
+  | {
+      ok: true;
+      plan: ProjectCopyPlan;
+      /** Personne de chaque rôle de projet de la méthode, à attribuer une fois le projet créé. */
+      methodRoles: { roleKey: string; person: string }[];
+      /** Premier jour de travail à partir de la date choisie : « Jour 1 ». */
+      start: string;
+      /** Dernière date du planning ; `null` : le modèle n'a pas de date. */
+      finish: string | null;
+      obstacles: TemplateObstacle[];
+      /** Champs de la fiche du projet qui restent à remplir : la méthode les exige. */
+      missing: FieldDef[];
+    }
+  | { ok: false; message: string };
+
+export const START_UNUSABLE = 'Choisissez une date de début entre 2000 et 2999.';
+export const DAY_OUT_OF_RANGE = 'Avec ce début, une date du modèle sort des années 2000 à 2999. Choisissez une autre date de début.';
+
+export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
+  const { content, def, people } = a;
+  const start = onWorkday(a.calendar, a.startsOn, 1);
+  if (start === null) return { ok: false, message: START_UNUSABLE };
+  let isOut = false;
+  const on = (n: number): string => {
+    const iso = dateOf(a.calendar, start, n);
+    if (iso === null) isOut = true;
+    return iso ?? start;
+  };
+  const namesOf = (roles: readonly string[]): string[] => [...new Set(roles.flatMap((r) => people.get(r)?.trim() || []))];
+  /** Champs prêts à écrire, hors liens entre éléments. */
+  const values = (defs: readonly FieldDef[], v: Omit<Kept, 'refs'>): FieldValues => {
+    const out: FieldValues = { ...v.fields };
+    for (const [key, n] of Object.entries(v.days)) out[key] = on(n);
+    for (const [key, roles] of Object.entries(v.people)) {
+      const names = namesOf(roles);
+      if (names.length > 0) out[key] = defs.find((d) => d.key === key)?.type === 'people' ? names : names[0]!;
+    }
+    return out;
+  };
+  const scheduling = (s: ProjectTemplateItem['scheduling']): TaskScheduling | undefined =>
+    s && { constraint: s.constraint && { type: s.constraint.type, date: s.constraint.day === null ? null : on(s.constraint.day) }, deadline: s.deadline === null ? null : on(s.deadline) };
+
+  const typeOf = new Map(def.objectTypes.map((t) => [t.key, t]));
+  // Un lien obligatoire se remplit dès la création : l'élément cité passe avant celui qui le cite.
+  const itemOf = new Map(content.items.map((i) => [i.key, i]));
+  const inOrder = new Set<ProjectTemplateItem>();
+  const waiting = new Set<string>();
+  const place = (i: ProjectTemplateItem): void => {
+    if (waiting.has(i.key)) return;
+    waiting.add(i.key);
+    const cited = typeOf.get(i.typeKey)!.fields.flatMap((f) => (f.type === 'reference' && (f.required || f.requiredWhen) ? (i.refs[f.key] ?? []) : []));
+    for (const k of [...(i.parent === undefined ? [] : [i.parent]), ...cited]) place(itemOf.get(k)!);
+    inOrder.add(i);
+  };
+  content.items.forEach(place);
+  const items = [...inOrder].map((i, n): SourceItem => ({
+    id: i.key,
+    typeKey: i.typeKey,
+    title: i.title,
+    fields: { ...values(typeOf.get(i.typeKey)!.fields, i), ...i.refs },
+    phase: i.phase,
+    // Sans rang, l'ordre du modèle est celui de ce numéro.
+    ref: `M-${n + 1}`,
+    deletedAt: null,
+    methodElement: i.methodElement,
+    parentId: i.parent,
+    scheduling: scheduling(i.scheduling),
+    coverColor: i.coverColor,
+  }));
+  const labelId = new Map(content.labels.map((l, n) => [l.name, `l${n}`]));
+  const listsOf = new Map(content.items.filter((i) => i.lists.length > 0).map((i) => [i.key, i.lists.map((l): DetailedCopyList => ({
+    title: l.title,
+    entries: l.entries.map((e) => e.text),
+    details: l.entries.map((e) => ({ assignee: (e.role && people.get(e.role)?.trim()) || null, dueOn: e.day === undefined ? null : on(e.day) })),
+  }))]));
+  const sheet = values(def.projectFields, { fields: content.projectFields, days: content.projectDays, people: content.projectPeople });
+  // Un modèle composé à la main ne dit pas le début du projet : c'est le jour choisi.
+  const begins = def.projectFields.find((f) => isProjectStart(f) && !f.formula && !/reel|actual/i.test(f.key));
+  if (begins && sheet[begins.key] === undefined) sheet[begins.key] = start;
+  for (const [key, value] of Object.entries(a.sheet ?? {})) if (value !== null) sheet[key] = value;
+  const planned = planProjectCopy({
+    description: content.description,
+    projectFields: def.projectFields,
+    projectValues: sheet,
+    types: def.objectTypes,
+    initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
+    phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day) })),
+    items,
+    archivedItemIds: new Set(),
+    labels: content.labels.map((l) => ({ id: labelId.get(l.name)!, ...l })),
+    assignments: content.items.flatMap((i) => i.labels.map((l) => ({ itemId: i.key, labelId: labelId.get(l)! }))),
+    listsOf,
+    links: content.links.map((l) => ({ fromId: l.from, toId: l.to, kind: 'depends_on', dependencyType: l.type, lagDays: l.lag })),
+    typeKeys: [...new Set(content.items.map((i) => i.typeKey))],
+    dates: { mode: 'keep' },
+  });
+  if (isOut) return { ok: false, message: DAY_OUT_OF_RANGE };
+  if (!planned.ok) return planned;
+  const { plan } = planned;
+
+  const obstacles: TemplateObstacle[] = [];
+  let finish: string | null = null;
+  for (const i of plan.items) {
+    const type: ObjectTypeDef = typeOf.get(i.typeKey)!;
+    for (const key of [startKeyOf(type), dueKeyOf(type)]) {
+      const iso = key === null ? undefined : i.fields[key];
+      if (typeof iso === 'string' && (finish === null || iso > finish)) finish = iso;
+    }
+    const told = itemOf.get(i.sourceId)!;
+    for (const issue of decideCreation({ type, workflow: findWorkflow(def, type.key), title: i.title, fields: i.fields, references: () => [], phaseIssues: [] }).issues) {
+      obstacles.push({ title: i.title, message: issue.message, roles: told.people[issue.path?.replace(/^fields\./, '') ?? ''] ?? [] });
+    }
+  }
+  for (const p of plan.phases) if (finish === null || p.plannedEnd > finish) finish = p.plannedEnd;
+  const methodRoles = Object.entries(content.methodRoles).flatMap(([roleKey, r]) => {
+    const person = people.get(r)?.trim();
+    return person ? [{ roleKey, person }] : [];
+  });
+  const told = applyFormulas(def.projectFields, initialFieldValues(def.projectFields, plan.projectFields).values, '');
+  const missing = def.projectFields.filter((f) => isEmpty(told[f.key]) && isRequiredNow(f, def.projectFields, told));
+  return { ok: true, plan, methodRoles, start, finish, obstacles, missing };
+}
+
+/** Rôles sans lesquels un élément du modèle ne peut pas être créé. */
+export function neededRoles(content: ProjectTemplateContent, def: MethodDefinition, calendar: WorkCalendar, startsOn: string): Set<string> {
+  const bare = planFromTemplate({ content, def, calendar, startsOn, people: new Map() });
+  return new Set(bare.ok ? bare.obstacles.flatMap((o) => (o.roles.length === 1 ? o.roles : [])) : []);
+}

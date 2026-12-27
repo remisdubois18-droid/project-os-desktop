@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { testEnv, type TestEnv } from '../helpers/backend';
+import { fileAnswer } from '../helpers/reponse-recue';
 import { nameEverywhere, type Moment } from '../helpers/noms-partout';
 
 let env: TestEnv;
@@ -26,7 +27,9 @@ it('aucun nom posé par l’application ne reste dans la copie sans noms, même 
     given.set(word, at);
     return `Xa${word} Zu${word}`;
   };
-  await nameEverywhere(app, name);
+  const { projectId } = await nameEverywhere(app, name);
+  // La réponse à un formulaire cite sa personne dans le texte de l'élément créé (D-704).
+  await fileAnswer(app, projectId, 'action', name('formulaire', 'apres'));
   const db = app.requireSession().db;
   // Toutes ces personnes ont quitté la liste : seul l'endroit lui-même dit leur nom.
   for (const table of ['people_aliases', 'people_cited', 'people']) db.run(`DELETE FROM ${table}`);

@@ -198,6 +198,32 @@ Une demande est un besoin reçu avant qu’il devienne un projet. Vous la notez,
 
 Si l’intitulé ressemble à une demande existante, l’écran la cite. Vous pouvez enregistrer quand même.
 
+### Faire remplir une demande par quelqu’un qui n’a pas Project OS
+
+En bas de la page, dépliez **Faire remplir une demande par quelqu’un qui n’a pas Project OS**.
+
+1. Cliquez **Nouveau formulaire**. Les questions d’une demande y sont déjà : ouvrez-en une pour la changer, ou retirez-la.
+2. Cliquez **Enregistrer le formulaire**, puis **Envoyer** sur sa ligne.
+3. Choisissez une page à ouvrir dans un navigateur ou un classeur Excel, puis **Enregistrer le fichier**.
+4. Joignez ce fichier à votre message. **Copier le message** en donne un, avec les consignes. Project OS n’envoie rien lui-même.
+5. Quand la réponse revient, cliquez **Importer une réponse**. Relisez-la, corrigez-la, puis cliquez **Créer : Demande**.
+
+La personne qui a répondu devient le demandeur. Le même formulaire peut servir à plusieurs personnes.
+
+**À savoir :**
+
+- Rien n’est créé avant votre accord. Une réponse qui ne convient pas à sa question est mise de côté, et l’écran le dit.
+- Une réponse déjà classée est signalée : vous choisissez de la créer une seconde fois ou non.
+- Vous avez supprimé un formulaire et sa réponse arrive ? Project OS propose de remettre le formulaire.
+- Un formulaire enregistré pour l’envoi ne se modifie plus. **Copier** en prépare un autre.
+- Project OS ne vérifie pas le nom écrit dans la réponse. Assurez-vous de savoir qui vous l’a envoyée.
+- Certaines messageries bloquent les pages jointes : envoyez alors le classeur.
+- Un classeur se renvoie au format Excel (`.xlsx`). LibreOffice sait l’enregistrer ainsi.
+- Ces formulaires restent sur votre ordinateur. Une équipe ne les partage pas.
+
+Un projet a la même chose pour ses risques, ses actions et ses autres éléments : rubrique **Formulaires**
+([chapitre 9](09-reunions-enregistrements.md)).
+
 ### Suivre les demandes
 
 Deux présentations existent, et votre choix est gardé sur cet ordinateur :
@@ -394,7 +420,7 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 4. Choisissez **Ce que l’on compte**, puis **Ranger par**. L’aperçu suit chaque réglage.
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
-**Régler** change un encart, les flèches le déplacent, **Retirer** l’enlève. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
+Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
 
 Après **Modifier**, d’autres réglages paraissent :
 

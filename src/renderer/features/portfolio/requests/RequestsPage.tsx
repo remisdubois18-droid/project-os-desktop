@@ -10,6 +10,8 @@ import { formatAmount, formatMoney, sumAmounts } from '../../../../core/finance/
 import { answerLateDays, requestMove, requestTotals, sortRequests, type RequestColumnKey, type RequestSort } from '../../../../core/portfolio/request-follow';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { FormsPanel } from '../../../components/forms/FormsPanel';
+import { OtherActions } from '../../../components/OtherActions';
 import { ScreenExportButton } from '../../../components/print/ScreenExportDialog';
 import { plural } from '../../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../../components/ui';
@@ -190,6 +192,9 @@ export function RequestsPage() {
           <Rules rules={requests.data.rules} />
         </>
       )}
+      <OtherActions label="Faire remplir une demande par quelqu’un qui n’a pas Project OS" testId="demand-forms">
+        <FormsPanel projectId={null} onMade={(id) => setOpening({ id })} />
+      </OtherActions>
       {creating && (
         <RequestFormDialog
           others={all}

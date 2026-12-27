@@ -10,15 +10,35 @@
  *   l'auteur, ordonné par le temps), jamais une heure de ligne ;
  * - seul l'auteur modifie ou supprime son commentaire ; supprimer pose `deletedAt`/`deletedBy` et **efface le texte de la
  *   table** : la ligne reste dans le fil, jamais de suppression silencieuse ;
+ * - un commentaire peut viser un **endroit** d'une version PDF ou image d'un document (D-726) : fixé à la création, jamais modifié, gardé
+ *   avec la ligne d'un commentaire supprimé (il ne dit rien du texte) ;
  * - chaque méthode d'écriture rend le fil à jour de la carte ; `comment.counts` rend le décompte par carte d'un projet.
  */
 import { z } from 'zod';
+import { COMMENT_PLACE_PAGE_MAX, COMMENT_PLACE_SCALE } from '../../domain/card-notes';
 import type { Timestamp } from '../entities';
 import { idSchema, type ModuleApi } from './common';
 
 /** Marge de transport seulement : la règle de longueur, avec sa phrase pour la personne, est celle du noyau. */
 const TRANSPORT_TEXT_MAX = 100_000;
 const text = z.string().max(TRANSPORT_TEXT_MAX);
+
+/** Endroit commenté : une page (1 pour une image) et une position en dix-millièmes de sa largeur et de sa hauteur, depuis le coin haut gauche. */
+export interface CommentPlace {
+  versionId: string;
+  page: number;
+  x: number;
+  y: number;
+}
+
+export interface CommentPlaceView extends CommentPlace {
+  /** Numéro que porte aujourd'hui cette version ; `null` : elle n'est pas (ou plus) sur cet ordinateur. */
+  version: number | null;
+  kind: 'pdf' | 'image' | null;
+}
+
+const position = z.number().int().min(0).max(COMMENT_PLACE_SCALE);
+const place = z.strictObject({ versionId: idSchema, page: z.number().int().min(1).max(COMMENT_PLACE_PAGE_MAX), x: position, y: position });
 
 export interface CommentRecord {
   id: string;
@@ -34,6 +54,8 @@ export interface CommentRecord {
   editedAt: Timestamp | null;
   deletedAt: Timestamp | null;
   deletedBy: string | null;
+  /** Absent : le commentaire porte sur l'élément entier. */
+  place?: CommentPlaceView;
 }
 
 export interface CommentThread {
@@ -52,7 +74,7 @@ export interface CommentCounts {
 
 export const commentParams = {
   'comment.list': z.strictObject({ itemId: idSchema }),
-  'comment.add': z.strictObject({ itemId: idSchema, text }),
+  'comment.add': z.strictObject({ itemId: idSchema, text, place: place.optional() }),
   'comment.edit': z.strictObject({ id: idSchema, text }),
   'comment.remove': z.strictObject({ id: idSchema }),
   'comment.counts': z.strictObject({ projectId: idSchema }),

@@ -3,9 +3,11 @@
  * modules), composition par défaut, libellés, contrôles de cohérence. Le calcul des encarts reste celui du cockpit
  * (`cockpit.ts`) ; ce module ne décide que de ce qui est affiché, et dans quel ordre.
  */
+import type { BlockSize } from '../contracts/block-size';
 import type { Issue } from '../contracts/errors';
 import type { DashboardBuiltinCard, DashboardCardDef, MethodDefinition, StateCategory, Trait } from '../contracts/method';
 import { DASHBOARD_BUILTIN_CARDS } from '../contracts/method';
+import { widgetTitle } from '../portfolio/reporting';
 import { TRAIT_LABELS } from './method-model';
 
 export const BUILTIN_CARD_LABELS: Record<DashboardBuiltinCard, string> = {
@@ -100,10 +102,18 @@ export function projectDefaultDashboard(def: MethodDefinition, moduleData: Reado
   });
 }
 
+/** Place prise par un encart que personne n'a étiré : toute la largeur pour ce qui suit le temps, le quart pour un nombre. */
+export function defaultCardSize(card: DashboardCardDef): BlockSize {
+  if (card.kind === 'chart') return { w: card.chart.kind === 'number' ? 3 : 6 };
+  if (card.kind === 'builtin') return { w: card.key === 'blocages' || card.key === 'retards' || card.key === 'a-venir' ? 12 : card.key === 'avancement' || card.key === 'activite' ? 6 : 4 };
+  return { w: 6 };
+}
+
 /** Libellé d'un encart, pour le Studio et la fiche de la méthode. */
 export function dashboardCardLabel(def: MethodDefinition, card: DashboardCardDef): string {
   if (card.kind === 'builtin') return BUILTIN_CARD_LABELS[card.key];
   if (card.kind === 'module') return MODULE_DASHBOARD_CARDS.find((c) => c.key === card.key)?.label ?? card.key;
+  if (card.kind === 'chart') return widgetTitle(card.chart);
   return card.label ?? def.views.find((v) => v.key === card.view)?.label ?? card.view;
 }
 
@@ -115,7 +125,7 @@ export function checkDashboard(def: MethodDefinition): Issue[] {
   def.dashboard.cards.forEach((card, i) => {
     const path = `dashboard.cards[${i}]`;
     if (card.kind !== 'view') {
-      const id = `${card.kind}:${card.key}`;
+      const id = card.kind === 'chart' ? `chart:${card.chart.id}` : `${card.kind}:${card.key}`;
       if (seen.has(id)) issues.push({ path, message: `Encart en double dans le tableau de bord : « ${dashboardCardLabel(def, card)} ».` });
       seen.add(id);
     }
