@@ -5,7 +5,7 @@
  */
 import type { LentRefusal } from '../../api/client';
 import { displayText } from '../../../core/domain/project-file';
-import { LENT_DECLINED_TEXT, lentWindowText } from '../../../core/domain/relay-text';
+import { lentWindowText } from '../../../core/domain/relay-text';
 
 export interface LentConfirmView {
   title: string;
@@ -16,7 +16,6 @@ export interface LentConfirmView {
 
 export const LENT_CONFIRM_LABEL = 'Modifier quand même';
 export const LENT_DECLINE_LABEL = 'Ne rien modifier';
-export const LENT_DECLINED = LENT_DECLINED_TEXT;
 
 /** Ce que la fenêtre montre pour un refus : rien n'est gardé d'un refus à l'autre (instance réutilisée). */
 export function lentConfirmView(refusal: LentRefusal): LentConfirmView {

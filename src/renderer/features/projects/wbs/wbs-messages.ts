@@ -43,7 +43,5 @@ export const addedText = (refs: readonly string[], parentRef: string): string =>
 export const removedText = (n: number): string => (n === 0 ? 'Rien n’a été annulé.' : `C’est annulé : ${plural(n, 'sous-élément mis', 'sous-éléments mis')} à la corbeille.`);
 export const undoneText = (ref: string): string => `Annulé : ${ref} est revenu à sa place.`;
 export const undoRefusedText = (ref: string, why: string): string => `Impossible d’annuler pour ${ref} : ${why}`;
-export const indentImpossible = 'Aucune ligne de même niveau au-dessus : impossible d’abaisser.';
-export const outdentImpossible = 'Déjà à la racine : impossible de remonter.';
 export const deleteChildrenText = (n: number): string =>
   n === 1 ? '1 sous-élément remontera à la racine (il garde son parent, qui pourra être restauré).' : `${n} sous-éléments remonteront à la racine (ils gardent leur parent, qui pourra être restauré).`;

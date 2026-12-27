@@ -253,9 +253,6 @@ export async function setLabel(call: CallFn, projectId: string, labelId: string,
   return changed;
 }
 
-/** Le type de l'élément a cette information, et elle se saisit (une formule se calcule). */
-export const typeHasField = (def: MethodDefinition, item: Item, key: string): boolean => !!findType(def, item.typeKey)?.fields.some((f) => f.key === key && !f.formula);
-
 /**
  * Annule le passage lui-même (D-605) : le motif et l'ancienneté d'un blocage reviennent avec le statut, et aucune mesure ne compte l'aller
  * et le retour. `false` : ce passage ne s'annule pas ainsi (trop ancien, document ou réunion, champ ou statut changé depuis), rien n'est écrit.

@@ -32,8 +32,6 @@ import { ADDED_PIECES_TITLE, pieceLines, type ReportDeckInput } from './deck';
 import { sinceLastReport, type ReportScope } from './since';
 import { weatherText } from './weather';
 
-export const NO_GAP = 'Aucun écart relevé.';
-
 /** Repli dit quand les jours de travail de l'équipe ne se lisaient pas (S07-b) : ligne ajoutée après les écarts. */
 export const GAPS_CALENDAR_DAYS_NOTE = 'Les jours de travail de l’équipe ne se lisaient pas : ces écarts sont comptés en jours du calendrier.';
 

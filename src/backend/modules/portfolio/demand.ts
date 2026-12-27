@@ -486,12 +486,6 @@ export function convertRequest(s: WorkspaceSession, p: { id: string; rev: number
   });
 }
 
-/** Demande dont un projet est issu (onglet du projet, fiche du portefeuille). */
-export function requestOfProject(s: WorkspaceSession, projectId: string): PortfolioRequest | null {
-  const row = s.db.get<RequestRow>('SELECT * FROM portfolio_requests WHERE project_id = ?', projectId);
-  return row ? toRequests(s, [row])[0]! : null;
-}
-
 /* ------------------------------------------------------------------ Programmes */
 
 function programRow(s: WorkspaceSession, id: string): ProgramRow {
@@ -776,4 +770,3 @@ export function recordArbitration(
     return toArbitration(s, s.db.get<ArbitrationRow>('SELECT * FROM portfolio_arbitrations WHERE id = ?', id)!);
   });
 }
-

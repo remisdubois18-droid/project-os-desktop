@@ -93,11 +93,6 @@ export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: 
   return targets;
 }
 
-/** Champs calculés du type (signalés si une colonne porte leur nom : ils ne s'importent pas). */
-export function computedFieldLabels(type: ObjectTypeDef): string[] {
-  return type.fields.filter((f) => !!f.formula).map((f) => f.label);
-}
-
 /**
  * Propose une cible par colonne : libellé ou clé identiques (sans accents ni casse), puis synonymes génériques, puis intitulés d'un planning
  * pour les champs encore sans colonne. Une cible n'est proposée qu'une fois (première colonne correspondante).

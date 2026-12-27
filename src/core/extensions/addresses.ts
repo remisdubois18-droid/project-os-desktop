@@ -13,9 +13,6 @@
 
 export type AddressClass = 'public' | 'loopback' | 'private' | 'link_local' | 'shared' | 'forbidden';
 
-/** Classes acceptées seulement pour un hôte déclaré `private` par l'extension et accordé. */
-export const LOCAL_CLASSES: ReadonlySet<AddressClass> = new Set(['loopback', 'private', 'link_local', 'shared']);
-
 export const CLASS_LABELS: Record<AddressClass, string> = {
   public: 'adresse publique',
   loopback: 'boucle locale (ce poste)',

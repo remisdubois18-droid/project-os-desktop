@@ -400,10 +400,3 @@ export function importModel(settingsDir: string, chosen: string, onProgress: Mod
     }
   });
 }
-
-/** Retire le modèle rangé sur le poste (place libérée ; un nouveau téléchargement le remet). */
-export function removeStationModel(settingsDir: string): void {
-  if (busy) throw new LocalModelError('busy', 'Le modèle de transcription est en cours d’installation : attendez la fin.');
-  rmSync(stationModelDir(settingsDir), { recursive: true, force: true });
-}
-

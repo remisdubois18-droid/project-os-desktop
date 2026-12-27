@@ -7,7 +7,7 @@ import { PosError } from '../../../core/contracts/errors';
 import { PROJECT_FILE_PHRASES } from '../../../core/contracts/project-file';
 import { SIGNER_LABEL_MAX } from '../../../core/contracts/project-signature';
 import { displayText } from '../../../core/domain/project-file';
-import { shortFingerprint, type RecognizedSigner } from '../../../core/domain/project-signature';
+import { shortFingerprint } from '../../../core/domain/project-signature';
 import { newId } from '../../../core/domain/ids';
 import type { WorkspaceSession } from '../../workspace/session';
 import { refusal } from './service';
@@ -40,11 +40,6 @@ const toRow = (r: Stored): SignerRow => ({ id: r.id, fingerprint: r.fingerprint,
 
 export function listSigners(session: WorkspaceSession): SignerRow[] {
   return session.db.all<Stored>('SELECT id, fingerprint, public_key, label, recognized_at, retired_at FROM project_signers ORDER BY recognized_at, id').map(toRow);
-}
-
-/** Les personnes reconnues, sous la forme que `signerState` attend (lecture seule). */
-export function recognizedSigners(session: WorkspaceSession): RecognizedSigner[] {
-  return session.db.all<{ fingerprint: string; retired_at: string | null }>('SELECT fingerprint, retired_at FROM project_signers').map((r) => ({ fingerprint: r.fingerprint, retired: r.retired_at !== null }));
 }
 
 /**

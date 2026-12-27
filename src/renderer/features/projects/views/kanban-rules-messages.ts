@@ -37,7 +37,6 @@ export { PROJECT_PAUSE as PAUSE_ON, PROJECT_RESUME as PAUSE_OFF } from './automa
 export const PAUSE_NOTE = 'En pause, aucune règle n’agit. C’est la même pause que dans la fenêtre « Boutons et cartes qui se répètent » et la rubrique « Automatismes ». Elle arrête aussi les cartes qui se répètent. Les boutons restent utilisables.';
 export const PAUSED_NOW = 'Les automatismes sont en pause : aucune règle n’agit.';
 export const RESUMED_NOW = 'Les automatismes ont repris.';
-export const PAUSE_FAILED = 'La pause n’a pas pu être changée.';
 
 export const RULE_ADD = 'Ajouter une règle';
 export const RULE_EDIT = 'Modifier';
@@ -49,7 +48,6 @@ export const RULE_STATE: Record<'active' | 'disabled' | 'fix' | 'aside' | 'idle'
 export const RULE_FIX_HELP = 'Cette règle cite une colonne ou une étiquette qui n’existe plus (ou elle est illisible) : elle n’agit pas. Modifiez-la pour la corriger.';
 export const RULES_ASIDE_TITLE = 'Règles archivées';
 export const RULE_UNNAMED = 'Règle sans nom';
-export const RULE_SAVE_FAILED = 'La règle n’a pas pu être enregistrée.';
 
 export const RUNS_TITLE = 'Dernières exécutions';
 export const RUNS_NONE = 'Aucune règle n’a encore agi.';

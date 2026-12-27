@@ -164,14 +164,6 @@ export function resultKind(e: Expression, fields: readonly FieldDef[]): ValueKin
   }
 }
 
-/** Kinds attendus des opérandes d'une opération (pour filtrer les champs proposés). */
-export function operandKind(parent: ExpressionKind, slot: 'arg' | 'from' | 'to' | 'date' | 'days' | 'then' | 'else'): ValueKind {
-  if (['add', 'sub', 'mul', 'div', 'min', 'max', 'round'].includes(parent)) return 'number';
-  if (parent === 'days_between') return 'date';
-  if (parent === 'add_days') return slot === 'days' ? 'number' : 'date';
-  return 'any';
-}
-
 function firstField(fields: readonly FieldDef[], kind: ValueKind, exclude: string, skip = 0): Expression | null {
   const candidates = fields.filter((f) => f.key !== exclude && (kind === 'any' || fieldValueKind(f.key, fields) === kind));
   const f = candidates[skip] ?? candidates[0];

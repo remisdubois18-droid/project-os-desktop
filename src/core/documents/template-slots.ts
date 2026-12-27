@@ -84,13 +84,3 @@ export function writtenBindings(bindings: readonly Binding[], slots: readonly Te
     return { ...b, columns: b.columns.filter((c) => columns.includes(c.column)) };
   });
 }
-
-/** Le texte tel que la personne le lit : chaque emplacement relié est remplacé par le nom de sa donnée, entre chevrons. */
-export function readableText(text: string, bindings: readonly Binding[]): string {
-  return text.replace(PLACEHOLDER_RE, (whole, inner: string) => {
-    const p = parsePlaceholder(inner);
-    const b = p && bindings.find((x) => x.slot === p.slot);
-    if (!p || !b) return whole;
-    return `‹${b.kind === 'list' ? (b.columns.find((c) => c.column === p.column)?.label ?? b.label) : b.label}›`;
-  });
-}

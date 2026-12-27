@@ -18,15 +18,6 @@ import type { ProviderStatus } from './status';
 export const ASSISTANT_PROTOCOLS = ['openai', 'anthropic', 'gemini', 'azure-openai', 'openai-responses', 'claude-code'] as const;
 export type AssistantProtocol = (typeof ASSISTANT_PROTOCOLS)[number];
 
-export const ASSISTANT_PROTOCOL_LABELS: Record<AssistantProtocol, string> = {
-  openai: 'API compatible OpenAI (chat/completions)',
-  anthropic: 'API Anthropic (messages)',
-  gemini: 'API Gemini (generateContent)',
-  'azure-openai': 'API Azure OpenAI (déploiements)',
-  'openai-responses': 'API OpenAI Responses (compte ChatGPT)',
-  'claude-code': 'Claude Code installé sur ce poste',
-};
-
 /** Capacités de fournisseur (contrats). `transcription` : esquissée seulement (lots P3, P4). */
 export const PROVIDER_CAPABILITIES = ['assistant', 'transcription'] as const;
 export type ProviderCapability = (typeof PROVIDER_CAPABILITIES)[number];
