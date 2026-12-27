@@ -2,7 +2,7 @@
  * Parcours des statuts, lu comme un dessin et comme un tableau (D-630) : flèches réunies par paire de statuts, passages d'une case, gestes
  * d'édition. Fonctions pures ; la place des cases du dessin se calcule dans `renderer/components/diagram/state-layout.ts`.
  */
-import type { MethodDefinition, TransitionDef, WorkflowDef } from '../contracts/method';
+import type { DrawingPlace, MethodDefinition, TransitionDef, WorkflowDef } from '../contracts/method';
 import { reservationWords } from '../domain/passage-who';
 import { plural } from '../domain/text';
 import { uniqueKey } from './editing';
@@ -66,6 +66,37 @@ export const passagesFrom = (w: WorkflowDef, from: string): number[] =>
 export function addPassage(w: WorkflowDef, from: string, to: string): WorkflowDef {
   if (!w.transitions || from === to) return w;
   return { ...w, transitions: [...w.transitions, { from: from === ANY_STATE ? '*' : [from], to }] };
+}
+
+/** Pas de la grille du dessin, et bord que les cases ne touchent pas. */
+export const PLACE_STEP = 10;
+const PLACE_MAX = 4000;
+export const snapPlace = (x: number, y: number): DrawingPlace => {
+  const fit = (n: number): number => Math.min(PLACE_MAX, Math.max(PLACE_STEP, Math.round(n / PLACE_STEP) * PLACE_STEP));
+  return { x: fit(x), y: fit(y) };
+};
+
+/** Vrai si une case au moins a été placée à la main (D-686). */
+export const isPlaced = (w: WorkflowDef): boolean => w.anyAt !== undefined || w.states.some((s) => s.at !== undefined);
+
+/** Garde la place de toutes les cases montrées : en déplacer une ne fait pas bouger les autres. */
+export function placeStates(w: WorkflowDef, places: ReadonlyMap<string, DrawingPlace>): WorkflowDef {
+  const any = places.get(ANY_STATE);
+  return { ...w, states: w.states.map((s) => { const at = places.get(s.key); return at ? { ...s, at } : s; }), ...(any ? { anyAt: any } : {}) };
+}
+
+/** Rend le rangement automatique. */
+export function unplaceStates(w: WorkflowDef): WorkflowDef {
+  const { anyAt: _any, ...rest } = w;
+  return { ...rest, states: w.states.map(({ at: _at, ...s }) => s) };
+}
+
+/** Premier dessin de statuts libres : chaque statut mène au suivant, et un statut annulé se prend depuis tout statut. */
+export function chainPassages(w: WorkflowDef): WorkflowDef {
+  const start = w.states.filter((s) => s.key === w.initial);
+  const line = [...start, ...w.states.filter((s) => s.key !== w.initial && s.category !== 'cancelled')];
+  const out = w.states.filter((s) => s.category === 'cancelled' && s.key !== w.initial);
+  return { ...w, transitions: [...line.slice(1).map((s, i): TransitionDef => ({ from: [line[i]!.key], to: s.key })), ...out.map((s): TransitionDef => ({ from: '*', to: s.key }))] };
 }
 
 /** Copie d'un passage, juste après lui. */

@@ -256,7 +256,7 @@ export function completeWorkflow(
   if (!target) return { definition: null, issues: [{ message: `Statuts inconnus : ${workflowKey}.` }], notes: [] };
   const cmp = compareWorkflow(target, element);
   const notes: string[] = [];
-  const states = [...target.states, ...cmp.missingStates.filter((s) => chosen.states.includes(s.key)).map((s) => ({ ...s }))];
+  const states = [...target.states, ...cmp.missingStates.filter((s) => chosen.states.includes(s.key)).map(({ at: _at, ...s }) => s)];
   const known = new Set(states.map((s) => s.key));
   let def = draft;
   const users = draft.objectTypes.filter((t) => t.workflow === workflowKey);

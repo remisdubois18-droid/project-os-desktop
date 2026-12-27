@@ -4,6 +4,9 @@ import { ExportActions } from './ExportActions';
 import { LanesPanel, ProcedureNodeFields } from './ProcedureControls';
 import { TaskFromBranch } from './TaskFromBranch';
 
+/** Éditeur d'un modèle (D-687) : ni export ni tâche, qui partent d'un document de projet. */
+export const templateExtras: EditorExtras = { nodeFields: (p) => <ProcedureNodeFields {...p} />, panels: (p) => <LanesPanel {...p} /> };
+
 export const editorExtras: EditorExtras = {
   // T3 : forme et couloir d'une étape, couloirs de la procédure (rien n'est rendu pour une carte d'idées).
   nodeFields: (p) => <ProcedureNodeFields {...p} />,

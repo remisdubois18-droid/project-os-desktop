@@ -259,6 +259,10 @@ export const ExpressionSchema: z.ZodType<Expression> = z.lazy(() =>
 export const STATE_CATEGORIES = ['todo', 'active', 'done', 'cancelled'] as const;
 export type StateCategory = (typeof STATE_CATEGORIES)[number];
 
+/** Place d'une case dans le dessin des statuts (D-686), en points depuis le coin du dessin. Sans effet sur les règles. */
+const drawingPlaceSchema = z.strictObject({ x: z.number().int().min(0).max(4000), y: z.number().int().min(0).max(4000) });
+export type DrawingPlace = z.infer<typeof drawingPlaceSchema>;
+
 export const WorkflowStateSchema = z.strictObject({
   key: keySchema,
   label: labelSchema,
@@ -270,6 +274,8 @@ export const WorkflowStateSchema = z.strictObject({
   description: z.string().max(500).optional(),
   /** Durée conseillée dans ce statut, en jours calendaires (D-632) : dépassée, elle est signalée ; rien n'est bloqué. */
   maxDays: z.number().int().min(1).max(3650).optional(),
+  /** Place choisie à la main dans le dessin (D-686) ; absente : le dessin range la case. */
+  at: drawingPlaceSchema.optional(),
 });
 export type WorkflowStateDef = z.infer<typeof WorkflowStateSchema>;
 
@@ -337,6 +343,8 @@ export const WorkflowSchema = z.strictObject({
   states: z.array(WorkflowStateSchema).min(1),
   /** Absent : toutes les transitions entre états distincts sont libres. */
   transitions: z.array(TransitionSchema).optional(),
+  /** Place de la case « Tout statut » dans le dessin (D-686). */
+  anyAt: drawingPlaceSchema.optional(),
 });
 export type WorkflowDef = z.infer<typeof WorkflowSchema>;
 
