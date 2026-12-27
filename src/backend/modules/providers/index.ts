@@ -23,6 +23,7 @@ import { configureStationModels, localTranscriptionBusy } from './localEngine';
 import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
 import { providerUsage } from './usage';
 import { AnswerStore } from './answers';
+import { purgeItemAnswers, purgeProjectAnswers } from './answers-purge';
 import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
@@ -51,8 +52,12 @@ const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<
 
 export const providersModule: BackendModule = {
   id: 'providers',
-  /** Suppression définitive (D-326) : traces des remplissages par l'assistant d'un élément effacé. */
-  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds)),
+  /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
+  purgeItemData: (session, { projectId, itemIds }) => {
+    purgeItemAnswers(session, projectId, itemIds);
+    return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds));
+  },
+  purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId),
   migrations: providersMigrations,
   // Tables propres au poste : la clé d'une connexion est dans le coffre de ce poste, son adresse vise souvent ce poste, et
   // les accords comme les traces disent ce qui part d'ici. Elles n'entrent donc jamais dans le fichier d'un projet.
