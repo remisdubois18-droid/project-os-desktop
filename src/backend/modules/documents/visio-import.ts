@@ -19,6 +19,16 @@ const relationId = (e: XmlElement): string | undefined => {
 };
 
 export function readVisioFile(sourcePath: string, wanted?: number): ApiResult<'documents.readVisioFile'> {
+  try {
+    return readPages(sourcePath, wanted);
+  } catch (e) {
+    // Numéro de signe qui n'existe pas (« &#x110000; ») : fichier abîmé ou fabriqué, jamais une erreur interne.
+    if (e instanceof RangeError) throw invalid(e.message);
+    throw e;
+  }
+}
+
+function readPages(sourcePath: string, wanted?: number): ApiResult<'documents.readVisioFile'> {
   const extension = extname(sourcePath).toLowerCase();
   if (extension === '.vsd') throw new PosError('VALIDATION', 'Ce fichier est dans l’ancien format de Visio (.vsd). Ouvrez-le dans Visio, enregistrez-le en .vsdx, puis recommencez.');
   if (extension !== '.vsdx') throw new PosError('VALIDATION', 'Choisissez un fichier Visio (.vsdx).');
