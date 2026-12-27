@@ -71,6 +71,8 @@ export interface NativeLink {
   text: string;
   /** Vrai : la valeur est encore le marqueur visible d'une valeur absente (à saisir par une personne). */
   missing: boolean;
+  /** D-715 (ajout) — début de la valeur dans le texte du bloc ou de la cellule, donné seulement si le même texte y figure avant elle. */
+  at?: number;
 }
 
 /**

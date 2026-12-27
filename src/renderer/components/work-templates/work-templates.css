@@ -1,0 +1,6 @@
+@layer ecrans {
+/* Modèles de page, de rapport, de sondage et de tâche (D-714). */
+.work-templates-where { margin: 0 0 20px; }
+.work-templates-where + .documents-rows { margin: -8px 0 20px; }
+.work-template-outline > p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+}

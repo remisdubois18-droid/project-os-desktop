@@ -1,17 +1,21 @@
 /** Fenêtre « Écrire une page » (D-590) : un titre et un point de départ, puis la page s'ouvre en écriture. C'est un vrai fichier Word. */
 import { useRef, useState, type FormEvent } from 'react';
 import { PAGE_STARTERS } from '../../../core/documents/page-docx';
+import type { NativeEditBlock } from '../../../core/contracts/api/documents-native';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import { Sign } from '../../components/icons';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { templateHint, useWorkTemplates } from '../../components/work-templates/use-work-templates';
 import type { ProjectContext } from '../types';
 import { suggestTitle, TITLE_MAX } from './add-document';
 import type { ApiResult } from '../../../core/contracts/api';
 import { PAGE_FILE_EXTENSIONS } from '../../../core/documents/page-import';
 
 const FILE = 'fichier';
+/** D-715 : modèle de page gardé dans le Studio. */
+const OWN = 'modele:';
 
 /** Ce que la fenêtre dit du fichier choisi ; `title` : titre écrit dans la fenêtre. */
 export function fileNote(file: ApiResult<'documents.readPageFile'>, title: string): string {
@@ -33,6 +37,13 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
   // Dossier supprimé pendant la saisie : la page se crée hors dossier, le choix le montre.
   const folder = folders.some((f) => f.id === wantedFolder) ? wantedFolder : '';
   const { run, error, busy } = useRunner();
+  const templates = useWorkTemplates('page');
+  const startingBlocks = async (): Promise<NativeEditBlock[] | undefined> => {
+    if (starter === FILE && file) return file.blocks.length ? file.blocks : undefined;
+    if (!starter.startsWith(OWN)) return PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
+    const { content } = await call('worktemplate.read', { id: starter.slice(OWN.length) });
+    return content.kind === 'page' ? content.blocks : undefined;
+  };
   // Un double clic (ou Entrée répétée) ne crée qu'une page.
   const submitting = useRef(false);
 
@@ -54,8 +65,10 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
     if (!title.trim() || submitting.current) return;
     submitting.current = true;
     try {
-      const blocks = starter === FILE && file ? (file.blocks.length ? file.blocks : undefined) : PAGE_STARTERS.find((s) => s.key === starter)!.blocks;
-      const doc = await run(() => call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...(blocks ? { blocks } : {}), ...(folder ? { folderId: folder } : {}) }), 'Page créée');
+      const doc = await run(async () => {
+        const blocks = await startingBlocks();
+        return call('documents.createPage', { projectId: ctx.project.id, typeKey, title: title.trim(), ...(blocks ? { blocks } : {}), ...(folder ? { folderId: folder } : {}) });
+      }, 'Page créée');
       if (doc) onDone(doc.item.id);
     } finally {
       submitting.current = false;
@@ -75,7 +88,7 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
         </>
       }
     >
-      <ErrorBanner error={error} />
+      <ErrorBanner error={error ?? templates.error} />
       <form id="documents-page" onSubmit={submit}>
         <FormField label="Titre de la page" htmlFor="documents-page-title" required>
           <input id="documents-page-title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} />
@@ -88,6 +101,15 @@ export function NewPageDialog({ ctx, folders, folderId, onClose, onDone }: { ctx
               <span>
                 <strong>{s.label}</strong>
                 <span className="small muted">{s.hint}</span>
+              </span>
+            </label>
+          ))}
+          {(templates.data ?? []).map((t) => (
+            <label key={t.id} className="page-starter">
+              <input type="radio" name="documents-page-starter" value={`${OWN}${t.id}`} checked={starter === `${OWN}${t.id}`} onChange={() => setStarter(`${OWN}${t.id}`)} />
+              <span>
+                <strong>{t.title}</strong>
+                <span className="small muted">{templateHint(t)}</span>
               </span>
             </label>
           ))}

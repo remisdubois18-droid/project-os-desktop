@@ -28,6 +28,7 @@ Vous écrivez une note, un mode d’emploi ou une liste de contrôle sans quitte
 
 1. Cliquez sur **Écrire une page** et donnez le **Titre de la page**.
 2. Choisissez un **Point de départ** : page vide, note, mode d’emploi, comparaison ou liste de contrôle.
+   Vos propres modèles de page suivent.
 3. Cliquez sur **Créer la page**. Elle s’ouvre, prête à écrire.
 4. Écrivez, puis cliquez sur **Enregistrer comme version 2** ou tapez Ctrl + S. Le bouton porte le numéro de la version suivante.
 
@@ -649,6 +650,42 @@ Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle mé
   identifiantes.
 - Pour la retrouver, réglez le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail ».
 - Pour l’utiliser, copiez-la, puis choisissez une méthode pour la copie.
+
+## Autres modèles : page, rapport, sondage, tâche
+
+Une page, un rapport, un sondage ou une tâche déjà faits peuvent resservir dans tous vos projets. Gardez-les comme modèles.
+
+### Garder un modèle
+
+| Quoi | Où cliquer | Ce qui reste de côté |
+|---|---|---|
+| Une page | Ouvrez-la dans Project OS, menu **…**, **Garder comme modèle…** | Les valeurs du projet, les images, le style propre à Word |
+| Un rapport | **Modifier**, puis **Autres gestes** et **Garder comme modèle…** | Les filtres sur un projet, un programme ou un service |
+| Un sondage | **Garder comme modèle…**, à côté de **Copier** | Les réponses, le mode et le seuil |
+| Une tâche | Sa fiche, **Plus d’options**, **Garder pour tous les projets…** | Les statuts, commentaires, fichiers et temps passés |
+
+1. Donnez un nom au modèle.
+2. Lisez ce que la fenêtre annonce : elle dit ce qui n’est pas repris.
+3. Pour une tâche, nommez le rôle de chaque personne, par exemple « Technicien ».
+4. Cliquez sur **Garder le modèle**.
+
+Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de garder.
+
+### S’en servir
+
+- **Page** : **Écrire une page**, puis choisissez votre modèle comme point de départ.
+- **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
+- **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
+- **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
+
+La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.
+
+### Corriger ou ranger un modèle
+
+- Pour changer son contenu, corrigez l’original. Gardez-le de nouveau et choisissez **À la place de « … »** sous **Garder dans**.
+- **Studio**, rubrique **Autres modèles** : regardez, renommez ou archivez un modèle.
+- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
+- Changer un modèle ne change pas ce qui en a déjà été tiré.
 
 ## Modèle de compte rendu de réunion
 

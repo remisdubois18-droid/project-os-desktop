@@ -63,6 +63,7 @@ import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWri
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
+import { FROM_TASK_TEMPLATE_ENTRY, TaskFromTemplateDialog } from './task-templates/TaskFromTemplateDialog';
 
 /** Onglets propres à l'écran du projet (hors modules et vues), accessibles par `ProjectContext.showTab` —
  *  chaque clé produite par `projectNavAdapter` sans préfixe `tab:`/`view:` y figure. */
@@ -161,6 +162,8 @@ export function ProjectPage({
   const [docRequest, setDocRequest] = useState<GenerateDocumentRequest | null>(null);
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
+  const [fromTemplate, setFromTemplate] = useState(false);
+  useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
   const method = useMemo(() => detail.data && { ...detail.data.method, definition: withProjectBoards(detail.data.method.definition, detail.data.boards) }, [detail.data]);
@@ -454,7 +457,7 @@ export function ProjectPage({
           </div>
         </div>
         <div className="page-actions" ref={setActionsSlot} />
-        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
+        {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}
@@ -545,6 +548,18 @@ export function ProjectPage({
           />
         ))}
       </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
+        {fromTemplate && (
+          <TaskFromTemplateDialog
+            projectId={project.id}
+            onClose={() => setFromTemplate(false)}
+            onCreated={(id) => {
+              setFromTemplate(false);
+              ctx.openItem(id);
+            }}
+          />
+        )}
+      </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={docRequest ? 'ouverte' : ''} frame={(panel) => <Modal title="Générer un document" onClose={closeDocRequest}>{panel}</Modal>}>
         {docRequest && generator && ctx.generateDocument && generator.render(ctx, docRequest, closeDocRequest)}
       </ErrorBoundary>
@@ -563,10 +578,13 @@ export function CreateItemGroup({
   primaryType,
   creatable,
   onCreate,
+  onFromTemplate,
 }: {
   primaryType: { key: string; label: string };
   creatable: readonly { key: string; label: string; traits?: readonly string[] }[];
   onCreate: (typeKey: string) => void;
+  /** D-716 : une tâche et ses sous-tâches, depuis un modèle du Studio. */
+  onFromTemplate?: (() => void) | undefined;
 }) {
   return (
     <div className="create-group">
@@ -574,13 +592,16 @@ export function CreateItemGroup({
       <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => onCreate(primaryType.key)}>
         + {primaryType.label}
       </Button>
-      {creatable.length > 1 && (
+      {(creatable.length > 1 || onFromTemplate) && (
         <MenuButton
           // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre élément… » (WCAG 2.5.3), le complément est lu seulement.
           label={<>Autre élément…<span className="sr-only"> : créer un autre type d’élément</span></>}
           testId="create-other"
           // UX-N07 (C5) : types rangés par famille, séparées d'un trait ; sans celui du bouton voisin (D-644).
-          entries={groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
+          entries={[
+            ...groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) })),
+            ...(onFromTemplate ? [{ key: 'modele:', label: FROM_TASK_TEMPLATE_ENTRY, testId: 'create-from-template', separatorBefore: creatable.length > 1, onSelect: onFromTemplate }] : []),
+          ]}
         />
       )}
     </div>

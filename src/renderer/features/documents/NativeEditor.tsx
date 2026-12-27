@@ -20,6 +20,8 @@
 import { OPEN_FORMATS, OPEN_FORMAT_LABELS, type OpenFormat } from '../../../core/documents/open-formats';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
+import { KEEP_ENTRY } from '../../components/work-templates/KeepTemplateDialog';
+import { KeepPageDialog } from './KeepPageDialog';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { NativeBlock, NativeDocument, NativePictures } from '../../../core/contracts/api/documents';
@@ -146,11 +148,16 @@ const EXPORT_FORMATS: readonly ExportFormat[] = ['docx', 'pdf', ...OPEN_FORMATS]
 const exportLabel = (format: ExportFormat) => (format === 'pdf' ? 'PDF (.pdf)' : format === 'docx' ? 'Document Word (.docx)' : OPEN_FORMAT_LABELS[format]);
 const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de travail) ; la modification revient comme nouvelle version';
 
+/** D-715 : le modèle se prend sur la page enregistrée, telle qu'elle se lit. */
+const KEEP_AFTER_SAVE = 'Enregistrez la page, puis cliquez « Terminer ».';
+
 export function NativeEditor({ documentId, versionId, projectId, definition, title, writable, onClose, onOpenExternal, startInEdit, write, resume, onWriting }: NativeEditorProps) {
   const resumed = useMemo(() => (resume ? resumedText(resume) : null), [resume]);
   const [shown, setShown] = useState<string | undefined>(resumed?.sourceVersionId ?? versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
   const d = doc.data;
+  /** D-715 : la page lue devient un modèle. */
+  const [keeping, setKeeping] = useState(false);
   // La version lue est épinglée : une version arrivée d'un autre poste ou d'un autre auteur ne remplace jamais le brouillon à l'écran.
   useEffect(() => {
     if (!shown && d) setShown(d.versionId);
@@ -163,12 +170,13 @@ export function NativeEditor({ documentId, versionId, projectId, definition, tit
     <>
       {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
       <ErrorBanner error={doc.error} />
-      <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} />
+      <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} onKeep={() => setKeeping(true)} />
+      {keeping && <KeepPageDialog blocks={d.blocks} title={title} projectId={projectId} onClose={() => setKeeping(false)} />}
     </>
   );
 }
 
-function NativeEditorBody({ doc, projectId, definition, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting }: { projectId: string; definition: MethodDefinition; onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, projectId, definition, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting, onKeep }: { projectId: string; definition: MethodDefinition; onKeep: () => void; onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error, setError } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => resumed?.draft ?? initialDraft(doc));
@@ -610,7 +618,7 @@ function NativeEditorBody({ doc, projectId, definition, title, writable, onClose
             }))}
           />
         )}
-        {!editing && !office && doc.editable && doc.version > 1 && !previous ? (
+        {!office && doc.editable && (editing || !previous) ? (
           <MenuButton
             bare
             floating
@@ -618,13 +626,18 @@ function NativeEditorBody({ doc, projectId, definition, title, writable, onClose
             ariaLabel="Autres gestes de la version lue"
             testId="native-menu"
             entries={[
-              {
-                key: 'compare',
-                label: <span title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">Comparer avec la version {doc.version - 1}</span>,
-                testId: 'native-compare-open',
-                onSelect: () => void openCompare(),
-                ...whileBusy(busy),
-              },
+              ...(doc.version > 1 && !editing
+                ? [
+                    {
+                      key: 'compare',
+                      label: <span title="Montre ce qui a changé depuis la version précédente, en lecture seule (rien n’est fusionné ni enregistré)">Comparer avec la version {doc.version - 1}</span>,
+                      testId: 'native-compare-open',
+                      onSelect: () => void openCompare(),
+                      ...whileBusy(busy),
+                    },
+                  ]
+                : []),
+              { key: 'keep', label: KEEP_ENTRY, testId: 'native-keep', onSelect: onKeep, ...(editing && (unsaved || written) ? { disabled: KEEP_AFTER_SAVE } : {}) },
               { key: 'external', label: <span title={EXTERNAL_HELP}>Ouvrir dans l’éditeur du poste</span>, onSelect: onOpenExternal },
             ]}
           />
