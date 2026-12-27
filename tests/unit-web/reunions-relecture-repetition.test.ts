@@ -41,6 +41,23 @@ describe('autres rythmes', () => {
     expect(summary(render('week-1', '2027-02-06', read, '3'))).toBe('3 réunions, du 06/02/2027 au 20/02/2027. 3 jours non travaillés : 06/02/2027, 13/02/2027, 20/02/2027.');
     expect(summary(render('week-1', '2027-02-06', read, '9'))).toBe('9 réunions, du 06/02/2027 au 03/04/2027. 9 jours non travaillés, le premier le 06/02/2027.');
   });
+  it('proposent quoi faire d’un jour non travaillé, seulement s’il y en a un après la première date (D-680)', () => {
+    expect(render('week-1', '2027-02-03', read, '3')).toContain('Si le jour n’est pas travaillé');
+    expect(render('week-1', '2027-02-04', read, '3')).not.toContain('Si le jour n’est pas travaillé');
+    expect(render('day-1', '2027-02-04')).not.toContain('Si le jour n’est pas travaillé');
+    const choice = { ...NO_REPEAT, rhythm: 'week-1', count: '3', offDays: 'next' as const };
+    expect(repeatToSend(choice, '2027-02-03', null, calendar)).toEqual({ unit: 'week', interval: 1, count: 3, offDays: 'next' });
+    expect(repeatToSend(choice, '2027-02-04', null, calendar)).toEqual({ unit: 'week', interval: 1, count: 3 });
+    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', date: '2027-02-03', choice, onChange: () => {}, workdays: read }));
+    expect(summary(html)).toBe('3 réunions, du 03/02/2027 au 17/02/2027.');
+  });
+  it('« Ne pas créer » qui ne laisse rien le dit, et le choix reste affiché', () => {
+    const choice = { ...NO_REPEAT, rhythm: 'week-1', count: '3', offDays: 'skip' as const };
+    expect(repeatToSend(choice, '2027-02-06', null, calendar)).toBeUndefined();
+    const html = renderToStaticMarkup(h(RepeatFields, { idPrefix: 'essai', date: '2027-02-06', choice, onChange: () => {}, workdays: read }));
+    expect(summary(html)).toContain('aucune ne serait créée');
+    expect(html).toContain('Ne pas créer la réunion');
+  });
   it('restent possibles sans les jours de travail', () => {
     expect(summary(render('week-1', '2027-02-03', { calendar: null, failed: true }, '3'))).toBe('3 réunions, du 03/02/2027 au 17/02/2027.');
   });

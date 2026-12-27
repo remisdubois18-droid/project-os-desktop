@@ -21,7 +21,7 @@ function createCardFileHandlers(ctx: ModuleContext): Handlers<keyof CardFileApi 
   return {
     'cardfile.list': (p) => c().list(p.itemId),
     'cardfile.add': (p) => c().add(p),
-    'cardfile.remove': (p) => c().remove(p.id),
+    'cardfile.remove': (p) => c().remove(p.id, p.unchanged),
     'cardfile.counts': (p) => c().counts(p.projectId),
     'cardfile.image': (p) => c().image(p.id),
   };
