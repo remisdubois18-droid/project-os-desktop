@@ -6,11 +6,14 @@
  * Plusieurs états cibles, un commentaire exigé ou une transition refusée : le geste ouvre la fiche (« Fiche et statut »).
  * Projet non modifiable (clos, archivé, en lecture seule) : ni signal, ni gestes (rien n'y serait faisable).
  */
-import type { MeetingSummary } from '../../../core/contracts/api/meetings';
+import type { MeetingSummary, Participant } from '../../../core/contracts/api/meetings';
 import type { StateCategory } from '../../../core/contracts/method';
 import { findState, findWorkflow } from '../../../core/domain/method-model';
 import { isDirectTransition } from '../../../core/domain/workflow';
 import { call } from '../../api/client';
+import { useState } from 'react';
+import { plural } from '../../components/text';
+import { markAllPresent } from './common';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -28,6 +31,26 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
   const workflow = findWorkflow(ctx.method.definition, item.typeKey);
   const options = useQuery(() => (workflow && writable ? call('items.availableTransitions', { id: item.id }) : Promise.resolve([])), [item.id, item.rev, writable]);
   const { run, error, busy } = useRunner();
+  // UX-03 (D-642) : refus parce que des présences manquent : la réponse courante, « tous présents », est proposée à côté.
+  const [unknown, setUnknown] = useState<Participant[]>([]);
+  const [target, setTarget] = useState('');
+  const readUnknown = (to: string) =>
+    call('meetings.get', { meetingId: item.id }).then(
+      (d) => {
+        setUnknown(d.participants.filter((p) => p.attendance === 'unknown'));
+        setTarget(to);
+      },
+      () => setUnknown([]),
+    );
+  const closeWithAll = () =>
+    run(async () => {
+      // Relues à l'instant : une absence notée entre-temps ne devient jamais « présent ».
+      const noted = await markAllPresent((await call('meetings.get', { meetingId: item.id })).participants);
+      const { meeting } = await call('meetings.get', { meetingId: item.id });
+      await call('items.transition', { id: item.id, rev: meeting.rev, to: target });
+      setUnknown([]);
+      return noted;
+    }, (noted) => `${item.ref} : réunion tenue, ${plural(noted, 'présence notée', 'présences notées')}`);
   const gesture = (category: StateCategory, label: string, done: string) => {
     const targets = (options.data ?? []).filter((o) => workflow && findState(workflow, o.to)?.category === category);
     if (targets.length === 0) return null;
@@ -39,7 +62,7 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
         disabled={busy}
         title={direct ? undefined : 'Ce changement demande une information ou une vérification : il se fait dans « Fiche et statut ».'}
         onClick={() =>
-          direct ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: direct.to }), `${item.ref} : ${done}`) : ctx.openItem(item.id)
+          direct ? void run(() => call('items.transition', { id: item.id, rev: item.rev, to: direct.to }), `${item.ref} : ${done}`, (e) => void (e.code === 'TRANSITION_BLOCKED' && category === 'done' && readUnknown(direct.to))) : ctx.openItem(item.id)
         }
       >
         {label}
@@ -59,6 +82,11 @@ export function PastMeetingClose({ m, ctx, writable }: { m: MeetingSummary; ctx:
       {held}
       {cancel}
       <ErrorBanner error={error} />
+      {unknown.length > 0 && (
+        <Button size="sm" disabled={busy} onClick={() => void closeWithAll()} data-all-present>
+          {unknown.length === 1 ? 'Noter la personne présente et marquer tenue' : 'Noter tout le monde présent et marquer tenue'}
+        </Button>
+      )}
     </div>
   );
 }

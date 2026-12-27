@@ -268,7 +268,7 @@ export const REF_CAPTURE_SUBMIT = 'Enregistrer';
 export const REF_CAPTURE_CLOSE = 'Fermer';
 export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée.';
 /** Seulement si la méthode affiche cette rubrique (G-planning-13). */
-export const REF_CAPTURE_WHERE = 'Retrouvez-la aussi dans la rubrique « Références ».';
+export const REF_CAPTURE_WHERE = 'Retrouvez-la aussi dans la rubrique « Références du planning ».';
 export const refDefaultName = (today: string): string => `Planning du ${formatDateFr(today)}`;
 export const refCaptured = (number: number, label: string): string => `Référence n° ${number} « ${label} » enregistrée ; le Gantt la montre sous les barres.`;
 export const refCaptureFailed = (why: string): string => `La référence n’a pas été enregistrée : ${why}`;

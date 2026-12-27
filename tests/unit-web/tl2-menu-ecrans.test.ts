@@ -15,12 +15,12 @@ const plain = [
 
 describe('menu partagé : appelants actuels', () => {
   it('fermé, sans option : le balisage reste celui de l’ancien menu (pas d’aria-controls sur une liste absente)', () => {
-    const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Autre…', entries: plain }));
-    expect(html).toMatch(/^<div class="menu-anchor"><button type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded="false">Autre… <svg[^>]*sign-open[^>]*>.*<\/svg><\/button><\/div>$/);
+    const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Autre élément…', entries: plain }));
+    expect(html).toMatch(/^<div class="menu-anchor"><button type="button" class="btn btn-secondary" aria-haspopup="menu" aria-expanded="false">Autre élément… <svg[^>]*sign-open[^>]*>.*<\/svg><\/button><\/div>$/);
   });
 
   it('ouvert, sans option : rôles menu et menuitem, une entrée par ligne, aucune entrée désactivée', () => {
-    const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Autre…', entries: plain, defaultOpen: true }));
+    const html = renderToStaticMarkup(createElement(MenuButton, { label: 'Autre élément…', entries: plain, defaultOpen: true }));
     expect(html).toContain('role="menu"');
     expect(html.match(/role="menuitem"/g)).toHaveLength(2);
     expect(html).not.toContain('aria-disabled');

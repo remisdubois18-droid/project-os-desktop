@@ -22,7 +22,9 @@ describe('lien « Éléments supprimés »', () => {
   it('absent sans la rubrique (copie de projet)', () => {
     expect(render(false)).not.toContain('Éléments supprimés');
   });
-  it('marqué quand la corbeille est ouverte', () => {
-    expect(render(true, 'tab:trash')).toMatch(/aria-current="page"[^>]*data-testid="project-menu-trash"|data-testid="project-menu-trash"[^>]*aria-current="page"/);
+  it('corbeille ouverte : montrée une seule fois, par la rubrique de son espace (D-644)', () => {
+    const html = render(true, 'tab:trash');
+    expect(html).not.toContain('data-testid="project-menu-trash"');
+    expect(html).toMatch(/aria-current="page"[^>]*data-tab="tab:trash"/);
   });
 });

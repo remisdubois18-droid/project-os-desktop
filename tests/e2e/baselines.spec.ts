@@ -43,7 +43,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.getByText('jalon le 15/01/2027')).toBeVisible();
 
   // Référence initiale.
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await expect(page.getByText('Aucune référence enregistrée')).toBeVisible();
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await expect(dialog.getByLabel('Libellé')).toHaveValue('Référence initiale');
@@ -54,7 +54,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.locator('.baselines-tab')).toContainText('L’état actuel du projet est identique à cette référence.');
 
   // Demande de changement : l'approbation exige un impact, puis un commentaire d'arbitrage.
-  await ongletProjet(page, 'Changements');
+  await ongletProjet(page, 'Changements', { exact: true });
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Ajouter le paiement en ligne');
   await dialog.getByLabel('Justification').fill('Demande du comité des usagers');
@@ -88,7 +88,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   await expect(page.getByText('jalon le 29/01/2027')).toBeVisible();
 
   // Écarts avec la référence initiale, puis nouvelle référence liée au changement approuvé.
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await expect(page.getByRole('status').filter({ hasText: 'pas encore donné lieu' })).toContainText('C-1');
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('01/03/2027');
@@ -122,7 +122,7 @@ test('changement majeur : nouvelle référence sans écraser l’état initial',
   // Relance : les deux références sont conservées, la référence initiale reste comparable.
   ({ app, page } = await launch(s));
   await ouvrirProjet(page, 'Portail usagers');
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
   await expect(page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]')).toContainText('+10 jours de travail');

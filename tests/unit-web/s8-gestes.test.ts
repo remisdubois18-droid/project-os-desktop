@@ -15,7 +15,7 @@ const project: CurrentProjectNav = {
   groups: [
     { key: 'tableau', label: 'Tableau de bord', tabs: [{ key: 'cockpit', label: 'Tableau de bord' }, { key: 'tab:reports', label: 'Points d’avancement' }] },
     { key: 'taches', label: 'Tâches', tabs: [{ key: 'view:actions', label: 'Actions' }, { key: 'view:kanban', label: 'Kanban' }] },
-    { key: 'planning', label: 'Planning', tabs: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }, { key: 'baselines', label: 'Références' }] },
+    { key: 'planning', label: 'Planning', tabs: [{ key: 'view:planning', label: 'Planning' }, { key: 'phases', label: 'Étapes et jalons' }, { key: 'baselines', label: 'Références du planning' }] },
     { key: 'risques', label: 'Risques et décisions', tabs: [{ key: 'tab:raid', label: 'RAID' }, { key: 'tab:decisions', label: 'Registre des décisions' }] },
     { key: 'fiche', label: 'Fiche projet', tabs: [{ key: 'sheet', label: 'Fiche projet' }, { key: 'history', label: 'Historique' }] },
   ],

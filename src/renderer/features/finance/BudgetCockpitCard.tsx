@@ -9,7 +9,7 @@ import { call } from '../../api/client';
 import { Button, DashboardCard, ErrorBanner, Spinner } from '../../components/ui';
 import { useFoldAlerts } from '../../components/fold-alerts';
 import type { ProjectContext } from '../types';
-import { plural } from '../../components/text';
+import { MoreRows } from '../../components/more-rows';
 import { BudgetCockpitChart } from './BudgetCockpitChart';
 
 const MAX_ALERTS = 4;
@@ -58,18 +58,22 @@ export function BudgetCockpitCard({ ctx }: { ctx: ProjectContext }) {
         <p className="muted small">Aucun dépassement ni seuil d’alerte atteint.</p>
       ) : (
         <ul className="cockpit-list">
-          {alerts.slice(0, MAX_ALERTS).map((a, i) => (
-            <li key={i} className={`cockpit-entry ${a.level === 'danger' ? 'text-danger' : ''}`}>
-              {a.itemId ? (
-                <button type="button" className="link-button" onClick={() => ctx.openItem(a.itemId!)}>
-                  {a.message}
-                </button>
-              ) : (
-                <span>{a.message}</span>
-              )}
-            </li>
-          ))}
-          {alerts.length > MAX_ALERTS && <li className="small muted">… et {plural(alerts.length - MAX_ALERTS, 'autre', 'autres')}</li>}
+          <MoreRows
+            rows={alerts}
+            max={MAX_ALERTS}
+            what="alertes du budget"
+            line={(a, i) => (
+              <li key={i} className={`cockpit-entry ${a.level === 'danger' ? 'text-danger' : ''}`}>
+                {a.itemId ? (
+                  <button type="button" className="link-button" onClick={() => ctx.openItem(a.itemId!)}>
+                    {a.message}
+                  </button>
+                ) : (
+                  <span>{a.message}</span>
+                )}
+              </li>
+            )}
+          />
         </ul>
       )}
       <Button size="sm" variant="ghost" onClick={() => ctx.showTab('finance')}>

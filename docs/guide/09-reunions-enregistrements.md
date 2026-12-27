@@ -158,10 +158,10 @@ Tout est dans l’onglet **Préparation**. Les blocs repliés s’ouvrent d’un
 La liste des participants sert aux présences, au compte rendu et aux envois.
 
 1. Dans **Participants**, saisissez le **Nom du participant**.
-2. Ajoutez au besoin son rôle et son adresse électronique.
-3. Réglez sa **Présence**. La liste propose **Présent** : avant la séance, choisissez **Non renseignée**.
-   Vous noterez **Présent**, **Excusé** ou **Absent** le jour venu.
-4. Cliquez sur **Ajouter le participant**.
+2. Au besoin, ouvrez **Rôle, adresse et présence** pour compléter.
+3. Cliquez sur **Ajouter le participant**.
+
+Le jour venu, **Tous présents** note tout le monde présent d’un clic. Corrigez ensuite les personnes absentes ou excusées.
 
 Pour corriger une adresse, changez-la dans le tableau, puis cliquez sur **Enregistrer**. **Retirer** enlève la personne de la réunion.
 

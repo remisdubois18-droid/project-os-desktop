@@ -36,7 +36,6 @@ import { deliverablesToAccept } from '../../../core/deliverables/for-acceptor';
 import { computeCockpit, type CockpitEntry } from '../../../core/domain/cockpit';
 import { addDays, formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { dueThisWeek, openFreeCards, openWithDue } from '../../../core/domain/my-work-week';
-import { sameName } from '../../../core/domain/workcal-resolve';
 import { hiddenIds } from '../../../core/domain/board-archive';
 import { cardHasDoneBox } from '../../../core/domain/board-done';
 import { isSetAside } from '../../../core/domain/work-due';
@@ -47,11 +46,14 @@ import { calendarOfPersons, computeMilestoneWatch, hasItemTrait, type CalendarOf
 import type { LateUnit } from '../../../core/domain/late-days';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import { call } from '../../api/client';
+import { isMe, namesOf, type Me } from '../../api/me';
+import { stageDecider } from '../../../core/reminders/mine';
 import { loadCalendarsByProject, type CalendarsByProject } from '../../api/workcal';
 import { plural } from '../../components/text';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { canCheck } from '../projects/tasks/task-gestures';
 import type { WorkCache } from './work-cache';
+export { currentPerson, type Me } from '../../api/me';
 import { ensureLatest, loadGenerations, SupersededLoadError } from '../../api/load-generations';
 
 /**
@@ -107,14 +109,6 @@ export interface StageExit {
    */
   reserved?: { role: string; absence: string | null };
 }
-
-/** Personne de l'écran, reconnue par son nom exact ou une autre écriture de sa fiche (ancien nom, fusion). */
-export interface Me {
-  name: string;
-  otherNames?: readonly string[];
-}
-const namesOf = (me: Me | null): readonly string[] => (me && me.name !== '' ? [me.name, ...(me.otherNames ?? [])] : []);
-const isMe = (me: Me | null, name: string | null | undefined): boolean => namesOf(me).some((n) => sameName(n, name));
 
 /** Ligne d'une liste ; `accept` : livrable remis que la personne de l'écran doit valider. */
 export type WorkEntry = CockpitEntry & { accept?: true };
@@ -341,9 +335,10 @@ export const MY_WORK_LIST_READS: Record<MyWorkListKind, readonly string[]> = {
   open: ['projects.get', 'items.list', 'board.getDone'],
 };
 
-/** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. */
+/** Tous les éléments d'une catégorie, dans le même ordre que l'encart (projets puis ordre du noyau), sans limite. Décisions : la plus ancienne date d'abord (D-641). */
 export function workRows(w: MyWork | undefined, kind: MyWorkListKind): MyWorkRow[] {
-  return (w?.projects ?? []).flatMap((p) => (p[kind] ?? []).map((e) => ({ p, e })));
+  const rows = (w?.projects ?? []).flatMap((p) => (p[kind] ?? []).map((e) => ({ p, e })));
+  return kind === 'decisions' ? rows.sort((a, b) => (a.e.date ?? '9999').localeCompare(b.e.date ?? '9999')) : rows;
 }
 
 /**
@@ -464,8 +459,7 @@ export function watchUnreadOf(w: MyWork): { dependencies: number; workdays: bool
 export function stageExitOf(def: MethodDefinition, o: PhaseOverview, me: Me | null): StageExit | null {
   const current = o.phases.find((ph) => ph.key === o.current && ph.status === 'active');
   if (!current) return null;
-  const roleKey = def.phases.find((ph) => ph.key === current.key)?.exit?.deciderRole;
-  const role = roleKey ? o.roles?.find((r) => r.key === roleKey) : undefined;
+  const role = stageDecider(def, o);
   const mine = isMe(me, role?.person);
   return {
     phaseKey: current.key,
@@ -554,23 +548,6 @@ function projectCalendar(ctx: WatchContext, projectId: string): { calendarOf?: C
   if (!ctx.calendars?.byProject.has(projectId)) return {};
   const cals = ctx.calendars.byProject.get(projectId) ?? null;
   return { calendarOf: cals ? calendarOfPersons(cals, ctx.today) : null };
-}
-
-/**
- * Personne de l'écran : la fiche « moi » de la liste des personnes (D-319 : sa marque suit la fiche quand elle est renommée, ses champs
- * « personne » aussi) ; sans fiche « moi » ou liste illisible, le nom du profil ; `null` sans nom ou si la lecture échoue (« Mon travail »
- * reste affiché en entier).
- */
-export async function currentPerson(): Promise<Me | null> {
-  try {
-    const list = await call('people.list', undefined).catch(() => null);
-    const own = list?.people.find((p) => p.me);
-    if (own) return { name: own.name, ...(own.aliases.length > 0 ? { otherNames: own.aliases.map((a) => a.name) } : {}) };
-    const name = (await call('profile.get')).name.trim();
-    return name ? { name } : null;
-  } catch {
-    return null;
-  }
 }
 
 /** La case « Terminer » a un effet : statut « terminé », ou repère « Terminé » du tableau. */

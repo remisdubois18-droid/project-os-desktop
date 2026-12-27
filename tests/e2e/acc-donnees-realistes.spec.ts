@@ -98,8 +98,8 @@ test('espace peuplé : aucune violation axe grave ou critique, menus et fenêtre
 
   await ouvrirProjet(page, 'Refonte de l’intranet');
   await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(2);
-  // ACC-R01 (lot G4) : le bouton « Autre… » se trouve par son texte visible (commande vocale, aide à distance).
-  await expect(page.getByRole('button', { name: /^Autre…/ })).toBeVisible();
+  // ACC-R01 (lot G4) : le bouton « Autre élément… » se trouve par son texte visible (commande vocale, aide à distance).
+  await expect(page.getByRole('button', { name: /^Autre élément…/ })).toBeVisible();
   for (const famille of await ongletsProjet(page)) {
     for (const onglet of famille.onglets) {
       await ongletProjet(page, onglet, { exact: true });

@@ -48,7 +48,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   const dialog = page.getByRole('dialog');
 
   // Ligne budgétaire créée à l'écran : 12 000.
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Ligne budgétaire' }).click();
   await dialog.getByLabel('Objet de la dépense').fill('Serveurs');
   await dialog.getByLabel('Montant prévu').fill('12000');
@@ -56,7 +56,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(dialog).toBeHidden();
 
   // Référence initiale par l'écran.
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await dialog.getByRole('button', { name: 'Enregistrer la référence' }).click();
   await expect(dialog).toBeHidden();
@@ -64,7 +64,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(budget.locator('tr[data-measure="planned"]')).toContainText(/12\s000/);
 
   // Demande de changement instruite (impact) puis approuvée.
-  await ongletProjet(page, 'Changements');
+  await ongletProjet(page, 'Changements', { exact: true });
   await page.getByRole('button', { name: '+ Demande de changement' }).click();
   await dialog.getByLabel('Titre').fill('Doubler la capacité');
   await dialog.getByLabel('Justification').fill('Charge en hausse');
@@ -94,7 +94,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   await expect(dialog).toBeHidden();
 
   // Écart lu à l'écran, puis nouvelle référence liée au changement.
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   const planned = page.locator('[data-baseline="budget"] tr[data-measure="planned"]');
   await expect(planned).toContainText(/12\s000/);
   await expect(planned).toContainText(/14\s000/);
@@ -111,7 +111,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   ({ app, page } = await launch(s));
   const dialog2 = page.getByRole('dialog');
   await ouvrirProjet(page, 'Refonte réseau');
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await expect(page.locator('.baselines-list tbody tr')).toHaveCount(2);
   await page.getByRole('button', { name: 'Comparer à la référence n° 1' }).click();
   const again = page.locator('[data-baseline="budget"] tr[data-measure="planned"]');
@@ -125,7 +125,7 @@ test('coût dans les références d’un changement majeur : capture, écart, no
   // Méthode sans budget : aucune valeur de coût inventée (ni 0), ni tableau de coût.
   await rubrique(page, 'Projets');
   await page.locator('.project-card', { hasText: 'Sans budget' }).click();
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   await page.getByRole('button', { name: 'Créer une référence…' }).click();
   await dialog2.getByRole('button', { name: 'Enregistrer la référence' }).click();
   await expect(dialog2).toBeHidden();
