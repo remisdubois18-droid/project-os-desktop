@@ -82,7 +82,7 @@ describe('sur un ordinateur', () => {
     const doc = await generated(t.id, v.id, format);
     expect(doc.text).toContain('7A1F5C');
     expect(doc.text).toContain('Verdana');
-    if (format !== 'xlsx') expect(doc.text.replace(/<[^>]*>/g, '')).toContain('Suivi de Accueil des nouveaux');
+    if (format !== 'xlsx') expect([...doc.text.matchAll(/<[aw]:t(?: [^>]*)?>([^<]*)</g)].map((m) => m[1]).join('')).toContain('Suivi de Accueil des nouveaux');
     expect(doc.text).not.toContain('{{');
   });
 

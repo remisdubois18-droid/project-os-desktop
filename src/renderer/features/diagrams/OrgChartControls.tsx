@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { displayLabel, samePerson, type DiagramModel } from '../../../core/diagrams';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { PROFILE_SUFFIX } from '../../components/profile-text';
 import { Button, FormField } from '../../components/ui';
 import { addPerson, setNodeParent, type OpResult } from './model-ops';
 
@@ -57,7 +58,7 @@ function AddFromList({ model, selectedId, apply }: { model: DiagramModel; select
               <option value="">Choisir…</option>
               {left.map((p) => (
                 <option key={p.id} value={p.name}>
-                  {p.name}
+                  {p.profile ? `${p.name} ${PROFILE_SUFFIX}` : p.name}
                 </option>
               ))}
             </select>
