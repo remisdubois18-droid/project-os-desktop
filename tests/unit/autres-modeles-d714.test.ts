@@ -7,6 +7,7 @@ import type { ProjectCopyInput, SourceItem } from '../../src/core/domain/project
 import { nativeApiBlocks, type NativeBody } from '../../src/core/documents/wordml-native';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 import { phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
+import { blankChart } from '../../src/core/portfolio/project-charts';
 import { emptyReport, REPORT_TEMPLATES } from '../../src/core/portfolio/report-templates';
 import { emptyProjectTemplate } from '../../src/core/project-templates';
 import { fromTemplate } from '../../src/core/surveys';
@@ -36,6 +37,26 @@ describe('modèle de page', () => {
     ]);
     expect(lost).toEqual({ values: 0, images: 1, passages: 2, styled: 0 });
     expect(checkWorkTemplate(content)).toEqual(content);
+  });
+
+  it('garde les réglages d’une liste et d’un graphique du projet, jamais leurs données (D-717)', () => {
+    const data = { title: 'Tâches', body: { kind: 'table' as const, columns: ['Titre'], rows: [['Secret']] }, notes: [], asOf: '2026-03-03T10:00' };
+    const list = { kind: 'list' as const, view: 'taches', title: 'Tâches', open: true, query: '', sort: { key: 'title', dir: 1 as const }, lines: 50 };
+    const chart = { kind: 'chart' as const, chart: { id: 'page', ...blankChart(), title: 'Où en est-on' } };
+    const { content, lost } = pageTemplateFrom([
+      { kind: 'live', source: list, data },
+      { kind: 'live', source: chart, data },
+      { kind: 'live', source: null, data },
+      { kind: 'live', source: list, data, elsewhere: true },
+    ]);
+    expect(content!.blocks).toEqual([{ kind: 'live', source: list }, { kind: 'live', source: chart }]);
+    expect(lost.passages).toBe(2);
+    expect(JSON.stringify(content)).not.toContain('Secret');
+    expect(checkWorkTemplate(content)).toEqual(content);
+    const said = workTemplateOutline(content!);
+    expect(said).toContain('Liste du projet : Tâches (vue taches ; ordre title ; sans les éléments terminés ; 50 lignes au plus)');
+    expect(said).toContain('Graphique du projet : Où en est-on');
+    expect(() => checkWorkTemplate({ kind: 'page', blocks: [{ kind: 'live', source: list, from: 0 }] })).toThrow('ne se lit pas ici');
   });
 
   it('vide les valeurs du projet, là où elles sont écrites', () => {

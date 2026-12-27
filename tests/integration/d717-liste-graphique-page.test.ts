@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { LiveSource, NativeBlock, NativeDocument, NativeEditBlock } from '../../src/core/contracts/api/documents';
+import { pageTemplateFrom } from '../../src/core/work-templates';
 import { typesWithTrait } from '../../src/core/domain/method-model';
 import { blankChart } from '../../src/core/portfolio/project-charts';
 import { editDocx, readPart } from '../fixtures/documents/docx-builder';
@@ -47,6 +48,25 @@ beforeEach(async () => {
   await task('Choisir l’hébergeur');
 });
 afterEach(() => env.cleanup());
+
+describe('modèle de page (D-715)', () => {
+  it('la page tirée du modèle montre les données de son projet', async () => {
+    const id = await page([{ kind: 'text', text: 'Avant' }, { kind: 'live', source: await list() }]);
+    const { content } = pageTemplateFrom((await read(id)).blocks);
+    const kept = await app.call('worktemplate.create', { title: 'Point', content: content! });
+    const other = await project('Autre site', 'AUT');
+    await task('Tâche de l’autre', other);
+    const stored = await app.call('worktemplate.read', { id: kept.id });
+    expect(JSON.stringify(stored)).not.toContain('Choisir');
+    const copy = await page(content!.blocks, other);
+    const [l] = lives(await read(copy));
+    expect(titles(l!)).toEqual(['Tâche de l’autre']);
+    expect(l!.elsewhere).toBeUndefined();
+    // Une vue absente de la méthode : la page se crée et le dit.
+    const lost = lives(await read(await page([{ kind: 'live', source: await list({ view: 'inconnue' }) }], other)))[0]!;
+    expect(lost.data.body.kind).toBe('empty');
+  });
+});
 
 describe('écriture et relecture', () => {
   it('la page porte un vrai tableau et un vrai graphique, lisibles sans Project OS', async () => {

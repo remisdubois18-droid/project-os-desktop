@@ -6,8 +6,9 @@ import { KeepTemplateDialog } from '../../components/work-templates/KeepTemplate
 
 export const NOTHING_TO_KEEP = 'Cette page n’a aucun texte qu’un modèle puisse garder.';
 
-export function pageLeft(l: PageLosses): string[] {
+export function pageLeft(l: PageLosses, live = 0): string[] {
   return [
+    ...(live > 0 ? ['Les listes et les graphiques du projet montreront les données du projet où la page sera créée.'] : []),
     ...(l.values > 0 ? [`${plural(l.values, 'valeur de ce document est vidée', 'valeurs de ce document sont vidées')}.`] : []),
     ...(l.images > 0 ? [`${plural(l.images, 'image n’est pas reprise', 'images ne sont pas reprises')}.`] : []),
     ...(l.passages > 0 ? [`${plural(l.passages, 'passage propre à Word n’est pas repris', 'passages propres à Word ne sont pas repris')}.`] : []),
@@ -19,5 +20,5 @@ export function pageLeft(l: PageLosses): string[] {
 
 export function KeepPageDialog({ blocks, title, projectId, onClose }: { blocks: readonly NativeBlock[]; title: string; projectId: string; onClose: () => void }) {
   const { content, lost } = pageTemplateFrom(blocks);
-  return <KeepTemplateDialog kind="page" name={title} projectId={projectId} content={content} refusal={content ? null : NOTHING_TO_KEEP} left={pageLeft(lost)} onClose={onClose} />;
+  return <KeepTemplateDialog kind="page" name={title} projectId={projectId} content={content} refusal={content ? null : NOTHING_TO_KEEP} left={pageLeft(lost, content?.blocks.filter((b) => b.kind === 'live').length)} onClose={onClose} />;
 }
