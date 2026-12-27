@@ -17,6 +17,7 @@ import { NOT_SHARED, PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '
 import type { LateCounter } from '../../../core/domain/late-days';
 import { lateCounterFrom } from '../../../core/reminders/late';
 import { lateUnitOf } from '../../../core/ui/layout';
+import { charterPrint } from './charter';
 
 /** Destination contrôlée avant toute lecture : rien n'est lu ni imprimé si elle est refusée. */
 export function screenExportTarget(ctx: ModuleContext, p: { targetPath: string; overwrite?: boolean | undefined; format: ScreenExportFormat }, what: string, stem: string): ExportTarget {
@@ -34,13 +35,13 @@ export async function writeScreenExport(
   target: ExportTarget,
   doc: PrintDocument,
   format: ScreenExportFormat,
-  opts: { sheetName: string; failure: string; notPdf: string; typed?: PrintWorkbookTyped | undefined },
+  opts: { sheetName: string; failure: string; notPdf: string; typed?: PrintWorkbookTyped | undefined; /** Projet du document, pour l'en-tête de la charte ; absent : tout l'espace. */ project?: { name: string; code: string | null } | undefined },
 ): Promise<ScreenExportResult> {
   let content: Buffer;
   let truncated = 0;
   if (format === 'pdf') {
     // Bornes du document imprimable (20 000 lignes, 20 Mio) contrôlées par `printHtml` avant tout appel au port.
-    content = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: doc.orientation === 'portrait' ? 'portrait' : 'landscape', pageSize: 'A4' }));
+    content = Buffer.from(await ctx.print.htmlToPdf(charterPrint(ctx.requireSession(), printHtml(doc), opts.project ?? null), { orientation: doc.orientation === 'portrait' ? 'portrait' : 'landscape', pageSize: 'A4' }));
     if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', opts.notPdf);
   } else {
     // Même borne en lignes que le PDF (20 000), contrôlée par `printWorkbook` avant toute archive ni écriture.

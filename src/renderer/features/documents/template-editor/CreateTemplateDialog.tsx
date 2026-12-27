@@ -5,6 +5,7 @@ import type { CreatedFormat } from '../../../../core/contracts/api/documents-tem
 import { starterContent, TEMPLATE_STARTERS } from '../../../../core/documents/template-starters';
 import { call } from '../../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
+import { useCharter } from '../../../components/charter';
 import { useRunner } from '../../../components/use-runner';
 import { AssociationFields, mostUsed, useReferenceMethods, type Association } from '../AssociationFields';
 
@@ -19,6 +20,9 @@ export function CreateTemplateDialog({ format, onClose, onCreated }: { format: C
   const [name, setName] = useState('');
   const [starter, setStarter] = useState(starters[0]!.key);
   const [association, setAssociation] = useState<Association | null>(null);
+  const charter = useCharter();
+  const hasCharter = !!charter.data?.charter;
+  const [dressed, setDressed] = useState(true);
   const { run, error, busy } = useRunner();
   // Méthode déjà choisie : celle du plus grand nombre de projets. Sans elle, le modèle ne peut ni recevoir de données ni être publié.
   const methods = useReferenceMethods();
@@ -41,7 +45,7 @@ export function CreateTemplateDialog({ format, onClose, onCreated }: { format: C
       const chosen = association?.typeKey ? { methodKey: association.methodKey, typeKey: association.typeKey } : null;
       const made = await run(async () => {
         const catalog = chosen ? await call('documents.sources', chosen) : null;
-        return call('documents.createTemplate', { format, name: title, ...chosen, ...starterContent(format, starter, title, catalog) });
+        return call('documents.createTemplate', { format, name: title, ...chosen, ...starterContent(format, starter, title, catalog), ...(dressed ? {} : { charter: false }) });
       }, 'Modèle créé');
       if (made) onCreated(made);
     } finally {
@@ -88,6 +92,11 @@ export function CreateTemplateDialog({ format, onClose, onCreated }: { format: C
           }}
           allowNone
         />
+        {hasCharter && (
+          <label className="checkbox">
+            <input type="checkbox" checked={dressed} onChange={(e) => setDressed(e.target.checked)} data-testid="template-with-charter" /> Avec la charte de vos documents
+          </label>
+        )}
         <p className="muted small">Le modèle est {KIND_NAMES[format].file} : il s’ouvre aussi sans Project OS.</p>
       </form>
     </Modal>

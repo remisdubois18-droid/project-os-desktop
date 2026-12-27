@@ -11,9 +11,11 @@ import { isMinutesTemplate } from '../../../../core/documents/minutes-sources';
 import { draftChanged, initialDraft, nativeEdits, rebaseDraft, type DraftBlock } from '../../../../core/documents/native-draft';
 import { pageTooLong } from '../../../../core/documents/page-import';
 import { placeListInDeck, placeListInWorkbook } from '../../../../core/documents/template-compose';
-import { insertList, insertScalar, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
+import { insertList, insertScalar, linkColumns, readableText, slotsIn, type DataChoice, type ListChoice } from '../../../../core/documents/template-slots';
 import { ApiError, call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { useCharter } from '../../../components/charter';
+import { askConfirm } from '../../../components/confirm-dialog';
 import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../../components/draft-copy';
 import { confirmLeaveGuards, useDirtyGuard } from '../../../components/leave-guard';
 import { PagePictures } from '../../../components/page-picture';
@@ -91,7 +93,9 @@ export function TemplateEditor(props: TemplateEditorProps) {
   const [refused, setRefused] = useState<string | null>(null);
   /** Une fois enregistré, un ancien brouillon ne se rapporte plus au contenu lu : il reste gardé et se propose à la réouverture. */
   const [written, setWritten] = useState(false);
-  const content = read.data;
+  /** Contenu à relire en entier après « Appliquer la charte ». */
+  const [dressed, setDressed] = useState<TemplateContent | null>(null);
+  const content = dressed ?? read.data;
   if (!content) return <div className="page">{read.error ? <ErrorBanner error={read.error} /> : <Spinner />}</div>;
   if (!content.editable) {
     return (
@@ -111,12 +115,15 @@ export function TemplateEditor(props: TemplateEditorProps) {
           else setResumed(found);
         }} />
       )}
-      <Body key={resumed?.id ?? 'new'} {...props} start={content} resumed={resumed} onSaved={() => setWritten(true)} />
+      <Body key={dressed?.sha256 ?? resumed?.id ?? 'new'} {...props} start={content} resumed={dressed ? null : resumed} onSaved={() => setWritten(true)} onDressed={(next) => {
+        setWritten(true);
+        setDressed(next);
+      }} />
     </div>
   );
 }
 
-function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null; onSaved: () => void }) {
+function Body({ templateId, minutes = false, onClose, start, resumed, onSaved, onDressed }: TemplateEditorProps & { start: TemplateContent; resumed: Resumed | null; onSaved: () => void; onDressed: (next: TemplateContent) => void }) {
   const runner = useRunner();
   const { run, busy, error } = runner;
   const detail = useQuery(() => call('documents.getTemplate', { templateId }), [templateId], concernsDocuments(null));
@@ -145,6 +152,8 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
   const [ending, setEnding] = useState(false);
 
   const word = start.format === 'docx';
+  const latestSaved = useRef(saved);
+  latestSaved.current = saved;
   const latest = useRef({ draft, pictures, running, design, bindings });
   latest.current = { draft, pictures, running, design, bindings };
 
@@ -251,6 +260,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     onSaved();
     // Brouillon suivant d'une version publiée : la copie de l'ancien n'a plus lieu d'être.
     if (done.versionId !== saved.versionId) copy.drop();
+    latestSaved.current = done;
     setSaved(done);
     setSavedBindings(sent.bindings);
     if (word) setWritten(sent.draft);
@@ -324,6 +334,20 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
     return done ? id : null;
   });
 
+  /** D-691 : le modèle prend la charte ; ce qui n'est pas enregistré l'est d'abord. */
+  const charter = useCharter();
+  const dress = async () => {
+    const yes = await askConfirm({ title: 'Appliquer la charte à ce modèle ?', message: `Ses couleurs et ses polices${start.format === 'xlsx' ? '' : ', son logo, son en-tête et son pied de page'} seront remplacés par ceux de la charte. Son texte ne change pas.`, confirmLabel: 'Appliquer la charte', cancelLabel: 'Garder son aspect', danger: false });
+    if (!yes) return;
+    setEnding(true);
+    const id = unsaved ? await save() : saved.versionId;
+    const base = latestSaved.current;
+    const done = id && (await run(() => call('documents.applyCharter', { versionId: base.versionId, baseSha256: base.sha256 }), 'Charte appliquée'));
+    if (!done) return setEnding(false);
+    copy.drop();
+    onDressed(done);
+  };
+
   /** Aperçu du fichier enregistré : ce qui ne l'est pas l'est d'abord, sinon l'aperçu montrerait un autre texte. */
   const [seen, setSeen] = useState<string | null>(null);
   const look = async () => {
@@ -345,6 +369,12 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
   const link = (next: Binding[]) => {
     latest.current.bindings = next;
     setBindings(next);
+  };
+  /** Colonnes d'un graphique ou d'une frise. */
+  const linkList = (choice: ListChoice): string[] => {
+    const made = linkColumns(latest.current.bindings, slots, choice);
+    link(made.bindings);
+    return made.row;
   };
   const onValue = (choice: DataChoice) => {
     const made = insertScalar(latest.current.bindings, slots, choice);
@@ -370,7 +400,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
         setPart(done.sheet);
       } else {
         const done = placeListInDeck(design, Math.min(part, design.slides.length - 1), list);
-        if (!done) return setHint('Cette présentation a déjà toutes ses diapositives : supprimez-en une avant d’ajouter cette liste.');
+        if (!done) return setHint(design.slides[part]?.kind === 'free' ? 'Cette diapositive a déjà tous ses blocs : supprimez-en un avant d’ajouter cette liste.' : 'Cette présentation a déjà toutes ses diapositives : supprimez-en une avant d’ajouter cette liste.');
         steps.change(done.design);
         setPart(done.slide);
       }
@@ -387,6 +417,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
         <h1>{start.name}</h1>
         <Badge tone={saved.status === 'published' ? 'success' : 'info'}>{saved.status === 'published' ? `Publiée v${saved.version}` : `Brouillon v${saved.version}`}</Badge>
         <span className="small muted" role="status">{unsaved ? 'Modifications non enregistrées' : 'Tout est enregistré'}</span>
+        {charter.data?.charter && saved.takesCharter && <Button size="sm" disabled={busy || ending} onClick={() => void dress()} data-testid="template-charter">Appliquer la charte…</Button>}
       </header>
       {saved.status === 'published' && <p className="banner banner-info small" role="note">La version {saved.version} publiée ne change pas. Votre premier enregistrement crée un nouveau brouillon.</p>}
       {saved.losses && saved.losses.length > 0 && (
@@ -431,7 +462,7 @@ function Body({ templateId, minutes = false, onClose, start, resumed, onSaved }:
           {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
-              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} />
+              <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList }} />
             </KnownPictures>
           )}
           </PlacedData>

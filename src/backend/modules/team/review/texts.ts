@@ -17,6 +17,8 @@ import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { Row, Value } from '../changes/catalog';
 import { codeWord, columnWord, rowWord } from './words';
+import { charterSchema } from '../../../../core/contracts/api/documents';
+import { charterSummary } from '../../../../core/documents/charter';
 
 export interface Subject {
   text: string;
@@ -167,6 +169,8 @@ export class ReviewTexts {
     if (column.endsWith('_id')) return this.cited(value);
     if (table === 'portfolio_selections' && column === 'entries') return this.choices(value, against);
     if (table === 'diagram_templates' && column === 'content') return this.plain(drawingText(value), against === null ? null : drawingText(against));
+    if (table === 'document_charter' && column === 'logo') return 'Un logo';
+    if (table === 'document_charter' && column === 'content') return this.plain(charterText(value), null);
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -239,6 +243,11 @@ function drawingText(value: Value): string {
   } catch {
     return 'Dessin illisible sur cet ordinateur';
   }
+}
+
+function charterText(value: Value): string {
+  const read = charterSchema.safeParse(parsed(value));
+  return read.success ? charterSummary(read.data) : 'Charte illisible sur cet ordinateur';
 }
 
 /** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */

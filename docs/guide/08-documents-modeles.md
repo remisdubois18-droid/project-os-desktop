@@ -292,7 +292,7 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 |---|---|
 | Word | Une page, avec les mêmes blocs que **Écrire une page**, un en-tête et un pied de page |
 | Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case |
-| PowerPoint | Des diapositives : titre, texte, tableau, image ou grand chiffre, et un logo |
+| PowerPoint | Des diapositives : titre, texte, tableau, image, grand chiffre ou diapositive libre, et un logo |
 
 Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
 **Placer ce tableau**. La ligne se répète pour chaque élément.
@@ -327,6 +327,66 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 
 - Une image est en PNG ou en JPEG. Une présentation en compte 20 au plus, logo compris.
 - Un en-tête venu de Word reste tel quel tant que vous ne cliquez pas sur **Le remplacer par un texte écrit ici**.
+
+### Composer une diapositive libre
+
+Sur une diapositive libre, vous placez chaque bloc où vous voulez.
+
+1. Dans un modèle PowerPoint, cliquez sur **Ajouter une diapositive**, puis sur **Diapositive libre**.
+2. Choisissez une disposition toute prête, ou cliquez sur **Ajouter un bloc**.
+3. Glissez un bloc pour le déplacer. Tirez son coin pour l’agrandir.
+4. Cliquez sur un bloc : ses réglages s’affichent sous la diapositive. Un second clic ouvre son texte.
+
+| Bloc | Ce qu’il montre |
+|---|---|
+| **Texte** | Vos phrases et les données du projet, avec une taille, une couleur et un fond |
+| **Image…** | Une image PNG ou JPEG |
+| **Tableau** | Un tableau que vous remplissez |
+| **Graphique du projet** | Les risques, les actions ou une autre liste, comptés par statut, par responsable… |
+| **Frise des étapes** | Les étapes et leurs dates, sur une ligne |
+| **Schéma…** | Un de vos **Modèles de schémas**, sous forme d’image |
+
+Le graphique et la frise se remplissent avec le projet, à chaque création du document. À l’écran, vous en voyez un exemple.
+
+![Diapositive libre : trois messages et la frise des étapes](images/img-diapositive-libre.webp)
+
+**Au clavier :** les flèches déplacent le bloc choisi, et Maj avec une flèche change sa taille. Entrée ouvre son texte. Suppr le retire.
+
+**À savoir :**
+
+- Une diapositive compte 12 blocs au plus, et une frise 12 étapes. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
+- Dans PowerPoint, l’aspect du graphique se change, mais pas ses chiffres : ils viennent du projet.
+- Gardez de la place sous un tableau du projet : il grandit avec la liste. Au-delà, il continue sur une autre diapositive.
+- Un schéma placé est une image. S’il change ensuite, placez-le de nouveau.
+
+### Donner la même allure à tous vos documents
+
+La charte réunit le logo, les couleurs, les polices, l’en-tête et le pied de page de vos documents.
+
+1. Dans la partie **Studio**, ouvrez **Charte**.
+2. Partez d’une allure : **Sobre**, **Classique** ou **Affirmé**.
+3. Changez les couleurs et les polices, puis ajoutez votre logo. L’aperçu suit vos choix.
+4. Écrivez l’en-tête et le pied de page.
+5. Cliquez sur **Enregistrer la charte**.
+
+![Page « Charte » : les réglages, et leur aperçu sur une page et une diapositive](images/img-charte.webp)
+
+La charte s’applique ensuite :
+
+- aux nouveaux modèles Word, Excel et PowerPoint, sauf si vous décochez **Avec la charte de vos documents** ;
+- aux PDF que Project OS produit ;
+- au diaporama d’un point d’avancement.
+
+Un modèle déjà écrit garde son aspect. Pour le changer, ouvrez-le, puis cliquez sur **Appliquer la charte…**. Ce bouton n’existe que pour un
+modèle créé dans Project OS.
+
+**À savoir :**
+
+- Dans Excel, seules la couleur et les polices changent.
+- Une police absente d’un ordinateur y est remplacée par une autre.
+- Les pages écrites dans un projet et les listes exportées en Word ou en Excel ne prennent pas la charte.
+- En équipe, la charte est commune. Un administrateur la règle.
+- En rejoignant une équipe, vous perdez votre propre charte. Gardez votre logo dans un fichier.
 
 ### Calculer dans un modèle Excel
 

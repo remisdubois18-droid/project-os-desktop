@@ -17,6 +17,7 @@ import { FolderSettings } from './FolderSettings';
 const FormatsPage = lazyScreen(() => import('./FormatsPage'), 'FormatsPage');
 import { GenerateDialog } from './GenerateDialog';
 const TemplatesPage = lazyScreen(() => import('./TemplatesPage'), 'TemplatesPage');
+const CharterPage = lazyScreen(() => import('./charter/CharterPage'), 'CharterPage');
 import './documents.css';
 import { lazyScreen } from '../../components/lazy-screen';
 import { call, withBatch, type Atomic } from '../../api/client';
@@ -29,6 +30,8 @@ export const documentsFeature: FeatureModule = {
   id: 'documents',
   sections: [
     { key: 'documents', label: 'Modèles de documents', order: 20, render: () => <TemplatesPage /> },
+    // D-690 : dans le Studio, après les modèles.
+    { key: 'charter', label: 'Charte', order: 20.8, render: () => <CharterPage /> },
     // Lot FMT-0 : matrice des formats en lecture seule (mêmes données que docs/formats/MATRICE.md).
     { key: 'documents-formats', label: 'Types de fichiers lus', order: 21, render: () => <FormatsPage /> },
     // P4B : « Dossier des documents » de ce poste (documents rangés dans un dossier partagé de l'entreprise).

@@ -220,6 +220,19 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'charte',
+    title: 'Donner la même allure à tous mes documents (charte, logo, couleurs)',
+    words: 'charte graphique logo couleur police entete pied page identite visuelle apparence documents pdf modele',
+    entry: 'charter',
+    from: ['charter', 'studio-home'],
+    steps: [
+      'Dans la partie « Studio », ouvrez « Charte ».',
+      'Choisissez les couleurs, les polices et le logo : l’aperçu, à droite, change en même temps.',
+      'Écrivez l’en-tête et le pied de page, puis cliquez « Enregistrer la charte ».',
+      'Vos nouveaux modèles, vos PDF et vos diaporamas la prennent. Pour un modèle déjà écrit : « Modifier dans Project OS », puis « Appliquer la charte ».',
+    ],
+  },
+  {
     id: 'corbeille',
     title: 'Retrouver un élément supprimé (corbeille)',
     words: 'corbeille supprime efface restaurer recuperer annuler perdu',

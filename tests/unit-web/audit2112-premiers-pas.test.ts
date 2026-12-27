@@ -25,7 +25,7 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
     expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(HOW_TO.length);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeLessThanOrEqual(8);
-    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'creer-modele', 'modele-schema', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
+    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'creer-modele', 'modele-schema', 'charte', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
   });
 
   it('aucun mot interne : ni sigle de cas d’usage, ni numéro de décision, ni état de vérification', () => {

@@ -125,6 +125,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   ui_template: 'Modèle d’équipe',
   message_template: 'Modèle de message',
   diagram_template: 'Modèle de schéma',
+  document_charter: 'Charte',
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
   connector_channel: 'Canal de discussion',

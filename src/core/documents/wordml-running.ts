@@ -126,6 +126,25 @@ const firstApart = (sect: XmlElement | undefined): boolean => {
 const referenceOf = (sect: XmlElement | undefined, kind: Kind) => sect && elements(sect, `w:${kind}Reference`).find((e) => (attr(e, 'w:type') ?? 'default') === 'default');
 const relationOf = (rels: XmlDocument | null, id: string | undefined) => (rels && id !== undefined ? elements(rootElement(rels)).find((r) => attr(r, 'Id') === id) : undefined);
 
+/** Partie de l'image que cet en-tête ou ce pied montre comme logo. */
+function logoPart(read: PartReader, part: string): string | null {
+  const text = read(relsOf(part));
+  const image = text === null ? undefined : elements(rootElement(parseXml(text))).find((r) => isType(r, 'image') && attr(r, 'Id') === LOGO_REL);
+  return image ? targetPart(attr(image, 'Target') ?? '') : null;
+}
+
+/** Logo d'une page à imprimer, aussi dans un document généré, dont les données de l'en-tête sont déjà écrites. */
+export function runningLogo(read: PartReader): { kind: Kind; part: string; skipFirst: boolean } | null {
+  const { sect, rels, refusal } = open(read);
+  if (refusal) return null;
+  for (const kind of KINDS) {
+    const relation = relationOf(rels, attr(referenceOf(sect, kind) ?? el('x'), 'r:id'));
+    const logo = relation && logoPart(read, targetPart(attr(relation, 'Target') ?? ''));
+    if (logo) return { kind, part: logo, skipFirst: firstApart(sect) };
+  }
+  return null;
+}
+
 /** En-tête et pied de la page. `logoAt` : image rangée sous ce nom de partie. */
 export function readRunning(read: PartReader, logoAt: (part: string) => LogoFile | null): TemplateRunning {
   const { sect, rels, refusal } = open(read);
@@ -137,9 +156,8 @@ export function readRunning(read: PartReader, logoAt: (part: string) => LogoFile
     const text = part ? read(part) : null;
     if (!part || text === null) continue;
     const doc = parseXml(text);
-    const partRels = read(relsOf(part));
-    const image = partRels === null ? undefined : elements(rootElement(parseXml(partRels))).find((r) => isType(r, 'image') && attr(r, 'Id') === LOGO_REL);
-    out[kind] = zoneOf(kind, doc, width, image ? logoAt(targetPart(attr(image, 'Target') ?? '')) : null);
+    const logo = logoPart(read, part);
+    out[kind] = zoneOf(kind, doc, width, logo === null ? null : logoAt(logo));
     if (!out[kind]) {
       const lines = readRunningText(doc).map((l) => l.map((x) => (x.kind === 'text' ? x.text : x.kind === 'page' ? RUNNING_PAGE : RUNNING_PAGES)).join(''));
       out[`${kind}Elsewhere`] = lines.join('\n') || 'Sans texte (une image, par exemple).';

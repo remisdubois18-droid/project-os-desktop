@@ -5,6 +5,7 @@
  * présentation créés dans Project OS ; un fichier venu d'ailleurs se modifie cellule par cellule ou texte par texte.
  */
 import { z } from 'zod';
+import { CHARTER_FONT_RE, CHARTER_LIMITS } from './documents-charter';
 import type { Binding } from './documents-sources';
 import type { NativeBlock, NativePictures, NativeSheet, NativeSlide } from './documents-native';
 
@@ -15,7 +16,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 12 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -45,6 +46,43 @@ const notes = plain(L.notes)
   .optional();
 /** Image de la composition (D-676) : l'empreinte de ses octets, qui voyagent à part (`pictures`), et ce qu'elle montre. */
 const pictureSchema = z.strictObject({ id: z.string().regex(/^[0-9a-f]{64}$/, 'Image inconnue.'), alt: cellText });
+
+/* ------------------------------------------------------------------ Diapositive libre (D-693) */
+
+/** Grille d'une diapositive libre : 1 600 sur 900, en 16:9, comme la page. */
+export const FREE_GRID = { width: 1600, height: 900 } as const;
+/** Plus petit côté d'un bloc, assez grand pour être repris à la souris. */
+export const FREE_MIN = { w: 60, h: 40 } as const;
+export const FREE_SIZES = [12, 14, 18, 24, 32, 48] as const;
+export const CHART_FORMS = ['column', 'bar', 'line', 'pie'] as const;
+export type ChartForm = (typeof CHART_FORMS)[number];
+
+const place = {
+  x: z.number().int().min(0).max(FREE_GRID.width - FREE_MIN.w),
+  y: z.number().int().min(0).max(FREE_GRID.height - FREE_MIN.h),
+  w: z.number().int().min(FREE_MIN.w).max(FREE_GRID.width),
+  h: z.number().int().min(FREE_MIN.h).max(FREE_GRID.height),
+};
+/** Une colonne d'une liste du projet, `{{liste.colonne}}` : elle se choisit, elle ne se tape pas. */
+const listColumn = z.string().max(200).regex(/^\{\{[^{}.]+\.[^{}.]+\}\}$/, 'Choisissez une donnée dans une liste.');
+const freeBlockSchema = z
+  .discriminatedUnion('kind', [
+    z.strictObject({ kind: z.literal('text'), ...place, /** Une ligne par paragraphe. */ text: cellText, size: z.literal(FREE_SIZES), bold: z.boolean().optional(), align: z.enum(['center', 'right']).optional(), color: z.literal('accent').optional(), fill: z.enum(['accent', 'light']).optional(), bullets: z.boolean().optional() }),
+    z.strictObject({ kind: z.literal('image'), ...place, picture: pictureSchema.optional() }),
+    z.strictObject({
+      kind: z.literal('table'),
+      ...place,
+      columns: z.array(cellText).min(1).max(L.tableColumns, `Un tableau de diapositive compte au plus ${L.tableColumns} colonnes.`),
+      rows: z.array(z.array(cellText).max(L.tableColumns)).min(1, 'Un tableau compte au moins une ligne.').max(L.tableRows, `Un tableau de diapositive compte au plus ${L.tableRows} lignes.`),
+    }),
+    /** Graphique du projet : une part par valeur de `category` ; `sum` absent, on compte les éléments. */
+    z.strictObject({ kind: z.literal('chart'), ...place, form: z.enum(CHART_FORMS), title: cellText, category: listColumn, sum: listColumn.optional() }),
+    /** Frise : un repère par ligne de la liste. */
+    z.strictObject({ kind: z.literal('timeline'), ...place, label: listColumn, date: listColumn, detail: listColumn.optional() }),
+  ])
+  .refine((b) => b.x + b.w <= FREE_GRID.width && b.y + b.h <= FREE_GRID.height, 'Un bloc dépasse de la diapositive.')
+  .refine((b) => b.kind !== 'table' || b.rows.every((r) => r.length === b.columns.length), 'Chaque ligne du tableau a autant de cases que l’en-tête.');
+
 const slideSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('title'), title, subtitle: cellText.optional(), notes }),
   z.strictObject({ kind: z.literal('bullets'), title, items: z.array(cellText).max(L.bullets, `Une diapositive compte au plus ${L.bullets} lignes de texte.`), picture: pictureSchema.optional(), notes }),
@@ -59,22 +97,28 @@ const slideSchema = z.discriminatedUnion('kind', [
     })
     .refine((s) => s.rows.every((r) => r.length === s.columns.length), 'Chaque ligne du tableau a autant de cases que l’en-tête.'),
   z.strictObject({ kind: z.literal('figure'), title, value: cellText, detail: cellText.optional(), notes }),
+  z.strictObject({ kind: z.literal('free'), title, /** Du fond vers le dessus. */ blocks: z.array(freeBlockSchema).max(L.blocks, `Une diapositive libre compte au plus ${L.blocks} blocs.`), notes }),
 ]);
 
 /** Couleur principale, six chiffres hexadécimaux en majuscules. */
 const accent = z.string().regex(/^[0-9A-F]{6}$/, 'Couleur invalide.');
 
+const charterFont = z.string().max(CHARTER_LIMITS.font).regex(CHARTER_FONT_RE, 'Ce nom de police contient un signe refusé.');
+/** Polices de la charte (D-691) ; absentes, celles de Project OS. */
+const fonts = z.strictObject({ title: charterFont, text: charterFont }).optional();
+
 export const workbookDesignSchema = z
-  .strictObject({ kind: z.literal('xlsx'), accent, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
+  .strictObject({ kind: z.literal('xlsx'), accent, fonts, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
   .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.');
 /** Images d'une composition, logo compris, une fois par place. */
-export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; slides?: readonly { kind: string; picture?: PictureDesign | undefined }[] }): PictureDesign[] => [d.logo, ...(d.slides ?? []).map((s) => s.picture)].filter((x) => x !== undefined);
-export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
+export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; slides?: readonly { kind: string; picture?: PictureDesign | undefined; blocks?: readonly { kind: string; picture?: PictureDesign | undefined }[] }[] }): PictureDesign[] => [d.logo, ...(d.slides ?? []).flatMap((s) => [s.picture, ...(s.blocks ?? []).map((b) => b.picture)])].filter((x) => x !== undefined);
+export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, second: accent.optional(), fonts, /** Bas de chaque diapositive. */ footer: cellText.optional(), logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
 export const templateDesignSchema = z.union([workbookDesignSchema, deckDesignSchema]);
 
 export type PictureDesign = z.infer<typeof pictureSchema>;
 export type SheetCellDesign = z.infer<typeof sheetCellSchema>;
 export type SheetDesign = z.infer<typeof sheetSchema>;
+export type FreeBlock = z.infer<typeof freeBlockSchema>;
 export type SlideDesign = z.infer<typeof slideSchema>;
 export type WorkbookDesign = z.infer<typeof workbookDesignSchema>;
 export type DeckDesign = z.infer<typeof deckDesignSchema>;
@@ -128,5 +172,7 @@ export interface TemplateContent {
   sheets?: NativeSheet[];
   /** Ce qui ne se modifie pas ici, dit avant toute saisie. */
   losses?: string[];
+  /** D-691 : écrit ici et resté lisible ici, il peut prendre la charte de l'espace (`documents.applyCharter`). */
+  takesCharter?: boolean;
   bindings: Binding[];
 }

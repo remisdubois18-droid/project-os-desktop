@@ -185,7 +185,7 @@ function itemAttrLabel(type: ObjectTypeDef, key: string): string {
 export function itemColumnOptions(type: ObjectTypeDef): SourceOption[] {
   return [
     ...ITEM_ATTRS.map((a) => ({ source: a.key, label: itemAttrLabel(type, a.key), group: type.label })),
-    ...type.fields.map((f) => ({ source: `fields.${f.key}`, label: f.label, group: type.label })),
+    ...type.fields.map((f): SourceOption => ({ source: `fields.${f.key}`, label: f.label, group: type.label, ...(f.type === 'number' ? { measure: true } : {}) })),
   ];
 }
 
@@ -920,7 +920,7 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
  * s'il n'est pas encore relié (modèle de bibliothèque, modèle sans association), entre chevrons.
  */
 export function sampleRenderModel(bindings: Binding[], slots: TemplateSlot[]): RenderModel {
-  const model: RenderModel = { scalars: {}, lists: {} };
+  const model: RenderModel = { scalars: {}, lists: {}, sample: true };
   for (const s of slots) {
     const b = bindings.find((x) => x.slot === s.slot);
     if (s.kind === 'scalar') {
