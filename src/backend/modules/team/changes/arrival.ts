@@ -2,6 +2,7 @@
  * Entrée d'un Espace de travail déjà rempli dans une équipe (D-619). Au premier passage où l'équipe se lit :
  * - les jours de travail communs réglés ici laissent la place à ceux de l'équipe. Mêlés aux siens, ils ne compteraient pas pareil sur chaque ordinateur ;
  *   ils restent écrits au Journal, et « À vérifier » le dit ;
+ * - la charte des documents réglée ici fait de même (D-690) ;
  * - la capacité que la personne a réglée pour elle-même l'emporte sur celle qu'un autre avait notée pour elle.
  */
 import { PosError } from '../../../../core/contracts/errors';
@@ -10,6 +11,7 @@ import type { Db } from '../../../db/sqlite';
 import type { Migration } from '../../../db/migrations';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { parseJson } from '../../../util/json';
+import { dropCharter } from '../../documents/charter';
 import { dropTeamDays, teamDayLines } from '../../workcal/service';
 import { keyText, type Register } from './register';
 
@@ -56,6 +58,7 @@ export function arrive(s: WorkspaceSession): void {
   const capacities = db.all<Capacity>('SELECT unit, period, capacity FROM resources_capacities WHERE person_id = ? ORDER BY unit, period', ownCard(s) ?? null);
   const before = teamDayLines(db);
   dropTeamDays(db);
+  dropCharter(s);
   const days =
     before.length === 0
       ? null

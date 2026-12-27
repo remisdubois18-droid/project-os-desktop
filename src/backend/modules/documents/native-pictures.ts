@@ -6,8 +6,9 @@ import { inspectWhiteboardImage, whiteboardImageBytes } from '../../../core/diag
 import { sha256 } from '../../util/hash';
 import { NATIVE_LIMITS } from '../../../core/contracts/api/documents';
 import type { NativeBody } from '../../../core/documents/wordml';
+import type { PageLogo } from '../../../core/documents/charter';
 import type { NativeParts, PictureReader } from '../../../core/documents/wordml-parts';
-import { editRunning, readRunning, type LogoFile } from '../../../core/documents/wordml-running';
+import { editRunning, readRunning, runningLogo, type LogoFile } from '../../../core/documents/wordml-running';
 import { encodeLike, entryByPartName, isRelsPart, partText, type Entry } from './package';
 import { IMAGE_MAX_PIXELS, imageDimensions, sniffImage } from './view';
 
@@ -172,3 +173,10 @@ export function withRunning(entries: Entry[], edit: TemplateRunningEdit, sent: r
 const baseOf = (name: string): string => name.slice(name.lastIndexOf('/') + 1).toLowerCase();
 /** Noms des images que citent les relations du paquet. */
 const mediaNames = (entries: Entry[]): Set<string> => new Set(entries.filter((e) => isRelsPart(e.name)).flatMap((e) => [...(partText(e) ?? '').matchAll(/Target="([^"]*media\/[^"]+)"/gi)].map((m) => baseOf(m[1]!))));
+
+/** Logo de l'en-tête ou du pied écrit ici, pour l'impression sans convertisseur. */
+export function pageLogo(entries: Entry[]): PageLogo | null {
+  const logo = runningLogo(readerOf(entries));
+  const picture = logo && pictureIn(entryByPartName(entries, logo.part));
+  return picture ? { place: logo.kind, url: `data:${picture.mime};base64,${picture.data.toString('base64')}`, skipFirst: logo.skipFirst } : null;
+}

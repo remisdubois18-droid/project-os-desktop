@@ -21,6 +21,7 @@ import type { OpportunityData } from '../../../core/analyses/opportunity';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
+import { charterPrint } from '../documents/charter';
 
 const FAILURE = 'Le dossier d’opportunité n’a pas pu être écrit à cet emplacement.';
 
@@ -66,7 +67,7 @@ export async function exportOpportunityPdf(ctx: ModuleContext, p: ApiParams<'ana
   });
 
   // Bornes du document imprimable contrôlées par `printHtml` avant tout appel au port.
-  const content = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: 'portrait', pageSize: 'A4' }));
+  const content = Buffer.from(await ctx.print.htmlToPdf(charterPrint(ctx.requireSession(), printHtml(doc), detail.project), { orientation: 'portrait', pageSize: 'A4' }));
   if (content.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression du dossier n’a pas produit un PDF ; rien n’a été écrit.');
   let written;
   try {

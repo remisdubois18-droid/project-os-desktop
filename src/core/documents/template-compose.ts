@@ -1,5 +1,5 @@
 /** Gestes d'une composition (D-623) : lignes, colonnes, feuilles, diapositives, et liste posée au bon endroit. Logique pure, sans écran. */
-import { TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type SheetCellDesign, type SheetDesign, type SlideDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { FREE_GRID, FREE_MIN, TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type FreeBlock, type SheetCellDesign, type SheetDesign, type SlideDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
 import { parseCsv } from '../imports/csv';
 import { columnLetters } from '../connectors/xlsx-sheet';
 import { calcIssue, loopedCalcs, shiftCalc } from '../spreadsheets/typed-cells';
@@ -125,8 +125,16 @@ export function placeListInWorkbook(d: WorkbookDesign, at: number, list: { label
   return { design: { ...d, sheets: [...d.sheets, made] }, sheet: d.sheets.length };
 }
 
-/** Une liste dans une présentation : une diapositive de tableau, après celle qui est montrée. */
+/**
+ * Une liste dans une présentation : un tableau de plus sur la diapositive libre montrée, sinon une diapositive de tableau après elle.
+ */
 export function placeListInDeck(d: DeckDesign, at: number, list: { label: string; header: readonly string[]; row: readonly string[] }): { design: DeckDesign; slide: number } | null {
+  const shown = d.slides[at];
+  if (shown?.kind === 'free') {
+    if (shown.blocks.length >= LIMITS.blocks) return null;
+    const next = withBlock(shown, { kind: 'table', ...FREE_SPOT, w: 1360, h: freeTableHeight(1), columns: [...list.header], rows: [[...list.row]] });
+    return { design: { ...d, slides: d.slides.map((s, i) => (i === at ? next : s)) }, slide: at };
+  }
   if (d.slides.length >= LIMITS.slides) return null;
   const made: SlideDesign = { kind: 'table', title: list.label, columns: [...list.header], rows: [[...list.row]] };
   return { design: { ...d, slides: [...d.slides.slice(0, at + 1), made, ...d.slides.slice(at + 1)] }, slide: at + 1 };
@@ -137,5 +145,85 @@ export function newSlide(kind: SlideDesign['kind']): SlideDesign {
   if (kind === 'bullets') return { kind, title: '', items: [''] };
   if (kind === 'table') return { kind, title: '', columns: ['', '', ''], rows: [['', '', ''], ['', '', '']] };
   if (kind === 'image') return { kind, title: '', caption: '' };
+  if (kind === 'free') return { kind, title: '', blocks: [] };
   return { kind, title: '', value: '', detail: '' };
+}
+
+/* ------------------------------------------------------------------ Diapositive libre (D-693) */
+
+export type FreeSlideDesign = Extract<SlideDesign, { kind: 'free' }>;
+type Frame = Pick<FreeBlock, 'x' | 'y' | 'w' | 'h'>;
+
+/** Première place d'un bloc : sous le titre, dans la marge. */
+const FREE_SPOT = { x: 120, y: 200 } as const;
+/** Hauteur d'un tableau dans la grille : ses lignes ont celle du fichier produit. */
+export const freeTableHeight = (rows: number): number => Math.min(FREE_GRID.height, Math.round((rows + 1) * 48.7));
+
+const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
+
+/** Cadre ramené dans la diapositive, à des mesures entières. */
+export function heldFrame(f: Frame): Frame {
+  const w = Math.round(clamp(f.w, FREE_MIN.w, FREE_GRID.width));
+  const h = Math.round(clamp(f.h, FREE_MIN.h, FREE_GRID.height));
+  return { w, h, x: Math.round(clamp(f.x, 0, FREE_GRID.width - w)), y: Math.round(clamp(f.y, 0, FREE_GRID.height - h)) };
+}
+
+const GAP = 20;
+/** Place libre pour un bloc de cette taille, de haut en bas puis de gauche à droite ; `null` : il en couvrirait un autre. */
+function freePlace(s: FreeSlideDesign, w: number, h: number): Frame | null {
+  const covers = (x: number, y: number) => s.blocks.some((b) => x < b.x + b.w + GAP && b.x < x + w + GAP && y < b.y + b.h + GAP && b.y < y + h + GAP);
+  for (let y = s.title.trim() || s.blocks.length ? 190 : 60; y + h <= FREE_GRID.height - 40; y += GAP) for (let x = 60; x + w <= FREE_GRID.width - 60; x += GAP) if (!covers(x, y)) return { x, y, w, h };
+  return null;
+}
+
+/** Un bloc de plus : là où il ne cache rien, plus petit s'il le faut ; sinon dessus les autres, un peu décalé. */
+export function withBlock(s: FreeSlideDesign, block: FreeBlock): FreeSlideDesign {
+  const covered = s.blocks.some((b) => block.x < b.x + b.w && b.x < block.x + block.w && block.y < b.y + b.h && b.y < block.y + block.h);
+  let at = heldFrame(block);
+  if (covered) {
+    const sizes = block.kind === 'table' ? [1] : [1, 0.75, 0.5];
+    const found = sizes.reduce<Frame | null>((f, k) => f ?? freePlace(s, Math.round(block.w * k), Math.round(block.h * k)), null);
+    if (found) at = heldFrame(found);
+    else for (let i = 0; i < s.blocks.length && s.blocks.some((b) => b.x === at.x && b.y === at.y); i++) at = heldFrame({ ...at, x: at.x + 40, y: at.y + 40 });
+  }
+  return { ...s, blocks: [...s.blocks, { ...block, ...at }] };
+}
+
+/** Bloc changé ; un tableau garde la hauteur de ses lignes. */
+export function blockChanged(s: FreeSlideDesign, at: number, next: FreeBlock): FreeSlideDesign {
+  const sized = next.kind === 'table' ? { ...next, h: freeTableHeight(next.rows.length) } : next;
+  return { ...s, blocks: s.blocks.map((b, i) => (i === at ? { ...sized, ...heldFrame(sized) } : b)) };
+}
+export const blockRemoved = (s: FreeSlideDesign, at: number): FreeSlideDesign => ({ ...s, blocks: s.blocks.filter((_, i) => i !== at) });
+/** Passe un bloc devant ou derrière son voisin. */
+export function blockRaised(s: FreeSlideDesign, at: number, by: -1 | 1): FreeSlideDesign {
+  if (!s.blocks[at + by]) return s;
+  const blocks = [...s.blocks];
+  [blocks[at], blocks[at + by]] = [blocks[at + by]!, blocks[at]!];
+  return { ...s, blocks };
+}
+
+/** Distance, dans la grille, à laquelle un bord se cale. */
+export const SNAP = 10;
+export interface Snapped {
+  frame: Frame;
+  /** Repères à montrer : abscisses et ordonnées. */
+  guides: { x: number[]; y: number[] };
+}
+/**
+ * Cale un bloc déplacé ou agrandi sur les marges, le milieu de la diapositive et les bords ou le milieu des autres blocs. `resize` :
+ * seuls ses bords droit et bas bougent.
+ */
+export function snapped(f: Frame, others: readonly Frame[], resize: boolean): Snapped {
+  const axis = (start: number, size: number, whole: number, near: readonly [number, number][]) => {
+    const lines = [60, whole / 2, whole - 60, ...near.flatMap(([a, n]) => [a, a + n / 2, a + n])];
+    const own = resize ? [start + size] : [start, start + size / 2, start + size];
+    let best: { by: number; line: number } | null = null;
+    for (const line of lines) for (const o of own) if (Math.abs(line - o) <= SNAP && (!best || Math.abs(line - o) < Math.abs(best.by))) best = { by: line - o, line };
+    return best;
+  };
+  const x = axis(f.x, f.w, FREE_GRID.width, others.map((o) => [o.x, o.w]));
+  const y = axis(f.y, f.h, FREE_GRID.height, others.map((o) => [o.y, o.h]));
+  const moved = resize ? { ...f, w: f.w + (x?.by ?? 0), h: f.h + (y?.by ?? 0) } : { ...f, x: f.x + (x?.by ?? 0), y: f.y + (y?.by ?? 0) };
+  return { frame: heldFrame(moved), guides: { x: x ? [x.line] : [], y: y ? [y.line] : [] } };
 }

@@ -36,7 +36,7 @@ export function useLastField(): LastField {
     },
     insert: (text) => {
       const field = last.current;
-      if (!field?.isConnected || field.disabled || field.readOnly) return false;
+      if (!field?.isConnected || field.disabled || field.readOnly || field.closest('[inert]')) return false;
       type(field, text);
       return true;
     },

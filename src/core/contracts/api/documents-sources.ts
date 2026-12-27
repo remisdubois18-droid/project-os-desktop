@@ -145,6 +145,8 @@ export interface SourceOption {
   source: SourcePath;
   label: string;
   group: string;
+  /** Nombre, qu'un graphique peut additionner (D-694). */
+  measure?: true;
 }
 
 export interface ListSourceOption {

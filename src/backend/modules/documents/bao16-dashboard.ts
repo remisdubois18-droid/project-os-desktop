@@ -127,6 +127,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: 'Tableau de bord',
+    project: detail.project,
     failure: 'Le fichier du tableau de bord n’a pas pu être écrit à cet emplacement.',
     notPdf: 'L’impression du tableau de bord n’a pas produit un PDF ; rien n’a été écrit.',
   });

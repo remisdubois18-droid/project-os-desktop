@@ -130,6 +130,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'creer:procedure': Waypoints,
   'creer:whiteboard': StickyNote,
   'diagram-templates': Shapes,
+  charter: Palette,
   packs: Package,
   extensions: Puzzle,
   providers: Bot,

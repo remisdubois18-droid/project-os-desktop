@@ -16,6 +16,7 @@ import { zoneMarkIo } from '../../src/backend/util/zone-mark';
 import type { ApiMethod, ApiParams, ApiResult } from '../../src/core/contracts/api';
 import { CREATED_FORMATS, type Binding } from '../../src/core/contracts/api/documents';
 import { GUARDED_PATH_PARAMS } from '../../src/core/contracts/path-access';
+import { DEFAULT_CHARTER } from '../../src/core/documents/charter';
 import { starterContent } from '../../src/core/documents/template-starters';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
@@ -78,11 +79,13 @@ async function projet() {
   const versionId = modele.versions[0]!.id;
   await ecran('documents.setBindings', { versionId, bindings: NOTE_BINDINGS as unknown as Binding[] });
   await ecran('documents.publishTemplateVersion', { versionId });
+  await ecran('documents.saveCharter', { charter: DEFAULT_CHARTER, rev: 0 });
   for (const format of CREATED_FORMATS) {
     const ecrit = await ecran('documents.createTemplate', { format, name: `Écrit ${format}`, ...starterContent(format, 'vide', 'Écrit', null) });
     const lu = await ecran('documents.readTemplateContent', { versionId: ecrit.versions[0]!.id });
     const contenu = lu.design ? { design: { ...lu.design, accent: '2E7D32' } as typeof lu.design } : { blocks: [{ kind: 'text' as const, text: 'Autre texte' }] };
-    await ecran('documents.saveTemplateContent', { versionId: lu.versionId, baseSha256: lu.sha256, ...contenu, bindings: [] });
+    const garde = await ecran('documents.saveTemplateContent', { versionId: lu.versionId, baseSha256: lu.sha256, ...contenu, bindings: [] });
+    await ecran('documents.applyCharter', { versionId: garde.versionId, baseSha256: garde.sha256 });
   }
   const itemId = (await ecran('items.create', { projectId, typeKey: 'action', title: 'Choisir le lieu' })).id;
   const meetingId = (await ecran('meetings.schedule', { projectId, title: 'Revue', date: '2026-10-10' })).meeting.id;

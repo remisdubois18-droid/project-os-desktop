@@ -19,6 +19,7 @@ import { isProgramFile } from '../../../core/documents/program-files';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import { withProjectBoards } from '../../../core/domain/project-boards';
 import type { ModuleContext } from '../types';
+import { charterPrint } from './charter';
 
 const PDF_EXTENSION = '.pdf';
 
@@ -63,7 +64,7 @@ export async function exportBoard(ctx: ModuleContext, p: ApiParams<'documents.ex
   if (cards === 0) throw new PosError('VALIDATION', 'Aucune carte à imprimer.');
 
   const doc = boardPrintDocument({ projectName: detail.project.name, viewLabel: view.label, columns, footer: printedBy(new Date()) });
-  const pdf = Buffer.from(await ctx.print.htmlToPdf(printHtml(doc), { orientation: 'landscape', pageSize: 'A4' }));
+  const pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, printHtml(doc), detail.project), { orientation: 'landscape', pageSize: 'A4' }));
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'L’impression n’a pas produit un PDF ; rien n’a été écrit.');
 
   let written;
