@@ -74,6 +74,7 @@ test('D-686 : le parcours des statuts se dessine à la souris', async () => {
   await case1.focus();
   await page.keyboard.press('Alt+ArrowDown');
   expect(await place(case1)).toEqual([x1, y1! + 10]);
+  await expect(page.locator('.parcours-said')).toContainText('« À contrôler » déplacé');
   await page
     .getByRole('button', { name: /^Annuler la dernière modification|^Annuler$/ })
     .first()
@@ -94,6 +95,11 @@ test('D-686 : le parcours des statuts se dessine à la souris', async () => {
   await shot(page, 'd686-04-fleche-ajoutee');
   await glisser(page, await milieu(dessin.locator('[data-grip="a_preparer"]')), await milieu(cible));
   await expect(page.locator('.parcours-said')).toContainText('existe déjà');
+
+  // Juste après une flèche tirée, le clavier choisit la case du premier coup.
+  await case1.focus();
+  await page.keyboard.press('Enter');
+  await expect(case1).toHaveAttribute('aria-pressed', 'true');
 
   // Statuts libres : le parcours se dessine d'un geste.
   await page.locator('#studio-workflows-0').click();

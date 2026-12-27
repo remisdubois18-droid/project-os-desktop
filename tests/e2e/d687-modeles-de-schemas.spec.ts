@@ -76,6 +76,13 @@ test('D-687, D-688 : du modèle de schéma au schéma du projet, et retour', asy
   // Et retour : le dessin à l'écran se garde comme modèle.
   await page.getByTestId('diagram-keep-template').click();
   await dialog.getByLabel('Nom du modèle').fill('Demande avec réponse');
+  // Les raccourcis du dessin ne jouent pas derrière la fenêtre.
+  await page.keyboard.press('Control+s');
+  await page.keyboard.press('Alt+n');
+  await dialog.getByRole('button', { name: 'Annuler' }).focus();
+  await page.keyboard.press('Delete');
+  await expect(editeur).toHaveAttribute('data-version', '1');
+  await expect(page.getByTestId('diagram-plan')).toContainText('Répondre');
   await shot(page, 'd688-02-garder-comme-modele');
   await dialog.getByRole('button', { name: 'Garder le modèle' }).click();
   await expect(dialog).toBeHidden();
@@ -90,7 +97,8 @@ test('D-687, D-688 : du modèle de schéma au schéma du projet, et retour', asy
   await page.locator('[data-diagram-template="Accueil d’une demande"] .documents-row').click();
   await expect(page.getByTestId('diagram-plan')).toContainText('Vérifier la demande');
   await expect(page.getByTestId('diagram-plan')).not.toContainText('Répondre');
-  await page.getByTestId('diagram-close').click();
+  // Un nouveau clic sur la rubrique ramène à la liste.
+  await rubrique(page, 'Modèles de schémas');
   await page.getByRole('button', { name: 'Archiver Atelier' }).click();
   await expect(page.locator('[data-diagram-template="Atelier"]')).toHaveCount(0);
   await app.close();

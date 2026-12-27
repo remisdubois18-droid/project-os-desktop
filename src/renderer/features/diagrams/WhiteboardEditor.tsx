@@ -39,6 +39,7 @@ import { ExportActions, SERVICE_FORMATS } from './ExportActions';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { cleanLabel, MOVE_BIG_STEP, MOVE_STEP } from './model-ops';
 import { placeOf } from './diagram-place';
+import { isInDialog } from './in-dialog';
 import { KeepAsTemplate } from './KeepAsTemplate';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
@@ -426,6 +427,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   };
 
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    if (isInDialog(e.target)) return;
     const data = e.clipboardData;
     if (isWhiteboardImageTransfer(data)) {
       e.preventDefault();
@@ -476,6 +478,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
   const focusAdd = () => addGroup.current?.querySelector<HTMLButtonElement>('button')?.focus();
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (isInDialog(e.target)) return;
     const target = e.target as HTMLElement;
     const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {

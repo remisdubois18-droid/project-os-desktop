@@ -21,6 +21,6 @@ export function asDiagramTemplate(value: unknown): AnyDiagramModel {
 /** Modèle prêt à ranger : texte JSON, dans l'ordre du format. */
 export function encodeDiagramTemplate(value: unknown): { model: AnyDiagramModel; text: string } {
   const { model, bytes } = encodeDiagram(asDiagramTemplate(value));
-  if (bytes.byteLength > DIAGRAM_TEMPLATE_MAX_BYTES) throw new PosError('VALIDATION', 'Ce schéma est trop lourd pour un modèle (2 Mo au plus). Retirez des images, puis recommencez.');
+  if (bytes.byteLength > DIAGRAM_TEMPLATE_MAX_BYTES) throw new PosError('VALIDATION', `Ce schéma est trop lourd pour un modèle (${DIAGRAM_TEMPLATE_MAX_BYTES / 1024 / 1024} Mio au plus). ${model.kind === 'whiteboard' ? 'Retirez des images ou des tracés' : 'Retirez des éléments'}, puis recommencez.`);
   return { model, text: new TextDecoder().decode(bytes) };
 }

@@ -23,6 +23,7 @@ import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
+import { isInDialog } from './in-dialog';
 import { KeepAsTemplate } from './KeepAsTemplate';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
@@ -310,7 +311,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const linkLines = useMemo(() => (model ? outlineEntries(model).filter((e) => e.nodeId === undefined && e.depth > 0) : []), [model]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!model) return;
+    if (!model || isInDialog(e.target)) return;
     const target = e.target as HTMLElement;
     const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
@@ -372,6 +373,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
 
   // Aucune image, aucun fichier, aucun HTML n'entre dans un schéma. D'un contenu mis en forme, seul le texte simple est gardé.
   const onPaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    if (isInDialog(e.target)) return;
     // TABLEAU-BLANC (TB-7) : un seul fichier, dans un tableau blanc, passe à son éditeur, qui juge les octets (et la lecture seule).
     if (whiteboard && isWhiteboardImageTransfer(e.clipboardData)) return;
     const data = e.clipboardData;

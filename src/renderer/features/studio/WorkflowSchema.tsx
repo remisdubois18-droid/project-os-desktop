@@ -129,7 +129,12 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
   const declared = w.transitions !== undefined;
   const from = declared && (picked === ANY_STATE || w.states.some((s) => s.key === picked)) ? picked : null;
   const label = (key: string): string => w.states.find((s) => s.key === key)?.label ?? ANY_LABEL;
-  /** Flèche tirée d'une case à une autre : jamais un second passage qui lèverait les conditions du premier. */
+  const place: DrawingEdit['onPlace'] = (places, moved) => {
+    const at = places.get(moved)!;
+    setSaid(`« ${label(moved)} » déplacé : ${at.x} depuis la gauche, ${at.y} depuis le haut.`);
+    edit.onPlace(places, moved);
+  };
+  /** Flèche tirée d'une case à une autre. Un passage déjà là s'ouvre ; un passage depuis tout statut dit quelles conditions il lève. */
   const link = (a: string, b: string): void => {
     const own = passagesBetween(w, a, b);
     if (own.length > 0) {
@@ -137,7 +142,8 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
       edit.onOpen(own[0]!);
     } else if (passagesFromAny(w, b).length > 0) setSaid(`« ${label(b)} » est déjà permis depuis tout statut.`);
     else {
-      setSaid(`Passage ajouté : ${label(a)} → ${label(b)}. Cliquez sur sa flèche pour le nommer.`);
+      const lifts = a === ANY_STATE && w.transitions!.some((t) => t.to === b && passageMarks(t).length > 0);
+      setSaid(`Passage ajouté : ${label(a)} → ${label(b)}. ${lifts ? `Attention : les conditions des autres passages vers « ${label(b)} » ne jouent plus.` : 'Cliquez sur sa flèche pour le nommer.'}`);
       edit.onAdd(a, b);
     }
   };
@@ -177,7 +183,7 @@ export function WorkflowSchema({ workflow: w, roles, edit }: { workflow: Workflo
           workflow={w}
           roles={roles}
           picked={from}
-          {...(declared ? { edit: { onOpen: edit.onOpen, onPick: (key: string) => setPicked((k) => (k === key ? null : key)), onPlace: edit.onPlace, onLink: link } } : {})}
+          {...(declared ? { edit: { onOpen: edit.onOpen, onPick: (key: string) => setPicked((k) => (k === key ? null : key)), onPlace: place, onLink: link } } : {})}
         />
       )}
       {declared && shape === 'drawing' && (

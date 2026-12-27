@@ -2,7 +2,7 @@
  * Dessin du parcours des statuts (D-630, D-686). Sans `edit`, il se lit seulement. Avec `edit` : une case se glisse, un rond à droite de
  * chaque case se tire vers un autre statut pour ajouter un passage, et Alt avec une flèche du clavier déplace la case choisie.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import type { DrawingPlace, WorkflowDef } from '../../../core/contracts/method';
 import { advisedDays } from '../../../core/domain/state-stay';
 import { CATEGORY_LABELS } from '../../../core/studio/method-words';
@@ -14,8 +14,8 @@ import './studio-parcours.css';
 export interface DrawingEdit {
   onOpen(index: number): void;
   onPick(key: string): void;
-  /** Place de toutes les cases montrées, une fois la case lâchée. */
-  onPlace(places: ReadonlyMap<string, DrawingPlace>): void;
+  /** Place de toutes les cases montrées, une fois la case `moved` lâchée. */
+  onPlace(places: ReadonlyMap<string, DrawingPlace>, moved: string): void;
   onLink(from: string, to: string): void;
 }
 
@@ -125,6 +125,11 @@ function useDrawingGestures(boxes: StateLayout['boxes'], edit: DrawingEdit | und
     press.current = { kind, id, start: { x: e.clientX, y: e.clientY }, grab: { x: p.x - box.x, y: p.y - box.y }, moved: false };
     e.currentTarget.setPointerCapture(e.pointerId);
   };
+  const dragAt = (now: Press, e: PointerEvent): Drag => {
+    const p = pointOf(e);
+    if (now.kind === 'move') return { kind: 'move', id: now.id, at: snapPlace(p.x - now.grab.x, p.y - now.grab.y) };
+    return { kind: 'link', id: now.id, to: p, over: boxes.find((b) => b.id !== now.id && b.id !== ANY_STATE && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h)?.id ?? null };
+  };
   const move = (e: PointerEvent<HTMLElement>): void => {
     const now = press.current;
     if (!now) return;
@@ -132,18 +137,18 @@ function useDrawingGestures(boxes: StateLayout['boxes'], edit: DrawingEdit | und
     now.moved = true;
     dragged.current = true;
     scrollNearEdge(canvas.current!.parentElement!, e);
-    const p = pointOf(e);
-    if (now.kind === 'move') setDrag({ kind: 'move', id: now.id, at: snapPlace(p.x - now.grab.x, p.y - now.grab.y) });
-    else setDrag({ kind: 'link', id: now.id, to: p, over: boxes.find((b) => b.id !== now.id && b.id !== ANY_STATE && p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h)?.id ?? null });
+    setDrag(dragAt(now, e));
   };
-  const up = (): void => {
-    const isLive = press.current?.moved;
+  const up = (e: PointerEvent<HTMLElement>): void => {
+    const now = press.current;
     stop();
-    if (!isLive || !drag || !edit) return;
-    const from = boxes.find((b) => b.id === drag.id);
-    if (drag.kind === 'link') {
-      if (drag.over) edit.onLink(drag.id, drag.over);
-    } else if (from && (from.x !== drag.at.x || from.y !== drag.at.y)) edit.onPlace(placesWith(drag.id, drag.at));
+    if (!now?.moved || !edit) return;
+    // Lu là où le bouton se relâche : un geste rapide se termine avant que l'écran ait suivi.
+    const end = dragAt(now, e);
+    const from = boxes.find((b) => b.id === end.id);
+    if (end.kind === 'link') {
+      if (end.over) edit.onLink(end.id, end.over);
+    } else if (from && (from.x !== end.at.x || from.y !== end.at.y)) edit.onPlace(placesWith(end.id, end.at), end.id);
   };
   const onKey = (id: string) => (e: KeyboardEvent) => {
     const way = ARROWS[e.key];
@@ -152,12 +157,12 @@ function useDrawingGestures(boxes: StateLayout['boxes'], edit: DrawingEdit | und
     e.preventDefault();
     const step = PLACE_STEP * (e.shiftKey ? 5 : 1);
     const at = snapPlace(box.x, box.y);
-    edit.onPlace(placesWith(id, snapPlace(at.x + way.x * step, at.y + way.y * step)));
+    edit.onPlace(placesWith(id, snapPlace(at.x + way.x * step, at.y + way.y * step)), id);
   };
   const handlers = (kind: Drag['kind'], id: string) => ({ onPointerDown: down(kind, id), onPointerMove: move, onPointerUp: up, onPointerCancel: stop });
-  /** Le clic qui suit un glissement n'ouvre rien. */
-  const unlessDragged = (act: () => void) => () => {
-    if (!dragged.current) act();
+  /** Le clic qui suit un glissement n'ouvre rien ; Entrée et Espace (`detail` à zéro) ouvrent toujours. */
+  const unlessDragged = (act: () => void) => (e: MouseEvent) => {
+    if (!dragged.current || e.detail === 0) act();
     dragged.current = false;
   };
   return { canvas, drag, handlers, onKey, unlessDragged };

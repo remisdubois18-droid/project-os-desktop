@@ -34,7 +34,17 @@ export function DiagramTemplatesPage() {
   const { run, error, busy } = useRunner();
   const inTeam = useInTeam();
   const cards = useRef<HTMLDivElement>(null);
-  const route = useContext(NavigationContext)?.route;
+  const navigation = useContext(NavigationContext);
+  const route = navigation?.route;
+  // Nouveau clic sur la rubrique : retour à la liste. Le cadre de l'espace a déjà demandé pour un dessin non enregistré ; la valeur lue à
+  // l'arrivée ne compte pas.
+  const reselected = navigation?.reselected;
+  const seenReselected = useRef(reselected);
+  useEffect(() => {
+    if (reselected === seenReselected.current) return;
+    seenReselected.current = reselected;
+    setOpen(null);
+  }, [reselected]);
   // Demandes de l'accueil du Studio : montrer les sortes à créer, ou ouvrir un modèle. Une demande vaut une fois, à l'arrivée.
   useEffect(() => {
     const anchor = route ? sectionAnchorOf(route, DIAGRAM_TEMPLATES_KEY) : null;
