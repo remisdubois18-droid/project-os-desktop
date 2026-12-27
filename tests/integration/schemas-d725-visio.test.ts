@@ -158,9 +158,10 @@ describe('D-725 — fichier non fiable', () => {
     expect(performance.now() - t0).toBeLessThan(15_000);
   });
 
-  it('signe qui n’existe pas, demi-signe : remplacé ou retiré', async () => {
-    const r = await read(one(box(1, 1, 1, 'A&#x110000;&#xD800;B')));
-    expect(r.content.nodes[0]!.label).toBe('A\ufffdB');
+  it('signe qui n’existe pas : refusé ; demi-signe : retiré', async () => {
+    const r = await read(one(box(1, 1, 1, 'A&#xD800;B')));
+    expect(r.content.nodes[0]!.label).toBe('AB');
+    await refused(read(one(box(1, 1, 1, 'A&#x110000;'))), /pas un diagramme Visio/);
   });
 
   it('trop de formes ou de pages : refus rapide', async () => {
