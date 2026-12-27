@@ -41,7 +41,7 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
   await card(page).getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
   await expect(tab).toBeVisible();
-  await tab.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   // Aucune météo proposée d'avance : la personne la choisit.
   for (const label of ['Bon', 'À surveiller', 'En difficulté']) await expect(form.getByRole('radio', { name: label })).not.toBeChecked();
@@ -64,8 +64,8 @@ test('météo du projet : point créé à l’écran, météo au tableau de bord
 
   // Tableau de bord : symbole et mot, commentaire.
   await ongletProjet(page, 'Tableau de bord');
-  await expect(card(page)).toContainText('⛈');
   await expect(card(page)).toContainText('En difficulté');
+  await expect(card(page).locator('.sign-weather-bad')).toHaveCount(1);
   await expect(card(page)).toContainText('Livraison du lot 2 décalée');
 
   // Thème sombre : la météo reste lisible (aucun texte de l'encart sous le seuil AA).

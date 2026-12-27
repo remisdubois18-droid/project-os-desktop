@@ -14,10 +14,9 @@ import { ANONYMITY_GUARANTEES, ANONYMITY_LIMITS } from '../../src/renderer/featu
 test('synthèse anonyme : avertissement, rien avant la clôture, seuil du sondage et de la question, tableau et barres', async () => {
   test.setTimeout(240_000);
   const { s, app, page, projectId } = await ouvrirSondages('Synthese');
-  const root = page.locator('[data-survey="racine"]');
 
   // 1. Avertissement à la création d'un sondage anonyme : garanties et limites, toutes dites.
-  await root.getByRole('button', { name: 'Nouveau sondage' }).click();
+  await page.getByRole('button', { name: 'Nouveau sondage' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio', { name: 'Anonyme' }).check();
   const notice = dialog.locator('[data-survey="avertissement-anonymat"]');
