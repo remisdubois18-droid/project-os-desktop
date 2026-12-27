@@ -15,6 +15,7 @@ import { dependentIssues, isRequiredNow } from '../domain/field-rules';
 import { normalizeFieldValue } from '../domain/fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { copyableTypes, planProjectCopy, PROJECT_COPY_ITEMS_MAX, type PlanItem, type ProjectCopyInput, type ProjectCopyPlan } from '../domain/project-copy';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 
 export type TransferMode = 'copy' | 'move';
 
@@ -150,12 +151,22 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
   for (const item of planned.plan.items) {
     const place = places.get(item.typeKey)!;
     const fields: FieldValues = {};
-    const laterRefs: Record<string, string> = {};
+    const laterRefs: Record<string, string | string[]> = {};
     for (const def of place.source.fields) {
       const later = item.laterRefs[def.key];
       const value = later ?? item.fields[def.key];
       if (isEmpty(value)) continue;
       const spot = place.fields.get(def.key);
+      if (def.type === 'references') {
+        const fits = (id: string): boolean => !!spot && (spot.refType === undefined || spot.refType === places.get(typeOfItem.get(id) ?? '')?.target.key);
+        const ids = linkedIds(value);
+        const kept = ids.filter(fits);
+        if (kept.length < ids.length) lost.add(def.label);
+        const now = linkedIds(item.fields[def.key]).filter(fits);
+        if (spot && now.length > 0) fields[spot.key] = now;
+        if (spot && later !== undefined && kept.length > 0) laterRefs[spot.key] = kept;
+        continue;
+      }
       if (def.type === 'reference') {
         // La cible part avec l'élément : elle doit devenir du type que l'information désigne là-bas.
         const refTarget = places.get(typeOfItem.get(value as string) ?? '')?.target.key;
@@ -218,9 +229,9 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
     });
     if (item.lists.length > 0 && !place.target.traits.includes('action')) lost.add('Listes à cocher');
   }
-  const refKeys = new Map(from.objectTypes.map((t) => [t.key, t.fields.filter((f) => f.type === 'reference').map((f) => f.key)]));
+  const refKeys = new Map(from.objectTypes.map((t) => [t.key, t.fields.filter(isLinkField).map((f) => f.key)]));
   const stays = source.items.filter((i) => i.deletedAt === null && !ids.has(i.id));
-  const pointing = mode === 'copy' ? 0 : stays.filter((i) => (refKeys.get(i.typeKey) ?? []).some((k) => ids.has(i.fields[k] as string))).length;
+  const pointing = mode === 'copy' ? 0 : stays.filter((i) => (refKeys.get(i.typeKey) ?? []).some((k) => linkedIds(i.fields[k]).some((id) => ids.has(id)))).length;
   return { ok: true, transfer: { ticked, archived, archivedLeft: all.size - ids.size, pointing, plan: { ...planned.plan, description: '', projectFields: {}, phases: [], items: out }, paths, lost: [...lost], statusReset } };
 }
 

@@ -68,8 +68,8 @@ describe('conversion par type', () => {
 });
 
 describe('texte de la demande', () => {
-  it('une consigne de forme pour chaque type remplissable ; tous les types de champ', () => {
-    expect([...FILLABLE_TYPES].sort()).toEqual([...FIELD_TYPES].sort());
+  it('une consigne de forme pour chaque type remplissable ; tous les types de champ, sauf fichier et plusieurs éléments (D-731, D-732)', () => {
+    expect([...FILLABLE_TYPES].sort()).toEqual(FIELD_TYPES.filter((t) => t !== 'file' && t !== 'references').sort());
     for (const t of FILLABLE_TYPES) expect(FILL_TYPE_HINTS[t].length, t).toBeGreaterThan(10);
   });
   it('structure (libellé, forme) à part ; options puis données (titre, valeur, consigne) entre les balises dans le texte à masquer (relance 2)', () => {

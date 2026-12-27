@@ -487,6 +487,8 @@ const INTEGRATED: Record<string, string> = {
   'documents.0014_charte': '625e6029d5c90ece07f8d9fa16378d6d60927489144946af35288d5e895f1d90',
   // D-695 (2026-12-27) : modèles de projet, table neuve (DDL seul).
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
+  // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
+  'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
@@ -561,6 +563,8 @@ const INTEGRATED: Record<string, string> = {
   // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.
   'resources.0003_project_rates': 'ce9c6e098bb24e89d79123cd46922ba1e587615a9a55cf6bbcc8b25c99b66082',
   'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
+  // D-719 : ce qui était demandé à l'IA, sur la trace des envois ; colonne remplie par sa valeur de départ, aucune lecture.
+  'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
 };
 
 /**

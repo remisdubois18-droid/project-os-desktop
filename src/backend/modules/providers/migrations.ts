@@ -355,4 +355,11 @@ export const providersMigrations: Migration[] = [
       }
     },
   },
+  {
+    id: 'providers.0013_trace_des_propositions',
+    description: 'Trace des envois sans contenu (D-719) : elle dit ce qui était demandé (formule, plan de projet, schéma ou méthode)',
+    up(db) {
+      db.exec("ALTER TABLE provider_formula_runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'formula'");
+    },
+  },
 ];

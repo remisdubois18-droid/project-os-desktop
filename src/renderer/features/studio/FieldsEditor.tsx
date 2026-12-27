@@ -22,6 +22,7 @@ import { FIELD_TYPE_LABELS } from './labels';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
 import { isListField } from '../../../core/domain/fields';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 function numberOrUndefined(text: string): number | undefined {
   if (text.trim() === '') return undefined;
@@ -198,7 +199,7 @@ function FieldCard({
             ))}
           </select>
         </div>
-        {!field.formula && (
+        {!field.formula && field.type !== 'file' && (
           <label className="checkbox studio-check">
             <input type="checkbox" id={id('required')} checked={field.required === true} onChange={(e) => {
               const { required: _r, requiredWhen: _w, ...rest } = field;
@@ -224,7 +225,8 @@ function FieldCard({
             </div>
           </>
         )}
-        {field.type === 'reference' && (
+        {field.type === 'file' && <p className="muted small">Un fichier se joint depuis la fiche, une fois l’élément créé : ce champ n’est jamais obligatoire. Pour l’exiger, demandez-le au changement de statut.</p>}
+        {isLinkField(field) && (
           <div className="studio-label">
             <label htmlFor={id('refType')}>
               Type d’élément référencé
@@ -239,7 +241,7 @@ function FieldCard({
             </select>
           </div>
         )}
-        {field.type !== 'reference' && !isListField(field) && !field.formula && !field.visibleWhen && !field.optionsFrom && (
+        {!isLinkField(field) && !isListField(field) && !field.formula && !field.visibleWhen && !field.optionsFrom && (
           <div className="studio-label">
             <label htmlFor={id('defaultValue')}>Valeur par défaut</label>
             <FieldInput

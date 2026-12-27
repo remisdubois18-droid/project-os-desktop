@@ -1101,10 +1101,10 @@ export function unmaskText(raw: string, mask: MaskBack): { text: string; unknown
 export const UNKNOWN_LABEL_NOTE = (labels: readonly string[]): string =>
   `Étiquette${labels.length > 1 ? 's' : ''} que ce poste n’a pas posée${labels.length > 1 ? 's' : ''}, laissée${labels.length > 1 ? 's' : ''} telle${labels.length > 1 ? 's' : ''} quelle${labels.length > 1 ? 's' : ''} : ${labels.map((l) => `« ${l} »`).join(', ')}.`;
 
-function deepUnmask(value: unknown, mask: MaskBack, unknown: string[]): unknown {
+function deepUnmask(value: unknown, mask: MaskBack, unknown: Set<string>): unknown {
   if (typeof value === 'string') {
     const r = unmaskText(value, mask);
-    for (const u of r.unknown) if (!unknown.includes(u)) unknown.push(u);
+    for (const u of r.unknown) unknown.add(u);
     return r.text;
   }
   if (Array.isArray(value)) return value.map((v) => deepUnmask(v, mask, unknown));
@@ -1120,8 +1120,9 @@ function deepUnmask(value: unknown, mask: MaskBack, unknown: string[]): unknown 
 export function unmaskReplyChecked(raw: string, mask: MaskBack): { text: string; unknown: string[] } {
   const json = extractJsonObject(raw);
   if (json && typeof json === 'object' && !Array.isArray(json)) {
-    const unknown: string[] = [];
-    return { text: JSON.stringify(deepUnmask(json, mask, unknown)), unknown };
+    const unknown = new Set<string>();
+    const text = JSON.stringify(deepUnmask(json, mask, unknown));
+    return { text, unknown: [...unknown] };
   }
   return unmaskText(raw, mask);
 }
@@ -1145,9 +1146,9 @@ export function writtenIn(text: string): MaskBack {
 export function unmaskReply(raw: string, mask: MaskBack): string {
   const json = extractJsonObject(raw);
   if (json && typeof json === 'object' && !Array.isArray(json)) {
-    const unknown: string[] = [];
+    const unknown = new Set<string>();
     const out = deepUnmask(json, mask, unknown) as Record<string, unknown>;
-    if (unknown.length && typeof out.answer === 'string') out.answer = `${out.answer}\n\n${UNKNOWN_LABEL_NOTE(unknown)}`;
+    if (unknown.size > 0 && typeof out.answer === 'string') out.answer = `${out.answer}\n\n${UNKNOWN_LABEL_NOTE([...unknown])}`;
     return JSON.stringify(out);
   }
   const r = unmaskText(raw, mask);

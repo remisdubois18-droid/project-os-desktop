@@ -116,6 +116,8 @@ export function useFieldGestures(engine: ItemAutosave | null, unsaved: AutosaveS
       case 'boolean':
       case 'multienum':
       case 'people':
+      case 'references':
+      case 'file':
         return 'now';
       case 'enum':
       case 'reference':

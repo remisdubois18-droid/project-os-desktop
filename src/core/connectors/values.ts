@@ -15,6 +15,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { canonicalJson, jsonEqual } from '../domain/canonical';
 import { displayValue, isPersonField } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 import { importTargets, readTargetCell } from '../imports';
 import { currentName, type PersonResolver } from '../people';
 
@@ -151,6 +152,12 @@ export function writeTarget(ctx: ValueContext, target: string, value: TargetValu
         .join('; ');
     case 'reference':
       return idIndex(ctx.items).get(String(value))?.ref ?? '';
+    case 'references': {
+      const byId = idIndex(ctx.items);
+      return linkedIds(value).flatMap((id) => byId.get(id)?.ref ?? []).join('; ');
+    }
+    case 'file':
+      return displayValue(f, value);
     default:
       return Array.isArray(value) ? value.join('; ') : String(value);
   }
@@ -161,7 +168,10 @@ export function showTarget(ctx: ValueContext, target: string, value: TargetValue
   if (value === null || value === undefined) return '';
   if (target === 'state' || target === 'phase' || target === 'title') return String(writeTarget(ctx, target, value));
   const f = fieldOf(ctx.type, target);
-  if (f?.type === 'reference') return idIndex(ctx.items).get(String(value))?.ref ?? String(value);
+  if (f && isLinkField(f)) {
+    const byId = idIndex(ctx.items);
+    return linkedIds(value).map((id) => byId.get(id)?.ref ?? id).join(', ');
+  }
   return displayValue(f, value);
 }
 

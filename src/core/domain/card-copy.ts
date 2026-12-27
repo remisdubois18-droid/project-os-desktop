@@ -44,7 +44,8 @@ export function copyRecipe(
 ): CopyRecipe {
   const fields: FieldValues = {};
   for (const def of type.fields) {
-    if (def.formula) continue;
+    // Une copie n'a pas les pièces jointes de l'original : le champ qui les désigne part vide (D-731).
+    if (def.formula || def.type === 'file') continue;
     const value = Object.prototype.hasOwnProperty.call(item.fields, def.key) ? item.fields[def.key] : undefined;
     if (value === undefined || value === null) continue;
     fields[def.key] = Array.isArray(value) ? [...value] : value;

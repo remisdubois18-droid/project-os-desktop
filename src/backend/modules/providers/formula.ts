@@ -91,7 +91,7 @@ export class FormulaService {
   runs(p: { configId?: string | undefined } = {}): FormulaRun[] {
     const rows = this.session.db.all<FormulaRunRow>(
       `SELECT id, config_id, config_label, destination, model, sent_chars, outcome, error_kind, at, by_name FROM provider_formula_runs
-       ${p.configId ? 'WHERE config_id = ?' : ''} ORDER BY at DESC, rowid DESC LIMIT ${RUNS_MAX}`,
+       WHERE kind = 'formula' ${p.configId ? 'AND config_id = ?' : ''} ORDER BY at DESC, rowid DESC LIMIT ${RUNS_MAX}`,
       ...(p.configId ? [p.configId] : []),
     );
     return rows.map((r) => ({ id: r.id, configId: r.config_id, configLabel: r.config_label, model: r.model, destination: r.destination, at: r.at, byName: r.by_name, sentChars: r.sent_chars, outcome: r.outcome, errorKind: r.error_kind }));

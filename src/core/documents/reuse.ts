@@ -13,6 +13,7 @@ import { displayValue, isEmpty, normalizeFieldValue } from '../domain/fields';
 import { plural } from '../domain/text';
 import type { BuiltModel } from './sources';
 import { UUID_PATTERN } from '../domain/ids';
+import { isLinkField } from '../domain/link-fields';
 
 /** Bornes d'une reprise : une valeur plus longue n'est jamais tronquée, elle n'est pas reprise. */
 export const REUSE_LIMITS = { valueChars: 10_000, values: 200, labelChars: 300, keyChars: 120, refChars: 40, labelsInSentence: 10 } as const;
@@ -69,7 +70,11 @@ export function planFields(p: { target: readonly FieldDef[]; source: readonly Fi
       lines.push(make('field', def.key, def.label, 'missing', def.required ? `${why} Il est obligatoire : vous devrez le remplir.` : why));
       continue;
     }
-    if (def.type === 'reference') {
+    if (def.type === 'file') {
+      lines.push(make('field', def.key, def.label, 'cannot', 'Ce champ désigne des pièces jointes du document d’origine : joignez-les au nouveau.'));
+      continue;
+    }
+    if (isLinkField(def)) {
       lines.push(make('field', def.key, def.label, 'cannot', REFERENCE_FIELD_REASON));
       continue;
     }

@@ -9,6 +9,7 @@ import { emptyProjectTemplate, PROJECT_TEMPLATE_TITLE_MAX } from '../../../../co
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { askConfirm } from '../../../components/confirm-dialog';
+import { useHasAssistant } from '../../../components/ai-propose/use-proposal';
 import { CreateCard } from '../../../components/CreateCard';
 import { formatDateTime } from '../../../components/dates';
 import { afterLeaveGuards } from '../../../components/leave-guard';
@@ -18,6 +19,7 @@ import { useRunner } from '../../../components/use-runner';
 import { NavigationContext, sectionAnchorOf } from '../../../shell/navigation';
 import { latestPublishedMethods } from '../method-choices';
 import { copyCandidates } from '../project-copy/use-project-copy';
+import { ProposePlanDialog } from './ProposePlanDialog';
 import { CreateFromTemplateDialog } from './CreateFromTemplateDialog';
 import { KeepProjectDialog } from './KeepProjectDialog';
 import { ProjectTemplateEditor } from './ProjectTemplateEditor';
@@ -30,13 +32,14 @@ const askShare = (title: string) =>
 
 export function ProjectTemplatesPage() {
   const [open, setOpen] = useState<string | null>(null);
-  const [creating, setCreating] = useState<'project' | 'method' | null>(null);
+  const [creating, setCreating] = useState<'project' | 'method' | 'describe' | null>(null);
   const [using, setUsing] = useState<string | null>(null);
   const [archived, setArchived] = useState(false);
   const list = useQuery(() => call('projecttemplate.list', { includeArchived: archived }), [archived], (n) => n.some((x) => x.entityKind === 'project_template'));
   const projects = useQuery(() => (creating === 'project' ? call('projects.list', {}) : Promise.resolve([])), [creating], () => false);
   const { run, error, busy } = useRunner();
   const inTeam = useInTeam();
+  const hasAssistant = useHasAssistant();
   const cards = useRef<HTMLDivElement>(null);
   const navigation = useContext(NavigationContext);
   const route = navigation?.route;
@@ -77,6 +80,7 @@ export function ProjectTemplatesPage() {
         <div className="template-create-cards" ref={cards}>
           <CreateCard kind="from-project" label="À partir d’un projet" hint="Ses tâches, ses durées et ses rôles, sans les noms" onClick={() => setCreating('project')} />
           <CreateCard kind="from-method" label="À partir d’une méthode" hint="Vide : vous composez les tâches" onClick={() => setCreating('method')} />
+          {hasAssistant && <CreateCard kind="describe" label="Avec l’IA" hint="Vous décrivez le projet, elle propose un plan à relire" onClick={() => setCreating('describe')} />}
         </div>
       </section>
       <section aria-label="Vos modèles de projet">
@@ -118,6 +122,7 @@ export function ProjectTemplatesPage() {
       </section>
       {creating === 'project' && <KeepProjectDialog projects={copyCandidates(projects.data ?? [])} onClose={() => setCreating(null)} onKept={kept} />}
       {creating === 'method' && <NewTemplateDialog onClose={() => setCreating(null)} onDone={kept} />}
+      {creating === 'describe' && <ProposePlanDialog onClose={() => setCreating(null)} onOpen={(projectId) => navigation?.navigate({ kind: 'project', projectId })} onKept={kept} />}
       {using && (
         <CreateFromTemplateDialog
           templateId={using}

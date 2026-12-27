@@ -13,6 +13,7 @@ import { isPersonField, namesIn } from '../domain/fields';
 import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
 import { normalizeName } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
+import { linkedIds } from '../domain/link-fields';
 import { dayOf, isProjectStart, onWorkday } from './days';
 import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateContent, type ProjectTemplateItem } from './model';
 
@@ -149,6 +150,10 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
       } else if (def.type === 'reference') {
         const target = keyOf.get(String(value));
         if (target) item.refs[def.key] = target;
+      } else if (def.type === 'references') {
+        // La liste entière est dans `laterRefs` quand un des éléments cités vient après.
+        const targets = linkedIds(i.laterRefs[def.key] ?? value).flatMap((id) => keyOf.get(id) ?? []);
+        if (targets.length > 0) item.refs[def.key] = targets;
       } else if (isPersonField(def)) {
         const names = namesIn(value);
         if (names.length > 0) item.people[def.key] = [...new Set(names.map(hold))];

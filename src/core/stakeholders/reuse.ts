@@ -17,6 +17,7 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { FIELD_TYPE_WORDS } from '../documents/field-controls';
 import { normalizeLabel } from '../domain/text';
+import { isLinkField } from '../domain/link-fields';
 import { resolveStakeholdersConfig, type StakeholderTypeConfig } from './config';
 
 export interface ReuseSide {
@@ -85,7 +86,8 @@ function roleOf(key: string, cfg: StakeholderTypeConfig): ReuseFieldRole {
 /** Raison pour laquelle un champ d'origine ne peut pas être repris ; `null` s'il peut l'être. */
 function refusal(field: FieldDef, target: FieldDef | undefined, targetType: ObjectTypeDef): string | null {
   if (field.formula) return 'champ calculé';
-  if (field.type === 'reference') return 'il désigne un élément de l’autre projet';
+  if (isLinkField(field)) return 'il désigne un élément de l’autre projet';
+  if (field.type === 'file') return 'il désigne une pièce jointe de l’autre projet';
   if (!target) return `ce champ n’existe pas dans le type « ${targetType.label} » de ce projet`;
   if (target.formula) return 'champ calculé dans ce projet';
   if (target.type !== field.type) return `le champ n’est pas de la même sorte dans ce projet (« ${FIELD_TYPE_WORDS[target.type]} » ici, « ${FIELD_TYPE_WORDS[field.type]} » dans le projet d’origine)`;

@@ -8,6 +8,7 @@ import { EFFECT_LABELS } from '../../../core/studio/method-words';
 import { FieldInput } from '../../components/FieldInput';
 import { Button } from '../../components/ui';
 import { fid } from './paths';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 /** Mises à jour possibles pour un champ : une référence désigne un élément d'un projet, la méthode ne peut pas la choisir. */
 export function effectsFor(f: FieldDef): TransitionEffect['to'][] {
@@ -15,7 +16,7 @@ export function effectsFor(f: FieldDef): TransitionEffect['to'][] {
     ...(f.type === 'date' ? (['today'] as const) : []),
     ...(f.type === 'person' ? (['me'] as const) : []),
     // Des personnes appartiennent à un projet, pas à une méthode (D-613).
-    ...(f.type === 'reference' || f.type === 'people' ? [] : (['value'] as const)),
+    ...(isLinkField(f) || f.type === 'people' || f.type === 'file' ? [] : (['value'] as const)),
     ...(f.required ? [] : (['clear'] as const)),
   ];
 }

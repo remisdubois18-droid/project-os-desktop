@@ -31,6 +31,7 @@ import { usePrefs } from '../../shell/menu/usePreferences';
 import { ProjectsCompare } from './ProjectsCompare';
 import { askConfirm } from '../../components/confirm-dialog';
 import { ownerNote, ownsProject } from '../../../core/domain/project-writable';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 const CHANGE_LABELS: Record<MigrationPlan['fields'][number]['change'], string> = {
   added: 'Nouveau champ',
@@ -71,7 +72,7 @@ export function lossWords(loss: MigrationPlan['dataLoss'][number], before: Metho
   if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${loss.shown ?? before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
   const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
   const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
-  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def?.type === 'reference' && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
+  return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def && isLinkField(def) && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
 }
 
 /** Message du retour arrière ; une personne retirée de la liste depuis y revient, et c'est dit avant d'accepter. */

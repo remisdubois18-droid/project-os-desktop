@@ -32,6 +32,7 @@ import { useLimitGuard } from './views/use-limit-guard';
 import { TRANSFER_ENTRY, TransferDialog } from './transfer/TransferDialog';
 import { mergeableType } from '../../../core/merge/item-merge';
 import { MERGE_CARD_ENTRY, MergeWithDialog } from './merge/MergeDialog';
+import { KEEP_TASK_ENTRY, KeepTaskDialog } from './task-templates/KeepTaskDialog';
 import { useArchiveState } from './views/use-archive-state';
 import { itemWritable } from '../../../core/domain/project-writable';
 
@@ -46,6 +47,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const [saveMessage, setSaveMessage] = useState('');
   const [leaving, setLeaving] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [keeping, setKeeping] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   const focusCopy = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-copy"]')?.focus();
   const [busy, setBusy] = useState(false);
@@ -111,6 +113,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
         }}
         saveMessage={saveMessage}
         onTransfer={() => setLeaving(true)}
+        onKeep={type.traits.includes('meeting') ? undefined : () => setKeeping(true)}
         onMerge={mergeableType(def, item.typeKey) && itemWritable(project.data!, def, item.typeKey, 'delete') ? () => setMerging(true) : undefined}
         onOpenCopy={onOpenItem ? openCopy : undefined}
         onClose={() => {
@@ -133,6 +136,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
           }}
         />
       )}
+      {keeping && <KeepTaskDialog item={item} onClose={() => setKeeping(false)} />}
       {leaving && <TransferDialog projectId={projectId} itemIds={[item.id]} openMoved onClose={() => setLeaving(false)} />}
       {merging && <MergeWithDialog item={item} items={items} onClose={() => setMerging(false)} onMerged={(id) => id !== item.id && onOpenItem?.(id)} />}
       {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
@@ -153,6 +157,8 @@ export interface CardReuseViewProps {
   /** T5b : « Garder comme modèle de carte » et sa phrase de résultat. */
   onSave: () => void;
   saveMessage?: string | undefined;
+  /** D-716 : modèle pour tous les projets, avec les sous-éléments. */
+  onKeep?: (() => void) | undefined;
   /** D-637 : copier ou déplacer vers un autre projet. */
   onTransfer?: (() => void) | undefined;
   /** D-681 : fusionner avec un élément en double. */
@@ -160,7 +166,7 @@ export interface CardReuseViewProps {
 }
 
 /** Affichage pur de la section (essai de rendu statique) : états « archivée », « à enregistrer d'abord », « en cours », message de résultat. */
-export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage, onTransfer, onMerge }: CardReuseViewProps) {
+export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage, onKeep, onTransfer, onMerge }: CardReuseViewProps) {
   return (
     <section className="card-reuse" data-testid="card-reuse" aria-labelledby="card-reuse-title">
       <h3 id="card-reuse-title">{REUSE_TITLE}</h3>
@@ -184,6 +190,11 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
             <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : 'card-reuse-help'} data-testid="card-reuse-save">
               {SAVE_BUTTON}
             </Button>
+            {onKeep && (
+              <Button onClick={onKeep} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : undefined} data-testid="card-reuse-keep">
+                {KEEP_TASK_ENTRY}
+              </Button>
+            )}
             {onTransfer && (
               <Button onClick={onTransfer} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : undefined} data-testid="card-reuse-transfer">
                 {TRANSFER_ENTRY}

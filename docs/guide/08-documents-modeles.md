@@ -28,6 +28,7 @@ Vous écrivez une note, un mode d’emploi ou une liste de contrôle sans quitte
 
 1. Cliquez sur **Écrire une page** et donnez le **Titre de la page**.
 2. Choisissez un **Point de départ** : page vide, note, mode d’emploi, comparaison ou liste de contrôle.
+   Vos propres modèles de page suivent.
 3. Cliquez sur **Créer la page**. Elle s’ouvre, prête à écrire.
 4. Écrivez, puis cliquez sur **Enregistrer comme version 2** ou tapez Ctrl + S. Le bouton porte le numéro de la version suivante.
 
@@ -117,6 +118,36 @@ Dans un tableau, écrivez dans les cases. Entrée passe à la case du dessous et
 - Une grande photo est réduite. Le lieu et l’appareil, cachés dans le fichier, sont retirés.
 - Une image peut peser 20 Mo au plus.
 - Une image placée dans une ligne de texte, flottante ou rognée se change dans Word ou LibreOffice.
+
+### Placer une liste ou un graphique du projet
+
+Votre page montre les données du projet sans les recopier : les tâches encore ouvertes, les risques, ou un graphique.
+
+1. Placez le curseur où la liste doit venir.
+2. Cliquez sur **Insérer**, puis **Liste du projet** ou **Graphique du projet**. Ou tapez « / », puis « liste » ou « graph ».
+3. Choisissez ce qu’elle montre. L’aperçu suit chaque choix.
+4. Cliquez sur **Ajouter**.
+
+Pour une liste, choisissez une **Vue** du projet, les colonnes, l’ordre et le nombre de lignes.
+Pour un graphique, les réglages sont ceux du tableau de bord : des barres, une courbe, un nombre ou un tableau.
+**Régler…** change ces choix plus tard, pendant que vous écrivez.
+
+Quand le projet change :
+
+- La dernière version de la page montre les données du moment, dès que vous l’ouvrez.
+- Un bandeau vous prévient que le fichier Word garde les anciennes. **Mettre le fichier à jour** enregistre une nouvelle version.
+- Enregistrer la page met aussi ces données à jour.
+
+**À savoir :**
+
+- Dans Word, la liste est un vrai tableau et le graphique un vrai graphique. La date des données est écrite dessous.
+- Dans Word, ces données ne se retouchent pas : elles se changent dans le projet.
+- Une version ancienne garde ses données. Un export aussi : il reprend celles du fichier.
+- Vous ne pouvez pas modifier la page, ou le projet est clôturé ? Vous voyez les données du fichier, avec leur date.
+- Dans LibreOffice, gardez le titre et la date du bloc : ils servent à le reconnaître au retour.
+- Le fichier contient ce que vous voyez, vous. Relisez-le avant de le donner à quelqu’un.
+- Une page reprise dans un autre projet garde ses anciennes données. **Régler…** la relie à ce projet.
+- Une page contient au plus 30 listes et graphiques, et une liste 200 lignes.
 
 ### Coller un texte
 
@@ -291,7 +322,7 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 | Modèle | Ce que vous composez |
 |---|---|
 | Word | Une page, avec les mêmes blocs que **Écrire une page**, un en-tête et un pied de page |
-| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case |
+| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case, des calculs, des couleurs et des graphiques |
 | PowerPoint | Des diapositives : titre, texte, tableau, image, grand chiffre ou diapositive libre, et un logo |
 
 Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
@@ -393,10 +424,44 @@ modèle créé dans Project OS.
 Les nombres, les montants, les pourcentages et les dates du projet arrivent dans Excel comme de vraies valeurs : ils se trient et s’additionnent.
 
 1. Choisissez une case au-dessus de la liste, ou sous des nombres.
-2. Cliquez sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les lignes ajoutées.
+2. Cliquez sur **Calcul**, puis sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les
+   lignes ajoutées.
+3. Dans **Écriture du résultat**, choisissez au besoin un montant, un pourcentage ou une date.
 
-Cinq calculs sont acceptés : `SOMME`, `MOYENNE`, `NB`, `MIN` et `MAX`, sur une seule plage de cases. Une autre formule reste du texte, et l’écran
-vous le dit. Ajoutez-la dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case par case.
+| Vous voulez | Écrivez |
+|---|---|
+| L’écart entre deux colonnes | `=B6-C6` |
+| La part d’un total | `=B6/SOMME(B6:B6)` |
+| Un mot selon la valeur | `=SI(C6>B6;"Dépassé";"")` |
+| Le nombre de lignes terminées | `=NB.SI(D6:D6;"Terminé")` |
+| Le montant d’une seule catégorie | `=SOMME.SI(A6:A6;"Matériel";B6:B6)` |
+
+Dans la ligne d’une liste, le calcul se refait sur chaque ligne. Les fonctions acceptées sont `SOMME`, `MOYENNE`, `NB`, `NBVAL`, `MIN`, `MAX`,
+`NB.SI`, `SOMME.SI`, `MOYENNE.SI`, `SI`, `ET`, `OU`, `ARRONDI` et `ABS`. Une autre formule reste du texte, et l’écran vous le dit. Ajoutez-la
+dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case par case.
+
+### Colorer des cases selon leur valeur
+
+1. Dans un modèle Excel, choisissez une case de la colonne, puis cliquez sur **Ajouter une couleur**.
+2. Dans **Quand la valeur**, choisissez la condition : au-dessus d’un nombre, égale à un mot, date dépassée, et d’autres.
+3. Écrivez la **Valeur**. Une case fonctionne aussi : `=B6` compare chaque ligne à sa colonne B.
+4. Choisissez la **Couleur**. Cochez **Toute la ligne** pour colorer la ligne entière.
+
+Un dégradé ou une barre montre d’un coup d’œil les plus grandes valeurs. Quand deux couleurs conviennent, la première de la liste l’emporte.
+
+### Ajouter un graphique dans un modèle Excel
+
+1. Choisissez une case de la colonne à montrer, puis cliquez sur **Ajouter un graphique**.
+2. Choisissez sa **Forme** : colonnes, barres, courbe ou secteurs. Donnez-lui un **Titre**.
+3. Vérifiez **Cases des noms** et **Cases des valeurs**. Pour comparer deux colonnes voisines, citez-les ensemble, comme `B6:C6`.
+4. Cliquez sur **Enregistrer et voir l’aperçu**.
+
+C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redessine. Dans une liste, il montre toutes les lignes ajoutées.
+
+**À savoir :**
+
+- Un calcul, une couleur ou un graphique ne lit que sa propre feuille.
+- Une date est dépassée par rapport au jour où le fichier est ouvert.
 
 ### Créer un modèle de message
 
@@ -585,6 +650,42 @@ Vous y gardez des modèles neutres, prêts à copier pour n’importe quelle mé
   identifiantes.
 - Pour la retrouver, réglez le champ **Afficher** de la liste, à « Bibliothèque générique de l’Espace de travail ».
 - Pour l’utiliser, copiez-la, puis choisissez une méthode pour la copie.
+
+## Autres modèles : page, rapport, sondage, tâche
+
+Une page, un rapport, un sondage ou une tâche déjà faits peuvent resservir dans tous vos projets. Gardez-les comme modèles.
+
+### Garder un modèle
+
+| Quoi | Où cliquer | Ce qui reste de côté |
+|---|---|---|
+| Une page | Ouvrez-la dans Project OS, menu **…**, **Garder comme modèle…** | Les valeurs du projet, les images, le style propre à Word |
+| Un rapport | **Modifier**, puis **Autres gestes** et **Garder comme modèle…** | Les filtres sur un projet, un programme ou un service |
+| Un sondage | **Garder comme modèle…**, à côté de **Copier** | Les réponses, le mode et le seuil |
+| Une tâche | Sa fiche, **Plus d’options**, **Garder pour tous les projets…** | Les statuts, commentaires, fichiers et temps passés |
+
+1. Donnez un nom au modèle.
+2. Lisez ce que la fenêtre annonce : elle dit ce qui n’est pas repris.
+3. Pour une tâche, nommez le rôle de chaque personne, par exemple « Technicien ».
+4. Cliquez sur **Garder le modèle**.
+
+Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de garder.
+
+### S’en servir
+
+- **Page** : **Écrire une page**, puis choisissez votre modèle comme point de départ.
+- **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
+- **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
+- **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
+
+La tâche arrive avec ses sous-tâches, leurs dates et leur ordre. Si quelque chose bloque, rien n’est créé.
+
+### Corriger ou ranger un modèle
+
+- Pour changer son contenu, corrigez l’original. Gardez-le de nouveau et choisissez **À la place de « … »** sous **Garder dans**.
+- **Studio**, rubrique **Autres modèles** : regardez, renommez ou archivez un modèle.
+- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
+- Changer un modèle ne change pas ce qui en a déjà été tiré.
 
 ## Modèle de compte rendu de réunion
 

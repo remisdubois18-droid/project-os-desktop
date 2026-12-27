@@ -45,7 +45,7 @@ const TABLES_FIGEES = [
   'label_assignments', 'labels', 'link_ends', 'links', 'meeting_agenda', 'meeting_attachments', 'meeting_details', 'meeting_minutes',
   'meeting_minutes_choice', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'meeting_private_notes', 'meeting_session_log', 'meeting_unsaved_copies', 'meeting_session_mark_refusals', 'meeting_spoken_marks', 'message_templates', 'method_draft_archive',
   'method_versions', 'migration_resolutions', 'milestone_decisions', 'packs_versions', 'people', 'people_aliases', 'people_cited', 'people_distinct', 'people_skills',
-  'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'project_templates', 'projects', 'proposals',
+  'project_baselines', 'project_migrations', 'project_phases', 'project_relays', 'project_signers', 'project_templates', 'work_templates', 'projects', 'proposals',
   'provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs',
   'provider_runs', 'provider_tests', 'provider_verifications', 'recording_audio_purges', 'recording_captures', 'recording_consents', 'recording_excerpts',
   'recording_extractions', 'recording_retention_runs', 'recording_settings',   'recording_transcripts', 'recordings',
@@ -858,6 +858,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
 
   provider_formula_runs: {
     id: ID,
+    kind: ETAT,
     config_id: ID,
     config_label: libre('libellé de la connexion à l’IA, saisi'),
     destination: technique('adresse du service d’IA (hôte)'),

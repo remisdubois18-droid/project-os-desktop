@@ -170,7 +170,7 @@ Un élément ne peut pas être rangé sous l’un de ses propres sous-éléments
 
 ### Voir l’arbre
 
-En haut à droite d’une liste, la bascule **Liste | Arbre** montre les mêmes éléments rangés sous leur parent.
+En haut à droite d’une liste, la bascule **Liste | Arbre | Galerie** propose trois présentations. **Arbre** montre les mêmes éléments rangés sous leur parent.
 L’arbre numérote chaque ligne (« 1.2.3 ») et ajoute des cumuls :
 
 | Colonne | Ce qu’elle calcule |
@@ -212,6 +212,7 @@ Restaurez le parent depuis la corbeille : ils reprennent leur place.
 Une vue montre les mêmes éléments d’une autre façon. Une action garde partout la même référence.
 
 - **Liste** : une ligne par élément, à corriger sur place (voir plus bas).
+- **Galerie** : une fiche par élément, avec son image (voir plus bas).
 - **Kanban** : des cartes à glisser dans vos colonnes (voir le [chapitre 19](19-kanban.md)).
 - **Planning** : des barres dans le temps, en **Frise**, en **Gantt** ou par **Équipe** (voir le [chapitre 20](20-planning-calendrier.md)).
 - **Calendrier** : les éléments à leur date (même chapitre).
@@ -255,7 +256,7 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 
 - Si une ligne ne peut pas changer, elle est laissée de côté. Le message donne sa référence et la raison.
 - Un seul **Annuler** défait tout le geste.
-- Un long texte, un choix multiple ou un champ à plusieurs personnes se modifie dans la fiche.
+- Un long texte, un choix multiple, un fichier, ou un champ à plusieurs personnes ou éléments se modifie dans la fiche.
 - Au clavier, les flèches passent d’une case à l’autre depuis le titre.
 - Le changement de statut suit les règles de la méthode. Un motif peut vous être demandé.
 - Ces gestes demandent un projet que vous pouvez modifier.
@@ -264,7 +265,7 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 
 Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change ni la méthode ni le projet.
 
-1. Dans **Regrouper par**, choisissez statut, échéance, responsable, priorité, étape, étiquette ou un autre champ à liste.
+1. Dans **Regrouper par**, choisissez statut, échéance, responsable, priorité, étape, étiquette, élément relié ou un autre champ à liste.
 2. Cochez les colonnes à montrer. Les flèches changent leur ordre.
 3. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
 
@@ -274,10 +275,25 @@ Son nom paraît dans la même fenêtre : cliquez-le pour l’appliquer, ou **Sup
 **À savoir :**
 
 - Un clic sur le titre d’un groupe le replie. Si un groupe a un bouton **Ajouter**, la ligne créée y est déjà rangée.
-- Un élément qui a deux étiquettes, ou qui cite deux personnes, paraît dans deux groupes.
+- Un élément qui a deux étiquettes, ou qui cite deux personnes ou deux éléments, paraît dans deux groupes.
 - Vos colonnes et votre regroupement restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
 - La colonne **Étiquettes** paraît dès qu’un élément en porte une. Elle ne va pas dans l’export.
 - Vous pouvez garder 20 affichages par liste.
+
+### Voir en galerie
+
+La galerie montre une fiche par élément, avec son image en haut. Elle convient à des lieux, des équipements ou des maquettes.
+
+- Cliquez sur **Galerie**, en haut à droite d’une liste. Une méthode peut aussi avoir sa propre vue Galerie.
+- Cliquez une fiche pour l’ouvrir.
+- Recherche, tri, **Filtrer**, **Affichage…** et **Exporter…** sont ceux de la liste. Les colonnes choisies s’écrivent sous le titre.
+
+L’image vient d’un champ **Fichier ou image**, sinon de la couverture de la carte, sinon de la première image jointe.
+
+**À savoir :**
+
+- L’image est un fichier PNG, JPEG, GIF ou WebP de 5 Mo au plus. Sans image, la fiche garde un cadre gris.
+- Le choix **Galerie** est gardé jusqu’à la fermeture de l’application.
 
 ### Quand une vue ne montre pas tout
 
@@ -837,6 +853,8 @@ Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un t
 2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
 4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+
+Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).
 
 **À savoir :**
 

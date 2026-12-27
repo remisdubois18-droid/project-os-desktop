@@ -330,8 +330,8 @@ function PageBody({ page, a, onChange }: { page: number; a: WizardAnswers; onCha
 
 /* ------------------------------------------------------------------------------------------------------ Fenêtre */
 
-export function StepsWizard({ onClose, onCreated, onDetail }: { onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (kept: { name: string; appliesTo: string }) => void }) {
-  const [answers, setAnswers] = useState<WizardAnswers>(emptyWizardAnswers);
+export function StepsWizard({ initial, onClose, onCreated, onDetail }: { initial?: WizardAnswers | undefined; onClose: () => void; onCreated: (m: CreatedWizardMethod) => void; onDetail: (kept: { name: string; appliesTo: string }) => void }) {
+  const [answers, setAnswers] = useState<WizardAnswers>(() => initial ?? emptyWizardAnswers());
   const [page, setPage] = useState(0);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);

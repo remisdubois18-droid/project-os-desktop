@@ -134,6 +134,7 @@ export function MethodGallery({
   query,
   onQuery,
   onPath,
+  canDescribe = false,
   onAction,
   onLibrary,
   archivedDrafts,
@@ -147,6 +148,8 @@ export function MethodGallery({
   query: string;
   onQuery: (query: string) => void;
   onPath: (id: PathId) => void;
+  /** Un service d'IA est branché : « Décrire et laisser l'IA proposer » paraît. */
+  canDescribe?: boolean;
   onAction: (card: GalleryCard, action: CardAction) => void;
   /** Ouvre la fenêtre « Méthodes prêtes à l’emploi », gardée telle quelle. */
   onLibrary: () => void;
@@ -177,7 +180,7 @@ export function MethodGallery({
         <section className="studio-gallery-paths" data-gallery-paths>
           <h2>{GALLERY.pathsTitle}</h2>
           <ul>
-            {GALLERY_PATHS.map((p) => (
+            {GALLERY_PATHS.filter((p) => p.id !== 'describe' || canDescribe).map((p) => (
               <li key={p.id} className={p.id === 'adapt' ? 'studio-gallery-path studio-gallery-path-first' : 'studio-gallery-path'}>
                 <button type="button" className="btn btn-secondary" data-gallery-path={p.id} data-gallery-focus={`path:${p.id}`} aria-describedby={`gallery-path-text-${p.id}`} onClick={() => onPath(p.id)}>
                   {p.title}

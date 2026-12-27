@@ -39,6 +39,7 @@ import {
   type ProjectRoleDef,
 } from '../contracts/method';
 import { validateMethodDefinition } from '../domain/method-validation';
+import { isLinkField } from '../domain/link-fields';
 import type { ChecksumFn } from '../studio/pack';
 
 export const ELEMENT_PACK_FORMAT = 'project-os/element-pack' as const;
@@ -158,7 +159,7 @@ function probeMethod(objectTypes: ObjectTypeDef[], workflows: WorkflowDef[]): Me
 
 /** Types de substitution pour les champs « référence » (le type cité n'existe pas dans la méthode d'essai). */
 function refStubs(fields: FieldDef[], taken: string[]): ObjectTypeDef[] {
-  const keys = [...new Set(fields.filter((f) => f.type === 'reference' && f.refType).map((f) => f.refType!))].filter((k) => !taken.includes(k));
+  const keys = [...new Set(fields.filter((f) => isLinkField(f) && f.refType).map((f) => f.refType!))].filter((k) => !taken.includes(k));
   return keys.map((key, i) => ({ key, label: key, pluralLabel: key, refPrefix: `R${i + 1}`.slice(0, 6), traits: [], fields: [] }));
 }
 

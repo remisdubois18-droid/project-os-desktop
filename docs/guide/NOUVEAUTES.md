@@ -4,6 +4,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.3 — en préparation
 
+### Assistant IA
+
+- Décrivez votre besoin : l’IA propose un plan de projet, un schéma ou une méthode. Vous voyez le texte exact avant l’envoi, puis vous relisez. Rien n’est créé sans vous, et sans service d’IA rien ne change.
+
 ### Automatismes
 
 - Un automatisme peut partir à heure fixe : chaque lundi à 9 h, ou le 1er du mois. Il agit une fois pour le projet, ou pour chaque élément encore ouvert.
@@ -15,16 +19,25 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Réglez une fois votre charte : logo, couleurs, polices, en-tête et pied de page. Vos nouveaux modèles, vos PDF et vos diaporamas la prennent.
 - « Appliquer la charte… » la donne aussi à un modèle déjà écrit.
 - Composez une diapositive libre : posez et déplacez texte, image, tableau, graphique du projet, frise des étapes et schéma.
+- Vos modèles Excel calculent davantage : écart entre deux colonnes, part d’un total, mot selon la valeur, nombre de lignes terminées.
+- Ils se colorent selon la valeur : un dépassement en rouge, une date dépassée, un dégradé ou des barres.
+- Ils portent de vrais graphiques Excel, qui suivent les lignes ajoutées par votre projet.
 - Dessinez le parcours des statuts à la souris : déplacez les cases et tirez les flèches.
 - Préparez vos modèles de cartes d’idées, de procédures et de tableaux blancs, puis partez d’eux dans vos projets.
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
 - Gardez un projet comme modèle : ses tâches, leurs durées, leur ordre et les rôles. Pour le suivant, donnez la date de début et qui tient chaque rôle.
 - Un rôle que personne ne tient encore devient un profil à pourvoir.
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
-- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
+- Deux types de champ de plus : « Fichier ou image », pour une photo ou un plan, et « Plusieurs éléments », pour relier une fiche à plusieurs autres.
+- Une méthode peut avoir sa propre vue « Galerie ».
+- Gardez aussi comme modèle une page, un rapport, un sondage, ou une tâche avec ses sous-tâches. Ils servent dans tous vos projets.
+- Une tâche prise d’un modèle arrive datée et répartie : donnez le jour de début et qui tient chaque rôle.
+- « Autres modèles », dans le Studio, les range. En équipe, vous choisissez ceux que vous proposez aux autres.
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode qui emploie ces nouveaux champs ou cette vue, une méthode dessinée, un modèle ou une charte.
 
 ### Documents
 
+- Placez dans une page une liste ou un graphique du projet : « Insérer », puis « Liste du projet ». La page montre toujours les données du moment, et le fichier Word se lit sans Project OS.
 - « Commenter un endroit » pose un repère numéroté sur un PDF ou une image. Le commentaire se retrouve aussi dans « Commentaires », avec « Voir l’endroit ».
 
 ### Demandes, projets et sondages
@@ -39,6 +52,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Clore… » un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
 - Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
 - Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
+- Rangez aussi une liste ou un Kanban par ce champ : une ligne par sprint ou par lot. Glisser une carte change l’élément désigné.
+- « Galerie », à côté de Liste et Arbre, montre une fiche par élément avec son image.
 
 ### Personnes et charge
 

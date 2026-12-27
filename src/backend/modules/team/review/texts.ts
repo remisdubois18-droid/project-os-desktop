@@ -1,4 +1,5 @@
 /** Ce qu'une ligne échangée dit à la personne (D-537) : de quoi il s'agit, quelle information, quelle valeur. Aucun nom de table ni de colonne n'en sort. */
+import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
 import type { FieldValue, Project } from '../../../../core/contracts/entities';
 import { ABSENT_PROJECT } from '../../../../core/contracts/api/portfolio-demand';
 import type { SelectionEntry } from '../../../../core/contracts/api/portfolio-selection';
@@ -13,6 +14,7 @@ import { findState, findType, findWorkflow } from '../../../../core/domain/metho
 import { renderPlain } from '../../../../core/domain/rich-text';
 import { diagramOutline, parseDiagramBytes } from '../../../../core/diagrams';
 import { parseProjectTemplate, projectTemplateOutline } from '../../../../core/project-templates/model';
+import { parseWorkTemplate, workTemplateOutline } from '../../../../core/work-templates/model';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -173,6 +175,7 @@ export class ReviewTexts {
     if (table === 'document_charter' && column === 'logo') return 'Un logo';
     if (table === 'document_charter' && column === 'content') return this.plain(charterText(value), null);
     if (table === 'project_templates' && column === 'content') return this.plain(templateText(value), against === null ? null : templateText(against));
+    if (table === 'work_templates' && column === 'content') return this.plain(workTemplateText(value), against === null ? null : workTemplateText(against));
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -180,7 +183,7 @@ export class ReviewTexts {
   private fieldText(def: FieldDef | undefined, value: unknown, against: unknown): string {
     if (value === null || value === undefined) return '';
     if (typeof value === 'object' && !Array.isArray(value)) return detailed(value, against);
-    if (def?.type === 'reference') return this.cited(String(value));
+    if (def && isLinkField(def)) return linkedIds(value).map((id) => this.cited(id)).join(', ');
     if (def?.type === 'longtext') return this.plain(String(value), against === null ? null : String(against));
     if (typeof value === 'number' && !(def && isFormattedNumber(def))) return plainNumber(value);
     return shorten(displayValue(def, value as FieldValue), VALUE_MAX);
@@ -256,6 +259,15 @@ function charterText(value: Value): string {
 function templateText(value: Value): string {
   try {
     return projectTemplateOutline(parseProjectTemplate(String(value)));
+  } catch {
+    return 'Modèle illisible sur cet ordinateur';
+  }
+}
+
+/** Modèle de page, de rapport, de sondage ou de tâche : son contenu, lisible. */
+function workTemplateText(value: Value): string {
+  try {
+    return workTemplateOutline(parseWorkTemplate(String(value)));
   } catch {
     return 'Modèle illisible sur cet ordinateur';
   }

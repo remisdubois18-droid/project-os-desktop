@@ -89,7 +89,7 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
           }
         >
           <p className="muted small">
-            {ctx.view.kind === 'list' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : exportFileText(ctx.project.method.definition, ctx.view)} {format === 'pdf'
+            {ctx.view.kind === 'list' || ctx.view.kind === 'gallery' ? `Colonnes, ordre et valeurs de la vue telle qu’affichée${restrictionText ? `, avec ${restrictionText} en cours` : ''}.` : exportFileText(ctx.project.method.definition, ctx.view)} {format === 'pdf'
               ? 'Toutes les valeurs sont imprimées comme du texte (A4 paysage, en-tête répété à chaque page).'
               : 'Toutes les valeurs sont écrites comme du texte : aucune formule n’est créée dans le fichier.'}
           </p>

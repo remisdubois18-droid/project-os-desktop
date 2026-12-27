@@ -86,6 +86,7 @@ const VIEW_NAMES: Record<ViewKind, { subject: string; low: string; of: string }>
   kanban: { subject: 'Le tableau', low: 'le tableau', of: 'du tableau' },
   calendar: { subject: 'Le calendrier', low: 'le calendrier', of: 'du calendrier' },
   timeline: { subject: 'Le planning', low: 'le planning', of: 'du planning' },
+  gallery: { subject: 'La galerie', low: 'la galerie', of: 'de la galerie' },
 };
 
 export function exportSentences(scope: ViewExportScope, restriction: ListRestriction, kind: ViewKind = 'list'): ExportSentences {

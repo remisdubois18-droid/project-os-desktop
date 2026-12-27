@@ -16,6 +16,7 @@ import { roleCellText, roleColumnKeys, roleColumnLabel } from './view-role-colum
 import { searchFold } from './search-text';
 import { isModuleColumn, moduleColumnsFor } from './view-columns';
 import type { ShownSpans } from './wbs-rollup';
+import { isLinkField, linkedIds } from './link-fields';
 
 /** Options d'affichage d'une vue : recherche, masquage des éléments terminés ou annulés, tri. */
 export interface ViewTableOptions {
@@ -101,11 +102,11 @@ export function viewColumn(def: MethodDefinition, view: ViewDef, key: string): V
 const linkSorts = (items: readonly Item[], key: string, names: ItemNames): Record<string, SortOnly> =>
   Object.fromEntries(items.map((i) => {
     const v = i.fields[key];
-    return [i.id, { sort: typeof v === 'string' && v !== '' ? linkedText(v, names) : null }];
+    return [i.id, { sort: linkedIds(v).map((id) => linkedText(id, names)).join(', ') || null }];
   }));
 
 /** La colonne montre-t-elle un champ « lien vers un élément » d'un des types de la vue ? Il faut alors les noms de tout le projet. */
-export const isLinkColumn = (def: MethodDefinition, view: ViewDef, key: string): boolean => view.typeKeys.some((k) => findType(def, k)?.fields.find((f) => f.key === key)?.type === 'reference');
+export const isLinkColumn = (def: MethodDefinition, view: ViewDef, key: string): boolean => view.typeKeys.some((k) => findType(def, k)?.fields.some((f) => f.key === key && isLinkField(f)));
 
 /**
  * Objets de la vue, filtrés et triés comme à l'écran. `names` : les éléments du projet, pour trier un champ « lien vers un élément »

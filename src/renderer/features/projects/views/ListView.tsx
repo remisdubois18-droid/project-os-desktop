@@ -148,10 +148,10 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const today = toIsoDate(new Date());
   const labelList = labels.state?.labels;
   const groups = useMemo(
-    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labelList ?? [], labelsOf: labels.labelsOf })),
+    () => (copy ? null : groupList({ def, view, items: rows, by: display.groupBy, today, labels: labelList ?? [], labelsOf: labels.labelsOf, linkable: ctx.items })),
     // `labels.state` suit chaque étiquette posée ; `labelsOf` change à chaque rendu.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [copy, def, view, rows, display.groupBy, today, labels.state],
+    [copy, def, view, rows, display.groupBy, today, labels.state, ctx.items],
   );
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState(false);

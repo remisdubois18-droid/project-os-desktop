@@ -35,7 +35,10 @@ import { UncountedNotice } from '../../../components/UncountedNotice';
 import { READ_LOADING } from '../../../components/query-state';
 import { useRunner } from '../../../components/use-runner';
 import { useSaveQueue } from '../../../components/use-save-queue';
+import { KEEP_ENTRY } from '../../../components/work-templates/KeepTemplateDialog';
+import { templateHint, useWorkTemplates } from '../../../components/work-templates/use-work-templates';
 import { todayIso } from '../shared';
+import { KeepReportDialog } from './KeepReportDialog';
 import '../demand.css';
 import '../demand-frise.css';
 import './reports-frise.css';
@@ -173,12 +176,27 @@ export function ReportsPage() {
 }
 
 function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, definition: ReportDefinition, edit: boolean) => Promise<unknown> }) {
+  const own = useWorkTemplates('report');
+  const { run, error } = useRunner({ once: true });
+  /** D-715 : modèle gardé dans le Studio ; le rapport en est une copie. */
+  const pickOwn = (id: string) =>
+    run(async () => {
+      const { title, content } = await call('worktemplate.read', { id });
+      if (content.kind === 'report') await onPick(title.slice(0, 114), content.definition, false);
+    });
   return (
     <div className="report-starters">
+      <ErrorBanner error={error ?? own.error} />
       {REPORT_TEMPLATES.map((t) => (
         <button key={t.key} type="button" disabled={busy} onClick={() => void onPick(t.name, emptyReport('€', t.widgets), false)}>
           <strong>{t.name}</strong>
           <span>{t.hint}</span>
+        </button>
+      ))}
+      {(own.data ?? []).map((t) => (
+        <button key={t.id} type="button" disabled={busy} onClick={() => void pickOwn(t.id)}>
+          <strong>{t.title}</strong>
+          <span>{templateHint(t)}</span>
         </button>
       ))}
       <button type="button" disabled={busy} onClick={() => void onPick('Mon rapport', emptyReport('€'), true)}>
@@ -214,6 +232,7 @@ function ReportView({
   const def = report.definition;
   const [reading, setReading] = useState<ReportReading[]>([]);
   const [rows, setRows] = useState<RowsTarget | null>(null);
+  const [keeping, setKeeping] = useState(false);
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
   const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([{ ...def, widgets: def.widgets.map(({ size: _s, wide: _w, ...w }) => w) }, reading])]);
   // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
@@ -414,12 +433,16 @@ function ReportView({
           <Button size="sm" onClick={() => afterLeaveGuards(onCopy)}>
             Copier ce rapport
           </Button>{' '}
+          <Button size="sm" disabled={def.widgets.length === 0} onClick={() => afterLeaveGuards(() => setKeeping(true))}>
+            {KEEP_ENTRY}
+          </Button>{' '}
           <Button size="sm" onClick={() => afterLeaveGuards(onArchive)}>
             Mettre ce rapport de côté
           </Button>
         </OtherActions>
       )}
       {setting && <WidgetDialog widget={setting.widget} isNew={setting.isNew} scope={scope} onClose={() => setSetting(null)} onSave={saveWidget} />}
+      {keeping && <KeepReportDialog name={report.name} definition={def} onClose={() => setKeeping(false)} />}
       {rows && (
         <RowsDialog
           read={() => call('portfolio.reportRows', { today, definition: def, reading, ...rows })}

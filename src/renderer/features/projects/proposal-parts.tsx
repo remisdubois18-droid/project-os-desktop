@@ -22,7 +22,7 @@ import { TransitionAskFields, type TransitionAnswers } from './transition-ask';
 export function useRequiredAnswers(p: Proposal, definition: MethodDefinition): TransitionAnswers {
   const [typed, setTyped] = useState<FieldValues>({});
   const type = p.kind === 'create' && p.status === 'pending' ? findType(definition, p.targetTypeKey) : undefined;
-  if (!type) return { values: {}, asks: [], set: () => undefined, incomplete: false, fields: undefined };
+  if (!type) return { itemId: null, values: {}, asks: [], set: () => undefined, incomplete: false, fields: undefined };
   const { fields } = type;
   const base = initialFieldValues(fields, p.payload.fields).values;
   const values = { ...base, ...typed };
@@ -33,6 +33,7 @@ export function useRequiredAnswers(p: Proposal, definition: MethodDefinition): T
   const sent = (k: string) => (typed[k] === '' ? null : (typed[k] ?? null));
   const changed = Object.keys(typed).filter((k) => JSON.stringify(sent(k)) !== JSON.stringify(base[k] ?? null));
   return {
+    itemId: null,
     values,
     asks,
     set: (key, value) => {
