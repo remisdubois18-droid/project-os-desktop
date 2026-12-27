@@ -17,7 +17,7 @@ Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle 
 1. Dans le projet, ouvrez le volet **Documents**, puis la rubrique **Schémas**.
 2. Cliquez sur **Nouveau schéma**.
 3. Donnez un titre et choisissez la sorte de schéma.
-4. Pour un tableau blanc, choisissez un **Point de départ** : vide, ou avec des sections déjà posées.
+4. Choisissez un **Point de départ**, s’il est proposé : vide, des sections déjà posées, ou l’un de vos modèles.
 5. Si la méthode en a plusieurs, choisissez le **Type de document**.
 6. Cliquez sur **Créer le schéma** : il s’ouvre aussitôt.
 
@@ -43,6 +43,27 @@ La recherche trouve aussi les mots écrits dans un schéma.
 4. Plus haut, cliquez sur **Importer une version…**, choisissez ce fichier, puis cliquez sur **Importer**.
 
 L’ancien dessin devient la dernière version. Toutes les autres sont gardées.
+
+## Préparer des modèles de schémas
+
+Un modèle se dessine une fois et sert de point de départ dans tous vos projets.
+
+1. Dans la partie **Studio**, ouvrez **Modèles de schémas**.
+2. Cliquez sur la sorte voulue : **Carte d’idées**, **Procédure** ou **Tableau blanc**.
+3. Donnez un nom, puis cliquez sur **Créer et dessiner**.
+4. Dessinez comme dans un projet, puis cliquez sur **Enregistrer**.
+
+Le modèle paraît ensuite sous **Vos modèles**, dans **Point de départ**, pour un schéma de la même sorte.
+
+**Partir d’un schéma déjà fait :** ouvrez-le dans son projet et cliquez sur **Garder comme modèle…**. Le modèle n’a ni les tâches
+reliées ni les votes. Relisez ses textes : ils serviront à d’autres projets.
+
+**À savoir :**
+
+- Le projet prend une copie. Changer le modèle ne change pas les schémas déjà créés.
+- **Archiver** retire un modèle des choix, sans l’effacer. **Afficher les modèles archivés** permet de le restaurer.
+- Un modèle pèse 2 Mio au plus. Il n’a pas de versions précédentes et ne s’exporte pas.
+- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
 ## Se repérer à l’écran
 
@@ -143,7 +164,7 @@ Rien n’est rangé automatiquement : chaque élément reste où vous le posez.
 
 ### Choisir un point de départ
 
-À la création, **Point de départ** pose des sections que vous changez librement :
+À la création, **Point de départ** pose des sections que vous changez librement. Vos modèles viennent après ceux-ci :
 
 | Point de départ | Sections posées |
 |---|---|

@@ -549,6 +549,14 @@ Le **Statut initial** est celui d’un élément neuf. **Ajouter le statut** com
 - **Dessin** : cliquez sur un statut pour voir ce qu’il permet et lui ajouter un passage. Cliquez sur une flèche pour la régler.
 - **Tableau** : le statut de départ est en ligne, le statut d’arrivée en colonne. **Permettre** ajoute le passage, un passage permis s’ouvre.
 
+Dans le dessin d’un brouillon, tout se fait aussi à la souris :
+
+- **Déplacer un statut** : glissez sa case. Au clavier, choisissez-la, puis tenez **Alt** et appuyez sur une flèche.
+- **Ajouter un passage** : tirez le rond, à droite d’une case, jusqu’à un autre statut.
+- **Ranger automatiquement** remet les cases à leur place calculée.
+
+Si les statuts sont libres, cliquez d’abord sur **Dessiner le parcours**. Chaque statut mène alors au suivant, et vous complétez.
+
 Une flèche en pointillé part de tout statut. Le dessin se voit aussi sur la page d’une version publiée.
 
 ### Régler les passages

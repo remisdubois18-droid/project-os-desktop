@@ -12,9 +12,9 @@
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, newerDiagramFormat, outlineEntries, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
-import { confirmOlderDraft, DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
@@ -22,7 +22,10 @@ import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { plainLines } from './whiteboard-ops';
-import { olderOpenSentence, openLatestValid, RESTART_LABEL, type OpenCall } from './open-latest-valid';
+import { placeOf } from './diagram-place';
+import { isInDialog } from './in-dialog';
+import { KeepAsTemplate } from './KeepAsTemplate';
+import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
@@ -70,7 +73,9 @@ export interface EditorExtras {
   nodeActions?(p: { ctx: ProjectContext; model: DiagramModel; selectedId: string; readOnly: boolean; dirty: boolean; documentId: string; baseVersion: number; baseVersionId: string; apply(op: OpResult, base?: DiagramModel): void; current(): DiagramModel | null; saved(model: DiagramModel, version: number, versionId: string, base: DiagramModel): void; announce(message: string): void }): ReactNode;
 }
 
-export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: ProjectContext; documentId: string; onClose: () => void; extras?: EditorExtras }) {
+/** `ctx` absent : un modèle du Studio (D-687), sans tâche ni export ; `documentId` est alors l'identifiant du modèle. */
+export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: ProjectContext | null; documentId: string; onClose: () => void; extras?: EditorExtras }) {
+  const place = placeOf(ctx);
   const toast = useToast();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [model, setModel] = useState<DiagramModel | null>(null);
@@ -104,7 +109,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const plan = useRef<HTMLUListElement>(null);
   // Modèle et sélection à jour, sans attendre le rendu : lus par ce qui se termine plus tard (enregistrement, disposition).
   const latest = useRef<{ model: DiagramModel | null; selectedId: string | null }>({ model: null, selectedId: null });
-  const projectId = ctx.project.id;
+  const projectId = ctx?.project.id;
 
   // Chargement : lecture validée par le service. Un fichier refusé (contenu non valide) donne un message, jamais un écran cassé.
   useEffect(() => {
@@ -115,17 +120,17 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setWhiteboard(null);
     void (async () => {
       try {
-        const { read, skipped, newerFormat } = await openLatestValid(call as unknown as OpenCall, documentId);
+        const { read, skipped, newerFormat, mayWrite: writable } = await place.open(documentId);
         if (!current) return;
         // Renvoi posé avant `setModel` : un tableau blanc va à son éditeur, avec la lecture déjà faite (aucune seconde lecture).
         if (read.content.kind === 'whiteboard') {
-          setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: true });
+          setWhiteboard({ read: read as WhiteboardOpened['read'], skipped, newerFormat, mayWrite: writable });
           return;
         }
         setLoaded({ title: read.title, baseVersion: read.latestVersion, baseVersionId: read.latestVersionId });
         setModel(read.content);
         setSelectedId(read.content.nodes[0]?.id ?? null);
-        setMayWrite(true);
+        setMayWrite(writable);
         setUndo([]);
         setRedo([]);
         // Version plus ancienne ouverte : ce que montre l'écran n'est pas la dernière version rangée. Rien n'est « modifié » :
@@ -140,12 +145,14 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     return () => {
       current = false;
     };
-  }, [documentId, projectId]);
+  }, [documentId, projectId, place]);
 
   latest.current = { model, selectedId };
-  const mayEdit = mayWrite && projectWritable(ctx.project, 'documents');
+  const mayEdit = mayWrite && (!ctx || projectWritable(ctx.project, 'documents'));
   const readOnly = !mayEdit || (older !== null && !older.restarted);
-  const tasks = useMemo(() => linkableTasks(ctx.items, ctx.method.definition), [ctx.items, ctx.method.definition]);
+  const items = ctx?.items;
+  const definition = ctx?.method.definition;
+  const tasks = useMemo(() => (items && definition ? linkableTasks(items, definition) : []), [items, definition]);
   const taskLabelOf = useMemo(() => taskLabeler(tasks), [tasks]);
   const selected = model && selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && labelDraft?.id === selected.id ? labelDraft.text : (selected?.label ?? '');
@@ -210,14 +217,14 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setBusy(true);
     setError(null);
     try {
-      const detail = await call('documents.saveDiagramVersion', { documentId, baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId, content });
-      const { version, id } = detail.versions[detail.versions.length - 1]!;
-      setLoaded({ title: detail.item.title, baseVersion: version, baseVersionId: id });
+      const done = await place.save(documentId, { baseVersion: loaded.baseVersion, baseVersionId: loaded.baseVersionId }, content);
+      setLoaded({ title: done.title, baseVersion: done.version, baseVersionId: done.versionId });
       setOlder(null);
       const changed = latest.current.model !== content;
       setDirty(changed);
-      setMessage(`Version ${version} du schéma enregistrée.`);
-      toast.success(`Version ${version} du schéma enregistrée`);
+      const said = place.saved(done.version, content);
+      setMessage(`${said}.`);
+      toast.success(said);
       return !changed;
     } catch (e) {
       const apiError = toApiError(e);
@@ -234,10 +241,10 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   // En lecture seule (projet non actif, version ancienne), la garde de sortie ne propose pas d'enregistrer.
   useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
   // Un tableau blanc a le sien, dans son éditeur : ici, rien n'est alors modifié.
-  const copy = useDraftCopy({ kind: 'document', subjectId: documentId, baseVersion: loaded?.baseVersion ?? 0, dirty: dirty && !readOnly && model !== null, stamp: model, read: () => JSON.stringify(latest.current.model) });
+  const copy = useDraftCopy({ kind: place.draftKind, subjectId: documentId, baseVersion: loaded?.baseVersion ?? 0, dirty: dirty && !readOnly && model !== null, stamp: model, read: () => JSON.stringify(latest.current.model) });
   /** Reprend un brouillon gardé avant un arrêt ; « Annuler » rend la version ouverte. */
   const resume = async (kept: DraftCopy) => {
-    if (!(await confirmOlderDraft(kept, loaded?.baseVersion ?? 0))) return;
+    if (!(await place.confirmDraft(kept, loaded?.baseVersion ?? 0))) return;
     const next = JSON.parse(kept.content) as DiagramModel;
     if (next.kind !== model?.kind) throw new Error('Ce brouillon n’est pas un schéma de cette sorte.');
     if (!apply({ ok: true, model: next, selected: next.nodes[0]?.id ?? null, message: 'Brouillon repris : il n’est pas encore enregistré.' })) return;
@@ -304,7 +311,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const linkLines = useMemo(() => (model ? outlineEntries(model).filter((e) => e.nodeId === undefined && e.depth > 0) : []), [model]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (!model) return;
+    if (!model || isInDialog(e.target)) return;
     const target = e.target as HTMLElement;
     const typing = target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable;
     if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
@@ -398,11 +405,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     return (
       <div data-testid="diagram-editor-error">
         <div className="diagrams-toolbar">
-          <Button onClick={onClose}>Retour aux schémas</Button>
+          <Button onClick={onClose}>{place.isTemplate ? 'Retour aux modèles' : 'Retour aux schémas'}</Button>
         </div>
-        <ErrorBanner error={loadError} title="Ce schéma ne peut pas être ouvert" />
+        <ErrorBanner error={loadError} title={place.isTemplate ? 'Ce modèle ne peut pas être ouvert' : 'Ce schéma ne peut pas être ouvert'} />
         {loadError.code === 'VALIDATION' &&
-          (newerDiagramFormat(loadError.details) !== null ? (
+          (place.isTemplate && newerDiagramFormat(loadError.details) === null ? null : newerDiagramFormat(loadError.details) !== null ? (
             <p className="muted small">Ce schéma a été écrit par une version plus récente de l’application ; ce poste ne sait pas le lire. Rien n’a été modifié. Mettez l’application à jour pour l’ouvrir.</p>
           ) : (
             <p className="muted small">Aucune version récente de ce document n’est un schéma valide ; rien n’a été modifié. Les versions restent dans la rubrique « Documents ».</p>
@@ -435,7 +442,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
           <span className="muted small" data-testid="diagram-version">
-            {DIAGRAM_KIND_LABELS[model.kind]} · version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}
+            {DIAGRAM_KIND_LABELS[model.kind]} · {place.isTemplate ? 'modèle' : <>version {older ? `${older.opened} (la dernière est la ${older.latest})` : loaded.baseVersion}</>}
             {dirty ? ' · modifié, non enregistré' : ''}
             {readOnly ? ' · lecture seule' : ''}
           </span>
@@ -459,6 +466,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           </Button>
         )}
         {!older && extras.exports?.({ documentId, title: loaded.title, version: loaded.baseVersion, versionId: loaded.baseVersionId, dirty, model })}
+        <KeepAsTemplate title={loaded.title} isCopy={place.isTemplate} current={flushLabel} />
         <Button onClick={() => void close()} data-testid="diagram-close">
           Fermer
         </Button>
@@ -482,7 +490,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
         </div>
       )}
       <ErrorBanner error={error} />
-      {!readOnly && !dirty && <WaitingDrafts kind="document" subjectId={documentId} latestVersion={loaded.baseVersion} onResume={resume} />}
+      {!readOnly && !dirty && <WaitingDrafts kind={place.draftKind} subjectId={documentId} latestVersion={place.isTemplate ? undefined : loaded.baseVersion} onResume={resume} />}
       <DraftNotKept copy={copy} />
       {older && (
         <p className="small" role="note" data-testid="diagram-open-notice" data-newer-format={older.newerFormat ?? undefined}>
@@ -597,6 +605,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                 </select>
               </FormField>
               {extras.nodeFields?.({ model, selectedId: selected.id, readOnly, apply })}
+              {ctx && (
               <FormField label="Tâche reliée" htmlFor="diagrams-node-task" hint={`${model.kind === 'mindmap' ? 'La branche' : 'L’étape'} désigne une tâche du projet ; son titre suit la tâche. Seul un lien est rangé dans le schéma.`}>
                 <select id="diagrams-node-task" value={selected.itemId ?? ''} disabled={readOnly} onChange={(e) => apply(setNodeItem(model, selected.id, e.target.value === '' ? null : e.target.value))}>
                   <option value="">{model.kind === 'mindmap' ? 'Aucune (branche libre)' : 'Aucune (étape libre)'}</option>
@@ -608,14 +617,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   ))}
                 </select>
               </FormField>
-              {selected.itemId !== undefined && tasks.some((t) => t.id === selected.itemId) && (
+              )}
+              {ctx && selected.itemId !== undefined && tasks.some((t) => t.id === selected.itemId) && (
                 <div className="diagrams-row-inline">
                   <Button size="sm" onClick={() => ctx.openItem(selected.itemId!)} data-testid="diagram-open-task">
                     Ouvrir la tâche
                   </Button>
                 </div>
               )}
-              {extras.nodeActions?.({
+              {ctx && extras.nodeActions?.({
                 ctx,
                 model,
                 selectedId: selected.id,
