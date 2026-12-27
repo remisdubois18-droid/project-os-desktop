@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ReportWidget, ReportWidgetResult } from '../../src/core/contracts/api/portfolio-reports';
 import type { ChartColors } from '../../src/renderer/components/chart/colors';
 import { buildOption } from '../../src/renderer/components/chart/option';
-import { chartHeight, chartModel } from '../../src/renderer/features/portfolio/reports/report-view';
+import { chartHeight, chartModel } from '../../src/renderer/components/report/report-view';
 
 const colors = { text: '#000', axis: '#000', grid: '#000', surface: '#fff', border: '#000', decal: '#fff', font: '', tones: { planned: 'bleu', blocked: 'rouge', late: 'jaune' } } as unknown as ChartColors;
 const widget: ReportWidget = { id: 'a', kind: 'bar', source: 'items', measures: ['count'], group: 'person', split: 'situation', filters: [], title: '', wide: false };

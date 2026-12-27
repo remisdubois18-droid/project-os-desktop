@@ -27,6 +27,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le dossier partagé de l’équipe grossit beaucoup moins vite : chaque envoi prend bien moins de place, et aucun n’est retiré.
 - Installez cette version sur tous les ordinateurs de l’équipe, et d’abord sur le petit serveur si vous en avez un. Un ordinateur plus ancien ne reçoit plus tout, sans rien perdre.
 
+### Tableau de bord et rapports
+
+- Composez le tableau de bord de chaque projet à la souris : glissez ses encarts, étirez-les, ajoutez-y vos graphiques. Rapports et Studio font pareil.
+
 ### Tâches, listes et fiches
 
 - « Préparer un sprint » : le travail à faire à gauche, le sprint à droite. Ses points sont comparés à ce que vous finissez d’habitude.

@@ -41,7 +41,9 @@ vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
   usePrefs: () => ({
     canSave: true,
     cannotSaveReason: null,
-    dashboard: () => (Q.hidden.length > 0 ? { order: [], hidden: Q.hidden, known: [], seenMethodVersion: '1.0.0' } : null),
+    hasOwnDashboard: () => false,
+    dashboard: () => null,
+    projectDashboard: () => (Q.hidden.length > 0 ? { order: [], hidden: Q.hidden, known: [], seenMethodVersion: '1.0.0' } : null),
     save: async () => undefined,
     reset: async () => undefined,
   }),

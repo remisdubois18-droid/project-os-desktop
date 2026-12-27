@@ -1,0 +1,54 @@
+@layer apparence {
+/* Page d'encarts composée à la souris (D-698) : le cadre est ici, ce que l'encart montre n'en a plus. */
+.blocks { position: relative; }
+.blocks > .block { position: absolute; min-width: 0; }
+.block-frame { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; padding: var(--space-4); border: 1px solid var(--card-border); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--card-shadow); }
+.block-body { min-width: 0; }
+.block-fit { display: flow-root; }
+/* La marge laisse voir le contour du curseur au bord de la zone qui défile. */
+.block-frame.is-fixed > .block-body { margin: -4px; padding: 4px; overflow: auto; }
+.block-fit > .cockpit-card, .block-fit > .report-card { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.block-fit > .cockpit-card:hover { transform: none; box-shadow: none; }
+.block-frame:has(> .block-body > .block-fit > .cockpit-danger) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--danger); }
+.block-frame:has(> .block-body > .block-fit > .cockpit-warning) { box-shadow: var(--card-shadow), inset 3px 0 0 var(--warning-accent); }
+
+.is-editing > .block > .block-frame { cursor: grab; border-style: dashed; border-color: var(--border-strong); }
+.is-editing > .block:is(:hover, :focus-within, .is-held) > .block-frame { border-color: var(--primary); }
+.block-tools { display: flex; flex: none; align-items: center; gap: var(--space-2); height: 28px; margin-bottom: 6px; }
+.block-tools > .menu-anchor { margin-left: auto; }
+.block-name { overflow: hidden; font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
+.block-mark { flex: none; color: var(--info); font-size: var(--size-small); white-space: nowrap; }
+.block-empty { margin: 0; color: var(--muted); }
+.block-grip { display: inline-flex; flex: 1; align-items: center; min-width: 28px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.block-tools:has(> .block-name) > .block-grip { flex: none; }
+.block-grip:hover { background: var(--surface-2); color: var(--text); }
+.block-corner { position: absolute; right: 0; bottom: 0; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius-lg) 0 var(--radius-lg) 0; background: none; cursor: nwse-resize; touch-action: none; }
+.block-corner::after { content: ''; position: absolute; right: 7px; bottom: 7px; width: 9px; height: 9px; border: solid var(--muted); border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; }
+.block-corner:is(:hover, :focus-visible)::after { border-color: var(--primary); }
+
+.is-moving, .is-moving :is(.block-frame, .block-grip) { cursor: grabbing; user-select: none; }
+.is-sizing { cursor: nwse-resize; user-select: none; }
+.block.is-held { z-index: 3; }
+.is-moving > .block.is-held { opacity: 0.85; pointer-events: none; }
+.is-moving > .block.is-held > .block-frame { box-shadow: var(--shadow-pop); }
+/* Où l'encart se posera : un trait dans l'écart entre deux encarts. */
+.block[data-drop]::before { content: ''; position: absolute; z-index: 2; border-radius: 2px; background: var(--primary); }
+.block[data-drop$='vertical']::before { top: 0; bottom: 0; width: 4px; }
+.block[data-drop='before-vertical']::before { left: -10px; }
+.block[data-drop='after-vertical']::before { right: -10px; }
+.block[data-drop$='horizontal']::before { left: 0; right: 0; height: 4px; }
+.block[data-drop='before-horizontal']::before { top: -10px; }
+.block[data-drop='after-horizontal']::before { bottom: -10px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .is-editing:not(.is-sizing) > .block:not(.is-held) { transition: left 0.15s ease-out, top 0.15s ease-out, width 0.15s ease-out, height 0.15s ease-out; }
+}
+/* Sur le papier, la place vient des largeurs choisies ; les hauteurs suivent le contenu, rien n'est coupé. */
+@media print {
+  .blocks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; height: auto !important; }
+  .blocks > .block { position: static; grid-column: span var(--block-w); width: auto !important; height: auto !important; break-inside: avoid; }
+  .blocks > .block.is-empty { display: none !important; }
+  .block-frame { height: auto; }
+  .block-frame.is-fixed > .block-body { overflow: visible; }
+}
+}

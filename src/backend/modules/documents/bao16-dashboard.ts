@@ -12,7 +12,7 @@ import { editionIdsOf, editionsOutOfProgress } from '../../../core/reports/editi
 import { DASHBOARD_ACTIVITY_LIMIT, dashboardExportPlan, dashboardPrintDocument, type DashboardPhaseMilestone } from '../../../core/documents/dashboard-print';
 import { printedBy } from '../../../core/documents/print-html';
 import { isPortfolioEvent } from '../../../core/journal/station-events';
-import type { DashboardOverlay } from '../../../core/ui/layout';
+import { dashboardOverlayOf } from '../../../core/ui/layout';
 import { boardMarks } from '../../workspace/board-marks';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
@@ -39,7 +39,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   const detail = await ctx.app.call('projects.get', { id: p.projectId });
   const def = detail.method.definition;
   const prefs = await ctx.app.call('ui.getPreferences');
-  const overlay = (prefs.entries.find((e) => e.scope === `dashboard:${detail.method.key}`)?.data as DashboardOverlay | undefined) ?? null;
+  const overlay = dashboardOverlayOf(prefs.entries, p.projectId, detail.method.key);
   const plan = dashboardExportPlan({ def, moduleData: detail.moduleData, overlay, methodVersion: detail.method.version });
   // Lecture facultative : demandée par l'écran **et** utile à un encart affiché (un encart masqué n'est jamais lu).
   const wanted = new Set(plan.sections);
@@ -91,6 +91,10 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Étape E4 : marchés et achats (même lecture que l'encart).
   const procurement = sections.has('procurement') ? await ctx.app.call('procurement.summary', { projectId: p.projectId }) : undefined;
 
+  // Graphiques (D-699) : ceux que la page montre, calculés comme à l'écran.
+  const drawn = plan.cards.flatMap((c) => (c.kind === 'chart' ? [c.chart] : []));
+  const charts = drawn.length > 0 ? await ctx.app.call('portfolio.projectCharts', { projectId: p.projectId, today: p.today, charts: drawn }) : undefined;
+
   // Encart d'une vue à cartes sans statuts : leur case « Terminé » et leur archive, lues seulement pour lui, comme à l'écran.
   const cards = !detail.project.copy && plan.cards.some((c) => c.kind === 'view' && c.typeKeys.some((k) => cardHasDoneBox(def, k)));
   const marks = cards ? boardMarks(ctx.requireSession(), detail.project) : undefined;
@@ -114,6 +118,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(documents ? { documents } : {}),
     ...(weather !== undefined ? { weather } : {}),
     ...(procurement ? { procurement } : {}),
+    ...(charts ? { charts } : {}),
     ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
     ...(indicators ? { indicators } : {}),
     // Tranche v4-suites (E) : éditions retirées de l'avancement, dites sous le tableau (nombre de l'écran : `excluded.size`).

@@ -17,7 +17,7 @@ vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => ({ data: String(fn).includes('phases.overview') ? state.phases : undefined, error: null, loading: false, reload: () => undefined }),
 }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({
-  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => state.overlay, save: async () => undefined, reset: async () => undefined }),
+  usePrefs: () => ({ canSave: true, cannotSaveReason: null, dashboard: () => state.overlay, projectDashboard: () => state.overlay, hasOwnDashboard: () => false, save: async () => undefined, reset: async () => undefined }),
 }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
@@ -76,7 +76,7 @@ describe('encart « À venir »', () => {
   it('tableau de bord personnalisé : l’encart y est, avec son nom', () => {
     state.overlay = { format: 'project-os/ui-dashboard', version: 1, methodKey: simpleMethod.key, seenMethodVersion: simpleMethod.version, order: [], hidden: [], known: [] };
     const page = screen(simpleMethod, [RISK]);
-    expect(page).toContain('data-card-id="builtin:a-venir"');
+    expect(page).toContain('data-block="builtin:a-venir"');
     expect(card(page, 'a-venir')).toContain('Fournisseur défaillant');
   });
 });

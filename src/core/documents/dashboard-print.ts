@@ -9,13 +9,14 @@ import type { DashboardExportSection } from '../contracts/api/documents-exports'
 import type { BudgetSummary } from '../contracts/api/finance';
 import { meetingHoursLabel } from '../contracts/api/meetings';
 import { stationZone } from '../meetings/order';
+import type { ProjectChart, ProjectChartsRun } from '../contracts/api/portfolio-reports';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
-import type { DashboardBuiltinCard, MethodDefinition, StateCategory } from '../contracts/method';
+import type { DashboardBuiltinCard, DashboardCardDef, MethodDefinition, StateCategory } from '../contracts/method';
 import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
-import { BUILTIN_CARD_LABELS, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
+import { BUILTIN_CARD_LABELS, dashboardCardLabel, MODULE_DASHBOARD_CARDS, projectDefaultDashboard } from '../domain/dashboard';
 import { formatDateFr } from '../domain/dates';
 import { joinReasons } from '../domain/text';
 import type { ViewScope } from '../domain/view-start';
@@ -23,7 +24,7 @@ import type { BoardMarks } from '../domain/work-due';
 import { journalEventText } from '../journal/action-labels';
 import { PROPOSAL_SOURCE_LABELS } from '../journal/proposal-sources';
 import { documentReviewCell } from './columns';
-import { applyOverlay, composedCardIds } from '../ui/dashboard';
+import { applyOverlay, composedCardIds, ownChartId } from '../ui/dashboard';
 import type { DashboardOverlay } from '../ui/layout';
 import { formatMoney } from '../finance/format';
 import { paidOverrunAlertLabel } from '../finance/budget-export';
@@ -33,17 +34,18 @@ import { EDITIONS_UNREAD_TEXT, editionsExcludedText } from '../reports/edition-p
 import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } from '../reports/deck';
 import { budgetCockpitChartModel, checkChartModel } from './chart-svg';
 import type { PrintDocument, PrintFigure, PrintTable } from './print-html';
+import { NO_VALUE, numbersTable, widgetTables } from './report-print';
 
 /** Encart affiché dont la lecture n'a pas été demandée (`sections`). */
 export const NOT_ASKED = 'Non demandé pour ce fichier.';
 
-/** Valeur absente écrite dans le document (jamais 0 ni une case vide qui se lirait comme une valeur). */
-export const NO_VALUE = '—';
+export { NO_VALUE };
 
 /** Encart du plan de l'export, dans l'ordre de la disposition. */
 export type DashboardPlanCard =
   | { id: string; kind: 'builtin'; key: DashboardBuiltinCard; label: string }
   | { id: string; kind: 'module'; key: string; label: string }
+  | { id: string; kind: 'chart'; chart: ProjectChart; label: string }
   | { id: string; kind: 'view'; label: string; typeKeys: string[]; categories?: StateCategory[]; scope?: ViewScope };
 
 export interface DashboardExportPlan {
@@ -77,7 +79,7 @@ export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: 
   const defaults = projectDefaultDashboard(def, input.moduleData);
   const source = def.dashboard?.cards ?? defaults;
   const sourceIds = composedCardIds(source);
-  const byId = new Map(sourceIds.map((id, i) => [id, source[i]!]));
+  const byId = new Map<string, DashboardCardDef>([...sourceIds.map((id, i) => [id, source[i]!] as const), ...(input.overlay?.charts ?? []).map((chart) => [ownChartId(chart.id), { kind: 'chart', chart }] as const)]);
   const available = new Set(defaults.filter((c) => c.kind === 'module').map((c) => (c.kind === 'module' ? c.key : '')));
   const cards: DashboardPlanCard[] = [];
   const omitted: DashboardExportPlan['omitted'] = [];
@@ -99,6 +101,8 @@ export function dashboardExportPlan(input: { def: MethodDefinition; moduleData: 
       }
       cards.push({ id, kind: 'module', key: card.key, label });
       for (const x of s) sections.add(x);
+    } else if (card.kind === 'chart') {
+      cards.push({ id, kind: 'chart', chart: card.chart, label: dashboardCardLabel(def, card) });
     } else {
       const view = def.views.find((v) => v.key === card.view);
       if (!view) continue;
@@ -153,6 +157,8 @@ export interface DashboardPrintInput {
   weather?: WeatherCardSource | null;
   /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
   procurement?: ProcurementSummary;
+  /** Graphiques du plan, calculés (`portfolio.projectCharts`), dans l'ordre des encarts `chart` ; absents : non lus. */
+  charts?: Pick<ProjectChartsRun, 'widgets' | 'currency'>;
   /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
   budgetChart?: boolean;
   /**
@@ -407,11 +413,19 @@ function budgetChartRefused(input: DashboardPrintInput): PrintTable[] {
   return budgetChartModel(input).refused ? [note(BUDGET_CHART_HEADING, BUDGET_CHART_REFUSED)] : [];
 }
 
+/** Graphique d'un tableau de bord : ses valeurs, comme dans un rapport ; un nombre tient en une ligne. */
+function chartTables(card: Extract<DashboardPlanCard, { kind: 'chart' }>, r: ProjectChartsRun['widgets'][number] | undefined, currency = '€'): PrintTable[] {
+  if (!r) return [note(card.label, 'Ce graphique n’a pas pu être lu.')];
+  return card.chart.kind === 'number' ? [numbersTable(r.title, [{ w: card.chart, r }], currency)] : widgetTables(card.chart, r, currency);
+}
+
 export function dashboardPrintDocument(input: DashboardPrintInput): PrintDocument {
   const tables: PrintTable[] = [];
+  let chartRank = 0;
   for (const card of input.cards) {
     if (card.kind === 'builtin') tables.push(...builtinTables(card.key, input));
     else if (card.kind === 'module') tables.push(...moduleTables(card.key, input));
+    else if (card.kind === 'chart') tables.push(...chartTables(card, input.charts?.widgets[chartRank++], input.charts?.currency));
     else {
       const list = viewCardEntries(input.def, card.typeKeys, input.items, { categories: card.categories, scope: card.scope && { ...card.scope, today: input.today }, marks: input.marks, limit: Number.MAX_SAFE_INTEGER });
       tables.push(entries(counted(card.label, list.total), list.entries, 'Date'));

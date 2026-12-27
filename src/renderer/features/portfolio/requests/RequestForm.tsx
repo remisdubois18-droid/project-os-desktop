@@ -10,7 +10,7 @@ import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { closeForm } from '../programs/close-form';
+import { closeForm } from '../../../components/close-form';
 import { useEditElsewhere } from '../programs/edit-elsewhere';
 
 interface FormValues {

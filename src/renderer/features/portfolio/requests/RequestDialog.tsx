@@ -16,7 +16,7 @@ import { useFormDraft } from '../../../components/leave-guard';
 import { Sign } from '../../../components/icons';
 import { Button, ErrorBanner, FormField, Modal, formatDateTime } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { closeForm } from '../programs/close-form';
+import { closeForm } from '../../../components/close-form';
 import { todayIso, useOpenProject } from '../shared';
 import { AnswerTag, costLabel, scoreLabel } from './request-text';
 import { RequestFormDialog } from './RequestForm';

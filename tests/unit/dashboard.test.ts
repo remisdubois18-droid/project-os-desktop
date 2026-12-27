@@ -67,7 +67,7 @@ describe('composition du tableau de bord', () => {
     ]);
     const withRisks = withRecommendedRisks(def);
     const cards = defaultDashboard(withRisks);
-    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.view)).slice(9, 13)).toEqual(['propositions', 'module:reports', 'module:risks', 'module:documents']);
+    expect(cards.map((c) => (c.kind === 'module' ? `module:${c.key}` : c.kind === 'builtin' ? c.key : c.kind === 'view' ? c.view : c.chart.id)).slice(9, 13)).toEqual(['propositions', 'module:reports', 'module:risks', 'module:documents']);
     // « Composer » à partir du défaut garde l'encart des documents : la composition est valide.
     expect(issuesOf({ ...def, dashboard: { cards: defaultDashboard(def) } })).toEqual([]);
   });

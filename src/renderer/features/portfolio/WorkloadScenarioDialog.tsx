@@ -15,7 +15,7 @@
  */
 import { plural } from '../../components/text';
 import { ArbitrationForm } from './arbitrations/ArbitrationsPanel';
-import { closeForm } from './programs/close-form';
+import { closeForm } from '../../components/close-form';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { codedRef, lineRef } from '../../../core/domain/qualified-ref';
 import type { WorkloadPeriodKind } from '../../../core/contracts/api/finance';

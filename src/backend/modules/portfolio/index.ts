@@ -30,7 +30,7 @@ import { portfolioMigrations } from './migrations';
 import { addPortfolioNames } from './person-names';
 import { archiveCriterion, portfolioPriorities, saveCriterion, setScore } from './priorities';
 import { purgePortfolioProject } from './purge-project';
-import { archiveReport, computeReport, computeReportRows, listReports, saveReport } from './reports';
+import { archiveReport, computeProjectChartRows, computeProjectCharts, computeReport, computeReportRows, listReports, saveReport } from './reports';
 import { portfolioRoadmap } from './roadmap';
 import { archiveSelection, followRequest, frozenSelection, listSelections, saveSelection } from './selections';
 import { PortfolioService } from './service';
@@ -86,6 +86,8 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.reports': () => listReports(ctx.requireSession()),
     'portfolio.runReport': (p) => computeReport(ctx.requireSession(), svc(), p),
     'portfolio.reportRows': (p) => computeReportRows(ctx.requireSession(), svc(), p),
+    'portfolio.projectCharts': (p) => computeProjectCharts(ctx.requireSession(), svc(), p),
+    'portfolio.projectChartRows': (p) => computeProjectChartRows(ctx.requireSession(), svc(), p),
     'portfolio.saveReport': (p) => saveReport(ctx.requireSession(), p),
     'portfolio.archiveReport': (p) => archiveReport(ctx.requireSession(), p.id, p.archived),
   };
