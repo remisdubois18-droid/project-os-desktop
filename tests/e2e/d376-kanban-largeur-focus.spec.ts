@@ -4,7 +4,8 @@
  *    colonne « Annulée » était coupée à côté d'un vide) ;
  * 2) un clic n'importe où sur la carte ouvre sa fiche (D-514) ; en se fermant, la fiche rend le focus à la carte : Alt + → la passe
  *    ensuite dans la colonne voisine ;
- * 3) le responsable se change depuis la carte, sans ouvrir la fiche (D-514).
+ * 3) le responsable se change depuis la carte, sans ouvrir la fiche (D-514) ;
+ * 1 bis) la mention d'un retard, longue depuis D-620, ne fait pas sortir la carte de sa colonne.
  */
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
@@ -40,6 +41,8 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte ouvre
     const projet = await api<{ id: string }>(page, 'projects.create', { name: 'Projet large', methodKey: 'builtin.simple' });
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Préparer la recette', fields: { responsable: 'Camille Test' } });
     await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Relire le plan', fields: { responsable: 'Élodie Petit' } });
+    const echeance = new Date(Date.now() - 40 * 86_400_000).toISOString().slice(0, 10);
+    await api(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Comparer les devis', fields: { responsable: 'Élodie Petit', echeance } });
     await page.keyboard.press('Escape');
     await ouvrirProjet(page, 'Projet large');
     await ongletProjet(page, 'Kanban', { exact: true });
@@ -65,6 +68,16 @@ test('Kanban : toute la largeur sur un grand écran ; un clic sur la carte ouvre
         })()`),
       )
       .toBeGreaterThanOrEqual(97);
+
+    // 1 bis) Colonnes étroites et retard écrit en toutes lettres : aucune carte ne dépasse sa colonne.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1000, 700));
+    await expect(page.locator('.kanban-card-due.is-late')).toContainText('jours de travail de retard');
+    await expect
+      .poll(() =>
+        page.evaluate(`document.documentElement.clientWidth <= 1000 && [...document.querySelectorAll('.kanban-card')].every((c) =>
+          c.getBoundingClientRect().right <= c.closest('.kanban-col').getBoundingClientRect().right && c.scrollWidth <= c.clientWidth + 1)`),
+      )
+      .toBe(true);
 
     // 3) Responsable : la liste s'ouvre sur la carte, la fiche reste fermée.
     await carte.getByTestId('kanban-card-person').click();
