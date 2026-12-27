@@ -13,6 +13,7 @@ import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import { useMessageTemplates } from '../../components/message-templates';
 import { CreateCard } from '../../components/CreateCard';
+import { useWorkTemplates } from '../../components/work-templates/use-work-templates';
 import { recentItems } from './recent';
 
 const create = (what: string): Route => ({ kind: 'section', key: 'documents', anchor: `creer-${what}` });
@@ -50,10 +51,11 @@ export function StudioHomePage() {
   const messages = useMessageTemplates();
   const diagrams = useQuery(() => call('documents.listDiagramTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'diagram_template'));
   const plans = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
+  const others = useWorkTemplates();
   const methods = useQuery(() => call('methods.list'), [], (n) => n.some((x) => x.entityKind === 'method'));
-  const error = templates.error ?? messages.error ?? diagrams.error ?? plans.error ?? methods.error;
-  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!plans.data && !!methods.data;
-  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? [], plans.data ?? []);
+  const error = templates.error ?? messages.error ?? diagrams.error ?? plans.error ?? others.error ?? methods.error;
+  const loaded = !!templates.data && !!messages.data && !!diagrams.data && !!plans.data && !!others.data && !!methods.data;
+  const recent = recentItems(templates.data ?? [], messages.data ?? [], methods.data ?? [], diagrams.data ?? [], plans.data ?? [], others.data ?? []);
   return (
     <div className="page studio-home">
       <header className="page-header">

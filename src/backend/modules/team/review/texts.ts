@@ -13,6 +13,7 @@ import { findState, findType, findWorkflow } from '../../../../core/domain/metho
 import { renderPlain } from '../../../../core/domain/rich-text';
 import { diagramOutline, parseDiagramBytes } from '../../../../core/diagrams';
 import { parseProjectTemplate, projectTemplateOutline } from '../../../../core/project-templates/model';
+import { parseWorkTemplate, workTemplateOutline } from '../../../../core/work-templates/model';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -173,6 +174,7 @@ export class ReviewTexts {
     if (table === 'document_charter' && column === 'logo') return 'Un logo';
     if (table === 'document_charter' && column === 'content') return this.plain(charterText(value), null);
     if (table === 'project_templates' && column === 'content') return this.plain(templateText(value), against === null ? null : templateText(against));
+    if (table === 'work_templates' && column === 'content') return this.plain(workTemplateText(value), against === null ? null : workTemplateText(against));
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -256,6 +258,15 @@ function charterText(value: Value): string {
 function templateText(value: Value): string {
   try {
     return projectTemplateOutline(parseProjectTemplate(String(value)));
+  } catch {
+    return 'Modèle illisible sur cet ordinateur';
+  }
+}
+
+/** Modèle de page, de rapport, de sondage ou de tâche : son contenu, lisible. */
+function workTemplateText(value: Value): string {
+  try {
+    return workTemplateOutline(parseWorkTemplate(String(value)));
   } catch {
     return 'Modèle illisible sur cet ordinateur';
   }

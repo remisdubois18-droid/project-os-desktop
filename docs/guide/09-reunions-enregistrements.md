@@ -1265,6 +1265,7 @@ Enregistrez le fichier hors du dossier de l’Espace de travail. Un sondage anon
 ### Copier, rouvrir ou retirer un sondage
 
 - **Copier** crée un brouillon avec les mêmes questions, le même mode et le même seuil, sans aucune réponse.
+- **Garder comme modèle…** garde les questions pour tous vos projets ([chapitre 8](08-documents-modeles.md#autres-modèles--page-rapport-sondage-tâche)).
 - **Rouvrir le sondage** permet à un sondage nominatif clos de recevoir encore des réponses.
 - **Retirer** met le sondage à la corbeille, avec ses réponses et sa synthèse. Vous le restaurez depuis **Éléments supprimés**,
   dans le volet **Fiche projet** (voir le [chapitre 4](04-projets-vues.md)).

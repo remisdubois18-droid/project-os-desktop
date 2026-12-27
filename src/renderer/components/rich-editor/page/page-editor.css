@@ -78,7 +78,7 @@
 .page-slash li[aria-selected='true'] { background: var(--primary-soft); }
 .page-editor-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 8px 0; border-top: 1px solid var(--border); }
 /* Écrire : le document seul à l'écran, toute la largeur ; la liste et les versions reviennent à la fermeture. */
-.documents-document:has([data-native-mode='edit']) > :not([data-native-mode], .documents-header, .banner, .toasts) { display: none; }
+.documents-document:has([data-native-mode='edit']) > :not([data-native-mode], .documents-header, .banner, .toasts, .modal-backdrop) { display: none; }
 /* Un seul bouton principal pendant l'écriture : « Enregistrer comme version N ». */
 .documents-document:has([data-native-mode='edit']) > .documents-header .documents-actions { display: none; }
 .native-save-bar { position: sticky; bottom: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: end; gap: 8px 16px; padding: 10px 0; background: var(--surface); border-top: 1px solid var(--border); }
