@@ -103,11 +103,11 @@ function note(s: WorkspaceSession, action: string, summary: string, before: stri
   s.record({ projectId: null, entityKind: ENTITY, entityId: CHARTER_ID, action: `documents.charter_${action}`, changes: before === after ? [] : [{ field: 'charter', before, after }], data: { summary } });
 }
 
-/** À l'entrée dans une équipe, la charte d'ici laisse la place à la sienne ; le Journal garde ce qu'elle était. */
+/** À l'entrée dans une équipe, la charte d'ici est retirée, que l'équipe en ait une ou non ; le Journal en garde les réglages, pas l'image du logo. */
 export function dropCharter(s: WorkspaceSession): void {
   const before = said(rowOf(s));
   s.db.run('DELETE FROM document_charter');
-  if (before !== null) note(s, 'aside', 'Entrée dans l’équipe : la charte réglée ici laisse la place à celle de l’équipe', before, null);
+  if (before !== null) note(s, 'aside', 'Entrée dans l’équipe : la charte réglée ici est retirée, seule celle de l’équipe s’applique', before, null);
 }
 
 /* ------------------------------------------------------------------ Documents produits */

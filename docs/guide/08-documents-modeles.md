@@ -356,6 +356,7 @@ Le graphique et la frise se remplissent avec le projet, à chaque création du d
 
 - Une diapositive compte 12 blocs au plus, et une frise 12 étapes. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
 - Dans PowerPoint, l’aspect du graphique se change, mais pas ses chiffres : ils viennent du projet.
+- Gardez de la place sous un tableau du projet : il grandit avec la liste. Au-delà, il continue sur une autre diapositive.
 - Un schéma placé est une image. S’il change ensuite, placez-le de nouveau.
 
 ### Donner la même allure à tous vos documents
@@ -385,6 +386,7 @@ modèle créé dans Project OS.
 - Une police absente d’un ordinateur y est remplacée par une autre.
 - Les pages écrites dans un projet et les listes exportées en Word ou en Excel ne prennent pas la charte.
 - En équipe, la charte est commune. Un administrateur la règle.
+- En rejoignant une équipe, vous perdez votre propre charte. Gardez votre logo dans un fichier.
 
 ### Calculer dans un modèle Excel
 

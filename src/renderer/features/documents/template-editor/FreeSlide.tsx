@@ -51,7 +51,9 @@ function DataPicks({ block, edit, data }: { block: Extract<FreeBlock, { kind: 'c
   const sourceOf = (text: string | undefined) => (text ? linkedColumn(text, placed)?.source : undefined);
   const column = (l: ListSourceOption, source: string | undefined) => l.columns.find((c) => c.source === source);
   /** Relie de nouveau tout le bloc : sa liste, son choix de lignes et ses colonnes. */
-  const set = (l: ListSourceOption, rows: ListChoice['filter'], first: SourceOption, second: SourceOption | undefined, third?: SourceOption) => {
+  const set = (l: ListSourceOption, rows: ListChoice['filter'], first: SourceOption, wantedSecond: SourceOption | undefined, third?: SourceOption) => {
+    // Une frise a toujours une date, même si la sienne a quitté la méthode.
+    const second = wantedSecond ?? (block.kind === 'timeline' ? firstTimeline(l).date : undefined);
     const wanted = [first, second, third].filter((x) => x !== undefined);
     const row = data.link(choiceOf(l, rows, wanted));
     const of = (c: SourceOption | undefined) => (c ? row[wanted.indexOf(c)]! : undefined);

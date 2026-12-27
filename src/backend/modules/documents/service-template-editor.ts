@@ -6,9 +6,9 @@
 import { statSync, writeFileSync } from '../../util/fs';
 import { extname, join } from 'node:path';
 import type { ApiParams } from '../../../core/contracts/api';
-import { CREATED_HERE, NATIVE_LIMITS, templateVersionRecordSchema, type Binding, type Charter, type NativeBlock, type NativeEditBlock, type TemplateContent, type TemplateDesign, type TemplateDetail } from '../../../core/contracts/api/documents';
+import { CREATED_HERE, NATIVE_LIMITS, templateDesignSchema, templateVersionRecordSchema, type Binding, type Charter, type NativeBlock, type NativeEditBlock, type TemplateContent, type TemplateDesign, type TemplateDetail } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import { charterDesign, charterRunning, charterStylesXml } from '../../../core/documents/charter';
+import { charterDesign, charterRunning, charterStylesXml, stylesWrittenHere } from '../../../core/documents/charter';
 import { slotsIn, writtenBindings } from '../../../core/documents/template-slots';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, type NativeBody } from '../../../core/documents/wordml';
 import { dropIfUnused } from '../../workspace/keep-content';
@@ -36,6 +36,11 @@ const STYLES_PART = 'word/styles.xml';
 const withCharterStyles = (entries: Entry[], c: Charter): Entry[] => {
   const styles = entryByPartName(entries, STYLES_PART);
   return entries.map((e) => (e === styles ? { name: e.name, data: encodeLike(e, charterStylesXml(partText(e) ?? '', c)) } : e));
+};
+/** Page Word à qui la charte se donne : modèle créé ici, et pas enregistré depuis par un autre logiciel. */
+const wordTakesCharter = (t: TemplateRow, entries: Entry[]): boolean => {
+  const styles = entryByPartName(entries, STYLES_PART);
+  return t.origin_ref === CREATED_HERE && (!styles || stylesWrittenHere(partText(styles) ?? ''));
 };
 const sentLogo = (logo: CharterLogo) => ({ id: sha256(logo.bytes), data: logo.picture.data });
 
@@ -75,6 +80,9 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
   private designedFile(design: TemplateDesign, charter: StoredCharter | null, bindings: readonly Binding[], entries: Entry[] = []): { content: Buffer; bindings: readonly Binding[] } {
     const logo = charter?.logo ? sentLogo(charter.logo) : null;
     const made = charter ? charterDesign(design, charter.charter, logo?.id ?? null, bindings, slotsIn(JSON.stringify(design))) : { design, bindings };
+    // Le logo de la charte compte parmi les images : une composition trop chargée ne se relirait plus.
+    const valid = templateDesignSchema.safeParse(made.design);
+    if (!valid.success) throw new PosError('VALIDATION', `Avec la charte, ce modèle dépasse une limite. ${valid.error.issues[0]?.message ?? ''} ${NOTHING}`);
     return { content: designFile(made.design, designBytes(made.design, logo ? [logo] : [], entries)), bindings: made.bindings };
   }
 
@@ -102,7 +110,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       const ext = extname(v.file_name).toLowerCase();
       const bindings = parseJson<Binding[]>(v.bindings, []);
       const design = ext === '.docx' || !EDITED.has(ext) ? null : designOf(this.officeEntries(this.templateFile(v), ext));
-      if (!design && !(ext === '.docx' && t.origin_ref === CREATED_HERE)) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : il garde son aspect. ${NOTHING}`);
+      if (!design && !(ext === '.docx' && wordTakesCharter(t, this.wordPackage(this.templateFile(v)).entries))) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : il garde son aspect. ${NOTHING}`);
       const made = design
         ? this.designedFile(design, charter, bindings, this.officeEntries(this.templateFile(v), ext))
         : this.wordFile(this.wordPackage(this.templateFile(v)).entries, (body) => nativeApiBlocks(body).map(charteredBlock), charter, bindings);
@@ -126,7 +134,7 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       if (ext === '.docx') {
         const pkg = this.wordPackage(path);
         const { running, pictures } = runningOf(pkg.entries);
-        return { ...head, editable: true, refusal: null, takesCharter: t.origin_ref === CREATED_HERE, blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
+        return { ...head, editable: true, refusal: null, takesCharter: wordTakesCharter(t, pkg.entries), blocks: nativeApiBlocks(pkg.body), running, pictures: { ...shownPictures(pkg.entries, pkg.body).pictures, ...pictures } };
       }
       const entries = this.officeEntries(path, ext);
       const design = designOf(entries);

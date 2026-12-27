@@ -315,7 +315,8 @@ const THEME =
 /** Thème aux couleurs et aux polices de cet aspect. */
 function themeXml(look: DeckLook | undefined): string {
   if (!look) return THEME;
-  const colored = THEME.replace(/2B5797|C2620A/g, (c) => (c === '2B5797' ? look.accent : (look.second ?? c)));
+  // La dernière couleur s'éclaircit : dans un graphique, elle se confondrait avec une seconde couleur grise.
+  const colored = THEME.replace(/2B5797|C2620A|4A5465/g, (c) => (c === '2B5797' ? look.accent : c === '4A5465' ? '9AA3B2' : (look.second ?? c)));
   const { fonts } = look;
   if (!fonts) return colored;
   return colored.replace(/<a:(major|minor)Font><a:latin typeface="[^"]*"/g, (_, kind: string) => `<a:${kind}Font><a:latin typeface="${escapeXml(kind === 'major' ? fonts.title : fonts.text)}"`);
