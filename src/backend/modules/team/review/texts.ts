@@ -11,6 +11,7 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow } from '../../../../core/domain/method-model';
 import { renderPlain } from '../../../../core/domain/rich-text';
+import { diagramOutline, parseDiagramBytes } from '../../../../core/diagrams';
 import { formatAmount, formatMoney } from '../../../../core/finance/format';
 import { SELECTION_MODE_LABELS, selectionKey } from '../../../../core/portfolio/selection';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -165,6 +166,7 @@ export class ReviewTexts {
     if (column === 'project_id') return this.named(value) ?? ABSENT_PROJECT;
     if (column.endsWith('_id')) return this.cited(value);
     if (table === 'portfolio_selections' && column === 'entries') return this.choices(value, against);
+    if (table === 'diagram_templates' && column === 'content') return this.plain(drawingText(value), against === null ? null : drawingText(against));
     if (MONEY.has(column) && typeof value === 'number') return formatMoney(value);
     return this.plain(value, against);
   }
@@ -228,6 +230,15 @@ export function together(parts: readonly { cell: string; text: string }[]): stri
 function plainNumber(n: number): string {
   const [int, dec] = String(n).split('.') as [string, string?];
   return `${/^-?\d{5,}$/.test(int) ? int.replace(/\B(?=(\d{3})+$)/g, '\u00a0') : int}${dec ? `,${dec}` : ''}`;
+}
+
+/** Dessin d'un modèle de schéma : son plan, lisible, plutôt que ses coordonnées. */
+function drawingText(value: Value): string {
+  try {
+    return diagramOutline(parseDiagramBytes(new TextEncoder().encode(String(value))));
+  } catch {
+    return 'Dessin illisible sur cet ordinateur';
+  }
 }
 
 /** Contenu JSON d'une case, ou `null` si c'est un texte ordinaire. */
