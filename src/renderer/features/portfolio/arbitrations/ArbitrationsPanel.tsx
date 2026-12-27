@@ -15,7 +15,7 @@ import { plural } from '../../../components/text';
 import { Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../../components/ui';
 import { useAnchorFocus } from '../../../components/anchor-focus';
 import { arbitrationDecisionAnchor } from '../../../../core/decisions';
-import { closeForm } from '../programs/close-form';
+import { closeForm } from '../../../components/close-form';
 import { SharingNote } from '../SharingNote';
 import { todayIso, useOpenProject } from '../shared';
 import { FrozenSelection } from '../selection/FrozenSelection';

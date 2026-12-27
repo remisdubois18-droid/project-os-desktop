@@ -1,24 +1,19 @@
 /** D'où vient une valeur (D-577) : ses lignes, ce qui bloque d'abord ; un clic ouvre la tâche, le projet ou la demande. */
-import type { ReportDefinition, ReportReading, ReportRow } from '../../../../core/contracts/api/portfolio-reports';
-import { REPORT_MEASURE_DEFS } from '../../../../core/contracts/api/portfolio-reports';
-import { formatDateFr } from '../../../../core/domain/dates';
-import { call } from '../../../api/client';
-import { useQuery } from '../../../api/hooks';
-import { Sign } from '../../../components/icons';
-import { plural } from '../../../components/text';
-import { ErrorBanner, Modal, Spinner } from '../../../components/ui';
-import { useNavigation } from '../../../shell/navigation';
+import type { ReportRow, ReportRows } from '../../../core/contracts/api/portfolio-reports';
+import { REPORT_MEASURE_DEFS } from '../../../core/contracts/api/portfolio-reports';
+import { formatDateFr } from '../../../core/domain/dates';
+import { useQuery } from '../../api/hooks';
+import { Sign } from '../icons';
+import { plural } from '../text';
+import { ErrorBanner, Modal, Spinner } from '../ui';
+import { useNavigation } from '../../shell/navigation';
 import { valueLabel } from './report-view';
+import './report.css';
 
-export interface RowsTarget {
-  widgetId: string;
-  group?: string | undefined;
-  split?: string | undefined;
-}
-
-export function RowsDialog({ target, definition, reading, today, onClose }: { target: RowsTarget; definition: ReportDefinition; reading: ReportReading[]; today: string; onClose: () => void }) {
+/** `read` : la lecture à faire, refaite quand `readKey` change. */
+export function RowsDialog({ read, readKey, currency, onClose }: { read: () => Promise<ReportRows>; readKey: string; currency: string; onClose: () => void }) {
   const nav = useNavigation();
-  const q = useQuery(() => call('portfolio.reportRows', { today, definition, reading, ...target }), [today, JSON.stringify([definition, reading, target])]);
+  const q = useQuery(read, [readKey]);
   const open = (r: ReportRow) => {
     onClose();
     if (r.source === 'requests') nav.navigate({ kind: 'section', key: 'requests', anchor: r.id });
@@ -82,7 +77,7 @@ export function RowsDialog({ target, definition, reading, today, onClose }: { ta
                     {cols.due && <td>{r.due ? <span className={r.late ? 'report-late' : undefined}>{`${formatDateFr(r.due)}${r.late ? ', en retard' : ''}`}</span> : '—'}</td>}
                     {extra.map(({ m, i }) => (
                       <td key={m} className="report-num" data-alerte={(m === 'blocked' || m === 'late') && r.values[i] ? m : undefined}>
-                        {valueLabel(r.values[i], m, definition.currency)}
+                        {valueLabel(r.values[i], m, currency)}
                       </td>
                     ))}
                   </tr>

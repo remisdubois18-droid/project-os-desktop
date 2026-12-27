@@ -8,7 +8,7 @@ import { PersonInput } from '../../../components/PersonInput';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { optionalNumber } from '../requests/RequestForm';
-import { closeForm } from './close-form';
+import { closeForm } from '../../../components/close-form';
 import { useEditElsewhere } from './edit-elsewhere';
 import { typedNumber } from './program-text';
 

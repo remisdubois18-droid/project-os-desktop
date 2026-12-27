@@ -222,6 +222,7 @@ export function MethodDefinitionView({ def }: { def: MethodDefinition }) {
             {def.dashboard.cards.map((c, i) => (
               <li key={i}>
                 {dashboardCardLabel(def, c)}
+                {c.kind === 'chart' && <span className="muted small"> — graphique</span>}
                 {c.kind === 'view' && (
                   <span className="muted small">
                     {' '}

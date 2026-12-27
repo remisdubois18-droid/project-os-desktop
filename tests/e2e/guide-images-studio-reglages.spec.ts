@@ -257,8 +257,8 @@ test('images du guide : les réglages du Studio', async () => {
 
     // 7. Les encarts du tableau de bord, dont une liste de documents.
     await onglet('Tableau de bord').click();
-    const encarts = page.getByRole('list', { name: 'Encarts du tableau de bord' });
-    await expect(encarts.locator('li[data-dashboard-card="view:documents"]').getByLabel('Titre de l’encart')).toHaveValue('Documents à relire');
+    const encarts = page.getByRole('group', { name: 'Encarts du tableau de bord' });
+    await expect(encarts.locator('[data-block="view:documents#1"]')).toContainText('Documents à relire');
     await caler(encarts, 100);
     await photo('img-studio-tableau-bord');
 

@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
 import { HOW_TO } from '../../src/core/ui/how-to';
 import { isoToday, launch, sandbox, shot } from './app';
+import { gesteEncart } from './helpers/encarts';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 
@@ -79,7 +80,7 @@ test('personnalisation : Mon travail, réunions, tableau de bord, relance', asyn
   await rubrique(page, 'Projet de démonstration');
   await ongletProjet(page, 'Tableau de bord');
   await page.getByRole('button', { name: 'Personnaliser le tableau de bord' }).click();
-  await page.getByTestId('dashboard-customize').getByRole('checkbox', { name: 'Dernières modifications' }).uncheck();
+  await gesteEncart(page, 'Dernières modifications', 'Retirer');
   await page.getByRole('button', { name: 'Enregistrer le tableau de bord' }).click();
   await expect(page.locator('[data-personal="true"]')).toBeVisible();
   await expect(page.locator('[data-cockpit="activite"]')).toHaveCount(0);
