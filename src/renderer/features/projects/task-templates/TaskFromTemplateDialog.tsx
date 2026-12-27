@@ -4,7 +4,7 @@
  */
 import { useMemo, useState, type FormEvent } from 'react';
 import { toIsoDate } from '../../../../core/domain/dates';
-import { neededRoles } from '../../../../core/project-templates';
+import { neededRoles, openRoles } from '../../../../core/project-templates';
 import { fitTask, planTask, rootOf } from '../../../../core/work-templates';
 import { workTemplateOutline } from '../../../../core/work-templates/model';
 import type { Atomic } from '../../../api/atomic';
@@ -12,7 +12,7 @@ import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { formatDate } from '../../../components/dates';
 import { PersonInput } from '../../../components/PersonInput';
-import { usePeople } from '../../../components/people-context';
+import { notifyPeopleChanged, usePeople } from '../../../components/people-context';
 import { useToast } from '../../../components/toast';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
@@ -46,7 +46,10 @@ export function TaskFromTemplateDialog({ projectId, onClose, onCreated }: { proj
   const fitted = data?.fitted.ok ? data.fitted : null;
   const base = useMemo(() => data && fitted && { content: fitted.content, def: data.target.method.definition, startsOn, calendar: data.target.calendar }, [data, fitted, startsOn]);
   const needed = useMemo(() => (base ? neededRoles(base.content, base.def, base.calendar, base.startsOn) : new Set<string>()), [base]);
-  const planned = useMemo(() => (base ? planTask({ ...base, people }) : null), [base, people]);
+  // Un rôle laissé vide revient au profil à pourvoir du même nom (D-728).
+  const filled = useMemo(() => (base ? openRoles(base.content, people, choices) : { people, profiles: [] }), [base, people, choices]);
+  const opens = useMemo(() => (base ? openRoles(base.content, new Map(), choices).people : new Map<string, string>()), [base, choices]);
+  const planned = useMemo(() => (base ? planTask({ ...base, people: filled.people }) : null), [base, filled]);
   const refusal = data && !data.fitted.ok ? data.fitted.message : data && fitted ? targetRefusal(data.target, fitted.content) : null;
   const obstacles = planned?.ok ? planned.obstacles : [];
   const canCreate = planned?.ok === true && refusal === null && obstacles.length === 0;
@@ -57,11 +60,12 @@ export function TaskFromTemplateDialog({ projectId, onClose, onCreated }: { proj
     e.preventDefault();
     if (!canCreate || !data || !planned?.ok) return;
     const made = await run(async () => {
-      const r = await createTaskFromTemplate(callAny, data.target, planned, atomic);
+      const r = await createTaskFromTemplate(callAny, data.target, planned, atomic, filled.profiles);
       if (!r.complete || r.rootId === null) throw new Error(r.failure?.message ?? 'Rien n’a été créé.');
       return { ...r, rootId: r.rootId };
     });
     if (!made || !base) return;
+    if (filled.profiles.length > 0) notifyPeopleChanged();
     const title = rootOf(base.content).title;
     const said = base.content.items.length > 1 ? `« ${title} » et ce qui est rangé dessous : créés.` : `« ${title} » : créé.`;
     if (made.peopleLeftOut.length > 0) toast.info([said, ...leftOutSentences(made.peopleLeftOut)].join(' '));
@@ -121,13 +125,14 @@ export function TaskFromTemplateDialog({ projectId, onClose, onCreated }: { proj
                 <ul className="project-template-roles">
                   {base.content.roles.map((r) => (
                     <li key={r.key}>
-                      <label htmlFor={`tft-role-${r.key}`}>{r.label}{needed.has(r.key) && <span className="small muted"> (obligatoire)</span>}</label>
+                      <label htmlFor={`tft-role-${r.key}`}>{r.label}{needed.has(r.key) && !opens.has(r.key) && <span className="small muted"> (obligatoire)</span>}</label>
                       <div>
-                        <PersonInput id={`tft-role-${r.key}`} value={people.get(r.key) ?? ''} choices={choices} emptyLabel={needed.has(r.key) ? 'Choisir…' : 'Personne pour l’instant'} onChange={(v) => setPeople(new Map(people).set(r.key, v))} />
+                        <PersonInput id={`tft-role-${r.key}`} value={people.get(r.key) ?? ''} choices={choices} emptyLabel={opens.has(r.key) ? 'À pourvoir plus tard' : needed.has(r.key) ? 'Choisir…' : 'Personne'} onChange={(v) => setPeople(new Map(people).set(r.key, v))} />
                       </div>
                     </li>
                   ))}
                 </ul>
+                {opens.size > 0 && <p className="small muted">Un rôle « À pourvoir plus tard » devient un profil à pourvoir. « Confier… », dans la liste des personnes, donnera ensuite son travail à quelqu’un.</p>}
               </fieldset>
             )}
             {planned && !planned.ok && <p className="rule rule-warning" role="alert">{planned.message}</p>}

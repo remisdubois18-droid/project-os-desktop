@@ -10,7 +10,7 @@ import type { FromTemplateResult, ProjectTemplateContent } from '../../../../cor
 import { taskTemplateFrom, type FromTaskResult } from '../../../../core/work-templates';
 import type { Atomic } from '../../../api/atomic';
 import { copyInOneGo, readProjectSource, runProjectCopy, type CopyCall, type ProjectCopyResult } from '../project-copy/project-copy-run';
-import { readTeamCalendar } from '../project-templates/project-template-run';
+import { readOpenProfiles, readTeamCalendar } from '../project-templates/project-template-run';
 
 export const PARTIAL_PROJECT = 'Ce projet est une copie partielle : son contenu est incomplet, il ne peut pas servir de modèle.';
 
@@ -19,7 +19,7 @@ export async function readTaskTemplate(call: CopyCall, projectId: string, itemId
   const { detail, input } = await readProjectSource(call, projectId);
   const { project, method } = detail;
   if (project.copy) return { ok: false, message: PARTIAL_PROJECT };
-  return taskTemplateFrom({ source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, calendar: await readTeamCalendar(call), rootId: itemId });
+  return taskTemplateFrom({ source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, calendar: await readTeamCalendar(call), profiles: await readOpenProfiles(call), rootId: itemId });
 }
 
 export interface TaskTarget {
@@ -42,14 +42,17 @@ export function targetRefusal({ project, method }: Pick<TaskTarget, 'project' | 
   return barred ? `Dans ce projet, vous ne pouvez pas créer : ${barred.label}.` : null;
 }
 
-/** Crée la tâche et ses sous-tâches. Avec `atomic` : tout, ou rien. `rootId` : l'élément du sommet, à ouvrir. */
-export async function createTaskFromTemplate(call: CopyCall, target: TaskTarget, planned: Extract<FromTemplateResult, { ok: true }>, atomic?: Atomic<CopyCall>): Promise<ProjectCopyResult & { rootId: string | null }> {
+/** Inscrit les profils à pourvoir, puis crée la tâche et ses sous-tâches. Avec `atomic` : tout, ou rien. `rootId` : l'élément du sommet, à ouvrir. */
+export async function createTaskFromTemplate(call: CopyCall, target: TaskTarget, planned: Extract<FromTemplateResult, { ok: true }>, atomic?: Atomic<CopyCall>, profiles: readonly string[] = []): Promise<ProjectCopyResult & { rootId: string | null }> {
   const { project, method, labels } = target;
   const top = planned.plan.items.find((i) => i.parentSourceId === null)!.sourceId;
   let rootId: string | null = null;
   const onMade = (sourceId: string, made: Item): void => {
     if (sourceId === top) rootId = made.id;
   };
-  const written = await copyInOneGo(call, (c) => runProjectCopy(c, { name: project.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: [], into: { project, labels }, onMade }, planned.plan), atomic);
+  const written = await copyInOneGo(call, async (c) => {
+    for (const name of profiles) await c('people.ensureProfile', { name });
+    return runProjectCopy(c, { name: project.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: [], into: { project, labels }, onMade }, planned.plan);
+  }, atomic);
   return { ...written, rootId: written.complete ? rootId : null };
 }
