@@ -268,7 +268,7 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'portfolio_request_decisions.outcome': REQUEST_STATUS_LABELS,
   'portfolio_requests.status': REQUEST_STATUS_LABELS,
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
-  'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' },
+  'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' },
   'survey_defs.mode': SURVEY_MODE_LABELS,
   'survey_defs.state': SURVEY_STATE_LABELS,
   'flow_runs.status': { done: 'Fait', failed: 'En échec', capped: 'Arrêté : trop de passages' },

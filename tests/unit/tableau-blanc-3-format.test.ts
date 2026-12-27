@@ -58,7 +58,7 @@ describe('TB-3 — carte d’idées et procédure : rien ne change, à l’octet
   });
 
   it('sortes, version et schéma vide des schémas : inchangés', () => {
-    expect([...DIAGRAM_KINDS]).toEqual(['mindmap', 'procedure']);
+    expect([...DIAGRAM_KINDS]).toEqual(['mindmap', 'procedure', 'orgchart']);
     expect(DIAGRAM_SCHEMA_VERSION).toBe(1);
     expect(WHITEBOARD_SCHEMA_VERSION).toBe(2);
     expect(emptyDiagram('mindmap', 'Idée')).toEqual({ schemaVersion: 1, kind: 'mindmap', nodes: [{ id: 'n1', label: 'Idée', x: 0, y: 0 }], edges: [] });
@@ -119,13 +119,13 @@ describe('TB-3 — tableau blanc par les portes communes', () => {
 
   it('l’aiguillage ne tient qu’à la valeur exacte `whiteboard` : toute autre sorte suit la règle des schémas', () => {
     for (const kind of ['Whiteboard', 'whiteboard ', ['whiteboard'], { toString: () => 'whiteboard' }, 'bpmn', undefined, null, 2]) {
-      const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), kind }));
-      // Sorte inconnue en version 2 : « plus récent », comme avant (une sorte inconnue se juge au-delà de 1).
-      expect(refusal.message).toMatch(/écrit par une version plus récente de l’application \(format 2 ; ce poste lit le format 1\)/);
-      expect(refusal.details).toEqual({ newerFormat: 2 });
+      const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 3, kind }));
+      // Une sorte inconnue se juge comme un schéma : « plus récent » au-delà de 2 (D-722).
+      expect(refusal.message).toMatch(/écrit par une version plus récente de l’application \(format 3 ; ce poste lit le format 2\)/);
+      expect(refusal.details).toEqual({ newerFormat: 3 });
     }
     const unknown = refusalOf(() => checkDiagram({ ...sampleMindmap(), kind: 'bpmn' }));
-    expect(unknown.message).toBe('Schéma refusé : Sorte de schéma inconnue (carte d’idées, procédure ou tableau blanc attendu).');
+    expect(unknown.message).toBe('Schéma refusé : Sorte de schéma inconnue (carte d’idées, procédure, organigramme ou tableau blanc attendu).');
     // Un contenu de carte présenté comme tableau blanc est jugé par la règle du tableau blanc, jamais admis au mieux.
     expect(refusalOf(() => checkDiagram({ ...sampleMindmap(), kind: 'whiteboard' })).message).toMatch(/un tableau blanc s’écrit en version 2/);
     expect(refusalOf(() => checkDiagram({ ...sampleMindmap(), kind: 'whiteboard', schemaVersion: 2 })).message).toMatch(/Élément : /);
@@ -150,11 +150,11 @@ describe('TB-3, TB-D4 — « plus récent » se juge par sorte', () => {
     expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 5 })))).details)).toBe(5);
   });
 
-  it('carte ou procédure en version 2 : « plus récente », comme avant, avec `newerFormat: 2`', () => {
+  it('carte ou procédure en version 3 : « plus récente », avec `newerFormat: 3`', () => {
     for (const model of [sampleMindmap(), sampleProcedure()]) {
-      const refusal = refusalOf(() => checkDiagram({ ...model, schemaVersion: 2 }));
-      expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 2 ; ce poste lit le format 1). Mettez l’application à jour pour le modifier.');
-      expect(refusal.details).toEqual({ newerFormat: 2 });
+      const refusal = refusalOf(() => checkDiagram({ ...model, schemaVersion: 3 }));
+      expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 3 ; ce poste lit le format 2). Mettez l’application à jour pour le modifier.');
+      expect(refusal.details).toEqual({ newerFormat: 3 });
     }
   });
 
@@ -179,8 +179,6 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
     ['pas un objet', 'du texte'],
     ['nul', null],
     ['tableau', []],
-    ['version 0', { ...mind, schemaVersion: 0 }],
-    ['version 2 (forme stricte)', { ...mind, schemaVersion: 2 }],
     ['clé inconnue à la racine', { ...mind, elements: [] }],
     ['clé inconnue dans un nœud', { ...mind, nodes: [{ id: 'n1', label: 'A', x: 0, y: 0, href: 'x' }], edges: [] }],
     ['identifiant hostile', { ...mind, nodes: [{ id: '<script>', label: 'A', x: 0, y: 0 }], edges: [] }],
@@ -206,6 +204,11 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
     expect(issuesOf(diagramModelSchema, value)).toEqual(before);
   });
 
+  it('version 0, et version 2 sans rien de ce qu’elle apporte (D-722) : refus nommés', () => {
+    expect(issuesOf(diagramModelSchema, { ...mind, schemaVersion: 0 })).toEqual([{ path: 'schemaVersion', message: 'Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version 1 ou 2 attendue).', code: 'invalid_value' }]);
+    expect(issuesOf(diagramModelSchema, { ...mind, schemaVersion: 2 })).toEqual([{ path: '', message: 'Version de format inattendue : ce schéma s’écrit en version 1.', code: 'custom' }]);
+  });
+
   it('libellé de 301 caractères : même message et même chemin ; seul le code interne du défaut change (règle commune, R9)', () => {
     const value = { ...mind, nodes: [{ id: 'n1', label: 'x'.repeat(301), x: 0, y: 0 }], edges: [] };
     // Avant : borne `max` de zod (code `too_big`) ; depuis TB-3 : `labelProblem` (code `custom`). Le répartiteur ne rend que le chemin et le message.
@@ -217,8 +220,8 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
     expect(issuesOf(diagramModelSchema, both)!.map((i) => i.message)).toEqual(['Nœud : libellé de plus de 300 caractères.']);
   });
 
-  it('sorte inconnue : le message garde « Sorte de schéma inconnue » et cite les trois sortes', () => {
-    expect(issuesOf(diagramModelSchema, { ...mind, kind: 'bpmn' })).toEqual([{ path: 'kind', message: 'Sorte de schéma inconnue (carte d’idées, procédure ou tableau blanc attendu).', code: 'invalid_value' }]);
+  it('sorte inconnue : le message garde « Sorte de schéma inconnue » et cite toutes les sortes', () => {
+    expect(issuesOf(diagramModelSchema, { ...mind, kind: 'bpmn' })).toEqual([{ path: 'kind', message: 'Sorte de schéma inconnue (carte d’idées, procédure, organigramme ou tableau blanc attendu).', code: 'invalid_value' }]);
     expect(issuesOf(v1.diagramModelSchema, { ...mind, kind: 'bpmn' })![0]).toMatchObject({ path: 'kind', code: 'invalid_value' });
   });
 

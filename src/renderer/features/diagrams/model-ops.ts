@@ -6,7 +6,7 @@
  */
 import { PosError } from '../../../core/contracts/errors';
 import { foldText } from '../../../core/domain/text';
-import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, nodeBox, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from '../../../core/diagrams';
+import { checkDiagram, DIAGRAM_COLORS, DIAGRAM_LIMITS, DIAGRAM_SHOWN_DATA, diagramVersionOf, displayLabel, isTreeKind, nodeBox, samePerson, SHAPE_NAMES, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape, type DiagramShownData } from '../../../core/diagrams';
 
 export type OpResult = { ok: true; model: DiagramModel; selected: string | null; message: string } | { ok: false; message: string };
 
@@ -34,9 +34,9 @@ const refuse = (message: string): OpResult => ({ ok: false, message });
 /** Revalide le modèle modifié : la borne ou la règle enfreinte est dite avec la phrase du noyau. */
 function finish(next: DiagramModel, selected: string | null, message: string): OpResult {
   try {
-    const checked = checkDiagram(next);
+    const checked = checkDiagram({ ...next, schemaVersion: diagramVersionOf(next) });
     // TABLEAU-BLANC (TB-3) : ces opérations ne valent que pour la carte et la procédure ; un tableau blanc n'y entre jamais.
-    if (checked.kind === 'whiteboard') return refuse('Opération réservée à la carte et à la procédure.');
+    if (checked.kind === 'whiteboard') return refuse('Opération réservée aux schémas à nœuds.');
     return { ok: true, model: checked, selected, message };
   } catch (e) {
     return refuse(PosError.is(e) ? e.message.replace(/^Schéma refusé : /, '') : 'Ce changement n’est pas possible.');
@@ -82,12 +82,19 @@ function freeSpot(model: DiagramModel, x: number, y: number, h: number): { x: nu
 export function addBranch(model: DiagramModel, selectedId: string | null, label: string): OpResult {
   const text = cleanLabel(label);
   const id = newNodeId(model);
-  const anchor = (selectedId ? find(model, selectedId) : undefined) ?? (model.kind === 'mindmap' ? model.nodes.find((n) => n.parent === undefined) : model.nodes[model.nodes.length - 1]);
+  const anchor = (selectedId ? find(model, selectedId) : undefined) ?? (isTreeKind(model.kind) ? model.nodes.find((n) => n.parent === undefined) : model.nodes[model.nodes.length - 1]);
   if (!anchor) {
-    const first: DiagramNode = model.kind === 'mindmap' ? { id, label: text, x: 0, y: 0 } : { id, label: text, shape: 'start', x: 0, y: 0 };
+    const first: DiagramNode = isTreeKind(model.kind) ? { id, label: text, x: 0, y: 0 } : { id, label: text, shape: 'start', x: 0, y: 0 };
     return finish({ ...model, nodes: [first] }, id, `${q(text)} ajouté.`);
   }
   const box = nodeBox(model, anchor);
+  if (model.kind === 'orgchart') {
+    // À droite de l'équipe déjà en place, sous le responsable.
+    const team = model.nodes.filter((n) => n.parent === anchor.id).map((n) => nodeBox(model, n));
+    const last = team.reduce<(typeof team)[number] | null>((a, b) => (a && a.x >= b.x ? a : b), null);
+    const spot = freeSpot(model, last ? last.x + last.w + GAP_Y : box.x, last ? last.y : box.y + box.h + GAP_X, box.h);
+    return finish({ ...model, nodes: [...model.nodes, { id, label: text, x: spot.x, y: spot.y, parent: anchor.id }] }, id, `${q(text)} ajouté sous ${q(anchor.label)}.`);
+  }
   if (model.kind === 'mindmap') {
     const spot = freeSpot(model, box.x + box.w + GAP_X, box.y, nodeBox(model, { id, label: text, x: 0, y: 0 }).h);
     const node: DiagramNode = { id, label: text, x: spot.x, y: spot.y, parent: anchor.id };
@@ -109,7 +116,7 @@ export function addFree(model: DiagramModel, label: string): OpResult {
     bottom = Math.max(bottom, b.y + b.h + 2 * GAP_Y);
     left = Math.min(left, b.x);
   }
-  const node: DiagramNode = model.kind === 'mindmap' ? { id, label: text, x: left, y: bottom } : { id, label: text, shape: 'step', x: left, y: bottom };
+  const node: DiagramNode = isTreeKind(model.kind) ? { id, label: text, x: left, y: bottom } : { id, label: text, shape: 'step', x: left, y: bottom };
   return finish({ ...model, nodes: [...model.nodes, node] }, id, `${q(text)} ajouté, sans lien.`);
 }
 
@@ -138,10 +145,13 @@ export function removeNode(model: DiagramModel, id: string): OpResult {
       }
     }
   }
-  const next: DiagramModel = { ...model, nodes: model.nodes.filter((n) => !gone.has(n.id)), edges: model.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)) };
+  // Organigramme : l'équipe reste, sous le responsable du dessus.
+  const team = model.kind === 'orgchart' ? model.nodes.filter((n) => n.parent === id).length : 0;
+  const rest = model.nodes.filter((n) => !gone.has(n.id)).map((n) => (n.parent !== id ? n : node.parent === undefined ? without(n, 'parent') : { ...n, parent: node.parent }));
+  const next: DiagramModel = { ...model, nodes: rest, edges: model.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)) };
   const extra = gone.size - 1;
   const selected = node.parent !== undefined && !gone.has(node.parent) ? node.parent : (next.nodes[0]?.id ?? null);
-  return finish(next, selected, `${q(node.label)} supprimé${extra > 0 ? `, avec ${extra} sous-branche${extra > 1 ? 's' : ''}` : ''}.`);
+  return finish(next, selected, `${q(node.label)} supprimé${extra > 0 ? `, avec ${extra} sous-branche${extra > 1 ? 's' : ''}` : ''}${team > 0 ? ` ; son équipe est rattachée ${node.parent === undefined ? 'en haut de l’organigramme' : 'au responsable du dessus'}` : ''}.`);
 }
 
 export function linkNodes(model: DiagramModel, from: string, to: string, label?: string): OpResult {
@@ -193,13 +203,43 @@ export function setNodeColor(model: DiagramModel, id: string, color: DiagramColo
   return finish(withNode(model, id, (n) => (color === null ? without(n, 'color') : { ...n, color })), id, `Couleur de ${q(node.label)} changée.`);
 }
 
-export const SHAPE_LABELS: Readonly<Record<DiagramShape, string>> = { topic: 'Idée', start: 'Début', step: 'Étape', decision: 'Décision', end: 'Fin' };
+export const SHAPE_LABELS = SHAPE_NAMES;
 
 export function setNodeShape(model: DiagramModel, id: string, shape: DiagramShape): OpResult {
   const node = find(model, id);
   if (!node) return refuse('Nœud introuvable.');
-  if (model.kind !== 'procedure') return refuse('Les formes (début, étape, décision, fin) sont réservées à la procédure.');
-  return finish(withNode(model, id, (n) => ({ ...n, shape })), id, `${q(node.label)} : ${SHAPE_LABELS[shape].toLowerCase()}.`);
+  if (model.kind !== 'procedure') return refuse('Les formes (début, étape, décision, document…) sont réservées à la procédure.');
+  // La taille reprise d'un fichier Visio vaut pour sa forme d'origine.
+  return finish(withNode(model, id, (n) => ({ ...without(without(n, 'w'), 'h'), shape })), id, `${q(node.label)} : ${SHAPE_LABELS[shape].toLowerCase()}.`);
+}
+
+/** Organigramme : fonction d'une personne. */
+export function setNodeDetail(model: DiagramModel, id: string, detail: string): OpResult {
+  const node = find(model, id);
+  if (!node) return refuse('Nœud introuvable.');
+  const text = cleanLabel(detail);
+  return finish(withNode(model, id, (n) => (text === '' ? without(n, 'detail') : { ...n, detail: text })), id, text === '' ? `Fonction de ${q(node.label)} retirée.` : `Fonction de ${q(node.label)} : ${q(text)}.`);
+}
+
+/** Organigramme : responsable d'une personne ; `null` : en haut. Une boucle est refusée par le noyau. */
+export function setNodeParent(model: DiagramModel, id: string, parentId: string | null): OpResult {
+  const node = find(model, id);
+  const parent = parentId === null ? null : find(model, parentId);
+  if (!node || parent === undefined) return refuse('Nœud introuvable.');
+  if (model.kind !== 'orgchart') return refuse('Le responsable se choisit dans un organigramme.');
+  return finish(withNode(model, id, (n) => (parent === null ? without(n, 'parent') : { ...n, parent: parent.id })), id, parent ? `${q(node.label)} dépend maintenant de ${q(parent.label)}.` : `${q(node.label)} est en haut de l’organigramme.`);
+}
+
+/** Ajoute une personne de la liste sous la personne choisie ; un nom déjà présent n'est pas ajouté deux fois. */
+export function addPerson(model: DiagramModel, selectedId: string | null, name: string): OpResult {
+  if (model.nodes.some((n) => samePerson(n.label, name))) return refuse(`${q(name)} est déjà dans l’organigramme.`);
+  return addBranch(model, selectedId, name);
+}
+
+/** Données des tâches reliées à montrer sur le dessin (D-723), dans l'ordre du produit ; aucune : le champ disparaît. */
+export function setShownData(model: DiagramModel, key: DiagramShownData, on: boolean, selected: string | null): OpResult {
+  const wanted = DIAGRAM_SHOWN_DATA.filter((k) => (k === key ? on : (model.show?.includes(k) ?? false)));
+  return finish(wanted.length === 0 ? without(model, 'show') : { ...model, show: wanted }, selected, on ? 'Donnée affichée sous les formes reliées à une tâche.' : 'Donnée retirée du dessin.');
 }
 
 export function setNodeLane(model: DiagramModel, id: string, laneId: string | null): OpResult {

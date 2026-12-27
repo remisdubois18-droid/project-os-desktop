@@ -1,0 +1,132 @@
+/** D-725 — reprise d'un fichier Visio : ce qui est repris, ce qui est dit perdu, et les fichiers fabriqués refusés sans rien écrire. */
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { checkDiagram, DIAGRAM_LIMITS, diagramToVsdxGraph } from '../../src/core/diagrams';
+import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
+import { sampleProcedure } from '../fixtures/schemas/models';
+import { cell, CIRCUIT, connector, glue, pageXml, shape, writeVisio, type VisioFile } from '../fixtures/schemas/visio';
+import { testEnv, type TestEnv } from '../helpers/backend';
+
+let env: TestEnv;
+let app: BackendApp;
+beforeEach(async () => {
+  env = testEnv();
+  app = env.makeApp();
+  await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
+});
+afterEach(() => env.cleanup());
+
+const read = (content: VisioFile, page?: number, name = 'circuit.vsdx') => app.call('documents.readVisioFile', { sourcePath: writeVisio(join(env.root, name), content), ...(page === undefined ? {} : { page }) });
+const one = (shapes: string, connects = '', more: Partial<VisioFile> = {}): VisioFile => ({ pages: [{ name: 'P', xml: pageXml(shapes, connects) }], ...more });
+const box = (id: number, x: number, y: number, text = `Forme ${id}`) => shape({ id, x, y, w: 1, h: 0.75, text });
+
+describe('D-725 — ce qui est repris', () => {
+  it('formes, textes, couloirs, couleurs, liens accrochés, et ce qui manque est dit', async () => {
+    const r = await read(CIRCUIT);
+    expect(r).toMatchObject({ fileName: 'circuit.vsdx', page: 0, pages: [{ name: 'Circuit', shapes: 6, links: 6 }, { name: 'Vide', shapes: 0, links: 0 }], losses: ['1 image', '1 forme sans texte ni lien'] });
+    const m = r.content;
+    expect(m.lanes!.map((l) => l.label)).toEqual(['Accueil', 'Service']);
+    expect(m.nodes.map((n) => [n.label, n.shape, n.lane, n.color])).toEqual([
+      ['Demande reçue', 'start', 'l1', undefined],
+      ['Vérifier le dossier', 'step', 'l1', 'blue'],
+      ['Complet ?', 'decision', 'l2', undefined],
+      ['Réponse', 'document', 'l2', undefined],
+      ['Registre', 'database', 'l2', undefined],
+      ['Fin', 'end', 'l2', undefined],
+    ]);
+    expect(m.edges).toEqual([{ from: 'n1', to: 'n2' }, { from: 'n2', to: 'n3' }, { from: 'n3', to: 'n4', label: 'Oui' }, { from: 'n4', to: 'n5' }, { from: 'n5', to: 'n6' }, { from: 'n3', to: 'n2', label: 'Non' }]);
+    // Visio compte vers le haut, le dessin vers le bas ; l'ordre de gauche à droite est gardé.
+    expect(m.nodes[2]!.y).toBeGreaterThan(m.nodes[1]!.y);
+    expect(m.nodes[3]!.x).toBeGreaterThan(m.nodes[2]!.x);
+    const project = await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' });
+    const doc = await app.call('documents.createDiagram', { projectId: project.id, typeKey: 'document', title: 'Circuit', content: m });
+    expect((await app.call('documents.readDiagram', { documentId: doc.item.id })).content).toEqual(m);
+  });
+
+  it('nos propres exports reviennent avec leurs formes et leurs liens', async () => {
+    const file = join(env.root, 'export.vsdx');
+    writeGraphVsdx(file, diagramToVsdxGraph(sampleProcedure(), 'Dossier'));
+    const { content } = await app.call('documents.readVisioFile', { sourcePath: file });
+    expect(content.nodes.map((n) => n.shape)).toEqual(['start', 'step', 'decision', 'end']);
+    expect(content.nodes[2]!.label).toBe('Dossier complet ? [Service instructeur]');
+    expect(content.edges).toHaveLength(4);
+  });
+
+  it('un trait posé contre deux formes les relie ; sa flèche dit le sens ; un trait libre est dit perdu', async () => {
+    const r = await read(one(box(1, 1, 1) + box(2, 4, 1) + connector(3, [1.5, 1], [3.5, 1]) + connector(4, [3.5, 1], [1.5, 1], '', cell('BeginArrow', 4)) + connector(5, [8, 8], [9, 9])));
+    expect(r.content.edges).toEqual([{ from: 'n1', to: 'n2' }]);
+    expect(r.losses).toEqual(['1 trait qui ne relie pas deux formes', '1 lien en double']);
+  });
+
+  it('un groupe sans texte rend ses formes à leur place ; l’échelle de la page est suivie', async () => {
+    const inside = box(11, 0.5, 0.375, 'A') + box(12, 4.5, 0.375, 'B');
+    const r = await read({ pages: [{ name: 'Plan', sheet: cell('PageScale', 1) + cell('DrawingScale', 10), xml: pageXml(shape({ id: 1, x: 10, y: 10, w: 5, h: 0.75, inside }) + box(2, 8, 2, 'C')) }] });
+    expect(r.content.nodes.map((n) => n.label).sort()).toEqual(['A', 'B', 'C']);
+    const [a, b] = ['A', 'B'].map((l) => r.content.nodes.find((n) => n.label === l)!);
+    expect(b!.x - a!.x).toBe(Math.round(4 * 14.4));
+  });
+
+  it('couloirs verticaux : le dessin est tourné, chaque couloir devient une bande', async () => {
+    const lane = (id: number, x: number, text: string) => shape({ id, master: 7, x, y: 5, w: 3, h: 10, text });
+    const r = await read(one(lane(1, 1.5, 'Gauche') + lane(2, 4.5, 'Droite') + box(3, 1.5, 9, 'Haut') + box(4, 4.5, 2, 'Bas'), '', { masters: [{ id: 7, name: 'Swimlane (vertical)' }] }));
+    expect(r.content.lanes!.map((l) => l.label)).toEqual(['Gauche', 'Droite']);
+    const [haut, bas] = r.content.nodes;
+    expect([haut!.lane, bas!.lane]).toEqual(['l1', 'l2']);
+    expect(bas!.x).toBeGreaterThan(haut!.x);
+    expect(bas!.y).toBeGreaterThan(haut!.y);
+  });
+
+  it('organigramme Visio : le nom, la fonction, le responsable placé au-dessus, quel que soit le sens du trait', async () => {
+    const masters = [{ id: 1, name: 'Executive' }, { id: 2, name: 'Position' }];
+    const org = (extra = '') => one(shape({ id: 1, master: 1, x: 4, y: 8, text: 'Alix Morel\nDirection' }) + shape({ id: 2, master: 2, x: 2, y: 5, text: 'Sacha Petit\nÉtudes' }) + shape({ id: 3, master: 2, x: 6, y: 5, text: 'Noa Girard' }) + [4, 5, 6].map((id) => connector(id, [0, 0], [0, 0])).join(''), glue(4, 1, 2) + glue(5, 3, 1) + extra, { masters });
+    const { content } = await read(org());
+    expect(content.kind).toBe('orgchart');
+    expect(content.nodes.map((n) => [n.label, n.detail, n.parent])).toEqual([['Alix Morel', 'Direction', undefined], ['Sacha Petit', 'Études', 'n1'], ['Noa Girard', undefined, 'n1']]);
+  });
+});
+
+describe('D-725 — fichier non fiable', () => {
+  const refused = async (p: Promise<unknown>, message: RegExp) => expect(p).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringMatching(message) as string });
+
+  it('extension, ancien format, paquet faux ou vide', async () => {
+    const file = (name: string, data: string | Buffer) => {
+      writeFileSync(join(env.root, name), data);
+      return app.call('documents.readVisioFile', { sourcePath: join(env.root, name) });
+    };
+    await refused(file('a.vsd', 'x'), /ancien format de Visio/);
+    await refused(file('a.zip', 'x'), /Choisissez un fichier Visio/);
+    await refused(file('a.vsdx', 'pas une archive'), /Visio/);
+    await refused(read(one('')), /aucune forme avec du texte/);
+    await refused(read(CIRCUIT, 1), /Cette page Visio ne contient aucune forme/);
+    await refused(read(CIRCUIT, 150), /Cette page Visio ne contient aucune forme/);
+  });
+
+  it('entité, page qui sort du paquet ou visée deux fois : rien n’est suivi', async () => {
+    const page = (xml: string): VisioFile => ({ pages: [{ name: 'P', xml }] });
+    await refused(read(page(`<!DOCTYPE x [<!ENTITY a SYSTEM "file:///etc/passwd">]><PageContents><Shapes><Shape ID="1"><Text>&a;</Text></Shape></Shapes></PageContents>`)), /Visio/);
+    for (const firstTarget of ['../../../../etc/passwd', 'file:///etc/passwd', 'https://exemple.invalid/p.xml']) await refused(read({ ...one(box(1, 1, 1)), firstTarget }), /aucune forme/);
+    const twice = await read({ pages: [{ name: 'A', xml: pageXml(box(1, 1, 1)) }, { name: 'B', xml: pageXml(box(1, 1, 1)) }], firstTarget: 'page2.xml' });
+    expect(twice.pages.map((p) => p.shapes)).toEqual([1, 0]);
+  });
+
+  it('textes hostiles, nombres extrêmes, identifiants en double : un schéma valide, ou un refus dit', async () => {
+    const hostile = '&lt;script&gt;alert(1)&lt;/script&gt;&#x202E;';
+    const r = await read(one(['1e308', '-1e308', 'NaN', 'Infinity', '', '9'.repeat(400)].map((v, k) => `<Shape ID="1" NameU="__proto__">${cell('PinX', v)}${cell('PinY', v)}${cell('Width', v)}<Text>${hostile}${k}\u0085\u2028 ${'x'.repeat(k === 5 ? 9_000 : 1)}</Text></Shape>`).join('')));
+    expect(checkDiagram(r.content)).toEqual(r.content);
+    expect(r.content.nodes).toHaveLength(6);
+    expect(r.losses).toContain('1 texte raccourci à 300 signes');
+    for (const n of r.content.nodes) expect([Number.isFinite(n.x), Number.isFinite(n.y)]).toEqual([true, true]);
+  });
+
+  it('trop de formes ou de pages : refus rapide', async () => {
+    const t0 = performance.now();
+    await refused(read(one(Array.from({ length: DIAGRAM_LIMITS.nodes + 1 }, (_, k) => box(k + 1, k, 1)).join(''))), /plus de 2\s000 formes/);
+    await refused(read(one(Array.from({ length: 20_001 }, (_, k) => `<Shape ID="${k}"/>`).join(''))), /plus de 20\s000 formes/);
+    await refused(read({ pages: Array.from({ length: 201 }, (_, k) => ({ name: `P${k}`, xml: pageXml('') })) }), /plus de 200 pages/);
+    // Deux mille formes et dix mille traits posés n'importe où : la recherche de voisines reste bornée.
+    await read(one(Array.from({ length: 2_000 }, (_, k) => box(k + 1, k % 50, k / 50)).join('') + Array.from({ length: 10_000 }, (_, k) => connector(5_000 + k, [900, 900], [901, 901])).join('')));
+    expect(performance.now() - t0).toBeLessThan(20_000);
+  });
+});

@@ -189,4 +189,10 @@
 .diagrams-kind { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: baseline; gap: 0 var(--space-2); margin: 0; font-weight: var(--weight-medium); }
 .diagrams-kind-hint { display: block; font-weight: var(--weight-normal); }
 .diagrams-kind-hint::first-letter { text-transform: uppercase; }
+.diagrams-shown { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.diagrams-shown > legend { padding: 0; margin-bottom: 6px; font-weight: var(--weight-strong); }
+.diagrams-people-list { max-height: 280px; overflow: auto; }
+.diagrams-people-list table { width: 100%; border-collapse: collapse; }
+.diagrams-people-list :is(th, td) { padding: 4px 8px 4px 0; text-align: left; vertical-align: middle; }
+.diagrams-people-list :is(td > input, td > select) { width: 100%; }
 }

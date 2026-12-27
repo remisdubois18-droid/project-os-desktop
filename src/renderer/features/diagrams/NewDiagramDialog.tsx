@@ -4,12 +4,15 @@
  * du projet (version 1), ouvert aussitôt dans l'éditeur.
  */
 import { useRef, useState, type FormEvent } from 'react';
-import type { AnyDiagramKind } from '../../../core/diagrams';
+import type { ApiResult } from '../../../core/contracts/api';
+import { orgChartFrom, type AnyDiagramKind, type AnyDiagramModel, type OrgPerson } from '../../../core/diagrams';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_KIND_CHOICES } from './kinds';
+import { OrgChartStart } from './OrgChartStart';
+import { VisioChoice } from './VisioChoice';
 import { useStartingPoint } from './starting-point';
 
 const TITLE_MAX = 500;
@@ -22,9 +25,47 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   const start = useStartingPoint(kind);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
+  const [people, setPeople] = useState<OrgPerson[]>([]);
+  /** Page d'un fichier Visio reprise comme point de départ (D-725) ; la sorte du schéma vient alors du fichier. */
+  const [visio, setVisio] = useState<(ApiResult<'documents.readVisioFile'> & { path: string }) | null>(null);
+  const [proposed, setProposed] = useState('');
   // Un double clic ne crée qu'un schéma : le verrou est posé avant tout rendu.
   const submitting = useRef(false);
   const canSubmit = title.trim() !== '' && typeKey !== '' && !busy;
+
+  const readVisio = async (path: string, page?: number) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const read = await call('documents.readVisioFile', { sourcePath: path, ...(page === undefined ? {} : { page }) });
+      setVisio({ ...read, path });
+      const wanted = read.fileName.replace(/\.vsdx$/i, '').slice(0, TITLE_MAX);
+      // Le titre proposé suit le fichier choisi ; un titre écrit par la personne reste.
+      setTitle((t) => (t.trim() && t !== proposed ? t : wanted));
+      setProposed(wanted);
+    } catch (err) {
+      setError(toApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chooseVisio = async () => {
+    try {
+      const path = await call('shell.chooseFile', { title: 'Fichier Visio à reprendre', filters: [{ name: 'Dessin Visio (.vsdx)', extensions: ['vsdx'] }] });
+      if (path) await readVisio(path);
+    } catch (err) {
+      setError(toApiError(err));
+    }
+  };
+  /** Dessin de départ ; un organigramme part des personnes choisies, déjà rangé de haut en bas. */
+  const content = async (): Promise<AnyDiagramModel> => {
+    if (visio) return visio.content;
+    if (kind === 'orgchart' && people.length > 0) {
+      const { layoutDiagram } = await import('../../components/diagram/layout');
+      return layoutDiagram(orgChartFrom(people));
+    }
+    return start.content(title.trim());
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -33,7 +74,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     setBusy(true);
     setError(null);
     try {
-      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: await start.content(title.trim()) });
+      const created = await call('documents.createDiagram', { projectId: ctx.project.id, typeKey, title: title.trim(), content: await content() });
       onDone(created.item.id);
     } catch (err) {
       setError(toApiError(err));
@@ -46,6 +87,8 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   return (
     <Modal
       title="Nouveau schéma"
+      wide={kind === 'orgchart' && !visio}
+      unsaved={people.length > 0}
       onClose={onClose}
       footer={
         <>
@@ -61,6 +104,10 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
         <FormField label="Titre du schéma" htmlFor="diagrams-new-title" required>
           <input id="diagrams-new-title" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} data-autofocus />
         </FormField>
+        {visio ? (
+          <VisioChoice read={visio} busy={busy} onPage={(page) => void readVisio(visio.path, page)} onDrop={() => setVisio(null)} />
+        ) : (
+          <>
         <fieldset className="form-field diagrams-kinds">
           <legend>Sorte de schéma</legend>
           {DIAGRAM_KIND_CHOICES.map((c) => (
@@ -72,7 +119,15 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
             </label>
           ))}
         </fieldset>
-        {start.field}
+        <p>
+          <Button size="sm" onClick={() => void chooseVisio()} disabled={busy} data-testid="diagram-from-visio">
+            Partir d’un fichier Visio…
+          </Button>
+        </p>
+        {people.length === 0 && start.field}
+        {kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
+          </>
+        )}
         {types.length > 1 && (
           <FormField label="Type de document" htmlFor="diagrams-new-type">
             <select id="diagrams-new-type" value={typeKey} onChange={(e) => setTypeKey(e.target.value)}>
