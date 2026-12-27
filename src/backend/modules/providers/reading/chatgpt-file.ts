@@ -14,8 +14,8 @@ import { isNetworkPath } from '../../../util/paths';
 const FILE_MAX = 1024 * 1024;
 const BY_HAND = 'Choisissez « Copier le texte » et ajoutez-le vous-même.';
 const REFUSALS: Readonly<Record<ConfigRefusal, string>> = {
-  marks: `Le passage de Project OS a été modifié dans les réglages de ChatGPT. Rien n’a été écrit. ${BY_HAND}`,
-  taken: `Les réglages de ChatGPT parlent déjà de « project_os ». Rien n’a été écrit. ${BY_HAND}`,
+  marks: `Le passage de Project OS a été modifié dans les réglages de ChatGPT. Retirez-le vous-même, puis recommencez.`,
+  taken: `Les réglages de ChatGPT parlent déjà de « project_os ». Rien n’a été écrit. Retirez ces lignes, puis recommencez.`,
   inline: `Les réglages de ChatGPT sont écrits d’une façon que Project OS ne complète pas. Rien n’a été écrit. ${BY_HAND}`,
 };
 
@@ -53,7 +53,9 @@ function current(file: string): string {
   }
 }
 
-function write(file: string, text: string): void {
+/** `read` : le texte sur lequel `text` est fait. ChatGPT a écrit entre-temps : son écriture n'est pas perdue. */
+function write(file: string, read: string, text: string): void {
+  if (current(file) !== read) throw new PosError('CONFLICT', 'ChatGPT vient de changer ses réglages. Recommencez.');
   try {
     writePrivateFileDurable(file, text);
   } catch {
@@ -64,20 +66,22 @@ function write(file: string, text: string): void {
 export function addToChatGpt(port: number, code: string): string {
   if (!chatGptFound()) throw new PosError('NOT_FOUND', 'ChatGPT n’a pas encore de réglages sur ce poste. Installez son application, ouvrez-la une fois, puis recommencez.');
   const file = join(folder(), 'config.toml');
-  const next = withCodexBlock(current(file), port, code);
+  const read = current(file);
+  const next = withCodexBlock(read, port, code);
   if ('refusal' in next) throw new PosError('CONFLICT', REFUSALS[next.refusal]);
-  write(file, next.text);
+  write(file, read, next.text);
   return file;
 }
 
-/** Retire le passage de Project OS, s'il y est. Faux : il est resté. */
-export function removeFromChatGpt(): boolean {
+/** Retire le passage qui mène à cette adresse, s'il y est ; celui d'un autre Espace de travail reste. Faux : il a pu rester. */
+export function removeFromChatGpt(port: number): boolean {
   try {
-    if (!chatGptFound()) return true;
+    if (!chatGptFound()) return !existsSync(folder());
     const file = join(folder(), 'config.toml');
-    const rest = withoutCodexBlock(current(file));
+    const read = current(file);
+    const rest = withoutCodexBlock(read);
     if ('refusal' in rest) return false;
-    if (rest.found) write(file, rest.text);
+    if (rest.port === port) write(file, read, rest.text);
     return true;
   } catch {
     return false;

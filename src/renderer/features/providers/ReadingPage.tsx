@@ -217,7 +217,7 @@ function ChatGptSteps({ access, found, onDone }: { access: ReaderAccess; found: 
       </ol>
       <MoreHelp label="L’ajouter soi-même">
         <p>
-          Copiez ce texte, puis collez-le à la fin du fichier « config.toml », dans le dossier « .codex » de votre dossier personnel. Il contient le code : ne l’envoyez à personne.{' '}
+          Copiez ce texte, puis collez-le à la fin du fichier « config.toml », dans le dossier « .codex » de votre dossier personnel. S’il y a déjà un passage « project_os », remplacez-le. Ce texte contient le code : ne l’envoyez à personne.{' '}
           <Button size="sm" disabled={busy} onClick={() => void copy()}>
             Copier le texte
           </Button>
@@ -321,7 +321,7 @@ export function ReadingPage() {
     try {
       const { leftInChatGpt } = await call('assistantReading.close', app ? { app } : {});
       toast.success(app ? `Lecture par ${READER_LABELS[app]} coupée` : 'Lecture coupée pour toutes les applications');
-      if (leftInChatGpt) setError({ message: 'L’accès est coupé. Le passage de Project OS est resté dans les réglages de ChatGPT : il n’ouvre plus rien, vous pouvez l’effacer.' });
+      if (leftInChatGpt) setError({ message: 'L’accès est coupé. Le passage de Project OS est peut-être resté dans les réglages de ChatGPT. Il n’ouvre plus rien : vous pouvez l’effacer.' });
     } catch (e) {
       setError(toApiError(e));
     }
@@ -354,6 +354,7 @@ export function ReadingPage() {
           <MoreHelp lead="La lecture ne marche que si Project OS et cet Espace de travail sont ouverts sur cet ordinateur.">
             <p>Jamais lus : vos notes privées, les réunions, les commentaires, le contenu des documents, les clés et les mots de passe, la corbeille et le Journal.</p>
             <p>Courriels, téléphones, adresses, comptes bancaires, numéros de personne, données de santé et mots de passe reconnus sont toujours masqués. La reconnaissance peut en manquer : n’ouvrez pas un projet sensible.</p>
+            <p>Un seul Espace de travail à la fois : l’ajouter à Claude ou à ChatGPT remplace celui qui y était.</p>
             <p>Rien ne passe par Internet entre ces applications et Project OS. Ce qu’elles ont lu part ensuite chez leur éditeur : couper l’accès ne le reprend pas.</p>
           </MoreHelp>
           <section className="card" aria-labelledby="reading-log-title">

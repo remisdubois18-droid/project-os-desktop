@@ -1,6 +1,6 @@
 /** D-742 : le fichier de réglages de ChatGPT ne perd ni ne change rien de ce que la personne y a mis. */
 import { describe, expect, it } from 'vitest';
-import { BLOCK_END, BLOCK_START, codexBlock, withCodexBlock, withoutCodexBlock } from '../../src/core/providers/reading/codex-config';
+import { BLOCK_START, codexBlock, withCodexBlock, withoutCodexBlock } from '../../src/core/providers/reading/codex-config';
 
 const CODE = 'a'.repeat(43);
 const ajoute = (t: string, code = CODE): string => {
@@ -21,11 +21,16 @@ describe('réglages de ChatGPT', () => {
     expect(deux.split(BLOCK_START)).toHaveLength(2);
     expect(deux).not.toContain(CODE);
   });
+  it('garde les réglages que ChatGPT a rangés après le passage', () => {
+    const ajout = '\n[mcp_servers.autre]\nurl = "https://exemple.test"\n\n[projects."/travail"]\ntrust_level = "trusted"\n';
+    expect(withoutCodexBlock(ajoute('model = "x"\n') + ajout)).toEqual({ text: `model = "x"\n\n${ajout}`, port: 23_456 });
+  });
   it('refuse ce qu’il ne peut pas compléter sans risque', () => {
     expect(withCodexBlock('[mcp_servers.project_os]\nurl = "x"\n', 23_456, CODE)).toEqual({ refusal: 'taken' });
     expect(withCodexBlock('mcp_servers = { a = { url = "x" } }\n', 23_456, CODE)).toEqual({ refusal: 'inline' });
     expect(withoutCodexBlock(`${BLOCK_START}\nurl = "x"\n`)).toEqual({ refusal: 'marks' });
-    expect(withoutCodexBlock(`${BLOCK_END}\n${BLOCK_START}\n`)).toEqual({ refusal: 'marks' });
+    expect(withoutCodexBlock(ajoute('') + 'enabled = false\n')).toEqual({ refusal: 'marks' });
+    expect(withoutCodexBlock(ajoute('') + '[mcp_servers.project_os.tools.projets]\nx = 1\n')).toEqual({ refusal: 'marks' });
     expect(() => codexBlock(80, CODE)).toThrow();
     expect(() => codexBlock(23_456, 'a"\n[x]')).toThrow();
   });

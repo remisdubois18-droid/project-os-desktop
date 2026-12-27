@@ -14,6 +14,20 @@ export interface Shown {
 
 /** Mots des étiquettes, tels que `maskText` les pose. */
 const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel: 'email', Téléphone: 'phone', Montant: 'amount', Adresse: 'address', IBAN: 'iban', Identifiant: 'identifier', Santé: 'health', Secret: 'secret' };
+/**
+ * Une seule écriture par signe avant de chercher ce qui est à masquer : espaces, tirets et chiffres particuliers (Word, PDF) ramenés à l'ordinaire, signes
+ * invisibles retirés. Un numéro ou un nom coupé par un signe invisible passerait sinon en clair. Vaut aussi pour les noms connus.
+ */
+export function plainText(v: string): string {
+  return v
+    .normalize('NFKC')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/[\p{Cf}\u034F\u115F\u1160\u3164\uFE00-\uFE0F]/gu, '')
+    .replace(/\p{Zs}+/gu, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/(?<!\d)0[1-9](?:\/\d{2}){4}(?!\d)/g, (n) => n.replaceAll('/', ' '))
+    .trim();
+}
 /** Entre deux valeurs : aucune donnée reconnue ne peut l'enjamber. */
 const BREAK = '\n|\n';
 
@@ -23,7 +37,7 @@ export class StableMask {
 
   /** Les mêmes valeurs, masquées, dans le même ordre. Un saut de ligne dans une valeur devient une espace. */
   apply(values: readonly string[], known: KnownData, shown: Shown): string[] {
-    const clean = values.map((v) => v.normalize('NFC').replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]+/g, ' ').trim());
+    const clean = values.map(plainText);
     const text = clean.join(BREAK);
     const mask = maskText(text, known);
     const out: string[] = [];
