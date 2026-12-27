@@ -1,8 +1,11 @@
 /** Gestes d'une composition (D-623) : lignes, colonnes, feuilles, diapositives, et liste posée au bon endroit. Logique pure, sans écran. */
-import { FREE_GRID, FREE_MIN, TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type FreeBlock, type SheetCellDesign, type SheetDesign, type SlideDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { FREE_GRID, FREE_MIN, TEMPLATE_DESIGN_LIMITS as LIMITS, type DeckDesign, type FreeBlock, type SheetCellDesign, type SheetChartDesign, type SheetDesign, type SheetRuleDesign, type SlideDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
 import { parseCsv } from '../imports/csv';
 import { columnLetters } from '../connectors/xlsx-sheet';
-import { calcIssue, loopedCalcs, shiftCalc } from '../spreadsheets/typed-cells';
+import { calcIssue, loopedCalcs, shiftCalc, shiftRange, swapLines } from '../spreadsheets/calc';
+import { chartCovers, chartLines, chartZones } from '../spreadsheets/sheet-charts';
+import { readZone, ruleIssue } from '../spreadsheets/sheet-rules';
+import { cellNumber, typedText } from '../spreadsheets/typed-cells';
 import { PLACEHOLDER_RE, parsePlaceholder } from './wordml-slots';
 
 /** Ligne d'une liste : un de ses champs vise une colonne (`{{taches.nom}}`). */
@@ -18,7 +21,7 @@ export const listLineOf = (s: SheetDesign): number | null => {
 export function calcIssues(s: SheetDesign): { cell: string; why: string }[] {
   const list = listLineOf(s);
   const cells = s.rows.flatMap((row, i) => row.map((c, col) => ({ line: i + 1, col, text: c.text }))).filter((c) => c.text.trim().startsWith('='));
-  const looped = loopedCalcs(cells);
+  const looped = loopedCalcs(cells, list);
   return cells.flatMap((c) => {
     const why = calcIssue(c.text, c.line, c.col, list) ?? (looped.has(`${c.line}:${c.col}`) ? 'Ces calculs se comptent l’un l’autre : Excel ne saura pas les faire.' : null);
     return why ? [{ cell: `${columnLetters(c.col)}${c.line}`, why }] : [];
@@ -26,7 +29,67 @@ export function calcIssues(s: SheetDesign): { cell: string; why: string }[] {
 }
 
 /** Les calculs suivent les cases qu'ils comptent quand une ligne ou une colonne `at` s'ajoute ou s'en va. */
-const shifted = (rows: readonly SheetCellDesign[][], axis: 'row' | 'column', at: number, by: 1 | -1): SheetCellDesign[][] => rows.map((row) => row.map((c) => (c.text.startsWith('=') ? { ...c, text: shiftCalc(c.text, axis, at, by) } : c)));
+const shifted = (rows: readonly SheetCellDesign[][], axis: 'row' | 'column', at: number, by: 1 | -1): SheetCellDesign[][] => rows.map((row) => row.map((c) => (c.text.trimStart().startsWith('=') ? { ...c, text: shiftCalc(c.text, axis, at, by) } : c)));
+
+/** Couleurs et graphiques suivent de même leurs cases ; ceux qui n'ont plus rien à montrer s'en vont. */
+function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 1 | -1): Pick<SheetDesign, 'rules' | 'charts'> {
+  const move = (zone: string): string | null => (readZone(zone) ? shiftRange(zone, axis, at, by) : zone);
+  const rules = s.rules?.flatMap((r): SheetRuleDesign[] => {
+    const on = move(r.on);
+    return on === null ? [] : [{ ...r, on, ...(r.value === undefined ? {} : { value: shiftCalc(r.value, axis, at, by) }) }];
+  });
+  const charts = s.charts?.flatMap((c): SheetChartDesign[] => {
+    const [names, values] = [move(c.names), move(c.values)];
+    // La case d'accroche peut disparaître : le graphique reste à la même place.
+    return names === null || values === null ? [] : [{ ...c, names, values, at: move(c.at) ?? c.at }];
+  });
+  return { ...(rules ? { rules } : {}), ...(charts ? { charts } : {}) };
+}
+
+/** Couleurs et graphiques qui ne se verront pas, ou mal, avec la raison. */
+export function ruleIssues(s: SheetDesign): (string | null)[] {
+  const list = listLineOf(s);
+  return (s.rules ?? []).map((r) => ruleIssue(r, list));
+}
+export function chartIssues(s: SheetDesign): (string | null)[] {
+  const list = listLineOf(s);
+  return (s.charts ?? []).map((c) => {
+    const zones = chartZones(c, list);
+    if ('why' in zones) return zones.why;
+    const covered = chartCovers(s, c, list);
+    return covered ? `Ce graphique cacherait la case ${covered} : choisissez une autre place ou une autre taille.` : null;
+  });
+}
+
+const valued = (t: string) => { const typed = typedText(t); return typed !== null && cellNumber(typed) !== null; };
+/** Valeurs d'une colonne autour de la ligne `r` : la ligne de la liste, sinon les cases remplies qui se suivent, sans l'en-tête ni leur total. */
+export function columnZone(s: SheetDesign, r: number, c: number): string {
+  const said = (from: number, to: number) => `${columnLetters(c)}${from + 1}:${columnLetters(c)}${to + 1}`;
+  const list = listLineOf(s);
+  const text = (i: number) => s.rows[i]?.[c]?.text ?? '';
+  if (list !== null && (r >= list - 2 || text(r) === '')) return said(list - 1, list - 1);
+  const counted = (i: number) => text(i) !== '' && !['header', 'title'].includes(s.rows[i]?.[c]?.look ?? '');
+  let top = counted(r) ? r : r + 1;
+  if (!counted(top)) return said(r, r);
+  let end = top;
+  while (top > 0 && counted(top - 1)) top--;
+  while (counted(end + 1)) end++;
+  // Un en-tête resté sans aspect, puis le total de ces mêmes cases, ne sont pas des valeurs de la colonne.
+  const words = (i: number) => { const t = text(i); return !/^\s*=|\{\{/.test(t) && !valued(t); };
+  if (top < end && words(top) && !words(top + 1)) top++;
+  if (top < end && /^\s*=/.test(text(end)) && text(end).includes(said(top, end - 1))) end--;
+  return said(top, end);
+}
+
+export const newRule = (s: SheetDesign, r: number, c: number): SheetRuleDesign => ({ on: columnZone(s, r, c), when: 'above', value: '', tone: 'red' });
+/** Graphique de la colonne choisie, nommé par la première colonne, posé à droite du tableau. */
+export function newChart(s: SheetDesign, r: number, c: number): SheetChartDesign {
+  const col = c === 0 && s.widths.length > 1 ? 1 : c;
+  const values = columnZone(s, r, col);
+  // Sous les graphiques déjà posés : aucun n'en cache un autre.
+  const below = (s.charts ?? []).map((x) => (readZone(x.at)?.r1 ?? 1) + chartLines(x.size) + 1);
+  return { form: 'column', title: '', names: values.replace(/[A-Z]+/g, 'A'), values, at: `${columnLetters(s.widths.length + 1)}${Math.max(2, ...below)}`, size: 'medium' };
+}
 
 const blank = (n: number): SheetCellDesign[] => Array.from({ length: n }, () => ({ text: '' }));
 
@@ -39,20 +102,22 @@ export function rowAdded(s: SheetDesign, at: number): SheetDesign {
   const above = s.rows[at - 1] ?? [];
   const row = blank(s.widths.length).map((x, k): SheetCellDesign => (above[k]?.look === 'cell' || above[k]?.look === 'header' ? { ...x, look: 'cell' } : x));
   const rows = shifted(s.rows, 'row', at, 1);
-  return { ...s, rows: [...rows.slice(0, at), row, ...rows.slice(at)] };
+  return { ...s, ...shiftedVisuals(s, 'row', at, 1), rows: [...rows.slice(0, at), row, ...rows.slice(at)] };
 }
-export const rowRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, rows: shifted(s.rows.filter((_, i) => i !== at), 'row', at, -1) });
+export const rowRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, ...shiftedVisuals(s, 'row', at, -1), rows: shifted(s.rows.filter((_, i) => i !== at), 'row', at, -1) });
 export function rowMoved(s: SheetDesign, at: number, by: -1 | 1): SheetDesign {
   if (!s.rows[at + by]) return s;
-  const rows = [...s.rows];
+  const swap = (text: string) => swapLines(text, at, at + by);
+  const rows = s.rows.map((row) => row.map((c) => (c.text.trimStart().startsWith('=') ? { ...c, text: swap(c.text) } : c)));
   [rows[at], rows[at + by]] = [rows[at + by]!, rows[at]!];
-  return { ...s, rows };
+  return { ...s, ...(s.rules ? { rules: s.rules.map((r) => ({ ...r, on: swap(r.on), ...(r.value?.trimStart().startsWith('=') ? { value: swap(r.value) } : {}) })) } : {}), ...(s.charts ? { charts: s.charts.map((c) => ({ ...c, names: swap(c.names), values: swap(c.values) })) } : {}), rows };
 }
 
 export function columnAdded(s: SheetDesign, at: number): SheetDesign {
   const near = Math.max(0, at - 1);
   return {
     ...s,
+    ...shiftedVisuals(s, 'column', at, 1),
     widths: [...s.widths.slice(0, at), s.widths[near] ?? 18, ...s.widths.slice(at)],
     rows: shifted(s.rows, 'column', at, 1).map((row) => {
       const look = row[near]?.look;
@@ -61,7 +126,7 @@ export function columnAdded(s: SheetDesign, at: number): SheetDesign {
     }),
   };
 }
-export const columnRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, widths: s.widths.filter((_, k) => k !== at), rows: shifted(s.rows.map((row) => row.filter((_, k) => k !== at)), 'column', at, -1) });
+export const columnRemoved = (s: SheetDesign, at: number): SheetDesign => ({ ...s, ...shiftedVisuals(s, 'column', at, -1), widths: s.widths.filter((_, k) => k !== at), rows: shifted(s.rows.map((row) => row.filter((_, k) => k !== at)), 'column', at, -1) });
 
 /**
  * Tableau collé depuis un tableur, une valeur par case à partir de la case choisie : la feuille grandit s'il le faut, et la ligne d'une

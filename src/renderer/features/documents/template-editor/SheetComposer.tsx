@@ -3,16 +3,23 @@
  * ligne. La ligne d'une liste reste la dernière de sa feuille : c'est elle qui se répète pour chaque élément.
  */
 import { useEffect, useState } from 'react';
-import { TEMPLATE_DESIGN_LIMITS as LIMITS, type SheetCellDesign, type SheetDesign, type SheetLook, type WorkbookDesign } from '../../../../core/contracts/api/documents-template-editor';
-import { addSheet, calcIssues, columnAdded, columnRemoved, isListRow, listLineOf, pasted, rowAdded, rowMoved, rowRemoved, sheetName, withCell } from '../../../../core/documents/template-compose';
+import { CALC_FORMATS, TEMPLATE_DESIGN_LIMITS as LIMITS, type CalcFormat, type SheetCellDesign, type SheetDesign, type SheetLook, type WorkbookDesign } from '../../../../core/contracts/api/documents-template-editor';
+import { addSheet, calcIssues, columnAdded, columnRemoved, columnZone, isListRow, listLineOf, pasted, rowAdded, rowMoved, rowRemoved, sheetName, withCell } from '../../../../core/documents/template-compose';
 import { columnLetters } from '../../../../core/connectors/xlsx-sheet';
+import { CALC_NAMES } from '../../../../core/spreadsheets/calc';
+import type { Zone } from '../../../../core/spreadsheets/sheet-rules';
 import { MenuButton } from '../../../components/Menu';
+import { MoreHelp } from '../../../components/MoreHelp';
 import { SlotInput } from './SlotInput';
 import { Button, FormField } from '../../../components/ui';
 import { AccentPicker } from './AccentPicker';
 import { designFonts } from './design-fonts';
+import { addChart, addRule, fullCharts, fullRules, SheetVisuals } from './SheetVisuals';
 
 const LOOKS: readonly [SheetLook | '', string][] = [['', 'Texte ordinaire'], ['title', 'Titre'], ['header', 'En-tête de tableau'], ['cell', 'Case de tableau'], ['strong', 'Texte en gras'], ['note', 'Note']];
+const FORMATS: Readonly<Record<CalcFormat, string>> = { integer: 'Nombre entier', decimal: 'Deux décimales', euro: 'Montant en euros', percent: 'Pourcentage', date: 'Date' };
+/** Calculs d'une colonne, posés dans la case choisie. */
+const COLUMN_CALCS = [['SOMME', 'Total de la colonne'], ['MOYENNE', 'Moyenne'], ['NB', 'Nombre de valeurs'], ['MIN', 'Plus petite valeur'], ['MAX', 'Plus grande valeur']] as const;
 const ALIGNS = [['', 'À gauche'], ['center', 'Au centre'], ['right', 'À droite']] as const;
 
 export function SheetComposer({ design, onChange, current, onCurrent }: { design: WorkbookDesign; onChange: (next: WorkbookDesign, field?: string) => void; /** Feuille montrée. */ current: number; onCurrent: (sheet: number) => void }) {
@@ -21,7 +28,10 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
   const [cell, setCell] = useState<{ r: number; c: number }>({ r: 0, c: 0 });
   /** Ce que le dernier collage n'a pas pu poser. */
   const [cut, setCut] = useState(false);
+  /** Cases du réglage en cours, montrées dans la grille. */
+  const [spot, setSpot] = useState<Zone[]>([]);
   useEffect(() => {
+    setSpot([]);
     setCell({ r: 0, c: 0 });
     setCut(false);
   }, [at]);
@@ -39,16 +49,14 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
   const onList = isListRow(sheet.rows[r]);
   const listLine = listLineOf(sheet);
   const wrong = calcIssues(sheet);
-  /** Total : la colonne de la liste, sinon les cases remplies au-dessus de la case choisie. */
-  const totalOf = (): string | { why: string } => {
-    const letter = columnLetters(c);
+  /** Ce que compte un calcul de colonne : la colonne de la liste, sinon les cases remplies au-dessus de la case choisie. */
+  const countedZone = (): string | { why: string } => {
     if (onList) return { why: 'La ligne d’une liste se répète : choisissez une case au-dessus.' };
-    if (listLine !== null) return `=SOMME(${letter}${listLine}:${letter}${listLine})`;
-    let top = r;
-    while (top > 0 && (sheet.rows[top - 1]?.[c]?.text ?? '') !== '' && !['header', 'title'].includes(sheet.rows[top - 1]?.[c]?.look ?? '')) top--;
-    return top === r ? { why: 'Choisissez la case sous les nombres à additionner.' } : `=SOMME(${letter}${top + 1}:${letter}${r})`;
+    if (listLine !== null) return `${columnLetters(c)}${listLine}:${columnLetters(c)}${listLine}`;
+    const above = sheet.rows[r - 1]?.[c];
+    return !above?.text || above.look === 'header' || above.look === 'title' ? { why: 'Choisissez la case sous les nombres à compter.' } : columnZone({ ...sheet, rows: sheet.rows.slice(0, r) }, r - 1, c);
   };
-  const total = totalOf();
+  const counted = countedZone();
   const fullRows = sheet.rows.length >= LIMITS.rows ? `Une feuille compte au plus ${LIMITS.rows} lignes.` : undefined;
   const fullColumns = sheet.widths.length >= LIMITS.columns ? `Une feuille compte au plus ${LIMITS.columns} colonnes.` : undefined;
   const off = (reason: string | undefined) => (reason ? { disabled: reason } : {});
@@ -90,7 +98,17 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
           { key: 'right', label: 'Ajouter une colonne à droite', onSelect: () => { set(columnAdded(sheet, c + 1)); setCell({ r, c: c + 1 }); }, ...off(fullColumns) },
           { key: 'remove', label: 'Supprimer la colonne', separatorBefore: true, onSelect: () => set(columnRemoved(sheet, c)), ...off(sheet.widths.length <= 1 ? 'Une feuille garde au moins une colonne.' : undefined) },
         ]} />
-        <Button size="sm" variant="ghost" disabled={typeof total !== 'string'} title={typeof total === 'string' ? undefined : total.why} onClick={() => typeof total === 'string' && set(withCell(sheet, r, c, { ...chosen, text: total }))}>Total de la colonne</Button>
+        <MenuButton size="sm" label="Calcul" testId="template-calc" entries={COLUMN_CALCS.map(([name, label]) => ({ key: name, label, onSelect: () => typeof counted === 'string' && set(withCell(sheet, r, c, { ...chosen, text: `=${name}(${counted})` })), ...off(typeof counted === 'string' ? undefined : counted.why) }))} />
+        {chosen.text.trim().startsWith('=') && (
+          <FormField label="Écriture du résultat" htmlFor="template-format">
+            <select id="template-format" value={chosen.format ?? ''} onChange={(e) => { const format = e.target.value as CalcFormat | ''; paint(false, ({ format: _was, ...x }) => (format ? { ...x, format } : x)); }}>
+              <option value="">Comme les cases comptées</option>
+              {CALC_FORMATS.map((f) => <option key={f} value={f}>{FORMATS[f]}</option>)}
+            </select>
+          </FormField>
+        )}
+        <Button size="sm" variant="ghost" disabled={fullRules(sheet)} onClick={() => set(addRule(sheet, r, c))}>Ajouter une couleur</Button>
+        <Button size="sm" variant="ghost" disabled={fullCharts(sheet)} onClick={() => set(addChart(sheet, r, c))}>Ajouter un graphique</Button>
         <Button size="sm" variant="ghost" disabled={design.sheets.length <= 1} onClick={() => { onChange({ ...design, sheets: design.sheets.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); }}>Supprimer la feuille</Button>
         <AccentPicker value={design.accent} onChange={(accent) => onChange({ ...design, accent })} />
       </div>
@@ -109,7 +127,7 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
                 {sheet.widths.map((_, k) => {
                   const x = row[k] ?? { text: '' };
                   return (
-                    <td key={k} data-look={x.look} aria-selected={i === r && k === c}>
+                    <td key={k} data-look={x.look} data-spot={spot.some((z) => i + 1 >= z.r1 && i + 1 <= z.r2 && k >= z.c1 && k <= z.c2) || undefined} data-current={(i === r && k === c) || undefined}>
                       <SlotInput aria-label={`Case ${columnLetters(k)}${i + 1}`} value={x.text} maxLength={LIMITS.text} style={{ textAlign: x.align ?? 'left' }} onFocus={() => setCell({ r: i, c: k })} onPaste={(e) => {
                         const put = pasted(sheet, i, k, e.clipboardData.getData('text/plain'));
                         if (!put) return;
@@ -133,6 +151,12 @@ export function SheetComposer({ design, onChange, current, onCurrent }: { design
       {wrong.map((x) => <p key={x.cell} className="small template-warning" role="note">Case {x.cell} : {x.why}</p>)}
       {cut && <p className="small template-warning" role="status">Le tableau collé est trop grand pour cette feuille : la fin n’a pas été collée. Une feuille compte au plus {LIMITS.rows} lignes et {LIMITS.columns} colonnes.</p>}
       {isListRow(sheet.rows.at(-1)) && <p className="small muted" role="note">La dernière ligne se répète pour chaque élément de la liste.</p>}
+      <MoreHelp lead="Une case qui commence par « = » calcule, par exemple =B6-C6." label="Voir les calculs possibles">
+        <p>Opérations : <code>+</code> <code>-</code> <code>*</code> <code>/</code> <code>%</code> et les comparaisons. Fonctions : {Object.keys(CALC_NAMES).join(', ')}.</p>
+        <p><code>=SI(C6&gt;B6;"Dépassé";"")</code> écrit un mot selon la valeur. <code>=NB.SI(D6:D6;"Terminé")</code> compte les lignes terminées.</p>
+        <p>Dans la ligne d’une liste, le calcul se refait sur chaque ligne.</p>
+      </MoreHelp>
+      <SheetVisuals sheet={sheet} at={at} onChange={set} onSpot={setSpot} />
     </div>
   );
 }
