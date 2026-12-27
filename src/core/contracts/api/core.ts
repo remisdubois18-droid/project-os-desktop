@@ -111,6 +111,7 @@ export const HISTORY_KINDS = [
   'document_template',
   'message_template',
   'diagram_template',
+  'project_template',
   'element_pack',
   'extension',
   'google_account',

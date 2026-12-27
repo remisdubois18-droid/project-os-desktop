@@ -353,6 +353,26 @@ export interface PerformArgs {
 /** Ce que la suite rend : un résultat, ou le refus (rien n'est écrit) d'une étape de préparation. */
 export type PerformOutcome = { refusal: string; result: null } | { refusal: null; result: ProjectCopyResult };
 
+/** Lot (D-314) : une copie qui n'est pas complète est annulée en entier ; le résultat dit ce qui s'est passé, sans projet. Sans `atomic` (essais) : telle quelle. */
+export async function copyInOneGo(call: CopyCall, copy: (c: CopyCall) => Promise<ProjectCopyResult>, atomic?: Atomic<CopyCall>): Promise<ProjectCopyResult> {
+  if (!atomic) return copy(call);
+  let partial: ProjectCopyResult | null = null;
+  try {
+    return await atomic(async (inBatch) => {
+      const r = await copy(inBatch);
+      if (!r.complete) {
+        partial = r;
+        throw new Error(r.failure?.message ?? 'Duplication arrêtée.');
+      }
+      return r;
+    });
+  } catch (e) {
+    const r = partial as ProjectCopyResult | null;
+    if (!r) throw e;
+    return { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, peopleLeftOut: [], refsDone: 0, linksDone: 0 };
+  }
+}
+
 /** Source, refus, plan, puis suite d'appels. Ne lève jamais. Ce que fait l'écran, et ce que rejouent les essais. */
 export async function performProjectCopy(call: CopyCall, args: PerformArgs, atomic?: Atomic<CopyCall>): Promise<PerformOutcome> {
   try {
@@ -384,24 +404,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
         ...(args.onProgress ? { onProgress: args.onProgress } : {}),
       },
     );
-    if (!atomic) return { refusal: null, result: await copy(call) };
-    // Lot (D-314) : une copie qui n'est pas complète est annulée en entier ; le résultat dit ce qui s'est passé, sans projet.
-    let partial: ProjectCopyResult | null = null;
-    try {
-      const result = await atomic(async (inBatch) => {
-        const r = await copy(inBatch);
-        if (!r.complete) {
-          partial = r;
-          throw new Error(r.failure?.message ?? 'Duplication arrêtée.');
-        }
-        return r;
-      });
-      return { refusal: null, result };
-    } catch (e) {
-      const r = partial as ProjectCopyResult | null;
-      if (!r) throw e;
-      return { refusal: null, result: { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, peopleLeftOut: [], refsDone: 0, linksDone: 0 } };
-    }
+    return { refusal: null, result: await copyInOneGo(call, copy, atomic) };
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La duplication n’a pas pu commencer.', result: null };
   }

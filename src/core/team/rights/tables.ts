@@ -240,6 +240,7 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   document_template_links: { key: ['method_key', 'deliverable_id'], who: 'choice' },
   message_templates: { key: byId, who: 'add', shared: ['title', 'subject', 'body', 'updated_at', 'updated_by'] },
   diagram_templates: { key: byId, who: 'add', shared: ['title', 'content', 'updated_at', 'updated_by'] },
+  project_templates: { key: byId, who: 'add', shared: ['title', 'method_name', 'content', 'updated_at', 'updated_by'] },
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
