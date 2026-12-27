@@ -27,10 +27,9 @@ export interface CloseRequest {
 export interface CloseDone {
   sprint: Item;
   moved: Item[];
-  skipped: Skipped[];
   created: Item | null;
   /** Gestes à défaire, dans l'ordre où ils ont été faits. */
-  undo: { steps: TaskUndo[]; created: { id: string; ref: string; rev: number } | null };
+  undo: { sprintRef: string; steps: TaskUndo[]; created: { id: string; ref: string; rev: number } | null };
 }
 
 /** Range un élément dans ce sprint (`null` : au carnet). `from` : où la personne le voyait ; s'il a bougé depuis, rien n'est écrit. */
@@ -75,10 +74,13 @@ export async function closeSprint(atomic: Atomic<CallFn>, def: MethodDefinition,
       target = id;
     }
     const moves = open.length > 0 ? await changeValues(inLot, open, moveToSprint(config, target, r.sprintId), def) : { changed: [], skipped: [], undo: null };
-    // Sans clôture ni élément reporté, il ne resterait qu'un sprint vide créé pour rien.
-    if (r.to === null && moves.changed.length === 0) refuse(moves.skipped[0]?.why ?? 'Aucun élément à reporter');
+    // Tout ou rien : un seul élément qui ne peut pas partir, et le sprint ne se clôt pas en le laissant derrière lui.
+    const stuck = moves.skipped[0];
+    if (stuck) refuse(`${stuck.ref} ne peut pas être reporté : ${stuck.why}`);
+    if (r.to === null && moves.changed.length === 0) refuse('Aucun élément à reporter');
     if (moves.undo) steps.push(moves.undo);
-    return { sprint: await call('items.get', { id: r.sprintId }), moved: moves.changed, skipped: moves.skipped, created, undo: { steps, created: created && { id: created.id, ref: created.ref, rev: created.rev } } };
+    const sprint = await call('items.get', { id: r.sprintId });
+    return { sprint, moved: moves.changed, created, undo: { sprintRef: sprint.ref, steps, created: created && { id: created.id, ref: created.ref, rev: created.rev } } };
   });
 }
 
@@ -90,6 +92,8 @@ export async function undoClose(atomic: Atomic<CallFn>, config: AgileConfig, pro
       out.restored += r.restored;
       out.restoredIds.push(...r.restoredIds);
       out.skipped.push(...r.skipped);
+      // Des éléments remis dans un sprint resté terminé n'annuleraient rien : tout reste alors comme après la clôture.
+      if (r.skipped.some((s) => s.ref === undo.sprintRef)) refuse('Le sprint a changé depuis sa clôture');
     }
     if (undo.created) {
       const { id, ref, rev } = undo.created;

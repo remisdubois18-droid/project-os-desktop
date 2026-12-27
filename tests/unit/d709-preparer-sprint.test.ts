@@ -53,6 +53,10 @@ describe('sprint suivant proposé', () => {
     const s = computeSprints(def, config, [sprint('Sprint 1', 'termine'), sprint('Sprint 2', 'planifie')]);
     expect(nextSprint(def, config, s, s.sprints.find((x) => x.title === 'Sprint 1')).title).toBe('Sprint 3');
   });
+  it('le zéro de tête reste', () => {
+    expect(next(sprint('2027-S09', 'en_cours')).title).toBe('2027-S10');
+    expect(next(sprint('2027-S04', 'en_cours')).title).toBe('2027-S05');
+  });
   it('titre sans numéro, dates absentes, premier sprint : rien d’inventé', () => {
     expect(next(sprint('Fondations', 'en_cours'))).toEqual({ title: '', fields: {} });
     expect(nextSprint(def, config, computeSprints(def, config, []), undefined)).toEqual({ title: '', fields: {} });
@@ -100,11 +104,19 @@ describe('éléments laissés à la clôture (D-710)', () => {
     ];
     expect(carriedOver(def, config, [s1, s2, before, finished, back, dropped], events).size).toBe(0);
   });
-  it('sprint rouvert puis terminé de nouveau : la seconde clôture fait foi ; l’ordre des lignes lues n’y change rien', () => {
+  it('sprint rouvert puis terminé de nouveau : un départ entre les deux ne compte pas ; l’ordre des lignes lues n’y change rien', () => {
     const { s1, s2, closed } = setup();
     const between = story('prete', 2, s2);
     const events = [closed, change(s1, at(14), 'state', 'termine', 'en_cours'), change(between, at(15), 'fields.sprint', s1.id, s2.id), change(s1, at(18), 'state', 'en_cours', 'termine')];
     expect(carriedOver(def, config, [s1, s2, between], [...events].reverse()).size).toBe(0);
+  });
+  it('de « Terminé » à un autre statut terminé, ou rouvert après un report : ce qui était laissé le reste', () => {
+    const { s1, s2, closed } = setup();
+    const gone = story('prete', 2, s2);
+    const left = [closed, change(gone, at(12), 'fields.sprint', s1.id, s2.id)];
+    expect(carriedOver(def, config, [s1, s2, gone], [...left, change(s1, at(15), 'state', 'termine', 'termine')]).get(s1.id)).toHaveLength(1);
+    const again = [...left, change(s1, at(15), 'state', 'termine', 'en_cours'), change(s1, at(18), 'state', 'en_cours', 'termine')];
+    expect(carriedOver(def, config, [s1, s2, gone], again).get(s1.id)).toHaveLength(1);
   });
   it('sprint encore ouvert : jamais d’élément « laissé »', () => {
     const [s, n] = [sprint('Sprint 1', 'en_cours'), sprint('Sprint 2', 'planifie')];

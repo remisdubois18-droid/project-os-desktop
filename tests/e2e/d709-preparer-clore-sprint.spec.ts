@@ -134,6 +134,17 @@ test('préparer un sprint, le démarrer, le clore avec report, annuler ; sprint 
   await expect.poll(() => sprintOf(c)).toBe(s2.id);
   await expect(item(c)).toContainText('Sprint 2');
 
+  // Un sprint terminé montre ses restes à gauche, mais ne reçoit plus rien.
+  const rest = await make('histoire', 'Oubliée au sprint 1', { ...crit, sprint: s1.id });
+  await ongletProjet(page, 'Suivi des sprints', { exact: true });
+  await tab.getByRole('button', { name: 'Préparer un sprint' }).click();
+  await left.getByLabel('Éléments montrés').selectOption(s1.id);
+  await expect(line(left, rest)).toBeVisible();
+  await line(right, c).dragTo(line(left, rest));
+  await line(left, rest).getByRole('button', { name: `Ajouter ${rest.ref} au sprint` }).click();
+  await expect.poll(() => sprintOf(rest)).toBe(s2.id);
+  expect(await sprintOf(c)).toBe(s2.id);
+
   expect(erreurs).toEqual([]);
   await app.close();
 });

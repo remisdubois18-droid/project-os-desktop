@@ -76,7 +76,7 @@ export function nextSprint(def: MethodDefinition, config: AgileConfig, summary: 
   const titles = new Set(summary.sprints.map((s) => s.title.trim()));
   let title = '';
   const numbered = like && /^(.*?)(\d{1,6})(\D*)$/.exec(like.title.trim());
-  if (numbered) for (let n = Number(numbered[2]) + 1; title === '' || titles.has(title); n += 1) title = `${numbered[1]}${n}${numbered[3]}`;
+  if (numbered) for (let n = Number(numbered[2]) + 1; title === '' || titles.has(title); n += 1) title = `${numbered[1]}${String(n).padStart(numbered[2]!.length, '0')}${numbered[3]}`;
   const last = summary.sprints.filter((s) => s.category !== 'cancelled' && s.start && s.end && s.end >= s.start).reduce<SprintTotals | undefined>((a, b) => (a && a.end! >= b.end! ? a : b), undefined);
   const fields: FieldValues = {};
   if (last && startKey && dueKey) {

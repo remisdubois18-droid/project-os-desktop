@@ -4,7 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { AgileConfig } from '../../../core/agile/config';
-import { arrangeBacklog, carrierOf, nextSprint, openSprints, priorityLabel, unfinishedIn, type PlanSort } from '../../../core/agile/plan';
+import { arrangeBacklog, carrierOf, nextSprint, openSprints, priorityLabel, sprintOf, unfinishedIn, type PlanSort } from '../../../core/agile/plan';
 import { pointsOf, type AgileSummary } from '../../../core/agile/sprints';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -52,7 +52,10 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
   const [source, setSource] = useState(BACKLOG);
   // Un autre sprint peut servir de source tant qu'il lui reste quelque chose à finir, même terminé.
   const sources = summary.sprints.filter((s) => s.id !== sprint?.id && s.items.length > 0 && unfinishedIn(def, config, ctx.items, s.id).length > 0);
-  const from = sources.some((s) => s.id === source) ? source : BACKLOG;
+  // Rangé dans un sprint mis à la corbeille ou absent d'une copie : ni au carnet, ni dans un sprint montré.
+  const known = new Set(summary.sprints.map((s) => s.id));
+  const missing = [...new Set(ctx.items.map((i) => sprintOf(config, i)).filter((id): id is string => id !== null && !known.has(id)))].filter((id) => unfinishedIn(def, config, ctx.items, id).length > 0);
+  const from = sources.some((s) => s.id === source) || missing.includes(source) ? source : BACKLOG;
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<PlanSort>('rank');
   const [reverse, setReverse] = useState(false);
@@ -67,14 +70,17 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
 
   const zone = useRef<HTMLDivElement>(null);
   const move = async (items: readonly Item[], source: string | null, to: string | null) => {
-    if (items.length === 0 || source === to) return;
+    // Un sprint terminé, annulé ou absent ne reçoit plus rien (D-709).
+    if (items.length === 0 || source === to || (to !== null && !open.some((s) => s.id === to))) return;
     const name = to === null ? 'au carnet' : `dans « ${summary.sprints.find((s) => s.id === to)?.title ?? 'ce sprint'} »`;
     // La ligne part : le curseur va sur la suivante de la même liste, dès que ses boutons répondent, pour ranger à la suite au clavier.
     const pressed = document.activeElement?.closest<HTMLElement>('[data-plan-item]');
-    const next = (pressed?.nextElementSibling ?? pressed?.previousElementSibling)?.getAttribute('data-plan-item');
+    const beside = [pressed?.nextElementSibling, pressed?.previousElementSibling].find((el) => el?.hasAttribute('data-plan-item'));
+    // Plus rien à côté : la main passe au sprint montré, plutôt que de se perdre.
+    const target = !pressed ? null : beside ? `[data-plan-item="${CSS.escape(beside.getAttribute('data-plan-item')!)}"] [data-plan-move]` : '#agile-plan-sprint';
     if (!(await tasks.values(items, moveToSprint(config, to, source), name))) return;
-    setPicked(new Set());
-    if (next) focusWhenReady(() => (document.activeElement === null || document.activeElement === document.body ? zone.current?.querySelector<HTMLElement>(`[data-plan-item="${CSS.escape(next)}"] [data-plan-move]`) : null), { tries: 20, settle: (el) => (el.focus(), document.activeElement === el) });
+    setPicked((now) => new Set([...now].filter((id) => !items.some((i) => i.id === id))));
+    if (target) focusWhenReady(() => (document.activeElement === null || document.activeElement === document.body ? zone.current?.querySelector<HTMLElement>(target) : null), { tries: 20, settle: (el) => (el.focus(), document.activeElement === el) });
   };
 
   if (!sprint)
@@ -128,10 +134,10 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
   return (
     <PlannerFrame onBack={onBack}>
       <div className="agile-plan" ref={zone}>
-        <section aria-labelledby="agile-plan-left" data-agile="plan-carnet" {...drop(sourceId)}>
+        <section aria-labelledby="agile-plan-left" data-agile="plan-carnet" {...(sourceId === null || open.some((s) => s.id === sourceId) ? drop(sourceId) : {})}>
           <h3 id="agile-plan-left">À ranger</h3>
           <div className="agile-plan-tools">
-            {sources.length > 0 && (
+            {sources.length + missing.length > 0 && (
               <>
                 <label className="sr-only" htmlFor="agile-plan-source">Éléments montrés</label>
                 <select
@@ -146,6 +152,11 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
                   {sources.map((s) => (
                     <option key={s.id} value={s.id}>
                       Restes de {sprintName(s)}
+                    </option>
+                  ))}
+                  {missing.map((id) => (
+                    <option key={id} value={id}>
+                      Restes d’un sprint absent
                     </option>
                   ))}
                 </select>
