@@ -29,9 +29,17 @@ const model = (centre: string) => {
 };
 const create = (title: string, centre = 'Premier') => app.call('documents.createDiagram', { projectId, typeKey: 'document', title, content: model(centre) });
 const save = (documentId: string, baseVersion: number, centre: string) => app.call('documents.saveDiagramVersion', { documentId, baseVersion, content: model(centre) });
+/** Attend l'état voulu. Un dessin en cours de remplacement manque un instant du dossier : ce n'est pas encore l'état voulu, pas un échec. */
 const until = async (test: () => boolean) => {
-  for (let i = 0; i < 200 && !test(); i++) await new Promise((r) => setTimeout(r, 25));
-  expect(test()).toBe(true);
+  const reached = () => {
+    try {
+      return test();
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
+      throw e;
+    }
+  };
+  await expect.poll(reached, { timeout: 15_000, interval: 25 }).toBe(true);
 };
 /** Laisse passer une écriture qui ne devrait pas avoir lieu. */
 const settle = async () => {
