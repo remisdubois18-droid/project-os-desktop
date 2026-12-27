@@ -176,8 +176,8 @@ export function projectTemplateOutline(t: ProjectTemplateContent): string {
     const days = Object.values(i.days);
     const [first, last] = [Math.min(...days), Math.max(...days)];
     const held = [...new Set(Object.values(i.people).flat())].map((r) => role.get(r)).join(', ');
-    const after = t.links.filter((l) => l.from === i.key).map((l) => title.get(l.to)).join(', ');
-    return [i.title, days.length > 0 && (first === last ? dayLabel(first) : `${dayLabel(first)} à ${dayLabel(last)}`), held, after && `après ${after}`].filter(Boolean).join(' — ');
+    const after = t.links.filter((l) => l.from === i.key).map((l) => `${title.get(l.to)}${l.lag ? ` (délai de ${l.lag} j)` : ''}`).join(', ');
+    return [i.title, i.parent !== undefined && `dans ${title.get(i.parent)}`, days.length > 0 && (first === last ? dayLabel(first) : `${dayLabel(first)} à ${dayLabel(last)}`), held, after && `après ${after}`].filter(Boolean).join(' — ');
   });
   // Le reste, pour que deux versions qui ne diffèrent que là ne paraissent pas identiques.
   const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'number' ? [String(v)] : Array.isArray(v) ? v.flatMap(texts) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);

@@ -1,14 +1,15 @@
 /**
- * Tirer un modèle d'une page (D-715) : ses titres, ses textes, ses listes, ses tableaux et ses encadrés. Restent dans la page les valeurs qui viennent
- * du projet, les images et ce que Project OS ne sait pas réécrire. Noyau pur.
+ * Tirer un modèle d'une page (D-715) : ses titres, ses textes, ses listes, ses tableaux et ses encadrés, ses images (D-737). Restent dans la page les valeurs qui
+ * viennent du projet et ce que Project OS ne sait pas réécrire. Noyau pur.
  */
-import type { NativeBlock, NativeLink, NativeSpan } from '../contracts/api/documents-native';
+import type { NativeBlock, NativeLink, NativePictureInput, NativeSpan } from '../contracts/api/documents-native';
 import { addedBoardId } from '../domain/project-boards';
 import type { PageTemplateBlock, WorkTemplateOf } from './model';
 
 export interface PageLosses {
   /** Valeurs reliées au projet, vidées. */
   values: number;
+  /** Images qui ne se lisent pas ici. */
   images: number;
   /** Passages verrouillés, ou d'une sorte qu'un modèle ne garde pas. */
   passages: number;
@@ -74,8 +75,15 @@ function spansWithoutValues(text: string, spans: readonly NativeSpan[], links: r
 
 const align = (b: { align?: 'center' | 'right' | 'justify' }) => (b.align ? { align: b.align } : {});
 
-/** Le modèle d'une page lue ; `content` vaut `null` s'il ne reste rien à garder. */
-export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: WorkTemplateOf<'page'> | null; lost: PageLosses } {
+/** Contenu d'un modèle de page, avec les seules images que ses blocs citent. */
+export function pageTemplateOf(blocks: PageTemplateBlock[], pictures: Readonly<Record<string, string>>): WorkTemplateOf<'page'> {
+  const cited = [...new Set(blocks.flatMap((b) => (b.kind === 'image' ? [b.picture] : [])))];
+  const kept = cited.flatMap((id): NativePictureInput[] => (Object.hasOwn(pictures, id) ? [{ id, data: pictures[id]! }] : []));
+  return { kind: 'page', blocks, ...(kept.length > 0 ? { pictures: kept } : {}) };
+}
+
+/** Le modèle d'une page lue ; `content` vaut `null` s'il ne reste rien à garder. `pictures` : octets des images qu'un modèle peut garder, par repère. */
+export function pageTemplateFrom(blocks: readonly NativeBlock[], pictures: Readonly<Record<string, string>> = {}): { content: WorkTemplateOf<'page'> | null; lost: PageLosses } {
   const lost: PageLosses = { values: 0, images: 0, passages: 0, boards: 0, queries: 0, styled: 0 };
   const clean = (text: string, links: readonly NativeLink[]): string => {
     lost.values += links.length;
@@ -111,8 +119,11 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
       case 'divider':
         return [{ kind: 'divider', ...(b.page ? { page: true as const } : {}) }];
       case 'image':
-        lost.images += 1;
-        return [];
+        if (!Object.hasOwn(pictures, b.picture)) {
+          lost.images += 1;
+          return [];
+        }
+        return [{ kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...align(b) }];
       case 'live':
         // D-717 : le modèle garde les réglages, jamais les données ; la page neuve lit celles de son projet.
         if (!b.source || b.elsewhere) {
@@ -133,6 +144,6 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[]): { content: Wor
   });
   // Word finit toute page par un paragraphe : vide, il s'ajouterait à chaque passage du modèle à la page.
   while (kept.at(-1)?.kind === 'text' && (kept.at(-1) as { text: string }).text.trim() === '') kept.pop();
-  const hasText = kept.some((b) => b.kind === 'table' || b.kind === 'field' || b.kind === 'live' || ('text' in b && b.text.trim() !== ''));
-  return { content: hasText ? { kind: 'page', blocks: kept } : null, lost };
+  const hasText = kept.some((b) => b.kind === 'table' || b.kind === 'field' || b.kind === 'live' || b.kind === 'image' || ('text' in b && b.text.trim() !== ''));
+  return { content: hasText ? pageTemplateOf(kept, pictures) : null, lost };
 }
