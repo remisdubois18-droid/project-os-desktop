@@ -13,17 +13,23 @@
  * Un commentaire ne change ni `rev`, ni `updated_at`, ni `updated_by` de la carte (comme le rang de D1A, les étiquettes de D2a).
  */
 import { PosError } from '../../../core/contracts/errors';
-import type { CommentCounts, CommentRecord, CommentThread } from '../../../core/contracts/api/comments';
+import type { CommentCounts, CommentPlace, CommentPlaceView, CommentRecord, CommentThread } from '../../../core/contracts/api/comments';
 import type { Item, Project } from '../../../core/contracts/entities';
 import {
   COMMENT_CARD_DELETED_MESSAGE,
   COMMENT_DELETED_MESSAGE,
   COMMENT_MAX_PER_ITEM,
   COMMENT_NOT_AUTHOR_MESSAGE,
+  COMMENT_PLACE_IMAGE_MESSAGE,
+  COMMENT_PLACE_KIND_MESSAGE,
+  COMMENT_PLACE_VERSION_MESSAGE,
   canChangeComment,
   commentLimitMessage,
+  commentPlaceText,
   validateCommentText,
 } from '../../../core/domain/card-notes';
+import { viewKindOf } from '../../../core/documents/view-formats';
+import { versionCitedBy } from '../../workspace/document-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface Row {
@@ -37,6 +43,10 @@ interface Row {
   deleted_by: string | null;
   created_at: string;
   created_by: string;
+  version_id: string | null;
+  place_page: number | null;
+  place_x: number | null;
+  place_y: number | null;
 }
 
 /**
@@ -46,6 +56,12 @@ interface Row {
  */
 const TEXT_BEFORE = 'Texte avant';
 const TEXT_AFTER = 'Texte après';
+const PLACE = 'Endroit';
+
+const placeKind = (fileName: string): 'pdf' | 'image' | null => {
+  const kind = viewKindOf(fileName);
+  return kind === 'converted' ? null : kind;
+};
 
 export class CommentService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -58,6 +74,24 @@ export class CommentService {
     const row = this.s.db.get<Row>('SELECT * FROM card_comments WHERE id = ?', id);
     if (!row) throw new PosError('NOT_FOUND', 'Ce commentaire n’existe plus : rouvrez la fiche et recommencez.', { id });
     return row;
+  }
+
+  /** Endroit de la ligne. Une version d'un autre document (ligne fabriquée) compte comme inconnue : rien n'en est dit. */
+  private placeOf(r: Row): { place?: CommentPlaceView } {
+    if (r.version_id === null || r.place_page === null || r.place_x === null || r.place_y === null) return {};
+    const v = versionCitedBy(this.s.db, r.item_id, r.version_id);
+    return { place: { versionId: r.version_id, page: r.place_page, x: r.place_x, y: r.place_y, version: v?.version ?? null, kind: v ? placeKind(v.fileName) : null } };
+  }
+
+  /** L'endroit demandé existe : une version de ce document, montrée telle quelle (une page convertie change d'un ordinateur à l'autre). */
+  private checkedPlace(itemId: string, place: CommentPlace): CommentPlaceView {
+    const refuse = (message: string) => new PosError('VALIDATION', message, [{ path: 'place', message }]);
+    const v = versionCitedBy(this.s.db, itemId, place.versionId);
+    if (!v) throw refuse(COMMENT_PLACE_VERSION_MESSAGE);
+    const kind = placeKind(v.fileName);
+    if (kind === null) throw refuse(COMMENT_PLACE_KIND_MESSAGE);
+    if (kind === 'image' && place.page !== 1) throw refuse(COMMENT_PLACE_IMAGE_MESSAGE);
+    return { ...place, version: v.version, kind };
   }
 
   private thread(itemId: string): CommentThread {
@@ -73,6 +107,7 @@ export class CommentService {
         editedAt: r.edited_at,
         deletedAt: r.deleted_at,
         deletedBy: r.deleted_by,
+        ...this.placeOf(r),
       }),
     );
     return { itemId, comments, count: comments.filter((c) => !c.deletedAt).length };
@@ -98,7 +133,7 @@ export class CommentService {
     throw new PosError('FORBIDDEN', COMMENT_NOT_AUTHOR_MESSAGE);
   }
 
-  private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null): void {
+  private record(c: { item: Item; project: Project }, action: string, summary: string, commentId: string, before: string | null, after: string | null, place?: CommentPlaceView): void {
     this.s.record({
       projectId: c.project.id,
       entityKind: 'comment',
@@ -109,6 +144,7 @@ export class CommentService {
         title: c.item.title,
         summary,
         commentId,
+        ...(place ? { [PLACE]: commentPlaceText(place) } : {}),
         ...(before === null ? {} : { [TEXT_BEFORE]: before }),
         ...(after === null ? {} : { [TEXT_AFTER]: after }),
       },
@@ -129,15 +165,15 @@ export class CommentService {
     return { projectId, counts: Object.fromEntries(rows.map((r) => [r.item_id, Number(r.n)])) };
   }
 
-  add(itemId: string, raw: string): CommentThread {
+  add(itemId: string, raw: string, place?: CommentPlace): CommentThread {
     return this.s.tx(() => {
-      this.write(itemId, raw);
+      this.write(itemId, raw, place);
       return this.thread(itemId);
     });
   }
 
   /** Rend l'identifiant du commentaire écrit. */
-  write(itemId: string, raw: string): string {
+  write(itemId: string, raw: string, asked?: CommentPlace): string {
     return this.s.tx(() => {
       const c = this.writable(itemId);
       let text = raw;
@@ -146,15 +182,16 @@ export class CommentService {
       text = checked.text;
       const count = Number(this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM card_comments WHERE item_id = ?', itemId)?.n ?? 0);
       if (count >= COMMENT_MAX_PER_ITEM) throw new PosError('VALIDATION', commentLimitMessage());
+      const place = asked && this.checkedPlace(itemId, asked);
       const id = this.s.newEntityId();
       const now = this.s.now();
       const who = this.s.actor.name;
       this.s.db.run(
-        `INSERT INTO card_comments (id, item_id, project_id, author_id, text, edited_at, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by)
-         VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?)`,
-        id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who,
+        `INSERT INTO card_comments (id, item_id, project_id, author_id, text, edited_at, deleted_at, deleted_by, created_at, created_by, updated_at, updated_by, version_id, place_page, place_x, place_y)
+         VALUES (?, ?, ?, ?, ?, NULL, NULL, NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        id, itemId, c.project.id, this.s.actor.id, text, now, who, now, who, place?.versionId ?? null, place?.page ?? null, place?.x ?? null, place?.y ?? null,
       );
-      this.record(c, 'added', `Commentaire ajouté sur ${c.item.ref}`, id, null, text);
+      this.record(c, 'added', `Commentaire ajouté sur ${c.item.ref}`, id, null, text, place);
       return id;
     });
   }

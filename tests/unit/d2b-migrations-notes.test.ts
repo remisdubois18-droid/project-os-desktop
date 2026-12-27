@@ -23,9 +23,9 @@ function dump(db: SqliteDb, tables: string[]): Record<string, unknown[]> {
 }
 
 describe('D2B : migration comments.0001_init', () => {
-  it('le module existe et porte une seule migration additive', () => {
+  it('le module existe et porte sa migration additive, puis l’endroit d’un commentaire (D-726)', () => {
     expect(BACKEND_MODULES.map((m) => m.id)).toContain('comments');
-    expect(commentsMigrations.map((m) => m.id)).toEqual(['comments.0001_init']);
+    expect(commentsMigrations.map((m) => m.id)).toEqual(['comments.0001_init', 'comments.0002_place']);
   });
 
   it('espace monté jusqu’avant : une table neuve vide, rien d’autre n’est touché', async () => {
@@ -50,7 +50,7 @@ describe('D2B : migration comments.0001_init', () => {
     const now = dump(db1, otherTables);
     const stripSeen = (rows: unknown[]) => (rows as Record<string, unknown>[]).map(({ last_seen_at: _seen, ...rest }) => rest);
     for (const t of otherTables) expect(t === 'actors' ? stripSeen(now[t]!) : now[t], `table ${t}`).toEqual(t === 'actors' ? stripSeen(snapshot[t]!) : snapshot[t]);
-    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'comments.0001_init']);
+    expect(appliedMigrations(db1).map((m) => m.id)).toEqual([...appliedBefore, 'comments.0001_init', 'comments.0002_place']);
     expect((await after.call('projects.list', {})).map((p) => p.name)).toEqual(['Alpha']);
   });
 
@@ -59,7 +59,7 @@ describe('D2B : migration comments.0001_init', () => {
     try {
       migrate(db, migrationsOf(true), '0.0.0-test', '2026-10-28T00:00:00.000Z');
       const cols = db.all<{ name: string }>(`PRAGMA table_info("card_comments")`).map((c) => c.name);
-      expect(cols).toEqual(['id', 'item_id', 'project_id', 'author_id', 'text', 'edited_at', 'deleted_at', 'deleted_by', 'created_at', 'created_by', 'updated_at', 'updated_by']);
+      expect(cols).toEqual(['id', 'item_id', 'project_id', 'author_id', 'text', 'edited_at', 'deleted_at', 'deleted_by', 'created_at', 'created_by', 'updated_at', 'updated_by', 'version_id', 'place_page', 'place_x', 'place_y']);
       const idx = db.all<{ name: string }>(`PRAGMA index_list("card_comments")`).map((i) => i.name);
       expect(idx).toEqual(expect.arrayContaining(['card_comments_item', 'card_comments_project']));
     } finally {

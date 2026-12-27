@@ -38,6 +38,22 @@ export function validateCommentText(raw: string): CommentTextCheck {
   return { ok: true, text };
 }
 
+/* ------------------------------------------------------------------------------------------------ Endroit commenté (D-726) */
+
+/** Une position se garde en dix-millièmes de la largeur et de la hauteur de la page : la même à tout agrandissement, sans arrondi flottant. */
+export const COMMENT_PLACE_SCALE = 10_000;
+/** Borne contre une entrée fabriquée : la partie locale ne compte pas les pages d'un PDF. */
+export const COMMENT_PLACE_PAGE_MAX = 100_000;
+export const COMMENT_PLACE_VERSION_MESSAGE = 'Cette version du document n’existe pas (ou plus) : rouvrez le document et recommencez.';
+export const COMMENT_PLACE_KIND_MESSAGE = 'Seuls un PDF et une image reçoivent un commentaire à un endroit précis. Commentez le document en entier.';
+export const COMMENT_PLACE_IMAGE_MESSAGE = 'Une image n’a qu’une page.';
+
+/** Où se trouve l'endroit commenté, en toutes lettres. `version` absente : la version n'existe plus. */
+export function commentPlaceText(place: { version: number | null; page: number; kind: 'pdf' | 'image' | null }): string {
+  const version = place.version === null ? 'd’une version absente de cet ordinateur' : `de la version ${place.version}`;
+  return place.kind === 'image' ? `Sur l’image ${version}` : `Page ${place.page} ${version}`;
+}
+
 /** Seul l'auteur modifie ou supprime son commentaire (aucune modération). Un auteur inconnu ne change rien. */
 export const canChangeComment = (authorId: string, actorId: string): boolean => authorId !== '' && authorId === actorId;
 

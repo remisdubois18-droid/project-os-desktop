@@ -52,6 +52,7 @@ export const LOOSE_REFERENCES: Readonly<Record<string, LooseReference>> = {
   'board_intake.column_id': { target: 'board_columns' },
   'board_placements.column_id': { target: 'board_columns' },
   'board_placements.item_id': { target: 'items' },
+  'card_comments.version_id': { target: 'document_versions', mayBeGone: 'la version commentée peut ne pas être arrivée de l’équipe : le commentaire se lit sans son endroit' },
   'checklist_items.converted_item_id': { target: 'items' },
   'checklist_items.list_id': { target: 'checklist_lists' },
   'doc_review_circuits.version_id': { target: 'document_versions' },
