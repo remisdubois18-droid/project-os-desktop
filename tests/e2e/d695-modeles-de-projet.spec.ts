@@ -72,6 +72,7 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   await dialog.getByRole('button', { name: 'Appliquer' }).click();
   await expect(installer).toContainText('Jour 6 à 9');
   await shot(page, 'd697-02-editeur');
+  await page.getByLabel('Cadrage', { exact: true }).fill('10');
   await sain('éditeur');
   // Quitter sans enregistrer se demande ; Ctrl + S enregistre.
   await page.getByRole('button', { name: 'Retour aux modèles' }).click();

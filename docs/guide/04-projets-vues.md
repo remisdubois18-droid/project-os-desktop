@@ -759,6 +759,45 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».
 - Les deux éléments doivent être du même type. Une réunion, un document ou une décision ne se fusionne pas.
 
+## Partir d’un modèle de projet
+
+Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il ne contient ni date ni personne.
+
+### Garder un projet comme modèle
+
+1. Ouvrez la **Fiche projet**, puis cliquez sur **Garder comme modèle…**.
+2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons et les livrables le sont déjà.
+3. Sous **Rôles**, nommez le rôle de chaque personne, par exemple « Technicien ». Le même nom réunit deux rôles.
+4. Cliquez sur **Garder le modèle**.
+
+Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un texte, la fenêtre dit où. Corrigez-le dans le modèle.
+
+### Composer un modèle
+
+1. Dans la partie **Studio**, ouvrez **Modèles de projet**, puis cliquez sur **À partir d’une méthode**.
+2. Donnez un nom, choisissez la méthode, puis cliquez sur **Créer et composer**.
+3. Cliquez sur **Ajouter un rôle** et nommez-le.
+4. Cliquez sur **Ajouter un élément**. Donnez son titre, son jour, sa durée et le rôle qui le tient.
+5. Sous **Commence après**, choisissez ce que l’élément attend. Il est repoussé s’il commence trop tôt.
+6. Cliquez sur **Enregistrer**.
+
+**Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
+
+### Créer le projet
+
+1. Dans **Projets**, dépliez **Autres façons de créer**, puis cliquez sur **Partir d’un modèle de projet…**.
+2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
+3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** laisse la place vide.
+4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+
+**À savoir :**
+
+- Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.
+- Si la création s’arrête, rien n’est créé.
+- Statuts, commentaires, fichiers, réunions, temps passés et automatismes ne viennent pas du modèle.
+- **Archiver** retire un modèle des choix, sans l’effacer.
+- En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
+
 ## Dupliquer un projet
 
 Un projet terminé peut servir de modèle au suivant. La duplication crée un projet neuf, avec la même méthode dans la même version.

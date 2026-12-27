@@ -26,7 +26,7 @@ import './project-templates.css';
 export const PROJECT_TEMPLATES_KEY = 'project-templates';
 
 const askShare = (title: string) =>
-  askConfirm({ title: 'Proposer ce modèle à l’équipe ?', message: `« ${title} » sera proposé à toute l’équipe, pour créer des projets. Ses changements partiront aussi. Un administrateur pourra l’archiver.`, confirmLabel: 'Proposer à l’équipe', cancelLabel: 'Garder pour moi', danger: false });
+  askConfirm({ title: 'Proposer ce modèle à l’équipe ?', message: `« ${title} » sera proposé à toute l’équipe, pour créer des projets. Ses changements partiront aussi. Vérifiez d’abord qu’aucun titre ni texte ne cite une personne. Un administrateur pourra l’archiver.`, confirmLabel: 'Proposer à l’équipe', cancelLabel: 'Garder pour moi', danger: false });
 
 export function ProjectTemplatesPage() {
   const [open, setOpen] = useState<string | null>(null);

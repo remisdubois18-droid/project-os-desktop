@@ -33,7 +33,8 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
   const title = typed ?? (project?.name ?? projects.find((p) => p.id === sourceId)?.name ?? '').slice(0, PROJECT_TEMPLATE_TITLE_MAX);
   const [chosen, setChosen] = useState<ReadonlySet<string> | null>(null);
   const [withSheet, setWithSheet] = useState(false);
-  const [labels, setLabels] = useState<ReadonlyMap<string, string>>(new Map());
+  // Par personne : les clés des rôles changent quand on décoche un type.
+  const [typedLabels, setTypedLabels] = useState<ReadonlyMap<string, string>>(new Map());
   const { run, error, busy } = useRunner({ once: true });
   const inTeam = useInTeam();
   // Lue une fois par projet : une relecture pendant la saisie déplacerait les rôles.
@@ -52,7 +53,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
     return (usual.length > 0 ? usual : types).map((t) => t.key);
   }, [chosen, types]);
   const made = useMemo(() => (read?.read ? templateFromProject({ ...read.read, typeKeys, withSheet }) : null), [read, typeKeys, withSheet]);
-  const labelOf = (key: string, proposed: string) => labels.get(key) ?? proposed;
+  const labels = new Map(made?.ok ? made.roles.map((r) => [r.key, typedLabels.get(r.person) ?? r.label] as const) : []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -90,7 +91,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
               onChange={(e) => {
                 setSourceId(e.target.value);
                 setChosen(null);
-                setLabels(new Map());
+                setTypedLabels(new Map());
               }}
             >
               <option value="">Choisir…</option>
@@ -137,16 +138,21 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
                       <label htmlFor={`ptk-role-${r.key}`}>
                         {r.person} {r.held > 0 && <span className="small muted">({plural(r.held, 'tâche ou case', 'tâches ou cases')})</span>}
                       </label>
-                      <input id={`ptk-role-${r.key}`} value={labelOf(r.key, r.label)} maxLength={PROJECT_TEMPLATE_ROLE_LABEL_MAX} placeholder="Sans rôle" onChange={(e) => setLabels(new Map(labels).set(r.key, e.target.value))} />
+                      <input id={`ptk-role-${r.key}`} value={labels.get(r.key)} maxLength={PROJECT_TEMPLATE_ROLE_LABEL_MAX} placeholder="Sans rôle" onChange={(e) => setTypedLabels(new Map(typedLabels).set(r.person, e.target.value))} />
                     </li>
                   ))}
                 </ul>
               </fieldset>
             )}
             <p role="status" data-testid="project-template-counts">Le modèle aura {contentCounts(nameRoles(made.content, labels))}.</p>
+            {made.named.length > 0 && (
+              <p className="rule rule-warning" role="status" data-testid="project-template-named">
+                <strong>Un texte cite peut-être une personne :</strong> {made.named.slice(0, 5).map((t) => `« ${t} »`).join(', ')}{made.named.length > 5 && ` et ${made.named.length - 5} de plus`}. Corrigez-le ensuite dans le modèle, avant de le donner à d’autres.
+              </p>
+            )}
             {left.length > 0 && <p className="small muted">Ne sera pas pris : {left.join(' ')}</p>}
             <p className="small muted">
-              Les statuts, commentaires, fichiers, réunions, temps passés et automatismes ne sont pas gardés. Relisez ensuite les titres et les textes : un nom peut s’y trouver.
+              Les statuts, commentaires, fichiers, réunions, temps passés et automatismes ne sont pas gardés. Relisez ensuite les titres et les textes dans le modèle.
               {inTeam && ' Le modèle reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.'}
             </p>
           </>

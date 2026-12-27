@@ -97,6 +97,7 @@ function incoherence(t: ProjectTemplateContent): string | null {
   const cited = [...Object.values(t.projectPeople).flat(), ...Object.values(t.methodRoles), ...t.items.flatMap((i) => [...Object.values(i.people).flat(), ...i.lists.flatMap((l) => l.entries.flatMap((e) => (e.role ? [e.role] : [])))])];
   if (cited.some((r) => !roles.has(r))) return 'un rôle cité n’existe pas.';
   const labels = new Set(t.labels.map((l) => l.name));
+  if (new Set(t.phases.map((p) => p.phaseKey)).size !== t.phases.length) return 'une étape a deux fins prévues.';
   const parents = new Map<string, string[]>();
   for (const i of t.items) {
     if (i.parent !== undefined) {
@@ -177,6 +178,15 @@ export function projectTemplateOutline(t: ProjectTemplateContent): string {
     const after = t.links.filter((l) => l.from === i.key).map((l) => title.get(l.to)).join(', ');
     return [i.title, days.length > 0 && (first === last ? dayLabel(first) : `${dayLabel(first)} à ${dayLabel(last)}`), held, after && `après ${after}`].filter(Boolean).join(' — ');
   });
+  // Le reste, pour que deux versions qui ne diffèrent que là ne paraissent pas identiques.
+  const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'number' ? [String(v)] : Array.isArray(v) ? v.flatMap(texts) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
+  const more = t.items.flatMap((i) => {
+    const said = [...texts(i.fields), ...i.lists.flatMap((l) => l.entries.map((e) => e.text))].filter(Boolean);
+    return said.length > 0 ? [`${i.title} : ${said.join(' ; ')}`] : [];
+  });
+  const ends = t.phases.map((p) => `${p.phaseKey} ${dayLabel(p.day)}`);
+  const sheet = [t.description, ...texts(t.projectFields)].filter(Boolean);
+  lines.push(...(ends.length > 0 ? [`Fins d’étape : ${ends.join(', ')}`] : []), ...more, ...(sheet.length > 0 ? [`Fiche du projet : ${sheet.join(' ; ')}`] : []));
   return [...(t.roles.length > 0 ? [`Rôles : ${t.roles.map((r) => r.label).join(', ')}`] : []), ...lines].join('\n');
 }
 
