@@ -17,7 +17,7 @@ import { addDays } from '../../../../core/domain/dates';
 import { elementContent, elementContents, withoutCdata } from '../../../../core/domain/linear-text';
 import { hostOf } from '../../../../core/providers/endpoint';
 import { resourceName } from '../caldav';
-import { certificateCause } from '../../../util/certificate';
+import { linkCause } from '../../../util/link-refusal';
 import { exchange, exchangeTyped, type TypedExchange } from '../remote';
 
 export interface CaldavServer {
@@ -144,7 +144,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
   const settled = (r: TypedExchange, what: string): Extract<TypedExchange, { ok: true }>['response'] => {
     if (!r.ok) {
       if (r.failure.sent === 'maybe') throw new AgendaUnknownOutcomeError();
-      const why = r.failure.kind === 'certificate' ? ` : ${certificateCause(r.failure.code)}` : ' injoignable';
+      const why = r.failure.kind === 'refused-link' ? ` : ${linkCause(r.failure.code)}` : ' injoignable';
       throw new PosError('CONFLICT', `${what} : serveur « ${host} »${why}. Rien n’a été écrit.`);
     }
     const s = r.response.status;

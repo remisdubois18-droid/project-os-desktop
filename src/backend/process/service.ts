@@ -24,6 +24,7 @@ import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
 import type { HandlerTable } from '../modules/types';
 import { registerNodeProcessHost, type NodeChild, type NodeProcessHost } from '../util/node-process';
+import { registerProxyLookup } from '../util/proxy';
 import { registerOnePageReader } from '../util/one-wasm-host';
 import { registerPdfPageReader } from '../util/pdf-text';
 import { registerXlsbPageConverter } from '../modules/documents/xlsb';
@@ -135,6 +136,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     watchUncaught(logTech);
     // D-617 : avant tout échange avec un serveur.
     trustWindowsAuthorities();
+    // D-652 : proxy réglé dans Windows, lu par le processus principal, à qui seule l'origine de l'adresse est donnée.
+    registerProxyLookup((origin) => peer.request<string>('proxy.find', { origin }));
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).
