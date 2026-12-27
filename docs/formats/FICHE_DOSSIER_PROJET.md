@@ -125,7 +125,9 @@ Un schéma ou un tableau blanc est un fichier « .posschema », que seule l'appl
 même nom, en SVG : un navigateur l'affiche (D-658).
 
 - **Un dessin par document**, celui de la dernière version. Il est refait après chaque version, et disparaît avec le document
-  effacé pour de bon.
+  effacé pour de bon, même modifié.
+- **Reconnu à sa marque** : la dernière ligne du fichier porte l'identifiant du document et l'empreinte SHA-256 de ce qui la précède. Un SVG
+  sans cette marque n'est jamais remplacé ni retiré.
 - **Dessin modifié par la personne** : il est gardé, et le nouveau prend un nom libre, comme « Réseau (2).svg ». Effacé, il ne revient
   qu'à la version suivante.
 - **Dossier absent** : les dessins attendent le prochain contrôle qui trouve le dossier revenu.
