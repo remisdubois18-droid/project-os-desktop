@@ -2,6 +2,7 @@
 import type { TeamApi } from '../../../../core/contracts/api/team';
 import { PosError } from '../../../../core/contracts/errors';
 import type { Handlers, ModuleContext } from '../../types';
+import { presenceOf } from '../life/presence';
 import { teamPort } from '../members/ports';
 import { teamExchangeOf } from './exchange';
 import { lookAtTeamPlace } from './place';
@@ -34,6 +35,6 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     },
     'team.exchange': () => exchange().view(),
     'team.exchangeNow': () => exchange().now(),
-    'team.movePlace': (p) => exchange().move(placeText(p), p.restart),
+    'team.movePlace': (p) => presenceOf(ctx.requireSession(), ctx).still(() => exchange().move(placeText(p), p.restart)),
   };
 }

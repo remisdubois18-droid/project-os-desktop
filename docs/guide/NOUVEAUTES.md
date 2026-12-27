@@ -11,6 +11,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans la page d’un modèle Word, une donnée placée se lit par son nom, comme « Projet — Nom ».
 - L’en-tête et le pied de page d’un modèle Word s’écrivent dans Project OS : texte, données, numéro de page et logo.
 
+### Travailler en équipe
+
+- Un collègue échange maintenant à un autre endroit ? « Échanger maintenant » vous le dit tout de suite.
+- Une fiche qui n’est plus modifiable le dit à la fermeture : vous y revenez pour copier votre saisie, ou vous fermez sans enregistrer.
+
 ### Tâches, listes et fiches
 
 - « Fusionner les deux… » réunit deux tâches ou deux risques en double : l’un reste, complété par l’autre. Le bouton est dans la liste et dans la fiche.
