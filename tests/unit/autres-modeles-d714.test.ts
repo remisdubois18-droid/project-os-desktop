@@ -35,28 +35,31 @@ describe('modèle de page', () => {
       { kind: 'text', text: 'Fait', role: 'todo', depth: 1 },
       { kind: 'divider', page: true },
     ]);
-    expect(lost).toEqual({ values: 0, images: 1, passages: 2, styled: 0 });
+    expect(lost).toEqual({ values: 0, images: 1, passages: 2, boards: 0, queries: 0, styled: 0 });
     expect(checkWorkTemplate(content)).toEqual(content);
   });
 
   it('garde les réglages d’une liste et d’un graphique du projet, jamais leurs données (D-717)', () => {
     const data = { title: 'Tâches', body: { kind: 'table' as const, columns: ['Titre'], rows: [['Secret']] }, notes: [], asOf: '2026-03-03T10:00' };
-    const list = { kind: 'list' as const, view: 'taches', title: 'Tâches', open: true, query: '', sort: { key: 'title', dir: 1 as const }, lines: 50 };
+    const list = { kind: 'list' as const, view: 'taches', title: 'Tâches', open: true, query: 'Durand', sort: { key: 'title', dir: 1 as const }, lines: 50 };
     const chart = { kind: 'chart' as const, chart: { id: 'page', ...blankChart(), title: 'Où en est-on' } };
     const { content, lost } = pageTemplateFrom([
       { kind: 'live', source: list, data },
       { kind: 'live', source: chart, data },
+      { kind: 'live', source: { ...list, view: `tableau_${'0123456789abcdef'.repeat(2)}` }, data },
+      { kind: 'live', source: { ...list, view: 'tableau_taches', query: '' }, data },
       { kind: 'live', source: null, data },
       { kind: 'live', source: list, data, elsewhere: true },
     ]);
-    expect(content!.blocks).toEqual([{ kind: 'live', source: list }, { kind: 'live', source: chart }]);
-    expect(lost.passages).toBe(2);
-    expect(JSON.stringify(content)).not.toContain('Secret');
+    expect(content!.blocks).toEqual([{ kind: 'live', source: { ...list, query: '' } }, { kind: 'live', source: chart }, { kind: 'live', source: { ...list, view: 'tableau_taches', query: '' } }]);
+    expect(lost).toMatchObject({ passages: 2, boards: 1, queries: 1 });
+    expect(JSON.stringify(content)).not.toMatch(/Secret|Durand|0123456789/);
     expect(checkWorkTemplate(content)).toEqual(content);
     const said = workTemplateOutline(content!);
     expect(said).toContain('Liste du projet : Tâches (vue taches ; ordre title ; sans les éléments terminés ; 50 lignes au plus)');
     expect(said).toContain('Graphique du projet : Où en est-on');
     expect(() => checkWorkTemplate({ kind: 'page', blocks: [{ kind: 'live', source: list, from: 0 }] })).toThrow('ne se lit pas ici');
+    expect(() => checkWorkTemplate({ kind: 'page', blocks: [{ kind: 'live', source: { ...list, view: `tableau_${'0123456789abcdef'.repeat(2)}` } }] })).toThrow('cite un tableau');
   });
 
   it('vide les valeurs du projet, là où elles sont écrites', () => {

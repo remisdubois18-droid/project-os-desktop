@@ -19,6 +19,10 @@ export type BoardView = ViewDef & { own?: { id: string; labelId: string | null }
 /** Le tableau ajouté derrière une vue, ou `null` pour un tableau de la méthode. */
 export const ownBoardOf = (view: ViewDef): { id: string; labelId: string | null } | null => (view as BoardView).own ?? null;
 
+const ADDED_BOARD = /^tableau_([0-9a-f]{8})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{4})([0-9a-f]{12})$/;
+/** Le tableau ajouté que nomme une clé de vue, ou `null` ; des méthodes ont aussi des vues en « tableau_ ». */
+export const addedBoardId = (view: string): string | null => ADDED_BOARD.exec(view)?.slice(1).join('-') ?? null;
+
 /** Étiquette qui réunit les cartes du tableau ; `null` : toutes les cartes de ses types. */
 export const boardLabelOf = (view: ViewDef): string | null => ownBoardOf(view)?.labelId ?? null;
 
