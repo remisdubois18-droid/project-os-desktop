@@ -1,0 +1,37 @@
+@layer ecrans {
+/* Présentation dans le cadre à trois zones (D-756) : la diapositive aussi grande que la place le permet, les vignettes dessous. */
+.template-canvas:has(.template-deck) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.template-deck { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.template-deck > :is(p, .banner) { margin: 8px 24px 0; }
+.template-stage { flex: 1; min-height: 0; padding: 24px 24px 8px; overflow: auto; }
+.template-stage > * { max-width: min(100%, calc((100vh - 300px) * 16 / 9)); margin-inline: auto; }
+.template-stage .template-slide { margin-bottom: 8px; border: 0; border-radius: 0; box-shadow: var(--shadow-pop); }
+.template-deck .free-canvas { border: 0; border-radius: 0; }
+/* Diapositive toute faite : ses textes ont la place et la taille du fichier (`deck-build.ts`), sur 960 points de large. */
+.template-stage .template-slide:not(.free-canvas) { container-type: inline-size; gap: 0; padding: 3% 3.75%; }
+.template-stage .template-slide:not(.free-canvas) > .slot-input:first-child { flex: none; margin-bottom: 1.2cqw; border-bottom: 0.13em solid var(--template-second); font-size: 2.9167cqw; }
+.template-stage .template-slide:not(.free-canvas) .slot-input { flex: none; }
+.template-stage .template-slide:not(.free-canvas) input { min-height: 0; padding: 0.35em; font-size: inherit; }
+.template-stage .template-slide[data-kind='title'] > .slot-input:first-child { border: 0; font-size: 4.1667cqw; }
+.template-stage .template-slide .slot-input:has(.template-slide-sub) { font-size: 2.0833cqw; }
+.template-stage .template-slide .slot-input:has(.template-slide-figure) { font-size: 6.25cqw; }
+.template-stage .template-slide .template-slide-figure { zoom: 1; }
+.template-stage .template-slide[data-kind='figure'] { justify-content: flex-start; }
+.template-stage .template-slide .template-bullets { font-size: 2.5cqw; }
+.template-stage .template-slide .template-slide-table { font-size: 1.4583cqw; }
+.template-stage .template-slide .table-wrap { flex: none; margin: 0 0 8px; border: 0; border-radius: 0; }
+.template-stage .template-slide-beside { font-size: 1rem; }
+.template-stage .template-slide .documents-actions { margin: 6px 0 0; }
+.template-stage .free-canvas { overflow: visible; }
+.template-stage .free-help { text-align: center; }
+.template-deck .template-slides { display: flex; flex: none; gap: 10px; align-items: flex-start; max-height: none; padding: 10px 24px 8px; scrollbar-width: thin; border-top: 1px solid var(--border); background: var(--surface); overflow: auto hidden; }
+.template-deck .template-slides li { flex: none; }
+.template-deck .template-slides li > button { display: grid; gap: 4px; justify-items: center; width: 148px; padding: 4px; border: 2px solid transparent; }
+.template-deck .template-slides li > button[aria-current] { border-color: var(--focus); background: none; }
+.template-deck .template-slides .template-slide-new { position: sticky; right: 0; align-self: center; background: var(--surface); box-shadow: -8px 0 8px var(--surface); }
+.template-deck .template-slides .template-slide-new button { width: auto; }
+.template-slide.template-mini { display: block; width: 100%; margin: 0; padding: 0; box-shadow: 0 0 0 1px var(--border-strong); pointer-events: none; overflow: hidden; }
+.template-mini-block { position: absolute; display: block; }
+.template-mini .free-title .free-still { padding: 0.4em 0.35em; font-size: inherit; white-space: nowrap; overflow: hidden; }
+.template-settings textarea { width: 100%; }
+}

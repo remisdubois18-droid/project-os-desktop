@@ -16,7 +16,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 12, rules: 20, charts: 6 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 40, rules: 20, charts: 6 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -31,7 +31,10 @@ export const SHEET_ALIGNS = ['center', 'right'] as const;
 export const CALC_FORMATS = ['integer', 'decimal', 'euro', 'percent', 'date'] as const;
 export type CalcFormat = (typeof CALC_FORMATS)[number];
 
-const sheetCellSchema = z.strictObject({ text: cellText, look: z.enum(SHEET_LOOKS).optional(), align: z.enum(SHEET_ALIGNS).optional(), format: z.enum(CALC_FORMATS).optional() });
+/** Couleur, six chiffres hexadécimaux en majuscules. */
+const accent = z.string().regex(/^[0-9A-F]{6}$/, 'Couleur invalide.');
+
+const sheetCellSchema = z.strictObject({ text: cellText, /** Fond de la case (D-756) ; absent : celui de son aspect. */ fill: accent.optional(), look: z.enum(SHEET_LOOKS).optional(), align: z.enum(SHEET_ALIGNS).optional(), format: z.enum(CALC_FORMATS).optional() });
 
 /** Plage tapée dans un réglage ; une plage illisible se corrige à l'écran, elle n'empêche pas d'enregistrer. */
 const zoneText = plain(40);
@@ -66,6 +69,10 @@ const sheetSchema = z.strictObject({
   widths: z.array(z.number().int().min(4).max(120)).min(1).max(L.columns, `Une feuille compte au plus ${L.columns} colonnes.`),
   rows: z.array(z.array(sheetCellSchema).max(L.columns)).max(L.rows, `Une feuille compte au plus ${L.rows} lignes.`),
   rules: z.array(sheetRuleSchema).max(L.rules, `Une feuille compte au plus ${L.rules} couleurs selon la valeur.`).optional(),
+  /** Impression (D-756) : en hauteur ; absent : en largeur. */
+  portrait: z.boolean().optional(),
+  /** Logo ou image posé sur la feuille : sa case en haut à gauche, sa hauteur en pixels. */
+  logo: z.strictObject({ id: z.string().regex(/^[0-9a-f]{64}$/, 'Image inconnue.'), alt: cellText, at: zoneText, height: z.number().int().min(16).max(400) }).optional(),
   charts: z.array(sheetChartSchema).max(L.charts, `Une feuille compte au plus ${L.charts} graphiques.`).optional(),
 });
 
@@ -82,7 +89,12 @@ const pictureSchema = z.strictObject({ id: z.string().regex(/^[0-9a-f]{64}$/, 'I
 export const FREE_GRID = { width: 1600, height: 900 } as const;
 /** Plus petit côté d'un bloc, assez grand pour être repris à la souris. */
 export const FREE_MIN = { w: 60, h: 40 } as const;
-export const FREE_SIZES = [12, 14, 18, 24, 32, 48] as const;
+export const FREE_SIZES = [10, 12, 14, 16, 18, 20, 24, 28, 32, 40, 48, 60, 72] as const;
+export const TABLE_SIZES = [10, 12, 14, 16, 18] as const;
+/** Contour d'un bloc de texte (D-756) ; absent : un rectangle. */
+export const TEXT_SHAPES = ['round', 'ellipse', 'arrow'] as const;
+export type TextShape = (typeof TEXT_SHAPES)[number];
+export const LINE_WIDTHS = [1, 2, 4, 8] as const;
 
 const place = {
   x: z.number().int().min(0).max(FREE_GRID.width - FREE_MIN.w),
@@ -92,15 +104,22 @@ const place = {
 };
 /** Une colonne d'une liste du projet, `{{liste.colonne}}` : elle se choisit, elle ne se tape pas. */
 const listColumn = z.string().max(200).regex(/^\{\{[^{}.]+\.[^{}.]+\}\}$/, 'Choisissez une donnée dans une liste.');
+/** Couleur d'un bloc : la principale, qui suit la charte, ou une autre. */
+const tint = z.union([z.literal('accent'), accent]);
 const freeBlockSchema = z
   .discriminatedUnion('kind', [
-    z.strictObject({ kind: z.literal('text'), ...place, /** Une ligne par paragraphe. */ text: cellText, size: z.literal(FREE_SIZES), bold: z.boolean().optional(), align: z.enum(['center', 'right']).optional(), color: z.literal('accent').optional(), fill: z.enum(['accent', 'light']).optional(), bullets: z.boolean().optional() }),
+    z.strictObject({ kind: z.literal('text'), ...place, /** Une ligne par paragraphe. */ text: cellText, size: z.literal(FREE_SIZES), bold: z.boolean().optional(), italic: z.boolean().optional(), align: z.enum(['center', 'right']).optional(), /** Hauteur du texte dans son bloc ; absente : en haut. */ valign: z.enum(['middle', 'bottom']).optional(), color: tint.optional(), fill: z.union([tint, z.literal('light')]).optional(), bullets: z.boolean().optional(), shape: z.enum(TEXT_SHAPES).optional() }),
+    /** Trait droit : le long du plus grand côté de son bloc, au milieu. */
+    z.strictObject({ kind: z.literal('line'), ...place, color: tint.optional(), width: z.literal(LINE_WIDTHS), arrow: z.boolean().optional() }),
     z.strictObject({ kind: z.literal('image'), ...place, picture: pictureSchema.optional() }),
     z.strictObject({
       kind: z.literal('table'),
       ...place,
       columns: z.array(cellText).min(1).max(L.tableColumns, `Un tableau de diapositive compte au plus ${L.tableColumns} colonnes.`),
       rows: z.array(z.array(cellText).max(L.tableColumns)).min(1, 'Un tableau compte au moins une ligne.').max(L.tableRows, `Un tableau de diapositive compte au plus ${L.tableRows} lignes.`),
+      size: z.literal(TABLE_SIZES).optional(),
+      /** Part de chaque colonne, en pour cent ; absente : colonnes égales. */
+      widths: z.array(z.number().min(5).max(100)).max(L.tableColumns).optional(),
     }),
     /** Graphique du projet : une part par valeur de `category` ; `sum` absent, on compte les éléments. */
     z.strictObject({ kind: z.literal('chart'), ...place, form: z.enum(CHART_FORMS), title: cellText, category: listColumn, sum: listColumn.optional() }),
@@ -108,7 +127,8 @@ const freeBlockSchema = z
     z.strictObject({ kind: z.literal('timeline'), ...place, label: listColumn, date: listColumn, detail: listColumn.optional() }),
   ])
   .refine((b) => b.x + b.w <= FREE_GRID.width && b.y + b.h <= FREE_GRID.height, 'Un bloc dépasse de la diapositive.')
-  .refine((b) => b.kind !== 'table' || b.rows.every((r) => r.length === b.columns.length), 'Chaque ligne du tableau a autant de cases que l’en-tête.');
+  .refine((b) => b.kind !== 'table' || b.rows.every((r) => r.length === b.columns.length), 'Chaque ligne du tableau a autant de cases que l’en-tête.')
+  .refine((b) => b.kind !== 'table' || !b.widths || (b.widths.length === b.columns.length && Math.abs(b.widths.reduce((x, y) => x + y, 0) - 100) < 0.5), 'Les largeurs des colonnes ne remplissent pas le tableau.');
 
 const slideSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('title'), title, subtitle: cellText.optional(), notes }),
@@ -124,11 +144,8 @@ const slideSchema = z.discriminatedUnion('kind', [
     })
     .refine((s) => s.rows.every((r) => r.length === s.columns.length), 'Chaque ligne du tableau a autant de cases que l’en-tête.'),
   z.strictObject({ kind: z.literal('figure'), title, value: cellText, detail: cellText.optional(), notes }),
-  z.strictObject({ kind: z.literal('free'), title, /** Du fond vers le dessus. */ blocks: z.array(freeBlockSchema).max(L.blocks, `Une diapositive libre compte au plus ${L.blocks} blocs.`), notes }),
+  z.strictObject({ kind: z.literal('free'), title, /** Fond de la diapositive (D-756) ; absent : blanc. */ back: z.enum(['light', 'accent']).optional(), /** Du fond vers le dessus. */ blocks: z.array(freeBlockSchema).max(L.blocks, `Une diapositive libre compte au plus ${L.blocks} blocs.`), notes }),
 ]);
-
-/** Couleur principale, six chiffres hexadécimaux en majuscules. */
-const accent = z.string().regex(/^[0-9A-F]{6}$/, 'Couleur invalide.');
 
 const charterFont = z.string().max(CHARTER_LIMITS.font).regex(CHARTER_FONT_RE, 'Ce nom de police contient un signe refusé.');
 /** Polices de la charte (D-691) ; absentes, celles de Project OS. */
@@ -138,7 +155,7 @@ export const workbookDesignSchema = z
   .strictObject({ kind: z.literal('xlsx'), accent, fonts, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
   .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.');
 /** Images d'une composition, logo compris, une fois par place. */
-export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; slides?: readonly { kind: string; picture?: PictureDesign | undefined; blocks?: readonly { kind: string; picture?: PictureDesign | undefined }[] }[] }): PictureDesign[] => [d.logo, ...(d.slides ?? []).flatMap((s) => [s.picture, ...(s.blocks ?? []).map((b) => b.picture)])].filter((x) => x !== undefined);
+export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; sheets?: readonly { logo?: PictureDesign | undefined }[]; slides?: readonly { kind: string; picture?: PictureDesign | undefined; blocks?: readonly { kind: string; picture?: PictureDesign | undefined }[] }[] }): PictureDesign[] => [d.logo, ...(d.sheets ?? []).map((s) => s.logo), ...(d.slides ?? []).flatMap((s) => [s.picture, ...(s.blocks ?? []).map((b) => b.picture)])].filter((x) => x !== undefined);
 export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, second: accent.optional(), fonts, /** Bas de chaque diapositive. */ footer: cellText.optional(), logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);
 export const templateDesignSchema = z.union([workbookDesignSchema, deckDesignSchema]);
 
