@@ -326,3 +326,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-678 | Studio : en-tête et pied de page d’un modèle Word | Demande du propriétaire (lancer les chantiers possibles, suite de l’audit), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-678.md) |
 | D-683 | Équipe : chaque envoi est réduit avant d'être chiffré | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-683.md) |
 | D-684 | Équipe : aucun envoi ne quitte le dossier partagé, même après un effacement définitif | Choix de la session, réversible, 2026-12-27. [détail](decisions/D-684.md) |
+| D-686 | Studio : le parcours des statuts se dessine à la souris | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-686.md) |
+| D-687 | Studio : des modèles de schémas, repris dans les projets | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-687.md) |
+| D-688 | Un schéma de projet peut devenir un modèle | Demande du propriétaire (lancer le Studio graphique), forme choisie par la session, réversible, 2026-12-27. [détail](decisions/D-688.md) |

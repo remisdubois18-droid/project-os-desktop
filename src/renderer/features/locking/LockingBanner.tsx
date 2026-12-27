@@ -348,6 +348,10 @@ function InterruptedDrafts() {
         nav?.navigate({ kind: 'section', key: 'documents', anchor: `message-${d.subjectId}` });
         return;
       }
+      if (d.kind === 'diagram') {
+        nav?.navigate({ kind: 'section', key: 'diagram-templates', anchor: `modele-${d.subjectId}` });
+        return;
+      }
       if (d.projectId === null) {
         nav?.navigate({ kind: 'section', key: 'studio', anchor: d.subjectId });
         return;
@@ -369,7 +373,7 @@ function InterruptedDrafts() {
           <p className="unsaved-copy-actions">
             {nav && (
               <Button size="sm" onClick={() => open(d)}>
-                {d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' || d.kind === 'message' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
+                {d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' || d.kind === 'message' || d.kind === 'diagram' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
               </Button>
             )}
             <Button
