@@ -144,7 +144,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.1 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.2 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
@@ -244,3 +244,5 @@ Lectures de la base (D-665, D-666), même espace, un passage avant et un après 
 
 Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les écrans ; 1,1 Go environ pour tous les processus, dont 300 à 390 Mo
 pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.
+
+Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, trois passages avant et trois après) : 94 ms, puis 41 ms.
