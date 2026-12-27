@@ -24,7 +24,8 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
-import { isAmbiguousSlashDate, parseDate, slashDateOrder } from '../domain/values';
+import { formatNumber } from '../domain/number-format';
+import { isAmbiguousSlashDate, isAmbiguousThousands, parseDate, parseNumber, slashDateOrder } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { assignProgress, SUMMARY_HEADER } from './progress';
@@ -95,6 +96,9 @@ export interface Plan {
 /** Début du texte de l'avertissement de date ambiguë (l'aperçu en tire son bandeau). */
 export const AMBIGUOUS_DATES_PREFIX = 'Dates lues jour/mois/année';
 
+/** Début du texte de l'avertissement d'un nombre à trois décimales, peut-être des milliers (l'aperçu en tire son bandeau). */
+export const AMBIGUOUS_NUMBERS_PREFIX = 'Nombres à trois décimales';
+
 const MONTHS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];
 
 /** Colonnes de dates à barre oblique lisibles dans les deux sens (D-47) : texte d'avertissement par cible. La règle JJ/MM ne change pas. */
@@ -125,6 +129,39 @@ function ambiguousDateMessages(table: CsvTable, mapping: string[], targetByKey: 
   });
   return out;
 }
+
+/**
+ * Colonnes de nombres où « 1.500 » peut vouloir dire mille cinq cents (D-656) : texte d'avertissement par cible. La règle de lecture ne
+ * change pas. Une autre cellule de la colonne qui montre que ce signe est bien la virgule décimale (« 12.5 ») lève le doute.
+ */
+function ambiguousNumberMessages(table: CsvTable, mapping: string[], targetByKey: Map<string, ImportTargetOption>): Map<string, string> {
+  const out = new Map<string, string>();
+  if (!table.typedAsText) return out;
+  mapping.forEach((key, ci) => {
+    const t = key ? targetByKey.get(key) : undefined;
+    if (!t || t.kind !== 'field' || t.fieldType !== 'number') return;
+    const cells = table.rows.map((r) => r.cells[ci]!.trim());
+    const doubtful = cells.filter(isAmbiguousThousands);
+    const example = doubtful[0];
+    if (!example) return;
+    const signs = new Set(doubtful.map((v) => /[.,]/.exec(v)![0]));
+    if (signs.size === 1 && cells.some((v) => !isAmbiguousThousands(v) && isDecimalWith([...signs][0]!, v))) return;
+    const parsed = parseNumber(example);
+    if (!parsed.ok) return;
+    const n = doubtful.length;
+    out.set(
+      key,
+      `${AMBIGUOUS_NUMBERS_PREFIX} : ${n} ${n > 1 ? 'nombres' : 'nombre'} de la colonne « ${table.headers[ci]!} » (par exemple « ${example} », lu ${formatNumber({}, parsed.value)}) ${n > 1 ? 'pourraient' : 'pourrait'} compter des milliers dans votre export. Vérifiez avant d’appliquer ; au besoin, écrivez les nombres sans séparateur de milliers.`,
+    );
+  });
+  return out;
+}
+
+/** « 12.5 » pour le signe « . » : un seul séparateur, le dernier, suivi d'autre chose que trois chiffres. */
+const isDecimalWith = (sign: string, raw: string): boolean => {
+  const parts = raw.replace(/[\s€]/g, '').split(sign);
+  return parts.length === 2 && /^\d+$/.test(parts[1]!) && parts[1]!.length !== 3;
+};
 
 const CHOICE_KINDS = new Set(['state', 'phase']);
 
@@ -273,6 +310,7 @@ export function buildPlan(input: PlanInput): Plan {
   };
 
   const dateMessages = ambiguousDateMessages(table, mapping, targetByKey);
+  const numberMessages = ambiguousNumberMessages(table, mapping, targetByKey);
   const refSeen = new Map<string, number>(); // référence → première ligne
   const keySeen = new Map<string, number>(); // clé externe → première ligne
   const titleSeen = new Map<string, { line: number; ref: string | null; key: string | null; number: string | null }>(); // titre → première ligne
@@ -346,6 +384,7 @@ export function buildPlan(input: PlanInput): Plan {
         else if (trimmed && (fd.type === 'enum' || fd.type === 'multienum')) patch[fd.key] = null; // « laisser vide » choisi
         // Date lisible dans les deux sens : lue jour/mois comme toujours, mais visible (canal d'avertissements existant ; non bloquant).
         if (!read.error && dateMessages.has(key) && isAmbiguousSlashDate(trimmed)) warn('method_rule', dateMessages.get(key)!);
+        if (!read.error && numberMessages.has(key) && isAmbiguousThousands(trimmed)) warn('method_rule', numberMessages.get(key)!);
         cells.push({ target: key, label: t.label, raw, display: fd.type === 'reference' ? refLabel(read.value) : read.display });
       }
     });

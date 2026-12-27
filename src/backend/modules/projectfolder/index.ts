@@ -61,5 +61,6 @@ export const projectfolderModule: BackendModule = {
       'project_folder_asides',
       'project_folder_traces',
       'project_folder_minutes',
+      'project_folder_drawings',
     ], uncapturedMethods: ['projectfolder.*'] },
 };

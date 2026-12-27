@@ -1016,7 +1016,7 @@ l’Explorateur, et vos modifications deviennent des versions.
 
 | Sous-dossier | Ce qu’il contient |
 |---|---|
-| `Documents` | Les documents du projet |
+| `Documents` | Les documents du projet. À côté de chaque schéma `.posschema`, son dessin `.svg` s’ouvre dans un navigateur |
 | `Comptes rendus` | Un fichier Word par compte rendu validé |
 | `Pièces jointes` | Les fichiers joints aux cartes et aux réunions, avec le nom de la carte ou de la réunion |
 | `.project-os` | La copie du projet. N’y rangez rien et n’en retirez rien |
@@ -1026,6 +1026,7 @@ l’Explorateur, et vos modifications deviennent des versions.
 - **Toute personne qui a accès au dossier peut lire ces fichiers**, même sans Project OS.
 - Les notes privées, le son, les transcriptions et les comptes rendus non validés n’y vont jamais.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
+- Le dessin d’un schéma est refait à chaque version. Pour changer le schéma, passez par Project OS : modifier le dessin n’y change rien.
 - Le dossier doit être hors de l’Espace de travail, et hors du dossier d’un autre projet.
 - Fermez d’abord les documents du projet dans Word ou Excel. Un document resté ouvert est nommé, et rien ne démarre.
 - Modifier ou effacer un compte rendu dans le dossier ne change rien dans Project OS. Une correction validée ajoute un nouveau fichier.

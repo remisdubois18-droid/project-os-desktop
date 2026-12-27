@@ -47,6 +47,7 @@ import { bindFiles, type BoundFile } from './bind';
 import { listed, FolderMoves, type MoveRow } from './move';
 import { freeName, nameKey } from './names';
 import { isAltered, keptContentsOf } from '../../workspace/kept-contents';
+import { FolderDrawings } from './drawings';
 import { FolderTogether, TOGETHER_TIMES } from './together';
 import { trackedFiles, type TrackedFile } from './tracked';
 
@@ -91,13 +92,15 @@ export class ProjectFolderService {
   readonly access: FolderAccess;
   private readonly moves: FolderMoves;
   private readonly together: FolderTogether;
+  private readonly drawings: FolderDrawings;
 
   constructor(
     private readonly s: WorkspaceSession,
     private readonly shared: SharedFolders,
   ) {
     this.access = new FolderAccess(s, shared);
-    this.moves = new FolderMoves(this.access, {
+    this.drawings = new FolderDrawings(this.access);
+    this.moves = new FolderMoves(this.access, this.drawings, {
       requireOpen: () => this.requireOpen(),
       register: (row) => this.registerMove(row),
       trace: (projectId, action, summary) => this.trace(projectId, action, summary),
@@ -117,7 +120,11 @@ export class ProjectFolderService {
     this.access.beforeUse = (projectId) => this.together.beforeUse(projectId);
     this.access.openedIn = (projectId) => this.together.openedIn(projectId);
     s.onChange((notices) => {
-      for (const projectId of new Set(notices.map((n) => n.projectId))) if (projectId !== null) this.together.soon(projectId);
+      for (const projectId of new Set(notices.map((n) => n.projectId))) {
+        if (projectId === null) continue;
+        this.together.soon(projectId);
+        if (this.access.hasFolder(projectId) && this.drawings.mayTry(projectId) && this.drawings.due(projectId).length > 0) this.writeSoon(projectId);
+      }
     });
   }
 
@@ -178,8 +185,12 @@ export class ProjectFolderService {
   /** Comptes rendus validés pas encore écrits dans le dossier ; s'il répond, leur écriture repart. */
   private waitingMinutes(projectId: string, cause: ProjectFolderCause | null): number {
     const waiting = this.minutesToWrite(projectId).length;
-    if (waiting > 0 && !blocksReading(cause)) inBackground(() => setImmediate(() => this.writeMinutes(projectId)));
+    if ((waiting > 0 || this.drawings.due(projectId).length > 0) && !blocksReading(cause)) this.writeSoon(projectId);
     return waiting;
+  }
+
+  private writeSoon(projectId: string): void {
+    inBackground(() => setImmediate(() => this.writeMinutes(projectId)));
   }
 
   private moveState(projectId: string) {
@@ -697,8 +708,8 @@ export class ProjectFolderService {
   private writeMinutes(projectId: string): void {
     if (this.s.isClosed || this.s.lockLost || this.busy.has(projectId) || this.depositing.has(projectId)) return;
     const row = this.row(projectId);
-    if (row === null || this.moves.row(projectId)?.step === 'copying' || this.minutesToWrite(projectId).length === 0) return;
-    const run = inBackground(() => this.writeEach(projectId, row))
+    if (row === null || this.moves.row(projectId)?.step === 'copying' || (this.minutesToWrite(projectId).length === 0 && this.drawings.due(projectId).length === 0)) return;
+    const run = inBackground(() => this.writeMade(projectId, row))
       .catch(() => false)
       .then((finished) => {
         this.depositing.delete(projectId);
@@ -720,10 +731,18 @@ export class ProjectFolderService {
     return kept === null ? null : { name: kept, sha256: before };
   }
 
-  /** `false` : il en reste, à réessayer plus tard. */
-  private async writeEach(projectId: string, row: FolderRow): Promise<boolean> {
+  /** Comptes rendus, puis dessins des schémas (D-658). `false` : il en reste, à réessayer plus tard. */
+  private async writeMade(projectId: string, row: FolderRow): Promise<boolean> {
     // Avec l'essai d'écriture : un ancien refus (disque plein, droits) ne vaut peut-être plus.
-    if ((await this.access.probe(row, true)) !== null) return false;
+    const cause = await this.access.probe(row, true);
+    this.drawings.refusedNow(projectId, cause !== null);
+    if (cause !== null) return false;
+    const finished = this.minutesToWrite(projectId).length === 0 || (await this.writeEach(projectId, row).catch(() => false));
+    if (this.drawings.due(projectId).length > 0) await this.drawings.write(row);
+    return finished;
+  }
+
+  private async writeEach(projectId: string, row: FolderRow): Promise<boolean> {
     const directory = temporaryFolder('project-os-compte-rendu-');
     try {
       const root = join(row.folder, PROJECT_FOLDER_DIRS.minutes);
@@ -787,6 +806,7 @@ export class ProjectFolderService {
   private async forgetAbsentMinutes(projectId: string): Promise<void> {
     const row = this.row(projectId);
     if (row === null) return;
+    await this.access.write(() => this.drawings.forget(projectId));
     const root = join(row.folder, PROJECT_FOLDER_DIRS.minutes);
     let names: string[];
     try {
@@ -812,7 +832,8 @@ export class ProjectFolderService {
     // Dossier tenu à plusieurs : seul l'ordinateur que la fiche nomme le vide, et seulement si l'équipe entière efface le projet. Une personne qui
     // efface sa propre copie, après la fin du partage, n'emporte pas les fichiers des autres.
     const others = target !== null && target.team !== null && (target.kept === 0 || teamOfProject(this.s.db, projectId) !== target.team);
-    if (target !== null && !others) this.access.noteRemoval(target, [...files, ...planned, ...minutes], true);
+    const drawings = this.drawings.placed(projectId).map((f) => ({ dir: f.dir, file_name: f.file_name, other: null }));
+    if (target !== null && !others) this.access.noteRemoval(target, [...files, ...planned, ...minutes, ...drawings], true);
     return this.access.dropRows(projectId);
   }
 
@@ -829,6 +850,8 @@ export class ProjectFolderService {
       this.s.db.run('DELETE FROM project_folder_asides WHERE project_id = ? AND rel LIKE ?', projectId, like);
       files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'minutes' AS dir, file_name, NULL AS other FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?", projectId, id));
       this.s.db.run('DELETE FROM project_folder_minutes WHERE project_id = ? AND meeting_id = ?', projectId, id);
+      files.push(...this.s.db.all<(typeof files)[number]>("SELECT 'documents' AS dir, file_name, NULL AS other FROM project_folder_drawings WHERE project_id = ? AND document_id = ? AND file_name <> ''", projectId, id));
+      this.s.db.run('DELETE FROM project_folder_drawings WHERE project_id = ? AND document_id = ?', projectId, id);
     }
     if (target !== null && files.length > 0) this.access.noteRemoval(target, files, false);
   }
@@ -919,6 +942,7 @@ export class ProjectFolderService {
         this.trace(projectId, 'projectfolder.relocated', known ? 'Dossier du projet retrouvé' : joined ? 'Copie du projet dans le dossier : cet ordinateur s’en charge' : 'Dossier du projet repris');
       });
       this.access.forget(projectId);
+      if (this.row(projectId)?.kept !== before.kept) await this.access.write(() => this.drawings.forget(projectId));
       if (relationOf(folder, before.folder) !== 'same') await this.forgetAbsentMinutes(projectId);
       if (joined && takeOver) await this.leaveOldMinutes(projectId);
       return this.state(projectId, true);
@@ -1104,6 +1128,7 @@ export class ProjectFolderService {
       this.s.tx(() => {
         // La fiche nomme maintenant cet Espace de travail : c'est lui qui garde la copie du projet.
         this.s.db.run('UPDATE project_folders SET kept = 1, team = ? WHERE project_id = ?', teamOfProject(this.s.db, projectId), projectId);
+        if (row.kept !== 1) this.drawings.forget(projectId);
         this.trace(projectId, 'projectfolder.marker_restored', 'Fiche du dossier du projet remise');
       });
       return this.state(projectId, true);
