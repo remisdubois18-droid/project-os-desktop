@@ -336,8 +336,8 @@ test('produit construit : les morceaux qui portent React Flow et dagre n’éval
   const carrying = scripts.filter((f) => /react-flow__|network-simplex/.test(readFileSync(join(assets, f), 'utf8')));
   // Le canevas et la disposition sont deux morceaux chargés à la demande, hors du morceau principal. TABLEAU-BLANC (TB-5,
   // passage CH-276) : le canevas du tableau blanc est un troisième morceau chargé à la demande (il réemploie celui des schémas).
-  // Attente ancienne : `['DiagramCanvas', 'layout']`.
-  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'layout', 'whiteboard-canvas']);
+  // La disposition est seule dans son morceau, nommé d'après la brique (`dagre.esm`).
+  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'dagre.esm', 'whiteboard-canvas']);
   for (const f of carrying) {
     const text = readFileSync(join(assets, f), 'utf8');
     expect(/\beval\(|new Function\(|WebAssembly|new Worker\(|new SharedWorker\(|importScripts|blob:|\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource/.test(text), f).toBe(false);

@@ -269,6 +269,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Autres façons de commencer », à l’accueil, se voit tout de suite : vous y ouvrez une archive de projet reçue.
 - « Voir ce qui voyage » nomme les documents par leur titre, et ne signale plus ceux qui sont déjà dans le dossier partagé.
 - Le Journal note le retrait d’une personne de la liste, sans la nommer. Ses données brutes sont sous « Détails techniques ».
+- À la création d’un Espace de travail, le dossier proposé ne se mêle plus au chemin que vous écrivez.
+- Le message « Carte archivée » n’apparaît plus sur un autre tableau quand vous en changez aussitôt.
 
 ## 0.9.0
 
