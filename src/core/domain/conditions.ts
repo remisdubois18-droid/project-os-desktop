@@ -7,6 +7,7 @@ import type { Condition, FieldDef, LinkedCondition, MethodDefinition, Scalar } f
 import { isEmpty } from './empty';
 import { findState, findType, findWorkflow } from './method-model';
 import { joinReasons } from './text';
+import { linkedIds } from './link-fields';
 
 export interface ConditionSubject {
   title: string;
@@ -61,7 +62,7 @@ export interface LinkedLink {
 
 /**
  * Résolveur d'objets liés à `sourceId` à partir des objets et liens du projet (règle unique pour les trois appelants de
- * `checkTransition`). Un lien compte dans un sens ou dans l'autre ; un champ `reference` de l'objet lié vers la source
+ * `checkTransition`). Un lien compte dans un sens ou dans l'autre ; un champ « lien » de l'objet lié vers la source
  * est l'autre manière de relier. `links` absent : la voie « lien » est indisponible (`null`), pas « aucun lien ».
  */
 export function linkedResolver(
@@ -86,7 +87,7 @@ export function linkedResolver(
     const reference = 'reference' in q.via ? q.via.reference : null;
     const objects = pool.items
       .filter((i) => i.typeKey === q.typeKey && !i.deletedAt && sourceId !== null && i.id !== sourceId)
-      .filter((i) => (ids ? ids.has(i.id) : i.fields[reference!] === sourceId))
+      .filter((i) => (ids ? ids.has(i.id) : linkedIds(i.fields[reference!]).includes(sourceId!)))
       .filter((i) => !q.states || (i.state !== null && q.states.includes(i.state)))
       .map((i) => ({ title: i.title, state: i.state, fields: i.fields, category: findState(workflow, i.state)?.category ?? null }));
     return {

@@ -29,6 +29,7 @@ import { applyFormulas } from '../domain/expressions';
 import { initialFieldValues, isEmpty, missingRequired, isPersonField } from '../domain/fields';
 import { dependentIssues, isRequiredNow } from '../domain/field-rules';
 import { evaluateRules } from '../domain/rules';
+import { isLinkField } from '../domain/link-fields';
 import { resolveMeetingsConfig } from '../meetings/config';
 
 const PATH = `modules.${STARTER_MODULE_ID}`;
@@ -81,7 +82,7 @@ export function starterExampleFields(def: MethodDefinition, typeKey: string): Fi
   const type = def.objectTypes.find((t) => t.key === typeKey);
   if (!type) return [];
   const persons = personFields(def, type);
-  return type.fields.filter((f) => !f.formula && !persons.has(f.key) && f.type !== 'date' && f.type !== 'reference');
+  return type.fields.filter((f) => !f.formula && !persons.has(f.key) && f.type !== 'date' && !isLinkField(f) && f.type !== 'file');
 }
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -257,7 +258,8 @@ function forbiddenValue(type: ObjectTypeDef, persons: Set<string>, key: string, 
   if (value === null || value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   if (persons.has(key)) return `« ${field.label} » désigne une personne : un élément de départ n’en nomme aucune (la personne est choisie dans le projet).`;
   if (field.type === 'date') return `« ${field.label} » est une date : un élément de départ ne fixe pas de date (elle dépend de chaque projet).`;
-  if (field.type === 'reference') return `« ${field.label} » désigne un autre élément : impossible dans un élément de départ.`;
+  if (field.type === 'file') return `« ${field.label} » désigne un fichier joint : impossible dans un élément de départ.`;
+  if (isLinkField(field)) return `« ${field.label} » désigne un autre élément : impossible dans un élément de départ.`;
   if (field.type === 'url' && typeof value === 'string' && /^mailto:/i.test(value.trim())) return `« ${field.label} » contient une adresse de messagerie : un élément de départ ne nomme personne.`;
   return null;
 }
@@ -266,7 +268,7 @@ function itemIssues(def: MethodDefinition, item: StarterItemDef, path: string): 
   const type = def.objectTypes.find((t) => t.key === item.typeKey);
   if (!type) return [{ path: `${path}.typeKey`, message: `L’élément de départ « ${item.title} » cite un type inconnu : ${item.typeKey}.` }];
   const issues: Issue[] = [];
-  const blockingRef = type.fields.find((f) => f.required && f.type === 'reference' && !f.formula);
+  const blockingRef = type.fields.find((f) => f.required && isLinkField(f) && !f.formula);
   if (blockingRef) {
     issues.push({ path: `${path}.typeKey`, message: `Le type « ${type.label} » exige une référence (« ${blockingRef.label} ») : il ne peut pas servir d’élément de départ.` });
   }

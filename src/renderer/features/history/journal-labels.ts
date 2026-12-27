@@ -16,6 +16,7 @@ import { frenchHolidays } from '../../../core/domain/public-holidays';
 import { rhythmSummary } from '../../../core/journal/rhythm-text';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
 import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
+import { isLinkField } from '../../../core/domain/link-fields';
 
 /** Ce que le détail sait de la méthode du projet de l'événement ; `null` : projet ou méthode inconnus. */
 export interface JournalMethod {
@@ -139,7 +140,11 @@ export function changeLabel(ev: AuditEvent, field: string, method: JournalMethod
 }
 
 /** L'événement change un « lien vers un élément » : il faut les éléments du projet pour dire lesquels. */
-export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boolean => ev.changes.some((c) => c.field.startsWith('fields.') && fieldDef(ev, c.field.slice(7), method)?.type === 'reference');
+export const changesLink = (ev: AuditEvent, method: JournalMethod | null): boolean =>
+  ev.changes.some((c) => {
+    const def = c.field.startsWith('fields.') ? fieldDef(ev, c.field.slice(7), method) : undefined;
+    return def !== undefined && isLinkField(def);
+  });
 
 export function changeValue(ev: AuditEvent, field: string, v: unknown, method: JournalMethod | null, names?: ItemNames): string {
   if (v === null || v === undefined || v === '') return '(vide)';

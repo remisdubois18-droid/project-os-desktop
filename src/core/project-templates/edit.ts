@@ -12,6 +12,7 @@ import { effectiveTiming, isMilestoneType } from '../domain/link-timing';
 import { findType } from '../domain/method-model';
 import { reschedule } from '../domain/reschedule';
 import { createWorkCalendar } from '../domain/workdays';
+import { mapLinked } from '../domain/link-fields';
 import { nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink } from './model';
 
 /** Jours d'un élément, fin comprise ; `null` : aucune date. */
@@ -163,7 +164,10 @@ export function removeItem(content: ProjectTemplateContent, key: string): Projec
     items: content.items.filter((i) => i.key !== key).map((i) => {
       const { parent, ...rest } = i;
       const above = parent === key ? gone.parent : parent;
-      return { ...rest, refs: Object.fromEntries(Object.entries(i.refs).filter(([, t]) => t !== key)), ...(above === undefined ? {} : { parent: above }) };
+      return { ...rest, refs: Object.fromEntries(Object.entries(i.refs).flatMap(([k, t]) => {
+        const left = mapLinked(t, (x) => (x === key ? null : x));
+        return left === null ? [] : [[k, left as string | string[]]];
+      })), ...(above === undefined ? {} : { parent: above }) };
     }),
   };
 }

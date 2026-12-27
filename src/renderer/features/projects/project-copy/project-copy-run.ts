@@ -34,6 +34,7 @@ import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
 import { createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
+import { isLinkField, mapLinked } from '../../../../core/domain/link-fields';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
@@ -183,7 +184,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       const fields = { ...item.fields };
       // Références vers un élément déjà créé : identifiant neuf (le plan ne les met ici que dans ce cas).
       const type = target.types.find((t) => t.key === item.typeKey);
-      for (const def of type?.fields ?? []) if (def.type === 'reference' && typeof fields[def.key] === 'string') fields[def.key] = mapped(fields[def.key] as string);
+      for (const def of type?.fields ?? []) if (isLinkField(def) && fields[def.key] !== undefined) fields[def.key] = mapLinked(fields[def.key]!, mapped);
       const made = (await createWithPeople(call, 'items.create', {
         projectId,
         typeKey: item.typeKey,
@@ -237,7 +238,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       const id = mapped(item.sourceId);
       const now = (await call('items.get', { id })) as Item;
       check();
-      await call('items.update', { id, rev: now.rev, fields: Object.fromEntries(keys.map((k) => [k, mapped(item.laterRefs[k]!)])) });
+      await call('items.update', { id, rev: now.rev, fields: Object.fromEntries(keys.map((k) => [k, mapLinked(item.laterRefs[k]!, mapped)])) });
       result.refsDone += 1;
     }
 

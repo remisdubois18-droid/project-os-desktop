@@ -250,7 +250,8 @@ fiche.
 | **Nombre**, **Date**, **Oui / non** | Une quantité, un jour, une réponse simple |
 | **Liste (un choix)**, **Liste (plusieurs choix)** | Une réponse, ou plusieurs, parmi vos options |
 | **Personne**, **Plusieurs personnes** | Un responsable, ou des participants |
-| **Référence à un élément** | Un autre élément du projet, du type choisi dans **Type d’élément référencé** |
+| **Référence à un élément**, **Plusieurs éléments** | Un autre élément du projet, ou plusieurs, du type choisi dans **Type d’élément référencé** |
+| **Fichier ou image** | Une photo, un plan, un devis : des pièces jointes de la fiche |
 | **Lien (URL)** | Une adresse web |
 
 **À savoir :**
@@ -334,6 +335,34 @@ Vous pouvez ranger une vue par ce champ. L’élément paraît alors sous chaque
   première par la seconde, et les autres noms restent.
 
 **À savoir :** le responsable reste un champ **Personne**, avec un seul nom. La charge et le coût ne comptent que lui.
+
+### Plusieurs éléments
+
+Le type de champ **Plusieurs éléments** relie une fiche à d’autres. Exemple : les lots que concerne une action.
+
+- Dans la fiche, choisissez les éléments un par un. **Retirer** en enlève un.
+- Un champ désigne 50 éléments au plus, tous du type choisi dans le Studio.
+- Un élément mis à la corbeille reste dans le champ, sous le nom « Élément introuvable ». Une copie de la fiche ne le reprend pas.
+- Un total, une condition ou un passage de statut peut suivre ce champ, comme une référence simple.
+
+Une liste ou un Kanban se range aussi par ce champ (voir le [chapitre 19](19-kanban.md)).
+
+### Fichier ou image
+
+Le type de champ **Fichier ou image** montre une photo, un plan ou un devis à sa place dans la fiche.
+
+- **Ajouter un fichier…** joint un fichier de votre ordinateur. Vous pouvez aussi prendre une pièce déjà jointe.
+- **Retirer du champ** laisse le fichier dans les pièces jointes. Retirez la pièce jointe pour l’enlever partout.
+- Un champ montre 20 fichiers au plus.
+
+**À savoir :**
+
+- Un fichier se joint une fois l’élément créé. Ce champ n’est donc jamais obligatoire à la création.
+- Pour l’exiger plus tard, demandez-le au changement de statut (voir [plus bas](#champs-demandés-et-mises-à-jour-automatiques)).
+- Un fichier ajouté pendant un changement de statut reste joint à la fiche, même si vous annulez le changement.
+- Ce type n’existe pas pour un document, une réunion ou la fiche du projet : ils ne reçoivent pas de pièce jointe.
+- Une copie de l’élément part avec un champ vide.
+- En équipe, installez la même version partout avant de partager une méthode qui emploie ces deux types.
 
 ### Totaux sur les éléments liés
 
@@ -630,7 +659,7 @@ et la date de fin se remplit.
 
 | Choix | Pour quels champs |
 |---|---|
-| « prend la valeur » | Tous, sauf une référence et « Plusieurs personnes » |
+| « prend la valeur » | Tous, sauf une référence, « Plusieurs personnes », « Plusieurs éléments » et un fichier |
 | « prend la date du jour » | Un champ date. Ajoutez des jours pour une date future, par exemple « plus 10 jours » |
 | « prend la personne qui change le statut » | Un champ « Personne » |
 | « est vidé » | Un champ qui n’est pas obligatoire |
@@ -743,13 +772,14 @@ Le [chapitre 5](05-phases-jalons.md) montre l’effet des règles dans un projet
 
 ## Vues et tableau de bord
 
-Une **vue** est un onglet du projet qui montre des éléments : une liste, un Kanban, un planning ou un calendrier.
+Une **vue** est un onglet du projet qui montre des éléments : une liste, une galerie, un Kanban, un planning ou un calendrier.
 
 Dans **Réglages avancés**, ouvrez l’onglet **Vues** :
 
 1. Écrivez le **Libellé de la nouvelle vue** et choisissez le **Genre de la nouvelle vue**.
 2. Cliquez sur **Ajouter la vue**, puis cochez les **Types affichés**. Le premier type est déjà coché : décochez-le au besoin.
-3. Pour une liste, choisissez les colonnes avec **Ajouter la colonne**. Un total ou un champ calculé peut servir de colonne.
+3. Pour une liste ou une galerie, choisissez les informations avec **Ajouter la colonne**. Un total ou un champ calculé peut servir aussi.
+4. Pour une galerie, **Image de chaque fiche** dit quel champ **Fichier ou image** montrer.
 
 **À savoir :**
 
@@ -764,9 +794,9 @@ Sous **À l’ouverture**, choisissez le point de départ de la vue. Chacun gard
 
 | Réglage | Vues | Effet |
 |---|---|---|
-| **Trier par** et **Ordre** | Liste | Range les lignes |
-| **Regrouper par** | Liste | Range les lignes par groupes |
-| **Masquer les éléments terminés ou annulés** | Liste | Ne garde que les éléments ouverts |
+| **Trier par** et **Ordre** | Liste, Galerie | Range les lignes |
+| **Regrouper par** | Liste, Galerie | Range les lignes par groupes |
+| **Masquer les éléments terminés ou annulés** | Liste, Galerie | Ne garde que les éléments ouverts |
 | **Lignes du tableau** | Kanban | Partage le tableau en lignes |
 | **Montrer seulement certains éléments** | Toutes | Applique une condition, par exemple « Criticité est égal à Forte » |
 | **Montrer seulement une période** | Toutes | Ne garde que les éléments dont la date tombe dans la période |

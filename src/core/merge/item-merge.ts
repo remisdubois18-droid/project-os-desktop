@@ -18,6 +18,7 @@ import { displayValue, type ItemNames } from '../domain/fields';
 import { findType } from '../domain/method-model';
 import { schedulingOf, type TaskScheduling } from '../domain/task-constraint';
 import { foldText } from '../domain/text';
+import { FILES_IN_FIELD_MAX, isLinkField, linkedIds, mapLinked, REFERENCES_MAX } from '../domain/link-fields';
 import { withDescendants } from '../transfer/project-transfer';
 
 /** Un des deux éléments, avec ce que les autres rubriques gardent pour lui. */
@@ -27,6 +28,8 @@ export interface MergeSide {
   lists: readonly ChecklistList[];
   comments: readonly CommentRecord[];
   files: readonly CardFile[];
+  /** Éléments désignés qui ne peuvent plus l'être : à la corbeille, ou introuvables. L'élément gardé garde les siens ; il n'en reçoit pas. */
+  gone?: ReadonlySet<string>;
   parts: readonly AssignmentPart[];
   /** Du temps passé est saisi sur cet élément. */
   hasTime: boolean;
@@ -83,12 +86,16 @@ export interface MergeDifference {
 
 const sameValue = (a: FieldValue | undefined, b: FieldValue | undefined): boolean =>
   Array.isArray(a) && Array.isArray(b) ? a.length === b.length && [...a].sort().join('\n') === [...b].sort().join('\n') : typeof a === 'string' && typeof b === 'string' ? a.trim() === b.trim() : a === b;
-const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people';
+const canJoin = (f: FieldDef): boolean => f.type === 'longtext' || f.type === 'multienum' || f.type === 'people' || f.type === 'references' || f.type === 'file';
 
-/** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. */
-function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>): FieldValue {
+/** « Les deux » ne se propose pas au-delà de ce que le champ peut tenir. */
+const fits = (f: FieldDef, a: FieldValue, b: FieldValue): boolean =>
+  (f.type !== 'references' && f.type !== 'file') || new Set([...linkedIds(a), ...linkedIds(b)]).size <= (f.type === 'file' ? FILES_IN_FIELD_MAX : REFERENCES_MAX);
+
+/** Valeur d'un champ, vide si elle désigne l'un des deux éléments fusionnés : un élément ne se désigne pas lui-même. `gone` : ceux à ne pas reprendre. */
+function valueOf(f: FieldDef, side: MergeSide, pair: ReadonlySet<string>, gone?: ReadonlySet<string>): FieldValue {
   const value = side.item.fields[f.key] ?? null;
-  return isEmpty(value) || (f.type === 'reference' && pair.has(value as string)) ? null : value;
+  return isEmpty(value) ? null : isLinkField(f) ? mapLinked(value, (id) => (pair.has(id) || gone?.has(id) ? null : id)) : value;
 }
 const ownFields = (def: MethodDefinition, item: Item): FieldDef[] => (findType(def, item.typeKey)?.fields ?? []).filter((f) => !f.formula);
 const pairOf = (keep: MergeSide, drop: MergeSide): Set<string> => new Set([keep.item.id, drop.item.id]);
@@ -100,9 +107,9 @@ export function mergeDifferences(def: MethodDefinition, keep: MergeSide, drop: M
   const out: MergeDifference[] = [];
   if (keep.item.title.trim() !== drop.item.title.trim()) out.push({ key: TITLE_KEY, label: 'Titre', keep: keep.item.title, drop: drop.item.title, both: false });
   for (const f of ownFields(def, keep.item)) {
-    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair, drop.gone)];
     if (a === null || b === null || sameValue(a, b)) continue;
-    out.push({ key: f.key, label: f.label, keep: displayValue(f, a, names), drop: displayValue(f, b, names), both: canJoin(f) });
+    out.push({ key: f.key, label: f.label, keep: displayValue(f, a, names), drop: displayValue(f, b, names), both: canJoin(f) && fits(f, a, b) });
   }
   if (keep.item.phase !== null && drop.item.phase !== null && keep.item.phase !== drop.item.phase) out.push({ key: PHASE_KEY, label: 'Étape', keep: phase(keep.item.phase), drop: phase(drop.item.phase), both: false });
   return out;
@@ -264,12 +271,12 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   const defs = ownFields(def, keep.item);
   const fields: FieldValues = {};
   for (const f of defs) {
-    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair)];
+    const [a, b] = [valueOf(f, keep, pair), valueOf(f, drop, pair, drop.gone)];
     const pick = a === null ? 'drop' : b === null || sameValue(a, b) ? 'keep' : (picks[f.key] ?? 'keep');
     if (pick === 'drop' && b !== null) fields[f.key] = b;
     else if (pick === 'both' && canJoin(f)) fields[f.key] = f.type === 'longtext' ? `${a as string}\n\n${b as string}` : [...new Set([...(a as string[]), ...(b as string[])])];
-    // L'élément gardé désignait celui qui part, et n'a rien d'autre à dire ici.
-    else if (a === null && !isEmpty(keep.item.fields[f.key])) fields[f.key] = null;
+    // L'élément gardé désignait celui qui part : il ne le désigne plus.
+    else if (isLinkField(f) && linkedIds(keep.item.fields[f.key]).some((id) => pair.has(id))) fields[f.key] = a;
   }
   // Une liste qui dépend d'une autre : la valeur venue de l'autre élément ne va pas toujours avec celle qui reste.
   const left: string[] = [];
@@ -297,7 +304,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
   // Le contenu recopié est celui qui a été enregistré : un fichier modifié à la main ne se recopie pas sans le dire.
   const usable = drop.files.filter((f) => f.contentHere && !f.program && f.state === 'available');
   const links = mergeLinks(input.links, keep.item, drop.item);
-  const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter((f) => f.type === 'reference').map((f) => f.key)]));
+  const refKeys = new Map(def.objectTypes.map((t) => [t.key, t.fields.filter(isLinkField).map((f) => f.key)]));
   const live = input.items.filter((i) => !i.deletedAt && !pair.has(i.id));
   const lists = mergeLists(keep.lists, drop.lists, other);
   if (links.retimed > 0) other.push('délai ou type d’une dépendance déjà présente');
@@ -317,7 +324,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
       links: links.links,
-      refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => i.fields[k] === drop.item.id).map((key) => ({ itemId: i.id, key }))),
+      refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => linkedIds(i.fields[k]).includes(drop.item.id)).map((key) => ({ itemId: i.id, key }))),
       children: live.filter((i) => i.parentId === drop.item.id).map((i) => i.id),
       left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left, other },
     },

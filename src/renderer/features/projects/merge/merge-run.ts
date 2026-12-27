@@ -15,6 +15,7 @@ import type { FieldValues, HistoryEvent, Item, Link, ProjectDetail } from '../..
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { localDay } from '../../../../core/domain/day-plan';
 import { itemRightNote, itemWritable, projectReadOnlyReason } from '../../../../core/domain/project-writable';
+import { fileLink, fileLinkId, isLinkField, linkedIds, mapLinked } from '../../../../core/domain/link-fields';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { planMerge, type MergePick, type MergePlan, type MergeSide } from '../../../../core/merge/item-merge';
 import type { Atomic } from '../../../api/atomic';
@@ -39,6 +40,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
   const labels = (await call('label.get', { projectId })) as LabelState;
   const times = (await call('timesheets.summary', { projectId })) as TimesheetSummary;
   const resources = (await call('resources.project', { projectId })) as ProjectResources;
+  const live = new Set(items.filter((i) => !i.deletedAt).map((i) => i.id));
   const side = async (id: string): Promise<MergeSide> => {
     const item = items.find((i) => i.id === id && !i.deletedAt);
     if (!item) throw new Error('L’un des deux éléments n’est plus dans ce projet.');
@@ -51,6 +53,7 @@ export async function readMergeSource(call: CopyCall, projectId: string, ids: re
       comments: ((await call('comment.list', { itemId: id })) as CommentThread).comments,
       files: ((await call('cardfile.list', { itemId: id })) as CardFileList).files,
       parts: resources.items.find((r) => r.itemId === id)?.parts ?? [],
+      gone: new Set((def.objectTypes.find((t) => t.key === item.typeKey)?.fields ?? []).filter(isLinkField).flatMap((f) => linkedIds(item.fields[f.key])).filter((x) => !live.has(x))),
       hasTime: time !== undefined && (time.actual > 0 || time.otherUnitEntries > 0),
     };
   };
@@ -115,6 +118,8 @@ export async function performMerge(call: CopyCall, atomic: Atomic<CopyCall>, see
   const itemId = keep.item.id;
   const fileIds: string[] = [];
   const filesLeft: string[] = [];
+  /** Pièce de l'élément retiré → sa copie, telle qu'un champ « Fichier ou image » la désigne (D-731). */
+  const copies = new Map<string, string>();
   try {
     const known = new Set(keep.files.map((f) => f.id));
     for (const file of plan.files) {
@@ -126,7 +131,13 @@ export async function performMerge(call: CopyCall, atomic: Atomic<CopyCall>, see
       for (const f of (list?.files ?? []).filter((x) => !known.has(x.id))) {
         known.add(f.id);
         fileIds.push(f.id);
+        copies.set(file.id, fileLink(f.id, f.fileName));
       }
+    }
+    const own = new Set(keep.files.map((f) => f.id));
+    for (const f of source.def.objectTypes.find((t) => t.key === keep.item.typeKey)?.fields ?? []) {
+      const value = f.type === 'file' ? plan.fields[f.key] : undefined;
+      if (value) plan.fields[f.key] = mapLinked(value, (link) => (own.has(fileLinkId(link)) ? link : (copies.get(fileLinkId(link)) ?? null)));
     }
     return await writeMerge(atomic, { projectId, plan, keep, drop, fileIds, filesLeft });
   } catch (e) {
@@ -185,8 +196,10 @@ function writeMerge(atomic: Atomic<CopyCall>, { projectId, plan, keep, drop, fil
       }
     }
     for (const { itemId: id, key } of plan.refs) {
-      await inBatch('items.update', { id, rev: (await getItem(inBatch, id)).rev, fields: { [key]: itemId } });
-      did('items.update', { id, fields: { [key]: drop.item.id } }, true);
+      const now = await getItem(inBatch, id);
+      const before = now.fields[key] ?? null;
+      await inBatch('items.update', { id, rev: now.rev, fields: { [key]: mapLinked(before, (x) => (x === drop.item.id ? itemId : x)) } });
+      did('items.update', { id, fields: { [key]: before } }, true);
     }
     for (const id of plan.children) {
       await inBatch('items.setParent', { id, parentId: itemId });

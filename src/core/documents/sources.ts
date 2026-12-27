@@ -25,6 +25,7 @@ import { isFormattedNumber, unitOf, withoutUnit, writtenNumber } from '../domain
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 import { findState, findType, findWorkflow, roleField } from '../domain/method-model';
 import { isRollupColumn, rollupColumn } from '../domain/rollups';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatMoney } from '../finance/format';
 import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
@@ -215,7 +216,7 @@ function relatableType(def: MethodDefinition, listTypeKey: string, typeKey: stri
 function relatableColumn(type: ObjectTypeDef, column: ParsedColumn): boolean {
   if (!('field' in column)) return true;
   const f = type.fields.find((x) => x.key === column.field);
-  return !!f && f.type !== 'reference';
+  return !!f && !isLinkField(f);
 }
 
 export function relatedColumnOptions(def: MethodDefinition, type: ObjectTypeDef): SourceOption[] {
@@ -646,6 +647,7 @@ function itemRefText(items: Item[], id: string): string | null {
 export function fieldText(def: FieldDef, value: FieldValue | undefined, items: Item[]): string | null {
   if (value === undefined || value === null || value === '' || (Array.isArray(value) && value.length === 0)) return null;
   if (def.type === 'reference' && typeof value === 'string') return itemRefText(items, value) ?? value;
+  if (def.type === 'references') return linkedIds(value).map((id) => itemRefText(items, id) ?? 'élément introuvable').join(', ');
   if (def.type === 'number' && typeof value === 'number') return writtenNumber(def, value);
   return displayValue(def, value);
 }
@@ -1008,7 +1010,10 @@ export function parseDocumentValue(def: FieldDef, text: string | null): { value:
     case 'people':
       return { value: t.split(NAME_SEPARATOR).map((x) => x.trim()).filter(Boolean) };
     case 'reference':
+    case 'references':
       return { issue: `« ${def.label} » référence un élément : modifiez-le depuis sa fiche.` };
+    case 'file':
+      return { issue: `« ${def.label} » désigne un fichier : modifiez-le depuis la fiche de l’élément.` };
   }
 }
 
@@ -1042,6 +1047,6 @@ export function sameWritten(def: FieldDef | undefined, a: WrittenValue, b: Writt
  * changement ; un choix ou un élément se compare par son libellé, qui a pu changer seul.
  */
 export function sameData(def: FieldDef | undefined, generated: WrittenValue, current: WrittenValue): boolean {
-  const byLabel = def?.type === 'enum' || def?.type === 'multienum' || def?.type === 'reference';
+  const byLabel = def?.type === 'enum' || def?.type === 'multienum' || def?.type === 'reference' || def?.type === 'references' || def?.type === 'file';
   return sameWritten(byLabel ? undefined : def, generated, current);
 }
