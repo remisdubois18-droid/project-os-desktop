@@ -18,6 +18,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
@@ -183,6 +184,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
             Nouvel élément : {type.label}
           </Button>
         )}
+        {plan.rows.length > 0 && <RegisterExportButton register="communications" project={ctx.project} />}
       </div>
       {/* V-20 : plan vide, une seule phrase ; le mode d'emploi reste dans l'aide repliée. */}
       <MoreHelp lead={plan.rows.length === 0 ? 'Aucune communication prévue pour l’instant.' : 'L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.'}>

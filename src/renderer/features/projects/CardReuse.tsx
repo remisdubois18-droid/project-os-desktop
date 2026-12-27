@@ -29,6 +29,7 @@ import { KanbanLimitConfirm } from './views/KanbanLimitDialog';
 import { copyLimit } from './views/kanban-select-messages';
 import { copyCards, useCopyBoard } from './views/use-card-copy';
 import { useLimitGuard } from './views/use-limit-guard';
+import { TRANSFER_ENTRY, TransferDialog } from './transfer/TransferDialog';
 import { useArchiveState } from './views/use-archive-state';
 import { itemWritable } from '../../../core/domain/project-writable';
 
@@ -41,6 +42,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   const guard = useLimitGuard();
   const [saveOpen, setSaveOpen] = useState(false);
   const [saveMessage, setSaveMessage] = useState('');
+  const [leaving, setLeaving] = useState(false);
   const actions = useRef<HTMLDivElement>(null);
   const focusCopy = () => actions.current?.querySelector<HTMLElement>('[data-testid="card-reuse-copy"]')?.focus();
   const [busy, setBusy] = useState(false);
@@ -105,6 +107,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
           setSaveOpen(true);
         }}
         saveMessage={saveMessage}
+        onTransfer={() => setLeaving(true)}
         onOpenCopy={onOpenItem ? openCopy : undefined}
         onClose={() => {
           setOutcome(null);
@@ -126,6 +129,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
           }}
         />
       )}
+      {leaving && <TransferDialog projectId={projectId} itemIds={[item.id]} openMoved onClose={() => setLeaving(false)} />}
       {guard.pending !== null && <KanbanLimitConfirm sentence={guard.pending} onConfirm={() => guard.answer(true)} onCancel={() => guard.answer(false)} />}
     </>
   );
@@ -144,10 +148,12 @@ export interface CardReuseViewProps {
   /** T5b : « Garder comme modèle de carte » et sa phrase de résultat. */
   onSave: () => void;
   saveMessage?: string | undefined;
+  /** D-637 : copier ou déplacer vers un autre projet. */
+  onTransfer?: (() => void) | undefined;
 }
 
 /** Affichage pur de la section (essai de rendu statique) : états « archivée », « à enregistrer d'abord », « en cours », message de résultat. */
-export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage }: CardReuseViewProps) {
+export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, actionsRef, onCopy, onOpenCopy, onClose, onSave, saveMessage, onTransfer }: CardReuseViewProps) {
   return (
     <section className="card-reuse" data-testid="card-reuse" aria-labelledby="card-reuse-title">
       <h3 id="card-reuse-title">{REUSE_TITLE}</h3>
@@ -171,6 +177,11 @@ export function CardReuseView({ archived, hasSteps, dirty, busy, outcome, action
             <Button onClick={onSave} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-save-why' : 'card-reuse-help'} data-testid="card-reuse-save">
               {SAVE_BUTTON}
             </Button>
+            {onTransfer && (
+              <Button onClick={onTransfer} disabled={dirty || busy} aria-describedby={dirty ? 'card-reuse-why' : undefined} data-testid="card-reuse-transfer">
+                {TRANSFER_ENTRY}
+              </Button>
+            )}
           </div>
           {dirty && (
             <p className="small" id="card-reuse-save-why" data-testid="card-reuse-save-why">

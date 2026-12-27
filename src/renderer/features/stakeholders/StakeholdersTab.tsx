@@ -10,6 +10,7 @@ import { useMemo, useState } from 'react';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { typesWritable } from '../../../core/domain/project-writable';
 import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -238,6 +239,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               </Button>
             )}
             {writable && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
+            {reg.rows.length > 0 && <RegisterExportButton register="stakeholders" project={ctx.project} />}
           </div>
           <MoreHelp lead="N’écrivez que ce qui sert le projet." testId="stk-avis">
             <p data-stk="avis">

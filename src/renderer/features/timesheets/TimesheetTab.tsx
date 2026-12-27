@@ -57,6 +57,7 @@ import {
   type NoteDraft,
   WORKDAYS_UNREAD,
 } from './model';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Sign } from '../../components/icons';
 
 interface Loaded {
@@ -492,6 +493,11 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
         prévu. Un élément terminé compte dans la charge totale et la charge réalisée, pas dans la charge restante (reste nul). Un élément annulé est retiré
         du prévu : son prévu reste écrit sur sa ligne sans entrer dans la charge totale, ses temps restent dans la charge réalisée ; il n’a ni reste ni écart.
       </p>
+      {summary.rows.length > 0 && (
+        <div className="timesheets-toolbar">
+          <RegisterExportButton register="times" project={ctx.project} />
+        </div>
+      )}
       <ErrorBanner error={error} title="Modification non enregistrée." />
       {summary.rows.length === 0 ? (
         <p className="muted small">Aucun élément qui porte une charge dans ce projet.</p>

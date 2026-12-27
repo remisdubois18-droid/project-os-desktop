@@ -23,10 +23,14 @@ import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item, Link, PhaseOverview, Project, ProjectDetail } from '../../../../core/contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../../../../core/contracts/method';
 import type { DetailedCopyList } from '../../../../core/domain/card-copy';
+import { foldText } from '../../../../core/domain/text';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import {
   isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
 } from '../../../../core/domain/project-copy';
+import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
+import { isWorkday, MAX_DATE, MIN_DATE } from '../../../../core/domain/workdays';
+import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
 import { createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
@@ -81,6 +85,10 @@ export interface ProjectCopyTarget {
   types: readonly ObjectTypeDef[];
   /** Champs de la fiche du projet. */
   projectFields: readonly FieldDef[];
+  /** Projet qui existe déjà (D-637) : rien n'est créé que les éléments, et ses étiquettes de même nom servent. */
+  into?: { project: Project; labels: LabelState['labels'] } | undefined;
+  /** Reçoit l'identifiant neuf de chaque élément d'origine. */
+  onMade?: ((sourceId: string, made: Item) => void) | undefined;
 }
 
 export interface ProjectCopyOptions {
@@ -90,6 +98,9 @@ export interface ProjectCopyOptions {
 }
 
 class Stop extends Error {}
+
+/** Deux étiquettes du même nom à la casse et aux accents près sont la même (règle de `label.create`). */
+const labelKey = (name: string): string => foldText(name.trim());
 
 function failureOf(stage: ProjectCopyStage, e: unknown): ProjectCopyFailure {
   const err = e as { message?: unknown; code?: unknown };
@@ -126,7 +137,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
   try {
     check();
     progress();
-    const project = (await createWithPeople(call, 'projects.create', {
+    const project = target.into?.project ?? (await createWithPeople(call, 'projects.create', {
       name: target.name,
       methodKey: target.methodKey,
       methodVersion: target.methodVersion,
@@ -147,11 +158,15 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
 
     stage = 'labels';
     progress();
-    const labelIds = new Map<string, string>();
+    const labelIds = new Map<string, string>((target.into?.labels ?? []).map((l) => [labelKey(l.name), l.id]));
     for (const l of plan.labels) {
       check();
+      if (labelIds.has(labelKey(l.name))) {
+        result.labelsDone += 1;
+        continue;
+      }
       const state = (await call('label.create', { projectId, name: l.name, color: l.color })) as LabelState;
-      for (const made of state.labels) labelIds.set(made.name, made.id);
+      for (const made of state.labels) labelIds.set(labelKey(made.name), made.id);
       result.labelsDone += 1;
     }
 
@@ -174,11 +189,12 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         typeKey: item.typeKey,
         title: item.title,
         ...(Object.keys(fields).length > 0 ? { fields } : {}),
-        phase: item.phase,
+        ...(item.phase !== undefined ? { phase: item.phase } : {}),
         ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
         ...(item.parentSourceId !== null ? { parentId: mapped(item.parentSourceId) } : {}),
       }, type?.fields ?? [], item.title, result.peopleLeftOut)) as Item;
       newId.set(item.sourceId, made.id);
+      target.onMade?.(item.sourceId, made);
       if (item.scheduling) {
         check();
         await writeScheduling(call, made.id, item.scheduling);
@@ -190,7 +206,7 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       }
       for (const name of item.labelNames) {
         check();
-        const labelId = labelIds.get(name);
+        const labelId = labelIds.get(labelKey(name));
         if (labelId === undefined) throw new Error('Une étiquette du projet neuf est introuvable.');
         await call('label.attach', { itemId: made.id, labelId });
       }
@@ -202,9 +218,10 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
           check();
           const now = (await call('checklist.add', { itemId: made.id, text, listId })) as Checklist;
           const detail = list.details?.[n];
-          if (!detail || (detail.assignee === null && detail.dueOn === null)) continue;
+          if (!detail || (detail.assignee === null && detail.dueOn === null && !detail.done)) continue;
           const added = now.lists.find((l) => l.id === listId)!.entries.reduce((a, b) => (b.position > a.position ? b : a));
-          await writeCaseDetails(call, added.id, detail, item.title, result.peopleLeftOut);
+          if (detail.assignee !== null || detail.dueOn !== null) await writeCaseDetails(call, added.id, detail, item.title, result.peopleLeftOut);
+          if (detail.done) await call('checklist.toggle', { id: added.id, done: true });
         }
       }
       result.itemsDone += 1;
@@ -250,7 +267,13 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
 
 export interface SourceRead {
   detail: ProjectDetail;
+  items: Item[];
   input: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
+}
+
+/** Le projet n'est-il que prêté à ce poste ? Rien n'en est alors copié ailleurs. */
+export async function readLentHere(call: CopyCall, projectId: string): Promise<boolean> {
+  return isLentToHere((await call('projectfile.relays', {})) as Parameters<typeof isLentToHere>[0], projectId);
 }
 
 /** Lit ce qu'il faut du projet source (lectures seulement). */
@@ -279,12 +302,13 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       const list = (await call('checklist.list', { itemId: item.id })) as Checklist;
       listsOf.set(item.id, [...list.lists].sort((a, b) => a.position - b.position).map((l) => {
         const entries = [...l.entries].sort((a, b) => a.position - b.position);
-        return { title: l.title, entries: entries.map((e) => e.text), details: entries.map((e) => ({ assignee: e.assignee, dueOn: e.dueOn })) };
+        return { title: l.title, entries: entries.map((e) => e.text), details: entries.map((e) => ({ assignee: e.assignee, dueOn: e.dueOn, done: e.done })) };
       }));
     }
   }
   return {
     detail,
+    items,
     input: {
       description: detail.project.description,
       projectFields: def.projectFields as FieldDef[],
@@ -332,7 +356,7 @@ export type PerformOutcome = { refusal: string; result: null } | { refusal: null
 /** Source, refus, plan, puis suite d'appels. Ne lève jamais. Ce que fait l'écran, et ce que rejouent les essais. */
 export async function performProjectCopy(call: CopyCall, args: PerformArgs, atomic?: Atomic<CopyCall>): Promise<PerformOutcome> {
   try {
-    const relays = (await call('projectfile.relays', {})) as Parameters<typeof isLentToHere>[0];
+    const lentHere = await readLentHere(call, args.sourceId);
     const source = await readProjectSource(call, args.sourceId);
     const { project, method } = source.detail;
     const refusal = sourceRefusal({
@@ -344,10 +368,12 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
       methodVersion: project.methodVersion,
       phases: method.definition.phases.length,
       types: method.definition.objectTypes,
-      lentHere: isLentToHere(relays, args.sourceId),
+      lentHere,
     });
     if (refusal) return { refusal, result: null };
-    const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates });
+    // Jours de travail de l'équipe : seulement pour une nouvelle date de début (D-639).
+    const team = args.dates.mode === 'start' ? calendarFor(null, calendarsOf((await call('workcal.get')) as WorkcalState)).calendar : null;
+    const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates, workday: team ? (iso) => iso >= MIN_DATE && iso <= MAX_DATE && isWorkday(team, iso) : undefined });
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => runProjectCopy(
       c,

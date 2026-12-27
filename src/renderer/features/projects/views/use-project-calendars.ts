@@ -4,7 +4,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../../core/domain/work
 import { isWorkday } from '../../../../core/domain/workdays';
 import { useQuery } from '../../../api/hooks';
 import { loadCalendarsFor } from '../../../api/workcal';
-import { planRefresh } from './use-plan-days';
+import { planRefresh } from './plan-refresh';
 
 export const DAYS_UNREAD = 'Jours de travail non lus : ni jours fériés, ni absences.';
 

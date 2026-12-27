@@ -65,7 +65,7 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 | Au centre | Responsable, échéance, priorité, début, étape, étiquettes, puis la description |
 | Plus bas | Totaux, liste à cocher, **Découpage**, **Dépendances**, éléments reliés, pièces jointes |
 | À droite | Commentaires, avancement, dates imposées, temps passé, répétition, historique, **Archiver**, provenance |
-| **Plus d’options**, en bas à droite | **Copier l’élément**, **Garder comme modèle de carte** et, sur une carte sans statut, ses boutons |
+| **Plus d’options**, en bas à droite | **Copier l’élément**, **Garder comme modèle de carte**, **Vers un autre projet…** et, sur une carte sans statut, ses boutons |
 
 **À savoir :**
 
@@ -158,7 +158,7 @@ Chaque sous-élément garde sa référence, sa fiche et sa place dans le Kanban.
 Dans la fiche, allez au cadre **Découpage** :
 
 - **Ajouter un sous-élément** : tapez un titre, puis **Entrée**, et continuez avec le suivant.
-- **En ajouter plusieurs** : collez une liste. Chaque ligne devient un sous-élément, 50 au plus.
+- **En ajouter plusieurs** : collez une liste. Chaque ligne devient un sous-élément, 200 au plus.
 - **Ranger l’élément sous un autre** : choisissez-le dans **Parent**. Le choix « (aucun : à la racine) » l’en sort.
 - **Suivre l’avancement** : chaque ligne montre le statut, l’échéance et la personne. Le cadre dit aussi, par exemple, « 2 sur 5 terminés ».
 - **Agir sur un sous-élément** : la case ronde le termine, son titre ouvre sa fiche.
@@ -247,6 +247,7 @@ Pour changer plusieurs lignes d’un coup :
 
 **Changer l’échéance…** pose une nouvelle date, efface la date ou la décale d’un nombre de jours. Un nombre négatif l’avance.
 **Autres gestes** change une étiquette, l’étape, le parent ou une autre information, comme la priorité. Il met aussi à la corbeille.
+**Vers un autre projet…** y déplace ou y copie les lignes (voir [plus bas](#envoyer-un-élément-dans-un-autre-projet)).
 **Ne plus choisir** décoche toutes les lignes.
 
 **À savoir :**
@@ -721,6 +722,23 @@ La page montre d’abord les projets actifs. Dès qu’un projet est clôturé, 
 - Vos favoris et vos récents sont à vous seul, dans cet Espace de travail. Ils ne changent rien aux projets et ne suivent pas un projet partagé.
 - Un projet supprimé quitte vos favoris et vos récents. Il y revient si vous le restaurez.
 
+## Envoyer un élément dans un autre projet
+
+Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec ses sous-éléments.
+
+1. Dans la fiche, dépliez **Plus d’options**. Dans une liste, cochez les lignes et ouvrez **Autres gestes**.
+2. Cliquez sur **Vers un autre projet…**.
+3. Choisissez **Déplacer** ou **Copier**, puis le **Projet d’arrivée**.
+4. Si l’autre projet n’a pas le même type d’élément, dites ce qu’il devient.
+5. Lisez ce qui ne suivra pas, puis cliquez sur **Déplacer** ou **Copier**.
+
+- **Ce qui suit** : le titre, les informations que l’autre projet connaît aussi, les dates, les étiquettes, les listes à cocher et les
+  dépendances entre les éléments choisis. Un déplacement garde aussi le statut et les cases cochées.
+- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé et l’historique. Après un déplacement, ils sont dans la corbeille du
+  projet d’origine, avec l’élément.
+- **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
+- Une réunion reste dans son projet.
+
 ## Dupliquer un projet
 
 Un projet terminé peut servir de modèle au suivant. La duplication crée un projet neuf, avec la même méthode dans la même version.
@@ -730,7 +748,8 @@ Un projet terminé peut servir de modèle au suivant. La duplication crée un pr
 3. Choisissez le **Projet à dupliquer**. Un projet clôturé ou archivé convient aussi.
 4. Changez au besoin le **Nom du projet neuf**.
 5. Sous **Éléments à dupliquer**, décochez les types inutiles. Tous sont cochés au départ.
-6. Sous **Dates**, choisissez **Garder les dates**, **Décaler les dates de** quelques jours ou **Vider les dates**.
+6. Sous **Dates**, choisissez **Garder les dates**, **Faire commencer le projet le**, **Décaler les dates de** ou **Vider les dates**.
+   Avec une date de début, la première date du planning tombe ce jour-là. Les autres suivent, et un jour de travail reste un jour de travail.
 7. Cliquez sur **Dupliquer**, puis sur **Ouvrir le projet**.
 
 Pendant la duplication, une barre montre l’avancement. À la fin, un bilan dit ce qui est créé et ce qui a été laissé de côté.

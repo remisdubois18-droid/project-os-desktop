@@ -63,6 +63,7 @@ import { ViewerContentView, ViewerFrame } from '../../components/viewer/Document
 import { isPresentationName } from '../../components/viewer/viewer-text';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import type { ProjectContext } from '../types';
 import { concernsReports, REPORT_SECTIONS, reportsWritable } from './data';
 import { DiffuseDialog } from './DiffuseDialog';
@@ -938,6 +939,7 @@ export function ReportsTab({ ctx }: { ctx: ProjectContext }) {
             Nouveau point
           </Button>
         )}
+        {rows !== undefined && rows.length > 0 && <RegisterExportButton register="reports" project={ctx.project} />}
       </div>
       <p className="small muted" role="note">
         La météo est choisie par la personne qui fait le point ; Project OS ne la calcule pas. Les retards et l’avancement restent au tableau de bord.

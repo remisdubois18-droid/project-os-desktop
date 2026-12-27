@@ -30,7 +30,7 @@ import * as G from '../projects/gantt/gantt-messages';
 import { buildGanttModel, isMilestoneType } from '../projects/gantt/gantt-model';
 import { workspaceChanged } from '../projects/gantt/gantt-shift';
 import { undoChange, writeShift, type Atomic, type GanttCall, type GanttUndo } from '../projects/gantt/gantt-write';
-import { planRefresh } from '../projects/views/use-plan-days';
+import { planRefresh } from '../projects/views/plan-refresh';
 import type { ProjectContext } from '../types';
 import * as M from './leveling-messages';
 import { LevelingProposals } from './LevelingProposals';

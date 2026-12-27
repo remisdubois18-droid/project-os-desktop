@@ -131,7 +131,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | Partie | Ce qu’on y trouve | Rubriques |
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
-| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
+| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
 | **Studio** | Votre façon de gérer les projets | **Méthodes**, **Modèles de documents** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
