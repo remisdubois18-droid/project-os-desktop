@@ -716,7 +716,7 @@ function replaceMilestone(def: MethodDefinition, target: MilestoneTarget, next: 
 export function projectRoleUsed(def: MethodDefinition, roleKey: string): boolean {
   // Décideur ou délégataire prévu (mandat D-288, EXT-A-7) : un rôle cité seulement comme délégataire ne se retire pas non plus.
   const cites = (m: MilestoneDef | undefined) => m?.deciderRole === roleKey || (m?.delegateRoles ?? []).includes(roleKey);
-  return def.phases.some((p) => p.ownerRole === roleKey || cites(p.exit) || (p.points ?? []).some(cites)) || cites(def.closure);
+  return def.phases.some((p) => p.ownerRole === roleKey || cites(p.exit) || (p.points ?? []).some(cites)) || cites(def.closure) || def.workflows.some((w) => w.transitions?.some((t) => t.roles?.includes(roleKey)));
 }
 
 /**

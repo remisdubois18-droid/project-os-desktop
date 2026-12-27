@@ -15,6 +15,7 @@ import { applyFormulas } from './expressions';
 import { dependentIssues, missingRequired } from './field-rules';
 import { applyFieldPatch, initialFieldValues } from './fields';
 import { evaluateRules } from './rules';
+import type { PassageWho } from './passage-who';
 import { applyTransitionEffects, checkTransition, matchingTransitions, newlyRequired, transitionAsks } from './workflow';
 
 /** Refuse la saisie directe d'un champ calculé. */
@@ -89,6 +90,8 @@ export interface TransitionInput {
   /** Pour les mises à jour automatiques (D-596) : jour local (AAAA-MM-JJ) et nom de la personne qui change le statut. */
   today?: string | undefined;
   me?: string | undefined;
+  /** Qui fait le changement (D-631) ; absent : aucun passage n'est jugé réservé. */
+  who?: PassageWho | undefined;
 }
 
 export type TransitionDecision =
@@ -100,6 +103,8 @@ export type TransitionDecision =
       derogation: { reason: string; unmetConditions: string[] } | null;
       /** Valeurs à enregistrer avec le statut ; absent : le passage ne touche à aucun champ. */
       values?: FieldValues;
+      /** Passage réservé, fait par la personne de l'ordinateur (D-631) : à qui, pour le Journal. */
+      reserved?: string;
     }
   | { allowed: false; message: string; reasons: string[]; derogable: boolean };
 
@@ -116,7 +121,7 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   const answered = answersOf(input);
   if (answered.reasons.length) return refuse(answered.reasons);
   const item = answered.values === input.item.fields ? input.item : { ...input.item, fields: answered.values };
-  const check = checkTransition(workflow, { ...item, fields: valuesForRules(type.fields, item.fields, item.title) }, to, type.fields, type.key, input.linked);
+  const check = checkTransition(workflow, { ...item, fields: valuesForRules(type.fields, item.fields, item.title) }, to, type.fields, type.key, input.linked, input.who);
   const derogationReason = input.derogation?.reason.trim() || null;
   let derogation: { reason: string; unmetConditions: string[] } | null = null;
   if (!check.allowed && check.derogable && derogationReason) {
@@ -150,7 +155,8 @@ export function decideTransition(input: TransitionInput): TransitionDecision {
   if (missing.size) return refuse([...missing].map((k) => `Le champ « ${labelOf(k)} » est demandé pour ce changement de statut.`));
   const ruleErrors = evaluateRules(type, { title: item.title, state: to, fields: judged }).errors;
   if (ruleErrors.length) return refuse(ruleErrors.map((e) => e.message));
-  return { allowed: true, comment, derogation, ...(values === input.item.fields ? {} : { values }) };
+  const reserved = check.transition && input.who?.(check.transition);
+  return { allowed: true, comment, derogation, ...(reserved && !reserved.blocks ? { reserved: reserved.text } : {}), ...(values === input.item.fields ? {} : { values }) };
 }
 
 /** Pose les réponses aux champs demandés : seulement ceux que le passage demande, contrôlés comme une modification de l'élément. */

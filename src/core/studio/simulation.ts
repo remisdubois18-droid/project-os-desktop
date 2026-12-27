@@ -482,7 +482,7 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   const roles = def.projectRoles ?? [];
   roles.forEach((r, i) => {
     if (!projectRoleUsed(def, r.key)) {
-      findings.push({ rule: 'project_role', severity: 'warning', path: `projectRoles[${i}]`, message: `Le rôle de projet « ${r.label} » n’est cité par aucune étape ni aucun jalon.` });
+      findings.push({ rule: 'project_role', severity: 'warning', path: `projectRoles[${i}]`, message: `Le rôle de projet « ${r.label} » n’est cité par aucune étape, aucun jalon ni aucun passage.` });
     }
   });
   findings.push(...reservedWithoutDelegateFindings(def));

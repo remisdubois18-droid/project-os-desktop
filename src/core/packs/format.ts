@@ -35,6 +35,8 @@ import {
   type MethodDefinition,
   type ObjectTypeDef,
   type WorkflowDef,
+  ProjectRoleSchema,
+  type ProjectRoleDef,
 } from '../contracts/method';
 import { validateMethodDefinition } from '../domain/method-validation';
 import type { ChecksumFn } from '../studio/pack';
@@ -52,8 +54,10 @@ export const WorkflowElementSchema = z.strictObject({
   workflow: WorkflowSchema,
   /** Champs cités par les conditions du workflow (et ceux dont dépendent leurs formules). */
   fields: z.array(FieldDefSchema).max(ELEMENT_PACK_LIMITS.fields),
+  /** Rôles de projet à qui des passages sont réservés (D-631) ; absent : aucun. */
+  roles: z.array(ProjectRoleSchema).max(ELEMENT_PACK_LIMITS.fields).optional(),
 });
-export type WorkflowElement = { workflow: WorkflowDef; fields: FieldDef[] };
+export type WorkflowElement = { workflow: WorkflowDef; fields: FieldDef[]; roles?: ProjectRoleDef[] | undefined };
 
 export const FormElementSchema = z.strictObject({
   key: keySchema,

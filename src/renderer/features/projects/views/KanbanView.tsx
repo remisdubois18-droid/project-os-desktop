@@ -19,6 +19,7 @@ import { BOARD_MAX_COLUMNS, boardMode, compareFreeColumns } from '../../../../co
 import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core/domain/board-done';
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
 import { toIsoDate } from '../../../../core/domain/dates';
+import { staysTooLong } from '../../../../core/domain/state-stay';
 import { findType } from '../../../../core/domain/method-model';
 import { isRollupColumn } from '../../../../core/domain/rollups';
 import { moduleColumnsFor } from '../../../../core/domain/view-columns';
@@ -175,7 +176,9 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { display, setDisplay } = useBoardDisplay({ projectId: ctx.project.id, viewKey: view.key, start, look, filterReady: accountKey !== null, onOpenView: (config) => config.filter && setFilter(filterOf(config)) });
   const condition = useViewCondition(ctx, view, withoutArchived(ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), archive.hidden));
   const showsDays = workflow !== null && !display.hidden.includes('since');
-  const flow = useBoardFlow(ctx.project.id, view.key, !copy && workflow !== null && (showsDays || open.flow), toIsoDate(new Date()));
+  // Une durée conseillée dépassée se signale même quand les jours sont masqués (D-632).
+  const limits = new Map((workflow?.states ?? []).filter((s) => s.maxDays).map((s) => [s.key, s]));
+  const flow = useBoardFlow(ctx.project.id, view.key, !copy && workflow !== null && (showsDays || limits.size > 0 || open.flow), toIsoDate(new Date()));
   const lanesFold = useFoldState(ctx.project.id, `${view.key}|${display.lanes ?? ''}`);
   /** Case d'où part la carte glissée. */
   const dragSource = useRef<string | null>(null);
@@ -712,6 +715,12 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     }
   };
   const doneRows = new Map(done.rows.map((r) => [r.itemId, r.doneAt]));
+  const stayOf = (i: Item): Pick<CardFacts, 'since' | 'advised'> => {
+    const state = limits.get(i.state ?? '');
+    const days = flow.daysOf(i.id);
+    const late = staysTooLong(state, days);
+    return { since: showsDays || late ? days : undefined, advised: late ? state!.maxDays : undefined };
+  };
   const factsOf = (i: Item): CardFacts => ({
     ...(ctx.project.teamRights ? rightsOf(i.typeKey) : {}),
     overdue: late.has(i.id),
@@ -722,7 +731,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     counts: cardCounts.of(i.id),
     done: cardHasDoneBox(def, i.typeKey) ? { isDone: doneIds.has(i.id), doneAt: doneRows.get(i.id) ?? null, box: done.canSet && hasItemRight(ctx.project, def, i.typeKey) ? { busy: done.busy(i.id), error: done.errorOf(i.id) } : null } : undefined,
     cover: covers.get(i.id),
-    since: showsDays ? flow.daysOf(i.id) : undefined,
+    ...stayOf(i),
     archiving: work.archiving === i.id,
     chosen: select.active ? selected.includes(i.id) : undefined,
   });

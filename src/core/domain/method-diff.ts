@@ -14,6 +14,7 @@
  */
 import type { FieldDef, MethodDefinition, PhaseCheck } from '../contracts/method';
 import { jsonEqual } from './canonical';
+import { plural } from './text';
 import { EVIDENCE_LABELS, evidenceOf } from './obligations';
 
 /** Option des réserves d'un visa (j2b, D-291 Q14), dite dans la comparaison : « accepté » (défaut, membre absent) ou « exclu ». */
@@ -188,7 +189,10 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     run('state', a.states, b.states, (s) => s.key, (s) => s.label, (x, y) => {
       const d: string[] = [];
       if (x.category !== y.category) d.push('catégorie modifiée');
-      if (!same({ ...x, label: '', category: '' }, { ...y, label: '', category: '' })) d.push('autres réglages modifiés');
+      if (x.description !== y.description) d.push('consigne modifiée');
+      if (x.maxDays !== y.maxDays) d.push(`durée conseillée : ${x.maxDays ? plural(x.maxDays, 'jour', 'jours') : 'aucune'} → ${y.maxDays ? plural(y.maxDays, 'jour', 'jours') : 'aucune'}`);
+      const others = (s: typeof x) => ({ ...s, label: '', category: '', description: '', maxDays: 0 });
+      if (!same(others(x), others(y))) d.push('autres réglages modifiés');
       return d;
     }, `statuts de ${q(b.label)}`);
     if (!same(a.transitions, b.transitions) || a.initial !== b.initial) push({ kind: 'setting', change: 'modified', name: `Transitions de ${q(b.label)}`, details: [] });
@@ -370,7 +374,10 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
   }
   if (!same(before.dashboard, after.dashboard)) setting('Tableau de bord', before.dashboard === undefined ? 'added' : after.dashboard === undefined ? 'removed' : 'modified');
   if (!same(before.projectForm, after.projectForm)) setting('Mise en page de la fiche du projet', 'modified');
-  if (!same(before.modules, after.modules)) setting('Réglages des modules', 'modified');
+  const { flows: flowsBefore, ...modulesBefore } = before.modules ?? {};
+  const { flows: flowsAfter, ...modulesAfter } = after.modules ?? {};
+  if (!same(flowsBefore, flowsAfter)) setting('Automatismes proposés', 'modified');
+  if (!same(modulesBefore, modulesAfter)) setting('Réglages des modules', 'modified');
 
   return { changes, stepOrderChanged, checksByPosition };
 }

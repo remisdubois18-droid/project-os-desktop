@@ -1,0 +1,8 @@
+/* Consigne et durée conseillée d'un statut (D-632), passage réservé (D-631). */
+@layer ecrans {
+.item-state-advice { margin: var(--space-2) 0; padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--surface-2); }
+.item-state-advice p { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.item-stay { color: var(--muted); font-size: var(--size-small); }
+.item-stay.is-late, .kanban-card-since.is-long { color: var(--late-text); font-weight: var(--weight-strong); }
+.transition-reserved { margin: var(--space-1) 0 0; color: var(--muted); font-size: var(--size-small); }
+}
