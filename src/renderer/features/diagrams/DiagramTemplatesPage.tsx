@@ -17,6 +17,7 @@ import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
 import { DiagramEditor } from './DiagramEditor';
 import { templateExtras } from './extras';
 import { DIAGRAM_KIND_CHOICES, DIAGRAM_KIND_LABELS } from './kinds';
+import { useProposedDiagram } from './proposed-diagram';
 import { useDiagramTemplates, useStartingPoint } from './starting-point';
 import './diagrams.css';
 
@@ -135,12 +136,14 @@ function NewTemplateDialog({ kind, onClose, onDone }: { kind: AnyDiagramKind; on
   const [title, setTitle] = useState('');
   const { run, error, busy } = useRunner({ once: true });
   const start = useStartingPoint(kind);
+  const ai = useProposedDiagram(kind, undefined, (d) => setTitle((t) => t.trim() || d.title));
   const inTeam = useInTeam();
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const made = await run(async () => call('documents.createDiagramTemplate', { title: title.trim(), content: await start.content(title.trim()) }), 'Modèle créé');
+    const made = await run(async () => call('documents.createDiagramTemplate', { title: title.trim(), content: ai.picked ? ai.picked.content : await start.content(title.trim()) }), 'Modèle créé');
     if (made) onDone(made);
   };
+  if (ai.dialog) return ai.dialog;
   return (
     <Modal
       title={`Nouveau modèle : ${DIAGRAM_KIND_LABELS[kind].toLowerCase()}`}
@@ -159,7 +162,8 @@ function NewTemplateDialog({ kind, onClose, onDone }: { kind: AnyDiagramKind; on
         <FormField label="Nom du modèle" htmlFor="diagram-template-name" required>
           <input id="diagram-template-name" value={title} maxLength={DIAGRAM_TEMPLATE_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} data-autofocus />
         </FormField>
-        {start.field}
+        {ai.entry && <p>{ai.entry}</p>}
+        {ai.summary ?? start.field}
         {inTeam && <p className="muted small">Il reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.</p>}
       </form>
     </Modal>

@@ -4,6 +4,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.3 — en préparation
 
+### Assistant IA
+
+- Décrivez votre besoin : l’IA propose un plan de projet, un schéma ou une méthode. Vous voyez le texte exact avant l’envoi, puis vous relisez. Rien n’est créé sans vous, et sans service d’IA rien ne change.
+
 ### Automatismes
 
 - Un automatisme peut partir à heure fixe : chaque lundi à 9 h, ou le 1er du mois. Il agit une fois pour le projet, ou pour chaque élément encore ouvert.

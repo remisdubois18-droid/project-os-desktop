@@ -15,6 +15,8 @@ import { useExtensionOrigins } from '../projects/extension-origins';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const NewProjectWizard = lazyScreen(() => import('../projects/NewProjectWizard'), 'NewProjectWizard');
 import { CreateDialog, prepareForSigning, type CreateRequest } from './CreateDialogs';
+import { useHasAssistant } from '../../components/ai-propose/use-proposal';
+import { ProposeMethodDialog } from './ProposeMethodDialog';
 import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
 import { MethodOverview, MethodViewer } from './MethodViewer';
@@ -185,6 +187,9 @@ export function StudioPage() {
   const [importing, setImporting] = useState(false);
   const [library, setLibrary] = useState(false);
   const [wizard, setWizard] = useState(false);
+  /** Méthode décrite, proposée par l'IA (D-721) ; sans service branché, ce chemin ne paraît pas. */
+  const [describing, setDescribing] = useState(false);
+  const canDescribe = useHasAssistant();
   const [fromProject, setFromProject] = useState(false);
   const [archiving, setArchiving] = useState<MethodVersionSummary | null>(null);
   /** « Utiliser » d'une carte : la création d'un projet s'ouvre avec cette méthode et cette version déjà choisies (E13). */
@@ -252,6 +257,7 @@ export function StudioPage() {
 
   const openWizardResult = (m: CreatedMethod) => {
     setWizard(false);
+    setDescribing(false);
     toast.success(`Brouillon créé : rien n’est publié. Essayez votre méthode « ${m.name} », puis publiez-la quand elle vous convient.`);
     // « Créer et essayer ma méthode » : l'essai s'ouvre dès l'ouverture du brouillon (SM-29, Demande D1 de SM-25).
     setScreen({ kind: 'edit', key: m.key, version: m.version, ...(m.tryNow === true ? { tryOnOpen: true } : {}) });
@@ -274,6 +280,7 @@ export function StudioPage() {
     if (id === 'adapt') setCreate({ kind: 'copy' });
     else if (id === 'project') setFromProject(true);
     else if (id === 'assistant') setWizard(true);
+    else if (id === 'describe') setDescribing(true);
     else if (id === 'import') setImporting(true);
     else setCreate({ kind: 'blank' });
   };
@@ -364,6 +371,7 @@ export function StudioPage() {
           }}
         />
       )}
+      {describing && <ProposeMethodDialog onClose={() => setDescribing(false)} onCreated={openWizardResult} />}
       {wizard && <CreateMethodWizard onClose={() => setWizard(false)} onCreated={openWizardResult} />}
       {fromProject && <FromProjectDialog methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setFromProject(false)} onCreated={(r) => { setFromProject(false); openCreated(r); }} />}
       {create && <CreateDialog request={create} methods={methods.data ?? []} archivedKeys={archivedDrafts.map((d) => d.key)} onClose={() => setCreate(null)} onCreated={openCreated} />}
@@ -463,6 +471,7 @@ export function StudioPage() {
           query={query}
           onQuery={setQuery}
           onPath={onPath}
+          canDescribe={canDescribe}
           onAction={onCardAction}
           onLibrary={() => {
             remember();

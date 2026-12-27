@@ -858,6 +858,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
 
   provider_formula_runs: {
     id: ID,
+    kind: ETAT,
     config_id: ID,
     config_label: libre('libellé de la connexion à l’IA, saisi'),
     destination: technique('adresse du service d’IA (hôte)'),

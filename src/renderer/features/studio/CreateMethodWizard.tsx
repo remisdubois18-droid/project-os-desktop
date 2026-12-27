@@ -32,6 +32,7 @@ import {
   type StandardInfo,
 } from '../../../core/studio/guided';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
+import type { WizardAnswers } from '../../../core/studio/wizard-model';
 import { WORKFLOW_MODELS } from '../../../core/studio/workflow-models';
 import { toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -634,8 +635,9 @@ function DetailedWizard({ initialName, appliesTo, onClose, onCreated }: { initia
 }
 
 /** « Créer ma méthode » : l'assistant en 7 pages, ou l'assistant actuel après « Préciser davantage ». */
-export function CreateMethodWizard({ onClose, onCreated }: { onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
+/** `initial` : réponses proposées par l'IA (D-721), à relire page par page. */
+export function CreateMethodWizard({ initial, onClose, onCreated }: { initial?: WizardAnswers | undefined; onClose: () => void; onCreated: (m: CreatedMethod) => void }) {
   const [detailed, setDetailed] = useState<{ name: string; appliesTo: string } | null>(null);
   if (detailed !== null) return <DetailedWizard initialName={detailed.name} appliesTo={detailed.appliesTo} onClose={onClose} onCreated={onCreated} />;
-  return <StepsWizard onClose={onClose} onCreated={onCreated} onDetail={setDetailed} />;
+  return <StepsWizard initial={initial} onClose={onClose} onCreated={onCreated} onDetail={setDetailed} />;
 }

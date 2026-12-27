@@ -561,6 +561,8 @@ const INTEGRATED: Record<string, string> = {
   // D-544 : taux d'un projet partagé, notes et taux fermés ; tables neuves. Les notes d'un projet déjà partagé y sont inscrites, à fermer.
   'resources.0003_project_rates': 'ce9c6e098bb24e89d79123cd46922ba1e587615a9a55cf6bbcc8b25c99b66082',
   'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
+  // D-719 : ce qui était demandé à l'IA, sur la trace des envois ; colonne remplie par sa valeur de départ, aucune lecture.
+  'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
 };
 
 /**

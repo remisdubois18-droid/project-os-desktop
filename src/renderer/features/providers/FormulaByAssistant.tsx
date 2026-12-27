@@ -14,13 +14,12 @@
 import { ProcessingPlace } from '../../components/processing-place';
 import { useId, useRef, useState } from 'react';
 import type { FormulaPreview, FormulaRun } from '../../../core/contracts/api/assistantFill';
-import type { ProviderConfig } from '../../../core/contracts/api/providers';
 import type { Item } from '../../../core/contracts/entities';
 import type { Expression, FieldDef, MethodDefinition } from '../../../core/contracts/method';
-import { consentAssistants } from '../../../core/providers/consent';
 import { applyFormulaToDraft, formulaSamples, formulaTargets, type FormulaSample } from '../../../core/providers/formula-request';
 import { localFirst } from '../../../core/providers/local-first';
 import { describeExpression } from '../../../core/studio/condition-builder';
+import { adminConnections } from '../../components/ai-propose/use-proposal';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
@@ -29,9 +28,7 @@ import { FORMULA_APPLIED_NOTE, FORMULA_INTRO, FORMULA_NO_SAMPLE, FORMULA_RUNS_IN
 import { SentText } from './SentText';
 
 /** Connexions d'assistant activées dont l'accord nomme l'assistant « Administration ». */
-export function formulaConnections(configs: readonly ProviderConfig[]): ProviderConfig[] {
-  return configs.filter((c) => c.enabled && c.capability !== 'transcription' && consentAssistants(c.consent).includes('administration'));
-}
+export const formulaConnections = adminConnections;
 
 /** Quelques éléments du type, lus sur ce poste dans un projet de cette méthode ; vide si rien n'est lisible. Rien n'est envoyé. */
 async function sampleItems(methodKey: string, typeKey: string): Promise<Item[]> {
