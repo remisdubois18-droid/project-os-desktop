@@ -458,6 +458,8 @@ const INTEGRATED: Record<string, string> = {
   'projectfolder.0002_files': 'f11f5e52b7be4cc510752ebe6f9782a3bfabf86b80d91fa4072eb5369d44c9d8',
   'projectfolder.0003_minutes': '9aa18eb2317aedfee56542f173783d3a8dd9cff68c3225c290c1ddfd8be1e2fd',
   'projectfolder.0004_together': 'af2bee49b354546a50054237dbe69002a328e4bd78e8f0732ea8d220929fe078',
+  // D-658 : dessins des schémas écrits dans le dossier du projet, propres au poste ; table créée vide, aucune lecture.
+  'projectfolder.0005_drawings': 'c9fe07c952e3cf2a2a0ada49b64a7a314cb42df6c7ab8a5afc0585e1421927d5',
   // D-485 : clé du dossier de chaque projet et empreintes de signature de l'espace ; tables créées vides, aucune lecture.
   'projectcopy.0001_keys': '14ee963e0c91e51524009a971ffc0d51b03f0dedbb5703ea3c583dac73021d05',
   // D-485 : copies posées dans les dossiers de projet et état du dernier passage ; tables créées vides, aucune lecture.

@@ -20,7 +20,11 @@ export interface PlacedFile {
   file_name: string;
   /** Contenu attendu : un fichier modifié depuis est laissé. `null` : retiré quel que soit son contenu (effacement demandé). */
   sha256: string | null;
+  /** Produit par Project OS, qui sait le refaire : retouché, il reste sans rien retenir. */
+  made?: true;
 }
+/** Compte rendu ou dessin : se réécrit depuis Project OS. */
+export const isRemade = (f: PlacedFile): boolean => f.dir === 'minutes' || f.made === true;
 export interface Cleared {
   cause: ProjectFolderCause | null;
   /** Tenus par un autre logiciel, ou refusés par le système. */
@@ -38,7 +42,7 @@ export interface Cleared {
 /** Le dossier peut répondre plus tard ; pour les autres causes, il n'y a plus rien que l'on puisse y retirer. */
 export const mayComeBack = (cause: ProjectFolderCause): boolean => ['otherStation', 'location', 'noAnswer', 'notChecked', 'noAccess', 'noWrite', 'notAFolder', 'full'].includes(cause);
 
-/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides (`keepMarker` : sauf la fiche, dont un autre retrait a encore besoin) ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (un compte rendu se réécrit depuis Project OS). */
+/** `inUse` : ce nom est de nouveau celui d'un fichier suivi, il est laissé. `whole` : retire aussi la fiche et les sous-dossiers vides (`keepMarker` : sauf la fiche, dont un autre retrait a encore besoin) ; `unlessEdited` : seulement si aucun document ni pièce jointe n'a été modifié (`isRemade` : les autres se réécrivent depuis Project OS). */
 export async function clearFolder(access: FolderAccess, target: FolderTarget, files: readonly PlacedFile[], whole: boolean, unlessEdited = false, inUse: (f: PlacedFile) => boolean = () => false, keepMarker = false): Promise<Cleared> {
   const cause = await access.contact(target, false);
   const out: Cleared = { cause, left: [], again: [], edited: [], copiesLeft: 0, others: 0 };
@@ -69,7 +73,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
   }
   // Projet effacé : un document tenu par un autre logiciel ne retient pas sa clé, ses copies et ses anciennes versions.
   const erased = access.s.db.get('SELECT 1 AS x FROM projects WHERE id = ?', target.project_id) === undefined;
-  if (whole && (erased || out.left.length === 0) && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
+  if (whole && (erased || out.left.length === 0) && !(unlessEdited && out.edited.some((f) => !isRemade(f)))) {
     // Avant la fiche : sans elle, plus rien ne prouverait que ce dossier est à ce projet, et le reste ne pourrait plus être repris.
     const copies = await access.clearCopies?.(target);
     if (copies !== undefined) {
@@ -78,7 +82,7 @@ export async function clearFolder(access: FolderAccess, target: FolderTarget, fi
       out.others += copies.others;
     }
   }
-  if (whole && !keepMarker && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => f.dir !== 'minutes'))) {
+  if (whole && !keepMarker && out.left.length === 0 && !(unlessEdited && out.edited.some((f) => !isRemade(f)))) {
     access.requireOwned();
     const gone = await access.ask(target, 'leaveFolder', { folder: target.folder, expected: access.expected(target), dirs: JSON.parse(target.created_dirs) as ProjectFolderDir[] }).catch(() => false);
     if (!gone) out.left.push(PROJECT_FOLDER_MARKER);

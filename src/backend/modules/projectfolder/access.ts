@@ -469,7 +469,7 @@ export class FolderAccess implements ProjectFolderAccess {
     this.removeAsides(this.s.db.all<{ path: string }>('SELECT path FROM project_folder_asides WHERE project_id = ?', projectId));
     pendingWritesOf(this.s).eraseSoon();
     let rows = 0;
-    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folders']) {
+    for (const table of ['project_folder_move_files', 'project_folder_moves', 'project_folder_files', 'project_folder_traces', 'project_folder_asides', 'project_folder_minutes', 'project_folder_drawings', 'project_folders']) {
       rows += this.s.db.run(`DELETE FROM ${table} WHERE project_id = ?`, projectId).changes;
     }
     return rows;
@@ -510,6 +510,7 @@ export class FolderAccess implements ProjectFolderAccess {
     const names = file.dir === 'minutes'
       ? this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_minutes WHERE project_id = ?', target.project_id)
       : this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_files WHERE project_id = ? AND dir = ?', target.project_id, file.dir);
+    if (file.dir === 'documents') names.push(...this.s.db.all<{ name: string }>('SELECT file_name AS name FROM project_folder_drawings WHERE project_id = ?', target.project_id));
     return names.some((n) => nameKey(n.name) === nameKey(file.file_name));
   }
 

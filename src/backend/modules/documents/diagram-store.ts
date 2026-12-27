@@ -13,7 +13,7 @@
 import { readFileSync, statSync } from '../../util/fs';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, isDiagramFileName, parseDiagramBytes, type AnyDiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_FILE_EXTENSION, DIAGRAM_LIMITS, diagramOutline, diagramSvg, isDiagramFileName, parseDiagramBytes, type AnyDiagramModel } from '../../../core/diagrams';
 import type { ModuleContext } from '../types';
 import { onShares } from '../../workspace/share-run';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -65,6 +65,12 @@ function loadFrom(documents: DocumentService, documentId: string, versionId?: st
     projectId: detail.item.projectId,
     model,
   };
+}
+
+/** Dessin d'une version, à déposer dans le dossier du projet (D-658). */
+export function storedDrawing(session: WorkspaceSession, documentId: string, versionId: string): Uint8Array | null {
+  const stored = loadFrom(documentServiceOf(session), documentId, versionId);
+  return new TextEncoder().encode(diagramSvg(stored.model, { title: stored.title }).svg);
 }
 
 export async function readDiagram(session: WorkspaceSession, p: ApiParams<'documents.readDiagram'>): Promise<ApiResult<'documents.readDiagram'>> {

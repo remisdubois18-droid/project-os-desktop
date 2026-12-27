@@ -76,6 +76,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 ### Vérifier les dates
 
 - Écrivez les dates en JJ/MM/AAAA ou en AAAA-MM-JJ, avec l’année sur quatre chiffres et sans l’heure.
+- « 1.500 » peut dire mille cinq cents ou un et demi. L’aperçu vous le signale, avec la valeur retenue. En cas de doute, écrivez « 1500 » ou « 1,5 ».
 - « 10/09/2026 » est toujours lu 10 septembre. Si l’export est américain, mettez ses dates en AAAA-MM-JJ.
 - L’aperçu signale les dates qui peuvent se lire des deux façons. Une date impossible, ou écrite autrement, met la ligne en erreur.
 
