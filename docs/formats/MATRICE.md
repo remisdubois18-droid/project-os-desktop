@@ -78,7 +78,7 @@ L’ouverture dans les applications Microsoft sous Windows n’est pas qualifié
 
 | Format | Extensions | Module (responsable) | I | P | G | E | M | D | Lot |
 |---|---|---|---|---|---|---|---|---|---|
-| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | partiel F2 — Sous Linux seulement, avec un lecteur facultatif ; ailleurs, copier la table dans LibreOffice Calc, l’enregistrer en XLSX ou CSV, puis l’importer | sans objet | sans objet | sans objet | sans objet | sans objet | FMT-6 |
+| Base de données ODF — import des tables | `.odb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 | Base de données Access — import des tables | `.accdb`, `.mdb` | Import de projets (coordination) | **couvert F2** | sans objet | sans objet | sans objet | sans objet | sans objet | FMT-6 |
 
 ## Messagerie
@@ -554,12 +554,13 @@ Aucun écart bloquant.
 
 ### Base de données ODF (.odb) — Import de projets
 
-- Importer : partiel F2 — Sous Linux seulement, avec un lecteur facultatif ; ailleurs, copier la table dans LibreOffice Calc, l’enregistrer en XLSX ou CSV, puis l’importer — Une table locale HSQLDB ou Firebird choisie, valeurs typées sans aller-retour CSV, pertes/exclusions explicites ; simulation, transaction, source conservée, provenance et annulation. — preuves : `tests/integration/imports-odb.test.ts` (marque `formats:odb:import`)
-- Limite : Lecteur facultatif Debian 13 amd64 seulement : Base 25.2, Python 3.13/pyuno, Java 21, HSQLDB 1.8 et Firebird 4.0, Bubblewrap 0.12.0 installés séparément. Deux témoins et versions vérifiés avant disponibilité ; aucun repli sans confinement ni téléchargement pendant un import. Dernière preuve réelle : 5 décembre 2026, sur Debian 13.8 avec LibreOffice 25.2.3. LibreOffice 26.8, apporté par les mises à jour de sécurité de Debian 13 depuis le 30 novembre 2026, n’est pas qualifié : le lecteur y reste indisponible. Hors Debian 13, l’écran indique la conduite : ouvrir la base dans LibreOffice Base, copier la table dans Calc, l’enregistrer en XLSX ou CSV, puis l’importer.
-- Limite : Source 10 Mio, ZIP développé 32 Mio/512 membres, 500 tables/colonnes et 5 000 lignes ; résultat 64 Mio, délai 30 secondes descendants inclus, CPU 20 secondes et adressage 4 Gio par processus. Les tmpfs bornés ne constituent pas un plafond de RAM agrégée.
-- Limite : Connexions externes, tables TEXT/externes, macros, événements actifs, chiffrement et réglages non qualifiés refusés. Vues non sélectionnables ; formulaires, rapports, requêtes, relations et applications Base non migrés. Les types inconnus/calculés/binaires sont à exclure explicitement, jamais remplacés par NULL.
-- Limite : NULL, texte vide/espaces, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne. Les valeurs non représentables mappées bloquent les écritures avant confirmation.
-- Limite : Recette sur corpus fictif HSQLDB/Firebird, contrôles positifs macros/Java et confinement réel. Installation native sur poste utilisateur, toutes variantes ODB et compatibilité générale LibreOffice non revendiquées.
+- Importer : couvert F2 — Une table choisie d’une base HSQLDB 1.8 ou Firebird, lue par Project OS sans LibreOffice, sous Windows comme sous Linux ; valeurs typées, pertes et exclusions explicites ; simulation, transaction, source conservée, provenance et annulation. — preuves : `tests/integration/imports-odb-lecteur.test.ts` (marque `formats:odb:import`)
+- Limite : Lecture dans une page isolée : ni réseau, ni fichier du poste, 30 secondes et mémoire bornée. Rien n’est exécuté : formulaires, requêtes, rapports, macros et réglages ne sont pas lus. Sur un Debian 13 amd64 où LibreOffice est installé, le lecteur facultatif qui passe par LibreOffice Base 25.2 reste en place.
+- Limite : Source 10 Mio, données développées 32 Mio, 500 tables et colonnes, 5 000 lignes par table.
+- Limite : Refusés avec une phrase claire : base chiffrée ou protégée par un mot de passe, tables rangées dans un autre fichier ou sur un serveur, base Firebird non enregistrée par LibreOffice, version inconnue, journal dont une instruction n’est pas connue. Vues et tables reliées montrées, non sélectionnables. Colonnes heure, binaires ou calculées à écarter.
+- Limite : NULL, texte vide, espaces, précision et date-heure suivent les mêmes contrôles que les tables Access. NULL ne modifie pas un objet existant ; à la création il supprime les valeurs par défaut, et un statut NULL requis produit une erreur de ligne.
+- Limite : Dates HSQLDB rangées selon le fuseau du poste d’origine : le jour reste juste dans un fuseau voisin, une date-heure écrite dans un autre fuseau est décalée sans pouvoir être reconnue. Table sans clé : l’ordre des lignes n’est pas garanti.
+- Limite : Comparé à LibreOffice 24.2 sur des bases fictives tirées au hasard (HSQLDB 1.8, Firebird 3.0) ; bases réelles de toutes les versions de LibreOffice non éprouvées.
 
 ### Base de données Access (.accdb, .mdb) — Import de projets
 

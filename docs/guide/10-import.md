@@ -17,6 +17,7 @@ Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accor
 | Des contacts | `.vcf` | Un élément par contact |
 | Un agenda | `.ics` | Les événements, si aucun ne se répète |
 | Une base Access | `.mdb` ou `.accdb` | Une table par import |
+| Une base LibreOffice | `.odb` | Une table par import |
 | Des documents | Un dossier du poste | Les fichiers, avec leurs versions |
 
 **À savoir :**
@@ -24,7 +25,8 @@ Vous vérifiez d’abord un aperçu : rien n’est enregistré avant votre accor
 - **Fichier invisible dans la fenêtre de choix.** Changez le type de fichier dans cette fenêtre. Pour un `.mpp`, prenez « Tous les fichiers ».
 - **Taille.** 10 Mo, 5 000 lignes et 500 colonnes au plus par fichier, sauf pour les documents. Au-delà, découpez-le.
 - **Autres tableurs.** Enregistrez un fichier `.xls`, `.xlsm`, `.xlsb` ou `.ods` en `.xlsx` ou en CSV.
-- **Base LibreOffice `.odb`.** Copiez la table dans un tableur, puis enregistrez-la en `.xlsx`.
+- **Base LibreOffice `.odb`.** Project OS lit les tables lui-même, sans LibreOffice. Il ne reprend ni les formulaires, ni les requêtes, ni les macros.
+  Fermez la base dans LibreOffice avant de l’importer. Une base protégée par un mot de passe est refusée.
 - **CSV refusé ou accents illisibles.** Enregistrez-le de nouveau au format « CSV UTF-8 ».
 - **Bouton absent.** La rubrique **Imports** dit pourquoi : projet clôturé ou archivé, ou droit qui vous manque dans un projet partagé.
 
@@ -37,7 +39,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 1. Depuis **Paramètres**, choisissez **Projet existant**, ou **Nouveau projet (créé au moment de l’import)** avec son nom et sa **Méthode**.
    Dans la rubrique **Imports**, le projet est déjà choisi.
 2. Choisissez le fichier avec **Parcourir…**, puis le **Type d’élément à importer** : actions, risques, décisions…
-3. Cliquez sur **Analyser le fichier**. Choisissez ensuite la **Feuille du classeur** Excel ou la **Table de la base Access**.
+3. Cliquez sur **Analyser le fichier**. Choisissez ensuite la **Feuille du classeur** Excel ou la **Table de la base**.
 4. Vérifiez la **Donnée de destination** proposée pour chaque colonne. « — Ne pas importer — » laisse la colonne de côté.
 5. Reliez les valeurs que la méthode ne connaît pas, par exemple un statut « Suspendue », à une valeur existante.
 6. Cliquez sur **Voir l’aperçu**.

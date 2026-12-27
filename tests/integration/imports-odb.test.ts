@@ -8,6 +8,7 @@ import { createOdbReader } from '../../src/backend/modules/imports/odb';
 import * as odbReader from '../../src/backend/modules/imports/odb';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { contenusGardes, octetsImportes } from '../helpers/magasin';
+import type { OdbLibreOfficeIdentity } from '../../src/core/contracts/api/imports';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 
@@ -15,7 +16,7 @@ describe.skipIf(!realOdbTests)('real confined Base/UNO ODB reader', () => {
   it('proves both embedded engines and real read-only connections', async () => {
     const status = await readerForTest().status(true);
     expect(status, status.message).toMatchObject({ state: 'available', code: 'AVAILABLE', component: { protocol: 1, isolationProfile: 'linux-base-v1' } });
-    expect(status.component!.engines.map((e) => e.engine)).toEqual(['hsqldb', 'firebird']);
+    expect((status.component as OdbLibreOfficeIdentity).engines.map((e) => e.engine)).toEqual(['hsqldb', 'firebird']);
     mkdirSync('test-results', { recursive: true });
     writeFileSync('test-results/odb-qualified-component.json', JSON.stringify(status.component, null, 2));
   }, 60_000);

@@ -2,6 +2,12 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
+## 0.10.4 — en préparation
+
+### Import
+
+- Une base LibreOffice `.odb` s’importe directement, comme une base Access : choisissez le fichier, puis une table. LibreOffice n’est pas nécessaire.
+
 ## 0.10.3 — en préparation
 
 ### Assistant IA
