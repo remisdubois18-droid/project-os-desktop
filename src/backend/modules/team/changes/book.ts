@@ -1400,6 +1400,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!identity || !state) return new Set();
     return new Set(this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => state.listDevices().map(({ device }) => contentName(notePlace(identity.teamId, ELSEWHERE, device.id), key))));
   }
+  lookAgain = (): void => void (this.versionsAt = -Infinity);
   gone(): string | null {
     const state = this.membership.state();
     const owner = this.goneDevice === null ? undefined : state?.listComputers().find((d) => !d.removed && d.device.id === this.goneDevice);

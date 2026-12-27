@@ -23,6 +23,8 @@ import { pipeline } from 'node:stream/promises';
 import { LOCAL_STT_MODEL_ARCHIVE, LOCAL_STT_MODEL_MANIFEST, type LocalSttModelArchive, type LocalSttModelFile } from '../../../core/providers/localStt';
 import { runExternal } from '../../util/external-process';
 import { sha256File } from '../../util/hash';
+import { isLinkRefusal, linkCause } from '../../util/link-refusal';
+import { outboundFetch } from '../../util/outbound';
 import { fileIdentity } from '../../util/shipped-files';
 
 /** Sous-dossier des réglages du poste qui reçoit le modèle. */
@@ -210,8 +212,17 @@ function sweepStaging(settingsDir: string): void {
   for (const n of readdirSync(parent)) if (n.startsWith('.whisper-small-') || n.startsWith('whisper-small.ancien-')) rmSync(join(parent, n), { recursive: true, force: true });
 }
 
+/** Cause dite : proxy ou certificat (D-652, D-617), sinon le message reçu. */
+function failureOf(e: unknown): string {
+  const code = (e as { cause?: { code?: unknown } } | null)?.cause?.code;
+  if (typeof code === 'string' && isLinkRefusal(code)) return linkCause(code);
+  return e instanceof Error ? e.message : String(e);
+}
+
+type ModelFetch = (url: string, init: { redirect: 'follow'; signal: AbortSignal }) => Promise<Response>;
+
 export interface DownloadOptions {
-  fetchImpl?: typeof fetch;
+  fetchImpl?: ModelFetch;
   onProgress?: ModelProgress | null;
   signal?: AbortSignal | null;
   /** Fichiers attendus (essais seulement : manifeste réduit) ; par défaut `LOCAL_STT_MODEL_MANIFEST`. */
@@ -226,14 +237,14 @@ export interface DownloadOptions {
 const DISK_ERRORS = ['ENOSPC', 'EDQUOT', 'EACCES', 'EPERM', 'EROFS', 'EIO', 'EMFILE'];
 
 /** Reçoit un fichier public dans `to`, en contrôlant taille et empreinte pendant la réception. */
-async function receive(doFetch: typeof fetch, f: { name: string; url: string; bytes: number; sha256: string }, to: string, signal: AbortSignal, received: (bytes: number) => void): Promise<void> {
+async function receive(doFetch: ModelFetch, f: { name: string; url: string; bytes: number; sha256: string }, to: string, signal: AbortSignal, received: (bytes: number) => void): Promise<void> {
   if (!/^https:\/\//.test(f.url)) throw new LocalModelError('integrity', `Adresse refusée pour ${f.name} (https exigé).`);
   let res: Response;
   try {
     res = await doFetch(f.url, { redirect: 'follow', signal });
   } catch (e) {
     if (signal.aborted) throw new LocalModelError('cancelled', 'Téléchargement annulé : rien n’a été gardé.');
-    throw new LocalModelError('network', `Téléchargement impossible (${f.name}) : ${e instanceof Error ? e.message : String(e)}. Vérifiez l’accès à internet, ou copiez le modèle depuis un dossier.`);
+    throw new LocalModelError('network', `Téléchargement impossible (${f.name}) : ${failureOf(e)}. Vérifiez l’accès à internet, ou copiez le modèle depuis un dossier.`);
   }
   if (!res.ok || !res.body) throw new LocalModelError('network', `Téléchargement refusé (${f.name}) : réponse HTTP ${res.status}. Réessayez plus tard, ou copiez le modèle depuis un dossier.`);
   const h = createHash('sha256');
@@ -282,7 +293,7 @@ export const tarReadsBzip2 = (version: string): boolean => /\bbz2lib\//.test(ver
 const EXTRACT_TIMEOUT_MS = 20 * 60 * 1000;
 
 /** Adresse de secours : archive officielle reçue et contrôlée, puis ses seuls fichiers attendus extraits et contrôlés un à un. */
-async function receiveArchive(doFetch: typeof fetch, archive: LocalSttModelArchive, staged: string, manifest: readonly LocalSttModelFile[], signal: AbortSignal, progress: ModelProgress): Promise<void> {
+async function receiveArchive(doFetch: ModelFetch, archive: LocalSttModelArchive, staged: string, manifest: readonly LocalSttModelFile[], signal: AbortSignal, progress: ModelProgress): Promise<void> {
   const work = join(staged, '.archive');
   mkdirSync(work);
   const packed = join(work, 'modele.tar.bz2');
@@ -311,7 +322,7 @@ async function receiveArchive(doFetch: typeof fetch, archive: LocalSttModelArchi
 export function downloadModel(settingsDir: string, opts: DownloadOptions = {}): Promise<{ bytes: number }> {
   const manifest = opts.manifest ?? LOCAL_STT_MODEL_MANIFEST;
   const archive = opts.archive !== undefined ? opts.archive : opts.manifest ? null : LOCAL_STT_MODEL_ARCHIVE;
-  const doFetch = opts.fetchImpl ?? fetch;
+  const doFetch = opts.fetchImpl ?? outboundFetch;
   const total = manifest.reduce((n, f) => n + f.bytes, 0);
   return exclusive('download', total, async (own) => {
     const signal = opts.signal ? AbortSignal.any([opts.signal, own]) : own;

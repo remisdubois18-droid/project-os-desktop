@@ -92,8 +92,10 @@ export async function boundedFetch(fetchFn: FetchLike, req: BoundedRequest, limi
         signal: controller.signal,
       });
     } catch (e) {
-      if (controller.signal.aborted) throw timeout();
       const code = (e as { cause?: { code?: unknown } }).cause?.code;
+      // Délai écoulé pendant la recherche du proxy (D-652, `util/proxy.ts`) : la demande n'est pas partie, l'appelant doit le savoir.
+      const neverSent = typeof code === 'string' && code.startsWith('POS_PROXY_') && !limits.signal?.aborted;
+      if (controller.signal.aborted && !neverSent) throw timeout();
       throw new TransportError('network', 'Serveur injoignable.', typeof code === 'string' ? code : null);
     }
     const reader = res.body?.getReader();
