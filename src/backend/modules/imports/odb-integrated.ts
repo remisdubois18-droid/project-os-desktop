@@ -91,6 +91,8 @@ export function odbContents(content: Uint8Array): Omit<Extract<OdbReadInput, { e
     }
     const [address] = connections;
     if (connections.length !== 1 || (address !== 'sdbc:embedded:hsqldb' && address !== 'sdbc:embedded:firebird')) return reject('EXTERNAL_CONNECTION', 'Les tables de cette base LibreOffice sont rangées ailleurs : dans un autre fichier ou sur un serveur. Importez plutôt ce fichier d’origine.');
+    // Base créée et jamais remplie : LibreOffice n'y range encore aucune donnée.
+    if (!zip.entries.some((e) => e.name.startsWith('database/') && !e.name.endsWith('/'))) return refuse('table');
     if (address === 'sdbc:embedded:firebird') {
       const backup = data('firebird.fbk');
       if (!backup) return refuse(zip.find('database/firebird.fdb') ? 'version' : 'corrupt');

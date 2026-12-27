@@ -13,7 +13,7 @@ import { dateTime, firebirdDateTime, firebirdDay, plainDecimal } from './values'
 
 /** Enregistrements (énumération `rec_type` de Firebird) et, pour chacun, le dernier attribut connu et les attributs longs. */
 const REC = {
-  burp: 0, database: 1, globalField: 2, relation: 3, field: 4, index: 5, data: 6, blob: 7, relationData: 8, relationEnd: 9, view: 11, physical: 14, functionEnd: 17, array: 23, procedureEnd: 29,
+  burp: 0, database: 1, globalField: 2, relation: 3, field: 4, index: 5, data: 6, blob: 7, relationData: 8, relationEnd: 9, end: 10, view: 11, physical: 14, functionEnd: 17, array: 23, procedureEnd: 29,
 } as const;
 const DEFINITIONS: Record<number, { last: number; long?: readonly number[]; message?: number }> = {
   [REC.burp]: { last: 12 },
@@ -181,7 +181,7 @@ function fieldValue(input: ByteReader, f: Field): RawValue {
     case BLR.timestamp: { const day = input.i32(); return firebirdDateTime(day, input.i32()); }
     case BLR.text: return withoutPadding(decode(padded(f.length), f.charset));
     case BLR.varying: return decode(padded(input.i32()), f.charset);
-    case BLR.blob: input.take(8); return '';
+    case BLR.blob: input.take(8); return UNUSABLE; // Remplacé par le texte, qui suit la ligne.
     case BLR.dec64: case BLR.timeTz: input.take(8); return '';
     case BLR.timestampTz: input.take(12); return '';
     case BLR.dec128: case BLR.int128: input.take(16); return '';
@@ -203,7 +203,8 @@ function row(input: ByteReader, fields: Field[], keep: boolean): RawValue[] {
   unpack(input, length, bytes);
   const values = new ByteReader(bytes);
   const read = fields.map((f) => fieldValue(values, f));
-  return read.map((value) => (values.i32() ? null : value));
+  const found = read.map((value) => (values.i32() ? null : value));
+  return values.at === values.end ? found : fail('corrupt');
 }
 
 function longValue(input: ByteReader): { number: number; bytes: Uint8Array } {
@@ -274,7 +275,7 @@ export function readFirebird(backup: Uint8Array, request: OdbRequest): Integrate
   const relations = new Map<string, Relation>();
   let record = input.u8();
   let open: Relation | null = null;
-  for (; record !== REC.relationData; record = input.u8()) {
+  for (; record !== REC.relationData && record !== REC.end; record = input.u8()) {
     if (record === REC.relationEnd) { if (!open) return fail('corrupt'); open = null; continue; }
     if (record === REC.functionEnd || record === REC.procedureEnd) continue;
     const found = attributes(input, record);

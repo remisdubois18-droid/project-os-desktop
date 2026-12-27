@@ -182,18 +182,22 @@ export async function readHsqldb(files: HsqldbFiles, request: OdbRequest): Promi
   const { serial } = [...plan.tables.values()].find((t) => shownName(t.schema, t.name) === name)!;
   const data = modified === 'yes' ? files.backup && (await inflated(files.backup)) : files.data;
   const shifted: Shifted = { columns: new Set() };
-  const warnings: string[] = [];
+  const dated: HsqldbTable['columns'] = [];
   const model = new HsqldbModel(serial);
   replay(model, () => {
     const table = [...model.tables.values()].find((t) => t.serial === serial);
     if (!table) return;
     for (const row of storedRows(data, scale, table, journal ? MAX_WALKED_ROWS : IMPORT_MAX_ROWS, shifted)) model.rows.put(row);
-    if (shifted.columns.size) warnings.push(`Des dates de cette table ont été enregistrées sur un poste réglé sur un autre fuseau horaire. Project OS garde le jour le plus proche : vérifiez-les (${[...shifted.columns].map((c) => `« ${table.columns[c]!.name} »`).join(', ').slice(0, 1000)}).`);
+    for (const c of shifted.columns) dated.push(table.columns[c]!); // Le journal peut encore déplacer ou ôter ces colonnes.
     model.changed = false;
   });
   const table = [...model.tables.values()].find((t) => t.serial === serial)!;
   const rows = model.changed ? byKey(table, model.rows.list()) : model.rows.list();
   // LibreOffice complète un texte de longueur fixe avec des espaces : ils ne sont pas du contenu.
   table.columns.forEach((c, i) => { if (c.type === 'CHAR') for (const row of rows) row[i] &&= withoutPadding(row[i]!); });
+  const warnings = dated.flatMap((c) => {
+    const columnIndex = table.columns.indexOf(c);
+    return columnIndex < 0 ? [] : [{ columnIndex, message: `Des dates de la colonne « ${c.name} » ont été enregistrées sur un poste réglé sur un autre fuseau horaire. Project OS garde le jour le plus proche : vérifiez-les.` }];
+  });
   return tableResult(head, tables, { name, columns: table.columns.map((c) => ({ ...c, nullable: !c.notNull && !table.key.includes(c.name) })), rows, warnings }, request.excluded);
 }

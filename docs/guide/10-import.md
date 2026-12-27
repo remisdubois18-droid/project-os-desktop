@@ -39,7 +39,7 @@ La première ligne remplie du tableau donne le nom des colonnes. Chaque ligne su
 1. Depuis **Paramètres**, choisissez **Projet existant**, ou **Nouveau projet (créé au moment de l’import)** avec son nom et sa **Méthode**.
    Dans la rubrique **Imports**, le projet est déjà choisi.
 2. Choisissez le fichier avec **Parcourir…**, puis le **Type d’élément à importer** : actions, risques, décisions…
-3. Cliquez sur **Analyser le fichier**. Choisissez ensuite la **Feuille du classeur** Excel ou la **Table de la base**.
+3. Cliquez sur **Analyser le fichier**. Choisissez ensuite la **Feuille du classeur** Excel ou la table de la base (« Table de la base Access » ou « Table de la base ODB »).
 4. Vérifiez la **Donnée de destination** proposée pour chaque colonne. « — Ne pas importer — » laisse la colonne de côté.
 5. Reliez les valeurs que la méthode ne connaît pas, par exemple un statut « Suspendue », à une valeur existante.
 6. Cliquez sur **Voir l’aperçu**.

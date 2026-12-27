@@ -90,11 +90,20 @@ describe('journal d’une base enregistrée ouverte', () => {
     expect(await valeurs(contenu, 'Notes')).toEqual([['7']]);
     expect(await valeurs(contenu, 'Anciennes')).toHaveLength(3);
   });
+  it('colonne élargie ou changée de type : valeurs converties comme le moteur le fait', async () => {
+    expect(await notes('ALTER TABLE "Notes" ALTER COLUMN "Texte" VARCHAR(50)')).toEqual([['2', 'deux'], ['1', 'un'], ['2', 'deux']]);
+    const grand = await valeurs(journal('ALTER TABLE "Sujets" ALTER COLUMN "Grand" DOUBLE'), 'Sujets');
+    expect(grand.map((l) => l[5])).toEqual(['9007199254740992', '-1', null]);
+  });
   it.each([
     ['instruction inconnue', 'MERGE INTO "Notes" USING "Vide"'],
     ['effacement d’une ligne absente', 'DELETE FROM "Notes" WHERE "Rang"=5 AND "Texte"=\'cinq\''],
     ['table absente', 'INSERT INTO "Absente" VALUES(1)'],
     ['nombre de valeurs différent', 'INSERT INTO "Notes" VALUES(1)'],
+    ['texte raccourci par une colonne plus courte', 'ALTER TABLE "Notes" ALTER COLUMN "Texte" VARCHAR(3)'],
+    ['texte de longueur fixe devenu libre', 'CREATE TABLE "T" ("A" CHAR(4))\nDROP TABLE "Notes"\nALTER TABLE "T" RENAME TO "Notes"\nINSERT INTO "Notes" VALUES(\'a   \')\nALTER TABLE "Notes" ALTER COLUMN "A" VARCHAR(4)'],
+    ['valeur par défaut que le moteur arrondirait', 'ALTER TABLE "Notes" ADD "Prix" DECIMAL(5,1) DEFAULT 1.55'],
+    ['forme changée pendant une saisie en attente', '/*C2*/SET AUTOCOMMIT FALSE\nDELETE FROM "Notes" WHERE "Rang"=1 AND "Texte"=\'un\'\n/*C1*/ALTER TABLE "Notes" DROP COLUMN "Rang"\nALTER TABLE "Notes" ADD "Note" VARCHAR(20)'],
     ['texte non fermé', 'INSERT INTO "Notes" VALUES(1,\'un)'],
   ])('%s : refus, jamais une table devinée', async (_cas, instruction) => {
     await expect(lire(journal(instruction), 'Notes')).rejects.toMatchObject(refus('journal'));
@@ -126,6 +135,13 @@ describe('fichiers refusés', () => {
     expect((await lire(texte)).tables).toContainEqual({ name: 'Reliee', kind: 'external', selectable: false });
     await expect(lire(texte, 'Reliee')).rejects.toMatchObject(refus('table'));
     await expect(lire(octetsOdb('lecteur-ferme'), 'Vue')).rejects.toMatchObject(refus('table'));
+  });
+  it('base sans aucune table : c’est ce qui est dit, pas « abîmée »', async () => {
+    await expect(lire(octetsOdb('lecteur-firebird-vide'))).rejects.toMatchObject(refus('table'));
+    for (const nom of ['lecteur-ferme', 'lecteur-firebird'] as const) {
+      const pieces = [...piecesOdb(octetsOdb(nom)).keys()].filter((p) => p.startsWith('database/'));
+      await expect(lire(odbModifiee(nom, Object.fromEntries(pieces.map((p) => [p, null])))), nom).rejects.toMatchObject(refus('table'));
+    }
   });
   it('fichier chiffré ou protégé par un mot de passe', async () => {
     const chiffre = odbModifiee('lecteur-ferme', { 'META-INF/manifest.xml': (t) => t.replace('</manifest:manifest>', '<manifest:file-entry manifest:full-path="database/data"><manifest:encryption-data/></manifest:file-entry></manifest:manifest>') });
@@ -215,5 +231,6 @@ describe('page isolée : ce qui en revient est revérifié', () => {
     await expect(avec(rend({ ...bonne, engine: 'project-os-firebird', fileFormat: 'odb-firebird', databaseVersion: 'format 10' }))).rejects.toThrow();
     await expect(avec(rend({ ...bonne, enPlus: 1 }))).rejects.toThrow();
     await expect(avec(rend({ ...bonne, rows: [{ index: 0, cells: [] }] }))).rejects.toThrow();
+    await expect(avec(rend({ ...bonne, rows: new Array(100_000).fill(0) }))).rejects.toThrow();
   });
 });
