@@ -34,6 +34,7 @@ export interface OpenScopes {
   isAdmin: boolean;
   /** Cette personne peut donner une méthode ou un modèle à l'équipe. */
   adds: () => boolean;
+  teamId: () => string;
 }
 
 /** Portée ouverte d'un projet, pour son contenu ou pour ses temps. */
@@ -155,7 +156,7 @@ export class Capture {
   }
 
   /** Contenu d'une portée, comme s'il venait d'être créé. `shown` : ce que l'équipe en montre déjà ; seul l'écart part. */
-  whole(of: TeamScope, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = []): Captured[] {
+  whole(of: TeamScope, shown: readonly { table: ExchangedTable; key: string; row: Row }[] = [], teamId: () => string = () => ''): Captured[] {
     const scope = teamScopeKey(of);
     const project = projectOf(of);
     const out = new Collected(this.catalog);
@@ -186,7 +187,7 @@ export class Capture {
         // Une case prise sur la fiche d'un autre projet n'est pas une saisie d'ici.
         if (table.scope === 'time' && typeof row.item_id === 'string' && this.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id <> ?', row.item_id, project)) continue;
         if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        const open: OpenScopes = { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true, adds: () => true };
+        const open: OpenScopes = { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true, adds: () => true, teamId };
         if (!there.has(`${table.name} ${keyOf(table, row)}`) && this.staysWithAuthor(table, row, open)) continue;
         if (this.scopeOf(table, row, only, open) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
@@ -208,7 +209,8 @@ export class Capture {
         // Celui d'un administrateur est celui de l'équipe.
         return !open.isAdmin;
       case 'message_templates':
-        return row.shared_at === null;
+        // Celui qui vient d'une autre équipe n'a pas été proposé à celle-ci.
+        return row.team_id !== open.teamId();
       case 'document_templates':
         return true;
       case 'document_template_versions':
@@ -263,9 +265,17 @@ export class Capture {
         if (target.scope !== 'team' || r.from.some((c) => values[c] === null || values[c] === undefined)) continue;
         const wanted = this.parent(target, r, values);
         if (!wanted || (!target.travels(wanted) && !r.required) || out.has('team', target.name, keyOf(target, wanted)) || this.register.knows('team', target.name, keyOf(target, wanted))) continue;
-        const adopted = this.insert(target, wanted);
-        out.add('team', adopted);
-        pending.push({ table: target, row: adopted });
+        const adopt = (of: ExchangedTable, raw: Row): void => {
+          const adopted = this.insert(of, raw);
+          out.add('team', adopted);
+          pending.push({ table: of, row: adopted });
+        };
+        adopt(target, wanted);
+        // Un modèle entre avec toutes ses versions publiées : son nom seul ne servirait à personne.
+        if (target.name !== 'document_templates') continue;
+        const versions = this.table('document_template_versions');
+        for (const v of this.db.all<Row>('SELECT * FROM document_template_versions WHERE template_id = ? ORDER BY version', wanted.id!))
+          if (versions.travels(v) && !out.has('team', versions.name, keyOf(versions, v)) && !this.register.knows('team', versions.name, keyOf(versions, v))) adopt(versions, v);
       }
     }
     return out.scopes().map(({ scope, rows }) => {

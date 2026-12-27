@@ -279,7 +279,7 @@ const INTEGRATED: Record<string, string> = {
   // D-624 (2026-12-26) : modèles de messages communs à tous les projets, table neuve (DDL seul).
   'communications.0002_message_templates': '425b17fe8171b9c73a838e986b0ad565773ca9a901de56ad345f2e51f1fea9d8',
   // D-660 (2026-12-27) : modèle de message proposé à l'équipe, une colonne de plus.
-  'communications.0003_message_template_shared': '40e8c013247edce2d4fd64e90fb0e721aa96c6a573edb6658a253b5b73001e9d',
+  'communications.0003_message_template_team': 'd209863b3cc17b9a2cea22794c3755a34636ce8edd267862924f43a849ac0adb',
   // P4a (2026-10-25) : correspondances d'import enregistrées par nom de colonne (table `import_mappings`, additive).
   'imports.0002_saved_mappings': '203bb1ecbc152eb99111b47852d383de255cf8fc8bc83ad739e58a712f232fab',
   // Mandat D-288, vague 11 (CH-388, x-c-connecteurs) : numéro de la ligne retenu (deux colonnes de `import_rows`, ajout seul).

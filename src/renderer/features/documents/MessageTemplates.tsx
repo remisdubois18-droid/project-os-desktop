@@ -73,6 +73,15 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
   const { run, error, busy } = useRunner();
   const inTeam = useInTeam();
   const rows = list.data ?? [];
+  // Le bouton « Proposer » disparaît avec son geste : le focus passe à l'autre bouton de la ligne.
+  const [proposed, setProposed] = useState<string | null>(null);
+  const line = useRef<HTMLLIElement>(null);
+  const isGone = rows.some((t) => t.id === proposed && t.shared);
+  useEffect(() => {
+    if (!isGone || busy) return;
+    if (document.activeElement === document.body) line.current?.querySelector<HTMLElement>(':scope > button:last-of-type')?.focus();
+    setProposed(null);
+  }, [isGone, busy]);
   return (
     <section aria-label="Modèles de messages" data-testid="message-templates">
       <ErrorBanner error={list.error ?? error} />
@@ -81,13 +90,13 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
       {rows.length > 0 && (
         <ul className="documents-rows message-rows">
           {rows.map((t) => (
-            <li key={t.id} data-message={t.title}>
+            <li key={t.id} ref={t.id === proposed ? line : undefined} data-message={t.title}>
               <button type="button" className="documents-row" onClick={() => onOpen(t)} disabled={t.archived}>
                 <span className="documents-row-title">{t.title} {t.archived && <Badge tone="muted">Archivé</Badge>} {inTeam && !t.shared && <Badge tone="neutral">{ONLY_HERE}</Badge>}</span>
                 <span className="documents-row-meta small">{t.subject ? `Objet : ${readable(t.subject)}` : 'Sans objet'} · modifié le {formatDateTime(t.updatedAt)}, {t.updatedBy}</span>
               </button>
               {inTeam && !t.shared && !t.archived && (
-                <Button size="sm" disabled={busy} aria-label={`Proposer ${t.title} à l’équipe…`} onClick={() => void askShare(t.title).then((yes) => (yes ? run(() => call('communications.shareTemplate', { id: t.id }), 'Modèle proposé à l’équipe') : null))}>
+                <Button size="sm" disabled={busy} aria-label={`Proposer ${t.title} à l’équipe…`} onClick={() => void askShare(t.title).then((yes) => (yes ? run(() => call('communications.shareTemplate', { id: t.id }).then(() => setProposed(t.id)), 'Modèle proposé à l’équipe') : null))}>
                   {TO_TEAM}
                 </Button>
               )}

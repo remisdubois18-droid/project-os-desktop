@@ -677,8 +677,8 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     case 'admin':
       return { code: 'admin' };
     case 'add':
-      if (!contributes(author)) return { code: rule.shared || row.kind === 'insert' ? 'adds' : 'admin' };
-      return !isGone(row) && !row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column)) ? null : { code: 'admin' };
+      if (isGone(row) || row.cells.some((c) => row.kind === 'update' && !rule.shared?.includes(c.column))) return { code: 'admin' };
+      return contributes(author) ? null : { code: 'adds' };
     case 'choice':
       return contributes(author) ? null : { code: 'adds' };
     case 'people': {

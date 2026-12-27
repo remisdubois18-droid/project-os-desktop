@@ -84,6 +84,10 @@ it('les modèles d’avant l’entrée restent chez soi ; le nom changé d’un 
   await bo.call('documents.updateTemplate', { templateId: id, name: 'Ancien renommé' });
   await tour(bo, ana);
   expect([modeles(ana), messages(ana)]).toEqual([[], []]);
+  // Choisi pour un livrable de l'équipe, il part entier.
+  await bo.call('documents.setDeliverableTemplate', { methodKey: NOTE_METHOD_KEY, deliverableId: 'doc_note', templateId: id });
+  await tour(bo, ana);
+  expect(modeles(ana)).toEqual(['Ancien renommé : 1 published']);
 }, 120_000);
 
 it('un choix de modèle fait chez soi cède à celui de l’équipe', async () => {
@@ -97,4 +101,20 @@ it('un choix de modèle fait chez soi cède à celui de l’équipe', async () =
   for (let n = 0; n < 2; n++) await tour(ana, bo, cy);
   expect([choix(ana), choix(bo), choix(cy)]).toEqual([commun, commun, commun]);
   expect(modeles(cy)).toEqual(['Commun : 1 published', 'À moi : 1 draft'].sort());
+}, 120_000);
+
+it('proposé à une autre équipe, un modèle ne l’est pas à celle-ci ; hors équipe, rien ne se propose', async () => {
+  const { bo, cy } = await enLecture();
+  const m = await bo.call('communications.createTemplate', { title: 'De Bo', subject: '', body: 'un' });
+  bo.s.tx(() => bo.s.db.run("UPDATE message_templates SET team_id = 'autre équipe' WHERE id = ?", m.id));
+  const n = await bo.call('communications.updateTemplate', { id: m.id, title: 'De Bo', subject: '', body: 'deux', rev: m.rev });
+  await tour(bo, ana, cy);
+  expect([n.shared, messages(ana)]).toEqual([false, []]);
+  expect((await bo.call('communications.shareTemplate', { id: m.id })).shared).toBe(true);
+  await tour(bo, ana, cy);
+  expect(messages(ana)).toEqual(['De Bo : deux']);
+  const autre = await bo.call('communications.createTemplate', { title: 'Autre', subject: '', body: 'un' });
+  await bo.call('team.removeMember', { memberId: (await membre(bo)).id });
+  await expect(bo.call('communications.shareTemplate', { id: autre.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect((await bo.call('communications.listTemplates', {})).map((t) => t.shared)).toEqual([false, false]);
 }, 120_000);
