@@ -45,11 +45,30 @@ const PHRASES: Readonly<Record<string, string>> = {
     'Les temps passés ne sont pas comptés ici. Leur coût se lit dans « Valeur acquise », si la méthode la suit.',
   'La méthode de ce projet ne configure pas la charge (partie « workload » du bloc « modules.finance » absente).':
     'La méthode de ce projet ne suit pas la charge. Elle se règle dans Méthodes, onglet « Modules ».',
+  'Charge d’une ressource sur une semaine = somme des charges des éléments dont elle est la ressource, réparties au prorata des jours de travail de la ressource entre début et fin (journée entière 1, demi-journée 0,5, jour non travaillé 0 ; une seule date : charge entière dans sa période ; aucune date : « non planifiée »).':
+    'Charge d’une ressource sur une semaine = somme des charges des éléments dont elle est la ressource. Chaque charge est répartie au prorata des jours de travail de la ressource, du début à la fin de l’élément. Une journée entière compte 1, une demi-journée 0,5, un jour non travaillé 0. Avec une seule date, la charge entière est dans sa période ; sans date, elle est « non planifiée ».',
+  'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe, sinon lundi à vendredi hors fériés, jours de départ ; les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.':
+    'Les jours de travail d’une ressource sont ceux de la personne de même nom, sinon ceux de l’équipe. Sans les uns ni les autres : lundi à vendredi hors fériés, jours de départ. Les jours fermés de l’équipe et les jours fériés valent pour tous, sauf jour noté travaillé.',
+  'Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne pour cette période : sa capacité (en j par semaine), réduite de ses jours non travaillés. La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets et dans la charge partagée du portefeuille, qui additionne la charge de tous les projets.':
+    'Surcharge = charge de ce projet sur la période supérieure à la capacité de la personne (en j par semaine). Cette capacité est réduite de ses jours non travaillés. La capacité est celle de la fiche de la personne : une seule, la même dans tous les projets. La charge partagée du portefeuille l’utilise aussi, et additionne la charge de tous les projets.',
+  'Un taux n’est appliqué que s’il est saisi en € par j (devise du budget et unité de charge de la méthode du projet) : sinon il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.':
+    'Un taux n’est appliqué que s’il est saisi en € par j : la devise du budget et l’unité de charge de la méthode. Sinon, il n’est ni appliqué ni converti. Deux taux pour une même personne après une fusion : aucun n’est appliqué tant qu’un seul n’est pas choisi.',
+  'La charge sans taux appliqué (personne sans taux, hors de la liste des personnes, retirée de la liste, ou non attribuée) n’entre dans aucun coût : le coût affiché porte sur la seule charge qui a un taux.':
+    'La charge sans taux appliqué n’entre dans aucun coût. C’est le cas d’une personne sans taux, hors de la liste des personnes ou retirée de la liste, et d’une charge non attribuée. Le coût affiché porte sur la seule charge qui a un taux.',
 };
-const EXCLUS = 'éléments terminés et annulés exclus : ';
-/** La phrase d'un compte de risques porte son nombre, celle de la charge une date et un nombre : ils doivent rester les mêmes. */
-const redite = (phrase: string): string | undefined =>
-  Object.hasOwn(PHRASES, phrase) ? PHRASES[phrase] : phrase.includes(`${EXCLUS}l’onglet montre`) ? phrase.replace(`${EXCLUS}l’onglet montre`, `${EXCLUS}la rubrique montre`) : phrase.startsWith('Sélection : ') ? phrase.replace('dans un état « à faire » ou « en cours » des statuts du type', 'dont le statut est « à faire » ou « en cours »') : undefined;
+/** La phrase de la charge à faire porte une date et un nombre d'éléments : seuls ces morceaux changent, la date et le nombre restent. */
+const MORCEAUX: readonly (readonly [string, string])[] = [
+  [' : éléments terminés et annulés exclus : l’onglet montre', '. Éléments terminés et annulés exclus : la rubrique montre'],
+  ['réestimé (rubrique « Temps ») compte pour son reste à faire, réparti à partir du ', 'réestimé compte pour son reste à faire. Ce reste (rubrique « Temps ») est réparti à partir du '],
+  [' inclus jusqu’à sa fin ; les autres éléments', ' inclus jusqu’à la fin de l’élément. Les autres éléments'],
+];
+/** La phrase d'un compte de risques porte son nombre : il doit rester le même. */
+const redite = (phrase: string): string | undefined => {
+  if (Object.hasOwn(PHRASES, phrase)) return PHRASES[phrase];
+  if (phrase.includes(MORCEAUX[0]![0])) return MORCEAUX.reduce((dite, [avant, apres]) => dite.replace(avant, apres), phrase);
+  if (phrase.startsWith('Sélection : ')) return phrase.replace('dans un état « à faire » ou « en cours » des statuts du type', 'dont le statut est « à faire » ou « en cours »');
+  return undefined;
+};
 
 /**
  * Différences voulues entre la version principale et la version 2, chacune avec sa raison. Toute autre est un défaut : elle se corrige
@@ -58,7 +77,7 @@ const redite = (phrase: string): string | undefined =>
 const VOULUES: Difference[] = [
   {
     raison: 'Titres et explications écrits par le logiciel, dits plus simplement en version 2 : chaque phrase est nommée dans `PHRASES`.',
-    est: ({ ou, avant, apres }) => /^(portefeuille|.+ · (risques|budget|charge)) \/ /.test(ou) && /( label| rule| message| text|(rules|explanations)\[\d+\])$/.test(ou) && typeof avant === 'string' && typeof apres === 'string' && redite(avant) === apres,
+    est: ({ ou, avant, apres }) => /^(portefeuille|.+ · (risques|budget|charge|ressources)) \/ /.test(ou) && /( label| rule| message| text|(rules|explanations)\[\d+\])$/.test(ou) && typeof avant === 'string' && typeof apres === 'string' && redite(avant) === apres,
   },
   {
     raison: 'La version 2 apporte des éditions plus récentes des méthodes livrées ; le Journal dit leur installation. Les projets gardent la leur.',
