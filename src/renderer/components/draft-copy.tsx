@@ -194,8 +194,8 @@ export function useWaitingDrafts(of?: DraftSubject): { drafts: WaitingDraft[]; r
   return { drafts: (q.data ?? []).filter((d) => !held.has(d.id)), reload: q.reload };
 }
 
-export const confirmDropDraft = (d: Pick<WaitingDraft, 'at'>): Promise<boolean> =>
-  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. Les versions enregistrées restent.`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
+export const confirmDropDraft = (d: Pick<WaitingDraft, 'at' | 'kind'>): Promise<boolean> =>
+  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. ${d.kind === 'diagram' ? 'Le modèle enregistré reste.' : 'Les versions enregistrées restent.'}`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
 
 /** Schéma ou tableau blanc : deux dessins ne se fusionnent pas. Si une version est arrivée depuis, la personne l'accepte avant de reprendre. */
 export const confirmOlderDraft = async (draft: Pick<DraftCopy, 'baseVersion'>, latest: number): Promise<boolean> =>
@@ -211,6 +211,13 @@ export const confirmOlderDraft = async (draft: Pick<DraftCopy, 'baseVersion'>, l
 export async function dropWaitingDraft(id: string): Promise<void> {
   await call('ui.discardDraft', { id });
   changed();
+}
+
+/** Un modèle de schéma n'a pas de versions (D-687) : son numéro interne ne se dit pas. */
+function waitingSince(kind: DraftSubject['kind'], base: number, latest: number | undefined): string {
+  const isOlder = latest !== undefined && latest > base;
+  if (kind === 'diagram') return isOlder ? 'Le modèle a changé depuis.' : 'Il n’est pas dans le modèle.';
+  return isOlder ? `Il part de la version ${base} ; la version ${latest} est arrivée depuis.` : 'Il n’est dans aucune version.';
 }
 
 /** « Un texte non enregistré du … » en tête du document : la personne reprend ou supprime. */
@@ -233,7 +240,7 @@ export function WaitingDrafts({ kind, subjectId, latestVersion, resumeLabel = 'R
         <section key={d.id} className="banner banner-info" aria-label={`Brouillon du ${formatDateTime(d.at)}`} data-waiting-draft={d.id}>
           <p>
             <strong>Un texte non enregistré du {formatDateTime(d.at)} vous attend.</strong>{' '}
-            {closed ? `${closed} Il reste gardé jusque-là.` : latestVersion !== undefined && latestVersion > d.baseVersion ? `Il part de la version ${d.baseVersion} ; la version ${latestVersion} est arrivée depuis.` : 'Il n’est dans aucune version.'}
+            {closed ? `${closed} Il reste gardé jusque-là.` : waitingSince(kind, d.baseVersion, latestVersion)}
           </p>
           <div className="documents-actions">
             {!closed && <Button size="sm" disabled={busy} onClick={() => act('Reprise impossible', async () => void (await onResume(await call('ui.readDraft', { id: d.id }))))}>

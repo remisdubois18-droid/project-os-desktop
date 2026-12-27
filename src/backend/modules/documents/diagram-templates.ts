@@ -6,7 +6,7 @@
 import type { ApiResult } from '../../../core/contracts/api';
 import type { DiagramTemplate } from '../../../core/contracts/api/documents';
 import { PosError } from '../../../core/contracts/errors';
-import { diagramOutline, encodeDiagramTemplate, parseDiagramBytes, type AnyDiagramKind } from '../../../core/diagrams';
+import { asDiagramTemplate, diagramOutline, encodeDiagramTemplate, parseDiagramBytes, type AnyDiagramKind } from '../../../core/diagrams';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface Row {
@@ -54,7 +54,9 @@ export class DiagramTemplateService {
   read(id: string): ApiResult<'documents.readDiagramTemplate'> {
     const row = this.row(id);
     const stored = this.s.db.get<{ content: string }>('SELECT content FROM diagram_templates WHERE id = ?', id)!;
-    const content = parseDiagramBytes(new TextEncoder().encode(stored.content));
+    // Reçu d'un collègue : ni lien vers une tâche ni vote, et la sorte annoncée dans la liste.
+    const content = asDiagramTemplate(parseDiagramBytes(new TextEncoder().encode(stored.content)));
+    if (content.kind !== row.kind) throw new PosError('VALIDATION', 'Ce modèle de schéma est abîmé : son dessin n’est pas de la sorte annoncée.');
     return { ...this.told(row), content, outline: diagramOutline(content) };
   }
 
@@ -75,7 +77,7 @@ export class DiagramTemplateService {
     return this.s.tx(() => {
       const before = this.row(id);
       if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de schéma est archivé : restaurez-le avant de le modifier.');
-      if (rev !== before.rev) throw new PosError('CONFLICT', 'Ce modèle a été modifié entre-temps. Rien n’a été enregistré : « Enregistrer une copie… » garde votre dessin.', { currentRev: before.rev });
+      if (rev !== before.rev) throw new PosError('CONFLICT', `Ce modèle a été modifié entre-temps. Rien n’a été enregistré : ${next ? '« Enregistrer une copie… » garde votre dessin.' : 'fermez cette fenêtre, puis recommencez.'}`, { currentRev: before.rev });
       if (next && next.model.kind !== before.kind) throw new PosError('VALIDATION', 'Un modèle de schéma garde sa sorte : créez un autre modèle.');
       const title = input.title ?? before.title;
       const content = this.s.db.get<{ content: string }>('SELECT content FROM diagram_templates WHERE id = ?', id)!.content;

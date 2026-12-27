@@ -63,6 +63,16 @@ describe('sur un ordinateur', () => {
     expect(await app.call('documents.listDiagramTemplates', {})).toMatchObject([{ title: 'B', rev: 2 }]);
   });
 
+  it('contenu reçu d’un collègue : liens retirés à la lecture, sorte différente refusée', async () => {
+    const made = await app.call('documents.createDiagramTemplate', { title: 'Reçu', content: carte('But') });
+    const pose = (content: unknown) => app.currentSession!.db.run('UPDATE diagram_templates SET content = ? WHERE id = ?', JSON.stringify(content), made.id);
+    const liee = { ...carte('But'), nodes: [{ id: 'n1', label: 'But', x: 0, y: 0, itemId: TACHE }] };
+    pose(liee);
+    expect(JSON.stringify((await app.call('documents.readDiagramTemplate', { id: made.id })).content)).not.toContain('itemId');
+    pose(emptyDiagram('procedure', 'Autre'));
+    await expect(app.call('documents.readDiagramTemplate', { id: made.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
+
   it('sert à un projet, dont la copie reste indépendante', async () => {
     const p = await app.call('projects.create', { name: 'Alpha', methodKey: 'builtin.simple' });
     const made = await app.call('documents.createDiagramTemplate', { title: 'Cadrage', content: carte('But') });
