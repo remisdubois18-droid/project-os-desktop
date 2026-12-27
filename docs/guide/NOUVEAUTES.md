@@ -38,6 +38,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dossier partagé perdu ou vidé ? Un administrateur fait repartir l’équipe dans un dossier vide. La page dit aussi la taille du dossier.
 - Dossier déplacé ? Chaque personne trouve « Changer d’endroit… » en haut de la page « Équipe ».
 - Avec un accès en Lecture, vos notes privées de réunion s’écrivent quand même : elles restent sur votre ordinateur.
+- Vos modèles de documents et de messages servent à vos propres projets, même en Lecture. Un modèle de message ne part à l’équipe que par « Proposer à l’équipe… ».
 - Une feuille de secours à imprimer remplace un ordinateur perdu, sans code. Elle sert une seule fois.
 - Un administrateur peut en retirer un autre, même la personne qui a créé l’équipe. Nommez-en trois, pour qu’un désaccord se règle.
 - « Fermer cette équipe… », quand il n’y a plus que vous, vous rend vos projets.

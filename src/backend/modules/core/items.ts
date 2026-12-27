@@ -48,6 +48,7 @@ const changesOf = (e: Pick<StateEvent, 'changes'> | undefined): Change[] => (e ?
 const stateChange = (e: Pick<StateEvent, 'changes'> | undefined): Change | undefined => changesOf(e).find((c) => c.field === 'state');
 
 interface StateEvent {
+  id: string;
   seq: number;
   action: string;
   at: string;
@@ -619,22 +620,31 @@ export class ItemService {
     });
   }
 
-  /** Qui a fait le changement de statut qui tient encore, sinon qui a créé l'élément (D-631). */
-  lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy'>): { name: string; created: boolean } {
+  /**
+   * Qui a fait le changement de statut qui tient encore, sinon qui a créé l'élément (D-631). Deux collègues l'ont fait chacun de leur côté : le numéro
+   * d'un événement dit quand il est arrivé ici, pas quand il a été fait. L'heure départage, la même sur tous les ordinateurs (D-661).
+   */
+  lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy' | 'state'>): { name: string; created: boolean } {
     // Un changement de version de la méthode renomme un statut : personne n'a fait avancer l'élément.
-    const last = this.lastTransition(item.projectId, item.id, "AND action IN ('transitioned', 'created')");
+    const all = this.standingTransitions(item.projectId, item.id, "AND action IN ('transitioned', 'created')");
+    const toHere = all.filter((e) => stateChange(e)?.after === item.state);
+    const last = (toHere.length > 0 ? toHere : all).reduce<(typeof all)[number] | undefined>((a, b) => (a === undefined || b.at > a.at || (b.at === a.at && b.id > a.id) ? b : a), undefined);
     return last?.actor_name ? { name: last.actor_name, created: last.action === 'created' } : { name: item.createdBy, created: true };
   }
 
   /** Dernier changement de statut qui tient encore : un passage déjà annulé est sauté avec son annulation. */
-  private lastTransition(projectId: string, itemId: string, only = ''): Omit<StateEvent, 'data'> | undefined {
+  private lastTransition(projectId: string, itemId: string): Omit<StateEvent, 'data'> | undefined {
+    return this.standingTransitions(projectId, itemId)[0];
+  }
+
+  private standingTransitions(projectId: string, itemId: string, only = ''): Omit<StateEvent, 'data'>[] {
     const events = this.s.db.all<StateEvent>(
-      `SELECT seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
+      `SELECT id, seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
        WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' ${only} AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
       projectId,
       itemId,
     );
-    return withoutUndoneMoves(events.map((e) => ({ ...e, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })))[0];
+    return withoutUndoneMoves(events.map((e) => ({ ...e, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })));
   }
 
   private assertRank(rank: string): void {

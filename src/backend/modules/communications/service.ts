@@ -47,12 +47,13 @@ interface TemplateRow {
   subject: string;
   body: string;
   archived_at: string | null;
+  shared_at: string | null;
   updated_at: string;
   updated_by: string;
   rev: number;
 }
 
-const toTemplate = (r: TemplateRow): MessageTemplate => ({ id: r.id, title: r.title, subject: r.subject, body: r.body, archived: r.archived_at !== null, updatedAt: r.updated_at, updatedBy: r.updated_by, rev: r.rev });
+const toTemplate = (r: TemplateRow): MessageTemplate => ({ id: r.id, title: r.title, subject: r.subject, body: r.body, archived: r.archived_at !== null, shared: r.shared_at !== null, updatedAt: r.updated_at, updatedBy: r.updated_by, rev: r.rev });
 
 const TEMPLATE_ENTITY = 'message_template';
 
@@ -227,6 +228,19 @@ export class CommunicationsService {
       const now = this.s.now();
       this.s.db.run('UPDATE message_templates SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', archived ? now : null, now, this.s.actor.name, id);
       this.recordTemplate(id, before.title, archived ? 'archived' : 'restored', archived ? 'archivé' : 'restauré');
+      return toTemplate(this.templateRow(id));
+    });
+  }
+
+  /** Propose le modèle à toute l'équipe (D-660). Il ne se reprend pas : un administrateur peut l'archiver. */
+  shareTemplate(id: string): MessageTemplate {
+    return this.s.tx(() => {
+      const before = this.templateRow(id);
+      if (before.shared_at !== null) return toTemplate(before);
+      if (before.archived_at !== null) throw new PosError('IMMUTABLE', 'Ce modèle de message est archivé : restaurez-le avant de le proposer à l’équipe.');
+      const now = this.s.now();
+      this.s.db.run('UPDATE message_templates SET shared_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', now, now, this.s.actor.name, id);
+      this.recordTemplate(id, before.title, 'shared', 'proposé à l’équipe');
       return toTemplate(this.templateRow(id));
     });
   }

@@ -314,6 +314,8 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
 Pour le retrouver, cliquez sur **Messages** dans **Modèles de documents**.
 
+Dans une équipe, il reste sur votre ordinateur tant que vous n’avez pas cliqué sur **Proposer à l’équipe…**.
+
 ### Essayer avec un exemple
 
 Tant qu’aucun modèle n’est prêt, la rubrique **Documents** du projet propose **Ajouter le modèle d’exemple**.

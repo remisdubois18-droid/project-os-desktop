@@ -70,6 +70,25 @@ it('en équipe : refusé à qui ne tient pas le rôle, et à qui a fait le chang
   expect(await passer(bo, id, 'confirme')).toMatchObject({ state: 'confirme' });
 }, 90_000);
 
+it('deux collègues font le même passage chacun de leur côté : le dernier fait compte, le même partout (D-661)', async () => {
+  const bo = await ordinateur('Bo');
+  await admet(ana, bo);
+  const def = methode();
+  for (const t of def.workflows[0]!.transitions ?? []) delete t.roles;
+  await ana.call('methods.importDefinition', { definition: def });
+  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'essai.incidents' })).id;
+  const { id } = await ana.call('items.create', { projectId: projet, typeKey: 'incident', title: 'Écran noir' });
+  const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
+  await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: modification } }] });
+  await tour(ana, bo);
+  await passer(ana, id, 'resolu');
+  await new Promise((fait) => setTimeout(fait, 20));
+  await passer(bo, id, 'resolu');
+  await tour(ana, bo, ana, bo);
+  const peut = async (o: Ordinateur) => (await o.call('items.availableTransitions', { id })).find((t) => t.to === 'confirme')?.allowed;
+  expect([await peut(ana), await peut(bo)]).toEqual([true, false]);
+}, 90_000);
+
 it('automatismes : la méthode les garde, un projet n’en reçoit aucun d’office, une personne nommée est refusée', async () => {
   const spec = { typeKey: 'incident', when: { kind: 'state' as const, to: 'resolu' }, only: [], then: [{ kind: 'comment' as const, text: 'Merci' }] };
   const propose = (then: Parameters<typeof withMethodFlows>[1][number]['spec']['then']) => withMethodFlows(methode(), [{ key: 'merci', name: 'Remercier', spec: { ...spec, then } }]);

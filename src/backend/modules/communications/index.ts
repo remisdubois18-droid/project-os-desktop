@@ -25,6 +25,7 @@ function createCommunicationsHandlers(ctx: ModuleContext): Handlers<keyof Commun
     'communications.createTemplate': (p) => c().createTemplate(p),
     'communications.updateTemplate': (p) => c().updateTemplate(p.id, p, p.rev),
     'communications.archiveTemplate': (p) => c().archiveTemplate(p.id, p.archived),
+    'communications.shareTemplate': (p) => c().shareTemplate(p.id),
     'communications.copyTemplate': (p) => c().copyTemplate(p.projectId, p.templateId),
     'communications.copy': () => {
       throw new PosError('UNSUPPORTED', 'La copie dans le presse-papiers nécessite l’application desktop.');

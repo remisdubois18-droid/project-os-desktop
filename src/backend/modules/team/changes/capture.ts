@@ -32,6 +32,8 @@ export interface OpenScopes {
   admins: boolean;
   /** Cette personne administre l'équipe, que le portefeuille se partage déjà ou non. */
   isAdmin: boolean;
+  /** Cette personne peut donner une méthode ou un modèle à l'équipe. */
+  adds: () => boolean;
 }
 
 /** Portée ouverte d'un projet, pour son contenu ou pour ses temps. */
@@ -113,8 +115,7 @@ export class Capture {
       const known = homeOf(this.db, this.register, table, key, now ?? old);
       const scope = known ?? (now ? this.scopeOf(table, now, projects, open) : null);
       if (scope === null || erased.has(scope) || staysPersonal(this.register, table, (now ?? old)!)) continue;
-      // Un critère que l'équipe n'a pas reste à soi, pour ses propres projets ; celui d'un administrateur est celui de l'équipe.
-      if (table.name === 'portfolio_criteria' && known === null && !open.isAdmin) continue;
+      if (known === null && now && this.staysWithAuthor(table, now, open)) continue;
       const before = old && table.travels(old) ? old : null;
       const after = now && table.travels(now) ? now : null;
       if (table.name === 'events') {
@@ -185,7 +186,9 @@ export class Capture {
         // Une case prise sur la fiche d'un autre projet n'est pas une saisie d'ici.
         if (table.scope === 'time' && typeof row.item_id === 'string' && this.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id <> ?', row.item_id, project)) continue;
         if (!table.travels(row) || staysPersonal(this.register, table, row) || (table.name === 'method_versions' && row.origin === 'builtin')) continue;
-        if (this.scopeOf(table, row, only, { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true }) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
+        const open: OpenScopes = { team: of.kind === 'team', admins: of.kind === 'admins', isAdmin: true, adds: () => true };
+        if (!there.has(`${table.name} ${keyOf(table, row)}`) && this.staysWithAuthor(table, row, open)) continue;
+        if (this.scopeOf(table, row, only, open) === scope && !there.has(`${table.name} ${keyOf(table, row)}`)) out.add(scope, this.insert(table, row));
       }
     }
     return this.finish(out);
@@ -193,6 +196,27 @@ export class Capture {
 
   read(table: ExchangedTable, key: string): Row | null {
     return this.db.get<Row>(`SELECT * FROM ${q(table.name)} WHERE ${table.key.map((c) => `${q(c)} = ?`).join(' AND ')}`, ...keyValues(key)) ?? null;
+  }
+
+  /**
+   * Ce que l'équipe n'a pas encore, et qui reste chez son auteur (D-660) : il sert à ses propres projets, et l'équipe n'a rien à en dire. Un modèle de
+   * document part avec sa première version publiée, ou avec ce qui le cite : `finish` le joint alors.
+   */
+  private staysWithAuthor(table: ExchangedTable, row: Row, open: OpenScopes): boolean {
+    switch (table.name) {
+      case 'portfolio_criteria':
+        // Celui d'un administrateur est celui de l'équipe.
+        return !open.isAdmin;
+      case 'message_templates':
+        return row.shared_at === null;
+      case 'document_templates':
+        return true;
+      case 'document_template_versions':
+      case 'document_template_links':
+        return !this.register.knows('team', 'document_templates', keyText([row.template_id!])) && !open.adds();
+      default:
+        return false;
+    }
   }
 
   /** Portée d'une ligne : l'équipe, ses administrateurs, ou le projet partagé auquel mènent tous ses chemins. */

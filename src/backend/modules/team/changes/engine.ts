@@ -183,6 +183,11 @@ export class TeamChanges {
     this.isAdmin = isAdmin;
   }
   private isAdmin: () => boolean = () => false;
+  /** Peut-elle donner une méthode ou un modèle à l'équipe ? */
+  forAdding(adds: () => boolean): void {
+    this.adds = adds;
+  }
+  private adds: () => boolean = () => false;
   /** Ordinateur de retour, pas encore inscrit : ses lots gardent leur verdict jusqu'à `turnedOver`, pour que rien ne quitte l'écran entre-temps. */
   whenReturning(isReturning: (writer: string) => boolean): void {
     this.isReturning = isReturning;
@@ -598,7 +603,7 @@ export class TeamChanges {
     this.sealer?.sealRates();
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
     this.sealer?.sealNotes(this.capture.touched());
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin() });
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin(), adds: this.adds });
     if (captured.length > 0) this.writeAll(this.followsTwin ? captured : captured.map((c) => this.withFormerlyComputed(c)));
     // Une copie effacée ici : les arbitrages, eux, gardent le projet.
     const kept = this.capture.stillCited.splice(0);

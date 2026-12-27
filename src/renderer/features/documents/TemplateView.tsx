@@ -9,7 +9,7 @@ import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useDirtyGuard } from '../../components/leave-guard';
-import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS } from './common';
@@ -541,7 +541,9 @@ export function TemplateView({ templateId, onCopied, minutesIntent = false, onWr
   const validation = useQuery(() => (version ? call('documents.validateBindings', { versionId: version.id }) : Promise.resolve(null)), [version?.id, version?.bindings], concernsDocuments(null));
 
   if (detail.error) return <ErrorBanner error={detail.error} />;
-  if (!t || !version) return <Spinner />;
+  if (!t) return <Spinner />;
+  // Choisi pour un livrable de l'équipe avant sa publication : seul son nom est arrivé (D-660).
+  if (!version) return <EmptyState title={t.name}>Ce modèle n’est pas encore publié. Il s’ouvrira ici quand la personne qui le prépare l’aura publié.</EmptyState>;
   const editable = version.status === 'draft' && !t.archived;
   const v = validation.data;
   /** Le brouillon s'il y en a un, sinon la dernière version publiée (elle donnera un nouveau brouillon). */
