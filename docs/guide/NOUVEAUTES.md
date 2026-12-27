@@ -36,6 +36,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Planning et calendrier
 
+- Deux rubriques changent de nom : « Impacts et fins réelles » devient « Suivi des changements », et « Références » devient « Références du planning ».
 - Les outils du Gantt tiennent sur une ligne. « … » enregistre une référence et exporte vers Microsoft Project.
 
 ### Réunions
