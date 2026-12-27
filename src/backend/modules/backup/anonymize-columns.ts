@@ -104,7 +104,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   projects: { role_assignments: ['*.person', '*.absences[].holder.person', '*.absences[].delegates[].person'] },
   doc_review_reviewers: { given_as: ['delegations[].holder'] },
   // D-603 : personnes citées par un automatisme.
-  flows: { spec: ['only[].name', 'then[].name'] },
+  flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
   // Personne posée par un bouton du tableau ; personnes d'un filtre gardé.
   automation_buttons: { steps: ['steps[].name'] },
   board_views: { config: ['filter.people[]'] },

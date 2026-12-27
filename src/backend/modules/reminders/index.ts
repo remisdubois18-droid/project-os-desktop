@@ -5,7 +5,8 @@
 import type { RemindersApi } from '../../../core/contracts/api';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { AUTO_REMINDERS_MAX } from '../../../core/reminders/personal';
+import { cutText } from '../../../core/domain/text';
+import { AUTO_REMINDERS_MAX, REMINDER_NOTE_MAX } from '../../../core/reminders/personal';
 import { remindersMigrations } from './migrations';
 import { RemindersService } from './service';
 
@@ -30,7 +31,8 @@ export const remindersModule: BackendModule = {
   /** Geste « me prévenir » des automatismes (D-603) : un rappel dont l'heure est venue. */
   itemGestures: {
     remind: {
-      run: (session, e) => new RemindersService(session).create({ itemId: e.itemId, note: e.text, when: { kind: 'at', at: session.now() } }, AUTO_REMINDERS_MAX).id,
+      // Sans élément, un rappel ne dirait pas de quel projet il vient : son nom ouvre le texte.
+      run: (session, e) => new RemindersService(session).create({ itemId: e.itemId, note: e.itemId === null ? cutText(`${session.projects.get(e.projectId).name} : ${e.text}`, REMINDER_NOTE_MAX) : e.text, when: { kind: 'at', at: session.now() } }, AUTO_REMINDERS_MAX).id,
       undo: (session, id) => new RemindersService(session).withdraw(id),
     },
   },

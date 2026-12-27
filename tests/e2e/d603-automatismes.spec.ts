@@ -47,7 +47,7 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await fen.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(fen).toHaveCount(0);
     await expect(ecran.locator('[data-flow]')).toHaveCount(1);
-    await expect(ecran.locator('.flow-recipe')).toHaveCount(4);
+    await expect(ecran.locator('.flow-recipe')).toHaveCount(6);
 
     // Composé à la main : une ligne incomplète est refusée, puis acceptée.
     await page.getByRole('button', { name: 'Nouvel automatisme' }).click();

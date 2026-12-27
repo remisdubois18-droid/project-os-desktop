@@ -5,6 +5,9 @@
 import { useId, useRef, useState } from 'react';
 import { type FlowDuty, type FlowRecord, type FlowRun, type FlowsState } from '../../../core/contracts/api/flows';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { weekdayOf } from '../../../core/domain/automation-dates';
+import { formatDateFr } from '../../../core/domain/dates';
+import { hourText, WEEKDAYS } from '../../../core/domain/flow-times';
 import { flowRecipes, flowSentence } from '../../../core/domain/flows';
 import { flowText, offeredFlows, type MethodFlow } from '../../../core/domain/method-flows';
 import { projectWritable } from '../../../core/domain/project-writable';
@@ -163,6 +166,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                   key={f.id}
                   flow={f}
                   def={def}
+                  active={!state.paused && projectWritable(ctx.project)}
                   writable={writable}
                   removable={removable}
                   onTakeOver={() => void act(() => call('flow.takeOver', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être changé.')}
@@ -224,8 +228,10 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                   <Sign kind={r.status === 'done' ? 'yes' : 'warning'} />
                   <span className="flow-run-text">
                     <span className="sr-only">{RUN_WORDS[r.status]} : </span>
-                    {r.itemRef ? (
-                      <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
+                    {r.itemId === null ? (
+                      'Pour tout le projet'
+                    ) : r.itemRef ? (
+                      <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId!)}>
                         {r.itemRef} {r.itemTitle}
                       </button>
                     ) : (
@@ -256,38 +262,42 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   );
 }
 
-/** Projet partagé : un seul ordinateur vérifie les échéances, et il doit être ouvert. */
-function dutyText(duty: FlowDuty): string {
+/** « lundi 28/12/2026 à 9 h ». */
+const momentText = (at: string): string => `${WEEKDAYS[weekdayOf(at.slice(0, 10))]} ${formatDateFr(at.slice(0, 10))} à ${hourText(at.slice(11))}`;
+
+/** Projet partagé : un seul ordinateur vérifie les échéances ou lance l'automatisme, et il doit être ouvert. */
+function dutyText(duty: FlowDuty, timed: boolean): string {
+  if (timed) {
+    if (duty.by === 'here') return duty.waiting ? 'Lancé par cet ordinateur, après le prochain échange avec l’équipe.' : 'Lancé par cet ordinateur.';
+    return duty.by === 'nobody' ? 'Aucun ordinateur ne lance cet automatisme.' : `Lancé par l’ordinateur de ${duty.owner} (${duty.label}).`;
+  }
   if (duty.by === 'here') return duty.waiting ? 'Échéances vérifiées par cet ordinateur, après le prochain échange avec l’équipe.' : 'Échéances vérifiées par cet ordinateur.';
   if (duty.by === 'nobody') return 'Aucun ordinateur ne vérifie ces échéances.';
   return `Échéances vérifiées par l’ordinateur de ${duty.owner} (${duty.label}).`;
 }
 
-function FlowLine({ flow: f, def, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
-  const said = f.spec && flowSentence(f.spec, def);
-  const name = f.name || (said ? said.when : 'Automatisme illisible');
+function FlowLine({ flow: f, def, active, writable, removable, onToggle, onEdit, onRemove, onTakeOver }: { flow: FlowRecord; def: MethodDefinition; /** Le projet est en cours, sans pause. */ active: boolean; writable: boolean; removable: boolean; onTakeOver(): void; onToggle(): void; onEdit(): void; onRemove(): void }) {
+  const timed = f.spec?.when.kind === 'schedule';
+  const take = timed ? 'Lancer depuis cet ordinateur' : 'Vérifier depuis cet ordinateur';
+  const name = f.name || (f.spec ? flowSentence(f.spec, def).when : 'Automatisme illisible');
   return (
     <li className={f.enabled ? 'flow-row' : 'flow-row is-off'} data-flow={f.id}>
       <input type="checkbox" role="switch" className="flow-switch" checked={f.enabled} disabled={!writable} aria-label={`Actif : ${name}`} onChange={onToggle} />
       <div className="flow-body">
         {f.name && <strong>{f.name}</strong>}
-        {said && (
-          <p className="flow-sentence">
-            {said.when}
-            {said.only && `, si ${said.only}`}, {said.then.join(', puis ')}.
-          </p>
-        )}
+        {f.spec && <p className="flow-sentence">{flowText(f.spec, def)}</p>}
         {f.problem && (
           <p className="flow-problem">
             <Sign kind="warning" /> N’agit plus : {f.problem}
           </p>
         )}
+        {active && f.enabled && !f.problem && f.next && <p className="muted small" data-flow-next="">Prochaine fois : {momentText(f.next)}.</p>}
         {f.enabled && !f.problem && f.duty && (
           <p className={f.duty.by === 'nobody' ? 'flow-problem' : 'muted small'} data-flow-duty={f.duty.by}>
-            {f.duty.by === 'nobody' && <Sign kind="warning" />} {dutyText(f.duty)}{' '}
+            {f.duty.by === 'nobody' && <Sign kind="warning" />} {dutyText(f.duty, timed)}{' '}
             {writable && f.duty.by !== 'here' && (
-              <button type="button" className="link-button" aria-label={`Vérifier depuis cet ordinateur : ${name}`} onClick={onTakeOver}>
-                Vérifier depuis cet ordinateur
+              <button type="button" className="link-button" aria-label={`${take} : ${name}`} onClick={onTakeOver}>
+                {take}
               </button>
             )}
           </p>

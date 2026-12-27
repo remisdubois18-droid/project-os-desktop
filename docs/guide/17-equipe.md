@@ -718,7 +718,7 @@ pendant vingt secondes. Au-delà, vérifiez l’endroit choisi, attendez une min
 **J’ai restauré une sauvegarde sur le même ordinateur.** Les échanges reprennent tout seuls. Si cet ordinateur est alors deux fois dans votre
 liste, retirez la ligne qui ne porte pas « (celui-ci) ».
 
-**Qui lance les automatismes d’un projet partagé ?** Un seul ordinateur vérifie les échéances, et l’écran dit lequel. Il doit être ouvert.
+**Qui lance les automatismes d’un projet partagé ?** Un seul ordinateur suit les échéances et les heures fixes, et l’écran dit lequel. Il doit être ouvert.
 **Vérifier depuis cet ordinateur** prend le relais ([chapitre 4](04-projets-vues.md)).
 
 **Qui change les jours de travail de l’équipe ?** Un administrateur. Chacun note ses propres jours ([chapitre 13](13-jours-de-travail.md)).

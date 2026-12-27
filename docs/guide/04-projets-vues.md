@@ -575,19 +575,23 @@ Un automatisme fait à votre place un geste répété. Par exemple, il donne une
 
 1. Dans le projet, ouvrez le volet **Fiche projet**, puis la rubrique **Automatismes**.
 2. Cliquez sur un des **Modèles prêts**, ou sur **Nouvel automatisme**.
-3. Réglez les trois parties ci-dessous.
+3. Réglez les parties ci-dessous.
 4. Relisez la phrase écrite en bas de la fenêtre. Au besoin, donnez un nom à l’automatisme.
 5. Cliquez sur **Enregistrer**.
 
 | Partie | Vos choix |
 |---|---|
-| **Quand** | Le type d’élément, puis ce qui arrive : il est créé, son statut change, un de ses champs change, son échéance approche ou est passée, tous ses sous-éléments sont terminés |
-| **Seulement si** | Facultatif. Trois conditions au plus, sur le statut, une personne ou un champ |
-| **Alors** | Une à cinq actions : vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ, écrire un commentaire, créer un élément |
+| **Quand** | **un élément** : son type, puis ce qui arrive. Il est créé, son statut change, un de ses champs change, son échéance approche ou est passée, tous ses sous-éléments sont terminés |
+| **Quand** | **une heure fixe arrive** : des jours de la semaine ou un jour du mois, puis l’heure |
+| **Seulement si** | Facultatif. Trois conditions au plus, sur le statut, une personne, un champ ou le retard |
+| **Alors** | Une à cinq actions : vous prévenir, changer le statut, désigner une personne, fixer une date, remplir un champ, écrire un commentaire, préparer un message, créer un élément |
+| **Sinon** | Facultatif, dès qu’il y a une condition. Une à cinq actions quand une condition n’est pas remplie |
 
 Les modèles prêts couvrent les besoins courants :
 
 - être prévenu 3 jours avant une échéance, ou le lendemain d’une échéance dépassée ;
+- se faire rappeler chaque lundi ce qui est en retard ;
+- préparer le point d’avancement chaque vendredi ;
 - donner une échéance de 7 jours à un élément créé sans échéance ;
 - terminer un élément quand tous ses sous-éléments le sont ;
 - créer une vérification quand un élément est terminé.
@@ -595,15 +599,42 @@ Les modèles prêts couvrent les besoins courants :
 **À savoir :**
 
 - « Me prévenir » pose un rappel dans la partie **Rappels** (voir le [chapitre 21](21-ma-journee-rappels.md)).
-- Dans un texte, `{titre}` et `{référence}` sont remplacés par ceux de l’élément.
+- Dans un texte, `{titre}`, `{référence}` et `{échéance}` sont remplacés par ceux de l’élément. `{date}` donne le jour même.
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
 
+### Agir à heure fixe
+
+1. Dans **Quand**, choisissez **une heure fixe arrive**.
+2. Choisissez **chaque semaine** et cochez les jours, ou **chaque mois** et le jour du mois.
+3. Réglez l’heure.
+4. Choisissez **une seule fois, pour tout le projet** ou **pour chaque élément encore ouvert**.
+
+La ligne de l’automatisme montre la **Prochaine fois**.
+
+- Une seule fois pour tout le projet, il peut vous prévenir, préparer un message ou créer un élément. Il n’a ni condition ni « Sinon ».
+- Pour chaque élément, il laisse de côté ce qui est terminé, ce qui est écarté et ce qui a été créé après l’heure.
+- Dans un mois trop court, le 30 ou le 31 devient le dernier jour du mois.
+- Les jours fériés comptent comme les autres jours.
+- Project OS doit être ouvert. Sinon, l’automatisme agit à l’ouverture suivante, une seule fois, même après plusieurs semaines.
+- S’il n’a pas pu agir, il attend la fois suivante.
+
+### Préparer un message
+
+L’action **préparer un message** écrit un message dans la rubrique **Communications** du projet. **Il n’est jamais envoyé tout seul.**
+
+1. Dans **Alors**, choisissez **préparer un message**.
+2. Écrivez l’objet et le texte, ou reprenez un texte avec **Partir d’un modèle**.
+3. Avec **Insérer une valeur du projet**, ajoutez par exemple l’avancement ou les retards.
+
+Quand le message est prêt, un avis le dit. Cliquez sur **Ouvrir**, relisez, puis copiez ou envoyez vous-même
+(voir le [chapitre 15](15-communications.md)). Les valeurs du projet sont celles du moment où vous l’ouvrez.
+
 ### Suivre et arrêter les automatismes
 
-- L’interrupteur de chaque ligne arrête l’automatisme ou le relance. Relancé, il ne rattrape pas les échéances passées entre-temps.
+- L’interrupteur de chaque ligne arrête l’automatisme ou le relance. Relancé, il ne rattrape ni les échéances ni les heures passées entre-temps.
 - **Mettre les automatismes en pause** arrête tous les automatismes du projet, y compris ceux du Kanban. **Reprendre les automatismes** les relance
-  et traite les échéances passées pendant la pause.
+  et traite les échéances passées pendant la pause. À heure fixe, seule la dernière fois manquée est rattrapée.
 - **Modifier** rouvre la fenêtre. Après **Supprimer**, le message propose **Annuler**.
 - **Ce qui s’est passé** montre les dernières fois où ils ont agi. Si rien n’a pu être fait, la raison est écrite.
 - « N’agit plus » signale un automatisme à corriger, par exemple si la méthode n’a plus le statut choisi.
@@ -632,12 +663,14 @@ Project OS vérifie les échéances à son ouverture, puis tous les quarts d’h
 
 ### Dans un projet partagé avec une équipe
 
-Quand une personne fait un geste, les automatismes agissent sur son ordinateur. Les échéances, elles, sont vérifiées par un seul
-ordinateur de l’équipe, pour ne rien faire en double.
+Quand une personne fait un geste, les automatismes agissent sur son ordinateur. Les échéances et les heures fixes, elles, sont
+suivies par un seul ordinateur de l’équipe, pour ne rien faire en double.
 
 - Une phrase sous l’automatisme nomme cet ordinateur : « Échéances vérifiées par l’ordinateur de Hugo Bernard (Portable du bureau). »
 - C’est celui où l’automatisme a été créé. Si vous le relancez, ou si vous changez son **Quand**, c’est le vôtre qui s’en charge.
 - Cet ordinateur doit être ouvert. S’il reste fermé longtemps, cliquez sur **Vérifier depuis cet ordinateur** pour prendre le relais.
+- À heure fixe, la phrase dit « Lancé par l’ordinateur de… », et le bouton est **Lancer depuis cet ordinateur**.
+- Installez la même version de Project OS sur tous les ordinateurs. Une version plus ancienne ne lit pas ces nouveaux automatismes.
 - Il attend d’avoir échangé avec l’équipe avant d’agir, pour ne rien refaire.
 - « Me prévenir » prévient la personne dont l’ordinateur a agi.
 

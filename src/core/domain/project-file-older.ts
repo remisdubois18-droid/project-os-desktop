@@ -31,6 +31,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'docreviews.0003_un_par_un': { doc_review_circuits: ['in_turn'] },
   'flows.0001_init': { flow_due: 'table', flow_runs: 'table', flows: 'table' },
   'flows.0002_device': { flows: ['device'] },
+  'flows.0003_times': { flow_times: 'table' },
 };
 
 const ID = /^([a-z]+)\.(\d{4})_/;

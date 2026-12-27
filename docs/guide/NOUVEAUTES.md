@@ -4,6 +4,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.2 — en préparation
 
+### Automatismes
+
+- Un automatisme peut partir à heure fixe : chaque lundi à 9 h, ou le 1er du mois. Il agit une fois pour le projet, ou pour chaque élément encore ouvert.
+- « Sinon » dit quoi faire quand une condition n’est pas remplie. Une condition nouvelle regarde si l’élément est en retard.
+- Un automatisme prépare un message, par exemple le point d’avancement du vendredi. Il vous attend dans « Communications » : l’envoi reste votre décision.
+
 ### Studio
 
 - L’aperçu d’un modèle montre ses vraies pages, avec LibreOffice ou Office. Sans eux, il montre le texte rempli.
