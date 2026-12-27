@@ -537,6 +537,8 @@ const INTEGRATED: Record<string, string> = {
   'people.0007_team': 'e85dcc32224885ca715cd9be146c364c6f100c041920e3411e69d78d4abcc8c3',
   // Fiche fusionnée avec laquelle une autre écriture est arrivée : colonne vide ajoutée, aucune lecture.
   'people.0008_came_with': 'dd7e1c582f53910a1cb0cb7c3c4f6e130887325be4759e38220ae1888cece355',
+  // D-728, D-729 : profils à pourvoir et compétences.
+  'people.0009_profiles': 'e7ae330614eb2b6436e096f179050a9b78190695f3c0bdfa700470921ef74e05',
   'timesheets.0006_visa_covered': '83f974ebc2b43d66be84d547207dae30d84132102cf5fed0c20119c8d4ebd664',
   // Équipe : avis à lire et déjà lus de « À vérifier » (D-537).
   'team.0701_review': 'e79620d03981ba67dcd3609efe7ae642a87349793b5287bbcbee187a3f3dda4d',
