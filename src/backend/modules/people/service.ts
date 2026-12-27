@@ -258,7 +258,7 @@ export class PeopleService implements PeopleFollow {
       if (!plan.ok) throw new PosError('VALIDATION', plan.message);
       const absorbed = state.people.find((p) => p.id === plan.removePersonId);
       if (absorbed && absorbed.profile !== state.people.find((p) => p.id === plan.keep.id)?.profile) {
-        throw new PosError('VALIDATION', 'Un profil à pourvoir ne se fusionne pas avec une personne. Pour lui donner ce travail, utilisez « Confier à une personne… ».');
+        throw new PosError('VALIDATION', 'Un profil à pourvoir ne se fusionne pas avec une personne. Pour lui donner ce travail, utilisez « Confier… » sur sa ligne.');
       }
       let keepId = plan.keep.id;
       if (plan.create) {

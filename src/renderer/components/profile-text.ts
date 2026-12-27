@@ -5,7 +5,7 @@ import { plural } from './text';
 export const PROFILE_BADGE = 'Profil à pourvoir';
 export const PROFILE_SUFFIX = '(profil à pourvoir)';
 export const PROFILE_CHECK = 'C’est un profil à pourvoir, pas encore une personne';
-export const FILL = 'Confier à une personne…';
+export const FILL = 'Confier…';
 export const fillLabel = (profile: string): string => `Confier « ${profile} » à une personne`;
 
 type Place = OpenProfile['projects'][number];
