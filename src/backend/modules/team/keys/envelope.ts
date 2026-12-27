@@ -9,6 +9,7 @@ import {
 } from '../../../../core/contracts/team';
 import { canonicalJson } from '../../../../core/domain/canonical';
 import type { TeamProofs } from '../../../../core/team/acts';
+import { compact, expand } from './compact';
 import { isExchangeKey, signBytes, verifyBytes } from './curves';
 import type { DeviceIdentity } from './identity';
 
@@ -43,7 +44,7 @@ function closed(header: TeamHeader, iv: Uint8Array, op: TeamOp, key: Uint8Array)
   if (body.length > TEAM_LIMITS.opBytes) throw new RangeError('Lot trop gros : à partager en morceaux.');
   const cipher = createCipheriv('aes-256-gcm', key, iv);
   cipher.setAAD(utf8(teamAssociatedText(header)));
-  const data = Buffer.concat([cipher.update(body), cipher.final()]).toString('base64');
+  const data = Buffer.concat([cipher.update(header.version === 1 ? body : compact(body)), cipher.final()]).toString('base64');
   return { data, tag: cipher.getAuthTag().toString('base64') };
 }
 
@@ -99,7 +100,8 @@ export function openOp({ header, iv, tag, data }: TeamEnvelope, key: Uint8Array)
     const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(iv, 'base64'), { authTagLength: 16 });
     decipher.setAAD(utf8(teamAssociatedText(header)));
     decipher.setAuthTag(Buffer.from(tag, 'base64'));
-    const op = teamOpSchema.parse(JSON.parse(Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]).toString('utf8')));
+    const body = Buffer.concat([decipher.update(Buffer.from(data, 'base64')), decipher.final()]);
+    const op = teamOpSchema.parse(JSON.parse((header.version === 1 ? body : expand(body)).toString('utf8')));
     return teamOpProblem(header, op) === null ? op : null;
   } catch {
     return null;

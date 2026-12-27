@@ -30,4 +30,8 @@ describe('g46 : ConfirmClose pendant l’enregistrement', () => {
     const cont = buttons(el).find((b) => b.props.children === 'Continuer la saisie');
     expect(cont?.props.disabled).toBeFalsy();
   });
+  it('fiche devenue non modifiable : y revenir ou fermer, sans parler de continuer', () => {
+    const el = ConfirmClose({ isLost: true, onContinue: () => undefined, onDiscard: () => undefined }) as ReactElement<Props>;
+    expect(buttons(el).map((b) => b.props.children)).toEqual(['Revenir à la fiche', 'Fermer sans enregistrer']);
+  });
 });
