@@ -16,6 +16,7 @@ import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
 import { Button, EmptyState, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
 import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
@@ -41,7 +42,9 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const removable = projectWritable(ctx.project, 'pilotage', 'delete');
   const toast = useToast();
   const id = useId();
-  const page = useRef<HTMLDivElement>(null);
+  // Le bouton de création est dans l'en-tête du projet (D-646), hors de cette page ; `Button` ne donne pas de `ref`.
+  const newButtonId = `${id}-new`;
+  const focusNew = () => document.getElementById(newButtonId)?.focus();
   const [editing, setEditing] = useState<Editing | null>(null);
   const [allRuns, setAllRuns] = useState(false);
   // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
@@ -99,13 +102,13 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
       list.length > 1 ? 'Les automatismes n’ont pas pu être ajoutés.' : 'L’automatisme n’a pas pu être ajouté.',
     );
     if (!added) return;
-    page.current?.querySelector<HTMLElement>('[data-flow-new]')?.focus();
+    focusNew();
     toast.success(list.length > 1 ? `${list.length} automatismes ajoutés` : 'Automatisme ajouté');
   };
   const remove = async (f: FlowRecord) => {
     if (!(await act(() => call('flow.remove', { projectId, id: f.id, rev: f.rev }), 'L’automatisme n’a pas pu être supprimé.'))) return;
     // Sa ligne disparaît avec son bouton : le focus va au bouton de création.
-    page.current?.querySelector<HTMLElement>('[data-flow-new]')?.focus();
+    focusNew();
     const undo = () => void act(() => call('flow.restore', { projectId, id: f.id }), 'L’automatisme n’a pas pu être remis.');
     toast.success('Automatisme supprimé', { actions: [{ label: 'Annuler', run: undo }] });
   };
@@ -123,20 +126,20 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   // Fenêtre hors de la page : les styles de la page ne l'atteignent pas.
   return (
     <>
-      <div className="flows-page" ref={page} data-testid="flows">
+      <div className="flows-page" data-testid="flows">
         <div className="flows-head">
           <p className="muted">Quand quelque chose arrive dans ce projet, l’application agit pour vous.</p>
           {writable && (
-            <div className="flows-commands">
+            <PageActions>
               {state.flows.length > 0 && (
                 <Button onClick={() => void act(() => call('automation.setPaused', { projectId, paused: !state.paused }), 'La pause n’a pas pu être changée.')}>
                   {state.paused ? PROJECT_RESUME : PROJECT_PAUSE}
                 </Button>
               )}
-              <Button variant="primary" data-flow-new="" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
+              <Button variant="primary" id={newButtonId} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={create}>
                 Nouvel automatisme
               </Button>
-            </div>
+            </PageActions>
           )}
         </div>
         {q.failed && <ReadFailed what="les automatismes" error={q.error!} onRetry={q.reload} stale />}

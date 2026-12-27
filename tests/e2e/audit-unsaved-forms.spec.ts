@@ -52,8 +52,7 @@ test('UX-001 : fournisseur, connexion et nouvelle méthode conservent la saisie 
     await expect(page.getByLabel('Nom de la connexion')).toHaveValue('Connexion non enregistrée');
     await rubrique(nav, 'Méthodes');
     await repondre('Quitter sans enregistrer');
-    // Le départ retenu mène à la partie « Studio », qui s'ouvre sur « Créer » (D-625) ; « Méthodes » est à côté.
-    await rubrique(nav, 'Méthodes');
+    await rubrique(nav, 'Méthodes'); // la garde retenait l'entrée du Studio, qui s'ouvre sur « Créer » (D-625)
     await page.getByRole('button', { name: 'Créer une méthode vide', exact: true }).click();
     dialog = page.getByRole('dialog').first();
     await dialog.getByLabel('Nom de la méthode').fill('Méthode non enregistrée');

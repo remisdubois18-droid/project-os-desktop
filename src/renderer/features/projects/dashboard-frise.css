@@ -2,7 +2,7 @@
 /* Tâches du tableau de bord dessinées dans le temps (DashboardFrise.tsx). Nom, barre, échéance ; la barre disparaît dans un
    encart étroit, le texte dit tout. */
 .frise-board { display: grid; gap: 0; container: frise / inline-size; }
-.frise-axis, .frise-row { --frise-name: minmax(230px, 34%); --frise-due: 138px; display: grid; grid-template-columns: var(--frise-name) minmax(0, 1fr) var(--frise-due); column-gap: 16px; align-items: center; }
+.frise-axis, .frise-row { --frise-name: minmax(230px, 34%); --frise-due: 178px; display: grid; grid-template-columns: var(--frise-name) minmax(0, 1fr) var(--frise-due); column-gap: 16px; align-items: center; }
 .frise-axis { height: 28px; }
 .frise-axis > .frise-track { grid-column: 2; font-size: var(--size-small); color: var(--muted); }
 .frise-axis span, .frise-axis strong { position: absolute; top: 4px; white-space: nowrap; }
@@ -19,7 +19,7 @@
 .frise-row.is-blocked .frise-bar.frise-bar-late { height: 14px; margin-top: -7px; border-radius: 0 7px 7px 0; background: var(--bar-blocked-late); }
 .frise-today { position: absolute; top: -4px; bottom: -5px; width: 0; border-left: 1.5px solid var(--text); }
 .frise-due { display: grid; gap: 1px; text-align: right; }
-.frise-row.is-late .frise-due strong { color: var(--warning); }
+.frise-row.is-late .frise-due strong { justify-self: end; padding: 1px 8px; border-radius: 10px; background: var(--late-bg); color: var(--late-text); font-size: var(--size-small); }
 .frise-row.is-blocked .frise-due strong { color: var(--danger); }
 /* Frise de moins de 437 px : une date proche d'aujourd'hui passerait sous le mot. */
 @container frise (max-width: 920px) {

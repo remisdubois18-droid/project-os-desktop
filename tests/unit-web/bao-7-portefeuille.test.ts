@@ -103,10 +103,11 @@ describe('BAO-7 — météo au portefeuille : colonne', () => {
   it('projet avec un point : symbole et mot du noyau, date du point, lien vers les points d’avancement du projet source', () => {
     state.data = { asked: ['p-A'], weather: [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'watch' }] };
     const cell = weatherCell(render([row('A')]), 'A');
-    expect(plain(cell)).toBe('⛅ À surveiller 19/11/2026');
+    expect(plain(cell)).toBe('À surveiller 19/11/2026');
+    expect(cell).toContain('sign-weather-watch');
     expect(cell).toContain('data-weather="watch"');
     expect(cell).toContain('data-portfolio-link="weather"');
-    expect(cell).toContain('aria-label="Météo : ⛅ À surveiller, point du 19/11/2026 — ouvrir les points d’avancement du projet A"');
+    expect(cell).toContain('aria-label="Météo : À surveiller, point du 19/11/2026 — ouvrir les points d’avancement du projet A"');
   });
   it('projet sans point : « — », jamais un niveau inventé', () => {
     state.data = { asked: ['p-A', 'p-B'], weather: [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'good' }] };
@@ -123,7 +124,7 @@ describe('BAO-7 — météo au portefeuille : colonne', () => {
   it(`projet au-delà des ${REPORT_PROJECTS_MAX} premiers affichés : « — » et la phrase`, () => {
     state.data = { asked: ['p-A'], weather: [{ projectId: 'p-A', reportId: 'r', reportDate: '2026-11-19', weather: 'bad' }] };
     const html = render([row('A'), row('B')]);
-    expect(plain(weatherCell(html, 'A'))).toBe('⛈ En difficulté 19/11/2026');
+    expect(plain(weatherCell(html, 'A'))).toBe('En difficulté 19/11/2026');
     expect(plain(weatherCell(html, 'B'))).toBe(plain(`— ${PORTFOLIO_WEATHER_TOO_MANY}`));
     expect(plain(PORTFOLIO_WEATHER_TOO_MANY)).toContain(plain(REPORT_PROJECTS_MAX.toLocaleString('fr-FR')));
   });

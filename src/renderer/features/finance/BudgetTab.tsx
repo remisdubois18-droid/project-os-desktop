@@ -52,6 +52,7 @@ import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import type { ProjectContext } from '../types';
 import { paidOverrunAlertKind } from '../../../core/finance/budget-outlook';
 import { plural } from '../../components/text';
+import { PageActions } from '../../components/page-actions';
 import { projectWritable } from '../../../core/domain/project-writable';
 import './budget-tete.css';
 import './finance-frise.css';
@@ -168,14 +169,15 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   if (s.lines.length === 0)
     return (
       <div className="finance">
-        <div className="finance-toolbar">
-          {writable &&
-            s.types.map((t, i) => (
-              <Button key={t.typeKey} variant="primary" data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
+        {writable && (
+          <PageActions>
+            {s.types.map((t, i) => (
+              <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
                 + {t.label}
               </Button>
             ))}
-        </div>
+          </PageActions>
+        )}
         <div data-finance="lignes">
           <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
         </div>
@@ -185,14 +187,17 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
   const foldedAlerts = [...(s.outlook?.alerts ?? []), ...resourcesAlerts(s)];
   return (
     <div className="finance">
-      <div className="finance-toolbar">
-        {writable &&
-          // S2 (audit de simplicité) : un seul bouton bleu, le premier type ; les autres en boutons ordinaires.
-          s.types.map((t, i) => (
+      {writable && (
+        <PageActions>
+          {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
+          {s.types.map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
               + {t.label}
             </Button>
           ))}
+        </PageActions>
+      )}
+      <div className="finance-toolbar">
         {writable && <BudgetTransferButton ctx={ctx} summary={s} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
       </div>

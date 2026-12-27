@@ -26,6 +26,7 @@ import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
 import { afterLeaveGuards } from '../../components/leave-guard';
+import { PageActions } from '../../components/page-actions';
 import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
 import { ExampleModelCard } from './ExampleModelCard';
 import { GenerateDialog } from './GenerateDialog';
@@ -230,20 +231,24 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
 
+  // Un seul geste principal, dans l'en-tête : sans modèle, « Générer un document » reste dans la page.
+  const generateButton = (
+    <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
+      Générer un document
+    </Button>
+  );
   return (
     <div className="documents">
       <div className="documents-bar">
         <div className="documents-bar-create">
           {noTemplate && (
-            <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-              {MOTS.creerLivrable}
-            </Button>
+            <PageActions>
+              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
+                {MOTS.creerLivrable}
+              </Button>
+            </PageActions>
           )}
-          {writable && (
-            <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
-              Générer un document
-            </Button>
-          )}
+          {writable && (noTemplate ? generateButton : <PageActions>{generateButton}</PageActions>)}
           {canAdd && (
             <Button onClick={() => setWriting(true)} data-documents-page>
               Écrire une page

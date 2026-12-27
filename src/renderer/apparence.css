@@ -379,6 +379,7 @@ main.content,
 
 /* ==================== Gestes rares repliés (audit de simplicité, S3 et S5) ==================== */
 .other-actions { margin: 16px 0; border-top: 1px solid var(--border); padding-top: 8px; }
+.other-actions-toggle { color: var(--text); }
 .other-actions-body[hidden] { display: none; }
 /* Sauvegarde : le geste principal seul, sur toute la largeur de la page. */
 .backup-main { max-width: 560px; margin: 16px 0; }
@@ -420,5 +421,5 @@ details.sharing-more > summary { cursor: pointer; padding: 6px 0; font-weight: v
 details.workdays-more { margin-top: 12px; }
 details.workdays-more > summary { cursor: pointer; padding: 6px 0; font-weight: var(--weight-medium); }
 /* Bouton indisponible (DSA-21, charte §5) : lisible, sans transparence ; placé en dernier pour valoir pour tous les genres de bouton. */
-.btn:disabled, .btn[data-edge], .btn[data-edge]:hover { background: var(--surface-2); color: var(--muted); border: 1px solid transparent; box-shadow: none; }
+.btn:disabled, .btn[data-edge], .btn[data-edge]:hover { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); box-shadow: none; }
 .btn-ghost:disabled, .btn-ghost[data-edge], .btn-ghost[data-edge]:hover, .kanban-col-header .btn:disabled, .kanban-card-actions .btn:disabled { background: transparent; border-color: transparent; }

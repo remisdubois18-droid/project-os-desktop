@@ -28,7 +28,7 @@
 .finance [data-finance='lignes'] td:not(.finance-alert-cell) > .link-button:hover { color: var(--primary); }
 .finance :is([data-finance='lignes'] td.ref, .finance-overrun-list .ref) { padding-left: 0; background: transparent; color: var(--muted); font-family: inherit; font-weight: var(--weight-normal); }
 .finance [data-finance='lignes'] td.ref { padding-left: 14px; }
-.finance .finance-alert-cell { min-width: 17rem; }
+.finance .finance-alert-cell { min-width: 11rem; }
 .finance .finance-alert-cell .finance-flag { margin: 0 4px 2px 0; }
 .finance .finance-alert-cell .btn-sm { margin-top: 4px; }
 /* D-571 : réserve, virements, prévu d'avant les virements. */

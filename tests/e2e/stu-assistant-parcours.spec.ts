@@ -42,7 +42,7 @@ async function espace(page: Page, nom: string, workspaces: string): Promise<void
   await expect(page.locator('.sidebar-ws-name')).toHaveText(nom);
 }
 
-const BLEUS = '.documents-bar .btn-primary';
+const BLEUS = '.project-header .btn-primary, .documents-bar .btn-primary';
 
 test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l’avertissement, générée dans la même fenêtre', async () => {
   test.setTimeout(240_000);

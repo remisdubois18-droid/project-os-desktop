@@ -60,11 +60,11 @@ test('plan de communication : ligne créée, rappels, lien vers les communicatio
   const plan = page.locator('[data-comm-plan="plan"]');
   await expect(plan.locator('[data-comm-plan="plan-avis"]')).toContainText('L’application n’envoie rien');
   await expect(plan.locator('tr[data-item-ref="CP-1"]')).toHaveAttribute('data-late', 'true');
-  await expect(plan.locator('tr[data-item-ref="CP-1"]')).toContainText('en retard');
+  await expect(plan.locator('tr[data-item-ref="CP-1"]')).toContainText('En retard');
   await expect(plan.locator('[data-comm-plan="plan-retards"]')).toHaveText('En retard : 1.');
 
   // 1. Nouvelle ligne : destinataire parmi les parties prenantes, communication parmi celles du projet, titre proposé.
-  await plan.getByRole('button', { name: 'Nouvel élément : Communication prévue' }).click();
+  await page.getByRole('button', { name: 'Nouvel élément : Communication prévue' }).click();
   await dialog.getByLabel('Destinataire').selectOption({ label: `${NOMS.claire} (PP-1)` });
   await dialog.getByLabel('Communication', { exact: true }).selectOption({ label: 'Point d’avancement mensuel' });
   await expect(dialog.getByLabel('Objet de la communication')).toHaveValue('Point d’avancement mensuel');

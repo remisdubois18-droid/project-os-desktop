@@ -8,6 +8,7 @@ import { delimiter, join } from 'node:path';
 import { BackendClient } from './backend-client';
 import { forkBackendProcess, type BackendProcess } from './backend-host';
 import { loadStationKey } from './station-key';
+import { WINDOW_BACKGROUND, windowBackground, type WindowBackground } from '../core/ui/window-background';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
 import { configureTechLog } from '../backend/app/tech-log';
@@ -530,13 +531,15 @@ function createWindow(): void {
   // Taille, position et état agrandi du dernier lancement (D-373), position gardée seulement sur un écran encore branché.
   const settingsDir = app.getPath('userData');
   const savedWindow = loadWindowState(settingsDir);
+  // Fond du dernier thème montré : pas d'éclair blanc en sombre (D-649).
+  let windowColor: WindowBackground = savedWindow?.background ?? WINDOW_BACKGROUND.light;
   mainWindow = new BrowserWindow({
     ...initialBounds(savedWindow, screen.getAllDisplays().map((d) => d.workArea)),
     minWidth: MIN_SIZE.width,
     minHeight: MIN_SIZE.height,
     title: APP_NAME,
     show: false,
-    backgroundColor: '#f5f6f8',
+    backgroundColor: windowColor,
     webPreferences: {
       preload: join(__dirname, '../preload/preload.js'),
       contextIsolation: true,
@@ -561,7 +564,14 @@ function createWindow(): void {
   });
   // Lancement caché (arrière-plan) : l'état agrandi est rendu à la première apparition.
   if (startHidden && savedWindow?.maximized) mainWindow.once('show', () => mainWindow?.maximize());
-  const saveWindowNow = trackWindowState(mainWindow, settingsDir);
+  const saveWindowNow = trackWindowState(mainWindow, settingsDir, 500, () => windowColor);
+  mainWindow.webContents.on('did-change-theme-color', (_event, color) => {
+    const next = windowBackground(color);
+    if (!next || next === windowColor) return;
+    windowColor = next;
+    mainWindow?.setBackgroundColor(next);
+    saveWindowNow();
+  });
   const wc = mainWindow.webContents;
   wc.setWindowOpenHandler(() => ({ action: 'deny' }));
   wc.on('will-navigate', (e) => {

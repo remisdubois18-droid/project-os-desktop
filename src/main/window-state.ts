@@ -10,6 +10,7 @@
  */
 import { readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { windowBackground, type WindowBackground } from '../core/ui/window-background';
 
 export interface Rect {
   x: number;
@@ -21,6 +22,8 @@ export interface Rect {
 export interface WindowState {
   bounds: Rect;
   maximized: boolean;
+  /** Fond du dernier thème montré (D-649) ; absent : clair. */
+  background?: WindowBackground;
 }
 
 export const WINDOW_STATE_FILE = 'window-state.json';
@@ -41,11 +44,12 @@ export function parseWindowState(text: string): WindowState | null {
     return null;
   }
   if (!raw || typeof raw !== 'object') return null;
-  const r = raw as { bounds?: Partial<Rect>; maximized?: unknown };
+  const r = raw as { bounds?: Partial<Rect>; maximized?: unknown; background?: unknown };
   const b = r.bounds;
   if (!b || !isInt(b.x) || !isInt(b.y) || !isInt(b.width) || !isInt(b.height)) return null;
   if (b.width < MIN_SIZE.width || b.height < MIN_SIZE.height) return null;
-  return { bounds: { x: b.x, y: b.y, width: b.width, height: b.height }, maximized: r.maximized === true };
+  const background = windowBackground(r.background);
+  return { bounds: { x: b.x, y: b.y, width: b.width, height: b.height }, maximized: r.maximized === true, ...(background ? { background } : {}) };
 }
 
 /** Lecture du fichier des réglages du poste ; `null` si absent ou inexploitable. */
@@ -110,7 +114,7 @@ export interface TrackedWindow {
  * Suit la fenêtre : état écrit après un redimensionnement ou un déplacement (regroupés sur `delayMs`), à l'agrandissement
  * et à la fermeture. Rend la fonction d'écriture immédiate (fin de session Windows, fermeture de l'application).
  */
-export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500): () => void {
+export function trackWindowState(win: TrackedWindow, settingsDir: string, delayMs = 500, background?: () => WindowBackground | undefined): () => void {
   let timer: ReturnType<typeof setTimeout> | null = null;
   let last: WindowState | null = null;
   const snapshot = (): void => {
@@ -123,7 +127,8 @@ export function trackWindowState(win: TrackedWindow, settingsDir: string, delayM
       if (last) saveWindowState(settingsDir, last);
       return;
     }
-    last = { bounds: win.getNormalBounds(), maximized: win.isMaximized() };
+    const shown = background?.();
+    last = { bounds: win.getNormalBounds(), maximized: win.isMaximized(), ...(shown ? { background: shown } : {}) };
     saveWindowState(settingsDir, last);
   };
   const later = (): void => {

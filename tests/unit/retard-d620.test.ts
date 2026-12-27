@@ -1,7 +1,7 @@
 /** D-620 : un retard se compte en jours de travail ou en jours du calendrier, au choix de la personne. */
 import { describe, expect, it } from 'vitest';
 import type { WorkcalState } from '../../src/core/contracts/api/workcal';
-import { calendarLate, lateBy, lateText } from '../../src/core/domain/late-days';
+import { calendarLate, lateBy, lateShort, lateText } from '../../src/core/domain/late-days';
 import { relayDueText } from '../../src/core/domain/relay-text';
 import { goalStatus } from '../../src/core/portfolio/goals';
 import { lineDueLabel } from '../../src/core/reminders/due-label';
@@ -28,6 +28,8 @@ describe('compte d’un retard', () => {
   it('jours du calendrier : tous les jours comptent', () => {
     const calendar = lateCounterFrom('calendar', STATE, MONDAY);
     expect(lateText(calendar(FRIDAY, MONDAY))).toBe('3 jours de retard');
+    // D-647 : la forme courte des cartes et du calendrier garde le même compte.
+    expect(lateShort(calendar(FRIDAY, MONDAY))).toEqual({ days: '3 j', word: 'de retard' });
     expect(lateBy('En retard', calendar(FRIDAY, '2026-06-06'))).toBe('En retard de 1 jour');
   });
 

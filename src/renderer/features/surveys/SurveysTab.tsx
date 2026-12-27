@@ -28,6 +28,7 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, Modal, Spinner, formatDateTime } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
@@ -99,10 +100,10 @@ export function NewSurveyDialog({
       wide
       footer={
         <>
+          <Button onClick={onClose}>Ne rien créer</Button>
           <Button variant="primary" disabled={busy} onClick={() => void create()}>
             Créer le brouillon
           </Button>
-          <Button onClick={onClose}>Ne rien créer</Button>
         </>
       }
     >
@@ -696,9 +697,11 @@ export function SurveysTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </ul>
         )}
-        <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
-          Nouveau sondage
-        </Button>
+        <PageActions>
+          <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" disabled={!projectWritable(ctx.project, 'pilotage')} onClick={() => afterLeaveGuards(() => setCreating(true))}>
+            Nouveau sondage
+          </Button>
+        </PageActions>
         <p className="survey-actions">
           <Button size="sm" onClick={() => setAnswering(true)}>
             Répondre à un questionnaire reçu

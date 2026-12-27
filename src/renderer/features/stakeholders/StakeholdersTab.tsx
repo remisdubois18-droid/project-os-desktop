@@ -12,6 +12,7 @@ import { typesWritable } from '../../../core/domain/project-writable';
 import { computeStakeholderRegister, resolveStakeholdersConfig, type StakeholderRegister, type StakeholderRow } from '../../../core/stakeholders';
 import { plural } from '../../components/text';
 import { Button, EmptyState, FormField, Tabs } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { NewStakeholderDialog, UNMASKED_EXPLANATION, UNMASKED_MENTION } from './NewStakeholderDialog';
@@ -115,7 +116,7 @@ function Register({ reg, ctx }: { reg: StakeholderRegister; ctx: ProjectContext 
         </p>
       )}
       {reg.rows.length === 0 ? (
-        <p className="muted small">Aucune partie prenante pour l’instant.</p>
+        <EmptyState title="Aucune partie prenante pour l’instant" />
       ) : (
         <div className="table-wrap">
           <table aria-label="Registre des parties prenantes" className="table stk-register">
@@ -233,11 +234,13 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
               </FormField>
             )}
             {writable && (
-              <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-                Nouvel élément : {type.label}
-              </Button>
+              <PageActions>
+                <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
+                  Nouvel élément : {type.label}
+                </Button>
+                <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>
+              </PageActions>
             )}
-            {writable && <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>}
           </div>
           <MoreHelp lead="N’écrivez que ce qui sert le projet." testId="stk-avis">
             <p data-stk="avis">
