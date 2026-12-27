@@ -38,7 +38,8 @@ interface Props {
 const zones = (...texts: string[]) => texts.map(readZone).filter((z) => z !== null);
 
 export const addRule = (s: SheetDesign, r: number, c: number): SheetDesign => ({ ...s, rules: [...(s.rules ?? []), newRule(s, r, c)] });
-export const addChart = (s: SheetDesign, r: number, c: number): SheetDesign => ({ ...s, charts: [...(s.charts ?? []), newChart(s, r, c)] });
+/** `at` : case où le poser ; sinon à droite du tableau. */
+export const addChart = (s: SheetDesign, r: number, c: number, at?: string): SheetDesign => ({ ...s, charts: [...(s.charts ?? []), { ...newChart(s, r, c), ...(at ? { at } : {}) }] });
 export const fullRules = (s: SheetDesign) => (s.rules?.length ?? 0) >= LIMITS.rules;
 export const fullCharts = (s: SheetDesign) => (s.charts?.length ?? 0) >= LIMITS.charts;
 

@@ -24,6 +24,7 @@ import { TemplateEditor } from './template-editor/TemplateEditor';
 import { useMessageTemplates } from '../../components/message-templates';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
+import { BACK_TO_TEMPLATES } from '../../components/templates/TemplateFrame';
 import { useRunner } from '../../components/use-runner';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { NavigationContext, readTemplateAnchor, sectionAnchorOf, type Route } from '../../shell/navigation';
@@ -481,7 +482,7 @@ export function TemplatesPage() {
         templateId={writing.templateId}
         versionId={writing.versionId}
         minutes={writing.minutes}
-        backLabel={writing.back?.kind === 'section' && writing.back.key === 'studio' ? 'Retour à la méthode' : 'Retour aux modèles'}
+        backLabel={writing.back?.kind === 'section' && writing.back.key === 'studio' ? 'Retour à la méthode' : BACK_TO_TEMPLATES}
         onClose={() => {
           setWriting(null);
           if (writing.back && navigation) return navigation.navigate(writing.back);
@@ -494,6 +495,7 @@ export function TemplatesPage() {
 
   return (
     <div className="page documents-page">
+      <Button variant="ghost" size="sm" onClick={() => navigation?.navigate({ kind: 'section', key: 'studio-home' })}>{BACK_TO_TEMPLATES}</Button>
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
