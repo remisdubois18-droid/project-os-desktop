@@ -52,6 +52,7 @@ import { listDiagrams, readDiagram, storedDrawing } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
 import { withPageLogo } from '../../../core/documents/charter';
 import { charterPrint, readCharter, removeCharter, saveCharter } from './charter';
+import { readVisioFile } from './visio-import';
 import { DiagramTemplateService } from './diagram-templates';
 import { exportDashboard } from './bao16-dashboard';
 import { exportRegister } from './export-register';
@@ -269,6 +270,11 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
       const documents = d();
       await documents.refuseLinkElsewhere(p.sourcePath);
       return documents.withChosenSourceCopy(p.sourcePath, (path) => documents.readPageFile(path));
+    },
+    'documents.readVisioFile': async (p) => {
+      const documents = d();
+      await documents.refuseLinkElsewhere(p.sourcePath);
+      return documents.withChosenSourceCopy(p.sourcePath, (path) => readVisioFile(path, p.page));
     },
     'documents.reviewTemplate': (p) => d().reviewTemplate(p),
     'documents.library': () => d().library(),

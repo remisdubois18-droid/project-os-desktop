@@ -35,7 +35,7 @@ import { charterPrint, projectOfDocument } from './charter';
 /** Partie qu'un lecteur de paquet OPC attend en tête de l'archive (comme `documents/vsdx.ts`). */
 const FIRST_PART = '[Content_Types].xml';
 
-const KIND_LABEL = { mindmap: 'Carte d’idées', procedure: 'Procédure', whiteboard: 'Tableau blanc' } as const;
+const KIND_LABEL = { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' } as const;
 
 const WHAT: Readonly<Record<DiagramExportFormat | 'png', { extension: string; subject: string; example: string }>> = {
   svg: { extension: '.svg', subject: 'Le schéma exporté en SVG', example: 'C:\\Users\\vous\\Documents\\schema.svg' },

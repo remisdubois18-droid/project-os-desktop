@@ -1,6 +1,6 @@
 /**
- * Modèle d'un schéma du produit (chantier SCHEMAS, UC-16 et UC-21) : carte d'idées (`mindmap`) ou procédure simple
- * (`procedure`). Format **du produit**, versionné (`schemaVersion: 1`), indépendant de la brique d'affichage : le format
+ * Modèle d'un schéma du produit (chantier SCHEMAS, UC-16 et UC-21) : carte d'idées (`mindmap`), procédure
+ * (`procedure`) ou organigramme (`orgchart`, D-724). Format **du produit**, versionné (`schemaVersion`), indépendant de la brique d'affichage : le format
  * de la brique n'est jamais rangé. Le champ `kind` aiguille aussi vers le tableau blanc (`whiteboard`, `schemaVersion: 2`),
  * défini dans `whiteboard-model.ts` : les portes de ce fichier (`checkDiagram`, `diagramModelSchema`, lecture, écriture)
  * le reconnaissent par un renvoi explicite sur `kind === 'whiteboard'`, jamais par une branche par défaut.
@@ -20,8 +20,13 @@ import { PosError } from '../contracts/errors';
 import { coord, DIAGRAM_COLORS, DIAGRAM_LIMITS, id, ITEM_ID_PATTERN, labelProblem, newerFormatIn, refusal, size, strict, tooBig } from './model-rules';
 import { checkWhiteboard, WHITEBOARD_KIND, whiteboardModelSchema, type WhiteboardModel } from './whiteboard-model';
 
-/** Version du format rangé. Une autre valeur est refusée (jamais lue « au mieux »). */
+/** Version du format rangé d'une carte d'idées ou d'une procédure sans rien de plus. */
 export const DIAGRAM_SCHEMA_VERSION = 1;
+/**
+ * Version écrite dès qu'un schéma porte un organigramme, une forme ajoutée ou des données affichées (D-722 à D-724) ; la plus récente que ce
+ * poste lit. Un schéma sans rien de cela reste en version 1 : une application plus ancienne l'ouvre encore.
+ */
+export const DIAGRAM_RICH_SCHEMA_VERSION = 2;
 /** Extension du fichier d'un schéma (format du produit, contenu JSON). */
 export const DIAGRAM_FILE_EXTENSION = '.posschema';
 
@@ -34,12 +39,20 @@ export const DIAGRAM_PNG_LIMITS = { maxBytes: 16 * 1024 * 1024, maxSide: 16_384 
 export const DIAGRAM_EXPORT_FORMATS = ['svg', 'vsdx', 'pdf'] as const;
 export type DiagramExportFormat = (typeof DIAGRAM_EXPORT_FORMATS)[number];
 
-export const DIAGRAM_KINDS = ['mindmap', 'procedure'] as const;
+export const DIAGRAM_KINDS = ['mindmap', 'procedure', 'orgchart'] as const;
 export type DiagramKind = (typeof DIAGRAM_KINDS)[number];
-/** Formes : `topic` pour la carte d'idées ; début, étape, décision, fin pour la procédure. */
-export const DIAGRAM_SHAPES = ['topic', 'start', 'step', 'decision', 'end'] as const;
+/** Sortes qui se lisent par un arbre (`parent`) ; la procédure se lit par ses liens. */
+export const isTreeKind = (kind: DiagramKind): boolean => kind !== 'procedure';
+const BASE_SHAPES = ['topic', 'start', 'step', 'decision', 'end'] as const;
+/** Formes ajoutées à la procédure (D-722) : celles des logigrammes courants. */
+export const EXTRA_SHAPES = ['document', 'data', 'database', 'subprocess', 'manual', 'delay', 'reference', 'note'] as const;
+/** Formes : `topic` pour la carte d'idées, `person` pour l'organigramme, les autres pour la procédure. */
+export const DIAGRAM_SHAPES = [...BASE_SHAPES, ...EXTRA_SHAPES, 'person'] as const;
 export type DiagramShape = (typeof DIAGRAM_SHAPES)[number];
-export const PROCEDURE_SHAPES = ['start', 'step', 'decision', 'end'] as const;
+export const PROCEDURE_SHAPES = ['start', 'step', 'decision', 'end', ...EXTRA_SHAPES] as const;
+/** Données d'une tâche reliée que le dessin peut afficher (D-723). Le schéma range ce choix, jamais les valeurs : elles suivent la tâche. */
+export const DIAGRAM_SHOWN_DATA = ['state', 'assignee', 'due', 'progress'] as const;
+export type DiagramShownData = (typeof DIAGRAM_SHOWN_DATA)[number];
 /** Libellé sur une ligne : texte jugé par la règle commune (`labelProblem` de `model-rules.ts`, comptée en signes). */
 const labelText = (what: string) =>
   z.string({ error: `${what} : texte attendu.` }).superRefine((text, ctx) => {
@@ -57,7 +70,9 @@ const nodeSchema = z.strictObject(
     y: coord('Nœud'),
     w: size('Nœud').optional(),
     h: size('Nœud').optional(),
-    /** Carte d'idées : nœud parent (arbre). */
+    /** Organigramme : fonction de la personne, sous son nom. */
+    detail: labelText('Nœud (fonction)').optional(),
+    /** Carte d'idées, organigramme : nœud parent (arbre). */
     parent: id('Nœud (parent)').optional(),
     /** Procédure : couloir (acteur). */
     lane: id('Nœud (couloir)').optional(),
@@ -80,19 +95,29 @@ const laneSchema = z.strictObject({ id: id('Couloir'), label: labelText('Couloir
 
 const shapeSchema = z.strictObject(
   {
-    schemaVersion: z.literal(DIAGRAM_SCHEMA_VERSION, { error: `Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version ${DIAGRAM_SCHEMA_VERSION} attendue).` }),
-    kind: z.enum(DIAGRAM_KINDS, { error: 'Sorte de schéma inconnue (carte d’idées, procédure ou tableau blanc attendu).' }),
+    schemaVersion: z.literal([DIAGRAM_SCHEMA_VERSION, DIAGRAM_RICH_SCHEMA_VERSION], { error: `Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version ${DIAGRAM_SCHEMA_VERSION} ou ${DIAGRAM_RICH_SCHEMA_VERSION} attendue).` }),
+    kind: z.enum(DIAGRAM_KINDS, { error: 'Sorte de schéma inconnue (carte d’idées, procédure, organigramme ou tableau blanc attendu).' }),
     nodes: z.array(nodeSchema, { error: 'Schéma : liste de nœuds attendue.' }).max(DIAGRAM_LIMITS.nodes, `Schéma : plus de ${DIAGRAM_LIMITS.nodes} nœuds.`),
     edges: z.array(edgeSchema, { error: 'Schéma : liste de liens attendue.' }).max(DIAGRAM_LIMITS.edges, `Schéma : plus de ${DIAGRAM_LIMITS.edges} liens.`),
     lanes: z.array(laneSchema, { error: 'Schéma : liste de couloirs attendue.' }).max(DIAGRAM_LIMITS.lanes, `Schéma : plus de ${DIAGRAM_LIMITS.lanes} couloirs.`).optional(),
+    show: z.array(z.enum(DIAGRAM_SHOWN_DATA, { error: 'Schéma : donnée affichée inconnue.' }), { error: 'Schéma : liste de données affichées attendue.' }).min(1, 'Schéma : liste de données affichées vide.').max(DIAGRAM_SHOWN_DATA.length, 'Schéma : donnée affichée en double.').optional(),
   },
   strict('Schéma'),
 );
 
 type Shape = z.infer<typeof shapeSchema>;
 
+const isExtraShape = (shape: DiagramShape | undefined) => shape !== undefined && (EXTRA_SHAPES as readonly string[]).includes(shape);
+/** Version à écrire : 2 seulement si le schéma porte un ajout que la version 1 ne connaît pas. */
+export function diagramVersionOf(m: Pick<Shape, 'kind' | 'nodes' | 'show'>): 1 | 2 {
+  return m.kind === 'orgchart' || m.show !== undefined || m.nodes.some((n) => isExtraShape(n.shape)) ? DIAGRAM_RICH_SCHEMA_VERSION : DIAGRAM_SCHEMA_VERSION;
+}
+
 /** Première incohérence de structure, ou `null`. Itératif : un arbre de 2 000 niveaux ne creuse pas la pile. */
 function structureProblem(m: Shape): string | null {
+  if (m.schemaVersion !== diagramVersionOf(m)) return `Version de format inattendue : ce schéma s’écrit en version ${diagramVersionOf(m)}.`;
+  if (m.show && new Set(m.show).size !== m.show.length) return 'Schéma : donnée affichée en double.';
+  if (m.show && m.kind === 'orgchart') return 'Un organigramme n’affiche pas de données de tâches.';
   const byId = new Map<string, Shape['nodes'][number]>();
   for (const n of m.nodes) {
     if (byId.has(n.id)) return `Nœud « ${n.id} » en double.`;
@@ -112,11 +137,15 @@ function structureProblem(m: Shape): string | null {
     if (pairs.has(key)) return `Lien en double entre « ${e.from} » et « ${e.to} ».`;
     pairs.add(key);
   }
-  if (m.kind === 'mindmap') {
-    if ((m.lanes ?? []).length > 0) return 'Une carte d’idées n’a pas de couloir.';
+  if (m.kind !== 'orgchart') for (const n of m.nodes) if (n.detail !== undefined) return `Nœud « ${n.id} » : la fonction est réservée à l’organigramme.`;
+  if (isTreeKind(m.kind)) {
+    const what = m.kind === 'mindmap' ? 'Une carte d’idées' : 'Un organigramme';
+    const own = m.kind === 'mindmap' ? 'topic' : 'person';
+    if ((m.lanes ?? []).length > 0) return `${what} n’a pas de couloir.`;
     for (const n of m.nodes) {
-      if (n.lane !== undefined) return `Nœud « ${n.id} » : une carte d’idées n’a pas de couloir.`;
-      if (n.shape !== undefined && n.shape !== 'topic') return `Nœud « ${n.id} » : forme réservée à la procédure.`;
+      if (n.lane !== undefined) return `Nœud « ${n.id} » : ${what.toLowerCase()} n’a pas de couloir.`;
+      if (n.shape !== undefined && n.shape !== own) return `Nœud « ${n.id} » : forme réservée à la procédure.`;
+      if (m.kind === 'orgchart' && n.itemId !== undefined) return `Nœud « ${n.id} » : une personne d’un organigramme ne désigne pas de tâche.`;
       if (n.parent !== undefined && !byId.has(n.parent)) return `Nœud « ${n.id} » : parent absent « ${n.parent} ».`;
     }
     // Cycle de parents : chaque chaîne est remontée une fois (marque 1 : en cours ; 2 : réglé).
@@ -129,13 +158,14 @@ function structureProblem(m: Shape): string | null {
         chain.push(at);
         at = byId.get(at)!.parent;
       }
-      if (at !== undefined && mark.get(at) === 1) return `Cycle dans la carte d’idées : le nœud « ${at} » est son propre ancêtre.`;
+      if (at !== undefined && mark.get(at) === 1) return m.kind === 'mindmap' ? `Cycle dans la carte d’idées : le nœud « ${at} » est son propre ancêtre.` : `« ${byId.get(at)!.label.slice(0, 80)} » ne peut pas dépendre d’une personne de sa propre équipe.`;
       for (const c of chain) mark.set(c, 2);
     }
   } else {
     for (const n of m.nodes) {
       if (n.parent !== undefined) return `Nœud « ${n.id} » : une procédure n’a pas de parent (elle se lit par ses liens).`;
       if (n.shape === 'topic') return `Nœud « ${n.id} » : forme réservée à la carte d’idées.`;
+      if (n.shape === 'person') return `Nœud « ${n.id} » : forme réservée à l’organigramme.`;
       if (n.lane !== undefined && !lanes.has(n.lane)) return `Nœud « ${n.id} » : couloir absent « ${n.lane} ».`;
     }
   }
@@ -154,7 +184,7 @@ function countProblem(value: unknown): string | null {
   return null;
 }
 
-/** Schéma `zod` d'une carte d'idées ou d'une procédure : bornes de nombre d'abord, forme stricte ensuite, structure enfin. */
+/** Schéma `zod` d'une carte d'idées, d'une procédure ou d'un organigramme : bornes de nombre d'abord, forme stricte ensuite, structure enfin. */
 const narrowModelSchema = z
   .unknown()
   .superRefine((value, ctx) => {
@@ -199,9 +229,9 @@ export function newerDiagramFormat(details: unknown): number | null {
 
 /** Valide une carte d'idées ou une procédure ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 function checkNarrow(value: unknown): DiagramModel {
-  const newer = newerFormatIn(value, DIAGRAM_SCHEMA_VERSION);
+  const newer = newerFormatIn(value, DIAGRAM_RICH_SCHEMA_VERSION);
   if (newer !== null) {
-    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${DIAGRAM_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${DIAGRAM_RICH_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
   const parsed = narrowModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;
@@ -212,7 +242,7 @@ function checkNarrow(value: unknown): DiagramModel {
 /**
  * Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français.
  * « Plus récent » se juge **par sorte** : un tableau blanc (`kind === 'whiteboard'`) suit sa propre règle (`checkWhiteboard` :
- * version 2 exigée, plus récent au-delà de 2) ; une carte, une procédure ou une sorte inconnue, celle des schémas (au-delà de 1).
+ * sa propre suite de versions) ; une carte, une procédure, un organigramme ou une sorte inconnue, celle des schémas (au-delà de 2).
  */
 export function checkDiagram(value: unknown): AnyDiagramModel {
   return presentsWhiteboard(value) ? checkWhiteboard(value) : checkNarrow(value);
@@ -253,9 +283,9 @@ export function isDiagramFileName(name: string): boolean {
 /** Schéma vide d'une sorte donnée : un nœud de départ, pour que l'écran et le plan aient toujours un point d'entrée. */
 export function emptyDiagram(kind: DiagramKind, rootLabel: string): DiagramModel {
   return checkNarrow({
-    schemaVersion: DIAGRAM_SCHEMA_VERSION,
+    schemaVersion: diagramVersionOf({ kind, nodes: [] }),
     kind,
-    nodes: [kind === 'mindmap' ? { id: 'n1', label: rootLabel, x: 0, y: 0 } : { id: 'n1', label: rootLabel, shape: 'start', x: 0, y: 0 }],
+    nodes: [isTreeKind(kind) ? { id: 'n1', label: rootLabel, x: 0, y: 0 } : { id: 'n1', label: rootLabel, shape: 'start', x: 0, y: 0 }],
     edges: [],
   });
 }

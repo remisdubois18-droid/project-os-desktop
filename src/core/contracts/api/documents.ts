@@ -20,7 +20,7 @@ import { fieldValuesSchema, idSchema, revSchema, type ModuleApi } from './common
 import type { OnePreviewMetadata, OneReaderStatus } from '../../documents/one';
 import { CONTROL_CHARS, PRINT_MAX_COLUMNS, PRINT_MAX_IDS, PRINT_MAX_IDS_PER_COLUMN } from '../../domain/board-print';
 import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_IDS_PER_GROUP } from '../../documents/timeline-print';
-import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat } from '../../diagrams';
+import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
 import { LIST_FILTERS, type SourceCatalog, type BindingIssue } from './documents-sources';
@@ -385,6 +385,12 @@ export const documentsParams = {
    * `documents.createPage`. Fichier de `PAGE_FILE_MAX_BYTES` au plus ; aucune image n'est chargée. N'écrit rien, non captée.
    */
   'documents.readPageFile': z.strictObject({ sourcePath: pathParam }),
+  /**
+   * D-725 — **lit un fichier Visio** (`.vsdx`) choisi par la personne et rend, page par page, ce qui peut devenir un schéma ; `content` : le
+   * schéma de la page `page` (sinon la première qui en a un), à donner à `documents.createDiagram`. Fichier non fiable : rien n'y est suivi ni
+   * exécuté. N'écrit rien, non captée.
+   */
+  'documents.readVisioFile': z.strictObject({ sourcePath: pathParam, page: z.number().int().min(0).max(VISIO_MAX_PAGES - 1).optional() }),
   /**
    * SCHEMAS — **enregistre une nouvelle version** d'un schéma existant. `baseVersion` (numéro de la version que l'écran a ouverte) est
    * **exigée** : refus `CONFLICT` si une version plus récente existe (rien n'est écrasé ; la personne rouvre le schéma). Refusé si le document
@@ -883,6 +889,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   /** D-288 (Doc-A) : version lue en blocs ; le document avec sa nouvelle version ; fichier exporté (`engine` : « Project OS »). */
   'documents.readNative': NativeDocument;
   'documents.readPageFile': ImportedPage & { fileName: string };
+  'documents.readVisioFile': { fileName: string; pages: { name: string; shapes: number; links: number; /** Pourquoi cette page ne se reprend pas (trop de formes, trop de liens). */ problem?: string }[]; page: number; content: DiagramModel; losses: string[] };
   /** D-288 (Doc-F, ajout) : relevé de préservation d'une version ; fichier d'origine écrit (`identical` : toujours vrai). */
   'documents.versionChanges': VersionChanges;
   'documents.exportOriginal': { path: string; version: number; fileName: string; sha256: string; size: number; replaced: boolean; identical: true };

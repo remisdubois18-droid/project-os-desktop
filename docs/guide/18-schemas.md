@@ -8,6 +8,7 @@ Un schéma montre d’un coup d’œil une idée, une procédure ou le résultat
 |---|---|
 | **Carte d’idées** | Partir d’une idée centrale et ouvrir des branches. |
 | **Procédure** | Montrer des étapes, des décisions et qui fait quoi. |
+| **Organigramme** | Montrer une équipe : chaque personne, sa fonction et son responsable. |
 | **Tableau blanc** | Poser librement des notes, des formes, des flèches, des images et des tracés. |
 
 Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle version**, et les versions précédentes sont gardées.
@@ -22,6 +23,21 @@ Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle 
 6. Cliquez sur **Créer le schéma** : il s’ouvre aussitôt.
 
 La rubrique **Schémas** apparaît dès que la méthode du projet prévoit des documents.
+
+### Partir d’un fichier Visio
+
+1. Dans la fenêtre **Nouveau schéma**, cliquez sur **Partir d’un fichier Visio…** et choisissez un fichier .vsdx.
+2. Choisissez la **Page à reprendre**, s’il y en a plusieurs. Chaque page donne un schéma.
+3. Lisez ce qui est repris et ce qui ne l’est pas.
+4. Cliquez sur **Créer le schéma**.
+
+Le schéma garde les textes, les liens, les places, les couloirs et des couleurs proches. Votre fichier Visio ne change pas.
+
+**À savoir :**
+
+- Les images, les polices et les traits décoratifs ne sont pas repris.
+- Une forme inconnue devient une étape.
+- Un fichier de l’ancien format .vsd est refusé : enregistrez-le d’abord en .vsdx dans Visio.
 
 ### Retrouver un schéma
 
@@ -104,7 +120,7 @@ Vous pouvez aussi :
 La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens des flèches.
 
 1. Cliquez sur **Ajouter une étape** : elle se place après l’étape choisie et s’y relie. Écrivez son texte, puis appuyez sur Entrée.
-2. À droite, dans **Forme**, choisissez **Début**, **Étape**, **Décision** ou **Fin**.
+2. À droite, dans **Forme**, choisissez ce que fait l’étape : **Début**, **Étape**, **Décision**, **Fin**, ou une autre forme.
 3. Pour une décision, choisissez chaque suite dans **Relier à**, puis cliquez sur **Relier**.
 4. Écrivez un mot sur chaque lien : « Oui », « Non ». Un lien peut revenir à une étape précédente.
 5. Cliquez sur **Disposer automatiquement**.
@@ -112,6 +128,17 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 Une décision se dessine en losange, une étape en rectangle. Le début et la fin sont arrondis, et la fin a un trait épais.
 
 **Ajouter une étape libre** pose une étape sans lien, que vous reliez plus tard.
+
+| Forme | Pour dire |
+|---|---|
+| **Document** | Un écrit reçu ou produit. |
+| **Données** | Une information qui entre ou qui sort. |
+| **Base de données** | Un registre, un fichier, un logiciel où l’on range. |
+| **Sous-processus** | Une suite d’étapes décrite ailleurs. |
+| **Opération manuelle** | Un geste fait à la main. |
+| **Attente** | Un délai avant la suite. |
+| **Renvoi** | La suite est à un autre endroit du schéma. |
+| **Commentaire** | Une précision à côté des étapes. |
 
 ### Montrer qui fait quoi
 
@@ -132,6 +159,23 @@ Le plan numérote les étapes et écrit les décisions en clair. Par exemple :
 
 « 7. Décision : Avis favorable ? (couloir : Direction) — si « Oui » alors étape 8 ; si « Non » alors étape 4 »
 
+## Dessiner un organigramme
+
+1. Dans **Nouveau schéma**, choisissez **Organigramme**.
+2. Cochez les personnes. La liste est celle de votre espace de travail.
+3. Écrivez leur **Fonction** et choisissez leur **Responsable**.
+4. Cliquez sur **Créer le schéma** : les équipes se rangent sous leur responsable.
+
+**Vous avez déjà une liste dans Excel ?** Copiez trois colonnes : nom, fonction, responsable. Ouvrez **Coller un tableau**, collez, puis cliquez sur **Reprendre ce tableau**.
+
+Ensuite, choisissez une personne sur le dessin :
+
+- **Fonction** et **Responsable**, à droite, se changent à tout moment ;
+- **Ajouter une personne** crée quelqu’un dans son équipe ;
+- supprimer un responsable garde son équipe, qui passe au niveau au-dessus.
+
+**À savoir :** un organigramme garde les noms du jour. Si un nom change dans la liste des personnes, changez-le aussi sur le dessin.
+
 ## Relier un schéma aux tâches
 
 Une idée, une étape ou une note peut désigner une tâche du projet. Le schéma montre alors sa référence et son titre, toujours à jour.
@@ -151,12 +195,15 @@ En cas d’échec, rien n’est écrit.
 
 Sur un tableau blanc, voir « Changer des notes en tâches », plus bas.
 
+**Voir où en sont les tâches :** sous **Données des tâches sur le dessin**, cochez **Statut**, **Responsable**, **Échéance** ou **Avancement**.
+Ces informations s’affichent sous chaque forme reliée et suivent la tâche. Un retard s’écrit en toutes lettres.
+
 **À savoir :**
 
 - Sur un tableau blanc, seule une note se relie à une tâche.
 - Une sous-branche ne crée pas de sous-tâche.
 - Une tâche supprimée s’affiche « Tâche non accessible ».
-- Dans une image ou un PDF exporté, un petit rond marque la tâche reliée, sans son titre ni sa référence.
+- Dans une image ou un PDF exporté, un petit rond marque la tâche reliée, sans son titre, sa référence ni ses données.
 
 ## Dessiner sur un tableau blanc
 
@@ -293,7 +340,7 @@ Une image collée se pose au centre de la vue.
 
 Allez dans le plan avec la touche Tab, puis :
 
-| Geste | Carte d’idées et procédure | Tableau blanc |
+| Geste | Carte d’idées, procédure et organigramme | Tableau blanc |
 |---|---|---|
 | Choisir | Flèches haut et bas | Flèches haut et bas |
 | Aller au premier ou au dernier | Début, Fin | Début, Fin |
@@ -379,5 +426,5 @@ Si aucune version récente n’est lisible, ou si le fichier a été altéré, l
 | Couloirs d’une procédure | 50 |
 
 - Un tracé très long est coupé, et l’écran le dit.
-- Une carte d’idées et une procédure ne reçoivent ni image ni fichier.
+- Une carte d’idées, une procédure et un organigramme ne reçoivent ni image ni fichier.
 - Un texte collé perd sa mise en forme : seuls les mots sont gardés.

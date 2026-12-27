@@ -48,6 +48,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Composez le tableau de bord de chaque projet à la souris : glissez ses encarts, étirez-les, ajoutez-y vos graphiques. Rapports et Studio font pareil.
 
+### Schémas
+
+- Dessinez un organigramme à partir de vos personnes, ou d’un tableau copié d’Excel : chacun se place sous son responsable.
+- Une procédure a huit formes de plus : document, données, base de données, sous-processus, opération manuelle, attente, renvoi et commentaire.
+- Affichez sous une forme le statut, le responsable, l’échéance et l’avancement de sa tâche, toujours à jour.
+- « Partir d’un fichier Visio… » reprend une page Visio (.vsdx) en schéma, et dit ce qu’il ne reprend pas.
+
 ## 0.10.2
 
 ### Studio

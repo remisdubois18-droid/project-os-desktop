@@ -12,8 +12,9 @@
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, type AriaLabelConfig, type ColorMode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import type { DiagramModel } from '../../../core/diagrams';
+import { shapeDrawing, type DiagramModel } from '../../../core/diagrams';
 import { toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
+import type { TaskFact } from './task-fact';
 import './diagram.css';
 
 /** Libellés de la brique, en français (lus par les lecteurs d'écran). */
@@ -45,19 +46,38 @@ export function useColorMode(): ColorMode {
 }
 
 const DiagramNodeView = memo(function DiagramNodeView({ id, data, selected }: NodeProps & { data: DiagramNodeData }) {
+  // Formes ajoutées (D-722) : même contour que l'export.
+  const drawn = shapeDrawing(data.shape, data.w, data.h);
   return (
-    <div className={`diagram-node diagram-node--${data.shape} diagram-color--${data.color}${selected ? ' is-selected' : ''}`} style={{ width: data.w, height: data.h }} data-diagram-node={id} data-shape={data.shape} data-selected={selected ? 'true' : 'false'}>
-      <Handle type="target" position={Position.Left} isConnectable={data.connectable} />
-      <span className="diagram-node__shape" aria-hidden="true" />
-      <span className="diagram-node__text">
+    <div className={`diagram-node diagram-node--${data.shape}${drawn ? ' diagram-node--drawn' : ''} diagram-color--${data.color}${selected ? ' is-selected' : ''}`} style={{ width: data.w, height: data.h }} data-diagram-node={id} data-shape={data.shape} data-selected={selected ? 'true' : 'false'}>
+      <Handle type="target" position={data.vertical ? Position.Top : Position.Left} isConnectable={data.connectable} />
+      {drawn ? (
+        <svg className="diagram-node__drawing" width={data.w} height={data.h} aria-hidden="true">
+          <path d={drawn.outline} />
+          {drawn.lines && <path d={drawn.lines} className="diagram-node__lines" />}
+        </svg>
+      ) : (
+        <span className="diagram-node__shape" aria-hidden="true" />
+      )}
+      <span className="diagram-node__text" style={drawn ? { maxWidth: data.w * drawn.textWidth } : undefined}>
         <span className="diagram-node__label">{data.label}</span>
+        {data.detail !== null && <span className="diagram-node__detail">{data.detail}</span>}
         {data.task !== null && (
           <span className="diagram-node__task" data-diagram-task={id}>
             {data.task}
           </span>
         )}
       </span>
-      <Handle type="source" position={Position.Right} isConnectable={data.connectable} />
+      {data.facts.length > 0 && (
+        <span className="diagram-node__facts" data-diagram-facts={id}>
+          {data.facts.map((f) => (
+            <span key={f.text} className={f.late ? 'diagram-node__fact is-late' : 'diagram-node__fact'}>
+              {f.text}
+            </span>
+          ))}
+        </span>
+      )}
+      <Handle type="source" position={data.vertical ? Position.Bottom : Position.Right} isConnectable={data.connectable} />
     </div>
   );
 });
@@ -82,6 +102,8 @@ export interface DiagramCanvasProps {
   label: string;
   /** Libellé affichable d'une tâche reliée (titre lu sous contrôle d'accès, ou libellé neutre). */
   taskLabelOf(itemId: string): string;
+  /** Données de la tâche à montrer sous sa forme (D-723), selon le choix du schéma. */
+  taskFactsOf?(itemId: string): readonly TaskFact[];
   onSelect(id: string | null): void;
   /** Fin d'un glisser : nouvelle position du nœud. */
   onPlace(id: string, x: number, y: number): void;
@@ -93,10 +115,10 @@ export interface DiagramCanvasProps {
   fitAgain?: number;
 }
 
-export default function DiagramCanvas({ model, selectedId, readOnly, label, taskLabelOf, onSelect, onPlace, onLink, onRename, fitAgain = 0 }: DiagramCanvasProps) {
+export default function DiagramCanvas({ model, selectedId, readOnly, label, taskLabelOf, taskFactsOf, onSelect, onPlace, onLink, onRename, fitAgain = 0 }: DiagramCanvasProps) {
   const colorMode = useColorMode();
   const root = useRef<HTMLDivElement>(null);
-  const fromModel = useMemo(() => toFlowNodes(model, selectedId, taskLabelOf, readOnly), [model, selectedId, taskLabelOf, readOnly]);
+  const fromModel = useMemo(() => toFlowNodes(model, selectedId, taskLabelOf, readOnly, taskFactsOf), [model, selectedId, taskLabelOf, readOnly, taskFactsOf]);
   const edges = useMemo(() => toFlowEdges(model), [model]);
   // Copie locale le temps d'un glisser ; toute nouvelle version du modèle la remplace.
   const [nodes, setNodes] = useState<DiagramFlowNode[]>(fromModel);

@@ -229,6 +229,8 @@ function affiche(source: string, jsx = false): string[] {
 const EXCEPTIONS_SM27: Record<string, RegExp[]> = {
   // S8 (D-444) : mot cherché, jamais affiché — une personne qui tape « phase » doit trouver le geste des étapes.
   'src/renderer/features/search/gestures.ts': [/^jalon etape phase valider passage go$/],
+  // D-725 : nom d'un gabarit de Visio, cherché dans un fichier reçu, jamais affiché.
+  'src/core/diagrams/from-visio.ts': [/^phase list$/],
 };
 
 /** Mots de la grande étape : jamais « Phase » à l’écran. */
