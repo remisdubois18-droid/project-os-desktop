@@ -112,6 +112,7 @@ export class WorkspaceSession {
   /** Droits d'équipe d'un projet (D-535), fournis par le module `team` ; `null` : aucune équipe. */
   readonly teamRightsOf: TeamRightsOf | null;
   readonly teamNamesOf: TeamNamesOf | null;
+  readonly teamIdOf: ((session: WorkspaceSession) => string | null) | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Ce que chaque module note avec un changement de statut (`itemTransitionFacts`). */
@@ -152,6 +153,7 @@ export class WorkspaceSession {
     handedBackOf?: HandedBackOf | null;
     teamRightsOf?: TeamRightsOf | null;
     teamNamesOf?: TeamNamesOf | null;
+    teamIdOf?: ((session: WorkspaceSession) => string | null) | null;
     itemTransitionHooks?: ItemTransitionHooks;
     itemTransitionFacts?: WorkspaceSession['itemTransitionFacts'];
     itemHooks?: ItemHooks;
@@ -171,6 +173,7 @@ export class WorkspaceSession {
     this.handedBackProvider = opts.handedBackOf ?? null;
     this.teamRightsOf = opts.teamRightsOf ?? null;
     this.teamNamesOf = opts.teamNamesOf ?? null;
+    this.teamIdOf = opts.teamIdOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.itemTransitionFacts = opts.itemTransitionFacts ?? [];
     this.itemHooks = opts.itemHooks ?? { created: [], updated: [], marked: [], undoing: [], gestures: new Map() };

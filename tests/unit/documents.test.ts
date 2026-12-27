@@ -223,7 +223,7 @@ describe('sources de données et correspondances', () => {
   it('modèle de rendu : lignes ouvertes triées par numéro, cellules absentes signalées', () => {
     const built = buildRenderModel(bindings, ctx);
     expect(built.rows.actions).toEqual(['A-1', 'A-10']);
-    expect(built.model.lists.actions!.rows[0]!.cells.echeance).toEqual({ text: '15/10/2026', label: 'A-1 — Échéance' });
+    expect(built.model.lists.actions!.rows[0]!.cells.echeance).toEqual({ text: '15/10/2026', typed: { kind: 'date', iso: '2026-10-15', code: 'dd/mm/yyyy' }, label: 'A-1 — Échéance' });
     expect(built.missing.map((m) => `${m.slot}${m.rowKey ? `[${m.rowKey}].${m.column}` : ''}`)).toEqual(['responsable', 'actions[A-10].echeance']);
     expect(built.values['actions[A-1].titre']).toMatchObject({ text: 'Recenser', provenance: 'Titre de A-1 « Recenser »', itemId: 'a1' });
     const sample = sampleRenderModel(bindings, [{ slot: 'objectif', kind: 'scalar', columns: [], occurrences: 1 }, { slot: 'libre', kind: 'scalar', columns: [], occurrences: 1 }]);

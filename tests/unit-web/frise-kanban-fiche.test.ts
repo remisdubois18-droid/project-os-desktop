@@ -76,8 +76,8 @@ describe('carte du Kanban', () => {
   });
   it('en retard : le nombre de jours pour l’œil, l’échéance entière lue', () => {
     const h = rendu({});
-    expect(h).toContain('<span aria-hidden="true">12 jours de retard</span>');
-    expect(h).toContain('Échéance 11/12/2026');
+    expect(h).toContain('<span aria-hidden="true">12 j de retard</span>');
+    expect(h).toContain('title="Échéance 11/12/2026, 12 jours de retard"');
   });
   it('lecture seule : les initiales, sans bouton pour changer la personne', () => {
     const h = rendu({ onAssign: undefined });

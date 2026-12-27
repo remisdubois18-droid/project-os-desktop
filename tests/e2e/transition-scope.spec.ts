@@ -74,8 +74,8 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   // Transition « À faire → Terminé » limitée au type Action.
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
-  const card = page.getByRole('group', { name: 'Transition À faire → Terminé' });
-  const scope = card.getByRole('group', { name: 'Types concernés par la transition' });
+  const card = page.getByRole('group', { name: 'Passage À faire → Terminé' });
+  const scope = card.getByRole('group', { name: 'Types concernés par le passage' });
   await scope.getByLabel('Tous les types de ces statuts').uncheck();
   await expect(scope.getByLabel('Action')).toBeChecked();
   await expect(scope.getByLabel('Action')).toBeDisabled(); // au moins un type reste visé
@@ -106,7 +106,7 @@ test('transition limitée à un type dans le Studio, puis appliquée aux éléme
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await ongletProjet(page, 'Liste');
 
-  await page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' }).click();
+  await page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' }).click();
   await page.getByRole('menuitem', { name: 'Décision' }).click();
   await dialog.getByLabel('Titre').fill('Choisir l’hébergement');
   await dialog.getByRole('button', { name: 'Créer' }).click();

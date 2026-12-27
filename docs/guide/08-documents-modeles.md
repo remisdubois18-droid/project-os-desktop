@@ -283,7 +283,8 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 2. Donnez le **Nom du modèle** et choisissez un **Point de départ**. La méthode de la plupart de vos projets est déjà choisie.
 3. Cliquez sur **Créer et écrire**, puis écrivez le modèle.
 4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
-5. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode.
+5. Cliquez sur **Aperçu** pour lire le modèle rempli, avec des données d’exemple ou celles d’un projet.
+6. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode, et des méthodes copiées d’elle.
 
 ![Page « Créer » du Studio : ce qu’on peut créer, puis les derniers modèles](images/img-creer.webp)
 
@@ -304,8 +305,19 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 - Pour corriger un modèle, cliquez sur **Modifier dans Project OS** sur sa fiche. Une version publiée ne change pas : un brouillon la suit.
 - L’application s’est arrêtée pendant que vous écriviez ? Rouvrez le modèle, puis cliquez sur **Reprendre ce texte**.
 - Le modèle est un vrai fichier : il s’ouvre aussi sans Project OS.
-- Les calculs d’un classeur et les images d’une présentation s’ajoutent dans Excel ou PowerPoint. Importez ensuite le fichier.
+- Les images d’une présentation s’ajoutent dans PowerPoint. Importez ensuite le fichier.
+- Une longue liste continue sur les diapositives suivantes, avec son en-tête. Chaque diapositive porte son numéro.
 - Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
+
+### Calculer dans un modèle Excel
+
+Les nombres, les montants, les pourcentages et les dates du projet arrivent dans Excel comme de vraies valeurs : ils se trient et s’additionnent.
+
+1. Choisissez une case au-dessus de la liste, ou sous des nombres.
+2. Cliquez sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les lignes ajoutées.
+
+Cinq calculs sont acceptés : `SOMME`, `MOYENNE`, `NB`, `MIN` et `MAX`, sur une seule plage de cases. Une autre formule reste du texte, et l’écran
+vous le dit. Ajoutez-la dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case par case.
 
 ### Créer un modèle de message
 
@@ -319,6 +331,8 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 
 Le modèle est proposé dans la rubrique **Communications** de chaque projet : voir [Communications](15-communications.md).
 Pour le retrouver, cliquez sur **Messages** dans **Modèles de documents**.
+
+Dans une équipe, il reste sur votre ordinateur tant que vous n’avez pas cliqué sur **Proposer à l’équipe…**.
 
 ### Essayer avec un exemple
 
@@ -436,8 +450,8 @@ Le cadre **Champs du document** montre les champs du type de document : type, va
 Il ne sert qu’à lire. Pour les changer, cliquez sur **Régler ces champs dans Méthodes** et suivez la marche écrite dans le cadre.
 
 - **Méthode à vous** : créez une nouvelle version, modifiez le type, publiez, puis passez vos projets à cette version.
-- **Méthode fournie** : copiez-la, modifiez la copie, publiez-la, puis passez vos projets à la copie. Copiez aussi les modèles vers elle
-  et reliez de nouveau leurs champs.
+- **Méthode fournie** : copiez-la, modifiez la copie, publiez-la, puis passez vos projets à la copie. Vos modèles
+  servent aussi aux projets de la copie : il n’y a rien à recopier.
 
 Si une nouvelle version de la méthode renomme ou supprime un champ utilisé, l’écran vous montre l’effet avant la publication.
 Il le montre aussi avant le changement de version d’un projet.
@@ -461,7 +475,7 @@ Dans **Modèles de documents**, le champ **Afficher** choisit les modèles montr
 
 Pour un modèle Word, Excel ou PowerPoint, le plus simple est **Modifier dans Project OS**. Pour le changer dans votre logiciel :
 
-1. Sur la ligne de la version, cliquez sur **Récupérer le fichier…** et choisissez où l’écrire, hors de l’Espace de travail.
+1. Dans la fiche du modèle, ouvrez **Versions et fichiers**. Sur la ligne de la version, cliquez sur **Récupérer le fichier…** et choisissez où l’écrire, hors de l’Espace de travail.
 2. Modifiez cette copie dans votre logiciel et enregistrez-la.
 3. Importez-la, selon l’état du modèle :
 
@@ -1002,7 +1016,7 @@ l’Explorateur, et vos modifications deviennent des versions.
 
 | Sous-dossier | Ce qu’il contient |
 |---|---|
-| `Documents` | Les documents du projet |
+| `Documents` | Les documents du projet. À côté de chaque schéma `.posschema`, son dessin `.svg` s’ouvre dans un navigateur |
 | `Comptes rendus` | Un fichier Word par compte rendu validé |
 | `Pièces jointes` | Les fichiers joints aux cartes et aux réunions, avec le nom de la carte ou de la réunion |
 | `.project-os` | La copie du projet. N’y rangez rien et n’en retirez rien |
@@ -1012,6 +1026,7 @@ l’Explorateur, et vos modifications deviennent des versions.
 - **Toute personne qui a accès au dossier peut lire ces fichiers**, même sans Project OS.
 - Les notes privées, le son, les transcriptions et les comptes rendus non validés n’y vont jamais.
 - Vos fichiers déjà présents ne sont ni remplacés, ni déplacés, ni effacés.
+- Le dessin d’un schéma est refait à chaque version. Pour changer le schéma, passez par Project OS : modifier le dessin n’y change rien.
 - Le dossier doit être hors de l’Espace de travail, et hors du dossier d’un autre projet.
 - Fermez d’abord les documents du projet dans Word ou Excel. Un document resté ouvert est nommé, et rien ne démarre.
 - Modifier ou effacer un compte rendu dans le dossier ne change rien dans Project OS. Une correction validée ajoute un nouveau fichier.

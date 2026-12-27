@@ -579,8 +579,8 @@ function crossCheck(def: MethodDefinition, options: ValidationOptions): Issue[] 
       // Portée limitée à certains types (EC-11) : types existants qui utilisent ce workflow ; conditions sur leurs champs.
       for (const d of duplicates(t.typeKeys ?? [])) issues.push({ path: `${tp}.typeKeys`, message: `Type cité deux fois : ${d}.` });
       for (const k of t.typeKeys ?? []) {
-        if (!typeKeys.has(k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite un type inconnu : ${k}.` });
-        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `La transition cite le type « ${k} », qui n’utilise pas ces statuts.` });
+        if (!typeKeys.has(k)) issues.push({ path: `${tp}.typeKeys`, message: `Le passage cite un type inconnu : ${k}.` });
+        else if (!users.some((u) => u.key === k)) issues.push({ path: `${tp}.typeKeys`, message: `Le passage cite le type « ${k} », qui n’utilise pas ces statuts.` });
       }
       const scope = t.typeKeys ? users.filter((u) => t.typeKeys!.includes(u.key)) : users;
       const knownFields = new Set(['title', 'state', 'category', ...scope.flatMap((u) => u.fields.map((f) => f.key))]);

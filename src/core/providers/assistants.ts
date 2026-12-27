@@ -8,6 +8,7 @@
  * consignes ci-dessous, montrés avant l'envoi.
  */
 import { isIsoDate } from '../domain/dates';
+import { passagesBetween } from '../domain/linear-text';
 import { dueKey as dueKeyOf } from '../domain/work-due';
 import type { FieldValues, Proposal } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
@@ -47,8 +48,6 @@ export const ASSISTANTS: readonly AssistantDefinition[] = [
 
 /** Taille maximale du texte envoyé en une requête (caractères) ; au-delà, découpage (`splitForAssistant`). */
 export const ASSISTANT_MAX_INPUT = 20_000;
-/** Taille maximale d'un texte envoyé en plusieurs parties (transcription longue, mission 2). */
-export const ASSISTANT_MAX_TOTAL = 200_000;
 
 /**
  * Découpage d'un texte long en parties d'au plus `max` caractères (mission 2, D2-7) : aux paragraphes, sinon aux
@@ -400,8 +399,8 @@ export interface ParsedActions {
 
 /** Premier objet JSON de la réponse (bloc ```json toléré), `null` s'il n'y en a pas. */
 export function extractJsonObject(text: string): unknown {
-  const fenced = /```(?:json)?\s*([\s\S]*?)```/i.exec(text);
-  const candidates = [fenced?.[1], text];
+  const fenced = passagesBetween(text, '```', '```')[0]?.slice(3, -3);
+  const candidates = [fenced, text];
   for (const c of candidates) {
     if (!c) continue;
     const start = c.indexOf('{');

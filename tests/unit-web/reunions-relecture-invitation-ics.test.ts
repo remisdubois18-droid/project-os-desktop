@@ -22,6 +22,7 @@ vi.mock('../../src/renderer/api/client', async (orig) => ({
     return { meeting: { id: 'r1', ref: 'R-1' } };
   },
 }));
+vi.mock('../../src/renderer/components/people-context', async (orig) => ({ ...(await orig<object>()), usePeople: () => [] }));
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fetcher: () => unknown) => {
     void fetcher();

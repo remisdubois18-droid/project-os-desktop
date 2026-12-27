@@ -98,6 +98,7 @@ test('Planning : avancement depuis la fiche, travail en retard reporté, export 
   // 3. Export vers Microsoft Project : la référence montrée (n° 1) est écrite en référence n° 0.
   const target = join(s.root, 'migration.xml');
   await stubSave(app, target);
+  await view.getByTestId('gantt-more').click();
   await view.getByTestId('gantt-export-msp').click();
   await expect(page.getByText(/2 tâches exportées vers Microsoft Project, 1 lien, référence n° 1 pour 2 tâches/)).toBeVisible();
   const xml = readFileSync(target, 'utf8');

@@ -54,7 +54,7 @@ describe('câblage du Calendrier (sources)', () => {
     expect(calendarSource).toContain('const offset = (first.getDay() + 6) % 7;');
     expect(calendarSource).toContain('Array.from({ length: 42 }');
     expect(calendarSource).toContain('data-date={iso}');
-    expect(calendarSource).toContain("<LateWords due={iso} who={assigneeOf(def, i)} today={today} />");
+    expect(calendarSource).toContain("<LateWords due={iso} who={assigneeOf(def, i)} today={today} short />");
   });
   it('« +N autres » est un bouton dont le nom accessible contient le texte visible', () => {
     expect(calendarSource).toMatch(/<button type="button" className="calendar-more" aria-label=\{moreName\(/);

@@ -2,6 +2,7 @@
  * Branche ensemble les lots du mode équipe sur un Espace de travail ouvert : registre des changements (D-532), membres et clés (D-533), dossier partagé
  * (D-534), droits (D-535). Aucune règle ici, seulement qui parle à qui, et quand les échanges commencent ou s'arrêtent.
  */
+import { addsToTeam } from './rights/gate';
 import { NAME_MAX, NO_NAME } from '../../../core/domain/session-name';
 import { PosError } from '../../../core/contracts/errors';
 import { teamScopeKey } from '../../../core/contracts/team';
@@ -66,6 +67,10 @@ export function openTeam(session: WorkspaceSession, modules: readonly BackendMod
   changes.forAdmin(() => {
     const here = early.standing() === 'in' ? reader() : null;
     return here !== null && here.state.listMembers().some((m) => m.id === here.memberId && m.admin && !m.removed);
+  });
+  changes.forAdding(() => {
+    const here = early.standing() === 'in' ? reader() : null;
+    return here !== null && addsToTeam(here);
   });
   provideTeam(session, reader);
   changes.whenReturning((writer) => (early.self()?.device_id ?? writer) !== writer);

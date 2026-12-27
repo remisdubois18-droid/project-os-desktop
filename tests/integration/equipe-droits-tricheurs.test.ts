@@ -41,7 +41,13 @@ async function methodeRefaite(cle: string, contenu: (vraie: string) => string, a
   )!;
   const cite = { [a.deviceId]: { seq: partage.seq, sha256: partage.sha256 } };
   b.changes.useLaw(regles());
-  b.s.tx(() => b.s.db.run("INSERT INTO document_templates (id, name, method_key, type_key, format, created_at, created_by, updated_at, updated_by) VALUES (?, 'M', 'builtin.simple', 'action', 'docx', ?, 'Bao', ?, 'Bao')", idDe(b), QUAND, QUAND));
+  b.changes.forAdding(() => true);
+  const modele = idDe(b);
+  b.s.tx(() => {
+    b.s.db.run("INSERT INTO document_templates (id, name, method_key, type_key, format, created_at, created_by, updated_at, updated_by) VALUES (?, 'M', 'builtin.simple', 'action', 'docx', ?, 'Bao', ?, 'Bao')", modele, QUAND, QUAND);
+    // Un modèle part avec ce qui le cite (D-660).
+    b.s.db.run("INSERT INTO document_template_links (method_key, deliverable_id, template_id, linked_at, linked_by) VALUES ('builtin.simple', 'essai', ?, ?, 'Bao')", modele, QUAND);
+  });
   const lot = b.envoyer().find((e) => e.header.scope.kind === 'team')!;
   const juste = parseHlc(partage.stamp);
   const stamp = antidatee ? formatHlc({ ...juste, counter: juste.counter + 1, node: b.deviceId }) : lot.header.stamp;

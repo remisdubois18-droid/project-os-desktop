@@ -195,6 +195,7 @@ Où va la tâche ?
 Une tâche personnelle n’appartient à aucun projet. Elle sert à noter ce que vous ne voulez pas oublier, sans créer d’élément.
 
 - **Modifier** : cliquez sur son titre. Vous changez le titre, l’échéance et la case **Priorité haute**.
+- **La mettre dans un projet** : dans le menu « … », choisissez **Mettre dans un projet…**. Elle garde son échéance, sa durée et son jour.
 - **La reprendre** : décochez-la. Elle n’est plus dans le plan ? Dépliez d’abord « 3 tâches personnelles terminées », sous le plan.
 - **Supprimer** : menu « … », puis **Supprimer**. Le message en bas à droite propose **Annuler**.
 
@@ -227,7 +228,7 @@ Pour confier une tâche à quelqu’un, voir le [chapitre 17](17-equipe.md).
 
 ## Rappels et notifications
 
-Le bouton **Rappels** affiche ce qui est à regarder aujourd’hui dans tous vos projets actifs, pas seulement ce qui est à votre nom. Il est dans
+Le bouton **Rappels** compte ce qui vous concerne aujourd’hui, dans tous vos projets actifs. Il est dans
 la barre de gauche. Il passe en haut à droite si la fenêtre est petite ou si le menu est masqué.
 
 ### Lire le panneau
@@ -249,6 +250,8 @@ Cliquez sur **Rappels**. Le panneau **Rappels du jour** range les éléments par
 - Un clic sur une ligne ouvre l’élément. **Échap** ferme le panneau.
 - À partir d’**En retard**, un élément paraît une seule fois, dans le premier groupe qui le concerne.
 - Dans ces groupes, les éléments bloqués viennent en premier, avec la mention **Bloqué**.
+- **Le reste de vos projets**, replié en bas, montre ce qui est au nom d’autres personnes ou de personne. Le nombre du bouton n’en tient pas compte.
+- Si aucun élément ne porte votre nom, tout compte, comme dans **Mon travail**.
 - Le nombre du bouton additionne tous les groupes. Pour **Vos rappels**, il compte seulement ceux dont l’heure est venue.
 - Les cartes d’un tableau libre et les cases à cocher en retard ont leur propre groupe, **Cartes du tableau**, et leur propre nombre.
   Voir le [chapitre 19](19-kanban.md).

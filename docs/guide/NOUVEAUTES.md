@@ -2,7 +2,108 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.0 — en préparation
+## 0.10.1 — en préparation
+
+### En bref
+
+- Créez vos modèles Word, Excel, PowerPoint et de messages dans le Studio, sans quitter Project OS.
+- Déplacez une tâche d’un projet à un autre, et suivez au même endroit les risques et les problèmes de tous vos projets.
+- Vos listes s’exportent presque toutes en PDF ou en Excel.
+- En équipe, installez cette version sur tous les ordinateurs : un ordinateur resté en 0.10.0 ne reçoit plus tout,
+  sans rien perdre.
+
+### Travailler en équipe
+
+- Vos modèles de documents et de messages servent à vos propres projets, même en Lecture. Un modèle de message ne part à l’équipe que par « Proposer à l’équipe… ».
+
+### Ma journée
+
+- Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
+- Une fiche ouverte depuis cette page se referme sur la même ligne.
+- « Rappels » ne compte que ce qui vous concerne. Le reste de vos projets est replié en bas du panneau.
+- Une décision ou une étape en retard le dit, avec le nombre de jours.
+- « Mettre dans un projet… » fait d’une tâche personnelle une tâche d’un projet, avec son échéance et sa durée.
+
+### Tâches, listes et fiches
+
+- Une liste coupée s’ouvre sur place par « Voir les autres ».
+- « Rechercher ou demander » propose aussi les gestes d’un projet depuis « Ma journée », dans vos deux derniers projets ouverts.
+- « Autre élément… », à côté du bouton principal, crée un autre type d’élément.
+- « Vers un autre projet… » déplace ou copie une tâche et ses sous-éléments. Le bouton est dans la fiche et dans la liste.
+- Une date changée dans une liste, une fiche ou un Kanban prévient si des tâches suivantes commencent trop tôt, et propose de les repousser.
+- Dupliquer un projet demande sa nouvelle date de début, et décale tout le reste.
+- Importer un fichier : « Terminé » est lu « Terminée ». Une date claire dans la colonne évite l’avertissement sur le jour et le mois.
+
+### Planning et calendrier
+
+- Deux rubriques changent de nom : « Impacts et fins réelles » devient « Suivi des changements », et « Références » devient « Références du planning ».
+- Les outils du Gantt tiennent sur une ligne. « … » enregistre une référence et exporte vers Microsoft Project.
+
+### Réunions
+
+- Invitez les participants dès « Planifier une réunion ». Pour une série, ils sont invités à toutes les réunions.
+- « Tous présents » note les présences d’un clic, aussi au moment de marquer la réunion tenue.
+- L’adresse d’un participant déjà écrite dans une réunion du projet est reprise à la suivante.
+
+### Risques, budget, décisions, livrables
+
+- « Exporter… » écrit aussi, en PDF ou en Excel, les temps passés, les parties prenantes, le plan de communication, les marchés, la recette
+  et les points d’avancement.
+
+### Portefeuille
+
+- « Risques et problèmes » réunit ceux de tous vos projets, du plus grave au moins grave. La liste s’exporte, comme « Toutes les tâches »
+  et le registre des décisions.
+
+### Studio : vos modèles
+
+- La partie « Studio » s’ouvre sur « Créer » : choisissez Word, Excel, PowerPoint, message ou méthode. Dessous, reprenez ce que vous écriviez.
+- Un modèle s’écrit dans Project OS. Cliquez une donnée du projet pour la placer, ou une liste pour en faire un tableau.
+- « Publier » le propose aussitôt dans les projets. Un modèle importé se modifie aussi, par « Modifier dans Project OS ».
+- Un modèle de message sert dans tous les projets, avec un aperçu en mail et pour Teams. Un message d’un projet peut en devenir un.
+- Dans Excel, montants et dates du projet sont de vraies valeurs, à trier et à additionner. « Total de la colonne » pose un calcul.
+- Une longue liste PowerPoint continue sur les diapositives suivantes. Un tableau copié d’Excel se colle case par case.
+- « Aperçu » montre le modèle rempli sans quitter l’éditeur. Le texte d’un message est gardé si l’application s’arrête.
+- Un modèle copié vers une autre méthode garde les liens que cette méthode comprend.
+
+### Méthodes et Studio
+
+- « Méthode simple » et « Méthode par phases » suivent aussi la charge des actions, et conseillent une durée pour « Bloquée » et « À instruire ».
+- L’assistant demande ce que vos projets suivent : risques, décisions, réunions, documents et budget.
+- Dans l’onglet « Statuts », « Parcours » dessine les statuts et leurs passages. Un clic sur le dessin ou sur le tableau en ajoute un.
+- Un passage peut être réservé à un rôle du projet, ou à une autre personne que la précédente.
+- Un statut peut porter une consigne et une durée conseillée. La fiche et la carte signalent un élément resté trop longtemps.
+- Une méthode peut proposer des automatismes. Chaque projet choisit de les ajouter.
+
+### Sauvegarde et protection des données
+
+- Le dessin de chaque schéma est rangé aussi dans le dossier du projet. Il s’ouvre dans un navigateur, sans Project OS.
+- L’archive lisible d’un projet contient en plus les rapports, les communications, les sondages et les dessins des schémas.
+- À l’import d’un fichier CSV, un nombre comme « 1.500 », qui peut se lire de deux façons, est signalé avant d’importer.
+
+### Apparence
+
+- Chaque page a un seul bouton plein, pour son action principale, toujours à droite du titre. Le reste est sous « Autres gestes » ou « … ».
+- Une page encore vide montre un dessin et une phrase, partout de la même façon. Les explications longues sont repliées.
+- Avec le thème sombre, l’application s’ouvre directement en sombre, sans éclair blanc.
+
+### Corrections
+
+- Au clavier, après un geste dans une fiche, une liste ou une fenêtre, vous restez où vous étiez. La touche F8 mène au dernier message affiché.
+- Une fiche ouverte en lecture ne montre plus de boutons sans effet. « Pourquoi cette date ? » y répond quand même.
+- Les montants des listes et des cartes s’écrivent avec leur devise.
+- Un message, un fichier reçu ou une réponse de serveur très long se lit sans bloquer l’application.
+- Un code d’invitation saisi aussitôt n’est plus refusé : Project OS cherche l’invitation pendant vingt secondes.
+- Avec beaucoup de projets, l’ouverture, « Mon travail », « Projets », le Journal et les dépendances s’affichent nettement plus vite.
+- Après une sauvegarde, l’écran dit que les fichiers posés à la main dans le dossier d’un projet n’y sont pas.
+- Une personne que vous aviez cessé de reconnaître se reconnaît de nouveau, depuis un de ses fichiers.
+- « Autres façons de commencer », à l’accueil, se voit tout de suite : vous y ouvrez une archive de projet reçue.
+- « Voir ce qui voyage » nomme les documents par leur titre, et ne signale plus ceux qui sont déjà dans le dossier partagé.
+- Le Journal note le retrait d’une personne de la liste, sans la nommer. Ses données brutes sont sous « Détails techniques ».
+- À la création d’un Espace de travail, le dossier proposé ne se mêle plus au chemin que vous écrivez.
+- Le message « Carte archivée » n’apparaît plus sur un autre tableau quand vous en changez aussitôt.
+
+## 0.10.0
 
 ### En bref
 
@@ -12,7 +113,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Changez une tâche dans la liste, dans le Kanban ou dans le Gantt, sans ouvrir sa fiche. « Annuler » revient en arrière.
 - Suivez jusqu’au bout les risques, le budget, les décisions et les livrables d’un projet.
 - Dans le Portefeuille, composez vos rapports, suivez vos programmes et choisissez les projets selon le budget.
-- Créez vos modèles Word, Excel, PowerPoint et de messages dans le Studio, sans quitter Project OS.
 - Écrivez vos documents dans Project OS et rangez-les dans des dossiers. Chaque page est un vrai fichier Word.
 - Reliez vos agendas, votre messagerie, vos canaux de discussion et vos outils de suivi. Rien n’est envoyé sans votre accord.
 - L’Espace de travail se verrouille tout seul. Une clé de secours à imprimer le rouvre si vous oubliez le mot de passe.
@@ -52,8 +152,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Tous mes éléments ouverts » donne la liste entière. « Mes projets » montre où en est chaque projet.
 - Si la méthode du projet suit les temps passés, un minuteur se lance depuis le plan du jour ou une fiche. Il reste visible partout.
 - « Personnaliser » choisit les cadres de la page et leur ordre.
-- Un retard se compte en jours de travail ou en jours du calendrier. « Compter un retard », en bas de « Mes jours de travail », règle ce choix.
-- Une fiche ouverte depuis cette page se referme sur la même ligne.
 
 ### Tâches, listes et fiches
 
@@ -116,7 +214,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Virer un montant » déplace un montant prévu d’une ligne à l’autre. Il compte une fois validé.
 - Décisions : notez les dates limite et de relecture, les options et les conséquences. Créez-en une action, ou remplacez-la par une nouvelle.
 - Avec la Méthode par phases, suivez aussi les demandes de changement et les livrables. Une commande ou une facture se relie à une ligne du budget.
-- « Impacts et fins réelles » place en tête les demandes en retard ou urgentes. Vous y lisez ce que serait l’enveloppe si tout était accepté.
+- « Suivi des changements » place en tête les demandes en retard ou urgentes. Vous y lisez ce que serait l’enveloppe si tout était accepté.
 - « Suivi des livrables », dans Documents : remettez, validez, validez avec réserves ou refusez. Chaque réserve est suivie jusqu’à sa levée.
 - « Exporter… » écrit les risques, les décisions, les changements ou les livrables en PDF ou en Excel.
 
@@ -129,13 +227,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Demandes : liste ou tableau par statut, à exporter en PDF ou en Excel. Chacune a un responsable, une réponse promise, un coût et une charge.
 - Une demande proche d’une autre est signalée pendant la saisie. Le projet créé depuis une demande reprend ce qu’elle contient.
 - Un projet clôturé s’ouvre en lecture seule. Un projet supprimé s’efface pour de bon dans « Projets », avec « Effacer définitivement ».
-
-### Studio : vos modèles
-
-- La partie « Studio » s’ouvre sur « Créer » : choisissez Word, Excel, PowerPoint, message ou méthode. Dessous, reprenez ce que vous écriviez.
-- Un modèle s’écrit dans Project OS. Cliquez une donnée du projet pour la placer, ou une liste pour en faire un tableau.
-- « Publier » le propose aussitôt dans les projets. Un modèle importé se modifie aussi, par « Modifier dans Project OS ».
-- Un modèle de message sert dans tous les projets, avec un aperçu en mail et pour Teams. Un message d’un projet peut en devenir un.
 
 ### Documents et tableau blanc
 
@@ -163,10 +254,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une vue peut s’ouvrir triée, et ne montrer que certains éléments ou une période. Dans le projet, « Tout montrer » lève cette limite.
 - L’onglet « Totaux » d’un type additionne ou compte les éléments liés. Le total se lit dans les fiches, les listes, les cartes et les exports.
 - Un changement de statut peut demander des champs, ou en remplir seul, comme la date du jour.
-- Dans l’onglet « Statuts », « Parcours » dessine les statuts et leurs passages. Un clic sur le dessin ou sur le tableau en ajoute un.
-- Un passage peut être réservé à un rôle du projet, ou à une autre personne que la précédente.
-- Un statut peut porter une consigne et une durée conseillée. La fiche et la carte signalent un élément resté trop longtemps.
-- Une méthode peut proposer des automatismes. Chaque projet choisit de les ajouter.
 - « Éléments réutilisables » garde des formulaires et des statuts pour d’autres méthodes. Une méthode exportée peut être signée.
 
 ### Recherche, rappels et automatismes
@@ -247,28 +334,19 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quitter une page non enregistrée demande confirmation. Une note de réunion tapée juste avant la fermeture est gardée.
 - Archiver ou supprimer une fiche prévient si un commentaire commencé n’est pas publié. Si un collègue la supprime, vous pouvez copier votre texte.
 - Un long texte s’enregistre au moins toutes les vingt secondes. Si la Fiche projet change ailleurs, votre saisie reste à l’écran.
-- Au clavier, après un geste dans une fiche, une liste ou une fenêtre, vous restez où vous étiez. La touche F8 mène au dernier message affiché.
-- Une fiche ouverte en lecture ne montre plus de boutons sans effet. « Pourquoi cette date ? » y répond quand même.
-- Les montants des listes et des cartes s’écrivent avec leur devise.
+- Au clavier, après un geste dans une fiche ou une fenêtre, vous restez où vous étiez.
 - Un total du budget est toujours la somme des montants affichés. L’avancement compte les actions, les livrables, les jalons et les documents.
 - Un Gantt qui commence dans le futur s’ouvre toujours avec ses dates et ses flèches.
 - Quand un antivirus ou une sauvegarde tient un fichier de l’équipe, l’écran le dit, et l’échange reprend tout seul.
-- Un code d’invitation saisi aussitôt n’est plus refusé : Project OS cherche l’invitation pendant vingt secondes.
 - Un fichier provisoire tenu par l’antivirus ne fait plus échouer une opération réussie sur un document.
 - Une notification que Windows refuse d’afficher n’est plus comptée comme montrée.
 - Les grands projets s’ouvrent plus vite. Au-delà de 200 cartes ou lignes, la suite s’affiche quand vous descendez.
-- Avec beaucoup de projets, « Mon travail », le Journal et les dépendances s’affichent nettement plus vite.
 - La désinstallation garde vos réglages, sauf si vous cochez la case qui les efface. Elle ne touche jamais vos Espaces de travail.
 - Un enregistrement arrêté par le retrait d’un accord dit pourquoi, même si vous cliquez sur « Pause » au même moment.
 - Un réglage de « Me prévenir » changé deux fois de suite garde votre dernier choix.
 - Dans la préparation d’une réunion, joindre un document propose toujours les versions du document choisi.
 - Passer à « Tenue » juste après un ajout ne demande plus de quitter sans enregistrer.
 - « Ce qui a changé » n’annonce plus un texte modifié quand Word a seulement enregistré le document de nouveau.
-- Après une sauvegarde, l’écran dit que les fichiers posés à la main dans le dossier d’un projet n’y sont pas.
-- Une personne que vous aviez cessé de reconnaître se reconnaît de nouveau, depuis un de ses fichiers.
-- « Autres façons de commencer », à l’accueil, se voit tout de suite : vous y ouvrez une archive de projet reçue.
-- « Voir ce qui voyage » nomme les documents par leur titre, et ne signale plus ceux qui sont déjà dans le dossier partagé.
-- Le Journal note le retrait d’une personne de la liste, sans la nommer. Ses données brutes sont sous « Détails techniques ».
 
 ## 0.9.0
 

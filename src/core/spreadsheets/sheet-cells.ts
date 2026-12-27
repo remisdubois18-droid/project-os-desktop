@@ -111,7 +111,7 @@ export function numberFormatStyles(stylesXml: string): { text: Set<number>; perc
   kids(xfs, 'xf').forEach((xf, i) => {
     const id = Number(attrOf(xf, 'numFmtId') ?? 0);
     // Code sans texte entre guillemets, crochets ni caractères échappés (règle de `isDateFormat`).
-    const code = (custom.get(id) ?? '').replace(/&quot;[^&]*&quot;|"[^"]*"/g, '').replace(/\[[^\]]*\]/g, '').replace(/\\./g, '');
+    const code = (custom.get(id) ?? '').replace(/&quot;[^&]*&quot;|"[^"]*"/g, '').replace(/\[[^\]]*\]?/g, (b) => (b.endsWith(']') ? '' : b)).replace(/\\./g, '');
     if (BUILTIN_TEXT.has(id) || code.trim() === '@') out.text.add(i);
     else if (BUILTIN_PERCENT.has(id) || code.includes('%')) out.percent.add(i);
     else if (BUILTIN_FRACTION.has(id) || /[#?0]\s*\/\s*[#?0-9]/.test(code)) out.fraction.add(i);

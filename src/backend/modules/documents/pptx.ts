@@ -74,12 +74,21 @@ function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid:
   renderer.markers = mark && v.readsBack ? sha256(newId()).slice(0, 12) : null;
   const slides: { n: number; paragraphs: string[] }[] = [];
   const rendered = new Map<string, Buffer>();
+  const paged = new Map<string, Buffer[]>();
+  // L'aperçu, en texte, n'a pas besoin de diapositives de suite.
+  const height = mark ? slideHeight(entries) : 0;
+  // Une diapositive qui ne se copie pas (graphique, vidéo) ou absente du déroulé garde toute sa liste.
+  const locks = height > 0 ? slideCopyLocks(entries) : new Map<string, string | null>();
+  let room = height > 0 ? PAGED_SLIDES_MAX - textParts(entries).filter((p) => p.kind === 'slides/slide').length : 0;
   for (const { entry, kind, n } of textParts(entries)) {
     const doc = parsePart(entry, invalid);
     // Un modèle qui serait une présentation produite garde des repères anciens : retirés, jamais relus comme des valeurs.
     stripPartMarkers(doc);
     renderer.renderPart(doc);
-    rendered.set(entry.name, encodeLike(entry, serializeXml(doc)));
+    const pages = kind === 'slides/slide' && room > 0 && renderer.grown.length === 1 && locks.get(entry.name) === null ? pagedSlide(doc, renderer.grown, height, room + 1) : [serializeXml(doc)];
+    room -= pages.length - 1;
+    rendered.set(entry.name, encodeLike(entry, pages[0]!));
+    if (pages.length > 1) paged.set(entry.name, pages.slice(1).map((x) => encodeLike(entry, x)));
     if (kind === 'slides/slide') slides.push({ n, paragraphs: drawingParagraphTexts(doc).map(stripMarkers) });
   }
   const out = entries.map((e) => {
@@ -89,7 +98,30 @@ function render(entries: Entry[], model: RenderModel, v: SlidesVariant, invalid:
     if (e.name === CONTENT_TYPES) return v.conversions.reduce((x, [from, to]) => replaceInPart(x, from, to), e);
     return e;
   });
-  return { entries: out, report: renderer.report, slides };
+  return { entries: paged.size ? withNextSlides(out, paged) : out, report: renderer.report, slides };
+}
+
+/** Diapositives au plus après la suite d'une longue liste : au-delà, la dernière garde le reste de la liste. */
+const PAGED_SLIDES_MAX = 200;
+
+/** Hauteur des diapositives ; 0 : illisible, rien n'est découpé. */
+function slideHeight(entries: Entry[]): number {
+  const pres = entryByPartName(entries, PRESENTATION);
+  const size = pres && firstElement(rootElement(parsePart(pres)), 'p:sldSz');
+  return Number((size && attr(size, 'cy')) ?? 0) || 0;
+}
+
+/** Diapositives de suite (D-671), chacune après la sienne : copie de la diapositive, puis son propre contenu. */
+function withNextSlides(entries: Entry[], paged: ReadonlyMap<string, Buffer[]>): Entry[] {
+  const order = allSlides(entries).flatMap((s) => [s.part, ...(paged.get(s.part) ?? []).map(() => s.part)]);
+  const made = restructureSlides(entries, orderPlan(entries, order));
+  const content = new Map<string, Buffer>();
+  allSlides(made).forEach((s, i) => {
+    const part = order[i]!;
+    const rank = i - order.indexOf(part);
+    if (rank > 0) content.set(s.part, paged.get(part)![rank - 1]!);
+  });
+  return made.map((e) => (content.has(e.name) ? { name: e.name, data: freshCreationId({ name: e.name, data: content.get(e.name)! }) } : e));
 }
 
 const isImage = (name: string) => /^ppt\/media\//.test(name);
@@ -721,6 +753,7 @@ import { newId } from '../../../core/domain/ids';
 import { sha256 } from '../../util/hash';
 import type { NativeSlide, NativeSlideParagraph } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
+import { pagedSlide } from '../../../core/presentations/table-pages';
 import { readSlideText, rewriteSlideText, SLIDE_LOSSES, SlideTextError } from '../../../core/presentations/slide-text';
 import { attr, el, elements, escapeXml, firstElement, rootElement, walk, type XmlElement } from '../../../core/documents/xml';
 import { planSlideOrder, slideCopyLock, SlideOrderError, type SlideOrderPlan } from '../../../core/presentations/slide-order';

@@ -1,0 +1,211 @@
+/**
+ * Listes d'un projet en document imprimable (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats, recette, points
+ * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
+ */
+import type { ProcurementSummary } from '../contracts/api/procurement';
+import type { ProgressReportSummary } from '../contracts/api/reports';
+import type { TimesheetSummary } from '../contracts/api/timesheets';
+import type { Item } from '../contracts/entities';
+import type { MethodDefinition } from '../contracts/method';
+import { formatDateFr } from '../domain/dates';
+import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
+import { displayValue } from '../domain/fields';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { formatAmount, formatMoney, roundAmount } from '../finance/format';
+import type { QualityConfig } from '../quality/config';
+import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type QualityOverview } from '../quality/campaigns';
+import type { TraceMatrix } from '../quality/traceability';
+import { WEATHER_DISPLAY } from '../reports/weather';
+import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
+import { remainingSourceText } from '../timesheets';
+import { NO_VALUE } from './dashboard-print';
+import type { PrintTable } from './print-html';
+import type { PrintWorkbookCell } from './print-workbook';
+
+/** Case d'une liste : un texte, ou une valeur écrite en toutes lettres dans le PDF et en nombre dans le classeur. */
+type Cell = string | { text: string; value: PrintWorkbookCell };
+interface ListTable {
+  heading?: string;
+  columns: string[];
+  rows: Cell[][];
+}
+/** Tableaux à imprimer et, à la même place, leurs valeurs pour le classeur. */
+export interface ProjectList {
+  tables: PrintTable[];
+  typed: (PrintWorkbookCell | null)[][][];
+}
+
+const build = (tables: readonly ListTable[]): ProjectList => ({
+  tables: tables.map((t) => ({ ...t, rows: t.rows.map((r) => r.map((c) => (typeof c === 'string' ? c : c.text))) })),
+  typed: tables.map((t) => t.rows.map((r) => r.map((c) => (typeof c === 'string' ? null : c.value)))),
+});
+/** Un tableau sans ligne n'est pas écrit. */
+const filled = (t: ListTable): ListTable[] => (t.rows.length > 0 ? [t] : []);
+
+const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);
+const day = (v: string | null | undefined): Cell => (v ? { text: formatDateFr(v), value: { kind: 'date', value: v } } : NO_VALUE);
+const num = (v: number | null | undefined): Cell => (v === null || v === undefined ? NO_VALUE : { text: formatAmount(v), value: { kind: 'number', value: v } });
+
+/** Temps d'une personne, un jour, sur un élément. */
+export interface TimeLine {
+  day: string;
+  person: string;
+  ref: string;
+  title: string;
+  quantity: number;
+}
+
+/** Prévu, réalisé et reste par élément ; cumul par personne, par ordre de nom ; `month` : le détail d'un mois. */
+export function timesList(s: TimesheetSummary, month: { label: string; lines: readonly TimeLine[] } | null): ProjectList {
+  const unit = s.unit ?? '';
+  const people = new Map<string, { name: string; actual: number }>();
+  for (const r of s.rows) {
+    for (const p of r.byPerson ?? []) {
+      if (p.actual === 0) continue;
+      const name = p.name ?? 'Personnes retirées de la liste';
+      const key = p.name === null ? '' : p.personId;
+      people.set(key, { name, actual: roundAmount((people.get(key)?.actual ?? 0) + p.actual) });
+    }
+  }
+  const named = [...people].sort(([a, x], [b, y]) => Number(a === '') - Number(b === '') || x.name.localeCompare(y.name, 'fr')).map(([, p]) => p);
+  const inMonth = new Map<string, number>();
+  for (const l of month?.lines ?? []) inMonth.set(l.person, roundAmount((inMonth.get(l.person) ?? 0) + l.quantity));
+  return build([
+    {
+      heading: `Temps par élément (en ${unit})`,
+      columns: ['Réf.', 'Élément', 'Prévu', 'Réalisé', 'Reste à faire', 'D’où vient le reste', 'Écart'],
+      rows: [
+        ...s.rows.map((r) => [r.ref, r.plannedCounted === false && r.planned !== null ? `${r.title} (annulé, retiré du prévu)` : r.title, num(r.planned), num(r.actual), num(r.remaining), r.remaining === null ? NO_VALUE : remainingSourceText(r), num(r.variance)]),
+        ['', 'Total', num(s.totals.planned), num(s.totals.actual), num(s.totals.remaining), '', num(s.totals.variance)],
+      ],
+    },
+    ...filled({ heading: `Temps cumulés par personne (en ${unit})`, columns: ['Personne', 'Réalisé'], rows: named.map((p) => [p.name, num(p.actual)]) }),
+    ...(month
+      ? [
+          { heading: `${month.label} : total par personne (en ${unit})`, columns: ['Personne', 'Temps'], rows: [...inMonth].sort(([a], [b]) => a.localeCompare(b, 'fr')).map(([name, n]): Cell[] => [name, num(n)]) },
+          { heading: `${month.label} : détail par jour (en ${unit})`, columns: ['Jour', 'Personne', 'Réf.', 'Élément', 'Temps'], rows: month.lines.map((l): Cell[] => [day(l.day), l.person, l.ref, l.title, num(l.quantity)]) },
+        ].filter((t, i) => i === 1 || t.rows.length > 0)
+      : []),
+  ]);
+}
+
+/** Registre des parties prenantes, puis qui fait quoi (activités en cours). */
+export function stakeholdersList(def: MethodDefinition, registers: readonly StakeholderRegister[], raci: RaciMatrix): ProjectList {
+  const label = (typeKey: string) => def.objectTypes.find((t) => t.key === typeKey)?.label ?? 'Parties prenantes';
+  return build([
+    ...registers.flatMap((r) =>
+      filled({
+        heading: label(r.typeKey),
+        columns: ['Réf.', 'Partie prenante', ...(r.personLabel ? [r.personLabel] : []), 'Statut', r.map.influenceLabel, r.map.interestLabel, ...(r.expectationsLabel ? [r.expectationsLabel] : [])],
+        rows: r.rows.map((x) => [x.ref, x.title, ...(r.personLabel ? [or(x.person)] : []), or(findState(findWorkflow(def, r.typeKey), x.state)?.label), or(x.influence?.label), or(x.interest?.label), ...(r.expectationsLabel ? [or(x.expectations)] : [])]),
+      }),
+    ),
+    ...filled({
+      heading: `Qui fait quoi (${RACI_LETTERS.map((l) => `${l} : ${RACI_LABELS[l].toLowerCase()}`).join(' ; ')})`,
+      columns: ['Activité', ...RACI_LETTERS.map((l) => RACI_LABELS[l])],
+      rows: raci.rows
+        .filter((r) => !r.empty)
+        .map((r) => [`${r.activity.ref} ${r.activity.title}`, ...RACI_LETTERS.map((l) => or(r.cells.flatMap((c, i) => (c.letters.some((x) => x.letter === l) ? [raci.columns[i]!.title] : [])).join(', ')))]),
+    }),
+  ]);
+}
+
+const COMMUNICATION_NOTES: Partial<Record<CommunicationPlan['rows'][number]['communication']['status'], string>> = { missing: 'introuvable', archived: 'archivée', ambiguous: 'plusieurs portent ce titre' };
+
+export function communicationsList(def: MethodDefinition, plan: CommunicationPlan, today: string, count: LateCounter = calendarLate): ProjectList {
+  return build([
+    {
+      columns: ['Réf.', 'Action', plan.dueLabel, 'Statut', plan.audienceLabel, ...(plan.communicationLabel ? [plan.communicationLabel] : [])],
+      rows: plan.rows.map((r) => {
+        const c = r.communication;
+        const note = COMMUNICATION_NOTES[c.status];
+        return [
+          r.ref,
+          r.title,
+          r.late && r.due ? `${formatDateFr(r.due)} (${lateBy('en retard', count(r.due, today, null))})` : day(r.due),
+          or(findState(findWorkflow(def, plan.typeKey), r.state)?.label),
+          r.audience.status === 'found' ? `${r.audience.ref} ${r.audience.title}` : r.audience.status === 'missing' ? 'Partie prenante introuvable' : NO_VALUE,
+          ...(plan.communicationLabel ? [c.status === 'none' ? NO_VALUE : note ? `${c.title} (${note})` : c.title] : []),
+        ];
+      }),
+    },
+  ]);
+}
+
+export function procurementList(s: ProcurementSummary): ProjectList {
+  const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${s.currency}`, value: { kind: 'amount', value: v } });
+  const contract = new Map(s.contracts.map((c) => [c.id, c.ref]));
+  const status = (x: { stateLabel: string | null; excluded: boolean }) => (x.excluded ? `${x.stateLabel ?? 'Annulé'} (non compté)` : or(x.stateLabel));
+  const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces].map((x) => [x.id, `${x.ref} ${x.title}`]));
+  return build([
+    ...filled({
+      heading: 'Marchés',
+      columns: ['Réf.', 'Marché', 'Numéro', 'Fournisseur', 'Statut', 'Début', 'Fin', 'Préavis avant le', 'Montant initial', 'Avenants', 'Montant actuel', 'Commandé', 'Facturé', 'Reste'],
+      rows: s.contracts.map((c) => [c.ref, c.title, or(c.number), or(c.supplier?.label), status(c), day(c.start), day(c.end), day(c.noticeDeadline), money(c.initial), money(c.amendmentsTotal), money(c.current), money(c.ordered), money(c.invoiced), money(c.remaining)]),
+    }),
+    ...filled({ heading: 'Avenants', columns: ['Réf.', 'Avenant', 'Marché', 'Statut', 'Date', 'Montant'], rows: s.amendments.map((a) => [a.ref, a.title, or(contract.get(a.contractId ?? '')), status(a), day(a.date), money(a.amount)]) }),
+    ...filled({
+      heading: 'Devis, commandes et factures',
+      columns: ['Réf.', 'Pièce', 'Type', 'Marché', 'Fournisseur', 'Statut', 'Date', 'Payée le', 'Montant'],
+      rows: s.pieces.map((p) => [p.ref, p.title, p.typeLabel, or(contract.get(p.contractId ?? '')), or(p.supplier?.label), status(p), day(p.date), day(p.paidDate), money(p.amount)]),
+    }),
+    ...filled({ heading: 'Alertes', columns: ['Élément', 'Alerte'], rows: s.alerts.map((a) => [or(refs.get(a.itemId)), a.message]) }),
+  ]);
+}
+
+const anomalies = (c: AnomalyCounts): string => {
+  const detail = c.bySeverity.filter((s) => s.count > 0).map((s) => `${s.label.toLowerCase()} : ${s.count}`);
+  return detail.length > 0 ? `${c.open} (${detail.join(', ')})` : String(c.open);
+};
+
+export function qualityList(def: MethodDefinition, config: QualityConfig, items: readonly Item[], overview: QualityOverview, trace: TraceMatrix | null): ProjectList {
+  const live = items.filter((i) => !i.deletedAt).sort(byRef);
+  const itemRefs = new Map(live.map((i) => [i.id, i.ref]));
+  const nameOf = new Map(live.map((i) => [i.id, `${i.ref} ${i.title}`]));
+  const linked = (i: Item, field: string | undefined) => or(nameOf.get(refField(i, field) ?? ''));
+  const { executions, anomalies: found } = config;
+  const severity = found?.severityField ? findType(def, found.typeKey)?.fields.find((f) => f.key === found.severityField) : undefined;
+  const named = (ids: readonly string[]) => or(ids.flatMap((id) => itemRefs.get(id) ?? []).join(', '));
+  const test = (t: TraceMatrix['orphanTests'][number], requirement: Cell[]): Cell[] => [...requirement, `${t.ref} ${t.title}`, OUTCOME_LABELS[t.last.outcome], named(t.openAnomalyIds)];
+  return build([
+    ...filled({
+      heading: 'Campagnes',
+      columns: ['Réf.', 'Campagne', 'Statut', 'Début', 'Fin', 'Réussis', 'En échec', 'À exécuter', 'Abandonnés', 'Anomalies ouvertes', 'Réserves ouvertes'],
+      rows: overview.campaigns.map((c) => [c.ref, c.title, or(c.stateLabel), day(c.start), day(c.end), num(c.executions.passed), num(c.executions.failed), num(c.executions.todo), num(c.executions.cancelled), anomalies(c.anomalies), num(c.reserves.open + c.reserves.blocked)]),
+    }),
+    ...(executions
+      ? filled({
+          heading: 'Résultats des essais',
+          columns: ['Réf.', 'Essai', 'Cas de test', 'Campagne', 'Résultat'],
+          rows: live.filter((i) => i.typeKey === executions.typeKey).map((i) => [i.ref, i.title, linked(i, executions.testField), linked(i, executions.campaignField), OUTCOME_LABELS[outcomeOf(def, executions, i)]]),
+        })
+      : []),
+    ...(found
+      ? filled({
+          heading: 'Anomalies',
+          columns: ['Réf.', 'Anomalie', 'Statut', 'Gravité', 'Trouvée dans'],
+          rows: live.filter((i) => i.typeKey === found.typeKey).map((i) => [i.ref, i.title, or(findState(findWorkflow(def, i.typeKey), i.state)?.label), severity ? or(displayValue(severity, i.fields[severity.key])) : NO_VALUE, linked(i, found.linkField)]),
+        })
+      : []),
+    ...filled({
+      heading: 'Réserves',
+      columns: ['Réf.', 'Réserve', 'Statut', 'Saisie par', 'Origine'],
+      rows: overview.reserves.map((r) => [r.ref, r.title, or(r.stateLabel), or(r.createdBy), named([...(r.campaignId ? [r.campaignId] : []), ...r.meetingIds, ...r.deliverableIds])]),
+    }),
+    ...(trace
+      ? filled({
+          heading: 'Exigences et cas de test',
+          columns: ['Réf.', 'Exigence', 'Cas de test', 'Dernier résultat', 'Anomalies ouvertes'],
+          rows: [
+            ...trace.rows.flatMap((r) => (r.tests.length === 0 ? [[r.ref, r.title, 'Aucun cas de test', NO_VALUE, NO_VALUE]] : r.tests.map((t) => test(t, [r.ref, r.title])))),
+            ...trace.orphanTests.map((t) => test(t, [NO_VALUE, 'Sans exigence'])),
+            ...trace.hiddenRequirementTests.map((t) => test(t, [NO_VALUE, 'Exigence introuvable'])),
+          ],
+        })
+      : []),
+  ]);
+}
+
+export function reportsList(reports: readonly ProgressReportSummary[]): ProjectList {
+  return build([{ columns: ['Date du point', 'Météo', 'Commentaire', 'Fait par'], rows: reports.map((r) => [day(r.reportDate), WEATHER_DISPLAY[r.weather].label, or(r.weatherNote), or(r.createdBy)]) }]);
+}

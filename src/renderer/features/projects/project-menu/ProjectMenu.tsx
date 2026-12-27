@@ -13,6 +13,7 @@
  * (`data-rubriques`, JSON `[{ key, label }]`) ; chaque bouton qui ouvre une rubrique porte sa clé (`data-tab`) et son nom
  * (`data-rubrique`).
  */
+import { useEffect, useRef } from 'react';
 import { MenuIcon } from '../../../components/icons';
 import { meaningInLabel } from '../../../../core/ui/lexique';
 import './project-menu.css';
@@ -42,9 +43,19 @@ export function ProjectMenu<K extends string>({
   onChange: (key: K) => void;
   onSpace: (group: ProjectMenuGroup<K>) => void;
 }) {
-  const trash = groups.flatMap((g) => g.tabs).find((t) => t.key === TRASH_TAB);
+  // D-644 : l'espace ouvert qui la liste déjà la montre seul, le lien du bas ferait doublon.
+  const trashListed = groups.some((g) => g.tabs.length > 1 && g.tabs.some((t) => t.key === TRASH_TAB) && g.tabs.some((t) => t.key === active));
+  const trash = trashListed ? undefined : groups.flatMap((g) => g.tabs).find((t) => t.key === TRASH_TAB);
+  // Le lien du bas s'en va quand son espace s'ouvre : le focus suit, sur la rubrique du même nom.
+  const nav = useRef<HTMLElement>(null);
+  const fromTrashLink = useRef(false);
+  useEffect(() => {
+    if (!fromTrashLink.current || active !== TRASH_TAB) return;
+    fromTrashLink.current = false;
+    nav.current?.querySelector<HTMLElement>(`[data-tab="${TRASH_TAB}"]`)?.focus();
+  }, [active]);
   return (
-    <nav className="project-menu project-spaces" aria-label={PROJECT_MENU_LABEL}>
+    <nav ref={nav} className="project-menu project-spaces" aria-label={PROJECT_MENU_LABEL}>
       <ul className="project-spaces-list">
         {groups
           .filter((g) => g.tabs.length > 0)
@@ -100,7 +111,10 @@ export function ProjectMenu<K extends string>({
           className="sidebar-link project-menu-trash"
           data-testid="project-menu-trash"
           aria-current={trash.key === active ? 'page' : undefined}
-          onClick={() => onChange(trash.key)}
+          onClick={() => {
+            fromTrashLink.current = true;
+            onChange(trash.key);
+          }}
         >
           Éléments supprimés
         </button>

@@ -10,6 +10,7 @@ import { OBLIGATION_EFFECTS, type ObligationEffectKind } from '../../../core/con
 import {
   availableRuleTemplates,
   ruleTargetChoices,
+  WIZARD_FOLLOWS,
   wizardSteps,
   type WizardAnswers,
   type WizardItem,
@@ -97,6 +98,16 @@ function NamePage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
       <FormField label="À quels projets s’applique-t-elle ? (facultatif)" htmlFor="wz-applies" hint="Ce texte aide à choisir la bonne méthode ; il ne change rien au fonctionnement des projets.">
         <textarea id="wz-applies" rows={3} value={a.appliesTo} onChange={(e) => onChange({ ...a, appliesTo: e.target.value })} />
       </FormField>
+      <fieldset className="wizard-follows">
+        <legend>En plus des actions, que suivront vos projets ?</legend>
+        {WIZARD_FOLLOWS.map((f) => (
+          <label key={f.key} className="checkbox">
+            <input type="checkbox" checked={a.follows.includes(f.key)} onChange={(e) => onChange({ ...a, follows: WIZARD_FOLLOWS.map((x) => x.key).filter((k) => (k === f.key ? e.target.checked : a.follows.includes(k))) })} />
+            {f.label}
+          </label>
+        ))}
+        <p className="hint muted small">Tout se change ensuite dans l’éditeur.</p>
+      </fieldset>
     </>
   );
 }
@@ -164,7 +175,6 @@ function ItemsPage({ a, list, onChange }: { a: WizardAnswers; list: 'documents' 
   const documents = list === 'documents';
   const steps = wizardSteps(a);
   const items = a[list];
-  const noun = documents ? 'document' : 'réunion';
   const set = (i: number, patch: Partial<WizardItem>) => onChange({ ...a, [list]: items.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   return (
     <>
@@ -210,7 +220,7 @@ function ItemsPage({ a, list, onChange }: { a: WizardAnswers; list: 'documents' 
       <Button size="sm" className="wizard-add" onClick={() => onChange({ ...a, [list]: [...items, { label: '', step: steps.length > 0 ? 0 : null, required: false }] })}>
         Ajouter {documents ? 'un document' : 'une réunion'}
       </Button>
-      {items.length === 0 && <p className="muted">Aucun {noun} attendu pour le moment : vous pourrez en ajouter plus tard.</p>}
+      {items.length === 0 && <p className="muted">{documents ? 'Aucun document attendu' : 'Aucune réunion attendue'} pour le moment : vous pourrez en ajouter plus tard.</p>}
     </>
   );
 }

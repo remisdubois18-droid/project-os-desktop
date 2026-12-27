@@ -22,7 +22,6 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /* ------------------------------------------------------------------------------------------------ Bornes */
 
-export const RULE_NAME_MAX = 60;
 export const RULE_CONDITIONS_MAX = 2;
 export const RULE_ACTIONS_MAX = 3;
 export const RULE_COMMENT_MAX = 2000;
@@ -50,9 +49,6 @@ export const RULE_DAY_MIN = '2000-01-01';
 export const RULE_DAY_MAX = '2999-12-31';
 
 /* ------------------------------------------------------------------------------------------------ Modèle */
-
-/** Événements qui réveillent une règle (parmi ceux du socle de T11). */
-export const RULE_EVENT_KINDS: readonly CardEventKind[] = ['card.created', 'card.moved', 'card.labelAdded', 'card.done'];
 
 export type RuleTrigger =
   /** Une carte arrive dans la colonne (créée dans X ou rangée dans X). */
@@ -88,15 +84,6 @@ export interface RuleSpec {
 
 export const ACTION_KINDS = ['move', 'label', 'done', 'comment', 'archive'] as const;
 export type RuleActionKind = (typeof ACTION_KINDS)[number];
-
-/** Droit nécessaire à chaque geste (mêmes verbes que les boutons de T11). */
-export const ACTION_RIGHT: Record<RuleActionKind, 'place' | 'setDone' | 'labels' | 'archive' | 'comment'> = {
-  move: 'place',
-  done: 'setDone',
-  label: 'labels',
-  archive: 'archive',
-  comment: 'comment',
-};
 
 export type Check<T> = { ok: true; value: T } | { ok: false; message: string };
 const bad = (message: string): { ok: false; message: string } => ({ ok: false, message });

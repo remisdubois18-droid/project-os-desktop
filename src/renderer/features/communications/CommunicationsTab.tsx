@@ -294,7 +294,7 @@ function Editor({
     const r = await run(() => call('communications.archive', { projectId, id: record.id, archived: !record.archived }));
     if (r) onChanged(r);
   };
-  const share = () => run(() => call('communications.createTemplate', draft)).then((r) => r && toast.success(`« ${r.title} » est maintenant un modèle, proposé dans tous les projets`));
+  const share = () => run(() => call('communications.createTemplate', draft)).then((r) => r && toast.success(`« ${r.title} » est maintenant un modèle, proposé dans tous vos projets`));
   const copy = async () => {
     onError(null);
     const r = await run(() => call('communications.copy', { projectId, text: rendered.text, ...(rendered.html ? { html: rendered.html } : {}) }));
@@ -396,7 +396,7 @@ function Editor({
         </p>
       )}
       {minutesLoading && <Spinner />}
-      <div className="comm-preview" data-comm="apercu" aria-label="Aperçu de la communication à copier">
+      <div className="comm-preview" role="group" data-comm="apercu" aria-label="Aperçu de la communication à copier">
         {rendered.html !== null ? (
           // HTML produit par le noyau : tout texte du projet y est échappé, aucune balise active.
           <div dangerouslySetInnerHTML={{ __html: rendered.html }} />

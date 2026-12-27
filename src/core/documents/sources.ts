@@ -8,7 +8,6 @@ import type {
   Binding,
   BindingIssue,
   ListBinding,
-  ListFilter,
   ListSourceOption,
   MissingValue,
   SourceOption,
@@ -30,6 +29,7 @@ import { isRollupColumn, rollupColumn } from '../domain/rollups';
 import { formatMoney } from '../finance/format';
 import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
 import type { RenderCell, RenderModel } from './wordml';
+import { typedData } from '../spreadsheets/typed-cells';
 
 /* ------------------------------------------------------------------ Catalogue */
 
@@ -808,8 +808,6 @@ export function listItems(b: ListBinding, ctx: DataContext): Item[] {
   return ctx.items.filter((i) => i.typeKey === b.typeKey && !i.deletedAt && (!kept || kept.has(i.id)) && matches(i)).sort((a, z) => seq(a.ref) - seq(z.ref));
 }
 
-export const LIST_FILTER_LABELS: Record<ListFilter, string> = { all: 'tous', open: 'ouverts', closed: 'terminés ou annulés' };
-
 /* ------------------------------------------------------------------ Modèle de rendu */
 
 export interface BuiltModel {
@@ -825,6 +823,12 @@ export function valueKey(slot: string, rowKey: string | null, column: string | n
   return rowKey === null ? slot : `${slot}[${rowKey}].${column}`;
 }
 
+/** Valeur à écrire ; un nombre ou une date l'est aussi pour un classeur. */
+function renderCell(r: ResolvedValue, label: string): RenderCell {
+  const typed = typedData(r.raw, r.text);
+  return { text: r.text, label, ...(typed ? { typed } : {}) };
+}
+
 /** Construit le modèle de rendu à partir des correspondances et des données (aucune valeur inventée). */
 export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltModel {
   const out: BuiltModel = { model: { scalars: {}, lists: {} }, values: {}, rows: {}, missing: [] };
@@ -833,7 +837,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
       const r = resolveScalar(b.source, ctx);
       const label = b.label || b.slot;
       const bare = typeof r.raw === 'number' ? writtenNumber({ type: 'number' }, r.raw) : null;
-      out.model.scalars[b.slot] = { text: r.text, label, ...(bare !== null && bare !== r.text ? { bare } : {}) };
+      out.model.scalars[b.slot] = { ...renderCell(r, label), ...(bare !== null && bare !== r.text ? { bare } : {}) };
       // Doc-B3 : « à rédiger » est signalée à compléter, jamais une valeur de référence (aucun écart, aucune écriture vers le projet).
       if (isRedactionSource(b.source)) {
         out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? REDACTION_LABEL });
@@ -875,7 +879,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
         for (const c of b.columns) {
           const r = resolveColumn(c.source, it, type, ctx);
           const cellLabel = `${it.ref} — ${c.label}`;
-          cells[c.column] = { text: r.text, label: cellLabel };
+          cells[c.column] = renderCell(r, cellLabel);
           // x-e (P-1) : une cellule d'élément relié n'est jamais une valeur de référence (aucun écart vers l'élément relié).
           if (!c.source.startsWith(`${RELATED_PREFIX}.`)) out.values[valueKey(b.slot, it.ref, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: r.itemId, label: cellLabel, reason: r.reason };
           if (r.text === null) out.missing.push({ slot: b.slot, rowKey: it.ref, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
@@ -903,7 +907,7 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
     for (const c of b.columns) {
       const r = resolvePhaseColumn(c.source, row);
       const cellLabel = `${row.label} — ${c.label}`;
-      cells[c.column] = { text: r.text, label: cellLabel };
+      cells[c.column] = renderCell(r, cellLabel);
       out.values[valueKey(b.slot, row.key, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: null, label: cellLabel, reason: r.reason };
       if (r.text === null) out.missing.push({ slot: b.slot, rowKey: row.key, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
     }

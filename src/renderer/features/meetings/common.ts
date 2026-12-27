@@ -1,5 +1,6 @@
 /** Aides communes du module d'interface Réunions. */
 import { useEffect, useRef, useState } from 'react';
+import type { Participant } from '../../../core/contracts/api/meetings';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
@@ -54,6 +55,24 @@ export async function takeParticipants(meetingId: string, people: readonly Parti
       throw new Error(`${atomicWhy(e).replace(/[.\s]+$/, '')}. Aucun participant n’a été repris.`);
     });
   return missing.length;
+}
+
+/** Inscrit ces personnes à des réunions qui viennent d'être créées (une série comprise) : toutes ou aucune (UX-07, D-642). */
+export async function inviteToNew(meetingIds: readonly string[], names: readonly string[]): Promise<void> {
+  if (names.length === 0) return;
+  await withBatch(async (c) => {
+    for (const meetingId of meetingIds) for (const name of names) await c('meetings.addParticipant', { meetingId, name });
+  });
+}
+
+/** Note « présent » les personnes dont la présence manque encore, d'un seul geste : toutes ou aucune (UX-03, D-642). Rend leur nombre. */
+export async function markAllPresent(participants: readonly Pick<Participant, 'id' | 'attendance'>[]): Promise<number> {
+  const unknown = participants.filter((p) => p.attendance === 'unknown');
+  if (unknown.length > 0)
+    await withBatch(async (c) => {
+      for (const p of unknown) await c('meetings.updateParticipant', { id: p.id, attendance: 'present' });
+    });
+  return unknown.length;
 }
 
 /**

@@ -7,7 +7,8 @@
 import { SHEET_ALIGNS, SHEET_LOOKS, templateDesignSchema, type DeckDesign, type SheetCellDesign, type SheetDesign, type TemplateDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
 import { columnLetters, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { buildDeckParts, type DeckSlide } from '../presentations/deck-build';
-import { parseNumber } from '../domain/values';
+import { calcFormula, cellNumber, CellStyles, typedText } from '../spreadsheets/typed-cells';
+import { listLineOf } from './template-compose';
 import { decodeXml, escapeXml } from './xml';
 
 export const DEFAULT_ACCENT = '2B5797';
@@ -54,19 +55,23 @@ function stylesXml(accent: string): string {
 /** Texte d'un classeur : `_x0041_` écrit par la personne reste du texte (échappement des classeurs). */
 const sheetText = (t: string) => escapeXml(t.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '_x005F_'));
 
-function cellXml(c: SheetCellDesign, line: number, col: number): string {
-  const head = `<c r="${columnLetters(col)}${line}" s="${styleOf(c)}"`;
+function cellXml(c: SheetCellDesign, line: number, col: number, listLine: number | null, styles: CellStyles): string {
+  const look = styleOf(c);
+  const head = `<c r="${columnLetters(col)}${line}" s="${look}"`;
   if (c.text === '') return c.look ? `${head}/>` : '';
   // Un nombre écrit à la française est un nombre ; « 007 » et un code restent du texte.
-  const number = /^-?(?:0|[1-9][\d\s\u00a0\u202f]*)(?:,\d+)?$/.test(c.text) ? parseNumber(c.text) : null;
-  if (number?.ok && Math.abs(number.value) < 1e15) return `${head}><v>${number.value}</v></c>`;
+  const typed = typedText(c.text);
+  if (typed) return `<c r="${columnLetters(col)}${line}" s="${typed.code ? (styles.withFormat(look, typed.code) ?? look) : look}"><v>${cellNumber(typed)}</v></c>`;
+  const formula = calcFormula(c.text, line, col, listLine);
+  if (formula) return `${head}><f>${escapeXml(formula)}</f></c>`;
   return `${head} t="inlineStr"><is><t xml:space="preserve">${sheetText(c.text)}</t></is></c>`;
 }
 
-function sheetXml(s: SheetDesign): string {
+function sheetXml(s: SheetDesign, styles: CellStyles): string {
+  const listLine = listLineOf(s);
   const rows = s.rows
     .map((cells, i) => {
-      const xml = cells.map((c, col) => cellXml(c, i + 1, col)).join('');
+      const xml = cells.map((c, col) => cellXml(c, i + 1, col, listLine, styles)).join('');
       return xml ? `<row r="${i + 1}">${xml}</row>` : '';
     })
     .join('');
@@ -79,14 +84,17 @@ function workbookParts(d: WorkbookDesign): DesignPart[] {
   const n = d.sheets.length;
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
   const more = d.sheets.slice(1).map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 2}.xml" ContentType="${type}"/>`).join('');
+  const styles = new CellStyles(stylesXml(d.accent));
+  const sheets = d.sheets.map((s) => sheetXml(s, styles));
+  const calculated = sheets.some((x) => x.includes('<f>'));
   const rels = [...d.sheets.map((_, i) => [`rId${i + 1}`, 'worksheet', `worksheets/sheet${i + 1}.xml`]), [`rId${n + 1}`, 'styles', 'styles.xml']];
   return [
     { name: '[Content_Types].xml', text: base['[Content_Types].xml']!.replace('</Types>', `${more}</Types>`) },
     { name: '_rels/.rels', text: base['_rels/.rels']! },
-    { name: 'xl/workbook.xml', text: `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets>${d.sheets.map((s, i) => `<sheet name="${escapeXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>` },
+    { name: 'xl/workbook.xml', text: `${HEAD}<workbook xmlns="${MAIN}" xmlns:r="${REL}"><bookViews><workbookView/></bookViews><sheets>${d.sheets.map((s, i) => `<sheet name="${escapeXml(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets>${calculated ? '<calcPr fullCalcOnLoad="1"/>' : ''}</workbook>` },
     { name: 'xl/_rels/workbook.xml.rels', text: `${HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels.map(([id, t, target]) => `<Relationship Id="${id}" Type="${REL}/${t}" Target="${target}"/>`).join('')}</Relationships>` },
-    { name: 'xl/styles.xml', text: stylesXml(d.accent) },
-    ...d.sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text: sheetXml(s) })),
+    { name: 'xl/styles.xml', text: styles.xml() },
+    ...sheets.map((text, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, text })),
   ];
 }
 
@@ -111,7 +119,7 @@ export const designRelsPart = (kind: TemplateDesign['kind']): string => (kind ==
 
 export const designXml = (d: TemplateDesign, seal: string): string => `${HEAD}<design xmlns="${DESIGN_NS}" v="1" seal="${seal}">${escapeXml(JSON.stringify(d))}</design>`;
 export const withDesignRelation = (rels: string): string => rels.replace('</Relationships>', `<Relationship Id="${DESIGN_REL_ID}" Type="${REL}/customXml" Target="../${DESIGN_PART}"/></Relationships>`);
-export const withoutDesignRelation = (rels: string): string => rels.replace(/<Relationship\b[^>]*projectos-design\.xml"[^>]*\/>/, '');
+export const withoutDesignRelation = (rels: string): string => rels.replace(/<Relationship\b[^<>]*\/>/g, (r) => (r.includes('projectos-design.xml"') ? '' : r));
 
 /** Composition lue dans un fichier, avec l'empreinte qu'elle attend ; `null` : illisible ou d'une autre version. */
 export function readDesignXml(text: string): { design: TemplateDesign; seal: string } | null {
@@ -123,10 +131,4 @@ export function readDesignXml(text: string): { design: TemplateDesign; seal: str
   } catch {
     return null;
   }
-}
-
-/** Tous les textes d'une composition, pour y chercher les emplacements. */
-export function designText(d: TemplateDesign): string {
-  if (d.kind === 'xlsx') return d.sheets.flatMap((s) => s.rows.flat().map((c) => c.text)).join('\n');
-  return d.slides.flatMap((s) => [s.title, s.notes ?? '', ...(s.kind === 'title' ? [s.subtitle ?? ''] : s.kind === 'bullets' ? s.items : s.kind === 'table' ? [...s.columns, ...s.rows.flat()] : [s.value, s.detail ?? ''])]).join('\n');
 }

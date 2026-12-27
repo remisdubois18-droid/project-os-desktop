@@ -11,6 +11,7 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 |---|---|
 | Repérer les projets qui bloquent | **Vue d’ensemble**, la première rubrique du menu |
 | Voir et déplacer les tâches de tous vos projets | **Toutes les tâches** |
+| Voir ce qui menace vos projets | **Risques et problèmes** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
 | Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
@@ -170,6 +171,17 @@ jusqu’à la fermeture de l’application.
 - Une carte sans statut va seulement de **Sans statut** à **Terminé**, et retour.
 - Un projet peut garder le statut à part des colonnes ([chapitre 19](19-kanban.md)). Changez alors le statut dans la fiche.
 - Les limites de cartes et les règles d’un tableau agissent seulement dans le Kanban du projet.
+
+**Exporter…** enregistre les tâches affichées en PDF ou en Excel, avec le nom de leur projet.
+
+## Risques et problèmes
+
+Cette rubrique réunit les risques et les problèmes ouverts de tous vos projets actifs, du plus grave au moins grave.
+
+- Filtrez par nature, projet, responsable ou échéance. **Montrer les terminés** ajoute ce qui est clos.
+- Cliquez sur un titre pour ouvrir la fiche. En la fermant, vous revenez à la liste.
+- **Exporter…** enregistre les lignes affichées en PDF ou en Excel.
+- Chaque niveau est celui que règle la méthode du projet. Deux projets peuvent donc avoir des niveaux différents.
 
 ## Demandes
 

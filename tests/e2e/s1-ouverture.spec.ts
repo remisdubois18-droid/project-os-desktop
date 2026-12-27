@@ -76,3 +76,29 @@ test('ouverture : un seul chemin par écran, le reste replié', async () => {
     await app.close();
   }
 });
+
+test('dossier proposé : il attend quand le curseur est déjà dans le champ, puis suit le nom', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    const dossier = page.getByLabel('Dossier de l’Espace de travail');
+    await expect(dossier).toHaveValue(/./);
+    const avant = await dossier.inputValue();
+    // Nom écrit, puis champ du dossier pris aussitôt : la réponse arrive après (poste lent, recette Windows du 27/12/2026).
+    await page.evaluate(`{
+      const nom = document.querySelector('#ws-name');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(nom, 'Espace rapide');
+      nom.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#ws-dir').focus();
+    }`);
+    // La demande de l'écran est partie avant celle-ci : quand celle-ci revient, l'autre est revenue et affichée.
+    await page.evaluate(`window.projectOs.invoke('workspace.suggestDirectory', { name: 'Espace rapide' })
+      .then(() => new Promise((fini) => requestAnimationFrame(() => requestAnimationFrame(() => fini(true)))))`);
+    await expect(dossier).toBeFocused();
+    expect(await dossier.inputValue()).toBe(avant);
+    await page.getByLabel('Nom de l’Espace de travail').focus();
+    await expect(dossier).toHaveValue(/Espace rapide$/);
+  } finally {
+    await app.close();
+  }
+});

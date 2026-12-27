@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { writeDocx } from '../fixtures/documents/docx-builder';
 import { admet, ana, env, equipeAssemblee, membre, ordinateur, profil, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
-import { methodeV2, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
+import { methodeV2, modelePublie, NOTE_METHOD_KEY } from '../helpers/sm19-modeles';
 
 equipeAssemblee();
 
@@ -39,7 +39,7 @@ it('le modèle choisi par Ana arrive chez Bo ; Bo en choisit un autre, le retire
 it('deux choix faits en même temps : le même chez les deux, et « À vérifier » le montre', async () => {
   await ana.call('methods.importDefinition', { definition: methodeV2() });
   const { bo } = await projetPartage();
-  const [court, long] = [await modele(ana, 'Note courte'), await modele(ana, 'Note longue')];
+  const [court, long] = [(await modelePublie(ana.app, env.root, { name: 'Note courte', file: 'courte.docx' })).id, (await modelePublie(ana.app, env.root, { name: 'Note longue', file: 'longue.docx' })).id];
   await tour(ana, bo);
   await choisit(ana, court);
   await choisit(bo, long);
@@ -63,7 +63,10 @@ it('un modèle abandonné par Ana pendant que Bo le choisit : il part partout, a
   const cy = await ordinateur('Cy');
   await admet(ana, cy);
   const id = await modele(ana, 'Note courte');
+  // Un brouillon ne part qu'avec ce qui le cite (D-660).
+  await choisit(ana, id);
   await tour(ana, bo, cy);
+  await choisit(bo, null);
   const version = ana.s.db.get<{ id: string }>('SELECT id FROM document_template_versions WHERE template_id = ?', id)!.id;
   await ana.call('documents.discardTemplateDraft', { versionId: version });
   await choisit(bo, id);

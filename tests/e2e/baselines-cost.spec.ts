@@ -40,7 +40,7 @@ test('référence : coût prévu capturé puis comparé à l’état actuel (éc
 
   await rubrique(page, 'Projets');
   await page.getByRole('button', { name: /Refonte/ }).first().click();
-  await ongletProjet(page, 'Références');
+  await ongletProjet(page, 'Références du planning');
   const budget = page.locator('[data-baseline="budget"]');
   await expect(budget).toBeVisible();
   const planned = budget.locator('tr[data-measure="planned"]');

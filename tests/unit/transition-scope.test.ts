@@ -91,8 +91,8 @@ describe('validation de la méthode', () => {
     const messages = validateMethodDefinition(def).issues.filter((i) => i.path === 'workflows[0].transitions[0].typeKeys').map((i) => i.message);
     expect(messages).toEqual([
       'Type cité deux fois : action.',
-      'La transition cite un type inconnu : inconnu.',
-      'La transition cite le type « risque », qui n’utilise pas ces statuts.',
+      'Le passage cite un type inconnu : inconnu.',
+      'Le passage cite le type « risque », qui n’utilise pas ces statuts.',
     ]);
   });
 

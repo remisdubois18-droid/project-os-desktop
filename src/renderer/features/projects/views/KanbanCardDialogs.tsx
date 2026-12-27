@@ -14,6 +14,7 @@ import { PersonInput } from '../../../components/PersonInput';
 import { Button, FormField, Modal, Spinner } from '../../../components/ui';
 import { CoverImage } from './KanbanCardCover';
 import { KanbanColorChoice } from './KanbanColorChoice';
+import { touchesDates } from '../tasks/late-successors';
 import { SAVE_AGAIN, TITLE, changedElsewhere, saveQuickEdit, valueOf, type Typed } from './quick-edit';
 import './kanban-look.css';
 
@@ -73,7 +74,7 @@ export function CardFormModal({ title, submit, busy, disabled = false, error, on
 }
 
 /** `item` est relu pendant la saisie : un champ que la personne n'a pas touché suit la carte ; les autres gardent ce qu'elle a tapé. */
-export function KanbanQuickEdit({ item, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; onSaved: () => void }) {
+export function KanbanQuickEdit({ item, def, onClose, onSaved }: { item: Item; def: MethodDefinition; onClose: () => void; /** `dates` : une date du planning a été enregistrée. */ onSaved: (dates: boolean) => void }) {
   const id = useId();
   const people = usePeople();
   const type = findType(def, item.typeKey);
@@ -82,7 +83,7 @@ export function KanbanQuickEdit({ item, def, onClose, onSaved }: { item: Item; d
   const priority = field(type?.roles?.priority);
   const due = field(type?.roles?.due ?? type?.roles?.date);
   const [typed, setTyped] = useState<Typed>({});
-  const { busy, error, setError, save } = useSave(onSaved);
+  const { busy, error, setError, save } = useSave(() => onSaved(due !== undefined && typed[due.key] !== undefined && touchesDates(def, item.typeKey, [due.key])));
   const shown = (key: string): string => typed[key]?.value ?? valueOf(item, key);
   const set = (key: string) => (value: string) => setTyped((t) => ({ ...t, [key]: { value, base: t[key]?.base ?? valueOf(item, key) } }));
   const submit = () => {

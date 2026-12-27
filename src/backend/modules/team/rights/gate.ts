@@ -6,7 +6,7 @@ import { UP_TO_DATE_MS, type TeamPlaces } from '../../../../core/team/places';
 import { TEAM_RUBRICS, teamRightAtLeast } from '../../../../core/team/profiles';
 import type { TeamState } from '../../../../core/team/acts';
 import { lotAuthor } from '../../../../core/team/rights/author';
-import { projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
+import { contributes, projectKey, projectRight, rightOn, type ProjectRight } from '../../../../core/team/rights/judge';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { ProjectTeamNames } from '../../types';
 import { teamChangesOf } from '../changes/service';
@@ -53,6 +53,12 @@ export const presentMembers = (state: TeamState): Set<string> =>
   new Set([...state.listComputers().filter((d) => !d.removed).map((d) => d.device.memberId), ...state.listConflicts().map((c) => c.memberId)]);
 
 export const isTeamAdmin = ({ state, memberId }: Me): boolean => state.listMembers().some((m) => m.id === memberId && m.admin && !m.removed);
+
+/** Peut donner une méthode ou un modèle à l'équipe : la même règle que pour juger son prochain lot. */
+export function addsToTeam(here: Pick<TeamHere, 'state' | 'nextRef'>): boolean {
+  const verdict = lotAuthor(here.state, here.nextRef({ kind: 'team' }));
+  return verdict.ok && (verdict.author.admin || contributes(verdict.author));
+}
 
 /** Nomme et retire un responsable, et arrête le partage. Mêmes règles que `readAccess` de l'état de l'équipe. */
 export function namesOwners(here: Me, scope: TeamProjectScope): boolean {

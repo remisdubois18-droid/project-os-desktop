@@ -24,8 +24,8 @@ const create = async (projectId: string, typeKey: string, title: string, fields:
 
 describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
   it.each([
-    ['builtin.simple', '1.16.0'],
-    ['builtin.phases', '1.14.0'],
+    ['builtin.simple', '1.17.0'],
+    ['builtin.phases', '1.15.0'],
   ])('%s %s : budget configuré, sans seuil, enveloppe = « Budget envisagé », colonne du portefeuille remplie', async (methodKey, version) => {
     const p = await app.call('projects.create', { name: 'Projet budgété', methodKey, fields: { enveloppe_budgetaire: 20000 } } as never);
     expect(p.methodVersion).toBe(version);
@@ -33,7 +33,8 @@ describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
     expect(config.source).toBe('method');
     expect(config.issues).toEqual([]);
     expect(config.config?.budget?.warningRatio).toBeUndefined();
-    expect(config.config?.workload).toBeUndefined();
+    // D-674 : la charge des actions se règle aussi dans les deux méthodes (elle n'existait pas en D-393).
+    expect(config.config?.workload).toMatchObject({ unit: 'j', types: [{ typeKey: 'action', loadField: 'charge' }] });
 
     await create(p.id, 'ligne_budgetaire', 'Licences', { categorie: 'logiciel', montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000 });
     const b = await app.call('finance.budget', { projectId: p.id });

@@ -7,6 +7,7 @@ import type { ImportDelimiter, ImportLinksSummary, ImportPreview, ImportSettings
 import { IMPORT_APPLY_LIMITS, IMPORT_LINK_DETAILS_MAX, IMPORT_MAX_BYTES, IMPORT_MAX_LINKS, IMPORT_MAX_ROWS, IMPORT_MAX_XLSX_PART_BYTES } from '../../../core/contracts/api/imports';
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
+import { readCsvCell } from '../../../core/domain/csv';
 import { toIsoDate } from '../../../core/domain/dates';
 import { assignHierarchy, buildPlan, countStatuses, dateStyles, decodeBytes, hasNulBytes, type DecodedText, detectDelimiter, isBlankRecord, parseCsv, readSheet, sharedStrings, tableFromRecords, toPreviewRow, workbookSheets, type CsvParseResult, type CsvTable, type PlanInput, type PlannedRow } from '../../../core/imports';
 import { ZipReader } from '../../util/zip';
@@ -165,7 +166,9 @@ export abstract class ImportSources extends ImportServiceBase {
     const parsed: CsvParseResult = read.truncated && read.blankTail ? { records: read.records, issues: read.issues } : read;
     const tooLong = this.tooManyRows(parsed, 'Le fichier', 'du fichier', 'Retirez les lignes vides du fichier ou découpez-le.');
     if (tooLong) return { ...tooLong, source: { format: 'csv', encoding: decoded.encoding, encodingDetected: decoded.detected, bom: decoded.bom, delimiter, delimiterDetected: !!detected, sheets: [], sheet: null } };
-    const table = tableFromRecords(parsed);
+    // Fichier exporté par Project OS : l'apostrophe posée devant « = », « + », « - » ou « @ » n'est pas dans la valeur (D-656).
+    for (const r of parsed.records) r.cells = r.cells.map(readCsvCell);
+    const table: CsvTable = { ...tableFromRecords(parsed), typedAsText: true };
     return {
       table,
       problems,

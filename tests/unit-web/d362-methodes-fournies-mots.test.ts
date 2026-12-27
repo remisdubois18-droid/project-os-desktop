@@ -63,9 +63,9 @@ describe('D-362 — mots des méthodes fournies', () => {
     }
   });
 
-  it('versions courantes : simple 1.16.0 et par phases 1.14.0 (mots-finaux)', () => {
-    expect(simpleMethod.version).toBe('1.16.0');
-    expect(phasesMethod.version).toBe('1.14.0');
+  it('versions courantes : simple 1.17.0 et par phases 1.15.0 (mots-finaux)', () => {
+    expect(simpleMethod.version).toBe('1.17.0');
+    expect(phasesMethod.version).toBe('1.15.0');
   });
 
   // S6 (D-443) : les descriptions nomment les huit espaces du menu du projet ; chaque rubrique citée est dans l'espace annoncé.
@@ -87,7 +87,7 @@ describe('D-362 — mots des méthodes fournies', () => {
     expect(phasesMethod.description).toMatch(/huit volets : Tableau de bord ; Tâches .* ; Planning .* ; Risques et décisions .* ; Réunions et communication .* ; Budget et achats .* ; Documents .* ; Fiche projet /);
     expect(phasesMethod.description).toContain('marchés et achats');
     expect(menu['Tâches']).toEqual(expect.arrayContaining(['Livrables', 'Actions']));
-    expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références']));
+    expect(menu.Planning).toEqual(expect.arrayContaining(['Planning', 'Étapes et jalons', 'Références du planning']));
     expect(menu['Risques et décisions']).toEqual(expect.arrayContaining(['RAID', 'Registre des décisions', 'Changements']));
     expect(menu['Réunions et communication']).toEqual(expect.arrayContaining(['Réunions', 'Parties prenantes']));
     expect(menu['Budget et achats']).toEqual(expect.arrayContaining(['Budget', 'Marchés et achats']));

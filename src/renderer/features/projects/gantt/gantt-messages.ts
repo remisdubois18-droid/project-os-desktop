@@ -253,7 +253,7 @@ export const rescheduleDone = (n: number, finish: string) => `Planning recalcul�
 
 /* D-329 : marge dessinée, chemin critique seul, planning de référence. */
 export const floatTitle = (n: number): string => `Marge totale : ${days(n)}`;
-export const CRITICAL_ONLY = 'Chemin critique seulement';
+export const CRITICAL_ONLY = 'Chemin critique';
 export const CRITICAL_ONLY_EMPTY = 'Aucun élément critique : le chemin critique est vide.';
 export const CRITICAL_ONLY_HIDDEN = 'Les éléments critiques sont archivés ou masqués : aucun n’est montré ici.';
 export const REF_LABEL = 'Comparer à la référence';
@@ -261,6 +261,7 @@ export const REF_NONE = 'aucune';
 export const refOption = (number: number, label: string, at: string): string => `n° ${number} — ${label} (${formatDateFr(at.slice(0, 10))})`;
 export const REF_UNREAD = 'La référence choisie ne se lit pas : aucune barre de référence.';
 export const REF_LEGEND = 'Trait fin après une barre : marge totale. Barre grise sous la barre : dates de la référence.';
+export const MORE_ACTIONS = 'Autres gestes sur le planning';
 export const REF_CAPTURE = 'Enregistrer une référence…';
 export const REF_CAPTURE_TITLE = 'Enregistrer le planning actuel comme référence';
 export const REF_CAPTURE_NAME = 'Nom de la référence';
@@ -268,7 +269,7 @@ export const REF_CAPTURE_SUBMIT = 'Enregistrer';
 export const REF_CAPTURE_CLOSE = 'Fermer';
 export const REF_CAPTURE_HINT = 'La référence garde les dates de tous les éléments du projet ; elle ne sera jamais modifiée.';
 /** Seulement si la méthode affiche cette rubrique (G-planning-13). */
-export const REF_CAPTURE_WHERE = 'Retrouvez-la aussi dans la rubrique « Références ».';
+export const REF_CAPTURE_WHERE = 'Retrouvez-la aussi dans la rubrique « Références du planning ».';
 export const refDefaultName = (today: string): string => `Planning du ${formatDateFr(today)}`;
 export const refCaptured = (number: number, label: string): string => `Référence n° ${number} « ${label} » enregistrée ; le Gantt la montre sous les barres.`;
 export const refCaptureFailed = (why: string): string => `La référence n’a pas été enregistrée : ${why}`;

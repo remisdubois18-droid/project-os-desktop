@@ -34,10 +34,12 @@ import { PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice } from '../../../core/q
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import { call, atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import type { LinkedCall } from '../../components/linked-create';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, ProjectContext } from '../types';
@@ -509,6 +511,8 @@ export function RecetteView(p: {
   follow?: ((d: MilestoneDecision) => ReactNode) | undefined;
   /** Méthode non éligible au suivi (CH-RD) : le motif, dit sous le titre des réserves de jalon. */
   followReason?: string | null | undefined;
+  /** Bouton « Exporter… » de la rubrique (D-636). */
+  exporter?: ReactNode;
   /** Fenêtre « Suivre ces réserves ? » ouverte (CH-RD), ou rien. */
   followDialog?: ReactNode;
 }) {
@@ -526,19 +530,20 @@ export function RecetteView(p: {
   const emptyTypes = [config.tests?.typeKey, config.campaigns?.typeKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
+      {p.exporter && <div className="quality-inline">{p.exporter}</div>}
       {nothingYet && (
-        <p className="muted" data-quality="vide">
-          Aucune campagne, anomalie ni réserve pour l’instant.
-        </p>
+        <div data-quality="vide">
+          <EmptyState title="Aucune campagne, anomalie ni réserve pour l’instant" />
+        </div>
       )}
       {nothingYet && writable && emptyTypes.length > 0 && (
-        <div className="quality-inline">
+        <PageActions>
           {emptyTypes.map((t, i) => (
             <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
               + {t.label}
             </Button>
           ))}
-        </div>
+        </PageActions>
       )}
       {isCopy(ctx.project) && <p className="banner banner-info">{PARTIAL_TEXT}</p>}
       {!writable && <p className="banner banner-info">{note ?? READ_ONLY_TEXT}</p>}
@@ -694,6 +699,8 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       .filter((l) => l.kind === CHAIN_LINK_KIND && (l.fromId === reserveId || l.toId === reserveId))
       .map((l) => liveById.get(l.fromId === reserveId ? l.toId : l.fromId))
       .filter((i): i is Item => !!i && actionKeys.has(i.typeKey) && i.typeKey !== reserveType);
+  const listed = new Set([config.campaigns, config.executions, config.anomalies, config.reserves, config.requirements, ...(config.requirements ? [config.tests] : [])].flatMap((role) => (role ? [role.typeKey] : [])));
+  const hasContent = ctx.items.some((i) => !i.deletedAt && listed.has(i.typeKey));
   return (
     <RecetteView
       ctx={ctx}
@@ -711,6 +718,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       follow={(d) => follow.summary(d, actionsOf)}
       followReason={follow.reason}
       followDialog={follow.dialog}
+      exporter={hasContent && <RegisterExportButton register="quality" project={ctx.project} />}
     />
   );
 }

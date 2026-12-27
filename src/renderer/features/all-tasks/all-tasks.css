@@ -13,7 +13,7 @@
 }
 }
 @layer ecrans {
-.all-tasks > .page-header .gantt-switch { flex: none; align-self: center; }
+.all-tasks > .page-header .gantt-switch { flex: none; align-self: center; margin-left: 0; }
 .all-tasks-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
 .all-tasks-filters > select { width: auto; max-width: 190px; }
 .all-tasks-filters > input { width: 180px; }

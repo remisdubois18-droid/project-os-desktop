@@ -66,11 +66,11 @@ test('D-630 à D-634 : du dessin des statuts à la fiche', async () => {
 
   // Les statuts des actions : un passage réservé, ouvert depuis le dessin.
   await page.locator('#studio-workflows-0').click();
-  await page.getByRole('radio', { name: /^Déclarées/ }).check();
+  await page.getByRole('radio', { name: /^Seulement ceux de la liste/ }).check();
   await page.getByRole('button', { name: 'Dessin', exact: true }).click();
   const depart = dessin.locator('[data-state]').first();
   await expect(depart).toBeVisible();
-  const passage = page.getByRole('group', { name: /^Transition .*→ Terminée$/ }).first();
+  const passage = page.getByRole('group', { name: /^Passage .*→ Terminée$/ }).first();
   await dessin.locator('[data-passage$=">terminee"], [data-passage$=">termine"], [data-passage$=">fait"]').first().click();
   await expect(passage).toBeVisible();
   await passage.getByLabel('Une autre personne que celle du changement de statut précédent').check();

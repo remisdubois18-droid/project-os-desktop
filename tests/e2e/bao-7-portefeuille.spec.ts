@@ -1,6 +1,6 @@
 /**
  * BAO-7, étape 3, résultat 12 (UC-21) — application construite : colonne « Météo » de « Détails par projet » du portefeuille.
- * Projet avec un point : symbole et mot (« ⛅ À surveiller ») et date du point ; projet sans point : « — », jamais un niveau
+ * Projet avec un point : symbole dessiné et mot (« À surveiller ») et date du point ; projet sans point : « — », jamais un niveau
  * inventé ; le lien ouvre les points d'avancement du projet source. La recherche change les projets lus (la colonne suit les
  * projets affichés). Aucune erreur de page.
  */
@@ -45,7 +45,7 @@ test('portefeuille : colonne « Météo » lue, « — » sans point, lien vers 
   const table = page.locator('[data-portfolio="projets"]');
   await expect(table.locator('thead th').nth(1)).toHaveText('Météo');
   const cellOf = (name: string) => table.locator(`tr[data-project="${name}"] [data-portfolio-weather]`);
-  await expect(cellOf('Alpha')).toHaveText(/⛅\s*À surveiller\s*19\/11\/2026/);
+  await expect(cellOf('Alpha')).toHaveText(/À surveiller\s*19\/11\/2026/);
   await expect(cellOf('Bêta')).toHaveText('—');
   await expect(cellOf('Bêta').locator('[data-weather]')).toHaveCount(0);
 
@@ -57,7 +57,7 @@ test('portefeuille : colonne « Météo » lue, « — » sans point, lien vers 
   await expect(cellOf('Alpha')).toHaveText(/À surveiller/);
 
   // Le lien ouvre les points d'avancement du projet source (dernier point en tête).
-  await cellOf('Alpha').getByRole('button', { name: 'Météo : ⛅ À surveiller, point du 19/11/2026 — ouvrir les points d’avancement du projet Alpha' }).click();
+  await cellOf('Alpha').getByRole('button', { name: 'Météo : À surveiller, point du 19/11/2026 — ouvrir les points d’avancement du projet Alpha' }).click();
   const tab = page.getByTestId('reports-tab');
   await expect(tab).toBeVisible();
   await expect(tab.locator('.report-entry').first()).toContainText('Comité jeudi');

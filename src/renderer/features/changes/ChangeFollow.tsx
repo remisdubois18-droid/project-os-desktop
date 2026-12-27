@@ -41,7 +41,7 @@ export function ChangeSigns({ row, follow, today, onOpenItem }: { row: ChangeRow
   const done = follow.actions.filter((a) => a.done).length;
   return (
     <div className="changes-signs small">
-      {pending && follow.late > 0 && <Badge tone="warning">{lateBy('Réponse en retard', count(follow.due!, today, follow.owner))}</Badge>}
+      {pending && follow.late > 0 && <Badge tone="late">{lateBy('Réponse en retard', count(follow.due!, today, follow.owner))}</Badge>}
       {pending && follow.soon !== null && <Badge tone="neutral">{follow.soon === 0 ? 'Réponse attendue aujourd’hui' : `Réponse attendue dans ${plural(follow.soon, 'jour', 'jours')}`}</Badge>}
       {pending && follow.urgency && (follow.urgency.top ? <strong>Urgence : {follow.urgency.label.toLocaleLowerCase('fr')}</strong> : <span className="muted">Urgence : {follow.urgency.label.toLocaleLowerCase('fr')}</span>)}
       {follow.decider && <span className="muted">Décide : {follow.decider}</span>}

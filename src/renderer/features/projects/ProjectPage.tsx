@@ -20,6 +20,7 @@ import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui'
 import { DropCopyButton } from '../../components/ClosedCopy';
 import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
+import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
@@ -147,6 +148,8 @@ export function ProjectPage({
     setTab(key);
     setOpening(key !== null && value ? { tab: key, seq: ++openingSeq.current, value } : null);
   };
+  /** Emplacement des gestes de la rubrique, à droite de son titre (D-646). */
+  const [actionsSlot, setActionsSlot] = useState<HTMLElement | null>(null);
   const [editor, setEditor] = useState<EditorTarget | null>(null);
   const [pendingItem, setPendingItem] = useState<string | null>(initialItemId ?? null);
   const [itemNotice, setItemNotice] = useState<string | null>(null);
@@ -384,7 +387,7 @@ export function ProjectPage({
   const creatable = def.objectTypes.filter((t) => hasItemRight(project, def, t.key));
   // S2 (audit de simplicité) : le tableau de bord propose une action ; une rubrique sans type déclaré n'a pas de bouton dans l'en-tête.
   // S6 (D-443) puis audit du 21/12/2026 (ERG-06, choix du propriétaire du 21/12) : la frise et le Gantt proposent le seul bouton du
-  // type de la vue (« + Action »), sans menu « Autre… » : on y crée ce qui se planifie.
+  // type de la vue (« + Action »), sans menu « Autre élément… » : on y crée ce qui se planifie.
   const planningView = activeView?.kind === 'timeline';
   const isAction = (k: string) => creatable.find((t) => t.key === k)?.traits?.includes('action') === true;
   const viewTypes = activeView ? (planningView ? [...activeView.typeKeys.filter(isAction), ...activeView.typeKeys] : activeView.typeKeys) : undefined;
@@ -447,6 +450,7 @@ export function ProjectPage({
             )}
           </div>
         </div>
+        <div className="page-actions" ref={setActionsSlot} />
         {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} />}
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
@@ -469,6 +473,7 @@ export function ProjectPage({
         ? createPortal(projectMenu, menuSlot.element)
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
+      <PageActionsSlot value={actionsSlot}>
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
         <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>
@@ -502,6 +507,7 @@ export function ProjectPage({
         {active === 'proposals' && <ProposalsTab ctx={ctx} />}
         </ErrorBoundary>
       </div>
+      </PageActionsSlot>
       {/* V-10 : une fiche ou une fenêtre de génération qui échoue ne remplace pas la page ; elle reste une fenêtre qui se ferme. */}
       <ErrorBoundary level="dialog" resetKey={editor ? (editor.mode === 'edit' ? editor.itemId : `new-${editor.typeKey}`) : ''} frame={(panel) => <Modal title="Fiche" onClose={closeEditor}>{panel}</Modal>}>
       {editor &&
@@ -567,11 +573,11 @@ export function CreateItemGroup({
       </Button>
       {creatable.length > 1 && (
         <MenuButton
-          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre… » (WCAG 2.5.3), le complément est lu seulement.
-          label={<>Autre…<span className="sr-only"> : créer un autre type d’élément</span></>}
+          // ACC-R01 (lot G4) : le nom lu commence par le texte visible « Autre élément… » (WCAG 2.5.3), le complément est lu seulement.
+          label={<>Autre élément…<span className="sr-only"> : créer un autre type d’élément</span></>}
           testId="create-other"
-          // UX-N07 (C5) : types rangés par famille, séparées d'un trait.
-          entries={groupedCreateTypes(creatable).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
+          // UX-N07 (C5) : types rangés par famille, séparées d'un trait ; sans celui du bouton voisin (D-644).
+          entries={groupedCreateTypes(creatable.filter((t) => t.key !== primaryType.key)).map(({ type: t, separatorBefore }) => ({ key: t.key, label: t.label, separatorBefore, onSelect: () => onCreate(t.key) }))}
         />
       )}
     </div>
@@ -581,17 +587,18 @@ export function CreateItemGroup({
 /**
  * Retour à « Mon travail » (mandat D-288, suites-v2, S33) : les deux règles de `closeEditor`, pures pour être essayées seules.
  * `myWorkReturnOf` : l'élément dont la fermeture de la fiche ramène à « Mon travail » — celui d'une route du projet `projectId` venue de
- * « Mon travail », de « Toutes les tâches » ou d'« À vérifier » (`returnTo`) ; `null` sans élément, sans retour ou pour un autre projet.
+ * « Mon travail », d'une rubrique de tous les projets ou d'« À vérifier » (`returnTo`) ; `null` sans élément, sans retour ou pour un autre projet.
  * `closesToMyWork` : la fiche fermée est-elle cet élément ? Fiche de création, autre fiche ou retour déjà consommé (`null`) : non.
  */
 export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
 }
 
-/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  return route.kind === 'project' && route.returnTo === 'all-tasks' ? { kind: 'section', key: 'all-tasks', anchor: route.itemId } : { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
+  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 
 export function closesToMyWork(editor: EditorTarget | null, returnItemId: string | null): boolean {

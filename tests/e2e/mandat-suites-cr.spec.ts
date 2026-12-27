@@ -214,6 +214,7 @@ test('suites du compte rendu : adresse facultative et « Ajouter les participant
     // ---- Q6 : participants, l'un avec une adresse (facultative), l'autre sans.
     await r1.getByRole('tab', { name: 'Tenue' }).click();
     await r1.getByLabel('Nom du participant').fill('Marie Martin');
+    await r1.getByText('Rôle, adresse et présence', { exact: true }).click();
     await r1.getByLabel('Adresse électronique (facultative)').fill('marie.martin@exemple.test');
     await r1.getByRole('button', { name: 'Ajouter le participant' }).click();
     await expect(r1.locator('tr[data-participant="Marie Martin"]')).toBeVisible();

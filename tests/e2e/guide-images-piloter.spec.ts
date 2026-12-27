@@ -177,7 +177,7 @@ test('piloter : livrables, changements, décisions, dépenses, temps, marché et
     await expect(page.getByText(/^\d+ jours? de travail de retard$/)).toBeVisible();
     await photo(page, 'img-livrables');
 
-    await ongletProjet(page, 'Impacts et fins réelles', { exact: true });
+    await ongletProjet(page, 'Suivi des changements', { exact: true });
     await expect(page.locator('[data-figures="changements"] [data-figure="pending"]')).toContainText('1 en retard');
     await expect(page.getByText(/^Réponse en retard( de \d+ jours? de travail)?$/)).toBeVisible();
     await expect(page.getByRole('row').filter({ hasText: 'Ouvrir un forum' })).toContainText('Rejetée');

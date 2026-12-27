@@ -17,6 +17,7 @@ import type { FieldValues, Link, PhaseState } from '../contracts/entities';
 import type { FieldDef, ObjectTypeDef } from '../contracts/method';
 import { copyBoardName, isFreeBoardProject } from './board-copy';
 import { copyRecipe, type DetailedCopyList } from './card-copy';
+import { dueKeyOf, startKeyOf } from './automation-dates';
 import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
@@ -77,21 +78,50 @@ export function copyableTypes(types: readonly ObjectTypeDef[]): ObjectTypeDef[] 
 
 /* ------------------------------------------------------------------------------------------------------------- Dates */
 
-export type DateChoice = { mode: 'keep' } | { mode: 'shift'; days: number } | { mode: 'clear' };
+/** `start` (D-639) : la première date du projet tombe ce jour-là, les autres suivent ; une date de jour de travail reste un jour de travail. */
+export type DateChoice = { mode: 'keep' } | { mode: 'shift'; days: number } | { mode: 'start'; on: string } | { mode: 'clear' };
+/** Le choix une fois la première date connue : `workday` ne sert qu'au choix `start`. */
+type AppliedDates = { mode: 'keep' } | { mode: 'shift'; days: number; workday?: IsWorkday | undefined } | { mode: 'clear' };
+export type IsWorkday = (iso: string) => boolean;
+/** Jours parcourus au plus pour trouver un jour de travail (un calendrier fermé longtemps garde la date tombée). */
+const WORKDAY_SEARCH_MAX = 60;
 
 export const SHIFT_INVALID = `Le décalage est un nombre entier de jours, de −${PROJECT_COPY_SHIFT_MAX} à ${PROJECT_COPY_SHIFT_MAX}.`;
 
 /** Le décalage demandé est-il permis ? (Entier, borné ; 0 est permis et vaut « garder ».) */
 export function shiftProblem(choice: DateChoice): string | null {
+  if (choice.mode === 'start') return isIsoDate(choice.on) ? null : START_INVALID;
   if (choice.mode !== 'shift') return null;
   return Number.isInteger(choice.days) && Math.abs(choice.days) <= PROJECT_COPY_SHIFT_MAX ? null : SHIFT_INVALID;
 }
 
 /** Une date AAAA-MM-JJ selon le choix : gardée, décalée en jours **du calendrier** (`dayNumber`, jamais l'heure), ou vidée (`null`). */
-export function applyDate(iso: string, choice: DateChoice): string | null {
+export function applyDate(iso: string, choice: AppliedDates): string | null {
   if (choice.mode === 'clear') return null;
   if (choice.mode === 'keep' || choice.days === 0 || !isIsoDate(iso)) return iso;
-  return fromDayNumber(dayNumber(iso) + choice.days);
+  const day = dayNumber(iso) + choice.days;
+  const { workday } = choice;
+  if (!workday || !workday(iso)) return fromDayNumber(day);
+  for (let n = 0; n <= WORKDAY_SEARCH_MAX; n += 1) if (workday(fromDayNumber(day + n))) return fromDayNumber(day + n);
+  return fromDayNumber(day);
+}
+
+export const START_INVALID = 'Choisissez la nouvelle date de début.';
+export const START_WITHOUT_DATE = 'Aucune date de début, d’échéance ou de jalon dans ce qui est choisi : il n’y a rien à recaler. Gardez les dates.';
+export const START_TOO_FAR = `La nouvelle date de début est à plus de ${PROJECT_COPY_SHIFT_MAX} jours de l’ancienne.`;
+
+/** Types dont les dates font le planning : un risque à revoir en janvier n'est pas le début du projet. */
+const PLANNED_TRAITS = ['action', 'milestone', 'deliverable'];
+
+/** Première date du planning (début, échéance, jalon) des éléments donnés ; sans elle, la première date des autres éléments ; sinon la première fin prévue d'une étape. */
+export function firstPlannedDate(items: readonly Pick<SourceItem, 'typeKey' | 'fields'>[], types: readonly ObjectTypeDef[], phases: ProjectCopyInput['phases']): string | null {
+  const keysOf = new Map(types.map((t) => [t.key, [startKeyOf(t), dueKeyOf(t)]]));
+  const datesOf = (list: typeof items) => list.flatMap((i) => (keysOf.get(i.typeKey) ?? []).flatMap((k) => (k ? [i.fields[k]] : []))).filter(isIsoDate);
+  const planned = new Set(types.filter((t) => t.traits.some((x) => PLANNED_TRAITS.includes(x))).map((t) => t.key));
+  const main = datesOf(items.filter((i) => planned.has(i.typeKey)));
+  const dates = main.length > 0 ? main : datesOf(items);
+  const found = dates.length > 0 ? dates : phases.map((p) => p.plannedEnd).filter(isIsoDate);
+  return found.reduce<string | null>((a, b) => (a === null || b < a ? b : a), null);
 }
 
 /* --------------------------------------------------------------------------------------------------------- Entrée */
@@ -133,6 +163,8 @@ export interface ProjectCopyInput {
   /** Types choisis par la personne. */
   typeKeys: readonly string[];
   dates: DateChoice;
+  /** Jours de travail de l'équipe, pour le choix `start` ; absent : chaque date tombe où le décalage la mène. */
+  workday?: IsWorkday | undefined;
 }
 
 /* ------------------------------------------------------------------------------------------------------------- Plan */
@@ -144,7 +176,8 @@ export interface PlanItem {
   title: string;
   /** Champs posés à la création (références comprises quand la cible est déjà créée). */
   fields: FieldValues;
-  phase: string | null;
+  /** `undefined` : l'étape que le projet donne à un élément neuf (D-637). */
+  phase: string | null | undefined;
   methodElement?: string | undefined;
   /** Contrainte de date et date limite (D-555), selon le choix des dates ; absent : rien à écrire. */
   scheduling?: TaskScheduling | undefined;
@@ -208,6 +241,14 @@ export const MEETING_CHOSEN = 'Les réunions ne se dupliquent pas : rien n’a �
 export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
   const problem = shiftProblem(input.dates);
   if (problem) return { ok: false, message: problem };
+  let dates: AppliedDates;
+  if (input.dates.mode === 'start') {
+    const first = firstPlannedDate(input.items.filter((i) => i.deletedAt === null && input.typeKeys.includes(i.typeKey) && !input.archivedItemIds.has(i.id)), input.types, input.phases);
+    if (first === null) return { ok: false, message: START_WITHOUT_DATE };
+    const days = dayNumber(input.dates.on) - dayNumber(first);
+    if (Math.abs(days) > PROJECT_COPY_SHIFT_MAX) return { ok: false, message: START_TOO_FAR };
+    dates = { mode: 'shift', days, workday: input.workday };
+  } else dates = input.dates;
   const typeOf = new Map(input.types.map((t) => [t.key, t]));
   const chosen = new Set(input.typeKeys);
   for (const key of chosen) if (typeOf.get(key)?.traits.includes('meeting')) return { ok: false, message: MEETING_CHOSEN };
@@ -230,7 +271,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
   const phases: { phaseKey: string; plannedEnd: string }[] = [];
   for (const p of input.phases) {
     if (p.plannedEnd === null || !isIsoDate(p.plannedEnd)) continue;
-    const end = applyDate(p.plannedEnd, input.dates);
+    const end = applyDate(p.plannedEnd, dates);
     if (end !== null) phases.push({ phaseKey: p.key, plannedEnd: end });
   }
 
@@ -273,7 +314,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
   const imposed = new Map<string, TaskScheduling>();
   for (const i of sequence) {
     if (!i.scheduling) continue;
-    const next = redateScheduling(i.scheduling, (iso) => applyDate(iso, input.dates));
+    const next = redateScheduling(i.scheduling, (iso) => applyDate(iso, dates));
     if (!checkScheduling(next).ok) return { ok: false, message: SCHEDULING_OUT_OF_BOUNDS };
     if (hasScheduling(next)) imposed.set(i.id, next);
   }
@@ -293,7 +334,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       if (!Object.prototype.hasOwnProperty.call(recipe.fields, def.key)) continue;
       const value = recipe.fields[def.key]!;
       if (def.type === 'date' && typeof value === 'string') {
-        const next = applyDate(value, input.dates);
+        const next = applyDate(value, dates);
         // Exigée d'office ou dans la situation de l'élément (D-595), à son statut de départ.
         if (next === null && isRequiredNow(def, type.fields, recipe.fields, { title: item.title, state: input.initialOf?.(type) ?? null })) {
           requiredDatesKept += 1;
@@ -313,13 +354,14 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       }
       fields[def.key] = value;
     }
+    keepOrder(type, item.fields, fields);
     // Choix qui ne va plus avec la liste dont il dépend (méthode changée depuis) : la création le refuserait, il est laissé vide (D-595).
     for (const i of dependentIssues(type.fields, fields, Object.keys(fields))) delete fields[i.path!.slice('fields.'.length)];
     // Responsable et échéance de chaque case, repris dans l'ordre des listes de la recette.
     const source = input.listsOf.get(item.id) ?? [];
     const lists = recipe.lists.map((l, n): DetailedCopyList => {
       const details = source[n]?.details;
-      return details ? { ...l, details: details.map((d) => ({ assignee: d.assignee, dueOn: d.dueOn === null ? null : applyDate(d.dueOn, input.dates) })) } : l;
+      return details ? { ...l, details: details.map((d) => ({ assignee: d.assignee, dueOn: d.dueOn === null ? null : applyDate(d.dueOn, dates) })) } : l;
     });
     const parentSourceId = parentOf(item);
     if (item.parentId !== undefined && parentSourceId === null) parentsAtRoot += 1;
@@ -377,6 +419,14 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       skipped: { notChosen: live.length - copied.length - archived, archived, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared, labelsUnused: input.labels.length - labels.length },
     },
   };
+}
+
+/** Un début poussé à un jour de travail ne passe pas après son échéance : l'échéance le suit (choix `start`, D-639). */
+function keepOrder(type: ObjectTypeDef, before: FieldValues, fields: FieldValues): void {
+  const [startKey, dueKey] = [startKeyOf(type), dueKeyOf(type)];
+  if (!startKey || !dueKey) return;
+  const [start, due] = [fields[startKey], fields[dueKey]];
+  if (typeof start === 'string' && typeof due === 'string' && due < start && String(before[startKey]) <= String(before[dueKey])) fields[dueKey] = start;
 }
 
 /** Nombre d'écritures prévues par étape (barre d'avancement). */

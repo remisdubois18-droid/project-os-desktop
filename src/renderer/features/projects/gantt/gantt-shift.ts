@@ -12,7 +12,7 @@ import { shiftTree } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { countWorkdays, type WorkCalendar } from '../../../../core/domain/workdays';
 import { limitWarnings } from '../scheduling-text';
-import { planRefresh } from '../views/use-plan-days';
+import { planRefresh } from '../views/plan-refresh';
 import * as M from './gantt-messages';
 import { dropDay, shiftDays } from './gantt-dates';
 import { planSpan, type DatePlan, type GanttModel } from './gantt-model';

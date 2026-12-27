@@ -21,6 +21,7 @@ import {
   PROJECT_COPY_DATES_HELP,
   PROJECT_COPY_DATES_KEEP,
   PROJECT_COPY_DATES_SHIFT,
+  PROJECT_COPY_DATES_START,
   PROJECT_COPY_LOADING,
   PROJECT_COPY_MODEL_HELP,
   PROJECT_COPY_NAME,
@@ -90,10 +91,12 @@ export interface ProjectCopyFormProps {
   onMode: (m: DateChoice['mode']) => void;
   days: string;
   onDays: (v: string) => void;
+  startOn: string;
+  onStartOn: (v: string) => void;
 }
 
 /** Le formulaire (sans état) : rendu statique dans les essais d'écran. */
-export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loading, showOptions, name, onName, types, unchecked, onUnchecked, mode, onMode, days, onDays }: ProjectCopyFormProps) {
+export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loading, showOptions, name, onName, types, unchecked, onUnchecked, mode, onMode, days, onDays, startOn, onStartOn }: ProjectCopyFormProps) {
   return (
     <>
       <p className="small muted">{PROJECT_COPY_MODEL_HELP}</p>
@@ -163,6 +166,11 @@ export function ProjectCopyForm({ candidates, sourceId, onChoose, problem, loadi
               <input type="radio" name="project-copy-dates" checked={mode === 'keep'} onChange={() => onMode('keep')} data-testid="project-copy-dates-keep" /> {PROJECT_COPY_DATES_KEEP}
             </label>
             <div className="board-copy-choice">
+              <input type="radio" id="project-copy-dates-start" name="project-copy-dates" checked={mode === 'start'} onChange={() => onMode('start')} data-testid="project-copy-dates-start" />
+              <label htmlFor="project-copy-dates-start">{PROJECT_COPY_DATES_START}</label>
+              <input type="date" aria-label="Nouvelle date de début" value={startOn} data-testid="project-copy-start-on" onChange={(e) => onStartOn(e.target.value)} />
+            </div>
+            <div className="board-copy-choice">
               <input type="radio" id="project-copy-dates-shift" name="project-copy-dates" checked={mode === 'shift'} onChange={() => onMode('shift')} data-testid="project-copy-dates-shift" />
               <label htmlFor="project-copy-dates-shift">{PROJECT_COPY_DATES_SHIFT}</label>
               <input
@@ -209,6 +217,7 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
   const [unchecked, setUnchecked] = useState<ReadonlySet<string>>(new Set());
   const [mode, setMode] = useState<DateChoice['mode']>('keep');
   const [days, setDays] = useState('0');
+  const [startOn, setStartOn] = useState('');
   const [problem, setProblem] = useState('');
   const source = useCopySource(sourceId);
   const types = typesOf(source.detail);
@@ -227,7 +236,7 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
     setUnchecked(new Set());
     setProblem('');
   };
-  const dates = (): DateChoice => (mode === 'shift' ? { mode, days: Number(days) } : { mode });
+  const dates = (): DateChoice => (mode === 'shift' ? { mode, days: Number(days) } : mode === 'start' ? { mode, on: startOn } : { mode });
 
   const submit = () => {
     if (sourceId === null) return setProblem(PROJECT_COPY_PICK);
@@ -309,6 +318,12 @@ export function ProjectCopyDialog({ projects, onClose, onOpen }: { projects: rea
             onDays={(v) => {
               setDays(v);
               setMode('shift');
+              setProblem('');
+            }}
+            startOn={startOn}
+            onStartOn={(v) => {
+              setStartOn(v);
+              setMode('start');
               setProblem('');
             }}
           />

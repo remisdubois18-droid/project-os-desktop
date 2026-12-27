@@ -777,6 +777,8 @@ export const coreParams = {
         .optional(),
       projectId: idSchema.optional(),
       entityId: idSchema.optional(),
+      /** Événements de plusieurs éléments en une seule lecture (D-666), du plus récent au plus ancien ; la borne `limit` porte sur l'ensemble. */
+      entityIds: z.array(idSchema).min(1).max(5000).optional(),
       limit: z.number().int().min(1).max(1000).optional(),
       beforeSeq: z.number().int().optional(),
       /**

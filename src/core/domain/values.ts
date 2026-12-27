@@ -88,6 +88,24 @@ export function isAmbiguousSlashDate(raw: string): boolean {
   return a >= 1 && a <= 12 && b >= 1 && b <= 12 && a !== b;
 }
 
+/** Date à barre oblique qui ne se lit que dans un sens : son premier nombre (jour en tête) ou le second (mois en tête) dépasse 12 ; sinon `null`. */
+export function slashDateOrder(raw: string): 'day-first' | 'month-first' | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/\d{4}$/.exec(raw.trim());
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a > 12 && a <= 31 && b >= 1 && b <= 12) return 'day-first';
+  return b > 12 && b <= 31 && a >= 1 && a <= 12 ? 'month-first' : null;
+}
+
+/**
+ * Nombre à un seul séparateur suivi de trois chiffres (« 1.500 », « 1,500 € ») : lu 1,5, il peut vouloir dire 1500 dans le fichier d'origine.
+ * « 0.500 » et « 01.500 » n'ont qu'une lecture.
+ */
+export function isAmbiguousThousands(raw: string): boolean {
+  return /^[-+\u2212]?[1-9]\d{0,2}[.,]\d{3}\s*€?$/.test(raw.trim());
+}
+
 const TRUE_WORDS = new Set(['oui', 'vrai', 'true', 'yes', '1']);
 const FALSE_WORDS = new Set(['non', 'faux', 'false', 'no', '0']);
 

@@ -65,6 +65,8 @@ const toLinkEnd = (r: LinkEndRow): LinkEnd => ({
 export interface HistoryListParams {
   projectId?: string | undefined;
   entityId?: string | undefined;
+  /** Plusieurs éléments en une lecture (D-666) : la borne `limit` porte sur l'ensemble. */
+  entityIds?: readonly string[] | undefined;
   limit?: number | undefined;
   beforeSeq?: number | undefined;
   /**
@@ -88,42 +90,45 @@ export class HistoryService {
   constructor(private readonly s: WorkspaceSession) {}
 
   list(params: HistoryListParams = {}): HistoryEvent[] {
-    const incoming = params.includeIncomingLinks === true && params.projectId !== undefined;
-    // `kinds` s'applique à l'ensemble de la clause du projet (ET, clause entière entre parenthèses), avant `LIMIT` ; les genres sont
-    // des valeurs liées, jamais du texte assemblé.
-    const kinds = params.kinds ?? [];
     // DATA-N11 : clauses posées seulement quand le filtre est donné (un « ? IS NULL OR … » empêche SQLite de lire par
-    // index) : l'historique d'un projet se lit par `events_project`, celui d'un élément par `events_entity`. Les liens
-    // entrants d'autres projets (`includeIncomingLinks`) restent lus par balayage : rares et bornés par `LIMIT`.
+    // index) : l'historique d'un projet se lit par `events_project`, celui d'un élément par `events_entity`.
     const where: string[] = [];
     const args: unknown[] = [];
-    if (params.projectId !== undefined && params.projectId !== null) {
-      if (incoming) {
-        where.push(`(project_id = ? OR (entity_kind = 'link' AND project_id <> ? AND json_extract(data, '$.toProjectId') = ?))`);
-        args.push(params.projectId, params.projectId, params.projectId);
-      } else {
-        where.push('project_id = ?');
-        args.push(params.projectId);
-      }
-    }
     if (params.entityId !== undefined && params.entityId !== null) {
       where.push('entity_id = ?');
       args.push(params.entityId);
     }
+    if (params.entityIds !== undefined) {
+      where.push('entity_id IN (SELECT value FROM json_each(?))');
+      args.push(JSON.stringify(params.entityIds));
+    }
     // Suite gardée à part (D-485) : au Journal, plus dans l'historique du projet ni de ses éléments.
-    if (where.length > 0) where.push(liveEvent(this.s.db, 'events'));
+    const ofProject = params.projectId !== undefined && params.projectId !== null;
+    if (ofProject || where.length > 0) where.push(liveEvent(this.s.db, 'events'));
     if (params.beforeSeq !== undefined && params.beforeSeq !== null) {
       where.push('seq < ?');
       args.push(params.beforeSeq);
     }
+    // `kinds` s'applique avant `LIMIT` ; les genres sont des valeurs liées, jamais du texte assemblé.
+    const kinds = params.kinds ?? [];
     if (kinds.length > 0) {
       where.push(`entity_kind IN (${kinds.map(() => '?').join(', ')})`);
       args.push(...kinds);
     }
     if (params.derogations) where.push(`((action = 'transitioned' AND json_extract(data, '$.derogation') IS NOT NULL) OR (action IN ('milestone_decided', 'closed') AND json_extract(data, '$.kind') = 'derogation'))`);
-    return this.s.db
-      .all<EventRow>(`SELECT * FROM events ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...args, params.limit ?? HISTORY_DEFAULT_LIMIT)
-      .map((r) => this.withEnd(toEvent(r)));
+    const limit = params.limit ?? HISTORY_DEFAULT_LIMIT;
+    const read = (scope: string[], ...scopeArgs: unknown[]): EventRow[] => {
+      const all = [...scope, ...where];
+      return this.s.db.all<EventRow>(`SELECT * FROM events ${all.length ? `WHERE ${all.join(' AND ')}` : ''} ORDER BY seq DESC LIMIT ?`, ...scopeArgs, ...args, limit);
+    };
+    let rows = ofProject ? read(['project_id = ?'], params.projectId) : read([]);
+    if (ofProject && params.includeIncomingLinks === true) {
+      // Liens entrants d'autres projets : lus à part, par `events_incoming_links` (D-665) ; réunis dans une seule clause, les deux
+      // conditions feraient parcourir tout le Journal. Chaque lecture porte la borne : les plus récents des deux sont donc là.
+      const incoming = read([`entity_kind = 'link'`, `json_extract(data, '$.toProjectId') = ?`, 'project_id <> ?'], params.projectId, params.projectId);
+      if (incoming.length > 0) rows = [...rows, ...incoming].sort((a, b) => Number(b.seq) - Number(a.seq)).slice(0, limit);
+    }
+    return rows.map((r) => this.withEnd(toEvent(r)));
   }
 
   /**

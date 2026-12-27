@@ -15,7 +15,7 @@ import { displayValue } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
 import { viewCellText } from '../../../../core/domain/view-table';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { lateText } from '../../../../core/domain/late-days';
+import { lateShort, lateText } from '../../../../core/domain/late-days';
 import { nearDay } from '../../../components/dates';
 import { Sign } from '../../../components/icons';
 import { useLateCount } from '../../../components/late-days';
@@ -96,6 +96,9 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
   const assignee = roleOf(def, i, 'assignee');
   const due = dateOf(def, i, 'due', 'date');
   const countLate = useLateCount();
+  // Une carte est étroite : « 12 j de retard » pour l'œil, la phrase entière au survol (D-647).
+  const late = due && overdue && !blocked ? countLate(due, today, assignee ? String(assignee) : null, i.projectId) : null;
+  const lateWords = late && (late.days > 0 ? `${lateShort(late).days} ${lateShort(late).word}` : lateText(late));
   const priorityField = type?.roles?.priority ? type.fields.find((f) => f.key === type.roles?.priority) : undefined;
   const priority = priorityField ? i.fields[priorityField.key] : undefined;
   const descriptionKey = type?.roles?.description;
@@ -192,9 +195,9 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
         {/* Une seule pastille pour la date : le retard en jours, sinon le jour. La date entière et « En retard » sont lus. */}
         {show('type') && type ? <span className="kanban-card-type">{type.label}</span> : null}
         {due && show('due') ? (
-          <span className={`kanban-card-due${overdue && !blocked ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}`}>
+          <span className={`kanban-card-due${late ? ' is-late' : ''}`} title={`Échéance ${formatDateFr(due)}${late && late.days > 0 ? `, ${lateText(late)}` : ''}`}>
             <Sign kind="late" />
-            <span aria-hidden="true">{overdue && !blocked ? lateText(countLate(due, today, assignee ? String(assignee) : null, i.projectId)) : nearDay(due, today)}</span>
+            <span aria-hidden="true">{lateWords ?? nearDay(due, today)}</span>
             <span className="sr-only">Échéance {formatDateFr(due)}</span>
           </span>
         ) : null}

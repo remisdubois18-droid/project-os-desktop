@@ -5,6 +5,7 @@ import type { Binding, Divergence, DivergenceReport, GenerationReport, TemplateS
 import type { FieldValue, FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { type Issue, PosError } from '../../../core/contracts/errors';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import { restated } from '../../../core/spreadsheets/typed-cells';
 import { buildRenderModel, isRollupSource, parseColumn, parseDocumentValue, parseSource, sameData, sameText, sameWritten, valueKey, type BuiltModel, type WrittenValue } from '../../../core/documents/sources';
 import type { ReadControl } from '../../../core/documents/wordml';
 import { findType } from '../../../core/domain/method-model';
@@ -355,7 +356,8 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
       }
       if (key === null) continue;
       if (!docValues.has(key)) docValues.set(key, []);
-      docValues.get(key)!.push(ctl.text);
+      const was = ctl.bare && generated[key];
+      docValues.get(key)!.push(was ? restated(ctl.text, was) : ctl.text);
     }
     const out: Divergence[] = [];
     const push = (d: Omit<Divergence, 'applicable' | 'notApplicableReason'>) => {

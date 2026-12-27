@@ -41,10 +41,3 @@ export function onUpdateCheck(listener: (c: UpdateCheck | null) => void): () => 
 export function formatUpdateSize(bytes: number): string {
   return `${Math.max(1, Math.round(bytes / (1024 * 1024))).toLocaleString('fr-FR')} Mo`;
 }
-
-/** Réinitialisation pour les essais. */
-export function resetUpdateCheckForTests(): void {
-  startup = null;
-  latest = null;
-  listeners.clear();
-}

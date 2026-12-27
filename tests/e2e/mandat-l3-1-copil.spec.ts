@@ -29,8 +29,7 @@ async function api<T>(page: Page, method: string, params?: unknown): Promise<T> 
 }
 
 async function newPoint(page: Page, date: string, weather: string, note: string): Promise<void> {
-  const tab = page.getByTestId('reports-tab');
-  await tab.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByLabel('Date du point').fill(date);
   await form.getByRole('radio', { name: weather }).check();

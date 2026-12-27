@@ -279,7 +279,7 @@ Le contenu de l’ancienne ne change pas.
 
 Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, puis **Registre des décisions**. Un filtre **Projet** s’ajoute.
 
-## Exporter un registre
+## Exporter un registre ou une liste
 
 Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives.
 
@@ -287,8 +287,14 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 |---|---|
 | **RAID** | Les risques seulement, avec leur niveau et leur traitement |
 | **Registre des décisions** | Les décisions, leur raison et leur suite |
-| **Impacts et fins réelles** | Les demandes de changement, leur effet sur le coût et le délai |
+| **Suivi des changements** | Les demandes de changement, leur effet sur le coût et le délai |
 | **Suivi des livrables** | Les livrables, leur statut et leurs réserves |
+| **Temps** | Le prévu et le passé par élément et par personne. Choisissez un mois pour avoir aussi son détail |
+| **Parties prenantes** | Les personnes concernées, leur influence et leur rôle |
+| **Communications** | Les actions du plan de communication, leur public et leur date |
+| **Marchés et achats** | Les marchés, leurs montants et leurs échéances |
+| **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
+| **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
 2. Choisissez **PDF** ou **Excel (.xlsx)**, puis cliquez sur **Exporter**.
@@ -298,7 +304,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 
 - Le fichier contient tout le registre, même si l’écran est filtré. Les risques clos y sont donc aussi.
 - Dans le fichier Excel, les montants et les dates sont écrits en texte.
-- Les deux dernières rubriques paraissent seulement si la méthode suit des changements ou des livrables. Voir le [chapitre 5](05-phases-jalons.md).
+- Une rubrique paraît seulement si la méthode du projet la suit. Voir le [chapitre 5](05-phases-jalons.md).
 
 ## Régler les risques et le RAID dans le Studio
 
@@ -592,7 +598,7 @@ et les restes sont dans « Année non connue ».
 
 Une [demande de changement](05-phases-jalons.md) approuvée peut ajouter sa propre ligne au budget. Elle peut aussi expliquer un écart.
 
-1. Dans le volet **Risques et décisions**, ouvrez **Impacts et fins réelles**.
+1. Dans le volet **Risques et décisions**, ouvrez **Suivi des changements**.
 2. Descendez au bloc **Écarts au budget et décisions**. Il compare le budget d’aujourd’hui à celui de la première référence du projet.
 3. Lisez la colonne **Reste sans décision** : c’est la part de l’écart qu’aucun changement approuvé n’explique.
 
@@ -647,7 +653,7 @@ Selon la méthode, une partie est déjà réglée :
 
 | Méthode | Déjà réglé | À régler si besoin |
 |---|---|---|
-| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu | Seuil d’alerte, plusieurs années, charge |
+| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
 | **Méthodes prêtes à l’emploi** | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
 
 ### Coût des ressources au budget
@@ -832,9 +838,10 @@ sous-éléments ».
 
 ### Suivre la charge avec votre méthode
 
-Les dix **Méthodes prêtes à l’emploi** suivent déjà la charge. **Méthode simple** et **Méthode par phases** ne la suivent pas.
+**Méthode simple**, **Méthode par phases** et les dix **Méthodes prêtes à l’emploi** suivent déjà la charge. Écrivez-la dans le champ
+**Charge (j)** de chaque action. Un projet plus ancien garde sa version : passez-le à la nouvelle pour l’avoir.
 
-Pour l’ajouter à l’une d’elles, créez-en une copie dans le Studio. Ouvrez **Réglages avancés**, puis :
+Pour l’ajouter à une méthode à vous, ouvrez-la dans le Studio, puis **Réglages avancés** :
 
 1. Dans l’onglet **Types d’éléments**, ajoutez à l’action un champ **Nombre**, par exemple « Charge (j) ».
 2. Dans l’onglet **Modules**, cadre **Budget et charge**, ouvrez **Réglages du module…** et cliquez sur **Suivre la charge**.

@@ -121,7 +121,3 @@ export const FORMAT_INVENTORY: readonly InventoryFormat[] = [
   { key: 'one', extensions: ['.one'], label: 'Bloc-notes', family: 'notes', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 1, null, null)], note: 'lecteur local facultatif. Sections de texte et tableaux textuels, pages et pertes visibles ; original conservé, aucun éditeur ni rendu complet.', technicalNote: 'testé sous Linux, Windows non qualifié ; onenote_parser 2.0.0 audité sous exception MPL ciblée ; corpus binaire fictif redistribuable, aucun contenu historique en quarantaine repris (R-44, `docs/formats/ECHANTILLONS_TIERS.md`). Sections ONE seulement ; ONEPKG non qualifié.' },
   { key: 'pub', extensions: ['.pub'], label: 'Publication', family: 'publication', origin: 'produit à part', lot: 'FMT-6', expected: [docs(1, 3, null, 3)], note: 'import comme pièce, aperçu par conversion, export en PDF' },
 ];
-
-export function inventoryFormat(key: string): InventoryFormat | undefined {
-  return FORMAT_INVENTORY.find((f) => f.key === key);
-}

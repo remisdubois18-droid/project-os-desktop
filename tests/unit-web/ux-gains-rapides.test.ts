@@ -140,11 +140,11 @@ describe('affichage des notifications (R9, MC69-U-7)', () => {
 describe('menu déroulant (R8)', () => {
   it('rendu fermé, bouton annoncé comme menu, avec un texte visible', () => {
     const html = renderToStaticMarkup(
-      createElement(MenuButton, { label: 'Autre… ▾', ariaLabel: 'Créer un autre type d’élément', entries: [{ key: 'a', label: 'A', onSelect: () => {} }] }),
+      createElement(MenuButton, { label: 'Autre élément… ▾', ariaLabel: 'Créer un autre type d’élément', entries: [{ key: 'a', label: 'A', onSelect: () => {} }] }),
     );
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('Autre…');
+    expect(html).toContain('Autre élément…');
     expect(html).not.toContain('role="menu"');
   });
 });

@@ -119,7 +119,7 @@ test('Planning et Références en jours de travail : en-tête grisé, barres hac
   await api(page, 'items.update', { id: livrable.id, rev: livrable.rev, fields: { echeance: '2031-03-17' } });
   await api(page, 'phases.plan', { projectId: beta.id, phaseKey: 'cadrage', plannedEnd: '2031-01-27', previousPlannedEnd: '2031-01-13' });
   await ouvrirProjet(page, 'Portail');
-  await ongletProjet(page, 'Références', { exact: true });
+  await ongletProjet(page, 'Références du planning', { exact: true });
   const dueGap = page.locator('.baseline-compare tr[data-item-ref="L-1"][data-field="due"]');
   await expect(dueGap).toContainText('03/03/2031');
   await expect(dueGap).toContainText('17/03/2031');

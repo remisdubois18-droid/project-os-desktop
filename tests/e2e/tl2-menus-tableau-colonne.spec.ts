@@ -1,6 +1,6 @@
 /**
  * TL2 (UC-16, partiel) — menu du tableau et menu de la colonne. Étape 1 : le menu partagé (`components/Menu.tsx`), prouvé au clavier
- * seul et à la souris sur le seul menu visible avant l'étape 3, « Autre… » de l'en-tête du projet. Souris réelle et clavier ;
+ * seul et à la souris sur le seul menu visible avant l'étape 3, « Autre élément… » de l'en-tête du projet. Souris réelle et clavier ;
  * chaque `launch` est suivi de `applyHostedDisplay` (la passe `POS_E2E_WINDOW=1024x700` n'est pas vide : la taille imprimée la prouve).
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -38,7 +38,7 @@ const focusOnPage = (page: Page) => page.evaluate(() => (globalThis as unknown a
 test('menu partagé : clavier seul (ouvrir, flèches, Début, Fin, Échap, Tab, Maj+Tab), clic sur une entrée, focus rendu', async () => {
   const s = sandbox();
   const { app, page } = await setup(s, 'Projet menus');
-  const more = page.getByRole('button', { name: 'Autre… : créer un autre type d’élément' });
+  const more = page.getByRole('button', { name: 'Autre élément… : créer un autre type d’élément' });
   await expect(more).toHaveAttribute('aria-haspopup', 'menu');
   await expect(more).toHaveAttribute('aria-expanded', 'false');
   await expect(more).not.toHaveAttribute('aria-controls');

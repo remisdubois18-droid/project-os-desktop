@@ -10,7 +10,6 @@ import {
   BUTTON_COMMENT_MAX,
   BUTTON_DUE_DAYS_MAX,
   BUTTON_LABEL_NAME_MAX,
-  BUTTON_MAX_CARDS_CREATED,
   BUTTON_MAX_CARDS_TOUCHED,
   BUTTON_MAX_STEPS,
   BUTTON_NAME_MAX,
@@ -256,12 +255,6 @@ export const WHY = {
   alreadyDone: 'déjà dans cet état',
 } as const;
 
-/** Date « aujourd'hui + N jours » en jours du calendrier (avant CAL-f ; plus employée par les gestes, gardée pour qui veut une date civile). */
-export function dueFromToday(today: string, days: number): string {
-  if (!isIsoDate(today)) throw new Error('today invalide');
-  return addDays(today, days);
-}
-
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) */
 
 /** Jours à compter pour une personne : son calendrier et d'où il vient (« jours de Paul », « jours de l'équipe »), ou pourquoi ils ne se lisent pas. */
@@ -417,8 +410,6 @@ export function planButtonRun(spec: ButtonSpec, cards: readonly PlanCard[], stat
   }
   return plan;
 }
-
-export const MAX_CREATED = BUTTON_MAX_CARDS_CREATED;
 
 /* ------------------------------------------------------------------------------------------------ Exécutions */
 

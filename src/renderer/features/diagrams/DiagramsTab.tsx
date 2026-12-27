@@ -7,6 +7,7 @@ import { takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
+import { PageActions } from '../../components/page-actions';
 import type { ProjectContext } from '../types';
 import { DiagramEditor } from './DiagramEditor';
 import { editorExtras } from './extras';
@@ -14,7 +15,7 @@ import { NewDiagramDialog } from './NewDiagramDialog';
 import './diagrams.css';
 import { projectWritable } from '../../../core/domain/project-writable';
 
-const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet : chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
+const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du projet\u00a0: chaque enregistrement fait une nouvelle version, les précédentes sont gardées. Un plan textuel accompagne toujours le dessin.';
 
 export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
@@ -39,11 +40,11 @@ export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div data-testid="diagrams-tab">
       {writable && (
-        <div className="diagrams-toolbar">
+        <PageActions>
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)} data-testid="diagram-new">
             Nouveau schéma
           </Button>
-        </div>
+        </PageActions>
       )}
       <ErrorBanner error={list.error} />
       {list.loading && !list.data ? (

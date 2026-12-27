@@ -81,12 +81,6 @@ function textRoots(doc: XmlDocument): XmlElement[] {
   return [];
 }
 
-/** Vrai si la partie est une partie de texte ODF (contenu, styles, ou document à plat). */
-export function isOdfTextPart(doc: XmlDocument): boolean {
-  const name = rootElement(doc).name;
-  return name === CONTENT_ROOT || name === STYLES_ROOT || name === FLAT_ROOT;
-}
-
 /**
  * Vues en lecture seule d'un document à plat, découpé comme un paquet : « contenu » (tout sauf les pages maîtresses) et
  * « styles » (tout sauf le corps). Les éléments sont partagés, jamais copiés : à n'employer que pour lire (aperçu, aide

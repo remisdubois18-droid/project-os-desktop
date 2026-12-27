@@ -491,7 +491,7 @@ export function TemplatesPage() {
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>
-          <p className="muted">Écrits une fois, ils servent dans tous les projets.</p>
+          <p className="muted">Un modèle sert dans tous les projets de sa méthode, et des méthodes copiées d’elle.</p>
           <MoreHelp>
             <p>
               Importés, ajoutés depuis la bibliothèque ou copiés, ils sont conservés même sans méthode, et ne sont jamais supprimés
@@ -530,7 +530,7 @@ export function TemplatesPage() {
           <LibraryPanel onAdded={show} />
         </div>
       </details>
-      <div className="template-views" role="group" aria-label="Modèles à montrer">
+      <div className="view-choice template-views" role="group" aria-label="Modèles à montrer">
         <Button size="sm" aria-pressed={view === 'documents'} onClick={() => setView('documents')}>Documents{any.data ? ` (${any.data.filter((t) => !t.archived).length})` : ''}</Button>
         <Button size="sm" aria-pressed={view === 'messages'} onClick={() => setView('messages')}>Messages{messages.data ? ` (${messages.data.length})` : ''}</Button>
       </div>

@@ -155,7 +155,7 @@ export function StepPanel({
       ) : (
         <ul>
           {activities.map((t) => (
-            <li key={t.key}>{t.pluralLabel} attendus</li>
+            <li key={t.key}>À prévoir : {t.pluralLabel}</li>
           ))}
           {startActivities.map((s, i) => (
             <li key={i}>{s.title}</li>

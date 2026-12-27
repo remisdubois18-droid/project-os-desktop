@@ -57,17 +57,17 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
   await expect(page.locator('tr[data-phase="realisation"] [data-suggestion]')).toHaveCount(0);
 
   // Retenue sur action de l'utilisateur.
-  await row.getByRole('button', { name: 'Utiliser la date suggérée pour le jalon « Validation du cadrage »' }).click();
+  await row.getByRole('button', { name: 'Utiliser cette date pour le jalon « Validation du cadrage »' }).click();
   await expect(input).toHaveValue(suggested);
   await expect(row.locator('[data-suggestion="cadrage"]')).toContainText('— retenue');
-  await expect(row.getByRole('button', { name: /Utiliser la date suggérée/ })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /Utiliser cette date/ })).toHaveCount(0);
   await shot(page, 'ec38-01-date-suggeree');
 
   // Puis modifiée librement ; la suggestion reste proposée.
   const moved = addDays(suggested, 5);
   await input.fill(moved);
   await input.press('Enter');
-  await expect(row.getByRole('button', { name: /Utiliser la date suggérée/ })).toBeVisible();
+  await expect(row.getByRole('button', { name: /Utiliser cette date/ })).toBeVisible();
   await expect(row.locator('[data-suggestion="cadrage"]')).not.toContainText('retenue');
 
   // Historique : les deux modifications, la première comme date suggérée.

@@ -143,7 +143,7 @@ L’ajout se fait en **Mois** ou en **Semaine**.
 L’élément est créé à cette date. **Annuler**, sous le calendrier, le met à la corbeille.
 Avant **Entrée**, la touche **Échap** referme sans rien créer. Au clavier, **Tab** mène au bouton « + » du jour courant.
 
-Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre…**.
+Pour remplir toute la fiche dès le départ, utilisez plutôt les boutons en haut à droite, comme **+ Action** et **Autre élément…**.
 
 ## Glisser une date dans le calendrier
 
@@ -212,7 +212,7 @@ Le tableau ne montre qu’une marque par ligne, la plus grave.
 
 - **Aujourd’hui**, au-dessus du diagramme, ramène à la date du jour.
 - **Filtrer** agit aussi sur le Gantt.
-- **Comment lire le planning ?** rappelle ces règles à l’écran.
+- **Comment lire le planning ?**, sous le diagramme, rappelle ces règles à l’écran.
 - **Exporter…** enregistre un tableau. Pour un dessin à imprimer, passez en **Frise** : elle s’exporte en PDF (voir le [chapitre 4](04-projets-vues.md)).
 - **Non planifiés**, sous la liste, réunit les éléments sans date. **Planifier** place un élément à partir d’aujourd’hui.
 
@@ -322,8 +322,8 @@ Certains éléments ne bougent pas, et la phrase dit pourquoi :
 **À savoir :**
 
 - Un déplacement n’est pas enregistré si les liens forment une boucle, ou si plus de 200 éléments sont à repousser.
-- Une date changée dans la fiche, la liste ou le Kanban ne repousse rien.
-  Le Gantt montre alors le retard sous **Retards sur une dépendance**.
+- Une date changée dans la fiche, la liste, le Kanban ou « Mon travail » ne repousse rien toute seule.
+  Si un lien n’est plus respecté, un message nomme les tâches concernées et propose **Repousser les suivantes**.
 - Le calendrier et l’affichage **Équipe** proposent le bouton **Repousser les suivantes**.
 
 ### Les tâches et leurs sous-éléments
@@ -349,7 +349,7 @@ Une tâche découpée est suivie de ses sous-éléments, en retrait. Le [chapitr
 Le chemin critique réunit les tâches qui décident de la date de fin. Si l’une d’elles prend du retard, la fin est repoussée.
 Au-dessus du diagramme, une phrase donne la fin du planning et le nombre d’éléments critiques.
 
-- Cochez **Chemin critique seulement** pour ne voir que ces éléments.
+- Cochez **Chemin critique** pour ne voir que ces éléments.
 - Sous le diagramme, la liste **Éléments du Gantt** donne les marges, ligne par ligne.
 
 | Colonne | Ce qu’elle dit |
@@ -479,7 +479,7 @@ La colonne **%** du tableau, elle, remplit ces dates toute seule.
 
 Une référence garde les dates d’un jour donné. Vous voyez ensuite ce qui a glissé.
 
-1. Dans le Gantt, cliquez **Enregistrer une référence…**.
+1. Dans le Gantt, ouvrez **…**, puis cliquez **Enregistrer une référence…**.
 2. Gardez le nom proposé ou tapez le vôtre.
 3. Cliquez **Enregistrer**.
 
@@ -503,7 +503,7 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 **Pour envoyer :**
 
 1. Dans le Gantt, choisissez la référence à joindre, si vous en avez une.
-2. Cliquez **Exporter vers MS Project…**, puis choisissez où enregistrer le fichier.
+2. Ouvrez **…**, cliquez **Exporter vers MS Project…**, puis choisissez où enregistrer le fichier.
 3. Dans Microsoft Project, ouvrez-le par « Fichier > Ouvrir », avec le type « Format XML ».
 
 **Pour reprendre un fichier**, suivez le [chapitre 10](10-import.md).

@@ -3,8 +3,6 @@
 .trash-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
 .trash-heading { font-size: var(--size-lead); margin: 0; }
 .trash-heading:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.trash-scope-switch { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.trash-scope-switch .btn { min-height: 28px; min-width: 24px; }
 .trash-summary { margin: 0; font-weight: var(--weight-strong); }
 .trash-scope { margin: 0 0 var(--space-2); }
 .trash-group { display: grid; gap: var(--space-2); margin-bottom: var(--space-4); }

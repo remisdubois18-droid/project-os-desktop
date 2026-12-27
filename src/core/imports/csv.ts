@@ -317,6 +317,8 @@ export interface CsvTable {
   planningOrigins?: (PlanningItemOrigin | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
+  /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */
+  typedAsText?: true;
 }
 
 /**

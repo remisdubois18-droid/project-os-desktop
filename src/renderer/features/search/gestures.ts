@@ -8,6 +8,8 @@
  * gestes nommés de l'application, rubriques de l'application. Un geste dont la page n'existe pas ici (module absent, méthode
  * sans ce type) n'est jamais proposé. Fonction pure : la même règle sert l'écran et les essais.
  *
+ * Hors d'un projet (UX-01, D-640) : les gestes nommés sont proposés dans les derniers projets ouverts, dont le nom est toujours dit.
+ *
  * Correspondance : mots de la saisie pliés (casse, accents : `searchFold`), mots vides retirés ; chaque mot doit commencer un
  * mot du geste (nom, espace, mots voisins), au singulier comme au pluriel. Les gestes dont le nom contient les mots passent
  * avant ceux trouvés par un mot voisin.
@@ -39,6 +41,8 @@ export interface GestureSources {
   entries: readonly { key: string; label: string }[];
   /** Projet affiché et ses espaces ; `null` hors d'un projet. */
   project: CurrentProjectNav | null;
+  /** Derniers projets ouverts, lus seulement hors d'un projet (`recent-projects.ts`). */
+  recents?: readonly CurrentProjectNav[];
   /** Route d'une rubrique de l'application (celle du menu). */
   routeOf(key: string): Route;
 }
@@ -68,7 +72,7 @@ const firstIn = (space: string) => (groups: CurrentProjectNav['groups']) => grou
 /** Gestes nommés d'un projet : ce qu'une personne habituée tape pour y aller tout de suite. */
 export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Ajouter un risque', words: 'risque menace danger raid matrice criticite', tab: hasTab('tab:raid') },
-  { label: 'Signaler un problème ou une hypothèse', words: 'probleme incident blocage hypothese raid', tab: hasTab('tab:raid') },
+  { label: 'Signaler un problème ou une hypothèse', words: 'probleme incident blocage hypothese raid bloque', tab: hasTab('tab:raid') },
   { label: 'Enregistrer une décision', words: 'decision decider arbitrage arbitrer registre', tab: firstOf('tab:decisions', 'view:decisions') },
   { label: 'Demander un changement', words: 'changement demande impact derive avenant', tab: firstOf('view:changements', 'tab:changes') },
   { label: 'Planifier une réunion', words: 'reunion comite copil ordre jour convoquer compte rendu proces verbal', tab: hasTab('tab:meetings') },
@@ -78,21 +82,23 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Enregistrer une référence du planning', words: 'reference baseline ecart comparer planning initial', tab: hasTab('baselines') },
   { label: 'Décider un jalon, passer à l’étape suivante', words: 'jalon etape phase valider passage go', tab: hasTab('phases') },
   { label: 'Ajouter une dépendance', words: 'dependance lien predecesseur successeur', tab: hasTab('tab:dependencies') },
-  { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne', tab: firstOf('tab:workload', 'tab:resources') },
+  { label: 'Voir la charge des personnes', words: 'charge surcharge disponibilite capacite ressource personne equipe plan', tab: firstOf('tab:workload', 'tab:resources') },
   { label: 'Ajouter une action', words: 'action tache todo nouvelle creer faire travail', tab: firstIn('taches') },
   { label: 'Déplacer une carte du Kanban', words: 'kanban carte colonne tableau', tab: (groups) => groups.find((g) => g.key === 'taches')?.tabs.find((t) => searchFold(t.label).includes('kanban') || searchFold(t.label).includes('tableau'))?.key },
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe', tab: hasTab('tab:finance') },
   { label: 'Suivre un marché, un devis ou une commande', words: 'marche achat commande devis facture fournisseur', tab: hasTab('tab:procurement') },
-  { label: 'Ajouter une partie prenante', words: 'partie prenante acteur influence interet raci', tab: hasTab('tab:stakeholders') },
+  { label: 'Ajouter une partie prenante', words: 'partie prenante acteur influence interet raci role responsabilite', tab: hasTab('tab:stakeholders') },
   { label: 'Envoyer une communication', words: 'communication informer message annonce plan', tab: hasTab('tab:communications') },
   { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction', tab: hasTab('tab:surveys') },
+  { label: 'Saisir les temps passés', words: 'temps passe heure jour feuille pointer pointage saisir', tab: hasTab('tab:timesheets') },
   { label: 'Préparer la recette', words: 'recette test cas anomalie reserve campagne', tab: hasTab('tab:quality') },
   { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage livrable rediger modele word pdf', tab: hasTab('tab:documents') },
   { label: 'Remettre ou valider un livrable', words: 'livrable remettre remise valider validation refuser acceptation reserve critere', tab: hasTab('tab:deliverables') },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier', tab: hasTab('sheet') },
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan', tab: hasTab('sheet') },
+  { label: 'Archiver ou supprimer le projet', words: 'archiver supprimer effacer retirer corbeille', tab: hasTab('sheet') },
   { label: 'Voir l’historique du projet', words: 'historique journal modifie qui quand trace', tab: hasTab('history') },
   { label: 'Restaurer un élément supprimé', words: 'restaurer supprime corbeille efface recuperer', tab: hasTab('tab:trash') },
   { label: 'Importer dans ce projet', words: 'importer import excel csv tableur fichier', tab: hasTab('tab:imports') },
@@ -101,11 +107,12 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
 /** Gestes nommés de l'application. */
 export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Créer un projet', words: 'creer nouveau projet demarrer', entry: 'shell:projects' },
+  { label: 'Dupliquer un projet', words: 'dupliquer copier recopier modele projet', entry: 'shell:projects' },
   { label: 'Faire ou restaurer une sauvegarde', words: 'sauvegarde sauvegarder copie restaurer backup perdre', entry: 'backup' },
   { label: 'Brancher l’assistant IA', words: 'ia assistant claude chatgpt openai ollama cle brancher intelligence artificielle', entry: 'providers' },
   { label: 'Poser une question à l’assistant', words: 'assistant ia question demander claude chatgpt', entry: 'assistant-ia' },
-  { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille', entry: 'apparence' },
-  { label: 'Mes jours de travail et absences', words: 'jours travail conges vacances absence ferie temps partiel', entry: 'workdays' },
+  { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran', entry: 'apparence' },
+  { label: 'Mes jours de travail et absences', words: 'jours travail conges vacances absence ferie temps partiel retard compter', entry: 'workdays' },
   { label: 'Créer ou modifier une méthode', words: 'methode statut workflow type champ studio', entry: 'studio' },
   { label: 'Modèles de documents', words: 'modele document gabarit word note', entry: 'documents' },
   { label: 'Importer un fichier (Excel, MS Project)', words: 'importer import excel csv ms project mpp tableur', entry: 'imports' },
@@ -113,8 +120,11 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Partager un projet avec l’équipe', words: 'partager ouvrir acces collegue inviter ensemble', entry: 'team' },
   { label: 'Partager un projet par fichier', words: 'partager envoyer echanger fichier poste copie', entry: 'sharing' },
   { label: 'Voir toutes les réunions', words: 'reunions toutes agenda calendrier', entry: 'shell:meetings' },
-  { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard', entry: 'shell:my-work' },
+  { label: 'Voir mon travail du jour', words: 'mon travail jour aujourd hui taches retard bloque', entry: 'shell:my-work' },
   { label: 'Voir le portefeuille de projets', words: 'portefeuille projets synthese vue ensemble meteo', entry: 'portfolio' },
+  { label: 'Voir la charge de travail', words: 'charge surcharge disponibilite capacite personne partagee', entry: 'portfolio' },
+  { label: 'Voir qui fait quoi (rapport)', words: 'qui fait quoi responsable repartition personne rapport', entry: 'reports' },
+  { label: 'Changer le mot de passe de l’Espace de travail', words: 'changer mot passe modifier chiffrement cle secours', entry: 'vault' },
   { label: 'Gérer les mots de passe (coffre)', words: 'coffre mot passe secret identifiant', entry: 'vault' },
   { label: 'Mettre à jour l’application', words: 'mise jour version update nouveaute', entry: 'updates' },
   { label: 'Brancher un connecteur (GLPI, Microsoft 365…)', words: 'connecteur glpi microsoft 365 teams outlook sharepoint planner', entry: 'connectors' },
@@ -123,14 +133,17 @@ export const APP_GESTURES: readonly AppGesture[] = [
 /** Mots ignorés dans la saisie : on écrit une phrase, pas des mots clés. */
 const STOP = new Set(['le', 'la', 'les', 'un', 'une', 'des', 'de', 'du', 'd', 'l', 'a', 'au', 'aux', 'et', 'ou', 'en', 'dans', 'sur', 'pour', 'je', 'veux', 'voudrais', 'comment', 'mon', 'ma', 'mes', 'ce', 'cette', 'faire', 'vers', 'par', 'avec', 'qui', 'que', 'quoi']);
 
+/** Mots vides qui disent quand même quelque chose quand la saisie n'a qu'eux (UX-05). */
+const QUESTION = new Set(['qui', 'quoi']);
+
 const wordsOf = (text: string) => searchFold(text).split(/[^a-z0-9]+/).filter((w) => w.length > 0);
 const singular = (w: string) => (w.length > 3 && (w.endsWith('s') || w.endsWith('x')) ? w.slice(0, -1) : w);
 
-/** Mots utiles d'une saisie (pliés, sans mots vides, au singulier). */
+/** Mots utiles d'une saisie (pliés, sans mots vides, au singulier) ; rien que des mots vides (« qui fait quoi ») : ils comptent tous. */
 export function queryWords(query: string): string[] {
-  return wordsOf(query)
-    .filter((w) => !STOP.has(w))
-    .map(singular);
+  const all = wordsOf(query);
+  const useful = all.filter((w) => !STOP.has(w));
+  return (useful.length > 0 ? useful : all.filter((w) => QUESTION.has(w))).map(singular);
 }
 
 /** 2 : tous les mots dans le nom ; 1 : tous trouvés (nom, espace ou mots voisins) ; 0 : non retenu. */
@@ -141,6 +154,36 @@ function score(words: readonly string[], label: string, extra: string): number {
   const hit = (pool: readonly string[]) => words.every((w) => pool.some((p) => p.startsWith(w)));
   if (hit(inLabel)) return 2;
   return hit(all) ? 1 : 0;
+}
+
+interface ProjectPlace {
+  nav: CurrentProjectNav;
+  has(tab: string): boolean;
+  routeOf(tab: string): Route;
+  whereOf(tab: string): string;
+}
+
+/** Où se trouve chaque rubrique d'un projet, et la route qui y mène. */
+function placesOf(nav: CurrentProjectNav): ProjectPlace {
+  const spaces = new Map(nav.groups.flatMap((g) => g.tabs.map((t) => [t.key, { space: g.label, tab: t.label }] as const)));
+  return {
+    nav,
+    has: (tab) => spaces.has(tab),
+    routeOf: (tab) => ({ kind: 'project', projectId: nav.projectId, tab }),
+    whereOf: (tab) => {
+      const at = spaces.get(tab)!;
+      return at.space === at.tab ? `Projet « ${nav.projectName} » › ${at.space}` : `Projet « ${nav.projectName} » › ${at.space} › ${at.tab}`;
+    },
+  };
+}
+
+/** Gestes nommés d'un ou de plusieurs projets ; un même geste est proposé dans chaque projet avant le geste suivant. */
+function addProjectGestures(places: readonly ProjectPlace[], add: (g: Gesture, s: number) => void, words: readonly string[]): void {
+  for (const g of PROJECT_GESTURES)
+    for (const p of places) {
+      const tab = g.tab(p.nav.groups);
+      if (tab && p.has(tab)) add({ id: `projet:${p.nav.projectId}:${g.label}`, label: g.label, where: p.whereOf(tab), route: p.routeOf(tab) }, score(words, g.label, g.words));
+    }
 }
 
 /** Gestes qui répondent à la saisie, les plus proches d'abord, `max` au plus. */
@@ -158,18 +201,10 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
 
   const project = sources.project;
   if (project) {
-    const tabSpace = new Map(project.groups.flatMap((g) => g.tabs.map((t) => [t.key, { space: g.label, tab: t.label }] as const)));
-    const projectRoute = (tab: string): Route => ({ kind: 'project', projectId: project.projectId, tab });
-    const whereOf = (tab: string) => {
-      const at = tabSpace.get(tab)!;
-      return at.space === at.tab ? `Projet « ${project.projectName} » › ${at.space}` : `Projet « ${project.projectName} » › ${at.space} › ${at.tab}`;
-    };
-    for (const g of PROJECT_GESTURES) {
-      const tab = g.tab(project.groups);
-      if (tab && tabSpace.has(tab)) add({ id: `projet:${g.label}`, label: g.label, where: whereOf(tab), route: projectRoute(tab) }, score(words, g.label, g.words));
-    }
+    const place = placesOf(project);
+    addProjectGestures([place], add, words);
     for (const group of project.groups)
-      for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: whereOf(t.key), route: projectRoute(t.key) }, score(words, t.label, group.label));
+      for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: place.whereOf(t.key), route: place.routeOf(t.key) }, score(words, t.label, group.label));
   }
 
   const entries = new Map(sources.entries.map((e) => [e.key, e.label]));
@@ -187,8 +222,9 @@ export function findGestures(query: string, sources: GestureSources, max = 6): G
     }
     add({ id: `section:${e.key}`, label: `Ouvrir « ${e.label} »`, where: partOf(e.key), route: sources.routeOf(e.key) }, score(words, e.label, partOf(e.key)));
   }
-  // NOV-02 : fiches « Comment faire… » de l'Aide, après les gestes qui mènent directement à l'écran (score plafonné à 1), y
-  // compris hors d'un projet ouvert, où les gestes d'un projet manquent.
+  // UX-01 (D-640) : hors d'un projet, les mêmes gestes dans les derniers projets ouverts, après ceux de l'application.
+  if (!project) addProjectGestures((sources.recents ?? []).map(placesOf), add, words);
+  // NOV-02 : fiches « Comment faire… » de l'Aide, après les gestes qui mènent directement à l'écran (score plafonné à 1).
   if (entries.has(HELP_ENTRY)) {
     for (const t of HOW_TO) {
       add(
