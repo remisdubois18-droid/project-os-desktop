@@ -15,9 +15,6 @@ export const SHELL_KEYS = {
   help: 'shell:help',
 } as const;
 
-/** Groupe où va toute rubrique inconnue des modèles (module nouveau, extension). */
-export const OTHER_GROUP = { key: 'autres', label: 'Autres rubriques' } as const;
-
 /**
  * Groupe replié du menu : une **convention de clé**, pas un champ du schéma (aucune migration). L'écran rend replié
  * tout groupe de cette clé ; un poste qui ne la connaît pas le lit comme un groupe ordinaire (déplié).

@@ -141,20 +141,6 @@ const RECOMMENDED_CELLS: NonNullable<StakeholderTypeConfig['cells']> = [
   { influence: 'faible', interest: 'faible', label: 'Surveiller' },
 ];
 
-/** Bloc `modules.stakeholders` de l'exemple, pour le type de l'exemple tel quel. */
-export const RECOMMENDED_STAKEHOLDERS_BLOCK: StakeholdersConfig = {
-  types: [
-    {
-      typeKey: RECOMMENDED_STAKEHOLDER_TYPE.key,
-      personField: 'personne',
-      influenceField: 'influence',
-      interestField: 'interet',
-      expectationsField: 'attentes',
-      cells: RECOMMENDED_CELLS,
-    },
-  ],
-};
-
 const fieldOf = (type: ObjectTypeDef, key: string): FieldDef | undefined => type.fields.find((f) => f.key === key);
 const hasOption = (f: FieldDef | undefined, key: string): boolean => !!f?.options?.some((o) => o.key === key);
 

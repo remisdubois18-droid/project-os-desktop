@@ -84,9 +84,6 @@ function scopeProblems(table: string, scope: TableScope, columnsOf?: ColumnsOf):
   return out;
 }
 
-/** Chemin d'un objet vers son projet, réutilisé par les déclarations (objet du noyau : `items.project_id`). */
-export const viaItem = (column: string): ProjectPath => ({ column, via: [{ table: 'items', key: 'id', column: 'project_id' }] });
-
 /**
  * Tables à portée déclarée autre que l'espace (`project`, `link`, `account`), par nom. Une double déclaration est une erreur
  * interne (même règle que `checkTableScopes`, qui la relève sans lever).
@@ -108,7 +105,6 @@ export function scopedTables(modules: readonly BackendModule[]): Map<string, { s
 export interface ScopeReader {
   get<T>(sql: string, ...params: unknown[]): T | undefined;
 }
-
 
 /**
  * Cache des jonctions `via` pour une passe de résolution (clé `table\0clé\0valeur` → valeur lue ; `null` : jonction

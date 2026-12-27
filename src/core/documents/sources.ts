@@ -8,7 +8,6 @@ import type {
   Binding,
   BindingIssue,
   ListBinding,
-  ListFilter,
   ListSourceOption,
   MissingValue,
   SourceOption,
@@ -807,8 +806,6 @@ export function listItems(b: ListBinding, ctx: DataContext): Item[] {
   const kept = ctx.restrict?.get(b.typeKey);
   return ctx.items.filter((i) => i.typeKey === b.typeKey && !i.deletedAt && (!kept || kept.has(i.id)) && matches(i)).sort((a, z) => seq(a.ref) - seq(z.ref));
 }
-
-export const LIST_FILTER_LABELS: Record<ListFilter, string> = { all: 'tous', open: 'ouverts', closed: 'terminés ou annulés' };
 
 /* ------------------------------------------------------------------ Modèle de rendu */
 

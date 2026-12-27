@@ -5,7 +5,6 @@
  */
 import type { PortfolioCriterion, PortfolioPriorities, PortfolioPriorityRow } from '../../../../core/contracts/api/portfolio';
 import type { ChartModel } from '../../../components/chart/model';
-import { plural } from '../../../components/text';
 
 export const DECISION_NOTICE = 'Aide à la décision : ce classement ne change rien aux projets.';
 
@@ -61,6 +60,3 @@ export function scoreChartModel(rows: readonly PortfolioPriorityRow[]): ChartMod
 export function runForm(submit: () => Promise<unknown>, onDone: () => void): Promise<void> {
   return submit().then(onDone, () => undefined);
 }
-
-/** Résumé de la ligne : nombre de notes données. */
-export const ratedText = (row: PortfolioPriorityRow) => plural(row.rated, 'critère noté', 'critères notés', 'Aucun critère noté');

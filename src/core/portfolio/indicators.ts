@@ -11,7 +11,7 @@
  * est identique à la composition computeCockpit + computeRiskRegister + computeBudget (l'équivalence est épinglée
  * par le banc `portfolio-bench.test.ts` : la composition directe reste la référence).
  */
-import type { FieldValues, HistoryEvent, Item, Project, ProjectStatus } from '../contracts/entities';
+import type { FieldValues, HistoryEvent, Item, Project } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, RoleKey, WorkflowStateDef } from '../contracts/method';
 import type {
   Indicator,
@@ -641,8 +641,6 @@ export function computeTotals(rows: PortfolioProjectRow[]): PortfolioTotal[] {
   });
   return totals;
 }
-
-export const PORTFOLIO_STATUSES_DEFAULT: ProjectStatus[] = ['active'];
 
 export function portfolioRules(includeClosed: boolean): string[] {
   return [
