@@ -626,9 +626,20 @@ export class ItemService {
    */
   lastStateAuthor(item: Pick<Item, 'id' | 'projectId' | 'createdBy' | 'state'>): { name: string; created: boolean } {
     // Un changement de version de la méthode renomme un statut : personne n'a fait avancer l'élément.
-    const all = this.standingTransitions(item.projectId, item.id, "AND action IN ('transitioned', 'created')");
-    const toHere = all.filter((e) => stateChange(e)?.after === item.state);
-    const last = (toHere.length > 0 ? toHere : all).reduce<(typeof all)[number] | undefined>((a, b) => (a === undefined || b.at > a.at || (b.at === a.at && b.id > a.id) ? b : a), undefined);
+    const all = this.standingTransitions(item.projectId, item.id, true);
+    // Du plus récent au plus ancien : une migration dit sous quel nom chercher le passage d'avant.
+    let state: unknown = item.state;
+    let last: (typeof all)[number] | undefined;
+    for (const e of all) {
+      const change = stateChange(e);
+      if (change?.after !== state) continue;
+      if (e.action === 'transitioned' || e.action === 'created') {
+        last = e;
+        break;
+      }
+      state = change?.before;
+    }
+    last ??= all.find((e) => e.action === 'transitioned' || e.action === 'created');
     return last?.actor_name ? { name: last.actor_name, created: last.action === 'created' } : { name: item.createdBy, created: true };
   }
 
@@ -637,14 +648,15 @@ export class ItemService {
     return this.standingTransitions(projectId, itemId)[0];
   }
 
-  private standingTransitions(projectId: string, itemId: string, only = ''): Omit<StateEvent, 'data'>[] {
+  /** Du plus récent au plus ancien, par ordre d'arrivée ici ou, `byTime`, par l'heure du geste. */
+  private standingTransitions(projectId: string, itemId: string, byTime = false): Omit<StateEvent, 'data'>[] {
     const events = this.s.db.all<StateEvent>(
       `SELECT id, seq, action, at, actor_id, actor_name, changes, data, correlation_id FROM events
-       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' ${only} AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 100`,
+       WHERE project_id = ? AND entity_kind = 'item' AND entity_id = ? AND changes LIKE '%"state"%' AND ${liveEvent(this.s.db, 'events')} ORDER BY ${byTime ? 'at DESC, id' : 'seq'} DESC LIMIT 100`,
       projectId,
       itemId,
     );
-    return withoutUndoneMoves(events.map((e) => ({ ...e, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })));
+    return withoutUndoneMoves(events.map((e, i) => ({ ...e, seq: byTime ? -i : e.seq, entityId: itemId, data: parseJson<unknown>(e.data ?? 'null', null) })));
   }
 
   private assertRank(rank: string): void {

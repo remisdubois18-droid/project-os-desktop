@@ -16,7 +16,7 @@ import { foldText } from '../../../../core/domain/text';
 import type { TeamActOp } from '../../../../core/team/acts';
 import { SEALED_TABLES } from '../../../../core/team/sealed';
 import { formatHlc, initialHlc, isAhead, parseHlc, receive, tick } from '../../../../core/team/hlc';
-import { extendHeads, forkedDevices, isWellDated, knewOp, sawOp, type OpRef } from '../../../../core/team/merge';
+import { extendHeads, forkedDevices, isWellDated, knewOp, sawOp, seqsOf, type OpRef } from '../../../../core/team/merge';
 import type { TrashPort } from '../../../../core/trash/port';
 import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
@@ -325,16 +325,25 @@ export class TeamChanges {
   giveAgain({ scope, gestureId, rows, files, ...as }: AsideOp): void {
     this.s.tx(() => {
       this.commit();
-      this.unsettled.push(...this.write(scope, rows, files, [], gestureId, as));
+      const seen = scope === TEAM ? this.sinceEntry(as.seen, rows) : as.seen;
+      this.unsettled.push(...this.write(scope, rows, files, [], gestureId, { ...as, seen }));
       this.unsettled.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
     });
+  }
+
+  /** Saisie commune d'avant l'inscription de cet ordinateur : son lot cite cette inscription, sinon il est refusé. Dans un projet, `teamSeen` la cite déjà. */
+  private sinceEntry(seen: TeamSeen, rows: readonly TeamRow[]): TeamSeen {
+    const { deviceId } = this.requireWriter();
+    const entries = this.teamOps().filter((o) => o.acts.some((a) => a.kind === 'device-add' && a.device.id === deviceId));
+    const since = entries.reduce((known, o) => atLeast(atLeast(known, seqsOf(o.seen)), { [o.deviceId]: o.seq }), seen);
+    return this.register.requireUntouched(TEAM, rows, deviceId, seen, since);
   }
 
   /** Partage ce que l'équipe a en commun sur ce poste (méthodes, modèles, jours de travail) : une fois, par celui qui crée l'équipe. */
   shareTeamData(): void {
     this.s.tx(() => {
       this.commit();
-      this.writeAll(this.capture.whole({ kind: 'team' }, this.arranger.shown(TEAM)));
+      this.writeAll(this.capture.whole({ kind: 'team' }, this.arranger.shown(TEAM), this.teamId));
     });
   }
 
@@ -603,7 +612,7 @@ export class TeamChanges {
     this.sealer?.sealRates();
     this.settleCards(() => peopleAt(this.s.db, this.capture.touched(), shared));
     this.sealer?.sealNotes(this.capture.touched());
-    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin(), adds: this.adds });
+    const captured = this.capture.take(new Map(scopes.flatMap((x) => (x.project !== null && x.scope.kind !== 'admins' ? [[openAs(x.scope.kind, x.project), x.key]] : []))), { team: scopes.some((x) => x.key === TEAM) && !this.isAway(), admins: scopes.some((x) => x.key === ADMINS) && this.isAdmin(), isAdmin: this.isAdmin(), adds: this.adds, teamId: this.teamId });
     if (captured.length > 0) this.writeAll(this.followsTwin ? captured : captured.map((c) => this.withFormerlyComputed(c)));
     // Une copie effacée ici : les arbitrages, eux, gardent le projet.
     const kept = this.capture.stillCited.splice(0);
