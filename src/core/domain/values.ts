@@ -88,6 +88,14 @@ export function isAmbiguousSlashDate(raw: string): boolean {
   return a >= 1 && a <= 12 && b >= 1 && b <= 12 && a !== b;
 }
 
+/**
+ * Nombre à un seul séparateur suivi de trois chiffres (« 1.500 », « 1,500 € ») : lu 1,5, il peut vouloir dire 1500 dans le fichier d'origine.
+ * « 0.500 » et « 01.500 » n'ont qu'une lecture.
+ */
+export function isAmbiguousThousands(raw: string): boolean {
+  return /^[-+\u2212]?[1-9]\d{0,2}[.,]\d{3}\s*€?$/.test(raw.trim());
+}
+
 const TRUE_WORDS = new Set(['oui', 'vrai', 'true', 'yes', '1']);
 const FALSE_WORDS = new Set(['non', 'faux', 'false', 'no', '0']);
 

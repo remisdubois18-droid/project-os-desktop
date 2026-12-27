@@ -87,7 +87,7 @@ describe('bloc « Pièces jointes »', () => {
   });
   it('confirmation sur place avant de retirer, avec le nom du fichier', () => {
     const html = plain(render(model({ confirming: 'f1' })));
-    expect(html).toContain('Retirer « plan.pdf » de l’élément ? Une trace reste dans l’historique. L’original n’est pas touché.');
+    expect(html).toContain('Retirer « plan.pdf » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.');
   });
   it('sans droit d’écriture, carte supprimée ou projet clos : ni « Ajouter » ni « Retirer », la raison est dite ; « Ouvrir » reste', () => {
     for (const note of [null, text.CARD_FILES_CARD_DELETED, text.CARD_FILES_PROJECT_CLOSED]) {
