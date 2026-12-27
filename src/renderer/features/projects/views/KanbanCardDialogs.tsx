@@ -12,7 +12,7 @@ import { useQuery } from '../../../api/hooks';
 import { usePeople } from '../../../components/people-context';
 import { PersonInput } from '../../../components/PersonInput';
 import { Button, FormField, Modal, Spinner } from '../../../components/ui';
-import { CoverImage } from './KanbanCardCover';
+import { CoverImage } from '../../../components/CoverImage';
 import { KanbanColorChoice } from './KanbanColorChoice';
 import { touchesDates } from '../tasks/late-successors';
 import { SAVE_AGAIN, TITLE, changedElsewhere, saveQuickEdit, valueOf, type Typed } from './quick-edit';

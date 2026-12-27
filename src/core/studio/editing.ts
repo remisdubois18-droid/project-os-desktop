@@ -28,6 +28,7 @@ import { withoutLostStart } from '../domain/view-start';
 import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
 import { MODULE_DASHBOARD_CARDS, moduleCardsFor } from '../domain/dashboard';
+import { isLinkField } from '../domain/link-fields';
 
 /**
  * Clé technique unique dérivée d'un libellé (`Charge (j)` → `charge_j`). Jamais une clé que la garde d'entrée refuse
@@ -81,7 +82,7 @@ export function changeFieldType(field: FieldDef, type: FieldType): FieldDef {
   const next: FieldDef = { ...rest, type };
   const keepsOptions = type === 'enum' || type === 'multienum';
   if (keepsOptions) next.options = options && options.length > 0 ? options : [{ key: 'option_1', label: 'Option 1' }];
-  if (type === 'reference' && refType) next.refType = refType;
+  if (isLinkField({ type }) && refType) next.refType = refType;
   if (type === 'number') {
     if (min !== undefined) next.min = min;
     if (max !== undefined) next.max = max;

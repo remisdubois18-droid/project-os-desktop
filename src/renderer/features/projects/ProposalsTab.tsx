@@ -32,6 +32,7 @@ import { citedPassage } from '../../../core/providers/proposal-excerpt';
 import { AlertList } from './AlertList';
 import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from './proposal-parts';
 import { publishStatusReached } from './status-repeat/status-events';
+import { isLinkField, linkedIds } from '../../../core/domain/link-fields';
 
 /**
  * Ce qu'il faut savoir du projet pour montrer et valider une proposition : l'onglet « Propositions » passe le contexte du
@@ -56,9 +57,13 @@ function itemLabel(item: Item | undefined, fallback: string): string {
 
 /** Valeur lisible : libellé d'option, date jj/mm/aaaa, objet référencé par sa référence et son titre. */
 function fieldText(ctx: ProposalScope, def: FieldDef | undefined, v: FieldValue | undefined): string {
-  if (def?.type === 'reference' && typeof v === 'string' && v) {
-    const ref = ctx.items.find((i) => i.id === v);
-    return ref ? `${ref.ref} « ${ref.title} »` : linkedText(v, new Map());
+  if (def && isLinkField(def) && !isEmpty(v ?? null)) {
+    return linkedIds(v)
+      .map((id) => {
+        const ref = ctx.items.find((i) => i.id === id);
+        return ref ? `${ref.ref} « ${ref.title} »` : linkedText(id, new Map());
+      })
+      .join(', ');
   }
   return displayValue(def, v) || '(vide)';
 }

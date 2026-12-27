@@ -9,6 +9,7 @@ import { isIsoDate } from './dates';
 import { clearDependents } from './field-rules';
 import { formatNumber, formatPlainNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
 import { parseNumber } from './values';
+import { fileLinkId, fileLinkName, fileLinks, FILES_IN_FIELD_MAX, isFileLink, linkedIds, REFERENCES_MAX } from './link-fields';
 
 export { isEmpty } from './empty';
 export { missingRequired } from './field-rules';
@@ -22,7 +23,7 @@ export const PEOPLE_MAX = 50;
 /** Champ qui cite des personnes : une seule, ou plusieurs (D-613). */
 export const isPersonField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'person' || f.type === 'people';
 /** Champ dont la valeur est une liste. */
-export const isListField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'multienum' || f.type === 'people';
+export const isListField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'multienum' || f.type === 'people' || f.type === 'references' || f.type === 'file';
 /** Champ qui prend toute la largeur d'un formulaire. */
 export const isWideField = (f: Pick<FieldDef, 'type'>): boolean => f.type === 'longtext' || isListField(f);
 /** Noms cités par la valeur d'un champ de personne. */
@@ -110,6 +111,21 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       if (raw === '') return { value: null };
       if (typeof raw !== 'string') return { value: null, issue: `${label} doit référencer un élément.` };
       return { value: raw };
+    case 'references': {
+      if (raw === '') return { value: null };
+      const ids = typeof raw === 'string' ? [raw] : raw;
+      if (!Array.isArray(ids) || ids.some((v) => typeof v !== 'string')) return { value: null, issue: `${label} doit être une liste d’éléments.` };
+      const list = [...new Set((ids as string[]).filter((v) => v !== ''))];
+      if (list.length > REFERENCES_MAX) return { value: null, issue: `${label} désigne plus de ${REFERENCES_MAX} éléments.` };
+      return { value: list.length ? list : null };
+    }
+    case 'file': {
+      if (raw === '') return { value: null };
+      if (!Array.isArray(raw) || raw.some((v) => typeof v !== 'string' || !isFileLink(v))) return { value: null, issue: `${label} doit désigner des pièces jointes de l’élément.` };
+      const list = [...new Map((raw as string[]).map((v) => [fileLinkId(v), v])).values()];
+      if (list.length > FILES_IN_FIELD_MAX) return { value: null, issue: `${label} désigne plus de ${FILES_IN_FIELD_MAX} fichiers.` };
+      return { value: list.length ? list : null };
+    }
   }
 }
 
@@ -178,7 +194,10 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
     case 'number':
       return typeof value !== 'number' ? String(value) : isFormattedNumber(def) ? formatNumber(def, value) : formatPlainNumber(value);
     case 'reference':
-      return value === '' ? '' : linkedText(String(value), names);
+    case 'references':
+      return linkedIds(value).map((id) => linkedText(id, names)).join(', ');
+    case 'file':
+      return fileLinks(value).map(fileLinkName).join(', ');
     default:
       return Array.isArray(value) ? value.join(', ') : String(value);
   }

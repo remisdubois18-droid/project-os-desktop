@@ -19,6 +19,7 @@ import { Button, Modal, Spinner } from '../ui';
 import { FormEditor, startOf } from './FormEditor';
 import { ResponseReview } from './ResponseReview';
 import { SendForm } from './SendForm';
+import { isLinkField } from '../../../core/domain/link-fields';
 import './forms.css';
 
 /** Réponse à un formulaire : fichier de la page, ou classeur rempli. */
@@ -98,7 +99,7 @@ export function FormsPanel({
       const undo = () => void attempt('Le formulaire n’a pas pu être remis.', async () => void (await call('form.restore', { id: f.id })));
       toast.success('Formulaire supprimé', { actions: [{ label: 'Annuler', run: undo }] });
     });
-  const references = (def: FieldDef) => (def.type === 'reference' ? items.filter((i) => i.typeKey === def.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) : []);
+  const references = (def: FieldDef) => (isLinkField(def) ? items.filter((i) => i.typeKey === def.refType).map((i) => ({ id: i.id, label: `${i.ref} — ${i.title}` })) : []);
 
   const forms = q.data;
   if (!forms) return q.failed ? <ReadFailed what="les formulaires" error={q.error!} onRetry={q.reload} /> : <Spinner />;

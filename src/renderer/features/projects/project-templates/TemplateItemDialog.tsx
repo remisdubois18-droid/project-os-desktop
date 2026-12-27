@@ -14,6 +14,7 @@ import { copyableTypes } from '../../../../core/domain/project-copy';
 import { addItem, addLink, dayLabel, followable, hasDates, hasDuration, PROJECT_TEMPLATE_DAY_MAX, removeLink, setItem, setSpan, spanOf, type ProjectTemplateContent } from '../../../../core/project-templates';
 import { FieldInput } from '../../../components/FieldInput';
 import { Button, FormField, Modal } from '../../../components/ui';
+import { isLinkField, linkedIds } from '../../../../core/domain/link-fields';
 
 /** « Jour 1 » est le début ; un nombre négatif compte les jours avant lui. Il n'y a pas de jour 0. */
 export const shownDay = (n: number): string => String(n >= 0 ? n + 1 : n);
@@ -45,7 +46,7 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
   const [people, setPeople] = useState<Record<string, string[]>>(item?.people ?? {});
   const [fields, setFields] = useState<FieldValues>(item?.fields ?? {});
   const [days, setDays] = useState<Record<string, string>>(() => Object.fromEntries(Object.entries(item?.days ?? {}).map(([k, n]) => [k, shownDay(n)])));
-  const [refs, setRefs] = useState<Record<string, string>>(item?.refs ?? {});
+  const [refs, setRefs] = useState<Record<string, string | string[]>>(item?.refs ?? {});
   const [lists, setLists] = useState(item?.lists ?? []);
   const [scheduling, setScheduling] = useState(item?.scheduling);
   const candidates = useMemo(() => followable(content, itemKey), [content, itemKey]);
@@ -60,8 +61,8 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
   const otherDays = defs.filter((f) => f.type === 'date' && f.key !== startKey && f.key !== dueKey && !f.formula && (f.required || days[f.key] !== undefined));
   // Tout ce que l'élément dit déjà se montre : un nom peut s'y trouver.
   const said = item?.typeKey === typeKey ? item.fields : {};
-  const asked = defs.filter((f) => !['date', 'person', 'people', 'reference'].includes(f.type) && !f.formula && (isRequiredNow(f, defs, fields, { title }) || said[f.key] !== undefined || f.key === type?.roles?.description));
-  const cited = defs.filter((f) => f.type === 'reference' && !f.formula && (isRequiredNow(f, defs, fields, { title }) || refs[f.key] !== undefined));
+  const asked = defs.filter((f) => !['date', 'person', 'people', 'reference', 'references', 'file'].includes(f.type) && !f.formula && (isRequiredNow(f, defs, fields, { title }) || said[f.key] !== undefined || f.key === type?.roles?.description));
+  const cited = defs.filter((f) => isLinkField(f) && !f.formula && (isRequiredNow(f, defs, fields, { title }) || refs[f.key] !== undefined));
 
   const from = start.trim() === '' ? null : readDay(start);
   const lasts = isLong ? readLength(length) : 1;
@@ -86,7 +87,7 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
       people: Object.fromEntries(Object.entries(people).filter(([, r]) => r.length > 0)),
       fields: Object.fromEntries(Object.entries(fields).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && v.length === 0))),
       days: kept,
-      refs: Object.fromEntries(Object.entries(refs).filter(([, k]) => k !== '')),
+      refs: Object.fromEntries(Object.entries(refs).filter(([, k]) => k.length > 0)),
       lists: lists.map((l) => ({ ...l, entries: l.entries.map((e) => ({ ...e, text: e.text.trim() })).filter((e) => e.text !== '') })).filter((l) => l.entries.length > 0),
       ...(scheduling === item?.scheduling ? {} : { scheduling }),
     });
@@ -204,10 +205,14 @@ export function TemplateItemDialog({ content, def, itemKey, onApply, onRemove, o
         ))}
         {cited.map((f) => (
           <FormField key={f.key} label={f.label} htmlFor={`pti-r-${f.key}`} required={isRequiredNow(f, defs, fields, { title })}>
+            {f.type === 'references' ? (
+              <FieldInput def={f} id={`pti-r-${f.key}`} value={refs[f.key] ?? null} onChange={(v) => setRefs({ ...refs, [f.key]: linkedIds(v) })} referenceOptions={content.items.filter((i) => i.typeKey === f.refType && i.key !== itemKey).map((i) => ({ id: i.key, label: i.title }))} />
+            ) : (
             <select id={`pti-r-${f.key}`} value={refs[f.key] ?? ''} onChange={(e) => setRefs({ ...refs, [f.key]: e.target.value })}>
               <option value="">Aucun</option>
               {content.items.filter((i) => i.typeKey === f.refType && i.key !== itemKey).map((i) => <option key={i.key} value={i.key}>{i.title}</option>)}
             </select>
+            )}
           </FormField>
         ))}
         {asked.map((f) => (

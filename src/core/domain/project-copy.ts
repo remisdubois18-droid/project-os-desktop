@@ -22,6 +22,7 @@ import { dependentIssues, isRequiredNow } from './field-rules';
 import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
 import { checkScheduling, hasScheduling, redateScheduling, type TaskScheduling } from './task-constraint';
+import { isLinkField, linkedIds } from './link-fields';
 
 /** Borne [H] : éléments copiés d'un projet (la copie d'un tableau libre, T9, en garde 200). */
 export const PROJECT_COPY_ITEMS_MAX = 500;
@@ -187,7 +188,7 @@ export interface PlanItem {
   lists: DetailedCopyList[];
   coverColor?: string | undefined;
   /** Champs `reference` dont la cible est copiée **plus bas** : posés après toutes les créations (`items.update`). */
-  laterRefs: Record<string, string>;
+  laterRefs: Record<string, string | string[]>;
 }
 
 export interface PlanLink {
@@ -261,7 +262,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     if (def.formula) continue;
     const value = Object.prototype.hasOwnProperty.call(input.projectValues, def.key) ? input.projectValues[def.key] : undefined;
     if (value === undefined || value === null) continue;
-    if (def.type === 'reference') {
+    if (isLinkField(def)) {
       projectRefsCleared += 1;
       continue;
     }
@@ -329,7 +330,7 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     const names = input.assignments.filter((a) => a.itemId === item.id).map((a) => labelName.get(a.labelId)).filter((n): n is string => n !== undefined);
     const recipe = copyRecipe(item, type, names, [], input.listsOf.get(item.id));
     const fields: FieldValues = {};
-    const laterRefs: Record<string, string> = {};
+    const laterRefs: Record<string, string | string[]> = {};
     for (const def of type.fields) {
       if (!Object.prototype.hasOwnProperty.call(recipe.fields, def.key)) continue;
       const value = recipe.fields[def.key]!;
@@ -352,6 +353,18 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
         else laterRefs[def.key] = target;
         continue;
       }
+      if (def.type === 'references') {
+        const targets = linkedIds(value);
+        const kept = targets.filter((t) => copiedIds.has(t));
+        refsCleared += targets.length - kept.length;
+        // Ceux déjà créés s'écrivent tout de suite (un champ obligatoire a besoin d'une valeur), la liste entière ensuite.
+        const now = kept.filter((t) => created.has(t));
+        if (now.length > 0) fields[def.key] = now;
+        if (now.length < kept.length) laterRefs[def.key] = kept;
+        continue;
+      }
+      // Les pièces jointes ne se dupliquent pas : le champ qui les désigne part vide.
+      if (def.type === 'file') continue;
       fields[def.key] = value;
     }
     keepOrder(type, item.fields, fields);

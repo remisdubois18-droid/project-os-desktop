@@ -60,6 +60,8 @@ function kindOf(field: string, scope: ConditionScope): ValueKind | null {
       return 'boolean';
     case 'multienum':
     case 'people':
+    case 'references':
+    case 'file':
       return 'list';
     default:
       return 'text';

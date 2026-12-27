@@ -13,6 +13,7 @@ import { conditionFields } from '../domain/conditions';
 import { expressionFields } from '../domain/expressions';
 import { formulaInputs } from '../studio/expression-editing';
 import { GUARD_FORBIDDEN_KEYS } from '../domain/input-guard';
+import { isLinkField } from '../domain/link-fields';
 
 /** Pseudo-champs des conditions, jamais remappés : titre et statut. */
 const PSEUDO_FIELDS = new Set(['title', 'state']);
@@ -147,7 +148,7 @@ export function sameNature(target: FieldDef, source: FieldDef): boolean {
     const keys = new Set((target.options ?? []).map((o) => o.key));
     if (!(source.options ?? []).every((o) => keys.has(o.key))) return false;
   }
-  if (source.type === 'reference' && target.refType !== source.refType) return false;
+  if (isLinkField(source) && target.refType !== source.refType) return false;
   return true;
 }
 
@@ -195,7 +196,7 @@ export function planFields(source: readonly FieldDef[], target: ObjectTypeDef | 
   const pending: FieldDef[] = [];
   const existing = [...(target?.fields ?? [])];
   const candidates = source.filter((f) => {
-    if (f.type === 'reference' && (!f.refType || !typeKeys.includes(f.refType))) {
+    if (isLinkField(f) && (!f.refType || !typeKeys.includes(f.refType))) {
       skipped.push({ key: f.key, label: f.label, reason: `le type référencé « ${f.refType ?? '?'} » n’existe pas dans cette méthode` });
       return false;
     }

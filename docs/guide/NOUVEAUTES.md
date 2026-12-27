@@ -20,7 +20,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Garder comme modèle… » fait d’un schéma de projet un modèle.
 - Gardez un projet comme modèle : ses tâches, leurs durées, leur ordre et les rôles. Pour le suivant, donnez la date de début et qui tient chaque rôle.
 - Un modèle de projet se compose aussi à la main, à partir d’une méthode.
-- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
+- Deux types de champ de plus : « Fichier ou image », pour une photo ou un plan, et « Plusieurs éléments », pour relier une fiche à plusieurs autres.
+- Une méthode peut avoir sa propre vue « Galerie ».
+- En équipe, installez cette version sur tous les ordinateurs avant de partager une méthode qui emploie ces nouveaux champs ou cette vue, une méthode dessinée, un modèle de schéma, une charte ou un modèle de projet.
 
 ### Documents
 
@@ -37,6 +39,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Clore… » un sprint reporte ce qui n’est pas fini dans un autre sprint, un nouveau ou le carnet. « Annuler » remet tout.
 - Le suivi des sprints est prêt à l’emploi dans les nouvelles versions de Scrum, d’Agile itératif et de la méthode Hybride.
 - Un champ qui désigne un autre élément, comme le sprint, se change dans une liste, et sur plusieurs lignes à la fois.
+- Rangez aussi une liste ou un Kanban par ce champ : une ligne par sprint ou par lot. Glisser une carte change l’élément désigné.
+- « Galerie », à côté de Liste et Arbre, montre une fiche par élément avec son image.
 
 ### Personnes et charge
 

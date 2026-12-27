@@ -63,6 +63,7 @@ function createBoardHandlers(ctx: ModuleContext): Handlers<keyof BoardApi & stri
     'board.removeView': (p) => l().removeView(p),
     'board.setDefaultView': (p) => l().setDefaultView(p),
     'board.getFlow': (p) => l().getFlow(p.projectId, p.viewKey),
+    'board.getImages': (p) => l().getImages(p.projectId),
     'board.addBoard': (p) => x().add(p),
     'board.updateBoard': (p) => x().update(p),
     'board.retireBoard': (p) => x().retire(p.projectId, p.id),
