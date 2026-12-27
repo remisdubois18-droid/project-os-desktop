@@ -117,6 +117,23 @@ describe('D-724 — organigramme', () => {
     expect(setNodeParent(orgChartFrom(TEAM), 'n1', 'n4')).toMatchObject({ ok: false, message: expect.stringMatching(/sa propre équipe/) as string });
   });
 
+  it('équipe de 1 999 personnes, chaîne de 2 000 niveaux : le dessin rangé reste enregistrable', () => {
+    const flat = layoutDiagram(orgChartFrom(Array.from({ length: 2_000 }, (_, k) => ({ name: `P${k}`, job: '', manager: k === 0 ? '' : 'P0' }))));
+    expect(checkDiagram(flat)).toEqual(flat);
+    const seen = new Set(flat.nodes.map((n) => `${n.x} ${n.y}`));
+    expect(seen.size).toBe(2_000);
+    const chain = layoutDiagram(orgChartFrom(Array.from({ length: 2_000 }, (_, k) => ({ name: `P${k}`, job: '', manager: k === 0 ? '' : `P${k - 1}` }))));
+    expect(checkDiagram(chain)).toEqual(chain);
+  });
+
+  it('tableau collé : trop long ou guillemet ouvert, refusé ; soi-même comme responsable, prénom à part', () => {
+    expect(() => peopleFromTable(Array.from({ length: 2_300 }, (_, k) => `P${k}`).join('\n'))).toThrow(/plus de 2\s000 lignes/);
+    expect(() => peopleFromTable('Alix\t"Chef\tAdj\nSacha\tb\tAlix')).toThrow(/ligne 1, un guillemet/);
+    const t = peopleFromTable('Prénom\tNom\tResponsable\nAlix\tMorel\tAlix Morel\nSacha\tMorel\tAlix Morel');
+    expect(t).toMatchObject({ selfManaged: ['Alix Morel'], doubled: [], added: [], people: [{ name: 'Alix Morel', manager: '' }, { name: 'Sacha Morel', manager: 'Alix Morel' }] });
+    expect(orgChartFrom([{ name: 'Alix', job: '', manager: 'Alix' }]).nodes[0]!.parent).toBeUndefined();
+  });
+
   it('retirer un responsable garde son équipe, rattachée au-dessus', () => {
     const less = ok(removeNode(orgChartFrom(TEAM), 'n2'));
     expect(less.nodes.find((n) => n.id === 'n4')!.parent).toBe('n1');

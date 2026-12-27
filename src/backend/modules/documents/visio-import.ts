@@ -62,7 +62,8 @@ export function readVisioFile(sourcePath: string, wanted?: number): ApiResult<'d
   const list = childrenNamed(root('visio/pages/pages.xml')!, 'Page').filter((p) => attr(p, 'Background') !== '1');
   if (list.length > VISIO_MAX_PAGES) throw new PosError('VALIDATION', `Ce fichier Visio contient plus de ${VISIO_MAX_PAGES} pages. Partagez-le en plusieurs fichiers, puis recommencez.`);
   const read = new Set<string>();
-  const pages = list.map((p, k): { name: string; drawing: VisioDiagram } => {
+  const none: VisioDiagram = { model: null, shapes: 0, links: 0, losses: [] };
+  const pages = list.map((p, k): { name: string; drawing: VisioDiagram; problem?: PosError } => {
     const name =
       (attr(p, 'Name') ?? '')
         .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
@@ -72,10 +73,19 @@ export function readVisioFile(sourcePath: string, wanted?: number): ApiResult<'d
     // Deux pages qui désignent la même partie : fichier fabriqué, elle n'est lue qu'une fois.
     const content = read.has(file) ? undefined : root(file);
     read.add(file);
-    return { name, drawing: content ? diagramFromVisio({ content, sheet: childrenNamed(p, 'PageSheet')[0], masters }) : { model: null, shapes: 0, links: 0, losses: [] } };
+    if (!content) return { name, drawing: none };
+    try {
+      return { name, drawing: diagramFromVisio({ content, sheet: childrenNamed(p, 'PageSheet')[0], masters }) };
+    } catch (e) {
+      // Une page trop grande n'empêche pas de reprendre les autres.
+      if (e instanceof PosError) return { name, drawing: none, problem: e };
+      throw e;
+    }
   });
   const page = wanted ?? pages.findIndex((p) => p.drawing.model !== null);
   const chosen = pages[page]?.drawing;
+  const problem = wanted === undefined ? pages.find((p) => p.problem)?.problem : pages[page]?.problem;
+  if (!chosen?.model && problem) throw problem;
   if (!chosen?.model) throw new PosError('VALIDATION', wanted === undefined ? NOTHING : 'Cette page Visio ne contient aucune forme avec du texte à reprendre.');
-  return { fileName: basename(sourcePath), pages: pages.map(({ name, drawing }) => ({ name, shapes: drawing.shapes, links: drawing.links })), page, content: chosen.model, losses: chosen.losses };
+  return { fileName: basename(sourcePath), pages: pages.map(({ name, drawing, problem: refused }) => ({ name, shapes: drawing.shapes, links: drawing.links, ...(refused ? { problem: refused.message } : {}) })), page, content: chosen.model, losses: chosen.losses };
 }

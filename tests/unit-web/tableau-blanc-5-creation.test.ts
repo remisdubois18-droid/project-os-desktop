@@ -30,9 +30,9 @@ vi.mock('../../src/renderer/api/hooks', async (orig) => ({ ...(await orig<object
 const { NewDiagramDialog } = await import('../../src/renderer/features/diagrams/NewDiagramDialog');
 
 describe('TB-5 — sorte « Tableau blanc »', () => {
-  it('troisième choix, après « Procédure » ; « Carte d’idées » reste le premier (choisi par défaut)', () => {
-    expect(DIAGRAM_KIND_CHOICES.map((c) => c.kind)).toEqual(['mindmap', 'procedure', 'whiteboard']);
-    expect(DIAGRAM_KIND_CHOICES[2]!.label).toBe('Tableau blanc');
+  it('dernier choix, après « Organigramme » ; « Carte d’idées » reste le premier (choisi par défaut)', () => {
+    expect(DIAGRAM_KIND_CHOICES.map((c) => c.kind)).toEqual(['mindmap', 'procedure', 'orgchart', 'whiteboard']);
+    expect(DIAGRAM_KIND_CHOICES[3]!.label).toBe('Tableau blanc');
     expect(DIAGRAM_KIND_LABELS.whiteboard).toBe('Tableau blanc');
     expect(DIAGRAM_KIND_LABELS.mindmap).toBe('Carte d’idées');
   });
@@ -46,10 +46,10 @@ describe('TB-5 — sorte « Tableau blanc »', () => {
     const render = () => renderWith(fake, NewDiagramDialog as unknown as (p: unknown) => ReactNode, props);
     let tree = render();
     const radios = elements(tree).filter((e) => e.props['name'] === 'diagrams-new-kind');
-    expect(radios.map((r) => r.props['value'])).toEqual(['mindmap', 'procedure', 'whiteboard']);
+    expect(radios.map((r) => r.props['value'])).toEqual(['mindmap', 'procedure', 'orgchart', 'whiteboard']);
     expect(radios[0]!.props['checked']).toBe(true);
     (find(tree, 'id', 'diagrams-new-title').props.onChange as (e: unknown) => void)({ target: { value: '  Atelier du lundi  ' } });
-    (radios[2]!.props.onChange as () => void)();
+    (radios[3]!.props.onChange as () => void)();
     tree = render();
     expect(elements(tree).find((e) => e.props['value'] === 'whiteboard')!.props['checked']).toBe(true);
     await (find(tree, 'id', 'diagrams-new').props.onSubmit as (e: unknown) => Promise<void>)({ preventDefault() {} });

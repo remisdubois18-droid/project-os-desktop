@@ -108,24 +108,24 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
           <VisioChoice read={visio} busy={busy} onPage={(page) => void readVisio(visio.path, page)} onDrop={() => setVisio(null)} />
         ) : (
           <>
-        <fieldset className="form-field diagrams-kinds">
-          <legend>Sorte de schéma</legend>
-          {DIAGRAM_KIND_CHOICES.map((c) => (
-            <label key={c.kind} className="diagrams-kind">
-              <input type="radio" name="diagrams-new-kind" value={c.kind} checked={kind === c.kind} onChange={() => setKind(c.kind)} />{' '}
-              <span>
-                {c.label} <span className="muted small diagrams-kind-hint">{c.hint}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-        <p>
-          <Button size="sm" onClick={() => void chooseVisio()} disabled={busy} data-testid="diagram-from-visio">
-            Partir d’un fichier Visio…
-          </Button>
-        </p>
-        {people.length === 0 && start.field}
-        {kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
+            <fieldset className="form-field diagrams-kinds">
+              <legend>Sorte de schéma</legend>
+              {DIAGRAM_KIND_CHOICES.map((c) => (
+                <label key={c.kind} className="diagrams-kind">
+                  <input type="radio" name="diagrams-new-kind" value={c.kind} checked={kind === c.kind} onChange={() => setKind(c.kind)} />{' '}
+                  <span>
+                    {c.label} <span className="muted small diagrams-kind-hint">{c.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </fieldset>
+            <p>
+              <Button size="sm" onClick={() => void chooseVisio()} disabled={busy} data-testid="diagram-from-visio">
+                Partir d’un fichier Visio…
+              </Button>
+            </p>
+            {!(kind === 'orgchart' && people.length > 0) && start.field}
+            {kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
           </>
         )}
         {types.length > 1 && (
