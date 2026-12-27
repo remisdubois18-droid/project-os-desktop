@@ -27,7 +27,7 @@ export function DiagramPick({ onClose, onPicked }: { onClose: () => void; onPick
     <Modal title="Poser un schéma" onClose={onClose} footer={<Button onClick={onClose}>Annuler</Button>}>
       <ErrorBanner error={error ?? list.error} />
       {!list.data && !list.error && <Spinner />}
-      {list.data?.length === 0 && <EmptyState title="Aucun modèle de schéma">Dessinez-en un dans « Modèles de schémas », puis revenez ici.</EmptyState>}
+      {list.data?.length === 0 && <EmptyState title="Aucun modèle de schéma">Dessinez-en un dans « Modèles », avec « Schéma », puis revenez ici.</EmptyState>}
       {list.data && list.data.length > 0 && (
         <>
           <p className="small muted">Le schéma est posé comme une image. S’il change plus tard, posez-le de nouveau.</p>

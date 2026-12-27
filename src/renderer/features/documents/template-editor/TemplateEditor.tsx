@@ -49,6 +49,7 @@ import './template-editor.css';
 import './studio-frame.css';
 import './paper.css';
 import './deck-frame.css';
+import './sheet-frame.css';
 
 /** Texte gardé pendant l'écriture. Les blocs sont ceux du contenu enregistré dont l'empreinte est `sha256`. */
 interface Kept {
@@ -543,7 +544,11 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
             </Paper.Provider>
             </KnownPictures>
           )}
-          {design?.kind === 'xlsx' && <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} charter={charterHere} />}
+          {design?.kind === 'xlsx' && (
+            <KnownPictures value={knownPictures}>
+              <SheetComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} value={linkValue} typed={field.insert} charter={charterHere} />
+            </KnownPictures>
+          )}
           {design?.kind === 'pptx' && (
             <KnownPictures value={knownPictures}>
               <DeckComposer design={design} onChange={steps.change} current={part} onCurrent={setPart} data={{ catalog: catalog.data, link: linkList, value: linkValue }} placer={placer} typed={field.insert} charter={charterHere} />

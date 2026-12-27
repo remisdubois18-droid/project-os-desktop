@@ -77,15 +77,16 @@ const sheetText = (t: string) => escapeXml(t.replace(/_(?=x[0-9A-Fa-f]{4}_)/g, '
 
 function cellXml(c: SheetCellDesign, line: number, col: number, listLine: number | null, styles: CellStyles, fills: readonly string[]): string {
   const look = styleOf(c, fills);
-  const head = `<c r="${columnLetters(col)}${line}" s="${look}"`;
-  if (c.text === '') return c.look || c.fill ? `${head}/>` : '';
+  /** L'écriture choisie passe avant celle du nombre tapé ; une donnée du projet la prend en se remplissant. */
+  const styled = (code: string | null | undefined) => { const wanted = c.format ? CALC_FORMAT_CODES[c.format] : code; return wanted ? (styles.withFormat(look, wanted) ?? look) : look; };
+  const head = (code?: string | null) => `<c r="${columnLetters(col)}${line}" s="${styled(code)}"`;
+  if (c.text === '') return c.look || c.fill ? `${head()}/>` : '';
   // Un nombre écrit à la française est un nombre ; « 007 » et un code restent du texte.
   const typed = typedText(c.text);
-  if (typed) return `<c r="${columnLetters(col)}${line}" s="${typed.code ? (styles.withFormat(look, typed.code) ?? look) : look}"><v>${cellNumber(typed)}</v></c>`;
+  if (typed) return `${head(typed.code)}><v>${cellNumber(typed)}</v></c>`;
   const formula = calcFormula(c.text, line, col, listLine);
-  if (formula && c.format) return `<c r="${columnLetters(col)}${line}" s="${styles.withFormat(look, CALC_FORMAT_CODES[c.format]) ?? look}"><f>${escapeXml(formula)}</f></c>`;
-  if (formula) return `${head}><f>${escapeXml(formula)}</f></c>`;
-  return `${head} t="inlineStr"><is><t xml:space="preserve">${sheetText(c.text)}</t></is></c>`;
+  if (formula) return `${head()}><f>${escapeXml(formula)}</f></c>`;
+  return `${head()} t="inlineStr"><is><t xml:space="preserve">${sheetText(c.text)}</t></is></c>`;
 }
 
 function sheetXml(s: SheetDesign, styles: CellStyles, accent: string, drawn: boolean, fills: readonly string[]): string {

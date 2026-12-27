@@ -113,6 +113,31 @@ export function rowMoved(s: SheetDesign, at: number, by: -1 | 1): SheetDesign {
   return { ...s, ...(s.rules ? { rules: s.rules.map((r) => ({ ...r, on: swap(r.on), ...(r.value?.trimStart().startsWith('=') ? { value: swap(r.value) } : {}) })) } : {}), ...(s.charts ? { charts: s.charts.map((c) => ({ ...c, names: swap(c.names), values: swap(c.values) })) } : {}), rows };
 }
 
+/**
+ * Petit tableau neuf, un en-tête et deux lignes, à partir de la case choisie ; s'il en recouvrait d'autres, sous ce qui est déjà écrit.
+ * La ligne d'une liste reste la dernière. Rend aussi sa première case ; `null` : plus de place.
+ */
+export function tableAdded(s: SheetDesign, r: number, c: number): { sheet: SheetDesign; r: number; c: number } | null {
+  const [lines, columns] = [3, 3];
+  let next = s;
+  while (next.widths.length < c + columns && next.widths.length < LIMITS.columns) next = columnAdded(next, next.widths.length);
+  const from = Math.min(c, Math.max(0, next.widths.length - columns));
+  const list = isListRow(next.rows.at(-1));
+  const own = next.rows.length - (list ? 1 : 0);
+  const written = (i: number) => next.rows[i]!.some((x) => x.text !== '' || x.look);
+  const busy = Array.from({ length: lines }, (_, i) => r + i).some((i) => i < next.rows.length && (i >= own || next.rows[i]!.slice(from, from + columns).some((x) => x.text !== '' || x.look)));
+  let end = own;
+  while (end > 0 && !written(end - 1)) end--;
+  const top = busy ? end + (end > 0 ? 1 : 0) : r;
+  // Au-dessus d'une liste, une ligne vide sépare les deux tableaux.
+  while (next.rows.length - (list ? 1 : 0) < top + lines + (list && busy ? 1 : 0)) {
+    if (next.rows.length >= LIMITS.rows) return null;
+    next = rowAdded(next, next.rows.length - (list ? 1 : 0));
+  }
+  for (let i = 0; i < lines; i++) for (let k = 0; k < Math.min(columns, next.widths.length); k++) next = withCell(next, top + i, from + k, i === 0 ? { text: `Colonne ${k + 1}`, look: 'header' } : { text: '', look: 'cell' });
+  return { sheet: next, r: top, c: from };
+}
+
 export function columnAdded(s: SheetDesign, at: number): SheetDesign {
   const near = Math.max(0, at - 1);
   return {

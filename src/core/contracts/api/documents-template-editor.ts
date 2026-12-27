@@ -27,7 +27,7 @@ export const SHEET_LOOKS = ['title', 'header', 'cell', 'strong', 'note'] as cons
 export type SheetLook = (typeof SHEET_LOOKS)[number];
 export const SHEET_ALIGNS = ['center', 'right'] as const;
 
-/** Écriture du résultat d'un calcul (D-711) ; absente : celle des cases qu'il compte. */
+/** Écriture d'une valeur : résultat d'un calcul (D-711), nombre, date ou donnée du projet (D-756) ; absente : la sienne, ou celle des cases qu'un calcul compte. */
 export const CALC_FORMATS = ['integer', 'decimal', 'euro', 'percent', 'date'] as const;
 export type CalcFormat = (typeof CALC_FORMATS)[number];
 
