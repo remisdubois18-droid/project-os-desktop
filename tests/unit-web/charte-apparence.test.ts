@@ -114,7 +114,9 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
   it('le code n’écrit une taille ou une graisse que par un jeton', () => {
     for (const { f, css } of code) {
       if (f === 'shell/text-size-panel.tsx') continue; // aperçu des trois tailles offertes par le réglage
-      for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
+      // Diapositive libre (D-693) : le texte du document suit la largeur de la diapositive, en points de PowerPoint ; ce n'est pas du texte d'écran.
+      const slide = /^features\/documents\/template-editor\/Free(Slide|Blocks)\.tsx$/.test(f);
+      for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) if (!slide || !/^points\([\w.]+\)$/.test(m[1]!.trim())) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
     }
   });
 });

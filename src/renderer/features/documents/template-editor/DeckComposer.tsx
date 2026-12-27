@@ -117,7 +117,7 @@ export function DeckComposer({ design, onChange, current, onCurrent, data }: { /
     </>
   );
   return (
-    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}`, ['--template-on-accent' as string]: `#${inkOn(design.accent)}`, ...(design.second ? { ['--template-second' as string]: `#${design.second}` } : {}), ...designFonts(design.fonts) }}>
+    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}`, ['--template-on-accent' as string]: `#${inkOn(design.accent)}`, ['--template-second' as string]: `#${design.second ?? design.accent}`, ...designFonts(design.fonts) }}>
       <div className="template-tools">
         <MenuButton size="sm" label="Ajouter une diapositive" testId="template-add-slide" entries={KINDS.map(([kind, label]) => ({ key: kind, label, onSelect: () => add(newSlide(kind)), ...(full ? { disabled: full } : {}) }))} />
         <Button size="sm" disabled={at === 0} onClick={() => move(-1)}>Monter</Button>

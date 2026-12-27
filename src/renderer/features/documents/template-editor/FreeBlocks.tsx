@@ -90,7 +90,7 @@ export function BlockContent({ block, edit }: { block: FreeBlock; edit: (next: F
   if (block.kind === 'table') return <Table block={block} edit={edit} />;
   if (block.kind === 'image') return block.picture && known[block.picture.id] ? <PictureShown picture={block.picture} /> : <span className="free-image-empty">Image à choisir</span>;
   return (
-    <div className="free-text" data-bullets={block.bullets || undefined} style={{ fontSize: points(block.size), fontWeight: block.bold ? 'var(--weight-strong)' : undefined, textAlign: block.align }}>
+    <div className="free-text" data-bullets={block.bullets || undefined} data-bold={block.bold || undefined} style={{ fontSize: points(block.size), textAlign: block.align }}>
       <SlotArea aria-label="Texte du bloc" placeholder="Écrivez ici" value={block.text} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, text: e.target.value }, 'text')} />
     </div>
   );
