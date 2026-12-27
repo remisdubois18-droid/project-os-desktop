@@ -2,6 +2,11 @@
 .studio-home h2 { margin: 26px 0 8px; font-size: var(--size-lead); }
 .studio-home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 10px; }
 .studio-home-cards .template-create-card { padding: 16px; }
+.studio-home-charter { display: flex; gap: 12px; align-items: center; width: 100%; margin-top: 10px; padding: 12px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.studio-home-charter:hover { border-color: var(--primary); }
+.studio-home-charter > span:not(.studio-home-swatches) { display: grid; flex: 1; min-width: 0; }
+.studio-home-swatches { display: flex; gap: 4px; }
+.studio-home-swatches > span { width: 18px; height: 18px; border-radius: 50%; }
 .studio-home-recent { margin: 0; padding: 0; list-style: none; }
 .studio-home-recent li { border-top: 1px solid var(--border); }
 .studio-home-recent button { display: grid; grid-template-columns: minmax(0, 1fr) 190px 80px 90px; gap: 12px; align-items: center; width: 100%; padding: 10px 8px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

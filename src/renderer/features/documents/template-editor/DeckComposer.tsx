@@ -6,6 +6,7 @@ import { MenuButton } from '../../../components/Menu';
 import { Button, FormField } from '../../../components/ui';
 import { readableText } from '../../../../core/documents/template-slots';
 import { AccentPicker } from './AccentPicker';
+import { designFonts } from './design-fonts';
 import { KnownPictures, PictureShown, SlidePicture, usePictureChoice } from './SlidePicture';
 import { PlacedData, SlotInput } from './SlotInput';
 
@@ -76,6 +77,8 @@ function Table({ slide, edit }: { slide: Extract<SlideDesign, { kind: 'table' }>
   );
 }
 
+const withFooter = ({ footer: _was, ...rest }: DeckDesign, footer: string): DeckDesign => (footer ? { ...rest, footer } : rest);
+
 export function DeckComposer({ design, onChange, current, onCurrent }: { design: DeckDesign; onChange: (next: DeckDesign, field?: string) => void; /** Diapositive montrée. */ current: number; onCurrent: (slide: number) => void }) {
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
@@ -104,7 +107,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
   const full = slides.length >= LIMITS.slides ? `Une présentation compte au plus ${LIMITS.slides} diapositives.` : undefined;
   const line = (label: string, value: string, field: string, change: (v: string) => SlideDesign, className: string, placeholder: string) => <SlotInput className={className} aria-label={label} placeholder={placeholder} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} />;
   return (
-    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}` }}>
+    <div className="template-deck" data-testid="template-deck" inert={preparing} style={{ ['--template-accent' as string]: `#${design.accent}`, ...designFonts(design.fonts) }}>
       <div className="template-tools">
         <MenuButton size="sm" label="Ajouter une diapositive" testId="template-add-slide" entries={KINDS.map(([kind, label]) => ({ key: kind, label, onSelect: () => add(newSlide(kind)), ...(full ? { disabled: full } : {}) }))} />
         <Button size="sm" disabled={at === 0} onClick={() => move(-1)}>Monter</Button>
@@ -116,6 +119,9 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
           <MenuButton size="sm" label="Logo" testId="template-logo" entries={[{ key: 'change', label: 'Changer le logo', onSelect: logo.pick }, { key: 'remove', label: 'Retirer le logo', onSelect: () => onChange(withoutLogo) }]} />
         ) : <Button size="sm" disabled={logo.busy} onClick={logo.pick} data-testid="template-logo-add">Ajouter un logo</Button>}
         {logo.field}
+        <span className="template-deck-footer">
+          <SlotInput aria-label="Pied de page des diapositives" placeholder="Pied de page" value={design.footer ?? ''} maxLength={LIMITS.text} onChange={(e) => onChange(withFooter(design, e.target.value), 'footer')} />
+        </span>
       </div>
       {logo.problem && <p className="banner banner-warning small" role="alert">{logo.problem}</p>}
       <div className="template-deck-body">
@@ -157,6 +163,7 @@ export function DeckComposer({ design, onChange, current, onCurrent }: { design:
               </>
             )}
             {shownLogo && <PictureShown picture={shownLogo} className="template-slide-logo" />}
+            {design.footer && slide.kind !== 'title' && <p className="template-slide-footer">{readableText(design.footer, placed)}</p>}
           </div>
           <FormField label="Notes de l’orateur" htmlFor="template-notes" hint="Lues par la personne qui présente, jamais montrées à l’écran.">
             <textarea id="template-notes" rows={3} value={slide.notes ?? ''} maxLength={LIMITS.notes} onChange={(e) => edit({ ...slide, notes: e.target.value }, 'n')} />

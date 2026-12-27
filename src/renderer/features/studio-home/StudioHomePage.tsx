@@ -3,9 +3,12 @@
  * leur propre page (« Modèles de documents », « Méthodes ») : rien n'est créé ici.
  */
 import { useContext } from 'react';
+import type { CharterRead } from '../../../core/contracts/api/documents';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { useCharter } from '../../components/charter';
 import { formatDayOf } from '../../components/dates';
+import { MenuIcon } from '../../components/icons';
 import { Badge, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { NavigationContext, type Route } from '../../shell/navigation';
 import { useMessageTemplates } from '../../components/message-templates';
@@ -23,7 +26,24 @@ const CARDS: readonly { key: string; label: string; hint: string; route: Route }
   { key: 'method', label: 'Méthode de projet', hint: 'Étapes, champs, statuts et règles', route: { kind: 'section', key: 'studio' } },
 ];
 
+/** La charte (D-690) habille ce qui se crée au-dessus : son état, et le chemin pour la régler. */
+function CharterLine({ read }: { read: CharterRead }) {
+  const navigate = useContext(NavigationContext)?.navigate;
+  const c = read.charter;
+  return (
+    <button type="button" className="studio-home-charter" onClick={() => navigate?.({ kind: 'section', key: 'charter' })} data-testid="studio-home-charter">
+      <MenuIcon entryKey="charter" />
+      <span>
+        <strong>Charte de vos documents</strong>
+        <span className="small muted">{c ? `Titres en ${c.titleFont}, texte en ${c.textFont}${read.logo ? ', avec votre logo' : ''}` : 'Donnez la même allure à tous : logo, couleurs, polices, en-tête et pied de page'}</span>
+      </span>
+      {c && <span className="studio-home-swatches" aria-hidden="true">{[c.accent, c.second].map((x, i) => <span key={i} style={{ background: `#${x}` }} />)}</span>}
+    </button>
+  );
+}
+
 export function StudioHomePage() {
+  const charter = useCharter();
   const navigate = useContext(NavigationContext)?.navigate;
   const templates = useQuery(() => call('documents.listTemplates', {}), [], (n) => n.some((x) => x.entityKind === 'document_template'));
   const messages = useMessageTemplates();
@@ -42,6 +62,7 @@ export function StudioHomePage() {
           <CreateCard key={c.key} kind={c.key} label={c.label} hint={c.hint} onClick={() => navigate?.(c.route)} />
         ))}
       </div>
+      {charter.data && <CharterLine read={charter.data} />}
       <section aria-labelledby="studio-home-recent">
         <h2 id="studio-home-recent">Modifiés récemment</h2>
         <ErrorBanner error={error} />
