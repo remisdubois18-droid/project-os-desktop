@@ -125,6 +125,7 @@ const MENU_ICONS: Record<string, LucideIcon> = {
   'creer:pptx': Presentation,
   'creer:message': Mail,
   'creer:method': Workflow,
+  'creer:form': ClipboardList,
   'creer:diagram': Shapes,
   'creer:mindmap': Network,
   'creer:procedure': Waypoints,
