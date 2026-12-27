@@ -50,6 +50,7 @@ import { exportTimeline } from './timeline-pdf';
 // SCHEMAS (ajout) : lecture et exports d'un schéma (fichiers `diagram-*.ts` du chantier).
 import { listDiagrams, readDiagram, storedDrawing } from './diagram-store';
 import { exportDiagram, exportDiagramPng } from './diagram-export';
+import { DiagramTemplateService } from './diagram-templates';
 import { exportDashboard } from './bao16-dashboard';
 import { exportRegister } from './export-register';
 import { exportPortfolio } from './bao16-portfolio';
@@ -217,6 +218,7 @@ const projectOfCall = (db: Db, { projectId, documentId }: Record<string, unknown
 
 function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsApi | keyof DocumentsMergeApi | keyof DocumentsFoldersApi) & string> {
   const d = () => documentsOnShares(ctx.requireSession());
+  const diagramTemplates = () => ctx.requireSession().service('diagram-templates', (s) => new DiagramTemplateService(s));
   /**
    * Relevé d'une copie OneNote avant un import de version : une opération à part (« enregistrer une version », rejouée
    * sur les autres postes), puis l'import en est une autre — jamais deux écritures dans une même opération (C3).
@@ -289,6 +291,12 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     // D-288 (Doc-F, ajout) : relevé de préservation (lecture seule) et export à l'identique du fichier d'origine gardé.
     'documents.versionChanges': (p) => d().versionChanges(p),
     'documents.exportOriginal': (p) => exportOriginal(ctx, d(), p),
+    'documents.listDiagramTemplates': (p) => diagramTemplates().list(p.includeArchived ?? false),
+    'documents.createDiagramTemplate': (p) => diagramTemplates().create(p.title, p.content),
+    'documents.readDiagramTemplate': (p) => diagramTemplates().read(p.id),
+    'documents.updateDiagramTemplate': (p) => diagramTemplates().update(p.id, p, p.rev),
+    'documents.archiveDiagramTemplate': (p) => diagramTemplates().archive(p.id, p.archived),
+    'documents.shareDiagramTemplate': (p) => diagramTemplates().share(p.id),
     'documents.listDiagrams': (p) => listDiagrams(ctx, p),
     'documents.exportDiagram': (p) => exportDiagram(ctx, p),
     'documents.exportDiagramPng': (p) => exportDiagramPng(ctx, p),
@@ -584,7 +592,7 @@ export const documentsModule: BackendModule = {
    * `locate` dit où est le fichier sur ce poste (« Dossier des documents » réglé, P4B).
    */
   replication: {
-    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions'],
+    replicatedTables: ['document_folders', 'document_shelves', 'document_details', 'document_versions', 'document_templates', 'document_template_versions', 'diagram_templates'],
     // `document_template_links` (SM-19) : hors du fichier d'un projet ; une équipe l'échange (D-618, `team/changes/catalog.ts`).
     stationTables: ['document_working_copies', 'document_openings', 'document_template_links', 'document_origin_marks', 'template_origin_marks'],
     managedFiles: [
@@ -615,6 +623,7 @@ export const documentsModule: BackendModule = {
   tableScopes: {
     document_templates: { kind: 'workspace' },
     document_template_versions: { kind: 'workspace' },
+    diagram_templates: { kind: 'workspace' },
     document_details: { kind: 'project', project: { column: 'project_id' } },
     document_folders: { kind: 'project', project: { column: 'project_id' } },
     document_shelves: { kind: 'project', project: { column: 'project_id' } },
