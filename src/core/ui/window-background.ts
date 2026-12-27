@@ -5,5 +5,6 @@
 export const WINDOW_BACKGROUND = { light: '#f3f2f0', dark: '#131211' } as const;
 export type WindowBackground = (typeof WINDOW_BACKGROUND)[keyof typeof WINDOW_BACKGROUND];
 
-/** Une des deux valeurs connues, sinon rien. */
-export const windowBackground = (v: unknown): WindowBackground | undefined => Object.values(WINDOW_BACKGROUND).find((c) => c === v);
+/** Une des deux valeurs connues, sinon rien. Electron annonce la couleur en majuscules. */
+export const windowBackground = (v: unknown): WindowBackground | undefined =>
+  typeof v === 'string' ? Object.values(WINDOW_BACKGROUND).find((c) => c === v.toLowerCase()) : undefined;

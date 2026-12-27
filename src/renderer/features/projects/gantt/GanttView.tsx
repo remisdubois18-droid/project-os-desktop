@@ -156,7 +156,7 @@ export function GanttView({ view, ctx }: { view: ViewDef; ctx: ProjectContext })
     [def, viewItems, model.parentIds, rowDays, calendar],
   );
   const [progressEdit, setProgressEdit] = useState<string | null>(null);
-  // « Chemin critique seulement » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
+  // « Chemin critique » (D-329) : état de l'écran, rien d'enregistré ; le calcul reste fait sur tout le planning.
   const [criticalOnly, setCriticalOnly] = useState(false);
   const shownRows = useMemo(() => (criticalOnly ? model.rows.filter((r) => scheduled.get(r.id)?.critical === true) : model.rows), [criticalOnly, model.rows, scheduled]);
   // V-21 : planning vidé par le filtre, dit une seule fois (pas de second message sur le chemin critique).

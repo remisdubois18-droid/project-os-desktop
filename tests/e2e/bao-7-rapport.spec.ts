@@ -63,7 +63,7 @@ test('rapport d’un point : préparé dans « Communications », exporté en Wo
   await deplierDetailTableauDeBord(page); // ERG-11 (audit du 21/12) : encarts des modules sous « Voir le détail »
   await page.locator('[data-cockpit="meteo"]').getByRole('button', { name: 'Points d’avancement' }).click();
   const tab = page.getByTestId('reports-tab');
-  await tab.getByRole('button', { name: 'Nouveau point' }).click();
+  await page.getByRole('button', { name: 'Nouveau point' }).click();
   const form = page.getByRole('form', { name: 'Enregistrer le point' });
   await form.getByRole('radio', { name: 'À surveiller' }).check();
   await form.getByLabel('Commentaire').fill('Comité jeudi');

@@ -19,7 +19,7 @@
 .frise-row.is-blocked .frise-bar.frise-bar-late { height: 14px; margin-top: -7px; border-radius: 0 7px 7px 0; background: var(--bar-blocked-late); }
 .frise-today { position: absolute; top: -4px; bottom: -5px; width: 0; border-left: 1.5px solid var(--text); }
 .frise-due { display: grid; gap: 1px; text-align: right; }
-.frise-row.is-late .frise-due strong { justify-self: end; padding: 1px 8px; border-radius: 999px; background: var(--late-bg); color: var(--late-text); font-size: var(--size-small); white-space: nowrap; }
+.frise-row.is-late .frise-due strong { justify-self: end; padding: 1px 8px; border-radius: 10px; background: var(--late-bg); color: var(--late-text); font-size: var(--size-small); }
 .frise-row.is-blocked .frise-due strong { color: var(--danger); }
 /* Frise de moins de 437 px : une date proche d'aujourd'hui passerait sous le mot. */
 @container frise (max-width: 920px) {

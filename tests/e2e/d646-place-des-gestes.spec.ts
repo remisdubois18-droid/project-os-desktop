@@ -47,13 +47,14 @@ test('geste principal à droite du titre, seul et au même endroit ; fenêtre ou
       const geste = main.locator('.btn-primary:visible');
       await expect(geste, nom).toHaveCount(1);
       await expect(main.locator('.project-header .btn-primary:visible'), nom).toHaveCount(1);
-      const place = await page.evaluate(() => {
-        const b = document.querySelector('main.content .project-header .btn-primary')!;
-        const h1 = document.querySelector('main.content h1')!;
-        const panel = document.querySelector('main.content .tab-panel')!;
-        const after = (x: Element, y: Element) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
-        return { ecart: Math.abs(b.getBoundingClientRect().top - h1.getBoundingClientRect().top), aDroite: b.getBoundingClientRect().left > h1.getBoundingClientRect().right, ordre: after(h1, b) && after(b, panel) };
-      });
+      const place = (await page.evaluate(`(() => {
+        const b = document.querySelector('main.content .project-header .btn-primary');
+        const h1 = document.querySelector('main.content h1');
+        const panel = document.querySelector('main.content .tab-panel');
+        const after = (x, y) => (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+        const a = b.getBoundingClientRect(), t = h1.getBoundingClientRect();
+        return { ecart: Math.abs(a.top - t.top), aDroite: a.left > t.right, ordre: after(h1, b) && after(b, panel) };
+      })()`)) as { ecart: number; aDroite: boolean; ordre: boolean };
       expect(place.ecart, nom).toBeLessThan(24);
       expect(place.aDroite, nom).toBe(true);
       expect(place.ordre, nom).toBe(true);
@@ -62,7 +63,7 @@ test('geste principal à droite du titre, seul et au même endroit ; fenêtre ou
     // Le thème sombre choisi : la fenêtre en garde la couleur pour le lancement suivant.
     const fond = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.getBackgroundColor().toLowerCase());
     expect(await fond()).toBe(WINDOW_BACKGROUND.light);
-    await page.evaluate(() => localStorage.setItem('projectos.ui.theme', 'sombre'));
+    await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'sombre')`);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await expect.poll(fond).toBe(WINDOW_BACKGROUND.dark);
@@ -71,6 +72,10 @@ test('geste principal à droite du titre, seul et au même endroit ; fenêtre ou
     await app.close();
     ({ app, page } = await launch(s));
     expect(await fond()).toBe(WINDOW_BACKGROUND.dark);
+    // Retour au thème clair : retenu lui aussi.
+    await page.evaluate(`localStorage.setItem('projectos.ui.theme', 'clair')`);
+    await page.reload();
+    await expect.poll(fond).toBe(WINDOW_BACKGROUND.light);
   } finally {
     await app.close();
   }

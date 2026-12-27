@@ -50,7 +50,7 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await expect(ecran.locator('.flow-recipe')).toHaveCount(4);
 
     // Composé à la main : une ligne incomplète est refusée, puis acceptée.
-    await ecran.getByRole('button', { name: 'Nouvel automatisme' }).click();
+    await page.getByRole('button', { name: 'Nouvel automatisme' }).click();
     await fen.getByLabel('Ce qui arrive').selectOption({ label: 'son statut change' });
     await fen.getByLabel('Action 1').selectOption({ label: 'créer un élément' });
     await fen.getByRole('button', { name: 'Ajouter une condition' }).click();
@@ -90,9 +90,9 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     await expect(premier.getByRole('switch')).toBeFocused();
     const seconde = (await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Sans échéance', fields: {} })) as { fields: Record<string, unknown> };
     expect(seconde.fields.echeance ?? null).toBe(null);
-    await ecran.getByRole('button', { name: 'Mettre les automatismes en pause' }).click();
+    await page.getByRole('button', { name: 'Mettre les automatismes en pause' }).click();
     await expect(ecran.getByRole('status')).toContainText('En pause');
-    await ecran.getByRole('button', { name: 'Reprendre les automatismes' }).click();
+    await page.getByRole('button', { name: 'Reprendre les automatismes' }).click();
     await expect(ecran.getByRole('status')).toHaveCount(0);
 
     // Arrêté, puis changé ailleurs pendant la saisie : la fenêtre enregistre quand même, sans rien faire retaper.
@@ -118,6 +118,8 @@ test('D-603 : composer un automatisme, le voir agir, l’arrêter', async () => 
     // Supprimé, puis remis.
     await premier.getByRole('button', { name: /^Supprimer/ }).click();
     await expect(ecran.locator('[data-flow]')).toHaveCount(1);
+    // Le bouton de création est dans l'en-tête du projet (D-646) : le focus l'y rejoint.
+    await expect(page.getByRole('button', { name: 'Nouvel automatisme' })).toBeFocused();
     await page.getByRole('button', { name: 'Annuler' }).click();
     await expect(ecran.locator('[data-flow]')).toHaveCount(2);
 

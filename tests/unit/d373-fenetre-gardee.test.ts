@@ -40,6 +40,8 @@ describe('fenêtre principale : état gardé (D-373)', () => {
     expect(saveWindowState(dir, dark)).toBe(true);
     expect(loadWindowState(dir)).toEqual(dark);
     expect(parseWindowState(JSON.stringify({ bounds, background: 'red' }))).toEqual({ bounds, maximized: false });
+    // Electron annonce la couleur en majuscules.
+    expect(parseWindowState(JSON.stringify({ bounds, background: '#F3F2F0' }))?.background).toBe(WINDOW_BACKGROUND.light);
     const css = readFileSync(join(process.cwd(), 'src/renderer/jetons.css'), 'utf8');
     for (const color of Object.values(WINDOW_BACKGROUND)) expect(css).toMatch(new RegExp(`--bg:\\s*${color}`));
   });
