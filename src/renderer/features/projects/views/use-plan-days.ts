@@ -14,6 +14,7 @@ import { calendarFor, type ResolvedCalendar } from '../../../../core/domain/work
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { loadCalendarsFor } from '../../../api/workcal';
+import { planRefresh } from './plan-refresh';
 
 export interface PlanDays {
   /** Jours de l'équipe (en-tête et colonnes) ; `null` : non lus, rien n'est grisé. */
@@ -62,12 +63,6 @@ export async function loadTeamCalendar(projectId: string): Promise<ResolvedCalen
     return null;
   }
 }
-
-/** Relecture sur les jours de travail (`workcal.*`) et toute écriture du projet. */
-export const planRefresh =
-  (projectId: string) =>
-  (notices: readonly { action: string; entityKind: string; projectId: string | null }[]): boolean =>
-    notices.some((n) => n.action.startsWith('workcal.') || n.projectId === projectId);
 
 /**
  * Jours lus pour la fenêtre demandée par le composant (la fenêtre dessinée à l'échelle « par jour », celle des jalons ponctuels dessinés

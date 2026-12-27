@@ -565,6 +565,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       this.assertUniqueName(c.meeting.id, name);
       const position = Number(this.s.db.get<{ p: number | null }>('SELECT MAX(position) AS p FROM meeting_participants WHERE meeting_id = ?', c.meeting.id)?.p ?? 0) + 1;
       const id = this.s.newEntityId();
+      const email = params.email === undefined ? this.knownEmail(c.project.id, name) : params.email?.trim() || null;
       this.s.db.run(
         'INSERT INTO meeting_participants (id, meeting_id, position, name, role, attendance, email) VALUES (?, ?, ?, ?, ?, ?, ?)',
         id,
@@ -573,13 +574,26 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         name,
         params.role?.trim() || null,
         params.attendance ?? 'unknown',
-        params.email?.trim() || null,
+        email,
       );
       this.touch(c.meeting.id);
       // Mandat D-288, suites-cr (D-310 Q6) : jamais l'adresse au journal, seulement le fait qu'il y en a une.
-      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, ...(params.email?.trim() ? { withEmail: true } : {}) });
+      this.record(c, 'participant_added', `Participant ajouté : ${name}`, { participantId: id, ...(email ? { withEmail: true } : {}) });
       return toParticipant(this.participantRow(id));
     });
+  }
+
+  /** Dernière adresse écrite pour cette personne dans une réunion du même projet (D-639) : elle n'est plus à retaper. */
+  private knownEmail(projectId: string, name: string): string | null {
+    return (
+      this.s.db.get<{ email: string }>(
+        `SELECT p.email AS email FROM meeting_participants p JOIN items i ON i.id = p.meeting_id
+         WHERE i.project_id = ? AND i.deleted_at IS NULL AND p.name = ? AND p.email IS NOT NULL
+         ORDER BY p.rowid DESC LIMIT 1`,
+        projectId,
+        name,
+      )?.email ?? null
+    );
   }
 
   updateParticipant(params: {

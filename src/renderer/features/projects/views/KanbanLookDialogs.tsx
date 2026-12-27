@@ -9,6 +9,7 @@ import { NO_LOOK } from '../../../../core/domain/board-look';
 import { useToast } from '../../../components/toast';
 import { projectWritable, teamRightNote } from '../../../../core/domain/project-writable';
 import type { ProjectContext } from '../../types';
+import { useLateSuccessors } from '../tasks/use-late-successors';
 import { KanbanBoardsDialog } from './KanbanBoardsDialog';
 import { KanbanCoverDialog, KanbanMoveDialog, KanbanQuickEdit } from './KanbanCardDialogs';
 import { KanbanColumnLookDialog } from './KanbanColumnLookDialog';
@@ -40,6 +41,7 @@ export interface KanbanLookDialogsProps {
 export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, display, start, setDisplay, axes, config, onApplyView, flow, workflow, today, onOpenItem, onMove }: KanbanLookDialogsProps) {
   const toast = useToast();
   const { projectId, view, def, items, columns, moveLocked } = scope;
+  const sayLate = useLateSuccessors(projectId, def);
   const canPilot = projectWritable(ctx.project, 'pilotage');
   const column = columns.find((c) => c.key === open.lookFor);
   const card = open.card && items.find((i) => i.id === open.card!.itemId);
@@ -73,9 +75,10 @@ export function KanbanLookDialogs({ ctx, labels, scope, open, show, look, displa
           item={card}
           def={def}
           onClose={closeCard}
-          onSaved={() => {
+          onSaved={(dates) => {
             closeCard();
             toast.success(`${card.ref} est enregistrée`);
+            if (dates) sayLate([card.id]);
           }}
         />
       )}

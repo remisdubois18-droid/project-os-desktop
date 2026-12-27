@@ -322,8 +322,8 @@ Certains éléments ne bougent pas, et la phrase dit pourquoi :
 **À savoir :**
 
 - Un déplacement n’est pas enregistré si les liens forment une boucle, ou si plus de 200 éléments sont à repousser.
-- Une date changée dans la fiche, la liste ou le Kanban ne repousse rien.
-  Le Gantt montre alors le retard sous **Retards sur une dépendance**.
+- Une date changée dans la fiche, la liste, le Kanban ou « Mon travail » ne repousse rien toute seule.
+  Si un lien n’est plus respecté, un message nomme les tâches concernées et propose **Repousser les suivantes**.
 - Le calendrier et l’affichage **Équipe** proposent le bouton **Repousser les suivantes**.
 
 ### Les tâches et leurs sous-éléments

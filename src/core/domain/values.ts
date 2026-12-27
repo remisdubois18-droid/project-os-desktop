@@ -88,6 +88,16 @@ export function isAmbiguousSlashDate(raw: string): boolean {
   return a >= 1 && a <= 12 && b >= 1 && b <= 12 && a !== b;
 }
 
+/** Date à barre oblique qui ne se lit que dans un sens : son premier nombre (jour en tête) ou le second (mois en tête) dépasse 12 ; sinon `null`. */
+export function slashDateOrder(raw: string): 'day-first' | 'month-first' | null {
+  const m = /^(\d{1,2})\/(\d{1,2})\/\d{4}$/.exec(raw.trim());
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  if (a > 12 && a <= 31 && b >= 1 && b <= 12) return 'day-first';
+  return b > 12 && b <= 31 && a >= 1 && a <= 12 ? 'month-first' : null;
+}
+
 const TRUE_WORDS = new Set(['oui', 'vrai', 'true', 'yes', '1']);
 const FALSE_WORDS = new Set(['non', 'faux', 'false', 'no', '0']);
 

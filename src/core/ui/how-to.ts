@@ -181,6 +181,19 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'tous-risques',
+    title: 'Voir les risques de tous les projets',
+    words: 'risque probleme opportunite incident toute tous projet ensemble commun vue globale niveau critique',
+    entry: 'all-risks',
+    from: ['all-risks'],
+    steps: [
+      'Dans la partie « Portefeuille », ouvrez « Risques et problèmes ». Le niveau le plus haut est en premier.',
+      'Filtrez par nature, par projet, par responsable ou par échéance. Cochez « Montrer les terminés » pour tout voir.',
+      'Cliquez une ligne pour ouvrir sa fiche. En la fermant, vous revenez ici.',
+      '« Exporter… » écrit ce que la page montre, en PDF ou en Excel.',
+    ],
+  },
+  {
     id: 'creer-modele',
     title: 'Créer un modèle Word, Excel, PowerPoint ou de message',
     words: 'modele template word excel powerpoint mail message courriel document creer ecrire studio',

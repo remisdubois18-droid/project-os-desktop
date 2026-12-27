@@ -18,6 +18,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { computeCommunicationPlan, type PlanCommunication, type PlanRow, type StakeholdersConfig } from '../../../core/stakeholders';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Badge, Button, FormField, Modal, Spinner } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { StateBadge } from '../projects/StateBadge';
@@ -178,13 +179,14 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       <h2 id="comm-plan-title-h">
         {type.pluralLabel} ({plan.rows.length})
       </h2>
-      {writable && (
-        <PageActions>
+      <PageActions>
+        {writable && (
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
             Nouvel élément : {type.label}
           </Button>
-        </PageActions>
-      )}
+        )}
+        {plan.rows.length > 0 && <RegisterExportButton register="communications" project={ctx.project} />}
+      </PageActions>
       {/* V-20 : plan vide, une seule phrase ; le mode d'emploi reste dans l'aide repliée. */}
       <MoreHelp lead={plan.rows.length === 0 ? 'Aucune communication prévue pour l’instant.' : 'L’application n’envoie rien : préparez le texte, copiez-le, puis marquez la ligne comme faite.'}>
         <p data-comm-plan="plan-avis">

@@ -1,6 +1,6 @@
 /**
  * `documents.exportRegister` (D-572 à D-574) : risques, décisions, changements ou livrables d'un projet, en PDF (A4 paysage) ou en
- * classeur. Le contenu est relu ici, jamais envoyé par l'écran. Lecture seule. Registre vide : refus, aucun fichier.
+ * classeur ; les autres listes du projet : `project-lists.ts` (D-636). Le contenu est relu ici, jamais envoyé par l'écran. Lecture seule. Registre vide : refus, aucun fichier.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
@@ -17,14 +17,18 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { PROJECT_LIST_KEYS, type ProjectListKey } from '../../../core/contracts/api/documents-exports';
+import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
 import type { ModuleContext } from '../types';
-import { lateCounterOf, portfolioSharingOf, screenExportTarget, writeScreenExport } from './bao16-common';
+import { lateCounterOf, portfolioSharingOf, riskRegisters, screenExportTarget, writeScreenExport } from './bao16-common';
+import { readProjectList } from './project-lists';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
   rows: number;
   summary: string;
   tables: PrintTable[];
+  typed?: PrintWorkbookTyped;
   /** Décisions du portefeuille laissées de côté. */
   portfolio?: true;
 }
@@ -39,9 +43,12 @@ const stays = (ctx: ModuleContext): string => (portfolioSharingOf(ctx) === 'none
 const portfolioLeftOut = (ctx: ModuleContext): string => `Vos décisions du portefeuille n’y sont pas, et le fichier n’en dit rien : ${stays(ctx)}.`;
 const onlyPortfolio = (ctx: ModuleContext): string => `Ce registre n’a que vos décisions du portefeuille : ${stays(ctx)}. Rien à exporter.`;
 
+const isList = (key: Params['register']): key is ProjectListKey => (PROJECT_LIST_KEYS as readonly string[]).includes(key);
+
 async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const session = ctx.requireSession();
-  const { projectId, today } = p;
+  const { projectId, today, register } = p;
+  if (isList(register)) return readProjectList(ctx, register, p);
   if (p.register === 'decisions') {
     const { entries: all } = await ctx.app.call('decisions.register', { projectId });
     const shared = (session.teamRightsOf?.(session, projectId) ?? null) !== null;
@@ -53,9 +60,7 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const budget = resolveFinanceConfig(def).config?.budget;
   const currency = budget?.currency ?? '€';
   if (p.register === 'risks') {
-    const first = await ctx.app.call('risks.register', { projectId, scope: 'all' });
-    const registers = first.configured ? [first] : [];
-    for (const t of first.types) if (t.typeKey !== first.typeKey) registers.push(await ctx.app.call('risks.register', { projectId, typeKey: t.typeKey, scope: 'all' }));
+    const registers = await riskRegisters(ctx, projectId);
     const kept = registers.filter((r) => r.rows.length > 0);
     // Types portant l'usage « risque » que la méthode ne cote pas : écrits sans niveau, jamais tus.
     const plain = typesWithTrait(def, 'risk')
@@ -98,12 +103,13 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   const project = ctx.requireSession().projects.get(p.projectId);
   ctx.requireSession().items.requireWhole(p.projectId);
   const content = await read(ctx, p);
-  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? onlyPortfolio(ctx) : 'Ce registre est vide : rien à exporter.');
+  if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? onlyPortfolio(ctx) : `${isList(p.register) ? 'Cette liste est vide' : 'Ce registre est vide'} : rien à exporter.`);
   const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
   const written = await writeScreenExport(ctx, target, doc, p.format, {
     sheetName: title,
-    failure: 'Le fichier du registre n’a pas pu être écrit à cet emplacement.',
-    notPdf: 'L’impression du registre n’a pas produit un PDF ; rien n’a été écrit.',
+    typed: content.typed,
+    failure: 'Le fichier n’a pas pu être écrit à cet emplacement.',
+    notPdf: 'L’impression n’a pas produit un PDF ; rien n’a été écrit.',
   });
   return { ...written, rows: content.rows, ...(content.portfolio ? { leftOut: portfolioLeftOut(ctx) } : {}) };
 }

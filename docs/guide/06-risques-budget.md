@@ -279,7 +279,7 @@ Le contenu de l’ancienne ne change pas.
 
 Pour voir les décisions de **tous vos projets**, ouvrez la partie **Portefeuille**, puis **Registre des décisions**. Un filtre **Projet** s’ajoute.
 
-## Exporter un registre
+## Exporter un registre ou une liste
 
 Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives.
 
@@ -289,6 +289,12 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Registre des décisions** | Les décisions, leur raison et leur suite |
 | **Suivi des changements** | Les demandes de changement, leur effet sur le coût et le délai |
 | **Suivi des livrables** | Les livrables, leur statut et leurs réserves |
+| **Temps** | Le prévu et le passé par élément et par personne. Choisissez un mois pour avoir aussi son détail |
+| **Parties prenantes** | Les personnes concernées, leur influence et leur rôle |
+| **Communications** | Les actions du plan de communication, leur public et leur date |
+| **Marchés et achats** | Les marchés, leurs montants et leurs échéances |
+| **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
+| **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
 2. Choisissez **PDF** ou **Excel (.xlsx)**, puis cliquez sur **Exporter**.
@@ -298,7 +304,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 
 - Le fichier contient tout le registre, même si l’écran est filtré. Les risques clos y sont donc aussi.
 - Dans le fichier Excel, les montants et les dates sont écrits en texte.
-- Les deux dernières rubriques paraissent seulement si la méthode suit des changements ou des livrables. Voir le [chapitre 5](05-phases-jalons.md).
+- Une rubrique paraît seulement si la méthode du projet la suit. Voir le [chapitre 5](05-phases-jalons.md).
 
 ## Régler les risques et le RAID dans le Studio
 

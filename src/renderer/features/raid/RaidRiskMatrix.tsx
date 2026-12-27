@@ -4,30 +4,16 @@
  * garde que les risques affichés par la section : la matrice et la liste portent toujours sur la même sélection. Les niveaux sont colorés
  * ET étiquetés ; chaque case indique son effectif et donne accès à la fiche de chacun de ses risques.
  */
-import { useState, type CSSProperties } from 'react';
-import type { RiskLevelRef, RiskMatrix, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
+import { useState } from 'react';
+import type { RiskMatrix, RiskRegister, RiskRow } from '../../../core/contracts/api/risks';
 import { matrixAfter } from '../../../core/risks/register';
+import { LevelTag, levelStyle } from '../../components/risk-level';
 import { plural } from '../../components/text';
 import { FormField } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import './risk-matrix.css';
 
 const MAX_REFS_IN_CELL = 4;
-
-function levelStyle(level: RiskLevelRef | null): CSSProperties | undefined {
-  return level?.color ? ({ '--risks-level-color': level.color } as CSSProperties) : undefined;
-}
-
-/** Niveau : pastille de couleur (décorative) + libellé toujours écrit. */
-export function LevelTag({ level }: { level: RiskLevelRef | null | undefined }) {
-  if (!level) return <span className="muted small">Non classé</span>;
-  return (
-    <span className="risks-level" data-level={level.key} style={levelStyle(level)}>
-      <span className="risks-swatch" aria-hidden="true" />
-      {level.label}
-    </span>
-  );
-}
 
 /** Choix du type de risque, seulement si la méthode en configure plusieurs (chacun a ses échelles). */
 export function RiskTypeChoice({ register, onChange }: { register: RiskRegister; onChange: (typeKey: string) => void }) {

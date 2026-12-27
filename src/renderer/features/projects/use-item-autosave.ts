@@ -15,6 +15,8 @@ import { selfSaving } from '../../components/typing-ledger';
 import { ItemAutosave, KEYBOARD_CHOICE_PAUSE_MS, LONG_TEXT_PAUSE_MS, type AutosaveSnapshot, type SendWhen } from './item-autosave';
 import type { ItemKey } from './item-merge';
 import { lostNotice } from './item-save-text';
+import { touchesDates } from './tasks/late-successors';
+import { useLateSuccessors } from './tasks/use-late-successors';
 
 const NO_SNAPSHOT: AutosaveSnapshot = {
   item: null, values: new Map(), dirty: false, unsaved: new Map(), sending: false, savedAt: null, held: new Map(), conflicts: [], failure: null, pending: false, canUndo: false, undone: null, resets: new Map(),
@@ -30,17 +32,22 @@ export function itemControlId(key: ItemKey): string {
 /** Fenêtre qui contient un élément de la page. */
 const dialogOf = (el: Element | null) => el?.closest('[role="dialog"]') ?? null;
 
-export function useItemAutosave(itemId: string | null, method: MethodDefinition, items: readonly Item[], onSaved: ((item: Item) => void) | undefined): { engine: ItemAutosave | null; snapshot: AutosaveSnapshot } {
+export function useItemAutosave(projectId: string, itemId: string | null, method: MethodDefinition, items: readonly Item[], onSaved: ((item: Item) => void) | undefined): { engine: ItemAutosave | null; snapshot: AutosaveSnapshot } {
   const toast = useToast();
   const names = useMemo(() => itemNames(items), [items]);
-  const latest = useRef({ method, names, onSaved, toast });
-  latest.current = { method, names, onSaved, toast };
+  const sayLate = useLateSuccessors(projectId, method);
+  const latest = useRef({ method, names, onSaved, toast, sayLate });
+  latest.current = { method, names, onSaved, toast, sayLate };
   const engine = useMemo(() => {
     if (itemId === null) return null;
     const phaseLabel = (key: string | null) => latest.current.method.phases.find((p) => p.key === key)?.label ?? '';
     const typeOf = (item: Item) => findType(latest.current.method, item.typeKey);
     return new ItemAutosave({
-      update: (params) => call('items.update', selfSaving(params)),
+      update: async (params) => {
+        const saved = await call('items.update', selfSaving(params));
+        if (touchesDates(latest.current.method, saved.typeKey, Object.keys(params.fields ?? {}))) latest.current.sayLate([saved.id]);
+        return saved;
+      },
       read: () => call('items.get', { id: itemId }),
       typeOf,
       phaseLabel,

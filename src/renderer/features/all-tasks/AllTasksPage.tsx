@@ -7,6 +7,8 @@ import { dueMatches, type CommonView, type DueFilter } from '../../../core/domai
 import { toIsoDate } from '../../../core/domain/dates';
 import { projectPrefix } from '../../../core/domain/qualified-ref';
 import { searchFold } from '../../../core/domain/search-text';
+import { call } from '../../api/client';
+import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useCreateProject } from '../projects/use-create-project';
@@ -156,6 +158,20 @@ export function AllTasksPage() {
           <h1 ref={heading} tabIndex={-1}>Toutes les tâches</h1>
           <p className="muted">{VIEWS.find((v) => v.key === view)!.lead}</p>
         </div>
+        <div className="page-header-actions">
+        {count > 0 && (
+          <ScreenExportButton
+            testId="all-tasks"
+            title="Exporter les tâches"
+            intro={`Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
+            notes={['Les filtres de la page s’appliquent au fichier.']}
+            formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
+            fileStem={`taches-${today}`}
+            onExport={(format, target) =>
+              call('documents.exportSheet', { sheet: { kind: 'tasks', projects: shown.map((p) => ({ projectId: p.project.id, ids: p.tasks.map((t) => t.item.id) })) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
+            }
+          />
+        )}
         <div className="gantt-switch" role="radiogroup" aria-label="Affichage des tâches">
           {VIEWS.map((v) => (
             <label key={v.key} className={`gantt-switch-option${v.key === view ? ' is-checked' : ''}`}>
@@ -171,6 +187,7 @@ export function AllTasksPage() {
               <span>{v.label}</span>
             </label>
           ))}
+        </div>
         </div>
       </header>
       <ErrorBanner error={q.error} />

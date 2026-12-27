@@ -24,7 +24,7 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { columnValueChoices, convertCell, normalizeLabel, readTargetCell } from './convert';
 import { formatCount, type CsvTable } from './csv';
 import { importTargets, planningRowNumber, statePath, suggestMapping } from './mapping';
-import { isAmbiguousSlashDate, parseDate } from '../domain/values';
+import { isAmbiguousSlashDate, parseDate, slashDateOrder } from '../domain/values';
 import { hierarchyOf, OUTLINE_LEVEL_HEADER, readOutlineLevel } from './hierarchy';
 import { followedPeriods, PLANNING_END_HEADER, PLANNING_PERSON_HEADER, PLANNING_START_HEADER, planningReturn, returnedFields, type Period } from './planning-return';
 import { assignProgress, SUMMARY_HEADER } from './progress';
@@ -103,6 +103,9 @@ function ambiguousDateMessages(table: CsvTable, mapping: string[], targetByKey: 
   mapping.forEach((key, ci) => {
     const t = key ? targetByKey.get(key) : undefined;
     if (!t || t.kind !== 'field' || t.fieldType !== 'date') return;
+    // Une date de la colonne qui ne se lit que jour en tête lève le doute, sauf si une autre dit l'inverse (D-639).
+    const orders = new Set(table.rows.map((r) => slashDateOrder(r.cells[ci]!)));
+    if (orders.has('day-first') && !orders.has('month-first')) return;
     let count = 0;
     let example: string | null = null;
     for (const r of table.rows) {

@@ -156,6 +156,9 @@ const READERS = [
   // D-563 : « Mon plan du jour » montre faite la carte cochée d'un tableau libre, que la personne y a placée elle-même. Plan privé du poste ; jamais
   // un calcul du projet.
   'src/backend/modules/myday/service.ts',
+  // D-636, D-637 : l'export de « Toutes les tâches » reprend la case comme l'écran ; un élément garde son état « Terminé » en changeant de projet.
+  'src/backend/modules/documents/portfolio-sheets.ts',
+  'src/renderer/features/projects/transfer/transfer-run.ts',
 ];
 
 function walk(dir: string, out: string[] = []): string[] {
