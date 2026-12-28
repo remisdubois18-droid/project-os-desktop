@@ -41,7 +41,7 @@ function card(def: MethodDefinition) {
 /** Texte de la dernière cellule (« Remarque ») de la ligne du titre donné. */
 const remark = (html: string, title: string) => {
   const row = html.split('<tr').find((r) => r.includes(`>${title}</button>`));
-  const cells = row ? [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '')) : [];
+  const cells = row ? [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [...m[1]!.matchAll(/(?:^|>)([^<>]*)/g)].map((t) => t[1]).join('')) : [];
   return cells.at(-1) ?? null;
 };
 
