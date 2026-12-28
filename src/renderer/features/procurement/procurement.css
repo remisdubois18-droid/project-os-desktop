@@ -10,5 +10,10 @@
 .procurement-entry-head { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-start; }
 .procurement-entry-head > .form-field { flex: 1 1 200px; max-width: 320px; }
 .procurement-entry input { width: 100%; min-width: 6rem; }
+/* Un tableau et ce qui l'entoure ne se touchent pas. */
+.procurement-order .table-wrap, .modal .procurement-entry { margin: 0; }
+.procurement-order .finance-toolbar { margin-bottom: 10px; }
+.procurement-receipts { margin-top: 10px; }
+.table-wrap:has(> .procurement-entry) { margin: 10px 0; }
 .procurement-receipts ul { margin: 6px 0 0; padding-left: 18px; }
 }
