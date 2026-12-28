@@ -21,6 +21,8 @@ import { connectorsFeature } from './connectors';
 import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
 import { networkFeature } from './network';
+// Matériel et salles partagés (D-806).
+import { bookingsFeature } from './bookings';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { flowsFeature } from './flows';
@@ -76,6 +78,7 @@ export const FEATURES: FeatureModule[] = [
   portfolioFeature,
   allTasksFeature,
   allRisksFeature,
+  bookingsFeature,
   importsFeature,
   connectorsFeature,
   providersFeature,

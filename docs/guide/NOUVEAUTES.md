@@ -30,6 +30,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
 - « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
 
+### Matériel et salles
+
+- Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
+- Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
+- Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
+
 ### Apparence
 
 - Choisissez la présentation de cinq écrans dans Paramètres, « Apparence » : réseau des tâches, page « Modèles », éditeur de modèles, commentaires sur un PDF et page d’un formulaire. Sans choix de votre part, rien ne change.

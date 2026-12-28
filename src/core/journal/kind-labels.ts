@@ -39,6 +39,9 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_report: 'Rapport sur les projets',
   portfolio_goal: 'Objectif',
   portfolio_priority: 'Note de priorité',
+  // Matériel et salles partagés (D-806).
+  shared_thing: 'Matériel ou salle',
+  booking: 'Réservation',
   import: 'Import',
   extension: 'Extension',
   connector: 'Connecteur',

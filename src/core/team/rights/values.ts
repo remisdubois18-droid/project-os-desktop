@@ -3,6 +3,7 @@
  * même d'un responsable : elle fausserait les totaux ou la liste des personnes de tous les autres.
  */
 import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
+import { isMoment, THING_COUNT_MAX, THING_KINDS } from '../../bookings';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
@@ -20,6 +21,7 @@ const isDay: Check = (v) => isIsoDate(v) && v >= TIME_DAY_MIN && v <= TIME_DAY_M
 export const isPersonName: Check = (v) => typeof v === 'string' && v.length <= PERSON_NAME_MAX && !/\p{Cc}/u.test(v) && normalizeName(v.replace(/\p{Cf}/gu, '')) !== '';
 
 const isText: Check = (v) => typeof v === 'string' && v.trim() !== '';
+const isCount: Check = (v) => Number.isInteger(v) && from(1, THING_COUNT_MAX)(v);
 const isAmount = from(0, 1e12);
 const isSeq: Check = (v) => Number.isInteger(v) && from(1, 1e9)(v);
 /** La référence d'une demande ou d'un arbitrage se tire de son numéro. */
@@ -39,6 +41,8 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   sealed_keys: { wrap: isWrap },
   people: { name: isPersonName },
   resources_capacities: { capacity: from(0, Number.MAX_SAFE_INTEGER) },
+  bookings_things: { name: isText, kind: among(...THING_KINDS), count: isCount },
+  bookings_slots: { start_at: isMoment, end_at: isMoment, quantity: isCount },
   portfolio_programs: { name: isText, starts_on: isIsoDate, ends_on: isIsoDate, envelope: isAmount },
   portfolio_selections: { name: isText, budget: isAmount, load_days: isAmount },
   portfolio_requests: {

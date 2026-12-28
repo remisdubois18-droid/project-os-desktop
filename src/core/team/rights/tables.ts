@@ -251,6 +251,9 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
+  // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
+  bookings_things: { key: byId, who: 'choice' },
+  bookings_slots: { key: byId, who: 'choice' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },

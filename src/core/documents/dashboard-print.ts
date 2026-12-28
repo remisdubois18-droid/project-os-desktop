@@ -10,6 +10,8 @@ import type { BudgetSummary } from '../contracts/api/finance';
 import { meetingHoursLabel } from '../contracts/api/meetings';
 import { stationZone } from '../meetings/order';
 import type { ProjectChart, ProjectChartsRun } from '../contracts/api/portfolio-reports';
+import { bookingFor, spanText, thingText } from '../bookings/words';
+import type { Booking } from '../contracts/api/bookings';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
 import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
@@ -58,7 +60,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], bookings: ['bookings'] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -157,6 +159,8 @@ export interface DashboardPrintInput {
   weather?: WeatherCardSource | null;
   /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
   procurement?: ProcurementSummary;
+  /** Réservations à venir du projet (`bookings.list`) ; absentes : non lues. */
+  bookings?: readonly Booking[];
   /** Graphiques du plan, calculés (`portfolio.projectCharts`), dans l'ordre des encarts `chart` ; absents : non lus. */
   charts?: Pick<ProjectChartsRun, 'widgets' | 'currency'>;
   /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
@@ -354,6 +358,14 @@ function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
   return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src).lines.map((l) => [l]) };
 }
 
+/** « Matériel et salles » : toutes les réservations à venir du projet. */
+function bookingsTable(list: readonly Booking[] | undefined): PrintTable {
+  const heading = 'Matériel et salles';
+  if (!list) return note(heading, NOT_ASKED);
+  if (list.length === 0) return note(heading, 'Aucune réservation à venir.');
+  return { heading, columns: ['Salle ou matériel', 'Quand', 'Pour', 'Conflit'], rows: list.map((b) => [thingText(b.thingName, b.quantity), spanText(b), bookingFor(b), b.clash ? 'Oui' : '']) };
+}
+
 /** « Marchés et achats » : chiffres et alertes par la règle de l’encart (`procurementCockpitFigures`), toutes les alertes. */
 function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   const heading = 'Marchés et achats';
@@ -382,6 +394,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
 function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);
+  if (key === 'bookings') return [bookingsTable(input.bookings)];
   if (key === 'documents') return [documentsTable(input.documents)];
   if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', NOT_ASKED)];
   if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, NOT_ASKED)];
