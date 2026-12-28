@@ -15,6 +15,7 @@
 import type { FieldDef, MethodDefinition, PhaseCheck } from '../contracts/method';
 import { jsonEqual } from './canonical';
 import { plural } from './text';
+import { autoCreateText } from './auto-create';
 import { EVIDENCE_LABELS, evidenceOf } from './obligations';
 
 /** Option des réserves d'un visa (j2b, D-291 Q14), dite dans la comparaison : « accepté » (défaut, membre absent) ou « exclu ». */
@@ -233,6 +234,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (a.typeKey !== b.typeKey) d.push(`type d’élément : ${nb.type(a.typeKey)} → ${na.type(b.typeKey)}`);
       if ((a.appliesByDefault ?? true) !== (b.appliesByDefault ?? true)) d.push(DEFAULT[String(b.appliesByDefault ?? true) as 'true' | 'false']);
       if ((a.description ?? '') !== (b.description ?? '')) d.push('description modifiée');
+      if (!same(a.autoCreate, b.autoCreate)) d.push(`création dans le projet : ${autoCreateText(a, 'deliverable')} → ${autoCreateText(b, 'deliverable')}`);
       // Mandat D-288, tranche j2 (L2.4) : la preuve exigée au jalon fait partie de la comparaison des versions (passage de la coordination).
       if (!same(a.evidence ?? null, b.evidence ?? null)) {
         const level = (x: typeof a) => EVIDENCE_LABELS[x.evidence?.level ?? 'state'];
@@ -263,6 +265,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       if (a.meetingType !== b.meetingType) d.push('type de réunion modifié');
       if ((a.appliesByDefault ?? true) !== (b.appliesByDefault ?? true)) d.push(DEFAULT[String(b.appliesByDefault ?? true) as 'true' | 'false']);
       if ((a.objective ?? '') !== (b.objective ?? '')) d.push('objectif modifié');
+      if (!same(a.autoCreate, b.autoCreate)) d.push(`création dans le projet : ${autoCreateText(a, 'meeting')} → ${autoCreateText(b, 'meeting')}`);
       return d;
     },
   );
