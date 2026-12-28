@@ -21,7 +21,8 @@ import type { BoardArchiveState, BoardLookState } from '../../../../core/contrac
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { Item, Link, PhaseOverview, Project, ProjectDetail } from '../../../../core/contracts/entities';
-import type { FieldDef, ObjectTypeDef } from '../../../../core/contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../../core/contracts/method';
+import { createsExpected } from '../../../../core/domain/auto-create';
 import type { DetailedCopyList } from '../../../../core/domain/card-copy';
 import { foldText } from '../../../../core/domain/text';
 import { findWorkflow } from '../../../../core/domain/method-model';
@@ -374,6 +375,19 @@ export async function copyInOneGo(call: CopyCall, copy: (c: CopyCall) => Promise
   }
 }
 
+/** Fin d'une copie complète : ce que la méthode crée d'office et que la copie n'a pas apporté (D-767), dans le même lot. */
+export async function withExpected(call: CopyCall, def: MethodDefinition, run: Promise<ProjectCopyResult>): Promise<ProjectCopyResult> {
+  const r = await run;
+  if (!r.complete || !r.project || !createsExpected(def)) return r;
+  try {
+    await call('phases.createExpected', { projectId: r.project.id });
+    return r;
+  } catch (e) {
+    const err = e as { message?: string; code?: string };
+    return { ...r, complete: false, failure: { stage: 'items', message: err.message ?? 'Les éléments prévus par la méthode n’ont pas pu être créés.', code: err.code ?? null } };
+  }
+}
+
 /** Source, refus, plan, puis suite d'appels. Ne lève jamais. Ce que fait l'écran, et ce que rejouent les essais. */
 export async function performProjectCopy(call: CopyCall, args: PerformArgs, atomic?: Atomic<CopyCall>): Promise<PerformOutcome> {
   try {
@@ -396,7 +410,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     const team = args.dates.mode === 'start' ? calendarFor(null, calendarsOf((await call('workcal.get')) as WorkcalState)).calendar : null;
     const planned = planProjectCopy({ ...source.input, typeKeys: args.typeKeys, dates: args.dates, workday: team ? (iso) => iso >= MIN_DATE && iso <= MAX_DATE && isWorkday(team, iso) : undefined });
     if (!planned.ok) return { refusal: planned.message, result: null };
-    const copy = (c: CopyCall) => runProjectCopy(
+    const copy = (c: CopyCall) => withExpected(c, method.definition, runProjectCopy(
       c,
       { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: method.definition.projectFields },
       planned.plan,
@@ -404,7 +418,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),
         ...(args.onProgress ? { onProgress: args.onProgress } : {}),
       },
-    );
+    ));
     return { refusal: null, result: await copyInOneGo(call, copy, atomic) };
   } catch (e) {
     return { refusal: (e as { message?: string })?.message ?? 'La duplication n’a pas pu commencer.', result: null };

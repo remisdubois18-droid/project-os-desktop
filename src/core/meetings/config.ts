@@ -66,6 +66,10 @@ export const MeetingsConfigSchema = z.strictObject({
   attendanceCheck: z.boolean().optional(),
 });
 
+/** Choix de la sorte de réunion, offert au noyau par le module Réunions (D-768) : une réunion créée d'office prend celle de la méthode. */
+export const MEETING_TYPE_SERVICE = 'meetings.setType';
+export type MeetingTypeSetter = (meetingId: string, meetingType: string) => void;
+
 /** Type générique appliqué quand la méthode ne configure pas les réunions. */
 export const DEFAULT_MEETING_TYPE: MeetingTypeConfig = {
   key: 'generique',

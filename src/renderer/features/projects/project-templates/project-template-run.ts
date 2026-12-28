@@ -12,7 +12,7 @@ import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolv
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import { pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
-import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
+import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, withExpected, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
 
 /** Jours de travail de l'équipe : ceux qui comptent les jours d'un modèle. */
 export async function readTeamCalendar(call: CopyCall): Promise<WorkCalendar> {
@@ -106,7 +106,7 @@ export async function createFromTemplate(call: CopyCall, a: CreateFromTemplate, 
         const err = e as { message?: string; code?: string };
         return { ...r, complete: false, failure: { stage: 'project', message: err.message ?? 'Un rôle du projet n’a pas pu être attribué.', code: err.code ?? null } };
       }
-      return r;
+      return withExpected(c, definition, Promise.resolve(r));
     },
     atomic,
   );

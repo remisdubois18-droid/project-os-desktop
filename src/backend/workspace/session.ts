@@ -18,6 +18,7 @@ import { ItemService } from '../modules/core/items';
 import { LinkService } from '../modules/core/links';
 import { MethodService } from '../modules/core/methods';
 import { BaselineService } from '../modules/core/baselines';
+import { ExpectedItems } from '../modules/core/expected-items';
 import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
 import { ProjectService } from '../modules/core/projects';
@@ -543,6 +544,9 @@ export class WorkspaceSession {
   }
   get phases(): PhaseService {
     return this.service('core.phases', (s) => new PhaseService(s));
+  }
+  get expectedItems(): ExpectedItems {
+    return this.service('core.expectedItems', (s) => new ExpectedItems(s));
   }
   get projectMigrations(): ProjectMigrationService {
     return this.service('core.projectMigrations', (s) => new ProjectMigrationService(s));
