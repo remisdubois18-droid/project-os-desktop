@@ -817,7 +817,7 @@ Une **vue** est un onglet du projet qui montre des éléments : une liste, une g
 Dans **Réglages avancés**, ouvrez l’onglet **Vues** :
 
 1. Écrivez le **Libellé de la nouvelle vue** et choisissez le **Genre de la nouvelle vue**.
-2. Cliquez sur **Ajouter la vue**, puis cochez les **Types affichés**. Le premier type est déjà coché : décochez-le au besoin.
+2. Cliquez sur **Ajouter la vue**, puis cochez les **Types affichés**. Le premier type est déjà coché : décochez-le au besoin. Quand la méthode a beaucoup de types, ceux de la vue viennent d’abord ; dépliez **Autres types** pour en ajouter.
 3. Pour une liste ou une galerie, choisissez les informations avec **Ajouter la colonne**. Un total ou un champ calculé peut servir aussi.
 4. Pour une galerie, **Image de chaque fiche** dit quel champ **Fichier ou image** montrer.
 

@@ -49,6 +49,7 @@
 .studio-add { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; margin: 6px 0 14px; }
 .studio-add .studio-label { min-width: 220px; }
 .studio-radios { border: none; padding: 0; margin: 0 0 8px; display: grid; gap: 4px; }
+.studio-radios.is-line { display: flex; flex-wrap: wrap; gap: 4px 20px; }
 .studio-radios legend { font-weight: var(--weight-strong); margin-bottom: 4px; }
 .studio-table input, .studio-table select { min-width: 140px; }
 
@@ -73,6 +74,9 @@
 .studio-states { margin: 4px 0; }
 /* Le titre à déplier fait 24 px de haut (WCAG 2.5.8) : 2 px de moins de chaque côté, la fiche garde sa hauteur. */
 .studio-details { margin: 6px 0 14px; }
+/* Une suite de lignes repliées se lit comme une liste. */
+.studio-fold { margin-top: 2px; }
+.studio-fold:has(+ .studio-fold) { margin-bottom: 2px; }
 .studio-details summary { cursor: pointer; font-weight: var(--weight-strong); }
 .studio-phases { list-style: none; padding: 0; margin: 0; }
 .studio-preview { border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 10px; }
