@@ -6,6 +6,7 @@ import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../../core/
 import { CIRCUIT_STATE_LABELS } from '../../../../core/doc-reviews';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
 import { WEATHER_DISPLAY } from '../../../../core/reports/weather';
+import { RUNSHEET_DECISION_LABELS, RUNSHEET_KIND_LABELS } from '../../../../core/runsheets/model';
 import { SURVEY_MODE_LABELS, SURVEY_STATE_LABELS } from '../../../../core/surveys/model';
 
 /** Lignes des tables échangées, dites à la personne : « Case à cocher ». Une fiche se dit par sa référence. */
@@ -100,6 +101,8 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   sealed_rates: 'Taux d’une personne',
   form_defs: 'Formulaire',
   form_receipts: 'Réponse classée d’un formulaire',
+  runsheets: 'Déroulé heure par heure',
+  runsheet_steps: 'Étape d’un déroulé',
   survey_defs: 'Sondage',
   survey_responses: 'Réponse à un sondage',
   timesheets_entries: 'Temps passé',
@@ -161,6 +164,8 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   progress_reports: { budget: 'Budget', annex: 'Annexe', deck: 'Présentation' },
   project_phases: { status: 'État de l’étape', planned_end: 'Date prévue' },
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
+  runsheets: { title: 'Nom', item_id: 'Élément lié', start_at: 'Début prévu', started_at: 'Lancé à', back_at: 'Retour en arrière décidé à', ended_at: 'Terminé à' },
+  runsheet_steps: { title: 'Nom', details: 'Consignes', offset_min: 'Heure prévue (minutes après le début)', started_at: 'Commencée à', ended_at: 'Finie à', skipped: 'Étape passée', decision: 'Décision' },
   survey_defs: { state: 'État du sondage', threshold: 'Seuil', results: 'Résultats' },
   people_cited: { capacities: 'Capacité' },
   resources_assignments: { percent: 'Part (%)' },
@@ -283,6 +288,8 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
   'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' },
   'work_templates.kind': { page: 'Page', report: 'Rapport', survey: 'Sondage', task: 'Tâche et sous-tâches' },
+  'runsheet_steps.kind': RUNSHEET_KIND_LABELS,
+  'runsheet_steps.decision': RUNSHEET_DECISION_LABELS,
   'survey_defs.mode': SURVEY_MODE_LABELS,
   'survey_defs.state': SURVEY_STATE_LABELS,
   'flow_times.status': { done: 'Fait', failed: 'En échec', items: 'Fait élément par élément' },
@@ -292,5 +299,5 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'timesheets_visas.state': { approved: 'Visé', refused: 'Refusé' },
 };
 /** Colonnes de 0 et de 1. */
-const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn']);
+const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn', 'skipped']);
 export const codeWord = (table: string, column: string, value: string | number): string | null => (YES_NO.has(column) ? (Number(value) === 1 ? 'Oui' : 'Non') : (CODE_WORDS[`${table}.${column}`]?.[String(value)] ?? null));

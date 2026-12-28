@@ -533,6 +533,8 @@ const INTEGRATED: Record<string, string> = {
   'flows.0002_device': '07942f033da00849c34d9208c2c3c488c32680fdb9aade470dc493d9332337b7',
   // Automatismes à heure fixe (D-705) : table nouvelle, aucune lecture.
   'flows.0003_times': '009d8230280e825c611fae05740a38a678062167040e44121ec70294460642fa',
+  // Déroulés heure par heure (D-789) : deux tables nouvelles, aucune lecture.
+  'runsheets.0001_init': '802bf3ed16bd4b552a70977f86a4da9b9ea25411c72ecda08be6f375524770b9',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',

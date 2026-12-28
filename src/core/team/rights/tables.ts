@@ -103,6 +103,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
   form_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'], settled: ['form_key'] },
+  runsheets: { key: byId, place: at.pilotage, remove: 'delete' },
+  runsheet_steps: { key: byId, place: at.pilotage, remove: 'edit', parents: { runsheet_id: 'runsheets' } },
   // Quelqu'un qui peut créer l'élément classe une réponse, même sans le droit sur le formulaire.
   form_receipts: { key: byId, place: at.some, remove: 'edit', parents: { form: 'form_defs', item: 'items' } },
 

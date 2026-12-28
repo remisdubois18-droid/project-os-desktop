@@ -1,13 +1,13 @@
 /**
  * Listes d'un projet pour `documents.exportRegister` (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats,
- * recette, points d'avancement. Tout est relu par les méthodes des écrans, donc avec les mêmes droits. Lecture seule.
+ * recette, points d'avancement, déroulés. Tout est relu par les méthodes des écrans, donc avec les mêmes droits. Lecture seule.
  */
 import type { ApiParams } from '../../../core/contracts/api';
 import type { ProjectListKey } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
 import type { PrintTable } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
-import { communicationsList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { communicationsList, procurementList, qualityList, reportsList, runsheetsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -74,6 +74,11 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
   if (key === 'reports') {
     const reports = await ctx.app.call('report.list', { projectId });
     return content(reports.length, `${plural(reports.length, 'point', 'points')}${reports.length > 0 ? `, le dernier du ${formatDateFr(reports.reduce((d, r) => (r.reportDate > d ? r.reportDate : d), ''))}` : ''}.`, reportsList(reports));
+  }
+  if (key === 'runsheets') {
+    const sheets = (await ctx.app.call('runsheet.list', { projectId })).filter((r) => p.runsheetId === undefined || r.id === p.runsheetId);
+    const rows = sheets.reduce((n, r) => n + r.steps.length, 0);
+    return content(rows, `${plural(sheets.length, 'déroulé', 'déroulés')}, ${plural(rows, 'étape', 'étapes')}.`, runsheetsList(sheets, Date.now()));
   }
   if (key === 'procurement') {
     const s = await ctx.app.call('procurement.summary', { projectId });

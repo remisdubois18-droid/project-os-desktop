@@ -24,9 +24,10 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   procurement: { title: 'Exporter les marchés et achats', intro: 'Les marchés, les avenants, les devis, les commandes, les factures et les alertes.', stem: 'marches', numbers: true },
   quality: { title: 'Exporter la recette', intro: 'Les campagnes, les résultats des essais, les anomalies et les réserves.', stem: 'recette', numbers: true },
   reports: { title: 'Exporter les points d’avancement', intro: 'La liste des points, avec leur météo et leur commentaire. Chaque rapport s’exporte à part.', stem: 'points-d-avancement', numbers: true },
+  runsheets: { title: 'Exporter le déroulé', intro: 'Toutes les étapes, avec leur heure prévue, leur responsable et leur heure réelle.', stem: 'deroule' },
 };
 
-export function RegisterExportButton({ register, project }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'> }) {
+export function RegisterExportButton({ register, project, runsheetId }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; runsheetId?: string }) {
   const w = WORDS[register];
   // Temps : le détail d'un mois, en plus du cumul du projet.
   const [month, setMonth] = useState(() => toIsoDate(new Date()).slice(0, 7));
@@ -35,7 +36,7 @@ export function RegisterExportButton({ register, project }: { register: Register
       testId={`register-${register}`}
       title={w.title}
       intro={w.intro}
-      notes={['Les filtres de l’écran ne changent pas le fichier.', ...(w.notes ?? [])]}
+      notes={[...(register === 'runsheets' ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
       formatDetails={w.numbers && { xlsx: NUMBERS }}
       options={
         register === 'times' && (
@@ -45,7 +46,7 @@ export function RegisterExportButton({ register, project }: { register: Register
         )
       }
       fileStem={`${project.code ?? project.name}-${w.stem}`}
-      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(runsheetId ? { runsheetId } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
     />
   );
 }

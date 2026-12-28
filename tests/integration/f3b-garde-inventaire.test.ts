@@ -132,6 +132,13 @@ BY_SERVICE.report = ['report.create', 'report.update', 'report.remove'];
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// D-789 (ajout seul) : déroulés heure par heure — chaque écriture de `runsheets/service.ts` passe par `assertWritable` (`act`, `insert`, `remove`).
+MODULE_DIR.runsheet = 'src/backend/modules/runsheets';
+BY_SERVICE.runsheet = [
+  'runsheet.create', 'runsheet.update', 'runsheet.remove', 'runsheet.duplicate', 'runsheet.addStep', 'runsheet.updateStep', 'runsheet.removeStep', 'runsheet.shift', 'runsheet.start',
+  'runsheet.startStep', 'runsheet.endStep', 'runsheet.skipStep', 'runsheet.reopenStep', 'runsheet.correctStep', 'runsheet.decide', 'runsheet.goBack', 'runsheet.close', 'runsheet.reopen',
+];
+
 // CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
 // `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
 // `restoreSurvey`), qui passent par `assertWritable` (balayages de `reports` et `surveys` ci-dessus).

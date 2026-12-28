@@ -56,6 +56,7 @@ const TABLES_FIGEES = [
   'connector_channels', 'connector_channel_sends',
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'runsheets', 'runsheet_steps', // D-789 : déroulés heure par heure.
   'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
@@ -506,6 +507,40 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).
+  runsheets: {
+    id: ID,
+    project_id: ID,
+    item_id: ID,
+    title: libre('nom du déroulé, saisi'),
+    notes: libre('notes du déroulé, saisies'),
+    start_at: DATE,
+    started_at: DATE,
+    back_at: DATE,
+    ended_at: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  runsheet_steps: {
+    id: ID,
+    runsheet_id: ID,
+    project_id: ID,
+    track: ETAT,
+    kind: ETAT,
+    title: libre('nom de l’étape, saisi'),
+    details: libre('consignes de l’étape, saisies'),
+    offset_min: NOMBRE,
+    duration_min: NOMBRE,
+    started_at: DATE,
+    ended_at: DATE,
+    skipped: ETAT,
+    decision: ETAT,
+    note: libre('ce qui s’est passé, saisi'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
   form_defs: {
     id: ID,
     project_id: ID,
