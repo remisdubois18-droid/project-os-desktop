@@ -140,6 +140,15 @@ export const DeliverableEvidenceSchema = z.strictObject({
 });
 export type DeliverableEvidence = z.infer<typeof DeliverableEvidenceSchema>;
 
+/**
+ * Création d'office dans le projet (D-767) : `start`, au début de l'étape (de la dernière étape pour la fin du projet) ; `required`, seulement
+ * quand l'élément est obligatoire. Membre absent : une personne le crée à la main, comme avant.
+ */
+export const AUTO_MOMENTS = ['start', 'required'] as const;
+export type AutoMoment = (typeof AUTO_MOMENTS)[number];
+/** Jours de travail entre la création d'office d'une réunion et sa date proposée. */
+export const AUTO_AFTER_MAX = 250;
+
 /** Document attendu. `phase` est REQUIS : une clé d'étape, ou `null` (vérifié à la clôture). */
 export const DeliverableSchema = z.strictObject({
   id: MethodElementIdSchema,
@@ -155,6 +164,8 @@ export const DeliverableSchema = z.strictObject({
   appliesByDefault: z.boolean().optional(),
   /** Preuve exigée au jalon (mandat D-288, L2.4-a) ; absente : déclaration simple, comme avant. */
   evidence: DeliverableEvidenceSchema.optional(),
+  /** Créé d'office dans le projet (D-767) ; absent : à la main. */
+  autoCreate: z.strictObject({ when: z.enum(AUTO_MOMENTS) }).optional(),
 });
 export type Deliverable = z.infer<typeof DeliverableSchema>;
 
@@ -171,6 +182,8 @@ export const ExpectedMeetingSchema = z.strictObject({
   roles: z.array(keySchema).optional(),
   obligation: z.enum(OBLIGATIONS),
   appliesByDefault: z.boolean().optional(),
+  /** Planifiée d'office dans le projet, avec une date proposée (D-768) ; absent : à la main. */
+  autoCreate: z.strictObject({ when: z.enum(AUTO_MOMENTS), after: z.number().int().min(0).max(AUTO_AFTER_MAX) }).optional(),
 });
 export type ExpectedMeeting = z.infer<typeof ExpectedMeetingSchema>;
 

@@ -582,6 +582,8 @@ export const coreParams = {
     plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
     previousPlannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').nullable(),
   }),
+  /** Crée ce que la méthode prévoit d'office à l'étape en cours et qui n'a jamais été créé (D-767) : projet neuf, ou reprise à la demande. */
+  'phases.createExpected': z.strictObject({ projectId: idSchema }),
   /**
    * Attribue (ou retire avec `person: null`) un rôle de projet de la méthode (ADR-R7) : information
    * seulement ; tracé dans l'historique du projet.
@@ -875,6 +877,7 @@ export interface CoreResults {
   'phases.overview': PhaseOverview;
   'phases.decide': PhaseOverview;
   'phases.plan': PhaseOverview;
+  'phases.createExpected': PhaseOverview;
   'phases.assignRole': PhaseOverview;
   'items.list': Item[];
   'items.get': Item;

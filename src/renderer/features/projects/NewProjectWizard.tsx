@@ -8,6 +8,7 @@
  * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
+import { createsExpected } from '../../../core/domain/auto-create';
 import { offeredFlows } from '../../../core/domain/method-flows';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
 import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
@@ -600,12 +601,15 @@ export function NewProjectWizard({
       };
       const link = fromRequest?.link;
       const added = withFlows ? offered : [];
-      const p = link || added.length > 0
+      // Documents et réunions que la méthode crée d'office (D-767) : dans le même lot que le projet.
+      const expected = chosen !== undefined && createsExpected(chosen.definition);
+      const p = link || added.length > 0 || expected
         ? await withBatch(async (inBatch) => {
             const created = await inBatch('projects.create', params);
             if (link) await link(inBatch, created.id);
             // Automatismes de la méthode (D-634) : créés avec le projet, ou rien n'est créé.
             for (const f of added) await inBatch('flow.save', { projectId: created.id, name: f.name, spec: f.spec });
+            if (expected) await inBatch('phases.createExpected', { projectId: created.id });
             return created;
           })
         : await call('projects.create', params);
