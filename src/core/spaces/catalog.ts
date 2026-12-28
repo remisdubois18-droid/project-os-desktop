@@ -124,14 +124,14 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
   },
   {
     id: 'deliverables',
-    label: 'Livrables',
+    label: 'Suivi des livrables',
     purpose: 'Suivre ce que le projet doit remettre, et qui le valide.',
     isPresent: hasTrait('deliverable'),
     add: (def) => graftBlock(graftTypes(def, phasesMethod, ['livrable']), 'deliverables', phasesBlock('deliverables')),
   },
   {
     id: 'changes',
-    label: 'Changements',
+    label: 'Suivi des changements',
     purpose: 'Instruire les demandes de changement et leur effet sur le délai et le coût.',
     isPresent: hasTrait('change'),
     add: (def) => graftBlock(graftTypes(def, phasesMethod, ['changement']), CHANGES_MODULE_ID, phasesBlock(CHANGES_MODULE_ID)),
@@ -159,7 +159,7 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
   },
   {
     id: 'decisions',
-    label: 'Décisions',
+    label: 'Registre des décisions',
     purpose: 'Garder les décisions prises, leur raison et leurs conséquences.',
     isPresent: hasTrait('decision'),
     add: (def) => graftBlock(graftTypes(def, phasesMethod, ['decision']), RAID_MODULE_ID, { decisions: phasesBlock(RAID_MODULE_ID).decisions }),
