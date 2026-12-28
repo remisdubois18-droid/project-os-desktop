@@ -194,6 +194,7 @@ const EXCEPTIONS: Record<string, string> = {
   'worktemplate.update': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
   'worktemplate.archive': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
   'worktemplate.share': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
+  'template.forgetVersions': 'versions précédentes d’un modèle, gardées sur ce poste (D-738), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
