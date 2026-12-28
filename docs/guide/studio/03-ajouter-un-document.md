@@ -6,8 +6,8 @@
 
 ## Étapes
 
-1. Ouvrez votre brouillon. Dans la **Frise des étapes**, cliquez sur l’étape voulue.
-2. Dans son panneau, sous **Documents à fournir**, cliquez sur **Ajouter un document**.
+1. Ouvrez votre brouillon. Le **Schéma** montre une colonne par étape.
+2. Dans la colonne voulue, cliquez sur **+ Document**. Ses réglages s’ouvrent.
 3. Remplacez le nom proposé dans **Nom**.
 4. Dans **Obligation**, choisissez « Obligatoire » ou « Facultatif ».
 5. Dans **Demandé pour**, gardez « La sortie de l’étape », ou choisissez un point de validation.
@@ -61,7 +61,7 @@ Un document compte comme fourni quand il est dans un statut terminé, par exempl
 
 - Un document « À la main » attend que quelqu’un le crée.
 - Un document obligatoire bloque le passage seulement si son étape a une validation. Sinon, c’est un rappel.
-- La dernière étape propose aussi **Documents à fournir à la fin du projet**. Ils sont vérifiés à la clôture.
+- La colonne **Fin du projet** porte les documents à fournir à la fin du projet. Ils sont vérifiés à la clôture.
 
 ## Si ça ne marche pas
 
