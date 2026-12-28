@@ -9,7 +9,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { DocumentDetail } from '../../src/core/contracts/api/documents';
+import type { DocumentDetail, DocumentSummary } from '../../src/core/contracts/api/documents';
 import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView } from '../../src/core/contracts/api/team';
 import type { TeamReviewView } from '../../src/core/contracts/api/team-review';
 import type { Item } from '../../src/core/contracts/entities';
@@ -280,26 +280,35 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
     await test.step('10 : un document de 60 Mo, câble débranché pendant l’envoi', async () => {
       const dossier = mkdtempSync(join(tmpdir(), 'pos-'));
       if (!A) {
+        const deposes = async () => (await (await chef('taille')).json()) as number;
+        const avant = await deposes();
+        // Débit d'un Wi-Fi ordinaire : sans cela, l'envoi finit avant la coupure.
+        await chef('debit', 'POST', { p: 'b', mbits: 40 });
         const source = join(dossier, 'plan.bin.txt');
         writeFileSync(source, randomBytes(30 * 1024 * 1024).toString('hex'));
         await appelPont(page, 'documents.importFile', { projectId: projet, typeKey: 'document', sourcePath: source, title: 'Plan complet' });
-        await dodo(1_500);
+        // Débranché au milieu de l'envoi : au moins un morceau est arrivé, pas tous.
+        let partis = 0;
+        await expect(async () => {
+          partis = (await deposes()) - avant;
+          expect(partis).toBeGreaterThan(8 * 1024 * 1024);
+        }).toPass({ timeout: 2 * MINUTE, intervals: [200] });
         await chef('cable', 'POST', { p: 'b', branche: false });
-        const { files } = await appelPont<TeamExchangeView>(page, 'team.exchange');
-        await noter('10', `câble débranché 1,5 s après l’ajout, restait à envoyer : ${JSON.stringify(files ?? 'pas encore compté')}`);
+        await noter('10', `câble débranché après ${Math.round(partis / 1024 / 1024)} Mo sur 60`);
+        expect(partis).toBeLessThan(58 * 1024 * 1024);
         await dodo(45_000);
         await chef('cable', 'POST', { p: 'b', branche: true });
         await donner('grand document', empreinte(source));
       } else {
         const attendu = await recevoir<string>('grand document');
         const s = await dici('le grand document entier', async () => {
-          const d = (await appelPont<{ id: string; title: string }[]>(page, 'documents.list', { projectId: projet })).find((x) => x.title === 'Plan complet');
-          return !!d && (await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.id })).versions.every((v) => v.intact);
+          const d = (await appelPont<DocumentSummary[]>(page, 'documents.list', { projectId: projet })).find((x) => x.item.title === 'Plan complet');
+          return !!d && (await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.item.id })).versions.every((v) => v.intact);
         }, 10);
-        const d = (await appelPont<{ id: string; title: string }[]>(page, 'documents.list', { projectId: projet })).find((x) => x.title === 'Plan complet')!;
-        const { versions } = await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.id });
+        const d = (await appelPont<DocumentSummary[]>(page, 'documents.list', { projectId: projet })).find((x) => x.item.title === 'Plan complet')!;
+        const { versions } = await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.item.id });
         const copie = join(dossier, 'copie.txt');
-        const ecrit = await appelPont<{ path: string }>(page, 'documents.exportOriginal', { documentId: d.id, versionId: versions[0]!.id, targetPath: copie });
+        const ecrit = await appelPont<{ path: string }>(page, 'documents.exportOriginal', { documentId: d.item.id, versionId: versions[0]!.id, targetPath: copie });
         expect(empreinte(ecrit.path)).toBe(attendu);
         await noter('10', `document entier, au bit près, ${s} s après le retour du réseau`);
       }
