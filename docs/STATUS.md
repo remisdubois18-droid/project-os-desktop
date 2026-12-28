@@ -127,6 +127,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Studio graphique (branche `version-2`) : parcours des statuts dessiné à la souris, modèles de cartes d’idées, de procédures et de tableaux blancs repris dans les projets | D-686 à D-688 |
 | — | « Modèles » (branche `version-2`) : tous les modèles créés, cherchés et rangés dans une page ; éditeurs de page, rapport, sondage et tâche ; versions précédentes ; export et import d’un modèle | D-735 à D-739 |
 | — | Éditeur de modèles Word, Excel et PowerPoint (branche `version-2`) : blocs et données à glisser, vraie page, réglages ; modèle créé depuis sa méthode et publié avec elle | D-753 à D-756 |
+| — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe | D-806 à D-808 ; `d806-materiel-salles.spec.ts` |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

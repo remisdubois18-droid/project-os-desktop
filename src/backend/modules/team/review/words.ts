@@ -1,6 +1,7 @@
 /** Mots de « À vérifier » (D-537) pour les lignes et les colonnes échangées. Une colonne sans mot d'usage se dit « Contenu » ; l'essai les compare au schéma. */
 
 import { MATRIX_DIRECTION_LABELS } from '../../../../core/analyses/model';
+import { THING_KIND_LABELS } from '../../../../core/bookings';
 import { MEETING_MODALITY_LABELS } from '../../../../core/contracts/api/meetings';
 import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../../core/contracts/api/portfolio-demand';
 import { CIRCUIT_STATE_LABELS } from '../../../../core/doc-reviews';
@@ -107,6 +108,8 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   timesheets_review_settings: 'Validation des temps',
   timesheets_visas: 'Visa des temps passés',
   trash_purges: 'Suppression définitive',
+  bookings_things: 'Matériel ou salle',
+  bookings_slots: 'Réservation',
   workcal_people: 'Rythme d’une personne',
   workcal_person_days: 'Jours d’une personne',
   workcal_person_rhythms: 'Rythme d’une personne',
@@ -163,6 +166,8 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
   survey_defs: { state: 'État du sondage', threshold: 'Seuil', results: 'Résultats' },
   people_cited: { capacities: 'Capacité' },
+  bookings_things: { kind: 'Sorte', place: 'Lieu', count: 'Exemplaires', material_id: 'Matériel reçu', retired_at: 'Retiré le' },
+  bookings_slots: { thing_id: 'Matériel ou salle', project_id: 'Projet', item_id: 'Élément', start_at: 'Début', end_at: 'Fin', quantity: 'Exemplaires', label: 'Motif' },
   resources_assignments: { percent: 'Part (%)' },
   timesheets_review_settings: { mode: 'Validation des temps', period: 'Période' },
   timesheets_visas: { state: 'État du visa', covered: 'Temps couverts' },
@@ -283,6 +288,7 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
   'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' },
   'work_templates.kind': { page: 'Page', report: 'Rapport', survey: 'Sondage', task: 'Tâche et sous-tâches' },
+  'bookings_things.kind': THING_KIND_LABELS,
   'survey_defs.mode': SURVEY_MODE_LABELS,
   'survey_defs.state': SURVEY_STATE_LABELS,
   'flow_times.status': { done: 'Fait', failed: 'En échec', items: 'Fait élément par élément' },

@@ -1,0 +1,30 @@
+/* Matériel et salles partagés (D-806 à D-808) : jetons de jetons.css seulement. */
+@layer apparence {
+.bookings-page .view-toolbar :is(select, input[type='search']) { width: auto; }
+.bookings-warning, .bookings-clash { margin: 0 0 var(--space-3); padding: 10px 14px; border-left: 3px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); }
+.bookings-clash p { margin: 0; }
+.bookings-clash ul { max-height: 9.5rem; margin: 6px 0 0; padding-left: 1.2rem; overflow: auto; }
+.bookings-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 var(--space-3); }
+.bookings-when { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0 var(--space-3); margin-top: var(--space-2); }
+.bookings-when[data-whole] { grid-template-columns: 1fr 1fr; }
+.bookings-notes { margin-top: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.bookings-for { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-top: 0; }
+.bookings-plan .table { min-width: 900px; table-layout: fixed; }
+.bookings-plan .table th:first-child { width: 210px; }
+.bookings-plan .table tbody th { background: inherit; color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); vertical-align: top; }
+.bookings-plan .table :is(td, thead th:not(:first-child)) { padding: 6px; }
+.bookings-plan .table td { height: 52px; border-left: 1px solid var(--line); vertical-align: top; cursor: pointer; }
+.bookings-plan .table thead .is-today { color: var(--primary); }
+.bookings-plan .table td.is-today { background: var(--primary-soft); }
+.bookings-thing { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.bookings-thing > span { min-width: 0; overflow-wrap: anywhere; }
+.bookings-thing small { display: block; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.bookings-slot { display: block; width: 100%; min-height: 24px; margin-bottom: 4px; padding: 3px 7px; border: 0; border-radius: 6px; background: var(--bar-planned); color: var(--text); font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; }
+.bookings-slot b { display: flex; align-items: center; gap: 4px; font-weight: var(--weight-strong); }
+.bookings-slot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookings-slot.is-other { border: 1px dashed var(--border-strong); background: var(--surface); }
+.bookings-slot.is-clash { background: var(--danger-soft); color: var(--danger); }
+.item-bookings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.item-bookings ul { display: grid; flex: 1 1 100%; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.item-bookings li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius); background: var(--surface-2); }
+}

@@ -40,7 +40,7 @@ const ITEM_COLUMNS = ['item_id', 'meeting_id', 'document_id', 'target_item_id', 
 const NAME_COLUMNS = ['title', 'name', 'text', 'label', 'file_name', 'reviewer_name', 'person'] as const;
 /** Ce qu'une ligne peut citer, avec de quoi le nommer. */
 const NAMED = [
-  ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['document_templates', 'name'], ['projects', 'name'], ['portfolio_programs', 'name'],
+  ['checklist_lists', 'title'], ['document_folders', 'name'], ['board_columns', 'label'], ['labels', 'name'], ['card_files', 'file_name'], ['document_templates', 'name'], ['projects', 'name'], ['portfolio_programs', 'name'], ['bookings_things', 'name'],
   ['portfolio_criteria', 'name'], ['portfolio_requests', "ref || ' « ' || title || ' »'"], ['portfolio_arbitrations', "ref || ' « ' || title || ' »'"],
 ] as const;
 /** Détails d'une demande ou d'un arbitrage : ce dont la ligne fait partie, et ce qu'elle nomme. */
