@@ -29,7 +29,7 @@ export const bookingsFeature: FeatureModule = {
   ],
   cockpitCards: [{ key: 'bookings', order: 45, isAvailable: (ctx) => offersBookings(ctx.method.definition), render: (ctx) => <BookingsCard ctx={ctx} /> }],
   studioInserts: [{ key: 'bookings-block', target: 'types', order: 55, render: (ctx) => <BookingsStudioInsert {...ctx} /> }],
-  meetingPreparationPanels: [{ key: 'bookings-meeting', order: 5, render: (ctx) => <MeetingBookings ctx={ctx} /> }],
+  meetingPreparationPanels: [{ key: 'bookings-meeting', order: 5, withPlace: true, render: (ctx) => <MeetingBookings ctx={ctx} /> }],
   itemFieldMarks: [
     {
       key: 'bookings-item',

@@ -52,13 +52,13 @@ export function BookingsPlan({ things, bookings, days, today, onBook, onOpen, on
                 // Un clic dans une case vide réserve ce jour-là ; au clavier, « Réserver… » du menu de la ligne fait de même.
                 <td key={day} className={day === today ? 'is-today' : undefined} onClick={(e) => !t.retired && e.target === e.currentTarget && onBook(t.id, day)}>
                   {of(t.id, day).map((b) => (
-                    <button key={b.id} type="button" className={`bookings-slot${b.clash ? ' is-clash' : ''}${b.project === 'unknown' ? ' is-other' : ''}`} aria-label={bookingName(b)} title={bookingName(b)} onClick={() => onOpen(b)}>
+                    <button key={b.id} type="button" className={`bookings-slot${b.clash ? ' is-clash' : ''}${b.project === 'unknown' ? ' is-other' : ''}`} title={bookingName(b)} onClick={() => onOpen(b)}>
                       <b>
-                        {b.clash && <Sign kind="late" />}
-                        {dayPart(b, day)}
-                        {b.quantity > 1 && ` (${b.quantity})`}
+                        {b.clash && <Sign kind="warning" />}
+                        {slotTime(b, day)}
                       </b>
                       <span>{bookingFor(b)}</span>
+                      <span className="sr-only">{`, ${bookingName(b)}`}</span>
                     </button>
                   ))}
                 </td>
@@ -70,6 +70,9 @@ export function BookingsPlan({ things, bookings, days, today, onBook, onOpen, on
     </div>
   );
 }
+
+/** Heures d'une réservation dans la case d'un jour. */
+const slotTime = (b: Booking, day: string) => `${dayPart(b, day)}${b.quantity > 1 ? ` (${b.quantity})` : ''}`;
 
 /** Période lue pour une semaine affichée. */
 export const weekSpan = (days: readonly string[]) => wholeDays(days[0]!, days[days.length - 1]!);
