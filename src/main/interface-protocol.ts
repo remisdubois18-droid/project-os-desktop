@@ -5,7 +5,8 @@
  *
  * - Seuls les fichiers du dossier de l'interface (`dist/renderer`, dans app.asar une fois installée) sont servis, à des noms
  *   simples : tout caractère encodé, barre inverse, segment caché ou remontée est refusé avant de toucher au disque.
- * - Une session ne sert qu'**une** page : `index.html` pour la fenêtre principale, `public.html` pour l'écran public.
+ * - Une session ne sert qu'**une** page : `index.html` pour la fenêtre principale, `public.html` pour l'écran public,
+ *   `quick-add.html` pour la petite fenêtre d'ajout (D-747).
  * - Lecture par `fs` (qui lit l'archive), jamais par `net.fetch('file:…')` : le fusible `GrantFileProtocolExtraPrivileges`
  *   coupé retire à Chromium la lecture de l'archive par `file:`.
  * - `protocol.handle` et non `protocol.registerSource` (Electron 44) : ce dernier est encore marqué expérimental.
@@ -15,8 +16,8 @@ import { extname, join } from 'node:path';
 
 export const INTERFACE_SCHEME = 'app';
 export const INTERFACE_HOST = 'project-os';
-/** Pages de l'interface : la fenêtre principale et l'écran public de la séance. */
-export type InterfacePage = 'index.html' | 'public.html';
+/** Pages de l'interface : la fenêtre principale, l'écran public de la séance et la petite fenêtre d'ajout. */
+export type InterfacePage = 'index.html' | 'public.html' | 'quick-add.html';
 
 export const interfaceUrl = (page: InterfacePage): string => `${INTERFACE_SCHEME}://${INTERFACE_HOST}/${page}`;
 

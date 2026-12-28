@@ -19,6 +19,8 @@ import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
+import { createQuickWindow } from './quick-window-host';
+import { readQuickSettings, type QuickWindow } from './quick-window';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
@@ -170,6 +172,8 @@ function hideMainWindow(): void {
 let quitRequested = false;
 /** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
 let background: BackgroundMode | null = null;
+/** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
+let quickWindow: QuickWindow | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
 const hiddenStart = startedInBackground(process.argv);
 /**
@@ -625,6 +629,7 @@ function createWindow(): void {
     extensionHost?.dispose();
     stopSealedPages();
     background?.dispose();
+    quickWindow?.dispose();
     backend?.dispose();
     backend = null;
     recordCleanStop('session-end'); // FSE-13 : fin de session de Windows, une fois l'espace fermé.
@@ -635,6 +640,7 @@ function createWindow(): void {
     closeConfirmed = false;
     mainWindow = null;
     closePublicWindow();
+    quickWindow?.dispose();
     // Les fenêtres cachées (exécutions isolées, lecture des fichiers reçus) ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
     stopSealedPages();
@@ -817,6 +823,21 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       focusWindow: showMainWindow,
       title: `${APP_NAME} · Cartes du tableau`,
     });
+    const quick = createQuickWindow({
+      interfaceDir: INTERFACE_DIR,
+      devOrigin: DEV_ORIGIN,
+      isTrustedSender,
+      mainWindow: () => mainWindow,
+      showMainWindow,
+      workspaceOpen: () => !appQuitting && !!backend?.currentInfo && !backend.isOpening,
+      quitting: () => appQuitting,
+      read: () => readQuickSettings(client().settings.get().quickAdd),
+      write: (next) => void client().settings.update((draft) => void (draft.quickAdd = next)),
+      noteInput: (type) => {
+        if (ACTIVE_INPUT.has(type)) workspaceLock?.noteActivity();
+      },
+    });
+    quickWindow = quick;
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -830,6 +851,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
         updater,
         () => backend?.projectFolders ?? [],
+        quick,
       ),
       // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
       ...createCommunicationsHandlers(),
@@ -1043,6 +1065,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       else if (new Date().getHours() >= b.settings.get().reminderHour) desktopReminders.settleLocked(toIsoDate(new Date()));
       // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
       closePublicWindow();
+      // La petite fenêtre d'ajout non plus ne garde rien de l'Espace de travail qui se ferme.
+      quick.closed();
       sendPublicState();
       send('workspace.changed', info);
     });
@@ -1053,6 +1077,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     startHidden = hiddenStart && reopen && background.hidesOnClose(false);
     buildMenu();
     createWindow();
+    quick.apply();
     // Lancement caché (EP-14) : la fenêtre ne sera pas montrée, la réouverture part dès qu'elle est prête.
     const reopenNow = () => setImmediate(() => void b.reopenLast());
     if (startHidden) {
@@ -1094,6 +1119,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     }
     extensionHost?.dispose();
     background?.dispose();
+    quickWindow?.dispose();
     const b = backend;
     if (!b || shuttingDown) return;
     // Partie locale arrêtée proprement avant de quitter (revue NOUVEAU-C-6, US-017) : une ouverture en cours est annulée

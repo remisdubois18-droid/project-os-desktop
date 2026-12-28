@@ -146,6 +146,11 @@ export async function call<M extends ApiMethod>(method: M, ...args: Args<M>): Pr
   return callOnce(method, args, true);
 }
 
+/** Appel sans demande de confirmation d'un projet prêté : la personne est devant un autre logiciel (D-747). Le refus est rendu tel quel. */
+export async function callQuietly<M extends ApiMethod>(method: M, ...args: Args<M>): Promise<ApiResult<M>> {
+  return callOnce(method, args, false, undefined, false, 0);
+}
+
 export { atomicWhy, notSavedSentence, runAtomically, undoNotSavedSentence, type Atomic } from './atomic';
 
 /** Appel typé injecté dans un geste en plusieurs appels : défini avec le lot (`atomic.ts`). */

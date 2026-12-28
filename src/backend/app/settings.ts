@@ -74,6 +74,8 @@ const SettingsSchema = z.object({
   boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
   /** Touches `f` et `x` du filtre (TL3) : réglage de ce poste, jamais synchronisé ; absent ou illisible = activé (une valeur illisible ne fait perdre ni le profil ni les espaces récents). */
   keyShortcuts: z.boolean().optional().catch(undefined),
+  /** Raccourci d'ajout d'une tâche (D-747) : réglage de ce poste, jamais synchronisé ; absent ou illisible = actif, touches de départ. */
+  quickAdd: z.object({ enabled: z.boolean().optional().catch(undefined), keys: z.string().optional().catch(undefined) }).optional().catch(undefined),
   /**
    * Mise à jour de l'application (D-338) : source (dossier ou adresse https) et vérification au lancement, réglages de ce poste,
    * jamais synchronisés ; `lastCheckDay` = dernier jour (AAAA-MM-JJ) d'une vérification au lancement. Absent ou illisible =

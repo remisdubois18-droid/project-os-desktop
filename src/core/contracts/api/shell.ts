@@ -68,6 +68,17 @@ export interface ShortcutSettings {
 }
 
 /**
+ * Raccourci qui ajoute une tâche depuis n'importe quel logiciel (D-747) : réglage de ce poste, jamais synchronisé. `state` : `on`, le
+ * système nous le réserve ; `taken`, un autre logiciel le tient déjà ; `off`, coupé.
+ */
+export interface QuickAddShortcut {
+  enabled: boolean;
+  /** « Ctrl+Alt+T » (`core/ui/quick-window.ts`). */
+  keys: string;
+  state: 'on' | 'taken' | 'off';
+}
+
+/**
  * Mise à jour de l'application (SEC-04, US-006 ; D-338). Source réglée sur ce poste : un dossier (réseau, synchronisé, clé
  * USB) ou une adresse https où sont déposés l'avis de version signé et l'installateur. Réglage du poste, jamais dans l'espace.
  */
@@ -184,6 +195,11 @@ export const shellParams = {
   /** Touches `f` et `x` du filtre des vues d'un projet (TL3) : un booléen, toute autre forme est refusée. Réglage de ce poste. */
   'shell.getShortcutSettings': noParams,
   'shell.setShortcutSettings': z.strictObject({ enabled: z.boolean() }),
+  /** Raccourci d'ajout (D-747). Des touches déjà prises sont refusées (`CONFLICT`) et l'ancien raccourci reste. */
+  'shell.getQuickAddShortcut': noParams,
+  'shell.setQuickAddShortcut': z.strictObject({ enabled: z.boolean().optional(), keys: z.string().max(40).optional() }),
+  /** Le temps de choisir d'autres touches, le raccourci en place ne se déclenche pas. */
+  'shell.holdQuickAddShortcut': z.strictObject({ held: z.boolean() }),
   /**
    * Notification de bureau des cartes du tableau (TL1B, D-69) : deux entiers bornés (cartes en retard, cartes à échéance proche),
    * aucun texte, aucun titre de carte. Le processus principal compose la phrase et émet la notification, une fois par jour et par
@@ -264,6 +280,9 @@ export interface ShellResults {
   'shell.setBoardReminderSettings': BoardReminderSettings;
   'shell.getShortcutSettings': ShortcutSettings;
   'shell.setShortcutSettings': ShortcutSettings;
+  'shell.getQuickAddShortcut': QuickAddShortcut;
+  'shell.setQuickAddShortcut': QuickAddShortcut;
+  'shell.holdQuickAddShortcut': null;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.notifyPersonal': { shown: boolean; reason?: DesktopReminderSkip };

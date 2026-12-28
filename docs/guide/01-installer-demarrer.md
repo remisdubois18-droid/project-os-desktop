@@ -188,7 +188,7 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 | Groupe | Rubriques | Pour en savoir plus |
 |---|---|---|
-| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md) |
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
 | **Services branchés** | **Services d’IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
 | **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 
@@ -239,6 +239,7 @@ Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-*
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
 | Ctrl + N | Créer avec le bouton de l’écran : un projet, une action, une réunion, un document… |
+| Ctrl + Alt + T | Ajouter une tâche, même depuis un autre logiciel ([chapitre 21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel)) |
 | Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
