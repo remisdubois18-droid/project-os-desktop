@@ -1,6 +1,6 @@
 /**
  * « Documents à fournir » d'une étape, ou de la fin du projet (SM-17, UC-20, UC-22, §17 ; D-139 Q-FOURNI, ARB-R-05). Calculé à la lecture
- * depuis la méthode du projet et ses éléments : rien n'est stocké, rien n'est créé d'office ; « Créer ce document »
+ * depuis la méthode du projet et ses éléments : rien n'est stocké. La méthode crée d'office ceux qu'elle choisit (D-767) ; « Créer ce document »
  * crée l'élément qui le porte. Un document est « fourni » quand un élément qui le porte est dans un état de catégorie « fait » :
  * « Abandonné », « Annulé », la coche du tableau et l'archivage d'une carte ne comptent jamais (ARB-I-09). Quand la méthode exige
  * davantage (mandat D-288, L2.4 : pièce, version identifiée, visas nominatifs), la ligne dit ce qui manque et où le fournir, par la

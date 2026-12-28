@@ -1,6 +1,7 @@
 /**
  * « Réunions à tenir » d'une étape, ou de la fin du projet (SM-20, UC-20, UC-22, §7 ; D-139 Q-FOURNI, ARB-I-09, ARB-R-05). Calculé à la
- * lecture depuis la méthode du projet et ses éléments : rien n'est stocké, rien n'est créé d'office ; « Planifier cette
+ * lecture depuis la méthode du projet et ses éléments : rien n'est stocké. La méthode crée d'office celles qu'elle choisit, avec une date proposée
+ * que l'écran rappelle tant que personne ne l'a changée (D-768) ; « Planifier cette
  * réunion » crée l'élément qui la porte. Une réunion est « tenue » quand un élément qui la porte est dans un état de catégorie « fait » :
  * une réunion annulée, la coche du tableau et l'archivage d'une carte ne comptent jamais.
  */
@@ -15,6 +16,7 @@ import { withBatch, call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner } from '../../components/ui';
 import { useToast } from '../../components/toast';
+import { formatDate } from '../../components/dates';
 import type { ProjectContext } from '../types';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultative' } as const;
@@ -60,6 +62,8 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
   const writable = projectWritable(ctx.project, 'reunions');
   const kind = typesWithTrait(def, 'meeting')[0];
   const dateKey = kind ? findType(def, kind.key)?.roles?.date : undefined;
+  /** Date proposée à la création d'office, tant que la réunion la garde. */
+  const proposed = (item: Item): string | null => overview.data?.auto?.proposedDates.find((p) => p.itemId === item.id && dateKey !== undefined && item.fields[dateKey] === p.date)?.date ?? null;
 
   const plan = async (s: MeetingStatus) => {
     const m = s.obligation.meeting;
@@ -125,6 +129,7 @@ export function ExpectedMeetings({ ctx, phaseKey }: { ctx: ProjectContext; phase
                   <button type="button" className="link-button" onClick={() => ctx.openItem(carrier.id)}>
                     {carrier.ref} {carrier.title}
                   </button>
+                  {proposed(carrier) && <span data-proposed-date> — date proposée par la méthode : {formatDate(proposed(carrier))}, à vérifier</span>}
                 </span>
               ) : (
                 <>
