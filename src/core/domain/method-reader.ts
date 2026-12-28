@@ -258,6 +258,8 @@ export interface PointModel {
   approval?: MilestoneApproval;
   /** Rôles délégataires prévus par la méthode (EXT-A-7), présents seulement si la définition les porte (même tableau). */
   delegateRoles?: readonly string[];
+  /** Blocage strict du décideur (D-770), présent seulement si la définition le porte. */
+  strict?: true;
   /** Prérequis de la définition stockée (même tableau, jamais copié). */
   checks: readonly PhaseCheckV2[];
 }
@@ -293,6 +295,7 @@ type PointSource = {
   deciderRole?: string | undefined;
   approval?: MilestoneApproval | undefined;
   delegateRoles?: readonly string[] | undefined;
+  strict?: true | undefined;
   checks: readonly PhaseCheckV2[];
 };
 const point = (kind: PointModel['kind'], phaseKey: string | null, p: PointSource): PointModel => ({
@@ -307,6 +310,7 @@ const point = (kind: PointModel['kind'], phaseKey: string | null, p: PointSource
   deciderRole: p.deciderRole ?? null,
   ...(p.approval !== undefined ? { approval: p.approval } : {}),
   ...(p.delegateRoles !== undefined ? { delegateRoles: p.delegateRoles } : {}),
+  ...(p.strict ? { strict: p.strict } : {}),
   checks: p.checks,
 });
 const NONE: readonly never[] = Object.freeze([]);

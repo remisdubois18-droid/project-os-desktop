@@ -108,3 +108,5 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-27 | pret.agile@1.5.0.json | sha256:03b3e4ffff95 | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
 | 2026-12-27 | pret.hybride@1.5.0.json | sha256:029bf56ef0ce | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
 | 2026-12-27 | pret.iterations_courtes@2.5.0.json | sha256:cae9c8d548d9 | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
+| 2026-12-28 | builtin.phases@1.15.0.json | sha256:c587223ae569 | revue 28/12 | version livrée (0.10.1 à 0.10.4) devenue figée : la 1.16.0, ouverte pour la revue par type de projet, la suit ; aucun fichier existant modifié |
+| 2026-12-28 | builtin.simple@1.17.0.json | sha256:7ac3887a0a21 | revue 28/12 | version livrée (0.10.1 à 0.10.4) devenue figée : la 1.18.0, ouverte pour la revue par type de projet, la suit ; aucun fichier existant modifié |
