@@ -1,0 +1,10 @@
+@layer ecrans {
+/* Présentations au choix (D-757) : un petit dessin par présentation, aux couleurs du thème en cours. */
+.looks-panel > h2 { margin: 28px 0 4px; font-size: var(--size-lead); }
+.looks-panel > p { margin: 0 0 12px; }
+.look-choice > p { margin: 0 0 10px; }
+.look-sketch { display: block; width: 100%; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.look-box { fill: var(--surface); stroke: var(--border-strong); }
+.look-text { fill: var(--border-strong); }
+.look-accent { fill: var(--primary); }
+}

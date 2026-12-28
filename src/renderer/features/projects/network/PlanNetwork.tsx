@@ -7,6 +7,7 @@ import { useFocusBack } from '../../../components/focus-back';
 import type { NetworkCanvasBox } from '../../../components/diagram/NetworkCanvas';
 import NetworkCanvas from '../../../components/diagram/NetworkCanvas';
 import { EmptyState, Spinner } from '../../../components/ui';
+import { useLook } from '../../../shell/looks';
 import { BOX_SIZE, NetworkBoxView } from './NetworkBoxView';
 import { labelWidth, placeNetwork } from './network-drawing';
 import * as N from './network-messages';
@@ -34,13 +35,14 @@ export default function PlanNetwork({ input, describedBy, isFiltered, canAdd, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [def, keptKey, items, links, parentIds, cancelled, spans, scheduled, progress, blocked, late, criticalOnly],
   );
+  const look = useLook('network');
   // Un titre ou un avancement changé ne redessine que les cases ; la place ne dépend que des cases et des flèches.
   const placeKey = JSON.stringify([network.boxes.map((b) => b.id), network.links.map((l) => [l.id, l.from, l.to, l.label])]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const layout = useMemo(() => placeNetwork(network, BOX_SIZE), [placeKey]);
+  const layout = useMemo(() => placeNetwork(network, BOX_SIZE[look]), [placeKey, look]);
   const boxes = useMemo(
-    () => network.boxes.map((b): NetworkCanvasBox => ({ id: b.id, ...BOX_SIZE, content: <NetworkBoxView box={b} /> })),
-    [network],
+    () => network.boxes.map((b): NetworkCanvasBox => ({ id: b.id, ...BOX_SIZE[look], content: <NetworkBoxView box={b} look={look} plan={scheduled.get(b.id)} /> })),
+    [network, look, scheduled],
   );
   const arrows = useMemo(() => network.links.map((l) => ({ id: l.id, from: l.from, to: l.to, label: l.label, labelWidth: labelWidth(l.label), strong: l.critical })), [network]);
   const chain = useCallback((id: string) => chainOf(network.links, id), [network]);

@@ -36,6 +36,14 @@
 .place-pin { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; min-width: 26px; height: 26px; padding: 0 5px; box-sizing: border-box; border: 2px solid var(--paper); border-radius: 13px; background: var(--accent); color: var(--on-accent); font-size: var(--size-small); font-weight: var(--weight-strong); line-height: 1; box-shadow: var(--shadow-pop); cursor: pointer; }
 .place-pin[aria-pressed='true'] { outline: 3px solid var(--accent); outline-offset: 1px; }
 .place-layer[data-placing] .place-pin { pointer-events: none; }
+/* En bulle (D-757) : ancrée au repère choisi, ou à celui qu'on pose pendant qu'on écrit ; elle change de côté faute de place. Son repère sur une autre page : elle passe sous la page. */
+.viewer-places-all { display: flex; flex-wrap: wrap; gap: 6px; }
+.viewer-places-all .btn[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); }
+.viewer-places:has(> .place-bubble) { position: relative; }
+.viewer-places:has(> .place-bubble:not([data-writing])) .place-pin[aria-pressed='true'], .viewer-places:has(> .place-bubble) .place-pin-draft { anchor-name: --endroit; }
+.place-bubble { box-sizing: border-box; display: grid; gap: 6px; padding: 12px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: var(--shadow-pop); }
+.place-bubble .card-comments-list { margin: 0; }
+.viewer-places:has(.place-pin[aria-pressed='true']) > .place-bubble:not([data-writing]), .viewer-places:has(.place-pin-draft) > .place-bubble[data-writing] { position: absolute; position-anchor: --endroit; position-area: bottom span-right; position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline; z-index: 3; width: min(320px, 100%); margin: 6px 0; }
 .place-number { min-width: 24px; min-height: 24px; }
 /* Fenêtre étroite : les textes passent sous la page ; le champ reste collé en bas de l'écran, pour écrire sans perdre l'endroit de vue. */
 @container visionneuse (max-width: 760px) {
