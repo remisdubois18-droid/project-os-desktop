@@ -98,6 +98,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
 - Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
 
+### Projets
+
+- Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
+- Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
+- L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
+
 ## 0.10.4
 
 ### Studio

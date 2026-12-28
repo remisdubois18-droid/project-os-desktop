@@ -34,7 +34,6 @@ const isNameList: Check = (v) => {
   }
 };
 const isCount: Check = (v) => Number.isInteger(v) && from(1, THING_COUNT_MAX)(v);
-const atMost = (max: number): Check => (v) => typeof v === 'string' && v.length <= max;
 const isAmount = from(0, 1e12);
 const isSeq: Check = (v) => Number.isInteger(v) && from(1, 1e9)(v);
 /** La référence d'une demande ou d'un arbitrage se tire de son numéro. */
