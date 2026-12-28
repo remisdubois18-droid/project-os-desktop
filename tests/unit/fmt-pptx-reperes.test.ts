@@ -8,10 +8,10 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { markerTagOf, PPTX_MARKER_CHARS, readDrawingMarkers, readPresentationMarkers, stripMarkers, stripPartMarkers, valueMarkers } from '../../src/core/documents/pptx-divergence';
+import { markerTagOf, markValueRuns, PPTX_MARKER_CHARS, readDrawingMarkers, readPresentationMarkers, stripMarkers, stripPartMarkers, valueMarkers } from '../../src/core/documents/pptx-divergence';
 import { RenderBudget } from '../../src/core/documents/wordml';
 import type { RenderModel } from '../../src/core/documents/wordml';
-import { parseXml, serializeXml, type XmlDocument } from '../../src/core/documents/xml';
+import { parseXml, rootElement, serializeXml, type XmlDocument } from '../../src/core/documents/xml';
 import { DrawingRenderer, drawingParagraphTexts } from '../../src/core/presentations/drawingml';
 
 const NS = 'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
@@ -71,17 +71,17 @@ describe('repères posés à la génération', () => {
   it('les repères sont des runs à part, avec la mise en forme de la valeur (la valeur garde son propre run)', () => {
     const xml = serializeXml(generated());
     expect(xml).toContain('<a:t>Moderniser l’intranet</a:t>');
-    expect(xml).toMatch(/<a:r><a:rPr lang="fr-FR"\/><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>Moderniser l’intranet<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u);
+    expect(xml).toMatch(/<a:r><a:rPr lang="fr-FR"><a:ea typeface="Segoe UI Emoji"\/><\/a:rPr><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>Moderniser l’intranet<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"><a:ea typeface="Segoe UI Emoji"\/><\/a:rPr><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u);
   });
 
   it('une valeur modifiée dans l’éditeur est relue telle quelle, runs fusionnés compris (enregistrement par Impress)', () => {
-    const merged = serializeXml(generated()).replace(/<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>/g, '').replace('Moderniser l’intranet', 'Objectif revu en séance');
+    const merged = serializeXml(generated()).replace(/<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"(?:\/>|><a:ea [^>]*><\/a:rPr>)<a:t>/g, '').replace('Moderniser l’intranet', 'Objectif revu en séance');
     expect(byTag(parseXml(merged))['pos:objectif']).toBe('Objectif revu en séance');
   });
 
   it('une valeur retirée avec ses repères n’est plus relue (retrait réel, pas une supposition)', () => {
     const doc = generated();
-    const xml = serializeXml(doc).replace(/<a:r><a:rPr lang="fr-FR"\/><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>Camille Été<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u, '');
+    const xml = serializeXml(doc).replace(/<a:r><a:rPr lang="fr-FR"><a:ea typeface="Segoe UI Emoji"\/><\/a:rPr><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"\/><a:t>Camille Été<\/a:t><\/a:r><a:r><a:rPr lang="fr-FR"><a:ea typeface="Segoe UI Emoji"\/><\/a:rPr><a:t>[\u{E0000}-\u{E007F}]+<\/a:t><\/a:r>/u, '');
     expect(Object.keys(byTag(parseXml(xml)))).not.toContain('pos:rédacteur');
     expect(Object.keys(byTag(parseXml(xml)))).toContain('pos:objectif');
   });
@@ -106,6 +106,15 @@ describe('repères posés à la génération', () => {
     } catch (e) {
       expect((e as PosError).details).toEqual({ where: 'Diapositive 2', slot: 'objectif', cause: 'cut' });
     }
+  });
+
+  it('la police du repère prend sa place dans l’ordre du schéma, sans toucher à celle de la valeur', () => {
+    const rPr = '<a:rPr lang="fr-FR"><a:latin typeface="Arial"/><a:ea typeface="Arial"/><a:cs typeface="Arial"/></a:rPr>';
+    const nodes = [...rootElement(parseXml(`<r xmlns:a="a">${run('Valeur', rPr)}</r>`)).children];
+    markValueRuns(nodes, { slot: 'objectif', rowKey: null, column: null }, SEAL);
+    const written = nodes.map((n) => serializeXml({ nodes: [n] } as never));
+    expect(written[0]).toContain('<a:latin typeface="Arial"/><a:ea typeface="Segoe UI Emoji"/><a:cs typeface="Arial"/></a:rPr>');
+    expect(written[1]).toContain(rPr);
   });
 
   it('un drapeau emoji (caractères d’étiquette Unicode) dans une valeur n’est ni un repère ni retiré', () => {

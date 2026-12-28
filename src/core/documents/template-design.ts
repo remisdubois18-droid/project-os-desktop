@@ -5,6 +5,7 @@
  * produits ne portent jamais cette partie. Logique pure.
  */
 import { type CalcFormat, SHEET_ALIGNS, SHEET_LOOKS, templateDesignSchema, type DeckDesign, type PictureDesign, type SheetCellDesign, type SheetDesign, type TemplateDesign, type WorkbookDesign } from '../contracts/api/documents-template-editor';
+import { sheetName } from './template-compose';
 import { PosError } from '../contracts/errors';
 import { columnLetters, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { buildDeckParts, type DeckMediaPart, type DeckPart, type DeckSlide } from '../presentations/deck-build';
@@ -101,7 +102,11 @@ function sheetXml(s: SheetDesign, styles: CellStyles, accent: string, drawn: boo
   return `${HEAD}<worksheet xmlns="${MAIN}" xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${columnLetters(Math.max(0, s.widths.length - 1))}${Math.max(1, s.rows.length)}"/><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${rows}</sheetData>${rulesXml(s.rules ?? [], listLine, s.widths.length, accent)}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${s.portrait ? 'portrait' : 'landscape'}" fitToHeight="0"/>${drawn ? `<drawing r:id="${DRAWING_REL}"/>` : ''}</worksheet>`;
 }
 
-function workbookParts(d: WorkbookDesign, pictures: DesignPictures): (DeckPart | DeckMediaPart)[] {
+function workbookParts(composed: WorkbookDesign, pictures: DesignPictures): (DeckPart | DeckMediaPart)[] {
+  // Un modèle d'avant D-758 peut porter une apostrophe courbe : son nom s'écrit droit, et reste seul de son espèce.
+  const names: string[] = [];
+  for (const s of composed.sheets) names.push(sheetName(s.name, names, 'Feuille'));
+  const d = { ...composed, sheets: composed.sheets.map((s, i) => ({ ...s, name: names[i]! })) };
   const base = minimalWorkbook(d.sheets[0]!.name);
   const n = d.sheets.length;
   const type = 'application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml';
