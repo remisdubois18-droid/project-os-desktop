@@ -319,3 +319,17 @@ export const withGridEquipment = (def: MethodDefinition, typeKey: string): Metho
     type.fields.push({ ...field, key });
     return { ...grid, equipmentField: key };
   });
+
+/** Les grilles sans leur champ « Matériel » quand la méthode ne suit plus de matériel : le déploiement et ses étapes restent. */
+export function withoutLostEquipment(def: MethodDefinition): MethodDefinition {
+  const block = def.modules?.[ROLLOUT_MODULE_ID] as RolloutConfig | undefined;
+  if (!Array.isArray(block?.grids) || !block.grids.some((g) => g?.equipmentField !== undefined)) return def;
+  const types = equipmentTypesOf(def);
+  const grids = block.grids.map((g) => {
+    const field = findType(def, g.typeKey)?.fields.find((f) => f.key === g.equipmentField);
+    if (g.equipmentField === undefined || !field || isEquipmentField(field, types)) return g;
+    const { equipmentField: _lost, ...rest } = g;
+    return rest;
+  });
+  return setModuleBlock(def, ROLLOUT_MODULE_ID, { ...block, grids });
+}

@@ -6,6 +6,7 @@
  */
 import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
+import { ordersNoLongerCounted } from '../../../core/procurement/pending-impact';
 import type { FieldValues, Item, LeftBehindDecision, LeftBehindItem, LeftBehindKind, LeftBehindRecord, MigrationRecord, MigrationStop, Project } from '../../../core/contracts/entities';
 import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
@@ -274,6 +275,7 @@ export class ProjectMigrationService {
     plan.impacts = [
       ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), model),
       ...movedRoles(from, to, items),
+      ...[ordersNoLongerCounted(from, to, items)].filter((x) => x !== null),
       ...this.newPeople(project, items, from, to),
     ];
     plan.stops = this.stopsOf(projectId, from, to);
