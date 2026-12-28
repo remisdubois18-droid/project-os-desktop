@@ -1,7 +1,7 @@
 /**
  * Écrire un modèle dans Project OS (D-622, D-623, D-755) : les blocs et les données du projet à gauche, la page Word, le classeur ou la
  * présentation au centre, les réglages à droite. Un classeur ou une présentation composés ici se recomposent librement ; un fichier venu d'ailleurs se modifie cellule par
- * cellule ou texte par texte. Enregistrer réécrit le brouillon du modèle ; depuis une version publiée, un nouveau brouillon est créé.
+ * cellule ou texte par texte. Les zones se rangent autrement au choix de la personne (D-757) : outils en haut, ou page seule. Enregistrer réécrit le brouillon du modèle ; depuis une version publiée, un nouveau brouillon est créé.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiParams, ApiResult } from '../../../../core/contracts/api';
@@ -30,7 +30,9 @@ import { concernsDocuments } from '../common';
 import { cellEdits, SheetCellEditor } from '../SheetCellEditor';
 import { slideEdits, slideOrderChange, SlideTextEditor } from '../SlideTextEditor';
 import { PreviewPanel, useMeetings } from '../TemplatePreview';
+import { getLook } from '../../../shell/looks';
 import { DataPanel } from './DataPanel';
+import { RibbonZones, SideZone } from './EditorLooks';
 import { DeckComposer } from './DeckComposer';
 import { EditorZones, Palette, type Zones } from './EditorZones';
 import { Paper, PaperWidget, USUAL_PAGE, type PaperCell } from './PaperWidget';
@@ -441,6 +443,11 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   };
   const maxColumns = word ? 8 : design ? (design.kind === 'xlsx' ? TEMPLATE_DESIGN_LIMITS.columns : TEMPLATE_DESIGN_LIMITS.tableColumns) : 0;
 
+  // Lue à l'ouverture : changer les zones pendant l'écriture referait la page. Un fichier venu d'ailleurs n'a ni blocs ni réglages.
+  const [editorLook] = useState(() => getLook('editor'));
+  /** Image ou tableau choisi dans la page. */
+  const chosenKey = selection?.widget ? selection.key : null;
+  const layout = word || design ? editorLook : 'zones';
   const [zones, setZones] = useState<Zones>({ blocks: null, settings: null });
   const blocksZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, blocks: el })), []);
   const settingsZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, settings: el })), []);
@@ -498,9 +505,10 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
           </div>
         )}
       </div>
-      <div className="template-editor-body" inert={ending}>
-        <aside className="template-side" aria-label="Blocs et données">
-          <div ref={blocksZone} />
+      {layout === 'ribbon' && <RibbonZones blocks={blocksZone} settings={settingsZone} inert={ending} openFor={chosenKey} />}
+      <div className="template-editor-body" data-look={layout} inert={ending}>
+        <SideZone className="template-side" label={layout === 'ribbon' ? 'Données' : 'Blocs et données'} button={layout === 'page' ? 'Ajouter un bloc ou une donnée' : null}>
+          {layout !== 'ribbon' && <div ref={blocksZone} />}
           <DataPanel
             catalog={t ? (t.methodKey || minutesHere ? catalog.data : null) : undefined}
             choose={t && <ChooseData t={t} word={word} onMinutes={() => setAsMinutes(true)} />}
@@ -512,7 +520,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
             onList={onList}
           />
           <ErrorBanner error={detail.error ?? catalog.error} />
-        </aside>
+        </SideZone>
         <div className="template-canvas" onFocusCapture={field.onFocus} inert={saving}>
           <PlacedData value={bindings}>
           {word && (
@@ -558,7 +566,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
           {!design && saved.slides && <SlideTextEditor slides={saved.slides} draft={slideDraft} editing onChange={(k, v) => setSlideDraft((x) => ({ ...x, [k]: v }))} order={slideOrder} onOrder={setSlideOrder} />}
           {!design && saved.sheets && <SheetCellEditor sheets={saved.sheets} draft={cellDraft} editing onChange={(k, v) => setCellDraft((x) => ({ ...x, [k]: v }))} />}
         </div>
-        {(word || design) && <aside className="template-side is-settings" aria-label="Réglages" ref={settingsZone} />}
+        {(word || design) && layout !== 'ribbon' && <SideZone className="template-side is-settings" label="Réglages" button={layout === 'page' ? 'Réglages' : null} zone={settingsZone} openFor={chosenKey} />}
       </div>
       {seen && (
         <Modal title="Aperçu du modèle" wide onClose={() => setSeen(null)} footer={<Button variant="primary" onClick={() => setSeen(null)}>Fermer</Button>}>

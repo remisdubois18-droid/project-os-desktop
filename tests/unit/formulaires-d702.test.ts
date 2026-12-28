@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { formPage } from '../../src/backend/util/form-files/page';
 import { readReceivedResponse } from '../../src/backend/util/form-files/read';
 import { formWorkbook } from '../../src/backend/util/form-files/workbook';
+import { FORM_PAGE_LOOKS } from '../../src/core/contracts/api/forms';
 import type { FieldDef } from '../../src/core/contracts/method';
 import { answersFromCells, choiceLabels, draftFrom, fits, FORM_MORE_PLACE, itemSlots, parseFormDefinition, placesFor, questionFor, REQUEST_SLOTS, sendingMessage, slotsOf, starterForm, validateForm, type FormDefinition } from '../../src/core/forms';
 import type { SurveyQuestion } from '../../src/core/surveys';
@@ -231,5 +232,16 @@ describe('fichier reçu hostile : la même phrase, sans rien de ce qu’il conti
   it('un fichier trop gros est refusé avant d’être lu', () => {
     expect(refusal(written('gros.xlsx', Buffer.alloc(5 * 1024 * 1024)))).toContain('dépasse la limite');
     expect(refusal(written('gros.posreponse', Buffer.alloc(2 * 1024 * 1024)))).toContain('dépasse la limite');
+  });
+});
+
+describe('présentations de la page (D-757)', () => {
+  it('chacune a son style, reconnu par la page ; les questions et le script ne changent pas', () => {
+    const pages = FORM_PAGE_LOOKS.map((look) => formPage({ formKey: KEY, questionnaire: start().questionnaire }, look));
+    const styles = pages.map((p) => /<style>([\s\S]*?)<\/style>/.exec(p)![1]!);
+    expect(new Set(styles).size).toBe(3);
+    pages.forEach((p, i) => expect(p).toContain(`style-src 'sha256-${createHash('sha256').update(styles[i]!, 'utf8').digest('base64')}'`));
+    expect(new Set(pages.map((p) => p.slice(p.indexOf('</style>')))).size).toBe(1);
+    expect(formPage({ formKey: KEY, questionnaire: start().questionnaire })).toBe(pages[0]);
   });
 });

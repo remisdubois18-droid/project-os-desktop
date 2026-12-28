@@ -13,7 +13,7 @@
 
 /* Un réglage : plus de carte, un trait au-dessus ; le nom à gauche, le réglage à droite. Un tableau garde toute la largeur. */
 [data-partie='parametres'] :is(
-  .page > .card, .page > .documents-block, .page > .theme-choice, .mounts-page > section, .sharing-block, .workdays-block,
+  .page > .card, .page > .documents-block, .page > .theme-choice, .looks-panel > .theme-choice, .mounts-page > section, .sharing-block, .workdays-block,
   .other-actions-body > .card, .other-actions-body > .documents-block, .backup-grid > .card, .imports-card, .documents-folder > section + section,
   [data-remember-station], [data-recovery-panel], [data-change-password]
 ) {

@@ -233,6 +233,20 @@ Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-*
 
 **À savoir :** les pages de document restent claires dans le thème sombre.
 
+### Présentation des écrans
+
+Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Paramètres**, rubrique **Apparence**, sous le thème. Les gestes restent les mêmes.
+
+| Écran | Présentations (la première est celle de départ) |
+| --- | --- |
+| Cases du réseau des tâches | **Carte**, **Compacte** ou **Détaillée, avec les marges** |
+| Page « Modèles » du Studio | **Créer en haut, liste dessous**, **Rangée par sorte** ou **Vitrine** |
+| Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
+| Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
+| Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+
+**À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
+
 ### Raccourcis clavier
 
 | Touches | Effet |
