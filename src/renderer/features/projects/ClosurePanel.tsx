@@ -4,7 +4,7 @@
  * seconde porte, jamais une seconde règle) les appellent, avec les mêmes propriétés, les mêmes textes et les mêmes refus.
  */
 import { useRef, useState } from 'react';
-import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
+import type { ClosureOverview, MilestoneDecisionKind, Project, StrictDecider } from '../../../core/contracts/entities';
 import { call, toApiError, withBatch, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useDirtyGuard } from '../../components/leave-guard';
@@ -78,6 +78,7 @@ export function ClosureDialog({
   why,
   remaining,
   ctx,
+  strict,
 }: {
   project: Project;
   kinds: MilestoneDecisionKind[];
@@ -87,6 +88,8 @@ export function ClosureDialog({
   remaining?: readonly string[];
   /** Méthode et éléments du projet : les suites à garder après la clôture (D-793). */
   ctx?: Pick<ProjectContext, 'method' | 'items'>;
+  /** Blocage strict du décideur (D-770). */
+  strict?: StrictDecider | undefined;
 }) {
   const toast = useToast();
   const reminders = useQuery(() => call('reminder.list', {}), []);
@@ -96,6 +99,7 @@ export function ClosureDialog({
     <DecisionDialog
       title="Clôturer le projet"
       kinds={kinds}
+      strict={strict}
       {...(why ? { why } : {})}
       remaining={[...(remaining ?? []), ...closureReminderLines(kept)]}
       notice={
@@ -107,10 +111,10 @@ export function ClosureDialog({
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
-      onSubmit={async (kind, comment, reserves) => {
+      onSubmit={async (kind, comment, reserves, received) => {
         if (kind === 'rejected') return;
         // Les suites cochées et la clôture s'écrivent ensemble : une clôture refusée n'en laisse aucune.
-        const close = { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}) };
+        const close = { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}), ...(received ? { received } : {}) };
         if (followups.count === 0) await call('projects.close', close);
         else
           await withBatch(async (inBatch) => {
@@ -220,7 +224,10 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
   };
 
   // Projet partagé (D-535) : clôturer, rouvrir et archiver sont réservés à la personne responsable.
-  const notMine = ownerNote(project);
+  const notOwner = ownerNote(project);
+  // Blocage strict (D-770) : la raison est dite par la note de l'approbation. La personne qui décide sans être responsable du projet fait inscrire sa décision.
+  const strict = o.approval?.strict;
+  const notMine = notOwner && strict?.mine ? 'La clôture vous revient, mais seule la personne responsable du projet peut clôturer : donnez-lui votre décision, elle l’inscrira.' : notOwner;
 
   return (
     <section className="card closure-panel" aria-labelledby="closure-title">
@@ -248,7 +255,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
           <p>
             {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
-            <Button disabled={kinds.length === 0 || notMine !== null} onClick={() => setClosing(true)}>
+            <Button disabled={kinds.length === 0 || notMine !== null || !!strict?.refusal} onClick={() => setClosing(true)}>
               Clôturer le projet…
             </Button>
             {(notMine ?? (kinds.length === 0 ? CLOSE_BLOCKED_NOTE : null)) && (
@@ -262,21 +269,21 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       )}
       {project.status === 'closed' && (
         <p className="closure-actions">
-          <Button disabled={notMine !== null} onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
-          <Button disabled={notMine !== null} onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
-          {notMine && <span className="small muted"> {notMine}</span>}
+          <Button disabled={notOwner !== null} onClick={() => setReopening(true)}>Rouvrir le projet…</Button>
+          <Button disabled={notOwner !== null} onClick={() => void act(() => call('projects.archive', { id: project.id, rev: project.rev }), 'Projet archivé')}>Archiver</Button>
+          {notOwner && <span className="small muted"> {notOwner}</span>}
         </p>
       )}
       {project.status === 'archived' && (
         <p>
-          <Button disabled={notMine !== null} onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
-          {notMine && <span className="small muted"> {notMine}</span>}
+          <Button disabled={notOwner !== null} onClick={() => void act(() => call('projects.unarchive', { id: project.id, rev: project.rev }), 'Projet sorti des archives')}>Sortir des archives</Button>
+          {notOwner && <span className="small muted"> {notOwner}</span>}
         </p>
       )}
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} anchor={ctx.opening} />
       {follow.dialog}
-      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} ctx={ctx} onClose={() => setClosing(false)} />}
+      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} strict={strict} ctx={ctx} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
         <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
       )}
