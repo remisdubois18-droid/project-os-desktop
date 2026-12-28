@@ -42,10 +42,10 @@ test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avanc
   await partie(page, 'Ma journée');
   await ouvrirProjet(page, 'Autre projet');
   await page.getByRole('button', { name: 'Ajouter un espace…' }).click();
-  await dialog.getByRole('checkbox', { name: /Changements/ }).check();
+  await dialog.getByRole('checkbox', { name: /Suivi des changements/ }).check();
   await dialog.getByRole('button', { name: 'Ajouter cet espace' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Changements', { exact: true });
+  await ongletProjet(page, 'Suivi des changements');
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler le changement de version' }).click();
@@ -53,7 +53,7 @@ test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avanc
   // L'espace qui rangeait la rubrique est ouvert : ses rubriques sont lisibles, celle-là n'y est plus.
   await espaceProjet(page, 'Risques et décisions').click();
   await expect(rubriqueProjet(page, 'RAID')).toBeVisible();
-  await expect(rubriqueProjet(page, 'Changements')).toHaveCount(0);
+  await expect(rubriqueProjet(page, 'Suivi des changements')).toHaveCount(0);
 
   // Un type fait au Studio, sans usage : l'avancement dit pourquoi il est vide.
   const simple = (await appelPont<{ key: string; version: string }[]>(page, 'methods.list', {})).find((m) => m.key === 'builtin.simple')!;
