@@ -28,7 +28,7 @@ import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NATIVE_LIMITS, type NativeAlign, type NativeTableLook } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
-import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, type NativeLook, type StyledShape } from './wordml-look';
+import { alignedProps, alignOfJc, charteredLook, isPlainJc, jcOfAlign, languageOf, lookAtDepth, markedLook, ownLook, PAGE_BREAK_XML, readStyledParagraph, readUniformParagraph, styledParagraphXml, toggledBox, withLanguage, withResetSizes, type NativeLook, type StyledShape } from './wordml-look';
 import { liveBlockXml, readLiveBlock, regroupLive, retagged, type NativeLive } from './wordml-live';
 import type { LiveData, LiveResult, LiveSource } from '../contracts/api/documents-live';
 import type { LiveSettings } from './wordml-parts';
@@ -834,7 +834,7 @@ export function applyNativeEdits(base: NativeBody, edits: readonly NativeEditBlo
     if (p && (p.kind === 'title' || p.kind === 'heading' || p.kind === 'text') && p.look && p.kind === shape.kind) {
       const same = shape.kind === 'text' ? p.kind === 'text' && formOf(p.role) === formOf(shape.role) : shape.kind === 'title' || (p.kind === 'heading' && p.level === shape.level);
       if (same) {
-        const { box: own, ...rest } = p.look;
+        const { box: own, ...rest } = from && p.kind === 'text' && p.runs ? withResetSizes(p.look, p.runs, runs) : p.look;
         const depth = shape.kind === 'text' ? (shape.depth ?? 0) : 0;
         const moved = shape.kind === 'text' && p.kind === 'text' && (p.depth ?? 0) !== depth;
         const listed = LISTED.has(formOf(shape.kind === 'text' ? shape.role : undefined));

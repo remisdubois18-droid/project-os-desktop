@@ -8,13 +8,20 @@ const ranksOf = ({ block, rowsFrom, columnsFrom }: TableData) => ({ rows: rowsFr
 const at = <T,>(list: readonly T[], i: number, x: T): T[] => [...list.slice(0, i), x, ...list.slice(i)];
 const without = <T,>(list: readonly T[], i: number): T[] => list.filter((_, n) => n !== i);
 
-/** Largeurs dont la somme fait cent, chacune d'au moins `MIN` ; toutes égales : aucune à écrire. */
-export const MIN_WIDTH = 5;
+/** Plus petite part d'une colonne : cinq pour cent, moins quand elles sont nombreuses. */
+export const minWidth = (columns: number): number => Math.min(5, Math.floor(100 / Math.max(1, columns)));
+/** Largeurs dont la somme fait cent, aucune trop étroite ; toutes égales : aucune à écrire. */
 export function evened(widths: readonly number[]): number[] | undefined {
   const total = widths.reduce((a, b) => a + b, 0);
-  const parts = widths.map((w) => Math.max(MIN_WIDTH, Math.round((w / total) * 100)));
-  // L'arrondi se rattrape sur la plus large.
-  parts[parts.indexOf(Math.max(...parts))]! += 100 - parts.reduce((a, b) => a + b, 0);
+  const least = minWidth(widths.length);
+  const parts = widths.map((w) => Math.max(least, Math.round((w / total) * 100)));
+  // L'arrondi se rattrape sur les plus larges, sans en rendre une trop étroite.
+  for (let left = 100 - parts.reduce((a, b) => a + b, 0); left !== 0; ) {
+    const widest = parts.indexOf(Math.max(...parts));
+    const step = left > 0 ? left : Math.max(left, Math.min(-1, least - parts[widest]!));
+    parts[widest]! += step;
+    left -= step;
+  }
   return Math.max(...parts) - Math.min(...parts) <= 1 ? undefined : parts;
 }
 export const widthsOf = (b: TableBlock): number[] => (b.look?.widths?.length === b.columns.length ? b.look.widths : b.columns.map(() => 100 / b.columns.length));
@@ -29,7 +36,7 @@ export const withWidths = (b: TableBlock, widths: readonly number[]): TableBlock
 export function columnWidth(b: TableBlock, col: number, part: number): TableBlock {
   const now = widthsOf(b);
   const rest = now.reduce((a, w, i) => (i === col ? a : a + w), 0);
-  const wanted = Math.min(Math.max(part, MIN_WIDTH), 100 - MIN_WIDTH * (now.length - 1));
+  const wanted = Math.min(Math.max(part, minWidth(now.length)), 100 - minWidth(now.length) * (now.length - 1));
   return withWidths(b, now.map((w, i) => (i === col ? wanted : (w / rest) * (100 - wanted))));
 }
 

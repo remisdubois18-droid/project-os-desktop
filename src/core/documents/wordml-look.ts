@@ -535,6 +535,29 @@ export function toggledBox(box: NonNullable<NativeLook['box']>, done: boolean): 
   return withState(dressed);
 }
 
+/**
+ * Taille du paragraphe retirée quand un texte déjà là a perdu la sienne : sans cela il la retrouverait. Un texte ajouté, lui, la prend.
+ * `was` : les passages avant la modification.
+ */
+export function withResetSizes(look: NativeLook, was: readonly NativeRun[], now: readonly NativeRun[]): NativeLook {
+  const [before, after] = [was, now].map((list) => list.map((r) => r.text).join('')) as [string, string];
+  let start = 0;
+  while (start < Math.min(before.length, after.length) && before[start] === after[start]) start++;
+  let end = 0;
+  while (end < Math.min(before.length, after.length) - start && before.at(-1 - end) === after.at(-1 - end)) end++;
+  const reset = (linked: boolean): boolean => {
+    if (!was.some((r) => (r.kind === 'link') === linked && r.size !== undefined)) return false;
+    let at = 0;
+    return now.some((r) => {
+      const from = at;
+      at += r.text.length;
+      return (r.kind === 'link') === linked && r.size === undefined && r.text !== '' && (from < start || at > after.length - end);
+    });
+  };
+  const bare = (list: readonly RunProp[]) => list.filter((p) => p.name !== 'w:sz' && p.name !== 'w:szCs');
+  return { ...look, ...(reset(false) ? { rPr: bare(look.rPr) } : {}), ...(reset(true) ? { linkRPr: bare(look.linkRPr) } : {}) };
+}
+
 /** Paragraphe vidé : sa marque prend la mise en forme du texte, celui qu'on y saisira plus tard la retrouve. */
 export function markedLook(look: NativeLook): NativeLook {
   if (look.rPr.length === 0) return look;

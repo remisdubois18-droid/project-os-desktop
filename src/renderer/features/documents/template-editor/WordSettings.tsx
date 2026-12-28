@@ -11,7 +11,7 @@ import type { PageEditorApi, PageSelection } from '../../../components/rich-edit
 import { Button } from '../../../components/ui';
 import { Choose, Colors, Measure, Row, Segments, Settings, type Choice } from './EditorZones';
 import { textWidth, type PaperCell } from './PaperWidget';
-import { addColumn, addRow, columnWidth, lookOf, removeColumn, removeRow, widthsOf, type TableData } from './table-steps';
+import { addColumn, addRow, columnWidth, lookOf, minWidth, removeColumn, removeRow, widthsOf, type TableData } from './table-steps';
 
 const SHAPES: readonly Choice[] = [['text', 'Texte'], ['h1', 'Titre 1'], ['h2', 'Titre 2'], ['h3', 'Titre 3'], ['bullet', 'Liste à puces'], ['number', 'Liste numérotée'], ['todo', 'Case à cocher'], ['quote', 'Citation'], ['callout', 'Encadré'], ['code', 'Code']];
 const SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36, 48, 72];
@@ -76,7 +76,7 @@ function TableSettings({ data, cell, accent, set, remove }: { data: TableData; c
       <Segments label="Première ligne" value={look.plain ? 'plain' : 'head'} options={[['head', 'En-tête'], ['plain', 'Ordinaire']]} onChange={(k) => set({ ...data, block: lookOf(b, { plain: k === 'plain' ? true : undefined }) })} />
       <Colors label="Fond de la première ligne" none="Aucun fond" value={look.fill ?? null} options={options} onChange={(fill) => set({ ...data, block: lookOf(b, { fill: fill ?? undefined }) })} />
       <Choose label="Traits" value={look.lines ?? ''} options={[['', 'Partout'], ['rows', 'Entre les lignes'], ['none', 'Aucun']]} onChange={(k) => set({ ...data, block: lookOf(b, { lines: k ? (k as 'rows' | 'none') : undefined }) })} />
-      {b.columns.length > 1 && <Measure label={`Largeur de la colonne ${col + 1}`} unit="%" value={Math.round(widthsOf(b)[col]!)} min={5} max={100 - 5 * (b.columns.length - 1)} onChange={(w) => set({ ...data, block: columnWidth(b, col, w) })} />}
+      {b.columns.length > 1 && <Measure label={`Largeur de la colonne ${col + 1}`} unit="%" value={Math.round(widthsOf(b)[col]!)} min={minWidth(b.columns.length)} max={100 - minWidth(b.columns.length) * (b.columns.length - 1)} onChange={(w) => set({ ...data, block: columnWidth(b, col, w) })} />}
       {look.widths && <Button size="sm" variant="ghost" onClick={() => set({ ...data, block: lookOf(b, { widths: undefined }) })}>Colonnes égales</Button>}
       <Button size="sm" variant="ghost" onClick={remove}>Retirer le tableau</Button>
     </Settings>
@@ -105,7 +105,7 @@ export function PageSettings({ page, onChange, children }: { page: TemplatePage 
   if (!page) {
     return (
       <Settings title="Page">
-        <p className="small muted">Ce modèle a plusieurs parties, chacune avec sa page. Leur format et leurs marges se règlent dans Word.</p>
+        <p className="small muted">La page de ce modèle a plusieurs parties, des colonnes ou des mesures peu courantes. Elle se règle dans Word.</p>
         {children}
       </Settings>
     );

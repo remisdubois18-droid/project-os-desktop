@@ -16,7 +16,7 @@ export type CreatedFormat = (typeof CREATED_FORMATS)[number];
 /** Origine écrite d'un modèle créé ici (`originRef`), pour le distinguer d'un fichier importé. */
 export const CREATED_HERE = 'Créé dans Project OS';
 
-export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 40, rules: 20, charts: 6 } as const;
+export const TEMPLATE_DESIGN_LIMITS = { sheets: 12, rows: 200, columns: 20, slides: 60, bullets: 10, tableRows: 10, tableColumns: 8, text: 1000, notes: 4000, notesLines: 50, pictures: 20, blocks: 40, rules: 20, charts: 6, fills: 64 } as const;
 const L = TEMPLATE_DESIGN_LIMITS;
 
 const plain = (max: number) => z.string().max(max, `Un texte dépasse ${max.toLocaleString('fr-FR')} caractères.`);
@@ -153,7 +153,8 @@ const fonts = z.strictObject({ title: charterFont, text: charterFont }).optional
 
 export const workbookDesignSchema = z
   .strictObject({ kind: z.literal('xlsx'), accent, fonts, sheets: z.array(sheetSchema).min(1, 'Un classeur compte au moins une feuille.').max(L.sheets, `Un classeur compte au plus ${L.sheets} feuilles.`) })
-  .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.');
+  .refine((d) => new Set(d.sheets.map((s) => s.name.toLowerCase())).size === d.sheets.length, 'Deux feuilles portent le même nom.')
+  .refine((d) => new Set(d.sheets.flatMap((s) => s.rows.flat().flatMap((c) => c.fill ?? []))).size <= L.fills, `Un classeur compte au plus ${L.fills} couleurs de fond différentes.`);
 /** Images d'une composition, logo compris, une fois par place. */
 export const picturesIn = (d: { kind: string; logo?: PictureDesign | undefined; sheets?: readonly { logo?: PictureDesign | undefined }[]; slides?: readonly { kind: string; picture?: PictureDesign | undefined; blocks?: readonly { kind: string; picture?: PictureDesign | undefined }[] }[] }): PictureDesign[] => [d.logo, ...(d.sheets ?? []).map((s) => s.logo), ...(d.slides ?? []).flatMap((s) => [s.picture, ...(s.blocks ?? []).map((b) => b.picture)])].filter((x) => x !== undefined);
 export const deckDesignSchema = z.strictObject({ kind: z.literal('pptx'), accent, second: accent.optional(), fonts, /** Bas de chaque diapositive. */ footer: cellText.optional(), logo: pictureSchema.optional(), slides: z.array(slideSchema).min(1, 'Une présentation compte au moins une diapositive.').max(L.slides, `Une présentation compte au plus ${L.slides} diapositives.`) }).refine((d) => picturesIn(d).length <= L.pictures, `Une présentation compte au plus ${L.pictures} images.`);

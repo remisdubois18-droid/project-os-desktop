@@ -141,10 +141,12 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
     next.splice(to, 0, slides[from]!);
     onChange({ ...design, slides: next });
     onCurrent(to);
+    setPicked({ ...NOBODY, slide: to });
   };
   const add = (made: SlideDesign) => {
     onChange({ ...design, slides: [...slides.slice(0, at + 1), made, ...slides.slice(at + 1)] });
     onCurrent(at + 1);
+    setPicked({ ...NOBODY, slide: at + 1 });
   };
   const full = slides.length >= LIMITS.slides ? `Une présentation compte au plus ${LIMITS.slides} diapositives.` : undefined;
 
@@ -313,7 +315,7 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
           <Button size="sm" disabled={at === 0} onClick={() => move(at, at - 1)}>Avancer</Button>
           <Button size="sm" disabled={at === slides.length - 1} onClick={() => move(at, at + 1)}>Reculer</Button>
           <Button size="sm" disabled={!!full} onClick={() => add(structuredClone(slide))}>Dupliquer</Button>
-          <Button size="sm" disabled={slides.length <= 1} onClick={() => { onChange({ ...design, slides: slides.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); }}>Supprimer</Button>
+          <Button size="sm" disabled={slides.length <= 1} onClick={() => { onChange({ ...design, slides: slides.filter((_, i) => i !== at) }); onCurrent(Math.max(0, at - 1)); setPicked({ ...NOBODY, slide: Math.max(0, at - 1) }); }}>Supprimer</Button>
         </div>
         <FormField label="Notes de l’orateur" htmlFor="template-notes" hint="Lues par la personne qui présente, jamais montrées à l’écran.">
           <textarea id="template-notes" rows={3} value={slide.notes ?? ''} maxLength={LIMITS.notes} onChange={(e) => edit({ ...slide, notes: e.target.value }, 'n')} />

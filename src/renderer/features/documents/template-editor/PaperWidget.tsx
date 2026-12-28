@@ -12,7 +12,7 @@ import { sizedTo } from '../../../components/rich-editor/page/picture';
 import type { PageWidgetView } from '../../../components/rich-editor/page/PageEditorCore';
 import { PageWidget } from '../PageWidget';
 import { PlacedData, SlotArea } from './SlotInput';
-import { addRow, MIN_WIDTH, setCell, widthsOf, withWidths, type TableData } from './table-steps';
+import { addRow, minWidth, setCell, widthsOf, withWidths, type TableData } from './table-steps';
 
 /** Case où l'on écrit ; ligne −1 : la première, celle des noms de colonnes. */
 export interface PaperCell {
@@ -75,7 +75,8 @@ function PaperTable({ view, data }: { view: PageWidgetView; data: TableData }) {
     const start = widthsOf(b);
     const pair = start[col]! + start[col + 1]!;
     follow(e, (dx) => {
-      const left = Math.min(Math.max(start[col]! + (dx / whole) * 100, MIN_WIDTH), pair - MIN_WIDTH);
+      const least = minWidth(start.length);
+      const left = Math.min(Math.max(start[col]! + (dx / whole) * 100, least), pair - least);
       latest.current = start.map((w, i) => (i === col ? left : i === col + 1 ? pair - left : w));
       setHeld(latest.current);
     }, (kept) => {

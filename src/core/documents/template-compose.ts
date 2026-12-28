@@ -31,8 +31,8 @@ export function calcIssues(s: SheetDesign): { cell: string; why: string }[] {
 /** Les calculs suivent les cases qu'ils comptent quand une ligne ou une colonne `at` s'ajoute ou s'en va. */
 const shifted = (rows: readonly SheetCellDesign[][], axis: 'row' | 'column', at: number, by: 1 | -1): SheetCellDesign[][] => rows.map((row) => row.map((c) => (c.text.trimStart().startsWith('=') ? { ...c, text: shiftCalc(c.text, axis, at, by) } : c)));
 
-/** Couleurs et graphiques suivent de même leurs cases ; ceux qui n'ont plus rien à montrer s'en vont. */
-function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 1 | -1): Pick<SheetDesign, 'rules' | 'charts'> {
+/** Couleurs, graphiques et logo suivent de même leurs cases ; ceux qui n'ont plus rien à montrer s'en vont. */
+function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 1 | -1): Pick<SheetDesign, 'rules' | 'charts' | 'logo'> {
   const move = (zone: string): string | null => (readZone(zone) ? shiftRange(zone, axis, at, by) : zone);
   const rules = s.rules?.flatMap((r): SheetRuleDesign[] => {
     const on = move(r.on);
@@ -43,7 +43,7 @@ function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 
     // La case d'accroche peut disparaître : le graphique reste à la même place.
     return names === null || values === null ? [] : [{ ...c, names, values, at: move(c.at) ?? c.at }];
   });
-  return { ...(rules ? { rules } : {}), ...(charts ? { charts } : {}) };
+  return { ...(rules ? { rules } : {}), ...(charts ? { charts } : {}), ...(s.logo ? { logo: { ...s.logo, at: move(s.logo.at) ?? s.logo.at } } : {}) };
 }
 
 /** Couleurs et graphiques qui ne se verront pas, ou mal, avec la raison. */
@@ -307,8 +307,16 @@ export function freed(s: SlideDesign): FreeSlideDesign {
   if (s.kind === 'figure') return made(s.title, [text(s.value, { ...body, h: 200, size: 60, bold: true, color: 'accent' }), text(s.detail, { ...body, y: 390, h: 120, size: 20 })]);
   if (s.kind === 'image') return made(s.title, [{ kind: 'image', ...body, ...(s.caption?.trim() ? { h: 588 } : {}), ...(s.picture ? { picture: s.picture } : {}) }, text(s.caption, { ...body, y: 768, h: 72, size: 14 })]);
   const items = s.items.filter((x) => x.trim() !== '');
+  // Un bloc de texte a sa longueur la plus grande : des puces très longues en remplissent plusieurs, l'un sous l'autre.
+  const parts: string[] = [];
+  for (const x of items) {
+    const joined = parts.length === 0 ? x : `${parts.at(-1)}\n${x}`;
+    if (parts.length > 0 && joined.length <= LIMITS.text) parts[parts.length - 1] = joined;
+    else parts.push(x);
+  }
+  const h = Math.floor(body.h / Math.max(1, parts.length));
   return made(s.title, [
-    text(items.join('\n'), { ...body, ...(s.picture ? { w: 829 } : {}), size: items.length <= 6 ? 24 : 18, bullets: true }),
+    ...parts.map((part, i) => text(part, { ...body, y: body.y + i * h, h, ...(s.picture ? { w: 829 } : {}), size: items.length <= 6 ? 24 : 18, bullets: true })),
     s.picture ? { kind: 'image', x: 919, y: 192, w: 621, h: 648, picture: s.picture } : null,
   ]);
 }
