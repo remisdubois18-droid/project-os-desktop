@@ -339,6 +339,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'ui.unsaved',
   'ui.unsavedWaiting',
   'ui.waitingDrafts',
+  'network.proxies',
   'vault.status',
   'workcal.get',
   'workcal.people',
