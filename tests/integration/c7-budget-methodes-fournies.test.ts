@@ -7,6 +7,7 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -52,7 +53,7 @@ describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
   it('par phases : la commande et la facture reliées à une ligne y sont comptées', async () => {
     const p = await app.call('projects.create', { name: 'Achats', methodKey: 'builtin.phases' });
     const ligne = await create(p.id, 'ligne_budgetaire', 'Serveur', { montant_prevu: 5000 });
-    await create(p.id, 'commande', 'Commande du serveur', { ligne_budgetaire: ligne, montant: 4200, date_piece: '2026-11-02' });
+    await passerCommande((method, params) => app.call(method as never, params as never), await create(p.id, 'commande', 'Commande du serveur', { ligne_budgetaire: ligne, montant: 4200, date_piece: '2026-11-02' }));
     await create(p.id, 'facture', 'Facture du serveur', { ligne_budgetaire: ligne, montant: 4200, date_piece: '2026-11-20', date_paiement: '2026-12-01' });
     const b = await app.call('finance.budget', { projectId: p.id });
     const l = b.lines.find((x) => x.title === 'Serveur')!;
@@ -64,7 +65,7 @@ describe('C7 — budget des méthodes fournies (FUN-N17)', () => {
   it('par phases : un montant saisi sur la ligne ne s’ajoute pas à la pièce reliée, et la ligne avance sans ressaisie', async () => {
     const p = await app.call('projects.create', { name: 'Achats 2', methodKey: 'builtin.phases' });
     const ligne = await create(p.id, 'ligne_budgetaire', 'Licences', { montant_prevu: 3000, montant_engage: 2500, montant_realise: 2500 });
-    await create(p.id, 'commande', 'Commande des licences', { ligne_budgetaire: ligne, montant: 2800, date_piece: '2026-11-02' });
+    await passerCommande((method, params) => app.call(method as never, params as never), await create(p.id, 'commande', 'Commande des licences', { ligne_budgetaire: ligne, montant: 2800, date_piece: '2026-11-02' }));
     const b = await app.call('finance.budget', { projectId: p.id });
     expect(b.totals.committed).toBe(2800);
     const cfg = (await import('../../src/core/methods/builtin/phases-1.10.0')).phasesMethod_1_10_0;
