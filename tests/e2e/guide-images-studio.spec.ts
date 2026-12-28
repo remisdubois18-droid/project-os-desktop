@@ -151,12 +151,12 @@ test('images du guide : le Studio', async () => {
     await page.getByRole('button', { name: /^Quitter/ }).click();
     await expect(assistant).toBeHidden();
 
-    // 3. La Vue simple du brouillon 1.1.0 : la frise, l'étape « Étude » choisie, son panneau.
+    // 3. Le schéma du brouillon 1.1.0 : l'étape « Étude » choisie, son panneau.
     await page.getByRole('button', { name: /^Reprendre le brouillon 1\.1\.0/ }).click();
     await expect(page.getByRole('heading', { name: /Site internet v1\.1\.0/ })).toBeVisible();
     await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
     const frise = page.getByRole('region', { name: 'Frise des étapes' });
-    await frise.getByRole('button', { name: /Étude/ }).click();
+    await frise.getByRole('button', { name: /^\d+\. Étude/ }).click();
     const panneau = page.getByRole('region', { name: 'Étape Étude' });
     const titre = panneau.getByRole('heading', { name: 'Étude', exact: true });
     await expect(titre).toBeFocused();

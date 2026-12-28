@@ -414,19 +414,37 @@ La rubrique **Analyses** donne à un projet des outils comme SWOT, Ishikawa ou P
 **À savoir :** les méthodes prêtes à l’emploi ont cette rubrique, et leur copie arrive avec la case cochée. Décochez-la si vos projets
 n’en ont pas besoin.
 
-## Frise des étapes
+## Schéma de la méthode
 
-Un brouillon de méthode s’ouvre sur la **Vue simple**. La **frise des étapes** y montre les étapes d’un projet, dans l’ordre.
+Un brouillon de méthode s’ouvre sur son **Schéma**. Chaque étape y a sa colonne, dans l’ordre du projet. Sous son nom, vous lisez ses documents,
+ses réunions, ses validations et ce qu’il faut pour en sortir. La dernière colonne, **Fin du projet**, porte la clôture.
 
-Cliquez sur une étape : son panneau s’ouvre dessous. Vous y réglez son nom, sa couleur, ses documents, ses réunions et ses points de validation.
-Au clavier, **Entrée** ouvre le panneau et **Échap** ramène à la frise.
+Cliquez sur une case : ses réglages s’ouvrent à droite, ou dessous sur une petite fenêtre. Une case au contour plein est obligatoire.
+Une case en tirets est facultative ou libre.
 
-![Vue simple : la frise, l’étape Étude choisie et son panneau](images/img-studio-frise.webp)
+![Le schéma : les étapes, leurs documents, et le panneau de l’étape Étude](images/img-studio-frise.webp)
+
+| Pour… | Faites… |
+|---|---|
+| Régler une étape, un document, une réunion ou une validation | Cliquez sur son nom ou sa case |
+| Ajouter un élément | **+ Document**, **+ Réunion** ou **+ Validation**, dans la colonne de l’étape |
+| Le changer d’étape | Glissez sa case dans une autre colonne, ou choisissez son **Étape** dans ses réglages |
+| Le faire demander par une validation | Glissez sa case sur la validation, ou réglez **Demandé pour** |
+| Régler les statuts, les règles ou les rôles | Cliquez sur leur case, sous **Dans toute la méthode** |
+
+**À savoir :**
+
+- Un document ou une réunion qui change d’étape n’est plus demandé par son ancienne validation. Un message le dit.
+- Une case marquée d’un signe d’alerte a un réglage à corriger. Un problème de la liste vous mène à sa case.
+- Au clavier, **Entrée** ouvre les réglages d’une case et **Échap** y ramène.
+- La page d’une méthode montre le même schéma, à lire seulement.
+
+### Ajouter, déplacer ou retirer une étape
 
 | Pour… | Faites… |
 |---|---|
 | Ajouter une étape | **Ajouter une étape** : elle arrive à la fin, tapez son nom |
-| La déplacer | **Déplacer l’étape plus tôt** ou **Déplacer l’étape plus tard**, la souris, ou Alt + flèches |
+| La déplacer | **Déplacer l’étape plus tôt** ou **Déplacer l’étape plus tard**, glisser son nom, ou Alt + flèches |
 | La copier | **Dupliquer l’étape** : la copie se place juste après |
 | La retirer | **Retirer l’étape…** : une fenêtre dit d’abord ce qui cite l’étape |
 | La remettre | **Annuler le retrait**, juste après l’avoir retirée |
@@ -449,10 +467,10 @@ Ils restent visibles quand vous faites défiler la page.
 
 **À savoir :** pendant que vous écrivez dans un champ, Ctrl + Z n’annule que la frappe de ce champ.
 
-### Vue simple et réglages avancés
+### Schéma et réglages avancés
 
-La **Vue simple** suffit pour la plupart des changements. Sous le panneau, la liste **Ce que vous pouvez adapter** ouvre d’un clic les autres
-réglages courants : champs, types d’éléments, statuts, vues, règles.
+Le **Schéma** suffit pour la plupart des changements. Dessous, la liste **Ce que vous pouvez adapter** ouvre d’un clic les autres réglages
+courants : champs du projet, types d’éléments, vues, nom et description.
 
 La bascule **Réglages avancés** montre toute la méthode, en trois familles d’onglets :
 
@@ -465,7 +483,7 @@ La bascule **Réglages avancés** montre toute la méthode, en trois familles d�
 Dans un onglet long, choisissez une ligne à gauche : sa fiche s’ouvre à droite. Une ligne repliée s’ouvre d’un clic, ou avec **Modifier**.
 
 L’onglet **Étapes** règle aussi les jalons de sortie, la **Clôture du projet**, les **Rôles de projet** et les **Durées des étapes**.
-Le bouton **Ouvrir les réglages de l’étape** y mène depuis la frise. Voir le [chapitre 5](05-phases-jalons.md).
+Le bouton **Ouvrir les réglages de l’étape** y mène depuis le schéma. Voir le [chapitre 5](05-phases-jalons.md).
 
 **À savoir :** une **étape** est une grande partie du projet. Un **statut** dit où en est un élément, par exemple une action.
 
@@ -1209,7 +1227,7 @@ Camille Martin suit deux projets avec sa méthode « Site internet » 1.0.0. La 
 60 000 pour « Refonte du site », 20 000 pour « Page d’inscription ».
 
 Pour le premier projet seulement, elle veut recueillir des avis et faire valider le budget.
-Les gestes 3, 5 et 6 se font dans la **Vue simple** de l’éditeur, les gestes 2, 4, 7 et 8 dans les **Réglages avancés**.
+Les gestes 3, 5 et 6 se font dans le **Schéma** de l’éditeur, les gestes 2, 4, 7 et 8 dans les **Réglages avancés**.
 
 1. **Nouvelle version.** Sur la page de la méthode, elle clique sur **Nouvelle version**, puis **Créer le brouillon**.
 2. **Avis.** Dans **Types d’éléments**, elle ajoute le type « Contribution », avec un canal, une date et un avis.

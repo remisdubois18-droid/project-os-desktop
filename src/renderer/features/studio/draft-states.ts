@@ -2,6 +2,7 @@
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import type { Issue } from '../../../core/contracts/errors';
 import type { ApiError } from '../../api/client';
+import type { MapItem } from '../../../core/studio/method-map';
 import { INITIAL_PLACE, type EditorTab, type SettingsPlace } from './paths';
 import type { TemplateImpact } from './PublishDialog';
 import type { RevealRequest } from './reveal-context';
@@ -60,13 +61,15 @@ export interface DraftWindows {
 export const NO_WINDOW: DraftWindows = { publishing: false, trying: false, tried: null, archiving: false, archiveError: null, closeAsk: false, removing: null };
 
 export interface DraftView {
-  /** ERG-01 : la vue simple (frise et étape) à l'ouverture, ou les réglages avancés, une seule fiche ouverte par partie (`place`). */
+  /** ERG-01, D-763 : le schéma de la méthode à l'ouverture, ou les réglages avancés, une seule fiche ouverte par partie (`place`). */
   mode: EditorMode;
   tab: EditorTab;
   typeIndex: number;
   workflowIndex: number;
   place: SettingsPlace;
   selectedStep: string | null;
+  /** Case choisie dans le schéma (D-763) ; `null` : l'étape `selectedStep`. */
+  picked: MapItem | null;
   timelineFocus: string | null;
   panelFocus: PanelFocusRequest | null;
   /** Champ à déplier dans la liste affichée (un problème ou un lien y mène) ; `n` distingue deux demandes de suite. */
@@ -82,6 +85,7 @@ export const INITIAL_VIEW: DraftView = {
   workflowIndex: 0,
   place: INITIAL_PLACE,
   selectedStep: null,
+  picked: null,
   timelineFocus: null,
   panelFocus: null,
   fieldReveal: null,

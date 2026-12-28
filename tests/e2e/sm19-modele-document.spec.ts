@@ -69,7 +69,8 @@ test('modèle d’origine à la génération après une copie ; modèle d’un d
   const definitionAvant = JSON.stringify((await api(page, 'methods.get', { key: NOTE_METHOD_KEY, version: brouillon.version })).definition);
   await rubrique(page, 'Méthodes');
   await page.locator(`tr[data-method="${NOTE_METHOD_KEY}@1.1.0"]`).getByRole('button', { name: /Modifier/ }).click();
-  await page.getByRole('region', { name: 'Frise des étapes' }).getByRole('button').last().click();
+  // D-763 : le document de la fin du projet a sa case dans le schéma, même dans une méthode sans étape.
+  await page.getByRole('region', { name: 'Frise des étapes' }).locator('.studio-map-card').filter({ hasText: 'Note de lancement' }).click();
   const liste = page.getByLabel('Modèle de document du document « Note de lancement »');
   await expect(liste).toBeVisible();
   await liste.selectOption({ label: 'Note de lancement' });
