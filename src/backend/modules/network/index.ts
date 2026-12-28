@@ -2,7 +2,7 @@
  * Module backend « network » (D-749, D-750) : ce que la personne a choisi pour chaque proxy qui demande une identification. Aucune table : tout est
  * dans le coffre du poste. Les règles d'envoi sont dans `src/backend/util/proxy-login.ts`.
  */
-import { createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { NetworkApi, ProxyEntry } from '../../../core/contracts/api/network';
 import { PosError } from '../../../core/contracts/errors';
@@ -20,14 +20,15 @@ const keptSchema = z.strictObject({
   target: z.strictObject({ secure: z.boolean(), authority: z.string() }),
   account: z.discriminatedUnion('mode', [
     z.strictObject({ mode: z.literal('windows') }),
-    z.strictObject({ mode: z.literal('typed'), scheme: z.enum(PROXY_SCHEMES), username: z.string(), password: z.string() }),
+    z.strictObject({ mode: z.literal('typed'), mark: z.string().min(1), scheme: z.enum(PROXY_SCHEMES), username: z.string(), password: z.string() }),
   ]),
   refused: z.boolean(),
 });
 type Kept = z.infer<typeof keptSchema>;
 
 const PREFIX = 'network/proxy-';
-const secretKey = (id: string): string => PREFIX + createHash('sha256').update(id).digest('hex').slice(0, 40);
+/** Nom de l'entrée du coffre : l'adresse du proxy, dans les caractères et la longueur admis. `of` compare l'adresse entière. */
+const secretKey = (id: string): string => PREFIX + id.replace(/[^a-z0-9._-]/g, '_').slice(-180);
 const VERIFY_MS = 40_000;
 
 const byWindows = (s: ProxyScheme): boolean => s === 'negotiate' || s === 'ntlm';
@@ -91,10 +92,10 @@ export function createNetworkHandlers(ctx: ModuleContext): Handlers<keyof Networ
     checking = true;
     try {
       const { hop, target, schemes } = known(id);
-      const account = choose(schemes, hop);
       if (!secrets.available()) throw new PosError('UNSUPPORTED', 'Aucun coffre à mots de passe n’est prêt sur ce poste : créez-en un, puis recommencez.', { vaultMissing: true });
       // Coffre fermé : dit avant l'essai, pas après.
       of(id);
+      const account = choose(schemes, hop);
       await verify(hop, target, account);
       write({ v: 1, hop, target, account, refused: false });
       forgetProxyState(id);
@@ -149,7 +150,10 @@ export function createNetworkHandlers(ctx: ModuleContext): Handlers<keyof Networ
         const scheme = strongest(schemes);
         if (scheme === null) throw new PosError('UNSUPPORTED', 'Ce proxy demande une identification d’un genre que Project OS ne sait pas donner.');
         if (scheme === 'basic' && !hop.secure && !inClear) throw new PosError('VALIDATION', 'Ce proxy reçoit le mot de passe lisible sur le réseau : cochez votre accord, ou renoncez.');
-        return { mode: 'typed', scheme, username, password };
+        const kept = of(id)?.account;
+        // Même saisie que celle déjà gardée : même repère, ce qui a été appris d'elle reste vrai.
+        const same = kept?.mode === 'typed' && kept.scheme === scheme && kept.username === username && kept.password === password;
+        return { mode: 'typed', mark: same ? kept.mark : randomUUID(), scheme, username, password };
       }),
     'network.proxyRetry': ({ id }) => {
       const kept = of(id);

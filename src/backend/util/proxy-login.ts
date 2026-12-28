@@ -6,7 +6,6 @@
  * Un mot de passe refusé n'est jamais renvoyé de lui-même : quelques refus suffisent à bloquer un compte d'organisation. Tant que le choix n'a pas
  * servi récemment, une seule demande l'essaie, les autres attendent son issue. Ce qu'un essai apprend ne vaut que pour le compte essayé.
  */
-import { createHash } from 'node:crypto';
 import type { Socket } from 'node:net';
 import { errorFieldsOf, logTech } from '../app/tech-log';
 import { basicProof, digestProof, parseChallenges, type Challenge, type ProxyScheme } from './proxy-challenge';
@@ -14,7 +13,8 @@ import { ProxyFailure, type ProxyCode } from './proxy-failure';
 import { aborted, askProxy, dial, type ProxyHop, type ProxyReply } from './proxy-wire';
 import { carriesNtlm, WindowsLoginError, type OpenWindowsLogin, type WindowsLogin } from './windows-login';
 
-export type ProxyAccount = { mode: 'windows' } | { mode: 'typed'; scheme: ProxyScheme; username: string; password: string };
+/** `mark` : repère tiré au hasard quand l'identifiant est saisi ; il ne dit rien du mot de passe. */
+export type ProxyAccount = { mode: 'windows' } | { mode: 'typed'; mark: string; scheme: ProxyScheme; username: string; password: string };
 
 /** Serveur demandé au proxy : `CONNECT` s'il est chiffré, sinon la demande est adressée au proxy. */
 export interface ProxyTarget {
@@ -69,7 +69,7 @@ const trials = new Map<string, Promise<unknown>>();
 export const proxyKey = (h: ProxyHop): string => `${h.secure ? 'https' : 'http'}://${h.host.toLowerCase()}:${h.port}`;
 
 /** Repère d'un compte, pour ne pas confondre l'ancien et le nouveau. */
-const printOf = (a: ProxyAccount): string => createHash('sha256').update(JSON.stringify(a)).digest('hex');
+const printOf = (a: ProxyAccount): string => (a.mode === 'windows' ? 'windows' : a.mark);
 
 export function registerProxyAccounts(port: ProxyAccounts | null): void {
   accounts = port;
