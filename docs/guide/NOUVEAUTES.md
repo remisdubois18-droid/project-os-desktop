@@ -18,6 +18,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Documents
+
+- Vos fichiers Word, Excel et PowerPoint ont été essayés dans le vrai Office. Dans PowerPoint, plus de grand blanc autour des données du projet.
+- Dans Excel, un graphique garde ses titres et ses postes, même si le nom de la feuille porte une apostrophe.
+- Dans Word, un document neuf s’ouvre sans « Mode de compatibilité », et le numéro de page a l’aspect du reste du pied.
+- Un modèle Excel fait avant cette version se corrige quand vous l’enregistrez de nouveau.
+
 ### Exigences et formations
 
 - Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.

@@ -47,7 +47,8 @@ export const isEmptyZone = (z: RunningZone): boolean => !z.logo && PLACES.every(
 /* ------------------------------------------------------------------ Écriture d'une partie */
 
 const RPR = '<w:rPr><w:color w:val="595959"/><w:sz w:val="18"/><w:szCs w:val="18"/></w:rPr>';
-const field = (code: string) => `<w:fldSimple w:instr=" ${code} "><w:r>${RPR}<w:t>1</w:t></w:r></w:fldSimple>`;
+/** `MERGEFORMAT` : sans lui, Word recalcule le numéro dans la taille et la couleur ordinaires du document. */
+const field = (code: string) => `<w:fldSimple w:instr=" ${code} \\* MERGEFORMAT "><w:r>${RPR}<w:t>1</w:t></w:r></w:fldSimple>`;
 const cellXml = (text: string): string =>
   text
     .split(new RegExp(`(${RUNNING_PAGE}|${RUNNING_PAGES})`))
@@ -105,7 +106,9 @@ function zoneOf(kind: Kind, doc: XmlDocument, width: number, logo: LogoFile | nu
   if (Math.max(...shown.map((l) => l.length)) < rows.length) shown[0] = lines[0]!;
   const cells = shown.map((l) => l.join('\n'));
   const zone = (left: string): RunningZone => ({ left, center: cells[1]!, right: cells[2]!, ...(logo ? { logo: logo.id } : {}) });
-  const same = (z: RunningZone) => serializeXml(parseXml(partXml(kind, z, width, logo))) === serializeXml(doc);
+  // Les fichiers d'avant ce réglage s'ouvrent aussi.
+  const plain = (d: XmlDocument) => serializeXml(d).replaceAll(' \\* MERGEFORMAT ', ' ');
+  const same = (z: RunningZone) => plain(parseXml(partXml(kind, z, width, logo))) === plain(doc);
   // Deux espaces séparent le logo du texte.
   const made = zone(logo ? cells[0]!.replace(/^ {2}/, '') : cells[0]!);
   return same(made) ? made : null;
