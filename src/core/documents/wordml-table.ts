@@ -116,14 +116,22 @@ export function dressTable(table: XmlElement, was: NativeTableLook, now: NativeT
   }
 }
 
-/** Largeur de chaque colonne, en vingtièmes de point. */
+/** Largeur de chaque colonne, en vingtièmes de point. Une cellule fusionnée prend celle des colonnes qu'elle couvre ; une largeur en part de la page reste. */
 export function setWidths(table: XmlElement, widths: readonly number[]): void {
   const grid = firstElement(table, 'w:tblGrid');
   if (grid) grid.children = widths.map((w) => el('w:gridCol', { 'w:w': String(w) }));
+  const span = (props: XmlElement | undefined, name: string, usual: number) => {
+    const found = props && firstElement(props, name);
+    const n = found ? Number(attr(found, 'w:val')) : usual;
+    return Number.isInteger(n) && n >= 0 ? n : usual;
+  };
   for (const r of rowsOf(table)) {
-    for (const [i, c] of elements(r, 'w:tc').entries()) {
+    let at = span(firstElement(r, 'w:trPr'), 'w:gridBefore', 0);
+    for (const c of elements(r, 'w:tc')) {
       const p = firstElement(c, 'w:tcPr');
-      if (p) put(p, 'w:tcW', el('w:tcW', { 'w:w': String(widths[i] ?? widths.at(-1)), 'w:type': 'dxa' }), CELL_ORDER);
+      const over = widths.slice(at, (at += Math.max(1, span(p, 'w:gridSpan', 1))));
+      const own = p && firstElement(p, 'w:tcW');
+      if (p && over.length > 0 && (!own || (attr(own, 'w:type') ?? 'dxa') === 'dxa')) put(p, 'w:tcW', el('w:tcW', { 'w:w': String(over.reduce((a, b) => a + b, 0)), 'w:type': 'dxa' }), CELL_ORDER);
     }
   }
 }

@@ -52,6 +52,17 @@ describe('SM-29 / SM-24 DC — corruption de modèle à la publication', () => {
     await expect(publier(v)).resolves.toMatchObject({ version: v, status: 'published' });
   });
 
+  it('D-753 : un modèle ne se publie pas contre une méthode encore en préparation ; la méthode publiée, il se publie', async () => {
+    const draft = await app.call('methods.createDraft', { from: { key: NOTE_METHOD_KEY, version: '1.0.0' }, key: 'note.neuve', name: 'Note neuve' });
+    await expect(modelePublie(app, env.root, { methodKey: 'note.neuve' })).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('encore en préparation') });
+    const [t] = (await app.call('documents.listTemplates', {})).filter((x) => x.methodKey === 'note.neuve');
+    const last = (await app.call('documents.getTemplate', { templateId: t!.id })).versions.at(-1)!;
+    expect(last.status).toBe('draft');
+    await app.call('methods.publish', { key: 'note.neuve', version: draft.version });
+    const done = await app.call('documents.publishTemplateVersion', { versionId: last.id, methodVersion: draft.version });
+    expect(done.versions.at(-1)!.status).toBe('published');
+  });
+
   it('le fichier du modèle a changé : refus bloquant, qui nomme le document attendu et mène à lui ; la version reste un brouillon', async () => {
     const t = await modeleLie();
     appendFileSync(modifiable(fichierDuModele(t.id)), 'octets ajoutés');

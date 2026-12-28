@@ -86,6 +86,12 @@ describe('D-754 — taille du texte', () => {
     const { blocks } = round(start, [{ kind: 'text', text: 'Grand mot', from: 0, spans: [{ kind: 'text', text: 'Grand', size: 20 }, { kind: 'text', text: ' mot' }] }]);
     expect(blocks[0]).toMatchObject({ spans: [{ kind: 'text', text: 'Grand mot', size: 20 }] });
   });
+  it('un texte remis à la taille ordinaire le reste, seul ou à côté d’un texte qui garde la sienne', () => {
+    const start = '<w:p><w:r><w:rPr><w:sz w:val="40"/></w:rPr><w:t>Grand mot</w:t></w:r></w:p>';
+    expect(round(start, [{ kind: 'text', text: 'Grand mot', from: 0, spans: [{ kind: 'text', text: 'Grand mot' }] }]).blocks[0]).toMatchObject({ spans: [{ kind: 'text', text: 'Grand mot' }] });
+    expect(round(start, [{ kind: 'text', text: 'Grand mot', from: 0, spans: [{ kind: 'text', text: 'Grand mot' }] }]).xml).not.toContain('w:sz');
+    expect(round(start, [{ kind: 'text', text: 'Grand mot', from: 0, spans: [{ kind: 'text', text: 'Grand', size: 20 }, { kind: 'text', text: ' mot' }] }]).blocks[0]).toMatchObject({ spans: [{ kind: 'text', text: 'Grand', size: 20 }, { kind: 'text', text: ' mot' }] });
+  });
   it('le code garde sa taille sans la dire', () => {
     const { blocks } = round('', [{ kind: 'text', text: 'a = 1', role: 'code' }]);
     expect(blocks[0]).toMatchObject({ role: 'code', spans: [{ kind: 'text', text: 'a = 1' }] });
@@ -135,6 +141,23 @@ describe('D-754 — page', () => {
     expect(Number(/<w:tblW w:w="(\d+)"/.exec(xml)![1])).toBeGreaterThan(14_000);
     editPage(doc, A4);
     expect(serializeXml(doc)).not.toContain('orient');
+  });
+  it('un tableau aux cellules fusionnées suit la page : chaque cellule prend les colonnes qu’elle couvre', () => {
+    const cell = (w: number, more = '', type = 'dxa') => `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="${type}"/>${more}</w:tcPr><w:p/></w:tc>`;
+    const table = `<w:tbl><w:tblPr><w:tblW w:w="9072" w:type="dxa"/></w:tblPr><w:tblGrid>${'<w:gridCol w:w="3024"/>'.repeat(3)}</w:tblGrid><w:tr>${cell(6048, '<w:gridSpan w:val="2"/>')}${cell(3024)}</w:tr><w:tr><w:trPr><w:gridBefore w:val="1"/></w:trPr>${cell(3024)}${cell(1666, '', 'pct')}</w:tr></w:tbl>`;
+    const doc = parseXml(xmlOf(table));
+    editPage(doc, { ...A4, width: 297, height: 210 });
+    const xml = serializeXml(doc);
+    const column = Number(/<w:gridCol w:w="(\d+)"/.exec(xml)![1]);
+    expect(column).toBeGreaterThan(4000);
+    expect([...xml.matchAll(/<w:tcW w:w="(\d+)" w:type="(\w+)"/g)].map((m) => [Number(m[1]), m[2]])).toEqual([[2 * column, 'dxa'], [column, 'dxa'], [column, 'dxa'], [1666, 'pct']]);
+  });
+  it('un texte en colonnes ou des marges peu courantes se règlent dans Word', () => {
+    const withSect = (from: string, to: string) => readPage(parseXml(xmlOf('<w:p/>').replace(from, to)));
+    expect(withSect('</w:sectPr>', '<w:cols w:num="2"/></w:sectPr>')).toBeNull();
+    expect(withSect('</w:sectPr>', '<w:cols w:space="708"/></w:sectPr>')).toEqual(A4);
+    expect(withSect('w:left="1417"', 'w:left="7000"')).toBeNull();
+    expect(withSect('w:left="1417"', 'w:left="-200"')).toBeNull();
   });
   it('plusieurs parties : la page se règle dans Word ; des marges qui mangent la page sont refusées', () => {
     const doc = parseXml(xmlOf(`<w:p><w:pPr>${SECT}</w:pPr></w:p>`));

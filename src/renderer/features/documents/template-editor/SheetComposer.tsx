@@ -106,7 +106,7 @@ export function SheetComposer({ design, onChange, current, onCurrent, value, typ
   const logo = usePictureChoice('Logo de la feuille', (id) => set({ ...sheet, logo: { id, alt: sheet.logo?.alt ?? 'Logo', at: sheet.logo?.at ?? waiting.current, height: sheet.logo?.height ?? 60 } }));
   const make: Readonly<Record<string, (row: number, col: number, dropped: boolean) => void>> = {
     title: (row, col) => { set(withCell(sheet, row, col, { ...(sheet.rows[row]?.[col] ?? { text: '' }), look: 'title' })); focusCell(row, col); },
-    table: (row, col) => { const made = tableAdded(sheet, row, col); if (!made) return; set(made.sheet); focusCell(made.r, made.c); },
+    table: (row, col) => { const made = tableAdded(sheet, row, col); if (!made) return setSaid('Plus de place pour un tableau sur cette feuille : retirez des lignes, ou ajoutez une feuille.'); set(made.sheet); focusCell(made.r, made.c); },
     sum: (row, col) => { const zone = countedZone(row, col); if (typeof zone === 'string') { set(withCell(sheet, row, col, { ...(sheet.rows[row]?.[col] ?? {}), text: `=SOMME(${zone})` })); focusCell(row, col); } else setSaid(zone.why); },
     chart: (row, col, dropped) => {
       set(addChart(sheet, row, col, dropped ? `${columnLetters(col)}${row + 1}` : undefined));

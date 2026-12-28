@@ -2,7 +2,7 @@
  * Page d'un modèle Word (D-754) : format, sens et marges, en millimètres. Un document fait de plusieurs parties garde les siennes, elles se
  * règlent dans Word. Logique pure : l'appelant range la partie principale réécrite.
  */
-import type { TemplatePage } from '../contracts/api/documents-template-editor';
+import { templatePageSchema, type TemplatePage } from '../contracts/api/documents-template-editor';
 import { PosError } from '../contracts/errors';
 import { attr, el, elements, firstElement, rootElement, walk, type XmlDocument, type XmlElement } from './xml';
 import { setWidths } from './wordml-table';
@@ -28,15 +28,17 @@ function sections(doc: XmlDocument): XmlElement[] {
   return found;
 }
 
-/** Page du document ; `null` : plusieurs parties, ou des colonnes de texte que Project OS ne montre pas. */
+/** Page du document ; `null` : plusieurs parties, un texte en colonnes, ou des mesures que Project OS ne sait pas régler. */
 export function readPage(doc: XmlDocument): TemplatePage | null {
   const all = sections(doc);
   if (all.length > 1) return null;
+  const cols = all[0] && firstElement(all[0], 'w:cols');
+  if (cols && (Number(attr(cols, 'w:num') ?? 1) > 1 || elements(cols, 'w:col').length > 1)) return null;
   const size = all[0] && firstElement(all[0], 'w:pgSz');
   const edges = all[0] && firstElement(all[0], 'w:pgMar');
   const of = (e: XmlElement | undefined, name: string, usual: number) => toMm(e && attr(e, `w:${name}`), usual);
   const page = { width: of(size, 'w', 11906), height: of(size, 'h', 16838), margins: { top: Math.abs(of(edges, 'top', 1417)), right: of(edges, 'right', 1417), bottom: Math.abs(of(edges, 'bottom', 1417)), left: of(edges, 'left', 1417) } };
-  return page.width > 0 && page.height > 0 ? page : null;
+  return templatePageSchema.safeParse(page).success ? page : null;
 }
 
 const textWidth = (p: TemplatePage) => p.width - p.margins.left - p.margins.right;
@@ -44,7 +46,7 @@ const textWidth = (p: TemplatePage) => p.width - p.margins.left - p.margins.righ
 /** Écrit la page voulue. Un tableau qui tenait toute la largeur du texte la tient encore. */
 export function editPage(doc: XmlDocument, want: TemplatePage): void {
   const was = readPage(doc);
-  if (!was) throw new PosError('VALIDATION', 'Ce modèle a plusieurs parties, chacune avec sa page. Réglez-les dans Word. Rien n’a été enregistré.');
+  if (!was) throw new PosError('VALIDATION', 'La page de ce modèle a plusieurs parties, des colonnes ou des mesures peu courantes. Réglez-la dans Word. Rien n’a été enregistré.');
   const body = firstElement(rootElement(doc), 'w:body')!;
   let [sect] = sections(doc);
   if (!sect) {

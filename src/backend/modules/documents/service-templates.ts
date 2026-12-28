@@ -676,6 +676,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           held = this.holdTemplateVersionFile(v.relative_path);
         }
         const validation = this.validateBindingsOf(v.id, methodVersion);
+        // Un brouillon de méthode change encore : un modèle ne se publie que contre une version publiée (D-753).
+        if (!minutes && this.s.methods.list({ includeDrafts: true }).some((m) => m.key === t.method_key && m.version === validation.methodVersion && m.status === 'draft')) {
+          throw new PosError('VALIDATION', `La méthode « ${this.methodNameOf(t.method_key)} » est encore en préparation : publiez-la, ce modèle peut être publié avec elle.`);
+        }
         const errors = validation.issues.filter((i) => i.severity === 'error');
         if (errors.length) {
           throw new PosError(
