@@ -70,6 +70,16 @@ import { hybride_1_5_0 } from './hybride-1.5.0';
 import { iterationsCourtes_2_6_0 } from './iterations-courtes-2.6.0';
 import { agile_1_6_0 } from './agile-1.6.0';
 import { hybride_1_6_0 } from './hybride-1.6.0';
+import { cycleV_2_5_0 } from './cycle-v-2.5.0';
+import { flux_2_5_0 } from './flux-2.5.0';
+import { services_2_5_0 } from './services-2.5.0';
+import { agilepm_1_5_0 } from './agilepm-1.5.0';
+import { safe_1_5_0 } from './safe-1.5.0';
+import { achatMateriel_1_0_0 } from './achat-materiel-1.0.0';
+import { deploiement_1_0_0 } from './deploiement-1.0.0';
+import { travaux_1_0_0 } from './travaux-1.0.0';
+import { evenement_1_0_0 } from './evenement-1.0.0';
+import { accompagnement_1_0_0 } from './accompagnement-1.0.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -78,6 +88,8 @@ export interface MethodLibraryEntry {
   definition: MethodDefinition;
   /** Idée de la méthode en une phrase, montrée avant l'ajout. */
   idea: string;
+  /** Méthode écrite pour un type de projet (achat, travaux…) : « Nouveau projet » la propose avant les façons de gérer (D-810). */
+  projectType?: true;
 }
 
 /**
@@ -154,6 +166,18 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: iterationsCourtes_2_6_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
   { definition: agile_1_6_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
   { definition: hybride_1_6_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
+  // D-811 : registre des enseignements dans les cinq méthodes qui ne l'avaient pas ; idée reprise de la source.
+  { definition: cycleV_2_5_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: flux_2_5_0, idea: 'Travail en flux continu sur un tableau ; on limite le travail en cours ; règles du flux écrites, cadences tenues à titre d’information.' },
+  { definition: services_2_5_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  { definition: agilepm_1_5_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
+  { definition: safe_1_5_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
+  // D-809 : une méthode par type de projet, avec les rubriques de la revue du 28/12.
+  { definition: achatMateriel_1_0_0, projectType: true, idea: 'Du besoin à la remise du matériel : offres comparées, commande, livraisons contrôlées, matériel remis à chacun, factures payées.' },
+  { definition: deploiement_1_0_0, projectType: true, idea: 'La même chose installée à plusieurs endroits : un site pilote, puis des vagues ; une grille montre chaque site et chaque étape.' },
+  { definition: travaux_1_0_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
+  { definition: evenement_1_0_0, projectType: true, idea: 'Une date qui ne bouge pas : temps forts, salles et matériel réservés, budget et recettes, déroulé du jour heure par heure.' },
+  { definition: accompagnement_1_0_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
 ];
 
 export {
@@ -219,4 +243,14 @@ export {
   iterationsCourtes_2_6_0,
   agile_1_6_0,
   hybride_1_6_0,
+  cycleV_2_5_0,
+  flux_2_5_0,
+  services_2_5_0,
+  agilepm_1_5_0,
+  safe_1_5_0,
+  achatMateriel_1_0_0,
+  deploiement_1_0_0,
+  travaux_1_0_0,
+  evenement_1_0_0,
+  accompagnement_1_0_0,
 };

@@ -1,6 +1,6 @@
 /**
  * METHODES-BIBLIOTHEQUE-REGISTRE-DOCUMENTS (D-271) — parcours réel sur le produit construit : la fenêtre « Méthodes prêtes à
- * l'emploi » montre 59 entrées (trois « suivi des sprints » de D-709, vingt-six d'avant, dix « mots du budget », dix « Réserve » de D-294, dix de la suite de STU-08) ; un projet en `pret.etapes@2.2.0` et un
+ * l'emploi » montre 72 entrées (dix de D-809 et D-811, trois de D-803, trois « suivi des sprints » de D-709, vingt-six d'avant, dix « mots du budget », dix « Réserve » de D-294, dix de la suite de STU-08) ; un projet en `pret.etapes@2.2.0` et un
  * projet en `pret.hybride@1.2.0` disent « Montant commandé » et « Montant payé » dans la fiche d'une ligne budgétaire
  * (`getByLabel`) et dans la création d'une ligne de l'onglet Budget, sans « Montant engagé » ni « Montant réalisé » ; un
  * projet resté en `pret.etapes@2.1.0` garde « Montant engagé » et « Montant réalisé ».
@@ -54,7 +54,7 @@ async function verifierMots(page: Page, ligne: string, mots: { commande: string;
   await expect(dialog).toBeHidden();
 }
 
-test('Mots du budget : 59 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
+test('Mots du budget : 72 entrées de bibliothèque, « Montant commandé » et « Montant payé » en version nouvelle, anciens mots gardés en 2.1.0', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.getByLabel('Nom de l’Espace de travail').fill('Mots du budget');
@@ -73,8 +73,8 @@ test('Mots du budget : 59 entrées de bibliothèque, « Montant commandé » et 
   // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
   await expect(dialog.getByRole('list', { name: 'Méthodes prêtes à l’emploi' }).locator('[data-library]')).toHaveCount(10);
   const list = dialog;
-  await expect(list.locator('[data-library]')).toHaveCount(59); // trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
-  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(6); // + 1.5.0 (D-709), + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
+  await expect(list.locator('[data-library]')).toHaveCount(72); // + cinq méthodes par type de projet (D-809), cinq versions « enseignements » (D-811), trois « anomalies » (D-803) ; trois versions « suivi des sprints » (D-709) ; + dix de la suite de STU-08 ; 36 + dix versions « Réserve » (D-294, tranche CH-RD-M)
+  await expect(list.locator('[data-library="pret.hybride"]')).toHaveCount(7); // + 1.6.0 (D-803), 1.5.0 (D-709), + 1.3.0 (D-294), 1.4.0 (suite de STU-08)
   await expect(list.locator('[data-library="pret.etapes"]')).toHaveCount(6); // + 2.3.0 (D-294), 2.4.0 (suite de STU-08)
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
