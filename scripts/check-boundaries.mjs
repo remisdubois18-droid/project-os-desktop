@@ -134,6 +134,8 @@ const DECLARED_EXCEPTIONS = [
   // SM-33 (D-132 (2), D-136 (1), D-145, D-195) : la date proposée d'une étape d'une méthode « en jours de travail » compte avec le calendrier de la
   // personne nommée, sinon de l'équipe, que le serveur lit lui-même par le lecteur unique ; jamais celui de l'écran. Passage accordé le 2026-11-11 par ORCH (P-6).
   { from: 'backend/modules/core/phases.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // D-768 : la date proposée d'une réunion créée d'office tombe un jour de travail de l'équipe.
+  { from: 'backend/modules/core/expected-items.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // Relecture des réunions (reunions-15) : une série « chaque jour de travail » compte ses dates avec le calendrier que le serveur lit lui-même
   // par le lecteur unique, comme les rythmes et les échéances ci-dessus ; jamais celui de l'écran.
   { from: 'backend/modules/meetings/service-series.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },

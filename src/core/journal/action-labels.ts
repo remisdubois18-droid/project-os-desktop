@@ -49,6 +49,8 @@ export const ACTION_LABELS: Record<string, string> = {
   milestone_decided: 'Décision de jalon',
   milestone_proof: 'Preuve gardée avec une décision de jalon',
   milestone_planned: 'Planification de jalon',
+  // D-767 : document ou réunion attendu créé d'office par la méthode (événement de l'élément).
+  expected_created: 'Créé d’office par la méthode',
   baseline_captured: 'Nouvelle référence',
   closed: 'Clôture',
   reopened: 'Réouverture',

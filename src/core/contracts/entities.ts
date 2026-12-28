@@ -733,8 +733,17 @@ export interface PhaseOverview {
    * Absent d'une réponse d'une version plus ancienne.
    */
   expected?: { documents: ExpectedObligationView[]; meetings: ExpectedObligationView[] };
+  /** Création d'office (D-767) ; absent quand la méthode n'en prévoit aucune. */
+  auto?: AutoCreationView;
   /** Approbation réservée du jalon de sortie de l'étape courante (mandat D-288) ; absente pour un jalon indicatif. */
   approval?: MilestoneApprovalView;
+}
+
+export interface AutoCreationView {
+  /** Prévus d'office à cette étape et jamais créés. `why` : ce qui l'empêche ; `null` : rien ne l'empêche plus. */
+  missing: { kind: 'deliverable' | 'meeting'; id: string; label: string; why: string | null }[];
+  /** Réunions planifiées d'office : date proposée à la création, pour dire qu'elle reste à vérifier tant que personne ne l'a changée. */
+  proposedDates: { itemId: Id; date: string }[];
 }
 
 /** Obligation effective d'un document ou d'une réunion attendus (jamais de porteur ici). */
