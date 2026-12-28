@@ -8,8 +8,9 @@ import { PosError } from '../../../../core/contracts/errors';
 import { READ_TOOLS } from '../../../../core/providers/reading/tools';
 import { ZipWriter } from '../../../util/zip';
 
-/** Construit par `scripts/build.mjs`, à côté de la partie locale. */
-let bridgeFile = join(__dirname, 'claude-bridge.js');
+/** Construit par `scripts/build.mjs`, à côté de la partie locale ; cherché au moment de servir, jamais au chargement. */
+const builtBridge = (): string => join(__dirname, 'claude-bridge.js');
+let bridgeFile: string | null = null;
 export function setBridgeFileForTests(path: string): void {
   bridgeFile = path;
 }
@@ -45,7 +46,7 @@ export function claudeManifest(port: number, appVersion: string): Record<string,
 export function claudeFile(port: number, appVersion: string): Buffer {
   let program: Buffer;
   try {
-    program = readFileSync(bridgeFile);
+    program = readFileSync(bridgeFile ?? builtBridge());
   } catch {
     throw new PosError('UNSUPPORTED', 'Le programme à donner à Claude manque dans cette installation de Project OS. Réinstallez l’application.');
   }
