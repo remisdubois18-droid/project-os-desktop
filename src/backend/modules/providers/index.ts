@@ -10,11 +10,11 @@
  * `assistants-projet-admin`) : trois gestionnaires branchés sur le moteur des questions (`ask-service.ts`), qui passe par
  * le registre des envois de `ProviderService` (`runLedger()`).
  */
-import type { AssistantFillApi, AssistantProposeApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
+import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
 import type { WorkspaceSession } from '../../workspace/session';
-import type { BackendModule, Handlers } from '../types';
+import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { AskService } from './ask-service';
 import { providersMigrations } from './migrations';
 import { hasAssistantData } from './service-support';
@@ -28,6 +28,7 @@ import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
 import { ProposeService } from './propose';
+import { purgeProjectReading, ReadingService } from './reading/service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
 // Le coffre (vue du module) est passé par le contexte ; la session ne le connaît pas.
@@ -55,6 +56,10 @@ const formulaService = (s: WorkspaceSession, ask: AskService, call: NonNullable<
 const proposeService = (s: WorkspaceSession, ask: AskService, call: NonNullable<ConstructorParameters<typeof ProviderService>[2]>) =>
   s.service('providers.propose', (x) => new ProposeService(x, ask.ledger, call as never));
 
+/** Lecture par l'application Claude ou ChatGPT du poste (D-740) : `dispose()` ferme son adresse avec la session. */
+const readingService = (s: WorkspaceSession, ctx: ModuleContext) =>
+  s.service('providers.reading', (x) => new ReadingService(x, ctx.app, (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<unknown>)(method, params)));
+
 export const providersModule: BackendModule = {
   id: 'providers',
   /** Suppression définitive (D-326, D-655) : traces des remplissages d'un élément effacé, et réponses gardées qui le citent. */
@@ -62,16 +67,20 @@ export const providersModule: BackendModule = {
     purgeItemAnswers(session, projectId, itemIds);
     return owned(deleteRowsWhere(session.db, 'provider_fills', 'item_id', itemIds));
   },
-  purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId),
+  purgeProjectData: (session, projectId) => purgeProjectAnswers(session, projectId) + purgeProjectReading(session, projectId),
+  onWorkspaceReady: (session, ctx) => {
+    // Une adresse prise par un autre programme ne gêne pas l'ouverture : l'écran le dit.
+    void readingService(session, ctx).settle().catch(() => undefined);
+  },
   migrations: providersMigrations,
   // Tables propres au poste : la clé d'une connexion est dans le coffre de ce poste, son adresse vise souvent ce poste, et
   // les accords comme les traces disent ce qui part d'ici. Elles n'entrent donc jamais dans le fichier d'un projet.
   replication: {
-    stationTables: ['provider_configs', 'provider_tests', 'provider_verifications', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs'],
+    stationTables: ['provider_configs', 'provider_tests', 'provider_verifications', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log'],
   },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
-  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi | keyof AssistantProposeApi) & string> => {
+  createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi | keyof AssistantProposeApi | keyof AssistantReadingApi) & string> => {
     // Appels imbriqués par le dispatcher (contrôles compris) : jamais le service d'un autre module (D2-6, D2-7).
     const call: NonNullable<ConstructorParameters<typeof ProviderService>[2]> = (method, params) => (ctx.app.call as (m: string, p: unknown) => Promise<never>)(method, params);
     const svc = () => service(ctx.requireSession(), ctx.secrets, call);
@@ -97,6 +106,7 @@ export const providersModule: BackendModule = {
     const fills = () => fillService(ctx.requireSession(), ask(), call);
     const formulas = () => formulaService(ctx.requireSession(), ask(), call);
     const proposals = () => proposeService(ctx.requireSession(), ask(), call);
+    const reading = () => readingService(ctx.requireSession(), ctx);
     const dataClassesState = () => dataClasses().state(svc().list({}));
     return {
       'assistantSettings.dataClasses': () => dataClassesState(),
@@ -116,6 +126,15 @@ export const providersModule: BackendModule = {
       'assistantPropose.propose': (p) => proposals().propose(p),
       'assistantPropose.cancel': (p) => proposals().cancel(p),
       'assistantPropose.runs': () => proposals().runs(),
+      'assistantReading.state': () => reading().state(),
+      'assistantReading.open': (p) => reading().open(p),
+      'assistantReading.change': (p) => reading().change(p),
+      'assistantReading.newCode': () => reading().newCode(),
+      'assistantReading.saveClaudeFile': (p) => reading().saveClaudeFile(p),
+      'assistantReading.connectChatGpt': () => reading().connectChatGpt(),
+      'assistantReading.chatGptText': () => reading().chatGptText(),
+      'assistantReading.close': (p) => reading().close(p.app),
+      'assistantReading.reads': () => reading().reads(),
       'assistantFill.preview': (p) => fills().preview(p),
       'assistantFill.fill': (p) => fills().fill(p),
       'assistantFill.marks': (p) => fills().marks(p),

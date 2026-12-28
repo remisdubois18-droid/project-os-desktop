@@ -362,4 +362,30 @@ export const providersMigrations: Migration[] = [
       db.exec("ALTER TABLE provider_formula_runs ADD COLUMN kind TEXT NOT NULL DEFAULT 'formula'");
     },
   },
+  {
+    id: 'providers.0014_lecture_par_une_application',
+    description: 'Lecture par Claude ou ChatGPT (D-740, D-743) : projets et données ouverts à chaque application, et trace des lectures sans aucun contenu',
+    up(db) {
+      // `projects` : liste d'identifiants (JSON), vidée du projet effacé par `purgeProjectData`.
+      db.exec(`
+        CREATE TABLE provider_reading_access (
+          app TEXT PRIMARY KEY CHECK (app IN ('claude', 'chatgpt')),
+          projects TEXT NOT NULL,
+          classes TEXT NOT NULL,
+          at TEXT NOT NULL,
+          by_name TEXT NOT NULL
+        );
+        CREATE TABLE provider_reading_log (
+          id TEXT PRIMARY KEY,
+          at TEXT NOT NULL,
+          app TEXT NOT NULL CHECK (app IN ('claude', 'chatgpt')),
+          tool TEXT NOT NULL,
+          projects TEXT NOT NULL,
+          items INTEGER NOT NULL,
+          chars INTEGER NOT NULL,
+          outcome TEXT NOT NULL CHECK (outcome IN ('read', 'refused'))
+        );
+      `);
+    },
+  },
 ];

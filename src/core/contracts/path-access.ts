@@ -133,6 +133,8 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'backup.scheduleSet': { destination: WD },
   // `source` : fichier ou sauvegarde de remplacement (nom hors de la règle de nommage, gardé ici explicitement).
   'backup.replaceDamagedFile': { source: R },
+  // Fichier à ajouter dans l'application Claude (D-742)
+  'assistantReading.saveClaudeFile': { targetPath: W },
   // Extensions, packs, Studio
   'extensions.inspect': { path: R },
   'extensions.install': { path: R },

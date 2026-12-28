@@ -31,6 +31,7 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
     'Coffre à mots de passe',
     'Mises à jour',
     'Services d’IA',
+    'Lecture par Claude et ChatGPT',
     'Connecteurs',
     'Import',
     'Extensions',
