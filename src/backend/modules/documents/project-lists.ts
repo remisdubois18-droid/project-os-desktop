@@ -7,7 +7,7 @@ import type { ProjectListKey } from '../../../core/contracts/api/documents-expor
 import { PosError } from '../../../core/contracts/errors';
 import type { PrintTable } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
-import { communicationsList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { communicationsList, procurementList, qualityList, reportsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -15,6 +15,7 @@ import { formatAmount } from '../../../core/finance/format';
 import { qualityOverview } from '../../../core/quality/campaigns';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix } from '../../../core/quality/traceability';
+import { resolveRolloutConfig, rolloutRows, rolloutTotals } from '../../../core/rollout';
 import { computeCommunicationPlan, computeRaciMatrix, computeStakeholderRegister, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import type { ModuleContext } from '../types';
 import { lateCounterOf } from './bao16-common';
@@ -93,6 +94,13 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const list = qualityList(def, config, items, overview, trace);
     const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
     return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);
+  }
+  if (key === 'rollout') {
+    const { config } = resolveRolloutConfig(def);
+    if (!config) throw unset('le déploiement');
+    const rows = config.grids.flatMap((g) => rolloutRows(def, g, items, today));
+    const t = rolloutTotals(rows);
+    return content(rows.length, `${plural(t.finished, 'ligne finie', 'lignes finies', 'Aucune ligne finie')} sur ${t.total}, ${t.late} en retard, ${plural(t.blocked, 'bloquée', 'bloquées', 'aucune bloquée')}.`, rolloutList(def, config, items, today));
   }
   const { config } = resolveStakeholdersConfig(def);
   if (!config) throw unset('les parties prenantes');

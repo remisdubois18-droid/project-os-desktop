@@ -95,6 +95,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Préparer la recette', words: 'recette test cas anomalie reserve campagne', tab: hasTab('tab:quality') },
   { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage livrable rediger modele word pdf', tab: hasTab('tab:documents') },
   { label: 'Remettre ou valider un livrable', words: 'livrable remettre remise valider validation refuser acceptation reserve critere', tab: hasTab('tab:deliverables') },
+  { label: 'Suivre un déploiement par vagues', words: 'deploiement deployer vague site poste service migration inventaire installation etape', tab: hasTab('tab:rollout') },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier', tab: hasTab('sheet') },
   { label: 'Clôturer le projet', words: 'cloturer cloture fermer terminer fin projet bilan', tab: hasTab('sheet') },

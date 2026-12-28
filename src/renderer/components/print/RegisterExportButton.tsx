@@ -24,6 +24,7 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   procurement: { title: 'Exporter les marchés et achats', intro: 'Les marchés, les avenants, les devis, les commandes, les factures et les alertes.', stem: 'marches', numbers: true },
   quality: { title: 'Exporter la recette', intro: 'Les campagnes, les résultats des essais, les anomalies et les réserves.', stem: 'recette', numbers: true },
   reports: { title: 'Exporter les points d’avancement', intro: 'La liste des points, avec leur météo et leur commentaire. Chaque rapport s’exporte à part.', stem: 'points-d-avancement', numbers: true },
+  rollout: { title: 'Exporter le déploiement', intro: 'L’avancement de chaque vague, puis chaque ligne avec les dates de ses étapes et ce qui la bloque.', stem: 'deploiement', numbers: true },
 };
 
 export function RegisterExportButton({ register, project }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'> }) {
