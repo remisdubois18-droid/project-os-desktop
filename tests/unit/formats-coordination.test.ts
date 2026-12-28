@@ -39,8 +39,8 @@ describe('déclarations de formats de la coordination (EC-45)', () => {
     expect(cell('csv', 'audit', 'export')).toBe('covered');
     expect(cell('accdb', 'imports', 'import')).toBe('covered');
     expect(IMPORTS_FORMATS.find((d) => d.format === 'accdb')!.operations.import).toMatchObject({ fidelity: 2, proofs: ['tests/integration/imports-access.test.ts'] });
-    expect(cell('odb', 'imports', 'import')).toBe('partial');
-    expect(IMPORTS_FORMATS.find((d) => d.format === 'odb')!.operations.import).toMatchObject({ fidelity: 2, proofs: ['tests/integration/imports-odb.test.ts'] });
+    expect(cell('odb', 'imports', 'import')).toBe('covered');
+    expect(IMPORTS_FORMATS.find((d) => d.format === 'odb')!.operations.import).toMatchObject({ fidelity: 2, proofs: ['tests/integration/imports-odb-lecteur.test.ts'] });
     const importRows = rows.filter((r) => r.module === 'imports' && !['csv', 'xlsx', 'accdb', 'odb'].includes(r.format.key));
     for (const r of importRows) expect(r.cells.import.state, r.format.key).toBe('todo');
   });

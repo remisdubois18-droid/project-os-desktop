@@ -32,6 +32,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Le proxy de votre réseau demande qui vous êtes ? Répondez une fois, avec votre compte Windows ou un identifiant gardé dans le coffre de votre poste.
 
+### Import
+
+- Une base LibreOffice (.odb) s’importe directement, comme une base Access : choisissez le fichier, puis une table. LibreOffice n’est pas nécessaire.
+
 ## 0.10.3
 
 ### Assistant IA

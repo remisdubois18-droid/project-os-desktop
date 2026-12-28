@@ -1,11 +1,57 @@
 # Tables ODB embarquées
 
-L’import ODB est facultatif. Le profil initial est **Linux Debian 13 amd64,
+Deux lecteurs existent. Un seul répond sur un poste donné.
+
+| Poste | Lecteur | Ce qu’il faut installer |
+| --- | --- | --- |
+| Windows, macOS, tout Linux sans LibreOffice ou autre que Debian 13 | Lecteur de Project OS (D-751) | Rien |
+| Debian 13 amd64 où `/usr/lib/libreoffice` existe | Lecteur passant par LibreOffice Base (seconde partie de cette page) | LibreOffice Base 25.2, Bubblewrap 0.12.0 et le reste du profil |
+
+## Lecteur de Project OS (D-751, D-752)
+
+Chemin d’un fichier : `odbContents` (`src/backend/modules/imports/odb-integrated.ts`) ouvre le conteneur et y prend les
+seules pièces `database/*` ; une page en bac à sable (`src/main/received-file-hosts.ts`, `src/renderer/sealed/odb-page.ts`)
+les lit avec `src/core/imports/odb-reader/` ; la partie locale revérifie tout ce qui en revient avec `parseOdbResult`,
+puis l’import suit la même route qu’une table Access.
+
+| Moteur embarqué | Pièces lues | Reconnu |
+| --- | --- | --- |
+| HSQLDB 1.8 | `properties`, `script`, `data` ou `backup`, `log` | version 1.8.x, script en texte |
+| Firebird | `firebird.fbk` (sauvegarde `gbak`) | formats de sauvegarde 10 (Firebird 3.0) et 11 (Firebird 4.0) |
+
+**Base enregistrée pendant qu’elle est ouverte.** LibreOffice y laisse un journal (`log`) d’instructions. Elles sont relues
+dans l’ordre, sans rien exécuter ; ce qui n’a pas été validé est abandonné, comme le fait HSQLDB. Une instruction inconnue qui
+pourrait changer une table, une colonne raccourcie qui couperait un texte, ou une table refaite pendant la saisie non validée d’une
+autre session arrête la lecture, avec la conduite à tenir : ouvrir la base, l’enregistrer, la fermer.
+
+**Valeurs.** Mêmes règles que plus bas (NULL, texte vide, nombres exacts). À écarter avant l’import : heure seule, binaire, objet,
+colonne calculée, tableau Firebird, entier de 128 bits, DECFLOAT, types avec fuseau, et une colonne dont une valeur ne se
+représente pas.
+
+**Dates HSQLDB.** Le fichier `data` garde un instant, pas un jour écrit. Il est relu dans le fuseau du poste. Une date qui ne tombe
+pas près de minuit est ramenée au jour le plus proche, avec un avertissement. Une date-heure écrite dans un autre fuseau est
+décalée d’autant, sans que le fichier permette de le voir. Firebird n’a pas ce défaut.
+
+**Ordre des lignes.** Selon la clé. Une table sans clé n’a pas d’ordre garanti, dans LibreOffice non plus.
+
+**Bornes.** Source 10 Mio ; données développées 32 Mio ; 500 tables et colonnes ; 5 000 lignes ; 30 secondes ; mémoire de la page bornée.
+
+**Vérifié.** Essais : `tests/unit/odb-lecteur.test.ts`, `tests/integration/imports-odb-lecteur.test.ts`, e2e
+`odb-lecteur-isole.spec.ts`. Le 27 décembre 2026, en session Cloud, 1 501 tables tirées au hasard ont été écrites par LibreOffice 24.2
+(HSQLDB 1.8.0.10, Firebird 3.0.11), puis relues par les deux : aucun contenu différent. Environ 200 000 fichiers abîmés au
+hasard : un refus ou une table cohérente à chaque fois. Bases d’essai : `tests/fixtures/imports/odb/generer-lecteur.py`.
+
+**Non vérifié.** Format 11 sur un fichier écrit par LibreOffice avec Firebird 4.0, hors de la petite base livrée ; tableaux
+Firebird ; bases réelles d’anciennes versions de LibreOffice ou d’OpenOffice.
+
+## Lecteur passant par LibreOffice (Debian 13)
+
+Cette partie ne concerne que Debian 13. Le profil est **Linux Debian 13 amd64,
 LibreOffice Base 25.2, Python 3.13/pyuno, Java 21, HSQLDB 1.8 et Firebird 4.0,
 Bubblewrap 0.12.0**. Les composants doivent être installés séparément par
 l’administrateur du poste depuis leurs sources officielles. Project OS ne livre
 aucun paquet Debian, LibreOffice, JRE, JAR ou pilote natif. Windows et macOS
-retournent `PLATFORM_UNSUPPORTED` ; aucune recette Windows n’est revendiquée.
+retournent `PLATFORM_UNSUPPORTED` pour ce lecteur.
 
 Le paquet contient seulement la passerelle Python écrite pour Project OS, un
 manifeste d’empreintes et deux petites bases fictives de capacité. Les générateurs,
@@ -22,11 +68,8 @@ La présence d’un exécutable ne suffit pas : la commande « Réessayer » vé
 ressources, le profil de runtime et relit les deux témoins embarqués. Chaque moteur
 doit conserver leurs valeurs exactes et refuser une vraie insertion en lecture
 seule. Sans isolation opérationnelle, aucun repli ne lance LibreOffice directement.
-Hors Debian 13 amd64 (Windows, macOS, autre Linux), l'état est `unsupported` : l'écran d'import ne montre
-aucun bouton « Réessayer » et dit la conduite, en mots simples : ouvrir la base dans LibreOffice Base, copier la
-table dans Calc, l'enregistrer en XLSX ou CSV, puis l'importer (même principe que le refus des `.ods`). Choisir
-un `.odb` y est refusé avec ce même message, sans écriture. Aucun lecteur `.odb` sous Windows n'est prévu
-(P2 (a), D-284). Dernière preuve réelle : **5 décembre 2026** (P1 (a), D-284), dans une racine Debian 13.8 amd64
+Hors Debian 13 amd64, ce lecteur répond `unsupported` et l'application emploie celui de Project OS (D-751, qui
+remplace le choix P2 (a) de D-284 : pas de lecteur `.odb` sous Windows). Dernière preuve réelle : **5 décembre 2026** (P1 (a), D-284), dans une racine Debian 13.8 amd64
 figée, fabriquée en session cloud depuis `snapshot.debian.org` par `scripts/odb/preuve-debian13.sh` (versions et
 empreintes : `scripts/odb/debian13-versions.txt`), sous un compte non root : intégration réelle 25/25 deux fois,
 `formats:odb:import` prouvée, e2e Electron 2/2 deux fois ; rapport `ODB_PREUVE_2026-12.md`. Elle vaut pour
@@ -295,6 +338,9 @@ changerait rien sans décision d’activer ODB sous Windows.
   premier contrôle était franchi.
 
 ### Exigence de la preuve sur Linux x64 : décision prise (D-267, réponse 4)
+
+**Depuis D-751**, `formats:odb:import` est prouvée par le lecteur de Project OS, sur tout poste : l'exception décrite ici a été
+retirée de `formats-matrix.test.ts`. Le lecteur de Debian 13 reste éprouvé par la vérification « passerelle ODB » de chaque demande.
 
 **Décision du propriétaire (D-267, réponse 4)** : « Oui, comme pour Access (Recommandé) » : sur un poste où le lecteur des
 bases LibreOffice (.odb) n'est pas préparé, la preuve de l'import .odb peut être écartée, comme pour Access.
