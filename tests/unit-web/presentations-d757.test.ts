@@ -7,7 +7,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('présentations au choix', () => {
   it('sans choix, ou avec un choix inconnu, la présentation de départ', () => {
-    expect((Object.keys(LOOKS) as LookKey[]).map((k) => parseLook(k, null))).toEqual(['card', 'cards', 'zones', 'side', 'sheet']);
+    expect((Object.keys(LOOKS) as LookKey[]).map((k) => parseLook(k, null))).toEqual(['full', 'card', 'cards', 'zones', 'side', 'sheet']);
     expect(parseLook('network', 'venue-d-ailleurs')).toBe('card');
     expect(parseLook('network', 'detail')).toBe('detail');
   });
