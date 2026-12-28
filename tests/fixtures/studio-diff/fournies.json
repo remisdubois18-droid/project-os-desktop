@@ -428,5 +428,25 @@
       "+ Statuts de « Suivi des virements » : ajout",
       "~ Réglages des modules : modification"
     ]
+  },
+  "builtin.simple@1.16.0→1.17.0": {
+    "synthese": "+ 1 nouveau champ, ~ 2 statuts modifiés, ~ 1 réglage modifié",
+    "detail": [
+      "+ Champ « Charge (j) » ajouté (type d’élément « Action »)",
+      "~ Statut « Bloquée » modifié (statuts de « Suivi des actions ») : durée conseillée : aucune → 5 jours",
+      "~ Statut « À instruire » modifié (statuts de « Instruction des décisions ») : durée conseillée : aucune → 15 jours",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.14.0→1.15.0": {
+    "synthese": "+ 1 nouveau champ, ~ 4 statuts modifiés, ~ 1 réglage modifié",
+    "detail": [
+      "+ Champ « Charge (j) » ajouté (type d’élément « Action »)",
+      "~ Statut « À valider » modifié (statuts de « Cycle des livrables ») : durée conseillée : aucune → 10 jours",
+      "~ Statut « Bloquée » modifié (statuts de « Suivi des actions ») : durée conseillée : aucune → 5 jours",
+      "~ Statut « À instruire » modifié (statuts de « Instruction des décisions ») : durée conseillée : aucune → 15 jours",
+      "~ Statut « En instruction » modifié (statuts de « Arbitrage des changements ») : durée conseillée : aucune → 10 jours",
+      "~ Réglages des modules : modification"
+    ]
   }
 }
