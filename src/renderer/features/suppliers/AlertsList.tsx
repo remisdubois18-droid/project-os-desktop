@@ -11,8 +11,8 @@ export function AlertsList(p: MarketsShared) {
   const all = projects.flatMap(({ project, markets }) => markets.alerts.map((alert, i) => ({ key: `${project.id} ${i}`, project, alert })));
   // Les plus graves d'abord ; sinon l'ordre des projets.
   const shown = all.filter(({ project, alert: a }) => matches(project.id, a.supplier, `${a.item.ref} ${a.item.title} ${a.message} ${project.name}`)).sort((a, b) => Number(b.alert.level === 'danger') - Number(a.alert.level === 'danger'));
-  const [more, setMore] = useState(SLICE);
-  const limit = back === null ? more : Math.max(more, sliceWith(shown.findIndex((l) => l.alert.item.id === back), SLICE));
+  // Au retour d'une fiche, sa ligne est dessinée d'emblée, et le reste.
+  const [limit, setLimit] = useState(() => (back === null ? SLICE : Math.max(SLICE, sliceWith(shown.findIndex((l) => l.alert.item.id === back), SLICE))));
   if (all.length === 0) return <EmptyState title="Aucune alerte">Une fin de marché proche, un plafond dépassé ou une facture à payer apparaîtra ici.</EmptyState>;
   const active = f.project !== '' || f.supplier !== '' || f.text.trim() !== '';
   return (
@@ -49,7 +49,7 @@ export function AlertsList(p: MarketsShared) {
               {shown.length > limit && (
                 <tr>
                   <td colSpan={4}>
-                    <MoreButton what="alertes" rest={shown.length - limit} onMore={() => setMore(limit + SLICE)} />
+                    <MoreButton what="alertes" rest={shown.length - limit} onMore={() => setLimit(limit + SLICE)} />
                   </td>
                 </tr>
               )}

@@ -3,7 +3,7 @@
  * même d'un responsable : elle fausserait les totaux ou la liste des personnes de tous les autres.
  */
 import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
-import { SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EMAIL_MAX, SUPPLIER_NAME_MAX, SUPPLIER_NOTES_MAX, SUPPLIER_OTHER_NAMES_MAX, SUPPLIER_PHONE_MAX } from '../../suppliers';
+import { isSupplierName, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EMAIL_MAX, SUPPLIER_NOTES_MAX, SUPPLIER_OTHER_NAMES_MAX, SUPPLIER_PHONE_MAX } from '../../suppliers';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
@@ -27,7 +27,7 @@ const isNameList: Check = (v) => {
   if (typeof v !== 'string') return false;
   try {
     const list = JSON.parse(v) as unknown;
-    return Array.isArray(list) && list.length <= SUPPLIER_OTHER_NAMES_MAX && list.every((x) => typeof x === 'string' && x.length <= SUPPLIER_NAME_MAX);
+    return Array.isArray(list) && list.length <= SUPPLIER_OTHER_NAMES_MAX && list.every((x) => typeof x === 'string' && isSupplierName(x));
   } catch {
     return false;
   }
@@ -51,7 +51,7 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   sealed_keys: { wrap: isWrap },
   people: { name: isPersonName },
   resources_capacities: { capacity: from(0, Number.MAX_SAFE_INTEGER) },
-  suppliers_cards: { name: (v) => isText(v) && atMost(SUPPLIER_NAME_MAX)(v), other_names: isNameList, contact: atMost(SUPPLIER_CONTACT_MAX), phone: atMost(SUPPLIER_PHONE_MAX), email: atMost(SUPPLIER_EMAIL_MAX), address: atMost(SUPPLIER_ADDRESS_MAX), notes: atMost(SUPPLIER_NOTES_MAX) },
+  suppliers_cards: { name: (v) => typeof v === 'string' && isSupplierName(v), other_names: isNameList, contact: atMost(SUPPLIER_CONTACT_MAX), phone: atMost(SUPPLIER_PHONE_MAX), email: atMost(SUPPLIER_EMAIL_MAX), address: atMost(SUPPLIER_ADDRESS_MAX), notes: atMost(SUPPLIER_NOTES_MAX) },
   portfolio_programs: { name: isText, starts_on: isIsoDate, ends_on: isIsoDate, envelope: isAmount },
   portfolio_selections: { name: isText, budget: isAmount, load_days: isAmount },
   portfolio_requests: {

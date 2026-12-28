@@ -58,7 +58,7 @@ export function SuppliersPage() {
           <h1 ref={heading} tabIndex={-1}>
             Fournisseurs et marchés
           </h1>
-          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.{directory.data?.inTeam ? ' L’annuaire est vu de toute l’équipe.' : ''}</p>
+          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.{directory.data?.inTeam ? ' Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.' : ''}</p>
         </div>
         {shown.tab === 'suppliers' && cards && (
           <div className="page-header-actions">

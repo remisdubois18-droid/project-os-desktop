@@ -34,7 +34,15 @@ describe('D-786, retrouver une fiche par son nom', () => {
     expect(suppliersParams['suppliers.add'].safeParse(valeurs).success).toBe(true);
     expect(suppliersParams['suppliers.add'].safeParse({ ...valeurs, email: 'contact@' }).success).toBe(false);
     expect(suppliersParams['suppliers.add'].safeParse({ ...valeurs, name: '  ' }).success).toBe(false);
+    for (const name of ['\u200b', 'a\u0000b']) expect(suppliersParams['suppliers.add'].safeParse({ ...valeurs, name }).success).toBe(false);
   });
+});
+
+it('une facture sans marché compte pour le marché de sa commande, même si elle nomme un autre fournisseur', () => {
+  const s = achats();
+  const v = s.pieces.find((p) => p.id === 'v1')!;
+  const pieces = s.pieces.map((p) => (p === v ? { ...v, previousId: 'c1', supplier: { itemId: null, label: 'Sud' } } : p));
+  expect(projectMarkets({ ...s, pieces }).alerts.at(-1)).toMatchObject({ contractId: 'm1', supplier: 'Sud' });
 });
 
 /** Un marché de Nord avec une commande passée, une en attente, une annulée, un devis ; une facture sans marché qui suit une commande de Sud. */

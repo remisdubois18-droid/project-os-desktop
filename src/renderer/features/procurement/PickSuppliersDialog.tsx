@@ -2,7 +2,7 @@
 import { useId, useState } from 'react';
 import type { ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { searchFold } from '../../../core/domain/search-text';
-import { SupplierDirectory } from '../../../core/suppliers';
+import { SupplierDirectory, supplierKey } from '../../../core/suppliers';
 import { call, toApiError, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { refusalText } from '../../api/refusal';
@@ -21,8 +21,10 @@ export function PickSuppliersDialog({ projectId, typeKey, present, onClose }: { 
   const [busy, setBusy] = useState(false);
   const cards = q.data?.suppliers ?? [];
   const directory = new SupplierDirectory(cards);
-  const here = new Set(present.flatMap((s) => directory.find(s.title)?.id ?? []));
-  const offered = cards.filter((c) => !here.has(c.id));
+  const titles = new Set(present.map((s) => supplierKey(s.title)));
+  const here = new Set(cards.filter((c) => [c.name, ...c.otherNames].some((n) => titles.has(supplierKey(n)))).map((c) => c.id));
+  // Une fiche en double ne se propose qu'une fois : les deux feraient deux éléments du même nom.
+  const offered = cards.filter((c) => !here.has(c.id) && directory.find(c.name)?.id === c.id);
   const words = searchFold(text).split(/\s+/).filter(Boolean);
   // Ce qui est coché reste sous les yeux, même hors de la recherche.
   const shown = offered.filter((c) => chosen.has(c.id) || words.every((w) => searchFold([c.name, ...c.otherNames, c.contact].join(' ')).includes(w)));

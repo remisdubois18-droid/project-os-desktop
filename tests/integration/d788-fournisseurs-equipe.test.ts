@@ -38,6 +38,22 @@ describe('D-788, équipe assemblée', () => {
     for (const o of [ana, bo]) expect(await lues(o)).toMatchObject([{ phone: '01', email: 'nord@exemple.fr', notes: 'Vu' }]);
   }, 90_000);
 
+  it('chacun réunit les deux mêmes fiches en gardant l’autre : il en reste une, pas zéro', async () => {
+    const { bo } = await projetPartage();
+    await ana.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
+    await bo.call('suppliers.add', { ...vide, name: 'Nord', phone: '01' });
+    await tour(ana, bo, ana);
+    for (const [o, garde] of [[ana, 0], [bo, 1]] as const) {
+      const deux = (await lues(o)).sort((a, b) => (a.id < b.id ? -1 : 1));
+      await o.call('suppliers.merge', { keepId: deux[garde]!.id, keepRev: deux[garde]!.rev, otherId: deux[1 - garde]!.id, otherRev: deux[1 - garde]!.rev });
+    }
+    await tour(ana, bo, ana, bo);
+    for (const o of [ana, bo]) expect(await lues(o)).toMatchObject([{ name: 'Nord', phone: '01' }]);
+    // Une fiche en double retirée par erreur revient, elle aussi.
+    await ana.call('suppliers.add', { ...vide, name: 'nord', phone: '02', restoring: true });
+    expect(await lues(ana)).toHaveLength(2);
+  }, 90_000);
+
   it('en Lecture partout, l’annuaire se lit et ne se change pas pour l’équipe', async () => {
     const { bo, projet } = await projetPartage();
     await ana.call('suppliers.add', { ...vide, name: 'Nord' });

@@ -1,5 +1,6 @@
 /** Dans la fiche d'un fournisseur d'un projet : ses coordonnées communes, retrouvées par son nom, ou de quoi l'ajouter à l'annuaire (D-788). */
 import { useMemo, useState } from 'react';
+import type { SupplierCard } from '../../../core/contracts/api/suppliers';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { resolveProcurementConfig } from '../../../core/procurement';
@@ -25,22 +26,24 @@ export function ItemSupplier(p: ItemSupplierProps) {
 
 function CommonCard({ item, type, writable }: ItemSupplierProps) {
   const q = useSuppliers();
-  const [open, setOpen] = useState(false);
-  if (q.failed) return <ReadFailed what="l’annuaire des fournisseurs" error={q.error!} onRetry={q.reload} stale={q.data !== undefined} />;
-  if (!q.data) return null;
-  const card = new SupplierDirectory(q.data.suppliers).find(item.title);
-  if (!card && !writable) return null;
+  // La fiche telle qu'à l'ouverture de la fenêtre : si quelqu'un la change entre-temps, l'enregistrement est refusé au lieu d'écraser son texte.
+  const [editing, setEditing] = useState<{ card: SupplierCard | null } | null>(null);
+  const card = q.data ? new SupplierDirectory(q.data.suppliers).find(item.title) : null;
   const person = type.fields.find((f) => f.type === 'person');
   const contact = person ? item.fields[person.key] : null;
   const details = card ? SHOWN.filter((f) => card[f] !== '') : [];
   return (
-    <section className="item-supplier" aria-label="Fiche commune du fournisseur" data-testid="item-supplier">
-      {card ? (
-        <>
-          <p>
-            <strong>{card.name}</strong> <span className="muted small">dans l’annuaire, pour tous les projets</span>
-          </p>
-          {details.length > 0 ? (
+    <>
+      {q.failed && <ReadFailed what="l’annuaire des fournisseurs" error={q.error!} onRetry={q.reload} stale={q.data !== undefined} />}
+      {q.data && (card || writable) && (
+        <section className="item-supplier" aria-label="Fiche commune du fournisseur" data-testid="item-supplier">
+          {card && (
+            <p>
+              <strong>{card.name}</strong> <span className="muted small">dans l’annuaire, pour tous les projets</span>
+            </p>
+          )}
+          {card && details.length === 0 && <p className="muted small">Ni téléphone, ni courriel pour l’instant.</p>}
+          {card && details.length > 0 && (
             <dl>
               {details.map((f) => (
                 <div key={f}>
@@ -49,19 +52,13 @@ function CommonCard({ item, type, writable }: ItemSupplierProps) {
                 </div>
               ))}
             </dl>
-          ) : (
-            <p className="muted small">Ni téléphone, ni courriel pour l’instant.</p>
           )}
-          <Button size="sm" onClick={() => setOpen(true)}>
-            Modifier les coordonnées…
+          <Button size="sm" onClick={() => setEditing({ card })}>
+            {card ? 'Modifier les coordonnées…' : 'Ajouter à l’annuaire…'}
           </Button>
-        </>
-      ) : (
-        <Button size="sm" onClick={() => setOpen(true)}>
-          Ajouter à l’annuaire…
-        </Button>
+        </section>
       )}
-      {open && <SupplierDialog card={card} start={{ name: item.title.slice(0, SUPPLIER_NAME_MAX), ...(typeof contact === 'string' ? { contact } : {}) }} onClose={() => setOpen(false)} />}
-    </section>
+      {editing && <SupplierDialog card={editing.card} start={{ name: item.title.slice(0, SUPPLIER_NAME_MAX), ...(typeof contact === 'string' ? { contact } : {}) }} onClose={() => setEditing(null)} />}
+    </>
   );
 }

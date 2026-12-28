@@ -21,6 +21,7 @@ export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly Sup
   const gestures = useSupplierGestures();
   const [text, setText] = useState('');
   const [limit, setLimit] = useState(SLICE);
+  const [outsideLimit, setOutsideLimit] = useState(SLICE);
   const [editing, setEditing] = useState<SupplierCard | null>(null);
   const [same, setSame] = useState<SameSupplier | null>(null);
   const words = searchFold(text).split(/\s+/).filter(Boolean);
@@ -55,7 +56,7 @@ export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly Sup
             )}
           </header>
           <ul>
-            {outside.map((l) => (
+            {outside.slice(0, outsideLimit).map((l) => (
               <li key={l.key} data-supplier={l.name}>
                 <strong>{l.name}</strong>
                 <span className="muted small">{l.projects.map((p) => p.name).join(', ')}</span>
@@ -69,6 +70,11 @@ export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly Sup
                 )}
               </li>
             ))}
+            {outside.length > outsideLimit && (
+              <li>
+                <MoreButton what="fournisseurs" rest={outside.length - outsideLimit} onMore={() => setOutsideLimit(outsideLimit + SLICE)} />
+              </li>
+            )}
           </ul>
         </section>
       )}

@@ -208,6 +208,7 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 - Un projet retrouve la fiche par le nom du fournisseur. Les majuscules et les accents ne comptent pas.
 - Si vous changez le nom d’une fiche, l’ancien nom reste reconnu. Rien ne change dans vos projets.
 - **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
+- Dans une équipe, l’annuaire est commun. Une fiche écrite avant d’entrer dans l’équipe n’arrive chez les autres qu’une fois modifiée.
 - **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
 
 ### Alertes

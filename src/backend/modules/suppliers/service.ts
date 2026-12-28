@@ -5,7 +5,7 @@
 import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { SupplierCard } from '../../../core/contracts/api/suppliers';
 import { PosError } from '../../../core/contracts/errors';
-import { cleanOtherNames, mergedSupplier, SUPPLIER_DETAIL_LABELS, SUPPLIER_DETAILS, SUPPLIER_OTHER_NAMES_MAX, SupplierDirectory, supplierKey } from '../../../core/suppliers';
+import { cleanOtherNames, mergedSupplier, SUPPLIER_DETAIL_LABELS, SUPPLIER_DETAILS, SUPPLIER_OTHER_NAMES_MAX, SupplierDirectory, supplierKey, supplierName } from '../../../core/suppliers';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface CardRow {
@@ -22,7 +22,6 @@ interface CardRow {
 type Content = Omit<SupplierCard, 'id' | 'rev'>;
 
 const told = (r: CardRow): SupplierCard => ({ id: r.id, name: r.name, otherNames: JSON.parse(r.other_names) as string[], contact: r.contact, phone: r.phone, email: r.email, address: r.address, notes: r.notes, rev: r.rev });
-const readable = (name: string): string => name.replace(/\s+/g, ' ').trim();
 
 export class SuppliersService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -33,15 +32,15 @@ export class SuppliersService {
   }
 
   add(p: ApiParsedParams<'suppliers.add'>): SupplierCard {
-    return this.s.tx(() => this.insert(this.settled(p, null)));
+    return this.s.tx(() => this.insert(this.settled(p, [], p.restoring)));
   }
 
   update(p: ApiParsedParams<'suppliers.update'>): SupplierCard {
     return this.s.tx(() => {
       const before = this.card(p.id, p.rev);
-      const asked = readable(p.name);
+      const asked = supplierName(p.name);
       const renamed = supplierKey(asked) !== supplierKey(before.name);
-      return this.write(before, this.settled({ ...p, otherNames: renamed ? [...p.otherNames, before.name] : p.otherNames }, before));
+      return this.write(before, this.settled({ ...p, otherNames: renamed ? [...p.otherNames, before.name] : p.otherNames }, [before]));
     });
   }
 
@@ -51,7 +50,7 @@ export class SuppliersService {
       const seen = new Set<string>();
       const added: SupplierCard[] = [];
       for (const raw of names) {
-        const name = readable(raw);
+        const name = supplierName(raw);
         const key = supplierKey(name);
         if (key === '' || seen.has(key) || directory.find(name)) continue;
         seen.add(key);
@@ -64,7 +63,7 @@ export class SuppliersService {
   attachName(id: string, name: string): SupplierCard {
     return this.s.tx(() => {
       const before = this.card(id);
-      return this.write(before, this.settled({ ...before, otherNames: [...before.otherNames, name] }, before));
+      return this.write(before, this.settled({ ...before, otherNames: [...before.otherNames, name] }, [before]));
     });
   }
 
@@ -74,9 +73,12 @@ export class SuppliersService {
       const keep = this.card(p.keepId, p.keepRev);
       const other = this.card(p.otherId, p.otherRev);
       const { card } = mergedSupplier(keep, other);
-      this.s.db.run('DELETE FROM suppliers_cards WHERE id = ?', other.id);
-      this.record(other, 'merged', `réunie avec « ${keep.name} »`);
-      return this.write(keep, this.settled(card, keep));
+      // Le contenu est celui de la fiche choisie, mais la ligne qui reste est toujours la même : deux personnes qui réunissent les mêmes fiches
+      // en même temps, chacune en gardant une autre, retirent alors la même ligne, au lieu des deux.
+      const [stays, leaves] = keep.id < other.id ? [keep, other] : [other, keep];
+      this.s.db.run('DELETE FROM suppliers_cards WHERE id = ?', leaves.id);
+      this.record(leaves, 'merged', `réunie avec « ${stays.name} »`);
+      return this.write(stays, this.settled(card, [keep, other]));
     });
   }
 
@@ -100,16 +102,19 @@ export class SuppliersService {
     return told(row);
   }
 
-  /** Contenu prêt à écrire ; refuse un nom qui désigne déjà une autre fiche, sinon un projet en montrerait une au hasard. */
-  private settled(p: Content, self: SupplierCard | null): Content {
-    const name = readable(p.name);
+  /**
+   * Contenu prêt à écrire, à la place de `selves` ; refuse un nom qui désigne déjà une autre fiche, sinon un projet en montrerait une au hasard.
+   * `restoring` : une fiche retirée revient telle qu'elle était, même en double.
+   */
+  private settled(p: Content, selves: readonly SupplierCard[], restoring = false): Content {
+    const name = supplierName(p.name);
     const otherNames = cleanOtherNames(name, p.otherNames);
     if (otherNames.length > SUPPLIER_OTHER_NAMES_MAX) throw new PosError('VALIDATION', `Une fiche garde ${SUPPLIER_OTHER_NAMES_MAX} autres écritures au plus : retirez-en une.`);
-    const directory = new SupplierDirectory(this.cards().filter((c) => c.id !== self?.id));
+    const directory = new SupplierDirectory(this.cards().filter((c) => !selves.some((s) => s.id === c.id)));
     // Un nom qu'elle portait déjà, même en double, ne l'empêche pas d'être corrigée.
-    const own = new Set(self ? [self.name, ...self.otherNames].map(supplierKey) : []);
+    const own = new Set(selves.flatMap((s) => [s.name, ...s.otherNames]).map(supplierKey));
     for (const wanted of [name, ...otherNames]) {
-      const taken = own.has(supplierKey(wanted)) ? null : directory.find(wanted);
+      const taken = restoring || own.has(supplierKey(wanted)) ? null : directory.find(wanted);
       if (taken) throw new PosError('VALIDATION', `« ${wanted} » est déjà dans l’annuaire${supplierKey(taken.name) === supplierKey(wanted) ? '' : `, sous le nom « ${taken.name} »`}.`);
     }
     return { name, otherNames, contact: p.contact, phone: p.phone, email: p.email, address: p.address, notes: p.notes };
