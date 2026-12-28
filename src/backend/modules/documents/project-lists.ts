@@ -78,7 +78,7 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
   if (key === 'procurement') {
     const s = await ctx.app.call('procurement.summary', { projectId });
     if (!s.configured) throw unset('les marchés et les achats');
-    const rows = s.contracts.length + s.amendments.length + s.pieces.length;
+    const rows = s.contracts.length + s.amendments.length + s.pieces.length + s.orderLines.length + s.receipts.length + s.equipment.length;
     return content(rows, `${plural(s.contracts.length, 'marché', 'marchés')}, ${plural(s.pieces.length, 'devis, commande ou facture', 'devis, commandes et factures')}.`, procurementList(s), s.currency);
   }
   const project = session.projects.get(projectId);

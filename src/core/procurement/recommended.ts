@@ -7,6 +7,7 @@
 import type { ProcurementConfig, ProcurementPieceTypeConfig } from '../contracts/api/procurement';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import { validateFinanceConfig } from '../finance/config';
+import { addMissing, withRecommendedPayments, withRecommendedReceipts } from './recommended-follow-up';
 
 const MONTANT_AIDE = 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.';
 
@@ -192,14 +193,6 @@ export const RECOMMENDED_REGISTER_VIEW: ViewDef = {
   columns: ['ref', 'title', 'state', 'numero', 'titulaire', 'montant_initial', 'plafond', 'date_fin', 'date_limite_preavis'],
 };
 
-/** Préfixe libre : celui proposé, sinon suivi d'un chiffre (2, 3…). */
-function freePrefix(def: MethodDefinition, prefix: string): string {
-  const used = new Set(def.objectTypes.map((t) => t.refPrefix));
-  if (!used.has(prefix)) return prefix;
-  for (let n = 2; n < 100; n++) if (!used.has(`${prefix}${n}`)) return `${prefix}${n}`;
-  return prefix;
-}
-
 /**
  * Ajoute l'exemple à une définition (copie) : types, statuts, vue « Registre des marchés » et bloc `modules.procurement`. Aucun élément de même clé
  * n'est remplacé ; un bloc existant est conservé. Le bloc `modules.finance` n'est jamais ajouté : sans budget, les
@@ -219,18 +212,14 @@ export function withRecommendedProcurement(def: MethodDefinition): MethodDefinit
       { ...dateField('date_paiement', 'Date de paiement'), description: 'Date à laquelle la facture a été payée. Écrivez-la une fois la facture payée.' },
     ]),
   ];
-  for (const t of types) {
-    if (out.objectTypes.some((x) => x.key === t.key)) continue;
-    out.objectTypes.push({ ...t, refPrefix: freePrefix(out, t.refPrefix) });
-  }
-  for (const w of [RECOMMENDED_CONTRACT_WORKFLOW, RECOMMENDED_PIECE_WORKFLOW]) {
-    if (!out.workflows.some((x) => x.key === w.key)) out.workflows.push(structuredClone(w));
-  }
+  addMissing(out, types, [RECOMMENDED_CONTRACT_WORKFLOW, RECOMMENDED_PIECE_WORKFLOW]);
   // Registre des marchés : vue liste générique du type (impression et exports des vues existants).
   if (out.objectTypes.find((t) => t.key === 'marche')?.label === 'Marché ou contrat' && !out.views.some((v) => v.key === RECOMMENDED_REGISTER_VIEW.key)) {
     out.views.push(structuredClone(RECOMMENDED_REGISTER_VIEW));
   }
   out.modules = { ...(out.modules ?? {}) };
-  if (out.modules.procurement === undefined) out.modules.procurement = recommendedProcurementBlock(budgetType);
-  return out;
+  if (out.modules.procurement !== undefined) return out;
+  out.modules.procurement = recommendedProcurementBlock(budgetType);
+  // D-773 à D-777 : accord, bon à payer, échéance, réceptions et matériel remis font partie de l'exemple.
+  return withRecommendedReceipts(withRecommendedPayments(out));
 }

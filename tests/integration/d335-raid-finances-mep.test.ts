@@ -15,6 +15,7 @@ import { withRecommendedProcurement } from '../../src/core/procurement';
 import { resolveRaidConfig } from '../../src/core/raid';
 import { computeTreatments } from '../../src/core/raid/treatments';
 import { simpleMethod } from '../../src/core/methods/builtin';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -37,7 +38,8 @@ describe('D-335 — budget : les pièces liées font foi (US-036)', () => {
     await app.call('methods.publish', { key: draft.key, version: draft.version });
     const projectId = (await app.call('projects.create', { name: 'Refonte', code: 'PRJ', methodKey: draft.key })).id;
     const ligne = await app.call('items.create', { projectId, typeKey: 'ligne_budgetaire', title: 'Licences', fields: { montant_prevu: 15000, montant_engage: 10000, date_commande: '2026-03-01' } } as never);
-    await app.call('items.create', { projectId, typeKey: 'commande', title: 'Commande des licences', fields: { ligne_budgetaire: ligne.id, montant: 12000, date_piece: '2026-03-10' } } as never);
+    const commande = await app.call('items.create', { projectId, typeKey: 'commande', title: 'Commande des licences', fields: { ligne_budgetaire: ligne.id, montant: 12000, date_piece: '2026-03-10' } } as never);
+    await passerCommande((m, q) => app.call(m as never, q as never), commande.id);
 
     const b: BudgetSummary = await app.call('finance.budget', { projectId });
     const line = b.lines.find((l) => l.id === ligne.id)!;

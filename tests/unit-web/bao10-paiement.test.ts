@@ -81,6 +81,10 @@ describe('Studio : choix « Date de paiement » par type de facture', () => {
       ['', '— aucune —'],
       ['date_piece', 'Date'],
       ['date_paiement', 'Date de paiement'],
+      ['date_echeance', 'Échéance de paiement'],
+      ['retenue_a_liberer_le', 'Retenue à rendre le'],
+      ['retenue_liberee_le', 'Retenue rendue le'],
+      ['bon_a_payer_le', 'Bon à payer donné le'],
     ]);
     expect(selected(s[0]!.inner)).toBe('date_paiement');
   });

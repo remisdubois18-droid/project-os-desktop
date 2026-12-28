@@ -17,6 +17,7 @@ import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type Qu
 import type { TraceMatrix } from '../quality/traceability';
 import { WEATHER_DISPLAY } from '../reports/weather';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
+import { EQUIPMENT_STATUS_LABELS } from '../procurement/screen';
 import { remainingSourceText } from '../timesheets';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintTable } from './print-html';
@@ -136,7 +137,10 @@ export function procurementList(s: ProcurementSummary): ProjectList {
   const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${s.currency}`, value: { kind: 'amount', value: v } });
   const contract = new Map(s.contracts.map((c) => [c.id, c.ref]));
   const status = (x: { stateLabel: string | null; excluded: boolean }) => (x.excluded ? `${x.stateLabel ?? 'Annulé'} (non compté)` : or(x.stateLabel));
-  const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces].map((x) => [x.id, `${x.ref} ${x.title}`]));
+  const pieceRef = new Map(s.pieces.map((p) => [p.id, p.ref]));
+  const lineRef = new Map(s.orderLines.map((l) => [l.id, l.ref]));
+  const pieceOf = new Map(s.pieces.map((p) => [p.id, p]));
+  const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces, ...s.orderLines, ...s.receipts, ...s.equipment].map((x) => [x.id, `${x.ref} ${x.title}`]));
   return build([
     ...filled({
       heading: 'Marchés',
@@ -148,6 +152,29 @@ export function procurementList(s: ProcurementSummary): ProjectList {
       heading: 'Devis, commandes et factures',
       columns: ['Réf.', 'Pièce', 'Type', 'Marché', 'Fournisseur', 'Statut', 'Date', 'Payée le', 'Montant'],
       rows: s.pieces.map((p) => [p.ref, p.title, p.typeLabel, or(contract.get(p.contractId ?? '')), or(p.supplier?.label), status(p), day(p.date), day(p.paidDate), money(p.amount)]),
+    }),
+    ...filled({
+      heading: 'Paiement des factures',
+      columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer'],
+      rows: s.invoices.flatMap((f) => {
+        const p = pieceOf.get(f.id)!;
+        return f.due === null && p.net === p.amount && f.retention === 0 ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), money(f.retention), day(f.retentionDue), day(f.retentionReleased), money(f.toPay)]];
+      }),
+    }),
+    ...filled({
+      heading: 'Lignes de commande',
+      columns: ['Réf.', 'Article', 'Commande', 'Livraison attendue', 'Commandé', 'Livré', 'Refusé', 'Reste à livrer', 'Prix unitaire', 'Montant'],
+      rows: s.orderLines.filter((l) => !l.excluded).map((l) => [l.ref, l.title, or(pieceRef.get(l.orderId ?? '')), day(l.expected), num(l.quantity), num(l.delivered), num(l.refused), num(l.remaining), money(l.unitPrice), money(l.amount)]),
+    }),
+    ...filled({
+      heading: 'Réceptions',
+      columns: ['Réf.', 'Livraison', 'Commande', 'Reçu le', 'Bon de livraison', 'Reçu par', 'Ligne', 'Livré', 'Refusé', 'Motif'],
+      rows: s.receipts.filter((x) => !x.excluded).flatMap((x) => (x.lines.length ? x.lines : [null]).map((l) => [x.ref, x.title, or(pieceRef.get(x.orderId ?? '')), day(x.date), or(x.note), or(x.person), or(lineRef.get(l?.orderLineId ?? '')), num(l?.delivered ?? null), num(l?.refused ?? null), or(l?.reason ?? null)])),
+    }),
+    ...filled({
+      heading: 'Matériel remis',
+      columns: ['Réf.', 'Matériel', 'Numéro de série', 'Quantité', 'Situation', 'Remis à', 'Lieu', 'Remis le', 'Fin de garantie', 'Ancien matériel', 'Repris le'],
+      rows: s.equipment.map((e) => [e.ref, e.title, or(e.serial), num(e.quantity), EQUIPMENT_STATUS_LABELS[e.status], or(e.holder), or(e.place), day(e.handover), day(e.warranty), or(e.old), day(e.oldReturned)]),
     }),
     ...filled({ heading: 'Alertes', columns: ['Élément', 'Alerte'], rows: s.alerts.map((a) => [or(refs.get(a.itemId)), a.message]) }),
   ]);
