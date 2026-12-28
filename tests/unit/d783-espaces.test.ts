@@ -101,7 +101,7 @@ describe('D-783 : cas particuliers', () => {
     const board = latestOfEach().find((d) => d.key === 'builtin.board')!;
     const states = (key: string): MethodDefinition => ({ ...board, workflows: [...board.workflows, { key, label: 'Mon suivi', initial: 'a', states: [{ key: 'a', label: 'A', category: 'todo' }] }] });
     for (const [key, id] of [['document', 'documents'], ['probleme', 'problems'], ['hypothese', 'assumptions'], ['iteration', 'agile']] as const) {
-      expect(addSpace(states(key), board.key, space(id)).refusal, id).toBe('La méthode a déjà des statuts « Mon suivi », réglés autrement : ajoutez cet espace dans Méthodes.');
+      expect(addSpace(states(key), board.key, space(id)).refusal, id).toBe('La méthode a déjà des statuts « Mon suivi », réglés autrement : ajoutez cette rubrique dans Méthodes.');
     }
   });
 

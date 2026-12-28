@@ -10,7 +10,7 @@ import { creerMesProjets } from './helpers/guide-exemple';
 import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 
-test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avancement', async () => {
+test('ajouter une rubrique, revenir en arrière, et lire ce qui manque à l’avancement', async () => {
   test.setTimeout(120_000);
   const { app, page } = await launch(sandbox());
   page.setDefaultTimeout(8_000);
@@ -21,16 +21,16 @@ test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avanc
   await appelPont(page, 'projects.create', { name: 'Autre projet', methodKey: 'builtin.simple' });
   await page.reload();
   await ouvrirProjet(page, 'Réaménagement');
-  await page.getByRole('button', { name: 'Ajouter un espace…' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Ajouter un espace' });
-  await expect(dialog.getByRole('button', { name: 'Ajouter cet espace' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Ajouter une rubrique…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Ajouter une rubrique' });
+  await expect(dialog.getByRole('button', { name: 'Ajouter cette rubrique' })).toBeDisabled();
   await dialog.getByRole('checkbox', { name: /Marchés et achats/ }).check();
   await dialog.getByRole('checkbox', { name: /Recette/ }).check();
   await expect(dialog.getByTestId('add-space-preview')).toContainText('fournisseurs');
   await expect(dialog.getByTestId('add-space-preview')).toContainText('Méthode simple (Réaménagement)');
-  await lisibleClairEtSombre(page, 'Ajouter un espace');
+  await lisibleClairEtSombre(page, 'Ajouter une rubrique');
   await shot(page, 'd783-01-ce-qui-change');
-  await dialog.getByRole('button', { name: 'Ajouter ces 2 espaces' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter ces 2 rubriques' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Recette');
   await ongletProjet(page, 'Marchés et achats');
@@ -41,9 +41,9 @@ test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avanc
   // Retour en arrière, par la partie « Version de la méthode » de la fiche.
   await partie(page, 'Ma journée');
   await ouvrirProjet(page, 'Autre projet');
-  await page.getByRole('button', { name: 'Ajouter un espace…' }).click();
+  await page.getByRole('button', { name: 'Ajouter une rubrique…' }).click();
   await dialog.getByRole('checkbox', { name: /Suivi des changements/ }).check();
-  await dialog.getByRole('button', { name: 'Ajouter cet espace' }).click();
+  await dialog.getByRole('button', { name: 'Ajouter cette rubrique' }).click();
   await expect(dialog).toBeHidden();
   await ongletProjet(page, 'Suivi des changements');
   await ongletProjet(page, 'Fiche projet');

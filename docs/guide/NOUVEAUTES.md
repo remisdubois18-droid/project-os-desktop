@@ -6,7 +6,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Méthodes
 
-- Ajoutez un espace à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter un espace… », sous le menu du projet.
+- Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
 - Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
 - L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
 - Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».

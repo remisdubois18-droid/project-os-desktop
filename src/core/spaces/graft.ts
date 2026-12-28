@@ -82,6 +82,6 @@ export function clashOf(before: MethodDefinition, result: MethodDefinition, refe
   return null;
 }
 
-const SET_IN_METHODS = 'ajoutez cet espace dans Méthodes.';
+const SET_IN_METHODS = 'ajoutez cette rubrique dans Méthodes.';
 export const typeAlreadyThere = (label: string): string => `La méthode a déjà un type « ${label} », réglé autrement : ${SET_IN_METHODS}`;
 export const statesAlreadyThere = (label: string): string => `La méthode a déjà des statuts « ${label} », réglés autrement : ${SET_IN_METHODS}`;

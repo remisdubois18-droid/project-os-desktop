@@ -43,7 +43,7 @@ export function ProjectMenu<K extends string>({
   active: K;
   onChange: (key: K) => void;
   onSpace: (group: ProjectMenuGroup<K>) => void;
-  /** D-783 : ouvre « Ajouter un espace » ; absent quand la personne ne peut pas changer la méthode du projet. */
+  /** D-783 : ouvre « Ajouter une rubrique » ; absent quand la personne ne peut pas changer la méthode du projet. */
   onAddSpace?: (() => void) | undefined;
 }) {
   // D-644 : l'espace ouvert qui la liste déjà la montre seul, le lien du bas ferait doublon.
@@ -108,7 +108,7 @@ export function ProjectMenu<K extends string>({
       </ul>
       {onAddSpace && (
         <button type="button" className="sidebar-link project-menu-add" data-testid="project-menu-add-space" onClick={onAddSpace}>
-          Ajouter un espace…
+          Ajouter une rubrique…
         </button>
       )}
       {/* Audit du 21/12/2026 (NOV-19) : la corbeille du projet à un clic, en bas du menu — seulement si la rubrique existe
