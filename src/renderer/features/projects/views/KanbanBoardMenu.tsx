@@ -45,7 +45,8 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
   if (shown.kind === 'reopen') return <ReopenDialog project={ctx.project} onClose={close} />;
   const o = shown.overview;
   const kinds = closureKinds(o);
-  if (kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={close} />;
+  const strict = o.approval?.strict;
+  if (kinds.length > 0 && !strict?.refusal) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} strict={strict} onClose={close} />;
   return (
     <Modal
       title={CLOSE_TITLE}
@@ -68,7 +69,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
     >
       {!o.phasesComplete && <p className="small">{phasesFirstNote(o)}</p>}
       <CheckList checks={o.checks} ctx={ctx} />
-      <p className="small muted">{CLOSE_BLOCKED_NOTE}</p>
+      <p className="small muted">{(kinds.length > 0 && strict?.refusal) || CLOSE_BLOCKED_NOTE}</p>
     </Modal>
   );
 }

@@ -673,6 +673,7 @@ export interface ProjectRoleAbsenceView extends ProjectRoleAbsence {
 /**
  * Approbation réservée d'un jalon (sortie, point ou clôture) : présente seulement quand la méthode la réserve au rôle décideur
  * (`approval: 'reserved'`). Information : la personne du poste décide toujours, un écart avec le décideur attendu est tracé.
+ * Avec le blocage strict (D-770), une autre personne est refusée : voir `strict`.
  */
 export interface MilestoneApprovalView {
   mode: 'reserved';
@@ -685,6 +686,27 @@ export interface MilestoneApprovalView {
    * Absent sinon : la vue d'avant ne change pas.
    */
   holderAbsence?: { id: string; from: string; to: string; holder: string; delegates: { key: string; label: string; person: string | null }[] };
+  /** Blocage strict du décideur (D-770) ; absent : la décision d'une autre personne est acceptée et notée. */
+  strict?: StrictDecider;
+}
+
+/** Ce que le blocage strict permet à la personne de cet ordinateur (D-770, D-771) ; règle dans `core/domain/decider-who.ts`. */
+export interface StrictDecider {
+  /** Personnes qui peuvent décider aujourd'hui : le titulaire, puis les délégataires de son absence en vigueur. Vide : rôle non attribué. */
+  deciders: string[];
+  /** La personne de cet ordinateur en fait partie. */
+  mine: boolean;
+  /** Elle n'en fait pas partie, mais peut inscrire la décision reçue (personne responsable du projet, ou projet non partagé). */
+  receive: boolean;
+  /** Pourquoi elle ne peut ni décider ni inscrire ; `null` sinon. */
+  refusal: string | null;
+}
+
+/** Décision reçue du décideur, inscrite par la personne responsable du projet (D-771). */
+export interface ReceivedDecision {
+  person: string;
+  /** Où et quand la décision a été prise, en mots. */
+  source: string;
 }
 
 /** État d'un point de validation d'étape : sa dernière décision, ou « non décidé » (SM-14). */

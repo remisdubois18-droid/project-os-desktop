@@ -54,6 +54,7 @@ Un point de validation dit ce qu’il faut décider avant de passer à l’étap
 1. Sous **Dans toute la méthode**, cliquez sur **Rôles de projet** et déclarez les rôles.
 2. Cliquez sur la validation dans le schéma, puis choisissez son rôle décideur.
 3. Gardez **Rôle indicatif**, pour information seulement, ou choisissez **Approbation réservée au rôle**.
+   Pour bloquer les autres personnes, choisissez **Refuser la décision des autres personnes**.
 4. Avec une approbation réservée, cochez sous **Délégataires prévus** les rôles qui peuvent remplacer le décideur.
 5. Cliquez sur **Enregistrer le brouillon**.
 
