@@ -270,10 +270,33 @@ export function flowSentence(spec: FlowSpec, def: MethodDefinition): FlowSentenc
 
 /* ------------------------------------------------------------------------------------------------ Modèles prêts */
 
+export const PARENT_DONE_NAME = 'Terminer un élément quand tous ses sous-éléments le sont';
+
 export interface FlowRecipe {
   key: string;
   label: string;
   spec: FlowSpec;
+}
+
+/** « Terminer un élément quand tous ses sous-éléments le sont », pour ce type ; `null` : il ne s'y prête pas (une validation appartient à une personne). */
+export function parentDoneFlow(def: MethodDefinition, type: ObjectTypeDef): FlowSpec | null {
+  const done = findWorkflow(def, type.key)?.states.find((s) => s.category === 'done');
+  if (!done || decidedByPeople(type)) return null;
+  const spec: FlowSpec = { typeKey: type.key, when: { kind: 'children' }, only: [], then: [{ kind: 'state', to: done.key }] };
+  return flowProblem(spec, def) === null ? spec : null;
+}
+
+/**
+ * Éléments à statuts encore ouverts dont tous les sous-éléments sont terminés (D-781) : `ids` seulement, dans l'ordre de la liste. Un
+ * sous-élément sans statuts compte comme ouvert : sa case « Terminé » n'est pas lue ici.
+ */
+export function parentsToFinish(def: MethodDefinition, items: readonly Item[], ids: ReadonlySet<string>): Item[] {
+  const live = items.filter((i) => !i.deletedAt);
+  return live.filter((p) => {
+    if (!ids.has(p.id) || isClosedItem(def, p, true) || !findWorkflow(def, p.typeKey)?.states.some((s) => s.category === 'done')) return false;
+    const children = live.filter((i) => i.parentId === p.id);
+    return children.length > 0 && subItemsDone(def, children.map((i) => ({ typeKey: i.typeKey, state: i.state, marked: false })));
+  });
 }
 
 /** Modèles que la méthode du projet permet, pour son premier type à suivre (action, sinon le premier à statuts). */
@@ -283,6 +306,7 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
   const states = findWorkflow(def, type.key)?.states ?? [];
   const done = states.find((s) => s.category === 'done');
   const due = dueField(def, type.key);
+  const parentDone = parentDoneFlow(def, type);
   const base = { typeKey: type.key, only: [] };
   const report = standardCommunication('avancement');
   const all: (FlowRecipe | false)[] = [
@@ -303,7 +327,7 @@ export function flowRecipes(def: MethodDefinition): FlowRecipe[] {
       label: 'Donner une échéance de 7 jours à ce qui n’en a pas',
       spec: { ...base, when: { kind: 'created' }, only: [{ kind: 'filled', is: false, field: due.key }], then: [{ kind: 'date', field: due.key, days: 7 }] },
     },
-    !!done && !decidedByPeople(type) && { key: 'parent-done', label: 'Terminer un élément quand tous ses sous-éléments le sont', spec: { ...base, when: { kind: 'children' }, then: [{ kind: 'state', to: done.key }] } },
+    parentDone !== null && { key: 'parent-done', label: PARENT_DONE_NAME, spec: parentDone },
     !!done && { key: 'follow-up', label: 'Créer une vérification quand un élément est terminé', spec: { ...base, when: { kind: 'state', to: done.key }, then: [{ kind: 'create', typeKey: type.key, title: 'Vérifier : {titre}', days: due ? 7 : null, samePerson: true, child: false }] } },
   ];
   return all.filter((r): r is FlowRecipe => r !== false && flowProblem(r.spec, def) === null);

@@ -1,0 +1,46 @@
+@layer ecrans {
+/* Rubrique « Déploiement » (D-780) : jetons existants seulement, clair et sombre. L'état d'une case est toujours écrit ou signé. */
+.rollout { display: flex; flex-direction: column; gap: 14px; }
+.rollout .view-toolbar { margin: 0; }
+.rollout .view-toolbar > select { width: auto; max-width: 100%; }
+.rollout-tool { display: inline-flex; align-items: center; gap: 8px; }
+.rollout-tool > select { width: auto; max-width: 100%; }
+.rollout-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; }
+.rollout-grid th[scope='row'] { vertical-align: middle; min-width: 220px; font-size: inherit; font-weight: var(--weight-medium); letter-spacing: normal; color: var(--text); background: inherit; }
+.rollout-grid td { vertical-align: middle; white-space: nowrap; }
+.rollout-grid td[data-step] { padding: 6px; }
+.rollout-grid thead th { white-space: nowrap; }
+.rollout-step-count { display: block; font-weight: var(--weight-normal); letter-spacing: normal; }
+.rollout-name { display: flex; align-items: center; gap: 10px; }
+.rollout-name > input, .rollout-group-line > input { flex: none; margin: 0; }
+.rollout-name .link-button { text-align: left; overflow-wrap: anywhere; }
+.rollout-reason { display: block; margin-top: 2px; color: var(--danger); font-size: var(--size-small); font-weight: var(--weight-normal); overflow-wrap: anywhere; }
+.rollout-cell { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 96px; min-height: 32px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--size-small); }
+.rollout-cell > span[aria-hidden] { display: inline-flex; align-items: center; gap: 5px; }
+button.rollout-cell { cursor: pointer; }
+button.rollout-cell:hover { border-color: var(--border-strong); }
+.rollout-cell.is-done { background: var(--success-soft); color: var(--success); }
+.rollout-cell.is-late { background: var(--warning-soft); color: var(--warning-text); }
+.rollout-cell.is-blocked { background: var(--danger-soft); color: var(--danger-text); }
+.rollout-cell.is-planned { background: var(--surface-2); color: var(--text); }
+.rollout-cell.is-skipped, .rollout-cell.is-closed, .rollout-cell.is-empty { color: var(--muted); }
+.rollout-cancelled .link-button { text-decoration: line-through; }
+.rollout-grid .rollout-group > th { padding: 12px 14px 8px; background: var(--surface-2); color: var(--text); font-size: inherit; letter-spacing: normal; }
+.rollout-group-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.rollout-group-line .progress-line { flex: 0 0 120px; }
+.rollout-group-name { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.rollout-group-fact { color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-normal); }
+.rollout-blocked-count { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); font-size: var(--size-small); }
+.rollout-fold { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: inherit; cursor: pointer; }
+.rollout-fold:hover { background: var(--row-hover); }
+.rollout-curve { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.rollout-curve h3 { margin: 0; font-size: var(--size-body); }
+.rollout-choices { display: flex; flex-direction: column; gap: 8px; margin: 12px 0; padding: 0; border: 0; }
+.rollout-choices > legend { margin-bottom: 6px; padding: 0; font-weight: var(--weight-strong); }
+.rollout-choices > .form-field { margin: 0 0 4px 26px; }
+.rollout-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 0 12px; }
+.studio-grid > .rollout-studio-add { align-self: end; justify-self: start; margin-bottom: 4px; }
+.rollout-studio-steps { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; padding: 0; list-style: none; }
+.rollout-studio-steps > li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rollout-studio-steps > li > input { flex: 1 1 200px; width: auto; min-width: 0; }
+}

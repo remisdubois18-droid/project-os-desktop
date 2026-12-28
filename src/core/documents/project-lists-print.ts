@@ -17,6 +17,8 @@ import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type Qu
 import type { TraceMatrix } from '../quality/traceability';
 import { WEATHER_DISPLAY } from '../reports/weather';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
+import { rolloutGroups, rolloutRows, type RolloutCell } from '../rollout/compute';
+import type { RolloutConfig } from '../rollout/config';
 import { remainingSourceText } from '../timesheets';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintTable } from './print-html';
@@ -208,4 +210,49 @@ export function qualityList(def: MethodDefinition, config: QualityConfig, items:
 
 export function reportsList(reports: readonly ProgressReportSummary[]): ProjectList {
   return build([{ columns: ['Date du point', 'Météo', 'Commentaire', 'Fait par'], rows: reports.map((r) => [day(r.reportDate), WEATHER_DISPLAY[r.weather].label, or(r.weatherNote), or(r.createdBy)]) }]);
+}
+
+const NOT_DONE: Partial<Record<RolloutCell['state'], string>> = { skipped: 'Sans objet', blocked: 'Bloquée' };
+
+/** Déploiement (D-780) : l'avancement des vagues de chaque grille, puis ses lignes. Une étape a deux colonnes, le prévu et le fait. */
+export function rolloutList(def: MethodDefinition, config: RolloutConfig, items: readonly Item[], today: string): ProjectList {
+  return build(
+    config.grids.flatMap((grid) => {
+      const type = findType(def, grid.typeKey)!;
+      const rows = rolloutRows(def, grid, items, today);
+      const waves = grid.waveField ? rolloutGroups(def, config, grid, 'wave', rows, items) : [];
+      const waveOf = new Map(waves.flatMap((g) => g.rows.map((r) => [r.item.id, g.label] as const)));
+      const shown = (key: string | undefined, item: Item) => or(displayValue(type.fields.find((f) => f.key === key), key === undefined ? null : item.fields[key]));
+      return [
+        ...filled({
+          heading: `${type.pluralLabel} : avancement des vagues`,
+          columns: ['Vague', 'Début', 'Fin', 'Lignes', 'Finies', 'En retard', 'Bloquées'],
+          rows: waves.map((g) => [g.label ?? 'Sans vague', day(g.wave?.start), day(g.wave?.end), num(g.totals.total), num(g.totals.finished), num(g.totals.late), num(g.totals.blocked)]),
+        }),
+        ...filled({
+          heading: type.pluralLabel,
+          columns: [
+            'Réf.',
+            type.titleLabel ?? 'Nom',
+            ...(grid.waveField ? ['Vague'] : []),
+            ...(grid.kindField ? ['Nature'] : []),
+            ...(grid.placeField ? ['Lieu ou service'] : []),
+            'Statut',
+            ...grid.steps.flatMap((s) => [`${s.label} : prévu`, `${s.label} : fait`]),
+            'Raison du blocage',
+          ],
+          rows: rows.map((r) => [
+            r.item.ref,
+            r.item.title,
+            ...(grid.waveField ? [or(waveOf.get(r.item.id))] : []),
+            ...(grid.kindField ? [shown(grid.kindField, r.item)] : []),
+            ...(grid.placeField ? [shown(grid.placeField, r.item)] : []),
+            or(findState(findWorkflow(def, r.item.typeKey), r.item.state)?.label),
+            ...r.cells.flatMap((c) => [day(c.planned), c.done ? day(c.done) : (NOT_DONE[c.state] ?? NO_VALUE)]),
+            or(r.reason),
+          ]),
+        }),
+      ];
+    }),
+  );
 }
