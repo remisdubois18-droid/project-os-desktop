@@ -162,7 +162,7 @@ export function FollowUpSettings({ draft, config, commit, setConfig }: { draft: 
         )),
       )}
       {(config.receiptLines ?? []).length > 0 && (
-        <Button size="sm" variant="ghost" onClick={() => setConfig({ orderLines: undefined, receipts: undefined, receiptLines: undefined, equipment: config.equipment?.map(({ orderLineField: _, ...rest }) => rest) })}>
+        <Button size="sm" variant="ghost" onClick={() => setConfig({ orderLines: undefined, receipts: undefined, receiptLines: undefined, equipment: config.equipment?.map((e) => ({ ...e, orderLineField: undefined })) })}>
           Ne plus suivre les réceptions
         </Button>
       )}

@@ -42,7 +42,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
     order.supplier ? order.supplier.label : null,
     follow.receivedShare !== null ? `reçu ${percent(follow.receivedShare)}` : null,
     follow.invoicedShare !== null ? `facturé ${percent(follow.invoicedShare)}` : null,
-    follow.nextExpected && !order.pending ? `prochaine livraison le ${formatDateFr(follow.nextExpected)}` : null,
+    follow.nextExpected && !order.pending ? `livraison attendue le ${formatDateFr(follow.nextExpected)}` : null,
   ].filter(Boolean);
   const gap = follow.linesTotal !== null && order.amount !== null && follow.linesTotal !== order.amount;
   return (

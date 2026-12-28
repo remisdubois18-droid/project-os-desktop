@@ -73,6 +73,11 @@ export const RECOMMENDED_ORDER_LINE_WORKFLOW: WorkflowDef = {
     { key: 'soldee', label: 'Soldée', category: 'done', description: 'Tout est reçu, ou le reste n’est plus attendu.' },
     { key: 'annulee', label: 'Annulée', category: 'cancelled' },
   ],
+  transitions: [
+    { from: ['a_recevoir'], to: 'soldee', label: 'Solder' },
+    { from: ['a_recevoir', 'soldee'], to: 'annulee', label: 'Annuler la ligne' },
+    { from: ['soldee', 'annulee'], to: 'a_recevoir', label: 'Rouvrir' },
+  ],
 };
 
 export const RECOMMENDED_RECEIPT_WORKFLOW: WorkflowDef = {
@@ -83,6 +88,11 @@ export const RECOMMENDED_RECEIPT_WORKFLOW: WorkflowDef = {
     { key: 'a_controler', label: 'À contrôler', category: 'todo' },
     { key: 'controlee', label: 'Contrôlée', category: 'done' },
     { key: 'annulee', label: 'Annulée', category: 'cancelled' },
+  ],
+  transitions: [
+    { from: ['a_controler'], to: 'controlee', label: 'Marquer contrôlée' },
+    { from: ['a_controler', 'controlee'], to: 'annulee', label: 'Annuler la réception' },
+    { from: ['controlee', 'annulee'], to: 'a_controler', label: 'Remettre à contrôler' },
   ],
 };
 

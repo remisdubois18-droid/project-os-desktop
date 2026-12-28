@@ -5,7 +5,9 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { withRecommendedFinance } from '../../src/core/finance';
-import { blankMethod, phasesMethodV1150, simpleMethod } from '../../src/core/methods/builtin';
+import { ACHATS_CLOTURE } from '../../src/core/methods/builtin/phases-1.16.0-achats';
+import { phasesMethod_1_16_0 } from '../../src/core/methods/builtin/phases-1.16.0';
+import { blankMethod, phasesMethod_1_15_0, simpleMethod } from '../../src/core/methods/builtin';
 import {
   computeProcurement,
   procurementBudgetFeed,
@@ -33,6 +35,22 @@ function item(typeKey: string, fields: FieldValues, state: string | null, extra:
 const run = (items: Item[], d = def) => computeProcurement(d, resolveProcurementConfig(d), items, TODAY);
 const kinds = (items: Item[], d = def) => run(items, d).alerts.map((a) => `${a.level}:${a.kind}`);
 
+describe('méthode par phases 1.16.0', () => {
+  it('ses achats écrits en toutes lettres sont ceux que le Studio ajoute à la 1.15.0', () => {
+    const added = withRecommendedReceipts(withRecommendedPayments(phasesMethod_1_15_0));
+    const byKey = <T extends { key: string }>(list: readonly T[], keys: string[]) => keys.map((k) => list.find((x) => x.key === k));
+    const types = ['commande', 'facture', 'ligne_commande', 'reception', 'ligne_reception', 'materiel'];
+    const cycles = ['cycle_commande', 'cycle_facture', 'cycle_ligne_commande', 'cycle_reception', 'cycle_materiel'];
+    expect(byKey(phasesMethod_1_16_0.objectTypes, types)).toEqual(byKey(added.objectTypes, types));
+    expect(byKey(phasesMethod_1_16_0.workflows, cycles)).toEqual(byKey(added.workflows, cycles));
+    expect(phasesMethod_1_16_0.modules!.procurement).toEqual(added.modules!.procurement);
+    expect(validateMethodDefinition(phasesMethod_1_16_0).issues).toEqual([]);
+  });
+  it('la clôture demande qu’aucune commande ni facture ne reste ouverte, une dérogation reste possible (D-778)', () => {
+    expect(phasesMethod_1_16_0.closure).toMatchObject({ derogable: true, checks: expect.arrayContaining(ACHATS_CLOTURE) });
+  });
+});
+
 describe('exemple et ajouts', () => {
   it('valide sur une méthode vierge, avec et sans budget', () => {
     for (const d of [def, withRecommendedProcurement({ ...blankMethod, key: 'test.v', version: '1.0.0' })]) {
@@ -42,7 +60,7 @@ describe('exemple et ajouts', () => {
   });
 
   it('se rajoute à la méthode par étapes déjà livrée : statuts d’avant repris, clés gardées, autres types intacts', () => {
-    const base: MethodDefinition = { ...structuredClone(phasesMethodV1150), key: 'test.phases', version: '1.0.0' };
+    const base: MethodDefinition = { ...structuredClone(phasesMethod_1_15_0), key: 'test.phases', version: '1.0.0' };
     const d = withRecommendedReceipts(withRecommendedPayments(base));
     expect(validateMethodDefinition(d).issues).toEqual([]);
     expect(resolveProcurementConfig(d).issues).toEqual([]);
@@ -57,7 +75,7 @@ describe('exemple et ajouts', () => {
   });
 
   it('des statuts propres à la méthode sont gardés : les champs s’ajoutent, aucun statut n’est désigné à sa place', () => {
-    const base: MethodDefinition = { ...structuredClone(phasesMethodV1150), key: 'test.maison', version: '1.0.0' };
+    const base: MethodDefinition = { ...structuredClone(phasesMethod_1_15_0), key: 'test.maison', version: '1.0.0' };
     base.workflows.find((w) => w.key === 'cycle_piece_achat')!.states.push({ key: 'archivee', label: 'Archivée', category: 'done' });
     const d = withRecommendedPayments(base);
     expect(d.objectTypes.find((t) => t.key === 'facture')!.workflow).toBe('cycle_piece_achat');
@@ -67,7 +85,7 @@ describe('exemple et ajouts', () => {
   });
 
   it('sans ces réglages, une commande en préparation compte comme avant et aucune alerte nouvelle n’est donnée', () => {
-    const old: MethodDefinition = { ...phasesMethodV1150, key: 'test.avant' };
+    const old: MethodDefinition = { ...phasesMethod_1_15_0, key: 'test.avant' };
     const mc = item('marche', { montant_initial: 1000 }, 'en_cours');
     const s = run([mc, item('commande', { marche: mc.id, montant: 300 }, 'en_preparation')], old);
     expect(s.contracts[0]).toMatchObject({ ordered: 300, pending: 0 });

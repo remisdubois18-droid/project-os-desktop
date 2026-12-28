@@ -40,7 +40,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
     .sort((a, b) => rank(a) - rank(b) || (a.f.due ?? '9999').localeCompare(b.f.due ?? '9999'));
   const live = rows.filter(({ p }) => !p.excluded);
   const cfgOf = (typeKey: string) => config.pieces?.find((c) => c.typeKey === typeKey);
-  const kept = ({ f }: Row) => f.retention > 0 && f.retentionReleased === null;
+  const kept = ({ f }: Row) => f.paid && f.retention > 0 && f.retentionReleased === null;
   const is: Record<Show, (r: Row) => boolean> = {
     '': () => true,
     check: ({ p, f }) => !p.excluded && !f.paid && f.approved === false,
