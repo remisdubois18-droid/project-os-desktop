@@ -77,10 +77,10 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
     try {
       const { project: moved } = await call('projects.addSpaces', { id: project.id, rev: project.rev, spaces: [...chosen], scope });
       const labels = (preview.data?.spaces ?? []).map((l) => `« ${l} »`).join(', ');
-      toast.success(`${chosen.length > 1 ? 'Espaces ajoutés' : 'Espace ajouté'} au menu du projet : ${labels}`);
+      onClose();
+      toast.success(`${chosen.length > 1 ? 'Espaces ajoutés' : 'Espace ajouté'} au projet : ${labels}`);
       const layout = moved.methodKey === project.methodKey ? null : dashboardToCarry(prefs, project.methodKey, moved.methodKey);
       if (layout && prefs) await carryDashboard(prefs, layout, moved.methodKey).catch((e: Error) => toast.error(CARRY_FAILED.title, [CARRY_FAILED.detail, e.message]));
-      onClose();
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -138,9 +138,11 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
                   ))}
                 </fieldset>
               )}
-              <ErrorBanner error={preview.error} />
-              {chosen.length > 0 && preview.loading && !preview.data && <Spinner />}
-              {chosen.length > 0 && preview.data && scope && <Preview preview={preview.data} scope={scope} otherProjects={otherProjects} />}
+              {!busy && <ErrorBanner error={preview.error} />}
+              <p role="status" className={preview.loading ? 'small muted' : 'sr-only'}>
+                {chosen.length === 0 ? '' : preview.loading ? 'Calcul de ce qui change…' : preview.data && !preview.error ? '« Ce qui change » est à jour.' : ''}
+              </p>
+              {chosen.length > 0 && preview.data && !preview.loading && !preview.error && scope && <Preview preview={preview.data} scope={scope} otherProjects={otherProjects} />}
               {refused.length > 0 && (
                 <details>
                   <summary>{plural(refused.length, 'espace ne peut pas être ajouté', 'espaces ne peuvent pas être ajoutés')} ici</summary>

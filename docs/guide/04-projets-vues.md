@@ -45,7 +45,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 1. Cliquez sur **Ajouter un espace…**, sous le menu du projet.
 2. Cochez ce que vous voulez suivre en plus.
 3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
-4. Cliquez sur **Ajouter cet espace**. La rubrique paraît dans le menu.
+4. Cliquez sur **Ajouter cet espace**. La rubrique paraît dans le menu. Les risques, les problèmes et les hypothèses sont sous **RAID**.
 
 **À savoir :**
 
@@ -424,8 +424,8 @@ documents et jalons. Les risques, les réunions, les décisions et le budget n�
 | **Charge réalisée** | La somme des temps saisis |
 | **Reste à faire** | La charge qui reste, d’après la rubrique **Temps** |
 
-Un type créé dans **Méthodes** n’est compté que si vous cochez un usage, par exemple **Livrable**, sous **Usages transverses**.
-Quand ces éléments sont plus nombreux que ceux qui comptent, l’encart le dit.
+Dès que la méthode a un type d’action, de livrable, de jalon ou de document, seuls ces types comptent. Pour compter un type créé dans
+**Méthodes**, cochez **Livrable**, **Jalon** ou **Action suivie** sous **Usages transverses**. Quand les autres éléments sont plus nombreux que ceux qui comptent, l’encart le dit.
 
 Pour savoir comment une mesure est calculée, ouvrez **Unité, date d’arrêté, exclusions et sources**.
 

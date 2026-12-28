@@ -2,11 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
-import { leftOutText, typeProgress, typesLeftOut } from '../../src/core/domain/cockpit';
+import { leftOutText, typeProgress, typesLeftOut, typesNoLongerCounted } from '../../src/core/domain/cockpit';
 import { simpleMethod } from '../../src/core/methods/builtin';
 
 const def: MethodDefinition = {
   ...simpleMethod,
+  key: 'user.sites',
   objectTypes: [...simpleMethod.objectTypes, { key: 'site', label: 'Site', pluralLabel: 'Sites', refPrefix: 'SI', traits: [], workflow: 'action', fields: [] }],
 };
 const items = (typeKey: string, n: number, extra: Partial<Item> = {}) => Array.from({ length: n }, (_, i) => ({ id: `${typeKey}${i}`, typeKey, state: 'a_faire', fields: {}, ...extra }) as unknown as Item);
@@ -28,5 +29,13 @@ describe('D-784 : types laissés hors de l’avancement', () => {
     const counted = { ...def, objectTypes: def.objectTypes.map((t) => (t.key === 'site' ? { ...t, traits: ['deliverable' as const] } : t)) };
     expect(typesLeftOut(counted, items('site', 4))).toEqual([]);
     expect(typeProgress(counted, items('site', 4))).toMatchObject([{ typeKey: 'site', total: 4 }]);
+  });
+
+  it('rien pour une méthode fournie ; un premier livrable écarte les types sans usage, et cela se sait', () => {
+    expect(typesLeftOut({ ...def, key: 'pret.cycle_v' }, items('site', 4))).toEqual([]);
+    const only: MethodDefinition = { ...def, objectTypes: def.objectTypes.filter((t) => t.key === 'site') };
+    const after: MethodDefinition = { ...only, objectTypes: [...only.objectTypes, { ...only.objectTypes[0]!, key: 'livrable', refPrefix: 'L', traits: ['deliverable'] }] };
+    expect(typesNoLongerCounted(only, after).map((t) => t.key)).toEqual(['site']);
+    expect(typesNoLongerCounted(def, def)).toEqual([]);
   });
 });

@@ -8,12 +8,13 @@ import type { MigrationRecord, Project } from '../../../core/contracts/entities'
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { withAnalysesTabOnCopy } from '../../../core/analyses/config';
+import { typesNoLongerCounted } from '../../../core/domain/cockpit';
 import { toFormat2 } from '../../../core/domain/method-convert';
 import { ownerNote } from '../../../core/domain/project-writable';
 import { bumpMinor, maxSemver } from '../../../core/domain/semver';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import { addSpace, addSpaces, spaceAdditions } from '../../../core/spaces/add';
-import { PROJECT_SPACES } from '../../../core/spaces/catalog';
+import { PROJECT_SPACES, type ProjectSpace } from '../../../core/spaces/catalog';
 import { isLibraryKey, withoutInspiration } from '../../../core/studio/library';
 import type { WorkspaceSession } from '../../workspace/session';
 import { requireRev } from './errors';
@@ -55,6 +56,14 @@ export class ProjectSpaceService {
     return others === 0 ? ['method'] : ['project', 'method'];
   }
 
+  /** Même jugement que l'ajout : un espace que la publication refuserait n'est jamais offert. */
+  private refusalOf(def: MethodDefinition, methodKey: string, space: ProjectSpace): string | null {
+    const r = addSpace(def, methodKey, space);
+    if (!r.definition) return r.refusal;
+    const issue = this.s.methods.barIssues(toFormat2(r.definition))[0];
+    return issue ? `La méthode ne peut pas recevoir cet espace : ${issue.message}` : null;
+  }
+
   overview(projectId: string): ProjectSpacesOverview {
     const project = this.s.projects.get(projectId);
     const def = this.s.projects.methodOf(project);
@@ -62,7 +71,7 @@ export class ProjectSpaceService {
     return {
       spaces: PROJECT_SPACES.map((space) => {
         const present = space.isPresent(def, project.methodKey);
-        return { id: space.id, label: space.label, purpose: space.purpose, present, refusal: present ? null : addSpace(def, space).refusal };
+        return { id: space.id, label: space.label, purpose: space.purpose, present, refusal: present ? null : this.refusalOf(def, project.methodKey, space) };
       }),
       scopes: this.scopes(project, otherProjects),
       otherProjects,
@@ -95,7 +104,12 @@ export class ProjectSpaceService {
     const { definition, labels, additions } = this.prepare(project, ids, scope);
     const methodVersion = scope === 'project' ? '1.0.0' : bumpMinor(project.methodVersion);
     const target = { ...definition, version: methodVersion };
-    return { methodName: definition.name, methodVersion, spaces: labels, ...additions, plan: this.s.projectMigrations.planAgainst(project, target) };
+    const plan = this.s.projectMigrations.planAgainst(project, target);
+    const uncounted = typesNoLongerCounted(this.s.projects.methodOf(project), target).map((t) => `« ${t.pluralLabel} »`);
+    if (uncounted.length) {
+      plan.impacts = [...(plan.impacts ?? []), `L’avancement du projet ne comptera plus : ${uncounted.join(', ')}. Pour les garder, cochez-leur un usage dans Méthodes.`];
+    }
+    return { methodName: definition.name, methodVersion, spaces: labels, ...additions, plan };
   }
 
   add(params: { id: string; rev: number; spaces: readonly string[]; scope: SpaceScope }): { project: Project; migration: MigrationRecord } {

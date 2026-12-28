@@ -277,7 +277,6 @@ export class ProjectMigrationService {
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     else if (this.s.handedBack(project.id)) plan.blocking.push('Le projet a été rendu depuis ce poste : il ne peut pas y changer de version de méthode.');
-    // Limite (STU-5 b, SD) : les modèles de documents de l'ancienne méthode ne servent plus à ce projet après un changement de clé.
     return plan;
   }
 

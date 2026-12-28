@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { compareSemver } from '../../src/core/domain/semver';
+import { resolveFinanceConfig } from '../../src/core/finance/config';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { addSpace, addSpaces, spaceAdditions } from '../../src/core/spaces/add';
@@ -32,7 +33,7 @@ describe('D-783 : espaces à ajouter', () => {
     const frozen = JSON.stringify(def);
     const refused: string[] = [];
     for (const s of PROJECT_SPACES.filter((x) => !x.isPresent(def, key))) {
-      const r = addSpace(def, s);
+      const r = addSpace(def, key, s);
       if (!r.definition) {
         expect(r.refusal).toMatch(/\.$/);
         refused.push(s.id);
@@ -70,24 +71,49 @@ describe('D-783 : cas particuliers', () => {
       ...simple,
       objectTypes: [...simple.objectTypes, { key: 'campagne', label: 'Campagne d’affichage', pluralLabel: 'Campagnes d’affichage', refPrefix: 'CAF', traits: [], fields: [{ key: 'ville', label: 'Ville', type: 'text' }] }],
     };
-    const r = addSpace(own, space('quality'));
+    const r = addSpace(own, own.key, space('quality'));
     expect(r.definition).toBeNull();
     expect(r.refusal).toContain('« Campagne d’affichage »');
   });
 
   it('un préfixe déjà pris n’est pas donné deux fois', () => {
     const own: MethodDefinition = { ...simple, objectTypes: simple.objectTypes.map((t) => (t.key === 'action' ? { ...t, refPrefix: 'FO' } : t)) };
-    expect(addSpace(own, space('procurement')).definition!.objectTypes.find((t) => t.key === 'fournisseur')!.refPrefix).toBe('FO2');
+    expect(addSpace(own, own.key, space('procurement')).definition!.objectTypes.find((t) => t.key === 'fournisseur')!.refPrefix).toBe('FO2');
   });
 
   it('un cas de test ajouté sans livrables n’a pas de lien vers un type inconnu', () => {
-    const r = addSpace(simple, space('quality'));
+    const r = addSpace(simple, simple.key, space('quality'));
     expect(r.definition!.objectTypes.find((t) => t.key === 'cas_de_test')!.fields.map((f) => f.key)).not.toContain('livrable');
   });
 
   it('sans type d’action, les sprints sont refusés avec la raison', () => {
     const blank = latestOfEach().find((d) => d.key === 'builtin.blank');
     const def = { ...(blank ?? simple), objectTypes: [], views: [], modules: {} } as MethodDefinition;
-    expect(addSpace(def, space('agile')).refusal).toContain('aucun type d’action');
+    expect(addSpace(def, def.key, space('agile')).refusal).toContain('aucun type d’action');
+  });
+
+  it('un type dont l’usage est décoché fait refuser l’espace au lieu d’annoncer un ajout sans effet', () => {
+    const own: MethodDefinition = { ...simple, objectTypes: simple.objectTypes.map((t) => (t.key === 'reunion' ? { ...t, traits: [] } : t)) };
+    expect(addSpace(own, own.key, space('meetings')).refusal).toContain('un type « Réunion »');
+  });
+
+  it('des statuts du même nom font refuser l’espace, et la phrase parle de statuts', () => {
+    const board = latestOfEach().find((d) => d.key === 'builtin.board')!;
+    const states = (key: string): MethodDefinition => ({ ...board, workflows: [...board.workflows, { key, label: 'Mon suivi', initial: 'a', states: [{ key: 'a', label: 'A', category: 'todo' }] }] });
+    for (const [key, id] of [['document', 'documents'], ['probleme', 'problems'], ['hypothese', 'assumptions'], ['iteration', 'agile']] as const) {
+      expect(addSpace(states(key), board.key, space(id)).refusal, id).toBe('La méthode a déjà des statuts « Mon suivi », réglés autrement : ajoutez cet espace dans Méthodes.');
+    }
+  });
+
+  it('une méthode qui ne règle que la charge reçoit un budget qui compte', () => {
+    const board = latestOfEach().find((d) => d.key === 'builtin.board')!;
+    const own: MethodDefinition = {
+      ...board,
+      objectTypes: board.objectTypes.map((t) => ({ ...t, fields: [...t.fields, { key: 'effort', label: 'Effort', type: 'number' as const }] })),
+      modules: { finance: { workload: { types: [{ typeKey: 'carte', loadField: 'effort' }], period: 'week', unit: 'j' } } },
+    };
+    const config = resolveFinanceConfig(addSpace(own, own.key, space('budget')).definition!).config;
+    expect(config?.budget?.types[0]?.typeKey).toBe('ligne_budgetaire');
+    expect(config?.workload?.types[0]?.loadField).toBe('effort');
   });
 });

@@ -8,7 +8,7 @@ import { ANALYSES_MODULE_ID, analysesTabAvailable, withAnalysesTab } from '../an
 import { CHANGES_MODULE_ID } from '../changes/config';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { withRecommendedDocuments } from '../documents/recommended';
-import { withRecommendedFinance } from '../finance/recommended';
+import { recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
 import { phasesMethod } from '../methods/builtin';
 import { agile_1_5_0 } from '../methods/library/agile-1.5.0';
 import { withRecommendedProcurement } from '../procurement/recommended';
@@ -18,7 +18,7 @@ import { withAssumptionExample, withProblemExample } from '../raid/recommended';
 import { withRecommendedRisks } from '../risks/recommended';
 import { withRecommendedStakeholders } from '../stakeholders/recommended';
 import { uniqueFieldKey } from '../studio/editing';
-import { graftBlock, graftTypes } from './graft';
+import { graftBlock, graftTypes, statesAlreadyThere, typeAlreadyThere } from './graft';
 
 /** L'ajout ne peut pas se faire : la phrase dit pourquoi. */
 export interface SpaceRefusal {
@@ -27,18 +27,13 @@ export interface SpaceRefusal {
 
 export interface ProjectSpace {
   id: string;
-  /** Nom montré, le même que la rubrique du projet. */
+  /** Nom montré dans la fenêtre et dans le message d'ajout. */
   label: string;
   /** Une phrase : ce que l'espace permet de faire. */
   purpose: string;
   isPresent: (def: MethodDefinition, methodKey: string) => boolean;
   /** Définition complétée (copie). Rien de même clé n'est remplacé. */
   add: (def: MethodDefinition) => MethodDefinition | SpaceRefusal;
-}
-
-/** La clé est prise : la personne règle elle-même ce type dans Méthodes. */
-export function alreadyThere(label: string): string {
-  return `La méthode a déjà un type « ${label} », réglé autrement : ajoutez cet espace dans Méthodes.`;
 }
 
 type Trait = ObjectTypeDef['traits'][number];
@@ -62,25 +57,39 @@ function withQuality(def: MethodDefinition): MethodDefinition {
   return graftBlock(graftTypes(def, phasesMethod, missing.map(([, type]) => type)), QUALITY_MODULE_ID, parts);
 }
 
+/** Statuts de cette clé déjà pris par la méthode : les exemples du Studio refusent alors, avec des mots propres à son écran. */
+function takenStates(def: MethodDefinition, key: string): SpaceRefusal | null {
+  const own = def.workflows.find((w) => w.key === key);
+  return own ? { refusal: statesAlreadyThere(own.label) } : null;
+}
+
 /** Problèmes : le type « Problème » que la méthode a déjà est repris tel quel ; sinon, celui de l'exemple est ajouté. */
 function withProblems(def: MethodDefinition): MethodDefinition | SpaceRefusal {
-  if (def.objectTypes.some((t) => t.key === 'probleme' && t.workflow)) return graftBlock(def, RAID_MODULE_ID, { problems: [{ typeKey: 'probleme' }] });
+  const own = def.objectTypes.find((t) => t.key === 'probleme');
+  if (own) return own.workflow ? graftBlock(def, RAID_MODULE_ID, { problems: [{ typeKey: own.key }] }) : { refusal: typeAlreadyThere(own.label) };
   const r = withProblemExample(def);
-  return r.definition ?? { refusal: r.refusal! };
+  return r.definition ?? takenStates(def, 'probleme') ?? { refusal: r.refusal! };
 }
 
 /** Hypothèses : le statut « invalidée » doit être désigné, donc un type déjà là se règle dans Méthodes. */
 function withAssumptions(def: MethodDefinition): MethodDefinition | SpaceRefusal {
   const own = def.objectTypes.find((t) => t.key === 'hypothese');
-  if (own) return { refusal: alreadyThere(own.label) };
+  if (own) return { refusal: typeAlreadyThere(own.label) };
   const r = withAssumptionExample(def);
-  return r.definition ?? { refusal: r.refusal! };
+  return r.definition ?? takenStates(def, 'hypothese') ?? { refusal: r.refusal! };
+}
+
+/** Budget : une méthode qui ne règle que la charge garde ce réglage et reçoit celui du budget. */
+function withBudget(def: MethodDefinition): MethodDefinition {
+  return graftBlock(withRecommendedFinance(def), 'finance', { budget: recommendedFinanceBlock(null).budget });
 }
 
 /** Sprints : le premier type d'action de la méthode reçoit ses points et son sprint. */
 function withSprints(def: MethodDefinition): MethodDefinition | SpaceRefusal {
   const own = def.objectTypes.find((t) => t.key === 'iteration');
-  if (own) return { refusal: alreadyThere(own.label) };
+  if (own) return { refusal: typeAlreadyThere(own.label) };
+  const taken = takenStates(def, 'iteration');
+  if (taken) return taken;
   const out = graftTypes(def, agile_1_5_0, ['iteration']);
   const action = out.objectTypes.find((t) => t.traits.includes('action') && t.workflow);
   if (!action) return { refusal: 'La méthode n’a aucun type d’action avec des statuts : il en faut un pour remplir un sprint.' };
@@ -95,9 +104,9 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
   {
     id: 'budget',
     label: 'Budget',
-    purpose: 'Suivre les dépenses prévues, commandées et payées.',
+    purpose: 'Suivre les dépenses prévues, commandées et payées, et la charge des personnes.',
     isPresent: hasTrait('cost'),
-    add: withRecommendedFinance,
+    add: withBudget,
   },
   {
     id: 'procurement',
