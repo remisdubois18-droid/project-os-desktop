@@ -67,7 +67,6 @@ export const phasesMethod_1_16_0: MethodDefinition = {
   ],
   objectTypes: [...phasesObjectTypes_1_16_0, ENSEIGNEMENT_TYPE],
   workflows: [
-    ENSEIGNEMENT_WORKFLOW,
     {
       key: 'livrable',
       label: 'Cycle des livrables',
@@ -404,6 +403,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [
     {
