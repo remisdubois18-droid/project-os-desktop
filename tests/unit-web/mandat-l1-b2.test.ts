@@ -111,6 +111,11 @@ describe('L1-B2 : projets existants des méthodes de la bibliothèque — change
       proposees.set(definition.key, planned[0]!.title);
     }
     expect(Object.fromEntries(proposees)).toEqual({
+      'pret.accompagnement': 'Réunion de lancement',
+      'pret.achat_materiel': 'Réunion de lancement',
+      'pret.deploiement': 'Réunion de lancement',
+      'pret.evenement': 'Réunion de lancement',
+      'pret.travaux': 'Réunion de lancement',
       'pret.agile': 'Planification de la première itération',
       'pret.agilepm': 'Atelier des exigences',
       'pret.cinq_temps': 'Réunion de lancement',
