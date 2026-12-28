@@ -214,7 +214,7 @@ Une vue montre les mêmes éléments d’une autre façon. Une action garde part
 - **Liste** : une ligne par élément, à corriger sur place (voir plus bas).
 - **Galerie** : une fiche par élément, avec son image (voir plus bas).
 - **Kanban** : des cartes à glisser dans vos colonnes (voir le [chapitre 19](19-kanban.md)).
-- **Planning** : des barres dans le temps, en **Frise**, en **Gantt** ou par **Équipe** (voir le [chapitre 20](20-planning-calendrier.md)).
+- **Planning** : des barres dans le temps, en **Frise**, en **Gantt**, en **Réseau** ou par **Équipe** (voir le [chapitre 20](20-planning-calendrier.md)).
 - **Calendrier** : les éléments à leur date (même chapitre).
 
 **À savoir :**

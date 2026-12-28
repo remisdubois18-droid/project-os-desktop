@@ -18,6 +18,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ajoutez une tâche sans quitter votre logiciel : Ctrl + Alt + T ouvre une petite fenêtre, même quand Project OS n’est pas devant.
 - Ce raccourci se change ou se coupe dans Paramètres, rubrique « Raccourci d’ajout ». Project OS vous prévient si un autre logiciel tient déjà ces touches.
 
+### Planning et calendrier
+
+- Le Planning a un quatrième affichage, « Réseau » : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
+- Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
+- « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
+
 ## 0.10.3
 
 ### Assistant IA
