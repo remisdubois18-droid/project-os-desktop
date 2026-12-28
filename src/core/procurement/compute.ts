@@ -29,13 +29,8 @@ import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
-
-/* Copie locale assumée de deux aides privées de `finance/budget.ts` (tenu par BAO-8 ; CH-12 : aucune réécriture de l'original). */
-function num(values: FieldValues, key: string | undefined): number | null {
-  if (!key) return null;
-  const v = values[key];
-  return typeof v === 'number' && Number.isFinite(v) ? v : null;
-}
+import { invoiceAmounts, num, orderPending } from './amounts';
+import { computeFollowUp, EMPTY_FOLLOW_UP } from './follow-up';
 
 function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
   return key ? type?.fields.find((f) => f.key === key) : undefined;
@@ -100,7 +95,7 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
     amendments: [],
     pieces: [],
     suppliers: [],
-    alerts: [],
+    ...EMPTY_FOLLOW_UP,
     explanations: [
       {
         key: 'config',
@@ -111,7 +106,7 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
           : 'La méthode de ce projet ne suit ni marchés ni achats. Ils se règlent dans Méthodes, onglet « Modules ».',
       },
     ],
-    types: { contracts: [], amendments: [], pieces: [], suppliers: [] },
+    types: { contracts: [], amendments: [], pieces: [], suppliers: [], orderLines: [], receipts: [], equipment: [] },
     budgetLinked: false,
   };
 }
@@ -143,6 +138,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   const amendmentCfgOf = new Map(amendmentCfgs.map((c) => [c.typeKey, c]));
   const pieceCfgOf = new Map(pieceCfgs.map((c) => [c.typeKey, c]));
   const labelOf = (typeKey: string) => findType(def, typeKey)?.label ?? typeKey;
+  const labelled = (cfgs: readonly { typeKey: string }[] | undefined) => (cfgs ?? []).filter((c) => findType(def, c.typeKey)).map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey) }));
   const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 
   /* Liens ignorés (explications globales, sans désignation d'objet). */
@@ -211,6 +207,8 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         stateLabel: st.label,
         excluded: st.category === 'cancelled',
         amount: num(i.fields, cfg.amountField),
+        net: cfg.kind === 'invoice' ? invoiceAmounts(cfg, i.fields).net : num(i.fields, cfg.amountField),
+        pending: st.category !== 'cancelled' && orderPending(cfg, i.state),
         date: isIsoDate(d) ? d : null,
         paidDate: isIsoDate(paid) ? paid : null,
         contractId: contract.id,
@@ -265,11 +263,14 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
 
       const linked = pieces.filter((p) => p.contractId === i.id);
       const counted = (k: PieceKind) => linked.filter((p) => p.kind === k && !p.excluded);
-      const orders = counted('order');
+      const allOrders = counted('order');
+      const orders = allOrders.filter((p) => !p.pending);
+      const waiting = allOrders.filter((p) => p.pending);
       const invoices = counted('invoice');
       const quotes = counted('quote');
       const ordered = sum(orders.map((p) => p.amount ?? 0));
-      const invoiced = sum(invoices.map((p) => p.amount ?? 0));
+      const pending = sum(waiting.map((p) => p.amount ?? 0));
+      const invoiced = sum(invoices.map((p) => p.net ?? 0));
       const consumed = Math.max(ordered, invoiced);
       const remaining = cap === null ? null : roundAmount(cap - consumed);
       const quotesPending = quotesTracked ? quotes.filter((q) => q.followed === false).length : null;
@@ -302,13 +303,15 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         ['ordered', 'Commandé', orders],
         ['invoiced', 'Facturé', invoices],
       ] as const) {
-        const all = linked.filter((p) => p.kind === (key === 'ordered' ? 'order' : 'invoice'));
+        const cancelled = linked.filter((p) => p.kind === (key === 'ordered' ? 'order' : 'invoice') && p.excluded).length;
         const empty = list.filter((p) => p.amount === null).length;
         const fields = [...new Set(list.map((p) => fieldIn(findType(def, p.typeKey), pieceCfgOf.get(p.typeKey)!.amountField)?.label ?? 'Montant'))];
         const k = KIND_LABEL[key === 'ordered' ? 'order' : 'invoice'];
         const parts = [`Total « ${fields.join(' / ') || 'Montant'} » sur ${plural(list.length, k.one, k.many)}`];
         if (empty) parts.push(`${plural(empty, `${k.one} sans montant, comptée`, `${k.many} sans montant, comptées`)} pour 0`);
-        if (all.length > list.length) parts.push(plural(all.length - list.length, `${k.one} annulée, non comptée`, `${k.many} annulées, non comptées`));
+        if (cancelled) parts.push(plural(cancelled, `${k.one} annulée, non comptée`, `${k.many} annulées, non comptées`));
+        if (key === 'ordered' && waiting.length) parts.push(`${plural(waiting.length, 'commande pas encore passée, non comptée', 'commandes pas encore passées, non comptées')} (${money(pending)})`);
+        if (key === 'invoiced' && list.some((p) => p.net !== p.amount)) parts.push('acomptes déduits et pénalités retirés');
         const value = key === 'ordered' ? ordered : invoiced;
         ex.push({ key, label, value, text: `${parts.join(' ; ')} = ${money(value)}.` });
       }
@@ -362,6 +365,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         cap,
         capSource,
         ordered,
+        pending,
         invoiced,
         consumed,
         remaining,
@@ -382,6 +386,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
           else if (config.warningRatio !== undefined && consumed >= config.warningRatio * cap) {
             push('warning', 'ceiling', `consommé ${money(consumed)}, soit ${Math.round((consumed / cap) * 100)} % du ${capName} (seuil d’alerte : ${Math.round(config.warningRatio * 100)} %).`);
           }
+        }
+        if (cap !== null && cap > 0 && pending > 0 && consumed <= cap && consumed + pending > cap) {
+          push('warning', 'pending_over_cap', `les commandes en attente (${money(pending)}) feraient dépasser le ${capSource === 'ceiling' ? 'plafond' : 'montant actuel'} (${money(cap)}).`);
         }
         if (invoiced > ordered && orders.length > 0) push('warning', 'invoiced_over_ordered', `facturé ${money(invoiced)} supérieur au commandé ${money(ordered)}.`);
         if (open && noticeDeadline !== null && noticeDaysLeft !== null) {
@@ -405,6 +412,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
   for (const p of pieces) {
     if (p.withoutOrder && !p.excluded) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
   }
+
+  const followUp = computeFollowUp(def, config, live, pieces, today);
+  alerts.push(...followUp.alerts);
 
   /* Explications globales. */
   const explanations: ProcurementExplanation[] = [];
@@ -433,6 +443,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     amendments,
     pieces,
     suppliers,
+    ...followUp,
     alerts,
     explanations,
     types: {
@@ -440,6 +451,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       amendments: amendmentCfgs.map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey), contractField: c.contractField })),
       pieces: pieceCfgs.map((c) => ({ typeKey: c.typeKey, label: labelOf(c.typeKey), kind: c.kind, contractField: c.contractField ?? null })),
       suppliers: [...supplierTypes].map((k) => ({ typeKey: k, label: labelOf(k) })),
+      orderLines: labelled(config.orderLines),
+      receipts: labelled(config.receipts),
+      equipment: labelled(config.equipment),
     },
     budgetLinked: pieceCfgs.some((c) => !!c.budgetLineField),
   };

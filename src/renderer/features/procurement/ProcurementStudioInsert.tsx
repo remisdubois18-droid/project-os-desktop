@@ -14,6 +14,7 @@ import type { FieldType, MethodDefinition } from '../../../core/contracts/method
 import { attemptProcurementDraft, percentText, PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
 import { fieldsOfType, setModuleBlock } from '../../../core/studio/module-blocks';
 import { Button } from '../../components/ui';
+import { FollowUpSettings } from './FollowUpSettings';
 import type { StudioDraftContext } from '../types';
 
 const CONTRACT_FIELDS: { key: keyof ProcurementContractTypeConfig; label: string; types: FieldType[]; required?: boolean }[] = [
@@ -69,8 +70,8 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
           {block === undefined ? (
             <>
               <p className="small">
-                Ajoute les types « Marché ou contrat », « Avenant », « Devis », « Commande », « Facture », « Fournisseur », deux cycles de statuts génériques et
-                le bloc d’exemple. Aucun élément existant n’est remplacé ; aucun seuil ni procédure d’une organisation n’est fourni.
+                Ajoute les types « Marché ou contrat », « Avenant », « Devis », « Commande », « Facture » et « Fournisseur ». Ajoute aussi les réceptions, le
+                matériel remis et leurs statuts. Aucun élément existant n’est remplacé ; aucun seuil ni procédure d’une organisation n’est fourni.
               </p>
               <Button variant="primary" onClick={() => commit(withRecommendedProcurement(draft))}>
                 Partir de l’exemple recommandé
@@ -101,6 +102,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                 </>
               )}
               <PaymentDateChoices draft={draft} config={config!} onChange={(pieces) => setConfig({ pieces })} />
+              <FollowUpSettings draft={draft} config={config!} commit={commit} setConfig={setConfig} />
               <div className="studio-subtitle">Réglages des alertes (vides : aucune alerte de ce genre)</div>
               <div className="studio-grid">
                 <div className="studio-label">
@@ -122,6 +124,15 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                     inputMode="numeric"
                     defaultValue={config!.noticeHorizonDays !== undefined ? String(config!.noticeHorizonDays) : ''}
                     onBlur={(e) => setConfig({ noticeHorizonDays: numberOrUndefined(e.target.value) })}
+                  />
+                </div>
+                <div className="studio-label">
+                  <label htmlFor="procurement-payment-horizon">Paiement proche : horizon (jours du calendrier)</label>
+                  <input
+                    id="procurement-payment-horizon"
+                    inputMode="numeric"
+                    defaultValue={config!.paymentHorizonDays !== undefined ? String(config!.paymentHorizonDays) : ''}
+                    onBlur={(e) => setConfig({ paymentHorizonDays: numberOrUndefined(e.target.value) })}
                   />
                 </div>
                 <div className="studio-label">
@@ -159,7 +170,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
                   Retirer les marchés et achats
                 </Button>
               </div>
-              <p className="small muted">Avenants, pièces et fournisseurs : ces réglages viennent du fichier de la méthode.</p>
+              <p className="small muted">Avenants et fournisseurs : ces réglages viennent du fichier de la méthode.</p>
             </>
           )}
           {checked && checked.issues.length > 0 && (

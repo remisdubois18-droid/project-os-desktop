@@ -1,0 +1,215 @@
+/**
+ * Onglet « Factures » (D-774, D-775) : échéance, bon à payer, montant à payer, retenue de garantie. Payer écrit la date de paiement et passe
+ * la facture au statut terminé, en un seul lot ; rien n'est payé par l'application.
+ */
+import { useState } from 'react';
+import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
+import { formatDateFr } from '../../../core/domain/dates';
+import { lateText } from '../../../core/domain/late-days';
+import { findWorkflow } from '../../../core/domain/method-model';
+import { itemWritable } from '../../../core/domain/project-writable';
+import { payInvoice } from '../../../core/procurement';
+import { formatMoney, roundAmount } from '../../../core/finance/format';
+import { call, withBatch } from '../../api/client';
+import { rowGestureFocus } from '../../components/gesture-focus';
+import { KeyFigures } from '../../components/KeyFigures';
+import { useLateCount } from '../../components/late-days';
+import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { PageActions } from '../../components/page-actions';
+import { TransitionButtons } from '../../components/TransitionButtons';
+import { Button, EmptyState, FormField } from '../../components/ui';
+import { StateBadge } from '../projects/StateBadge';
+import type { ProjectContext } from '../types';
+import { DateDialog } from './dialogs';
+import { Money } from './money';
+
+type Row = { p: ProcurementPieceRow; f: ProcurementInvoiceFollowUp };
+type Show = '' | 'check' | 'pay' | 'late' | 'retention';
+
+export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: ProcurementSummary; config: ProcurementConfig }) {
+  const def = ctx.method.definition;
+  const countLate = useLateCount();
+  const [show, setShow] = useState<Show>('');
+  const [asked, setAsked] = useState<{ id: string; kind: 'pay' | 'retention'; end: (saved: boolean) => void } | null>(null);
+  const follow = new Map(s.invoices.map((f) => [f.id, f]));
+  // Les factures à payer d'abord, par échéance ; les payées et les annulées ensuite.
+  const rank = ({ p, f }: Row) => (p.excluded ? 2 : f.paid ? 1 : 0);
+  const rows: Row[] = s.pieces
+    .filter((p) => p.kind === 'invoice')
+    .map((p) => ({ p, f: follow.get(p.id)! }))
+    .sort((a, b) => rank(a) - rank(b) || (a.f.due ?? '9999').localeCompare(b.f.due ?? '9999'));
+  const live = rows.filter(({ p }) => !p.excluded);
+  const cfgOf = (typeKey: string) => config.pieces?.find((c) => c.typeKey === typeKey);
+  const kept = ({ f }: Row) => f.retention > 0 && f.retentionReleased === null;
+  const is: Record<Show, (r: Row) => boolean> = {
+    '': () => true,
+    check: ({ p, f }) => !p.excluded && !f.paid && f.approved === false,
+    pay: ({ p, f }) => !p.excluded && !f.paid && f.approved !== false,
+    late: ({ f }) => f.lateDays > 0,
+    retention: (r) => !r.p.excluded && kept(r),
+  };
+  const approvals = rows.some(({ f }) => f.approved !== null);
+  const retentions = (config.pieces ?? []).some((c) => c.retentionField);
+  const amount = (list: Row[], of: (r: Row) => number | null) => `${formatMoney(roundAmount(list.reduce((n, r) => n + (of(r) ?? 0), 0)))} ${s.currency}`;
+  const [check, pay, late, retained] = [live.filter(is.check), live.filter(is.pay), live.filter(is.late), live.filter(is.retention)];
+  const shown = rows.filter(is[show]);
+  const type = s.types.pieces.find((t) => t.kind === 'invoice' && itemWritable(ctx.project, def, t.typeKey));
+  const writable = rows.some(({ p }) => itemWritable(ctx.project, def, p.typeKey));
+  const orderRef = (id: string | null) => s.pieces.find((p) => p.id === id);
+  const target = asked && rows.find(({ p }) => p.id === asked.id);
+  const targetItem = asked && ctx.items.find((i) => i.id === asked.id);
+  const close = (saved: boolean) => {
+    setAsked(null);
+    if (saved) asked?.end(true);
+  };
+  return (
+    <section className="finance procurement" data-procurement="factures" aria-label="Factures">
+      <PageActions>
+        {type && (
+          <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(type.typeKey)}>
+            Nouvelle facture
+          </Button>
+        )}
+        {rows.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
+      </PageActions>
+      {rows.length === 0 ? (
+        <EmptyState title="Aucune facture dans ce projet">Une facture se vérifie, reçoit son « bon à payer », puis sa date de paiement.</EmptyState>
+      ) : (
+        <>
+          <KeyFigures
+            testId="factures"
+            label="Factures en bref"
+            figures={[
+              ...(approvals ? [{ key: 'check', label: 'À vérifier', value: check.length }] : []),
+              { key: 'pay', label: 'À payer', value: amount(pay, (r) => r.f.toPay), note: `${pay.length} sur ${live.length}` },
+              ...(late.length > 0 ? [{ key: 'late', label: 'Échéance passée', value: late.length, tone: 'danger' as const }] : []),
+              ...(retained.length > 0 ? [{ key: 'retention', label: 'Retenues à rendre', value: amount(retained, (r) => r.f.retention) }] : []),
+            ]}
+          />
+          <FormField label="Montrer" htmlFor="procurement-invoices-show">
+            <select id="procurement-invoices-show" value={show} onChange={(e) => setShow(e.target.value as Show)}>
+              <option value="">Toutes les factures</option>
+              {approvals && <option value="check">À vérifier</option>}
+              <option value="pay">À payer</option>
+              <option value="late">Échéance passée</option>
+              {retentions && <option value="retention">Retenue à rendre</option>}
+            </select>
+          </FormField>
+          {shown.length === 0 && <p className="muted">Aucune facture dans ce cas.</p>}
+          <div className="table-wrap" hidden={shown.length === 0}>
+            <table className="table" aria-label="Factures du projet">
+              <thead>
+                <tr>
+                  <th scope="col">Facture</th>
+                  <th scope="col">Commande</th>
+                  <th scope="col">Échéance</th>
+                  <th scope="col" className="finance-num">À payer</th>
+                  <th scope="col">Statut</th>
+                  {writable && <th scope="col">Gestes</th>}
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map(({ p, f }) => {
+                  const item = ctx.items.find((i) => i.id === p.id);
+                  const cfg = cfgOf(p.typeKey);
+                  const order = orderRef(p.previousId);
+                  const workflow = findWorkflow(def, p.typeKey);
+                  const may = !!item && !p.excluded && itemWritable(ctx.project, def, p.typeKey);
+                  const open = (workflow?.states ?? []).filter((x) => x.category !== 'done').map((x) => x.key);
+                  const ask = (kind: 'pay' | 'retention') => (e: { currentTarget: HTMLElement }) => setAsked({ id: p.id, kind, end: rowGestureFocus(e.currentTarget) });
+                  return (
+                    <tr key={p.id} data-item-ref={p.ref} data-paid={f.paid} className={p.excluded ? 'finance-excluded' : undefined}>
+                      <td>
+                        <button type="button" className="link-button" onClick={() => ctx.openItem(p.id)}>
+                          <span className="ref">{p.ref}</span> {p.title}
+                        </button>
+                        {p.supplier && <div className="small muted">{p.supplier.label}</div>}
+                      </td>
+                      <td>
+                        {order ? (
+                          <button type="button" className="link-button" onClick={() => ctx.openItem(order.id)}>
+                            {order.ref}
+                          </button>
+                        ) : (
+                          <span className="muted">—</span>
+                        )}
+                      </td>
+                      <td>
+                        {f.due ? formatDateFr(f.due) : <span className="muted">—</span>}
+                        {f.lateDays > 0 && <div className="small text-danger">{lateText(countLate(f.due!, s.today, null))}</div>}
+                      </td>
+                      <td className="finance-num">
+                        <Money value={f.toPay} currency={s.currency} />
+                        {f.deposit > 0 && <div className="small muted">acompte déduit : {formatMoney(f.deposit)}</div>}
+                        {f.penalty > 0 && <div className="small muted">pénalités : {formatMoney(f.penalty)}</div>}
+                        {f.retention > 0 && (
+                          <div className="small muted">
+                            retenue : {formatMoney(f.retention)}
+                            {f.retentionReleased ? `, rendue le ${formatDateFr(f.retentionReleased)}` : f.retentionDue ? `, à rendre le ${formatDateFr(f.retentionDue)}` : ''}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <StateBadge workflow={workflow} state={p.state} />
+                        {p.paidDate && <div className="small muted">payée le {formatDateFr(p.paidDate)}</div>}
+                      </td>
+                      {writable && (
+                        <td>
+                          {may && (
+                            <div className="procurement-gestures">
+                              {cfg?.paymentDateField && !f.paid && f.approved !== false && (
+                                <Button size="sm" onClick={ask('pay')}>
+                                  Payer…<span className="sr-only"> {p.ref}</span>
+                                </Button>
+                              )}
+                              {cfg?.retentionReleasedField && f.paid && f.retention > 0 && !f.retentionReleased && (
+                                <Button size="sm" onClick={ask('retention')}>
+                                  Rendre la retenue…<span className="sr-only"> {p.ref}</span>
+                                </Button>
+                              )}
+                              {!f.paid && workflow && <TransitionButtons item={item!} openItem={ctx.openItem} targets={cfg?.paymentDateField ? open : undefined} workflow={workflow} />}
+                            </div>
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+      {asked && target && targetItem && asked.kind === 'pay' && (
+        <DateDialog
+          title={`Payer ${target.p.ref}`}
+          label="Payée le"
+          submit="Écrire le paiement"
+          success={`${target.p.ref} est payée.`}
+          text={
+            <p>
+              <strong>{target.p.title}</strong> : <Money value={target.f.toPay} currency={s.currency} />. L’application note le paiement, elle ne le fait pas.
+            </p>
+          }
+          save={(date) => withBatch((c) => payInvoice(c, def, cfgOf(target.p.typeKey)!, targetItem, date))}
+          onClose={close}
+        />
+      )}
+      {asked && target && targetItem && asked.kind === 'retention' && (
+        <DateDialog
+          title={`Rendre la retenue de ${target.p.ref}`}
+          label="Rendue le"
+          submit="Écrire la date"
+          success={`Retenue de ${target.p.ref} rendue.`}
+          text={
+            <p>
+              Retenue de garantie : <Money value={target.f.retention} currency={s.currency} />.
+            </p>
+          }
+          save={(date) => call('items.update', { id: targetItem.id, rev: targetItem.rev, fields: { [cfgOf(target.p.typeKey)!.retentionReleasedField!]: date } })}
+          onClose={close}
+        />
+      )}
+    </section>
+  );
+}

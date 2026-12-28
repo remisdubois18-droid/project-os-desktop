@@ -5,5 +5,10 @@
 .procurement-figure dt { font-size: var(--size-small); color: var(--text-2); }
 .procurement-figure dd { margin: 0; font-weight: var(--weight-strong); }
 .procurement-figure dd.finance-how { font-weight: var(--weight-normal); }
-.procurement-contract h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.procurement-contract h2, .procurement-order h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.procurement-gestures { display: flex; flex-wrap: wrap; gap: 6px; }
+.procurement-entry-head { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: flex-start; }
+.procurement-entry-head > .form-field { flex: 1 1 200px; max-width: 320px; }
+.procurement-entry input { width: 100%; min-width: 6rem; }
+.procurement-receipts ul { margin: 6px 0 0; padding-left: 18px; }
 }

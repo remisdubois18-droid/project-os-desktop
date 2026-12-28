@@ -54,6 +54,21 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
             {formatMoney(f.invoiced)} {f.currency}
           </dd>
         </div>
+        {f.toPay && (
+          <div>
+            <dt>Factures à payer</dt>
+            <dd data-measure="a-payer">
+              {f.toPay.count}
+              {f.toPay.count > 0 && ` (${formatMoney(f.toPay.amount)} ${f.currency})`}
+            </dd>
+          </div>
+        )}
+        {f.toReceive !== null && (
+          <div>
+            <dt>Commandes à recevoir</dt>
+            <dd data-measure="a-recevoir">{f.toReceive}</dd>
+          </div>
+        )}
       </dl>
       {alerts.length === 0 ? (
         <p className="muted small">Aucune alerte sur les marchés et achats.</p>

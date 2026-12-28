@@ -1,0 +1,147 @@
+/**
+ * Gestes du suivi des achats (D-774, D-776, D-777) : ajouter des lignes, recevoir une livraison, inscrire et remettre du matériel, payer une
+ * facture. Chacun s'écrit par les appels ordinaires des éléments (`items.*`) : mêmes contrôles, même historique, mêmes droits. L'appelant
+ * passe l'appel d'un lot : tout est enregistré, ou rien.
+ */
+import type { ApiParams, ApiResult } from '../contracts/api';
+import type { ProcurementConfig, ProcurementEquipmentTypeConfig, ProcurementOrderLineRow, ProcurementOrderLineTypeConfig, ProcurementPieceTypeConfig, ProcurementReceiptLineTypeConfig, ProcurementReceiptTypeConfig } from '../contracts/api/procurement';
+import type { FieldValues, Item } from '../contracts/entities';
+import { PosError } from '../contracts/errors';
+import type { MethodDefinition, StateCategory } from '../contracts/method';
+import { formatDateFr } from '../domain/dates';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+
+export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
+
+const refTypeOf = (def: MethodDefinition, typeKey: string, field: string | undefined): string | undefined => findType(def, typeKey)?.fields.find((f) => f.key === field)?.refType;
+
+/** Types qui suivent la livraison d'une commande de ce type ; `null` pour ce que la méthode ne désigne pas. */
+export function deliveryTypes(def: MethodDefinition, config: ProcurementConfig, orderType: string): { line: ProcurementOrderLineTypeConfig | null; receipt: ProcurementReceiptTypeConfig | null; receiptLine: ProcurementReceiptLineTypeConfig | null } {
+  const line = (config.orderLines ?? []).find((c) => refTypeOf(def, c.typeKey, c.orderField) === orderType) ?? null;
+  const receipt = (config.receipts ?? []).find((c) => refTypeOf(def, c.typeKey, c.orderField) === orderType) ?? null;
+  const receiptLine = (line && receipt && (config.receiptLines ?? []).find((c) => refTypeOf(def, c.typeKey, c.receiptField) === receipt.typeKey && refTypeOf(def, c.typeKey, c.orderLineField) === line.typeKey)) || null;
+  return { line, receipt, receiptLine };
+}
+
+/** Champs désignés et remplis : un réglage absent ou une valeur vide n'écrit rien. */
+function values(pairs: readonly (readonly [string | undefined, FieldValues[string] | undefined])[]): FieldValues {
+  return Object.fromEntries(pairs.filter(([k, v]) => k !== undefined && v !== undefined && v !== null && v !== '')) as FieldValues;
+}
+
+/**
+ * Passe l'élément au premier statut de cette catégorie que la méthode permet, et le rend à jour. `null` : aucun passage direct (commentaire,
+ * condition ou réserve) ; le statut reste, la fiche dit pourquoi.
+ */
+async function moveTo(call: GestureCall, def: MethodDefinition, item: Item, category: StateCategory): Promise<Item | null> {
+  const workflow = findWorkflow(def, item.typeKey);
+  if (!workflow || findState(workflow, item.state)?.category === category) return item;
+  const options = await call('items.availableTransitions', { id: item.id });
+  const to = options.find((o) => o.allowed && !o.commentRequired && findState(workflow, o.to)?.category === category);
+  return to ? call('items.transition', { id: item.id, rev: item.rev, to: to.to }) : null;
+}
+
+export interface OrderLineDraft {
+  article: string;
+  quantity: number;
+  unitPrice: number | null;
+  expected: string | null;
+}
+
+export async function addOrderLines(call: GestureCall, projectId: string, cfg: ProcurementOrderLineTypeConfig, orderId: string, drafts: readonly OrderLineDraft[]): Promise<number> {
+  if (drafts.length === 0) throw new PosError('VALIDATION', 'Écrivez au moins un article.');
+  for (const d of drafts) {
+    await call('items.create', {
+      projectId,
+      typeKey: cfg.typeKey,
+      title: d.article,
+      fields: values([[cfg.orderField, orderId], [cfg.quantityField, d.quantity], [cfg.unitPriceField, d.unitPrice], [cfg.expectedField, d.expected]]),
+    });
+  }
+  return drafts.length;
+}
+
+export interface DeliveryInput {
+  date: string;
+  note: string;
+  person: string;
+  /** Quantités contrôlées : la réception passe à son statut terminé. */
+  checked: boolean;
+  lines: readonly { line: ProcurementOrderLineRow; delivered: number; refused: number; reason: string }[];
+}
+
+/** Livraison reçue : la réception, une ligne par article arrivé, et chaque ligne de commande complète soldée. */
+export async function receiveDelivery(call: GestureCall, def: MethodDefinition, config: ProcurementConfig, order: Pick<Item, 'id' | 'projectId' | 'typeKey'>, input: DeliveryInput): Promise<{ receipt: Item; completed: number }> {
+  const { receipt: rc, receiptLine: rl } = deliveryTypes(def, config, order.typeKey);
+  if (!rc || !rl) throw new PosError('VALIDATION', 'La méthode ne règle pas les réceptions de cette commande.');
+  const arrived = input.lines.filter((l) => l.delivered > 0);
+  if (arrived.length === 0) throw new PosError('VALIDATION', 'Écrivez la quantité livrée d’au moins un article.');
+  const wrong = arrived.find((l) => l.refused > l.delivered);
+  if (wrong) throw new PosError('VALIDATION', `${wrong.line.title} : la quantité refusée dépasse la quantité livrée.`);
+  let receipt = await call('items.create', {
+    projectId: order.projectId,
+    typeKey: rc.typeKey,
+    title: input.note ? `Livraison ${input.note}` : `Livraison du ${formatDateFr(input.date)}`,
+    fields: values([[rc.orderField, order.id], [rc.dateField, input.date], [rc.noteField, input.note], [rc.personField, input.person]]),
+  });
+  let completed = 0;
+  for (const { line, delivered, refused, reason } of arrived) {
+    await call('items.create', {
+      projectId: order.projectId,
+      typeKey: rl.typeKey,
+      title: line.title,
+      fields: values([[rl.receiptField, receipt.id], [rl.orderLineField, line.id], [rl.deliveredField, delivered], [rl.refusedField, refused || null], [rl.reasonField, refused > 0 ? reason : null]]),
+    });
+    if (line.remaining === null || delivered - refused < line.remaining) continue;
+    completed += 1;
+    await moveTo(call, def, await call('items.get', { id: line.id }), 'done');
+  }
+  if (input.checked) receipt = (await moveTo(call, def, receipt, 'done')) ?? receipt;
+  return { receipt, completed };
+}
+
+export interface EquipmentInput {
+  title: string;
+  /** Un numéro de série par matériel ; vide : un seul élément, avec sa quantité. */
+  serials: readonly string[];
+  quantity: number;
+  orderLineId: string | null;
+  warranty: string;
+}
+
+/** Numéros collés, un par ligne : sans vide ni double. */
+export const serialList = (text: string): string[] => {
+  const seen = new Set<string>();
+  return text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l !== '' && !seen.has(l.toLowerCase()) && seen.add(l.toLowerCase()));
+};
+
+export async function registerEquipment(call: GestureCall, projectId: string, cfg: ProcurementEquipmentTypeConfig, input: EquipmentInput): Promise<number> {
+  const common = [[cfg.orderLineField, input.orderLineId], [cfg.warrantyField, input.warranty]] as const;
+  const each = input.serials.length > 0 ? input.serials.map((serial) => values([[cfg.serialField, serial], ...common])) : [values([[cfg.quantityField, input.quantity === 1 ? null : input.quantity], ...common])];
+  for (const fields of each) await call('items.create', { projectId, typeKey: cfg.typeKey, title: input.title, fields });
+  return input.serials.length || input.quantity;
+}
+
+/** Écrit les champs, puis passe l'élément à un statut terminé, en un seul lot. Un passage refusé n'écrit rien. */
+async function fillAndClose(call: GestureCall, def: MethodDefinition, item: Pick<Item, 'id' | 'rev'>, fields: FieldValues): Promise<Item> {
+  const saved = Object.keys(fields).length > 0 ? await call('items.update', { id: item.id, rev: item.rev, fields }) : await call('items.get', { id: item.id });
+  const done = await moveTo(call, def, saved, 'done');
+  if (!done) throw new PosError('VALIDATION', 'La méthode demande autre chose avant ce changement de statut. Ouvrez la fiche : elle le dit.');
+  return done;
+}
+
+export interface HandoverInput {
+  holder: string;
+  place: string;
+  date: string;
+  old: string;
+}
+
+/** Matériel remis à une personne ou dans un lieu. */
+export function handOver(call: GestureCall, def: MethodDefinition, cfg: ProcurementEquipmentTypeConfig, item: Pick<Item, 'id' | 'rev'>, input: HandoverInput): Promise<Item> {
+  return fillAndClose(call, def, item, values([[cfg.holderField, input.holder], [cfg.placeField, input.place], [cfg.handoverField, input.date], [cfg.oldField, input.old]]));
+}
+
+/** Facture payée : sa date, puis son statut. */
+export function payInvoice(call: GestureCall, def: MethodDefinition, cfg: Pick<ProcurementPieceTypeConfig, 'paymentDateField'>, item: Pick<Item, 'id' | 'rev'>, date: string): Promise<Item> {
+  return fillAndClose(call, def, item, values([[cfg.paymentDateField, date]]));
+}
