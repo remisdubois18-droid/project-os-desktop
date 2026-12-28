@@ -19,7 +19,7 @@ const def: MethodDefinition = withRecommendedProcurement(withRecommendedFinance(
 
 const piece = (id: string, contractId: string | null, excluded = false) =>
   ({ id, ref: id, title: id, typeKey: 'commande', typeLabel: 'Commande', kind: 'order', state: null, stateLabel: null, excluded, amount: 1, date: null, contractId, budgetLineId: null, previousId: null, supplier: null, withoutOrder: false }) as unknown as ProcurementSummary['pieces'][number];
-const summary = (pieces: ProcurementSummary['pieces']) => ({ contracts: [], amendments: [], pieces, suppliers: [], alerts: [] }) as unknown as ProcurementSummary;
+const summary = (pieces: ProcurementSummary['pieces']) => ({ contracts: [], amendments: [], pieces, suppliers: [], orders: [], invoices: [], orderLines: [], receipts: [], equipment: [], alerts: [] }) as unknown as ProcurementSummary;
 
 describe('point 1 — pièces sans marché lisible', () => {
   it('écarte les pièces annulées ; une pièce dont le marché est illisible y entre', () => {

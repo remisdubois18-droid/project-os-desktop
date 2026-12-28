@@ -60,13 +60,14 @@ const TESTED_IN: Record<string, string> = {
 
 /** Modules dont le service appelle le garde : les sources du dossier doivent contenir un appel. */
 const MODULE_DIR: Record<string, string> = {
-  core: 'src/backend/modules/core', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
+  core: 'src/backend/modules/core', bookings: 'src/backend/modules/bookings', meetings: 'src/backend/modules/meetings', documents: 'src/backend/modules/documents', finance: 'src/backend/modules/finance',
   imports: 'src/backend/modules/imports', connectors: 'src/backend/modules/connectors', providers: 'src/backend/modules/providers', recordings: 'src/backend/modules/recordings',
   communications: 'src/backend/modules/communications', checklist: 'src/backend/modules/checklists', board: 'src/backend/modules/boards', label: 'src/backend/modules/labels',
   comment: 'src/backend/modules/comments', cardfile: 'src/backend/modules/cardfiles', automation: 'src/backend/modules/automations', rule: 'src/backend/modules/rules', flow: 'src/backend/modules/flows',
 };
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.createExpected', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
+  bookings: ['bookings.save', 'bookings.cancel'],
   meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.reorderAgenda', 'meetings.carryOver', 'meetings.repeat', 'meetings.updateFollowing', 'meetings.removeFollowing', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
   documents: ['documents.generate', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate'],
   imports: ['imports.execute', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
@@ -131,6 +132,13 @@ BY_SERVICE.report = ['report.create', 'report.update', 'report.remove'];
 // BAO-22 (ajout seul, D-259) : analyses d'un projet — chaque écriture du service (`analyses/service.ts`) passe par `assertWritable`.
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
+
+// D-789 (ajout seul) : déroulés heure par heure — chaque écriture de `runsheets/service.ts` passe par `assertWritable` (`act`, `insert`, `remove`).
+MODULE_DIR.runsheet = 'src/backend/modules/runsheets';
+BY_SERVICE.runsheet = [
+  'runsheet.create', 'runsheet.update', 'runsheet.remove', 'runsheet.duplicate', 'runsheet.addStep', 'runsheet.updateStep', 'runsheet.removeStep', 'runsheet.shift', 'runsheet.start',
+  'runsheet.startStep', 'runsheet.endStep', 'runsheet.skipStep', 'runsheet.reopenStep', 'runsheet.correctStep', 'runsheet.decide', 'runsheet.goBack', 'runsheet.close', 'runsheet.reopen',
+];
 
 // CORBEILLE-PURGE (D-326, ajout seul) : restauration et suppression définitive depuis la corbeille commune — `trash/purge.ts` passe par
 // `assertWritable` avant toute suppression définitive ; `trash.restore` délègue aux restaurations des modules (`restoreReport`,
@@ -202,6 +210,7 @@ const EXCEPTIONS: Record<string, string> = {
   'documents.syncExternal': 'écriture de fond de version de document (`syncOne`) : fichier non attribué, Demande 3 de la fiche F3B ; limite écrite',
   'documents.setFolder': 'réglage du poste (Dossier des documents), pas une ligne de projet',
   'projects.migrate': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
+  'projects.addSpaces': 'ajout d’un espace (D-783) : prépare la méthode puis passe par `projects.migrate`, même classement et mêmes refus',
   'projects.resolveLeftBehind': 'écriture de fond de version de méthode (SM-26, `project-migration.ts`) : même classement que `projects.migrate` (garde de copie rendue, droit « Projets », refus sans jeton)',
   'projects.revertMigration': 'écriture de fond de version de méthode (`project-migration.ts`, fichier non attribué) : Demande 3 de la fiche F3B ; limite écrite',
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
@@ -380,10 +389,25 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-319 : la fiche « moi » est propre au poste. (`people.rename` et `people.merge` réécrivent les champs « personne » par le noyau,
   // qui passe par la garde d'un projet donné : `PersonNames.replace`.)
   'people.setMe',
+  // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
+  'suppliers.list',
+  'suppliers.add',
+  'suppliers.update',
+  'suppliers.addNames',
+  'suppliers.attachName',
+  'suppliers.merge',
+  'suppliers.remove',
   // D-728, D-729 : la mention « profil à pourvoir » et les compétences sont propres au poste.
   'people.ensureProfile',
   'people.setProfile',
   'people.setSkills',
+  // D-806 : la liste des salles et du matériel est à l'espace, jamais à un projet ; les trois autres lisent.
+  'bookings.things',
+  'bookings.addThing',
+  'bookings.updateThing',
+  'bookings.retireThing',
+  'bookings.list',
+  'bookings.free',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',

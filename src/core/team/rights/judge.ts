@@ -663,7 +663,8 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
     // Recréer une ligne connue la réécrirait : une version publiée jamais, un modèle seulement par un administrateur.
     if ((rule.published || (rule.who === 'add' && !author.admin)) && lot.known(row)) return unexpected;
   }
-  if (row.table === 'people' && isGone(row)) return unexpected;
+  // Une salle se retire de la liste ; effacée, elle emporterait ses réservations chez les uns et pas chez les autres.
+  if ((row.table === 'people' || row.table === 'bookings_things') && isGone(row)) return unexpected;
   if (!hasSoundValues(row, rule.key)) return { code: 'value', table: row.table };
   if (author.admin) return null;
   switch (rule.who) {

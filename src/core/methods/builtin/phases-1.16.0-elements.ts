@@ -1,5 +1,9 @@
 /** Types d'éléments de la « Méthode par phases » 1.16.0, à part de `phases-1.16.0.ts` pour garder des fichiers relisibles. */
 import type { ObjectTypeDef } from '../../contracts/method';
+import { ACHATS_TYPES, COMMANDE_CHAMPS, FACTURE_CHAMPS } from './phases-1.16.0-achats';
+import { DEVIS_CHAMPS } from './phases-1.16.0-offres';
+import { RESERVE_CHAMPS, VISITE_TYPE } from './phases-1.16.0-visites';
+import { SUITE_TYPE } from './suites-phases-1.16.0-simple-1.18.0';
 
 export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
   {
@@ -208,14 +212,15 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
     label: 'Réserve',
     pluralLabel: 'Réserves',
     refPrefix: 'RS',
-    description: 'Réserve émise à une validation, suivie jusqu’à sa levée. La personne et l’échéance sont portées par l’action qui la lève.',
+    description: 'Défaut ou manque constaté à une validation ou à une visite, suivi jusqu’à sa levée. Sans personne ni échéance, elle prend celles de l’action qui la lève.',
     traits: [],
     workflow: 'reserve',
     fields: [
       { key: 'description', label: 'Description', type: 'longtext' },
       { key: 'campagne', label: 'Campagne de recette', type: 'reference', refType: 'campagne', description: 'La campagne de recette qui a émis la réserve, s’il y en a une.' },
+      ...RESERVE_CHAMPS,
     ],
-    roles: { description: 'description' },
+    roles: { due: 'echeance', assignee: 'suivi_par', description: 'description' },
   },
   {
     key: 'risque',
@@ -639,6 +644,7 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
       { key: 'fournisseur', label: 'Fournisseur', type: 'reference', refType: 'fournisseur', description: 'Fournisseur concerné, choisi parmi les fournisseurs du projet.' },
       { key: 'montant', label: 'Montant', type: 'number', min: 0, description: 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.' },
       { key: 'date_piece', label: 'Date', type: 'date' },
+      ...DEVIS_CHAMPS,
     ],
     roles: { date: 'date_piece' },
   },
@@ -648,7 +654,7 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
     pluralLabel: 'Commandes',
     refPrefix: 'BC',
     traits: [],
-    workflow: 'cycle_piece_achat',
+    workflow: 'cycle_commande',
     fields: [
       { key: 'marche', label: 'Marché ou contrat', type: 'reference', refType: 'marche', description: 'Marché ou contrat auquel la pièce se rattache.' },
       { key: 'devis', label: 'Devis suivi', type: 'reference', refType: 'devis', description: 'Devis que cette commande accepte.' },
@@ -656,6 +662,7 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
       { key: 'ligne_budgetaire', label: 'Ligne budgétaire', type: 'reference', refType: 'ligne_budgetaire', description: 'Ligne du budget que cette pièce consomme : son montant y est compté.' },
       { key: 'montant', label: 'Montant', type: 'number', min: 0, description: 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.' },
       { key: 'date_piece', label: 'Date', type: 'date' },
+      ...COMMANDE_CHAMPS,
     ],
     roles: { date: 'date_piece' },
   },
@@ -665,7 +672,7 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
     pluralLabel: 'Factures',
     refPrefix: 'FA',
     traits: [],
-    workflow: 'cycle_piece_achat',
+    workflow: 'cycle_facture',
     fields: [
       { key: 'marche', label: 'Marché ou contrat', type: 'reference', refType: 'marche', description: 'Marché ou contrat auquel la pièce se rattache.' },
       { key: 'commande', label: 'Commande facturée', type: 'reference', refType: 'commande', description: 'Commande que cette facture règle.' },
@@ -674,9 +681,13 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
       { key: 'montant', label: 'Montant', type: 'number', min: 0, description: 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.' },
       { key: 'date_piece', label: 'Date', type: 'date' },
       { key: 'date_paiement', label: 'Date de paiement', type: 'date', description: 'Date à laquelle la facture a été payée. Écrivez-la une fois la facture payée.' },
+      ...FACTURE_CHAMPS,
     ],
-    roles: { date: 'date_piece' },
+    roles: { date: 'date_piece', due: 'date_echeance' },
   },
+  ...ACHATS_TYPES,
+  VISITE_TYPE,
+  SUITE_TYPE,
   // Recette (audit US-026, FUN-01) : cas de test, campagnes, exécutions et anomalies ; la réserve existante se relie à sa campagne.
   {
     key: 'cas_de_test',

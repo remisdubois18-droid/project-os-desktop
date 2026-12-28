@@ -11,7 +11,7 @@ import { DECISION_SOURCE_ARBITRATION, DECISION_SOURCE_REQUEST } from '../../../c
 import { resolveDeliverablesConfig } from '../../../core/deliverables/config';
 import { deliverableRows, RESERVE_LINK_KIND } from '../../../core/deliverables/follow-up';
 import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item';
-import { printedBy, type PrintTable } from '../../../core/documents/print-html';
+import { printedBy, type PrintDocument, type PrintTable } from '../../../core/documents/print-html';
 import { changesTables, decisionsTables, deliverablesSummary, deliverablesTables, plainRisksTable, REGISTER_TITLES, registerDocument, risksTables } from '../../../core/documents/register-print';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
@@ -29,6 +29,7 @@ interface Content {
   summary: string;
   tables: PrintTable[];
   typed?: PrintWorkbookTyped;
+  layout?: Partial<PrintDocument>;
   /** Décisions du portefeuille laissées de côté. */
   portfolio?: true;
 }
@@ -104,9 +105,9 @@ export async function exportRegister(ctx: ModuleContext, p: Params): Promise<Api
   ctx.requireSession().items.requireWhole(p.projectId);
   const content = await read(ctx, p);
   if (content.rows === 0) throw new PosError('VALIDATION', content.portfolio ? onlyPortfolio(ctx) : `${isList(p.register) ? 'Cette liste est vide' : 'Ce registre est vide'} : rien à exporter.`);
-  const doc = registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) });
+  const doc: PrintDocument = { ...registerDocument({ register: p.register, project: project.code ? `${project.code} — ${project.name}` : project.name, today: p.today, summary: content.summary, tables: content.tables, footer: printedBy(new Date()) }), ...content.layout };
   const written = await writeScreenExport(ctx, target, doc, p.format, {
-    sheetName: title,
+    sheetName: p.visit ? 'Compte rendu de visite' : title,
     project,
     typed: content.typed,
     failure: 'Le fichier n’a pas pu être écrit à cet emplacement.',

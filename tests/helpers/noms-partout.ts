@@ -50,6 +50,11 @@ export async function nameEverywhere(app: BackendApp, name: NameOf): Promise<{ p
   const box = app.requireSession().db.get<{ id: string }>('SELECT id FROM checklist_items')!.id;
   await both('case à cocher', (who) => app.call('checklist.setDetails', { id: box, assignee: who, dueOn: null }));
 
+  const { id: sheetId } = await app.call('runsheet.create', { projectId, title: 'Bascule', startAt: '2031-02-03T20:00:00.000Z' });
+  const stepValues = (assignee: string) => ({ title: 'Couper les accès', assignee, offsetMin: 0, durationMin: 10 });
+  const planned = (await app.call('runsheet.addStep', { id: sheetId, track: 'main', kind: 'step', ...stepValues(name('étape de déroulé', 'avant')) })).steps[0]!;
+  await app.call('runsheet.updateStep', { id: sheetId, stepId: planned.id, rev: planned.rev, ...stepValues(name('étape de déroulé', 'apres')) });
+
   /* Tableau : modèle de carte, affichage gardé, bouton ; automatisme. */
   const viewKey = method.views.find((v) => v.kind === 'kanban')!.key;
   await both('modèle de carte', (who) => app.call('board.saveTemplate', { projectId, typeKey: 'action', title: `Modèle ${who}`.slice(0, 9), fields: { responsable: who, equipe: [who] }, labelNames: [], entries: [] }));

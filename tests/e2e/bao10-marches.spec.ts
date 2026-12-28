@@ -18,6 +18,7 @@ import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { passerCommande } from '../helpers/achats';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -112,6 +113,10 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await dialog.getByLabel('Montant').fill('950');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
+  // D-773 : la commande compte une fois passée ; d'ici là, elle est dite « pas encore passée ».
+  await expect(card.locator('[data-procurement="en-attente"]')).toContainText(eur('950'));
+  const bc = (await api<{ id: string; typeKey: string }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.typeKey === 'commande')!;
+  await passerCommande((m, q) => api(page, m, q), bc.id);
   await card.getByRole('button', { name: 'Ajouter : Facture' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);
   await dialog.getByLabel('Titre').fill('Facture de pièces');

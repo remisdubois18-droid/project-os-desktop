@@ -591,6 +591,9 @@ export async function exportProjectDossier({ ctx, s, projectId, target, password
           communications: rowsOf(tables, 'communications'),
           surveys: rowsOf(tables, 'survey_defs'),
           responses: rowsOf(tables, 'survey_responses'),
+          runsheets: rowsOf(tables, 'runsheets'),
+          steps: rowsOf(tables, 'runsheet_steps'),
+          now: now.getTime(),
         }),
         documents: dossierDocs,
         attachments: attachmentPieces.map((p) => ({

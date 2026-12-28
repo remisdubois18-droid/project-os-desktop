@@ -5,6 +5,8 @@
  * créer d'autre version. Aucun champ, état ni vue retiré : passage sans perte.
  */
 import type { MethodDefinition } from '../../contracts/method';
+import { SUITE_STATUTS, SUITE_TYPE, SUITES_REGLAGE } from './suites-phases-1.16.0-simple-1.18.0';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 
 export const simpleMethod_1_18_0: MethodDefinition = {
   format: 'project-os/method',
@@ -13,7 +15,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
   version: '1.18.0',
   name: 'Méthode simple',
   description:
-    'Pour démarrer vite, sans phase imposée. Dans le menu du projet, huit volets : Tableau de bord (tableau de bord, points d’avancement) ; Tâches (actions en liste, en Kanban et au calendrier) ; Planning ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions) ; Réunions et communication (réunions, parties prenantes, plan de communication) ; Budget et achats (lignes prévues, commandées, payées) ; Documents (documents, mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage, repris par la note de cadrage).',
+    'Pour démarrer vite, sans phase imposée. Dans le menu du projet, huit volets : Tableau de bord (tableau de bord, points d’avancement) ; Tâches (actions en liste, en Kanban et au calendrier) ; Planning ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions) ; Réunions et communication (réunions, parties prenantes, plan de communication) ; Budget et achats (lignes prévues, commandées, payées) ; Documents (documents, mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage, repris par la note de cadrage, et les suites à garder après la clôture).',
   projectFields: [
     { key: 'objectifs', label: 'Objectifs', type: 'longtext', description: 'Ce que le projet doit atteindre. Exemple : « réduire de moitié le délai de traitement des demandes ».' },
     { key: 'chef_projet', label: 'Responsable du projet', type: 'person' },
@@ -623,6 +625,8 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       ],
       roles: { date: 'date_virement', assignee: 'decideur' },
     },
+    SUITE_TYPE,
+    ENSEIGNEMENT_TYPE,
   ],
   workflows: [
     {
@@ -827,6 +831,8 @@ export const simpleMethod_1_18_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    SUITE_STATUTS,
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [],
   views: [
@@ -861,8 +867,11 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       typeKeys: ['mise_en_production'],
       columns: ['ref', 'title', 'state', 'debut', 'fenetre', 'fin_garantie'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
+    // D-793, D-794 : suites après la clôture.
+    followups: SUITES_REGLAGE,
     // Audit US-035 (FUN-06) : RAID au sens courant — hypothèses (transformables en risque) et problèmes.
     raid: {
       problems: [{ typeKey: 'probleme' }],

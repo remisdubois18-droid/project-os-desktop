@@ -1,6 +1,6 @@
 /** Types d'exemple des espaces facultatifs (D-799, D-801). */
-import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
-import { uniqueRefPrefix } from './editing';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import { uniqueFieldKey, uniqueRefPrefix } from './editing';
 
 /** Ajoute un type d'exemple s'il manque : clé libre, préfixe libre, statuts sans écraser ceux d'une autre clé. */
 export function addExampleType(def: MethodDefinition, type: ObjectTypeDef, workflow?: WorkflowDef): string {
@@ -19,4 +19,19 @@ export function addExampleType(def: MethodDefinition, type: ObjectTypeDef, workf
   }
   def.objectTypes.push(next);
   return key;
+}
+
+/**
+ * Complète un type que la méthode a déjà (D-791) : un champ de même clé et de même genre est repris, les autres sont ajoutés, sous une clé
+ * libre. Rend la clé tenue par chaque champ demandé.
+ */
+export function addMissingFields(type: ObjectTypeDef, fields: readonly FieldDef[]): Map<string, string> {
+  const keys = new Map<string, string>();
+  for (const f of fields) {
+    const own = type.fields.find((x) => x.key === f.key && x.type === f.type && x.refType === f.refType && !x.formula);
+    const key = own?.key ?? (type.fields.some((x) => x.key === f.key) ? uniqueFieldKey(f.label, type.fields) : f.key);
+    if (!own) type.fields.push({ ...structuredClone(f), key });
+    keys.set(f.key, key);
+  }
+  return keys;
 }

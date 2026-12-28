@@ -42,6 +42,8 @@ function world(w: W): Fn {
         const caps = ['projects.get', 'items.list', 'phases.overview', 'board.getDone', 'board.getArchive', ...(w.mayCounts === false ? [] : ['checklist.counts'])];
         return { capabilities: [{ method: 'projects.list', decision: 'always' }, ...caps.map((m) => ({ method: m, decision: 'always' }))] };
       }
+      case 'followups.projects':
+        return [];
       case 'projects.list':
         return [{ id: 'a', name: 'Projet a' }];
       case 'projects.get':

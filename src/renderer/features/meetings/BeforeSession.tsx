@@ -570,12 +570,12 @@ export function BeforeSession({ detail, ctx }: { detail: MeetingDetail; ctx: Pro
   const meetingId = detail.meeting.id;
   const source = useQuery(() => call('meetings.minutesSource', { meetingId }), [meetingId]);
   const panelCtx = { project: ctx, meetingId, category: detail.category, editable: detail.editable.content };
-  const panels = meetingPreparationPanels().map((p) => <Fragment key={p.key}>{p.render(panelCtx)}</Fragment>);
+  const panels = (withPlace: boolean) => meetingPreparationPanels().flatMap((p) => ((p.withPlace ?? false) === withPlace ? [<Fragment key={p.key}>{p.render(panelCtx)}</Fragment>] : []));
   const type = findType(ctx.method.definition, detail.meeting.typeKey);
   const placeKey = meetingPlaceField(type);
   const placeField = type?.fields.find((f) => f.key === placeKey);
   const place = placeField && (
     <PlaceEditor meeting={detail.meeting} field={placeField} editable={detail.editable.content && !placeField.formula && itemWritable(ctx.project, ctx.method.definition, detail.meeting.typeKey)} />
   );
-  return <BeforeSessionView detail={detail} source={source.data} panels={panels} place={place} />;
+  return <BeforeSessionView detail={detail} source={source.data} panels={panels(false)} place={<>{place}{panels(true)}</>} />;
 }

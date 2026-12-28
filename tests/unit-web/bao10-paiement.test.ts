@@ -41,7 +41,7 @@ function card(def: MethodDefinition) {
 /** Texte de la dernière cellule (« Remarque ») de la ligne du titre donné. */
 const remark = (html: string, title: string) => {
   const row = html.split('<tr').find((r) => r.includes(`>${title}</button>`));
-  const cells = row ? [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, '')) : [];
+  const cells = row ? [...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((m) => [...m[1]!.matchAll(/(?:^|>)([^<>]*)/g)].map((t) => t[1]).join('')) : [];
   return cells.at(-1) ?? null;
 };
 
@@ -81,6 +81,10 @@ describe('Studio : choix « Date de paiement » par type de facture', () => {
       ['', '— aucune —'],
       ['date_piece', 'Date'],
       ['date_paiement', 'Date de paiement'],
+      ['date_echeance', 'Échéance de paiement'],
+      ['retenue_a_liberer_le', 'Retenue à rendre le'],
+      ['retenue_liberee_le', 'Retenue rendue le'],
+      ['bon_a_payer_le', 'Bon à payer donné le'],
     ]);
     expect(selected(s[0]!.inner)).toBe('date_paiement');
   });

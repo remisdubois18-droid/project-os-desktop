@@ -39,6 +39,11 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_report: 'Rapport sur les projets',
   portfolio_goal: 'Objectif',
   portfolio_priority: 'Note de priorité',
+  // Annuaire des fournisseurs (D-786).
+  supplier: 'Fournisseur',
+  // Matériel et salles partagés (D-806).
+  shared_thing: 'Matériel ou salle',
+  booking: 'Réservation',
   import: 'Import',
   extension: 'Extension',
   connector: 'Connecteur',
@@ -90,6 +95,7 @@ export const KIND_LABELS: Record<string, string> = {
   workcal_person: 'Jours de travail d’une personne',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
   survey: 'Sondage',
+  runsheet: 'Déroulé heure par heure',
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',

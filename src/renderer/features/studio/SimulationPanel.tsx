@@ -12,6 +12,10 @@ import { isPublicationBar, locateProblems } from '../../../core/studio/issue-tex
 import type { SimulationFinding } from '../../../core/studio/simulation';
 import { FieldInput } from '../../components/FieldInput';
 import { Badge, Button } from '../../components/ui';
+import { Fold } from './Fold';
+
+/** Au-delà, les types sans vue tiennent en une ligne à déplier. */
+const GROUPED_FROM = 5;
 
 const RULE_LABELS: Record<SimulationFinding['rule'], string> = {
   unreachable_state: 'Statut inaccessible',
@@ -43,21 +47,31 @@ export function FindingsList({ findings, onNavigate, def }: { findings: Simulati
   if (findings.length === 0) return <p className="studio-ok">Aucune alerte : aucun statut inaccessible, impasse, condition impossible ni cycle sans issue détecté.</p>;
   // Deux alertes de même message se distinguent par leur rang (« vue 1 », « étape 2 » ou « 1 sur 2 »), comme dans la liste des problèmes.
   const where = locateProblems(findings.map((f) => ({ severity: 'check' as const, message: f.message, path: f.path })));
+  const row = (f: SimulationFinding, i: number) => (
+    <li key={i} className={`studio-finding studio-finding-${f.severity}`}>
+      <Badge tone={f.severity === 'warning' ? 'warning' : 'info'}>{severityWord(f, def)}</Badge>{' '}
+      <strong>{RULE_LABELS[f.rule]}</strong> — {f.message}
+      {where[i] ? ` (${where[i]})` : ''}{' '}
+      {onNavigate && (
+        <Button size="sm" variant="ghost" aria-label={`Voir : ${f.message}${where[i] ? ` (${where[i]})` : ''}`} onClick={() => onNavigate(f.path)}>
+          Voir
+        </Button>
+      )}
+    </li>
+  );
+  // Une méthode riche a des dizaines de types visibles dans leur seule rubrique : une ligne les compte, un clic les montre.
+  const rows = findings.map((f, i) => ({ f, i }));
+  const hidden = rows.filter(({ f }) => f.rule === 'type_without_view' && f.severity !== 'warning');
+  const grouped = hidden.length > GROUPED_FROM;
   return (
-    <ul className="studio-findings">
-      {findings.map((f, i) => (
-        <li key={i} className={`studio-finding studio-finding-${f.severity}`}>
-          <Badge tone={f.severity === 'warning' ? 'warning' : 'info'}>{severityWord(f, def)}</Badge>{' '}
-          <strong>{RULE_LABELS[f.rule]}</strong> — {f.message}
-          {where[i] ? ` (${where[i]})` : ''}{' '}
-          {onNavigate && (
-            <Button size="sm" variant="ghost" aria-label={`Voir : ${f.message}${where[i] ? ` (${where[i]})` : ''}`} onClick={() => onNavigate(f.path)}>
-              Voir
-            </Button>
-          )}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="studio-findings">{rows.filter((r) => !grouped || !hidden.includes(r)).map(({ f, i }) => row(f, i))}</ul>
+      {grouped && (
+        <Fold title={`Information : ${hidden.length} types n’apparaissent dans aucune vue`} detail="visibles dans d’autres modules">
+          <ul className="studio-findings">{hidden.map(({ f, i }) => row(f, i))}</ul>
+        </Fold>
+      )}
+    </>
   );
 }
 

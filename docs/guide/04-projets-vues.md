@@ -24,6 +24,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
 - Certaines rubriques ont leur propre bouton, comme **Nouvelle décision** ou **Planifier une réunion**. D’autres n’en ont pas.
+- **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
 Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ctrl + N** fait comme le bouton **+ Action**.
@@ -36,6 +37,24 @@ Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ct
 - L’application retient votre dernière rubrique, votre recherche, votre tri et votre filtre.
   Elle les oublie à sa fermeture, ou quand vous changez de projet.
 - Si une saisie n’est pas enregistrée, l’application vous demande quoi faire avant de changer de rubrique.
+
+### Ajouter une rubrique
+
+Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achats, un déploiement ou des visites.
+
+1. Cliquez sur **Ajouter une rubrique…**, sous le menu du projet.
+2. Cochez ce que vous voulez suivre en plus.
+3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
+4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu. Les risques, les problèmes et les hypothèses sont sous **RAID**.
+
+**À savoir :**
+
+- Vos éléments et leur historique sont gardés.
+- Si la méthode vient de Project OS, ou si d’autres projets la suivent, ce projet reçoit sa propre copie. Les prochaines versions de la méthode d’origine ne lui sont plus proposées.
+- Si la méthode est à vous et que d’autres projets la suivent, choisissez : pour ce projet seulement, ou pour la méthode.
+- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. C’est possible tant que rien d’autre n’a été fait dans le projet.
+- Une rubrique ne peut pas être ajoutée si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
+- Dans un projet partagé, seule la personne responsable du projet peut ajouter une rubrique.
 
 ## Créer et modifier des actions
 
@@ -167,6 +186,12 @@ Dans la fiche, allez au cadre **Découpage** :
 
 **À savoir :** un sous-élément créé ici prend le type et l’étape de son parent. Le découpage compte 10 niveaux au plus.
 Un élément ne peut pas être rangé sous l’un de ses propres sous-éléments.
+
+### Terminer le parent
+
+Quand le dernier sous-élément se termine, une notification propose de terminer aussi le parent. Sa fiche le propose tant qu’il
+reste ouvert. **Toujours le faire** ajoute un automatisme au projet, réglable dans la rubrique **Automatismes**. Rien ne se
+termine sans votre accord.
 
 ### Voir l’arbre
 
@@ -405,6 +430,9 @@ documents et jalons. Les risques, les réunions, les décisions et le budget n�
 | **Charge réalisée** | La somme des temps saisis |
 | **Reste à faire** | La charge qui reste, d’après la rubrique **Temps** |
 
+Dès que la méthode a un type d’action, de livrable, de jalon ou de document, seuls ces types comptent. Pour compter un type créé dans
+**Méthodes**, cochez **Livrable**, **Jalon** ou **Action suivie** sous **Usages transverses**. Quand les autres éléments sont plus nombreux que ceux qui comptent, l’encart le dit.
+
 Pour savoir comment une mesure est calculée, ouvrez **Unité, date d’arrêté, exclusions et sources**.
 
 **À savoir :** le portefeuille et la liste des projets donnent le même total.
@@ -474,6 +502,48 @@ Kanban, le nombre de cartes par colonne, par responsable et par étiquette. Ces 
 
 **Imprimer**, à côté, ouvre la fenêtre d’impression de votre ordinateur. Seul le tableau de bord sort, sous le nom du projet et la
 date, sans menu ni boutons. Les parties repliées sont imprimées ouvertes. La répartition des cartes sort si vous l’avez affichée.
+
+## Suivre un déploiement par vagues
+
+La rubrique **Déploiement**, dans l’espace **Tâches**, suit chaque site, poste, service ou application, étape par étape. Elle
+sert aussi à une migration ou à un inventaire. Elle est facultative : la méthode du projet doit l’avoir.
+
+Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillon, puis **Réglages avancés**, **Types d’éléments**,
+**Déploiement par vagues**. Pour un projet déjà commencé, utilisez **Ajouter une rubrique…**, sous son menu. Dans la méthode, cliquez sur **Partir de l’exemple recommandé**. Renommez, ajoutez, déplacez ou retirez les étapes.
+
+### Remplir la grille
+
+1. Créez vos vagues avec **Ajouter une vague**, chacune avec ses dates. Les vagues sont facultatives.
+2. Cliquez sur **Ajouter plusieurs lignes…** et collez une liste de noms. Depuis un tableur, une seconde colonne donne le lieu.
+3. Cliquez sur une case pour noter l’étape : faite, prévue ou sans objet.
+
+Pour noter la même chose sur plusieurs lignes, cochez-les, puis cliquez sur **Noter une étape…**. **Annuler** défait tout le
+geste.
+
+Le statut suit les étapes : en cours dès la première faite, terminé après la dernière, rouvert si une étape n’est plus faite. Décochez **Mettre aussi le statut à
+jour** pour le laisser.
+
+### Suivre le matériel reçu
+
+Si la méthode suit le matériel de ses achats, **Ajouter plusieurs lignes…** montre d’abord **Matériel reçu, pas encore suivi ici**. Cochez ce que
+vous déployez : chaque matériel a sa ligne.
+
+La grille écrit, sous le nom de la ligne, son matériel et où il en est : reçu, remis ou retiré. Pour le remettre à quelqu’un, ouvrez
+**Marchés et achats**, onglet **Matériel**.
+
+Pour une grille déjà là, choisissez **Champ du matériel reçu** dans les réglages de la méthode.
+
+### Signaler un blocage
+
+Cochez les lignes, puis **Signaler un blocage…** et écrivez la raison. Elle s’affiche dans la grille et au tableau de bord.
+**Lever le blocage** rend à chaque ligne le statut que ses étapes appellent.
+
+### Lire l’avancement
+
+- Chaque vague montre ses lignes finies, en retard et bloquées. Quand tout est fini, **Terminer la vague** apparaît.
+- **Prévu et fait** compare, jour après jour, ce qui devait être fini et ce qui l’est.
+- Une étape sans objet ne compte pas. Une ligne abandonnée non plus.
+- **Exporter…** écrit la grille entière dans un document ou un classeur.
 
 ## Météo et points d’avancement
 
@@ -925,18 +995,31 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
 1. Cliquez sur **Nouveau projet** et choisissez une méthode.
-2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il liste les bilans et les retours d’expérience des projets
-   clôturés ou archivés qui suivent la même méthode.
-3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
+2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il montre ce qu’ont appris les projets
+   clôturés ou archivés qui suivent la même méthode : d’abord leur registre des enseignements, puis leurs bilans et retours d’expérience.
+3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur cet enseignement ou ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
    quoi en faire.
 
 **À savoir :**
 
 - Le cadre reste affiché à l’étape suivante, sous les informations du projet. Il ne paraît pas quand il n’y a rien à lire.
-- Il montre 10 documents au plus, en commençant par les projets modifiés le plus récemment.
+- Il montre 10 enseignements et 10 documents au plus, en commençant par les projets modifiés le plus récemment.
+- Un projet y montre quatre enseignements au plus. **Ouvrir son registre** mène aux autres. Une fois les dix places prises, les projets plus anciens ne sont pas cités.
+- Un enseignement écarté ou supprimé n’y est pas. Un enseignement partagé passe avant un enseignement seulement noté.
 - Un document y figure si son titre ou son modèle contient « bilan », « REX » ou « retour d’expérience ». Il lui faut au moins une version.
-- Un document archivé n’y est pas, ni les éléments d’un registre des enseignements.
+- Un document archivé n’y est pas.
 - Rien n’est recopié dans le nouveau projet.
+
+### Noter un enseignement
+
+La **Méthode simple**, la **Méthode par phases** et les méthodes prêtes à l’emploi ont un registre dans leur version la plus récente.
+
+1. Dans le volet **Tâches** du projet, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
+2. Écrivez ce que vous avez appris, et ce que vous recommandez au projet suivant.
+3. Passez-le à **Partagé** quand il est relu, ou à **Écarté** s’il ne sert à personne.
+
+Un projet en cours garde sa méthode. Pour avoir le registre, changez de version dans la **Fiche projet** : rien ne se perd. Dans vos propres
+méthodes, créez un type dont le nom contient « Enseignement », « Leçon » ou « REX » : il sera proposé de la même façon.
 
 ## Éléments supprimés
 

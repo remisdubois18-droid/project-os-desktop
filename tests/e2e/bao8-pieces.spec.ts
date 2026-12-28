@@ -19,6 +19,7 @@ import { withRecommendedProcurement } from '../../src/core/procurement/recommend
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { passerCommande } from '../helpers/achats';
 
 const eur = (s: string) => new RegExp(s.replace(' ', '\\s') + (s.includes(',') ? '' : ',00') + '\\s€');
 const plain = (s: string) => s.replace(/[  ]/g, ' ');
@@ -67,7 +68,8 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
     fields: { montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000, date_commande: '2026-03-01', fin_ligne: '2027-12-31' },
   });
   const mc = await api<{ id: string; ref: string }>(page, 'items.create', { projectId, typeKey: 'marche', title: 'Marché des licences', fields: { montant_initial: 9000 } });
-  await api(page, 'items.create', { projectId, typeKey: 'commande', title: 'Commande des licences', fields: { marche: mc.id, ligne_budgetaire: line.id, montant: 6000, date_piece: '2026-03-10' } });
+  const commande = await api<{ id: string }>(page, 'items.create', { projectId, typeKey: 'commande', title: 'Commande des licences', fields: { marche: mc.id, ligne_budgetaire: line.id, montant: 6000, date_piece: '2026-03-10' } });
+  await passerCommande((m, q) => api(page, m, q), commande.id);
   await api(page, 'items.create', { projectId, typeKey: 'facture', title: 'Facture ouverte', fields: { marche: mc.id, ligne_budgetaire: line.id, montant: 1000, date_piece: '2026-12-01' } });
 
   // Avant la facture payée (D-335) : une facture liée, de type qui désigne la date de paiement, non payée : le payé compté est

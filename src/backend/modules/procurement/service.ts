@@ -21,6 +21,8 @@ export class ProcurementService {
 
   summary(projectId: string): ProcurementSummary {
     const { def } = this.methodOf(projectId);
-    return computeProcurement(def, resolveProcurementConfig(def), this.s.items.listReadable({ projectId }), toIsoDate(new Date(this.s.now())));
+    const state = resolveProcurementConfig(def);
+    // Sans suivi des achats, aucun élément n'est lu : la page de tous les marchés (D-787) passe sur chaque projet.
+    return computeProcurement(def, state, state.config ? this.s.items.listReadable({ projectId }) : [], toIsoDate(new Date(this.s.now())));
   }
 }

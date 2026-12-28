@@ -1,5 +1,5 @@
 /**
- * Index d'une archive de projet (`index.html`), D-657 : analyses, points d'avancement, communications et sondages, lisibles sans
+ * Index d'une archive de projet (`index.html`), D-657 : analyses, points d'avancement, communications, sondages et déroulés, lisibles sans
  * Project OS. Fonctions pures, sur les lignes déjà collectées. Ce qui n'est pas montré (cliché d'un point, présentation d'une analyse)
  * est dit, et reste dans `dossier.json`. Un sondage anonyme n'entre que par sa synthèse figée à la clôture.
  */
@@ -24,6 +24,8 @@ import { escapeXml } from '../documents/xml';
 import { formatDateFr } from '../domain/dates';
 import { plural } from '../domain/text';
 import { isWeatherLevel, weatherText } from '../reports/weather';
+import { runsheetFacts, runsheetTables } from '../runsheets/print';
+import { toSheet, toStep, type SheetRow, type StepRow } from '../runsheets/rows';
 import { SURVEY_MODE_LABELS, SURVEY_STATE_LABELS, type SurveyMode, type SurveyQuestion, type SurveyState } from '../surveys/model';
 import { surveyMinutesText } from '../surveys/minutes-text';
 import { answersByQuestion, summarize, SurveySummarySchema } from '../surveys/results';
@@ -37,6 +39,10 @@ export interface DossierTrackingInput {
   communications: readonly DossierRow[];
   surveys: readonly DossierRow[];
   responses: readonly DossierRow[];
+  /** D-790 ; `now` : instant de l'export, pour les étapes encore ouvertes. */
+  runsheets: readonly DossierRow[];
+  steps: readonly DossierRow[];
+  now: number;
 }
 
 export interface DossierEntry {
@@ -51,6 +57,7 @@ export interface DossierTracking {
   reports: DossierEntry[];
   communications: DossierEntry[];
   surveys: DossierEntry[];
+  runsheets: DossierEntry[];
   /** Points d'avancement et sondages à la corbeille, comptés seulement. */
   trashed: number;
 }
@@ -63,7 +70,7 @@ const by = (column: string) => (a: DossierRow, b: DossierRow) => str(a[column]).
 const list = (heading: string, lines: readonly string[]): DossierTable[] => (lines.length > 0 ? [{ heading, columns: ['Texte'], rows: lines.map((l) => [l]) }] : []);
 
 /** Contenu écrit par `write`, ou la phrase d'un contenu illisible : une ligne abîmée n'empêche jamais l'export. */
-function readable(entry: Omit<DossierEntry, 'texts' | 'tables'>, write: () => Partial<Pick<DossierEntry, 'texts' | 'tables'>>): DossierEntry {
+function readable(entry: Omit<DossierEntry, 'texts' | 'tables'>, write: () => Partial<Pick<DossierEntry, 'facts' | 'texts' | 'tables'>>): DossierEntry {
   try {
     return { ...entry, texts: [], tables: [], ...write() };
   } catch {
@@ -153,6 +160,12 @@ function surveyEntry(row: DossierRow, input: DossierTrackingInput): DossierEntry
   });
 }
 
+function runsheetEntry(row: DossierRow, input: DossierTrackingInput): DossierEntry {
+  const steps = input.steps.filter((s) => s.runsheet_id === row.id).map((s) => toStep(s as unknown as StepRow));
+  const sheet = toSheet(row as unknown as SheetRow, steps);
+  return readable({ heading: sheet.title, facts: [] }, () => ({ facts: runsheetFacts(sheet, input.now), texts: sheet.notes ? [sheet.notes] : [], tables: runsheetTables(sheet, input.now) }));
+}
+
 export function dossierTracking(input: DossierTrackingInput): DossierTracking {
   const living = (rows: readonly DossierRow[]) => rows.filter((r) => (r.deleted_at ?? null) === null);
   const reports = living(input.reports);
@@ -177,6 +190,7 @@ export function dossierTracking(input: DossierTrackingInput): DossierTracking {
       tables: [],
     })),
     surveys: [...surveys].sort(by('created_at')).map((r) => surveyEntry(r, input)),
+    runsheets: [...input.runsheets].sort(by('start_at')).map((r) => runsheetEntry(r, input)),
     trashed: input.reports.length - reports.length + (input.surveys.length - surveys.length),
   };
 }
@@ -206,6 +220,7 @@ export function dossierTrackingHtml(t: DossierTracking): string {
     ...section('analyses', 'Analyses', t.analyses),
     ...section('communications', 'Communications', t.communications),
     ...section('sondages', 'Sondages', t.surveys),
+    ...section('deroules', 'Déroulés heure par heure', t.runsheets),
   ];
   if (t.trashed > 0) out.push(`<p>${e(`${plural(t.trashed, 'point d’avancement ou sondage à la corbeille n’est pas montré', 'points d’avancement ou sondages à la corbeille ne sont pas montrés')} ici.`)}</p>`);
   return out.join('\n');

@@ -537,3 +537,20 @@ describe('Volet « Formulaire » (ERG-01) : une ligne par section', () => {
     expect(lines).toEqual([false, true, false]);
   });
 });
+
+/* ------------------------------------------------------------------ Simulation : types sans vue */
+
+describe('Simulation : les types sans vue, nombreux, tiennent en une ligne à déplier', () => {
+  it('regroupe au-delà de cinq, laisse les autres alertes en vue et ne perd aucune ligne', async () => {
+    const { FindingsList } = await import('../../src/renderer/features/studio/SimulationPanel');
+    const hidden = (n: number) => Array.from({ length: n }, (_, i) => ({ rule: 'type_without_view' as const, severity: 'info' as const, path: `objectTypes[${i}]`, message: `Type caché ${i}` }));
+    const dead = { rule: 'dead_end' as const, severity: 'warning' as const, path: 'workflows[0]', message: 'Sans issue' };
+    const many = renderToStaticMarkup(createElement(FindingsList, { findings: [dead, ...hidden(6)] }));
+    expect(many).toContain('Information : 6 types n’apparaissent dans aucune vue');
+    expect(many.indexOf('Sans issue')).toBeLessThan(many.indexOf('<details'));
+    expect(many.match(/<li/g)).toHaveLength(7);
+    const few = renderToStaticMarkup(createElement(FindingsList, { findings: [dead, ...hidden(5)] }));
+    expect(few).not.toContain('<details');
+    expect(few.match(/<li/g)).toHaveLength(6);
+  });
+});

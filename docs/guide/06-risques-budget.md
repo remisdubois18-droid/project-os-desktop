@@ -21,7 +21,8 @@ Ce chapitre vous aide à suivre ce qui menace un projet, ce qui s’y décide et
 - La **Méthode simple** et la **Méthode par phases** suivent les risques, les décisions et le budget sans aucun réglage.
 - Dans ces deux méthodes, l’enveloppe du budget est le champ **Budget envisagé** de la fiche du projet. Aucun seuil d’alerte n’y est réglé.
 - Dans la **Méthode par phases**, une commande ou une facture reliée à une ligne du budget y est comptée.
-- Les dix **Méthodes prêtes à l’emploi** suivent les mêmes sujets avec moins de champs : ni coût d’un risque, ni revue, ni virement, par exemple.
+- Les cinq méthodes prêtes **par type de projet** suivent aussi le coût d’un risque, sa revue, les virements et la réserve.
+- Les dix méthodes prêtes **par façon de gérer** ont moins de champs : ni coût d’un risque, ni revue, ni virement, par exemple.
   Un champ décrit ici manque ? Voyez « Régler les risques et le RAID dans le Studio » ou « Régler le budget dans la méthode ».
 - Le seuil d’alerte du budget et le suivi de la charge se règlent dans le Studio, onglet **Modules**. Voir le [chapitre 3](03-methodes-studio.md).
 
@@ -294,7 +295,9 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Communications** | Les actions du plan de communication, leur public et leur date |
 | **Marchés et achats** | Les marchés, leurs montants et leurs échéances |
 | **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
+| **Argent à recevoir** | Voir le [chapitre 23](23-argent-a-recevoir.md) |
 | **Exigences et preuves**, **Formations** | Voir le [chapitre 22](22-exigences-formations.md) |
+| **Réserves et visites**, **Suites du projet** | Voir le [chapitre 24](24-reserves-visites-suites.md) |
 | **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
@@ -311,7 +314,10 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 
 La **Méthode simple** et la **Méthode par phases** sont déjà réglées. Ce qui suit sert à votre propre méthode.
 
-Les **méthodes prêtes à l’emploi** suivent déjà les risques, leur niveau et le budget. Réglez une copie pour y ajouter les hypothèses,
+Les méthodes prêtes **par type de projet** suivent aussi la revue et le coût des risques. Seule **Déploiement sur plusieurs sites** suit les
+problèmes ; aucune ne suit les hypothèses.
+
+Les méthodes prêtes **par façon de gérer** suivent les risques, leur niveau et le budget. Réglez une copie pour y ajouter les hypothèses,
 les problèmes, les revues, le coût probable ou les dates de décision.
 
 Ces réglages désignent des champs de vos éléments. Créez donc d’abord les champs qui manquent, par exemple une date de revue ou un coût :
@@ -388,7 +394,8 @@ En tête, de grands chiffres donnent l’enveloppe, le prévu, le commandé et l
 commandé ou payé. Une barre montre la part de l’enveloppe déjà utilisée.
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
-s’appelle **Budget envisagé** dans la Méthode simple et la Méthode par phases, **Enveloppe budgétaire** dans les méthodes prêtes à l’emploi.
+s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
+de gérer l’appellent **Enveloppe budgétaire**.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
 des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
@@ -548,7 +555,7 @@ la restaurez.
 
 Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budgétaire**. Reliée à une ligne, elle compte dans le budget :
 
-- le **commandé** de la ligne devient le total de ses commandes ;
+- le **commandé** de la ligne devient le total de ses commandes passées ;
 - le **payé** devient le total de ses factures qui ont une **date de paiement**.
 
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
@@ -654,8 +661,8 @@ Selon la méthode, une partie est déjà réglée :
 
 | Méthode | Déjà réglé | À régler si besoin |
 |---|---|---|
-| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
-| **Méthodes prêtes à l’emploi** | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
+| **Méthode simple**, **Méthode par phases**, méthodes par type de projet | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
+| Méthodes prêtes par façon de gérer | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
 
 ### Coût des ressources au budget
 
@@ -1306,17 +1313,23 @@ Pour choisir ou ranger les encarts, voyez le [chapitre 4](04-projets-vues.md).
 Cette rubrique suit vos marchés et contrats, avec leurs avenants, devis, commandes et factures. Elle calcule ce qui reste et vous prévient avant
 les dates importantes.
 
-Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Pour une autre méthode, voyez plus bas
-« Ajouter les marchés à votre méthode ».
+Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Les méthodes prêtes pour un achat, un déploiement,
+des travaux ou un événement l’ont aussi. Pour une autre méthode, voyez plus bas « Ajouter les marchés à votre méthode ».
 
-La rubrique a deux onglets :
+La rubrique a six onglets dans la Méthode par phases :
 
 - **Suivi des marchés** montre chaque marché avec ses montants, ses alertes et ses pièces ;
+- **Comparer les offres** met les devis reçus côte à côte ;
+- **Commandes et réceptions** suit l’accord, les articles et les livraisons ;
+- **Factures** suit les vérifications, les échéances et les paiements ;
+- **Matériel** dit ce qui est en stock, et à qui le reste est remis ;
 - **Registre des marchés** est une liste, que vous pouvez filtrer, trier et exporter en PDF ou en Excel.
 
 ### Ajouter un marché et ses pièces
 
 1. Si le fournisseur n’existe pas encore, cliquez sur **Nouvel élément : Fournisseur** dans **Suivi des marchés**. Donnez son nom, puis **Créer**.
+   S’il sert déjà à un autre projet, cliquez plutôt sur **Choisir dans l’annuaire…** : sa fiche montrera son téléphone et son courriel
+   ([chapitre 7](07-portefeuille.md)).
 2. Cliquez sur **Nouvel élément : Marché ou contrat**.
 3. Donnez l’objet, le numéro, le fournisseur, le montant initial et, s’il existe, le plafond.
 4. Remplissez les dates de début et de fin, puis le **Préavis (jours)**. Cliquez sur **Créer**.
@@ -1332,6 +1345,62 @@ La rubrique a deux onglets :
 - Les choix de **Procédure** (« Procédure 1 », « Procédure 2 »…) sont des exemples. Donnez-leur vos propres noms dans le Studio.
 - Les boutons d’ajout sont absents d’un marché annulé, d’un projet clos ou archivé, et d’un projet que vous pouvez seulement lire.
 
+### Comparer les offres reçues
+
+Chaque offre est un devis du projet. Il en faut au moins deux.
+
+1. Dans **Comparer les offres**, cliquez sur **Comparer des offres…**. Cochez les devis et écrivez vos critères, un par ligne.
+2. Sous le tableau, donnez un poids à chaque critère et une note à chaque offre. Cliquez sur **Enregistrer**.
+3. Sur l’offre choisie, cliquez sur **Retenir…** et écrivez pourquoi.
+4. Laissez cochées les cases utiles : écarter les autres offres, préparer la commande. Cliquez sur **Retenir cette offre**.
+
+**À savoir :**
+
+- Le prix est noté d’après les montants. La moins chère a 5, une offre deux fois plus chère a 3. Vous pouvez changer chaque note.
+- Si un montant change, cliquez sur **Noter le prix d’après les montants**, puis enregistrez.
+- Le rang est une proposition. Vous pouvez retenir une autre offre que la première.
+- Le motif reste écrit dans la fiche de chaque devis, au champ **Motif du choix**.
+- Le logiciel ne connaît pas les règles d’achat de votre organisation. Vérifiez-les vous-même.
+
+### Passer une commande et recevoir les livraisons
+
+1. Dans **Commandes et réceptions**, cliquez sur **Nouvelle commande**. Donnez son titre et son montant.
+2. Cliquez sur **Ajouter des articles…** : article, quantité, prix unitaire et date de livraison attendue.
+3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
+4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
+5. À chaque livraison, cliquez sur **Recevoir une livraison…**. **Tout est arrivé** remplit les quantités ; corrigez-les si besoin.
+
+**À savoir :**
+
+- Une commande pas encore passée ne compte pas dans le commandé, ni dans le budget.
+- Un article refusé reste à livrer. Exemple : 10 commandés, 8 livrés dont 1 refusé, il en reste 3 à livrer.
+- Un article reçu en entier passe à « Soldée ». Si vous n’attendez plus le reste, ouvrez l’article et cliquez sur **Solder**.
+- Vous pouvez joindre le bon de livraison à la réception.
+
+### Remettre le matériel reçu
+
+1. Sur l’article reçu, cliquez sur **Inscrire…**. Collez les numéros de série, un par ligne : chaque numéro crée une fiche.
+2. Donnez la fin de garantie, puis cliquez sur **Inscrire**.
+3. Dans l’onglet **Matériel**, cliquez sur **Remettre…**. Dites à qui ou dans quel lieu.
+4. S’il y a un ancien matériel à reprendre, écrivez-le. Cliquez sur **Ancien repris** quand il est revenu.
+
+**Chercher** retrouve un matériel par son numéro, sa personne ou son lieu.
+
+### Vérifier et payer une facture
+
+1. Dans **Factures**, cliquez sur **Nouvelle facture**. Donnez son montant et son **Échéance de paiement**.
+2. Comparez-la à la commande et à ce qui est reçu, puis cliquez sur **Bon à payer**. Sinon, cliquez sur **Contester**.
+3. Quand elle est payée, cliquez sur **Payer…** et donnez la date. L’application note le paiement, elle ne le fait pas.
+
+| Champ | Ce qu’il fait |
+|---|---|
+| **Acompte à déduire** | Retire une somme déjà demandée par une facture d’acompte |
+| **Pénalités** | Retire une somme, par exemple pour un retard |
+| **Retenue de garantie** | Garde une somme à rendre plus tard, à la date que vous donnez |
+
+Une fois la retenue rendue au fournisseur, cliquez sur **Rendre la retenue…**. Elle compte alors comme payée dans le budget. Un projet clos ne rappelle plus rien : rendez la retenue avant, ou rouvrez
+le projet.
+
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
@@ -1342,7 +1411,7 @@ Chaque chiffre a son explication juste dessous.
 |---|---|
 | **Montant actuel** | Montant initial + avenants |
 | **Part des avenants** | Total des avenants, en % du montant initial |
-| **Commandé** et **Facturé** | Total des commandes et total des factures du marché, payées ou non |
+| **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |
 | **Reste sous le plafond** | Plafond − le plus grand des deux : commandé ou facturé |
 | **Devis non suivis** | Nombre de devis qu’aucune commande n’a repris |
 
@@ -1363,6 +1432,8 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 |---|---|
 | **Alerte** | Le plafond est dépassé, la date limite de préavis est passée ou le montant actuel est négatif |
 | **Attention** | Le facturé dépasse le commandé, ou une facture n’est liée à aucune commande |
+| **Alerte** | L’échéance de paiement d’une facture est passée |
+| **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |
 
 Ces limites ne sont pas réglées d’avance. Le logiciel ne connaît aucune règle de marchés publics et ne prend aucune décision juridique. C’est à vous
@@ -1377,6 +1448,8 @@ Deux dates d’un marché ouvert arrivent dans les [Rappels](21-ma-journee-rappe
 
 - la **date de fin** paraît dans **Échéances proches**, puis dans **En retard** ;
 - la **date limite de préavis** paraît dans **À revoir dans vos projets**, à partir de 3 jours de travail avant.
+
+Une livraison attendue, une facture à payer et une retenue à rendre y arrivent aussi.
 
 Un marché n’y est montré qu’une fois. Si sa date de fin est proche ou passée, son préavis n’est pas répété.
 
@@ -1397,7 +1470,16 @@ Si votre méthode doit suivre un budget, réglez-le d’abord. Les commandes et 
 4. Changez si besoin les réglages ci-dessous, puis cliquez sur **Enregistrer le brouillon**.
 5. Publiez la méthode. Un projet qui existe déjà doit ensuite passer à cette version.
 
-L’exemple ajoute six types d’éléments, leurs statuts et la vue **Registre des marchés**. Il ne remplace rien et n’ajoute pas de budget.
+L’exemple ajoute dix types d’éléments, leurs statuts et la vue **Registre des marchés**. Il ne remplace rien et n’ajoute pas de budget.
+
+Votre méthode suit déjà les marchés ? Au même endroit, trois boutons la complètent :
+
+- **Ajouter le motif du choix aux devis** ;
+- **Ajouter l’accord, le bon à payer et l’échéance** ;
+- **Ajouter les réceptions et le matériel remis**.
+
+Pour vérifier les commandes et les factures à la clôture, ajoutez un prérequis dans **Clôture** : « Tous les éléments d’un type remplissent une
+condition ». La Méthode par phases l’a déjà.
 
 | Réglage | À quoi il sert |
 |---|---|
@@ -1428,7 +1510,7 @@ Une analyse garde ce que vous y écrivez. Elle ne décide rien et n’ajoute rie
 
 **Où trouver la rubrique :**
 
-- Les dix méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
+- Les méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
 - La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
   [chapitre 3](03-methodes-studio.md).
 - Un projet qui a déjà des analyses garde toujours la rubrique.

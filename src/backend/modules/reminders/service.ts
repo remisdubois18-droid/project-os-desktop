@@ -6,6 +6,7 @@ import { newId } from '../../../core/domain/ids';
 import { addDays } from '../../../core/domain/dates';
 import { findType, roleDate, stateCategory } from '../../../core/domain/method-model';
 import { withProjectCode } from '../../../core/domain/qualified-ref';
+import { followupType } from '../../../core/followups/config';
 import { isClosedItem, isSetAside } from '../../../core/domain/work-due';
 import { reminderInstant, REMINDERS_MAX, type ReminderWhen } from '../../../core/reminders/personal';
 import { boardMarks } from '../../workspace/board-marks';
@@ -171,8 +172,9 @@ export class RemindersService {
   /** Un rappel d'échéance n'a plus d'objet une fois l'élément terminé, annulé ou archivé, ou le projet arrêté ; un moment choisi par la personne sonne toujours. */
   private waitingOf(r: Row, due: string | null): PersonalReminder['waiting'] {
     if (due === null) return 'no-due';
-    if (r.project_status !== 'active') return 'project';
     const def = this.s.methods.definition(r.method_key!, r.method_version!);
+    // Une suite reste vivante après la clôture (D-794) : son rappel sonne encore.
+    if (r.project_status !== 'active' && followupType(def) !== r.type_key) return 'project';
     const item = { id: r.item_id!, typeKey: r.type_key!, state: r.state };
     if (isClosedItem(def, item, false)) return stateCategory(def, item.typeKey, item.state) === 'cancelled' ? 'cancelled' : 'done';
     const marks = boardMarks(this.s, this.s.projects.get(r.project_id!));

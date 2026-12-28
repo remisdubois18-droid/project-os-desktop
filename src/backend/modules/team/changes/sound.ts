@@ -2,6 +2,7 @@
  * Le sens de ce qu'une ligne reçue dit (D-532), au-delà du type de ses valeurs : l'application relit la base sans se défier d'elle, une valeur qu'elle
  * ne sait pas lire n'y entre donc pas. Le verdict ne dépend que de la ligne, ou des écritures acceptées : il est le même sur chaque ordinateur.
  */
+import { spanProblem } from '../../../../core/bookings';
 import { isBaselineSnapshot } from '../../../../core/domain/baselines';
 import { validateMethodDefinition } from '../../../../core/domain/method-validation';
 import { parseFormDefinition } from '../../../../core/forms';
@@ -32,6 +33,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Shape>>>> = {
   survey_defs: { questions: 'array', layout: 'object', results: 'object' },
   survey_responses: { answers: 'object' },
   form_defs: { definition: 'object', sent: 'object' },
+  suppliers_cards: { other_names: 'array' },
 };
 
 const parse = (text: Value | undefined): unknown => {
@@ -63,6 +65,7 @@ export function isReadable(table: ExchangedTable, row: Row): boolean {
     if (value === null || !(shape === 'array' ? Array.isArray(value) : isObject(value))) return false;
   }
   if (table.scope === 'admins') return isReadablePortfolioRow(table.name, row);
+  if (table.name === 'bookings_slots') return spanProblem({ startAt: String(row.start_at), endAt: String(row.end_at) }) === null;
   if (table.name === 'items') return row.origin == null || ORIGIN_KINDS.includes((parse(row.origin) as { kind: string }).kind);
   if (table.name === 'method_versions') return isMethod(row);
   if (table.name === 'project_baselines') return isBaselineSnapshot(parse(row.snapshot));

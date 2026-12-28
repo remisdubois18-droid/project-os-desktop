@@ -490,7 +490,10 @@ const INTEGRATED: Record<string, string> = {
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
   'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
   // D-738 (2026-12-27) : versions précédentes des modèles, table neuve et ses quatre déclencheurs.
+  'bookings.0001_materiel_et_salles': '4ea3fc6413833da9865dd83fae4995036bc195c826146d40921e201f6a9f63d8',
   'templates.0001_versions': 'bd784b8ed86b856a8fbe894966d503baf97af2082de0d2fe8bab34324c96cb9f',
+  // D-786 (2026-12-28) : annuaire des fournisseurs, table neuve (DDL seul).
+  'suppliers.0001_annuaire': 'ce28e051488d4602b79f9e9ce31b24c578584af57e68e4edeb2b5417f4fdb2a9',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
@@ -533,6 +536,8 @@ const INTEGRATED: Record<string, string> = {
   'flows.0002_device': '07942f033da00849c34d9208c2c3c488c32680fdb9aade470dc493d9332337b7',
   // Automatismes à heure fixe (D-705) : table nouvelle, aucune lecture.
   'flows.0003_times': '009d8230280e825c611fae05740a38a678062167040e44121ec70294460642fa',
+  // Déroulés heure par heure (D-789) : deux tables nouvelles, aucune lecture.
+  'runsheets.0001_init': '37181be717c62e495250e245da4d92633a24e124564d8dd072becbf166d18cab',
   // Rappels posés par la personne (D-602) : table nouvelle, aucune lecture.
   'reminders.0001_personal': '19f7a500c488d2eb28787cfae6a72314b502ce5811baf8374c741104c2c8f001',
   'team.0202_exchange': 'e1677e6976fc594315f592ccfc9d87a2724bd65a43c52fcc17f454a9af819e14',

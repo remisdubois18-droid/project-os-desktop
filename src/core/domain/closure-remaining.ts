@@ -8,9 +8,11 @@
  */
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { followupType } from '../followups/config';
 import { computeCockpit } from './cockpit';
 import { findState, findWorkflow } from './method-model';
 import { plural } from './text';
+import { isClosedItem } from './work-due';
 
 export interface ClosureRemainingType {
   typeKey: string;
@@ -27,10 +29,14 @@ export interface ClosureRemaining {
   overdue: number;
   /** Références des éléments en retard (dix au plus, les plus anciens d'abord). */
   overdueRefs: string[];
+  /** Suites encore à suivre (D-794) : elles restent vivantes après la clôture, donc hors des nombres ci-dessus. */
+  followups: number;
 }
 
 export function closureRemaining(def: MethodDefinition, items: readonly Item[], today: string): ClosureRemaining {
-  const live = items.filter((i) => !i.deletedAt && i.copy !== true);
+  const kept = followupType(def);
+  const present = items.filter((i) => !i.deletedAt && i.copy !== true);
+  const live = present.filter((i) => i.typeKey !== kept);
   const byType: ClosureRemainingType[] = [];
   for (const t of def.objectTypes) {
     const workflow = findWorkflow(def, t.key);
@@ -43,16 +49,18 @@ export function closureRemaining(def: MethodDefinition, items: readonly Item[], 
     if (open > 0) byType.push({ typeKey: t.key, label: `${t.pluralLabel} (${open})`, open });
   }
   const overdue = computeCockpit(def, [...live], today).overdue;
-  return { byType, open: byType.reduce((n, t) => n + t.open, 0), overdue: overdue.length, overdueRefs: overdue.slice(0, 10).map((e) => e.ref) };
+  const followups = present.filter((i) => i.typeKey === kept && !isClosedItem(def, i, false)).length;
+  return { byType, followups, open: byType.reduce((n, t) => n + t.open, 0), overdue: overdue.length, overdueRefs: overdue.slice(0, 10).map((e) => e.ref) };
 }
 
 /** Phrases de la fenêtre de clôture ; vide quand rien ne reste ouvert. */
 export function closureRemainingLines(r: ClosureRemaining): string[] {
-  if (r.open === 0) return [];
+  const kept = r.followups > 0 ? [`${plural(r.followups, 'suite du projet reste suivie', 'suites du projet restent suivies')} dans « Rappels » après la clôture.`] : [];
+  if (r.open === 0) return kept;
   const lines = [`Éléments encore ouverts : ${r.byType.map((t) => t.label).join(', ')}.`];
   if (r.overdue > 0) lines.push(`Dont ${plural(r.overdue, 'élément en retard', 'éléments en retard')} : ${r.overdueRefs.join(', ')}${r.overdue > r.overdueRefs.length ? '…' : ''}.`);
   lines.push('Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.');
-  return lines;
+  return [...lines, ...kept];
 }
 
 /** Vos rappels à date fixe dans ce projet, posés par vous ou par un automatisme : la clôture ne les retire pas (D-602) ; vide sans rappel. */

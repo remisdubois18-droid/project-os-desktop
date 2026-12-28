@@ -25,11 +25,12 @@ import { testEnv, type TestEnv } from '../helpers/backend';
 
 const SEUIL = 0.8;
 
-/** Méthode vierge et bibliothèque : version d'avant et version de ce lot (les deux dernières de chaque clé, hors les trois de D-709, dont `d709-methodes-agiles` vérifie le type Document inchangé). */
+/** Méthode vierge et bibliothèque : version d'avant et version de ce lot (les deux dernières de chaque clé, hors les trois de D-709, dont `d709-methodes-agiles` vérifie le type Document inchangé, et les cinq de D-811, que `d809-methodes-par-type-de-projet` compare à celle d'avant). Les méthodes par type de projet (D-809) ont des documents propres à leur métier : elles ne visent pas ces deux modèles. */
+const D811 = ['pret.cycle_v@2.5.0', 'pret.flux@2.5.0', 'pret.services@2.5.0', 'pret.agilepm@1.5.0', 'pret.safe@1.5.0'];
 const AUTRES = [
   { avant: blankMethod_1_1_0, def: blankMethod },
-  ...[...new Set(METHOD_LIBRARY.map((e) => e.definition.key))].map((key) => {
-    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key && !d.modules?.['agile']).slice(-2);
+  ...[...new Set(METHOD_LIBRARY.filter((e) => !e.projectType).map((e) => e.definition.key))].map((key) => {
+    const [avant, def] = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key === key && !d.modules?.['agile'] && !D811.includes(`${d.key}@${d.version}`)).slice(-2);
     return { avant: avant!, def: def! };
   }),
 ].map((x) => ({ ...x, nom: `${x.def.name} ${x.def.version}` }));

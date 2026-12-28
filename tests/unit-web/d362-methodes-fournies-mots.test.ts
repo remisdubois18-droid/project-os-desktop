@@ -56,7 +56,7 @@ function menuOf(def: MethodDefinition): Record<string, string[]> {
 describe('D-362 — mots des méthodes fournies', () => {
   it('aucune version courante (fournie ou de la bibliothèque) ne dit « onglet »', () => {
     const current = [...latest(BUILTIN_METHODS), ...latest(METHOD_LIBRARY.map((e) => e.definition))];
-    expect(current.length).toBe(14); // simple, phases, vierge, tableau libre + dix méthodes de la bibliothèque
+    expect(current.length).toBe(19); // simple, phases, vierge, tableau libre + quinze méthodes de la bibliothèque (D-809 : cinq par type de projet)
     for (const def of current) {
       const bad = texts(def).filter((t) => /onglet/i.test(t));
       expect(bad, `${def.key}@${def.version}`).toEqual([]);

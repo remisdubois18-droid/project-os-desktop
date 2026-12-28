@@ -4,6 +4,8 @@
  * Chaque module ne modifie que son dossier `features/<module>/` ; l'agrégation est dans registry.ts.
  */
 import type { ReactNode } from 'react';
+import type { AnalysisRecord } from '../../core/contracts/api/analyses';
+import type { ProcurementEquipmentRow } from '../../core/contracts/api/procurement';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
@@ -61,7 +63,12 @@ export interface ProjectContext {
    * méthode, par le geste de « Créer un livrable… ». Présent avec `generateDocument` quand le fournisseur sait le faire. Droits gardés.
    */
   prepareDocumentTemplate?(def: MethodDefinition, libraryKey: string, docTypeKey: string): Promise<{ ok: true } | { ok: false; message: string }>;
+  /** D-797 : éditeur d'une analyse du projet, montré dans l'écran d'un autre module (comparaison des offres). Absent sans fournisseur. */
+  renderAnalysis?: AnalysisRenderer;
 }
+
+/** D-797 : rendu d'une analyse par son module ; `canWrite` vient de l'appelant, le serveur garde ses contrôles. */
+export type AnalysisRenderer = (ctx: ProjectContext, record: AnalysisRecord, canWrite: boolean) => ReactNode;
 
 /**
  * Tranche l3-1b (L3.8-a ; Demande BAO-7-D6) : paramètre d'ouverture d'un onglet de projet. `reportId` : point d'avancement dont
@@ -239,6 +246,8 @@ export interface ItemFieldMarks {
 export interface MeetingPanel {
   key: string;
   order: number;
+  /** À côté de l'horaire et du lieu, toujours visible ; sinon, dans le bloc replié de l'enregistrement. */
+  withPlace?: true;
   render(ctx: MeetingPanelContext): ReactNode;
 }
 
@@ -319,6 +328,10 @@ export interface FeatureModule {
   welcomeActions?: WelcomeAction[];
   /** D-274 : fenêtre de génération d'un document ouverte par `ProjectContext.generateDocument` (un seul module la fournit). */
   documentGenerator?: DocumentGenerator;
+  /** D-797 : éditeur d'analyse offert aux autres modules par `ProjectContext.renderAnalysis`. Un seul fournisseur. */
+  renderAnalysis?: AnalysisRenderer;
+  /** D-782 : geste offert sur chaque matériel des achats (« Mettre en réservation »). Un seul fournisseur ; c'est un hook, appelé une fois par écran. */
+  equipmentGesture?: () => (row: ProcurementEquipmentRow) => ReactNode;
   /** D-736 : éditeur d'un modèle de page, fourni par le module des documents à la page des modèles (un seul module le fournit). */
   pageTemplateEditor?: (props: WorkTemplateEditorProps<WorkTemplateOf<'page'>>) => ReactNode;
   /**

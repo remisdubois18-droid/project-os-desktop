@@ -9,6 +9,7 @@ import { searchFacts } from '../../src/core/domain/search-filters';
 import { dueDate, dueKey, isClosedItem, isFreeCard, isSetAside } from '../../src/core/domain/work-due';
 import { boardMethod_1_2_0 as board } from '../../src/core/methods/builtin/board-1.2.0';
 import { phasesMethod as phases } from '../../src/core/methods/builtin';
+import { phasesMethod_1_15_0 as phases_1_15 } from '../../src/core/methods/builtin/phases-1.15.0';
 import { simpleMethod_1_3_0 as simple } from '../../src/core/methods/builtin/simple-1.3.0';
 import { computeProjectRow } from '../../src/core/portfolio';
 import { proposalInstructions, readAskProposals } from '../../src/core/providers/ask-proposals';
@@ -73,11 +74,16 @@ describe('automatismes', () => {
   });
   it('jamais pour une facture ou une ligne budgétaire : leur date dit quand le fait a eu lieu', () => {
     for (const typeKey of ['facture', 'ligne_budgetaire']) {
-      const type = phases.objectTypes.find((t) => t.key === typeKey)!;
+      const type = phases_1_15.objectTypes.find((t) => t.key === typeKey)!;
       expect(type.roles?.date, typeKey).toBeTruthy();
       const spec = (days: number | null): FlowSpec => ({ typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey, title: 'Suite', days, samePerson: false, child: false }] });
-      expect([flowProblem(spec(7), phases), flowProblem(spec(null), phases)], typeKey).toEqual(['Le type d’élément à créer n’a pas d’échéance.', null]);
+      expect([flowProblem(spec(7), phases_1_15), flowProblem(spec(null), phases_1_15)], typeKey).toEqual(['Le type d’élément à créer n’a pas d’échéance.', null]);
     }
+  });
+  it('une facture qui a une échéance de paiement peut la recevoir (D-774)', () => {
+    const spec: FlowSpec = { typeKey: 'action', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'facture', title: 'Suite', days: 7, samePerson: false, child: false }] };
+    expect(phases.objectTypes.find((t) => t.key === 'facture')!.roles).toMatchObject({ date: 'date_piece', due: 'date_echeance' });
+    expect(flowProblem(spec, phases)).toBeNull();
   });
   it('« Donner une échéance de 7 jours » est proposé aussi pour un tableau libre', () => {
     expect(flowRecipes(board).find((r) => r.key === 'default-due')?.spec).toMatchObject({ only: [{ field: 'echeance' }], then: [{ kind: 'date', field: 'echeance', days: 7 }] });
