@@ -19,6 +19,10 @@ export const FORM_FILE_KINDS = ['page', 'workbook'] as const;
 export type FormFileKind = (typeof FORM_FILE_KINDS)[number];
 export const FORM_FILE_EXTENSIONS: Record<FormFileKind, string> = { page: 'html', workbook: 'xlsx' };
 
+/** Apparence de la page à remplir (D-757) ; sans choix, la première. */
+export const FORM_PAGE_LOOKS = ['sheet', 'cards', 'columns'] as const;
+export type FormPageLook = (typeof FORM_PAGE_LOOKS)[number];
+
 export interface FormRecord {
   id: Id;
   /** `null` : formulaire de demande, hors de tout projet. */
@@ -64,7 +68,7 @@ export const formsParams = {
   'form.save': z.strictObject({ projectId: idSchema.nullable(), id: idSchema.optional(), rev: revSchema.optional(), definition: FormDefinitionSchema }),
   'form.remove': known,
   'form.restore': z.strictObject({ id: idSchema }),
-  'form.exportFile': z.strictObject({ id: idSchema, kind: z.enum(FORM_FILE_KINDS), targetPath: pathParam, overwrite: z.boolean().optional() }),
+  'form.exportFile': z.strictObject({ id: idSchema, kind: z.enum(FORM_FILE_KINDS), look: z.enum(FORM_PAGE_LOOKS).optional(), targetPath: pathParam, overwrite: z.boolean().optional() }),
   // Lit seulement. Le formulaire se retrouve par la clé du fichier, parmi ceux de `projectId`.
   'form.readResponse': z.strictObject({ projectId: idSchema.nullable(), filePath: pathParam }),
   'form.acceptResponse': z.strictObject({

@@ -79,6 +79,58 @@
   height: 3px;
   background: var(--primary);
 }
+/* Présentations au choix (D-757). */
+.network-line > .network-name {
+  flex: 1;
+  min-width: 0;
+  -webkit-line-clamp: 1;
+}
+.network-state {
+  display: inline-flex;
+  flex: none;
+}
+.network-box--compact {
+  justify-content: center;
+}
+.network-box--compact .network-also,
+.network-box--detail .network-also {
+  flex: none;
+}
+.network-box:is(.network-box--compact, .network-box--detail).is-late {
+  background: var(--late-bg);
+  color: var(--late-text);
+}
+.network-box:is(.network-box--compact, .network-box--detail).is-blocked {
+  background: var(--danger-soft);
+}
+.network-ref {
+  flex: none;
+  font-size: var(--size-small);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* Sur un fond de couleur, les textes discrets prennent l'encre de la case. */
+.network-box:is(.network-box--compact, .network-box--detail):is(.is-late, .is-blocked) :is(.network-ref, .network-also, .network-cell-label) {
+  color: inherit;
+}
+.network-box--detail {
+  justify-content: space-between;
+  padding-inline: 0;
+}
+.network-box--detail > .network-line {
+  padding-inline: var(--space-2);
+}
+.network-cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: var(--size-small);
+  text-align: center;
+}
+.network-cell-label {
+  display: block;
+  color: var(--text-2);
+  white-space: nowrap;
+}
 .network-area {
   position: relative;
 }
