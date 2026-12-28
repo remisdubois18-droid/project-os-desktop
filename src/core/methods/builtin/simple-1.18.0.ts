@@ -627,7 +627,6 @@ export const simpleMethod_1_18_0: MethodDefinition = {
     ENSEIGNEMENT_TYPE,
   ],
   workflows: [
-    ENSEIGNEMENT_WORKFLOW,
     {
       key: 'action',
       label: 'Suivi des actions',
@@ -830,6 +829,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [],
   views: [

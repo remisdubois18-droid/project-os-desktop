@@ -233,3 +233,32 @@ describe('bibliothèque inchangée (SM-02)', () => {
     }
   });
 });
+
+describe('blocage strict du décideur (D-770)', () => {
+  const at = (d: MethodDefinition) => d.phases[0]!.points![0]!;
+  it('Studio : posé avec l’approbation réservée, gardé par un autre réglage, retiré avec elle', () => {
+    const strict = ok(withMilestoneApproval(methode(), point, 'reserved', ['suppleant'], true));
+    expect(at(strict)).toMatchObject({ approval: 'reserved', strict: true, delegateRoles: ['suppleant'] });
+    expect(issues(strict)).toEqual(issues(methode()));
+    // Cocher un délégataire ou changer de décideur ne lève pas le blocage.
+    expect(at(ok(withMilestoneApproval(strict, point, 'reserved', [])))).toHaveProperty('strict', true);
+    expect(withMilestoneDecider(at(strict), 'chef')).toMatchObject({ deciderRole: 'chef', strict: true });
+    // Retiré : le membre disparaît, il n'est jamais écrit à « faux ».
+    expect(at(ok(withMilestoneApproval(strict, point, 'reserved', ['suppleant'], false)))).not.toHaveProperty('strict');
+    expect(at(ok(withMilestoneApproval(strict, point, 'indicative')))).not.toHaveProperty('strict');
+    expect(withMilestoneDecider(at(strict), null)).not.toHaveProperty('strict');
+    for (const target of [exit, closure]) expect(issues(ok(withMilestoneApproval(methode(), target, 'reserved', [], true)))).toEqual(issues(methode()));
+  });
+  it('contrat et validation : seulement avec une approbation réservée ; lu par le modèle ; dit par la comparaison', () => {
+    expect(MilestoneSchema.safeParse({ checks: [], deciderRole: 'sponsor', approval: 'reserved', strict: false }).success).toBe(false);
+    const seul = { ...methode(), closure: { checks: [], deciderRole: 'sponsor', strict: true as const } };
+    expect(paths(seul)).toContain('closure.strict');
+    const reserved = ok(withMilestoneApproval(methode(), closure, 'reserved'));
+    const strict = ok(withMilestoneApproval(reserved, closure, 'reserved', [], true));
+    expect(interpretMethod(strict).closure).toHaveProperty('strict', true);
+    expect(interpretMethod(reserved).closure).not.toHaveProperty('strict');
+    const said = (a: MethodDefinition, b: MethodDefinition) => JSON.stringify(diffMethods(a, b));
+    expect(said(reserved, strict)).toContain('décision refusée aux autres personnes');
+    expect(said(strict, reserved)).toContain('de nouveau permise, et notée');
+  });
+});
