@@ -1,5 +1,5 @@
 /**
- * « Ajouter un espace » à un projet en cours (D-783) : la personne coche ce qu'elle veut suivre, lit ce qui change, puis accepte.
+ * « Ajouter une rubrique » à un projet en cours (D-783) : la personne coche ce qu'elle veut suivre, lit ce qui change, puis accepte.
  * L'aperçu est calculé par le serveur sans rien écrire ; l'ajout prépare la méthode, la publie et y fait passer le projet en une fois.
  */
 import { useState } from 'react';
@@ -16,7 +16,7 @@ import { usePrefs } from '../../shell/menu/usePreferences';
 import { CARRY_FAILED, carryDashboard, dashboardToCarry } from './dashboard-carry';
 import { MigrationBlocking, MigrationStops } from './MigrationPanel';
 
-export const ADD_SPACE_TITLE = 'Ajouter un espace';
+export const ADD_SPACE_TITLE = 'Ajouter une rubrique';
 
 /** Ce que devient la méthode du projet, en une ou deux phrases. */
 export function scopeWords(scope: SpaceScope, plan: Pick<ProjectSpacePlan, 'methodName' | 'methodVersion'>, otherProjects: number): string {
@@ -78,7 +78,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
       const { project: moved } = await call('projects.addSpaces', { id: project.id, rev: project.rev, spaces: [...chosen], scope });
       const labels = (preview.data?.spaces ?? []).map((l) => `« ${l} »`).join(', ');
       onClose();
-      toast.success(`${chosen.length > 1 ? 'Espaces ajoutés' : 'Espace ajouté'} au projet : ${labels}`);
+      toast.success(`${chosen.length > 1 ? 'Rubriques ajoutées' : 'Rubrique ajoutée'} au projet : ${labels}`);
       const layout = moved.methodKey === project.methodKey ? null : dashboardToCarry(prefs, project.methodKey, moved.methodKey);
       if (layout && prefs) await carryDashboard(prefs, layout, moved.methodKey).catch((e: Error) => toast.error(CARRY_FAILED.title, [CARRY_FAILED.detail, e.message]));
     } catch (e) {
@@ -98,24 +98,24 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
         <>
           <Button onClick={onClose}>Annuler</Button>
           <Button variant="primary" disabled={busy || !ready} onClick={() => void add()}>
-            {busy ? 'Ajout en cours…' : chosen.length > 1 ? `Ajouter ces ${chosen.length} espaces` : 'Ajouter cet espace'}
+            {busy ? 'Ajout en cours…' : chosen.length > 1 ? `Ajouter ces ${chosen.length} rubriques` : 'Ajouter cette rubrique'}
           </Button>
         </>
       }
     >
       <p>Choisissez ce que vous voulez suivre en plus dans « {project.name} ». Rien ne change avant votre accord.</p>
       <ErrorBanner error={error} />
-      <QueryView q={overview} what="les espaces à ajouter" loading={<Spinner />}>
+      <QueryView q={overview} what="les rubriques à ajouter" loading={<Spinner />}>
         {({ spaces, otherProjects }) => {
           const open = spaces.filter((s) => !s.present && !s.refusal);
           const refused = spaces.filter((s) => s.refusal);
           return (
             <>
               {open.length === 0 ? (
-                <p className="muted">Ce projet a déjà tous les espaces qu’il peut recevoir.</p>
+                <p className="muted">Ce projet a déjà toutes les rubriques qu’il peut recevoir.</p>
               ) : (
                 <fieldset className="add-space-list">
-                  <legend>Espaces à ajouter</legend>
+                  <legend>Rubriques à ajouter</legend>
                   {open.map((s) => (
                     <label key={s.id} className="checkbox" data-space={s.id}>
                       <input type="checkbox" checked={chosen.includes(s.id)} disabled={busy} onChange={(e) => setChosen(e.target.checked ? [...chosen, s.id] : chosen.filter((x) => x !== s.id))} />
@@ -133,7 +133,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
                   {scopes.map((x) => (
                     <label key={x} className="checkbox">
                       <input type="radio" name="add-space-scope" checked={scope === x} disabled={busy} onChange={() => setPicked(x)} />
-                      {x === 'project' ? 'Pour ce projet seulement' : 'Pour la méthode : les autres projets pourront le prendre ensuite'}
+                      {x === 'project' ? 'Pour ce projet seulement' : 'Pour la méthode : les autres projets pourront l’avoir ensuite'}
                     </label>
                   ))}
                 </fieldset>
@@ -145,7 +145,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
               {chosen.length > 0 && preview.data && !preview.loading && !preview.error && scope && <Preview preview={preview.data} scope={scope} otherProjects={otherProjects} />}
               {refused.length > 0 && (
                 <details>
-                  <summary>{plural(refused.length, 'espace ne peut pas être ajouté', 'espaces ne peuvent pas être ajoutés')} ici</summary>
+                  <summary>{plural(refused.length, 'rubrique ne peut pas être ajoutée', 'rubriques ne peuvent pas être ajoutées')} ici</summary>
                   <ul className="reasons">
                     {refused.map((s) => (
                       <li key={s.id}>

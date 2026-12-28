@@ -83,7 +83,7 @@ export const METHOD_DEPRECATION_REASON_MAX = 1000;
 export const METHOD_RELEASE_NOTE_MAX = 2000;
 
 /** D-783 : espaces demandés, par leur identifiant (`core/spaces/catalog.ts`). */
-const spaceIds = z.array(z.string().min(1).max(60)).min(1, 'Choisissez au moins un espace.').max(50);
+const spaceIds = z.array(z.string().min(1).max(60)).min(1, 'Choisissez au moins une rubrique.').max(50);
 /** `project` : une copie de la méthode, pour ce projet seul ; `method` : une nouvelle version de la méthode, que d'autres projets peuvent suivre. */
 const spaceScope = z.enum(['project', 'method']);
 export type SpaceScope = z.infer<typeof spaceScope>;

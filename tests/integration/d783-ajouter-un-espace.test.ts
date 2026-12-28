@@ -1,5 +1,5 @@
 /**
- * D-783 : ajouter un espace à un projet en cours. L'aperçu n'écrit rien ; l'ajout prépare la méthode, la publie et y fait passer le
+ * D-783 : ajouter une rubrique à un projet en cours. L'aperçu n'écrit rien ; l'ajout prépare la méthode, la publie et y fait passer le
  * projet en une fois ; le retour en arrière est celui d'un changement de version ; un refus ne laisse aucune méthode derrière lui.
  */
 import { join } from 'node:path';
@@ -27,7 +27,7 @@ async function ownMethod(app: BackendApp, key = 'user.maison') {
   return app.call('methods.publish', { key, version: draft.version });
 }
 
-describe('D-783 : ajouter un espace à un projet en cours', () => {
+describe('D-783 : ajouter une rubrique à un projet en cours', () => {
   it('Méthode simple : aperçu sans écriture, achats ajoutés à ce projet seul, éléments gardés, premier fournisseur créé', async () => {
     const app = await workspace();
     const project = await app.call('projects.create', { name: 'Réaménagement', methodKey: 'builtin.simple' });
@@ -106,7 +106,7 @@ describe('D-783 : ajouter un espace à un projet en cours', () => {
     const before = await methodsOf(app);
     const add = (rev: number, spaces: string[]) => app.call('projects.addSpaces', { id: project.id, rev, spaces, scope: 'project' });
     await expect(add(project.rev + 5, ['changes'])).rejects.toMatchObject({ code: 'CONFLICT' });
-    await expect(add(project.rev, ['budget'])).rejects.toMatchObject({ message: 'Le projet a déjà cet espace.' });
+    await expect(add(project.rev, ['budget'])).rejects.toMatchObject({ message: 'Le projet a déjà cette rubrique.' });
     await expect(add(project.rev, ['inconnu'])).rejects.toMatchObject({ code: 'VALIDATION' });
     const { rev } = await app.call('projects.close', { id: project.id, rev: project.rev, kind: 'approved', comment: 'Terminé' });
     expect((await app.call('projects.spacePlan', { id: project.id, spaces: ['changes'], scope: 'project' })).plan.blocking.length).toBe(1);

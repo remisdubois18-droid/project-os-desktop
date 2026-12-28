@@ -1,5 +1,5 @@
 /**
- * Ajouter un espace à un projet en cours (D-783) : une version de la méthode est préparée avec l'espace, publiée, et le projet y passe,
+ * Ajouter une rubrique à un projet en cours (D-783) : une version de la méthode est préparée avec l'espace, publiée, et le projet y passe,
  * le tout dans une seule transaction. Le passage lui-même est celui d'un changement de version (`ProjectMigrationService`) : même
  * instantané, même historique, même retour en arrière.
  */
@@ -61,7 +61,7 @@ export class ProjectSpaceService {
     const r = addSpace(def, methodKey, space);
     if (!r.definition) return r.refusal;
     const issue = this.s.methods.barIssues(toFormat2(r.definition))[0];
-    return issue ? `La méthode ne peut pas recevoir cet espace : ${issue.message}` : null;
+    return issue ? `La méthode ne peut pas recevoir cette rubrique : ${issue.message}` : null;
   }
 
   overview(projectId: string): ProjectSpacesOverview {
@@ -80,13 +80,13 @@ export class ProjectSpaceService {
 
   private prepare(project: Project, ids: readonly string[], scope: SpaceScope): Prepared {
     const unknown = ids.filter((id) => !PROJECT_SPACES.some((x) => x.id === id));
-    if (unknown.length) throw new PosError('VALIDATION', 'Cet espace n’existe pas dans cette version de Project OS.', unknown.map((id) => ({ path: 'spaces', message: `Espace inconnu : ${id}.` })));
+    if (unknown.length) throw new PosError('VALIDATION', 'Cette rubrique n’existe pas dans cette version de Project OS.', unknown.map((id) => ({ path: 'spaces', message: `Rubrique inconnue : ${id}.` })));
     if (!this.scopes(project, this.otherProjects(project)).includes(scope)) {
       throw new PosError('VALIDATION', 'La méthode a changé depuis : fermez cette fenêtre et rouvrez-la pour voir les choix possibles.');
     }
     const base = this.s.projects.methodOf(project);
     const wanted = PROJECT_SPACES.filter((x) => ids.includes(x.id) && !x.isPresent(base, project.methodKey));
-    if (wanted.length === 0) throw new PosError('VALIDATION', 'Le projet a déjà cet espace.');
+    if (wanted.length === 0) throw new PosError('VALIDATION', 'Le projet a déjà cette rubrique.');
     const added = addSpaces(base, project.methodKey, ids);
     if (!added.definition) throw new PosError('VALIDATION', added.refusal);
     const copy = scope === 'project';
@@ -94,7 +94,7 @@ export class ProjectSpaceService {
     const kept = copy ? withAnalysesTabOnCopy(added.definition, project.methodKey) : added.definition;
     const definition = toFormat2({ ...kept, name: copy ? copyNameFor(base.name, project.name) : base.name });
     const issues = this.s.methods.barIssues(definition);
-    if (issues.length) throw new PosError('VALIDATION', `La méthode ne peut pas recevoir cet espace : ${issues[0]!.message}`, issues);
+    if (issues.length) throw new PosError('VALIDATION', `La méthode ne peut pas recevoir cette rubrique : ${issues[0]!.message}`, issues);
     return { definition, labels: wanted.map((x) => x.label), additions: spaceAdditions(base, added.definition) };
   }
 
@@ -123,7 +123,7 @@ export class ProjectSpaceService {
       const { definition, labels } = this.prepare(project, params.spaces, params.scope);
       const from = { key: project.methodKey, version: project.methodVersion };
       const draft = this.s.methods.createDraft(params.scope === 'project' ? { from, key: this.s.methods.freeUserKey(definition.name), definition } : { from, definition });
-      const published = this.s.methods.publish(draft.key, draft.version, `${labels.length > 1 ? 'Espaces ajoutés' : 'Espace ajouté'} : ${labels.join(', ')}.`);
+      const published = this.s.methods.publish(draft.key, draft.version, `${labels.length > 1 ? 'Rubriques ajoutées' : 'Rubrique ajoutée'} : ${labels.join(', ')}.`);
       return this.s.projectMigrations.migrate({ id: project.id, rev: params.rev, toVersion: published.version, toKey: published.key });
     });
   }

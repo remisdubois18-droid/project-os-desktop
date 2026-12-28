@@ -22,9 +22,9 @@ export function addSpace(def: MethodDefinition, methodKey: string, space: Projec
   const clash = 'refusal' in expected ? null : clashOf(def, definition, expected);
   if (clash) return { definition: null, refusal: clash };
   const v = validateMethodDefinition(definition);
-  if (!v.ok) return { definition: null, refusal: `La méthode ne peut pas recevoir cet espace : ${v.issues[0]?.message ?? 'sa définition contient une erreur.'}` };
+  if (!v.ok) return { definition: null, refusal: `La méthode ne peut pas recevoir cette rubrique : ${v.issues[0]?.message ?? 'sa définition contient une erreur.'}` };
   // Dernier garde-fou : un espace qui ne paraîtrait pas dans le projet n'est jamais annoncé comme ajouté.
-  if (!space.isPresent(definition, methodKey)) return { definition: null, refusal: 'La méthode règle déjà une partie de cet espace : complétez-la dans Méthodes.' };
+  if (!space.isPresent(definition, methodKey)) return { definition: null, refusal: 'La méthode règle déjà une partie de cette rubrique : complétez-la dans Méthodes.' };
   return { definition, refusal: null };
 }
 
