@@ -69,7 +69,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   await expect(page.locator('.studio-editor details.studio-more, .studio-editor details.studio-reglages')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Frise des étapes' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Ce que vous pouvez adapter' })).toBeVisible();
-  mesures.push(await mesurer(page, 'Vue simple'));
+  mesures.push(await mesurer(page, 'Schéma'));
   await shot(page, 'refonte-01-vue-simple');
 
   // Un clic : les dix parties, rangées en trois familles ; la vue simple se retire.
@@ -158,8 +158,9 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   // « Étapes » avant la refonte). Les blocs que les modules ajoutent sous un type d'élément font dépasser de peu deux écrans.
   // V-18 : 132 fiches et plus dans la Méthode par phases livrée ; aucune partie n'est sautée en silence.
   expect(mesures.length).toBeGreaterThan(130);
+  // D-763 : le schéma réunit ce qui tenait en trois endroits (la frise, les statuts, les règles) ; trois hauteurs d'écran au plus.
   for (const m of mesures) {
-    expect(m.ecrans, `${m.vue} : hauteur en écrans`).toBeLessThanOrEqual(2.5);
+    expect(m.ecrans, `${m.vue} : hauteur en écrans`).toBeLessThanOrEqual(m.vue === 'Schéma' ? 3 : 2.5);
     expect(m.champs, `${m.vue} : champs de saisie visibles`).toBeLessThanOrEqual(40);
   }
   expect(mesures.find((m) => m.vue === 'Étapes')!.ecrans, 'Étapes : moins de deux écrans').toBeLessThan(2);
