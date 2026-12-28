@@ -79,6 +79,7 @@ describe('D-807, réservations', () => {
     expect((await app.call('bookings.save', { ...valeurs(id), projectId: projet, itemId: c.itemId, label: 'Revu', restoring: true })).saved).toMatchObject({ label: 'Revu', itemId: action.id });
     // Sans début : tout, passé compris (fiche d'un élément, réservations passées du projet).
     expect(await app.call('bookings.list', { projectId: projet, itemId: action.id })).toHaveLength(1);
+    expect(await app.call('bookings.list', {})).toHaveLength(1);
   });
   it('refuse des moments impossibles, un élément sans projet ou d’un autre projet', async () => {
     const { id } = await salle();

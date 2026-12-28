@@ -11,6 +11,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Matériel et salles
+
+- Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
+- Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
+- Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
+
 ## 0.10.4
 
 ### Studio
@@ -38,12 +44,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le Planning a un quatrième affichage, « Réseau » : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
 - Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
 - « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
-
-### Matériel et salles
-
-- Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
-- Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
-- Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
 
 ### Apparence
 

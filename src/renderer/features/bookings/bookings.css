@@ -16,12 +16,14 @@
 .bookings-plan .table td { height: 52px; border-left: 1px solid var(--line); vertical-align: top; cursor: pointer; }
 .bookings-plan .table thead .is-today { color: var(--primary); }
 .bookings-plan .table td.is-today { background: var(--primary-soft); }
+/* La colonne des noms reste devant au défilement ; la ligne dont le menu est ouvert passe devant les autres. */
+.table-wrap .table tbody th:first-child:has(.bookings-thing [aria-expanded='true']) { z-index: 4; }
 .bookings-thing { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .bookings-thing > span { min-width: 0; overflow-wrap: anywhere; }
 .bookings-thing small { display: block; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .bookings-slot { display: block; width: 100%; min-height: 24px; margin-bottom: 4px; padding: 3px 7px; border: 0; border-radius: 6px; background: var(--bar-planned); color: var(--text); font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; }
 .bookings-slot b { display: flex; align-items: center; gap: 4px; font-weight: var(--weight-strong); }
-.bookings-slot span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bookings-slot span:not(.sr-only) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bookings-slot.is-other { border: 1px dashed var(--border-strong); background: var(--surface); }
 .bookings-slot.is-clash { background: var(--danger-soft); color: var(--danger); }
 .item-bookings { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
