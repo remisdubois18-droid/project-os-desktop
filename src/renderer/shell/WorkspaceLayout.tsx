@@ -6,6 +6,7 @@
  */
 import { distinctProjectNames } from '../../core/domain/project-homonyms';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
@@ -41,9 +42,12 @@ preloadScreen(MyWorkPage);
 preloadScreen(ProjectsPage);
 preloadScreen(ProjectPage);
 import { SHELL_KEYS } from '../../core/ui/templates';
-import { DEFAULT_SPACE, menuEntryOf, SPACES, spaceMenu, type SpaceKey } from '../../core/ui/spaces';
+import { DEFAULT_SPACE, menuEntryOf, SPACES, spaceMenu, TWIN_ENTRIES, type SpaceKey } from '../../core/ui/spaces';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceOfRoute, spaceRoute, type GuardedNavigator } from './menu/model';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
+import { SpaceMenu, type MenuEntry } from './menu/SpaceMenu';
+import { useLook } from './looks';
+import { ViewChoice } from '../components/view-choice';
 import { ProjectMenuSlotContext } from './project-menu-slot';
 import { ProjectChoicePage } from './ProjectChoicePage';
 import { keepMenuShown, menuShown, onWindowSize, windowSize } from './menu-fold';
@@ -182,11 +186,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const lastRouteOf = useRef(new Map<SpaceKey, Route>());
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
-  const menuGroups = spaceMenu(space, available);
+  const menuStyle = useLook('menu');
+  const menuGroups = spaceMenu(space, available, menuStyle);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
     setPartsOpen(false);
-    go(spaceRoute(target, lastRouteOf.current.get(target), spaceMenu(target, available)[0]?.entries[0]?.key));
+    go(spaceRoute(target, lastRouteOf.current.get(target), spaceMenu(target, available, menuStyle)[0]?.entries[0]?.key));
   };
   // Place du menu du projet dans la barre de gauche (espace « Projet ») : un état, pour que la page du projet s'y pose dès
   // qu'elle est en page.
@@ -318,7 +323,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   };
   const current = route.kind === 'section' ? sections.find((s) => s.key === route.key) : undefined;
   const activeKey = keyOfRoute(route);
-  const markedKey = activeKey === null ? null : menuEntryOf(activeKey);
+  const markedKey = activeKey === null ? null : menuEntryOf(activeKey, menuStyle);
+  // D-815 : rubriques réunies dans le menu ; le choix entre elles est en haut de la page.
+  const twins = markedKey === null || menuStyle === 'full' ? [] : available.filter((e) => e.key === markedKey || TWIN_ENTRIES[e.key] === markedKey);
   // D-336 (RGAA 8.6, WCAG 2.4.2) : le titre de la fenêtre nomme l'écran affiché, puis l'espace.
   // Projet ouvert hors de la liste des actifs (clôturé, archivé, ouvert depuis « Récents ») : son nom est relu à part.
   const openProjectId = route.kind === 'project' ? route.projectId : null;
@@ -381,10 +388,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     if (line.top < frame.top) box.scrollTop += line.top - frame.top;
     else if (line.bottom > frame.bottom) box.scrollTop += line.bottom - frame.bottom;
   }, [projectCount]);
-  const projectLinks = !projects.failed && projects.data && projects.data.length > 0 && (
+  const [allProjects, setAllProjects] = useState(false);
+  const projectList = (shown: number) => !projects.failed && projects.data && projects.data.length > 0 && (
     // Lecture en échec : rien de la liste précédente.
     <ul className="sidebar-sub">
-      {projects.data.slice(0, 12).map((p) => (
+      {projects.data.slice(0, shown).map((p) => (
         <li key={p.id}>
           <button
             type="button"
@@ -397,15 +405,28 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </button>
         </li>
       ))}
+      {shown < Math.min(12, projects.data.length) && (
+        <li>
+          <button type="button" className="nav-sub nav-sub-more" onClick={(e) => {
+              // Le bouton s'en va : le clavier reprend sur le premier projet qu'il montre.
+              const list = e.currentTarget.closest('ul');
+              flushSync(() => setAllProjects(true));
+              list?.querySelectorAll<HTMLElement>('.nav-sub')[shown]?.focus();
+            }}>
+            {projects.data.length > 12 ? `Voir ${12 - shown} autres projets` : projects.data.length - shown === 1 ? 'Voir l’autre projet' : `Voir les ${projects.data.length - shown} autres`}
+          </button>
+        </li>
+      )}
     </ul>
   );
+  const projectLinks = projectList(12);
 
   return (
     <NavigationContext.Provider value={nav}>
       <PreferencesContext.Provider value={prefs}>
       <LateDaysProvider unit={prefs.lateUnit}>
       <ProjectMenuSlotContext.Provider value={projectMenuSlot}>
-      <div className={`${navOpen ? 'layout nav-open' : 'layout'}${!small && !navShown ? ' nav-hidden' : ''}`}>
+      <div data-menu-style={menuStyle} className={`${navOpen ? 'layout nav-open' : 'layout'}${!small && !navShown ? ' nav-hidden' : ''}`}>
         <button
           type="button"
           className="skip-link"
@@ -444,7 +465,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           </button>
           {/* Frise : nom de l'application en tête de la barre de gauche (cadre.css) ; déjà dans le titre de la fenêtre pour un lecteur d'écran. */}
           <span className="rail-brand" aria-hidden="true">
-            Project OS
+            {menuStyle === 'columns' ? SPACES.find((s) => s.key === space)?.label : 'Project OS'}
           </span>
           {/* Montré seulement au très grand zoom (accessibilite.css) : la liste s'ouvre alors sous lui. */}
           <button type="button" className="spaces-toggle" ref={partsToggleRef} aria-expanded={partsOpen} aria-controls="spaces-list" onClick={() => setPartsOpen((v) => !v)}>
@@ -506,24 +527,19 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               <div ref={setProjectSlot} />
             </div>
           ) : (
-            <ul className="sidebar-nav" data-space-menu={space}>
-              {menuGroups.map((g) => (
-                <li key={g.key} className="sidebar-group">
-                  {g.label && (
-                    <span className="sidebar-group-label" id={`menu-group-${g.key}`}>
-                      {g.label}
-                    </span>
-                  )}
-                  <ul className="sidebar-group-entries" {...(g.label ? { 'aria-labelledby': `menu-group-${g.key}` } : {})}>
-                    {g.entries.map((e) => (
-                      <li key={e.key}>
-                        {entryButton(e.key, e.label)}
-                        {e.key === SHELL_KEYS.projects && projectLinks}
-                      </li>
-                    ))}
-                  </ul>
-                </li>
-              ))}
+            <SpaceMenu
+              key={menuStyle}
+              space={space}
+              groups={menuGroups}
+              marked={markedKey}
+              folding={menuStyle === 'groups'}
+              entry={(e: MenuEntry) => (
+                <>
+                  {entryButton(e.key, e.label)}
+                  {e.key === SHELL_KEYS.projects && menuStyle !== 'short' && projectList(menuStyle !== 'full' && !allProjects ? 3 : 12)}
+                </>
+              )}
+            >
               {space === 'journee' && projectLinks && (
                 // Accès direct aux projets en cours depuis la journée (le même accès que sous « Projets » du portefeuille).
                 <li className="sidebar-group">
@@ -533,7 +549,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   {projectLinks}
                 </li>
               )}
-            </ul>
+            </SpaceMenu>
           )}
           {help && (
             <ul className="sidebar-nav sidebar-bottom">
@@ -597,6 +613,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           )}
           {shortcutsOpen && <ShortcutsWindow onClose={() => setShortcutsOpen(false)} />}
           <LentConfirmGate />
+          {twins.length > 1 && <ViewChoice className="twin-choice twin-choice-page" label="Rubriques réunies" options={twins} value={activeKey!} onChange={openEntry} />}
           {/* RCI-02 : une erreur d'affichage d'un écran ne remplace que lui ; le menu reste. Autre écran : incident effacé. */}
           <ErrorBoundary level="screen" resetKey={JSON.stringify(route)}>
           {/* Liste des personnes : écrans des projets, de « Mon travail », des réunions et des rubriques de `PEOPLE_SECTIONS` ; les

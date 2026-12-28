@@ -18,6 +18,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Depuis le « Gantt », « Importer depuis MS Project… » est dans le menu « … ».
 - Un bouton qui annule un élément dit maintenant « Passer à « Annulée » » : il ne se confond plus avec l’abandon d’une saisie.
 
+### Menu au choix
+
+- Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.
+- Dans les trois derniers, « Enregistrements » s’ouvre depuis « Réunions ». Dans un projet, « Changements » et « Suivi des changements » n’en font plus qu’une, avec deux affichages. « Livrables » aussi.
+
 ### Méthodes par type de projet
 
 - « Nouveau projet » propose cinq méthodes par type de projet : achat de matériel, déploiement, travaux, événement et accompagnement d’un changement.

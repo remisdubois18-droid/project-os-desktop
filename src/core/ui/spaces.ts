@@ -60,11 +60,43 @@ export const SPACES: readonly SpaceDef[] = [
   },
 ];
 
+/**
+ * Présentations du menu (D-815), au choix de la personne : « complet » (celui de départ, `SPACES`), « liste courte » (sans les noms des
+ * projets), « groupes à ouvrir » et « deux colonnes ». Les trois dernières réunissent les rubriques qui se ressemblent (`TWIN_ENTRIES`).
+ */
+export type MenuStyle = 'full' | 'short' | 'groups' | 'columns';
+
+/** Rubriques réunies hors du menu complet : la seconde s'ouvre depuis la première. */
+export const TWIN_ENTRIES: Readonly<Record<string, string>> = { recordings: SHELL_KEYS.meetings };
+
+const OVERVIEW = ['portfolio', 'all-tasks', SHELL_KEYS.projects];
+const FOLLOW_UP = ['requests', 'reports'];
+const REGISTERS = ['decisions', 'all-risks', 'suppliers'];
+const MEANS = ['people', 'bookings', 'team'];
+
+/** Groupes de « Portefeuille » hors du menu complet ; les autres parties gardent les leurs. */
+const PORTFOLIO_GROUPS: Readonly<Record<Exclude<MenuStyle, 'full'>, readonly SpaceGroupDef[]>> = {
+  short: [{ key: 'projets', label: null, entries: [...OVERVIEW, ...FOLLOW_UP, ...REGISTERS, ...MEANS, SHELL_KEYS.meetings] }],
+  groups: [
+    { key: 'projets', label: 'Projets', entries: [...OVERVIEW, ...FOLLOW_UP] },
+    { key: 'suivi', label: 'Suivi commun', entries: REGISTERS },
+    { key: 'moyens', label: 'Personnes et moyens', entries: MEANS },
+    { key: 'reunions', label: 'Réunions', entries: [SHELL_KEYS.meetings] },
+  ],
+  columns: [
+    { key: 'projets', label: 'Projets', entries: OVERVIEW },
+    { key: 'suivi', label: 'Suivi', entries: [...FOLLOW_UP, ...REGISTERS] },
+    { key: 'moyens', label: 'Moyens', entries: MEANS },
+    { key: 'reunions', label: null, entries: [SHELL_KEYS.meetings] },
+  ],
+};
+const groupsOf = (space: SpaceKey, style: MenuStyle): readonly SpaceGroupDef[] => (space === 'portefeuille' && style !== 'full' ? PORTFOLIO_GROUPS[style] : spaceDef(space).groups);
+
 /** Pages ouvertes depuis une autre rubrique, sans entrée à elles dans le menu : la rubrique qui les porte reste marquée (D-735). */
 const INNER_PAGES: Readonly<Record<string, string>> = { documents: 'studio-home', 'diagram-templates': 'studio-home', 'project-templates': 'studio-home', 'work-templates': 'studio-home' };
 export const isInnerPage = (key: string): boolean => Object.hasOwn(INNER_PAGES, key);
 /** Entrée du menu marquée pour un écran. */
-export const menuEntryOf = (key: string): string => (isInnerPage(key) ? INNER_PAGES[key]! : key);
+export const menuEntryOf = (key: string, style: MenuStyle = 'full'): string => (isInnerPage(key) ? INNER_PAGES[key]! : undefined) ?? (style === 'full' ? key : (TWIN_ENTRIES[key] ?? key));
 
 /** Rubrique à rouvrir : l'éditeur d'un modèle ne sait plus lequel il montrait, on revient à la liste ; « Modèles de documents » se rouvre tel quel. */
 export const entryToReopen = (key: string): string => (key === 'documents' ? key : menuEntryOf(key));
@@ -98,10 +130,10 @@ export interface SpaceMenuGroup<E extends MenuEntryLike> {
  * forment le groupe « Autres rubriques », dans l'ordre de `available`. Les entrées du cadre (`shell:*`, dont « Aide », toujours
  * en bas) n'y vont jamais.
  */
-export function spaceMenu<E extends MenuEntryLike>(space: SpaceKey, available: readonly E[]): SpaceMenuGroup<E>[] {
+export function spaceMenu<E extends MenuEntryLike>(space: SpaceKey, available: readonly E[], style: MenuStyle = 'full'): SpaceMenuGroup<E>[] {
   const byKey = new Map(available.map((e) => [e.key, e]));
-  const groups: SpaceMenuGroup<E>[] = spaceDef(space)
-    .groups.map((g) => ({ key: g.key, label: g.label, entries: g.entries.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : [])) }))
+  const groups: SpaceMenuGroup<E>[] = groupsOf(space, style)
+    .map((g) => ({ key: g.key, label: g.label, entries: g.entries.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : [])) }))
     .filter((g) => g.entries.length > 0);
   if (space === 'parametres') {
     const placed = new Set(SPACES.flatMap((s) => s.groups.flatMap((g) => g.entries)));
