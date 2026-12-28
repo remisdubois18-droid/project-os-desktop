@@ -1,0 +1,68 @@
+/** Lectures et gestes de l'annuaire (D-786) et des marchés de tous les projets actifs (D-787). */
+import { useEffect, useState } from 'react';
+import type { SupplierCard } from '../../../core/contracts/api/suppliers';
+import type { ChangeNotice } from '../../../core/contracts/entities';
+import { projectMarkets, type MarketProject, type ProjectMarkets } from '../../../core/suppliers/markets';
+import { call, onAppEvent, toApiError } from '../../api/client';
+import { useQuery, type QueryState } from '../../api/hooks';
+import { ProjectCache } from '../../api/project-cache';
+import { refusalText } from '../../api/refusal';
+import { useToast } from '../../components/toast';
+
+export const useSuppliers = () => useQuery(() => call('suppliers.list', {}), []);
+
+/** Une fiche de l'annuaire n'est dans aucun projet : la changer ne fait rien relire d'eux. */
+const inProjects = (notices: readonly ChangeNotice[]) => notices.filter((n) => n.entityKind !== 'supplier');
+
+export interface AllMarkets {
+  projects: MarketProject[];
+  failed: string[];
+}
+
+export function useAllMarkets(): QueryState<AllMarkets> {
+  const [cache] = useState(() => new ProjectCache<ProjectMarkets>());
+  // Inscrit avant `useQuery` : même après une lecture en échec, un changement périme ce qui était gardé.
+  useEffect(() => onAppEvent('data.changed', (notices) => cache.changed(inProjects(notices))), [cache]);
+  return useQuery(
+    async () => {
+      const list = (await call('projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
+      const failed: string[] = [];
+      const read = await Promise.all(
+        list.map(async ({ id, name }): Promise<MarketProject | null> => {
+          try {
+            return { project: { id, name }, markets: await cache.get(id, async () => projectMarkets(await call('procurement.summary', { projectId: id }))) };
+          } catch {
+            failed.push(name);
+            return null;
+          }
+        }),
+      );
+      return { projects: read.filter((p) => p !== null).sort((a, b) => a.project.name.localeCompare(b.project.name, 'fr')), failed };
+    },
+    [],
+    (notices) => inProjects(notices).length > 0,
+  );
+}
+
+export function useSupplierGestures() {
+  const toast = useToast();
+  const run = async (gesture: () => Promise<void>) => {
+    try {
+      await gesture();
+    } catch (e) {
+      toast.error('Rien n’a changé.', [refusalText(toApiError(e))]);
+    }
+  };
+  return {
+    addNames: (names: string[]) =>
+      run(async () => {
+        const { added } = await call('suppliers.addNames', { names });
+        toast.success(added.length === 1 ? `« ${added[0]!.name} » est dans l’annuaire.` : `${added.length} fournisseurs sont dans l’annuaire.`);
+      }),
+    remove: (card: SupplierCard) =>
+      run(async () => {
+        const { id: _, rev: __, ...was } = await call('suppliers.remove', { id: card.id, rev: card.rev });
+        toast.success(`« ${was.name} » n’est plus dans l’annuaire.`, { actions: [{ label: 'Annuler', run: () => void run(async () => void (await call('suppliers.add', was))) }] });
+      }),
+  };
+}

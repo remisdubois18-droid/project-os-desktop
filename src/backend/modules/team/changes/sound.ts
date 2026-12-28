@@ -32,6 +32,7 @@ const SHAPES: Readonly<Record<string, Readonly<Record<string, Shape>>>> = {
   survey_defs: { questions: 'array', layout: 'object', results: 'object' },
   survey_responses: { answers: 'object' },
   form_defs: { definition: 'object', sent: 'object' },
+  suppliers_cards: { other_names: 'array' },
 };
 
 const parse = (text: Value | undefined): unknown => {

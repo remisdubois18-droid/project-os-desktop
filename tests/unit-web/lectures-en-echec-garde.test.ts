@@ -18,6 +18,7 @@ const ROOT = join(__dirname, '../../src/renderer');
 const SWALLOWED: Readonly<Record<string, string>> = {
   'features/all-risks/data.ts#useQuery': 'projets non lus nommés et comptés en haut de la page',
   'features/all-tasks/data.ts#q': 'projets non lus nommés et comptés en haut de la page',
+  'features/suppliers/data.ts#useQuery': 'projets non lus nommés et comptés en haut de la page',
   'features/communications/data.ts#loadChosenPoint': 'point disparu ou illisible : « introuvable » est dit, jamais un autre point à sa place',
   'features/complements/LevelingTab.tsx#loadLevelDays': 'jours non lus : aucun lissage proposé, la raison est dite',
   'features/documents/TemplatePreview.tsx#useQuery': 'projets non lus comptés et dits sous la liste des réunions',

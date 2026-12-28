@@ -129,6 +129,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Éditeur de modèles Word, Excel et PowerPoint (branche `version-2`) : blocs et données à glisser, vraie page, réglages ; modèle créé depuis sa méthode et publié avec elle | D-753 à D-756 |
 | — | Création d’office (branche `version-2`) : une méthode crée elle-même ses documents et ses réunions attendus, au début d’une étape ou quand ils deviennent obligatoires ; date proposée à vérifier, reprise de ce qui manque | D-767 à D-769 |
 | — | Achats jusqu’au paiement (branche `version-2`) : accord avant commande, articles et livraisons partielles, matériel remis, bon à payer, échéance, retenue de garantie ; contrôle à la clôture | D-773 à D-778 |
+| — | Fournisseurs communs à tous les projets (branche `version-2`) : annuaire avec téléphone et courriel, retrouvé par le nom ; marchés, montants et alertes de tous les projets, export PDF et Excel | D-786 à D-788 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

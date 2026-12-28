@@ -194,6 +194,20 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'fournisseurs-communs',
+    title: 'Garder les coordonnées d’un fournisseur pour tous les projets',
+    words: 'fournisseur prestataire annuaire contact telephone courriel mail adresse marche contrat commun tous projet montant alerte',
+    entry: 'suppliers',
+    from: ['suppliers'],
+    steps: [
+      'Dans la partie « Portefeuille », ouvrez « Fournisseurs et marchés », puis l’onglet « Fournisseurs ».',
+      'Les fournisseurs de vos projets sont proposés en haut : cliquez « Ajouter », ou « Tout ajouter ». Pour un nouveau : « Ajouter un fournisseur… ».',
+      'Cliquez un nom pour écrire son téléphone et son courriel. Chaque projet qui a un fournisseur de ce nom les montre dans sa fiche.',
+      'Dans un projet, la rubrique « Marchés et achats » a un bouton « Choisir dans l’annuaire… ».',
+      'L’onglet « Marchés » réunit les marchés et les montants de tous les projets. L’onglet « Alertes » dit ce qui est à vérifier.',
+    ],
+  },
+  {
     id: 'creer-modele',
     title: 'Créer un modèle Word, Excel, PowerPoint ou de message',
     words: 'modele template word excel powerpoint mail message courriel document creer ecrire studio',

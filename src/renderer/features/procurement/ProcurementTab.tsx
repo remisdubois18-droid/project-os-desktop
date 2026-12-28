@@ -4,7 +4,7 @@
  * d'élément existante, référence préremplie (`ctx.createItem`). Projet clos, archivé ou copie reçue : aucun bouton de
  * création (`projectWritable`).
  */
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -29,9 +29,10 @@ import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import type { ProcurementConfig } from '../../../core/contracts/api/procurement';
+import { PickSuppliersDialog } from './PickSuppliersDialog';
 import { EquipmentPanel } from './EquipmentPanel';
 import { InvoicesPanel } from './InvoicesPanel';
-import { Money } from './money';
+import { Money } from '../../components/money';
 import { OrdersPanel } from './OrdersPanel';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
@@ -249,6 +250,7 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
 
 function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSummary }) {
   const noticeText = useNoticeText(ctx);
+  const [picking, setPicking] = useState(false);
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">
@@ -268,6 +270,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
   const writable = typesWritable(ctx.project, ctx.method.definition, [...s.types.contracts, ...s.types.suppliers, ...s.types.pieces].map((t) => t.typeKey));
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
+  const supplierType = s.types.suppliers[0]?.typeKey;
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
@@ -280,6 +283,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
               Nouvel élément : {t.label}
             </Button>
           ))}
+          {supplierType !== undefined && <Button onClick={() => setPicking(true)}>Choisir dans l’annuaire…</Button>}
           {s.types.pieces
             .filter((t) => !t.contractField)
             .map((t) => (
@@ -291,6 +295,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
         )}
         {s.contracts.length + s.amendments.length + s.pieces.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
       </PageActions>
+      {picking && supplierType !== undefined && <PickSuppliersDialog projectId={ctx.project.id} typeKey={supplierType} present={s.suppliers} onClose={() => setPicking(false)} />}
       <MoreHelp lead="Une alerte de seuil est à vérifier par une personne.">
       <p>
         Montants additionnés tels que saisis (aucune

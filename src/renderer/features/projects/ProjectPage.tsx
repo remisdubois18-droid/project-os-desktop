@@ -621,7 +621,7 @@ export function myWorkReturnOf(route: Route, projectId: string): string | null {
 /** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks' || route.returnTo === 'suppliers')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
   return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 

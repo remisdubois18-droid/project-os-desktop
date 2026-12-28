@@ -19,7 +19,7 @@ import { plural } from '../../components/text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
-import { Money } from './money';
+import { Money } from '../../components/money';
 
 const DELIVERY_TONES = { waiting: 'neutral', partial: 'info', received: 'success', closed: 'neutral' } as const;
 type Show = '' | 'pending' | 'late' | 'open';

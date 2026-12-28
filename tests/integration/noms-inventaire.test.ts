@@ -45,6 +45,7 @@ const ECARTEES: Record<string, string> = {
   'project_templates.content': LIBRE,
   'work_templates.content': LIBRE,
   'template_versions.content': LIBRE,
+  'suppliers_cards.contact': LIBRE,
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,
@@ -220,6 +221,7 @@ rule_runs rule card reason
 survey_ballot_answers question value
 survey_defs title intro info questions layout results
 survey_responses answers nonce
+suppliers_cards name other_names phone email address notes
 team_invitations code nonce offer request answer placed
 timesheets_entries note
 timesheets_visas period_start period_end reason covered

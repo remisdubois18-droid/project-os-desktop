@@ -22,6 +22,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   workcal_person_days: ['fiche', 'Jours de la personne'],
   workcal_person_rhythms: ['fiche', 'Rythme de la personne'],
   workcal_project_copies: ['fiche', 'Jours de travail reçus avec un projet'],
+  suppliers_cards: ['elements', 'Fournisseur de l’annuaire'],
   projects: ['elements', 'Projet'],
   project_folders: ['elements', 'Dossier du projet sur ce poste'],
   project_folder_asides: ['elements', 'Ancien fichier mis de côté'],

@@ -380,6 +380,14 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   // D-319 : la fiche « moi » est propre au poste. (`people.rename` et `people.merge` réécrivent les champs « personne » par le noyau,
   // qui passe par la garde d'un projet donné : `PersonNames.replace`.)
   'people.setMe',
+  // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
+  'suppliers.list',
+  'suppliers.add',
+  'suppliers.update',
+  'suppliers.addNames',
+  'suppliers.attachName',
+  'suppliers.merge',
+  'suppliers.remove',
   // D-728, D-729 : la mention « profil à pourvoir » et les compétences sont propres au poste.
   'people.ensureProfile',
   'people.setProfile',

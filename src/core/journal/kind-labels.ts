@@ -39,6 +39,8 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_report: 'Rapport sur les projets',
   portfolio_goal: 'Objectif',
   portfolio_priority: 'Note de priorité',
+  // Annuaire des fournisseurs (D-786).
+  supplier: 'Fournisseur',
   import: 'Import',
   extension: 'Extension',
   connector: 'Connecteur',
