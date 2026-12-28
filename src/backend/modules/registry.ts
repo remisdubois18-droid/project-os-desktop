@@ -53,6 +53,7 @@ import { flowsModule } from './flows';
 import { formsModule } from './forms';
 import { networkModule } from './network';
 import { remindersModule } from './reminders';
+import { runsheetsModule } from './runsheets';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -144,6 +145,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   networkModule,
   remindersModule,
   flowsModule,
+  runsheetsModule,
   formsModule,
   teamModule,
 ];

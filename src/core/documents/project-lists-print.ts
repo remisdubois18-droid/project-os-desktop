@@ -22,6 +22,8 @@ import type { QualityConfig } from '../quality/config';
 import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type QualityOverview } from '../quality/campaigns';
 import type { TraceMatrix } from '../quality/traceability';
 import { WEATHER_DISPLAY } from '../reports/weather';
+import type { Runsheet } from '../runsheets/model';
+import { runsheetTables } from '../runsheets/print';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
 import { EQUIPMENT_STATUS_LABELS } from '../procurement/screen';
 import { remainingSourceText } from '../timesheets';
@@ -277,6 +279,8 @@ export function incomeList(o: IncomeOverview): ProjectList {
     }),
   ]);
 }
+
+export const runsheetsList = (sheets: readonly Runsheet[], now: number): ProjectList => build(sheets.flatMap((r) => runsheetTables(r, now, true)));
 
 /** Exigences avec leur preuve et leur contrôle, puis toutes les preuves avec leur validité (D-800). */
 export function complianceList(o: ComplianceOverview): ProjectList {

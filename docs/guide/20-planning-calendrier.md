@@ -21,7 +21,7 @@ Le Planning a quatre affichages. Vous passez de l’un à l’autre avec les bou
 - **Réseau** : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
 - **Équipe** : une ligne par personne, avec ses tâches et ses absences.
 
-Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affichage **Équipe** et les sprints viennent plus bas.
+Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affichage **Équipe**, le déroulé heure par heure et les sprints viennent plus bas.
 
 ## Lire la frise
 
@@ -608,6 +608,46 @@ La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
 - Une tâche découpée n’est pas montrée : ce sont ses sous-éléments qui le sont.
 - Le nombre d’éléments sans date est écrit en haut. Le filtre agit aussi sur ce plan.
 - Ce plan compte des jours, pas des heures. Pour une charge en heures, voyez la rubrique **Charge** au [chapitre 6](06-risques-budget.md).
+
+## Le déroulé heure par heure
+
+Un déroulé prépare une opération minutée : une bascule informatique, une coupure, un évènement.
+Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin attendue.
+
+### Préparer un déroulé
+
+1. Ouvrez la fiche d’une mise en production, puis cliquez **Préparer un déroulé**.
+2. Choisissez le jour et l’heure du début, puis cliquez **Créer le déroulé**.
+3. Cliquez **Ajouter une étape** pour chaque étape : son nom, son heure, sa durée et son responsable.
+4. Pour un moment où il faut trancher, cochez **Point de décision**.
+5. Cliquez **Ajouter une étape de retour** pour écrire ce qu’il faudra faire si l’on revient en arrière.
+
+Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
+Pour l’avoir d’office, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
+
+### Suivre l’opération
+
+1. Cliquez **Lancer le déroulé…**.
+2. Cliquez **Commencer l’étape**, puis **Terminer l’étape**. L’heure réelle s’écrit seule.
+3. Au point de décision, cliquez **On continue** ou **On revient en arrière…**.
+4. À la fin, cliquez **Terminer le déroulé**.
+
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| **Prévu** | L’heure préparée. Elle ne change pas quand l’opération prend du retard. |
+| **Réel** | L’heure du geste. « vers 21:40 » est une heure attendue, pas encore faite. |
+| **Fin attendue** | L’heure de fin, si la suite dure comme prévu |
+| « + 20 min », dans le retour en arrière | L’étape commence 20 minutes après la décision de revenir |
+
+**À savoir :**
+
+- Deux étapes peuvent avancer en même temps. Commencez la seconde depuis son menu **…**.
+- Le menu **…** d’une étape permet de la modifier, de la passer ou de décaler la suite. Il corrige aussi une heure oubliée.
+- **Autres gestes**, puis **Copier le déroulé…**, prépare une répétition : les étapes sont reprises, sans les heures réelles.
+- **Exporter…** donne le déroulé en PDF ou en Excel, par exemple pour l’afficher dans la salle.
+- Un déroulé ne change jamais la mise en production elle-même. Son statut reste à votre main.
+- Les étapes ne sont pas dans le Planning ni dans **Ma journée**, et ne donnent pas de rappel.
+- Supprimer un déroulé est définitif. Le Journal en garde la trace.
 
 ## Les sprints
 

@@ -84,6 +84,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   portfolio_goals: new Set(['owner']),
   // D-786 : personne à joindre chez un fournisseur.
   suppliers_cards: new Set(['contact']),
+  // D-789 : responsable d'une étape de déroulé.
+  runsheet_steps: new Set(['assignee']),
 };
 
 /**
@@ -157,8 +159,8 @@ const EVENT_NAME_CHANGES: readonly [action: RegExp, field: RegExp][] = [
 /** Chemins lus dans les données d'un événement (forme de `PERSON_NAME_JSON_COLUMNS`). */
 const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
   [/^(?:resources|workcal|ui)\./, 'person'],
-  [/^checklist/, 'Responsable avant'],
-  [/^checklist/, 'Responsable après'],
+  [/^(?:checklist|runsheet)/, 'Responsable avant'],
+  [/^(?:checklist|runsheet)/, 'Responsable après'],
   [/^docReview\./, 'reviewer.name'],
   [/^docReview\./, 'reviewers[].name'],
   [/^docReview\./, 'givenAs.delegations[].holder'],

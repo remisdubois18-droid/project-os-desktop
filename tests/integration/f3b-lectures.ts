@@ -301,6 +301,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'rule.list',
   'rule.listFired',
   'flow.list',
+  'runsheet.list',
   'form.list',
   'form.readResponse',
   'reminder.list',

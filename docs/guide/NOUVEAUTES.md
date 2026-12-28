@@ -46,6 +46,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans un projet, « Choisir dans l’annuaire… » ajoute un fournisseur déjà connu.
 - Dans une équipe, ce que vous écrivez dans l’annuaire est vu de tous.
 
+### Planning et calendrier
+
+- Préparez une bascule, une coupure ou un évènement heure par heure : dans la fiche d’une mise en production, cliquez « Préparer un déroulé ».
+- Le jour venu, l’heure réelle s’écrit à côté de l’heure prévue, et la fin attendue se recalcule. À chaque point de décision, choisissez de continuer ou de revenir en arrière.
+
 ### Exigences et formations
 
 - Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.

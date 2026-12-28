@@ -30,6 +30,7 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
   procurement: 'Marchés et achats',
   quality: 'Recette',
   reports: 'Points d’avancement',
+  runsheets: 'Déroulé heure par heure',
   compliance: 'Exigences et preuves',
   training: 'Formations',
   income: 'Argent à recevoir',
