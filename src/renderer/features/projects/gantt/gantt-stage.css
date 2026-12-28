@@ -52,9 +52,9 @@
   padding-bottom: 1px;
   font-size: var(--size-body);
 }
-}
 
 /* D-814 : sous 1520 px, les outils tiennent sur une ligne et la phrase « Fin du planning » passe dessous. */
 @media (max-width: 1519px) {
-  .view.gantt .kanban-filter-row .gantt-plan-bar > p { order: 1; flex-basis: 100%; }
+  .view.gantt .kanban-filter-row .gantt-plan-bar > p { order: 1; }
+}
 }
