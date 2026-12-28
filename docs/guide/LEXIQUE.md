@@ -83,7 +83,7 @@ En savoir plus : [chapitre 5](05-phases-jalons.md), [chapitre 20](20-planning-ca
 ## Les risques et les décisions
 
 En savoir plus : [chapitre 6](06-risques-budget.md), [chapitre 5](05-phases-jalons.md) pour les réserves et les demandes de changement,
-[chapitre 22](22-exigences-formations.md) pour les exigences et les preuves, et [chapitre 23](23-argent-a-recevoir.md) pour les financements.
+[chapitre 22](22-exigences-formations.md) pour les exigences et les preuves, [chapitre 23](23-argent-a-recevoir.md) pour les financements, et [chapitre 24](24-reserves-visites-suites.md) pour les visites et les suites.
 
 | Mot | Ce qu’il veut dire |
 |---|---|

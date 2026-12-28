@@ -680,6 +680,8 @@ Une réserve est un point qui reste à corriger. Le tableau **Réserves** les mo
 
 Une réserve ne compte pas dans l’avancement du projet. Une réserve bloquante compte dans les blocages.
 
+L’entreprise, les photos et l’endroit sur le plan se suivent dans **Réserves et visites** : voir le [chapitre 24](24-reserves-visites-suites.md).
+
 ### Faire le procès-verbal
 
 1. Dans le tableau **Campagnes**, cliquez sur **Procès-verbal** sur la ligne de la campagne.
@@ -807,7 +809,8 @@ Une méthode sans livrables ne montre pas la rubrique : c’est le cas de la **M
 
 ## Clôturer, archiver, rouvrir
 
-Clôturer enregistre la fin du projet et son bilan. Le projet reste consultable, mais plus rien ne s’y modifie.
+Clôturer enregistre la fin du projet et son bilan. Le projet reste consultable, mais plus rien ne s’y modifie, sauf ses
+[suites](24-reserves-visites-suites.md#suites-du-projet) : garanties, contrats et réserves que vous choisissez de garder.
 
 1. Dans la **Fiche projet**, descendez au cadre **Clôture du projet**.
 2. Lisez les contrôles, par exemple « Aucune action ne reste ouverte. ». Terminez ou annulez ce qui bloque.

@@ -296,6 +296,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
 | **Argent à recevoir** | Voir le [chapitre 23](23-argent-a-recevoir.md) |
 | **Exigences et preuves**, **Formations** | Voir le [chapitre 22](22-exigences-formations.md) |
+| **Réserves et visites**, **Suites du projet** | Voir le [chapitre 24](24-reserves-visites-suites.md) |
 | **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.

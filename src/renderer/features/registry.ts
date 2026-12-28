@@ -57,6 +57,8 @@ import { projectfolderFeature } from './projectfolder';
 // Suivi des livrables (D-574).
 import { deliverablesFeature } from './deliverables';
 import { complianceFeature } from './compliance';
+import { visitsFeature } from './visits';
+import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
 import { incomeFeature } from './income';
 // Mode équipe (D-536).
@@ -120,6 +122,8 @@ export const FEATURES: FeatureModule[] = [
   projectfolderFeature,
   deliverablesFeature,
   complianceFeature,
+  visitsFeature,
+  followupsFeature,
   trainingFeature,
   incomeFeature,
   teamFeature,
