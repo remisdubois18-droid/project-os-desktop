@@ -294,6 +294,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Communications** | Les actions du plan de communication, leur public et leur date |
 | **Marchés et achats** | Les marchés, leurs montants et leurs échéances |
 | **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
+| **Argent à recevoir** | Voir le [chapitre 23](23-argent-a-recevoir.md) |
 | **Exigences et preuves**, **Formations** | Voir le [chapitre 22](22-exigences-formations.md) |
 | **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
@@ -1309,9 +1310,10 @@ les dates importantes.
 Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Pour une autre méthode, voyez plus bas
 « Ajouter les marchés à votre méthode ».
 
-La rubrique a cinq onglets dans la Méthode par phases :
+La rubrique a six onglets dans la Méthode par phases :
 
 - **Suivi des marchés** montre chaque marché avec ses montants, ses alertes et ses pièces ;
+- **Comparer les offres** met les devis reçus côte à côte ;
 - **Commandes et réceptions** suit l’accord, les articles et les livraisons ;
 - **Factures** suit les vérifications, les échéances et les paiements ;
 - **Matériel** dit ce qui est en stock, et à qui le reste est remis ;
@@ -1336,6 +1338,23 @@ La rubrique a cinq onglets dans la Méthode par phases :
 - Écrivez la **Date de paiement** d’une facture une fois qu’elle est payée. Le tableau des pièces affiche alors « Payée le… », sinon « Non payée ».
 - Les choix de **Procédure** (« Procédure 1 », « Procédure 2 »…) sont des exemples. Donnez-leur vos propres noms dans le Studio.
 - Les boutons d’ajout sont absents d’un marché annulé, d’un projet clos ou archivé, et d’un projet que vous pouvez seulement lire.
+
+### Comparer les offres reçues
+
+Chaque offre est un devis du projet. Il en faut au moins deux.
+
+1. Dans **Comparer les offres**, cliquez sur **Comparer des offres…**. Cochez les devis et écrivez vos critères, un par ligne.
+2. Sous le tableau, donnez un poids à chaque critère et une note à chaque offre. Cliquez sur **Enregistrer**.
+3. Sur l’offre choisie, cliquez sur **Retenir…** et écrivez pourquoi.
+4. Laissez cochées les cases utiles : écarter les autres offres, préparer la commande. Cliquez sur **Retenir cette offre**.
+
+**À savoir :**
+
+- Le prix est noté d’après les montants. La moins chère a 5, une offre deux fois plus chère a 3. Vous pouvez changer chaque note.
+- Si un montant change, cliquez sur **Noter le prix d’après les montants**, puis enregistrez.
+- Le rang est une proposition. Vous pouvez retenir une autre offre que la première.
+- Le motif reste écrit dans la fiche de chaque devis, au champ **Motif du choix**.
+- Le logiciel ne connaît pas les règles d’achat de votre organisation. Vérifiez-les vous-même.
 
 ### Passer une commande et recevoir les livraisons
 
@@ -1447,8 +1466,9 @@ Si votre méthode doit suivre un budget, réglez-le d’abord. Les commandes et 
 
 L’exemple ajoute dix types d’éléments, leurs statuts et la vue **Registre des marchés**. Il ne remplace rien et n’ajoute pas de budget.
 
-Votre méthode suit déjà les marchés ? Au même endroit, deux boutons la complètent :
+Votre méthode suit déjà les marchés ? Au même endroit, trois boutons la complètent :
 
+- **Ajouter le motif du choix aux devis** ;
 - **Ajouter l’accord, le bon à payer et l’échéance** ;
 - **Ajouter les réceptions et le matériel remis**.
 

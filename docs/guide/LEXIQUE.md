@@ -83,7 +83,7 @@ En savoir plus : [chapitre 5](05-phases-jalons.md), [chapitre 20](20-planning-ca
 ## Les risques et les décisions
 
 En savoir plus : [chapitre 6](06-risques-budget.md), [chapitre 5](05-phases-jalons.md) pour les réserves et les demandes de changement,
-et [chapitre 22](22-exigences-formations.md) pour les exigences et les preuves.
+[chapitre 22](22-exigences-formations.md) pour les exigences et les preuves, et [chapitre 23](23-argent-a-recevoir.md) pour les financements.
 
 | Mot | Ce qu’il veut dire |
 |---|---|
@@ -99,6 +99,7 @@ et [chapitre 22](22-exigences-formations.md) pour les exigences et les preuves.
 | **Réserve** à lever | Une remarque à traiter, notée en acceptant un jalon ou un livrable. La lever, c’est dire qu’elle est réglée. |
 | **Exception justifiée** | Passer malgré une condition non remplie, en écrivant pourquoi. Le motif reste dans l’historique. |
 | **Exigence** | Ce que le projet doit respecter : une loi, une norme, un contrat ou une règle interne. |
+| **Financement** | L’argent que le projet doit recevoir : une subvention, une participation ou un contrat avec un client. |
 | **Preuve** | Un document qui montre qu’une exigence est respectée. Elle peut avoir une date de fin de validité. |
 | **Demande de changement** | Une modification du projet à accepter ou à refuser, avec son effet sur le délai et le coût. |
 

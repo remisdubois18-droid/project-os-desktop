@@ -105,12 +105,14 @@ function OffersTable({ ctx, s, config, quotes, record }: PanelProps & { quotes: 
   const live = offers.filter((q) => !q.excluded);
   const amounts = live.flatMap((q) => (q.amount === null ? [] : [q.amount]));
   const lowest = amounts.length > 1 ? Math.min(...amounts) : null;
+  const reasonKey = (q: ProcurementPieceRow) => config.pieces?.find((p) => p.typeKey === q.typeKey)?.choiceReasonField;
+  const done = (q: ProcurementPieceRow) => findWorkflow(def, q.typeKey)?.states.find((x) => x.key === q.state)?.category === 'done';
   const reasonOf = (q: ProcurementPieceRow) => {
-    const key = config.pieces?.find((p) => p.typeKey === q.typeKey)?.choiceReasonField;
+    const key = reasonKey(q);
     const v = key ? items.get(q.id)?.fields[key] : null;
     return typeof v === 'string' && v.trim() !== '' ? v : null;
   };
-  const retained = (q: ProcurementPieceRow) => !q.excluded && (q.followed === true || (reasonOf(q) !== null && findWorkflow(def, q.typeKey)?.states.find((x) => x.key === q.state)?.category === 'done'));
+  const retained = (q: ProcurementPieceRow) => !q.excluded && (q.followed === true || (done(q) && (reasonOf(q) !== null || !reasonKey(q))));
   const settled = live.some(retained);
   const writable = offers.some((q) => itemWritable(ctx.project, def, q.typeKey));
   return (
@@ -272,14 +274,18 @@ function RetainDialog({ ctx, s, config, quote, others, items, onClose }: PanelPr
         <textarea id={`${id}-reason`} rows={3} maxLength={1900} value={reason} onChange={(e) => setReason(e.target.value)} data-autofocus="" />
       </FormField>
       {losers.length > 0 && (
-        <label className="check">
-          <input type="checkbox" checked={drop} onChange={(e) => setDrop(e.target.checked)} /> Écarter {losers.length > 1 ? 'les autres offres' : 'l’autre offre'} ({losers.map((l) => l.ref).join(', ')})
-        </label>
+        <div>
+          <label className="check">
+            <input type="checkbox" checked={drop} onChange={(e) => setDrop(e.target.checked)} /> Écarter {losers.length > 1 ? 'les autres offres' : 'l’autre offre'} ({losers.map((l) => l.ref).join(', ')})
+          </label>
+        </div>
       )}
       {preview && (
-        <label className="check">
-          <input type="checkbox" checked={order} onChange={(e) => setOrder(e.target.checked)} /> Préparer : {findType(def, preview.typeKey)!.label.toLowerCase()}, avec le même fournisseur et le même montant
-        </label>
+        <div>
+          <label className="check">
+            <input type="checkbox" checked={order} onChange={(e) => setOrder(e.target.checked)} /> Préparer : {findType(def, preview.typeKey)!.label.toLowerCase()}, avec le même fournisseur et le même montant
+          </label>
+        </div>
       )}
     </Dialog>
   );

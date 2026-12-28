@@ -19,7 +19,8 @@ import {
   validateProcurementConfig,
   withRecommendedPayments,
   withRecommendedProcurement,
-  withRecommendedChoiceReason, withRecommendedReceipts,
+  withRecommendedChoiceReason,
+  withRecommendedReceipts,
 } from '../../src/core/procurement';
 import { procurementList } from '../../src/core/documents/project-lists-print';
 
