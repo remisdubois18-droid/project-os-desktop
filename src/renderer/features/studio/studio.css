@@ -69,7 +69,7 @@
 .studio-target-undeclared { color: var(--muted); }
 
 .studio-viewer section { margin-bottom: 18px; }
-.studio-viewer .studio-card h3 { margin-top: 0; }
+.studio-viewer .studio-card h3, .studio-card h4 { margin-top: 0; }
 .studio-states { margin: 4px 0; }
 /* Le titre à déplier fait 24 px de haut (WCAG 2.5.8) : 2 px de moins de chaque côté, la fiche garde sa hauteur. */
 .studio-details { margin: 6px 0 14px; }

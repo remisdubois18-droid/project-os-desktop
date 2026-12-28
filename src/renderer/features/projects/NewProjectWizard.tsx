@@ -16,6 +16,7 @@ import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
 import { libraryChoices, libraryEntry } from '../../../core/studio/library';
+import type { MethodLibraryEntry } from '../../../core/methods/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { changeField } from '../../../core/domain/field-rules';
@@ -41,6 +42,11 @@ import { isLinkField } from '../../../core/domain/link-fields';
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
   'Choisie ici, une méthode est ajoutée à l’Espace de travail quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
+
+/** D-810 : méthodes écrites pour un type de projet, dans leur propre groupe, avant les façons de gérer. */
+export const PROJECT_TYPES_TITLE = 'Méthodes par type de projet : achat, déploiement, travaux…';
+export const PROJECT_TYPES_NOTE =
+  'Chacune arrive avec les rubriques utiles à ce type de projet, par exemple les achats et les réceptions. Choisie ici, elle est ajoutée à l’Espace de travail quand vous continuez. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -584,6 +590,35 @@ export function NewProjectWizard({
     });
   };
 
+  /** Un groupe replié de méthodes prêtes à l'emploi, ouvert quand la méthode choisie s'y trouve ; rien si toutes sont déjà dans l'espace. */
+  const libraryGroup = (testId: string, title: string, note: string, entries: readonly MethodLibraryEntry[]) =>
+    entries.length > 0 && (
+      <details className="method-library" data-testid={testId} open={entries.some((e) => e.definition.key === libraryPick) || undefined}>
+        <summary>
+          {title} ({entries.length})
+        </summary>
+        <p className="muted small">{note}</p>
+        <fieldset className="method-choices">
+          <legend className="sr-only">{title}, pas encore dans l’Espace de travail</legend>
+          {entries.map((e) => (
+            <Fragment key={e.definition.key}>
+              <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
+                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                <span className="method-choice-body">
+                  <span className="method-choice-title">
+                    {e.definition.name}
+                    <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
+                  </span>
+                  <span className="muted">{firstSentence(e.idea).head}</span>
+                </span>
+              </label>
+              {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
+            </Fragment>
+          ))}
+        </fieldset>
+      </details>
+    );
+
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
     if (!picked) return setStep(2);
@@ -708,31 +743,9 @@ export function NewProjectWizard({
           ))}
         </fieldset>
       )}
-      {step === 1 && library.length > 0 && (
-        <details className="method-library" data-testid="wizard-library" open={libraryPick !== null || undefined}>
-          <summary>Plus de méthodes prêtes à l’emploi ({library.length})</summary>
-          <p className="muted small">{WIZARD_LIBRARY_NOTE}</p>
-          <ErrorBanner error={libraryError} />
-          <fieldset className="method-choices">
-            <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’Espace de travail</legend>
-            {library.map((e) => (
-              <Fragment key={e.definition.key}>
-                <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                  <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
-                  <span className="method-choice-body">
-                    <span className="method-choice-title">
-                      {e.definition.name}
-                      <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
-                    </span>
-                    <span className="muted">{firstSentence(e.idea).head}</span>
-                  </span>
-                </label>
-                {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
-              </Fragment>
-            ))}
-          </fieldset>
-        </details>
-      )}
+      {step === 1 && libraryError && <ErrorBanner error={libraryError} />}
+      {step === 1 && libraryGroup('wizard-project-types', PROJECT_TYPES_TITLE, PROJECT_TYPES_NOTE, library.filter((e) => e.projectType))}
+      {step === 1 && libraryGroup('wizard-library', 'Plus de méthodes prêtes à l’emploi', WIZARD_LIBRARY_NOTE, library.filter((e) => !e.projectType))}
       {step === 1 && selectedKey && !libraryPick && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
