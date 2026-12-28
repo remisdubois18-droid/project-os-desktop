@@ -347,10 +347,10 @@ Dans **Studio**, rubrique **Méthodes**, ouvrez un brouillon. Deux endroits se c
 
 | Où | Ce que vous y réglez |
 |---|---|
-| **Vue simple**, panneau de l’étape | Documents, réunions, points de validation, couleur, qui décide les points et la clôture |
-| **Réglages avancés**, onglet **Étapes** | Jalon de sortie, clôture du projet, rôles, durées |
+| **Schéma** | Étapes, documents, réunions, points de validation, jalon de sortie, clôture du projet, rôles |
+| **Réglages avancés**, onglet **Étapes** | Les mêmes jalons et rôles, en liste, et les durées de toutes les étapes |
 
-Le [chapitre 3](03-methodes-studio.md) décrit la **Vue simple**. Voici l’onglet **Étapes**.
+Le [chapitre 3](03-methodes-studio.md) décrit le **Schéma**. Voici l’onglet **Étapes**.
 
 ### Le jalon de sortie d’une étape
 

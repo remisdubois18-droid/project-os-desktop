@@ -19,6 +19,7 @@ import { useHasAssistant } from '../../components/ai-propose/use-proposal';
 import { ProposeMethodDialog } from './ProposeMethodDialog';
 import { CreateMethodWizard, type CreatedMethod } from './CreateMethodWizard';
 import { DraftEditor } from './DraftEditor';
+import { MethodMapReading } from './MethodMap';
 import { MethodOverview, MethodViewer } from './MethodViewer';
 import { ExportDialog, ImportDialog } from './PackDialogs';
 import { LibraryDialog } from './LibraryDialog';
@@ -148,6 +149,12 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
       {summary?.status === 'deprecated' && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
+      {record.data && record.data.definition.phases.length > 0 && (
+        <section aria-labelledby="sv-schema">
+          <h2 id="sv-schema">Schéma de la méthode</h2>
+          <MethodMapReading def={record.data.definition} />
+        </section>
+      )}
       {record.data && summary?.status === 'published' && (record.data.definition.deliverables ?? []).length > 0 && <PublishedDeliverables def={record.data.definition} />}
       {summary && <MethodProjects methodKey={methodKey} methodName={summary.name} methods={methods} />}
       {record.data && <ChangesAgainstPrevious methodKey={methodKey} version={version} definition={record.data.definition} versions={ofKey} level={2} />}

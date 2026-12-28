@@ -1,10 +1,9 @@
 /**
- * « Ce que vous pouvez adapter » (NOV-14, point 1) : dans la vue simple de l'éditeur, une liste courte de ce qui se règle dans
- * une méthode, avec ce qu'elle contient aujourd'hui et un bouton qui mène droit à la bonne partie des réglages avancés. Les
- * étapes, elles, se règlent sur place (frise et panneau de l'étape). Aucun nom interne à l'écran.
+ * « Ce que vous pouvez adapter » (NOV-14, point 1) : sous le schéma de la méthode, une liste courte de ce qui se règle ailleurs,
+ * avec ce que la méthode contient aujourd'hui et un bouton qui mène droit à la bonne partie des réglages avancés. Le déroulement, les
+ * statuts, les règles et les rôles se règlent dans le schéma (D-763). Aucun nom interne à l'écran.
  */
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { rulesOf } from '../../../core/studio/rule-editing';
 import { plural } from '../../components/text';
 import { Button } from '../../components/ui';
 import type { EditorTab } from './paths';
@@ -41,22 +40,10 @@ export function adaptEntries(def: MethodDefinition): AdaptEntry[] {
       action: 'Ouvrir les types d’éléments',
     },
     {
-      tab: 'workflows',
-      title: 'Statuts',
-      content: count(def.workflows.length, 'suite de statuts', 'suites de statuts', 'Aucun statut'),
-      action: 'Ouvrir les statuts',
-    },
-    {
       tab: 'views',
       title: 'Vues des projets',
       content: def.views.length === 0 ? 'Aucune vue' : `${plural(def.views.length, 'vue', 'vues')} (${names(def.views.map((v) => v.label))})`,
       action: 'Ouvrir les vues',
-    },
-    {
-      tab: 'rules',
-      title: 'Règles de la méthode',
-      content: count(rulesOf(def).length, 'règle « Si… alors… »', 'règles « Si… alors… »', 'Aucune règle « Si… alors… »'),
-      action: 'Ouvrir les règles de la méthode',
     },
     {
       tab: 'general',
@@ -72,8 +59,8 @@ export function AdaptList({ def, onOpen }: { def: MethodDefinition; onOpen: (tab
     <section className="studio-adapt" aria-labelledby="studio-adapt-title" data-adapt>
       <h2 id="studio-adapt-title">Ce que vous pouvez adapter</h2>
       <p className="muted small">
-        Les étapes se règlent ci-dessus : choisissez une étape dans la frise pour voir ses documents, ses réunions et ses points de validation. Le reste se règle dans
-        les réglages avancés ; chaque bouton vous y mène au bon endroit.
+        Le déroulement, les statuts, les règles et les rôles se règlent dans le schéma. Le reste se règle dans les réglages avancés ; chaque bouton vous y mène au
+        bon endroit.
       </p>
       <ul className="studio-adapt-list">
         {adaptEntries(def).map((e) => (
