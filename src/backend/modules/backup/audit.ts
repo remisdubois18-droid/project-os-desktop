@@ -103,6 +103,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   import: 'Import',
   extension: 'Extension',
   network: 'Proxy du réseau',
+  lecture: 'Lecture par une IA',
   connector: 'Connecteur',
   connector_sync: 'Synchronisation de connecteur',
   access_account: 'Compte',
