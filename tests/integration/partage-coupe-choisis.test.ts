@@ -321,6 +321,7 @@ describe('export vers un serveur', () => {
     expect(poses.filter((m) => !JOURNALLED.has(m)).sort()).toMatchInlineSnapshot(`
       [
         "analysis.exportPdf",
+        "assistantReading.saveClaudeFile",
         "backup.auditExportCsv",
         "connectors.m365Fetch",
         "connectors.storageFetch",
