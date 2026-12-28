@@ -33,7 +33,7 @@ export function RolloutStudioInsert({ draft, apply }: StudioDraftContext) {
       {open && (
         <div className="studio-panel">
           <p className="muted small">
-            La rubrique « Déploiement » suit chaque site, poste, service ou application, étape par étape. La même grille sert à une migration ou à un inventaire.
+            La rubrique « Déploiement » suit chaque site, poste, service ou application, étape par étape. La même grille sert à changer d’outil ou à faire un inventaire.
           </p>
           {state.source === 'none' && (
             <>
