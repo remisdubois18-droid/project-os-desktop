@@ -194,9 +194,9 @@ export class ProjectMigrationService {
     const reservedOf = (m: MethodModel) => {
       const def = m.definition;
       const roles = new Map((def.projectRoles ?? []).map((r) => [r.key, r.label] as const));
-      const out = new Map<string, { label: string; role: string }>();
-      const add = (key: string, label: string, ms: { approval?: string | undefined; deciderRole?: string | undefined } | undefined) => {
-        if (ms?.approval === 'reserved' && ms.deciderRole) out.set(key, { label, role: roles.get(ms.deciderRole) ?? ms.deciderRole });
+      const out = new Map<string, { label: string; role: string; strict: boolean }>();
+      const add = (key: string, label: string, ms: { approval?: string | undefined; deciderRole?: string | undefined; strict?: boolean | undefined } | undefined) => {
+        if (ms?.approval === 'reserved' && ms.deciderRole) out.set(key, { label, role: roles.get(ms.deciderRole) ?? ms.deciderRole, strict: ms.strict === true });
       };
       for (const p of def.phases) {
         add(`exit:${p.key}`, `sortie de l’étape « ${p.label} »`, p.exit);
@@ -210,6 +210,9 @@ export class ProjectMigrationService {
     for (const [key, r] of reservedAfter) {
       const old = reservedBefore.get(key);
       if (!old || old.role !== r.role) out.push(`Jalon ${r.label} : approbation réservée au rôle « ${r.role} » pour les décisions à venir ; aucune décision prise n’est rouverte.`);
+      // D-770 : le blocage strict change ce qui est permis, il se dit donc à part.
+      if (r.strict && !old?.strict) out.push(`Jalon ${r.label} : une décision prise par une autre personne que le décideur sera refusée.`);
+      else if (!r.strict && old?.strict) out.push(`Jalon ${r.label} : une décision prise par une autre personne n’est plus refusée, seulement notée.`);
     }
     for (const [key, r] of reservedBefore) if (!reservedAfter.has(key)) out.push(`Jalon ${r.label} : l’approbation n’est plus réservée au rôle « ${r.role} » ; le décideur attendu redevient une information.`);
     return out;
