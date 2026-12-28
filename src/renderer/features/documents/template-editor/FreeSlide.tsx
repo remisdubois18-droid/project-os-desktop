@@ -347,7 +347,7 @@ export function FreeSlide({ slide, edit, data, accent, chosen, onChoose, onAdd, 
       <p id={HELP} className="small muted free-help">Glissez un bloc pour le déplacer, un coin pour l’agrandir ; un second clic ouvre son texte. Au clavier : flèches, Maj et flèches, Entrée pour écrire, Suppr pour le retirer.</p>
       {block && at !== null && (
         <>
-          <Settings key={at} title={`${NAMES[block.kind]} : réglages`} first testId="free-block-settings">
+          <Settings key={at} title={`${NAMES[block.kind]} : réglages`} first chosen={`bloc-${at}`} testId="free-block-settings">
             <BlockTools block={block} edit={editAt(at)} data={data} accent={accent} onPicture={() => onPicture(at)} />
           </Settings>
           <PlaceTools key={`place${at}`} block={block} edit={editAt(at)}>

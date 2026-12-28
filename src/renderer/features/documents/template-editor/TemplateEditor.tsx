@@ -446,13 +446,18 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
 
   // Lue à l'ouverture : changer les zones pendant l'écriture referait la page. Un fichier venu d'ailleurs n'a ni blocs ni réglages.
   const [editorLook] = useState(() => getLook('editor'));
-  /** Image ou tableau choisi dans la page. */
-  const chosenKey = selection?.widget ? selection.key : null;
+  const [chosenBlock, setChosenBlock] = useState<string | null>(null);
+  /** Image ou tableau choisi dans la page, ou bloc d'une diapositive. */
+  const chosenKey = selection?.widget ? selection.key : chosenBlock;
+  /** Ce qui manque avant de publier se règle dans la zone des données : elle s'ouvre seule. */
+  const toSettle = t && !t.methodKey && !minutesHere ? 'method' : unlinked.length > 0 ? 'link' : null;
   const layout = word || design ? editorLook : 'zones';
   const [zones, setZones] = useState<Zones>({ blocks: null, settings: null });
   const blocksZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, blocks: el })), []);
   const settingsZone = useCallback((el: HTMLElement | null) => setZones((z) => ({ ...z, settings: el })), []);
+  const zonesValue = useMemo(() => ({ ...zones, onChosen: setChosenBlock }), [zones]);
   const paperPage = sheet ?? USUAL_PAGE;
+  const readError = detail.error ?? catalog.error;
   const paperValue = useMemo(() => ({ page: paperPage, onCell: setCell }), [paperPage]);
   const dropped = useRef(onValue);
   dropped.current = onValue;
@@ -475,7 +480,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
   );
 
   return (
-    <EditorZones.Provider value={zones}>
+    <EditorZones.Provider value={zonesValue}>
     <div ref={root} className="template-studio">
       <header className="template-editor-head">
         <Button variant="ghost" onClick={() => void back()} data-testid="template-back"><Sign kind="back" /> {backLabel}</Button>
@@ -496,7 +501,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
         </div>
       </header>
       <div className="template-editor-messages">
-        <ErrorBanner error={error} />
+        <ErrorBanner error={error ?? (layout === 'page' ? readError : null)} />
         {hint && <p className="banner banner-info small" role="status">{hint}</p>}
         <DraftNotKept copy={copy} />
         {saved.status === 'published' && <p className="banner banner-info small" role="note">La version {saved.version} publiée ne change pas. Votre premier enregistrement crée un nouveau brouillon.</p>}
@@ -509,7 +514,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
       </div>
       {layout === 'ribbon' && <RibbonZones blocks={blocksZone} settings={settingsZone} inert={ending} openFor={chosenKey} />}
       <div className="template-editor-body" data-look={layout} inert={ending}>
-        <SideZone className="template-side" label={layout === 'ribbon' ? 'Données' : 'Blocs et données'} button={layout === 'page' ? 'Ajouter un bloc ou une donnée' : null}>
+        <SideZone className="template-side" label={layout === 'ribbon' ? 'Données' : 'Blocs et données'} button={layout === 'page' ? 'Ajouter un bloc ou une donnée' : null} openFor={toSettle}>
           {layout !== 'ribbon' && <div ref={blocksZone} />}
           <DataPanel
             catalog={t ? (t.methodKey || minutesHere ? catalog.data : null) : undefined}
@@ -521,7 +526,7 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
             onValue={onValue}
             onList={onList}
           />
-          <ErrorBanner error={detail.error ?? catalog.error} />
+          <ErrorBanner error={readError} />
         </SideZone>
         <div className="template-canvas" onFocusCapture={field.onFocus} inert={saving}>
           <PlacedData value={bindings}>
