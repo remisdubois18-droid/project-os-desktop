@@ -56,7 +56,7 @@ export function ProcurementCockpitCard({ ctx }: { ctx: ProjectContext }) {
         </div>
         {f.toPay && (
           <div>
-            <dt>Factures à payer</dt>
+            <dt>Factures non payées</dt>
             <dd data-measure="a-payer">
               {f.toPay.count}
               {f.toPay.count > 0 && ` (${formatMoney(f.toPay.amount)} ${f.currency})`}

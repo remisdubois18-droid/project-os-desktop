@@ -547,7 +547,7 @@ la restaurez.
 
 Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budgétaire**. Reliée à une ligne, elle compte dans le budget :
 
-- le **commandé** de la ligne devient le total de ses commandes ;
+- le **commandé** de la ligne devient le total de ses commandes passées ;
 - le **payé** devient le total de ses factures qui ont une **date de paiement**.
 
 Une facture sans date de paiement n’est pas comptée comme payée. Un devis n’est jamais compté. Les pièces annulées non plus.
@@ -1308,9 +1308,12 @@ les dates importantes.
 Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Pour une autre méthode, voyez plus bas
 « Ajouter les marchés à votre méthode ».
 
-La rubrique a deux onglets :
+La rubrique a cinq onglets dans la Méthode par phases :
 
 - **Suivi des marchés** montre chaque marché avec ses montants, ses alertes et ses pièces ;
+- **Commandes et réceptions** suit l’accord, les articles et les livraisons ;
+- **Factures** suit les vérifications, les échéances et les paiements ;
+- **Matériel** dit ce qui est en stock, et à qui le reste est remis ;
 - **Registre des marchés** est une liste, que vous pouvez filtrer, trier et exporter en PDF ou en Excel.
 
 ### Ajouter un marché et ses pièces
@@ -1331,6 +1334,45 @@ La rubrique a deux onglets :
 - Les choix de **Procédure** (« Procédure 1 », « Procédure 2 »…) sont des exemples. Donnez-leur vos propres noms dans le Studio.
 - Les boutons d’ajout sont absents d’un marché annulé, d’un projet clos ou archivé, et d’un projet que vous pouvez seulement lire.
 
+### Passer une commande et recevoir les livraisons
+
+1. Dans **Commandes et réceptions**, cliquez sur **Nouvelle commande**. Donnez son titre et son montant.
+2. Cliquez sur **Ajouter des articles…** : article, quantité, prix unitaire et date de livraison attendue.
+3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
+4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
+5. À chaque livraison, cliquez sur **Recevoir une livraison…**. **Tout est arrivé** remplit les quantités ; corrigez-les si besoin.
+
+**À savoir :**
+
+- Une commande pas encore passée ne compte pas dans le commandé, ni dans le budget.
+- Un article refusé reste à livrer. Exemple : 10 commandés, 8 livrés dont 1 refusé, il en reste 3 à livrer.
+- Un article reçu en entier passe à « Soldée ». Si vous n’attendez plus le reste, ouvrez l’article et cliquez sur **Solder**.
+- Vous pouvez joindre le bon de livraison à la réception.
+
+### Remettre le matériel reçu
+
+1. Sur l’article reçu, cliquez sur **Inscrire…**. Collez les numéros de série, un par ligne : chaque numéro crée une fiche.
+2. Donnez la fin de garantie, puis cliquez sur **Inscrire**.
+3. Dans l’onglet **Matériel**, cliquez sur **Remettre…**. Dites à qui ou dans quel lieu.
+4. S’il y a un ancien matériel à reprendre, écrivez-le. Cliquez sur **Ancien repris** quand il est revenu.
+
+**Chercher** retrouve un matériel par son numéro, sa personne ou son lieu.
+
+### Vérifier et payer une facture
+
+1. Dans **Factures**, cliquez sur **Nouvelle facture**. Donnez son montant et son **Échéance de paiement**.
+2. Comparez-la à la commande et à ce qui est reçu, puis cliquez sur **Bon à payer**. Sinon, cliquez sur **Contester**.
+3. Quand elle est payée, cliquez sur **Payer…** et donnez la date. L’application note le paiement, elle ne le fait pas.
+
+| Champ | Ce qu’il fait |
+|---|---|
+| **Acompte à déduire** | Retire une somme déjà demandée par une facture d’acompte |
+| **Pénalités** | Retire une somme, par exemple pour un retard |
+| **Retenue de garantie** | Garde une somme à rendre plus tard, à la date que vous donnez |
+
+Une fois la retenue rendue au fournisseur, cliquez sur **Rendre la retenue…**. Elle compte alors comme payée dans le budget. Un projet clos ne rappelle plus rien : rendez la retenue avant, ou rouvrez
+le projet.
+
 ### Lire les montants d’un marché
 
 Chaque chiffre a son explication juste dessous.
@@ -1341,7 +1383,7 @@ Chaque chiffre a son explication juste dessous.
 |---|---|
 | **Montant actuel** | Montant initial + avenants |
 | **Part des avenants** | Total des avenants, en % du montant initial |
-| **Commandé** et **Facturé** | Total des commandes et total des factures du marché, payées ou non |
+| **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |
 | **Reste sous le plafond** | Plafond − le plus grand des deux : commandé ou facturé |
 | **Devis non suivis** | Nombre de devis qu’aucune commande n’a repris |
 
@@ -1362,6 +1404,8 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 |---|---|
 | **Alerte** | Le plafond est dépassé, la date limite de préavis est passée ou le montant actuel est négatif |
 | **Attention** | Le facturé dépasse le commandé, ou une facture n’est liée à aucune commande |
+| **Alerte** | L’échéance de paiement d’une facture est passée |
+| **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |
 
 Ces limites ne sont pas réglées d’avance. Le logiciel ne connaît aucune règle de marchés publics et ne prend aucune décision juridique. C’est à vous
@@ -1376,6 +1420,8 @@ Deux dates d’un marché ouvert arrivent dans les [Rappels](21-ma-journee-rappe
 
 - la **date de fin** paraît dans **Échéances proches**, puis dans **En retard** ;
 - la **date limite de préavis** paraît dans **Risques, marchés et décisions à revoir**, à partir de 3 jours de travail avant.
+
+Une livraison attendue, une facture à payer et une retenue à rendre y arrivent aussi.
 
 Un marché n’y est montré qu’une fois. Si sa date de fin est proche ou passée, son préavis n’est pas répété.
 
@@ -1396,7 +1442,15 @@ Si votre méthode doit suivre un budget, réglez-le d’abord. Les commandes et 
 4. Changez si besoin les réglages ci-dessous, puis cliquez sur **Enregistrer le brouillon**.
 5. Publiez la méthode. Un projet qui existe déjà doit ensuite passer à cette version.
 
-L’exemple ajoute six types d’éléments, leurs statuts et la vue **Registre des marchés**. Il ne remplace rien et n’ajoute pas de budget.
+L’exemple ajoute dix types d’éléments, leurs statuts et la vue **Registre des marchés**. Il ne remplace rien et n’ajoute pas de budget.
+
+Votre méthode suit déjà les marchés ? Au même endroit, deux boutons la complètent :
+
+- **Ajouter l’accord, le bon à payer et l’échéance** ;
+- **Ajouter les réceptions et le matériel remis**.
+
+Pour vérifier les commandes et les factures à la clôture, ajoutez un prérequis dans **Clôture** : « Tous les éléments d’un type remplissent une
+condition ». La Méthode par phases l’a déjà.
 
 | Réglage | À quoi il sert |
 |---|---|

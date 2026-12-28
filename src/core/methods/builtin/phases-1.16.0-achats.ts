@@ -99,7 +99,7 @@ export const ACHATS_STATUTS: WorkflowDef[] = [
       { from: ['en_cours'], to: 'close', label: 'Clore' },
       { from: ['close'], to: 'en_cours', label: 'Rouvrir', commentRequired: true },
       { from: ['en_preparation', 'accord_demande', 'accordee', 'en_cours'], to: 'annulee', label: 'Annuler', commentRequired: true },
-      { from: ['annulee'], to: 'en_preparation', label: 'Reprendre' },
+      { from: ['annulee'], to: 'en_preparation', label: 'Reprendre', set: [{ field: 'accord_par', to: 'clear' }, { field: 'accord_le', to: 'clear' }] },
     ],
   },
   {
@@ -140,7 +140,7 @@ export const ACHATS_STATUTS: WorkflowDef[] = [
       { from: ['bon_a_payer'], to: 'close', label: 'Payer', ask: [{ field: 'date_paiement', required: true }] },
       { from: ['close'], to: 'bon_a_payer', label: 'Annuler le paiement', commentRequired: true, set: [{ field: 'date_paiement', to: 'clear' }] },
       { from: ['en_preparation', 'en_cours', 'bon_a_payer', 'contestee'], to: 'annulee', label: 'Annuler la facture', commentRequired: true },
-      { from: ['annulee'], to: 'en_preparation', label: 'Reprendre' },
+      { from: ['annulee'], to: 'en_preparation', label: 'Reprendre', set: [{ field: 'bon_a_payer_par', to: 'clear' }, { field: 'bon_a_payer_le', to: 'clear' }] },
     ],
   },
   {
@@ -293,8 +293,16 @@ export const ACHATS_TYPES: ObjectTypeDef[] = [
 ];
 
 /** Rien n'est oublié à la clôture (D-778) ; comme les autres contrôles, une dérogation motivée reste possible. */
-const clos: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
+const annulee: Condition = { op: 'in', field: 'category', values: ['cancelled'] };
+const terminee: Condition = { op: 'in', field: 'category', values: ['done'] };
 export const ACHATS_CLOTURE: PhaseCheck[] = [
-  { kind: 'all_items', typeKeys: ['commande'], scope: 'project', condition: clos, message: 'Aucune commande ne reste ouverte.' },
-  { kind: 'all_items', typeKeys: ['facture'], scope: 'project', condition: clos, message: 'Aucune facture ne reste à payer.' },
+  { kind: 'all_items', typeKeys: ['commande'], scope: 'project', condition: { op: 'any', conditions: [terminee, annulee] }, message: 'Aucune commande ne reste ouverte.' },
+  {
+    kind: 'all_items',
+    typeKeys: ['facture'],
+    scope: 'project',
+    // Payée pour l'écran et le budget : une date de paiement. Le statut seul ne suffit pas, la date seule non plus.
+    condition: { op: 'any', conditions: [annulee, { op: 'all', conditions: [terminee, { op: 'filled', field: 'date_paiement' }] }] },
+    message: 'Chaque facture est « Payée », avec sa date de paiement, ou annulée.',
+  },
 ];

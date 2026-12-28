@@ -193,6 +193,18 @@ function crossCheckFollowUp(config: ProcurementConfig, def: MethodDefinition, ty
     if ((cfg.retentionDueField || cfg.retentionReleasedField) && !cfg.retentionField) {
       issues.push({ path: `${p}.retentionField`, message: 'Retenue de garantie : désignez aussi le champ de son montant.' });
     }
+    if (cfg.kind === 'invoice' && cfg.retentionField && !cfg.retentionReleasedField) {
+      issues.push({ path: `${p}.retentionReleasedField`, message: 'Retenue de garantie : désignez aussi « Retenue rendue le ». Sans lui, elle ne serait jamais rendue.' });
+    }
+    // Une somme retirée est saisie, et n'est ni le montant, ni une autre déduction : sinon elle serait retirée deux fois.
+    const taken = new Set([cfg.amountField]);
+    for (const [name, role] of invoiceOnly.filter(([, , kind]) => kind === 'number')) {
+      const key = cfg[name];
+      if (!key || cfg.kind !== 'invoice') continue;
+      if (taken.has(key)) issues.push({ path: `${p}.${name}`, message: `${role} : ce champ sert déjà à un autre montant.` });
+      else if (fieldIn(type, key)?.formula) issues.push({ path: `${p}.${name}`, message: `${role} : choisissez un champ saisi, pas un champ calculé.` });
+      taken.add(key);
+    }
   });
 
   const orders = (config.pieces ?? []).filter((c) => c.kind === 'order').map((c) => c.typeKey);

@@ -98,7 +98,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
             </thead>
             <tbody>
               {lines.map((l) => {
-                const linked = s.equipment.filter((e) => e.orderLineId === l.id && e.status !== 'retired').reduce((n, e) => n + e.quantity, 0);
+                const linked = registered(s, l.id);
                 return (
                   <tr key={l.id} data-item-ref={l.ref} data-delivery={l.status}>
                     <td>
@@ -169,6 +169,9 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
   );
 }
 
+/** Matériel déjà inscrit pour cette ligne, sans le matériel retiré. */
+const registered = (s: ProcurementSummary, lineId: string): number => s.equipment.filter((e) => e.orderLineId === lineId && e.status !== 'retired').reduce((n, e) => n + e.quantity, 0);
+
 export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: ProcurementSummary; config: ProcurementConfig }) {
   const [show, setShow] = useState<Show>('');
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -188,6 +191,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
     </Button>
   );
   const order = opened && orders.find((o) => o.id === opened.orderId);
+  const toRegister = (opened?.kind === 'equipment' && s.orderLines.find((l) => l.id === opened.lineId)) || null;
   const lines = order ? s.orderLines.filter((l) => l.orderId === order.id && !l.excluded && (l.status === 'waiting' || l.status === 'partial')) : [];
   return (
     <div className="finance procurement" data-procurement="commandes">
@@ -224,7 +228,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
       )}
       {order && opened?.kind === 'lines' && <OrderLinesDialog ctx={ctx} config={config} order={order} onClose={() => setOpened(null)} />}
       {order && opened?.kind === 'receive' && <ReceiveDialog ctx={ctx} config={config} order={order} lines={lines} onClose={() => setOpened(null)} />}
-      {opened?.kind === 'equipment' && config.equipment?.[0] && <EquipmentDialog ctx={ctx} cfg={config.equipment[0]} line={s.orderLines.find((l) => l.id === opened.lineId) ?? null} onClose={() => setOpened(null)} />}
+      {opened?.kind === 'equipment' && config.equipment?.[0] && <EquipmentDialog ctx={ctx} cfg={config.equipment[0]} line={toRegister} waiting={toRegister ? toRegister.accepted - registered(s, toRegister.id) : 0} onClose={() => setOpened(null)} />}
     </div>
   );
 }

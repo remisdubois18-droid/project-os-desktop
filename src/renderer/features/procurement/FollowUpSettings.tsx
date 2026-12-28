@@ -114,15 +114,18 @@ export function FollowUpSettings({ draft, config, commit, setConfig }: { draft: 
   const replace = <K extends 'orderLines' | 'receipts' | 'receiptLines' | 'equipment'>(part: K, i: number, next: NonNullable<ProcurementConfig[K]>[number]) =>
     setConfig({ [part]: (config[part] as unknown[]).map((c, k) => (k === i ? next : c)) } as Partial<ProcurementConfig>);
   const tracked = pieces.some((p) => p.kind !== 'quote');
+  // Statuts propres à la méthode : l'ajout ne devine pas lesquels valent un accord ou un « bon à payer ».
+  const unset = tracked && !hasPayments(config) && pieces.some((p) => p.dueField);
   const ordered = pieces.some((p) => p.kind === 'order');
   return (
     <>
       <div className="studio-subtitle">Suivi jusqu’au paiement</div>
-      {tracked && !hasPayments(config) && (
+      {tracked && !hasPayments(config) && JSON.stringify(withRecommendedPayments(draft)) !== JSON.stringify(draft) && (
         <div className="finance-toolbar">
           <Button onClick={() => commit(withRecommendedPayments(draft))}>Ajouter l’accord, le bon à payer et l’échéance</Button>
         </div>
       )}
+      {unset && <p className="small muted">Vos statuts sont gardés. Cochez ci-dessous ceux d’une commande pas encore passée, et ceux d’une facture à payer.</p>}
       {pieces.map((p, i) => {
         if (p.kind === 'quote') return null;
         const id = `procurement-piece-${p.typeKey}`;

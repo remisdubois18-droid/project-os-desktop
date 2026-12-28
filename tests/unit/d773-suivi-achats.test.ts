@@ -257,3 +257,59 @@ describe('matériel remis (D-777)', () => {
     expect(serialList('A1\r\n\n a2 \nA1\nA2')).toEqual(['A1', 'a2']);
   });
 });
+
+describe('constats de la relecture', () => {
+  it('commande à la corbeille ou close : ses lignes n’attendent plus rien', () => {
+    const bc = item('commande', { montant: 100 }, 'en_cours');
+    const line = item('ligne_commande', { commande: bc.id, quantite: 2, date_attendue: '2026-11-01' }, 'a_recevoir');
+    expect(kinds([bc, line])).toEqual(['warning:delivery_late']);
+    expect(kinds([line])).toEqual([]);
+    expect(procurementNoticeDeadlines(def, [line], TODAY, null)).toEqual([]);
+    const closed = run([{ ...bc, state: 'close' }, line]);
+    expect([closed.alerts, closed.orders[0]!.delivery]).toEqual([[], 'closed']);
+    expect(procurementCockpitFigures(closed).toReceive).toBe(0);
+  });
+  it('le nom d’un lieu ou d’un ancien matériel illisible ne sort pas', () => {
+    const d = structuredClone(def);
+    Object.assign(d.objectTypes.find((t) => t.key === 'materiel')!.fields.find((f) => f.key === 'lieu')!, { type: 'reference', refType: 'fournisseur' });
+    const secret = item('fournisseur', {}, null, { title: 'SECRET' });
+    const s = run([secret, item('materiel', { lieu: secret.id }, 'en_stock')], d);
+    expect(s.equipment[0]!.place).toBe('SECRET');
+    expect(JSON.stringify(reduceProcurementSummary(s, (id) => id !== secret.id).equipment)).not.toContain('SECRET');
+  });
+  it('une déduction ne reprend ni le montant, ni un champ calculé ; une retenue a sa date de restitution', () => {
+    const issues = (patch: object) => {
+      const c = structuredClone(config(def));
+      Object.assign(c.pieces!.find((p) => p.kind === 'invoice')!, patch);
+      return validateProcurementConfig(c, def).issues.map((i) => i.path!.split('.').at(-1));
+    };
+    expect(issues({})).toEqual([]);
+    expect(issues({ depositField: 'montant' })).toEqual(['depositField']);
+    expect(issues({ retentionField: 'net_a_payer' })).toEqual(['retentionField']);
+    expect(issues({ retentionReleasedField: undefined })).toEqual(['retentionReleasedField']);
+  });
+  it('les ajouts gardent les lignes de la méthode, et un type étranger de même clé', () => {
+    const base = withRecommendedPayments(phasesMethod_1_15_0);
+    const own = structuredClone(def.objectTypes.find((t) => t.key === 'ligne_commande')!);
+    const d = structuredClone(base);
+    d.workflows.push(structuredClone(def.workflows.find((w) => w.key === own.workflow)!));
+    d.objectTypes.push({ ...own, key: 'mon_article', refPrefix: 'MA' }, { ...own, key: 'reception', label: 'Accueil', refPrefix: 'AC', fields: [{ key: 'salle', label: 'Salle', type: 'text' }], roles: {} });
+    config(d).orderLines = [{ typeKey: 'mon_article', orderField: 'commande', quantityField: 'quantite' }];
+    const out = withRecommendedReceipts(d);
+    expect(config(out)).toMatchObject({ orderLines: [{ typeKey: 'mon_article' }], receipts: [{ typeKey: 'reception_2' }], receiptLines: [{ typeKey: 'ligne_reception' }], equipment: [{ typeKey: 'materiel' }] });
+    expect(out.objectTypes.find((t) => t.key === 'reception')!.label).toBe('Accueil');
+    expect([validateMethodDefinition(out).issues, resolveProcurementConfig(out).issues]).toEqual([[], []]);
+    // Retiré puis remis : les types déjà ajoutés sont repris, pas doublés.
+    const again = structuredClone(out);
+    for (const k of ['receipts', 'receiptLines', 'equipment'] as const) delete config(again)[k];
+    expect(withRecommendedReceipts(again).objectTypes).toHaveLength(out.objectTypes.length);
+  });
+  it('facture annulée hors de l’export des paiements ; centimes arrondis sans fausse explication', () => {
+    const s = run([item('facture', { montant: 100, date_echeance: '2026-12-01' }, 'annulee')]);
+    expect(procurementList(s).tables.map((t) => t.heading)).not.toContain('Paiement des factures');
+    const m = item('marche', { montant_initial: 1000 }, 'en_cours');
+    const old = run([m, item('facture', { marche: m.id, montant: 100.125 }, 'en_preparation')], phasesMethod_1_15_0);
+    expect(JSON.stringify(old)).not.toContain('acomptes déduits');
+    expect(procurementList(old).tables.map((t) => t.heading)).not.toContain('Paiement des factures');
+  });
+});

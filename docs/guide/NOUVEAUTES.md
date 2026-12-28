@@ -11,6 +11,17 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Achats
+
+- « Marchés et achats » a trois nouveaux onglets : « Commandes et réceptions », « Factures » et « Matériel ».
+- Une commande demande un accord avant de partir. Elle compte dans le budget une fois passée : vérifiez vos commandes restées « En préparation ».
+- Écrivez les articles d’une commande, puis « Recevoir une livraison… » : ce qui est arrivé, ce qui est refusé et ce qui reste à livrer.
+- Inscrivez le matériel reçu, avec son numéro de série et sa garantie. « Remettre… » dit à qui, où, et quel ancien matériel reprendre.
+- Une facture attend son « Bon à payer ». Une livraison en retard ou une facture à payer vous est rappelée.
+- L’acompte, les pénalités et la retenue de garantie se retirent du montant à payer.
+- La Méthode par phases vérifie à la clôture qu’aucune commande ne reste ouverte et que chaque facture est payée.
+- Pour une autre méthode, ajoutez ces suivis dans le Studio, rubrique « Marchés et achats ».
+
 ## 0.10.4
 
 ### Studio

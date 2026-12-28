@@ -223,12 +223,12 @@ export function ReceiveDialog({ ctx, config, order, lines, onClose }: { ctx: Pro
   );
 }
 
-export function EquipmentDialog({ ctx, cfg, line, onClose }: { ctx: ProjectContext; cfg: ProcurementEquipmentTypeConfig; line: ProcurementOrderLineRow | null; onClose: () => void }) {
+export function EquipmentDialog({ ctx, cfg, line, waiting = 0, onClose }: { ctx: ProjectContext; cfg: ProcurementEquipmentTypeConfig; line: ProcurementOrderLineRow | null; /** Reçus, pas encore inscrits. */ waiting?: number; onClose: () => void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   const [title, setTitle] = useState(line?.title ?? '');
   const [serials, setSerials] = useState('');
-  const [quantity, setQuantity] = useState(line && line.accepted > 0 ? quantityText(line.accepted) : '1');
+  const [quantity, setQuantity] = useState(waiting > 0 ? quantityText(waiting) : '1');
   const [warranty, setWarranty] = useState('');
   const list = serialList(serials);
   const count = list.length || number(quantity) || 0;
@@ -269,7 +269,7 @@ export function HandoverDialog({ ctx, cfg, row, item, onClose }: { ctx: ProjectC
   const kept = (key: string | undefined) => (key && typeof item.fields[key] === 'string' ? (item.fields[key] as string) : '');
   const [holder, setHolder] = useState(kept(cfg.holderField));
   const [place, setPlace] = useState(kept(cfg.placeField));
-  const [old, setOld] = useState(kept(cfg.oldField));
+  const [old, setOld] = useState(cfg.oldReturnedField && item.fields[cfg.oldReturnedField] ? '' : kept(cfg.oldField));
   const [date, setDate] = useState(today());
   const save = async () => {
     const done = await runner.run(() => withBatch((c) => handOver(c, ctx.method.definition, cfg, item, { holder, place, date, old })), `${row.ref} est remis.`);
@@ -294,10 +294,10 @@ export function HandoverDialog({ ctx, cfg, row, item, onClose }: { ctx: ProjectC
 }
 
 /** Une date, puis un geste : payer une facture, rendre une retenue de garantie. */
-export function DateDialog({ title, label, submit, success, text, save, onClose }: { title: string; label: string; submit: string; success: string; text: ReactNode; save: (date: string) => Promise<unknown>; onClose: (saved: boolean) => void }) {
+export function DateDialog({ initial, title, label, submit, success, text, save, onClose }: { initial?: string | null; title: string; label: string; submit: string; success: string; text: ReactNode; save: (date: string) => Promise<unknown>; onClose: (saved: boolean) => void }) {
   const id = useId();
   const runner = useRunner({ once: true });
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(initial ?? today());
   const send = async () => {
     const done = await runner.run(async () => (await save(date), true), success);
     if (done) onClose(true);

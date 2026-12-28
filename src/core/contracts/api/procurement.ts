@@ -394,11 +394,15 @@ export interface ProcurementEquipmentRow {
   orderLineId: string | null;
   holder: string | null;
   place: string | null;
+  /** Élément visé quand le lieu est un lien, sinon `null`. */
+  placeItemId: string | null;
   handover: string | null;
   warranty: string | null;
   /** Garantie terminée à la date du calcul. */
   warrantyOver: boolean;
   old: string | null;
+  /** Élément visé quand l'ancien matériel est un lien, sinon `null`. */
+  oldItemId: string | null;
   oldReturned: string | null;
 }
 
