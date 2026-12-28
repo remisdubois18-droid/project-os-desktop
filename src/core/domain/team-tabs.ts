@@ -2,11 +2,13 @@
  * Projet partagé avec une équipe (D-535) : la phrase dite une fois en haut d'une rubrique du projet que la personne ne peut que lire. Ses gestes y sont
  * grisés ou retirés par l'écran lui-même (`projectWritable`).
  */
+import { resolveComplianceConfig } from '../compliance/config';
 import type { Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { resolveStakeholdersConfig } from '../stakeholders/config';
 import type { TeamRubric } from '../team/profiles';
 import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
+import { resolveTrainingConfig } from '../training/config';
 import { hasTeamRight, readRubric, teamReadNote, typesWritable, writesSomething } from './project-writable';
 
 /** Rubrique que demandent les gestes de chaque rubrique du menu. Absente : elle mêle plusieurs types d'éléments, ou ne fait que montrer. */
@@ -30,6 +32,20 @@ export const TAB_RUBRIC: Readonly<Record<string, TeamRubric>> = {
   'tab:diagrams': 'documents',
 };
 
+/** Types que tient une rubrique réglée par la méthode ; `null` : la rubrique n'en désigne pas. */
+function tabTypes(def: MethodDefinition, tab: string | null): string[] | null {
+  if (tab === 'tab:stakeholders') return resolveStakeholdersConfig(def).config?.types.map((t) => t.typeKey) ?? [];
+  if (tab === 'tab:compliance') {
+    const config = resolveComplianceConfig(def).config;
+    return config ? [...(config.requirements ? [config.requirements.typeKey] : []), ...config.proofs.map((p) => p.typeKey)] : [];
+  }
+  if (tab === 'tab:training') {
+    const config = resolveTrainingConfig(def).config;
+    return config ? [config.registrations.typeKey, config.sessions.typeKey, config.courses.typeKey] : [];
+  }
+  return null;
+}
+
 /** `null` : la personne peut modifier quelque chose ici, ou le projet n'est pas partagé. */
 export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def: MethodDefinition, tab: string | null): string | null {
   const team = project.teamRights;
@@ -41,10 +57,8 @@ export function teamTabNote(project: Pick<Project, 'status' | 'teamRights'>, def
   }
   const view = tab?.startsWith('view:') ? def.views.find((v) => `view:${v.key}` === tab) : undefined;
   if (view) return view.typeKeys.length === 0 || typesWritable(project, def, view.typeKeys) ? null : teamReadNote(project, readRubric(project, def, view.typeKeys[0]!));
-  if (tab === 'tab:stakeholders') {
-    const types = resolveStakeholdersConfig(def).config?.types.map((t) => t.typeKey) ?? [];
-    return types.length === 0 || typesWritable(project, def, types) ? null : teamReadNote(project, readRubric(project, def, types[0]!));
-  }
+  const types = tabTypes(def, tab);
+  if (types) return types.length === 0 || typesWritable(project, def, types) ? null : teamReadNote(project, readRubric(project, def, types[0]!));
   const rubric = tab ? TAB_RUBRIC[tab] : undefined;
   return rubric ? teamReadNote(project, rubric) : null;
 }

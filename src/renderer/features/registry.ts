@@ -55,6 +55,8 @@ import { lockingFeature } from './locking';
 import { projectfolderFeature } from './projectfolder';
 // Suivi des livrables (D-574).
 import { deliverablesFeature } from './deliverables';
+import { complianceFeature } from './compliance';
+import { trainingFeature } from './training';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
@@ -114,6 +116,8 @@ export const FEATURES: FeatureModule[] = [
   lockingFeature,
   projectfolderFeature,
   deliverablesFeature,
+  complianceFeature,
+  trainingFeature,
   teamFeature,
   remindersFeature,
 ];
