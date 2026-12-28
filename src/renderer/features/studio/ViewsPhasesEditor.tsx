@@ -2,7 +2,7 @@
  * Édition des vues (UC-08 : genre, types, colonnes) et des phases déclaratives (UC-09 : liste ordonnée).
  * ERG-01 : une liste à gauche, une seule fiche à droite (une vue ; une étape, la clôture, les rôles de projet ou les durées).
  */
-import { Fragment, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type FieldDef, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { addStep, removeStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
@@ -11,10 +11,11 @@ import { isRollupColumn } from '../../../core/domain/rollups';
 import { withoutLostStart } from '../../../core/domain/view-start';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
-import { projectRoleUsed, withClosure, withDeliverableTypes, withExit, withMilestoneDecider } from '../../../core/studio/milestone-editing';
-import { MilestoneApprovalControls } from './StepPanel';
+import { projectRoleUsed, withDeliverableTypes } from '../../../core/studio/milestone-editing';
+import { ProjectClosure, StepExit, StepExitDecider } from './StepExit';
+import { StepAbout, unitOf } from './StepFields';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
-import { DeliverableTypesEditor, MilestoneEditor } from './MilestoneEditor';
+import { DeliverableTypesEditor } from './MilestoneEditor';
 import { Fold } from './Fold';
 import { ViewStartEditor } from './ViewStartEditor';
 import { fid, type SettingsPlace } from './paths';
@@ -258,7 +259,7 @@ export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: Me
  * Rôles de projet de la méthode (UC-09, ADR-R7) : déclarés ici, cités comme pilote d'une phase ou décideur d'un jalon,
  * attribués dans chaque projet. Un passage peut leur être réservé (D-631).
  */
-function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
+export function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange: (def: MethodDefinition) => void }) {
   const [label, setLabel] = useState('');
   const roles = def.projectRoles ?? [];
   const setRoles = (next: ProjectRoleDef[]) => {
@@ -311,26 +312,10 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
   );
 }
 
-/**
- * Pilote (phase) ou décideur (jalon de sortie) : clé de rôle de projet, ou aucune. Décideur : règle unique `withMilestoneDecider`
- * (retirer le décideur retire l'approbation réservée et les délégataires, mandat D-288).
- */
-function withPhaseRole(p: PhaseDef, as: 'owner' | 'decider', key: string): PhaseDef {
-  if (as === 'owner') {
-    const { ownerRole: _o, ...rest } = p;
-    return key ? { ...rest, ownerRole: key } : rest;
-  }
-  return { ...p, exit: withMilestoneDecider(p.exit ?? { checks: [] }, key || null) };
-}
-
-/** SM-33 (D-145) : unité des durées d'étape d'une méthode ; absente de la définition, « jours du calendrier ». */
-type WithUnit = MethodDefinition & { durationUnit?: DurationUnit };
-const unitOf = (def: MethodDefinition): DurationUnit => ((def as WithUnit).durationUnit === 'work' ? 'work' : 'calendar');
-
 /** Choix de l'unité des durées : « jours de travail » l'écrit, « jours du calendrier » le retire (c'est l'état d'une méthode sans réglage). Le reste est identique. */
 export function withDurationUnit(def: MethodDefinition, unit: DurationUnit): MethodDefinition {
-  const { durationUnit: _u, ...rest } = def as WithUnit;
-  return (unit === 'work' ? { ...rest, durationUnit: 'work' } : rest) as MethodDefinition;
+  const { durationUnit: _u, ...rest } = def;
+  return unit === 'work' ? { ...rest, durationUnit: 'work' } : rest;
 }
 
 type PhasesItem = SettingsPlace['phasesItem'];
@@ -366,7 +351,6 @@ export function PhasesEditor({
   const select = onSelect ?? setOwn;
   const wanted = onSelect ? selected : own;
   const setPhases = (phases: PhaseDef[]) => onChange({ ...def, phases });
-  const roles = def.projectRoles ?? [];
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!label.trim()) return;
@@ -460,87 +444,13 @@ export function PhasesEditor({
                   </span>
                 )}
               </div>
-              <div className="studio-label">
-                <label htmlFor={fid('phases', i, 'description')}>
-                  Description de l’étape {i + 1}
-                </label>
-                <input
-                  id={fid('phases', i, 'description')}
-                  value={p.description ?? ''}
-                  maxLength={2000}
-                  onChange={(e) =>
-                    setPhases(
-                      def.phases.map((x, j) => {
-                        if (j !== i) return x;
-                        const { description: _d, ...rest } = x;
-                        return e.target.value ? { ...rest, description: e.target.value } : rest;
-                      }),
-                    )
-                  }
-                />
-              </div>
-              <div className="studio-label">
-                <label htmlFor={fid('phases', i, 'suggestedDurationDays')}>
-                  Durée indicative de l’étape {i + 1} ({unitOf(def) === 'work' ? 'jours de travail' : 'jours'}, facultatif)
-                </label>
-                <input
-                  id={fid('phases', i, 'suggestedDurationDays')}
-                  type="number"
-                  min={1}
-                  max={3650}
-                  step={1}
-                  value={p.suggestedDurationDays ?? ''}
-                  onChange={(e) =>
-                    setPhases(
-                      def.phases.map((x, j) => {
-                        if (j !== i) return x;
-                        const { suggestedDurationDays: _s, ...rest } = x;
-                        // Valeur saisie telle quelle (même invalide) : la validation de la méthode l'explique.
-                        return e.target.value === '' ? rest : { ...rest, suggestedDurationDays: Number(e.target.value) };
-                      }),
-                    )
-                  }
-                />
-                <span className="hint">Sert à suggérer la date du jalon de sortie ; jamais imposée.</span>
-              </div>
-              {roles.length > 0 &&
-                (['owner', 'decider'] as const).map((as) => (
-                  <Fragment key={as}>
-                    <div className="studio-label">
-                      <label htmlFor={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}>
-                        {as === 'owner' ? `Rôle pilote de l’étape ${i + 1}` : `Rôle décideur du jalon de l’étape ${i + 1}`}
-                      </label>
-                      <select
-                        // Identifiant au chemin du contrat (`phases[i].exit.deciderRole`) : une erreur de validation y mène.
-                        id={as === 'owner' ? fid('phases', i, 'ownerRole') : fid('phases', i, 'exit', 'deciderRole')}
-                        value={(as === 'owner' ? p.ownerRole : p.exit?.deciderRole) ?? ''}
-                        onChange={(e) => setPhases(def.phases.map((x, j) => (j === i ? withPhaseRole(x, as, e.target.value) : x)))}
-                      >
-                        <option value="">— Aucun —</option>
-                        {roles.map((r) => (
-                          <option key={r.key} value={r.key}>
-                            {r.label}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {as === 'decider' && (
-                      <MilestoneApprovalControls def={def} milestone={p.exit} target={{ kind: 'exit', phaseKey: p.key }} base={['phases', i, 'exit']} name={`du jalon de l’étape ${i + 1}`} onChange={onChange} />
-                    )}
-                  </Fragment>
-                ))}
+              <StepAbout def={def} index={i} onChange={onChange} />
+              <StepExitDecider def={def} index={i} onChange={onChange} />
             </div>
             <Fold title={`Éléments attendus dans l’étape ${i + 1}`} detail={expectedCount > 0 ? plural(expectedCount, 'type choisi', 'types choisis') : 'aucun type choisi'}>
               <DeliverableTypesEditor def={def} phase={p} index={i} onChange={(keys) => setPhases(def.phases.map((x, j) => (j === i ? withDeliverableTypes(x, keys) : x)))} />
             </Fold>
-            <MilestoneEditor
-              def={def}
-              milestone={p.exit}
-              phase={p}
-              base={['phases', i, 'exit']}
-              title={`Jalon de sortie de l’étape ${i + 1}`}
-              onChange={(exit) => setPhases(def.phases.map((x, j) => (j === i ? withExit(x, exit) : x)))}
-            />
+            <StepExit def={def} index={i} onChange={onChange} />
             <div className="studio-card-actions">
               <code className="studio-key">{p.key}</code>
               <Button size="sm" variant="ghost" aria-label={`Monter l’étape ${p.label}`} atEdge={i === 0} onClick={() => moveShown(-1)}>
@@ -557,7 +467,7 @@ export function PhasesEditor({
           )}
           {common === 'closure' && (
             <div className="studio-card" id="studio-closure-card">
-              <MilestoneEditor def={def} milestone={def.closure} phase={null} base={['closure']} title="Jalon de clôture du projet" onChange={(closure) => onChange(withClosure(def, closure))} />
+              <ProjectClosure def={def} onChange={onChange} />
             </div>
           )}
           {common === 'roles' && <ProjectRolesEditor def={def} onChange={onChange} />}
