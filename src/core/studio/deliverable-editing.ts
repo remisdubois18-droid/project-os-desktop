@@ -21,6 +21,8 @@ export interface DeliverablePatch {
   category?: string | null;
   /** Point de la même étape qui le demande ; `null` : la sortie de l'étape (ou la clôture). */
   point?: string | null;
+  /** Création d'office (D-767) ; `null` : à la main. */
+  autoCreate?: Deliverable['autoCreate'] | null;
 }
 
 type Refusal = { refused: string };
@@ -90,6 +92,8 @@ export function updateDeliverable(def: MethodDefinition, id: string, patch: Deli
     else next.point = patch.point;
   }
   if (patch.obligation !== undefined) next.obligation = patch.obligation;
+  if (patch.autoCreate === null) delete next.autoCreate;
+  else if (patch.autoCreate !== undefined) next.autoCreate = patch.autoCreate;
   // ARB-I-08 : un point « pour information » n'arrête rien ; il ne peut pas demander un document obligatoire.
   if (next.obligation === 'required' && next.point !== undefined && next.phase !== null) {
     const asked = pointChoices(def, next.phase).find((p) => p.id === next.point);
