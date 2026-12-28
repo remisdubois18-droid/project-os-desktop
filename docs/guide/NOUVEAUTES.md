@@ -6,6 +6,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Méthodes
 
+- Le Studio montre votre méthode en un seul schéma : les étapes, avec leurs documents, leurs réunions et leurs validations. Cliquez sur une case pour la régler.
+- Glissez un document ou une réunion vers une autre étape, ou sur la validation qui le demande.
+- Les statuts, les règles et les rôles s’ouvrent aussi depuis ce schéma. Il remplace « Vue simple ».
+- La page d’une méthode montre son schéma, à lire seulement.
 - Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
 - Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
 - La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
@@ -24,6 +28,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Tâches
 
 - Quand toutes les sous-tâches d’une tâche sont terminées, Project OS propose de terminer la tâche aussi.
+
+### Exigences et formations
+
+- Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.
+- Project OS vous prévient avant la fin d’une preuve. « Renouveler… » prépare la suivante, « Contrôle fait… » note un contrôle et propose la date du prochain.
+- Nouvelle rubrique « Formations » : les sessions et leurs places, les inscriptions, les présences, et qui a déjà suivi chaque formation.
+- Inscrivez un groupe en collant une liste de noms, et imprimez la feuille de présence à signer.
+- Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
+- Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
 
 ## 0.10.4
 
