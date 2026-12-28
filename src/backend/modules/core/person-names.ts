@@ -20,6 +20,7 @@ import { sameName } from '../../../core/domain/workcal-resolve';
 import { closeNames, NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, personResolver, type PeopleDirectorySource, type PersonResolver } from '../../../core/people';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { guardedRoles } from './strict-roles';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
 import { listedRenameRefusal, listsPerson } from '../../../core/people/fields';
 
@@ -236,12 +237,16 @@ export class RoleNames implements PersonNameHolder {
   }
 
   /** Les rôles réécrits (titulaire et relevés d'absence) ; `null` si rien ne change. */
-  private static rewrite(roles: Record<string, RoleEntry>, from: string, to: string): { next: Record<string, RoleEntry>; changed: { key: string; before: string | null; after: string | null }[] } | null {
+  private static rewrite(roles: Record<string, RoleEntry>, from: string, to: string, kept?: ReadonlySet<string>): { next: Record<string, RoleEntry>; changed: { key: string; before: string | null; after: string | null }[] } | null {
     const swap = (v: string | null | undefined) => (typeof v === 'string' && sameName(v, from) ? to : v);
     let touched = false;
     const changed: { key: string; before: string | null; after: string | null }[] = [];
     const next: Record<string, RoleEntry> = {};
     for (const [key, entry] of Object.entries(roles)) {
+      if (kept?.has(key)) {
+        next[key] = entry;
+        continue;
+      }
       const person = swap(entry.person) ?? null;
       if (person !== entry.person) changed.push({ key, before: entry.person, after: person });
       const absences = entry.absences?.map((a) => ({
@@ -267,9 +272,12 @@ export class RoleNames implements PersonNameHolder {
   replace(from: string, to: string, correlationId: string, within?: ProjectFilter): number {
     let n = 0;
     for (const p of this.projects()) {
-      const plan = RoleNames.rewrite(p.roles, from, to);
+      // D-772 : un rôle qui dit qui peut valider garde le nom d'avant tant que la personne responsable n'est pas passée ; réunir deux fiches
+      // lèverait sinon le blocage.
+      if (!RoleNames.rewrite(p.roles, from, to) || within?.(p.id) === false) continue;
+      const plan = RoleNames.rewrite(p.roles, from, to, guardedRoles(this.s, p.id));
       // Copie rendue (F3D) : lecture seule, elle garde le nom de l'époque.
-      if (!plan || this.s.handedBack(p.id) || within?.(p.id) === false) continue;
+      if (!plan || this.s.handedBack(p.id)) continue;
       this.s.projects.assertLentConfirmed({ id: p.id });
       this.s.db.run('UPDATE projects SET role_assignments = ? WHERE id = ?', JSON.stringify(plan.next), p.id);
       this.s.record({

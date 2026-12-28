@@ -532,9 +532,13 @@ Un décideur est un rôle, pas une personne. Créez d’abord vos rôles : **Ré
 Une fois le rôle choisi, réglez l’**Approbation** :
 
 - **Rôle indicatif (information seulement)** : le rôle attendu est affiché. C’est le choix de départ.
-- **Approbation réservée au rôle** : le rôle est rappelé au moment de décider. Cochez des **Délégataires prévus** pour ses absences.
+- **Approbation réservée au rôle** : le rôle est rappelé au moment de décider. Une décision prise par une autre personne est notée
+  dans l’historique.
+- **Refuser la décision des autres personnes** : seule la personne qui tient le rôle décide. C’est le choix le plus strict.
 
-Une décision prise par une autre personne est notée dans l’historique.
+Avec les deux derniers choix, cochez des **Délégataires prévus** pour les absences.
+
+Ce réglage se choisit pour chaque point, chaque jalon et la clôture. Vos méthodes déjà faites gardent leur choix.
 
 **À savoir :** pendant une absence déclarée, un délégataire prévu peut aussi viser un document à la place du décideur.
 L’onglet **Simulation** signale une approbation réservée sans délégataire. Ce rappel n’empêche pas de publier.
