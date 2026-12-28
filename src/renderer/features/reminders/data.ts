@@ -207,6 +207,27 @@ export async function loadReminders(): Promise<RemindersLoad> {
       skipped.failed++;
     }
   }
+  // D-794 : les suites d'un projet clôturé ou archivé se rappellent encore, et elles seules.
+  try {
+    for (const { id, typeKey } of await call('followups.projects', {})) {
+      try {
+        ensureLatest(isLatest);
+        const detail = await call('projects.get', { id });
+        ensureLatest(isLatest);
+        const items = await call('items.list', { projectId: id, typeKeys: [typeKey] });
+        const names = namesOf(me);
+        const { definition } = detail.method;
+        for (const i of items) if (names.some((n) => concernsPerson({ typeKey, subject: { fields: i.fields } }, n, definition))) mineIds.add(i.id);
+        inputs.push({ id, name: detail.project.name, code: detail.project.code, definition, items, phases: null, links: [], ...(carriedOf.has(id) ? { calendarOf: carriedOf.get(id) ?? null } : {}) });
+      } catch (e) {
+        if (e instanceof SupersededLoadError) throw e;
+        skipped.failed++;
+      }
+    }
+  } catch (e) {
+    if (e instanceof SupersededLoadError) throw e;
+    skipped.failed++;
+  }
   ensureLatest(isLatest);
   const all = computeReminders(inputs, today, calendarOf);
   const meetings = me ? await myMeetings(all, me, isLatest) : { mine: [], unread: [] };

@@ -110,3 +110,16 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-27 | pret.iterations_courtes@2.5.0.json | sha256:cae9c8d548d9 | D-709 | nouvelle version : « Suivi des sprints » réglé d’avance, objectif et bilan demandés au passage ; aucun fichier existant modifié |
 | 2026-12-28 | builtin.phases@1.15.0.json | sha256:c587223ae569 | revue 28/12 | version livrée (0.10.1 à 0.10.4) devenue figée : la 1.16.0, ouverte pour la revue par type de projet, la suit ; aucun fichier existant modifié |
 | 2026-12-28 | builtin.simple@1.17.0.json | sha256:7ac3887a0a21 | revue 28/12 | version livrée (0.10.1 à 0.10.4) devenue figée : la 1.18.0, ouverte pour la revue par type de projet, la suit ; aucun fichier existant modifié |
+| 2026-12-28 | pret.agile@1.6.0.json | sha256:66b1b2be8022 | D-803, D-804 | nouvelle version : registre des enseignements, anomalies, comptées avec les versions dans « Suivi des sprints » ; aucun fichier existant modifié |
+| 2026-12-28 | pret.hybride@1.6.0.json | sha256:6e14a08906e8 | D-803, D-804 | nouvelle version : registre des enseignements, anomalies, comptées avec les versions dans « Suivi des sprints » ; aucun fichier existant modifié |
+| 2026-12-28 | pret.iterations_courtes@2.6.0.json | sha256:04fc431e235f | D-803, D-804 | nouvelle version : registre des enseignements, anomalies et versions, comptées dans « Suivi des sprints » ; aucun fichier existant modifié |
+| 2026-12-28 | pret.accompagnement@1.0.0.json | sha256:90eec8f142e8 | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.achat_materiel@1.0.0.json | sha256:59d2d145809e | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.agilepm@1.5.0.json | sha256:cab71ce81867 | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.cycle_v@2.5.0.json | sha256:4503dd87308e | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.deploiement@1.0.0.json | sha256:fd6b8b276ada | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.evenement@1.0.0.json | sha256:9a95f2f7347e | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.flux@2.5.0.json | sha256:1631c9788c1f | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.safe@1.5.0.json | sha256:64e449f0333b | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.services@2.5.0.json | sha256:002cb92501b3 | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | pret.travaux@1.0.0.json | sha256:c76df32b04eb | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |

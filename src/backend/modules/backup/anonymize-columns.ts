@@ -82,6 +82,10 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   portfolio_requests: new Set(['requester', 'sponsor', 'owner']),
   portfolio_programs: new Set(['sponsor', 'owner']),
   portfolio_goals: new Set(['owner']),
+  // D-786 : personne à joindre chez un fournisseur.
+  suppliers_cards: new Set(['contact']),
+  // D-789 : responsable d'une étape de déroulé.
+  runsheet_steps: new Set(['assignee']),
 };
 
 /**
@@ -155,8 +159,8 @@ const EVENT_NAME_CHANGES: readonly [action: RegExp, field: RegExp][] = [
 /** Chemins lus dans les données d'un événement (forme de `PERSON_NAME_JSON_COLUMNS`). */
 const EVENT_NAME_DATA: readonly [action: RegExp, path: string][] = [
   [/^(?:resources|workcal|ui)\./, 'person'],
-  [/^checklist/, 'Responsable avant'],
-  [/^checklist/, 'Responsable après'],
+  [/^(?:checklist|runsheet)/, 'Responsable avant'],
+  [/^(?:checklist|runsheet)/, 'Responsable après'],
   [/^docReview\./, 'reviewer.name'],
   [/^docReview\./, 'reviewers[].name'],
   [/^docReview\./, 'givenAs.delegations[].holder'],
@@ -290,6 +294,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_storage_accounts: new Set(['url']),
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
+  // D-786 : de quoi joindre une personne chez un fournisseur.
+  suppliers_cards: new Set(['phone', 'email', 'address', 'notes']),
 };
 
 /** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */

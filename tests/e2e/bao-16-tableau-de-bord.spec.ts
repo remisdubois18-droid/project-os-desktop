@@ -32,6 +32,7 @@ import { launch, sandbox, shot } from './app';
 import { gesteEncart, glisserEncart } from './helpers/encarts';
 import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { passerCommande } from '../helpers/achats';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -105,7 +106,8 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   // Étapes E3 et E4 : un point d'avancement publié, un marché ouvert avec une commande.
   await api(page, 'report.create', { projectId, reportDate: '2041-01-28', weather: 'watch', weatherNote: 'Recette décalée.' });
   const mc = await mk('marche', 'Marché de maintenance', { numero: 'M-1', montant_initial: 1000, plafond: 1000, date_fin: '2049-12-31' });
-  await mk('commande', 'Commande 1', { marche: (mc as { id: string }).id, montant: 250 });
+  const commande = (await mk('commande', 'Commande 1', { marche: (mc as { id: string }).id, montant: 250 })) as { id: string };
+  await passerCommande((m, q) => api(page, m, q), commande.id);
 
   await ongletProjet(page, 'Tableau de bord');
   const open = page.locator('[data-export="dashboard"]');
@@ -247,8 +249,9 @@ test('tableau de bord : le fichier suit la disposition choisie (encart masqué, 
   // Ordre des tableaux du classeur = ordre des encarts de l'écran (encarts repris).
   const titles: Record<string, string> = { 'builtin:avancement': 'Avancement', 'builtin:prochaine-reunion': 'Prochaine réunion', 'builtin:prochain-jalon': 'Prochain jalon', 'builtin:retards': 'En retard', 'builtin:a-venir': 'À venir', 'builtin:blocages': 'Blocages', 'builtin:decisions': 'Décisions attendues', 'builtin:alertes': 'À vérifier', 'builtin:propositions': 'Propositions à valider', 'builtin:activite': 'Dernières modifications' };
   const expected = screenOrder.filter((id) => id && titles[id]).map((id) => titles[id!]!);
+  // Une ligne d'un autre tableau peut porter le même mot (« En retard », dans les suites du projet) : le titre est le premier.
   const found = rows.filter((r) => Object.values(titles).some((t) => r === t || r.startsWith(`${t} (`))).map((r) => r.replace(/ \(\d+\)$/, ''));
-  expect(found).toEqual(expected);
+  expect([...new Set(found)]).toEqual(expected);
 
   // Méthode composée avec une liste de vue : « Itération en cours » (écran : 3 au plus ; fichier : liste entière).
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });

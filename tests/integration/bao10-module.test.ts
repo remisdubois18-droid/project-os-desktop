@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { toIsoDate } from '../../src/core/domain/dates';
 import { withRecommendedFinance } from '../../src/core/finance';
 import { withRecommendedProcurement } from '../../src/core/procurement';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -49,6 +50,7 @@ describe('procurement : module en lecture (mode individuel)', () => {
     await app.call('items.create', { projectId: p.id, typeKey: 'avenant', title: 'Avenant 1', fields: { marche: mc.id, montant: 200 } });
     const ligne = await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Ligne 1', fields: { montant_prevu: 5000 } });
     const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Commande 1', fields: { marche: mc.id, montant: 850, ligne_budgetaire: ligne.id } });
+    await passerCommande((m, q) => app.call(m as never, q as never), bc.id);
     await app.call('items.create', { projectId: p.id, typeKey: 'facture', title: 'Facture 1', fields: { marche: mc.id, commande: bc.id, montant: 400, ligne_budgetaire: ligne.id } });
 
     const s = await app.call('procurement.summary', { projectId: p.id });
@@ -88,6 +90,7 @@ describe('étape 4 — date de paiement dans le résumé (D-270, réponses 3 et 
     const mc = await app.call('items.create', { projectId: p.id, typeKey: 'marche', title: 'Marché payé', fields: { montant_initial: 9000 } });
     const ligne = await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Ligne P', fields: { montant_prevu: 9000 } });
     const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Commande P', fields: { marche: mc.id, montant: 6000, date_piece: '2026-03-10', ligne_budgetaire: ligne.id } });
+    await passerCommande((m, q) => app.call(m as never, q as never), bc.id);
     const fa1 = await app.call('items.create', {
       projectId: p.id,
       typeKey: 'facture',

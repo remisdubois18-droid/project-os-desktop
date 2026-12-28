@@ -5,6 +5,7 @@
  * ailleurs ; R2 décision enregistrée sans fermer la fiche ; R3 « Marquer la réunion comme tenue » et participants de la
  * tenue affichés dans la fiche ; R12 et garde du Studio : nouveau clic et « Changer d'espace » avec un brouillon modifié, dialogue explicite (U11-1, U11-3) ; ligne d'exclusion du portefeuille (MC73-UB-10). Captures « après » : `test-results/screens/u1-*`.
  */
+import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { expect, test, type Locator } from '@playwright/test';
 import { join } from 'node:path';
 import { addDays } from '../../src/core/domain/dates';
@@ -57,7 +58,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await shot(page, 'u1-r11-tableau-de-bord-vide');
   await start.getByRole('button', { name: 'compléter la fiche du projet' }).click();
   await expect(rubriqueProjet(page, 'Fiche projet')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByText(/Méthode : Méthode simple, version 1\.17\.0/)).toBeVisible();
+  await expect(page.getByText(`Méthode : Méthode simple, version ${simpleMethod.version}`)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
   await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();

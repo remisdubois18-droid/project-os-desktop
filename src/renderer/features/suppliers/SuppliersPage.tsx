@@ -1,0 +1,101 @@
+/**
+ * Rubrique « Fournisseurs et marchés » du Portefeuille (D-786, D-787 ; UC-18, UC-21) : les marchés, les montants et les alertes de tous les projets
+ * actifs, et l'annuaire des fournisseurs. Une fiche s'ouvre dans son projet et se referme ici. L'onglet et les filtres restent en place.
+ */
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { SupplierDirectory } from '../../../core/suppliers';
+import { supplierLines } from '../../../core/suppliers/markets';
+import { plural } from '../../components/text';
+import { Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
+import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
+import { AlertsList } from './AlertsList';
+import { useAllMarkets, useSuppliers } from './data';
+import { NO_FILTER, type MarketFilters } from './MarketFilterBar';
+import { MarketsList } from './MarketsList';
+import { SupplierDialog } from './SupplierDialog';
+import { SuppliersList } from './SuppliersList';
+
+type Tab = 'markets' | 'suppliers' | 'alerts';
+let remembered: { tab: Tab; filters: MarketFilters } = { tab: 'markets', filters: NO_FILTER };
+
+export function SuppliersPage() {
+  const { navigate, route } = useNavigation();
+  const markets = useAllMarkets();
+  const directory = useSuppliers();
+  const [shown, setShown] = useState(remembered);
+  const change = (next: Partial<typeof remembered>) => {
+    remembered = { ...shown, ...next };
+    setShown(remembered);
+  };
+  const setFilters = (next: Partial<MarketFilters>) => change({ filters: { ...shown.filters, ...next } });
+  const [adding, setAdding] = useState(false);
+
+  const projects = markets.data?.projects;
+  const cards = directory.data?.suppliers;
+  const known = useMemo(() => new SupplierDirectory(cards ?? []), [cards]);
+  const lines = useMemo(() => (projects && cards ? supplierLines(projects, cards) : undefined), [projects, cards]);
+  const ready = projects !== undefined && lines !== undefined;
+  const alerts = projects?.reduce((n, p) => n + p.markets.alerts.length, 0) ?? 0;
+
+  // Au retour d'une fiche, sa ligne reprend le focus.
+  const [back, setBack] = useState(() => sectionAnchorOf(route, 'suppliers'));
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (!ready || back === null) return;
+    setBack(null);
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const line = document.querySelector<HTMLElement>(`.suppliers-page [data-item-id="${CSS.escape(back)}"] .link-button`);
+    line?.scrollIntoView({ block: 'center' });
+    (line ?? heading.current)?.focus({ preventScroll: true });
+  }, [ready, back]);
+  const open = (projectId: string, itemId: string) => navigate({ kind: 'project', projectId, itemId, returnTo: 'suppliers' });
+  const shared = { projects: projects ?? [], directory: known, lines: lines ?? [], filters: shown.filters, onFilters: setFilters, onOpen: open, back };
+
+  return (
+    <div className="page suppliers-page">
+      <header className="page-header">
+        <div>
+          <h1 ref={heading} tabIndex={-1}>
+            Fournisseurs et marchés
+          </h1>
+          <p className="muted">Les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs.{directory.data?.inTeam ? ' Ce qui s’écrit dans l’annuaire est vu de toute l’équipe.' : ''}</p>
+        </div>
+        {shown.tab === 'suppliers' && cards && (
+          <div className="page-header-actions">
+            <Button variant="primary" onClick={() => setAdding(true)}>
+              Ajouter un fournisseur…
+            </Button>
+          </div>
+        )}
+      </header>
+      <ErrorBanner error={markets.error ?? directory.error} />
+      {markets.data && markets.data.failed.length > 0 && (
+        <p className="muted small" role="status">
+          {plural(markets.data.failed.length, 'projet n’a pas pu être lu', 'projets n’ont pas pu être lus')} : {markets.data.failed.join(', ')}. {markets.data.failed.length > 1 ? 'Leurs' : 'Ses'} marchés ne sont pas montrés.
+        </p>
+      )}
+      <Tabs
+        label="Fournisseurs et marchés"
+        tabs={[
+          { key: 'markets', label: 'Marchés' },
+          { key: 'suppliers', label: 'Fournisseurs' },
+          { key: 'alerts', label: alerts > 0 ? `Alertes (${alerts})` : 'Alertes' },
+        ]}
+        active={shown.tab}
+        onChange={(tab) => change({ tab })}
+        panelClassName="tab-panel"
+      >
+        {!ready ? (
+          !markets.error && !directory.error && <Spinner />
+        ) : shown.tab === 'markets' ? (
+          <MarketsList {...shared} />
+        ) : shown.tab === 'alerts' ? (
+          <AlertsList {...shared} />
+        ) : (
+          <SuppliersList cards={cards!} lines={lines} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
+        )}
+      </Tabs>
+      {adding && <SupplierDialog card={null} onClose={() => setAdding(false)} />}
+    </div>
+  );
+}

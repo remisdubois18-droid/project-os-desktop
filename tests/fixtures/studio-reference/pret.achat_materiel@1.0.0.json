@@ -1,0 +1,681 @@
+{
+  "cle": "pret.achat_materiel",
+  "version": "1.0.0",
+  "nom": "Achat de matériel",
+  "origine": "library",
+  "pur": {
+    "empreinte": "0aca27d1de2eb71e07932d52f76fa5254dbe603b541a414f576e951ff75e50c0",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Virement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Fournisseur » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Avenant » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[12]",
+        "message": "Les éléments de type « Devis » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[13]",
+        "message": "Les éléments de type « Commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[14]",
+        "message": "Les éléments de type « Facture » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[15]",
+        "message": "Les éléments de type « Ligne de commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[17]",
+        "message": "Les éléments de type « Ligne de réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[18]",
+        "message": "Les éléments de type « Matériel » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[20]",
+        "message": "Les éléments de type « Suite » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 21,
+      "workflows": 18,
+      "etapes": 4,
+      "vues": 10,
+      "champsProjet": 6,
+      "reglesDeType": 3,
+      "rolesProjet": 3,
+      "prerequisEtapes": 11,
+      "prerequisCloture": 4
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "besoin",
+        "label": "Demandes et budget",
+        "livrablesAttendus": [
+          "demande_materiel",
+          "document",
+          "ligne_budgetaire"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Achat accepté",
+          "derogable": true,
+          "deciderRole": "decideur_achat",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "demande_materiel"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une demande de matériel est retenue.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"retenue\",\"servie\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "demande_materiel"
+              ],
+              "scope": "project",
+              "message": "Chaque demande est étudiée : retenue ou écartée.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"a_etudier\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "ligne_budgetaire"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le budget compte au moins une ligne avec un montant prévu.",
+              "conditionCanonique": "{\"field\":\"montant_prevu\",\"op\":\"filled\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une demande de matériel est retenue.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque demande est étudiée : retenue ou écartée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Le budget compte au moins une ligne avec un montant prévu.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-01-25",
+          "suggestionBasis": "20 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "consultation",
+        "label": "Choix du fournisseur",
+        "livrablesAttendus": [
+          "devis",
+          "document",
+          "decision"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Fournisseur retenu",
+          "derogable": true,
+          "deciderRole": "decideur_achat",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "devis"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un devis est enregistré.",
+              "conditionCanonique": "{\"field\":\"montant\",\"op\":\"filled\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "decision"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une décision est prise : écrivez-y le choix du fournisseur.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un devis est enregistré.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une décision est prise : écrivez-y le choix du fournisseur.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-24",
+          "suggestionBasis": "30 jours après la date suggérée du jalon précédent (25/01/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "livraison",
+        "label": "Commande et livraison",
+        "livrablesAttendus": [
+          "commande",
+          "reception"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "responsable_reception",
+        "jalon": {
+          "label": "Matériel reçu",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "commande"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une commande est passée.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"en_cours\",\"close\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "ligne_commande"
+              ],
+              "scope": "project",
+              "message": "Chaque ligne de commande est soldée ou annulée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "reception"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une livraison est contrôlée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "reception"
+              ],
+              "scope": "project",
+              "message": "Chaque livraison est contrôlée ou annulée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une commande est passée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque ligne de commande est soldée ou annulée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une livraison est contrôlée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque livraison est contrôlée ou annulée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "remise",
+        "label": "Remise et paiement",
+        "livrablesAttendus": [
+          "materiel",
+          "facture",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "responsable_reception",
+        "jalon": {
+          "label": "Matériel remis",
+          "derogable": true,
+          "deciderRole": "chef_projet",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "materiel"
+              ],
+              "scope": "project",
+              "message": "Aucun matériel ne reste en stock sans destinataire.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "demande_materiel"
+              ],
+              "scope": "project",
+              "message": "Chaque demande est servie ou écartée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Aucun matériel ne reste en stock sans destinataire.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Chaque demande est servie ou écartée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "decideur_achat",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "commande"
+            ],
+            "scope": "project",
+            "message": "Aucune commande ne reste ouverte.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]}],\"op\":\"any\"}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "facture"
+            ],
+            "scope": "project",
+            "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]},{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"date_paiement\",\"op\":\"filled\"}],\"op\":\"all\"}],\"op\":\"any\"}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "demande_materiel"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "choix_fournisseur",
+              "label": "Choix du fournisseur",
+              "description": "Exemple : comparer les offres reçues et en retenir une. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Offres examinées"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Choix et actions validés"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Rappel des demandes",
+                "Offres reçues",
+                "Choix"
+              ]
+            },
+            {
+              "key": "point_livraisons",
+              "label": "Point sur les livraisons",
+              "description": "Exemple : passer en revue les livraisons attendues. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Livraisons"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Livraisons reçues",
+                "Retards et refus",
+                "Remise du matériel"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 6,
+      "elements": [
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement"
+        },
+        {
+          "key": "recenser",
+          "typeKey": "action",
+          "title": "Recenser les demandes de matériel",
+          "phase": "besoin"
+        },
+        {
+          "key": "devis",
+          "typeKey": "action",
+          "title": "Demander des devis à plusieurs fournisseurs",
+          "phase": "consultation"
+        },
+        {
+          "key": "controle",
+          "typeKey": "action",
+          "title": "Désigner qui contrôle les livraisons",
+          "phase": "livraison"
+        },
+        {
+          "key": "ancien",
+          "typeKey": "action",
+          "title": "Organiser la reprise de l’ancien matériel",
+          "phase": "remise",
+          "checked": false
+        },
+        {
+          "key": "retard",
+          "typeKey": "risque",
+          "title": "Livraison en retard ou incomplète",
+          "fields": {
+            "description": "Le matériel arrive après la date attendue, ou en plusieurs fois."
+          }
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "besoin",
+        "label": "Demandes et budget",
+        "statut": "active"
+      },
+      {
+        "key": "consultation",
+        "label": "Choix du fournisseur",
+        "statut": "pending"
+      },
+      {
+        "key": "livraison",
+        "label": "Commande et livraison",
+        "statut": "pending"
+      },
+      {
+        "key": "remise",
+        "label": "Remise et paiement",
+        "statut": "pending"
+      }
+    ],
+    "courante": "besoin",
+    "jalonCourant": "Achat accepté",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins une demande de matériel est retenue.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Chaque demande est étudiée : retenue ou écartée.",
+        "ok": true,
+        "detail": "Aucun élément concerné.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le budget compte au moins une ligne avec un montant prévu.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Cahier des charges ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "decideur_achat",
+        "label": "Décideur de l’achat"
+      },
+      {
+        "key": "responsable_reception",
+        "label": "Responsable de la réception"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

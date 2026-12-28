@@ -32,7 +32,7 @@ button.studio-map-card:hover, .studio-map-tile:hover { background: var(--primary
 .studio-map-end-title { box-sizing: border-box; display: block; width: 100%; min-height: 38px; padding: 8px 14px; border: 1px dashed var(--border-strong); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: left; }
 button.studio-map-end-title { cursor: pointer; }
 .studio-map-wide h2 { margin: 12px 0 8px; font-size: var(--size-lead); }
-.studio-map-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.studio-map-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; }
 .studio-element-where { margin: 0 0 6px; }
 .studio-element-panel > .studio-label { margin-bottom: 10px; }
 }

@@ -60,9 +60,9 @@ const times = (body: string, needle: string) => body.split(needle).length - 1;
 const TYPES = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => e.definition)].flatMap((m) => resolveMeetingsConfig(m).config.meetingTypes.map((t) => ({ name: `${m.name} ${m.version} — ${t.label}`, method: m, type: t })));
 
 describe('V-05 — chaque type de réunion fourni garde toutes les notes, une seule fois', () => {
-  it('les 34 types des méthodes prêtes à l’emploi sont parcourus', () => {
+  it('les 44 types des méthodes prêtes à l’emploi sont parcourus', () => {
     const keys = new Set(METHOD_LIBRARY.flatMap((e) => resolveMeetingsConfig(e.definition).config.meetingTypes.map((t) => `${e.definition.key}/${t.key}`)));
-    expect(keys.size).toBe(34);
+    expect(keys.size).toBe(44);
   });
 
   it.each(TYPES)('$name', ({ method, type }) => {

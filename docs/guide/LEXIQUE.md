@@ -72,6 +72,8 @@ En savoir plus : [chapitre 5](05-phases-jalons.md), [chapitre 20](20-planning-ca
 | **Dépendance** | Un lien entre deux éléments, quand l’un attend l’autre. |
 | **Frise**, **Gantt** | Deux dessins du planning. La frise se lit vite, le Gantt montre aussi les liens et permet de déplacer les barres. |
 | **Réseau** | Un dessin du planning sans échelle de temps : une case par tâche, reliée à celles qui l’attendent. |
+| **Déroulé** | Une opération préparée et suivie heure par heure : une bascule, une coupure, un évènement. |
+| **Point de décision** | Dans un déroulé, le moment où l’on choisit de continuer ou de revenir en arrière. |
 | **Marge** | Le retard possible sur une tâche sans repousser la fin du planning. |
 | **Chemin critique** | Les tâches qui décident de la date de fin. Si l’une prend du retard, la date de fin est repoussée. |
 | **Référence** du projet | Une photo du contenu, des dates et du budget, un jour donné. Elle sert à mesurer les écarts. |
@@ -83,7 +85,7 @@ En savoir plus : [chapitre 5](05-phases-jalons.md), [chapitre 20](20-planning-ca
 ## Les risques et les décisions
 
 En savoir plus : [chapitre 6](06-risques-budget.md), [chapitre 5](05-phases-jalons.md) pour les réserves et les demandes de changement,
-et [chapitre 22](22-exigences-formations.md) pour les exigences et les preuves.
+[chapitre 22](22-exigences-formations.md) pour les exigences et les preuves, [chapitre 23](23-argent-a-recevoir.md) pour les financements, et [chapitre 24](24-reserves-visites-suites.md) pour les visites et les suites.
 
 | Mot | Ce qu’il veut dire |
 |---|---|
@@ -99,6 +101,7 @@ et [chapitre 22](22-exigences-formations.md) pour les exigences et les preuves.
 | **Réserve** à lever | Une remarque à traiter, notée en acceptant un jalon ou un livrable. La lever, c’est dire qu’elle est réglée. |
 | **Exception justifiée** | Passer malgré une condition non remplie, en écrivant pourquoi. Le motif reste dans l’historique. |
 | **Exigence** | Ce que le projet doit respecter : une loi, une norme, un contrat ou une règle interne. |
+| **Financement** | L’argent que le projet doit recevoir : une subvention, une participation ou un contrat avec un client. |
 | **Preuve** | Un document qui montre qu’une exigence est respectée. Elle peut avoir une date de fin de validité. |
 | **Demande de changement** | Une modification du projet à accepter ou à refuser, avec son effet sur le délai et le coût. |
 

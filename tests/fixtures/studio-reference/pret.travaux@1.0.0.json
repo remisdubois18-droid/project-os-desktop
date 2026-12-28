@@ -1,0 +1,696 @@
+{
+  "cle": "pret.travaux",
+  "version": "1.0.0",
+  "nom": "Travaux et aménagement",
+  "origine": "library",
+  "pur": {
+    "empreinte": "e9ddd7f6f95d72af759f08bc650553d05dabb54158b470bb0410852c46635498",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Virement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[10]",
+        "message": "Les éléments de type « Fournisseur » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[12]",
+        "message": "Les éléments de type « Avenant » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[13]",
+        "message": "Les éléments de type « Devis » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[14]",
+        "message": "Les éléments de type « Commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[15]",
+        "message": "Les éléments de type « Facture » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[16]",
+        "message": "Les éléments de type « Ligne de commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[17]",
+        "message": "Les éléments de type « Réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[18]",
+        "message": "Les éléments de type « Ligne de réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[19]",
+        "message": "Les éléments de type « Matériel » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[21]",
+        "message": "Les éléments de type « Exigence » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[22]",
+        "message": "Les éléments de type « Preuve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[24]",
+        "message": "Les éléments de type « Suite » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 25,
+      "workflows": 22,
+      "etapes": 4,
+      "vues": 11,
+      "champsProjet": 7,
+      "reglesDeType": 4,
+      "rolesProjet": 3,
+      "prerequisEtapes": 8,
+      "prerequisCloture": 6
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "etudes",
+        "label": "Études et autorisations",
+        "livrablesAttendus": [
+          "document",
+          "exigence",
+          "lot_travaux"
+        ],
+        "dureeIndicativeJours": 60,
+        "roleResponsable": "maitre_oeuvre",
+        "jalon": {
+          "label": "Programme accepté",
+          "derogable": true,
+          "deciderRole": "maitre_ouvrage",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "lot_travaux"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un lot de travaux est décrit.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"annule\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un lot de travaux est décrit.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-03-06",
+          "suggestionBasis": "60 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "consultation",
+        "label": "Choix des entreprises",
+        "livrablesAttendus": [
+          "devis",
+          "marche",
+          "decision"
+        ],
+        "dureeIndicativeJours": 45,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Lots attribués",
+          "derogable": true,
+          "deciderRole": "maitre_ouvrage",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "lot_travaux"
+              ],
+              "scope": "project",
+              "message": "Chaque lot est attribué ou annulé.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"a_confier\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "decision"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une décision est prise : écrivez-y le choix des entreprises.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Chaque lot est attribué ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une décision est prise : écrivez-y le choix des entreprises.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-04-20",
+          "suggestionBasis": "45 jours après la date suggérée du jalon précédent (06/03/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "chantier",
+        "label": "Chantier",
+        "livrablesAttendus": [
+          "lot_travaux",
+          "visite",
+          "reserve",
+          "changement"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "maitre_oeuvre",
+        "jalon": {
+          "label": "Travaux finis",
+          "derogable": true,
+          "deciderRole": "maitre_ouvrage",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "visite"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une visite est faite.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "lot_travaux"
+              ],
+              "scope": "project",
+              "message": "Chaque lot est fini ou annulé.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"fini\",\"receptionne\",\"annule\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "changement"
+              ],
+              "scope": "project",
+              "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une visite est faite.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Chaque lot est fini ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "reception",
+        "label": "Réception et réserves",
+        "livrablesAttendus": [
+          "reserve",
+          "document",
+          "facture",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 60,
+        "roleResponsable": "maitre_oeuvre",
+        "jalon": {
+          "label": "Travaux réceptionnés",
+          "derogable": true,
+          "deciderRole": "maitre_ouvrage",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "lot_travaux"
+              ],
+              "scope": "project",
+              "message": "Chaque lot est réceptionné ou annulé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "reserve"
+              ],
+              "scope": "project",
+              "message": "Chaque réserve est levée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Chaque lot est réceptionné ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Chaque réserve est levée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "maitre_ouvrage",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "lot_travaux"
+            ],
+            "scope": "project",
+            "message": "Aucun lot ne reste en travaux.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "changement"
+            ],
+            "scope": "project",
+            "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "commande"
+            ],
+            "scope": "project",
+            "message": "Aucune commande ne reste ouverte.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]}],\"op\":\"any\"}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "facture"
+            ],
+            "scope": "project",
+            "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]},{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"date_paiement\",\"op\":\"filled\"}],\"op\":\"all\"}],\"op\":\"any\"}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun lot ne reste en travaux.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [
+      "lot_travaux"
+    ],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "reunion_chantier",
+              "label": "Réunion de chantier",
+              "description": "Exemple : suivre les travaux avec les entreprises. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Avancement"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Avancement des lots",
+                "Retards et blocages",
+                "Réserves",
+                "Prochaine visite"
+              ]
+            },
+            {
+              "key": "choix_entreprises",
+              "label": "Choix des entreprises",
+              "description": "Exemple : comparer les offres et attribuer les lots. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Offres examinées"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Choix et actions validés"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Offres reçues",
+                "Comparaison",
+                "Choix"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 7,
+      "elements": [
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement"
+        },
+        {
+          "key": "autorisation",
+          "typeKey": "exigence",
+          "title": "Autorisation de travaux",
+          "phase": "etudes",
+          "fields": {
+            "detail": "Vérifiez quelle autorisation demander, à qui et avec quel délai."
+          }
+        },
+        {
+          "key": "assurances",
+          "typeKey": "exigence",
+          "title": "Assurances des entreprises à jour",
+          "phase": "consultation",
+          "fields": {
+            "detail": "Demandez l’attestation de chaque entreprise et notez sa date de fin."
+          }
+        },
+        {
+          "key": "premier_lot",
+          "typeKey": "lot_travaux",
+          "title": "Premier lot de travaux",
+          "phase": "etudes"
+        },
+        {
+          "key": "premiere_visite",
+          "typeKey": "visite",
+          "title": "Première visite du chantier",
+          "phase": "chantier"
+        },
+        {
+          "key": "voisins",
+          "typeKey": "action",
+          "title": "Prévenir les occupants et les voisins",
+          "phase": "chantier"
+        },
+        {
+          "key": "imprevu",
+          "typeKey": "risque",
+          "title": "Découverte imprévue pendant les travaux",
+          "fields": {
+            "description": "Un défaut caché du bâtiment ajoute du temps et du coût."
+          }
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "etudes",
+        "label": "Études et autorisations",
+        "statut": "active"
+      },
+      {
+        "key": "consultation",
+        "label": "Choix des entreprises",
+        "statut": "pending"
+      },
+      {
+        "key": "chantier",
+        "label": "Chantier",
+        "statut": "pending"
+      },
+      {
+        "key": "reception",
+        "label": "Réception et réserves",
+        "statut": "pending"
+      }
+    ],
+    "courante": "etudes",
+    "jalonCourant": "Programme accepté",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins un lot de travaux est décrit.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Programme des travaux ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "maitre_ouvrage",
+        "label": "Maître d’ouvrage"
+      },
+      {
+        "key": "maitre_oeuvre",
+        "label": "Maître d’œuvre"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun lot ne reste en travaux.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

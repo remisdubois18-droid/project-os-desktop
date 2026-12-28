@@ -24,7 +24,7 @@ const rules = { ...SHARED_FOLDER_RULES };
 beforeEach(async () => {
   env = testEnv();
   app = env.makeApp();
-  base = join(env.root, 'entreprise');
+  base = join(env.root, 'partage-voisin');
   mkdirSync(base);
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   await app.call('methods.importDefinition', { definition: pilotageSimpleMethod() });
@@ -336,11 +336,11 @@ describe('états', () => {
   it('le chemin ne va ni au Journal, ni dans un export des données', async () => {
     const events = JSON.stringify(app.requireSession().db.all("SELECT changes, data FROM events WHERE action LIKE 'projectfolder.%'"));
     expect(events).toContain('Projet rangé dans son propre dossier');
-    expect(events).not.toContain('entreprise');
+    expect(events).not.toContain('partage-voisin');
     const destination = join(env.root, 'export.json');
     await app.call('backup.exportData', { destination, plain: true });
     const text = readFileSync(destination, 'utf8');
     expect(text).toContain('École');
-    expect(text).not.toContain('entreprise');
+    expect(text).not.toContain('partage-voisin');
   });
 });

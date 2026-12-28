@@ -65,7 +65,7 @@ export function sizedTo(b: { width: number; height: number }, width: number): { 
   return { width: tenth(b.width * k), height: tenth(b.height * k) };
 }
 
-export async function preparePicture(file: PictureFile, engine: PictureEngine = windowEngine): Promise<PictureResult> {
+export async function preparePicture(file: PictureFile, engine: PictureEngine = windowEngine, sides: readonly number[] = SIDES): Promise<PictureResult> {
   if (file.size > PICTURE_BOUNDS.maxBytes) return { ok: false, problem: tooHeavyImage(PICTURE_BOUNDS.maxBytes) };
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -76,7 +76,7 @@ export async function preparePicture(file: PictureFile, engine: PictureEngine = 
       const { width, height } = image;
       if (width < 1 || height < 1 || width * height > PICTURE_BOUNDS.maxPixels) return { ok: false, problem: UNREADABLE };
       // Une photo enregistrée en PNG reste trop lourde même réduite : elle devient un JPEG.
-      const tries = [...(entry.mime === 'image/png' ? [['image/png', SIDES[0]] as const] : []), ...SIDES.map((side) => ['image/jpeg', side] as const)];
+      const tries = [...(entry.mime === 'image/png' ? [['image/png', sides[0]!] as const] : []), ...sides.map((side) => ['image/jpeg', side] as const)];
       for (const [mime, side] of tries) {
         const k = Math.min(1, side / Math.max(width, height));
         const raw = await engine.encode(image, Math.max(1, Math.round(width * k)), Math.max(1, Math.round(height * k)), mime);

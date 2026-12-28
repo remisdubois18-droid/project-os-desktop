@@ -22,12 +22,13 @@ import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
 import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
+import { ADD_SPACE_TITLE, AddSpaceDialog } from './AddSpaceDialog';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
-import { documentGenerator, projectTabs } from '../registry';
+import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { entryTabOf, forgetNavTab, projectNavGroups, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
@@ -59,7 +60,8 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { followupReadOnlyReason } from '../../../core/followups/config';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -159,10 +161,12 @@ export function ProjectPage({
   const [itemNotice, setItemNotice] = useState<string | null>(null);
   // Fenêtre de génération demandée par un onglet (D-274) : l'état vit hors du `useMemo` de `ctx` ; un autre projet la ferme.
   const generator = documentGenerator();
+  const renderAnalysis = analysisRenderer();
   const [docRequest, setDocRequest] = useState<GenerateDocumentRequest | null>(null);
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
   const [fromTemplate, setFromTemplate] = useState(false);
+  const [addingSpace, setAddingSpace] = useState(false);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -200,9 +204,10 @@ export function ProjectPage({
               afterLeaveGuards(() => goTab(`view:${viewKey}`));
             },
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
+            ...(renderAnalysis ? { renderAnalysis } : {}),
           }
         : null,
-    [detail.data, method, items.data, unreadable, generator],
+    [detail.data, method, items.data, unreadable, generator, renderAnalysis],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);
@@ -423,6 +428,7 @@ export function ProjectPage({
           else goTab(k);
         });
       }}
+      onAddSpace={!copy && projectWritable(project) && ownsProject(project) ? () => afterLeaveGuards(() => setAddingSpace(true)) : undefined}
     />
   );
 
@@ -526,7 +532,7 @@ export function ProjectPage({
             method={ctx.method}
             items={ctx.items}
             projectId={project.id}
-            readOnly={itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
+            readOnly={followupReadOnlyReason(project, def, editingItem?.typeKey) ?? itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
             teamRights={project.teamRights}
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}
@@ -547,6 +553,9 @@ export function ProjectPage({
             }}
           />
         ))}
+      </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(false)}>{panel}</Modal>}>
+        {addingSpace && <AddSpaceDialog project={project} onClose={() => setAddingSpace(false)} />}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (
@@ -621,7 +630,7 @@ export function myWorkReturnOf(route: Route, projectId: string): string | null {
 /** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks' || route.returnTo === 'suppliers')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
   return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 

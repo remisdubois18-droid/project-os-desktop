@@ -39,14 +39,22 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   // BAO-7 (D-259) : météo posée par une personne sur un point d'avancement ; tout projet peut en avoir (`anyMethod`).
   { key: 'reports', label: 'Météo du projet', trait: 'milestone', order: 5, anyMethod: true },
   { key: 'risks', label: 'Risques principaux', trait: 'risk', order: 20 },
+  // D-780 : suivi d'un déploiement, seulement avec le bloc `modules.rollout`.
+  { key: 'rollout', label: 'Déploiement', trait: 'action', order: 26, block: 'rollout' },
   { key: 'finance', label: 'Budget', trait: 'cost', order: 30 },
   // BAO-10 (D-259, intégration D-260) : marchés et achats ; utile quand la méthode porte le bloc `modules.procurement`
   // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
   { key: 'procurement', label: 'Marchés et achats', trait: 'cost', order: 34, block: 'procurement' },
+  // D-795 : utile quand la méthode porte le bloc `modules.income`.
+  { key: 'income', label: 'Argent à recevoir', trait: 'cost', order: 36, block: 'income' },
   { key: 'documents', label: 'Documents à examiner', trait: 'document', order: 40, anyMethod: true, projectData: 'documents' },
   // D-800, D-802 : utiles quand la méthode porte leur bloc.
   { key: 'compliance', label: 'Exigences et preuves', trait: 'deliverable', order: 42, block: 'compliance' },
   { key: 'training', label: 'Formations', trait: 'deliverable', order: 44, block: 'training' },
+  // D-791, D-793 : de même.
+  { key: 'visits', label: 'Réserves et visites', trait: 'deliverable', order: 45, block: 'visits' },
+  { key: 'followups', label: 'Suites du projet', trait: 'deliverable', order: 46, block: 'followups' },
+  { key: 'bookings', label: 'Matériel et salles', trait: 'milestone', order: 47, block: 'bookings' },
 ];
 
 /**

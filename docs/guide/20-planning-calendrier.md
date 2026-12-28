@@ -21,7 +21,7 @@ Le Planning a quatre affichages. Vous passez de l’un à l’autre avec les bou
 - **Réseau** : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
 - **Équipe** : une ligne par personne, avec ses tâches et ses absences.
 
-Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affichage **Équipe** et les sprints viennent plus bas.
+Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affichage **Équipe**, le déroulé heure par heure et les sprints viennent plus bas.
 
 ## Lire la frise
 
@@ -609,12 +609,52 @@ La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
 - Le nombre d’éléments sans date est écrit en haut. Le filtre agit aussi sur ce plan.
 - Ce plan compte des jours, pas des heures. Pour une charge en heures, voyez la rubrique **Charge** au [chapitre 6](06-risques-budget.md).
 
+## Le déroulé heure par heure
+
+Un déroulé prépare une opération minutée : une bascule informatique, une coupure, un évènement.
+Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin attendue.
+
+### Préparer un déroulé
+
+1. Ouvrez la fiche d’une mise en production, puis cliquez **Préparer un déroulé**.
+2. Choisissez le jour et l’heure du début, puis cliquez **Créer le déroulé**.
+3. Cliquez **Ajouter une étape** pour chaque étape : son nom, son heure, sa durée et son responsable.
+4. Pour un moment où il faut trancher, cochez **Point de décision**.
+5. Cliquez **Ajouter une étape de retour** pour écrire ce qu’il faudra faire si l’on revient en arrière.
+
+Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
+Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d’office. Pour une autre, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
+
+### Suivre l’opération
+
+1. Cliquez **Lancer le déroulé…**.
+2. Cliquez **Commencer l’étape**, puis **Terminer l’étape**. L’heure réelle s’écrit seule.
+3. Au point de décision, cliquez **On continue** ou **On revient en arrière…**.
+4. À la fin, cliquez **Terminer le déroulé**.
+
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| **Prévu** | L’heure préparée. Elle ne change pas quand l’opération prend du retard. |
+| **Réel** | L’heure du geste. « vers 21:40 » est une heure attendue, pas encore faite. |
+| **Fin attendue** | L’heure de fin, si la suite dure comme prévu |
+| « + 20 min », dans le retour en arrière | L’étape commence 20 minutes après la décision de revenir |
+
+**À savoir :**
+
+- Deux étapes peuvent avancer en même temps. Commencez la seconde depuis son menu **…**.
+- Le menu **…** d’une étape permet de la modifier, de la passer ou de décaler la suite. Il corrige aussi une heure oubliée.
+- **Autres gestes**, puis **Copier le déroulé…**, prépare une répétition : les étapes sont reprises, sans les heures réelles.
+- **Exporter…** donne le déroulé en PDF ou en Excel, par exemple pour l’afficher dans la salle.
+- Un déroulé ne change jamais la mise en production elle-même. Son statut reste à votre main.
+- Les étapes ne sont pas dans le Planning ni dans **Ma journée**, et ne donnent pas de rappel.
+- Supprimer un déroulé est définitif. Le Journal en garde la trace.
+
 ## Les sprints
 
 Un sprint est une courte période de travail avec un objectif. La rubrique **Suivi des sprints** compte ce qui est fait.
 
 Elle paraît dans le volet **Tâches** quand le suivi est réglé dans la méthode du projet. C’est déjà fait dans trois méthodes fournies :
-**Scrum : itérations courtes** (version 2.5.0), **Agile itératif** et **Hybride : jalons et itérations** (version 1.5.0).
+**Scrum : itérations courtes** (depuis la version 2.5.0), **Agile itératif** et **Hybride : jalons et itérations** (depuis la version 1.5.0).
 Pour une version plus ancienne, changez de version dans la **Fiche projet**. Pour une autre méthode, voyez « Préparer la méthode », plus bas.
 
 ### Préparer un sprint
@@ -663,6 +703,33 @@ Cliquez un sprint pour ouvrir sa fiche. Sous le tableau, dépliez **Éléments d
 
 **Carnet hors sprint** compte le travail à faire qui n’est dans aucun sprint. Les éléments annulés ne comptent nulle part.
 
+### Suivre les anomalies
+
+Une anomalie est un écart entre ce que le produit fait et ce qu’il devrait faire. Les trois méthodes ci-dessus les suivent dans leur version
+la plus récente : **Scrum** 2.6.0, **Agile itératif** 1.6.0 et **Hybride** 1.6.0.
+
+1. Dans le volet **Tâches**, ouvrez **Anomalies**, puis cliquez **+ Anomalie**.
+2. Écrivez ce qui ne va pas, comment le reproduire, et la gravité : bloquante, majeure ou mineure.
+3. Choisissez la version où elle sera corrigée. Donnez-lui des points si vous voulez la compter dans un sprint.
+4. Dans **Préparer un sprint**, rangez-la avec les autres éléments.
+
+**À savoir :**
+
+- Une anomalie corrigée reste à vérifier. Elle est finie quand quelqu’un l’a déclarée **Vérifiée**.
+- **Tableau des anomalies** les montre en colonnes. Le tableau de bord en garde la liste.
+- À la clôture du projet, une anomalie encore ouverte est signalée. Le passage par exception reste possible.
+- Un projet en cours garde sa méthode. Pour avoir les anomalies, changez de version dans la **Fiche projet** : rien ne se perd.
+
+### Suivre les versions
+
+Une version réunit ce qui sera livré en même temps. Dans **Suivi des sprints**, le tableau **Versions** dit où en est chacune.
+
+1. Créez une version avec sa date visée.
+2. Dans chaque élément du carnet, choisissez sa **Version prévue**.
+3. Lisez le tableau : points prévus, faits et restants. **Encore à finir** compte les éléments et les anomalies qui restent.
+
+Dépliez **Éléments de…** pour voir le détail. Livrer une version reste votre geste, dans sa fiche : l’écran compte, il ne décide pas.
+
 ### Vélocité et burndown
 
 - **Burndown** : le travail qui reste, jour après jour. La **Ligne idéale**, en pointillé, descend régulièrement jusqu’à zéro.
@@ -688,8 +755,10 @@ Pour vos propres méthodes, ce réglage se fait une fois, dans le Studio (voir l
 3. Choisissez le type qui représente le sprint. Il lui faut un début, une fin et des statuts.
 4. Choisissez le type qui porte les points, son champ de points et le champ qui le relie au sprint.
 5. Vérifiez l’unité et le nombre de sprints de la moyenne. Les valeurs proposées sont des exemples.
-6. Cliquez **Écrire le suivi agile dans le brouillon**, puis **Enregistrer le brouillon**.
-7. Publiez la méthode, puis faites passer le projet à cette version.
+6. Pour suivre des versions, choisissez aussi leur type et le champ qui y relie un élément. C’est facultatif,
+   et chaque type qui porte des points a son propre champ.
+7. Cliquez **Écrire le suivi agile dans le brouillon**, puis **Enregistrer le brouillon**.
+8. Publiez la méthode, puis faites passer le projet à cette version.
 
 **À savoir :**
 

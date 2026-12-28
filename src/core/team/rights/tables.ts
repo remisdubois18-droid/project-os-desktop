@@ -103,6 +103,8 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   survey_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['deleted_at'] },
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
   form_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'], settled: ['form_key'] },
+  runsheets: { key: byId, place: at.pilotage, remove: 'delete' },
+  runsheet_steps: { key: byId, place: at.pilotage, remove: 'edit', parents: { runsheet_id: 'runsheets' } },
   // Quelqu'un qui peut créer l'élément classe une réponse, même sans le droit sur le formulaire.
   form_receipts: { key: byId, place: at.some, remove: 'edit', parents: { form: 'form_defs', item: 'items' } },
 
@@ -251,6 +253,11 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
+  // Qui travaille dans un projet partagé tient l'annuaire avec les autres (D-788).
+  suppliers_cards: { key: byId, who: 'choice' },
+  // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
+  bookings_things: { key: byId, who: 'choice' },
+  bookings_slots: { key: byId, who: 'choice' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },
