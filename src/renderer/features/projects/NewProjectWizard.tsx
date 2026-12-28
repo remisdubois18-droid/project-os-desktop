@@ -4,14 +4,14 @@
  * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
  *
  * Mandat D-288, tranche x-e (EXT-E4, étape x-e-rex) : aux étapes 1 et 2, l'encart « Enseignements des projets clos » montre les
- * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** (`readClosedLessons`),
- * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
+ * bilans, les retours d'expérience et le registre des enseignements des projets clos (ou archivés) **de la même méthode**
+ * (`ClosedLessons.tsx`, D-309 puis D-805), chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
 import { createsExpected } from '../../../core/domain/auto-create';
 import { offeredFlows } from '../../../core/domain/method-flows';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
-import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
@@ -29,13 +29,9 @@ import { FieldInput } from '../../components/FieldInput';
 import { usePeople, withPeopleList, type PersonChoice } from '../../components/people-context';
 import { useShownFields } from '../../components/use-shown-fields';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { NavigationContext } from '../../shell/navigation';
-import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
-// x-e (EXT-E4) : règle de lecture des enseignements, pure (essayée aussi par l'API réelle en intégration).
-import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
-export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
+import { ClosedLessons } from './ClosedLessons';
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
@@ -136,90 +132,6 @@ function MethodSummary({ definition, rest }: { definition: MethodDefinition | un
       </div>
     </details>
   );
-}
-
-/* ------------------------------------------------------------------ Enseignements des projets clos (x-e, EXT-E4) */
-
-const LESSON_READS: LessonReads = {
-  projects: () => call('projects.list', { status: ['closed', 'archived'] }),
-  documents: (projectId) => call('documents.list', { projectId }),
-};
-
-export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
-export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode.';
-export const LESSONS_FAILED = 'Les enseignements des projets clos n’ont pas pu être lus. Rouvrez « Nouveau projet » pour réessayer.';
-
-/** Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé. */
-export function ClosedLessonsView({ lessons, failed, onOpen }: { lessons: ClosedLesson[] | null; failed: boolean; onOpen?: ((l: ClosedLesson) => void) | undefined }) {
-  return (
-    <section className="closed-lessons" aria-label={LESSONS_TITLE} data-testid="closed-lessons">
-      <h3>{LESSONS_TITLE}</h3>
-      {failed ? (
-        <p className="muted small">{LESSONS_FAILED}</p>
-      ) : lessons === null ? (
-        <Spinner />
-      ) : lessons.length === 0 ? (
-        <p className="muted small">{LESSONS_NONE}</p>
-      ) : (
-        <>
-          <p className="muted small">À lire avant de démarrer : rien n’est recopié dans le nouveau projet.</p>
-          <ul className="closed-lessons-list">
-            {lessons.map((l) => (
-              <li key={l.documentId} data-lesson={l.ref}>
-                <span>
-                  {l.projectName} — <span className="ref">{l.ref}</span> {l.title} <span className="muted small">(version {l.version})</span>
-                </span>{' '}
-                {onOpen && (
-                  <Button size="sm" onClick={() => onOpen(l)} aria-label={`Ouvrir « ${l.title} » du projet ${l.projectName}`}>
-                    Ouvrir
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
-/**
- * Encart des enseignements pour la méthode choisie. « Ouvrir » mène à l'onglet « Documents » du projet clos, document et dernière
- * version choisis (demande `requestDocument`, la même que la recherche globale) ; la garde de sortie du formulaire s'applique.
- */
-function ClosedLessons({ methodKey }: { methodKey: string }) {
-  const nav = useContext(NavigationContext);
-  const [state, setState] = useState<{ key: string; lessons: ClosedLesson[] | null; failed: boolean }>({ key: methodKey, lessons: null, failed: false });
-  useEffect(() => {
-    let live = true;
-    setState({ key: methodKey, lessons: null, failed: false });
-    readClosedLessons(methodKey, LESSON_READS).then(
-      (lessons) => live && setState({ key: methodKey, lessons, failed: false }),
-      () => live && setState({ key: methodKey, lessons: null, failed: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [methodKey]);
-  const open = async (l: ClosedLesson) => {
-    if (!nav) return;
-    // Dernière version ; si elle n'est pas lue, l'onglet « Documents » s'ouvre sans document choisi.
-    let versionId: string | null = null;
-    try {
-      const d = await call('documents.get', { documentId: l.documentId });
-      versionId = (d.versions.find((x) => x.version === d.currentVersion) ?? d.versions.at(-1))?.id ?? null;
-    } catch {
-      versionId = null;
-    }
-    // Même demande que la recherche globale (`requestDocument`, consommée une fois par l'onglet « Documents » de ce projet) ;
-    // `requestOpening` de la recherche n'est pas importable ici (frontière des modules d'interface).
-    if (versionId) requestDocument(l.projectId, l.documentId, versionId);
-    nav.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
-  };
-  const lessons = state.key === methodKey ? state.lessons : null;
-  // NOV-09 : rien à lire (aucun projet clos, cas du premier projet) : l'encart ne s'affiche pas.
-  if (lessons !== null && lessons.length === 0 && !state.failed) return null;
-  return <ClosedLessonsView lessons={lessons} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
 }
 
 /**

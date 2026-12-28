@@ -19,6 +19,10 @@ export interface AgileChoices {
   pointsFields: FieldDef[];
   /** Champs `reference` du type porteur qui visent le type sprint choisi. */
   sprintFields: FieldDef[];
+  /** Types qui peuvent servir de version (D-803) : des statuts, visés par un champ du type porteur, autres que le sprint. */
+  versionTypes: ObjectTypeDef[];
+  /** Champs `reference` du type porteur qui visent le type version choisi. */
+  versionFields: FieldDef[];
 }
 
 /**
@@ -32,13 +36,16 @@ export function otherCarriers(def: MethodDefinition): AgileItemConfig[] {
 }
 
 /** `kept` : types porteurs conservés (`otherCarriers`), retirés des choix pour qu'un type ne soit pas déclaré deux fois. */
-export function agileChoices(def: MethodDefinition, sprintType: string, itemType: string, kept: readonly string[] = []): AgileChoices {
+export function agileChoices(def: MethodDefinition, sprintType: string, itemType: string, kept: readonly string[] = [], versionType = ''): AgileChoices {
   const item = findType(def, itemType);
+  const targets = new Set(item?.fields.filter((f) => f.type === 'reference').map((f) => f.refType));
   return {
     sprintTypes: def.objectTypes.filter((t) => !!t.roles?.start && !!t.roles?.due && !!t.workflow),
     itemTypes: def.objectTypes.filter((t) => t.key !== sprintType && !kept.includes(t.key)),
     pointsFields: item?.fields.filter((f) => f.type === 'number') ?? [],
     sprintFields: item?.fields.filter((f) => f.type === 'reference' && f.refType === sprintType) ?? [],
+    versionTypes: def.objectTypes.filter((t) => targets.has(t.key) && !!t.workflow && t.key !== sprintType && t.key !== itemType && !kept.includes(t.key)),
+    versionFields: item?.fields.filter((f) => f.type === 'reference' && f.refType === versionType) ?? [],
   };
 }
 

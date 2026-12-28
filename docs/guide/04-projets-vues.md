@@ -963,18 +963,31 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
 1. Cliquez sur **Nouveau projet** et choisissez une méthode.
-2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il liste les bilans et les retours d’expérience des projets
-   clôturés ou archivés qui suivent la même méthode.
-3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
+2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il montre ce qu’ont appris les projets
+   clôturés ou archivés qui suivent la même méthode : d’abord leur registre des enseignements, puis leurs bilans et retours d’expérience.
+3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur cet enseignement ou ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
    quoi en faire.
 
 **À savoir :**
 
 - Le cadre reste affiché à l’étape suivante, sous les informations du projet. Il ne paraît pas quand il n’y a rien à lire.
-- Il montre 10 documents au plus, en commençant par les projets modifiés le plus récemment.
+- Il montre 10 enseignements et 10 documents au plus, en commençant par les projets modifiés le plus récemment.
+- Un projet y montre quatre enseignements au plus. **Ouvrir son registre** mène aux autres. Une fois les dix places prises, les projets plus anciens ne sont pas cités.
+- Un enseignement écarté ou supprimé n’y est pas. Un enseignement partagé passe avant un enseignement seulement noté.
 - Un document y figure si son titre ou son modèle contient « bilan », « REX » ou « retour d’expérience ». Il lui faut au moins une version.
-- Un document archivé n’y est pas, ni les éléments d’un registre des enseignements.
+- Un document archivé n’y est pas.
 - Rien n’est recopié dans le nouveau projet.
+
+### Noter un enseignement
+
+La **Méthode simple**, la **Méthode par phases** et les méthodes agiles ont un registre dans leur version la plus récente.
+
+1. Dans le volet **Tâches** du projet, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
+2. Écrivez ce que vous avez appris, et ce que vous recommandez au projet suivant.
+3. Passez-le à **Partagé** quand il est relu, ou à **Écarté** s’il ne sert à personne.
+
+Un projet en cours garde sa méthode. Pour avoir le registre, changez de version dans la **Fiche projet** : rien ne se perd. Dans vos propres
+méthodes, créez un type dont le nom contient « Enseignement », « Leçon » ou « REX » : il sera proposé de la même façon.
 
 ## Éléments supprimés
 
