@@ -26,6 +26,7 @@ import { hasSoundValues } from '../../../../core/team/rights/values';
 import { NO_TIMESHEETS_NOTE, TIME_ENTRIES_MAX, TIMESHEETS_NOTE_SERVICE, type TimesheetsNotePort } from '../../../../core/timesheets';
 import { formatAmount, roundAmount } from '../../../../core/finance/format';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { STRICT_ROLE_NOTE, strictRoles } from '../../../../core/domain/decider-who';
 import { decisionPlace } from '../../../../core/quality/reserve-follow';
 import { dbStamp, quoteIdent as q } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -166,6 +167,7 @@ export class TeamReview {
     if (closed !== null) return closed;
     const mine = myRights(this.s, project.id);
     if (!mine || mine.owner) return null;
+    if (table === 'projects' && cells.some((c) => splitCell(c).column === 'role_assignments' && strictRoles(this.s.projects.methodOf(project)).has(splitCell(c).key ?? ''))) return STRICT_ROLE_NOTE;
     const rule = PROJECT_TABLE_RULES[table];
     const wanted = cells.some((c) => rule?.hides?.includes(c)) ? 'delete' : right;
     const has = (r: TeamRubric): boolean => teamRightAtLeast(mine.rights[r], wanted);
@@ -748,7 +750,7 @@ export class TeamReview {
       const row = this.rowFor(r);
       // Ses propres temps se notent sans droit sur la rubrique Temps.
       if (r.table === HOURS && project && row.person_id === me && me !== null && projectWriteRefusal(project) === null && this.mayGive(project)) continue;
-      const refusal = this.refusalToSettle(project, r.table, row, r.kind === 'insert' ? [] : r.cells.map((c) => c.column), removes && r.kind !== 'insert' ? 'delete' : 'edit');
+      const refusal = this.refusalToSettle(project, r.table, row, r.kind === 'insert' ? [] : r.cells.map((c) => (c.column === 'role_assignments' && c.key !== undefined ? `${c.column}/${c.key}` : c.column)), removes && r.kind !== 'insert' ? 'delete' : 'edit');
       if (refusal !== null) return refusal;
     }
     return null;

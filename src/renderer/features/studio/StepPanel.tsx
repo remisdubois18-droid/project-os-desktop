@@ -224,13 +224,16 @@ function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepK
       : []),
   ];
   // Phrase d'information (mandat D-288) : celle d'avant tant qu'aucun jalon du bloc n'est à approbation réservée.
+  const anyStrict = lines.some((l) => l.milestone?.strict);
   const anyReserved = lines.some((l) => l.milestone?.approval === 'reserved');
   return (
     <div className="studio-step-deciders" data-step-deciders>
       <h4>Décideurs attendus</h4>
       <p className="muted small">
         {anyReserved
-          ? 'Le rôle décideur et les délégataires prévus sont rappelés au moment de décider. Une décision prise par une autre personne est notée dans l’historique.'
+          ? anyStrict
+            ? 'Le rôle décideur et les délégataires prévus sont rappelés au moment de décider. Selon l’approbation choisie, la décision d’une autre personne est notée ou refusée.'
+            : 'Le rôle décideur et les délégataires prévus sont rappelés au moment de décider. Une décision prise par une autre personne est notée dans l’historique.'
           : 'Information seulement : le rôle décideur est rappelé au moment de décider ; il ne donne ni ne retire aucun droit.'}
       </p>
       {refusal && (
@@ -286,12 +289,13 @@ interface DeciderLine {
 export function approvalWords(def: MethodDefinition, m: MilestoneDef | undefined): string {
   if (m?.approval !== 'reserved' || !m.deciderRole) return '';
   const labels = (m.delegateRoles ?? []).map((k) => def.projectRoles?.find((r) => r.key === k)?.label ?? 'Rôle absent de la méthode');
-  return ` — approbation réservée au rôle${labels.length > 0 ? ` ; délégataires prévus : ${labels.join(', ')}` : ''}`;
+  return ` — approbation réservée au rôle${m.strict ? ', refusée aux autres' : ''}${labels.length > 0 ? ` ; délégataires prévus : ${labels.join(', ')}` : ''}`;
 }
 
 /**
  * Approbation d'un jalon (sortie, point ou clôture ; mandat D-288, EXT-A-4 et EXT-A-7), proposée seulement quand un rôle décideur de la
- * méthode est choisi : « Rôle indicatif » (information, comme avant) ou « Approbation réservée au rôle » ; avec la seconde, une case par
+ * méthode est choisi : « Rôle indicatif » (information, comme avant), « Approbation réservée au rôle » (écart noté) ou « Refuser la décision des
+ * autres personnes » (blocage strict, D-770) ; avec les deux dernières, une case par
  * autre rôle de projet (« Délégataires prévus »). Deux boutons d'option plutôt qu'une liste : le bloc « Décideurs attendus » garde une
  * seule liste par jalon (le rôle). Règles pures dans `withMilestoneApproval` (le Studio n'écrit jamais « indicatif » ni une liste
  * vide). Identifiants au chemin du contrat (`….approval`, `….delegateRoles`) : une erreur de validation y mène. Partagé par l'onglet
@@ -315,6 +319,7 @@ export function MilestoneApprovalControls({
 }) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const reserved = milestone?.approval === 'reserved';
+  const strict = reserved && milestone?.strict === true;
   // Seulement avec un décideur choisi parmi les rôles de la méthode (ou déjà réservé, pour pouvoir revenir au rôle indicatif).
   if (!milestone?.deciderRole || (!reserved && !(def.projectRoles ?? []).some((r) => r.key === milestone.deciderRole))) return null;
   const delegates = milestone.delegateRoles ?? [];
@@ -336,9 +341,16 @@ export function MilestoneApprovalControls({
           Rôle indicatif (information seulement)
         </label>
         <label className="checkbox">
-          <input type="radio" name={radio} id={radio} checked={reserved} onChange={() => apply(withMilestoneApproval(def, target, 'reserved', delegates))} />
+          <input type="radio" name={radio} id={radio} checked={reserved && !strict} onChange={() => apply(withMilestoneApproval(def, target, 'reserved', delegates, false))} />
           Approbation réservée au rôle
         </label>
+        <label className="checkbox">
+          <input type="radio" name={radio} id={fid(...base, 'strict')} checked={strict} onChange={() => apply(withMilestoneApproval(def, target, 'reserved', delegates, true))} />
+          Refuser la décision des autres personnes
+        </label>
+        {strict && (
+          <span className="hint">Seul ce rôle décide, ou un délégataire pendant une absence déclarée. La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.</span>
+        )}
       </fieldset>
       {reserved && candidates.length > 0 && (
         <fieldset>
@@ -354,7 +366,7 @@ export function MilestoneApprovalControls({
               {r.label}
             </label>
           ))}
-          <span className="hint">La personne qui tient un rôle de délégataire décide à la place du titulaire.</span>
+          <span className="hint">{strict ? 'La personne qui tient un rôle de délégataire décide seulement pendant une absence déclarée du titulaire.' : 'La personne qui tient un rôle de délégataire décide à la place du titulaire.'}</span>
         </fieldset>
       )}
       {refusal && (

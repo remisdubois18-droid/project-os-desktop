@@ -110,3 +110,7 @@
 /* Ajouts prêts à l'emploi : une ligne à déplier, pas un cadre en tirets. */
 .packs-insert { padding: 10px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; }
 }
+
+/* Approbation d'un jalon (D-770) : un choix par ligne, l'explication dessous. */
+.studio-milestone-approval fieldset { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.studio-milestone-approval .hint { color: var(--muted); font-size: var(--size-small); }

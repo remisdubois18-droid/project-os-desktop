@@ -229,7 +229,8 @@ Pour tenir la réunion et noter les présences, voir le [chapitre 9](09-reunions
 
 ## Rôles du projet
 
-Un rôle dit qui pilote une étape et qui est attendu pour décider, par exemple « Sponsor ». C’est une information : il ne donne aucun droit.
+Un rôle dit qui pilote une étape et qui est attendu pour décider, par exemple « Sponsor ». C’est une information, sauf si la méthode
+refuse la décision des autres personnes.
 
 1. Dans **Étapes et jalons**, allez à **Rôles du projet**.
 2. Sur la ligne du rôle, choisissez ou écrivez la personne.
@@ -243,9 +244,38 @@ La mention « approbation réservée » veut dire que la méthode attend la déc
 
 **À savoir :**
 
-- L’approbation réservée ne bloque aucune décision, même à la clôture. Si une autre personne décide, l’historique le note.
+- L’approbation réservée seule ne bloque aucune décision. Si une autre personne décide, l’historique le note.
 - L’historique note aussi quand personne ne tient le rôle.
 - Un rôle retiré de la méthode reste affiché, avec un bouton **Retirer**.
+
+### Quand seul le décideur peut valider
+
+La méthode peut refuser la décision des autres personnes, pour un point, un jalon ou la clôture. L’écran dit alors à qui la décision
+revient.
+
+| Vous êtes… | Ce que vous pouvez faire |
+|---|---|
+| La personne qui tient le rôle | Décider, comme d’habitude |
+| Un délégataire prévu | Décider pendant l’absence déclarée du titulaire |
+| La personne responsable du projet | Inscrire la décision reçue |
+| Une autre personne | Rien : le bouton est grisé |
+
+Si vous travaillez seul sur votre ordinateur, vous êtes la personne responsable de vos projets.
+
+Pour inscrire une décision reçue :
+
+1. Cliquez sur **Décider le jalon…**, sur **Décider le point…** ou sur **Clôturer le projet…**.
+2. Vérifiez le nom dans **Décision prise par**.
+3. Remplissez **Où et quand**, par exemple « comité du 12 janvier ».
+4. Choisissez la décision, puis cliquez sur **Enregistrer la décision**.
+
+L’historique garde les deux noms : qui a décidé, et qui a inscrit.
+
+**À savoir :**
+
+- Un refus et une exception justifiée suivent la même règle.
+- Si personne ne tient le rôle, rien ne peut être décidé : nommez d’abord la personne dans **Rôles du projet**.
+- Dans un projet partagé, seule la personne responsable attribue ces rôles, déclare les absences et clôture le projet.
 
 ### Déclarer une absence
 
@@ -324,7 +354,8 @@ La fiche **Clôture du projet** se règle de la même façon. Ses prérequis com
 
 - **Rôles de projet** : écrivez un nom, puis cliquez sur **Ajouter le rôle**. Un rôle utilisé dans la méthode ne se retire pas.
 - Dans la fiche d’une étape, choisissez ensuite le rôle pilote et le rôle décideur du jalon.
-- **Approbation** : gardez le rôle indicatif, ou choisissez **Approbation réservée au rôle** et cochez les délégataires prévus.
+- **Approbation** : gardez le rôle indicatif, réservez l’approbation au rôle, ou refusez la décision des autres personnes. Cochez les
+  délégataires prévus.
 - **Durées des étapes** : comptez en jours du calendrier ou en jours de travail.
 - La durée indicative d’une étape sert à suggérer la date de son jalon. En jours de travail, le calcul suit le calendrier de la
   personne qui pilote l’étape, sinon celui de l’équipe.
