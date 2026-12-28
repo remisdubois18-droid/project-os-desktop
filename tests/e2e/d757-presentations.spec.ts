@@ -177,6 +177,8 @@ test('page « Modèles » et éditeur : chaque présentation garde les mêmes ge
     await creer('pptx', 'Point en page seule', /./);
     await ajouter.click();
     await expect(page.getByTestId('template-palette')).toBeVisible();
+    await page.getByTestId('template-palette').getByRole('button', { name: 'Forme' }).click();
+    await expect(page.getByTestId('free-block-settings')).toBeVisible();
     await shot(page, 'd757-08-diapositives-page-seule');
     await finir();
     await choisirPresentation(page, 'Éditeur de modèles', 'Outils en haut');
@@ -238,6 +240,17 @@ test('commentaire en bulle sur un PDF, et page d’un formulaire en cartes puis 
     await viewer.getByRole('button', { name: /^Repère 2/ }).click();
     await expect(bulle.getByRole('textbox')).toHaveValue('Premier point, corrigé');
     await bulle.getByRole('button', { name: 'Enregistrer' }).click();
+    // Un nouveau commentaire commencé n'empêche pas de lire celui d'un autre repère.
+    await viewer.getByRole('button', { name: 'Commenter un endroit' }).click();
+    const zone = (await cible.boundingBox())!;
+    await cible.click({ position: { x: zone.width * 0.5, y: zone.height * 0.7 } });
+    await bulle.getByLabel('Votre commentaire').fill('Commencé');
+    await viewer.getByRole('button', { name: /^Repère 2/ }).click();
+    await expect(bulle).toContainText('Second point, au bord');
+    await expect(bulle.getByLabel('Votre commentaire')).toHaveValue('Commencé');
+    await verifierPlace(page);
+    await bulle.getByRole('button', { name: 'Publier' }).click();
+    await viewer.getByTestId('place-stop').click();
     // Page tournée : la bulle passe sous la page, rien ne se perd.
     await viewer.locator('[data-place]').first().click();
     await viewer.getByRole('button', { name: 'Page suivante' }).click();

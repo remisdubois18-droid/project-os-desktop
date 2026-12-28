@@ -21,8 +21,9 @@
 .studio-home-marks { display: flex; gap: 6px; }
 /* Présentations au choix (D-757). */
 .studio-home-actions { display: flex; gap: 8px; }
-.studio-home-list-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.studio-home-list-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .studio-home-by-kind { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 28px; margin-top: 16px; }
+.studio-home-by-kind .studio-home-list-head { margin-bottom: 8px; }
 .studio-home-by-kind .studio-home-list-head > h2 { margin: 0; }
 .studio-home-nav { display: grid; gap: 2px; align-content: start; }
 .studio-home-nav button { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; padding: 6px 10px; border: 0; border-radius: var(--radius-btn); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

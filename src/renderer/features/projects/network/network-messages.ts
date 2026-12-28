@@ -41,3 +41,4 @@ export const KEEP_HINT = 'Un schéma du projet, à arranger à la main, à impri
 export const keptTitle = (day: string): string => `Réseau des tâches du ${day}`;
 export const KEEP_NOTHING = 'Il n’y a aucune tâche à garder.';
 export const keepTooMany = (max: number): string => `Un schéma porte ${max.toLocaleString('fr')} cases au plus : réduisez le réseau avec le filtre.`;
+export const progress = (percent: number): string => `fait à ${percent} %`;

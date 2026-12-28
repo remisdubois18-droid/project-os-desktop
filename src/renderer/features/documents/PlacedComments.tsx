@@ -248,6 +248,7 @@ export function PlacedComments({
           tabIndex={-1}
           role="group"
           aria-label={writing ? 'Nouveau commentaire' : `Commentaire ${opened!.number}`}
+          data-writing={writing || undefined}
           data-comments-scope="endroits"
           data-testid="place-bubble"
           onKeyDown={(e) => {
@@ -256,12 +257,12 @@ export function PlacedComments({
             closeBubble();
           }}
         >
-          {writing ? (
-            writingBlock
-          ) : (
+          {writing && writingBlock}
+          {/* Un commentaire commencé n'empêche pas d'en lire un autre. */}
+          {opened && (
             <>
               <ol className="card-comments-list">
-                <CommentEntry model={model} comment={opened!} />
+                <CommentEntry model={model} comment={opened} />
               </ol>
               {!model.editing && (
                 <Button size="sm" variant="ghost" onClick={closeBubble}>

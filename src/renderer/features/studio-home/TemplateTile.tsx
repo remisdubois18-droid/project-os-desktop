@@ -8,7 +8,7 @@ import { TEMPLATE_KINDS, type TemplateKind, type TemplateRow } from './catalog';
 /** Sortes qui se présentent en largeur. */
 const WIDE: ReadonlySet<TemplateKind> = new Set(['pptx', 'xlsx', 'project', 'diagram', 'report']);
 
-export function TemplateTile({ row: r, marks, entries, onOpen }: { row: TemplateRow; marks: ReactNode; entries: MenuEntry[]; onOpen: () => void }) {
+export function TemplateTile({ row: r, inTeam, marks, entries, onOpen }: { row: TemplateRow; inTeam: boolean; marks: ReactNode; entries: MenuEntry[]; onOpen: () => void }) {
   return (
     <li data-template={r.title}>
       <button type="button" className="studio-home-tile" disabled={r.archived} onClick={onOpen}>
@@ -22,7 +22,7 @@ export function TemplateTile({ row: r, marks, entries, onOpen }: { row: Template
         </span>
         <span className="studio-home-title">{r.title}</span>
         <span className="small muted">
-          {TEMPLATE_KINDS[r.kind]} · {formatDayOf(r.at)}
+          {[TEMPLATE_KINDS[r.kind], r.detail, formatDayOf(r.at), inTeam && r.by].filter(Boolean).join(' · ')}
         </span>
         <span className="studio-home-marks">{marks}</span>
       </button>

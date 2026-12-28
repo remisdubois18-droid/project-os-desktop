@@ -48,7 +48,7 @@ function Cells({ of }: { of: readonly (readonly [label: string, value: string])[
 
 /** `plan` : calcul du planning pour cette tâche, que seule la case détaillée montre. */
 export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBox; look?: NetworkLook; plan?: ScheduledTask | undefined }) {
-  const hint = [`${b.ref} ${b.title}`, look !== 'card' && datesOf(b), look !== 'card' && b.person, b.parent && N.inside(b.parent), b.alsoAfter.length > 0 && N.alsoAfter(b.alsoAfter)].filter(Boolean).join('\n');
+  const hint = [`${b.ref} ${b.title}`, look !== 'card' && datesOf(b), look !== 'card' && b.person, look !== 'card' && b.percent > 0 && N.progress(b.percent), b.parent && N.inside(b.parent), b.alsoAfter.length > 0 && N.alsoAfter(b.alsoAfter)].filter(Boolean).join('\n');
   const mark = (
     <>
       {b.milestone && <span className="network-diamond" aria-hidden="true" />}
@@ -62,6 +62,7 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
       )}
     </>
   );
+  const bar = b.percent > 0 && <span className="network-done" style={{ width: `${b.percent}%` }} aria-hidden="true" />;
   if (look !== 'card') {
     const line = (
       <span className="network-line">
@@ -74,6 +75,7 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
           </span>
         )}
         <StateSign box={b} />
+        <span className="sr-only">{[look === 'compact' && datesOf(b), b.person, b.percent > 0 && N.progress(b.percent)].filter(Boolean).join(', ')}</span>
       </span>
     );
     return (
@@ -81,6 +83,7 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
         {look === 'detail' && <Cells of={[[N.EARLY_START, dayOf(plan?.earlyStart ?? b.start)], [N.DURATION, b.days === null ? '—' : `${b.days} j`], [N.EARLY_FINISH, dayOf(plan?.earlyFinish ?? b.end)]]} />}
         {line}
         {look === 'detail' && <Cells of={[[N.LATE_START, dayOf(plan?.lateStart)], [N.FLOAT, plan ? `${plan.totalFloat} j` : '—'], [N.LATE_FINISH, dayOf(plan?.lateFinish)]]} />}
+        {bar}
       </div>
     );
   }
@@ -104,7 +107,7 @@ export function NetworkBoxView({ box: b, look = 'card', plan }: { box: NetworkBo
           </span>
         )}
       </span>
-      {b.percent > 0 && <span className="network-done" style={{ width: `${b.percent}%` }} aria-hidden="true" />}
+      {bar}
     </div>
   );
 }

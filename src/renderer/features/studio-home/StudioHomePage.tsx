@@ -202,7 +202,7 @@ export function StudioHomePage() {
             {shown.length === 0 && <p className="muted">{kept.length === 0 ? 'Tous vos modèles sont archivés.' : filter && query === '' ? 'Aucun modèle de cette sorte pour l’instant.' : 'Aucun modèle ne répond à cette recherche.'}</p>}
             {look === 'gallery' ? (
               <ul className="studio-home-tiles" aria-label="Vos modèles">
-                {shown.map((r) => <TemplateTile key={`${r.family}-${r.id}`} row={r} marks={marksOf(r)} entries={entriesOf(r)} onOpen={() => open(r.route)} />)}
+                {shown.map((r) => <TemplateTile inTeam={inTeam} key={`${r.family}-${r.id}`} row={r} marks={marksOf(r)} entries={entriesOf(r)} onOpen={() => open(r.route)} />)}
               </ul>
             ) : <ul className="studio-home-list" aria-label="Vos modèles">
               {shown.map((r) => (

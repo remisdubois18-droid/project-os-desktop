@@ -2,7 +2,7 @@
  * Les trois zones de l'éditeur de modèles (D-755) : blocs et données à gauche, page au centre, réglages à droite. Un éditeur (Word, Excel,
  * PowerPoint) garde son état auprès de sa page et pose ses blocs et ses réglages dans les zones de côté.
  */
-import { createContext, useContext, useId, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { CHARTER_FONTS } from '../../../../core/documents/charter';
 import { Sign } from '../../../components/icons';
@@ -11,10 +11,12 @@ import { BLOCK_DRAG } from '../../../components/rich-editor/page/drag-types';
 export interface Zones {
   blocks: HTMLElement | null;
   settings: HTMLElement | null;
+  /** Bloc choisi dans une diapositive : ses réglages doivent se voir. */
+  onChosen?: (key: string | null) => void;
 }
 export const EditorZones = createContext<Zones>({ blocks: null, settings: null });
 
-export function Zone({ at, children }: { at: keyof Zones; children: ReactNode }) {
+export function Zone({ at, children }: { at: 'blocks' | 'settings'; children: ReactNode }) {
   const host = useContext(EditorZones)[at];
   return host ? createPortal(children, host) : null;
 }
@@ -53,7 +55,13 @@ export function Palette({ blocks, title = 'Blocs à glisser' }: { blocks: readon
 }
 
 /** Groupe de réglages, dans la zone de droite. */
-export function Settings({ title, children, testId, first = false }: { title: string; children: ReactNode; testId?: string; /** Élément choisi : devant les autres réglages. */ first?: boolean }) {
+export function Settings({ title, children, testId, first = false, chosen = null }: { title: string; children: ReactNode; testId?: string; /** Élément choisi : devant les autres réglages. */ first?: boolean; /** Bloc choisi, pour montrer ces réglages s'ils sont cachés. */ chosen?: string | null }) {
+  const { onChosen } = useContext(EditorZones);
+  useEffect(() => {
+    if (chosen === null) return;
+    onChosen?.(chosen);
+    return () => onChosen?.(null);
+  }, [chosen, onChosen]);
   return (
     <Zone at="settings">
       <section className="template-settings" aria-label={title} data-testid={testId} data-first={first || undefined}>
