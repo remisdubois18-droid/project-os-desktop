@@ -106,7 +106,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const [open, setOpen] = useState<Open | null>(null);
 
   const rows = useMemo(() => rolloutRows(def, grid, ctx.items, today), [def, grid, ctx.items, today]);
-  const shown = useMemo(() => filterRows(def, rows, show, search, grid), [rows, show, search, grid]);
+  const shown = useMemo(() => filterRows(def, rows, show, search, grid), [def, rows, show, search, grid]);
   const filtered = show !== 'all' || search.trim() !== '';
   const groups = useMemo(() => rolloutGroups(def, config, grid, by, shown, ctx.items, !filtered), [def, config, grid, by, shown, ctx.items, filtered]);
   // L'avancement d'un groupe est celui de toutes ses lignes : un filtre ne le change pas.
