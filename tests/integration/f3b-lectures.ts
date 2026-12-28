@@ -137,6 +137,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.getCharter',
   'projecttemplate.list',
   'projecttemplate.read',
+  'network.proxies',
   'template.exportFile',
   'template.readFile',
   'template.readVersion',
