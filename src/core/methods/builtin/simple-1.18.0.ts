@@ -6,6 +6,7 @@
  */
 import type { MethodDefinition } from '../../contracts/method';
 import { SUITE_STATUTS, SUITE_TYPE, SUITES_REGLAGE } from './suites-phases-1.16.0-simple-1.18.0';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 
 export const simpleMethod_1_18_0: MethodDefinition = {
   format: 'project-os/method',
@@ -625,6 +626,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       roles: { date: 'date_virement', assignee: 'decideur' },
     },
     SUITE_TYPE,
+    ENSEIGNEMENT_TYPE,
   ],
   workflows: [
     {
@@ -830,6 +832,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       ],
     },
     SUITE_STATUTS,
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [],
   views: [
@@ -864,6 +867,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       typeKeys: ['mise_en_production'],
       columns: ['ref', 'title', 'state', 'debut', 'fenetre', 'fin_garantie'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
     // D-793, D-794 : suites après la clôture.

@@ -80,6 +80,18 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ces lignes entrent dans « Suites du projet ». Elles se modifient et se rappellent encore, même dans un projet archivé.
 - Dans le Studio, ajoutez ces deux rubriques aux méthodes qui en ont besoin. Le chapitre 24 du guide les explique.
 
+### Projets agiles
+
+- Les méthodes Scrum, Agile itératif et Hybride suivent les anomalies : gravité, sprint, version où elles seront corrigées.
+- « Suivi des sprints » montre un tableau des versions : ce qui est prévu, fait, et ce qu’il reste à finir avant de livrer.
+- Scrum a maintenant des versions, comme les deux autres.
+
+### Enseignements
+
+- La Méthode simple, la Méthode par phases et les méthodes agiles ont un registre des enseignements.
+- Quand vous créez un projet, vous lisez ce que les projets clos de la même méthode ont noté, avec leurs recommandations.
+- Pour un projet en cours, changez de version dans la « Fiche projet » : rien ne se perd.
+
 ## 0.10.4
 
 ### Studio

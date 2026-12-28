@@ -67,6 +67,9 @@ import { hybride_1_4_0 } from './hybride-1.4.0';
 import { iterationsCourtes_2_5_0 } from './iterations-courtes-2.5.0';
 import { agile_1_5_0 } from './agile-1.5.0';
 import { hybride_1_5_0 } from './hybride-1.5.0';
+import { iterationsCourtes_2_6_0 } from './iterations-courtes-2.6.0';
+import { agile_1_6_0 } from './agile-1.6.0';
+import { hybride_1_6_0 } from './hybride-1.6.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -147,6 +150,10 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: iterationsCourtes_2_5_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
   { definition: agile_1_5_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
   { definition: hybride_1_5_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
+  // D-803 : anomalies et versions, comptées dans « Suivi des sprints » ; idée reprise de la source.
+  { definition: iterationsCourtes_2_6_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
+  { definition: agile_1_6_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
+  { definition: hybride_1_6_0, idea: 'Cadrage, conception et recette validés par jalons ; réalisation en itérations courtes sur un carnet ordonné.' },
 ];
 
 export {
@@ -209,4 +216,7 @@ export {
   iterationsCourtes_2_5_0,
   agile_1_5_0,
   hybride_1_5_0,
+  iterationsCourtes_2_6_0,
+  agile_1_6_0,
+  hybride_1_6_0,
 };

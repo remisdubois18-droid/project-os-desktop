@@ -25,6 +25,7 @@ import { Burndown } from './Burndown';
 import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, sprintName, velocitySentence } from './agile-texts';
 import { CloseSprintDialog } from './CloseSprintDialog';
 import { SprintPlanner } from './SprintPlanner';
+import { VersionsSection } from './VersionsSection';
 import { useCarried } from './use-carried';
 import './agile.css';
 
@@ -91,7 +92,10 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
   const canClose = canPlan && itemWritable(ctx.project, def, config.sprintType);
   const hasActive = findWorkflow(def, config.sprintType)?.states.some((s) => s.category === 'active') === true;
   const gestureOf = (s: SprintTotals): string | null => {
-    if (s.finished) return canPlan && unfinishedIn(def, config, ctx.items, s.id).length > 0 ? 'Reporter les restes…' : null;
+    const rest = unfinishedIn(def, config, ctx.items, s.id);
+    // Tout ou rien : dans une équipe, les droits peuvent différer d'un type à l'autre (carnet, anomalies).
+    if (!rest.every((i) => itemWritable(ctx.project, def, i.typeKey))) return null;
+    if (s.finished) return canPlan && rest.length > 0 ? 'Reporter les restes…' : null;
     return canClose && (s.category === 'active' || (s.category === 'todo' && !hasActive)) ? 'Clore…' : null;
   };
   const closingSprint = summary.sprints.find((s) => s.id === closing);
@@ -181,6 +185,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
           ))}
         </section>
       )}
+      <VersionsSection ctx={ctx} config={config} />
       <section aria-labelledby="agile-carnet-titre" data-agile="carnet">
         <h3 id="agile-carnet-titre">Carnet hors sprint</h3>
         <p data-total="carnet">

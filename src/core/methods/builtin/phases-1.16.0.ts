@@ -6,6 +6,7 @@
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
 import { ACHATS_CLOTURE, ACHATS_REGLAGES, ACHATS_STATUTS, COMMANDE_REGLAGE, FACTURE_REGLAGE } from './phases-1.16.0-achats';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 import { phasesObjectTypes_1_16_0 } from './phases-1.16.0-elements';
 import { DEVIS_REGLAGE } from './phases-1.16.0-offres';
 import { VISITE_STATUTS, VISITES_REGLAGE } from './phases-1.16.0-visites';
@@ -68,7 +69,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       },
     },
   ],
-  objectTypes: phasesObjectTypes_1_16_0,
+  objectTypes: [...phasesObjectTypes_1_16_0, ENSEIGNEMENT_TYPE],
   workflows: [
     ...ACHATS_STATUTS,
     VISITE_STATUTS,
@@ -409,6 +410,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [
     {
@@ -443,7 +445,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       key: 'cloture',
       label: 'Clôture',
       description: 'Réceptionner, faire le bilan et préparer l’archivage.',
-      deliverableTypes: ['livrable', 'mise_en_production'],
+      deliverableTypes: ['livrable', 'mise_en_production', 'enseignement'],
       exit: {
         label: 'Validation de la clôture',
         checks: [{ kind: 'all_items', typeKeys: ['livrable'], scope: 'phase', condition: closed, message: 'Les livrables de clôture sont validés ou abandonnés.' }],
@@ -489,6 +491,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       typeKeys: ['marche'],
       columns: ['ref', 'title', 'state', 'numero', 'titulaire', 'montant_initial', 'plafond', 'date_fin', 'date_limite_preavis'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
     // D-791 à D-794 : réserves et visites, suites après la clôture.

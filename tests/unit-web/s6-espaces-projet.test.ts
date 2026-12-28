@@ -70,7 +70,7 @@ describe('S6 — huit espaces distincts', () => {
   it('méthode simple : chaque rubrique dans l’espace de son sujet', () => {
     const groups = groupsOf(simpleMethod, { moduleTabs: [MEETINGS, DEPENDENCIES, IMPORTS, RAID, FINANCE, DOCUMENTS, TRASH] });
     expect(groups.map((g) => g.label)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
-    expect(keys(space(groups, 'taches'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier']);
+    expect(keys(space(groups, 'taches'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier', 'view:enseignements']);
     expect(keys(space(groups, 'planning'))).toEqual(['view:planning', 'tab:dependencies']);
     expect(keys(space(groups, 'risques'))).toEqual(['tab:raid', 'view:decisions']);
     // D-363 : « Registre des réunions » est un onglet interne de « Réunions », plus une rubrique.
@@ -169,7 +169,7 @@ describe('S6 — huit espaces distincts', () => {
     });
     const covered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('reunion')] });
     expect(covered.map((g) => g.key)).toEqual(['taches', 'planning', 'risques', 'reunions', 'documents', 'fiche']);
-    expect(keys(space(covered, 'taches'))).toEqual(['view:actions', 'view:calendrier']);
+    expect(keys(space(covered, 'taches'))).toEqual(['view:actions', 'view:calendrier', 'view:enseignements']);
     expect(keys(space(covered, 'planning'))).toEqual(['view:planning']);
     expect(keys(space(covered, 'fiche'))).toEqual(['sheet', 'history']);
     // Un élément d'un type sans vue retenue fait apparaître « Éléments » en tête de Tâches.

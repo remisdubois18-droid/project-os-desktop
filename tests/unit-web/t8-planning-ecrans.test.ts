@@ -58,7 +58,7 @@ describe('relevé des tableaux des méthodes fournies (fiche : « Par colonne »
   const methods = [...BUILTIN_METHODS.filter((m) => m.key === 'builtin.simple' && m.version === '1.6.0'), ...METHOD_LIBRARY.map((e) => e.definition)];
   it('1 à 3 vues Kanban, mode fixe', () => {
     const counts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'kanban').length]));
-    expect(counts).toMatchObject({ 'pret.agile': 2, 'pret.cycle_v': 2, 'pret.hybride': 2, 'pret.iterations_courtes': 2, 'pret.services': 3, 'pret.cinq_temps': 1, 'pret.etapes': 1, 'pret.flux': 1 });
+    expect(counts).toMatchObject({ 'pret.agile': 3, 'pret.cycle_v': 2, 'pret.hybride': 3, 'pret.iterations_courtes': 3, 'pret.services': 3, 'pret.cinq_temps': 1, 'pret.etapes': 1, 'pret.flux': 1 });
   });
   it('« Par colonne » : plusieurs tableaux = inactif avec sa raison ; un seul tableau qui a des éléments du Planning = actif', () => {
     const verdicts = Object.fromEntries(methods.map((m) => [m.key, m.views.filter((v) => v.kind === 'timeline').map((v) => columnsSource(m, v)).map((r) => (r.ok ? 'ok' : r.reason))]));
