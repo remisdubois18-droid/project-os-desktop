@@ -4,6 +4,20 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.5 — en préparation
 
+### Trouver plus vite
+
+- « Rechercher ou demander » comprend plus de demandes : « mode sombre », « ajouter une personne », « tâche bloquée », « imprimer le planning »…
+- Si rien ne répond exactement, la recherche propose le plus proche au lieu de ne rien montrer.
+- Si une rubrique manque dans votre projet, la recherche propose de l’ajouter. « Temps et charge » s’ajoute aussi de cette façon.
+- L’Aide a un champ « Chercher dans le guide » : il montre les passages qui répondent. Les chapitres portent leur nom avant leur numéro.
+- L’Aide explique aussi comment changer une date, joindre un fichier, noter son temps et clôturer un projet.
+- Dans « Rappels », « Réglages » mène tout de suite aux réglages.
+- En haut d’une fiche, cliquez « Pièces jointes », « Commentaires » ou « Historique » pour y descendre. La « Fiche projet » fait de même pour la clôture et la suppression.
+- Dans le Planning, un retard s’écrit « 4 j » à côté du nom : le nom reste lisible.
+- « Nouveau projet » est aussi dans « Ma journée » et dans la « Vue d’ensemble ».
+- Depuis le « Gantt », « Importer depuis MS Project… » est dans le menu « … ».
+- Un bouton qui annule un élément dit maintenant « Passer à « Annulée » » : il ne se confond plus avec l’abandon d’une saisie.
+
 ### Méthodes par type de projet
 
 - « Nouveau projet » propose cinq méthodes par type de projet : achat de matériel, déploiement, travaux, événement et accompagnement d’un changement.

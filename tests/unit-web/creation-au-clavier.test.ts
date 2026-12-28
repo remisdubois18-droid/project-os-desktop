@@ -17,7 +17,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
     ['decisions/DecisionsTab.tsx', 'Nouvelle décision', 1],
     ['surveys/SurveysTab.tsx', 'Nouveau sondage', 1],
     ['flows/FlowsTab.tsx', 'Nouvel automatisme', 1],
-    ['communications/CommunicationPlan.tsx', 'Nouvel élément', 1],
+    ['communications/CommunicationPlan.tsx', '+ {type.label}', 1],
     ['communications/CommunicationsTab.tsx', 'Nouvelle communication', 1],
     ['connectors/ConnectorsPage.tsx', 'Nouvelle connexion', 1],
     ['diagrams/DiagramsTab.tsx', 'Nouveau schéma', 1],
@@ -27,7 +27,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
     ['portfolio/requests/RequestsPage.tsx', 'Nouvelle demande', 1],
     ['projects/BaselinesTab.tsx', 'Créer une référence…', 1],
     ['reports/ReportsTab.tsx', 'Nouveau point', 1],
-    ['stakeholders/StakeholdersTab.tsx', 'Nouvel élément', 1],
+    ['stakeholders/StakeholdersTab.tsx', '+ {type.label}', 1],
     ['studio/ElementPacksPage.tsx', 'Créer un ensemble…', 1],
     ['team/ProfilesPart.tsx', 'Nouveau profil…', 1],
   ])('%s : « %s »', (file, label, count) => {
@@ -37,7 +37,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
   });
 
   it('achats : le premier type à créer, jamais les autres', () => {
-    expect(buttons('procurement/ProcurementTab.tsx', 'Nouvel élément').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([true, false]);
+    expect(buttons('procurement/ProcurementTab.tsx', '+ {t.label}').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([true, false]);
   });
 
   it('fenêtre d’un automatisme : un seul « Enregistrer », servi par Ctrl + S', () => {

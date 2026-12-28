@@ -25,7 +25,7 @@ import { MergeProposals, usePeople, usePeopleChanged } from '../../components/pe
 import { PersonInput } from '../../components/PersonInput';
 import { useSavePersonCapacity } from '../../components/person-capacity';
 import { useQuery } from '../../api/hooks';
-import { Button, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { NotApplicable, Rules, SourceLink } from './shared';
 import { WorkloadScenarioDialog } from './WorkloadScenarioDialog';
 import { HandoverDialog, type HandoverDone } from './HandoverDialog';
@@ -343,8 +343,8 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
   return (
     <div className="portfolio-panel" data-portfolio="charge">
       <p className="portfolio-summary muted" role="note" data-portfolio="capacite-appliquee">
-        <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans la rubrique « Charge » de chaque
-        projet. La modifier ici la modifie partout. Les surcharges de cet écran lui comparent la charge de tous les projets retenus.
+        <strong>Capacité : celle de la personne</strong>, une seule par unité et par période, la même que dans la rubrique « Charge » des
+        projets qui l’ont. La modifier ici la modifie partout. Les surcharges de cet écran lui comparent la charge de tous les projets retenus.
       </p>
       <div className="portfolio-toolbar">
         <label htmlFor="portfolio-period">Période</label>
@@ -386,7 +386,12 @@ export function WorkloadPanel({ includeClosed }: { includeClosed: boolean }) {
           {/* RES-PERS : écritures voisines parmi les ressources — fusion proposée, jamais faite sans confirmation. */}
           <MergeProposals names={[...new Set(w.groups.flatMap((g) => g.resources.flatMap((r) => (r.resource === null ? [] : [r.resource]))))]} />
           {w.groups.length === 0 ? (
-            <p className="muted">Aucune charge renseignée dans les projets retenus.</p>
+            <EmptyState title="Aucune charge à montrer">
+              {w.projects.some((p) => p.configured)
+                ? 'La charge vient de vos actions : écrivez leur durée de travail dans le champ « Charge », avec une personne et des dates.'
+                : 'Aucun de ces projets ne suit la charge. Pour la suivre, ouvrez un projet, cliquez « Ajouter une rubrique… » sous son menu, puis cochez « Temps et charge ».'}{' '}
+              Pour voir seulement qui fait quoi et quand, ouvrez le « Planning » d’un projet, puis « Équipe ».
+            </EmptyState>
           ) : (
             w.groups.map((g) => (
               <GroupTable

@@ -41,8 +41,8 @@ interface LateProps {
   projectId?: string | undefined;
 }
 
-/** Pastille « En retard », à placer à côté du statut ou du titre. Avec l'échéance (`due`), l'œil lit le nombre de jours ; « En retard » reste lu. */
-export function OverdueTag({ compact = false, ...late }: LateProps & { compact?: boolean }) {
+/** Pastille « En retard », à placer à côté du statut ou du titre. Avec l'échéance (`due`), l'œil lit le nombre de jours ; « En retard » reste lu. `short` : « 4 j », pour une colonne où le nom doit rester lisible. */
+export function OverdueTag({ compact = false, ...late }: LateProps & { compact?: boolean; short?: boolean }) {
   return (
     <span className={compact ? 'badge badge-late overdue-tag overdue-tag-compact' : 'badge badge-late overdue-tag'} data-overdue="true">
       <LateWords {...late} />

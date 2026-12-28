@@ -146,6 +146,9 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
           )}
         </div>
       )}
+      {summary && (summary.origin === 'builtin' || isLibraryKey(summary.key)) && (
+        <p className="muted small" data-method-provided>Cette méthode est fournie avec Project OS : elle ne se modifie pas. « Copier » en fait une méthode à vous, que vous pourrez changer.</p>
+      )}
       {summary?.status === 'deprecated' && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />

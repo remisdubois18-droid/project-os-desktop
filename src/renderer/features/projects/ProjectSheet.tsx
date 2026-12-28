@@ -13,6 +13,7 @@ import { projectFormSections } from '../../../core/domain/method-model';
 import { changeField } from '../../../core/domain/field-rules';
 import { evaluateProjectRules } from '../../../core/domain/rules';
 import { ClosurePanel } from './ClosurePanel';
+import { jumpTo } from './SheetJumps';
 import { FormSections } from './FormSections';
 import { MigrationPanel } from './MigrationPanel';
 import { ProjectTrashPanel } from './ProjectTrashPanel';
@@ -97,6 +98,15 @@ export function ProjectSheet({ project, method, ctx }: { project: Project; metho
 
   return (
     <div className="sheet-layout">
+    {/* D-814 : ces trois parties sont loin sous la fiche ; on y va d'ici. */}
+    <nav className="sheet-jumps" aria-label="Aller plus bas dans la fiche">
+      <span className="small muted">Aller à :</span>
+      {[['.migration-panel', 'Version de la méthode'], ['.closure-panel', 'Clôture'], ['.ptrash-section', 'Suppression']].map(([target, label]) => (
+        <button key={target} type="button" className="link-button" onClick={(e) => jumpTo(e.currentTarget.closest('.sheet-layout'), target!)}>
+          {label}
+        </button>
+      ))}
+    </nav>
     <form className="sheet" onSubmit={save}>
       <ErrorBanner error={error} />
       {clash.length > 0 && dirty && (

@@ -6,7 +6,7 @@
  *
  * Audit US-020 (FUN-10) : un seul lieu pour les risques. L'ancien onglet « Risques » est fusionné ici : la section « Risques » porte la
  * matrice probabilité × impact (`RaidRiskMatrix`, mêmes risques que la liste), les colonnes de cotation et de traitement du registre (au choix, ERG-12),
- * et le bouton « Nouvel élément » du type de risque.
+ * et le bouton « + Risque » des types de risque que l'en-tête du projet ne porte pas déjà.
  */
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -275,6 +275,8 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
   const problemTypes = def.objectTypes.filter((t) => (state.config?.problems ?? []).some((p) => p.typeKey === t.key));
   const assumptionTypes = def.objectTypes.filter((t) => (state.config?.assumptions ?? []).some((p) => p.typeKey === t.key));
   const riskTypes = typesWithTrait(def, 'risk');
+  // Ce type a déjà son bouton à droite du titre de la page : jamais deux fois le même bouton (D-814).
+  const inHeader = riskTypes.find((t) => itemWritable(ctx.project, def, t.key))?.key;
   const createTypes: Partial<Record<RaidSection['key'], typeof riskTypes>> = { risks: riskTypes, problems: problemTypes, assumptions: assumptionTypes };
   // Mandat D-288, X-Q : colonne « Traitement » (liens `relates`) et gestes de chaîne, si la vue a des risques et un type à créer.
   const chainTypes = useMemo(() => treatmentTypes(def, state), [def, state]);
@@ -324,9 +326,9 @@ export function RaidTab({ ctx }: { ctx: ProjectContext }) {
             <h2 id={`raid-${s.key}-title`}>
               {s.label} <span className="muted small">({s.rows.length === s.total ? s.total : `${s.rows.length} sur ${s.total}`})</span>
             </h2>
-            {writable && createTypes[s.key]?.filter((t) => itemWritable(ctx.project, def, t.key)).map((t) => (
+            {writable && createTypes[s.key]?.filter((t) => t.key !== inHeader && itemWritable(ctx.project, def, t.key)).map((t) => (
               <Button key={t.key} size="sm" onClick={() => ctx.createItem(t.key)}>
-                Nouvel élément : {t.label}
+                + {t.label}
               </Button>
             ))}
           </div>

@@ -88,6 +88,7 @@ import { keepPlace, useReturnToPlace } from './return-place';
 import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
 import { MyProjects } from './MyWorkProjects';
+import { useCreateProject } from '../projects/use-create-project';
 import { TodaySection } from './MyWorkToday';
 import { weekMeetings, weekOf, WeekStrip } from './MyWorkWeek';
 import { LIST_TITLES, UpcomingSection } from './MyWorkUpcoming';
@@ -512,8 +513,10 @@ export function MyWorkPage() {
     },
   };
 
+  // D-814 : créer un projet se fait aussi d'ici, sans passer par le Portefeuille.
+  const createProject = useCreateProject({ quiet: true });
   // « Mes projets » (D-516) accompagne le reste : à lui seul, il ne remplace pas la phrase « rien ne demande votre attention ».
-  render[MY_WORK_PROJECTS] = () => loaded && <MyProjects work={loaded} mine={scope === 'mine'} onOpen={(projectId) => navigate({ kind: 'project', projectId })} onAll={() => navigate({ kind: 'projects' })} />;
+  render[MY_WORK_PROJECTS] = () => loaded && <MyProjects work={loaded} mine={scope === 'mine'} onOpen={(projectId) => navigate({ kind: 'project', projectId })} onAll={() => navigate({ kind: 'projects' })} create={createProject.button} />;
 
   render[MY_WORK_HANDED] = () => <HandedOver rows={handed} onOpen={openItem} />;
 
@@ -539,7 +542,7 @@ export function MyWorkPage() {
           {active && <p className="my-work-hello">Bonjour{firstName && ` ${firstName}`}</p>}
           {active && <p className="muted my-work-date">{dayInWords(w.today)}</p>}
         </div>
-        {/* S1 (D-431) : « Nouveau projet » vit dans Portefeuille › Projets (un espace vide garde « Créer mon premier projet ») ;
+        {/* S1 (D-431) : « Nouveau projet » n'est pas dans l'en-tête, mais sous « Mes projets » (D-814 ; un espace vide garde « Créer mon premier projet ») ;
             « Personnaliser » n'apparaît qu'avec quelque chose à personnaliser. */}
         {active && (
           <div className="page-header-actions">
@@ -557,6 +560,7 @@ export function MyWorkPage() {
           </div>
         )}
       </header>
+      {createProject.dialog}
       {customizing && home && prefs && (
         <Customizer
           home={home}

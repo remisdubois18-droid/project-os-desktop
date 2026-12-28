@@ -23,7 +23,6 @@
 /* Terminé : le dernier jour garde le vert de la barre. */
 .calendar-items > li.is-lane-end > .calendar-chip.is-done { background: var(--success-soft); }
 /* Retard : « 4 j de retard » sur sa ligne ; au bout d'une barre, « 4 j » laisse la place au titre. */
-.late-short { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .calendar-items > li.is-lane .late-short-word { display: none; }
 .calendar-items > li.is-lane > .calendar-chip > :is(.overdue-word, .blocked-word) { flex: none; }
 /* Au bout d'une barre, la pastille tient sur une ligne, le lundi aussi : les autres barres de la semaine gardent leur hauteur. */
