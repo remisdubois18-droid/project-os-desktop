@@ -161,8 +161,8 @@ La colonne **Résiduel** donne la criticité et le niveau après traitement. Ell
 **À savoir :**
 
 - Les jours de travail sont ceux de la personne en charge, sinon ceux de l’équipe.
-- Les revues en retard et à faire paraissent dans les [Rappels](21-ma-journee-rappels.md), sous « Risques, marchés et décisions
-  à revoir ». Un risque déjà rappelé pour une autre raison n’y est pas répété.
+- Les revues en retard et à faire paraissent dans les [Rappels](21-ma-journee-rappels.md), sous « À revoir dans vos
+  projets ». Un risque déjà rappelé pour une autre raison n’y est pas répété.
 - La notification de bureau donne seulement un nombre, jamais le titre d’un risque.
 
 ## RAID : tout ce qui peut bloquer le projet
@@ -1375,7 +1375,7 @@ en jours du calendrier. L’écran dit aussi combien de jours de travail il vous
 Deux dates d’un marché ouvert arrivent dans les [Rappels](21-ma-journee-rappels.md) :
 
 - la **date de fin** paraît dans **Échéances proches**, puis dans **En retard** ;
-- la **date limite de préavis** paraît dans **Risques, marchés et décisions à revoir**, à partir de 3 jours de travail avant.
+- la **date limite de préavis** paraît dans **À revoir dans vos projets**, à partir de 3 jours de travail avant.
 
 Un marché n’y est montré qu’une fois. Si sa date de fin est proche ou passée, son préavis n’est pas répété.
 

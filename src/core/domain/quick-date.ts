@@ -45,7 +45,7 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 const rank = (day: number) => (day + 6) % 7;
 
 /** Même jour, `n` mois plus tard, ramené à la fin d'un mois plus court. */
-function addMonths(iso: string, n: number): string {
+export function addMonths(iso: string, n: number): string {
   const [y, m, d] = partsOf(iso);
   const at = y * 12 + (m - 1) + n;
   const [ny, nm] = [Math.floor(at / 12), (at % 12) + 1];
