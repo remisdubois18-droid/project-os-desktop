@@ -14,7 +14,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { conversionArgs, CONVERTER_ENV, converterStatus, resetConverterCache } from '../../src/backend/modules/documents/converter';
 import type { Binding } from '../../src/core/contracts/api/documents';
-import { missingMarker } from '../../src/core/documents/missing-marker';
+import { missingMarker, sheetMissingMarker } from '../../src/core/documents/missing-marker';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { CORPUS_DIR } from '../fixtures/formats/corpus';
 import { editZip } from '../fixtures/formats/odf-builder';
@@ -46,7 +46,9 @@ beforeEach(async () => {
 });
 afterEach(() => env.cleanup());
 
-const NOUVEAU = missingMarker('Projet — Responsable du projet');
+/** Un classeur a ses propres signes (D-758) : le repère attendu dépend du fichier. */
+const nouveau = (file: string) => (file.endsWith('.xlsx') ? sheetMissingMarker : missingMarker)('Projet — Responsable du projet');
+const sansRepere = (file: string, par: string) => (x: string) => x.replace(nouveau(file), par);
 const TAPE = 'À compléter : responsable du projet';
 
 async function generated(file: string) {
@@ -91,14 +93,14 @@ describe.skipIf(!available)(`LibreOffice réel : ${available ? status?.path : 'a
 
   it.each(['texte/note.docx', 'tableur/note.xlsx'])('%s : ancien repère d’un document déjà produit, réenregistré, toujours reconnu', async (file) => {
     const g = await generated(file);
-    editZip(g.document.workingPath!, (x) => x.replace(NOUVEAU, '[Valeur absente : Projet — Responsable du projet]'));
+    editZip(g.document.workingPath!, sansRepere(file, '[Valeur absente : Projet — Responsable du projet]'));
     resave(g.document.workingPath!);
     expect(await reread(g.document.item.id, file)).toEqual({});
   }, 180_000);
 
   it.each(['texte/note.docx', 'tableur/note.xlsx'])('%s : le même texte tapé par une personne est sa saisie', async (file) => {
     const g = await generated(file);
-    editZip(g.document.workingPath!, (x) => x.replace(NOUVEAU, TAPE));
+    editZip(g.document.workingPath!, sansRepere(file, TAPE));
     resave(g.document.workingPath!);
     expect(await reread(g.document.item.id, file)).toEqual({ responsable: TAPE });
   }, 180_000);
