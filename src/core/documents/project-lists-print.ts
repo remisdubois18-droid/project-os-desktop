@@ -26,6 +26,8 @@ import type { Runsheet } from '../runsheets/model';
 import { runsheetTables } from '../runsheets/print';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
 import { EQUIPMENT_STATUS_LABELS } from '../procurement/screen';
+import { rolloutGroups, rolloutRows, type RolloutCell } from '../rollout/compute';
+import type { RolloutConfig } from '../rollout/config';
 import { remainingSourceText } from '../timesheets';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintTable } from './print-html';
@@ -281,6 +283,51 @@ export function incomeList(o: IncomeOverview): ProjectList {
 }
 
 export const runsheetsList = (sheets: readonly Runsheet[], now: number): ProjectList => build(sheets.flatMap((r) => runsheetTables(r, now, true)));
+
+const NOT_DONE: Partial<Record<RolloutCell['state'], string>> = { skipped: 'Sans objet', blocked: 'Bloquée' };
+
+/** Déploiement (D-780) : l'avancement des vagues de chaque grille, puis ses lignes. Une étape a deux colonnes, le prévu et le fait. */
+export function rolloutList(def: MethodDefinition, config: RolloutConfig, items: readonly Item[], today: string): ProjectList {
+  return build(
+    config.grids.flatMap((grid) => {
+      const type = findType(def, grid.typeKey)!;
+      const rows = rolloutRows(def, grid, items, today);
+      const waves = grid.waveField ? rolloutGroups(def, config, grid, 'wave', rows, items) : [];
+      const waveOf = new Map(waves.flatMap((g) => g.rows.map((r) => [r.item.id, g.label] as const)));
+      const shown = (key: string | undefined, item: Item) => or(displayValue(type.fields.find((f) => f.key === key), key === undefined ? null : item.fields[key]));
+      return [
+        ...filled({
+          heading: `${type.pluralLabel} : avancement des vagues`,
+          columns: ['Vague', 'Début', 'Fin', 'Lignes', 'Finies', 'En retard', 'Bloquées'],
+          rows: waves.map((g) => [g.label ?? 'Sans vague', day(g.wave?.start), day(g.wave?.end), num(g.totals.total), num(g.totals.finished), num(g.totals.late), num(g.totals.blocked)]),
+        }),
+        ...filled({
+          heading: type.pluralLabel,
+          columns: [
+            'Réf.',
+            type.titleLabel ?? 'Nom',
+            ...(grid.waveField ? ['Vague'] : []),
+            ...(grid.kindField ? ['Nature'] : []),
+            ...(grid.placeField ? ['Lieu ou service'] : []),
+            'Statut',
+            ...grid.steps.flatMap((s) => [`${s.label} : prévu`, `${s.label} : fait`]),
+            'Raison du blocage',
+          ],
+          rows: rows.map((r) => [
+            r.item.ref,
+            r.item.title,
+            ...(grid.waveField ? [or(waveOf.get(r.item.id))] : []),
+            ...(grid.kindField ? [shown(grid.kindField, r.item)] : []),
+            ...(grid.placeField ? [shown(grid.placeField, r.item)] : []),
+            or(findState(findWorkflow(def, r.item.typeKey), r.item.state)?.label),
+            ...r.cells.flatMap((c) => [day(c.planned), c.done ? day(c.done) : (NOT_DONE[c.state] ?? NO_VALUE)]),
+            or(r.reason),
+          ]),
+        }),
+      ];
+    }),
+  );
+}
 
 /** Exigences avec leur preuve et leur contrôle, puis toutes les preuves avec leur validité (D-800). */
 export function complianceList(o: ComplianceOverview): ProjectList {

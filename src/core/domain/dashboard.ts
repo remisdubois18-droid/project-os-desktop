@@ -39,6 +39,8 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   // BAO-7 (D-259) : météo posée par une personne sur un point d'avancement ; tout projet peut en avoir (`anyMethod`).
   { key: 'reports', label: 'Météo du projet', trait: 'milestone', order: 5, anyMethod: true },
   { key: 'risks', label: 'Risques principaux', trait: 'risk', order: 20 },
+  // D-780 : suivi d'un déploiement, seulement avec le bloc `modules.rollout`.
+  { key: 'rollout', label: 'Déploiement', trait: 'action', order: 26, block: 'rollout' },
   { key: 'finance', label: 'Budget', trait: 'cost', order: 30 },
   // BAO-10 (D-259, intégration D-260) : marchés et achats ; utile quand la méthode porte le bloc `modules.procurement`
   // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
