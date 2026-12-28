@@ -139,3 +139,17 @@ export function parseFromQuickHost(raw: unknown): FromQuickHost | null {
   if (d.ok === false && isText(d.why, 4000)) return { kind: 'done', done: { id: d.id, ok: false, why: d.why } };
   return null;
 }
+
+/** Attentes avant de croire les touches prises : Project OS relancé aussitôt fermé les trouve encore tenues par lui-même un instant. */
+const RETRY_WAITS_MS = [1_000, 4_000, 10_000];
+
+/** État du raccourci ; touches refusées, il est redemandé quelques fois, et chaque lecture essaie de les reprendre. */
+export async function settledShortcut<T extends { state: string }>(read: () => Promise<T>, waits: readonly number[] = RETRY_WAITS_MS): Promise<T> {
+  let now = await read();
+  for (const ms of waits) {
+    if (now.state !== 'taken') break;
+    await new Promise((done) => setTimeout(done, ms));
+    now = await read();
+  }
+  return now;
+}

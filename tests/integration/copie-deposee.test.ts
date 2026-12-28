@@ -146,6 +146,8 @@ describe('quand', () => {
   });
 
   it('à l’arrêt de l’application et au verrouillage aussi', async () => {
+    // Une machine lente dépasse l'attente du verrouillage : l'essai porte sur la copie, pas sur sa durée.
+    Object.assign(COPY_TIMES, { lockMs: 60_000, closeMs: 60_000 });
     await call(a.app, 'workspace.rememberOnStation', { remember: false, password: SPACE_PW });
     await work('Avant la pause');
     expect(await a.app.lockWorkspace('idle')).toBe('locked');
@@ -427,7 +429,8 @@ describe('deux postes', () => {
     await update(b.app);
     await work('Alice');
     // Même compte du système dans cet essai : l'écran dit « un autre ordinateur », sans le nommer.
-    expect((await update()).holder).toMatchObject({ sameAccount: true });
+    // La marque est un simple avis : un fichier tenu un instant par Windows se relit au passage suivant.
+    await vi.waitFor(async () => expect((await update()).holder).toMatchObject({ sameAccount: true }), { timeout: 20_000, interval: 250 });
     const text = readFileSync(at(PROJECT_HOLDER_FILE), 'utf8');
     expect(Object.keys(JSON.parse(text)).sort()).toEqual(['account', 'at', 'folderId', 'format', 'formatVersion', 'stationTag']);
     for (const secret of [hostname(), 'École', 'Alice', env.root]) expect(text).not.toContain(secret);

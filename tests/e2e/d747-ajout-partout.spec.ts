@@ -149,7 +149,8 @@ test('ajouter depuis un autre logiciel, changer les touches, couper le raccourci
     await appelPont(page, 'shell.setQuickAddShortcut', { enabled: true });
     await page.reload();
     const avis = page.getByText('Le raccourci Ctrl + Alt + T, qui ajoute une tâche, est déjà pris par un autre logiciel.');
-    await expect(avis).toBeVisible();
+    // Les touches sont redemandées pendant quinze secondes avant de les dire prises.
+    await expect(avis).toBeVisible({ timeout: 30_000 });
     await photo(page, '06-avis-pris-clair');
     await page.getByRole('button', { name: 'Choisir d’autres touches' }).click();
     await expect(page.locator('[data-quick-taken]')).toBeVisible();
