@@ -6,7 +6,7 @@ import { REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS } from '../../../../core/
 import { CIRCUIT_STATE_LABELS } from '../../../../core/doc-reviews';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
 import { WEATHER_DISPLAY } from '../../../../core/reports/weather';
-import { RUNSHEET_DECISION_LABELS, RUNSHEET_KIND_LABELS } from '../../../../core/runsheets/model';
+import { RUNSHEET_DECISION_LABELS, RUNSHEET_KIND_LABELS, RUNSHEET_TRACK_LABELS } from '../../../../core/runsheets/model';
 import { SURVEY_MODE_LABELS, SURVEY_STATE_LABELS } from '../../../../core/surveys/model';
 
 /** Lignes des tables échangées, dites à la personne : « Case à cocher ». Une fiche se dit par sa référence. */
@@ -165,7 +165,7 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   project_phases: { status: 'État de l’étape', planned_end: 'Date prévue' },
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
   runsheets: { title: 'Nom', item_id: 'Élément lié', start_at: 'Début prévu', started_at: 'Lancé à', back_at: 'Retour en arrière décidé à', ended_at: 'Terminé à' },
-  runsheet_steps: { title: 'Nom', details: 'Consignes', offset_min: 'Heure prévue (minutes après le début)', started_at: 'Commencée à', ended_at: 'Finie à', skipped: 'Étape passée', decision: 'Décision' },
+  runsheet_steps: { title: 'Nom', details: 'Consignes', track: 'Partie du déroulé', offset_min: 'Heure prévue (minutes après le début)', started_at: 'Commencée à', ended_at: 'Finie à', skipped: 'Étape passée', decision: 'Décision' },
   survey_defs: { state: 'État du sondage', threshold: 'Seuil', results: 'Résultats' },
   people_cited: { capacities: 'Capacité' },
   resources_assignments: { percent: 'Part (%)' },
@@ -288,6 +288,7 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
   'diagram_templates.kind': { mindmap: 'Carte d’idées', procedure: 'Procédure', orgchart: 'Organigramme', whiteboard: 'Tableau blanc' },
   'work_templates.kind': { page: 'Page', report: 'Rapport', survey: 'Sondage', task: 'Tâche et sous-tâches' },
+  'runsheet_steps.track': RUNSHEET_TRACK_LABELS,
   'runsheet_steps.kind': RUNSHEET_KIND_LABELS,
   'runsheet_steps.decision': RUNSHEET_DECISION_LABELS,
   'survey_defs.mode': SURVEY_MODE_LABELS,
