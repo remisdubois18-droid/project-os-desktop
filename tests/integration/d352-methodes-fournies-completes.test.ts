@@ -20,6 +20,7 @@ import { qualityOverview } from '../../src/core/quality/campaigns';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { createDeliverable } from '../../src/renderer/features/documents/create-deliverable-steps';
 import type { StepCall } from '../../src/renderer/features/documents/example-model-steps';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -97,6 +98,7 @@ describe('D-352 — Méthode par phases 1.7.0 : marchés et recette', () => {
     const fo = await app.call('items.create', { projectId: p.id, typeKey: 'fournisseur', title: 'Opérateur fictif' });
     const mc = await app.call('items.create', { projectId: p.id, typeKey: 'marche', title: 'Téléphonie fixe', fields: { numero: 'M-2027-01', titulaire: fo.id, montant_initial: 20000, date_fin: '2030-12-31' } });
     const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Postes', fields: { marche: mc.id, fournisseur: fo.id, montant: 8000, date_piece: '2027-01-10' } });
+    await passerCommande((method, params) => app.call(method as never, params as never), bc.id);
     await app.call('items.create', { projectId: p.id, typeKey: 'facture', title: 'Facture postes', fields: { marche: mc.id, commande: bc.id, fournisseur: fo.id, montant: 8000, date_piece: '2027-02-01' } });
     const s = await app.call('procurement.summary', { projectId: p.id });
     expect(s.configured).toBe(true);
