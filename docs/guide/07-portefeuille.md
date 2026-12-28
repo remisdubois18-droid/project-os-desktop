@@ -227,6 +227,8 @@ l’heure ou à la journée.
 2. Donnez un nom et une sorte. Pour du matériel, dites combien d’exemplaires se réservent en même temps.
 3. Ajoutez si besoin un lieu et une note, par exemple « Clé à l’accueil ».
 
+Un matériel reçu dans un projet rejoint aussi cette liste : dans **Marchés et achats**, onglet **Matériel**, cliquez **Mettre en réservation…**.
+
 Les trois points d’une ligne ouvrent ses gestes : **Réserver…**, **Modifier la fiche…**, **Retirer de la liste**. Rien n’est effacé :
 **Montrer ce qui est retiré** permet de revenir en arrière.
 
@@ -243,6 +245,8 @@ vous être mis d’accord. Les deux réservations sont alors marquées en rouge.
 Cliquez une réservation pour la changer ou l’annuler. **Annuler** défait votre dernier geste.
 
 ### Dans un projet
+
+Pour un seul projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour tous ceux d’une méthode :
 
 1. Dans le [Studio](03-methodes-studio.md), ouvrez une méthode, puis l’onglet **Types d’éléments** de ses réglages avancés.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, puis **Matériel et salles**.

@@ -44,11 +44,14 @@ export interface FollowupsConfigState {
 const PREFIX = `modules.${FOLLOWUPS_MODULE_ID}`;
 
 /** Réglages qui donnent à un type un usage métier : ses éléments ne doivent plus bouger après la clôture. */
-const OWNERS = ['changes', 'compliance', 'deliverables', 'finance', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'stakeholders', 'training', 'visits'];
+const OWNERS = ['agile', 'changes', 'compliance', 'deliverables', 'finance', 'income', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'stakeholders', 'training', 'visits'];
+
+/** Noms sous lesquels ces réglages désignent un type. */
+const TYPE_KEYS = ['typeKey', 'sprintType', 'versionType', 'waveType'];
 
 function cites(block: unknown, typeKey: string): boolean {
   if (typeof block !== 'object' || block === null) return false;
-  return Object.entries(block).some(([key, value]) => (key === 'typeKey' ? value === typeKey : cites(value, typeKey)));
+  return Object.entries(block).some(([key, value]) => (TYPE_KEYS.includes(key) ? value === typeKey : cites(value, typeKey)));
 }
 
 function crossCheck(config: FollowupsConfig, def: MethodDefinition): Issue[] {

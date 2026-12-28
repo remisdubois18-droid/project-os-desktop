@@ -40,7 +40,7 @@ Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ct
 
 ### Ajouter une rubrique
 
-Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achats ou sa recette.
+Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achats, un déploiement ou des visites.
 
 1. Cliquez sur **Ajouter une rubrique…**, sous le menu du projet.
 2. Cochez ce que vous voulez suivre en plus.
@@ -509,7 +509,7 @@ La rubrique **Déploiement**, dans l’espace **Tâches**, suit chaque site, pos
 sert aussi à une migration ou à un inventaire. Elle est facultative : la méthode du projet doit l’avoir.
 
 Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillon, puis **Réglages avancés**, **Types d’éléments**,
-**Déploiement par vagues**. Cliquez sur **Partir de l’exemple recommandé**. Renommez, ajoutez, déplacez ou retirez les étapes.
+**Déploiement par vagues**. Pour un projet déjà commencé, utilisez **Ajouter une rubrique…**, sous son menu. Dans la méthode, cliquez sur **Partir de l’exemple recommandé**. Renommez, ajoutez, déplacez ou retirez les étapes.
 
 ### Remplir la grille
 
@@ -522,6 +522,16 @@ geste.
 
 Le statut suit les étapes : en cours dès la première faite, terminé après la dernière, rouvert si une étape n’est plus faite. Décochez **Mettre aussi le statut à
 jour** pour le laisser.
+
+### Suivre le matériel reçu
+
+Si la méthode suit le matériel de ses achats, **Ajouter plusieurs lignes…** montre d’abord **Matériel reçu, pas encore suivi ici**. Cochez ce que
+vous déployez : chaque matériel a sa ligne.
+
+La grille écrit, sous le nom de la ligne, son matériel et où il en est : reçu, remis ou retiré. Pour le remettre à quelqu’un, ouvrez
+**Marchés et achats**, onglet **Matériel**.
+
+Pour une grille déjà là, choisissez **Champ du matériel reçu** dans les réglages de la méthode.
 
 ### Signaler un blocage
 

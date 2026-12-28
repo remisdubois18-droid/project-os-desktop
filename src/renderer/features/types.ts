@@ -5,6 +5,7 @@
  */
 import type { ReactNode } from 'react';
 import type { AnalysisRecord } from '../../core/contracts/api/analyses';
+import type { ProcurementEquipmentRow } from '../../core/contracts/api/procurement';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
@@ -329,6 +330,8 @@ export interface FeatureModule {
   documentGenerator?: DocumentGenerator;
   /** D-797 : éditeur d'analyse offert aux autres modules par `ProjectContext.renderAnalysis`. Un seul fournisseur. */
   renderAnalysis?: AnalysisRenderer;
+  /** D-782 : geste offert sur chaque matériel des achats (« Mettre en réservation »). Un seul fournisseur ; c'est un hook, appelé une fois par écran. */
+  equipmentGesture?: () => (row: ProcurementEquipmentRow) => ReactNode;
   /** D-736 : éditeur d'un modèle de page, fourni par le module des documents à la page des modèles (un seul module le fournit). */
   pageTemplateEditor?: (props: WorkTemplateEditorProps<WorkTemplateOf<'page'>>) => ReactNode;
   /**

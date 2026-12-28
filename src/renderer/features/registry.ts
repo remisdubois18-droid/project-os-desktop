@@ -183,6 +183,12 @@ export function documentGenerator(): DocumentGenerator | null {
   return FEATURES.find((f) => f.documentGenerator)?.documentGenerator ?? null;
 }
 
+/** Geste d'un autre module sur chaque matériel des achats (D-782). Les modules ne changent pas en cours de route : l'ordre des hooks est stable. */
+export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equipmentGesture']>> {
+  const hook = FEATURES.find((f) => f.equipmentGesture)?.equipmentGesture;
+  return hook ? hook() : () => null;
+}
+
 /** Éditeur de modèle de page du module des documents (D-736). */
 export function pageTemplateEditor(): FeatureModule['pageTemplateEditor'] | null {
   return FEATURES.find((f) => f.pageTemplateEditor)?.pageTemplateEditor ?? null;

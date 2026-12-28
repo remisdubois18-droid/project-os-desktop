@@ -4,7 +4,7 @@
  * lève, termine la vague, lit la courbe et exporte. Puis une tâche dont tous les sous-éléments sont finis se propose à terminer.
  */
 import { expect, test, type Page } from '@playwright/test';
-import { simpleMethod } from '../../src/core/methods/builtin';
+import { BUILTIN_METHODS, simpleMethod } from '../../src/core/methods/builtin';
 import { addDays } from '../../src/core/domain/dates';
 import { withRecommendedRollout } from '../../src/core/rollout';
 import { isoToday, sandbox, shot } from './app';
@@ -201,5 +201,32 @@ test('déploiement : lignes collées, vague, étape à plusieurs, blocage, fin d
   const { flows } = await api<{ flows: { enabled: boolean; name: string }[] }>(page, 'flow.list', { projectId });
   expect(flows).toEqual([expect.objectContaining({ enabled: true, name: 'Terminer un élément quand tous ses sous-éléments le sont' })]);
   expect(erreurs).toEqual([]);
+  await app.close();
+});
+
+test('D-782 : le matériel reçu devient une ligne du déploiement, qui dit où il en est', async () => {
+  const { app, page } = await setupFree(sandbox(), 'Point de départ', 0, false, /Méthode simple/, 'action');
+  const phases = BUILTIN_METHODS.find((m) => m.key === 'builtin.phases' && m.version === '1.16.0')!;
+  await api(page, 'methods.importDefinition', { definition: { ...withRecommendedRollout(phases), key: 'test.postes', name: 'Postes à déployer', version: '1.0.0' } });
+  const { id: projectId } = await api<{ id: string }>(page, 'projects.create', { name: 'Postes reçus', methodKey: 'test.postes' });
+  for (const serie of ['SN-1', 'SN-2']) await api(page, 'items.create', { projectId, typeKey: 'materiel', title: 'Portable', fields: { numero_serie: serie } });
+  await rubrique(page, 'Projets');
+  await tousLesProjets(page);
+  await page.locator('.project-card', { hasText: 'Postes reçus' }).click();
+  await ongletProjet(page, 'Déploiement', { exact: true });
+  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Ajouter plusieurs lignes…' }).click();
+  await dialog.getByRole('checkbox', { name: 'Tout choisir : une ligne pour chacun' }).check();
+  await dialog.getByRole('checkbox', { name: 'Portable, SN-2' }).uncheck();
+  await dialog.getByLabel(/noms, un par ligne/i).fill('Salle de réunion');
+  await images(page, 'd782-02-ajouter', 'Matériel reçu à suivre');
+  await dialog.getByRole('button', { name: 'Ajouter 2 lignes' }).click();
+  const row = page.locator('[data-rollout="onglet"] tr[data-item-ref]', { hasText: 'SN-1' });
+  await expect(row).toContainText('reçu, pas encore remis');
+  await expect(page.locator('[data-rollout="onglet"] tr[data-item-ref]')).toHaveCount(2);
+  await images(page, 'd782-03-grille', 'Déploiement avec son matériel');
+  await page.getByRole('button', { name: 'Ajouter plusieurs lignes…' }).click();
+  await expect(dialog.getByRole('checkbox', { name: 'Portable, SN-2' })).toBeVisible();
+  await expect(dialog.getByRole('checkbox', { name: 'Portable, SN-1' })).toHaveCount(0);
   await app.close();
 });
