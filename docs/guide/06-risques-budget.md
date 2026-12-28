@@ -294,6 +294,7 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 | **Communications** | Les actions du plan de communication, leur public et leur date |
 | **Marchés et achats** | Les marchés, leurs montants et leurs échéances |
 | **Recette** | Les exigences et leurs essais, les résultats, les anomalies et les réserves |
+| **Exigences et preuves**, **Formations** | Voir le [chapitre 22](22-exigences-formations.md) |
 | **Points d’avancement** | Les points publiés, avec leur date et leur météo |
 
 1. Dans la rubrique, cliquez sur **Exporter…**. Le bouton paraît dès que le registre a une ligne.
