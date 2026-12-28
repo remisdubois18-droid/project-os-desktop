@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import { launch, sandbox, shot } from './app';
 import { nouveauProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
@@ -51,7 +52,13 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
       await expect(dialog.getByTestId('wizard-library').locator('summary').first()).toHaveText('Plus de méthodes prêtes à l’emploi (10)');
       await groupe.locator('summary').first().click();
       await dialog.locator(`[data-library-choice="${m.key}"]`).scrollIntoViewIfNeeded();
-      if (i === 0) await shot(page, 'd809-nouveau-projet');
+      if (i === 0) {
+        await shot(page, 'd809-nouveau-projet');
+        // Choisir dans l'autre groupe ne referme pas celui-ci.
+        await dialog.getByTestId('wizard-library').locator('summary').first().click();
+        await dialog.getByTestId('wizard-library').getByRole('radio').first().check();
+        await expect(dialog.locator(`[data-library-choice="${m.key}"]`)).toBeVisible();
+      }
       await dialog.locator(`[data-library-choice="${m.key}"] input`).check();
       await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
       await expect(dialog).toContainText(`Méthode : ${m.nom}.`);
@@ -68,7 +75,9 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
 
       const id = (await api<{ id: string; name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === m.projet && p.methodKey === m.key)!.id;
       const items = await api<{ title: string }[]>(page, 'items.list', { projectId: id });
-      expect(items.length, m.nom).toBeGreaterThanOrEqual(6);
+      const depart = METHOD_LIBRARY.find((e) => e.definition.key === m.key)!.definition.modules.starter!.items.filter((d) => d.checked !== false);
+      expect(depart.length, m.nom).toBeGreaterThanOrEqual(3);
+      expect(items.map((x) => x.title), m.nom).toEqual(expect.arrayContaining(depart.map((d) => d.title)));
 
       for (const nom of m.rubriques) {
         await ongletProjet(page, nom, { exact: true });

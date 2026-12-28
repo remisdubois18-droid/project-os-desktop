@@ -4,7 +4,7 @@
   "nom": "Travaux et aménagement",
   "origine": "library",
   "pur": {
-    "empreinte": "113a8c658abbf009b001df9fa796951837adabef4dff97d99853433e436e8e6a",
+    "empreinte": "e9ddd7f6f95d72af759f08bc650553d05dabb54158b470bb0410852c46635498",
     "validation": {
       "ok": true,
       "problemes": []
@@ -115,7 +115,7 @@
       "champsProjet": 7,
       "reglesDeType": 4,
       "rolesProjet": 3,
-      "prerequisEtapes": 9,
+      "prerequisEtapes": 8,
       "prerequisCloture": 6
     },
     "etapes": [
@@ -138,32 +138,16 @@
             {
               "kind": "min_items",
               "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "Le programme des travaux est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"programme\"}],\"op\":\"all\"}"
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
                 "lot_travaux"
               ],
               "scope": "project",
               "min": 1,
               "message": "Au moins un lot de travaux est décrit.",
-              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"neq\",\"value\":\"annule\"}"
             }
           ]
         },
         "evaluationProjetVide": [
-          {
-            "message": "Le programme des travaux est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
           {
             "message": "Au moins un lot de travaux est décrit.",
             "ok": false,
@@ -209,7 +193,7 @@
               ],
               "scope": "project",
               "min": 1,
-              "message": "Le choix des entreprises est écrit dans une décision prise.",
+              "message": "Au moins une décision est prise : écrivez-y le choix des entreprises.",
               "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
             }
           ]
@@ -222,7 +206,7 @@
             "failing": []
           },
           {
-            "message": "Le choix des entreprises est écrit dans une décision prise.",
+            "message": "Au moins une décision est prise : écrivez-y le choix des entreprises.",
             "ok": false,
             "detail": "0 élément pour 1 attendu.",
             "failing": []
@@ -267,8 +251,8 @@
                 "lot_travaux"
               ],
               "scope": "project",
-              "message": "Chaque lot est réceptionné ou annulé.",
-              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+              "message": "Chaque lot est fini ou annulé.",
+              "conditionCanonique": "{\"field\":\"state\",\"op\":\"in\",\"values\":[\"fini\",\"receptionne\",\"annule\"]}"
             },
             {
               "kind": "all_items",
@@ -289,7 +273,7 @@
             "failing": []
           },
           {
-            "message": "Chaque lot est réceptionné ou annulé.",
+            "message": "Chaque lot est fini ou annulé.",
             "ok": true,
             "detail": "Aucun élément concerné.",
             "failing": []
@@ -320,19 +304,18 @@
         "dureeIndicativeJours": 60,
         "roleResponsable": "maitre_oeuvre",
         "jalon": {
-          "label": "Réserves levées",
+          "label": "Travaux réceptionnés",
           "derogable": true,
           "deciderRole": "maitre_ouvrage",
           "prerequis": [
             {
-              "kind": "min_items",
+              "kind": "all_items",
               "typeKeys": [
-                "document"
+                "lot_travaux"
               ],
               "scope": "project",
-              "min": 1,
-              "message": "Le procès-verbal de réception est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"pv_reception\"}],\"op\":\"all\"}"
+              "message": "Chaque lot est réceptionné ou annulé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
             },
             {
               "kind": "all_items",
@@ -340,20 +323,20 @@
                 "reserve"
               ],
               "scope": "project",
-              "message": "Chaque réserve est levée ou annulée.",
+              "message": "Chaque réserve est levée.",
               "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
-            "message": "Le procès-verbal de réception est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
+            "message": "Chaque lot est réceptionné ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
             "failing": []
           },
           {
-            "message": "Chaque réserve est levée ou annulée.",
+            "message": "Chaque réserve est levée.",
             "ok": true,
             "detail": "Aucun élément concerné.",
             "failing": []
@@ -402,10 +385,10 @@
           {
             "kind": "all_items",
             "typeKeys": [
-              "reserve"
+              "changement"
             ],
             "scope": "project",
-            "message": "Aucune réserve ne reste ouverte.",
+            "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
             "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
           },
           {
@@ -448,7 +431,7 @@
           "failing": []
         },
         {
-          "message": "Aucune réserve ne reste ouverte.",
+          "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
           "ok": true,
           "detail": "Aucun élément concerné.",
           "failing": []
@@ -552,22 +535,12 @@
       }
     },
     "elementsDeDepart": {
-      "nombre": 8,
+      "nombre": 7,
       "elements": [
         {
           "key": "lancement",
           "typeKey": "reunion",
           "title": "Réunion de lancement"
-        },
-        {
-          "key": "programme",
-          "typeKey": "document",
-          "title": "Rédiger le programme des travaux",
-          "phase": "etudes",
-          "fields": {
-            "nature": "programme",
-            "description": "Ce qui doit être fait, où, avec quelles contraintes."
-          }
         },
         {
           "key": "autorisation",
@@ -591,8 +564,7 @@
           "key": "premier_lot",
           "typeKey": "lot_travaux",
           "title": "Premier lot de travaux",
-          "phase": "consultation",
-          "checked": false
+          "phase": "etudes"
         },
         {
           "key": "premiere_visite",
@@ -648,12 +620,6 @@
     "jalonCourant": "Programme accepté",
     "verificationsCourantes": [
       {
-        "message": "Le programme des travaux est terminé.",
-        "ok": false,
-        "detail": "0 élément pour 1 attendu.",
-        "enDefaut": 0
-      },
-      {
         "message": "Au moins un lot de travaux est décrit.",
         "ok": false,
         "detail": "0 élément pour 1 attendu.",
@@ -705,7 +671,7 @@
           "enDefaut": 0
         },
         {
-          "message": "Aucune réserve ne reste ouverte.",
+          "message": "Aucune demande de changement ne reste en cours d’arbitrage.",
           "ok": true,
           "detail": "Aucun élément concerné.",
           "enDefaut": 0

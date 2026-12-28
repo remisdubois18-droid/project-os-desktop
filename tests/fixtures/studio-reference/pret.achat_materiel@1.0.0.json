@@ -4,7 +4,7 @@
   "nom": "Achat de matériel",
   "origine": "library",
   "pur": {
-    "empreinte": "ddb32334e5a64ed0be3bcc736a395ab3907110560427c8d934229c3742745448",
+    "empreinte": "0aca27d1de2eb71e07932d52f76fa5254dbe603b541a414f576e951ff75e50c0",
     "validation": {
       "ok": true,
       "problemes": []
@@ -97,7 +97,7 @@
       "champsProjet": 6,
       "reglesDeType": 3,
       "rolesProjet": 3,
-      "prerequisEtapes": 10,
+      "prerequisEtapes": 11,
       "prerequisCloture": 4
     },
     "etapes": [
@@ -207,7 +207,7 @@
               ],
               "scope": "project",
               "min": 1,
-              "message": "Le choix du fournisseur est écrit dans une décision prise.",
+              "message": "Au moins une décision est prise : écrivez-y le choix du fournisseur.",
               "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
             }
           ]
@@ -220,7 +220,7 @@
             "failing": []
           },
           {
-            "message": "Le choix du fournisseur est écrit dans une décision prise.",
+            "message": "Au moins une décision est prise : écrivez-y le choix du fournisseur.",
             "ok": false,
             "detail": "0 élément pour 1 attendu.",
             "failing": []
@@ -267,6 +267,16 @@
               "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
             },
             {
+              "kind": "min_items",
+              "typeKeys": [
+                "reception"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une livraison est contrôlée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
               "kind": "all_items",
               "typeKeys": [
                 "reception"
@@ -288,6 +298,12 @@
             "message": "Chaque ligne de commande est soldée ou annulée.",
             "ok": true,
             "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une livraison est contrôlée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
             "failing": []
           },
           {
@@ -515,7 +531,7 @@
       }
     },
     "elementsDeDepart": {
-      "nombre": 8,
+      "nombre": 6,
       "elements": [
         {
           "key": "lancement",
@@ -529,29 +545,10 @@
           "phase": "besoin"
         },
         {
-          "key": "cahier_charges",
-          "typeKey": "document",
-          "title": "Rédiger le cahier des charges",
-          "phase": "besoin",
-          "fields": {
-            "nature": "cahier_charges",
-            "description": "Caractéristiques, quantités, délai de livraison, garantie demandée."
-          }
-        },
-        {
           "key": "devis",
           "typeKey": "action",
           "title": "Demander des devis à plusieurs fournisseurs",
           "phase": "consultation"
-        },
-        {
-          "key": "analyse",
-          "typeKey": "document",
-          "title": "Comparer les offres",
-          "phase": "consultation",
-          "fields": {
-            "nature": "analyse_offres"
-          }
         },
         {
           "key": "controle",

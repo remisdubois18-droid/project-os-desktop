@@ -440,6 +440,7 @@ export function NewProjectWizard({
   const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data], exceptProjectContent);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
   const [libraryError, setLibraryError] = useState<ApiError | null>(null);
   const [adding, setAdding] = useState(false);
@@ -590,10 +591,24 @@ export function NewProjectWizard({
     });
   };
 
+  // Un groupe ouvert le reste quand la personne choisit une méthode dans l'autre.
+  const rememberGroup = (id: string, open: boolean) =>
+    setOpenGroups((prev) => {
+      if (prev.has(id) === open) return prev;
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
   /** Un groupe replié de méthodes prêtes à l'emploi, ouvert quand la méthode choisie s'y trouve ; rien si toutes sont déjà dans l'espace. */
   const libraryGroup = (testId: string, title: string, note: string, entries: readonly MethodLibraryEntry[]) =>
     entries.length > 0 && (
-      <details className="method-library" data-testid={testId} open={entries.some((e) => e.definition.key === libraryPick) || undefined}>
+      <details
+        className="method-library"
+        data-testid={testId}
+        open={openGroups.has(testId) || entries.some((e) => e.definition.key === libraryPick)}
+        onToggle={(ev) => rememberGroup(testId, ev.currentTarget.open)}
+      >
         <summary>
           {title} ({entries.length})
         </summary>

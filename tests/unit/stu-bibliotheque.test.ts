@@ -98,11 +98,11 @@ const FROZEN: Record<string, string> = {
   'pret.services@2.5.0': '0b81a017ae1a4a2623c3fb0e05d6785bb5e3eaa68599bcc22a581d068ce3e9e7',
   'pret.agilepm@1.5.0': '1c355b58a859aed35e18d6f62287948351d4ad3fc97e7ed5df8fb88fb9f414a3',
   'pret.safe@1.5.0': '6adfcd7132e46b720c7edeb020dc18858a7dec00b24716859c52a38c089c0622',
-  'pret.achat_materiel@1.0.0': 'ddb32334e5a64ed0be3bcc736a395ab3907110560427c8d934229c3742745448',
-  'pret.deploiement@1.0.0': 'cda0c6991cedcd337c9499a3e529d007dd830dfb53aa07ec74cc1c482ed38003',
-  'pret.travaux@1.0.0': '113a8c658abbf009b001df9fa796951837adabef4dff97d99853433e436e8e6a',
-  'pret.evenement@1.0.0': 'a75725f1287b0b10c32758886d08d19297f86137900a078b0e6178c47df93e29',
-  'pret.accompagnement@1.0.0': '8d986e5d7ab1447d402cbbc02e7aa1d1237137d559bc91ba89dfc5f69a1b7cb3',
+  'pret.achat_materiel@1.0.0': '0aca27d1de2eb71e07932d52f76fa5254dbe603b541a414f576e951ff75e50c0',
+  'pret.deploiement@1.0.0': 'fce68a08ce6844069f3241c5aa65e8048c8928ff252c65d82141db821b72ddd5',
+  'pret.travaux@1.0.0': 'e9ddd7f6f95d72af759f08bc650553d05dabb54158b470bb0410852c46635498',
+  'pret.evenement@1.0.0': '0e120b344e578889213b4fcf9c6b4867c2a2092c0eec600f0cba2c5792f63827',
+  'pret.accompagnement@1.0.0': 'd06f6f2540b07527f15fc24b36fa1242a5b717b1f9ea03787a0889ff20ee5bd6',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';

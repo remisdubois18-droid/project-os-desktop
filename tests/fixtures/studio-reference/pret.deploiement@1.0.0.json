@@ -4,7 +4,7 @@
   "nom": "Déploiement sur plusieurs sites",
   "origine": "library",
   "pur": {
-    "empreinte": "cda0c6991cedcd337c9499a3e529d007dd830dfb53aa07ec74cc1c482ed38003",
+    "empreinte": "fce68a08ce6844069f3241c5aa65e8048c8928ff252c65d82141db821b72ddd5",
     "validation": {
       "ok": true,
       "problemes": []
@@ -115,7 +115,7 @@
       "champsProjet": 6,
       "reglesDeType": 3,
       "rolesProjet": 3,
-      "prerequisEtapes": 7,
+      "prerequisEtapes": 5,
       "prerequisCloture": 6
     },
     "etapes": [
@@ -141,33 +141,17 @@
                 "site_a_deployer"
               ],
               "scope": "project",
-              "min": 1,
-              "message": "Au moins un site est inscrit dans la grille.",
+              "min": 2,
+              "message": "Au moins deux sites sont inscrits dans la grille : le site pilote et un autre.",
               "conditionCanonique": null
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "Le mode opératoire est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"mode_operatoire\"}],\"op\":\"all\"}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
-            "message": "Au moins un site est inscrit dans la grille.",
+            "message": "Au moins deux sites sont inscrits dans la grille : le site pilote et un autre.",
             "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
-          {
-            "message": "Le mode opératoire est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
+            "detail": "0 élément pour 2 attendus.",
             "failing": []
           }
         ],
@@ -202,28 +186,12 @@
               "min": 1,
               "message": "Au moins un site est terminé.",
               "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "Le bilan du site pilote est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan_pilote\"}],\"op\":\"all\"}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
             "message": "Au moins un site est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
-          {
-            "message": "Le bilan du site pilote est terminé.",
             "ok": false,
             "detail": "0 élément pour 1 attendu.",
             "failing": []
@@ -309,22 +277,21 @@
           "deciderRole": "commanditaire",
           "prerequis": [
             {
-              "kind": "min_items",
+              "kind": "all_items",
               "typeKeys": [
-                "document"
+                "probleme"
               ],
               "scope": "project",
-              "min": 1,
-              "message": "Le bilan est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
+              "message": "Aucun problème ne reste ouvert.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
-            "message": "Le bilan est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
+            "message": "Aucun problème ne reste ouvert.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
             "failing": []
           }
         ],
@@ -518,7 +485,7 @@
       }
     },
     "elementsDeDepart": {
-      "nombre": 8,
+      "nombre": 6,
       "elements": [
         {
           "key": "lancement",
@@ -548,28 +515,10 @@
           "phase": "preparation"
         },
         {
-          "key": "mode_operatoire",
-          "typeKey": "document",
-          "title": "Rédiger le mode opératoire",
-          "phase": "preparation",
-          "fields": {
-            "nature": "mode_operatoire"
-          }
-        },
-        {
           "key": "prevenir",
           "typeKey": "action",
           "title": "Prévenir les sites de leur date de passage",
           "phase": "preparation"
-        },
-        {
-          "key": "bilan_pilote",
-          "typeKey": "document",
-          "title": "Faire le bilan du site pilote",
-          "phase": "pilote",
-          "fields": {
-            "nature": "bilan_pilote"
-          }
         },
         {
           "key": "site_pas_pret",
@@ -613,15 +562,9 @@
     "jalonCourant": "Prêt pour le site pilote",
     "verificationsCourantes": [
       {
-        "message": "Au moins un site est inscrit dans la grille.",
+        "message": "Au moins deux sites sont inscrits dans la grille : le site pilote et un autre.",
         "ok": false,
-        "detail": "0 élément pour 1 attendu.",
-        "enDefaut": 0
-      },
-      {
-        "message": "Le mode opératoire est terminé.",
-        "ok": false,
-        "detail": "0 élément pour 1 attendu.",
+        "detail": "0 élément pour 2 attendus.",
         "enDefaut": 0
       },
       {

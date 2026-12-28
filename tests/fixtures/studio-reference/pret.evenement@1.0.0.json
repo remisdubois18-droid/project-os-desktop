@@ -4,7 +4,7 @@
   "nom": "Événement",
   "origine": "library",
   "pur": {
-    "empreinte": "a75725f1287b0b10c32758886d08d19297f86137900a078b0e6178c47df93e29",
+    "empreinte": "0e120b344e578889213b4fcf9c6b4867c2a2092c0eec600f0cba2c5792f63827",
     "validation": {
       "ok": true,
       "problemes": []
@@ -121,7 +121,7 @@
       "champsProjet": 7,
       "reglesDeType": 3,
       "rolesProjet": 3,
-      "prerequisEtapes": 8,
+      "prerequisEtapes": 7,
       "prerequisCloture": 6
     },
     "etapes": [
@@ -144,7 +144,7 @@
             {
               "kind": "project",
               "message": "La date de l’événement est fixée.",
-              "conditionCanonique": "{\"field\":\"date_evenement\",\"op\":\"filled\"}"
+              "conditionCanonique": "{\"field\":\"date_fin\",\"op\":\"filled\"}"
             },
             {
               "kind": "min_items",
@@ -197,16 +197,6 @@
             {
               "kind": "min_items",
               "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "Le programme est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"programme\"}],\"op\":\"all\"}"
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
                 "temps_fort"
               ],
               "scope": "project",
@@ -226,12 +216,6 @@
           ]
         },
         "evaluationProjetVide": [
-          {
-            "message": "Le programme est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
           {
             "message": "Au moins un temps fort est confirmé.",
             "ok": false,
@@ -324,22 +308,21 @@
           "deciderRole": "commanditaire",
           "prerequis": [
             {
-              "kind": "min_items",
+              "kind": "all_items",
               "typeKeys": [
-                "document"
+                "facture"
               ],
               "scope": "project",
-              "min": 1,
-              "message": "Le bilan est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
+              "message": "Chaque facture est payée ou annulée.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
-            "message": "Le bilan est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
+            "message": "Chaque facture est payée ou annulée.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
             "failing": []
           }
         ],
@@ -534,7 +517,7 @@
       }
     },
     "elementsDeDepart": {
-      "nombre": 8,
+      "nombre": 6,
       "elements": [
         {
           "key": "lancement",
@@ -546,25 +529,6 @@
           "typeKey": "temps_fort",
           "title": "Accueil du public",
           "phase": "jour_j"
-        },
-        {
-          "key": "programme",
-          "typeKey": "document",
-          "title": "Rédiger le programme",
-          "phase": "preparation",
-          "fields": {
-            "nature": "programme"
-          }
-        },
-        {
-          "key": "consignes",
-          "typeKey": "document",
-          "title": "Préparer les consignes de sécurité",
-          "phase": "preparation",
-          "fields": {
-            "nature": "consignes",
-            "description": "Accueil du public, secours, évacuation, personnes à appeler."
-          }
         },
         {
           "key": "reserver",

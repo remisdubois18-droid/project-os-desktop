@@ -207,14 +207,13 @@ export const accompagnement_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'commanditaire',
         checks: [
-          { kind: 'min_items', typeKeys: ['groupe_a_accompagner'], scope: 'project', min: 1, condition: done, message: 'Au moins un groupe concerné est inscrit.' },
           {
             kind: 'min_items',
-            typeKeys: ['document'],
+            typeKeys: ['groupe_a_accompagner'],
             scope: 'project',
             min: 1,
-            condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'etude_impacts' }] },
-            message: 'L’étude des impacts est terminée.',
+            condition: { op: 'neq', field: 'category', value: 'cancelled' },
+            message: 'Au moins un groupe concerné est inscrit.',
           },
         ],
       },
@@ -226,23 +225,6 @@ export const accompagnement_1_0_0: MethodDefinition = {
       deliverableTypes: ['communication_prevue', 'formation', 'session_formation'],
       suggestedDurationDays: 60,
       ownerRole: 'chef_projet',
-      points: [
-        {
-          id: 'pt_support',
-          label: 'Supports prêts',
-          level: 'info',
-          checks: [
-            {
-              kind: 'min_items',
-              typeKeys: ['document'],
-              scope: 'project',
-              min: 1,
-              condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'support_formation' }] },
-              message: 'Au moins un support de formation est terminé.',
-            },
-          ],
-        },
-      ],
       exit: {
         id: 'sortie_preparer',
         label: 'Prêt à changer',
@@ -265,7 +247,15 @@ export const accompagnement_1_0_0: MethodDefinition = {
         label: 'Tous les groupes sont passés',
         derogable: true,
         deciderRole: 'commanditaire',
-        checks: [{ kind: 'all_items', typeKeys: ['groupe_a_accompagner'], scope: 'project', condition: closed, message: 'Chaque groupe est passé ou abandonné.' }],
+        checks: [
+          {
+            kind: 'all_items',
+            typeKeys: ['groupe_a_accompagner'],
+            scope: 'project',
+            condition: { op: 'any', conditions: [closed, { op: 'filled', field: 'passage_fait' }] },
+            message: 'Chaque groupe est passé ou abandonné.',
+          },
+        ],
       },
     },
     {
@@ -283,13 +273,15 @@ export const accompagnement_1_0_0: MethodDefinition = {
         checks: [
           {
             kind: 'min_items',
-            typeKeys: ['document'],
+            typeKeys: ['suite'],
             scope: 'project',
             min: 1,
-            condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'bilan' }] },
-            message: 'Le bilan est terminé.',
+            condition: {
+              op: 'all',
+              conditions: [{ op: 'eq', field: 'nature', value: 'resultat' }, { op: 'filled', field: 'echeance' }, { op: 'neq', field: 'category', value: 'cancelled' }],
+            },
+            message: 'Au moins un résultat à mesurer est noté dans les suites, avec sa date.',
           },
-          { kind: 'min_items', typeKeys: ['suite'], scope: 'project', min: 1, condition: done, message: 'Au moins un résultat à mesurer est noté dans les suites.' },
         ],
       },
     },
@@ -368,13 +360,6 @@ export const accompagnement_1_0_0: MethodDefinition = {
           title: 'Groupe pilote',
           phase: 'passer',
           fields: { nature: 'equipe', notes: 'Choisissez un groupe volontaire : ses retours aideront les suivants.' },
-        },
-        {
-          key: 'impacts',
-          typeKey: 'document',
-          title: 'Étudier les impacts',
-          phase: 'comprendre',
-          fields: { nature: 'etude_impacts' },
         },
         { key: 'relais', typeKey: 'action', title: 'Trouver un relais dans chaque groupe', phase: 'comprendre' },
         { key: 'annonce', typeKey: 'communication_prevue', title: 'Annoncer le changement et sa raison', phase: 'preparer' },

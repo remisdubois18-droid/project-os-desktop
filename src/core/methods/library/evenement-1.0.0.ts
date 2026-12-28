@@ -68,19 +68,19 @@ export const evenement_1_0_0: MethodDefinition = {
     { key: 'chef_projet', label: 'Chef de projet', type: 'person' },
     { key: 'enveloppe_budgetaire', label: 'Budget envisagé', type: 'number', min: 0 },
     { key: 'date_debut', label: 'Date de début', type: 'date' },
-    { key: 'date_evenement', label: 'Date de l’événement', type: 'date' },
+    { key: 'date_fin', label: 'Date de l’événement', type: 'date' },
   ],
   projectRules: [
     {
-      key: 'date_evenement_apres_date_debut',
+      key: 'date_fin_apres_date_debut',
       severity: 'error',
       message: 'La date de l’événement ne peut pas précéder la date de début.',
       condition: {
         op: 'any',
         conditions: [
           { op: 'not', condition: { op: 'filled', field: 'date_debut' } },
-          { op: 'not', condition: { op: 'filled', field: 'date_evenement' } },
-          { op: 'gte', field: 'date_evenement', otherField: 'date_debut' },
+          { op: 'not', condition: { op: 'filled', field: 'date_fin' } },
+          { op: 'gte', field: 'date_fin', otherField: 'date_debut' },
         ],
       },
     },
@@ -292,7 +292,7 @@ export const evenement_1_0_0: MethodDefinition = {
         derogable: true,
         deciderRole: 'commanditaire',
         checks: [
-          { kind: 'project', condition: { op: 'filled', field: 'date_evenement' }, message: 'La date de l’événement est fixée.' },
+          { kind: 'project', condition: { op: 'filled', field: 'date_fin' }, message: 'La date de l’événement est fixée.' },
           {
             kind: 'min_items',
             typeKeys: ['ligne_budgetaire'],
@@ -311,37 +311,12 @@ export const evenement_1_0_0: MethodDefinition = {
       deliverableTypes: ['temps_fort', 'commande', 'communication_prevue'],
       suggestedDurationDays: 60,
       ownerRole: 'chef_projet',
-      points: [
-        {
-          id: 'pt_consignes',
-          label: 'Sécurité préparée',
-          level: 'info',
-          checks: [
-            {
-              kind: 'min_items',
-              typeKeys: ['document'],
-              scope: 'project',
-              min: 1,
-              condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'consignes' }] },
-              message: 'Les consignes de sécurité sont terminées.',
-            },
-          ],
-        },
-      ],
       exit: {
         id: 'sortie_preparation',
         label: 'Tout est prêt',
         derogable: true,
         deciderRole: 'commanditaire',
         checks: [
-          {
-            kind: 'min_items',
-            typeKeys: ['document'],
-            scope: 'project',
-            min: 1,
-            condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'programme' }] },
-            message: 'Le programme est terminé.',
-          },
           {
             kind: 'min_items',
             typeKeys: ['temps_fort'],
@@ -389,16 +364,7 @@ export const evenement_1_0_0: MethodDefinition = {
         label: 'Bilan accepté',
         derogable: true,
         deciderRole: 'commanditaire',
-        checks: [
-          {
-            kind: 'min_items',
-            typeKeys: ['document'],
-            scope: 'project',
-            min: 1,
-            condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'bilan' }] },
-            message: 'Le bilan est terminé.',
-          },
-        ],
+        checks: [{ kind: 'all_items', typeKeys: ['facture'], scope: 'project', condition: closed, message: 'Chaque facture est payée ou annulée.' }],
       },
     },
   ],
@@ -406,7 +372,7 @@ export const evenement_1_0_0: MethodDefinition = {
     { key: 'programme', label: 'Programme', kind: 'list', typeKeys: ['temps_fort'], columns: ['ref', 'title', 'state', 'date_temps', 'horaire', 'lieu', 'anime_par'] },
     { key: 'actions', label: 'Actions', kind: 'list', typeKeys: ['action'], columns: ['ref', 'title', 'state', 'phase', 'responsable', 'echeance'] },
     { key: 'kanban', label: 'Kanban', kind: 'kanban', typeKeys: ['action'] },
-    { key: 'planning', label: 'Planning', kind: 'timeline', typeKeys: ['action'] },
+    { key: 'planning', label: 'Planning', kind: 'timeline', typeKeys: ['temps_fort', 'action'] },
     { key: 'calendrier', label: 'Calendrier', kind: 'calendar', typeKeys: ['temps_fort', 'action', 'reunion', 'communication_prevue'] },
     { key: 'decisions', label: 'Décisions', kind: 'list', typeKeys: ['decision'], columns: ['ref', 'title', 'state', 'decideur', 'date_decision'] },
     { key: 'documents', label: 'Registre des documents', kind: 'list', typeKeys: ['document'], columns: ['ref', 'title', 'state', 'nature', 'redacteur', 'echeance'] },
@@ -479,20 +445,6 @@ export const evenement_1_0_0: MethodDefinition = {
       items: [
         { key: 'lancement', typeKey: 'reunion', title: 'Réunion de lancement' },
         { key: 'accueil', typeKey: 'temps_fort', title: 'Accueil du public', phase: 'jour_j' },
-        {
-          key: 'programme',
-          typeKey: 'document',
-          title: 'Rédiger le programme',
-          phase: 'preparation',
-          fields: { nature: 'programme' },
-        },
-        {
-          key: 'consignes',
-          typeKey: 'document',
-          title: 'Préparer les consignes de sécurité',
-          phase: 'preparation',
-          fields: { nature: 'consignes', description: 'Accueil du public, secours, évacuation, personnes à appeler.' },
-        },
         { key: 'reserver', typeKey: 'action', title: 'Réserver le lieu et le matériel', phase: 'conception' },
         { key: 'autorisations', typeKey: 'action', title: 'Vérifier les autorisations à demander', phase: 'conception' },
         { key: 'inviter', typeKey: 'communication_prevue', title: 'Envoyer les invitations', phase: 'preparation' },
