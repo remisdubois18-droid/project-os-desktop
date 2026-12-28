@@ -15,6 +15,9 @@
 .rollout-name > input, .rollout-group-line > input { flex: none; margin: 0; }
 .rollout-name .link-button { text-align: left; overflow-wrap: anywhere; }
 .rollout-reason { display: block; margin-top: 2px; color: var(--danger); font-size: var(--size-small); font-weight: var(--weight-normal); overflow-wrap: anywhere; }
+.rollout-equipment { display: block; margin-top: 2px; color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-normal); overflow-wrap: anywhere; }
+.rollout-received { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; padding: 0; border: 0; }
+.rollout-received > legend { margin-bottom: 6px; padding: 0; font-weight: var(--weight-strong); }
 .rollout-cell { display: inline-flex; align-items: center; justify-content: center; gap: 5px; width: 100%; min-width: 96px; min-height: 32px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--size-small); }
 .rollout-cell > span[aria-hidden] { display: inline-flex; align-items: center; gap: 5px; }
 button.rollout-cell { cursor: pointer; }

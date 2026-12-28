@@ -14,6 +14,7 @@ import { PageActions } from '../../components/page-actions';
 import { Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { StateBadge } from '../projects/StateBadge';
+import { useEquipmentGesture } from '../registry';
 import type { ProjectContext } from '../types';
 import { EquipmentDialog, HandoverDialog } from './dialogs';
 
@@ -21,6 +22,7 @@ type Show = '' | EquipmentStatus | 'old';
 
 export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: ProcurementSummary; config: ProcurementConfig }) {
   const def = ctx.method.definition;
+  const otherGesture = useEquipmentGesture();
   const [show, setShow] = useState<Show>('');
   const [find, setFind] = useState('');
   const [adding, setAdding] = useState(false);
@@ -136,6 +138,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
                                   Ancien repris<span className="sr-only"> {e.ref}</span>
                                 </Button>
                               )}
+                              {e.status !== 'retired' && otherGesture(e)}
                             </div>
                           )}
                         </td>

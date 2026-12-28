@@ -5,23 +5,36 @@
  */
 import { AGILE_MODULE_ID } from '../agile/config';
 import { ANALYSES_MODULE_ID, analysesTabAvailable, withAnalysesTab } from '../analyses/config';
+import { BOOKINGS_MODULE_ID } from '../bookings';
 import { CHANGES_MODULE_ID } from '../changes/config';
 import { COMPLIANCE_MODULE_ID } from '../compliance/config';
 import { withRecommendedCompliance } from '../compliance/recommended';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { withRecommendedDocuments } from '../documents/recommended';
 import { recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
+import { FOLLOWUPS_MODULE_ID } from '../followups/config';
+import { withRecommendedFollowups } from '../followups/recommended';
+import { INCOME_MODULE_ID } from '../income/config';
+import { withRecommendedIncome } from '../income/recommended';
 import { phasesMethod } from '../methods/builtin';
 import { agile_1_5_0 } from '../methods/library/agile-1.5.0';
+import { resolveProcurementConfig } from '../procurement/config';
 import { withRecommendedProcurement } from '../procurement/recommended';
+import { hasPayments, hasReceipts, withRecommendedPayments, withRecommendedReceipts } from '../procurement/recommended-follow-up';
 import { QUALITY_MODULE_ID, resolveQualityConfig } from '../quality/config';
 import { RAID_MODULE_ID } from '../raid/config';
 import { withAssumptionExample, withProblemExample } from '../raid/recommended';
 import { withRecommendedRisks } from '../risks/recommended';
+import { ROLLOUT_MODULE_ID } from '../rollout/config';
+import { withRecommendedRollout } from '../rollout/recommended';
+import { RUNSHEETS_MODULE_ID, withRunsheets } from '../runsheets/model';
 import { withRecommendedStakeholders } from '../stakeholders/recommended';
 import { uniqueFieldKey } from '../studio/editing';
+import { setModuleBlock } from '../studio/module-blocks';
 import { TRAINING_MODULE_ID } from '../training/config';
 import { withRecommendedTraining } from '../training/recommended';
+import { VISITS_MODULE_ID } from '../visits/config';
+import { withRecommendedVisits } from '../visits/recommended';
 import { graftBlock, graftTypes, statesAlreadyThere, typeAlreadyThere } from './graft';
 
 /** L'ajout ne peut pas se faire : la phrase dit pourquoi. */
@@ -56,11 +69,24 @@ function partOf(def: MethodDefinition, id: string, part: string): unknown {
 
 const QUALITY_TYPES = { tests: 'cas_de_test', campaigns: 'campagne', executions: 'execution', anomalies: 'anomalie', reserves: 'reserve' } as const;
 
+/** Anomalies que la méthode suit déjà avec les mêmes gravités (méthodes agiles, D-803) : la recette les reprend, avec le test qui les a trouvées. */
+function ownAnomalies(def: MethodDefinition): ObjectTypeDef | undefined {
+  const type = def.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies);
+  const example = phasesMethod.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies)!;
+  const levels = (t: ObjectTypeDef) => t.fields.find((f) => f.key === 'gravite' && f.type === 'enum')?.options?.map((o) => o.key).join();
+  return type?.workflow && partOf(def, QUALITY_MODULE_ID, 'anomalies') === undefined && levels(type) === levels(example) && !type.fields.some((f) => f.key === 'execution' && f.refType !== 'execution') ? type : undefined;
+}
+
 /** Recette : une méthode qui ne suit que ses réserves garde leur type et reçoit le reste. */
 function withQuality(def: MethodDefinition): MethodDefinition {
   const missing = Object.entries(QUALITY_TYPES).filter(([role]) => partOf(def, QUALITY_MODULE_ID, role) === undefined);
   const parts = Object.fromEntries(missing.map(([role]) => [role, phasesBlock(QUALITY_MODULE_ID)[role]]));
-  return graftBlock(graftTypes(def, phasesMethod, missing.map(([, type]) => type)), QUALITY_MODULE_ID, parts);
+  const out = graftTypes(def, phasesMethod, missing.map(([, type]) => type));
+  const anomalies = ownAnomalies(def) && out.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies)!;
+  if (anomalies && !anomalies.fields.some((f) => f.key === 'execution')) {
+    anomalies.fields.push(structuredClone(phasesMethod.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies)!.fields.find((f) => f.key === 'execution')!));
+  }
+  return graftBlock(out, QUALITY_MODULE_ID, parts);
 }
 
 /** Statuts de cette clé déjà pris par la méthode : les exemples du Studio refusent alors, avec des mots propres à son écran. */
@@ -109,6 +135,15 @@ function withSprints(def: MethodDefinition): MethodDefinition | SpaceRefusal {
 /** Les exigences que la recette suit déjà : l'exemple reprend ce type et y pose ses champs de contrôle. */
 const requirementTypeOf = (def: MethodDefinition): string | undefined => resolveQualityConfig(def).config?.requirements?.typeKey;
 
+const hasBlock = (id: string) => (def: MethodDefinition) => def.modules?.[id] !== undefined;
+
+/** Une partie de « Marchés et achats », pour une méthode qui a la rubrique d'avant ; l'exemple d'aujourd'hui la comprend déjà. */
+const purchasePart = (add: (def: MethodDefinition) => MethodDefinition) => (def: MethodDefinition): MethodDefinition | SpaceRefusal =>
+  def.modules?.procurement === undefined ? { refusal: 'Ajoutez « Marchés et achats » : cette rubrique le comprend déjà.' } : add(def);
+
+/** Les réserves que la recette suit déjà : l'exemple reprend ce type et y pose l'entreprise, le lieu et la visite. */
+const reserveTypeOf = (def: MethodDefinition): string | undefined => resolveQualityConfig(def).config?.reserves?.typeKey;
+
 export const PROJECT_SPACES: readonly ProjectSpace[] = [
   {
     id: 'budget',
@@ -125,11 +160,44 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     add: withRecommendedProcurement,
   },
   {
+    id: 'payments',
+    label: 'Achats jusqu’au paiement',
+    purpose: 'Dans « Marchés et achats » : l’accord avant la commande, le bon à payer et l’échéance des factures.',
+    isPresent: (def) => {
+      const { config } = resolveProcurementConfig(def);
+      return config !== null && hasPayments(config);
+    },
+    add: purchasePart(withRecommendedPayments),
+  },
+  {
+    id: 'receipts',
+    label: 'Réceptions et matériel remis',
+    purpose: 'Dans « Marchés et achats » : ce qui est livré, ce qui manque, et à qui chaque matériel est remis.',
+    isPresent: (def) => hasReceipts(resolveProcurementConfig(def).config),
+    add: purchasePart(withRecommendedReceipts),
+  },
+  {
+    id: INCOME_MODULE_ID,
+    label: 'Argent à recevoir',
+    purpose: 'Suivre les financements accordés, les versements attendus et ce qui reste à facturer.',
+    isPresent: hasBlock(INCOME_MODULE_ID),
+    add: withRecommendedIncome,
+  },
+  {
     id: 'quality',
     label: 'Recette',
     purpose: 'Vérifier ce qui est livré : cas de test, campagnes, anomalies et réserves.',
     isPresent: (def) => ['requirements', 'tests', 'campaigns'].some((part) => partOf(def, QUALITY_MODULE_ID, part) !== undefined),
     add: withQuality,
+    reuses: (def) => ownAnomalies(def)?.key,
+  },
+  {
+    id: VISITS_MODULE_ID,
+    label: 'Réserves et visites',
+    purpose: 'Noter les réserves pendant une visite, avec leurs photos, et suivre leur levée.',
+    isPresent: hasBlock(VISITS_MODULE_ID),
+    add: withRecommendedVisits,
+    reuses: reserveTypeOf,
   },
   {
     id: 'deliverables',
@@ -195,6 +263,27 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     add: withRecommendedStakeholders,
   },
   {
+    id: ROLLOUT_MODULE_ID,
+    label: 'Déploiement',
+    purpose: 'Suivre une étape après l’autre chaque site, poste ou service, vague par vague.',
+    isPresent: hasBlock(ROLLOUT_MODULE_ID),
+    add: withRecommendedRollout,
+  },
+  {
+    id: RUNSHEETS_MODULE_ID,
+    label: 'Déroulés',
+    purpose: 'Préparer et suivre heure par heure une bascule, un déménagement ou un évènement.',
+    isPresent: hasBlock(RUNSHEETS_MODULE_ID),
+    add: (def) => withRunsheets(def, true),
+  },
+  {
+    id: BOOKINGS_MODULE_ID,
+    label: 'Matériel et salles',
+    purpose: 'Réserver les salles et le matériel communs à tous vos projets.',
+    isPresent: hasBlock(BOOKINGS_MODULE_ID),
+    add: (def) => setModuleBlock(def, BOOKINGS_MODULE_ID, {}),
+  },
+  {
     id: AGILE_MODULE_ID,
     label: 'Suivi des sprints',
     purpose: 'Répartir les actions par sprint et suivre les points terminés.',
@@ -222,5 +311,12 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     purpose: 'Préparer les sessions, les inscriptions et les présences.',
     isPresent: (def) => def.modules?.[TRAINING_MODULE_ID] !== undefined,
     add: withRecommendedTraining,
+  },
+  {
+    id: FOLLOWUPS_MODULE_ID,
+    label: 'Suites du projet',
+    purpose: 'Garder ce qui reste à faire ou à mesurer une fois le projet terminé.',
+    isPresent: hasBlock(FOLLOWUPS_MODULE_ID),
+    add: withRecommendedFollowups,
   },
 ];

@@ -12,6 +12,7 @@ import {
   filterRows, groupings, rolloutGroups, rolloutRows, rolloutTotals, stepTotals, wavesOf, type RolloutCell, type RolloutGroup, type RolloutGrouping, type RolloutRow, type RolloutShow,
 } from '../../../core/rollout/compute';
 import { resolveRolloutConfig, type RolloutConfig, type RolloutGrid } from '../../../core/rollout/config';
+import { equipmentByRow } from '../../../core/rollout/equipment';
 import { nearDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { KeyFigures } from '../../components/KeyFigures';
@@ -31,6 +32,9 @@ import './rollout.css';
 const GROUPING_LABELS: Record<RolloutGrouping, string> = { wave: 'Par vague', place: 'Par lieu ou service', kind: 'Par nature', none: 'Sans groupe' };
 const SHOW_LABELS: Record<RolloutShow, string> = { all: 'Toutes les lignes', open: 'Pas encore finies', late: 'En retard', blocked: 'Bloquées', finished: 'Finies' };
 const LOOSE: Record<RolloutGrouping, string> = { wave: 'Sans vague', place: 'Lieu ou service à préciser', kind: 'Nature à préciser', none: 'Toutes les lignes' };
+
+/** Matériels écrits sous le nom d'une ligne ; les autres se lisent dans sa fiche. */
+const EQUIPMENT_SHOWN = 3;
 
 /** Ce que dit une case, en mots : la couleur et le signe ne font que le répéter. */
 export function cellWords(c: RolloutCell, day: (iso: string | null) => string = formatDateFr): string {
@@ -113,6 +117,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const whole = useMemo(() => new Map(rolloutGroups(def, config, grid, by, rows, ctx.items).map((g) => [g.key, g])), [def, config, grid, by, rows, ctx.items]);
   const waves = useMemo(() => wavesOf(def, config, ctx.items), [def, config, ctx.items]);
   const totals = useMemo(() => rolloutTotals(rows), [rows]);
+  const equipment = useMemo(() => equipmentByRow(def, grid, ctx.items), [def, grid, ctx.items]);
 
   const writable = itemWritable(ctx.project, def, grid.typeKey);
   const waveWritable = config.waveType !== undefined && itemWritable(ctx.project, def, config.waveType);
@@ -153,6 +158,15 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                 <Sign kind="blocked" /> {r.reason ?? 'Raison non écrite'}
               </span>
             )}
+            {(equipment.get(r.item.id) ?? []).slice(0, EQUIPMENT_SHOWN).map((e) => (
+              <span key={e.id} className="rollout-equipment">
+                <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
+                  {e.name}
+                </button>{' '}
+                : {e.words}
+              </span>
+            ))}
+            {(equipment.get(r.item.id)?.length ?? 0) > EQUIPMENT_SHOWN && <span className="rollout-equipment">et {equipment.get(r.item.id)!.length - EQUIPMENT_SHOWN} de plus</span>}
           </span>
         </span>
       </th>
