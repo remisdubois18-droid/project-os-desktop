@@ -123,6 +123,7 @@ export const HISTORY_KINDS = [
   'import',
   'item',
   'label',
+  'lecture',
   'link',
   'm365_account',
   'm365_file',
