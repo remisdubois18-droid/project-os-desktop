@@ -27,7 +27,7 @@ import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
-import { documentGenerator, projectTabs } from '../registry';
+import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
 import { entryTabOf, forgetNavTab, projectNavGroups, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
@@ -159,6 +159,7 @@ export function ProjectPage({
   const [itemNotice, setItemNotice] = useState<string | null>(null);
   // Fenêtre de génération demandée par un onglet (D-274) : l'état vit hors du `useMemo` de `ctx` ; un autre projet la ferme.
   const generator = documentGenerator();
+  const renderAnalysis = analysisRenderer();
   const [docRequest, setDocRequest] = useState<GenerateDocumentRequest | null>(null);
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
@@ -200,9 +201,10 @@ export function ProjectPage({
               afterLeaveGuards(() => goTab(`view:${viewKey}`));
             },
             ...generateDocumentEntry(generator, isCopy(detail.data.project), setDocRequest),
+            ...(renderAnalysis ? { renderAnalysis } : {}),
           }
         : null,
-    [detail.data, method, items.data, unreadable, generator],
+    [detail.data, method, items.data, unreadable, generator, renderAnalysis],
   );
   // Contexte remis à l'onglet ouvert avec un paramètre d'ouverture (tranche l3-1b) ; les autres onglets reçoivent `ctx`, sans lui.
   const openedCtx = useMemo(() => (ctx && opening ? { ...ctx, opening: opening.value } : ctx), [ctx, opening]);

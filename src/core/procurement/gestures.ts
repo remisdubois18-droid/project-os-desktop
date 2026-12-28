@@ -24,7 +24,7 @@ export function deliveryTypes(def: MethodDefinition, config: ProcurementConfig, 
 }
 
 /** Champs désignés et remplis : un réglage absent ou une valeur vide n'écrit rien. */
-function values(pairs: readonly (readonly [string | undefined, FieldValues[string] | undefined])[]): FieldValues {
+export function values(pairs: readonly (readonly [string | undefined, FieldValues[string] | undefined])[]): FieldValues {
   return Object.fromEntries(pairs.filter(([k, v]) => k !== undefined && v !== undefined && v !== null && v !== '')) as FieldValues;
 }
 
@@ -32,7 +32,7 @@ function values(pairs: readonly (readonly [string | undefined, FieldValues[strin
  * Passe l'élément au premier statut de cette catégorie que la méthode permet, et le rend à jour. `null` : aucun passage direct (commentaire,
  * condition ou réserve) ; le statut reste, la fiche dit pourquoi.
  */
-async function moveTo(call: GestureCall, def: MethodDefinition, item: Item, category: StateCategory): Promise<Item | null> {
+export async function moveTo(call: GestureCall, def: MethodDefinition, item: Item, category: StateCategory): Promise<Item | null> {
   const workflow = findWorkflow(def, item.typeKey);
   if (!workflow || findState(workflow, item.state)?.category === category) return item;
   const options = await call('items.availableTransitions', { id: item.id });

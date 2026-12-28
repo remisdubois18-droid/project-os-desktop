@@ -25,6 +25,7 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   quality: { title: 'Exporter la recette', intro: 'Les campagnes, les résultats des essais, les anomalies et les réserves.', stem: 'recette', numbers: true },
   reports: { title: 'Exporter les points d’avancement', intro: 'La liste des points, avec leur météo et leur commentaire. Chaque rapport s’exporte à part.', stem: 'points-d-avancement', numbers: true },
   compliance: { title: 'Exporter les exigences et les preuves', intro: 'Chaque exigence avec sa preuve et son contrôle, puis toutes les preuves avec leur validité.', stem: 'exigences-et-preuves', numbers: true },
+  income: { title: 'Exporter l’argent à recevoir', intro: 'Les financements, puis chaque somme à recevoir avec ses dates, ce qui est reçu et ce qui reste.', stem: 'argent-a-recevoir', numbers: true },
   training: { title: 'Exporter les formations', intro: 'Les sessions et leurs places, puis où en est chaque personne.', stem: 'formations', numbers: true },
 };
 

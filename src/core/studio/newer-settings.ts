@@ -43,6 +43,7 @@ const SETTINGS: Record<SettingScreen, readonly (readonly [string, (d: MethodDefi
     ['la date de réponse', (d) => change(d).some((t) => t.dueField)],
   ],
   procurement: [
+    ['le motif du choix d’une offre', (d) => pieces(d).some((p) => p.choiceReasonField)],
     ['l’accord avant la commande', (d) => pieces(d).some((p) => p.pendingStates)],
     ['le « bon à payer » et l’échéance des factures', (d) => pieces(d).some((p) => p.dueField)],
     ['les réceptions', (d) => (resolveProcurementConfig(d).config?.receiptLines ?? []).length > 0],

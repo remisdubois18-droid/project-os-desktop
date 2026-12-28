@@ -9,6 +9,7 @@ import { resolveStakeholdersConfig } from '../stakeholders/config';
 import type { TeamRubric } from '../team/profiles';
 import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
 import { resolveTrainingConfig } from '../training/config';
+import { resolveIncomeConfig } from '../income/config';
 import { hasTeamRight, readRubric, teamReadNote, typesWritable, writesSomething } from './project-writable';
 
 /** Rubrique que demandent les gestes de chaque rubrique du menu. Absente : elle mêle plusieurs types d'éléments, ou ne fait que montrer. */
@@ -42,6 +43,10 @@ function tabTypes(def: MethodDefinition, tab: string | null): string[] | null {
   if (tab === 'tab:training') {
     const config = resolveTrainingConfig(def).config;
     return config ? [config.registrations.typeKey, config.sessions.typeKey, config.courses.typeKey] : [];
+  }
+  if (tab === 'tab:income') {
+    const config = resolveIncomeConfig(def).config;
+    return config ? [config.payments.typeKey, config.funding.typeKey] : [];
   }
   return null;
 }

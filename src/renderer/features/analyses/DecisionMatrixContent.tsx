@@ -22,6 +22,8 @@ import {
   type MatrixDirection,
 } from '../../../core/analyses/model';
 import { plural } from '../../../core/domain/text';
+import { resolveProcurementConfig } from '../../../core/procurement/config';
+import { PRICE_CRITERION_ID, PRICE_NOTES_RULE, withPriceNotes } from '../../../core/procurement/offers';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { MATRIX_AID_NOTE, MATRIX_EMPTY, MATRIX_MISSING_NOTE, MATRIX_NOT_A_DECISION, MATRIX_RULE_NOTE, nextMatrixId, scoreText } from './analyses-text';
@@ -52,7 +54,20 @@ function useScores(data: DecisionMatrixData): MatrixScoreResult | null {
   }, [data]);
 }
 
-export function DecisionMatrixContent({ data, editable, onChange }: Props) {
+/** Montants des devis que la matrice compare (D-797) ; vide pour une matrice qui ne vient pas des achats. */
+function useQuoteAmounts(ctx: ProjectContext, data: DecisionMatrixData): { id: string; amount: number | null }[] {
+  const quotes = useMemo(() => new Map((resolveProcurementConfig(ctx.method.definition).config?.pieces ?? []).filter((p) => p.kind === 'quote').map((p) => [p.typeKey, p.amountField])), [ctx.method.definition]);
+  return data.options.flatMap((o) => {
+    const item = ctx.items.find((i) => i.id === o.id);
+    const field = item && quotes.get(item.typeKey);
+    const amount = field ? item.fields[field] : undefined;
+    return field ? [{ id: o.id, amount: typeof amount === 'number' ? amount : null }] : [];
+  });
+}
+
+export function DecisionMatrixContent({ data, editable, onChange, ctx }: Props) {
+  const amounts = useQuoteAmounts(ctx, data);
+  const priced = amounts.filter((a) => a.amount !== null).length >= 2 && data.criteria.some((c) => c.id === PRICE_CRITERION_ID);
   const result = useScores(data);
   const ids = [...data.criteria.map((c) => c.id), ...data.options.map((o) => o.id)];
   const setCriterion = (i: number, c: DecisionMatrixCriterion) => onChange({ ...data, criteria: data.criteria.map((x, k) => (k === i ? c : x)) });
@@ -137,6 +152,14 @@ export function DecisionMatrixContent({ data, editable, onChange }: Props) {
             {`Au plus ${MATRIX_CRITERIA_MAX} critères et ${MATRIX_OPTIONS_MAX} options. Les critères et options sans nom ni note ne sont pas gardés à l’enregistrement.`}
           </p>
         </section>
+      )}
+      {editable && priced && (
+        <p className="small analyses-row" data-matrice="prix">
+          <Button size="sm" onClick={() => onChange(withPriceNotes(data, amounts))}>
+            Noter le prix d’après les montants
+          </Button>
+          <span className="muted">{PRICE_NOTES_RULE}</span>
+        </p>
       )}
       {data.criteria.length > 0 && data.options.length > 0 && (editable || grid === null) && (
         <div className="table-wrap">

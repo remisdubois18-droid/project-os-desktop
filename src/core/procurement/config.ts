@@ -48,6 +48,7 @@ export const ProcurementPieceTypeSchema = z.strictObject({
   paymentDateField: keySchema.optional(),
   quoteField: keySchema.optional(),
   orderField: keySchema.optional(),
+  choiceReasonField: keySchema.optional(),
   pendingStates: statesSchema.optional(),
   approvedStates: statesSchema.optional(),
   dueField: keySchema.optional(),
@@ -173,6 +174,8 @@ function crossCheckFollowUp(config: ProcurementConfig, def: MethodDefinition, ty
     const p = `${PREFIX}.pieces.${i}`;
     const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
     if (!type) return;
+    if (cfg.choiceReasonField && cfg.kind !== 'quote') issues.push({ path: `${p}.choiceReasonField`, message: 'Motif du choix : ce réglage ne vaut que pour un devis.' });
+    else if (check(type, cfg.choiceReasonField, ['text', 'longtext'], `${p}.choiceReasonField`, 'Motif du choix', issues)?.formula) issues.push({ path: `${p}.choiceReasonField`, message: 'Motif du choix : choisissez un champ saisi, pas un champ calculé.' });
     if (cfg.pendingStates && cfg.kind !== 'order') issues.push({ path: `${p}.pendingStates`, message: 'Commande pas encore passée : ces statuts ne valent que pour une commande.' });
     else checkStates(def, type, cfg.pendingStates, `${p}.pendingStates`, 'Commande pas encore passée', issues);
     const invoiceOnly = [

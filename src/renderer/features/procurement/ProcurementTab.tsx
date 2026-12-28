@@ -33,6 +33,7 @@ import { PickSuppliersDialog } from './PickSuppliersDialog';
 import { EquipmentPanel } from './EquipmentPanel';
 import { InvoicesPanel } from './InvoicesPanel';
 import { Money } from '../../components/money';
+import { OffersPanel } from './OffersPanel';
 import { OrdersPanel } from './OrdersPanel';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
@@ -205,6 +206,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
 function followUpTabs(config: ProcurementConfig | null): { key: string; label: string; Panel: typeof OrdersPanel }[] {
   const pieces = config?.pieces ?? [];
   return [
+    ...(pieces.some((p) => p.kind === 'quote') ? [{ key: 'offres', label: 'Comparer les offres', Panel: OffersPanel }] : []),
     ...(pieces.some((p) => p.kind === 'order' && p.pendingStates) || (config?.orderLines ?? []).length > 0 ? [{ key: 'commandes', label: 'Commandes et réceptions', Panel: OrdersPanel }] : []),
     ...(pieces.some((p) => p.kind === 'invoice' && (p.dueField || p.approvedStates)) ? [{ key: 'factures', label: 'Factures', Panel: InvoicesPanel }] : []),
     ...((config?.equipment ?? []).length > 0 ? [{ key: 'materiel', label: 'Matériel', Panel: EquipmentPanel }] : []),

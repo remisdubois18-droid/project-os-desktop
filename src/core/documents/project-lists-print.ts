@@ -3,6 +3,7 @@
  * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
  */
 import { CHECK_LABELS, COVER_LABELS, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
+import { FUNDING_STATUS_LABELS, PAYMENT_STATUS_LABELS, PROOF_STATUS_LABELS as SENT_STATUS_LABELS, type IncomeOverview } from '../income/compute';
 import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { ProgressReportSummary } from '../contracts/api/reports';
@@ -237,6 +238,41 @@ export function qualityList(def: MethodDefinition, config: QualityConfig, items:
 
 export function reportsList(reports: readonly ProgressReportSummary[]): ProjectList {
   return build([{ columns: ['Date du point', 'Météo', 'Commentaire', 'Fait par'], rows: reports.map((r) => [day(r.reportDate), WEATHER_DISPLAY[r.weather].label, or(r.weatherNote), or(r.createdBy)]) }]);
+}
+
+/** Financements, puis sommes à recevoir (D-795, D-796). */
+export function incomeList(o: IncomeOverview): ProjectList {
+  const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${o.currency}`, value: { kind: 'amount', value: v } });
+  const refs = new Map(o.funding.map((f) => [f.id, f.ref]));
+  return build([
+    ...filled({
+      heading: 'Financements',
+      columns: ['Réf.', 'Financement', 'Payeur', 'Responsable', 'Statut', 'Situation', 'Montant', 'Prix d’une journée', 'Sommes prévues', 'Reçu', 'Reste à recevoir'],
+      rows: o.funding.map((f) => [f.ref, f.title, or(f.payer), or(f.owner), or(f.stateLabel), FUNDING_STATUS_LABELS[f.status], money(f.amount), money(f.dayPrice), money(f.planned), money(f.received), money(f.remaining)]),
+    }),
+    ...filled({
+      heading: 'Sommes à recevoir',
+      columns: ['Réf.', 'Objet', 'Financement', 'Responsable', 'Numéro', 'Situation', 'Jours', 'Montant', 'Demandée le', 'Attendue le', 'Déjà reçu', 'Reçue le', 'Reste à recevoir', 'Justificatif avant le', 'Remis le', 'Justificatif'],
+      rows: o.payments.map((p) => [
+        p.ref,
+        p.title,
+        or(p.fundingId && refs.get(p.fundingId)),
+        or(p.owner),
+        or(p.number),
+        p.late ? `${PAYMENT_STATUS_LABELS[p.status]}, en retard` : PAYMENT_STATUS_LABELS[p.status],
+        num(p.days),
+        money(p.amount),
+        day(p.asked),
+        day(p.expected),
+        money(p.received),
+        day(p.receivedOn),
+        money(p.remaining),
+        day(p.proofDue),
+        day(p.proofSent),
+        SENT_STATUS_LABELS[p.proof],
+      ]),
+    }),
+  ]);
 }
 
 /** Exigences avec leur preuve et leur contrôle, puis toutes les preuves avec leur validité (D-800). */

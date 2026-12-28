@@ -33,6 +33,8 @@ import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
 import { trainingFigures, trainingOverview } from '../training/compute';
 import { resolveTrainingConfig } from '../training/config';
+import { incomeFigures, incomeOverview } from '../income/compute';
+import { resolveIncomeConfig } from '../income/config';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
 import { EDITIONS_UNREAD_TEXT, editionsExcludedText } from '../reports/edition-progress';
 import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } from '../reports/deck';
@@ -62,7 +64,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], income: [] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -385,7 +387,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   ];
 }
 
-/** « Exigences et preuves » et « Formations » : les chiffres de l'encart, calculés sur les éléments du projet (D-800, D-802). */
+/** « Exigences et preuves », « Formations » et « Argent à recevoir » : les chiffres de l'encart, calculés sur les éléments du projet. */
 function figuresTable(heading: string, figures: readonly { label: string; value: string | number }[]): PrintTable {
   return figures.length > 0 ? { heading, columns: ['Mesure', 'Valeur'], rows: figures.map((f) => [f.label, String(f.value)]) } : note(heading, 'Réglage de la méthode à corriger dans le Studio.');
 }
@@ -398,6 +400,10 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'training') {
     const { config } = resolveTrainingConfig(input.def);
     return [figuresTable('Formations', config ? trainingFigures(trainingOverview(input.def, config, input.items, input.today)) : [])];
+  }
+  if (key === 'income') {
+    const { config } = resolveIncomeConfig(input.def);
+    return [figuresTable('Argent à recevoir', config ? incomeFigures(incomeOverview(input.def, config, input.items, input.today)) : [])];
   }
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);

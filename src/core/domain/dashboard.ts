@@ -43,6 +43,8 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   // BAO-10 (D-259, intégration D-260) : marchés et achats ; utile quand la méthode porte le bloc `modules.procurement`
   // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
   { key: 'procurement', label: 'Marchés et achats', trait: 'cost', order: 34, block: 'procurement' },
+  // D-795 : utile quand la méthode porte le bloc `modules.income`.
+  { key: 'income', label: 'Argent à recevoir', trait: 'cost', order: 36, block: 'income' },
   { key: 'documents', label: 'Documents à examiner', trait: 'document', order: 40, anyMethod: true, projectData: 'documents' },
   // D-800, D-802 : utiles quand la méthode porte leur bloc.
   { key: 'compliance', label: 'Exigences et preuves', trait: 'deliverable', order: 42, block: 'compliance' },

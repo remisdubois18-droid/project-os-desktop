@@ -5,7 +5,7 @@
 import type { ProcurementConfig, ProcurementPieceTypeConfig } from '../../../core/contracts/api/procurement';
 import type { FieldType, MethodDefinition } from '../../../core/contracts/method';
 import { findWorkflow } from '../../../core/domain/method-model';
-import { hasPayments, hasReceipts, withRecommendedPayments, withRecommendedReceipts } from '../../../core/procurement';
+import { hasChoiceReason, hasPayments, hasReceipts, withRecommendedChoiceReason, withRecommendedPayments, withRecommendedReceipts } from '../../../core/procurement';
 import { fieldsOfType } from '../../../core/studio/module-blocks';
 import { Button } from '../../components/ui';
 
@@ -19,6 +19,7 @@ const INVOICE: Setting[] = [
   { key: 'retentionDueField', label: 'Retenue à rendre le', types: ['date'] },
   { key: 'retentionReleasedField', label: 'Retenue rendue le', types: ['date'] },
 ];
+const QUOTE: Setting[] = [{ key: 'choiceReasonField', label: 'Motif du choix', types: ['longtext', 'text'] }];
 const ORDER_LINE: Setting[] = [
   { key: 'orderField', label: 'Commande', types: ['reference'], required: true },
   { key: 'quantityField', label: 'Quantité', types: ['number'], required: true },
@@ -119,6 +120,20 @@ export function FollowUpSettings({ draft, config, commit, setConfig }: { draft: 
   const ordered = pieces.some((p) => p.kind === 'order');
   return (
     <>
+      {pieces.some((p) => p.kind === 'quote') && <div className="studio-subtitle">Comparaison des offres</div>}
+      {!hasChoiceReason(config) && (
+        <div className="finance-toolbar">
+          <Button onClick={() => commit(withRecommendedChoiceReason(draft))}>Ajouter le motif du choix aux devis</Button>
+        </div>
+      )}
+      {pieces.map((p, i) =>
+        p.kind === 'quote' && p.choiceReasonField ? (
+          <details key={p.typeKey} className="studio-fold" data-testid={`procurement-piece-${p.typeKey}`}>
+            <summary>{label(p.typeKey)}</summary>
+            <Fields draft={draft} id={`procurement-piece-${p.typeKey}`} cfg={p} settings={QUOTE} onChange={(next) => setPiece(i, next)} />
+          </details>
+        ) : null,
+      )}
       <div className="studio-subtitle">Suivi jusqu’au paiement</div>
       {tracked && !hasPayments(config) && JSON.stringify(withRecommendedPayments(draft)) !== JSON.stringify(draft) && (
         <div className="finance-toolbar">

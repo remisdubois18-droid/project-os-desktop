@@ -7,6 +7,7 @@
 import type { Condition, MethodDefinition } from '../../contracts/method';
 import { ACHATS_CLOTURE, ACHATS_REGLAGES, ACHATS_STATUTS, COMMANDE_REGLAGE, FACTURE_REGLAGE } from './phases-1.16.0-achats';
 import { phasesObjectTypes_1_16_0 } from './phases-1.16.0-elements';
+import { DEVIS_REGLAGE } from './phases-1.16.0-offres';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
 const done: Condition = { op: 'eq', field: 'category', value: 'done' };
@@ -634,7 +635,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       ],
       amendments: [{ typeKey: 'avenant', contractField: 'marche', amountField: 'montant', dateField: 'date_avenant' }],
       pieces: [
-        { typeKey: 'devis', kind: 'quote', amountField: 'montant', contractField: 'marche', supplierField: 'fournisseur', dateField: 'date_piece' },
+        { typeKey: 'devis', kind: 'quote', amountField: 'montant', contractField: 'marche', supplierField: 'fournisseur', dateField: 'date_piece', ...DEVIS_REGLAGE },
         { typeKey: 'commande', kind: 'order', amountField: 'montant', contractField: 'marche', budgetLineField: 'ligne_budgetaire', supplierField: 'fournisseur', dateField: 'date_piece', quoteField: 'devis', ...COMMANDE_REGLAGE },
         {
           typeKey: 'facture',

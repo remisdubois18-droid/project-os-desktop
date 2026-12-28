@@ -11,11 +11,13 @@ import { complianceOverview } from '../../../core/compliance/compute';
 import { resolveComplianceConfig } from '../../../core/compliance/config';
 import { trainingOverview } from '../../../core/training/compute';
 import { resolveTrainingConfig } from '../../../core/training/config';
-import { attendanceSheet, communicationsList, complianceList, trainingList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { incomeOverview } from '../../../core/income/compute';
+import { resolveIncomeConfig } from '../../../core/income/config';
+import { attendanceSheet, communicationsList, complianceList, incomeList, trainingList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
-import { formatAmount } from '../../../core/finance/format';
+import { formatAmount, formatMoney } from '../../../core/finance/format';
 import { qualityOverview } from '../../../core/quality/campaigns';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix } from '../../../core/quality/traceability';
@@ -105,6 +107,13 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const c = o.counts;
     const covered = c.requirements > 0 ? [`${c.covered} sur ${plural(c.requirements, 'exigence couverte', 'exigences couvertes')}`] : [];
     return content(o.requirements.length + o.proofs.length, `${[...covered, plural(c.expired, 'preuve échue', 'preuves échues'), `${c.soon} à renouveler`].join(', ')}.`, complianceList(o));
+  }
+  if (key === 'income') {
+    const { config } = resolveIncomeConfig(def);
+    if (!config) throw unset('l’argent à recevoir');
+    const o = incomeOverview(def, config, items, today);
+    const money = (v: number) => `${formatMoney(v)} ${o.currency}`;
+    return content(o.funding.length + o.payments.length, `${money(o.totals.received)} reçus sur ${money(o.totals.granted)} accordés, ${money(o.totals.remaining)} à recevoir.`, incomeList(o), o.currency);
   }
   if (key === 'training') {
     const { config } = resolveTrainingConfig(def);

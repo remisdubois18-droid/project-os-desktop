@@ -83,6 +83,8 @@ export interface ProcurementPieceTypeConfig {
   quoteField?: string | undefined;
   /** Facture seulement : champ `reference` vers un type de commande du bloc (la commande facturée). */
   orderField?: string | undefined;
+  /** Devis seulement (D-798) : champ `text` ou `longtext` qui garde pourquoi l'offre est retenue ou écartée. */
+  choiceReasonField?: string | undefined;
   /**
    * Commande seulement (D-773) : statuts où la commande n'est pas encore passée (en préparation, accord demandé, accordée). Elle est
    * alors montrée « en attente », sans compter ni dans le commandé ni dans le budget. Absent : toute commande non annulée compte.
