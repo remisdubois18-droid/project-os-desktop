@@ -210,6 +210,9 @@ function approvalIssues(m: MilestoneDef, path: string, name: string, roleKeys: R
   if (reserved && !m.deciderRole) {
     issues.push({ path: `${path}.approval`, message: `${name} réserve l’approbation au rôle décideur sans en désigner : choisissez le rôle qui décide, ou revenez au rôle indicatif.` });
   }
+  if (m.strict && !reserved) {
+    issues.push({ path: `${path}.strict`, message: `${name} refuse la décision des autres personnes sans approbation réservée : réservez l’approbation au rôle décideur, ou retirez ce refus.` });
+  }
   const delegates = m.delegateRoles ?? [];
   if (delegates.length > 0 && !reserved) {
     issues.push({ path: `${path}.delegateRoles`, message: `${name} prévoit des délégataires sans approbation réservée : réservez l’approbation au rôle décideur, ou retirez les délégataires.` });

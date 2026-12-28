@@ -6,23 +6,29 @@ import { memberNameKey } from '../../../core/team/names';
 import type { WorkspaceSession } from '../../workspace/session';
 import { ownPersonName } from './person-names';
 
+/**
+ * Ce nom est-il celui de la personne de cet ordinateur, dans ce projet ? Les noms sont lus à la première question. Dans un projet partagé, seuls
+ * comptent ses noms de membre : le nom de l'ordinateur se change librement, et suffirait sinon à se faire passer pour le décideur.
+ */
+export function isMeIn(s: WorkspaceSession, projectId: string): (name: string) => boolean {
+  let names: { shared: boolean; own: ReadonlySet<string> | undefined; mine: string[] } | undefined;
+  return (name) => {
+    const { shared, own, mine } = (names ??= { shared: !!s.teamRightsOf?.(s, projectId), own: s.teamNamesOf?.(s, projectId)?.own, mine: [s.actor.name, ownPersonName(s)] });
+    return shared ? !!own?.has(memberNameKey(name)) : mine.some((n) => sameName(n, name));
+  };
+}
+
 export function passageWhoOf(s: WorkspaceSession, def: MethodDefinition, projectId: string, lastAuthor: PassageFacts['lastAuthor']): PassageWho {
   // Lus à la première question seulement : la plupart des passages ne sont pas réservés.
-  let facts: { held: ReturnType<WorkspaceSession['phases']['assignments']>; team: ReturnType<NonNullable<WorkspaceSession['teamNamesOf']>>; mine: string[] } | undefined;
-  const read = () => (facts ??= { held: s.phases.assignments(projectId), team: s.teamNamesOf?.(s, projectId) ?? null, mine: [s.actor.name, ownPersonName(s)] });
+  let held: ReturnType<WorkspaceSession['phases']['assignments']> | undefined;
   let shared: boolean | undefined;
   return passageWho({
     get shared() {
       return (shared ??= !!s.teamRightsOf?.(s, projectId));
     },
     roleLabel: (key) => def.projectRoles?.find((r) => r.key === key)?.label ?? key,
-    holderOf: (key) => read().held[key]?.person ?? null,
-    // Un nom qu'un autre membre de l'équipe porte n'est jamais le mien, même si la liste des personnes les rapproche.
-    isMe: (name) => {
-      const { team, mine } = read();
-      const key = memberNameKey(name);
-      return !!team?.own.has(key) || (!team?.others.has(key) && mine.some((n) => sameName(n, name)));
-    },
+    holderOf: (key) => (held ??= s.phases.assignments(projectId))[key]?.person ?? null,
+    isMe: isMeIn(s, projectId),
     lastAuthor,
   });
 }

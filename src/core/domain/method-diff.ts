@@ -295,6 +295,8 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     approval: string;
     /** Rôles délégataires prévus (EXT-A-7), dans l'ordre de la méthode. */
     delegates: readonly string[];
+    /** Blocage strict du décideur (D-770). */
+    strict: boolean;
     level: string;
     derogable: boolean;
     description: string;
@@ -308,7 +310,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
       label: string,
       step: string,
       stepKey: string,
-      m: { label?: string; deciderRole?: string; approval?: string; delegateRoles?: readonly string[]; level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] },
+      m: { label?: string; deciderRole?: string; approval?: string; delegateRoles?: readonly string[]; strict?: boolean; level?: string; derogable?: boolean; description?: string; appliesByDefault?: boolean; checks: readonly PhaseCheck[] },
     ) =>
       out.push({
         id,
@@ -319,6 +321,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
         decider: m.deciderRole,
         approval: m.approval ?? 'indicative',
         delegates: m.delegateRoles ?? [],
+        strict: m.strict === true,
         level: m.level ?? 'required',
         derogable: m.derogable === true,
         description: m.description ?? '',
@@ -349,6 +352,7 @@ export function diffMethods(before: MethodDefinition, after: MethodDefinition): 
     if (a.description !== b.description) d.push('description modifiée');
     if (a.decider !== b.decider) d.push(`rôle qui décide : ${nb.role(a.decider)} → ${na.role(b.decider)}`);
     if (a.approval !== b.approval) d.push(`approbation : ${APPROVAL[a.approval] ?? a.approval} → ${APPROVAL[b.approval] ?? b.approval}`);
+    if (a.strict !== b.strict) d.push(b.strict ? 'décision refusée aux autres personnes' : 'décision d’une autre personne de nouveau permise, et notée');
     if (!same(a.delegates, b.delegates)) {
       const list = (keys: readonly string[], n: typeof na) => (keys.length > 0 ? keys.map((k) => n.role(k)).join(', ') : 'aucun');
       d.push(`délégataires prévus : ${list(a.delegates, nb)} → ${list(b.delegates, na)}`);

@@ -53,7 +53,7 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
     if (!m || (m.checks.length === 0 && !m.deciderRole)) return 'Simple décision';
     return [
       ...m.checks.map((c) => `${c.message} (${describeCheck(def, c, inPhase)})`),
-      ...(m.deciderRole ? [`Décide : ${roleLabel(m.deciderRole)}`] : []),
+      ...(m.deciderRole ? [`Décide : ${roleLabel(m.deciderRole)}${m.strict ? ' (décision refusée aux autres personnes)' : ''}`] : []),
       ...(m.derogable ? ['Exception justifiée permise'] : []),
     ].join(' ; ');
   };
