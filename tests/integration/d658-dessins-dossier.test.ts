@@ -1,7 +1,7 @@
 /** D-658 : le dessin de chaque schéma est écrit à côté de lui dans le dossier de son projet, et suit ses versions. */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, beforeEach, expect, it } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { sampleMindmap } from '../fixtures/schemas/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -89,7 +89,8 @@ it('dossier retrouvé ailleurs : le dessin d’une version passée est reconnu e
   cpSync(folder, old, { recursive: true });
   await save(a.item.id, 1, 'Deuxième');
   await until(() => read(name).includes('Deuxième'));
-  renameSync(folder, join(env.root, 'parti'));
+  // Sous Windows, un dossier ne se renomme pas pendant qu'un de ses fichiers est ouvert : le dernier dessin finit de s'écrire.
+  await vi.waitFor(() => renameSync(folder, join(env.root, 'parti')), { timeout: 15_000, interval: 50 });
   await app.call('projectfolder.relocate', { projectId, folderPath: old });
   await until(() => drawings(old).length === 1 && read(name, old).includes('Deuxième'));
 });

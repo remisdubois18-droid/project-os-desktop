@@ -1,6 +1,6 @@
 /** D-747, D-748 : touches permises, messages contrôlés, et règles du raccourci (pris, coupé, changé, Espace de travail verrouillé). */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_QUICK_KEYS, parseFromQuickHost, parseFromQuickWindow, parseQuickKeys, quickKeysText, readQuickKeys, type QuickContextView, type ToQuickHost, type ToQuickWindow } from '../../src/core/ui/quick-window';
+import { DEFAULT_QUICK_KEYS, parseFromQuickHost, parseFromQuickWindow, parseQuickKeys, quickKeysText, readQuickKeys, settledShortcut, type QuickContextView, type ToQuickHost, type ToQuickWindow } from '../../src/core/ui/quick-window';
 import { QUICK_CONTEXT_WAIT_MS, QUICK_WISH_MS, QuickWindow, readQuickSettings, type QuickSettings } from '../../src/main/quick-window';
 
 describe('touches', () => {
@@ -204,5 +204,21 @@ describe('raccourci et petite fenêtre', () => {
     expect(quick.set({ enabled: true }).state).toBe('on');
     quick.dispose();
     expect(w.held.size).toBe(0);
+  });
+});
+
+describe('touches trouvées prises au lancement', () => {
+  const answers = (...states: string[]) => vi.fn(async () => ({ state: states.length > 1 ? states.shift()! : states[0]! }));
+
+  it('Project OS relancé aussitôt fermé les reprend sans rien dire ; un vrai autre logiciel est annoncé', async () => {
+    const freed = answers('taken', 'taken', 'on');
+    expect(await settledShortcut(freed, [0, 0, 0])).toEqual({ state: 'on' });
+    expect(freed).toHaveBeenCalledTimes(3);
+    const held = answers('taken');
+    expect(await settledShortcut(held, [0, 0, 0])).toEqual({ state: 'taken' });
+    expect(held).toHaveBeenCalledTimes(4);
+    const off = answers('off');
+    expect(await settledShortcut(off, [0, 0, 0])).toEqual({ state: 'off' });
+    expect(off).toHaveBeenCalledTimes(1);
   });
 });
