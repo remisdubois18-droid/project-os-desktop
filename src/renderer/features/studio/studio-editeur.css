@@ -1,6 +1,6 @@
 @layer ecrans {
 /*
- * Éditeur de méthode refondu (audit du 21/12/2026, chantier « Studio : éditeur de méthode ») : barre fixe, bascule « Vue simple |
+ * Éditeur de méthode refondu (audit du 21/12/2026, chantier « Studio : éditeur de méthode ») : barre fixe, bascule « Schéma |
  * Réglages avancés », lignes repliées des champs et des prérequis, liste à gauche et fiche unique, nom et couleur de l'étape.
  * Feuille à part, chargée après `studio.css` et `studio-etroit.css`, qu'elle complète.
  */
@@ -18,7 +18,7 @@
   .studio-editor .studio-side { top: 8px; }
   .content:has(.studio-editor) { scroll-padding-top: 0; }
 }
-/* ERG-01 : bascule visible « Vue simple | Réglages avancés » de l'éditeur (elle remplace deux replis imbriqués). */
+/* ERG-01 : bascule visible « Schéma | Réglages avancés » de l'éditeur (elle remplace deux replis imbriqués). */
 .studio-mode { display: flex; flex-wrap: wrap; align-items: center; margin: 0 0 14px; }
 .studio-mode-button { position: relative; background: var(--surface); border: 1px solid var(--border-strong); padding: 7px 16px; font: inherit; font-weight: var(--weight-strong); color: var(--text-2); cursor: pointer; }
 .studio-mode-button:first-of-type { border-radius: 8px 0 0 8px; }

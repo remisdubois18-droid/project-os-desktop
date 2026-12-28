@@ -30,14 +30,14 @@ const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as
 const EXIT_CHOICE = 'La sortie de l’étape';
 const LEVELS: readonly EvidenceLevel[] = ['state', 'file', 'version', 'visa'];
 
-export function StepDeliverables({ def, stepKey, onChange, onSave }: { def: MethodDefinition; stepKey: string | null; onChange: (def: MethodDefinition) => void; /** Enregistre le brouillon s'il a changé : un modèle ne se relie qu'à un document enregistré. */ onSave: () => Promise<boolean> }) {
+export function StepDeliverables({ def, stepKey, onChange, onSave, only }: { def: MethodDefinition; stepKey: string | null; /** Ce document seul, sans la liste ni l'ajout (panneau du schéma, D-764). */ only?: string; onChange: (def: MethodDefinition) => void; /** Enregistre le brouillon s'il a changé : un modèle ne se relie qu'à un document enregistré. */ onSave: () => Promise<boolean> }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
   // Modèles de document de la méthode (module Documents) : le lien d'un modèle à un document attendu n'est jamais dans la définition.
   const templates = useMethodTemplates(def.key);
-  const documents = deliverablesAt(def, stepKey);
+  const documents = deliverablesAt(def, stepKey).filter((d) => only === undefined || d.id === only);
   const categories = def.deliverableCategories ?? [];
   const types = documentTypes(def);
   const choices = stepKey === null ? [] : pointChoices(def, stepKey);
@@ -60,7 +60,7 @@ export function StepDeliverables({ def, stepKey, onChange, onSave }: { def: Meth
 
   return (
     <div className="studio-step-deliverables" data-step-deliverables>
-      {stepKey === null && <h3>Documents à fournir à la fin du projet</h3>}
+      {stepKey === null && only === undefined && <h3>Documents à fournir à la fin du projet</h3>}
       {refusal && (
         <p role="alert" className="banner banner-warning">
           {refusal}
@@ -216,7 +216,7 @@ export function StepDeliverables({ def, stepKey, onChange, onSave }: { def: Meth
           </fieldset>
         );
       })}
-      <>
+      {only === undefined && <>
         <p>
           <Button
             size="sm"
@@ -265,7 +265,7 @@ export function StepDeliverables({ def, stepKey, onChange, onSave }: { def: Meth
             </Button>
           </p>
         </details>
-      </>
+      </>}
     </div>
   );
 }
