@@ -1,6 +1,6 @@
 /** D-808 avec l'équipe assemblée : une salle prise l'est pour tous, et deux réservations faites en même temps se montrent. */
 import { describe, expect, it } from 'vitest';
-import { admet, ana, equipeAssemblee, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
+import { admet, ana, equipeAssemblee, membre, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
 const quand = { startAt: '2027-01-12T09:00', endAt: '2027-01-12T10:00', quantity: 1, itemId: null };
@@ -64,6 +64,28 @@ describe('D-808, équipe assemblée', () => {
     const lues = await Promise.all([ana, bo].map(async (o) => (await o.call('bookings.things', {})).things.map((x) => [x.kind, x.count])));
     expect(lues[0]).toEqual(lues[1]);
     expect(lues[0]).not.toEqual([['room', 5]]);
+  }, 90_000);
+
+  it('en Lecture, un projet clôturé n’ouvre pas l’annulation ; sorti de l’équipe, ses salles se lisent seulement', async () => {
+    const { bo, projet } = await projetPartage();
+    const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+    const b = (await ana.call('bookings.save', { ...quand, thingId: id, label: 'Atelier', projectId: projet })).saved!;
+    const prive = (await ana.call('projects.create', { name: 'Projet réservé à Ana', code: 'ANA', methodKey: 'builtin.simple' })).id;
+    const c = (await ana.call('bookings.save', { ...quand, startAt: '2027-01-12T14:00', endAt: '2027-01-12T15:00', thingId: id, label: 'Entretien', projectId: prive })).saved!;
+    const lecture = (await ana.equipe()).profiles.find((p) => p.name === 'Lecture')!.id;
+    const deBo = (await membre(bo)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId: deBo, access: { kind: 'profile', profileId: lecture } });
+    const { rev } = (await ana.call('projects.get', { id: projet })).project;
+    await ana.call('projects.close', { id: projet, rev, kind: 'approved', comment: 'Fini' });
+    await tour(ana, bo);
+    expect((await jour(bo)).map((x) => x.may)).toEqual([null, null]);
+    expect((await jour(ana)).map((x) => x.may)).toEqual(['cancel', 'change']);
+    await expect(bo.call('bookings.cancel', { id: b.id })).rejects.toThrow();
+    await ana.call('team.removeMember', { memberId: deBo });
+    await tour(ana, bo);
+    // Sorti de l'équipe, ce qu'elle partageait reste en lecture, comme ses autres listes communes ; ce qui s'ajoute n'est qu'à lui.
+    await expect(bo.call('bookings.cancel', { id: c.id })).rejects.toThrow();
+    await bo.call('bookings.addThing', { name: 'Salle de Bo', kind: 'room', place: '', count: 1, notes: '' });
   }, 90_000);
 
   it('un membre entré après coup reçoit les salles et ce qui est réservé', async () => {
