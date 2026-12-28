@@ -22,6 +22,7 @@ import { phasesMethod_1_11_0 } from './phases-1.11.0';
 import { phasesMethod_1_12_0 } from './phases-1.12.0';
 import { phasesMethod_1_13_0 } from './phases-1.13.0';
 import { phasesMethod_1_14_0 } from './phases-1.14.0';
+import { phasesMethod_1_15_0 } from './phases-1.15.0';
 import { simpleMethod } from './simple';
 import { simpleMethod_1_0_0 } from './simple-1.0.0';
 import { simpleMethod_1_1_0 } from './simple-1.1.0';
@@ -38,10 +39,12 @@ import { simpleMethod_1_13_0 } from './simple-1.13.0';
 import { simpleMethod_1_14_0 } from './simple-1.14.0';
 import { simpleMethod_1_15_0 } from './simple-1.15.0';
 import { simpleMethod_1_16_0 } from './simple-1.16.0';
+import { simpleMethod_1_17_0 } from './simple-1.17.0';
 
 /** Une entrée par version publiée ; les versions courantes (`simpleMethod`, `phasesMethod`, `blankMethod`) sont celles de leur fichier de version. */
 export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   simpleMethod,
+  simpleMethod_1_17_0,
   simpleMethod_1_16_0,
   simpleMethod_1_15_0,
   simpleMethod_1_14_0,
@@ -58,6 +61,7 @@ export const BUILTIN_METHODS: readonly MethodDefinition[] = [
   simpleMethod_1_1_0,
   simpleMethod_1_0_0,
   phasesMethod,
+  phasesMethod_1_15_0,
   phasesMethod_1_14_0,
   phasesMethod_1_13_0,
   phasesMethod_1_12_0,
@@ -97,6 +101,7 @@ export {
   phasesMethod_1_12_0,
   phasesMethod_1_13_0,
   phasesMethod_1_14_0,
+  phasesMethod_1_15_0,
   simpleMethod,
   simpleMethod_1_0_0,
   simpleMethod_1_1_0,
@@ -113,4 +118,5 @@ export {
   simpleMethod_1_14_0,
   simpleMethod_1_15_0,
   simpleMethod_1_16_0,
+  simpleMethod_1_17_0,
 };
