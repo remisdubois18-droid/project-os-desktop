@@ -37,7 +37,7 @@ test('D-690, D-691 : régler la charte, puis la retrouver dans les modèles', as
   const dialog = page.getByRole('dialog');
 
   // Un modèle écrit avant la charte.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('[data-create="pptx"]').click();
   await dialog.getByLabel('Nom du modèle').fill('Avant la charte');
   await expect(dialog.getByTestId('template-with-charter')).toHaveCount(0);
@@ -46,8 +46,7 @@ test('D-690, D-691 : régler la charte, puis la retrouver dans les modèles', as
   await expect(page.getByTestId('template-charter')).toHaveCount(0);
   await page.getByTestId('template-back').click();
 
-  await rubrique(page, 'Créer');
-  await page.getByTestId('studio-home-charter').click();
+  await rubrique(page, 'Charte');
   await expect(page.getByRole('heading', { name: 'Charte de vos documents' })).toBeVisible();
   await shot(page, 'd690-01-sans-charte');
   await page.getByRole('button', { name: 'Affirmé' }).click();
@@ -66,19 +65,19 @@ test('D-690, D-691 : régler la charte, puis la retrouver dans les modèles', as
   await expect(page.getByRole('button', { name: 'Retirer la charte…' })).toBeVisible();
 
   // Le modèle d'avant la prend à la demande.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await shot(page, 'd690-03-accueil');
-  await page.getByRole('button', { name: /Avant la charte/ }).click();
+  await page.getByRole('button', { name: /^Avant la charte/ }).click();
   await page.getByTestId('template-write').click();
   await page.getByTestId('template-charter').click();
   await dialog.getByRole('button', { name: 'Appliquer la charte' }).click();
   await expect(page.getByTestId('template-deck').locator('.template-slide-logo')).toBeVisible();
-  await expect(page.getByLabel('Pied de page des diapositives')).toHaveValue(/^Service Projets · /);
+  await expect(page.getByTestId('template-deck-settings').getByLabel('Pied de page')).toHaveValue(/^Service Projets · /);
   await shot(page, 'd691-01-presentation');
   await page.getByTestId('template-back').click();
 
   // Un nouveau modèle la prend d'office.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('[data-create="docx"]').click();
   await dialog.getByLabel('Nom du modèle').fill('Après la charte');
   await expect(dialog.getByTestId('template-with-charter')).toBeChecked();

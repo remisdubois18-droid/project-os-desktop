@@ -21,7 +21,7 @@ vi.mock('../../src/renderer/api/client', async (original) => ({
 
 const { currentPerson, loadMyWork, listUnreadProjects, scopeWork, tickable, workRows } = await import('../../src/renderer/features/my-work/data');
 const { MyProjects } = await import('../../src/renderer/features/my-work/MyWorkProjects');
-const { quickFields } = await import('../../src/renderer/features/my-work/QuickAdd');
+const { quickFields } = await import('../../src/renderer/features/my-work/add-phrase');
 const { tickCard } = await import('../../src/renderer/features/my-work/ItemGestures');
 const { ListRow } = await import('../../src/renderer/features/projects/tasks/ListRow');
 

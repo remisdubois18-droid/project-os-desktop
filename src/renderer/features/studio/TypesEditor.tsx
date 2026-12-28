@@ -17,7 +17,7 @@ import {
   type WorkflowStateDef,
 } from '../../../core/contracts/method';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
-import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, viewsOfNewType, withoutUnavailableCards } from '../../../core/studio/editing';
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button, Tabs } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
@@ -352,7 +352,7 @@ export function TypesEditor({
     if (!label.trim()) return;
     const wf = withWorkflow ? newWorkflow(def.workflows, `Suivi — ${label.trim()}`) : null;
     const type = newObjectType(def, label, wf?.key);
-    onChange({ ...def, workflows: wf ? [...def.workflows, wf] : def.workflows, objectTypes: [...def.objectTypes, type] });
+    onChange({ ...def, workflows: wf ? [...def.workflows, wf] : def.workflows, objectTypes: [...def.objectTypes, type], views: [...def.views, ...viewsOfNewType(def, type)] });
     onSelect(def.objectTypes.length);
     // Un type neuf s'ouvre sur son identité : le pluriel proposé et le préfixe des références se relisent d'abord.
     (onSection ?? setOwnSection)('identity');

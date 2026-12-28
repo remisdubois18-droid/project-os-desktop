@@ -18,7 +18,7 @@ import { rootElement, serializeXml, type XmlDocument } from '../../../core/docum
 import { parseHtml } from '../../../core/documents/page-html';
 import { odtTree } from '../../../core/documents/page-odt';
 import { pageFromTree } from '../../../core/documents/page-tree';
-import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock } from '../../../core/contracts/api/documents';
+import { NATIVE_LIMITS, type NativeDocument, type NativeEditBlock, type NativePictureInput } from '../../../core/contracts/api/documents';
 import { assertPageSize, offerPictures, pageLogo, pictureReader, settlePictures, shownPictures } from './native-pictures';
 import { MAIN_PART_NAME as NATIVE_MAIN_PART } from '../../../core/documents/wordml-build';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
@@ -109,8 +109,10 @@ export abstract class DocumentNative extends DocumentSync {
 
   /** Paquet et corps d'un fichier Word sans macros ; `PosError` s'il ne se lit pas. */
   protected wordPackage(path: string): WordPackage {
+    return this.wordPackageOf(readPackageEntries(path, invalidPackage('un document Word (.docx)'), ['[Content_Types].xml', NATIVE_MAIN_PART]));
+  }
+  protected wordPackageOf(entries: Entry[]): WordPackage {
     const invalid = invalidPackage('un document Word (.docx)');
-    const entries = readPackageEntries(path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
     checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
     const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
     const doc = parsePackagePart(main, invalid);
@@ -118,17 +120,19 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** Page neuve faite des blocs donnés. */
-  protected newWordPage(blocks: readonly NativeEditBlock[], live: LiveWrite | null = null): Buffer {
-    return packageBytes(this.wordEntries(blankWordEntries(), () => blocks, live), ['[Content_Types].xml']);
+  protected newWordPage(blocks: readonly NativeEditBlock[], live: LiveWrite | null = null, pictures: readonly NativePictureInput[] = []): Buffer {
+    return packageBytes(this.wordEntries(blankWordEntries(), () => blocks, live, pictures), ['[Content_Types].xml']);
   }
 
   /** Paquet Word dont la page est réécrite par ces blocs, tirés de ce qu'elle porte. */
-  protected wordEntries(entries: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[], live: LiveWrite | null = null): Entry[] {
+  protected wordEntries(entries: Entry[], blocksOf: (body: NativeBody) => readonly NativeEditBlock[], live: LiveWrite | null = null, pictures: readonly NativePictureInput[] = []): Entry[] {
     const invalid = invalidPackage('un document Word (.docx)');
     const main = entryByPartName(entries, NATIVE_MAIN_PART)!;
     const doc = parsePackagePart(main, invalid);
     const body = readNativeBody(doc, this.nativeParts(entries, invalid));
-    return this.nativeEntries({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocksOf(body), live)), []);
+    const blocks = blocksOf(body);
+    const offered = pictures.length > 0 ? offerPictures(body.parts, blocks, pictures, () => []) : [];
+    return this.nativeEntries({ entries, main, body }, nativeDocumentXml(doc, body, applyNativeEdits(body, blocks, live)), offered);
   }
 
   /** D-590 : styles, listes et liens du paquet. Une partie est lue par le lecteur borné du module ; illisible, elle est nommée. */
@@ -394,10 +398,11 @@ export abstract class DocumentNative extends DocumentSync {
   }
 
   /** `documents.createPage` (D-590) : page écrite dans Project OS, document Word d'une version. */
-  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; folderId?: string | undefined }, live: LiveWrite | null = null): DocumentDetail {
+  createPage(p: { projectId: string; typeKey: string; title: string; fields?: FieldValues | undefined; blocks?: NativeEditBlock[] | undefined; pictures?: NativePictureInput[] | undefined; folderId?: string | undefined }, live: LiveWrite | null = null): DocumentDetail {
     const written: string[] = [];
     try {
-      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])], live);
+      const content = this.newWordPage([{ kind: 'title', text: p.title }, ...(p.blocks ?? [{ kind: 'text' as const, text: '' }])], live, p.pictures);
+      if (p.pictures?.length) assertPageSize(content);
       const text = this.nativeText(content, PAGE_EXTENSION);
       const id = this.inOneInstant(() => {
         const project = this.s.projects.get(p.projectId);

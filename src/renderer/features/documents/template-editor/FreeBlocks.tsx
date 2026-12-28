@@ -1,6 +1,7 @@
 /** Contenu d'un bloc de diapositive libre (D-693), montré à la taille du fichier produit ; graphique et frise en exemple, sans donnée réelle. */
-import { useContext } from 'react';
+import { useContext, type CSSProperties } from 'react';
 import { TEMPLATE_DESIGN_LIMITS as LIMITS, type ChartForm, type FreeBlock } from '../../../../core/contracts/api/documents-template-editor';
+import { inkOn } from '../../../../core/documents/ink';
 import { linkedColumn, readableText } from '../../../../core/documents/template-slots';
 import { KnownPictures, PictureShown } from './SlidePicture';
 import { PlacedData, SlotArea, SlotInput } from './SlotInput';
@@ -9,6 +10,23 @@ type Of<K extends FreeBlock['kind']> = Extract<FreeBlock, { kind: K }>;
 
 /** Taille d'un texte du fichier, en points, dans une diapositive large de 960 points. */
 export const points = (size: number): string => `${(size / 960) * 100}cqw`;
+
+/** Fond clair du thème du fichier. */
+export const LIGHT = 'F0F2F5';
+/** Couleurs d'un bloc : celles que le fichier lui donne (`free-slide.ts`). `back` : fond de la diapositive. */
+export function blockLook(b: FreeBlock, back: 'light' | 'accent' | undefined): CSSProperties {
+  if (b.kind !== 'text') return b.kind !== 'image' && b.kind !== 'line' && back ? { background: 'var(--paper)' } : {};
+  const ground = b.fill ?? back;
+  const tint = (t: string) => (t === 'accent' ? 'var(--template-accent)' : t === 'light' ? 'var(--sheet-head)' : `#${t}`);
+  const usual = !ground || ground === 'light' ? undefined : ground === 'accent' ? 'var(--template-on-accent)' : `#${inkOn(ground)}`;
+  const ink = b.color && !(b.color === 'accent' && ground === 'accent') ? tint(b.color) : usual;
+  return {
+    ...(b.fill ? { background: tint(b.fill) } : {}),
+    ...(ink ? { color: ink } : {}),
+    ...(b.shape === 'round' ? { borderRadius: '1.6cqw' } : b.shape === 'ellipse' ? { borderRadius: '50%' } : {}),
+    ...(b.shape === 'arrow' ? { background: 'none' } : {}),
+  };
+}
 
 export const CHART_LABELS: Readonly<Record<ChartForm, string>> = { column: 'Colonnes', bar: 'Barres', line: 'Courbe', pie: 'Secteurs' };
 const SAMPLE = [5, 3, 2];
@@ -69,30 +87,53 @@ function Timeline({ block }: { block: Of<'timeline'> }) {
   );
 }
 
-function Table({ block, edit }: { block: Of<'table'>; edit: (next: FreeBlock, field?: string) => void }) {
+type EditBlock = (next: FreeBlock, field?: string) => void;
+
+/** `edit` absent : lecture seule, pour les vignettes. */
+function Table({ block, edit }: { block: Of<'table'>; edit: EditBlock | undefined }) {
+  const placed = useContext(PlacedData);
+  const cell = (value: string, label: string, field: string, change: (text: string) => FreeBlock) =>
+    edit ? <SlotInput aria-label={label} value={value} maxLength={LIMITS.text} onChange={(e) => edit(change(e.target.value), field)} /> : <span className="free-still">{readableText(value, placed)}</span>;
   return (
-    <table className="template-slide-table free-table" aria-label="Tableau du bloc" style={{ fontSize: points(14) }}>
+    <table className="template-slide-table free-table" aria-label="Tableau du bloc" style={{ fontSize: points(block.size ?? 14) }}>
+      {block.widths && <colgroup>{block.widths.map((w, k) => <col key={k} style={{ width: `${w}%` }} />)}</colgroup>}
       <thead>
-        <tr>{block.columns.map((t, k) => <th key={k} scope="col"><SlotInput aria-label={`En-tête ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, columns: block.columns.map((x, i) => (i === k ? e.target.value : x)) }, `h${k}`)} /></th>)}</tr>
+        <tr>{block.columns.map((t, k) => <th key={k} scope="col">{cell(t, `En-tête ${k + 1}`, `h${k}`, (text) => ({ ...block, columns: block.columns.map((x, i) => (i === k ? text : x)) }))}</th>)}</tr>
       </thead>
       <tbody>
         {block.rows.map((row, i) => (
-          <tr key={i}>{row.map((t, k) => <td key={k}><SlotInput aria-label={`Ligne ${i + 1}, colonne ${k + 1}`} value={t} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, rows: block.rows.map((x, a) => (a === i ? x.map((y, b) => (b === k ? e.target.value : y)) : x)) }, `${i}.${k}`)} /></td>)}</tr>
+          <tr key={i}>{row.map((t, k) => <td key={k}>{cell(t, `Ligne ${i + 1}, colonne ${k + 1}`, `${i}.${k}`, (text) => ({ ...block, rows: block.rows.map((x, a) => (a === i ? x.map((y, b) => (b === k ? text : y)) : x)) }))}</td>)}</tr>
         ))}
       </tbody>
     </table>
   );
 }
 
-export function BlockContent({ block, edit }: { block: FreeBlock; edit: (next: FreeBlock, field?: string) => void }) {
+function Line({ block }: { block: Of<'line'> }) {
+  const across = block.w >= block.h;
+  const color = !block.color ? 'var(--free-ink)' : block.color === 'accent' ? 'var(--template-accent)' : `#${block.color}`;
+  return <span className={`free-rule${across ? '' : ' is-down'}`} data-arrow={block.arrow || undefined} style={{ '--rule': color, '--rule-size': points(block.width) } as CSSProperties} />;
+}
+
+/** Texte lu comme dans le fichier, avec ses puces ; vide, il invite à écrire. */
+function Still({ block, text }: { block: Of<'text'>; text: string }) {
+  if (!text.trim()) return <span className="free-still is-hint">{block.shape ? '' : 'Écrivez ici'}</span>;
+  return <span className="free-still">{block.bullets ? text.split('\n').map((l, i) => <span key={i} className={l.trim() ? 'free-bullet' : 'free-blank'}>{l || ' '}</span>) : text}</span>;
+}
+
+export function BlockContent({ block, edit }: { block: FreeBlock; /** Texte ouvert. */ edit?: EditBlock | undefined }) {
   const known = useContext(KnownPictures).known;
+  const placed = useContext(PlacedData);
   if (block.kind === 'chart') return <Chart block={block} />;
   if (block.kind === 'timeline') return <Timeline block={block} />;
   if (block.kind === 'table') return <Table block={block} edit={edit} />;
+  if (block.kind === 'line') return <Line block={block} />;
   if (block.kind === 'image') return block.picture && known[block.picture.id] ? <PictureShown picture={block.picture} /> : <span className="free-image-empty">Image à choisir</span>;
+  const fill = !block.fill ? undefined : block.fill === 'accent' ? 'var(--template-accent)' : block.fill === 'light' ? 'var(--sheet-head)' : `#${block.fill}`;
   return (
-    <div className="free-text" data-bullets={block.bullets || undefined} data-bold={block.bold || undefined} style={{ fontSize: points(block.size), textAlign: block.align }}>
-      <SlotArea aria-label="Texte du bloc" placeholder="Écrivez ici" value={block.text} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, text: e.target.value }, 'text')} />
+    <div className="free-text" data-bullets={(edit && block.bullets) || undefined} data-bold={block.bold || undefined} data-italic={block.italic || undefined} data-valign={block.valign} style={{ fontSize: points(block.size), textAlign: block.align }}>
+      {block.shape === 'arrow' && <span className="free-arrow" aria-hidden="true" style={{ background: fill ?? 'none' }} />}
+      {edit ? <SlotArea aria-label="Texte du bloc" placeholder={block.shape ? '' : 'Écrivez ici'} value={block.text} maxLength={LIMITS.text} onChange={(e) => edit({ ...block, text: e.target.value }, 'text')} /> : <Still block={block} text={readableText(block.text, placed)} />}
     </div>
   );
 }

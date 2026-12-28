@@ -120,6 +120,7 @@ describe('versions recopiées de binaires', () => {
 describe('avis de licence des composants natifs', () => {
   it('donne le texte de chaque licence absente des paquets livrés', () => {
     const text = nativeNotices();
+    expect(text).toMatch(/koffi 3\.\d+\.\d+ — MIT[\s\S]*Niels Martignène/);
     for (const t of ['Copyright (c) Microsoft Corporation', 'Silero Team', 'Ulrich Telle', 'Apache License', 'Mozilla Public License', 'Mark Borgerding', 'Daniel Müllner', 'Niels Lohmann', 'protocolbuffers/protobuf']) expect(text, t).toContain(t);
     expect(text).not.toContain('OpenAI');
     expect(nativeNotices({ complet: true })).toContain('OpenAI');

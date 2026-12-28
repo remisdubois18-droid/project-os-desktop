@@ -489,6 +489,8 @@ const INTEGRATED: Record<string, string> = {
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
   'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
+  // D-738 (2026-12-27) : versions précédentes des modèles, table neuve et ses quatre déclencheurs.
+  'templates.0001_versions': 'bd784b8ed86b856a8fbe894966d503baf97af2082de0d2fe8bab34324c96cb9f',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',
   // D-555 : contrainte de date et date limite des éléments ; colonnes nulles, aucune ligne réécrite.
@@ -565,6 +567,8 @@ const INTEGRATED: Record<string, string> = {
   'team.0901_sealed': '39c1a7e8781834661f2fc44567557b8586f6754be333edeb8b0368d180803c85',
   // D-719 : ce qui était demandé à l'IA, sur la trace des envois ; colonne remplie par sa valeur de départ, aucune lecture.
   'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
+  // D-740 à D-743 : lecture par une application, sur la branche version-2.
+  'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
 };
 
 /**

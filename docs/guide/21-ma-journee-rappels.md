@@ -172,6 +172,30 @@ Où va la tâche ?
 - Une tâche avec « @ » demande aussi un projet.
 - Si la méthode du projet exige d’autres informations, rien n’est ajouté. Créez alors la tâche dans le projet.
 
+### Ajouter une tâche depuis un autre logiciel
+
+Une idée arrive pendant que vous lisez un message ? Notez-la sans changer de logiciel. Project OS doit être ouvert, même caché près de
+l’horloge.
+
+1. Faites **Ctrl + Alt + T**. Une petite fenêtre s’ouvre devant votre logiciel.
+2. Écrivez votre phrase, comme dans **Ajouter une tâche**. Ce qui est compris s’affiche dessous.
+3. Appuyez sur **Entrée**. La fenêtre dit où est la tâche, puis se ferme seule.
+
+**Échap** ferme la fenêtre. Votre phrase y reste jusqu’au prochain appui.
+
+Pour changer ces touches ou couper le raccourci, ouvrez **Paramètres**, groupe **Application**, rubrique **Raccourci d’ajout** :
+
+- **Changer** : cliquez sur les touches affichées, puis appuyez sur les nouvelles. Gardez deux touches parmi **Ctrl**, **Alt** et **Maj**.
+- **Couper** : décochez la case.
+
+**À savoir :**
+
+- **Le raccourci est déjà pris par un autre logiciel ?** Project OS vous prévient à l’ouverture. Choisissez d’autres touches.
+- **L’Espace de travail est verrouillé ?** Project OS s’affiche et demande le mot de passe. La petite fenêtre s’ouvre ensuite.
+- **Il se verrouille pendant que vous écrivez ?** La petite fenêtre se ferme. Votre phrase vous est rendue après le mot de passe.
+- Si vous fermez Project OS, une phrase pas encore ajoutée est perdue.
+- Ce réglage reste sur ce poste.
+
 ### Organiser sa journée
 
 - **Ajouter un élément d’un projet** : trouvez-le sous **À faire aujourd’hui** ou **Plus tard cette semaine**. Dans son menu « … »,

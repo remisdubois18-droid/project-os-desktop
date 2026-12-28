@@ -2,7 +2,7 @@
  * « Garder comme modèle… » (D-714) : la même fenêtre pour une page, un rapport, un sondage et une tâche. Le contenu est préparé par l'écran qui
  * l'ouvre ; ici, on lui donne un nom, ou on le met à la place d'un modèle qui existe. L'original ne change pas.
  */
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { isLentToHere } from '../../../core/domain/project-copy';
 import { WORK_TEMPLATE_LABELS, WORK_TEMPLATE_TITLE_MAX, type WorkTemplateContent, type WorkTemplateKind } from '../../../core/work-templates/model';
 import { call } from '../../api/client';
@@ -41,6 +41,13 @@ export function KeepTemplateDialog({ kind, name, projectId, content, refusal, le
   const problem = lent.data ? LENT_PROJECT : (refusal ?? null);
   const isReady = lent.data === false && problem === null && content !== null && (target !== null || title.trim() !== '');
 
+  // La fenêtre s'est ouverte avant que le contenu soit prêt : le nom prend alors la main.
+  const nameField = useRef<HTMLInputElement>(null);
+  const isShown = problem === null && content !== null;
+  useEffect(() => {
+    if (isShown) nameField.current?.focus();
+  }, [isShown]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!isReady || !content) return;
@@ -78,7 +85,7 @@ export function KeepTemplateDialog({ kind, name, projectId, content, refusal, le
           )}
           {!target && (
             <FormField label="Nom du modèle" htmlFor="keep-template-title" required>
-              <input id="keep-template-title" value={title} maxLength={WORK_TEMPLATE_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} data-autofocus />
+              <input ref={nameField} id="keep-template-title" value={title} maxLength={WORK_TEMPLATE_TITLE_MAX} onChange={(e) => setTitle(e.target.value)} data-autofocus />
             </FormField>
           )}
           {children}

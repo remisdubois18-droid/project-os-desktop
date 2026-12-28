@@ -1,7 +1,7 @@
 {
   "name": "project-os-desktop",
   "productName": "Project OS",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "private": true,
   "description": "Logiciel desktop local de gestion de projets configurable (nom de produit provisoire).",
   "main": "dist/main/main.js",
@@ -65,6 +65,7 @@
     "esbuild": "^0.28.2",
     "fflate": "0.8.4",
     "imapflow": "2.15.1",
+    "koffi": "3.5.1",
     "lexical": "0.54.0",
     "lucide-react": "1.94.0",
     "node-diff3": "3.2.1",

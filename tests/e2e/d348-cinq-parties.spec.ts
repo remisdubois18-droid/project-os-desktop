@@ -22,14 +22,16 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
   'Ma journée': ['Mon travail', 'Assistant IA'],
   // NOV-13 (audit du 21/12, choix du propriétaire) : la synthèse, « Vue d’ensemble », en tête.
   Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Risques et problèmes', 'Liste des personnes', 'Équipe', 'Réunions', 'Enregistrements'],
-  Studio: ['Créer', 'Méthodes', 'Modèles de documents', 'Modèles de schémas', 'Modèles de projet', 'Autres modèles', 'Charte'],
+  Studio: ['Modèles', 'Méthodes', 'Charte'],
   Paramètres: [
     'Sauvegarde et restauration',
     'Apparence',
     'Mes jours de travail',
+    'Raccourci d’ajout',
     'Coffre à mots de passe',
     'Mises à jour',
     'Services d’IA',
+    'Lecture par une IA',
     'Connecteurs',
     'Import',
     'Extensions',
@@ -77,7 +79,7 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
     await partie(page, nom);
     await expect(entrees(page)).toHaveText(attendu);
     await expect(page.locator('.sidebar-bottom').getByRole('button', { name: 'Aide', exact: true })).toBeVisible();
-    if (nom === 'Studio') await expect(page.getByRole('heading', { name: 'Que voulez-vous créer ?', exact: true })).toBeVisible();
+    if (nom === 'Studio') await expect(page.getByRole('heading', { name: 'Modèles', exact: true })).toBeVisible();
     if (nom !== 'Ma journée') await shot(page, `d348-02-${nom === 'Paramètres' ? 'parametres' : nom.toLowerCase()}`, { hideNotifications: true });
   }
 

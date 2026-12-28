@@ -1,5 +1,5 @@
 /**
- * Bascule « Frise | Gantt | Équipe » d'une vue Planning (BAO-3, UC-16 ; proposition retenue pour avancer, question 1 de la fiche). La frise reste la vue par
+ * Bascule « Frise | Gantt | Réseau | Équipe » d'une vue Planning (BAO-3, UC-16 ; proposition retenue pour avancer, question 1 de la fiche). La frise reste la vue par
  * défaut et est rendue **telle quelle** (`TimelineView`, inchangée). Le choix est gardé pour la session de l'application, par projet et par vue, dans un
  * petit état propre à ce dossier : jamais écrit, jamais envoyé.
  */
@@ -8,7 +8,7 @@ import type { ViewDef } from '../../../../core/contracts/method';
 import { Spinner } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import { TimelineView } from '../views/TimelineView';
-import { SWITCH_GANTT, SWITCH_LABEL, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
+import { SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
 import './gantt-switch.css';
 import './gantt-switch-col.css';
@@ -31,10 +31,10 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     <>
       <div className="gantt-switch-col">
         <div className="gantt-switch" role="radiogroup" aria-label={SWITCH_LABEL} data-testid="planning-switch">
-          {(['timeline', 'gantt', 'team'] as const).map((m) => (
+          {(['timeline', 'gantt', 'network', 'team'] as const).map((m) => (
             <label key={m} className={`gantt-switch-option${mode === m ? ' is-checked' : ''}`}>
               <input type="radio" name={`planning-mode-${view.key}`} checked={mode === m} onChange={() => choose(m)} />
-              <span>{m === 'timeline' ? SWITCH_TIMELINE : m === 'gantt' ? SWITCH_GANTT : SWITCH_TEAM}</span>
+              <span>{m === 'timeline' ? SWITCH_TIMELINE : m === 'gantt' ? SWITCH_GANTT : m === 'network' ? SWITCH_NETWORK : SWITCH_TEAM}</span>
             </label>
           ))}
         </div>
@@ -43,7 +43,10 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         <TimelineView view={view} ctx={ctx} />
       ) : (
         <Suspense fallback={<Spinner />}>
-          {mode === 'gantt' ? <GanttView view={view} ctx={ctx} /> : <TeamView view={view} ctx={ctx} />}
+          {mode === 'gantt' && <GanttView view={view} ctx={ctx} />}
+          {/* D-744 : le réseau prend la place des barres ; tout le reste du Gantt sert tel quel. */}
+          {mode === 'network' && <GanttView key="network" view={view} ctx={ctx} drawing="network" />}
+          {mode === 'team' && <TeamView view={view} ctx={ctx} />}
         </Suspense>
       )}
     </>

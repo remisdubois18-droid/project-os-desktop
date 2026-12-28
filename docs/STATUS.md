@@ -18,7 +18,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un Espace de travail, rappel « jamais sauvegardé » sans programmation (D-371) ; copie chiffrée d’un projet déposée toute seule dans son dossier, reprise depuis ce dossier et mot de passe du projet (D-485, D-502, D-505) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts`, `d485-copie-projet.spec.ts`, `d485-reprise-projet.spec.ts`, `d485-partage-projet.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
-| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
+| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (sans LibreOffice, D-751) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | `studio.spec.ts` |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors visibilité réglée par vue ou par champ | `permissions.spec.ts`, `ux-personnalisation.spec.ts`, `forms.spec.ts` |
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), rôles de projet compris | `fin-b1-roles.spec.ts`, `phases.spec.ts`, `milestone-suggestion.spec.ts` |
@@ -53,7 +53,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-38 | Extensions | vérifié (Linux), code isolé compris (bac à sable réel, compte non root) ; « éditeur vérifié » réservé aux clés approuvées, empreinte approuvée à l’installation (D-378) | `fin-b2-extension-isolee.spec.ts`, `extensions.spec.ts`, `extension-origin.spec.ts` |
 | UC-39 | Connecteurs | vérifié (Linux) ; Microsoft 365 contre un Microsoft simulé : connexion sans copier d’adresse, réunion Teams, dépôt et reprise OneDrive/SharePoint, tâches Planner reprises comme actions (D-358) — jamais essayé sur un vrai compte | `connectors-sources.spec.ts`, `connectors.spec.ts`, `connectors-webdav.spec.ts`, `conn-glpi.spec.ts`, `conn-m365-ecrans.spec.ts`, `d358-m365-suite.spec.ts` |
 | UC-40 | Fournisseurs | vérifié (Linux) sur serveur simulé | `fin-b2-fournisseurs.spec.ts`, `providers.spec.ts`, `vault.spec.ts` |
-| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; compte Claude par Claude Code du poste, compte ChatGPT ou IA du poste au choix, essayés sur service simulé et faux Claude Code (D-430) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `d430-brancher-assistant.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts` |
+| UC-41 | Assistants IA | vérifié (Linux) sur serveur simulé ; Claude branché (D-318), changements proposés validés un par un (D-324) ; masquage mesuré, rappel 100 % sur 387 cas (77,3 % avant), aperçu exigé avant tout envoi (D-344, `docs/qualite/MESURE_ANONYMISATION.md`) ; vérification complète sur le vrai service, à lancer avec sa clé (D-346) ; compte Claude par Claude Code du poste, compte ChatGPT ou IA du poste au choix, essayés sur service simulé et faux Claude Code (D-430) ; identifiants masqués, mots à majuscule restés en clair surlignés, dix essais d’injection, avis « élément venu de l’extérieur » au remplissage (D-378, `docs/qualite/INJECTIONS_ASSISTANT.md`) ; lecture de projets choisis par l’application Claude ou ChatGPT du même ordinateur, coupée par défaut, essayée sans ces applications (D-740 à D-743) | `d346-verification-reelle.spec.ts`, `assistant-ia-claude.spec.ts`, `d430-brancher-assistant.spec.ts`, `assistant-ia-actions.spec.ts`, `fin-b2-fournisseurs.spec.ts`, `lecture-application-d740.spec.ts` |
 | UC-42 | Collaboration à plusieurs postes | version 2 : fait, à essayer sur deux vrais ordinateurs (D-531 à D-548) | Équipe par dossier partagé ou petit serveur, au choix ([recette](qualite/RECETTE_EQUIPE.md)). Retiré de la V1 (D-312, D-313) : un projet s'échange par fichier (`projectfile`). |
 
 ## Fusionné depuis l'audit du 2026-12-11
@@ -125,6 +125,8 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Studio (branche `version-2`) : accueil « Créer », modèles Word, Excel et PowerPoint écrits et publiés dans Project OS, modèles de messages communs à tous les projets | D-622 à D-625 |
 | — | Studio, suite (branche `version-2`) : aperçu avec la mise en page, images et logo dans PowerPoint, données par leur nom et en-tête ou pied de page dans Word | D-675 à D-678 |
 | — | Studio graphique (branche `version-2`) : parcours des statuts dessiné à la souris, modèles de cartes d’idées, de procédures et de tableaux blancs repris dans les projets | D-686 à D-688 |
+| — | « Modèles » (branche `version-2`) : tous les modèles créés, cherchés et rangés dans une page ; éditeurs de page, rapport, sondage et tâche ; versions précédentes ; export et import d’un modèle | D-735 à D-739 |
+| — | Éditeur de modèles Word, Excel et PowerPoint (branche `version-2`) : blocs et données à glisser, vraie page, réglages ; modèle créé depuis sa méthode et publié avec elle | D-753 à D-756 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,
@@ -145,7 +147,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.3 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.4 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
@@ -161,8 +163,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   seule fait passer un fournisseur à « vérifié sur un compte réel », avec sa date. Courriel, Microsoft 365 et autres
   connecteurs : pas encore de vérification équivalente. Microsoft 365 (D-358) attend l'inscription de l'application par
   la DSI : liste de ce qu'elle doit fournir dans `docs/exploitation/microsoft-365-dsi.md`.
-- Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
-  LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
+- Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), LibreOffice. ODB n'en est plus
+  un : Project OS le lit lui-même (D-751). Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
   (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
   l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office) ; LibreOffice n'est plus

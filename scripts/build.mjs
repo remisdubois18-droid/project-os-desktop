@@ -44,6 +44,8 @@ const common = {
 // EFC-08) : modules SQLite livrés (electron-builder.yml, depuis node_modules) et script du moteur de transcription.
 const sha256Of = (path) => (existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : null);
 const sqlitePins = Object.fromEntries(['win32-x64.node', 'linux-x64.node'].map((n) => [n, sha256Of(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${n}`)]));
+// D-749 : identification de Windows auprès d'un proxy ; paquet npm installé seulement sous Windows.
+const koffiPins = { 'win32-x64.node': sha256Of('node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node') };
 // Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
 // pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules). Construit
 // avant la partie locale, qui porte son empreinte.
@@ -52,7 +54,7 @@ const sttWorkerPin = sha256Of('dist/stt-worker.js');
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement). Paquet de recette
 // (`POS_DIST_RECETTE=1`) fixé ici aussi : seul lui garde les options de débogage au lancement (SAP-04).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1'), __POS_SQLITE_SHA256__: JSON.stringify(sqlitePins) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1'), __POS_SQLITE_SHA256__: JSON.stringify(sqlitePins), __POS_KOFFI_SHA256__: JSON.stringify(koffiPins) } })).metafile);
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), __POS_STT_WORKER_SHA256__: JSON.stringify(sttWorkerPin) } })).metafile);
@@ -61,6 +63,8 @@ writeFileSync(`dist/main/${PINS_FILE}`, `${JSON.stringify(sourcePins(resolve('.'
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload.ts'], outfile: 'dist/preload/preload.js' })).metafile);
 // Préload de la fenêtre « Écran public » (SCR-E4) : ne contient que `onState`, aucun appel vers le backend.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-public.ts'], outfile: 'dist/preload/preload-public.js' })).metafile);
+// Préload de la petite fenêtre d'ajout (D-747) : des messages vers le processus principal, aucun appel vers le backend.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-quick-add.ts'], outfile: 'dist/preload/preload-quick-add.js' })).metafile);
 // Lecture du texte des PDF (recherche plein texte, audit FUN-09) : processus séparé, pdf.js regroupé dedans. Copié hors de
 // l'archive de l'application avant chaque lecture (`src/backend/util/pdf-text.ts`) ; `import.meta.url` de pdf.js rendu par le
 // chemin du fichier (sortie CommonJS).
@@ -87,16 +91,21 @@ net.checkMetafile(
   })).metafile,
 );
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-sealed-page.ts'], outfile: 'dist/preload/preload-sealed-page.js' })).metafile);
-// Mêmes pages pour les sections OneNote et l'export XLSB (`src/main/received-file-hosts.ts`). `worker.mjs` n'est pas regroupé : il
+// Mêmes pages pour les sections OneNote, l'export XLSB et les bases LibreOffice (`src/main/received-file-hosts.ts`). `worker.mjs` n'est pas regroupé : il
 // vient du composant SheetJS livré, contrôlé par empreinte.
 const sealed = { ...common, platform: 'browser', target: 'chrome140' };
 net.checkMetafile((await build({ ...sealed, format: 'iife', entryPoints: ['src/renderer/sealed/one-page.ts'], outfile: 'dist/sealed/one.js' })).metafile);
+net.checkMetafile((await build({ ...sealed, format: 'iife', entryPoints: ['src/renderer/sealed/odb-page.ts'], outfile: 'dist/sealed/odb.js' })).metafile);
 net.checkMetafile((await build({ ...sealed, format: 'esm', external: ['./worker.mjs'], entryPoints: ['src/renderer/sealed/xlsb-page.ts'], outfile: 'dist/sealed/xlsb.js' })).metafile);
 // Programme des dossiers partagés (D-490) : dans l'archive de l'application, comme la partie locale qui le lance.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/shared/program.ts'], outfile: 'dist/main/shared-program.js' })).metafile);
+// Programme joint au fichier à ajouter dans Claude (D-742) : un seul fichier, sans composant externe, lancé par le Node.js de l'application Claude.
+net.checkMetafile((await build({ ...common, target: 'node18', sourcemap: false, external: [], entryPoints: ['src/backend/modules/providers/reading/claude-bridge.ts'], outfile: 'dist/main/claude-bridge.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
 await build({ ...common, entryPoints: ['src/main/node-entry.ts'], outfile: 'dist/main/node-entry.js' });
 await viteBuild({ configFile: 'vite.config.mts', logLevel: 'warn', plugins: [net.vitePlugin] });
+// Petite fenêtre d'ajout, à part : assemblée avec l'interface, elle en changerait l'ordre des feuilles de style (D-327).
+await viteBuild({ configFile: 'vite.config.mts', mode: 'quick-add', logLevel: 'warn', plugins: [net.vitePlugin] });
 if (net.problems.size) {
   rmSync('dist', { recursive: true, force: true });
   console.error(`Contrôle après regroupement : ${net.problems.size} écart(s)\n- ${[...net.problems].join('\n- ')}`);

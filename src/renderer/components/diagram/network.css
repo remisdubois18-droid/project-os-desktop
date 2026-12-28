@@ -1,0 +1,70 @@
+@layer ecrans {
+/* Réseau des tâches (D-744) : cases posées par le produit, flèches de gauche à droite. */
+.network-canvas {
+  height: clamp(340px, 60vh, 760px);
+}
+.network-canvas .react-flow__node-box {
+  cursor: pointer;
+}
+.network-canvas .react-flow__node-title {
+  cursor: default;
+}
+.network-node {
+  position: relative;
+}
+.network-title {
+  font-size: var(--size-lead);
+  font-weight: var(--weight-strong);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.network-canvas .react-flow__edge {
+  cursor: pointer;
+}
+.network-canvas .network-arrow .react-flow__edge-path {
+  stroke: var(--diagram-line);
+  stroke-width: 1.5;
+}
+.network-canvas .network-arrow.is-critical .react-flow__edge-path {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+.network-canvas .network-arrow.is-lit .react-flow__edge-path {
+  stroke: var(--primary);
+  stroke-width: 2.5;
+}
+.network-canvas .react-flow__edge-text {
+  font-size: var(--size-small);
+}
+/* Au-dessus de la mention de la bibliothèque ; le bas à gauche reste à l'annonce des gestes. */
+.network-canvas .react-flow__controls {
+  margin: 0 var(--space-3) 28px;
+}
+/* Point d'arrivée : invisible ; il couvre toute la case pendant qu'une flèche est tirée, pour viser sans précision. */
+.network-canvas .react-flow__handle.network-in {
+  opacity: 0;
+  pointer-events: none;
+}
+.network-canvas.is-linking .react-flow__handle.network-in {
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--radius);
+  transform: none;
+  pointer-events: all;
+}
+.network-canvas .react-flow__handle.network-out {
+  width: 12px;
+  height: 12px;
+  background: var(--primary);
+  border: 2px solid var(--surface);
+}
+.network-canvas .react-flow__handle.network-out:not(.connectable) {
+  opacity: 0;
+}
+.network-canvas .react-flow__connection-path {
+  stroke: var(--primary);
+  stroke-width: 2;
+}
+}

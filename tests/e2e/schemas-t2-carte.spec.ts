@@ -338,7 +338,8 @@ test('produit construit : les morceaux qui portent React Flow et dagre n’éval
   // passage CH-276) : le canevas du tableau blanc est un troisième morceau chargé à la demande (il réemploie celui des schémas).
   // Depuis D-630, dagre sert aussi au dessin des statuts d'une méthode : il a son propre morceau, commun aux deux dispositions.
   // Attentes anciennes : `['DiagramCanvas', 'layout']`, puis `'layout'` à la place de `'dagre.esm'`.
-  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'dagre.esm', 'whiteboard-canvas']);
+  // D-744 : le réseau des tâches du Planning les réemploie, dans deux morceaux chargés à la demande, sous la même règle.
+  expect(carrying.map((f) => f.replace(/-[\w-]{8}\.js$/, '')).sort()).toEqual(['DiagramCanvas', 'PlanNetwork', 'dagre.esm', 'network-model', 'whiteboard-canvas']);
   for (const f of carrying) {
     const text = readFileSync(join(assets, f), 'utf8');
     expect(/\beval\(|new Function\(|WebAssembly|new Worker\(|new SharedWorker\(|importScripts|blob:|\bfetch\(|XMLHttpRequest|sendBeacon|new WebSocket|EventSource/.test(text), f).toBe(false);

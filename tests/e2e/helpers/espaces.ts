@@ -33,10 +33,10 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   Équipe: 'Portefeuille',
   Réunions: 'Portefeuille',
   Enregistrements: 'Portefeuille',
-  Créer: 'Studio',
+  Modèles: 'Studio',
   Méthodes: 'Studio',
-  'Modèles de documents': 'Studio',
   'Services d’IA': 'Paramètres',
+  'Lecture par une IA': 'Paramètres',
   Connecteurs: 'Paramètres',
   Extensions: 'Paramètres',
   Import: 'Paramètres',
@@ -45,6 +45,7 @@ const PARTIE_DE: Readonly<Record<string, Partie>> = {
   'Types de fichiers lus': 'Paramètres',
   'Partage de projets': 'Paramètres',
   Apparence: 'Paramètres',
+  'Raccourci d’ajout': 'Paramètres',
   'Mes jours de travail': 'Paramètres',
   'Sauvegarde et restauration': 'Paramètres',
   'Mises à jour': 'Paramètres',
@@ -110,6 +111,16 @@ async function chercherRubrique(page: Page, nom: string): Promise<Locator | null
   if (nom === 'Rechercher' || nom === 'Rechercher ou demander') {
     await expect(barreParties(page)).toBeVisible();
     return barreParties(page).getByRole('button', { name: 'Rechercher ou demander', exact: true });
+  }
+  // D-735 : la page « Modèles de documents » n'a plus d'entrée à elle ; « Modèles » y conduit.
+  if (nom === 'Modèles de documents') {
+    const modeles = await chercherRubrique(page, 'Modèles');
+    if (!modeles) return null;
+    await modeles.click();
+    const lien = page.getByTestId('templates-hub').getByRole('button', { name: nom, exact: true });
+    const retenu = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer \?$/ });
+    await expect(lien.or(retenu).first()).toBeVisible();
+    return (await retenu.isVisible()) ? null : lien;
   }
   const entree = () => menuPartie(page).getByRole('button', { name: nom, exact: true });
   // Garde d'une saisie (« Quitter sans enregistrer ? ») ou de l'éditeur de méthode (« Quitter l’éditeur sans enregistrer ? »).

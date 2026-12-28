@@ -36,7 +36,7 @@ import { FindingsList, Sandbox } from './SimulationPanel';
 import { DeliverableGaps } from './DeliverableGaps';
 import { INITIAL_VIEW, INITIAL_WORK, NO_WINDOW } from './draft-states';
 import { CloseDialog } from './CloseDialog';
-import { PublishDialog } from './PublishDialog';
+import { PublishDialog, type DraftTemplate } from './PublishDialog';
 import { ArchiveDraftDialog } from './ArchiveDialogs';
 import { ProblemSummary } from './ProblemSummary';
 import { TypesEditor } from './TypesEditor';
@@ -495,7 +495,7 @@ export function DraftEditor({
     }
   };
 
-  const publish = async (releaseNote = '') => {
+  const publish = async (releaseNote = '', templates: readonly DraftTemplate[] = []) => {
     setWork({ busy: true, error: null });
     try {
       if (dirty) {
@@ -507,6 +507,15 @@ export function DraftEditor({
       setWork({ failed: 'publish' });
       const r = await call('methods.publish', { key: methodKey, version, ...(releaseNote ? { releaseNote } : {}), ...(published ? { checksum: published } : {}) });
       toast.success(`Version ${r.version} publiée`);
+      // La méthode est publiée quoi qu'il arrive : un modèle refusé reste en brouillon, et c'est dit.
+      for (const t of templates) {
+        try {
+          const last = (await call('documents.getTemplate', { templateId: t.id })).versions.at(-1);
+          if (last?.status === 'draft') await call('documents.publishTemplateVersion', { versionId: last.id, methodVersion: r.version });
+        } catch (e) {
+          toast.error(`Le modèle « ${t.name} » reste en brouillon : ${toApiError(e).message}`);
+        }
+      }
       setWindows({ publishing: false });
       onPublished(r);
     } catch (e) {
@@ -790,6 +799,7 @@ export function DraftEditor({
               stepKey={stepKey}
               onRename={(label) => setDef(renameStep(def, stepKey, label))}
               onChangeDef={setDef}
+              onSave={async () => !dirtyRef.current || saveRef.current()}
               onOpenSettings={() => openSettingsFor(stepKey)}
               onEscape={() => setView({ timelineFocus: stepKey })}
               focusRequest={panelFocus}
@@ -993,7 +1003,7 @@ export function DraftEditor({
           error={error}
           reminder={needsTrialReminder(def, tried)}
           onCancel={() => setWindows({ publishing: false })}
-          onConfirm={(note) => void publish(note)}
+          onConfirm={(note, templates) => void publish(note, templates)}
           onTryFirst={openTrial}
           onGoToProblem={(problem) => {
             setWindows({ publishing: false });

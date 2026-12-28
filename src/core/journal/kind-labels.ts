@@ -77,6 +77,8 @@ export const KIND_LABELS: Record<string, string> = {
   checklist: 'Liste à cocher',
   mail_account: 'Compte de messagerie',
   connector_channel: 'Canal de discussion',
+  network: 'Proxy du réseau',
+  lecture: 'Lecture par une IA',
   m365_account: 'Compte Microsoft 365',
   m365_send: 'Envoi par Microsoft 365',
   m365_file: 'Dépôt sur Microsoft 365',

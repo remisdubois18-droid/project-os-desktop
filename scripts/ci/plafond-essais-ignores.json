@@ -20,6 +20,7 @@
   "tests/integration/mandat-x-s-mesure.test.ts": 1,
   "tests/integration/portfolio-bench.test.ts": 2,
   "tests/integration/portfolio-perf.test.ts": 3,
+  "tests/integration/proxy-sspi-windows.test.ts": 4,
   "tests/integration/recherche-plein-texte-mesure.test.ts": 1,
   "tests/integration/recherche-plein-texte.test.ts": 1,
   "tests/integration/sync-magasin-espace.test.ts": 6,

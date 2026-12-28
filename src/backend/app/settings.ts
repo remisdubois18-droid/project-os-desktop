@@ -74,6 +74,8 @@ const SettingsSchema = z.object({
   boardLeadDays: z.union([z.literal(0), z.literal(1), z.literal(3), z.literal(7)]).optional().catch(undefined),
   /** Touches `f` et `x` du filtre (TL3) : réglage de ce poste, jamais synchronisé ; absent ou illisible = activé (une valeur illisible ne fait perdre ni le profil ni les espaces récents). */
   keyShortcuts: z.boolean().optional().catch(undefined),
+  /** Raccourci d'ajout d'une tâche (D-747) : réglage de ce poste, jamais synchronisé ; absent ou illisible = actif, touches de départ. */
+  quickAdd: z.object({ enabled: z.boolean().optional().catch(undefined), keys: z.string().optional().catch(undefined) }).optional().catch(undefined),
   /**
    * Mise à jour de l'application (D-338) : source (dossier ou adresse https) et vérification au lancement, réglages de ce poste,
    * jamais synchronisés ; `lastCheckDay` = dernier jour (AAAA-MM-JJ) d'une vérification au lancement. Absent ou illisible =
@@ -115,6 +117,15 @@ const SettingsSchema = z.object({
   ])).catch({}),
   /** Les collègues d'une équipe voient quand la personne est là et ce qu'elle a ouvert (D-540). Faux : elle ne voit plus non plus qui est là. */
   teamPresence: z.boolean().catch(true),
+  /**
+   * Accès en lecture ouvert à Claude ou à ChatGPT sur ce poste, par Espace de travail (D-740) : numéro de l'adresse locale, et empreinte du code de
+   * chaque application (`null` : aucun code donné). Jamais le code. `at` : heure du choix enregistré dans l'Espace de travail, qui doit être la même. Absent ou illisible : tout est coupé ; un Espace de travail reçu ou restauré
+   * sur un autre poste y est donc coupé.
+   */
+  assistantReading: z.record(z.string(), z.object({
+    port: z.number().int().min(1024).max(65535),
+    apps: z.partialRecord(z.enum(['claude', 'chatgpt']), z.object({ hash: z.string().regex(/^[0-9a-f]{64}$/).nullable(), at: z.string() })),
+  })).catch({}),
   /** Dossier marqué pour une équipe neuve, tant que sa création n'a pas abouti (D-532) : le même geste la reprend, sinon ce dossier serait celui d'une autre. */
   teamStarting: z.record(z.string(), z.object({ teamId: z.string(), folder: z.string() })).catch({}),
   /**
@@ -151,7 +162,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

@@ -269,6 +269,11 @@ export class BackendApp {
     return () => this.changeListeners.delete(listener);
   }
 
+  /** Changement d'un réglage du poste, hors de l'espace : les écrans qui le montrent le relisent. */
+  announce(notices: ChangeNotice[]): void {
+    for (const l of this.changeListeners) l(notices);
+  }
+
   onWorkspaceChanged(listener: (w: WorkspaceInfo | null) => void): () => void {
     this.workspaceListeners.add(listener);
     return () => this.workspaceListeners.delete(listener);

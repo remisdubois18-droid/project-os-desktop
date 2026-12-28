@@ -838,6 +838,35 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
   **Tester la connexion**, puis faites un essai avant de compter dessus.
 - Les clés restent dans le coffre de ce poste, jamais dans l’Espace de travail.
 
+## Lire vos projets depuis Claude ou ChatGPT
+
+Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne peut
+rien modifier. Tout est coupé au départ.
+
+1. Ouvrez **Paramètres**, puis **Lecture par une IA**.
+2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
+3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
+4. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
+5. Reliez l’application, comme ci-dessous.
+
+| Application | Ce que vous faites |
+|---|---|
+| **Claude** | **Enregistrer le fichier…**, puis glissez ce fichier dans « Settings », « Extensions ». Claude demande un code : cliquez sur **Copier le code** et collez-le |
+| **ChatGPT** | **Ajouter à ChatGPT**, puis fermez et rouvrez ChatGPT |
+
+Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles actions sont en retard ? ».
+
+**À savoir :**
+
+- Project OS et l’Espace de travail doivent être ouverts sur le même ordinateur. Les sites claude.ai et chatgpt.com ne peuvent pas lire Project OS.
+- Jamais lus : vos notes privées, les réunions, les commentaires, le contenu des documents, les clés et les mots de passe.
+- Les noms et les montants reconnus sont remplacés par « Personne 1 » ou « Montant 1 », sauf si vous cochez leur case. La reconnaissance
+  peut en manquer : n’ouvrez pas un projet sensible.
+- Ce que l’application a lu part chez Anthropic ou OpenAI. Couper l’accès ne le reprend pas.
+- **Dernières lectures** dit quand, par quelle application et dans quels projets. Le contenu n’est pas gardé.
+- **Tout couper** arrête aussitôt les deux applications.
+- Un seul Espace de travail à la fois : en ajouter un autre remplace le premier.
+
 ## Assistant « Réunion — actions »
 
 Cet assistant lit un compte rendu et propose les actions à créer. Il relève aussi les décisions, les réserves et les questions ouvertes.
@@ -948,8 +977,8 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 
 | Pour | Où trouver **Décrire et laisser l’IA proposer…** |
 |---|---|
-| Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles de projet**, carte **Avec l’IA** |
-| Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles de schémas** |
+| Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles**, **Projet**, carte **Avec l’IA** |
+| Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
@@ -1538,9 +1567,21 @@ transcription. Les serveurs que Windows laisse sans proxy sont joints directemen
 
 **Quand le proxy ne laisse pas passer**, rien n’a été envoyé et le message en donne la raison :
 
-- « demande une identification » : Project OS ne sait pas s’identifier auprès d’un proxy. Demandez au service informatique d’autoriser ces
-  adresses sans identification ;
+- « demande une identification » ou « a refusé votre identification » : voyez ci-dessous ;
 - « refuse cette adresse » : demandez au service informatique d’autoriser l’adresse ;
 - « ne répond pas » : vous êtes peut-être hors du réseau de l’organisation, par exemple sans le VPN.
+
+**Quand le proxy demande une identification.** Un bandeau apparaît en haut de l’écran, une seule fois par proxy. Choisissez
+« S’identifier… », puis :
+
+- « Utiliser mon compte Windows », le plus simple. Project OS ne voit pas votre mot de passe, et Windows répond
+  ensuite tout seul ;
+- ou l’identifiant et le mot de passe donnés par votre organisation. Ils sont essayés une fois, puis gardés dans le coffre de votre poste.
+
+Ne répondez que si vous reconnaissez le réseau. Certains proxys ne savent recevoir le mot de passe que lisible sur le réseau : une case vous
+demande alors votre accord.
+
+**Mot de passe changé ?** Le proxy le refuse, et Project OS ne le renvoie pas, pour ne pas bloquer votre compte. Donnez le nouveau dans
+Paramètres, « Coffre à mots de passe », carte « Proxy de votre réseau ». Cette carte permet aussi d’essayer de nouveau ou d’oublier votre choix.
 
 Les extensions et le serveur d’équipe ne passent pas par le proxy.

@@ -149,7 +149,7 @@ cliquez sur **Préciser davantage**.
 2. **Ce que vous suivez** : actions, décisions, risques, documents, réunions, et jusqu’à trois autres choses.
 3. **Les statuts** : sept modèles de statuts, vos propres statuts, ou un tableau libre dont chaque projet crée les colonnes.
 4. **Les informations** : responsable, échéance, priorité, et celles que vous ajoutez.
-5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles de documents**.
+5. **Les documents** : les sortes de documents, si vous en suivez. Leurs modèles s’importent ensuite dans **Modèles**, puis **Modèles de documents**.
 6. **Les vues** : liste, tableau (Kanban), planning, calendrier.
 7. **Récapitulatif** : relisez, puis cliquez sur **Créer le brouillon**.
 
@@ -478,7 +478,7 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
 - **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
-- **Modèle de document** relie le document au modèle qui sert à le rédiger. Enregistrez d’abord le brouillon si le document vient d’être ajouté.
+- **Modèle de document** relie le document au modèle qui sert à le rédiger. **Créer son modèle** en ouvre un neuf, déjà relié. Vous l’écrivez, puis vous revenez à la méthode. À la publication, cochez-le pour le publier en même temps.
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
 

@@ -15,8 +15,8 @@ const run = (text: string, props = '') => `<w:r>${props ? `<w:rPr>${props}</w:rP
 const p = (text: string) => `<w:p>${run(text)}</w:p>`;
 const cell = (inner: string, props = '') => `<w:tc>${props ? `<w:tcPr>${props}</w:tcPr>` : ''}${inner}</w:tc>`;
 const read = (body: string) => nativeApiBlocks(readNativeBody(parseXml(`<w:document xmlns:w="${W_NS}" xmlns:mc="m"><w:body>${body}</w:body></w:document>`))) as Locked[];
-/** Un mot plus grand que les autres : Project OS ne sait pas réécrire ce paragraphe. */
-const mixed = (text: string) => `<w:p>${run('Mot ', '<w:sz w:val="40"/>')}${run(text)}</w:p>`;
+/** Un mot d'une autre police que les autres : Project OS ne sait pas réécrire ce paragraphe. */
+const mixed = (text: string) => `<w:p>${run('Mot ', '<w:rFonts w:ascii="Arial"/>')}${run(text)}</w:p>`;
 
 describe('documents-20 — texte entier d’un passage verrouillé', () => {
   it('un long paragraphe : aperçu de 300 signes, texte entier à côté', () => {

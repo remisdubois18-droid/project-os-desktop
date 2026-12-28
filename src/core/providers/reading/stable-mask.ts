@@ -1,0 +1,86 @@
+/**
+ * Masquage d'une réponse lue par une application extérieure (D-741). Chaque valeur est masquée, jamais les mots de la réponse elle-même. Une même
+ * donnée garde la même étiquette d'une lecture à l'autre tant que l'Espace de travail reste ouvert : la correspondance ne quitte pas la mémoire.
+ * Personnes et montants ne restent lisibles que si la personne l'a permis ; tout le reste (courriel, téléphone, adresse, compte bancaire,
+ * identifiant, santé, mot de passe) est toujours masqué.
+ */
+import { normalizeLabel } from '../../domain/text';
+import { maskText, type KnownData, type MaskKind } from '../anonymize';
+
+export interface Shown {
+  people: boolean;
+  amounts: boolean;
+}
+
+/** Mots des étiquettes, tels que `maskText` les pose. */
+const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel: 'email', Téléphone: 'phone', Montant: 'amount', Adresse: 'address', IBAN: 'iban', Identifiant: 'identifier', Santé: 'health', Secret: 'secret' };
+/**
+ * Une seule écriture par signe avant de chercher ce qui est à masquer : espaces, tirets et chiffres particuliers (Word, PDF) ramenés à l'ordinaire, signes
+ * invisibles retirés. Un numéro ou un nom coupé par un signe invisible passerait sinon en clair. Vaut aussi pour les noms connus.
+ */
+export function plainText(v: string): string {
+  return v
+    // Une puissance ou une fraction garde son sens : « 10² » n'est pas « 102 ».
+    .replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]+/g, '^$&')
+    .replace(/[\u00BC-\u00BE\u2150-\u215E]/g, (f) => ` ${f.normalize('NFKC').replace('\u2044', '/')}`)
+    .normalize('NFKC')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/[\p{Cf}\u115F\u1160\u3164]|\u034F|[\uFE00-\uFE0F]/gu, '')
+    .replace(/\p{Zs}+/gu, ' ')
+    .replace(/[\u2010-\u2015\u2212]/g, '-')
+    .replace(/(?<!\d)0[1-9](?:\/\d{2}){4}(?!\d)/g, (n) => n.replaceAll('/', ' '))
+    // Un signe retiré peut réunir une lettre et son accent : le texte doit rester tel que `maskText` le lit.
+    .normalize('NFC')
+    .trim();
+}
+/** Entre deux valeurs : aucune donnée reconnue ne peut l'enjamber. */
+const BREAK = '\n|\n';
+
+export class StableMask {
+  readonly #labels = new Map<string, string>();
+  readonly #counts = new Map<string, number>();
+
+  /** Les mêmes valeurs, masquées, dans le même ordre. Un saut de ligne dans une valeur devient une espace. */
+  apply(values: readonly string[], known: KnownData, shown: Shown): string[] {
+    const clean = values.map(plainText);
+    const text = clean.join(BREAK);
+    // `maskText` compte ses positions dans la forme composée : ailleurs, elles tomberaient à côté.
+    if (text !== text.normalize('NFC')) throw new Error('Texte non composé.');
+    const mask = maskText(text, known);
+    const out: string[] = [];
+    let start = 0;
+    let n = 0;
+    for (const value of clean) {
+      const end = start + value.length;
+      let done = '';
+      let at = start;
+      while (n < mask.spans.length && mask.spans[n]!.end <= start) n += 1;
+      for (; n < mask.spans.length && mask.spans[n]!.start < end; n += 1) {
+        const span = mask.spans[n]!;
+        const kind = WORDS[span.label.split(' ')[0]!];
+        const from = Math.max(span.start, start);
+        const to = Math.min(span.end, end);
+        const clear = (kind === 'person' && shown.people) || (kind === 'amount' && shown.amounts);
+        done += text.slice(at, from) + (clear ? text.slice(from, to) : this.#label(span.label.split(' ')[0]!, mask.table.get(span.label) ?? span.original));
+        at = to;
+        // Une donnée à cheval sur deux valeurs est masquée dans les deux.
+        if (span.end > end) break;
+      }
+      out.push(done + text.slice(at, end));
+      start = end + BREAK.length;
+    }
+    return out;
+  }
+
+  #label(word: string, original: string): string {
+    const key = `${word}|${normalizeLabel(original) || original}`;
+    let label = this.#labels.get(key);
+    if (!label) {
+      const rank = (this.#counts.get(word) ?? 0) + 1;
+      this.#counts.set(word, rank);
+      label = `${word} ${rank}`;
+      this.#labels.set(key, label);
+    }
+    return label;
+  }
+}

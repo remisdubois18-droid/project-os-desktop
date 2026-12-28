@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 describe('Studio — la case des réserves', () => {
-  const studio = (def: MethodDefinition) => renderToStaticMarkup(createElement(StepDeliverables, { def, stepKey: def.phases[0]!.key, onChange: () => undefined }));
+  const studio = (def: MethodDefinition) => renderToStaticMarkup(createElement(StepDeliverables, { def, stepKey: def.phases[0]!.key, onChange: () => undefined, onSave: async () => true }));
 
   it('au niveau « visas » : la case est sous les rôles, non cochée par défaut, cochée quand la méthode exclut les réserves', () => {
     const off = studio(methode(VISA));

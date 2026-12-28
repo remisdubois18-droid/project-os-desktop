@@ -15,6 +15,7 @@ import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
 import type { KeyShortcuts } from './key-shortcuts';
+import type { QuickWindow } from './quick-window';
 import type { SecretClipboard } from './secret-clipboard';
 import { UpdateError, type AppUpdater } from './updates/updater';
 import { canOpenDirectly, isProgramFile, NOT_OPENABLE_REFUSAL, PROGRAM_OPEN_REFUSAL } from '../core/documents/program-files';
@@ -268,7 +269,12 @@ export function createShellHandlers(
   keyShortcuts?: KeyShortcuts,
   updater?: AppUpdater,
   getProjectFolders: () => readonly string[] = () => [],
+  quickWindow?: Pick<QuickWindow, 'apply' | 'set' | 'hold'>,
 ): Handlers<keyof ShellApi & string> {
+  const quick = () => {
+    if (!quickWindow) throw new PosError('UNSUPPORTED', 'Le raccourci d’ajout n’est pas disponible ici.');
+    return quickWindow;
+  };
   const withWindow = <T>(fn: (w: BrowserWindow | undefined) => Promise<T>) => fn(getWindow() ?? undefined);
   // Une seule confirmation de lien à la fois pour toute la fenêtre : l'état est tenu ici, dans le processus principal.
   const openExternal = createOpenExternal(dialog, shell, getWindow);
@@ -382,6 +388,12 @@ export function createShellHandlers(
     'shell.setShortcutSettings': (p) => {
       if (!keyShortcuts) throw new PosError('UNSUPPORTED', 'Le réglage des touches n’est pas disponible ici.');
       return keyShortcuts.setSettings({ enabled: p.enabled });
+    },
+    'shell.getQuickAddShortcut': () => quick().apply(),
+    'shell.setQuickAddShortcut': (p) => quick().set(p),
+    'shell.holdQuickAddShortcut': (p) => {
+      quick().hold(p.held);
+      return null;
     },
     // Mise à jour de l'application (D-338) : avis signé vérifié, installateur contrôlé, confirmation posée ici.
     'shell.getUpdateState': () => {

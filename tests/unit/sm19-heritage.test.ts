@@ -39,8 +39,8 @@ describe('SM-19 — la phrase de l’écran', () => {
 describe('SM-19 — choix d’un modèle pour un document attendu, et phrase d’origine d’un modèle', () => {
   const t = (id: string, o: Partial<TemplateChoice> = {}): TemplateChoice => ({ id, name: `Modèle ${id}`, methodKey: 'org.m', typeKey: 'note', publishedVersion: 1, archived: false, ...o });
   const tous = [t('ok'), t('brouillon', { publishedVersion: null }), t('archive', { archived: true }), t('autre_sorte', { typeKey: 'action' }), t('autre_methode', { methodKey: 'org.x' }), t('libre', { methodKey: null, typeKey: null })];
-  it('seuls les modèles publiés, non archivés, de la même méthode et de la même sorte sont proposés', () => {
-    expect(templateChoices(tous, { methodKey: 'org.m', typeKey: 'note' }).map((x) => x.id)).toEqual(['ok']);
+  it('seuls les modèles non archivés de la même méthode et de la même sorte sont proposés, brouillons compris (D-753)', () => {
+    expect(templateChoices(tous, { methodKey: 'org.m', typeKey: 'note' }).map((x) => x.id)).toEqual(['ok', 'brouillon']);
   });
   it('le modèle rattaché à un document attendu est retrouvé par l’identifiant du document', () => {
     expect(linkedTemplate([t('a'), t('b', { deliverables: ['doc_note'] })], 'doc_note')?.id).toBe('b');

@@ -7,13 +7,13 @@ import { NATIVE_ALIGNS, NATIVE_FORMATS, type NativeBlock, type NativeFormat, typ
 /** Mises en forme d'un passage, dans l'ordre de `NATIVE_FORMATS`. */
 export const spanFormats = (s: Pick<NativeSpan, 'kind' | 'plus'>): NativeFormat[] => NATIVE_FORMATS.filter((f) => s.kind === f || s.plus?.includes(f));
 
-/** Couleurs d'un passage (D-608). */
-export type Paint = Pick<NativeSpan, 'color' | 'fill'>;
-export const paintOf = ({ color, fill }: Paint): Paint => ({ ...(color ? { color } : {}), ...(fill ? { fill } : {}) });
+/** Couleurs (D-608) et taille (D-754) d'un passage. */
+export type Paint = Pick<NativeSpan, 'color' | 'fill' | 'size'>;
+export const paintOf = ({ color, fill, size }: Paint): Paint => ({ ...(color ? { color } : {}), ...(fill ? { fill } : {}), ...(size ? { size } : {}) });
 
-/** Couleurs d'un passage en déclarations de style ; vide s'il n'en a pas, ou si elles ne sont pas des couleurs. */
-export const paintCss = ({ color, fill }: Paint): string =>
-  [['color', color], ['background-color', fill]].flatMap(([name, value]) => (value && /^[\dA-F]{6}$/i.test(value) ? [`${name}: #${value}`] : [])).join('; ');
+/** Couleurs et taille d'un passage en déclarations de style ; vide s'il n'en a pas, ou si elles n'en sont pas. */
+export const paintCss = ({ color, fill, size }: Paint): string =>
+  [...[['color', color], ['background-color', fill]].flatMap(([name, value]) => (value && /^[\dA-F]{6}$/i.test(value) ? [`${name}: #${value}`] : [])), ...(typeof size === 'number' && size > 0 ? [`font-size: ${size}pt`] : [])].join('; ');
 /** Alignement en déclaration de style ; vide : à gauche. */
 export const alignCss = (align: string | undefined): string => ((NATIVE_ALIGNS as readonly (string | undefined)[]).includes(align) ? `text-align: ${align}` : '');
 /** Une image dite en texte. */
@@ -27,7 +27,7 @@ export function spanOf(text: string, formats: readonly NativeFormat[], href?: st
 }
 
 /** Deux passages ont-ils le même aspect (mise en forme, lien, couleurs) ? */
-export const sameSpanLook = (a: Omit<NativeSpan, 'text'>, b: Omit<NativeSpan, 'text'>): boolean => a.href === b.href && a.color === b.color && a.fill === b.fill && spanFormats(a).join() === spanFormats(b).join();
+export const sameSpanLook = (a: Omit<NativeSpan, 'text'>, b: Omit<NativeSpan, 'text'>): boolean => a.href === b.href && a.color === b.color && a.fill === b.fill && a.size === b.size && spanFormats(a).join() === spanFormats(b).join();
 
 /** Passages voisins de même mise en forme réunis, passages vides retirés. */
 export function joinSpans(spans: readonly NativeSpan[]): NativeSpan[] {

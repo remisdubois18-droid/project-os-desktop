@@ -97,9 +97,9 @@ function rule(base: string, mine: string, theirs: string): string | null {
 /** Marque d'un corps structuré (une seule ligne : jamais fusionné ligne à ligne, seulement repris d'un côté). */
 const STRUCT = '\u0000';
 const linkKeys = (links: readonly { key: string }[]) => links.map((l) => l.key);
-const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && !b.align && b.spans.every((s) => s.kind === 'text' && !s.color && !s.fill);
+const plainSpans = (b: Extract<NativeBlock, { kind: 'text' }>) => !b.role && !b.align && b.spans.every((s) => s.kind === 'text' && !s.color && !s.fill && !s.size);
 /** D-590 : ce qui distingue un passage à l'écran ; un passage à une seule mise en forme se compare comme avant. */
-const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined || s.color || s.fill ? [s.kind, s.text, s.plus ?? [], s.href ?? '', ...(s.color || s.fill ? [s.color ?? '', s.fill ?? ''] : [])] : [s.kind, s.text]);
+const spanKey = (s: NativeSpan) => (s.plus || s.href !== undefined || s.color || s.fill || s.size ? [s.kind, s.text, s.plus ?? [], s.href ?? '', ...(s.color || s.fill || s.size ? [s.color ?? '', s.fill ?? ''] : []), ...(s.size ? [s.size] : [])] : [s.kind, s.text]);
 const alignKey = (b: { align?: string }) => (b.align ? [{ align: b.align }] : []);
 
 /**
@@ -119,9 +119,9 @@ function bodyOf(b: NativeBlock): string {
     case 'text':
       return b.links.length || !plainSpans(b) ? STRUCT + JSON.stringify([b.kind, b.text, b.spans.map(spanKey), linkKeys(b.links), ...(b.role ? [b.role, b.depth ?? 0] : []), ...alignKey(b)]) : b.text;
     case 'table':
-      return STRUCT + JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
+      return STRUCT + JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells), ...(b.look ? [b.look] : [])]);
     case 'image':
-      return STRUCT + JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, ...alignKey(b)]);
+      return STRUCT + JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, ...alignKey(b), ...(b.wrap ? [b.wrap] : [])]);
     // Les données suivent le projet : une fusion ne départage que les réglages.
     case 'live':
       return STRUCT + JSON.stringify([b.kind, b.source ?? b.data, !!b.elsewhere]);

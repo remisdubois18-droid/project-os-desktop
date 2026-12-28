@@ -1,0 +1,16 @@
+@layer ecrans {
+/* Petite fenêtre d'ajout (D-747) : sans cadre du système, l'en-tête sert à la déplacer. */
+html, body, #root { height: 100%; }
+.quick-window { box-sizing: border-box; height: 100%; padding: 12px 16px; border: 1px solid var(--line); background: var(--surface); overflow-y: auto; }
+.quick-window-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; -webkit-app-region: drag; }
+.quick-window-head > h1 { margin: 0; }
+.quick-window .quick-add-read { padding-top: 12px; }
+.quick-window-head > button { -webkit-app-region: no-drag; }
+.quick-window-said { margin: 4px 0 0; font-size: var(--size-small); }
+.quick-window-said.is-ok { color: var(--success); }
+.quick-window-said.is-error { color: var(--danger); }
+}
+@layer apparence {
+/* Un titre de page serait plus gros que la phrase à écrire. */
+.quick-window-head > h1 { font-size: var(--size-lead); }
+}

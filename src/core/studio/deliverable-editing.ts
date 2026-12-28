@@ -9,6 +9,7 @@
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import type { Deliverable, PointLevel } from '../contracts/method-v2';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
+import { newObjectType } from './editing';
 import { methodElementIds, newMethodElementId } from './ids';
 
 export interface DeliverablePatch {
@@ -55,13 +56,14 @@ export function addDeliverable(def: MethodDefinition, phaseKey: string | null): 
   if (existing.length >= METHOD_WRITE_LIMITS.deliverables) {
     return { refused: `Une méthode compte ${spaced(METHOD_WRITE_LIMITS.deliverables)} documents attendus au plus.` };
   }
-  const type = documentTypes(def)[0];
-  if (!type) return { refused: 'Ajoutez d’abord une sorte d’élément pour porter les documents attendus.' };
+  // D-753 : une méthode sans sorte de document reçoit la sienne ; la personne n'a rien à préparer ailleurs.
+  const known = def.objectTypes.find((t) => t.traits.includes('document') || t.traits.includes('deliverable'));
+  const type: ObjectTypeDef = known ?? { ...newObjectType(def, 'Document'), traits: ['document'] };
   let n = existing.length + 1;
   while (existing.some((d) => d.label === `Document ${n}`)) n += 1;
   const id = newMethodElementId('deliverable', methodElementIds(def));
   const entry: Deliverable = { id, label: `Document ${n}`, phase: phaseKey, typeKey: type.key, obligation: 'optional' };
-  return { def: withDeliverables(def, [...existing, entry]), deliverableId: id };
+  return { def: withDeliverables(known ? def : { ...def, objectTypes: [...def.objectTypes, type] }, [...existing, entry]), deliverableId: id };
 }
 
 export function updateDeliverable(def: MethodDefinition, id: string, patch: DeliverablePatch): { def: MethodDefinition } | Refusal {

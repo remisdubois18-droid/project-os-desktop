@@ -214,7 +214,7 @@ Une vue montre les mêmes éléments d’une autre façon. Une action garde part
 - **Liste** : une ligne par élément, à corriger sur place (voir plus bas).
 - **Galerie** : une fiche par élément, avec son image (voir plus bas).
 - **Kanban** : des cartes à glisser dans vos colonnes (voir le [chapitre 19](19-kanban.md)).
-- **Planning** : des barres dans le temps, en **Frise**, en **Gantt** ou par **Équipe** (voir le [chapitre 20](20-planning-calendrier.md)).
+- **Planning** : des barres dans le temps, en **Frise**, en **Gantt**, en **Réseau** ou par **Équipe** (voir le [chapitre 20](20-planning-calendrier.md)).
 - **Calendrier** : les éléments à leur date (même chapitre).
 
 **À savoir :**
@@ -838,11 +838,12 @@ Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un t
 
 ### Composer un modèle
 
-1. Dans la partie **Studio**, ouvrez **Modèles de projet**, puis cliquez sur **À partir d’une méthode**.
+1. Dans la partie **Studio**, ouvrez **Modèles**, cliquez sur **Projet**, puis sur **À partir d’une méthode**.
 2. Donnez un nom, choisissez la méthode, puis cliquez sur **Créer et composer**.
 3. Cliquez sur **Ajouter un rôle** et nommez-le.
 4. Cliquez sur **Ajouter un élément**. Donnez son titre, son jour, sa durée et le rôle qui le tient.
-5. Sous **Commence après**, choisissez ce que l’élément attend. Il est repoussé s’il commence trop tôt.
+5. Sous **Commence après**, choisissez ce que l’élément attend, et le délai. Il est repoussé s’il commence trop tôt.
+   Sous **Rangé dans**, placez-le sous un autre élément. Les flèches de la colonne **Ordre** le montent ou le descendent.
 6. Cliquez sur **Enregistrer**.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
@@ -861,7 +862,7 @@ Pas de modèle ? L’IA peut proposer un plan à partir de votre description : v
 - Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.
 - Si la création s’arrête, rien n’est créé.
 - Statuts, commentaires, fichiers, réunions, temps passés et automatismes ne viennent pas du modèle.
-- **Archiver** retire un modèle des choix, sans l’effacer.
+- **Archiver**, dans le menu **…** de la page **Modèles**, retire un modèle des choix sans l’effacer.
 - En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
 ## Dupliquer un projet

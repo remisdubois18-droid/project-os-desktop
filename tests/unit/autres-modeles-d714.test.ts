@@ -125,7 +125,7 @@ describe('contenu reçu ou enregistré', () => {
     expect(() => checkWorkTemplate({ kind: 'survey', questionnaire: wrong })).toThrow(/au moins deux options/);
   });
   it('refuse un bloc qui renvoie à un fichier, un contenu inconnu et un texte illisible', () => {
-    for (const block of [{ kind: 'keep', from: 0 }, { kind: 'title', text: 'x' }, { kind: 'text', text: 'x', from: 2 }, { kind: 'text', text: 'x', like: 1 }, { kind: 'image', picture: 'p', alt: '', width: 5, height: 5 }, { kind: 'table', columns: ['a'], rows: [{ cells: ['b'], from: 1 }] }]) {
+    for (const block of [{ kind: 'keep', from: 0 }, { kind: 'title', text: 'x' }, { kind: 'text', text: 'x', from: 2 }, { kind: 'text', text: 'x', like: 1 }, { kind: 'table', columns: ['a'], rows: [{ cells: ['b'], from: 1 }] }]) {
       expect(() => checkWorkTemplate({ kind: 'page', blocks: [block] }), JSON.stringify(block)).toThrow(/ne se lit pas ici/);
     }
     expect(() => checkWorkTemplate({ kind: 'autre' })).toThrow(/n’a pas la forme attendue/);
