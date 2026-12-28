@@ -7,6 +7,8 @@
 import type { Condition, MethodDefinition } from '../../contracts/method';
 import { ACHATS_CLOTURE, ACHATS_REGLAGES, ACHATS_STATUTS, COMMANDE_REGLAGE, FACTURE_REGLAGE } from './phases-1.16.0-achats';
 import { phasesObjectTypes_1_16_0 } from './phases-1.16.0-elements';
+import { VISITE_STATUTS, VISITES_REGLAGE } from './phases-1.16.0-visites';
+import { SUITE_STATUTS, SUITES_REGLAGE } from './suites-phases-1.16.0-simple-1.18.0';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
 const done: Condition = { op: 'eq', field: 'category', value: 'done' };
@@ -18,7 +20,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
   version: '1.16.0',
   name: 'Méthode par phases',
   description:
-    'Projet découpé en phases génériques (Cadrage, Réalisation, Clôture) avec un jalon de validation à la fin de chaque phase : les prérequis sont contrôlés automatiquement, la décision reste humaine. Dans le menu du projet, huit volets : Tableau de bord ; Tâches (livrables, actions) ; Planning (planning, étapes et jalons, références) ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions ; changements) ; Réunions et communication (réunions, parties prenantes : registre, carte, plan de communication) ; Budget et achats (budget : lignes prévues, commandées, payées, reliées aux commandes et factures ; marchés et achats : marchés, devis, commandes et leur accord, réceptions, factures jusqu’au paiement, matériel remis) ; Documents (documents, recette : cas de test, campagnes, anomalies, réserves ; mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage : contexte, besoin, périmètre, contraintes…, repris par la note de cadrage).',
+    'Projet découpé en phases génériques (Cadrage, Réalisation, Clôture) avec un jalon de validation à la fin de chaque phase : les prérequis sont contrôlés automatiquement, la décision reste humaine. Dans le menu du projet, huit volets : Tableau de bord ; Tâches (livrables, actions) ; Planning (planning, étapes et jalons, références) ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions ; changements) ; Réunions et communication (réunions, parties prenantes : registre, carte, plan de communication) ; Budget et achats (budget : lignes prévues, commandées, payées, reliées aux commandes et factures ; marchés et achats : marchés, devis, commandes et leur accord, réceptions, factures jusqu’au paiement, matériel remis) ; Documents (documents, recette : cas de test, campagnes, anomalies, réserves ; visites et leurs comptes rendus ; mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage : contexte, besoin, périmètre, contraintes…, repris par la note de cadrage, et les suites à garder après la clôture).',
   projectFields: [
     { key: 'objectifs', label: 'Objectifs', type: 'longtext', description: 'Ce que le projet doit atteindre. Exemple : « réduire de moitié le délai de traitement des demandes ».' },
     { key: 'chef_projet', label: 'Chef de projet', type: 'person' },
@@ -68,6 +70,8 @@ export const phasesMethod_1_16_0: MethodDefinition = {
   objectTypes: phasesObjectTypes_1_16_0,
   workflows: [
     ...ACHATS_STATUTS,
+    VISITE_STATUTS,
+    SUITE_STATUTS,
     {
       key: 'livrable',
       label: 'Cycle des livrables',
@@ -486,6 +490,9 @@ export const phasesMethod_1_16_0: MethodDefinition = {
     },
   ],
   modules: {
+    // D-791 à D-794 : réserves et visites, suites après la clôture.
+    visits: VISITES_REGLAGE,
+    followups: SUITES_REGLAGE,
     // Audit du 2026-12-16, FUN-N19 : impacts des demandes de changement comptés (délai en jours de travail, coût).
     changes: { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout', urgencyField: 'urgence', dueField: 'reponse_avant', deciderField: 'decideur' }] },
     // D-574 : remise, validation et refus des livrables.

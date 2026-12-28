@@ -4,7 +4,7 @@ import type { FieldType, MethodDefinition, ObjectTypeDef, StateCategory } from '
 import { isLinkField } from './link-fields';
 import { findWorkflow } from './method-model';
 
-const KIND_WORDS: Partial<Record<FieldType, string>> = { date: 'une date', number: 'un nombre', person: 'une personne', people: 'plusieurs personnes', file: 'un fichier', text: 'un texte court' };
+const KIND_WORDS: Partial<Record<FieldType, string>> = { date: 'une date', number: 'un nombre', person: 'une personne', people: 'plusieurs personnes', file: 'un fichier', text: 'un texte court', longtext: 'un texte long', enum: 'une liste de choix' };
 
 /** Un statut annulé ne convient à aucun rôle : l'élément ne compterait plus. */
 export const stateFits = (category: StateCategory, kind: 'open' | 'done'): boolean => (kind === 'done' ? category === 'done' : category !== 'done' && category !== 'cancelled');
@@ -34,6 +34,11 @@ export class BlockCheck {
     if (!f) this.add(path, `${role} : le champ « ${key} » n’existe pas dans le type « ${type.label} ».`);
     else if (!kinds.includes(f.type)) this.add(path, `${role} : le champ « ${f.label} » doit être ${kinds.map((k) => KIND_WORDS[k] ?? k).join(' ou ')}.`);
     else if (written && f.formula) this.add(path, `${role} : le champ « ${f.label} » se calcule seul, il ne peut pas être rempli ici.`);
+  }
+
+  /** Champ dont la valeur se lit telle quelle, texte ou liste, ou qui désigne n'importe quel élément du projet (D-791). */
+  named(path: string, type: ObjectTypeDef, key: string | undefined, role: string): void {
+    if (type.fields.find((x) => x.key === key)?.type !== 'reference') this.field(path, type, key, role, ['text', 'enum']);
   }
 
   /** Champ qui désigne un élément du type `target` ; `many` : plusieurs éléments sont aussi admis. */

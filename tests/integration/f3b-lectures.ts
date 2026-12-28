@@ -173,6 +173,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'extensions.origins',
   'extensions.panels',
   'extensions.policy',
+  'followups.projects',
   'finance.budget',
   'finance.config',
   'finance.earnedValue',

@@ -383,7 +383,7 @@ export class ItemService {
   }): Item {
     return this.s.tx(() => {
       const { project, def, type } = this.context(params.projectId, params.typeKey);
-      this.s.projects.assertWritable(project);
+      this.s.projects.assertWritable(project, type.key);
       // Document attendu (SM-17) ou réunion attendue (SM-20) : la méthode du projet doit le demander, avec une sorte d'élément qui convient ; l'étape par défaut est la sienne.
       let requestedPhase = params.phase;
       if (params.methodElement !== undefined) {
@@ -473,7 +473,7 @@ export class ItemService {
       const current = this.target(params, { fields: params.fields ?? {} });
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé : restaurez-le avant de le modifier.');
       const { project, def, type } = this.context(current.projectId, current.typeKey);
-      this.s.projects.assertWritable(project);
+      this.s.projects.assertWritable(project, type.key);
       const title = params.title === undefined ? current.title : params.title.trim();
       const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
       const defs = [...type.fields, ...budgetToolFields(def, type.key)];
@@ -561,7 +561,7 @@ export class ItemService {
       if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
       if (params.rank !== undefined) this.assertRank(params.rank);
       const { project, def, type } = this.context(current.projectId, current.typeKey);
-      this.s.projects.assertWritable(project);
+      this.s.projects.assertWritable(project, type.key);
       const workflow = findWorkflow(def, type.key);
       if (!workflow) throw new PosError('TRANSITION_BLOCKED', `Le type « ${type.label} » n’a pas de statuts.`, { reasons: [] });
       const decision = decideTransition({

@@ -36,7 +36,7 @@ export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'propo
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
 /** Listes d'un projet exportées par `documents.exportRegister` (D-636). */
-export const PROJECT_LIST_KEYS = ['times', 'stakeholders', 'communications', 'procurement', 'quality', 'reports', 'compliance', 'training'] as const;
+export const PROJECT_LIST_KEYS = ['times', 'stakeholders', 'communications', 'procurement', 'quality', 'reports', 'compliance', 'training', 'visits', 'followups'] as const;
 export type ProjectListKey = (typeof PROJECT_LIST_KEYS)[number];
 /** Registres d'un projet exportés par `documents.exportRegister` (D-572 à D-574), et ses autres listes. */
 export const REGISTER_KEYS = ['risks', 'decisions', 'changes', 'deliverables', ...PROJECT_LIST_KEYS] as const;
@@ -44,6 +44,12 @@ export type RegisterKey = (typeof REGISTER_KEYS)[number];
 
 /** Projets au plus par export du portefeuille (borne de l'appel, choix réversible). */
 export const PORTFOLIO_EXPORT_MAX_PROJECTS = 5_000;
+
+/** Photos au plus dans un compte rendu de visite, et taille au plus de chacune, en base64 (1 Mio d'octets). */
+export const VISIT_PHOTOS_MAX = 40;
+export const VISIT_PHOTO_MAX_CHARS = 1_400_000;
+/** Toutes ensemble : un document imprimé ne dépasse pas 20 Mio. */
+export const VISIT_PHOTOS_MAX_CHARS = 14 * 1024 * 1024;
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() };
@@ -118,6 +124,11 @@ export const documentsExportsParams = {
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mois attendu au format AAAA-MM.').optional(),
     /** Formations seulement : la feuille de présence à signer de cette session, à la place de la liste. */
     sessionId: idSchema.optional(),
+    /**
+     * Réserves et visites seulement : le compte rendu de cette visite, à la place de la liste (D-792). `photos` : pièces des réserves et de la
+     * visite, réduites par l'écran ; chacune est contrôlée sur ses octets, une pièce étrangère à la visite est ignorée.
+     */
+    visit: z.strictObject({ id: idSchema, photos: z.array(z.strictObject({ id: idSchema, data: z.string().max(VISIT_PHOTO_MAX_CHARS) })).max(VISIT_PHOTOS_MAX).optional() }).optional(),
     today: isoDate,
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,

@@ -5,13 +5,18 @@
 import type { ApiParams } from '../../../core/contracts/api';
 import type { ProjectListKey } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
-import type { PrintTable } from '../../../core/documents/print-html';
+import type { PrintDocument, PrintTable } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
 import { complianceOverview } from '../../../core/compliance/compute';
 import { resolveComplianceConfig } from '../../../core/compliance/config';
 import { trainingOverview } from '../../../core/training/compute';
 import { resolveTrainingConfig } from '../../../core/training/config';
-import { attendanceSheet, communicationsList, complianceList, trainingList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { followupsOverview } from '../../../core/followups/compute';
+import { resolveFollowupsConfig } from '../../../core/followups/config';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { visitReport, visitsOverview } from '../../../core/visits/compute';
+import { resolveVisitsConfig } from '../../../core/visits/config';
+import { attendanceSheet, communicationsList, complianceList, followupsList, trainingList, visitsList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -22,6 +27,7 @@ import { traceabilityMatrix } from '../../../core/quality/traceability';
 import { computeCommunicationPlan, computeRaciMatrix, computeStakeholderRegister, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import type { ModuleContext } from '../types';
 import { lateCounterOf } from './bao16-common';
+import { visitReportContent } from './visit-report';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
@@ -29,6 +35,8 @@ interface Content {
   summary: string;
   tables: PrintTable[];
   typed: PrintWorkbookTyped;
+  /** Mise en page propre à ce fichier : son titre, son corps et ses images remplacent les tableaux dans le PDF. */
+  layout?: Partial<PrintDocument>;
 }
 
 const content = (rows: number, summary: string, list: ProjectList, currency = ''): Content => ({ rows, summary, tables: list.tables, typed: { currency, tables: list.typed } });
@@ -117,6 +125,24 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
       return content(sheet.registrations.length, `${course.title}. ${plural(sheet.registrations.length, 'personne inscrite', 'personnes inscrites')}.`, attendanceSheet(course.title, sheet));
     }
     return content(o.courses.length, `${plural(o.courses.length, 'formation', 'formations')}, ${o.counts.upToDate} sur ${plural(o.counts.people, 'personne à jour', 'personnes à jour')}.`, trainingList(o));
+  }
+  if (key === 'visits') {
+    const { config } = resolveVisitsConfig(def);
+    if (!config) throw unset('les réserves');
+    const o = visitsOverview(def, config, items, today, session.links.list({ projectId, kind: CHAIN_LINK_KIND }));
+    if (p.visit) {
+      const report = visitReport(o, p.visit.id);
+      if (!report) throw new PosError('NOT_FOUND', 'Cette visite n’existe plus.');
+      const { rows, summary, list, layout } = visitReportContent(project, report, p.visit.photos ?? [], p.format);
+      return { ...content(rows, summary, list), layout };
+    }
+    return content(o.reserves.length + o.visits.length, `${plural(o.counts.open, 'réserve à lever', 'réserves à lever')}, dont ${o.counts.late} en retard. ${plural(o.visits.length, 'visite', 'visites')}.`, visitsList(o));
+  }
+  if (key === 'followups') {
+    const { config } = resolveFollowupsConfig(def);
+    if (!config) throw unset('les suites du projet');
+    const o = followupsOverview(def, config, items, today);
+    return content(o.open.length + o.closed.length, `${plural(o.counts.open, 'suite à suivre', 'suites à suivre')}, dont ${o.counts.late} en retard.`, followupsList(o));
   }
   const { config } = resolveStakeholdersConfig(def);
   if (!config) throw unset('les parties prenantes');
