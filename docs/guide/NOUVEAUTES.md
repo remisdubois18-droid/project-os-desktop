@@ -2,7 +2,15 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.4 — en préparation
+## 0.10.5 — en préparation
+
+### Méthodes
+
+- Ajoutez un espace à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter un espace… », sous le menu du projet.
+- Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
+- L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
+
+## 0.10.4
 
 ### Studio
 

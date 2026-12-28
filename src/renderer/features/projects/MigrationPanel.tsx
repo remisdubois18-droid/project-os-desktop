@@ -16,7 +16,6 @@ import { joinReasons } from '../../../core/domain/text';
 import { findState, findWorkflow, TRAIT_LABELS } from '../../../core/domain/method-model';
 import { displayValue, itemNames, type ItemNames } from '../../../core/domain/fields';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { uiScopeSchema } from '../../../core/ui/layout';
 import { compareSemver } from '../../../core/domain/semver';
 import { isLibraryKey } from '../../../core/studio/library';
 import { ApiError, call, toApiError } from '../../api/client';
@@ -28,6 +27,7 @@ import { Badge, Button, ErrorBanner, FormField, Modal, Spinner, formatDateTime }
 import { useToast } from '../../components/toast';
 import { plural } from '../../components/text';
 import { usePrefs } from '../../shell/menu/usePreferences';
+import { CARRY_FAILED, carryDashboard, dashboardToCarry } from './dashboard-carry';
 import { ProjectsCompare } from './ProjectsCompare';
 import { askConfirm } from '../../components/confirm-dialog';
 import { ownerNote, ownsProject } from '../../../core/domain/project-writable';
@@ -167,16 +167,9 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
   const prefs = usePrefs();
   const toVersion = target.version;
   const switching = target.key !== project.methodKey;
-  // Disposition personnelle du tableau de bord : copiée (jamais déplacée : l'ancienne sert encore aux autres projets de la
-  // méthode actuelle) vers la clé de la copie, seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
-  // pour tous les projets d'une méthode : elle changerait leur tableau de bord) et si la portée est enregistrable
-  // (clé longue : non personnalisable, comme au tableau de bord). La version vue est marquée « reprise » : jamais égale à
-  // une version, la mention « La méthode a changé… » invite donc à revoir la disposition.
-  const carryScope = `dashboard:${target.key}`;
-  const dashboardToCarry =
-    switching && !targetInUse && prefs?.canSave && uiScopeSchema.safeParse(carryScope).success && !prefs.dashboard(target.key)
-      ? prefs.dashboard(project.methodKey)
-      : null;
+  // Disposition personnelle du tableau de bord : reprise seulement si aucun projet de l'espace n'utilise encore la copie (la portée vaut
+  // pour tous les projets d'une méthode : elle changerait leur tableau de bord).
+  const layoutToCarry = switching && !targetInUse ? dashboardToCarry(prefs, project.methodKey, target.key) : null;
   const keyParam = switching ? { toKey: target.key } : {};
   // Éléments nouveaux restés derrière le projet (D-145) : un choix pour chacun ; le plan relit le blocage à chaque choix.
   const [choices, setChoices] = useState<Record<string, LeftBehindDecision>>({});
@@ -228,15 +221,8 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
     try {
       await call('projects.migrate', { id: project.id, rev: project.rev, toVersion, ...keyParam, stateMappings: effective, acceptDataLoss: acceptLoss, ...(p?.leftBehind?.length ? { resolutions: resolutionsOf(choices, p.leftBehind) } : {}) });
       toast.success(switching ? `Projet passé à « ${target.name} » v${toVersion}` : `Projet passé à la version ${toVersion}`);
-      if (dashboardToCarry && prefs) {
-        // Le passage est fait : un échec ici ne l'annule pas, il est seulement signalé.
-        const seen = `${dashboardToCarry.seenMethodVersion}+reprise`.slice(0, 40);
-        await prefs.save(carryScope, { ...dashboardToCarry, methodKey: target.key, seenMethodVersion: seen }).catch((e: Error) =>
-          toast.error('Votre disposition du tableau de bord n’a pas pu être reprise', [
-            'Le projet a bien changé de méthode ; refaites la disposition depuis son tableau de bord.',
-            e.message,
-          ]),
-        );
+      if (layoutToCarry && prefs) {
+        await carryDashboard(prefs, layoutToCarry, target.key).catch((e: Error) => toast.error(CARRY_FAILED.title, [CARRY_FAILED.detail, e.message]));
       }
       onClose();
     } catch (e) {
@@ -284,7 +270,7 @@ function MigrationDialog({ project, target, targetInUse, onClose }: { project: P
               déjà générés ne changent pas). Les éléments du projet, leurs valeurs et leur historique sont gardés.
             </p>
           )}
-          {dashboardToCarry && (
+          {layoutToCarry && (
             <p className="muted" data-migration="tableau-de-bord">
               Votre disposition du tableau de bord de la méthode actuelle sera reprise pour « {target.name} » ; vos projets de la
               méthode actuelle gardent la leur. Une annulation du passage ne la retire pas.

@@ -24,6 +24,7 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
 - Certaines rubriques ont leur propre bouton, comme **Nouvelle décision** ou **Planifier une réunion**. D’autres n’en ont pas.
+- **Ajouter un espace…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter un espace » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
 Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ctrl + N** fait comme le bouton **+ Action**.
@@ -36,6 +37,24 @@ Au clavier, **Ctrl + Maj + 1 à 8** ouvre un volet, dans l’ordre du menu. **Ct
 - L’application retient votre dernière rubrique, votre recherche, votre tri et votre filtre.
   Elle les oublie à sa fermeture, ou quand vous changez de projet.
 - Si une saisie n’est pas enregistrée, l’application vous demande quoi faire avant de changer de rubrique.
+
+### Ajouter un espace
+
+Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achats ou sa recette.
+
+1. Cliquez sur **Ajouter un espace…**, sous le menu du projet.
+2. Cochez ce que vous voulez suivre en plus.
+3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
+4. Cliquez sur **Ajouter cet espace**. La rubrique paraît dans le menu.
+
+**À savoir :**
+
+- Vos éléments et leur historique sont gardés.
+- Si la méthode vient de Project OS, ou si d’autres projets la suivent, ce projet reçoit sa propre copie. Les prochaines versions de la méthode d’origine ne lui sont plus proposées.
+- Si la méthode est à vous et que d’autres projets la suivent, choisissez : pour ce projet seulement, ou pour la méthode.
+- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. C’est possible tant que rien d’autre n’a été fait dans le projet.
+- Un espace ne peut pas être ajouté si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
+- Dans un projet partagé, seule la personne responsable du projet peut ajouter un espace.
 
 ## Créer et modifier des actions
 
@@ -404,6 +423,9 @@ documents et jalons. Les risques, les réunions, les décisions et le budget n�
 | **Part de la charge prévue** | Le poids des éléments terminés dans la charge prévue |
 | **Charge réalisée** | La somme des temps saisis |
 | **Reste à faire** | La charge qui reste, d’après la rubrique **Temps** |
+
+Un type créé dans **Méthodes** n’est compté que si vous cochez un usage, par exemple **Livrable**, sous **Usages transverses**.
+Quand ces éléments sont plus nombreux que ceux qui comptent, l’encart le dit.
 
 Pour savoir comment une mesure est calculée, ouvrez **Unité, date d’arrêté, exclusions et sources**.
 
