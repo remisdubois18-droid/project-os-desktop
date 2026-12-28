@@ -87,7 +87,7 @@ export interface SimulatedProxy {
 
 const digestAsk = (l: SimulatedLogin) => `Digest realm="Essai, \\"un\\"", nonce="n1", opaque="o,1", qop="auth-int, auth", algorithm=${l.algorithm ?? 'MD5'}`;
 function digestGood(l: SimulatedLogin, method: string, uri: string, value: string): boolean {
-  const f = Object.fromEntries([...value.matchAll(/(\w+)=(?:"((?:[^"\\]|\\.)*)"|([^,\s]+))/g)].map((m) => [m[1], m[2]?.replace(/\\(.)/g, '$1') ?? m[3]])) as Record<string, string>;
+  const f = Object.fromEntries([...value.matchAll(/(\w{1,20})=(?:"((?:[^"\\]|\\.){0,500})"|([^,\s]{1,500}))/g)].map((m) => [m[1], m[2]?.replace(/\\(.)/g, '$1') ?? m[3]])) as Record<string, string>;
   const h = (s: string) => createHash(l.algorithm === 'SHA-256' ? 'sha256' : 'md5').update(s).digest('hex');
   const wanted = h(`${h(`${l.username}:Essai, "un":${l.password}`)}:n1:${f.nc}:${f.cnonce}:auth:${h(`${method}:${uri}`)}`);
   return f.response === wanted && f.uri === uri && f.opaque === 'o,1' && f.username === Buffer.from(l.username).toString('latin1');

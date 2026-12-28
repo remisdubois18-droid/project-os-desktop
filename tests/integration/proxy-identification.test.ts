@@ -196,7 +196,23 @@ describe('identifiant saisi', () => {
     expect(await demande()).toBe('200 bonjour');
     expect(await etat()).toMatchObject({ state: 'ready', choice: 'typed', username: 'camille' });
     expect(JSON.stringify(await proxys())).not.toContain(SAISI.password);
-    expect(coffre.keys()).toEqual([expect.stringMatching(/^network\/proxy-[0-9a-f]{40}$/)]);
+    expect(coffre.keys()).toEqual([`network/proxy-http___127.0.0.1_${proxy.port}`]);
+  });
+
+  it('repère d’un compte : le même pour une saisie identique, un autre dès qu’elle change', async () => {
+    const repere = () => (JSON.parse(coffre.get(coffre.keys()[0]!)!) as { account: { mark: string } }).account.mark;
+    exige(['Digest']);
+    await demande();
+    await saisit();
+    const premier = repere();
+    await saisit();
+    expect(repere()).toBe(premier);
+    await app.call('network.proxyRetry', { id });
+    expect(repere()).toBe(premier);
+    const autre = { ...SAISI, password: 'nouveau' };
+    exige(['Digest'], {}, autre);
+    await saisit(autre);
+    expect(repere()).not.toBe(premier);
   });
 
   it('proxy qui ne sait que le mot de passe lisible : accord exigé, sauf liaison chiffrée avec le proxy', async () => {
