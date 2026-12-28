@@ -243,12 +243,10 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
 
     await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Vues', exact: true }).click();
-    await page.getByLabel('Libellé de la nouvelle vue').fill('Contributions');
-    await page.getByRole('button', { name: 'Ajouter la vue' }).click();
+    // La liste d'un type ajouté à la main vient avec lui (D-753) : elle n'affiche que ce type.
+    await page.getByRole('button', { name: 'Contributions Liste', exact: true }).click();
     const types = page.getByRole('group', { name: 'Types affichés dans la vue Contributions' });
-    await types.getByRole('checkbox', { name: 'Contributions' }).check();
-    // Une vue neuve affiche d'abord le premier type de la méthode (« Actions ») : il est décoché.
-    await types.getByRole('checkbox', { name: 'Actions' }).uncheck();
+    await expect(types.getByRole('checkbox', { name: 'Contributions' })).toBeChecked();
     await expect(types.getByRole('checkbox', { checked: true })).toHaveCount(1);
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
