@@ -38,6 +38,8 @@ describe('methodColumns', () => {
     expect(methodColumns(d)[0]!.gate).toMatchObject({ label: 'Lancement accepté', firm: true, notes: ['décide : Comité de pilotage', '2 prérequis', 'exception possible'] });
     d.phases[0]!.exit!.approval = 'reserved';
     expect(methodColumns(d)[0]!.gate.notes[0]).toBe('réservé à Comité de pilotage');
+    d.phases[0]!.exit!.strict = true;
+    expect(methodColumns(d)[0]!.gate.notes[0]).toBe('seul à décider : Comité de pilotage');
     delete (d.phases[0] as { exit?: unknown }).exit;
     delete (d as { closure?: unknown }).closure;
     const columns = methodColumns(d);
@@ -49,6 +51,12 @@ describe('methodColumns', () => {
     const d = def();
     letter(d).appliesByDefault = false;
     expect(methodColumns(d)[0]!.documents[0]!.notes).toEqual(['obligatoire', 'selon le cas']);
+  });
+
+  it('un élément que le projet crée lui-même le dit (D-767)', () => {
+    const d = def();
+    letter(d).autoCreate = { when: 'start' };
+    expect(methodColumns(d)[0]!.documents[0]!.notes).toEqual(['obligatoire', 'créé d’office']);
   });
 
   it('éléments de départ de l’étape en mots ; un bloc inattendu ne casse rien', () => {

@@ -24,6 +24,7 @@ import {
   type DeliverablePatch,
 } from '../../../core/studio/deliverable-editing';
 import { Button } from '../../components/ui';
+import { AutoCreateField } from './AutoCreateField';
 import { DeliverableTemplate, useMethodTemplates } from './DeliverableTemplate';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
@@ -126,6 +127,7 @@ export function StepDeliverables({ def, stepKey, onChange, onSave, only }: { def
                   </select>
                 </label>
               )}
+              <AutoCreateField kind="deliverable" element={d} onChange={(autoCreate) => patch(d, { autoCreate })} />
               <DeliverableTemplate def={def} deliverable={d} templates={templates} mode="edit" onSave={onSave} onRefused={setRefusal} />
               <label className="studio-inline-label">
                 Preuve exigée au jalon{' '}

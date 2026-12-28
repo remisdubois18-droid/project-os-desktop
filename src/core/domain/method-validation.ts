@@ -10,6 +10,7 @@ import { COMPUTABLE_TYPES, expressionFields, formulaOrder } from './expressions'
 import { normalizeFieldValue } from './fields';
 import { isEmpty } from './empty';
 import { FORMAT_LABELS, formatsFor, RATING_LIMIT, RATING_MAX } from './number-format';
+import { autoCreateProblem } from './auto-create';
 import { conditionReads } from './obligations';
 import { rollupIssues } from './rollups';
 import { isModuleColumn, moduleColumns } from './view-columns';
@@ -836,6 +837,12 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
         issues.push({ path: `${p}.typeKey`, message: `Le document « ${d.label} » ${be}, mais la sorte d’élément « ${kind.label} » n’a aucun statut « fait » : il ne pourrait jamais être fourni.` });
       }
     }
+    if (d.autoCreate) {
+      const ap = `${p}.autoCreate`;
+      if (d.autoCreate.when === 'required' && !mustBeDone) issues.push({ path: ap, message: `Le document « ${d.label} » se crée quand il devient obligatoire, mais aucune règle ne le rend obligatoire : il ne serait jamais créé.` });
+      const why = autoCreateProblem(def, d.typeKey);
+      if (why) issues.push({ path: ap, message: `Le document « ${d.label} » ne peut pas être créé d’office. ${why}` });
+    }
     // Preuve exigée au jalon (mandat D-288, L2.4-a) : membre facultatif ; absent, rien n'est contrôlé ici (comportement d'avant).
     const ev = d.evidence;
     if (ev) {
@@ -866,7 +873,8 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
       return typeof key === 'string' ? [key] : [];
     }),
   );
-  const hasMeetingKind = def.objectTypes.some((t) => t.traits.includes('meeting'));
+  const meetingKind = def.objectTypes.find((t) => t.traits.includes('meeting'));
+  const hasMeetingKind = meetingKind !== undefined;
   meetings.forEach((m, i) => {
     const p = `expectedMeetings[${i}]`;
     attached('La réunion', m, p);
@@ -879,6 +887,14 @@ function crossCheckV2(def: MethodDefinition): Issue[] {
     }
     if (m.meetingType !== undefined && !meetingTypeKeys.has(m.meetingType)) {
       issues.push({ path: `${p}.meetingType`, message: `La réunion « ${m.label} » cite un type de réunion absent de la méthode.` });
+    }
+    if (m.autoCreate) {
+      const ap = `${p}.autoCreate`;
+      if (m.autoCreate.when === 'required' && m.obligation !== 'required' && !meetingRequiredByRule.has(m.id)) {
+        issues.push({ path: ap, message: `La réunion « ${m.label} » se planifie quand elle devient obligatoire, mais aucune règle ne la rend obligatoire : elle ne serait jamais planifiée.` });
+      }
+      const why = meetingKind ? autoCreateProblem(def, meetingKind.key) : m.obligation === 'required' ? null : 'Aucune sorte d’élément de la méthode n’est une réunion.';
+      if (why) issues.push({ path: ap, message: `La réunion « ${m.label} » ne peut pas être planifiée d’office. ${why}` });
     }
     if (m.obligation === 'required' && !hasMeetingKind) {
       issues.push({ path: p, message: `La réunion « ${m.label} » est obligatoire, mais aucune sorte d’élément de la méthode n’est une réunion : elle ne pourrait jamais être tenue.` });
