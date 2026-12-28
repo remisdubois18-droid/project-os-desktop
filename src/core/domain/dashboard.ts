@@ -44,6 +44,9 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   // (même condition que l'onglet et l'encart du module, `features/procurement/index.tsx`) ; `block` l'emporte sur le trait.
   { key: 'procurement', label: 'Marchés et achats', trait: 'cost', order: 34, block: 'procurement' },
   { key: 'documents', label: 'Documents à examiner', trait: 'document', order: 40, anyMethod: true, projectData: 'documents' },
+  // D-800, D-802 : utiles quand la méthode porte leur bloc.
+  { key: 'compliance', label: 'Exigences et preuves', trait: 'deliverable', order: 42, block: 'compliance' },
+  { key: 'training', label: 'Formations', trait: 'deliverable', order: 44, block: 'training' },
   { key: 'bookings', label: 'Matériel et salles', trait: 'milestone', order: 45, block: 'bookings' },
 ];
 

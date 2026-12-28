@@ -7,7 +7,11 @@ import type { ProjectListKey } from '../../../core/contracts/api/documents-expor
 import { PosError } from '../../../core/contracts/errors';
 import type { PrintTable } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
-import { communicationsList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { complianceOverview } from '../../../core/compliance/compute';
+import { resolveComplianceConfig } from '../../../core/compliance/config';
+import { trainingOverview } from '../../../core/training/compute';
+import { resolveTrainingConfig } from '../../../core/training/config';
+import { attendanceSheet, communicationsList, complianceList, trainingList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
@@ -93,6 +97,26 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const list = qualityList(def, config, items, overview, trace);
     const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
     return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);
+  }
+  if (key === 'compliance') {
+    const { config } = resolveComplianceConfig(def);
+    if (!config) throw unset('les exigences et les preuves');
+    const o = complianceOverview(def, config, items, today);
+    const c = o.counts;
+    const covered = c.requirements > 0 ? [`${c.covered} sur ${plural(c.requirements, 'exigence couverte', 'exigences couvertes')}`] : [];
+    return content(o.requirements.length + o.proofs.length, `${[...covered, plural(c.expired, 'preuve échue', 'preuves échues'), `${c.soon} à renouveler`].join(', ')}.`, complianceList(o));
+  }
+  if (key === 'training') {
+    const { config } = resolveTrainingConfig(def);
+    if (!config) throw unset('les formations');
+    const o = trainingOverview(def, config, items, today);
+    if (p.sessionId) {
+      const course = o.courses.find((c) => c.sessions.some((s) => s.id === p.sessionId));
+      const sheet = course?.sessions.find((s) => s.id === p.sessionId);
+      if (!course || !sheet) throw new PosError('NOT_FOUND', 'Cette session n’existe plus, ou sa formation est introuvable.');
+      return content(sheet.registrations.length, `${course.title}. ${plural(sheet.registrations.length, 'personne inscrite', 'personnes inscrites')}.`, attendanceSheet(course.title, sheet));
+    }
+    return content(o.courses.length, `${plural(o.courses.length, 'formation', 'formations')}, ${o.counts.upToDate} sur ${plural(o.counts.people, 'personne à jour', 'personnes à jour')}.`, trainingList(o));
   }
   const { config } = resolveStakeholdersConfig(def);
   if (!config) throw unset('les parties prenantes');
