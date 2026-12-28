@@ -106,7 +106,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const [open, setOpen] = useState<Open | null>(null);
 
   const rows = useMemo(() => rolloutRows(def, grid, ctx.items, today), [def, grid, ctx.items, today]);
-  const shown = useMemo(() => filterRows(rows, show, search, grid), [rows, show, search, grid]);
+  const shown = useMemo(() => filterRows(def, rows, show, search, grid), [rows, show, search, grid]);
   const filtered = show !== 'all' || search.trim() !== '';
   const groups = useMemo(() => rolloutGroups(def, config, grid, by, shown, ctx.items, !filtered), [def, config, grid, by, shown, ctx.items, filtered]);
   // L'avancement d'un groupe est celui de toutes ses lignes : un filtre ne le change pas.
@@ -229,7 +229,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
               <span>
                 {finished.length === 1 ? `Toutes les étapes de « ${finished[0]!.item.title} » sont faites.` : `${finished.length} lignes ont toutes leurs étapes faites.`}
               </span>
-              <Button size="sm" disabled={gestures.busy} onClick={() => void gestures.finish(finished.map((r) => r.item))}>
+              <Button size="sm" disabled={gestures.busy} onClick={() => void gestures.finish(finished.map((r) => r.item), (now) => new Set(rolloutRows(def, grid, now, today).filter((r) => r.stepsDone).map((r) => r.item.id)))}>
                 {finished.length === 1 ? 'La passer à terminée' : 'Les passer à terminées'}
               </Button>
             </div>
@@ -319,7 +319,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                           onToggle={() => setFolded((now) => new Set(isOpen ? [...now, g.key] : [...now].filter((k) => k !== g.key)))}
                           onPick={writable ? toggle : null}
                           onOpen={g.wave ? () => ctx.openItem(g.wave!.item.id) : null}
-                          onFinish={g.wave && waveWritable ? () => void gestures.finish([g.wave!.item]) : null}
+                          onFinish={g.wave && waveWritable ? () => void gestures.finish([g.wave!.item], (now) => new Set(rolloutGroups(def, config, grid, 'wave', rolloutRows(def, grid, now, today), now).filter((x) => x.ready).map((x) => x.key))) : null}
                         />
                       )}
                       {isOpen && g.rows.slice(0, limit).map(line)}
@@ -388,6 +388,7 @@ function GroupHead({ group, shown, title, columns, open, picked, busy, onToggle,
               <Sign kind="blocked" /> {plural(totals.blocked, 'bloquée', 'bloquées')}
             </span>
           )}
+          {group.elsewhere > 0 && <span className="rollout-group-fact">{plural(group.elsewhere, 'ligne à finir', 'lignes à finir')} dans une autre grille</span>}
           {group.ready && onFinish && (
             <Button size="sm" disabled={busy} aria-label={`Terminer la vague « ${title} »`} onClick={onFinish}>
               Terminer la vague

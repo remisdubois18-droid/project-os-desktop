@@ -2,16 +2,20 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { finishesParent, parentDoneFlow } from '../../src/core/domain/flows';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import {
   addGridStep, curveGap, filterRows, GRID_PRESETS, gridTypes, groupings, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, rolloutCurve, rolloutGroups, rolloutRow, rolloutRows, rolloutTotals, setGridField, stepTotals,
   validateRolloutBlock, withoutGrid, withoutRollout, withRecommendedRollout, withRolloutGrid, type RolloutConfig,
 } from '../../src/core/rollout';
-import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
+import { BUILTIN_METHODS, simpleMethod } from '../../src/core/methods/builtin';
+import { followingStatus } from '../../src/renderer/features/rollout/rollout-run';
 import { agileMethod, item } from '../fixtures/bao19/method';
 
 const base = agileMethod('essai.deploiement');
 const def = withRecommendedRollout(base);
+/** Avec des actions, que leurs étapes peuvent terminer : le carnet de `base` se termine par décision. */
+const plain = simpleMethod;
 const config = resolveRolloutConfig(def).config!;
 const grid = config.grids[0]!;
 const [prep, install, verif, mes] = grid.steps as [(typeof grid.steps)[0], (typeof grid.steps)[0], (typeof grid.steps)[0], (typeof grid.steps)[0]];
@@ -44,19 +48,19 @@ describe('réglage de la méthode', () => {
     expect(new Set(three.objectTypes.map((t) => t.refPrefix)).size).toBe(three.objectTypes.length);
   });
   it('un type existant garde ses champs et ses statuts', () => {
-    const own = gridTypes(base).find((t) => t.key === 'histoire')!;
-    const next = withRolloutGrid(base, { typeKey: 'histoire', label: '', pluralLabel: '', kinds: [], steps: ['Relevé', 'relevé ', 'Contrôle'] });
+    const own = gridTypes(plain).find((t) => t.key === 'action')!;
+    const next = withRolloutGrid(plain, { typeKey: 'action', label: '', pluralLabel: '', kinds: [], steps: ['Relevé', 'relevé ', 'Contrôle'] });
     expect(validateMethodDefinition(next).issues).toEqual([]);
-    const type = next.objectTypes.find((t) => t.key === 'histoire')!;
+    const type = next.objectTypes.find((t) => t.key === 'action')!;
     expect(type.fields.slice(0, own.fields.length)).toEqual(own.fields);
     expect(type.workflow).toBe(own.workflow);
     expect(resolveRolloutConfig(next).config!.grids[0]!.steps.map((s) => s.label)).toEqual(['relevé', 'Contrôle']);
-    expect(gridTypes(next).some((t) => t.key === 'histoire')).toBe(false);
+    expect(gridTypes(next).some((t) => t.key === 'action')).toBe(false);
   });
   it('retirée puis remise sur le même type, une grille retrouve ses champs', () => {
-    const spec = { typeKey: 'histoire', label: '', pluralLabel: '', kinds: [], steps: ['Relevé', 'Contrôle'] };
-    const once = withRolloutGrid(base, spec);
-    const off = withoutGrid(once, 'histoire');
+    const spec = { typeKey: 'action', label: '', pluralLabel: '', kinds: [], steps: ['Relevé', 'Contrôle'] };
+    const once = withRolloutGrid(plain, spec);
+    const off = withoutGrid(once, 'action');
     expect(off.modules?.rollout).toBeUndefined();
     expect(withRolloutGrid(off, spec)).toEqual(once);
   });
@@ -133,8 +137,8 @@ describe('vagues et groupes', () => {
     expect(groupings(config, grid)).toEqual(['wave', 'place', 'kind', 'none']);
   });
   it('filtre par situation et par mots', () => {
-    expect(filterRows(rows, 'finished', '', grid).map((r) => r.item.title)).toEqual(['A', 'B']);
-    expect(filterRows(rows, 'open', 'SUD', grid).map((r) => r.item.title)).toEqual(['C']);
+    expect(filterRows(def, rows, 'finished', '', grid).map((r) => r.item.title)).toEqual(['A', 'B']);
+    expect(filterRows(def, rows, 'open', 'SUD', grid).map((r) => r.item.title)).toEqual(['C']);
     expect(stepTotals(rows, prep.key)).toEqual({ done: 1, total: 4 });
   });
 });
@@ -173,5 +177,52 @@ describe('courbe du prévu face au fait', () => {
     expect(spread('2026-06-30').points[0]!.label).toBe('29/12');
     expect(spread('2027-12-31')).toMatchObject({ unit: 'month' });
     expect(spread('2027-12-31').points).toHaveLength(24);
+  });
+  it('une date à plus de dix ans n’est pas dessinée, et la courbe reste courte', () => {
+    for (const odd of ['9999-12-31', '0202-01-01', '2206-01-01', '1026-03-10']) {
+      const c = rolloutCurve(rolloutRows(def, grid, [target('a_faire', { [mes.plannedField]: '2026-03-20' }), target('a_faire', { [mes.plannedField]: odd })], TODAY), null, TODAY)!;
+      expect([odd, c.far, c.points.length, c.points[0]!.label]).toEqual([odd, 1, 1, '20/03']);
+    }
+  });
+});
+
+describe('corrections de la relecture', () => {
+  it('une vague attend les lignes de toutes les grilles', () => {
+    const two = withRolloutGrid(def, GRID_PRESETS[1]!);
+    const c = resolveRolloutConfig(two).config!;
+    const [g1, g2] = c.grids as [(typeof c.grids)[0], (typeof c.grids)[0]];
+    const v = wave('V');
+    const items = (state: string) => [v, item(g1.typeKey, 'termine', { [g1.waveField!]: v.id }), item(g2.typeKey, state, { [g2.waveField!]: v.id })];
+    const first = (state: string) => rolloutGroups(two, c, g1, 'wave', rolloutRows(two, g1, items(state), TODAY), items(state))[0]!;
+    expect([first('a_faire').ready, first('a_faire').elsewhere]).toEqual([false, 1]);
+    expect([first('termine').ready, first('abandonne').ready]).toEqual([true, true]);
+  });
+  it('un lieu choisi dans une liste se cherche par son nom', () => {
+    const next: MethodDefinition = structuredClone(def);
+    const field = next.objectTypes.find((t) => t.key === grid.typeKey)!.fields.find((f) => f.key === grid.placeField)!;
+    Object.assign(field, { type: 'enum', options: [{ key: 'bat_a', label: 'Bâtiment Nord' }] });
+    const list = rolloutRows(next, grid, [target('a_faire', { [grid.placeField!]: 'bat_a' })], TODAY);
+    expect(filterRows(next, list, 'all', 'batiment nord', grid)).toHaveLength(1);
+  });
+  it('un type fini par une décision ne devient pas une grille', () => {
+    expect(gridTypes(BUILTIN_METHODS[0]!).some((t) => t.traits.some((x) => ['deliverable', 'milestone', 'decision', 'meeting', 'document'].includes(x)))).toBe(false);
+  });
+  it('une ligne bloquée « à faire » ne se débloque pas en avançant ; une fin décidée par une personne non plus', () => {
+    const next: MethodDefinition = structuredClone(def);
+    const type = next.objectTypes.find((t) => t.key === grid.typeKey)!;
+    next.workflows.find((w) => w.key === type.workflow)!.states.find((s) => s.blocked)!.category = 'todo';
+    const options = [{ to: 'en_cours', allowed: true }, { to: 'termine', allowed: true }] as never;
+    expect(followingStatus(next, grid, TODAY)(target('bloque', { [prep.doneField]: '2026-03-01' }), options)).toBeNull();
+    expect(followingStatus(next, grid, TODAY)(target('en_cours', allDone), options)).toBe('termine');
+    type.traits = ['deliverable'];
+    expect(followingStatus(next, grid, TODAY)(target('en_cours', allDone), options)).toEqual({ why: 'sa fin se décide depuis la fiche' });
+  });
+  it('« Toujours le faire » ne reconnaît que l’automatisme qui termine le parent', () => {
+    const type = plain.objectTypes.find((t) => t.key === 'action')!;
+    const spec = parentDoneFlow(plain, type)!;
+    expect(finishesParent(plain, type, spec)).toEqual({ yes: true, only: true });
+    const say = { kind: 'comment', text: 'Fini' } as const;
+    expect(finishesParent(plain, type, { ...spec, then: [say] })).toEqual({ yes: false, only: false });
+    expect(finishesParent(plain, type, { ...spec, then: [...spec.then, say] })).toEqual({ yes: true, only: false });
   });
 });

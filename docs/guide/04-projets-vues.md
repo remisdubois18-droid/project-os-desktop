@@ -498,7 +498,7 @@ Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillo
 Pour noter la même chose sur plusieurs lignes, cochez-les, puis cliquez sur **Noter une étape…**. **Annuler** défait tout le
 geste.
 
-Le statut suit les étapes : en cours dès la première faite, terminé après la dernière. Décochez **Mettre aussi le statut à
+Le statut suit les étapes : en cours dès la première faite, terminé après la dernière, rouvert si une étape n’est plus faite. Décochez **Mettre aussi le statut à
 jour** pour le laisser.
 
 ### Signaler un blocage
