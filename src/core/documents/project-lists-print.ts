@@ -2,6 +2,8 @@
  * Listes d'un projet en document imprimable (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats, recette, points
  * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
  */
+import { CHECK_LABELS, COVER_LABELS, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
+import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { ProgressReportSummary } from '../contracts/api/reports';
 import type { TimesheetSummary } from '../contracts/api/timesheets';
@@ -255,4 +257,82 @@ export function rolloutList(def: MethodDefinition, config: RolloutConfig, items:
       ];
     }),
   );
+}
+
+/** Exigences avec leur preuve et leur contrôle, puis toutes les preuves avec leur validité (D-800). */
+export function complianceList(o: ComplianceOverview): ProjectList {
+  const refs = new Map(o.requirements.map((r) => [r.id, r.ref]));
+  const some = (list: readonly string[]) => or(list.join(', '));
+  return build([
+    ...filled({
+      heading: 'Exigences',
+      columns: ['Réf.', 'Exigence', 'Statut', 'Responsable', 'Preuve valable', 'Couverte jusqu’au', 'Preuves', 'Dernier contrôle', 'Prochain contrôle', 'Contrôle'],
+      rows: o.requirements.map((r) => [
+        r.ref,
+        r.title,
+        or(r.stateLabel),
+        or(r.owner),
+        COVER_LABELS[r.cover],
+        r.until ? day(r.until) : r.cover === 'covered' ? 'Sans limite' : NO_VALUE,
+        some(r.proofs.map((p) => p.ref)),
+        day(r.lastCheck),
+        day(r.nextCheck),
+        r.check === 'none' ? NO_VALUE : CHECK_LABELS[r.check],
+      ]),
+    }),
+    ...filled({
+      heading: 'Preuves',
+      columns: ['Réf.', 'Preuve', 'Exigences', 'Responsable', 'Valable du', 'Valable jusqu’au', 'Situation', 'Attendue pour le', 'Suite'],
+      rows: o.proofs.map((p) => [
+        p.ref,
+        p.title,
+        some(p.requirementIds.flatMap((id) => refs.get(id) ?? [])),
+        or(p.owner),
+        day(p.start),
+        p.end ? day(p.end) : p.status === 'awaited' ? NO_VALUE : 'Sans limite',
+        PROOF_STATUS_LABELS[p.status],
+        p.status === 'awaited' ? day(p.due) : NO_VALUE,
+        p.successor ? p.successor.ref : p.renewal ? `${p.renewal.ref} (en cours)` : NO_VALUE,
+      ]),
+    }),
+  ]);
+}
+
+/** Sessions et places, puis une ligne par personne et par formation (D-802). */
+export function trainingList(o: TrainingOverview): ProjectList {
+  return build([
+    ...filled({
+      heading: 'Formations',
+      columns: ['Réf.', 'Formation', 'Personnes concernées', 'Formation suivie', 'À placer', 'À refaire après (mois)'],
+      rows: o.courses.map((c) => {
+        const n = (...statuses: string[]) => c.people.filter((p) => statuses.includes(p.cell.status)).length;
+        return [c.ref, c.cancelled ? `${c.title} (annulée)` : c.title, num(c.people.length), num(n('trained')), num(n('to_place', 'absent')), num(c.validityMonths)];
+      }),
+    }),
+    ...filled({
+      heading: 'Sessions',
+      columns: ['Réf.', 'Session', 'Formation', 'Date', 'Dernier jour', 'Lieu', 'Qui forme', 'Places', 'Places prises', 'Places libres'],
+      rows: o.courses.flatMap((c) => c.sessions.map((s): Cell[] => [s.ref, s.cancelled ? `${s.title} (annulée)` : s.title, c.title, day(s.date), day(s.end), or(s.place), or(s.trainer), num(s.seats), num(s.taken), num(s.left)])),
+    }),
+    ...filled({
+      heading: 'Personnes',
+      columns: ['Personne', 'Formation', 'Situation', 'Date', 'Valable jusqu’au'],
+      rows: o.people.flatMap((p) => o.courses.flatMap((c): Cell[][] => {
+        const cell = p.cells[c.id];
+        return cell ? [[p.person, c.title, cell.soon ? `${PERSON_STATUS_LABELS[cell.status]}, à refaire bientôt` : PERSON_STATUS_LABELS[cell.status], day(cell.date), day(cell.validUntil)]] : [];
+      })),
+    }),
+  ]);
+}
+
+/** Feuille de présence d'une session : une ligne à signer par personne inscrite (D-802). */
+export function attendanceSheet(course: string, s: SessionRow): ProjectList {
+  return build([
+    {
+      heading: `${course} : session ${s.ref}`,
+      columns: ['Date', 'Lieu', 'Qui forme'],
+      rows: [[s.date && s.end ? `Du ${formatDateFr(s.date)} au ${formatDateFr(s.end)}` : day(s.date), or(s.place), or(s.trainer)]],
+    },
+    ...filled({ heading: 'Présences', columns: ['Nom', 'Signature'], rows: s.registrations.map((r) => [r.person, '']) }),
+  ]);
 }

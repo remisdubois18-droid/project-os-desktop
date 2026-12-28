@@ -122,7 +122,7 @@
 .studio-frise-button { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border-strong); border-radius: 999px; padding: 6px 14px; cursor: pointer; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .studio-frise-button:hover { background: var(--primary-soft); }
 .studio-frise-button[aria-current='step'] { background: var(--primary); border-color: var(--primary); color: var(--on-accent); font-weight: var(--weight-strong); }
-.studio-frise-step[draggable='true'] { cursor: grab; }
+.studio-frise-button[draggable='true'] { cursor: grab; }
 .studio-frise-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .studio-frise-selected-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .studio-undo { margin: 0 0 12px; }
