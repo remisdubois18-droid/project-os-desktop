@@ -179,7 +179,7 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
     image: (where) => { waiting.current = { at: null, alt: '', where }; picture.pick(); },
     chart: (where) => put([newChart({ x: 120, y: 200, w: 760, h: 480 }, data)], where),
     timeline: (where) => put([newTimeline({ x: 60, y: 300, w: 1480, h: 280 }, data)], where),
-    shape: (where) => put([newText({ x: 200, y: 260, w: 320, h: 180 }, { fill: 'accent', shape: 'round', align: 'center', valign: 'middle' })], where),
+    shape: (where) => put([newText({ x: 200, y: 260, w: 320, h: 180 }, { fill: free.back === 'accent' ? 'light' : 'accent', shape: 'round', align: 'center', valign: 'middle' })], where),
     line: (where) => put([{ kind: 'line', x: 120, y: 300, w: 640, h: 40, width: 2 }], where),
     figure: (where) => put([newText({ x: 120, y: 200, w: 400, h: 130 }, { size: 48, bold: true, color: 'accent', align: 'center', valign: 'middle', fill: 'light' }), newText({ x: 120, y: 330, w: 400, h: 60 }, { size: 14, align: 'center', fill: 'light' })], where),
     diagram: (where) => setPicking(where ?? true),
@@ -295,9 +295,10 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
             e.preventDefault();
             move(from, i);
           }}>
-            <button type="button" aria-current={i === at ? 'true' : undefined} aria-label={`Diapositive ${i + 1} : ${readableText(named(s), placed) || 'sans titre'}`} title="Glissez une vignette pour changer l’ordre" draggable onDragStart={(e) => { e.dataTransfer.setData(SLIDE_DRAG, String(i)); e.dataTransfer.effectAllowed = 'move'; }} onClick={() => onCurrent(i)}>
+            <button type="button" aria-current={i === at ? 'true' : undefined} title="Glissez une vignette pour changer l’ordre" draggable onDragStart={(e) => { e.dataTransfer.setData(SLIDE_DRAG, String(i)); e.dataTransfer.effectAllowed = 'move'; }} onClick={() => onCurrent(i)}>
               <SlideMini slide={s} />
-              <span className="template-slide-rank">{i + 1}</span>
+              <span className="template-slide-rank" aria-hidden="true">{i + 1}</span>
+              <span className="sr-only">{`Diapositive ${i + 1} : ${readableText(named(s), placed) || 'sans titre'}`}</span>
             </button>
           </li>
         ))}

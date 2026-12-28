@@ -72,7 +72,7 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   await blocs.nth(1).click();
   await blocs.nth(1).click();
   await page.getByRole('button', { name: 'Placer : Projet — Nom' }).click();
-  await expect(blocs.nth(1).locator('textarea')).toHaveValue('{{projet_nom}}');
+  await expect(blocs.nth(1).locator('textarea')).toHaveValue('‹Projet — Nom›');
   await page.keyboard.press('Escape');
 
   // Glisser, agrandir, puis annuler.
@@ -97,8 +97,7 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   await expect(blocs).toHaveCount(3);
 
   // Un graphique, réglé par ses listes.
-  await page.getByTestId('free-add').click();
-  await page.getByRole('menuitem', { name: 'Graphique du projet' }).click();
+  await page.getByTestId('template-palette').getByRole('button', { name: 'Graphique' }).click();
   await expect(blocs).toHaveCount(4);
   await page.getByRole('combobox', { name: 'Forme' }).selectOption({ label: 'Barres' });
   await page.getByRole('combobox', { name: 'Liste', exact: true }).selectOption({ label: 'Risques' });
@@ -108,8 +107,7 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   await shot(page, 'd693-02-composee');
 
   // Un schéma du Studio, posé comme une image.
-  await page.getByTestId('free-add').click();
-  await page.getByRole('menuitem', { name: 'Schéma…' }).click();
+  await page.getByTestId('template-palette').getByRole('button', { name: 'Schéma' }).click();
   await shot(page, 'd693-03-schemas');
   await page.getByRole('dialog').getByRole('button', { name: /^Parcours d’accueil/ }).click();
   await expect(blocs).toHaveCount(5);

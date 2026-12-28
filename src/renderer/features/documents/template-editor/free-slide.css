@@ -53,6 +53,8 @@
 .free-text[data-bullets] { border-left: 0.2em solid var(--template-accent); }
 
 .free-table { table-layout: fixed; }
+.free-table td { background: var(--paper); color: var(--paper-text); }
+.free-table th .free-still { color: var(--template-on-accent); }
 .template-slide .free-table input { height: 2.5em; min-height: 0; padding: 0 0.5em; font-size: inherit; }
 .free-content .template-slide-picture-empty, .free-image-empty { display: grid; place-content: center; width: 100%; height: 100%; border: 2px dashed var(--sheet-line); background: var(--sheet-head); color: var(--sheet-ink-2); }
 .free-content > img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }

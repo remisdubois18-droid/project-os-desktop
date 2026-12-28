@@ -20,7 +20,7 @@
 .template-stage .template-slide .template-bullets { font-size: 2.5cqw; }
 .template-stage .template-slide .template-slide-table { font-size: 1.4583cqw; }
 .template-stage .template-slide .table-wrap { flex: none; margin: 0 0 8px; border: 0; border-radius: 0; }
-.template-stage .template-slide-beside { font-size: 1rem; }
+.template-stage .template-slide-beside { font-size: var(--size-body); }
 .template-stage .template-slide .documents-actions { margin: 6px 0 0; }
 .template-stage .free-canvas { overflow: visible; }
 .template-stage .free-help { text-align: center; }
