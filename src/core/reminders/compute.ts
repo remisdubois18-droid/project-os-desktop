@@ -238,8 +238,9 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
       for (const d of helper(def, items, today, calOf, p.links)) {
         if (!byId.has(d.item.id)) continue;
         if (placed.has(d.item.id)) {
+          // Somme déjà en retard ou proche : sa ligne dit le justificatif à remettre, s'il y en a un (D-796).
           // Livrable remis, déjà en retard ou proche : sa ligne dit qu'une réponse est attendue, et de qui.
-          const line = helper === deliverableAcceptDeadlines ? REMINDER_GROUP_ORDER.flatMap((k) => lines[k]).find((l) => l.itemId === d.item.id && l.projectId === p.id) : undefined;
+          const line = helper === deliverableAcceptDeadlines || helper === incomeDeadlines ? REMINDER_GROUP_ORDER.flatMap((k) => lines[k]).find((l) => l.itemId === d.item.id && l.projectId === p.id) : undefined;
           if (line) line.title = d.title;
           continue;
         }

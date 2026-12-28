@@ -28,18 +28,19 @@ export function Dialog({ title, submit, ready, runner, onSubmit, onClose, wide =
 }
 
 /** Une date, puis un geste : payer une facture, rendre une retenue de garantie. */
-export function DateDialog({ initial, title, label, submit, success, text, save, onClose }: { initial?: string | null; title: string; label: string; submit: string; success: string; text: ReactNode; save: (date: string) => Promise<unknown>; onClose: (saved: boolean) => void }) {
+export function DateDialog({ initial, max, title, label, submit, success, text, save, onClose }: { initial?: string | null; /** Dernier jour accepté : un geste déjà fait n'est pas daté du futur. */ max?: string; title: string; label: string; submit: string; success: string; text: ReactNode; save: (date: string) => Promise<unknown>; onClose: (saved: boolean) => void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   const [date, setDate] = useState(initial ?? toIsoDate(new Date()));
+  const future = max !== undefined && date > max;
   const send = async () => {
     const done = await runner.run(async () => (await save(date), true), success);
     if (done) onClose(true);
   };
   return (
-    <Dialog title={title} submit={submit} ready={date !== ''} runner={runner} onSubmit={() => void send()} onClose={() => onClose(false)}>
+    <Dialog title={title} submit={submit} ready={date !== '' && !future} runner={runner} onSubmit={() => void send()} onClose={() => onClose(false)}>
       {text}
-      <FormField label={label} htmlFor={id} required>
+      <FormField label={label} htmlFor={id} required error={future ? 'Ce jour n’est pas encore passé.' : undefined}>
         <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus="" />
       </FormField>
     </Dialog>

@@ -46,6 +46,8 @@ export interface PaymentRow extends Row {
   receivedOn: string | null;
   /** Ce qui est encore attendu ; 0 une fois soldée ou annulée. */
   remaining: number;
+  /** Attendue pour de bon : financement accordé ou soldé, ou somme qui n'en a jamais désigné. */
+  firm: boolean;
   late: boolean;
   proof: ProofStatus;
   proofDue: string | null;
@@ -116,7 +118,10 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
     .filter((i) => i.typeKey === pc.typeKey)
     .map((item): PaymentRow => {
       const f = item.fields;
-      const source = sources.get(linkedIds(f[pc.fundingField])[0] ?? '');
+      const link = linkedIds(f[pc.fundingField])[0];
+      const source = link === undefined ? undefined : sources.get(link);
+      // Financement supprimé : rien ne dit qu'il était accordé, seul l'argent reçu compte.
+      const firm = source ? source.status === 'granted' || source.status === 'closed' : link === undefined;
       const category = stateCategory(def, item.typeKey, item.state);
       const days = numberOf(f, pc.daysField);
       const written = numberOf(f, pc.amountField);
@@ -146,7 +151,8 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
         received,
         receivedOn: dateOf(f, pc.receivedOnField),
         remaining: open && amount !== null ? leftOf(amount, received) : 0,
-        late: open && expected !== null && expected < today,
+        firm,
+        late: open && firm && expected !== null && expected < today,
         proof: proofSent ? 'sent' : status === 'dropped' || !proofDue ? 'none' : left < 0 ? 'late' : left <= notice ? 'soon' : 'waiting',
         proofDue,
         proofSent,
@@ -187,7 +193,7 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
   const orphans = payments.filter((p) => p.fundingId === null);
   const firm = funding.filter((f) => f.status === 'granted');
   const late = payments.filter((p) => p.late);
-  const remaining = sumAmounts([...funding.filter((f) => f.status === 'granted' || f.status === 'closed').map((f) => f.remaining), ...orphans.map((p) => p.remaining)]);
+  const remaining = sumAmounts([...funding.filter((f) => f.status === 'granted' || f.status === 'closed').map((f) => f.remaining), ...orphans.filter((p) => p.firm).map((p) => p.remaining)]);
   const received = sumAmounts(payments.map((p) => p.received));
   return {
     currency: incomeCurrency(def, config),
@@ -199,7 +205,7 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
       granted: sumAmounts([
         ...firm.map((f) => f.amount ?? 0),
         ...funding.filter((f) => f.status !== 'granted').map((f) => (f.status === 'closed' ? f.received + f.remaining : f.received)),
-        ...orphans.map((p) => p.received + p.remaining),
+        ...orphans.map((p) => p.received + (p.firm ? p.remaining : 0)),
       ]),
       wanted: sumAmounts(funding.filter((f) => f.status === 'wanted').map((f) => leftOf(f.amount ?? 0, f.received))),
       received,

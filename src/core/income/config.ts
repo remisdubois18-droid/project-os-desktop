@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { Issue } from '../contracts/errors';
 import { keySchema, type MethodDefinition } from '../contracts/method';
 import { BlockCheck } from '../domain/block-check';
+import { findWorkflow } from '../domain/method-model';
 import { readDeclared } from '../domain/method-reader';
 
 export const INCOME_MODULE_ID = 'income';
@@ -81,6 +82,9 @@ function crossCheck({ funding: f, payments: p }: IncomeConfig, def: MethodDefini
   c.field('payments.daysField', payment, p.daysField, 'Jours facturés', ['number'], true);
   c.field('payments.proofDueField', payment, p.proofDueField, 'Justificatif à remettre avant le', ['date']);
   c.field('payments.proofSentField', payment, p.proofSentField, 'Justificatif remis le', ['date'], true);
+  const states = findWorkflow(def, p.typeKey)?.states ?? [];
+  if (!states.some((s) => s.category === 'done') || !states.some((s) => s.category === 'active')) c.add('payments.typeKey', `Le type « ${payment.label} » doit avoir des statuts, dont un en cours et un terminé.`);
+  if (f.dayPriceField && !p.daysField) c.add('payments.daysField', 'Prix d’une journée : choisissez aussi le champ des jours facturés, pour ne pas facturer deux fois.');
   if (p.receivedField === p.amountField) c.add('payments.receivedField', 'Déjà reçu : choisissez un autre champ que celui du montant.');
   const dates = [p.receivedOnField, p.expectedField, p.askedField, p.proofDueField, p.proofSentField].filter((k) => k !== undefined);
   if (new Set(dates).size < dates.length) c.add('payments', 'Le même champ de date sert à deux réglages : chacun a le sien.');

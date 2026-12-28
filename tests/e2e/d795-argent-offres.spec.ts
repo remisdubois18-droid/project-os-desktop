@@ -146,6 +146,9 @@ test('offres : comparer trois devis dans la méthode par phases, retenir l’un 
   await api(page, 'items.update', { id: lu.id, rev: lu.rev, fields: { montant: 4500 } });
   await expect(row(2)).toContainText('la moins chère');
   await page.getByRole('button', { name: 'Noter le prix d’après les montants' }).click();
+  // Des notes pas encore enregistrées ne se perdent pas en changeant d'onglet.
+  await page.getByRole('tab', { name: /^Factures/ }).click();
+  await page.getByRole('button', { name: 'Continuer la saisie' }).click();
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect.poll(async () => (await api<(typeof recu)[]>(page, 'analysis.list', { projectId, includeArchived: false }))[0]!.data.options.map((o) => o.scores.prix)).toEqual([2, 3, 5]);
 
