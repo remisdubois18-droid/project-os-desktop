@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { NAME_BEFORE_ADDRESS, namedAddress, addressShaped, multiWord } from '../../src/backend/modules/backup/anonymize-text';
 import { davEntries } from '../../src/backend/modules/connectors/agenda/caldav-port';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
+import { parseChallenges } from '../../src/backend/util/proxy-challenge';
 import { snippetOf } from '../../src/backend/modules/connectors/mail-wire';
 import { receivedFileName } from '../../src/core/connectors/mail/received';
 import { depositFileName } from '../../src/core/connectors/microsoft/files';
@@ -23,6 +24,7 @@ import { hybride_1_0_0 as simple } from '../../src/core/methods/library/hybride-
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
 import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
 import { parseResponseFile } from '../../src/core/surveys';
+import { withCodexBlock } from '../../src/core/providers/reading/codex-config';
 
 const visioPage = (s: string) => {
   const texte = s.replace(/[<&"]/g, '[');
@@ -36,6 +38,7 @@ const SUITES = ['<', '>', '[', ' ', '.', '. ', '1', '@', 'a@', '`', '```', '<v '
 const octets = (s: string) => new TextEncoder().encode(s);
 const base = 'https://nuage.exemple/dav/';
 const LECTURES: Record<string, (s: string) => unknown> = {
+  'demandes d’un proxy': (s) => parseChallenges([`Digest realm="${s}`, `Basic ${s}, a=${s}`]),
   'nom d’une pièce reçue': (s) => receivedFileName(`a${s}b`, 'piece-1'),
   'extension d’un fichier': (s) => normalizedExtension(`a${s}b`),
   'nom d’un dépôt': (s) => depositFileName(`a${s}b`, 'v1.docx'),
@@ -56,6 +59,7 @@ const LECTURES: Record<string, (s: string) => unknown> = {
     readDiagramReply(`{"elements":[{"texte":${texte},"dans":${texte}}]}`, 'mindmap');
     readMethodReply(`{"etapes":[{"nom":${texte},"documents":[${texte}]}]}`);
   },
+  'réglages de ChatGPT': (s) => [withCodexBlock(s, 23_456, 'c'.repeat(43)), withCodexBlock(`\n${s}=`, 23_456, 'c'.repeat(43))],
   'relations d’un modèle': (s) => withoutDesignRelation(s),
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],

@@ -22,6 +22,7 @@ export const JOUES_AU_MOINS = Object.freeze({
   'tests/integration/f1a-deux-espaces.test.ts': 6,
   'tests/integration/f2-liste.test.ts': 23,
   'tests/integration/g1-creation-windows.test.ts': 1,
+  'tests/integration/proxy-sspi-windows.test.ts': 4,
   'tests/integration/windows-extension-qualification.test.ts': 9,
   'tests/integration/workspace-acl.test.ts': 5,
   'tests/unit/acl-ntfs.test.ts': 42,

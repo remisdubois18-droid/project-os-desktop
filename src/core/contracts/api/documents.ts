@@ -59,7 +59,7 @@ import type {
 import { liveDataParams, type LiveResult } from './documents-live';
 import type { ImportedPage } from '../../documents/page-import';
 import { charterSchema, type CharterRead } from './documents-charter';
-import { CREATED_FORMATS, templateDesignSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
+import { CREATED_FORMATS, templateDesignSchema, templatePageSchema, templateAspectSchema, templateRunningSchema, type TemplateContent } from './documents-template-editor';
 import { NATIVE_LIMITS, NATIVE_EXPORT_FORMATS, type NativeExportFormat, type NativeDocument, type VersionChanges, nativeEditBlockSchema, nativePicturesSchema } from './documents-native';
 
 export * from './documents-sources';
@@ -378,6 +378,8 @@ export const documentsParams = {
     title: text(500).min(1),
     fields: fieldValuesSchema.optional(),
     blocks: z.array(nativeEditBlockSchema).max(NATIVE_LIMITS.blocks).optional(),
+    /** D-737 : images que citent les blocs, celles d'un modèle de page ; jugées de nouveau par leurs octets. */
+    pictures: nativePicturesSchema.optional(),
     /** D-591 : dossier où ranger la page, dans la même transaction. */
     folderId: idSchema.optional(),
   }),
@@ -691,6 +693,10 @@ export const documentsParams = {
     pictures: nativePicturesSchema.optional(),
     /** D-678 (ajout) : en-tête et pied d'un modèle Word, envoyés avec ses blocs. */
     running: templateRunningSchema.optional(),
+    /** D-754 (ajout) : page d'un modèle Word, envoyée avec ses blocs. */
+    page: templatePageSchema.optional(),
+    /** D-755 (ajout) : couleurs et polices d'un modèle Word écrit ici, envoyées avec ses blocs. */
+    aspect: templateAspectSchema.optional(),
     design: templateDesignSchema.optional(),
     slides: slideTextEdits,
     slideOrder: slideOrderEdit,

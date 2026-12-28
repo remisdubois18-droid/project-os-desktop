@@ -70,6 +70,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   document_charter: ['documents', 'Charte'],
   project_templates: ['documents', 'Modèle de projet'],
   work_templates: ['documents', 'Modèle de page, de rapport, de sondage ou de tâche'],
+  template_versions: ['documents', 'Version précédente d’un modèle'],
   mailsend_phrases: ['reunions', 'Phrase d’envoi du compte rendu'],
   recordings: ['enregistrements', 'Enregistrement'],
   recording_captures: ['enregistrements', 'Prise de son'],
@@ -241,6 +242,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'team_notices_seen',
   'team_shown_notes',
   'team_drawn_keys',
+  'template_versions',
 ]);
 
 export const COLUMN_WORDS: Readonly<Record<string, string>> = {

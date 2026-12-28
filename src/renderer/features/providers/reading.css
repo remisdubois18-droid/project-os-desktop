@@ -1,0 +1,45 @@
+@layer ecrans {
+/* Rubrique « Lecture par une IA » (D-740). */
+.reading-page {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.reading-page > * {
+  margin-block: 0;
+  min-width: 0;
+}
+.reading-app,
+.reading-dialog {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+}
+.reading-app > *,
+.reading-dialog > * {
+  margin-block: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.reading-dialog fieldset {
+  justify-self: stretch;
+}
+.reading-projects {
+  max-height: 16rem;
+  overflow-y: auto;
+}
+.reading-dialog .checkbox-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+.reading-steps {
+  display: grid;
+  gap: 0.5rem;
+  padding-inline-start: 1.25rem;
+}
+.reading-log {
+  max-height: 24rem;
+  overflow: auto;
+}
+}

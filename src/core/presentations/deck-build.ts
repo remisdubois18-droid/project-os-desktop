@@ -38,9 +38,9 @@ import { PosError } from '../contracts/errors';
 import { inspectWhiteboardImage, WHITEBOARD_IMAGE_LIMITS } from '../diagrams/whiteboard-image';
 import { formatDateFr } from '../domain/dates';
 import { escapeXml } from '../documents/xml';
-import { clip, DECK_TEXT_MAX, FONT, fillOf, H, HEAD, MARGIN, para, picture, rPr, table, textBox, W, type Box, type DeckLook, type DeckPicture, type PlacedImage } from './deck-shapes';
+import { type Ink, inkOnAccent, clip, DECK_TEXT_MAX, FONT, fillOf, H, HEAD, MARGIN, para, picture, rPr, table, textBox, W, type Box, type DeckLook, type DeckPicture, type PlacedImage } from './deck-shapes';
 import { chartXml } from './deck-chart';
-import { freeShapes, type FreeDeckBlock } from './free-slide';
+import { backXml, freeShapes, type FreeDeckBlock, type SlideBack } from './free-slide';
 
 export type { DeckLook, DeckPicture } from './deck-shapes';
 export { DECK_TEXT_MAX };
@@ -74,7 +74,7 @@ export type DeckSlide = Notes &
     /** Chiffre clé d'un modèle (D-623) : la valeur est une donnée à remplir, sa date vient du projet. */
     | { kind: 'figure'; title: string; value: string; detail?: string | undefined }
     /** Diapositive libre d'un modèle (D-693) : des blocs posés où l'on veut ; titre vide, rien n'en est écrit. */
-    | { kind: 'free'; title: string; blocks: readonly FreeDeckBlock[] }
+    | { kind: 'free'; title: string; back?: SlideBack; blocks: readonly FreeDeckBlock[] }
     /** Image (L2bis-B4, B5, B6, B8) : octets PNG ou JPEG ré-encodés ; `alt` : texte de remplacement (lecteur d'écran). */
     | { kind: 'image'; title: string; /** Absente : à choisir plus tard (modèle, D-676). */ image?: Uint8Array | undefined; alt: string; caption?: string | undefined }
     /**
@@ -134,13 +134,13 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const CT = 'application/vnd.openxmlformats-officedocument';
 const GROUP = `<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>`;
 /** Numéro de la diapositive, tenu à jour par PowerPoint. */
-const pageNumber = (n: number) =>
-  textBox(10, 'Numéro de la diapositive', W - MARGIN - 914400, H - 411480, 914400, 320040, `<a:p><a:pPr algn="r"/><a:fld id="{5B0B2A5E-7C1D-4E0B-9C57-6F1D0E3A2B11}" type="slidenum">${rPr(1200)}<a:t>${n}</a:t></a:fld></a:p>`);
+const pageNumber = (n: number, ink?: Ink) =>
+  textBox(10, 'Numéro de la diapositive', W - MARGIN - 914400, H - 411480, 914400, 320040, `<a:p><a:pPr algn="r"/><a:fld id="{5B0B2A5E-7C1D-4E0B-9C57-6F1D0E3A2B11}" type="slidenum">${rPr(1200, false, ink)}<a:t>${n}</a:t></a:fld></a:p>`);
 /** Pied de page, entre le logo et le numéro. */
 const footerBox = (text: string) => textBox(12, 'Pied de page', 2926080, H - 411480, W - 2 * 2926080, 320040, para(text, 1000).replace('<a:p>', '<a:p><a:pPr algn="ctr"/>'));
 /** `alone` : la diapositive ne montre ni le logo ni le pied du masque. */
-const slideXml = (shapes: string, alone = false) =>
-  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"${alone ? ' showMasterSp="0"' : ''}><p:cSld><p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
+const slideXml = (shapes: string, alone = false, back = '') =>
+  `${HEAD}<p:sld xmlns:a="${NS_A}" xmlns:r="${NS_R}" xmlns:p="${NS_P}"${alone ? ' showMasterSp="0"' : ''}><p:cSld>${back}<p:spTree>${GROUP}${shapes}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`;
 
 const TITLE_Y = 365760;
 const TITLE_H = 914400;
@@ -161,7 +161,8 @@ function titleShape(x: number, y: number, cx: number, cy: number, paragraph: str
 /** Trait de couleur sous un titre (`DeckLook`). */
 const rule = (y: number, cx: number, look: DeckLook) =>
   `<p:sp><p:nvSpPr><p:cNvPr id="9" name="Trait"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="${MARGIN}" y="${y}"/><a:ext cx="${cx}" cy="45720"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fillOf(look.second ? 'accent2' : 'accent1')}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`;
-const heading = (title: string, look?: DeckLook) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true, ink: look ? 'accent1' : undefined })) + (look ? rule(TITLE_Y + TITLE_H - 45720, W - 2 * MARGIN, look) : '');
+/** `onAccent` : la diapositive a la couleur principale pour fond, le trait ne s'y verrait pas. */
+const heading = (title: string, look?: DeckLook, onAccent = false) => titleShape(MARGIN, TITLE_Y, W - 2 * MARGIN, TITLE_H, para(title, 2800, { bold: true, ink: look ? (onAccent ? inkOnAccent(look) : 'accent1') : undefined })) + (look && !onAccent ? rule(TITLE_Y + TITLE_H - 45720, W - 2 * MARGIN, look) : '');
 
 /** Date de mesure dite sur la tuile : « Arrêté au JJ/MM/AAAA », ou ce qui manque. */
 export function kpiDateLine(measuredOn: string | null): string {
@@ -199,7 +200,7 @@ function slideShapes(s: DeckSlide, placed: SlideRelations, look?: DeckLook): str
   const img = placed.images[0] ?? null;
   switch (s.kind) {
     case 'free':
-      return (s.title.trim() ? heading(s.title, look) : '') + freeShapes(s.blocks, placed, look);
+      return (s.title.trim() ? heading(s.title, look, s.back === 'accent') : '') + freeShapes(s.blocks, placed, look, s.back);
     case 'title':
       return (
         titleShape(MARGIN, Math.floor(H / 3), W - 2 * MARGIN, 1371600, para(s.title, 4000, { bold: true, ink: look ? 'accent1' : undefined })) +
@@ -488,11 +489,13 @@ export function buildDeckParts(input: readonly DeckSlide[], look?: DeckLook): (D
       images: media[i]!.map((m) => ({ relId: link('image', `../media/${m.part.slice('ppt/media/'.length)}`), width: m.width, height: m.height })),
       charts: charts[i]!.map((c) => link('chart', `../charts/chart${c.n}.xml`)),
     };
+    // Sur la couleur principale, le logo et le pied du masque ne se liraient pas.
+    const colored = s.kind === 'free' && s.back === 'accent';
     // Page de titre : le logo y est grand, à la place de celui du masque.
     const titled = logo && s.kind === 'title' ? `rId${slideRels.length + 1}` : null;
     if (logo && titled) slideRels.push({ id: titled, type: 'image', target: `../media/${logo.part.slice('ppt/media/'.length)}` });
     if (notes[i]!.length) slideRels.push({ id: `rId${slideRels.length + 1}`, type: 'notesSlide', target: `../notesSlides/notesSlide${i + 1}.xml` });
-    parts.push({ name: slideNames[i]!, text: dress(slideXml(slideShapes(s, placed, look) + (logo && titled ? picture(11, titled, logo, look!.logo!.alt, LOGO_LARGE, 'Logo', true) : '') + (look && s.kind !== 'title' ? pageNumber(i + 1) : ''), titled !== null || (s.kind === 'title' && look?.footer !== undefined))) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
+    parts.push({ name: slideNames[i]!, text: dress(slideXml(slideShapes(s, placed, look) + (logo && titled ? picture(11, titled, logo, look!.logo!.alt, LOGO_LARGE, 'Logo', true) : '') + (look && s.kind !== 'title' ? pageNumber(i + 1, colored ? inkOnAccent(look) : undefined) : ''), titled !== null || colored || (s.kind === 'title' && look?.footer !== undefined), s.kind === 'free' ? backXml(s.back) : '')) }, { name: `ppt/slides/_rels/slide${i + 1}.xml.rels`, text: rels(slideRels) });
     if (notes[i]!.length) {
       parts.push(
         { name: `ppt/notesSlides/notesSlide${i + 1}.xml`, text: dress(notesXml(notes[i]!)) },

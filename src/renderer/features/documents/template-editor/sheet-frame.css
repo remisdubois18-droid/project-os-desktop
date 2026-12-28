@@ -1,0 +1,32 @@
+@layer ecrans {
+/* Classeur dans le cadre à trois zones (D-756) : la feuille prend toute la place, ses onglets en bas, comme dans Excel. */
+.template-canvas:has(.template-sheets) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.template-sheets { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.template-sheets > :is(p, .banner) { margin: 8px 16px 0; }
+.template-sheets .template-grid { flex: 1; min-height: 0; max-height: none; margin: 16px 16px 0; border-radius: 0; box-shadow: var(--shadow-pop); }
+.template-sheet { position: relative; }
+.template-sheet table { table-layout: fixed; }
+.template-sheet thead tr { height: 28px; }
+.template-sheet tbody th { left: 0; }
+.template-sheet thead th { z-index: 3; }
+.template-sheet thead th:first-child { left: 0; z-index: 4; }
+.template-sheet tbody tr { height: 30px; }
+.template-sheet td { height: 30px; }
+.template-sheet td .slot-input > input { height: 29px; min-height: 0; padding: 0 6px; }
+.template-grid td[data-filled] { background: var(--cell); }
+.template-grid td[data-filled] input { color: var(--cell-ink); }
+.template-grid td[data-look='header']:not([data-filled]) input { color: var(--template-on-accent); }
+.template-float { position: absolute; z-index: 2; display: flex; flex-direction: column; gap: 6px; align-items: center; box-sizing: border-box; padding: 10px; border: 1px solid var(--sheet-line); background: var(--paper); color: var(--paper-text); cursor: move; touch-action: none; user-select: none; }
+.template-float svg { flex: 1; width: 100%; min-height: 0; }
+.template-float > .small { color: var(--sheet-ink-2); }
+.template-float:focus { outline: 2px solid var(--focus); outline-offset: 1px; }
+.template-float.is-picture { padding: 0; border: 0; background: none; }
+.template-float.is-picture > img { height: 100%; pointer-events: none; }
+.template-sheet-notes { flex: none; max-height: 24vh; padding: 6px 16px; overflow-y: auto; }
+.template-sheet-notes > p { margin: 4px 0; }
+.template-sheets .template-tabs { flex: none; padding: 8px 16px 10px; border-top: 1px solid var(--border); background: var(--surface); }
+.is-settings .template-visuals { margin: 0 0 16px; padding: 0; border: 0; }
+.is-settings .template-visuals .template-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.is-settings .template-visuals .template-tools > :is(.btn, .template-warning, .checkbox) { grid-column: 1 / -1; justify-self: start; }
+.is-settings .template-visuals :is(input:not([type='checkbox']), select) { width: 100%; min-width: 0; }
+}

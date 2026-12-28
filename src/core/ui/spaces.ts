@@ -5,7 +5,7 @@
  * - « Portefeuille » : ce qui relie tous les projets (vue d'ensemble en premier, liste des projets, demandes, décisions, personnes,
  *   réunions) ;
  * - « Projet » : le projet choisi, avec tous les éléments de sa méthode (menu propre au projet, rangé par `projectNavGroups`) ;
- * - « Studio » : ce qu'on crée pour tous les projets (accueil, méthodes, modèles de documents et de messages) ;
+ * - « Studio » : ce qu'on crée pour tous les projets (modèles, méthodes, charte) ;
  * - « Paramètres » : l'application et ce qu'on y branche (sauvegarde, apparence, coffre, services d'IA, connecteurs ; rubriques
  *   rares sous « Avancé »).
  *
@@ -46,19 +46,28 @@ export const SPACES: readonly SpaceDef[] = [
     ],
   },
   { key: 'projet', label: 'Projet', groups: [] },
-  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio-home', 'studio', 'documents', 'diagram-templates', 'project-templates', 'work-templates', 'charter'] }] },
+  { key: 'studio', label: 'Studio', groups: [{ key: 'studio', label: null, entries: ['studio-home', 'studio', 'charter'] }] },
   {
     key: 'parametres',
     label: 'Paramètres',
     // Audit de simplicité (17/12/2026, lot S5) : la partie s'ouvre sur la sauvegarde, le réglage qui compte pour tous (et non
     // plus sur Services d'IA, la page la plus lourde) ; les rubriques rares sont rangées en dernier, sous « Avancé ».
     groups: [
-      { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'vault', 'updates'] },
-      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'connectors', 'imports'] },
+      { key: 'application', label: 'Application', entries: ['backup', 'apparence', 'workdays', 'quick-add', 'vault', 'updates'] },
+      { key: 'branchements', label: 'Services branchés', entries: ['providers', 'lecture-ia', 'connectors', 'imports'] },
       { key: 'avance', label: 'Avancé', entries: ['extensions', 'sharing', 'documents-folder', 'disques-montes', 'documents-formats', 'conservation', 'journal'] },
     ],
   },
 ];
+
+/** Pages ouvertes depuis une autre rubrique, sans entrée à elles dans le menu : la rubrique qui les porte reste marquée (D-735). */
+const INNER_PAGES: Readonly<Record<string, string>> = { documents: 'studio-home', 'diagram-templates': 'studio-home', 'project-templates': 'studio-home', 'work-templates': 'studio-home' };
+export const isInnerPage = (key: string): boolean => Object.hasOwn(INNER_PAGES, key);
+/** Entrée du menu marquée pour un écran. */
+export const menuEntryOf = (key: string): string => (isInnerPage(key) ? INNER_PAGES[key]! : key);
+
+/** Rubrique à rouvrir : l'éditeur d'un modèle ne sait plus lequel il montrait, on revient à la liste ; « Modèles de documents » se rouvre tel quel. */
+export const entryToReopen = (key: string): string => (key === 'documents' ? key : menuEntryOf(key));
 
 export const DEFAULT_SPACE: SpaceKey = 'journee';
 
@@ -68,7 +77,7 @@ export function spaceDef(key: SpaceKey): SpaceDef {
 
 /** Espace d'une entrée du menu (entrée du cadre ou rubrique de module) ; une rubrique inconnue va dans « Paramètres ». */
 export function spaceOfEntry(key: string): SpaceKey {
-  for (const s of SPACES) if (s.groups.some((g) => g.entries.includes(key))) return s.key;
+  for (const s of SPACES) if (s.groups.some((g) => g.entries.includes(menuEntryOf(key)))) return s.key;
   return 'parametres';
 }
 
@@ -96,7 +105,7 @@ export function spaceMenu<E extends MenuEntryLike>(space: SpaceKey, available: r
     .filter((g) => g.entries.length > 0);
   if (space === 'parametres') {
     const placed = new Set(SPACES.flatMap((s) => s.groups.flatMap((g) => g.entries)));
-    const others = available.filter((e) => !placed.has(e.key) && !e.key.startsWith('shell:'));
+    const others = available.filter((e) => !placed.has(menuEntryOf(e.key)) && !e.key.startsWith('shell:'));
     if (others.length > 0) groups.push({ ...OTHER_SECTIONS_GROUP, entries: others });
   }
   return groups;

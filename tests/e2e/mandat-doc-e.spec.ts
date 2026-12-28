@@ -81,7 +81,7 @@ test('matrice des formats : « Modifier dans Project OS », « Diffuser », éca
   await expect(blocking).toHaveAttribute('data-formats-blocking', '0');
   await expect(blocking).toHaveText('Aucun écart bloquant parmi les opérations indispensables.');
   // Résumé inchangé : formats distincts dont au moins une opération est couverte.
-  await expect(page.locator('[data-formats-summary]')).toHaveText('31 formats pris en charge.');
+  await expect(page.locator('[data-formats-summary]')).toHaveText('32 formats pris en charge.');
   // Aucune fidélité dans le tableau principal ; libellé complet dans « Détails techniques ».
   await expect(main).not.toContainText(/\bF[123]\b/u);
   const details = page.locator('.documents-formats-details').first();

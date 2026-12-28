@@ -7,11 +7,13 @@
  * rôles (mêmes règles que les modèles de projet, D-695). Le contenu est validé à l'écriture et à la lecture : il peut venir d'un autre poste.
  */
 import { z } from 'zod';
-import { NATIVE_LIMITS, nativeEditBlockSchema, type NativeEditBlock } from '../contracts/api/documents-native';
+import { NATIVE_LIMITS, nativeEditBlockSchema, nativePicturesSchema, type NativeEditBlock } from '../contracts/api/documents-native';
 import type { LiveSource } from '../contracts/api/documents-live';
 import { REPORT_DIM_LABELS, REPORT_MEASURE_DEFS, REPORT_SOURCE_DEFS, reportDefinitionSchema, type ReportDim, type ReportFilter, type ReportWidget, type ReportWidgetKind } from '../contracts/api/portfolio-reports';
 import { PosError } from '../contracts/errors';
+import { inspectWhiteboardImage, whiteboardImageBytes } from '../diagrams/whiteboard-image';
 import { addedBoardId } from '../domain/project-boards';
+import { safeRichLink } from '../domain/rich-text-links';
 import { REPORT_CATEGORY_LABELS, REPORT_SITUATION_LABELS, widgetTitle } from '../portfolio/reporting';
 import { checkProjectTemplate, projectTemplateOutline, projectTemplateSchema, type ProjectTemplateContent } from '../project-templates';
 import { QUESTION_KIND_LABELS, QuestionnaireSchema, kindOf, questionnaireIssueText, validateQuestionnaire } from '../surveys';
@@ -23,19 +25,22 @@ export const WORK_TEMPLATE_LABELS: Record<WorkTemplateKind, string> = { page: 'M
 export const WORK_TEMPLATE_TITLE_MAX = 200;
 /** Un modèle voyage d'un seul tenant dans l'équipe, comme un modèle de projet. */
 export const WORK_TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
+/** Une page porte ses images (D-737). */
+export const PAGE_TEMPLATE_MAX_BYTES = 8 * 1024 * 1024;
+const maxBytesOf = (kind: WorkTemplateKind): number => (kind === 'page' ? PAGE_TEMPLATE_MAX_BYTES : WORK_TEMPLATE_MAX_BYTES);
 
 /** Rangements qui citent un projet, un programme, un service ou une personne : un modèle de rapport n'en filtre aucun. */
 export const OWN_DIMS: readonly ReportDim[] = ['project', 'program', 'direction', 'person'];
 
 /** Blocs qu'un modèle de page garde ; une sorte de bloc ajoutée plus tard est refusée tant qu'elle n'est pas ici. */
-export const PAGE_TEMPLATE_BLOCKS = ['heading', 'field', 'text', 'divider', 'table', 'live'] as const;
-export type PageTemplateBlock = Exclude<NativeEditBlock, { kind: 'keep' } | { kind: 'image' }>;
+export const PAGE_TEMPLATE_BLOCKS = ['heading', 'field', 'text', 'divider', 'table', 'live', 'image'] as const;
+export type PageTemplateBlock = Exclude<NativeEditBlock, { kind: 'keep' }>;
 /** Un modèle ne reprend rien d'un fichier : aucun rang d'un bloc de départ. */
 const isLoose = (b: NativeEditBlock): boolean =>
   (PAGE_TEMPLATE_BLOCKS as readonly string[]).includes(b.kind) && !('from' in b && b.from !== undefined) && !('like' in b && b.like !== undefined) && !(b.kind === 'table' && (b.columnsFrom !== undefined || b.rows.some((r) => r.from !== undefined)));
 
 export const workTemplateSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('page'), blocks: z.array(nativeEditBlockSchema).min(1, 'Un modèle de page a au moins un paragraphe.').max(NATIVE_LIMITS.blocks) }),
+  z.strictObject({ kind: z.literal('page'), blocks: z.array(nativeEditBlockSchema).min(1, 'Un modèle de page a au moins un paragraphe.').max(NATIVE_LIMITS.blocks), pictures: nativePicturesSchema.optional() }),
   z.strictObject({ kind: z.literal('report'), definition: reportDefinitionSchema }),
   z.strictObject({ kind: z.literal('survey'), questionnaire: QuestionnaireSchema }),
   z.strictObject({ kind: z.literal('task'), task: projectTemplateSchema }),
@@ -52,8 +57,24 @@ function taskIssue(t: ProjectTemplateContent): string | null {
   return isOwn ? 'il cite le projet d’où il vient.' : null;
 }
 
+/** Images d'une page : jugées par leurs octets, chacune citée, chaque image citée présente. */
+function picturesIssue(c: WorkTemplateOf<'page'>): string | null {
+  const cited = new Set(c.blocks.flatMap((b) => (b.kind === 'image' ? [b.picture] : [])));
+  const pictures = c.pictures ?? [];
+  if (new Set(pictures.map((p) => p.id)).size !== pictures.length || pictures.length !== cited.size || pictures.some((p) => !cited.has(p.id))) return 'une image manque ou ne sert pas.';
+  for (const p of pictures) {
+    const read = whiteboardImageBytes(p.data);
+    if (!read.ok || !inspectWhiteboardImage(read.bytes, 'stored').ok) return 'une image ne se lit pas.';
+  }
+  return null;
+}
+
 function incoherence(c: WorkTemplateContent): string | null {
   if (c.kind === 'page') {
+    // Un modèle peut venir d'un fichier reçu : une adresse que Project OS n'écrirait pas n'entre pas dans une page.
+    if (c.blocks.some((b) => b.kind === 'text' && b.spans?.some((s) => s.href !== undefined && safeRichLink(s.href) === null))) return 'un lien n’est pas une adresse de page web ou de courriel.';
+    const wrong = picturesIssue(c);
+    if (wrong) return wrong;
     if (c.blocks.some((b) => b.kind === 'live' && b.source.kind === 'list' && addedBoardId(b.source.view))) return 'une liste cite un tableau d’un projet.';
     return c.blocks.every(isLoose) ? null : 'une partie de la page ne se lit pas ici.';
   }
@@ -90,7 +111,8 @@ export function parseWorkTemplate(text: string): WorkTemplateContent {
 export function encodeWorkTemplate(value: unknown): { content: WorkTemplateContent; text: string } {
   const content = checkWorkTemplate(value);
   const text = JSON.stringify(content);
-  if (new TextEncoder().encode(text).byteLength > WORK_TEMPLATE_MAX_BYTES) throw new PosError('VALIDATION', `Ce modèle est trop lourd (${WORK_TEMPLATE_MAX_BYTES / 1024 / 1024} Mio au plus). Gardez-en une partie plus courte.`);
+  const max = maxBytesOf(content.kind);
+  if (new TextEncoder().encode(text).byteLength > max) throw new PosError('VALIDATION', `Ce modèle est trop lourd (${max / 1024 / 1024} Mio au plus). ${content.kind === 'page' && content.pictures ? 'Retirez une image' : 'Gardez-en une partie plus courte'}, puis recommencez.`);
   return { content, text };
 }
 
@@ -127,6 +149,7 @@ const pageLine = (b: NativeEditBlock): string => {
   if (b.kind === 'table') return [b.columns, ...b.rows.map((r) => r.cells)].map((r) => r.join(' | ')).join('\n');
   if (b.kind === 'divider') return b.page ? '— saut de page —' : '———';
   if (b.kind === 'live') return liveLine(b.source);
+  if (b.kind === 'image') return `Image : ${b.alt || 'sans description'} (${Math.round(b.width)} × ${Math.round(b.height)} mm)${pageLook(b)}`;
   if (b.kind !== 'text') return '';
   const mark = { bullet: '• ', number: '1. ', todo: '☐ ', done: '☑ ', quote: '« ', callout: 'Encadré : ', code: 'Code : ' } as const;
   return `${'  '.repeat(b.depth ?? 0)}${b.role ? mark[b.role] : ''}${b.text}${pageLook(b)}`;

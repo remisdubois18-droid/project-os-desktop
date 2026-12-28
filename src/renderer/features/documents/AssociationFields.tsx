@@ -15,17 +15,18 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { NavigationContext } from '../../shell/navigation';
 import { MOTS } from './mots-modeles';
 
-/** Version de référence de chaque méthode : dernière en service, sinon dernière retirée (dépréciée). */
+/** Version de référence de chaque méthode : dernière en service, sinon dernière retirée (dépréciée), sinon son brouillon (D-753). */
+const RANK = { published: 2, deprecated: 1, draft: 0 } as const;
 export function useReferenceMethods() {
   return useQuery(async () => {
-    const all = await call('methods.list');
+    const all = await call('methods.list', { includeDrafts: true });
     const byKey = new Map<string, MethodVersionSummary>();
     const projects = new Map<string, number>();
     for (const m of all) {
       const cur = byKey.get(m.key);
       const better =
         !cur ||
-        (m.status === 'published' && cur.status !== 'published') ||
+        RANK[m.status] > RANK[cur.status] ||
         (m.status === cur.status && compareSemver(m.version, cur.version) > 0);
       if (better) byKey.set(m.key, m);
       projects.set(m.key, (projects.get(m.key) ?? 0) + m.projectCount);
@@ -79,13 +80,13 @@ export function AssociationFields({
   return (
     <>
       <FormField label="Méthode" htmlFor={`${idPrefix}-method`} hint={allowNone ? MOTS.methodeFacultative : undefined}>
-        <select id={`${idPrefix}-method`} value={value?.methodKey ?? ''} onChange={(e) => onChange(e.target.value ? { methodKey: e.target.value, typeKey: '' } : null)}>
+        <select id={`${idPrefix}-method`} value={value?.methodKey ?? ''} onChange={(e) => onChange(e.target.value ? { methodKey: e.target.value, typeKey: e.target.value === value?.methodKey ? value.typeKey : '' } : null)}>
           {allowNone && <option value="">{MOTS.methodeAucune}</option>}
           {!allowNone && !value && <option value="">— Choisir —</option>}
           {(methods.data ?? []).map((m) => (
             <option key={m.key} value={m.key}>
               {m.name} ({m.version}
-              {m.status === 'deprecated' ? ', archivée' : ''})
+              {m.status === 'deprecated' ? ', archivée' : m.status === 'draft' ? ', brouillon' : ''})
             </option>
           ))}
         </select>

@@ -415,7 +415,7 @@ const avecReunionDeDepart = (): MethodDefinition => {
   } as MethodDefinition;
 };
 const panneau = (def: MethodDefinition, stepKey: string) =>
-  renderToStaticMarkup(createElement(StepPanel, { def, stepKey, onRename: () => undefined, onOpenSettings: () => undefined, onChangeDef: () => undefined }));
+  renderToStaticMarkup(createElement(StepPanel, { def, stepKey, onRename: () => undefined, onOpenSettings: () => undefined, onSave: async () => true, onChangeDef: () => undefined }));
 
 describe('Panneau de l’étape', () => {
   it('STU-18 : un seul titre « Réunions… », qui dit aussi les réunions créées au départ du projet', () => {

@@ -1,14 +1,7 @@
 @layer ecrans {
-/* Nom de la donnée posé sur la case, tant qu'on n'y écrit pas (D-673) ; le fond opaque cache le repère. */
 .slot-input { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
-.slot-input-shown { position: absolute; inset: 0; box-sizing: border-box; align-content: center; overflow: hidden; background: var(--paper); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
-.slot-input :is(input, textarea):focus + .slot-input-shown { display: none; }
 /* Cases d'une page Word (D-677). */
 .page-widget .slot-input > input { width: 100%; }
-.page-widget .slot-input-shown { inset: 1px; padding: 4px 6px; border-radius: 5px; background: var(--surface); }
-.page-widget .slot-input > input + .slot-input-shown { padding: 0 10px; }
-.page-widget .slot-area .slot-input-shown { align-content: start; white-space: pre-wrap; }
-.page-table .slot-input > input + .slot-input-shown { padding: 4px 6px; font-weight: var(--weight-strong); }
 /* Donnée placée au fil du texte : un mot d'un seul tenant. */
 .page-slot { padding: 0 3px; border-radius: 4px; background: var(--primary-soft); }
 }

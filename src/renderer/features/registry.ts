@@ -20,6 +20,7 @@ import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
 import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
+import { networkFeature } from './network';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { flowsFeature } from './flows';
@@ -58,6 +59,8 @@ import { deliverablesFeature } from './deliverables';
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
+// Ajouter une tâche depuis n'importe quel logiciel (D-747).
+import { quickAddFeature } from './my-work/quick-window';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
@@ -81,6 +84,7 @@ export const FEATURES: FeatureModule[] = [
   historyFeature,
   backupFeature,
   vaultFeature,
+  networkFeature,
   communicationsFeature,
   flowsFeature,
   trashFeature,
@@ -88,6 +92,7 @@ export const FEATURES: FeatureModule[] = [
   workdaysFeature,
   mountsFeature,
   appearanceFeature,
+  quickAddFeature,
   retentionFeature,
   peopleFeature,
   surveysFeature,
@@ -153,6 +158,11 @@ export function modulePanels(placement: ModulePanelPlacement): ModulePanel[] {
 /** D-274 : fenêtre de génération d'un document fournie par un module (la première ; `null` sans fournisseur). */
 export function documentGenerator(): DocumentGenerator | null {
   return FEATURES.find((f) => f.documentGenerator)?.documentGenerator ?? null;
+}
+
+/** Éditeur de modèle de page du module des documents (D-736). */
+export function pageTemplateEditor(): FeatureModule['pageTemplateEditor'] | null {
+  return FEATURES.find((f) => f.pageTemplateEditor)?.pageTemplateEditor ?? null;
 }
 
 /** Actions des modules sur l'accueil sans espace ouvert (pré-câblage P-2). */

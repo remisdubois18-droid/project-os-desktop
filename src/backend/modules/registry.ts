@@ -46,6 +46,7 @@ import { agileModule } from './agile';
 import { activityModule } from './activity';
 import { flowsModule } from './flows';
 import { formsModule } from './forms';
+import { networkModule } from './network';
 import { remindersModule } from './reminders';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
@@ -67,6 +68,8 @@ import { teamModule } from './team';
 import { projectTemplatesModule } from './projecttemplates';
 // Modèles de page, de rapport, de sondage et de tâche (D-714).
 import { workTemplatesModule } from './worktemplates';
+// Versions précédentes et fichiers des modèles (D-738, D-739) : après les tables qu'il suit.
+import { templatesModule } from './templates';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -123,7 +126,9 @@ export const BACKEND_MODULES: BackendModule[] = [
   projectfolderModule,
   projectTemplatesModule,
   workTemplatesModule,
+  templatesModule,
   projectcopyModule,
+  networkModule,
   remindersModule,
   flowsModule,
   formsModule,

@@ -1,12 +1,12 @@
 /**
  * Image seule dans son paragraphe (D-608) : lue comme un bloc, ajoutée, décrite et redimensionnée. Une image dans une ligne de texte,
- * flottante, rognée, tournée ou liée à un fichier extérieur reste un passage verrouillé, gardé à l'octet. Logique pure : les octets
+ * posée librement sur la page, rognée, tournée ou liée à un fichier extérieur reste un passage verrouillé, gardé à l'octet. Logique pure : les octets
  * restent chez l'appelant, le corps ne porte que le repère de sa relation.
  */
-import { NATIVE_LIMITS, type NativeAlign } from '../contracts/api/documents-native';
+import { NATIVE_LIMITS, type NativeAlign, type NativeWrap } from '../contracts/api/documents-native';
 import { alignedProps, alignment, jcOfAlign, type RunProp } from './wordml-look';
 import type { NativeParts } from './wordml-parts';
-import { attr, cloneNode, decodeXml, elements, escapeXml, serializeNode, walk, type XmlElement, type XmlNode } from './xml';
+import { attr, cloneNode, decodeXml, elements, escapeXml, innerText, serializeNode, walk, type XmlElement, type XmlNode } from './xml';
 
 export interface NativeImage {
   kind: 'image';
@@ -16,6 +16,8 @@ export interface NativeImage {
   width: number;
   height: number;
   align?: NativeAlign;
+  /** D-754 : l'image est au bord de la page, le texte passe à côté. */
+  wrap?: NativeWrap;
   /** Le fichier lui donne un effet, un cadre ou un lien que Project OS garde sans le montrer. */
   styled?: true;
 }
@@ -31,11 +33,23 @@ const isZero = (raw: string | undefined) => raw === undefined || Number(raw) ===
 
 interface Drawing {
   inline: XmlElement;
+  wrap?: NativeWrap;
   extent: XmlElement;
   docPr: XmlElement;
   blip: XmlElement;
   frame: XmlElement;
   size: XmlElement;
+}
+
+/** Place d'une image rangée au bord du texte, à la hauteur de son paragraphe, comme Project OS l'écrit ; `null` : posée autrement. */
+function wrapOf(anchor: XmlElement): NativeWrap | null {
+  const [h, v] = [child(anchor, 'positionH'), child(anchor, 'positionV')];
+  const side = child(h, 'align');
+  const drop = child(v, 'posOffset');
+  if (!h || !v || !side || !drop || !child(anchor, 'wrapSquare') || !isZero(attr(anchor, 'behindDoc'))) return null;
+  if (!['margin', 'column'].includes(attr(h, 'relativeFrom') ?? '') || attr(v, 'relativeFrom') !== 'paragraph' || Number(innerText(drop)) !== 0) return null;
+  const found = innerText(side).trim();
+  return found === 'left' || found === 'right' ? found : null;
 }
 
 /** Les pièces d'une image simple ; `null` : autre chose qu'une image, ou une image que Project OS ne sait pas montrer telle quelle. */
@@ -50,7 +64,10 @@ function drawingOf(p: XmlElement): Drawing | null {
       drawing = content[0];
     } else if (c.name !== 'w:proofErr') return null;
   }
-  const inline = child(drawing, 'inline');
+  const anchor = child(drawing, 'anchor');
+  const wrap = anchor && wrapOf(anchor);
+  if (anchor && !wrap) return null;
+  const inline = child(drawing, 'inline') ?? anchor;
   const picture = child(child(child(inline, 'graphic'), 'graphicData'), 'pic');
   const fill = child(picture, 'blipFill');
   const frame = child(picture, 'spPr');
@@ -59,7 +76,7 @@ function drawingOf(p: XmlElement): Drawing | null {
   if (!inline || !frame || !move || !extent || !docPr || !blip || !size) return null;
   if (!isZero(attr(move, 'rot')) || attr(move, 'flipH') || attr(move, 'flipV') || child(fill, 'tile')) return null;
   if (crop?.attrs.some((a) => !isZero(a.raw))) return null;
-  return { inline, extent, docPr, blip, frame, size };
+  return { inline, extent, docPr, blip, frame, size, ...(wrap ? { wrap } : {}) };
 }
 
 /** Image seule dans son paragraphe, ou `null`. */
@@ -82,10 +99,10 @@ export function readImageParagraph(p: XmlElement, parts: NativeParts): NativeIma
   const { now } = alignment(props(pPr), parts);
   const line = child(d.frame, 'ln');
   const dressed = elements(d.blip).some((e) => local(e) !== 'extLst') || elements(d.frame).some((e) => local(e) === 'effectLst') || (line && !child(line, 'noFill')) || (child(d.frame, 'prstGeom') && attr(child(d.frame, 'prstGeom')!, 'prst') !== 'rect') || elements(d.docPr).some((e) => local(e) === 'hlinkClick');
-  return { kind: 'image', picture: found.id, alt, width, height, ...(now ? { align: now } : {}), ...(dressed ? { styled: true } : {}) };
+  return { kind: 'image', picture: found.id, alt, width, height, ...(now && !d.wrap ? { align: now } : {}), ...(d.wrap ? { wrap: d.wrap } : {}), ...(dressed ? { styled: true } : {}) };
 }
 
-type Wanted = Pick<NativeImage, 'picture' | 'alt' | 'width' | 'height'> & { align?: NativeAlign | undefined };
+type Wanted = Pick<NativeImage, 'picture' | 'alt' | 'width' | 'height'> & { align?: NativeAlign | undefined; wrap?: NativeWrap | undefined };
 
 const setAttr = (e: XmlElement, name: string, raw: string) => {
   const found = e.attrs.find((a) => a.name === name);
@@ -104,12 +121,36 @@ export function changedImageParagraph(p: XmlElement, before: NativeImage, want: 
       setAttr(e, 'cy', String(toEmu(want.height)));
     }
   }
+  if (want.wrap !== before.wrap) placeDrawing(d.inline, want.wrap);
   const pPr = elements(out).find((c) => c.name === 'w:pPr');
-  const written = alignedProps(props(pPr), want.align, parts);
+  const written = alignedProps(props(pPr), want.wrap ? alignment(props(pPr), parts).now : want.align, parts);
   const children = written.map((x): XmlNode => ({ type: 'raw', raw: x.xml }));
   if (pPr) pPr.children = children;
   else if (children.length) out.children.unshift({ type: 'element', name: 'w:pPr', attrs: [], children });
   return out;
+}
+
+/** Écart entre l'image et le texte qui la contourne : 3 mm. */
+const GAP = 3 * EMU;
+const POSITION = (wrap: NativeWrap) => `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:align>${wrap}</wp:align></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV>`;
+const ANCHOR = 'simplePos="0" relativeHeight="251658240" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="0"';
+const DIST = `distT="0" distB="${GAP}" distL="${GAP}" distR="${GAP}"`;
+
+/** Fait passer un dessin de sa ligne au bord de la page (ou l'inverse) ; l'image, sa taille et ses effets ne changent pas. */
+function placeDrawing(drawing: XmlElement, wrap: NativeWrap | undefined): void {
+  const prefix = drawing.name.includes(':') ? drawing.name.slice(0, drawing.name.indexOf(':') + 1) : '';
+  const raw = (xml: string): XmlNode => ({ type: 'raw', raw: xml.replaceAll('wp:', prefix) });
+  const own = drawing.children.filter((c) => c.type !== 'element' || !['simplePos', 'positionH', 'positionV', 'wrapSquare', 'sizeRelH', 'sizeRelV'].includes(local(c)));
+  const spaces = drawing.attrs.filter((a) => a.name.startsWith('xmlns'));
+  const list = (text: string) => [...text.matchAll(/(\w+)="(\d+)"/g)].map((m) => ({ name: m[1]!, raw: m[2]! }));
+  drawing.name = `${prefix}${wrap ? 'anchor' : 'inline'}`;
+  drawing.attrs = [...spaces, ...list(wrap ? `${DIST} ${ANCHOR}` : 'distT="0" distB="0" distL="0" distR="0"')];
+  if (!wrap) {
+    drawing.children = own;
+    return;
+  }
+  const at = own.findIndex((c) => c.type === 'element' && local(c) === 'docPr');
+  drawing.children = [raw(POSITION(wrap)), ...own.slice(0, at), raw('<wp:wrapSquare wrapText="bothSides"/>'), ...own.slice(at)];
 }
 
 /** Plus grand numéro de dessin accepté par Word. */
@@ -128,15 +169,17 @@ export function drawingIds(nodes: readonly XmlNode[]): () => number {
 
 const DRAWING_NS = 'http://schemas.openxmlformats.org/drawingml/2006';
 /** Dessin au fil du texte. `relation` : relation de ses octets ; `id` : numéro libre. Taille en millimètres. */
-export function drawingXml(want: { width: number; height: number; alt: string }, relation: string, id: number): string {
+export function drawingXml(want: { width: number; height: number; alt: string; wrap?: NativeWrap | undefined }, relation: string, id: number): string {
   const main = DRAWING_NS;
   const size = `cx="${toEmu(want.width)}" cy="${toEmu(want.height)}"`;
   const names = `id="${id}" name="Image ${id}" descr="${escapeXml(want.alt)}"`;
-  return `<w:drawing><wp:inline xmlns:wp="${main}/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/><wp:docPr ${names}/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${main}/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${main}/main"><a:graphicData uri="${main}/picture"><pic:pic xmlns:pic="${main}/picture"><pic:nvPicPr><pic:cNvPr ${names}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${relation}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>`;
+  const kind = want.wrap ? 'anchor' : 'inline';
+  const open = want.wrap ? `${DIST} ${ANCHOR}>${POSITION(want.wrap)}<wp:extent ${size}/><wp:wrapSquare wrapText="bothSides"/>` : `distT="0" distB="0" distL="0" distR="0"><wp:extent ${size}/>`;
+  return `<w:drawing><wp:${kind} xmlns:wp="${main}/wordprocessingDrawing" ${open}<wp:docPr ${names}/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="${main}/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="${main}/main"><a:graphicData uri="${main}/picture"><pic:pic xmlns:pic="${main}/picture"><pic:nvPicPr><pic:cNvPr ${names}/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="${relation}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${size}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:${kind}></w:drawing>`;
 }
 
 /** Paragraphe d'une image nouvelle. `relation` : relation de ses octets ; `id` : numéro libre. */
 export function imageParagraphXml(want: Wanted, relation: string, id: number, parts: NativeParts): string {
-  const jc = want.align !== alignment([], parts).now ? `<w:pPr><w:jc w:val="${jcOfAlign(want.align)}"/></w:pPr>` : '';
+  const jc = !want.wrap && want.align !== alignment([], parts).now ? `<w:pPr><w:jc w:val="${jcOfAlign(want.align)}"/></w:pPr>` : '';
   return `<w:p>${jc}<w:r>${drawingXml(want, relation, id)}</w:r></w:p>`;
 }

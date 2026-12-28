@@ -133,5 +133,5 @@ describe('SCHEMAS — sources', () => {
 /** Méthodes appelées par l'écran des schémas (tenue à jour à chaque tranche). */
 // `items.create` : T2b seulement (créer une tâche depuis une branche, retirable) — un seul chemin de création, jamais une lecture.
 // `documents.get` : relance 1 — liste des versions, lue seulement si la dernière version n'est pas un schéma valide (même droit que la lecture du schéma).
-// D-687 : modèles de schémas du Studio, sans projet ni tâche.
-const EXPECTED_CALLS = ['documents.archiveDiagramTemplate', 'documents.createDiagram', 'documents.createDiagramTemplate', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.get', 'documents.listDiagramTemplates', 'documents.listDiagrams', 'documents.readDiagram', 'documents.readDiagramTemplate', 'documents.readVisioFile', 'documents.saveDiagramVersion', 'documents.shareDiagramTemplate', 'documents.updateDiagramTemplate', 'items.create', 'people.list', 'shell.chooseFile', 'shell.chooseSaveTarget'];
+// D-687 : modèles de schémas du Studio, sans projet ni tâche.  D-735 : archiver et proposer un modèle se font dans « Modèles ».
+const EXPECTED_CALLS = ['documents.createDiagram', 'documents.createDiagramTemplate', 'documents.exportDiagram', 'documents.exportDiagramPng', 'documents.get', 'documents.listDiagramTemplates', 'documents.listDiagrams', 'documents.readDiagram', 'documents.readDiagramTemplate', 'documents.readVisioFile', 'documents.saveDiagramVersion', 'documents.updateDiagramTemplate', 'items.create', 'people.list', 'shell.chooseFile', 'shell.chooseSaveTarget'];

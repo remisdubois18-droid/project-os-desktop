@@ -332,7 +332,7 @@ describe('page d’une version et fenêtre de publication', () => {
     expect(flat(html)).toContain('La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.');
     expect(plain(html)).toContain('Note de version (facultatif)');
     expect(words.PUBLISH_TEXT).not.toMatch(/supprimée|mettre de côté/);
-    expect(publishDialogSource).toMatch(/onConfirm\(releaseNote\.trim\(\)\)/);
+    expect(publishDialogSource).toMatch(/onConfirm\(releaseNote\.trim\(\), /);
     expect(draftEditorSource).toMatch(/\.\.\.\(releaseNote \? \{ releaseNote \} : \{\}\)/);
   });
 });

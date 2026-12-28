@@ -1,0 +1,158 @@
+@layer ecrans {
+/* Cases du réseau des tâches (D-744). Rouge : blocage ; jaune : retard ; critique : bord épais et « ! », comme dans le Gantt. */
+.network-box {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--size-body);
+  line-height: 1.3;
+  text-align: left;
+  overflow: hidden;
+}
+.network-box.is-critical {
+  border: 3px solid var(--text);
+  padding: calc(var(--space-2) - 2px) calc(var(--space-3) - 2px);
+}
+.network-box.is-done {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.network-box.is-cancelled .network-name {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+.network-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.network-line > .badge {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.network-name {
+  display: -webkit-box;
+  overflow: hidden;
+  font-weight: var(--weight-medium);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.network-also {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--size-small);
+  color: var(--text-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.network-diamond {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  background: var(--primary);
+  transform: rotate(45deg);
+}
+.network-foot {
+  justify-content: space-between;
+  margin-top: auto;
+  font-size: var(--size-small);
+  color: var(--text-2);
+}
+.network-foot .avatar {
+  flex: none;
+}
+.network-done {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: var(--primary);
+}
+/* Présentations au choix (D-757). */
+.network-line > .network-name {
+  flex: 1;
+  min-width: 0;
+  -webkit-line-clamp: 1;
+}
+.network-state {
+  display: inline-flex;
+  flex: none;
+}
+.network-box--compact {
+  justify-content: center;
+}
+.network-box--compact .network-also,
+.network-box--detail .network-also {
+  flex: none;
+}
+.network-box:is(.network-box--compact, .network-box--detail).is-late {
+  background: var(--late-bg);
+  color: var(--late-text);
+}
+.network-box:is(.network-box--compact, .network-box--detail).is-blocked {
+  background: var(--danger-soft);
+}
+.network-ref {
+  flex: none;
+  font-size: var(--size-small);
+  color: var(--text-2);
+  white-space: nowrap;
+}
+/* Sur un fond de couleur, les textes discrets prennent l'encre de la case. */
+.network-box:is(.network-box--compact, .network-box--detail):is(.is-late, .is-blocked) :is(.network-ref, .network-also, .network-cell-label) {
+  color: inherit;
+}
+.network-box--detail {
+  justify-content: space-between;
+  padding-inline: 0;
+}
+.network-box--detail > .network-line {
+  padding-inline: var(--space-2);
+}
+.network-cells {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  font-size: var(--size-small);
+  text-align: center;
+}
+.network-cell-label {
+  display: block;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.network-area {
+  position: relative;
+}
+.network-area:focus {
+  outline: 2px solid var(--focus);
+}
+.network-arrow-panel {
+  position: absolute;
+  top: var(--space-3);
+  right: var(--space-3);
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+}
+.network-none {
+  margin: 0 0 var(--space-2);
+}
+}

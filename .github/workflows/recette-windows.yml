@@ -340,10 +340,10 @@ jobs:
           }
           # Composant préparé : ses essais deviennent exigés pour la suite de la tâche (absence ou échec = échec, jamais un essai ignoré).
           if ($code -eq 0) { 'PROJECT_OS_REQUIRE_ACCESS=1' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8 }
-          # ONE natif (Bubblewrap) et ODB (Debian 13) ne sont actifs que sous Linux x64 à cette révision : rien à préparer ici,
+          # ONE natif (Bubblewrap) et le lecteur ODB de Debian 13 ne sont actifs que sous Linux x64 à cette révision : rien à préparer ici,
           # jamais présenté comme réussi. Le module ONE WebAssembly (inactif dans le produit sous Windows, W3d) est préparé
           # pour les essais par l'étape « Optional OneNote component » ci-dessous.
-          Write-Host '[recette] ONE natif et ODB : composants actifs sous Linux x64 seulement à cette révision, non préparés ici ; essais ignorés avec motif, marques de la matrice des formats non éprouvées sur cette plate-forme.'
+          Write-Host '[recette] ONE natif et lecteur ODB de Debian 13 : composants actifs sous Linux x64 seulement à cette révision, non préparés ici ; essais ignorés avec motif. Le lecteur ODB de Project OS (D-751) est éprouvé ici.'
           exit $code
       - name: Optional LibreOffice converter (official MSI, pinned version, Authenticode signature of The Document Foundation)
         if: ${{ always() }}

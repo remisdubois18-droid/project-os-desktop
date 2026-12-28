@@ -77,8 +77,8 @@ const hasRun = (t: ProofTest) => t.state === 'passed' && !t.fails && t.mode === 
  *   s'ignorent d'eux-mêmes (`documents-one.test.ts`). Sur Linux x64 (US-025), ONE suit la règle d'Access : « non éprouvée
  *   sur ce poste » quand le lecteur n'est ni préparé (build/one/linux-x64) ni exigé (PROJECT_OS_REQUIRE_ONE=1) ;
  *   préparé ou exigé, la preuve reste exigée (`lecteurOnePret`, `tests/helpers/exigence-composants.mts`).
- * - « non éprouvée sur ce poste » : composant facultatif qui se prépare sur le poste (Access : `npm run prepare:access`, JDK 21 ; ODB : lecteur désigné par
- *   PROJECT_OS_ODB_TEST_RUNTIME, exigé par PROJECT_OS_REQUIRE_ODB=1, Linux x64 seulement, ailleurs écarté).
+ * - « non éprouvée sur ce poste » : composant facultatif qui se prépare sur le poste (Access : `npm run prepare:access`, JDK 21). ODB n'en fait plus
+ *   partie depuis D-751 : Project OS le lit partout, sa preuve est toujours exigée.
  *   Exigé dès qu'il est préparé (`component.json` dans PROJECT_OS_ACCESS_DIR, sinon build/access, là où le produit le cherche
  *   hors paquet) ou que PROJECT_OS_REQUIRE_ACCESS=1 (recette qui l'a préparé) ; sinon ses essais s'ignorent avec motif
  *   (`tests/integration/imports-access.test.ts`), sur toute plate-forme.
@@ -89,16 +89,6 @@ const ACCESS_ABSENT_HERE = () => {
   const configured = process.env.PROJECT_OS_ACCESS_DIR;
   return !existsSync(join(configured ? resolve(ROOT, configured) : join(ROOT, 'build', 'access'), 'component.json'));
 };
-/**
- * ODB (décision du propriétaire D-267, réponse 4, comme pour Access) : écarté quand le lecteur de bases LibreOffice n'est pas
- * préparé (PROJECT_OS_ODB_TEST_RUNTIME absent, lu par `tests/fixtures/imports/odb/runtime.ts`) sauf si PROJECT_OS_REQUIRE_ODB=1
- * (recette qui l'a préparé) ; hors Linux x64, toujours écarté. Seuls les essais lisent ces variables, jamais le produit.
- */
-const ODB_ABSENT_HERE = () => {
-  if (LINUX_X64_ONLY()) return true;
-  if (process.env.PROJECT_OS_REQUIRE_ODB === '1') return false;
-  return !process.env.PROJECT_OS_ODB_TEST_RUNTIME;
-};
 type NotProvenHere = 'non éprouvée sur cette plate-forme' | 'non éprouvée sur ce poste';
 interface OptionalComponentProof { component: string; absentHere: () => boolean; verdict: NotProvenHere }
 const ONE_ABSENT_HERE = () => LINUX_X64_ONLY() || !lecteurOnePret();
@@ -107,7 +97,6 @@ const ONE_COMPONENT = LINUX_X64_ONLY() ? 'lecteur OneNote, Linux x64 avec Bubble
 const OPTIONAL_COMPONENT_PROOFS: Readonly<Record<string, OptionalComponentProof>> = {
   [proofTag('one', 'import')]: { component: ONE_COMPONENT, absentHere: ONE_ABSENT_HERE, verdict: ONE_VERDICT },
   [proofTag('one', 'preview')]: { component: ONE_COMPONENT, absentHere: ONE_ABSENT_HERE, verdict: ONE_VERDICT },
-  [proofTag('odb', 'import')]: { component: 'lecteur de bases LibreOffice (.odb) non préparé, Debian 13 amd64', absentHere: ODB_ABSENT_HERE, verdict: 'non éprouvée sur ce poste' },
   [proofTag('accdb', 'import')]: { component: 'lecteur Access non préparé : npm run prepare:access, JDK 21', absentHere: ACCESS_ABSENT_HERE, verdict: 'non éprouvée sur ce poste' },
 };
 
@@ -211,13 +200,13 @@ describe('déclarations et preuves (formats:matrice)', () => {
     }
   });
 
-  it('les exceptions visent des marques réellement exigées ; ONE : hors Linux x64 écarté, sur Linux x64 écarté seulement s’il n’est ni préparé ni exigé ; Access et ODB : écartés seulement s’ils ne sont ni préparés ni exigés', () => {
+  it('les exceptions visent des marques réellement exigées ; ONE : hors Linux x64 écarté, sur Linux x64 écarté seulement s’il n’est ni préparé ni exigé ; Access : écarté seulement s’il n’est ni préparé ni exigé', () => {
     const required = new Set(requiredProofs().map((p) => p.tag));
     for (const tag of Object.keys(OPTIONAL_COMPONENT_PROOFS)) expect(required.has(tag), tag).toBe(true);
     const byVerdict = (verdict: NotProvenHere) => Object.keys(OPTIONAL_COMPONENT_PROOFS).filter((tag) => OPTIONAL_COMPONENT_PROOFS[tag]!.verdict === verdict).sort();
     const one = [proofTag('one', 'import'), proofTag('one', 'preview')];
     expect(byVerdict('non éprouvée sur cette plate-forme')).toEqual(LINUX_X64_ONLY() ? one.sort() : []);
-    expect(byVerdict('non éprouvée sur ce poste')).toEqual([proofTag('accdb', 'import'), proofTag('odb', 'import'), ...(LINUX_X64_ONLY() ? [] : one)].sort());
+    expect(byVerdict('non éprouvée sur ce poste')).toEqual([proofTag('accdb', 'import'), ...(LINUX_X64_ONLY() ? [] : one)].sort());
     for (const tag of byVerdict('non éprouvée sur cette plate-forme')) expect(OPTIONAL_COMPONENT_PROOFS[tag]!.absentHere(), tag).toBe(LINUX_X64_ONLY());
     // ONE sur Linux x64 (US-025) : écarté seulement si le lecteur n'est ni préparé ni exigé.
     if (!LINUX_X64_ONLY()) {
@@ -242,27 +231,6 @@ describe('déclarations et preuves (formats:matrice)', () => {
       vi.stubEnv('PROJECT_OS_ACCESS_DIR', empty);
       vi.stubEnv('PROJECT_OS_REQUIRE_ACCESS', '1');
       expect(access.absentHere()).toBe(false);
-    } finally { vi.unstubAllEnvs(); }
-  });
-
-  it('ODB (D-267, réponse 4) : écarté seulement si le lecteur n’est pas désigné et la preuve non exigée ; hors Linux x64, toujours écarté', () => {
-    const odb = OPTIONAL_COMPONENT_PROOFS[proofTag('odb', 'import')]!;
-    try {
-      vi.stubEnv('PROJECT_OS_REQUIRE_ODB', '');
-      vi.stubEnv('PROJECT_OS_ODB_TEST_RUNTIME', '');
-      expect(odb.absentHere()).toBe(true);
-      vi.stubEnv('PROJECT_OS_ODB_TEST_RUNTIME', '/chemin/du/lecteur');
-      expect(odb.absentHere()).toBe(LINUX_X64_ONLY());
-      vi.stubEnv('PROJECT_OS_ODB_TEST_RUNTIME', '');
-      vi.stubEnv('PROJECT_OS_REQUIRE_ODB', '1');
-      expect(odb.absentHere()).toBe(LINUX_X64_ONLY());
-      // Verdict : écarté signalé à part, « non éprouvée sur ce poste » ; strict : plus d'exception.
-      const skipped: ProofTest[] = [{ file: 'f.test.ts', name: `ignoré (${proofTag('odb', 'import')})`, state: 'skipped', mode: 'skip', fails: false }];
-      vi.stubEnv('PROJECT_OS_REQUIRE_ODB', '');
-      expect(judgeProof(proofTag('odb', 'import'), skipped, odb, false)).toBe('non éprouvée sur ce poste');
-      expect(judgeProof(proofTag('odb', 'import'), skipped, odb, true)).toBe('manquante');
-      vi.stubEnv('PROJECT_OS_REQUIRE_ODB', '1');
-      if (!LINUX_X64_ONLY()) expect(judgeProof(proofTag('odb', 'import'), skipped, odb, false)).toBe('manquante');
     } finally { vi.unstubAllEnvs(); }
   });
 

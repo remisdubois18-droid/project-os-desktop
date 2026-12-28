@@ -29,6 +29,7 @@ import { cardToken, MethodGallery, useCardContents } from './MethodGallery';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { MethodVersions } from './MethodVersions';
 import { MethodProjects } from './MethodProjects';
+import { PublishedDeliverables } from './DeliverableTemplate';
 import { FromProjectDialog } from './FromProjectDialog';
 import { ScreenExportDialog } from '../../components/print/ScreenExportDialog';
 import { ArchivedDraftsSection, ArchiveVersionDialog } from './ArchiveDialogs';
@@ -45,10 +46,12 @@ import { lazyScreen } from '../../components/lazy-screen';
 
 type Screen = { kind: 'catalog' } | { kind: 'packs' } | { kind: 'view'; key: string; version: string } | { kind: 'edit'; key: string; version: string; tryOnOpen?: boolean };
 
-/** Brouillon d'un repère de route `clé@version`. */
-function draftOfAnchor(anchor: string | null): Screen | null {
+/** Version d'un repère de route (`methodAnchor`) : brouillon à écrire, ou version à lire. */
+function draftOfAnchor(asked: string | null): Screen | null {
+  const reading = asked?.startsWith('voir:');
+  const anchor = reading ? asked!.slice('voir:'.length) : asked;
   const cut = anchor?.lastIndexOf('@') ?? -1;
-  return anchor && cut > 0 ? { kind: 'edit', key: anchor.slice(0, cut), version: anchor.slice(cut + 1) } : null;
+  return anchor && cut > 0 ? { kind: reading ? 'view' : 'edit', key: anchor.slice(0, cut), version: anchor.slice(cut + 1) } : null;
 }
 
 const ORIGIN_ORDER = { builtin: 0, user: 1, imported: 2 } as const;
@@ -145,6 +148,7 @@ function VersionPage({ methodKey, version, methods, archivedDrafts, onBack, onOp
       {summary?.status === 'deprecated' && <p className="muted small" id={`restore-version-note-${summary.key}-${version}`}>La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.</p>}
       <ErrorBanner error={record.error ?? error} />
       <MethodVersions rows={rows} headerNoteId={headerNote && summary ? `restore-version-note-${summary.key}-${version}` : null} onAction={onRow} />
+      {record.data && summary?.status === 'published' && (record.data.definition.deliverables ?? []).length > 0 && <PublishedDeliverables def={record.data.definition} />}
       {summary && <MethodProjects methodKey={methodKey} methodName={summary.name} methods={methods} />}
       {record.data && <ChangesAgainstPrevious methodKey={methodKey} version={version} definition={record.data.definition} versions={ofKey} level={2} />}
       {record.loading && !record.data && <Spinner />}

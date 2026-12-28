@@ -74,3 +74,16 @@ export function checkXlsbPageResult(value: unknown): XlsbPageResult | null {
   if (ok === true && bytes instanceof Uint8Array && bytes.byteLength > 0 && bytes.byteLength <= XLSB_MAX_OUTPUT_BYTES) return { ok, bytes, counts };
   return null;
 }
+
+/** Bases LibreOffice (D-751) : résultat JSON du lecteur, en octets, ou clé d'un refus connu de la partie locale. */
+export type OdbPageResult = { ok: true; json: Uint8Array } | { ok: false; error: string };
+export const ODB_PAGE_MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
+
+/** Résultat du lecteur de bases LibreOffice, vérifié (forme et taille) ; `null` s'il est inutilisable. */
+export function checkOdbPageResult(value: unknown): OdbPageResult | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { ok, json, error } = value as { ok?: unknown; json?: unknown; error?: unknown };
+  if (ok === false && typeof error === 'string' && error.length <= 80) return { ok, error };
+  if (ok === true && json instanceof Uint8Array && json.byteLength > 0 && json.byteLength <= ODB_PAGE_MAX_OUTPUT_BYTES) return { ok, json };
+  return null;
+}

@@ -38,7 +38,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
   await page.locator('[data-cockpit="retards"]').waitFor();
 
   await partie(page, 'Studio');
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('main [data-create="xlsx"]').click();
   const fenetre = page.getByRole('dialog', { name: /^Créer un modèle/ });
   await fenetre.getByLabel(/^Nom du modèle/).fill('Budget maison');
@@ -63,7 +63,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
   await page.getByTestId('template-calc').click();
   await page.getByRole('menuitem', { name: 'Total de la colonne' }).click();
   await expect(cellule('B5')).toHaveValue('=SOMME(B2:B4)');
-  await page.getByLabel('Écriture du résultat').selectOption({ label: 'Montant en euros' });
+  await page.getByTestId('template-cell-settings').getByLabel('Écriture').selectOption({ label: 'Montant en euros' });
   // Une faute se dit sous la grille, sans bloquer.
   await cellule('C5').fill('=RECHERCHEV(A1;B1:C2;2)');
   await expect(editeur.getByText(/^Case C5 : Ce calcul restera du texte/)).toBeVisible();
@@ -72,7 +72,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
 
   // Couleur : le réel dépasse le prévu, sur toute la ligne.
   await cellule('C2').click();
-  await page.getByRole('button', { name: 'Ajouter une couleur' }).click();
+  await page.getByTestId('template-palette').getByRole('button', { name: 'Couleurs' }).click();
   const couleur = page.getByTestId('template-rules').getByRole('group', { name: 'Couleur 1' });
   await expect(couleur.getByLabel('Cases')).toHaveValue('C2:C4');
   await couleur.getByLabel('Valeur', { exact: true }).fill('=B2');
@@ -81,7 +81,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
 
   // Graphique : les deux colonnes côte à côte.
   await cellule('B2').click();
-  await page.getByRole('button', { name: 'Ajouter un graphique' }).click();
+  await page.getByTestId('template-palette').getByRole('button', { name: 'Graphique' }).click();
   const graphique = page.getByTestId('template-charts').getByRole('group', { name: 'Graphique 1' });
   await graphique.getByLabel('Titre').fill('Prévu et réel');
   await expect(graphique.getByLabel('Cases des noms')).toHaveValue('A2:A4');
@@ -112,7 +112,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
   await expect(couleur.getByLabel('Toute la ligne')).toBeChecked();
   await expect(graphique.getByLabel('Titre')).toHaveValue('Prévu et réel');
   await cellule('B6').click();
-  await expect(page.getByLabel('Écriture du résultat').locator('option:checked')).toHaveText('Montant en euros');
+  await expect(page.getByTestId('template-cell-settings').getByLabel('Écriture').locator('option:checked')).toHaveText('Montant en euros');
   await page.getByTestId('template-publish').click();
   await expect(ligne).toContainText('Publiée v1');
 

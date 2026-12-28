@@ -166,7 +166,12 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   // Les copies d'un robot se suivent à moins d'une seconde : l'application les réunit dans une même notification, où la même phrase
   // paraîtrait deux fois. On repart sans notification.
   const fermer = page.getByRole('button', { name: 'Fermer la notification' });
-  if (await fermer.count()) await fermer.first().click({ timeout: 2_000 }).catch(() => undefined);
+  // Une notification reste affichée tant que la souris est dessus : on les ferme toutes, puis on écarte la souris.
+  await expect(async () => {
+    if (await fermer.count()) await fermer.first().click({ timeout: 2_000 });
+    await page.mouse.move(5, 5);
+    await expect(fermer).toHaveCount(0, { timeout: 500 });
+  }).toPass({ timeout: 20_000 });
   await expect(page.getByText('Copié avec mise en forme')).toHaveCount(0);
   await page.getByRole('button', { name: 'Copier', exact: true }).click();
   await expect(page.getByText('Copié avec mise en forme')).toBeVisible();

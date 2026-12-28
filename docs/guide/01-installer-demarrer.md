@@ -133,7 +133,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
 | **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
-| **Studio** | Votre façon de gérer les projets | **Méthodes**, **Modèles de documents**, **Modèles de schémas**, **Modèles de projet**, **Autres modèles**, **Charte** |
+| **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
 
 ### La barre de gauche
@@ -181,17 +181,15 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 ### Studio et Paramètres
 
-**Studio** contient les **Méthodes** ([chapitre 3](03-methodes-studio.md)), les **Modèles de documents**
-([chapitre 8](08-documents-modeles.md)), les **Modèles de schémas** ([chapitre 18](18-schemas.md)), les **Modèles de projet**
-([chapitre 4](04-projets-vues.md#partir-dun-modèle-de-projet)), les **Autres modèles**
-([chapitre 8](08-documents-modeles.md#autres-modèles--page-rapport-sondage-tâche)) et la **Charte** de vos documents ([chapitre 8](08-documents-modeles.md)).
+**Studio** contient tous vos **Modèles** ([chapitre 8](08-documents-modeles.md#tous-vos-modèles-au-même-endroit)), les **Méthodes**
+([chapitre 3](03-methodes-studio.md)) et la **Charte** de vos documents ([chapitre 8](08-documents-modeles.md)).
 
 **Paramètres** s’ouvre sur **Sauvegarde et restauration**. Ses rubriques sont en trois groupes :
 
 | Groupe | Rubriques | Pour en savoir plus |
 |---|---|---|
-| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md) |
-| **Services branchés** | **Services d’IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
+| **Application** | **Sauvegarde et restauration**, **Apparence**, **Mes jours de travail**, **Raccourci d’ajout**, **Coffre à mots de passe**, **Mises à jour** | [2](02-espace-sauvegarde.md), [13](13-jours-de-travail.md), [21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel) |
+| **Services branchés** | **Services d’IA**, **Lecture par une IA**, **Connecteurs**, **Import** | [12](12-connecteurs-assistants.md), [10](10-import.md) |
 | **Avancé** | **Extensions**, **Partage de projets**, **Dossier des documents**, **Dossiers à autoriser**, **Types de fichiers lus**, **Durées de conservation**, **Journal** | [11](11-extensions.md), [16](16-partage-de-projet.md), [8](08-documents-modeles.md) |
 
 ### Aide
@@ -235,12 +233,27 @@ Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-*
 
 **À savoir :** les pages de document restent claires dans le thème sombre.
 
+### Présentation des écrans
+
+Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Paramètres**, rubrique **Apparence**, sous le thème. Les gestes restent les mêmes.
+
+| Écran | Présentations (la première est celle de départ) |
+| --- | --- |
+| Cases du réseau des tâches | **Carte**, **Compacte** ou **Détaillée, avec les marges** |
+| Page « Modèles » du Studio | **Créer en haut, liste dessous**, **Rangée par sorte** ou **Vitrine** |
+| Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
+| Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
+| Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+
+**À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
+
 ### Raccourcis clavier
 
 | Touches | Effet |
 | --- | --- |
 | Ctrl + K | Rechercher, aller à un écran ou demander à l’assistant |
 | Ctrl + N | Créer avec le bouton de l’écran : un projet, une action, une réunion, un document… |
+| Ctrl + Alt + T | Ajouter une tâche, même depuis un autre logiciel ([chapitre 21](21-ma-journee-rappels.md#ajouter-une-tâche-depuis-un-autre-logiciel)) |
 | Ctrl + S | Enregistrer la saisie en cours, mais jamais une décision, un visa (l’avis d’un relecteur) ou un vote |
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |

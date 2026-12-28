@@ -47,7 +47,7 @@ export const SCOPED_EXTERNAL = [
   { pkg: '@lexical/history', re: /^@lexical\/history$/, where: 'renderer/components/rich-editor/', allows: (f) => f.startsWith('renderer/components/rich-editor/') },
   // @xyflow/react (React Flow 12) et sa feuille sans police ni adresse (`dist/style.css`), @dagrejs/dagre : schémas (SCHEMAS), dans `renderer/components/diagram/` seulement.
   { pkg: '@xyflow/react', re: /^@xyflow\/react(\/dist\/style\.css)?$/, where: 'renderer/components/diagram/', allows: (f) => f.startsWith('renderer/components/diagram/') },
-  // @fontsource-variable/inter : police de l'interface (refonte visuelle, D-374, OFL-1.1), feuille des graisses variables seulement, chargée une fois au démarrage.
-  { pkg: '@fontsource-variable/inter', re: /^@fontsource-variable\/inter\/wght\.css$/, where: 'renderer/main.tsx', allows: (f) => f === 'renderer/main.tsx' },
+  // @fontsource-variable/inter : police de l'interface (refonte visuelle, D-374, OFL-1.1), feuille des graisses variables seulement, chargée une fois au démarrage de chaque page : l'application et la petite fenêtre d'ajout (D-747).
+  { pkg: '@fontsource-variable/inter', re: /^@fontsource-variable\/inter\/wght\.css$/, where: 'renderer/main.tsx et renderer/quick-add.tsx', allows: (f) => f === 'renderer/main.tsx' || f === 'renderer/quick-add.tsx' },
   { pkg: '@dagrejs/dagre', re: /^@dagrejs\/dagre$/, where: 'renderer/components/diagram/', allows: (f) => f.startsWith('renderer/components/diagram/') },
 ];

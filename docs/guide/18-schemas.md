@@ -69,8 +69,8 @@ L’ancien dessin devient la dernière version. Toutes les autres sont gardées.
 
 Un modèle se dessine une fois et sert de point de départ dans tous vos projets.
 
-1. Dans la partie **Studio**, ouvrez **Modèles de schémas**.
-2. Cliquez sur la sorte voulue : **Carte d’idées**, **Procédure** ou **Tableau blanc**.
+1. Dans la partie **Studio**, ouvrez **Modèles**, puis cliquez sur **Schéma**.
+2. Cliquez sur la sorte voulue : **Carte d’idées**, **Procédure**, **Organigramme** ou **Tableau blanc**.
 3. Donnez un nom, puis cliquez sur **Créer et dessiner**.
 4. Dessinez comme dans un projet, puis cliquez sur **Enregistrer**.
 
@@ -83,7 +83,7 @@ reliées ni les votes. Relisez ses textes : ils serviront à d’autres projets.
 
 - Le projet prend une copie. Changer le modèle ne change pas les schémas déjà créés.
 - **Archiver** retire un modèle des choix, sans l’effacer. **Afficher les modèles archivés** permet de le restaurer.
-- Un modèle pèse 2 Mio au plus. Il n’a pas de versions précédentes et ne s’exporte pas.
+- Un modèle pèse 2 Mio au plus. Ses versions précédentes et son export sont dans la page **Modèles** ([chapitre 8](08-documents-modeles.md#tous-vos-modèles-au-même-endroit)).
 - En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
 ## Se repérer à l’écran

@@ -1,11 +1,13 @@
 /** D-714 à D-716, dans l'application assemblée : garder une page, un rapport, un sondage et une tâche, puis s'en servir dans un autre projet. */
 import { expect, test } from '@playwright/test';
 import { join } from 'node:path';
+import { makePng } from '../fixtures/visionneuse/image-builder';
 import { launch, sandbox, shot } from './app';
 import { decrire, graves, mesurerAccessibilite } from './helpers/accessibilite';
 import { autresGestes } from './helpers/autres-gestes';
 import { deplierPlusOptions } from './helpers/blocs-replies';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { geste } from './helpers/modeles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { appelPont } from './helpers/pont';
@@ -38,15 +40,15 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
   const projet = (name: string) => appelPont<{ id: string }>(page, 'projects.create', { name, methodKey: 'builtin.simple' });
   const un = await projet('Agence');
   const deux = await projet('Entrepôt');
-  await appelPont(page, 'documents.createPage', { projectId: un.id, typeKey: 'document', title: 'Mode d’emploi', blocks: [{ kind: 'heading', text: 'Avant de partir', level: 1 }, { kind: 'text', text: 'Fermer les volets.', role: 'todo' }] });
+  await appelPont(page, 'documents.createPage', { projectId: un.id, typeKey: 'document', title: 'Mode d’emploi', blocks: [{ kind: 'heading', text: 'Avant de partir', level: 1 }, { kind: 'text', text: 'Fermer les volets.', role: 'todo' }, { kind: 'image', picture: 'plan', alt: 'Plan des volets', width: 80, height: 40 }], pictures: [{ id: 'plan', data: makePng(400, 200).toString('base64') }] });
   await appelPont(page, 'survey.create', { projectId: un.id, mode: 'named', questionnaire: { title: 'Avis sur l’accueil', intro: '', info: '', questions: [{ field: { key: 'q1', label: 'Qu’améliorer ?', type: 'longtext' } }] } });
   const tache = (title: string, debut: string, echeance: string, responsable: string, parentId?: string) => appelPont<Item>(page, 'items.create', { projectId: un.id, typeKey: 'action', title, fields: { debut, echeance, responsable }, ...(parentId ? { parentId } : {}) });
   const haut = await tache('Accueillir', '2027-03-01', '2027-03-12', 'Camille Petit');
   await tache('Préparer le poste', '2027-03-01', '2027-03-03', 'Alex Bernard', haut.id);
 
-  // La rubrique du Studio dit où trouver ce qui se garde.
-  await rubrique(page, 'Autres modèles');
-  await expect(page.getByTestId('work-templates')).toContainText('Aucun modèle pour l’instant.');
+  // La page « Modèles » dit où trouver ce qui se garde.
+  await rubrique(page, 'Modèles');
+  await expect(page.getByTestId('templates-hub')).toContainText('Aucun modèle pour l’instant');
   await shot(page, 'd714-01-vide');
   await sain('rubrique vide');
 
@@ -108,14 +110,14 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
   await expect(page.getByRole('region', { name: 'Projets par météo' }).or(page.locator('.block')).first()).toBeVisible();
 
   // Le Studio les range par sorte et les montre.
-  await rubrique(page, 'Autres modèles');
-  for (const t of ['Mode d’emploi', 'Point du mois', 'Avis sur l’accueil', 'Accueillir']) await expect(page.locator(`[data-work-template="${t}"]`)).toBeVisible();
+  await rubrique(page, 'Modèles');
+  for (const t of ['Mode d’emploi', 'Point du mois', 'Avis sur l’accueil', 'Accueillir']) await expect(page.locator(`[data-template="${t}"]`)).toBeVisible();
   await shot(page, 'd714-02-liste');
   await sain('rubrique remplie');
-  await page.locator('[data-work-template="Accueillir"] .documents-row').click();
-  await expect(page.getByTestId('work-template-outline')).toContainText('Préparer le poste');
+  await page.locator('[data-template="Accueillir"] .studio-home-row').click();
+  await expect(page.getByTestId('task-template-editor')).toContainText('Préparer le poste');
   await shot(page, 'd714-03-apercu');
-  await page.getByRole('dialog').getByRole('button', { name: 'Fermer' }).last().click();
+  await page.getByRole('button', { name: 'Retour aux modèles' }).click();
 
   // Dans l'autre projet : la tâche au jour choisi, avec d'autres personnes.
   await rubrique(page, 'Projets');
@@ -148,6 +150,8 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
   await shot(page, 'd715-05-ecrire-page');
   await fenetre('Écrire une page').getByRole('button', { name: 'Créer la page' }).click();
   await expect(page.getByTestId('native-editor')).toContainText('Avant de partir');
+  // D-737 : l'image de la page a suivi, par le modèle.
+  await expect(page.getByTestId('native-editor').getByRole('img', { name: 'Plan des volets' })).toBeVisible();
   await page.keyboard.press('Escape');
   await ongletProjet(page, 'Sondages');
   await page.getByRole('button', { name: 'Nouveau sondage' }).click();
@@ -157,8 +161,8 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
   await expect(page.locator('[data-survey="liste"]')).toContainText('Avis sur l’accueil');
 
   // Archivé : on ne le propose plus.
-  await rubrique(page, 'Autres modèles');
-  await page.getByRole('button', { name: 'Archiver Avis sur l’accueil' }).click();
-  await expect(page.locator('[data-work-template="Avis sur l’accueil"]')).toHaveCount(0);
+  await rubrique(page, 'Modèles');
+  await geste(page, 'Avis sur l’accueil', 'Archiver');
+  await expect(page.locator('[data-template="Avis sur l’accueil"]')).toHaveCount(0);
   await app.close();
 });

@@ -289,7 +289,9 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
       (selectedImage !== null && textDraft?.id === selectedImage.id && cleanLabel(textDraft.text) !== (selectedImage.label ?? '')) ||
       (selectedSection !== null && textDraft?.id === selectedSection.id && cleanLabel(textDraft.text) !== selectedSection.label) ||
       arrowDraft !== null);
-  useDirtyGuard(dirty || draftPending, readOnly ? undefined : save, 'save');
+  /** Fermeture déjà acceptée : changer d'écran ne repose pas la question. */
+  const isLeft = useRef(false);
+  useDirtyGuard(() => !isLeft.current && (dirty || draftPending), readOnly ? undefined : save, 'save');
   const copy = useDraftCopy({ kind: place.draftKind, subjectId: documentId, baseVersion: loaded.baseVersion, dirty: dirty && !readOnly, stamp: model, read: () => JSON.stringify(latest.current) });
   /** Reprend un brouillon gardé avant un arrêt ; « Annuler » rend la version ouverte. */
   const resume = async (kept: DraftCopy) => {
@@ -470,6 +472,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
 
   const close = async () => {
     if (dirty && !(await askConfirm({ title: 'Fermer sans enregistrer ?', message: 'Des changements du tableau blanc ne sont pas enregistrés. Fermer sans les enregistrer ?', confirmLabel: 'Fermer sans enregistrer', cancelLabel: 'Continuer' }))) return;
+    isLeft.current = true;
     copy.drop();
     onClose();
   };

@@ -91,6 +91,8 @@
 .studio-expr-body { display: grid; gap: 4px; }
 .studio-expr-body > select, .studio-expr-body > input { width: auto; min-width: 200px; max-width: 360px; }
 .studio-expr-args { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.studio-published-documents { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--space-2); }
+.studio-published-documents li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .studio-inline-label { font-weight: var(--weight-medium); font-size: var(--size-body); }
 .studio-expr-issues { margin: 6px 0 0; padding-left: 18px; font-size: var(--size-small); }
 .studio-expr-error:where(:not(.form-field .hint)) { color: var(--danger); }

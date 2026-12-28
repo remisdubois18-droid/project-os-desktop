@@ -89,6 +89,7 @@ export async function partieServie(opts: { chosenRoots?: string[]; packaged?: bo
     defaultUserName: 'Testeur',
     packaged: opts.packaged === true,
     sqliteBinding: null,
+    windowsLogin: null,
     techLogDir: null,
     stationKey: new Uint8Array(STATION_KEY_BYTES).fill(7),
     noKeyring: false,

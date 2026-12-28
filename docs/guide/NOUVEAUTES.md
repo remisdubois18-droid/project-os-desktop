@@ -2,7 +2,51 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.3 — en préparation
+## 0.10.4 — en préparation
+
+### Studio
+
+- Tous vos modèles sont au même endroit : ouvrez « Studio », puis « Modèles ». En haut, choisissez quoi créer. Dessous, cherchez, triez et ouvrez vos modèles.
+- Créez un modèle de page, de rapport, de sondage ou de tâche sans partir d’un projet, et corrigez-le quand vous voulez.
+- « Versions précédentes… » montre ce qu’un modèle contenait avant, et permet d’y revenir.
+- Dupliquez un modèle, ou exportez-le dans un fichier. « Importer un modèle… » le reprend sur un autre ordinateur.
+- Un nouvel éditeur compose vos modèles Word, Excel et PowerPoint à la souris. Les blocs et les données sont à gauche, la vraie page au centre, les réglages à droite.
+- Réglez la page d’un modèle Word, la taille et la place d’une image, les couleurs d’un tableau, et écrivez plusieurs lignes d’en-tête.
+- Dans un modèle PowerPoint, ajoutez des formes, des traits et un fond de couleur. Une diapositive accepte 40 blocs.
+- Dans un modèle Excel, déplacez les graphiques et le logo sur la feuille, et colorez le fond d’une case.
+- Créez le modèle d’un document depuis sa méthode, même avant de publier la méthode.
+- Une liste exportée en Excel prend votre charte.
+- Un modèle de page garde ses images.
+- Dans un modèle de projet, rangez un élément sous un autre, changez l’ordre et ajoutez un délai.
+
+### Ma journée
+
+- Ajoutez une tâche sans quitter votre logiciel : Ctrl + Alt + T ouvre une petite fenêtre, même quand Project OS n’est pas devant.
+- Ce raccourci se change ou se coupe dans Paramètres, rubrique « Raccourci d’ajout ». Project OS vous prévient si un autre logiciel tient déjà ces touches.
+
+### Planning et calendrier
+
+- Le Planning a un quatrième affichage, « Réseau » : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
+- Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
+- « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
+
+### Apparence
+
+- Choisissez la présentation de cinq écrans dans Paramètres, « Apparence » : réseau des tâches, page « Modèles », éditeur de modèles, commentaires sur un PDF et page d’un formulaire. Sans choix de votre part, rien ne change.
+
+### Assistant IA
+
+- Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous ouvrez dans Paramètres, « Lecture par une IA ». Coupé par défaut, lecture seule, chaque lecture est inscrite, et « Tout couper » arrête tout.
+
+### Connecteurs et réseau
+
+- Le proxy de votre réseau demande qui vous êtes ? Répondez une fois, avec votre compte Windows ou un identifiant gardé dans le coffre de votre poste.
+
+### Import
+
+- Une base LibreOffice (.odb) s’importe directement, comme une base Access : choisissez le fichier, puis une table. LibreOffice n’est pas nécessaire.
+
+## 0.10.3
 
 ### Assistant IA
 

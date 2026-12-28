@@ -11,7 +11,7 @@ import { loadStationKey } from './station-key';
 import { WINDOW_BACKGROUND, windowBackground, type WindowBackground } from '../core/ui/window-background';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
-import { configureTechLog } from '../backend/app/tech-log';
+import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { defaultWorkspacesRoot } from '../backend/modules/backup/synced-folder';
 import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
@@ -19,11 +19,13 @@ import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type AppEventMap } from '../core
 import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
+import { createQuickWindow } from './quick-window-host';
+import { readQuickSettings, type QuickWindow } from './quick-window';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
-import { convertXlsbInPage, readOneInPage } from './received-file-hosts';
+import { convertXlsbInPage, readOdbInPage, readOneInPage } from './received-file-hosts';
 import { SEALED_MODULES_SCHEME_PRIVILEGES, stopSealedPages } from './sealed-page';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
@@ -84,6 +86,19 @@ function sqliteBindingPath(): string {
 }
 /** Empreintes SHA-256 des modules SQLite livrés, fixées à la construction (`scripts/build.mjs`) ; absentes dans les essais directs. */
 declare const __POS_SQLITE_SHA256__: Readonly<Record<string, string | null>> | undefined;
+
+/**
+ * Module natif koffi (D-749), par lequel la partie locale demande à Windows de s'identifier auprès d'un proxy : Windows seulement. Un module absent,
+ * ou différent de celui de la construction, n'est pas chargé ; l'application s'ouvre, seule cette identification manque.
+ */
+function windowsLoginModule(): string | null {
+  if (process.platform !== 'win32' || process.arch !== 'x64') return null;
+  const path = app.isPackaged ? join(process.resourcesPath, 'koffi', 'win32-x64.node') : join(__dirname, '..', '..', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64', 'koffi.node');
+  const problem = app.isPackaged ? nativeModuleProblem(path, typeof __POS_KOFFI_SHA256__ !== 'undefined' ? __POS_KOFFI_SHA256__ : undefined, 'Le module d’identification de Windows', 'koffi') : null;
+  if (problem) logTech({ code: 'PROXY_LOGIN_MODULE', process: 'main', reason: 'module-refused' });
+  return problem ? null : path;
+}
+declare const __POS_KOFFI_SHA256__: Readonly<Record<string, string | null>> | undefined;
 
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
@@ -170,6 +185,8 @@ function hideMainWindow(): void {
 let quitRequested = false;
 /** Arrière-plan des rappels (EP-14, US-048) : posé après la construction du backend (il lit le réglage du poste). */
 let background: BackgroundMode | null = null;
+/** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
+let quickWindow: QuickWindow | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
 const hiddenStart = startedInBackground(process.argv);
 /**
@@ -625,6 +642,7 @@ function createWindow(): void {
     extensionHost?.dispose();
     stopSealedPages();
     background?.dispose();
+    quickWindow?.dispose();
     backend?.dispose();
     backend = null;
     recordCleanStop('session-end'); // FSE-13 : fin de session de Windows, une fois l'espace fermé.
@@ -635,6 +653,7 @@ function createWindow(): void {
     closeConfirmed = false;
     mainWindow = null;
     closePublicWindow();
+    quickWindow?.dispose();
     // Les fenêtres cachées (exécutions isolées, lecture des fichiers reçus) ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
     stopSealedPages();
@@ -817,6 +836,21 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       focusWindow: showMainWindow,
       title: `${APP_NAME} · Cartes du tableau`,
     });
+    const quick = createQuickWindow({
+      interfaceDir: INTERFACE_DIR,
+      devOrigin: DEV_ORIGIN,
+      isTrustedSender,
+      mainWindow: () => mainWindow,
+      showMainWindow,
+      workspaceOpen: () => !appQuitting && !!backend?.currentInfo && !backend.isOpening,
+      quitting: () => appQuitting,
+      read: () => readQuickSettings(client().settings.get().quickAdd),
+      write: (next) => void client().settings.update((draft) => void (draft.quickAdd = next)),
+      noteInput: (type) => {
+        if (ACTIVE_INPUT.has(type)) workspaceLock?.noteActivity();
+      },
+    });
+    quickWindow = quick;
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -830,6 +864,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         new KeyShortcuts({ read: () => readShortcutSettings(client().settings), write: (patch) => writeShortcutSettings(client().settings, patch) }),
         updater,
         () => backend?.projectFolders ?? [],
+        quick,
       ),
       // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
       ...createCommunicationsHandlers(),
@@ -852,10 +887,11 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       // Processus Node séparés (transcription) par `utilityProcess` : aucun ne dépend du fusible RunAsNode, coupé à la construction
       // (SEC-02).
       nodeHost: electronNodeProcessHost,
-      // SAP-06 : PDF, sections OneNote et export XLSB lus dans des fenêtres cachées en bac à sable, sans réseau ni fichiers.
+      // SAP-06 : PDF, sections OneNote, export XLSB et bases LibreOffice lus dans des fenêtres cachées en bac à sable, sans réseau ni fichiers.
       pdfTextReader: new ElectronPdfTextReader(),
       readOne: readOneInPage,
       convertXlsb: convertXlsbInPage,
+      readOdb: readOdbInPage,
       // D-652 : session en mémoire, sans aucune page, qui suit le proxy du poste (celle de l'interface n'a pas de réseau).
       findProxy: proxyFinder({
         resolve: (url) => session.fromPartition(PROXY_SESSION, { cache: false }).resolveProxy(url),
@@ -880,6 +916,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
         // ou pris dans node_modules en développement.
         sqliteBinding,
+        windowsLogin: windowsLoginModule(),
         techLogDir: join(app.getPath('userData'), 'logs'),
         stationKey: stationKey.key,
         // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par
@@ -1043,6 +1080,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       else if (new Date().getHours() >= b.settings.get().reminderHour) desktopReminders.settleLocked(toIsoDate(new Date()));
       // Changer ou fermer l'espace met fin à la projection : l'écran public ne garde pas le dernier titre.
       closePublicWindow();
+      // La petite fenêtre d'ajout non plus ne garde rien de l'Espace de travail qui se ferme.
+      quick.closed();
       sendPublicState();
       send('workspace.changed', info);
     });
@@ -1053,6 +1092,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     startHidden = hiddenStart && reopen && background.hidesOnClose(false);
     buildMenu();
     createWindow();
+    quick.apply();
     // Lancement caché (EP-14) : la fenêtre ne sera pas montrée, la réouverture part dès qu'elle est prête.
     const reopenNow = () => setImmediate(() => void b.reopenLast());
     if (startHidden) {
@@ -1094,6 +1134,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
     }
     extensionHost?.dispose();
     background?.dispose();
+    quickWindow?.dispose();
     const b = backend;
     if (!b || shuttingDown) return;
     // Partie locale arrêtée proprement avant de quitter (revue NOUVEAU-C-6, US-017) : une ouverture en cours est annulée

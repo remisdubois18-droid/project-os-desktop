@@ -159,7 +159,24 @@ export function inspectUnpacked(dir, prints) {
   problems.push(...inspectMppComponent(join(dir, 'resources', 'mpp'), win));
   problems.push(...inspectFreeSoftwareNotice(join(dir, 'resources'), win));
   problems.push(...inspectSqliteComponent(join(dir, 'resources', 'sqlite'), win ? 'win32-x64.node' : 'linux-x64.node', win || basename(dir).endsWith('-unpacked')));
+  problems.push(...inspectKoffiComponent(join(dir, 'resources', 'koffi'), win));
   problems.push(...inspectFuses(dir, basename(dir).endsWith('-unpacked')));
+  return problems;
+}
+
+/**
+ * Module natif koffi (D-749) : seul fichier de `resources/koffi`, dans un paquet Windows seulement (`required`), identique à celui du paquet npm
+ * installé. Sans lui, un proxy qui demande le compte Windows ne laisse pas passer Project OS.
+ */
+export function inspectKoffiComponent(root, required) {
+  const expected = 'win32-x64.node';
+  if (!existsSync(root)) return required ? ['resources/koffi : dossier absent (identification de Windows auprès d’un proxy non embarquée).'] : [];
+  if (!required) return ['resources/koffi : inattendu hors d’un paquet Windows.'];
+  const names = readdirSync(root);
+  const problems = names.filter((n) => n !== expected).map((n) => `resources/koffi/${n} : fichier inattendu (seul ${expected} est embarqué).`);
+  if (!names.includes(expected)) return [...problems, `resources/koffi/${expected} : module absent.`];
+  const source = fileURLToPath(new URL('../node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node', import.meta.url));
+  if (existsSync(source) && sha256(readFileSync(join(root, expected))) !== sha256(readFileSync(source))) problems.push(`resources/koffi/${expected} : contenu différent du module du paquet npm installé.`);
   return problems;
 }
 

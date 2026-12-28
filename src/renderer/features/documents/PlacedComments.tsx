@@ -1,6 +1,6 @@
 /**
  * Commenter un endroit précis d'un PDF ou d'une image (D-727) : la page montrée porte un repère numéroté par commentaire, la colonne voisine
- * en porte les textes. Même fil que « Commentaires » de la page du document : rien n'est rangé à part.
+ * en porte les textes, ou une bulle posée près du repère, au choix de la personne (D-757). Même fil que « Commentaires » de la page du document : rien n'est rangé à part.
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CommentPlace, CommentPlaceView, CommentRecord } from '../../../core/contracts/api/comments';
@@ -8,6 +8,7 @@ import { Button, ErrorBanner } from '../../components/ui';
 import { askLeaveForm } from '../../components/leave-guard';
 import { ViewerContentView, type ViewerContent } from '../../components/viewer/DocumentViewer';
 import { PlaceLayer, type Spot } from '../../components/viewer/PlaceLayer';
+import { useLook } from '../../shell/looks';
 import { CommentEntry, CommentWriting, useCardComments } from '../projects/CardComments';
 
 /** Demande de quitter la visionneuse : `false` si la personne garde son commentaire commencé. */
@@ -130,9 +131,37 @@ export function PlacedComments({
     setActive(null);
     setDraft({ versionId, page, ...spot });
   };
+  const inBubble = useLook('comments') === 'bubble';
+  const opened = inBubble ? placed.find((c) => c.id === (model.editing?.id ?? active)) : undefined;
+  /** Une correction commencée garde sa bulle, même si l'on touche un autre repère. */
+  const shownPin = opened?.id ?? active;
+  const bubble = useRef<HTMLDivElement>(null);
+  const openedId = opened?.id;
+  // Le clavier suit la bulle qu'on ouvre ; en la fermant, il revient au repère.
+  useEffect(() => {
+    if (openedId) bubble.current?.focus({ preventScroll: true });
+  }, [openedId]);
+  const closeBubble = () => {
+    const pin = bubble.current?.parentElement?.querySelector<HTMLElement>('.place-pin[aria-pressed="true"]');
+    setActive(null);
+    (pin ?? bar.current?.querySelector('button'))?.focus();
+  };
   const choosing = placing && canWrite;
   const writing = draft !== null || model.draft.trim() !== '';
-  const withList = placed.length > 0 || writing;
+  const withList = !inBubble && (placed.length > 0 || writing);
+  const writingBlock = (
+    <div className="viewer-places-write">
+      {draft && !isImage && <p className="small muted">Page {draft.page}</p>}
+      <CommentWriting
+        model={model}
+        extra={
+          <Button size="sm" variant="ghost" disabled={model.busy} onClick={() => drop(false)}>
+            Annuler
+          </Button>
+        }
+      />
+    </div>
+  );
 
   return (
     <div className="viewer-places" data-testid="placed-comments">
@@ -154,6 +183,16 @@ export function PlacedComments({
         )}
         {!canWrite && model.readOnlyNote && placed.length > 0 && <p className="small muted">{model.readOnlyNote}</p>}
       </div>
+      {inBubble && pages.length > 0 && (
+        <div className="viewer-places-all" role="group" aria-label={isImage ? 'Commentaires posés sur l’image' : 'Commentaires posés sur les pages'}>
+          {pages.map((c) => (
+            <Button key={c.id} size="sm" aria-pressed={c.id === shownPin} title={excerpt(c.text)} onClick={() => show(c)}>
+              Repère {c.number}
+              {!isImage && `, page ${c.place.page}`}
+            </Button>
+          ))}
+        </div>
+      )}
       <ErrorBanner error={model.error ?? (broken === null ? null : { message: broken })} />
       <div className="viewer-places-body" data-with-list={withList || undefined}>
         <ViewerContentView
@@ -165,7 +204,7 @@ export function PlacedComments({
           layer={(page) => (
             <PlaceLayer
               pins={placed.filter((c) => c.place.page === page).map((c) => ({ id: c.id, number: c.number, x: c.place.x, y: c.place.y, label: `Commentaire ${c.number}, de ${c.authorName} : ${excerpt(c.text)}` }))}
-              active={active}
+              active={shownPin}
               draft={draft?.page === page ? draft : null}
               chosen={draft !== null}
               placing={choosing}
@@ -179,19 +218,7 @@ export function PlacedComments({
         />
         {withList && (
           <div className="viewer-places-list" ref={list} role="region" aria-label={isImage ? 'Commentaires posés sur l’image' : 'Commentaires posés sur les pages'} data-comments-scope="endroits">
-            {writing && (
-              <div className="viewer-places-write">
-                {draft && !isImage && <p className="small muted">Page {draft.page}</p>}
-                <CommentWriting
-                  model={model}
-                  extra={
-                    <Button size="sm" variant="ghost" disabled={model.busy} onClick={() => drop(false)}>
-                      Annuler
-                    </Button>
-                  }
-                />
-              </div>
-            )}
+            {writing && writingBlock}
             {pages.map((c, i) => (
               <div key={c.id} className="viewer-places-entry">
                 {!isImage && pages[i - 1]?.place.page !== c.place.page && <h4 className="small">Page {c.place.page}</h4>}
@@ -214,6 +241,38 @@ export function PlacedComments({
           </div>
         )}
       </div>
+      {inBubble && (writing || opened) && (
+        <div
+          className="place-bubble"
+          ref={bubble}
+          tabIndex={-1}
+          role="group"
+          aria-label={writing ? 'Nouveau commentaire' : `Commentaire ${opened!.number}`}
+          data-writing={writing || undefined}
+          data-comments-scope="endroits"
+          data-testid="place-bubble"
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape' || writing || model.editing) return;
+            e.stopPropagation();
+            closeBubble();
+          }}
+        >
+          {writing && writingBlock}
+          {/* Un commentaire commencé n'empêche pas d'en lire un autre. */}
+          {opened && (
+            <>
+              <ol className="card-comments-list">
+                <CommentEntry model={model} comment={opened} />
+              </ol>
+              {!model.editing && (
+                <Button size="sm" variant="ghost" onClick={closeBubble}>
+                  Fermer
+                </Button>
+              )}
+            </>
+          )}
+        </div>
+      )}
       <p className="sr-only" role="status" aria-live="polite">
         {model.status}
       </p>

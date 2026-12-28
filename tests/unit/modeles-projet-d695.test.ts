@@ -315,7 +315,7 @@ describe('composer un modèle', () => {
   it('un élément retiré emporte ses liens ; ses sous-éléments remontent', () => {
     const linked = addLink(three.content, def, b, a);
     const nested = { ...linked, items: linked.items.map((i) => (i.key === c ? { ...i, parent: b, refs: { suite_de: b } } : i)) };
-    const t = removeItem(nested, b);
+    const t = removeItem(nested, def, b);
     expect(t.links).toEqual([]);
     expect(t.items.map((i) => [i.key, i.parent, i.refs])).toEqual([[a, undefined, {}], [c, undefined, {}]]);
   });

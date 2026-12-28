@@ -194,6 +194,7 @@ const EXCEPTIONS: Record<string, string> = {
   'worktemplate.update': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
   'worktemplate.archive': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
   'worktemplate.share': 'modèles de page, de rapport, de sondage et de tâche de l’espace (D-714), pas d’un projet',
+  'template.forgetVersions': 'versions précédentes d’un modèle, gardées sur ce poste (D-738), pas d’un projet',
   'documents.setBindings': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.importTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
   'documents.publishTemplateVersion': 'modèles de documents de l’espace (bibliothèque), pas d’un projet',
@@ -443,6 +444,16 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'assistantPropose.propose',
   'assistantPropose.cancel',
   'assistantPropose.runs',
+  // Lecture seule par Claude ou ChatGPT : aucun de ces gestes n'écrit dans un projet.
+  'assistantReading.state',
+  'assistantReading.open',
+  'assistantReading.change',
+  'assistantReading.newCode',
+  'assistantReading.saveClaudeFile',
+  'assistantReading.connectChatGpt',
+  'assistantReading.chatGptText',
+  'assistantReading.close',
+  'assistantReading.reads',
   'assistantFill.fill',
   'assistantFill.undo',
   'survey.responses',
@@ -517,8 +528,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.takeTeamCopy',
 ]);
 
-/** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
-const STATION_METHODS = /^(app|profile|workspace|shell|backup|vault)\./;
+/** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre, proxy du réseau) : aucune n'écrit dans un projet. */
+const STATION_METHODS = /^(app|profile|workspace|shell|backup|vault|network)\./;
 
 function writeMethods(): string[] {
   const out: string[] = [];

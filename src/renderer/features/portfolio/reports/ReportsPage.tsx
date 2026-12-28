@@ -18,7 +18,7 @@ import {
 } from '../../../../core/contracts/api/portfolio-reports';
 import { nameTaken } from '../../../../core/portfolio/names';
 import { filterLabel, widgetTitle } from '../../../../core/portfolio/reporting';
-import { emptyReport, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
+import { emptyReport, newReportWidget, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { BlockGrid } from '../../../components/blocks/BlockGrid';
@@ -57,13 +57,6 @@ const remembered = (): string | null => {
   } catch {
     return null;
   }
-};
-
-const newWidget = (def: ReportDefinition): ReportWidget => {
-  const taken = new Set(def.widgets.map((w) => w.id));
-  let n = def.widgets.length + 1;
-  while (taken.has(`c${n}`)) n += 1;
-  return { id: `c${n}`, title: '', kind: 'bar', source: 'items', measures: ['count'], group: 'project', split: null, filters: [], wide: false };
 };
 
 export function ReportsPage() {
@@ -314,7 +307,7 @@ function ReportView({
                 Terminer
               </Button>
               {def.widgets.length < REPORT_WIDGETS_MAX && (
-                <Button variant="primary" onClick={() => setSetting({ widget: newWidget(def), isNew: true })}>
+                <Button variant="primary" onClick={() => setSetting({ widget: newReportWidget(def), isNew: true })}>
                   Ajouter un encart
                 </Button>
               )}

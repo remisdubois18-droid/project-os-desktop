@@ -14,13 +14,14 @@ Une date changée dans une vue change partout : dans l’autre vue, dans la list
 La méthode du projet choisit ce que chaque vue montre. Avec la **Méthode simple**, le Planning montre les actions et les mises en production.
 Le Calendrier y ajoute les réunions. Si une de ces rubriques manque, la méthode ne la prévoit pas (voir le [chapitre 3](03-methodes-studio.md)).
 
-Le Planning a trois affichages. Vous passez de l’un à l’autre avec les boutons en haut à droite :
+Le Planning a quatre affichages. Vous passez de l’un à l’autre avec les boutons en haut à droite :
 
 - **Frise** : une lecture rapide, sans risque de déplacer une barre. C’est l’affichage de départ.
 - **Gantt** : les liens entre les tâches, et des barres que vous déplacez.
+- **Réseau** : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
 - **Équipe** : une ligne par personne, avec ses tâches et ses absences.
 
-Ce chapitre décrit la frise, puis le calendrier. Le Gantt, l’affichage **Équipe** et les sprints viennent plus bas.
+Ce chapitre décrit la frise, puis le calendrier. Le Gantt, le réseau, l’affichage **Équipe** et les sprints viennent plus bas.
 
 ## Lire la frise
 
@@ -179,7 +180,7 @@ Cliquez alors **Repousser les suivantes** :
 
 - L’échelle et le regroupement de la frise, l’affichage et le jour du calendrier restent en place quand vous changez de rubrique.
   Ils reviennent au départ si vous changez de projet ou fermez l’application.
-- Le choix entre **Frise**, **Gantt** et **Équipe** est gardé pour chaque projet, jusqu’à la fermeture de l’application.
+- Le choix entre **Frise**, **Gantt**, **Réseau** et **Équipe** est gardé pour chaque projet, jusqu’à la fermeture de l’application.
 - Ces choix sont pour vous seul. Ils ne changent rien dans le projet.
 
 ## Le Gantt
@@ -515,6 +516,54 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 | La personne en charge | Les absences et la charge de chacun |
 | L’avancement réel, les contraintes et les dates limites | Les coûts |
 | Les dates de la référence choisie | Les autres références |
+
+## Le réseau des tâches
+
+Le réseau montre l’ordre du travail : ce qui vient avant, ce qui vient après, ce qui avance en même temps.
+La place d’une case ne dit rien de ses dates : elles sont écrites dessus.
+
+Dans le Planning, cliquez **Réseau**. Lisez de gauche à droite.
+
+![Le réseau : des cases reliées, un chemin critique et un retard](images/img-reseau.webp)
+
+| Ce que vous voyez | Ce que cela veut dire |
+|---|---|
+| Une case | Un élément, avec ses dates, sa durée et les initiales du responsable |
+| Une flèche | La tâche de droite attend celle de gauche |
+| Un texte sur la flèche, par exemple « + 2 j » | Un décalage, ou un autre type de lien que « fin → début » |
+| Un bord épais et un « ! » | Un élément critique : il n’a aucune marge |
+| Un losange bleu | Un jalon |
+| Un trait bleu en bas de la case | La part déjà faite |
+| Une case grise | Un élément terminé |
+| « Attend aussi R-4 » | Une tâche attendue qui n’a pas de case ici : autre projet, ou cachée par le filtre |
+| **Sans enchaînement** | Les éléments qui n’attendent rien et que rien n’attend |
+
+- Cliquez une case pour ouvrir la fiche.
+- Passez la souris sur une case : tout ce qui la précède et la suit ressort.
+- La molette déplace le dessin. **Ctrl** et la molette l’agrandissent. Le bouton **Tout afficher** montre le réseau entier.
+- **Filtrer**, **Chemin critique** et **Recalculer le planning…** agissent comme dans le Gantt.
+
+### Enchaîner deux tâches
+
+1. Tirez le point bleu, à droite d’une case, jusqu’à la case qui doit la suivre.
+2. Lisez la phrase en bas du dessin. Si la suivante commençait trop tôt, elle est repoussée.
+3. **Annuler** remet le lien et les dates comme avant.
+
+Pour retirer une flèche, cliquez-la, puis cliquez **Retirer cet enchaînement**.
+
+### Garder le réseau comme schéma
+
+Ouvrez **…**, puis cliquez **Garder comme schéma**. Le schéma s’ouvre dans la rubrique **Schémas**.
+Vous y déplacez les cases, puis vous l’exportez en PDF, en image ou pour Visio.
+
+**À savoir :**
+
+- Les éléments sans date ont aussi leur case. Le Gantt ne les dessine pas.
+- Une tâche découpée laisse la place à ses sous-éléments, sauf si un lien est posé sur elle. Passez la souris sur un sous-élément pour lire où il est rangé.
+- Les cases se rangent seules. Pour les placer à la main, gardez le réseau comme schéma.
+- Le schéma gardé ne reçoit pas les liens ajoutés ensuite.
+- Le type et le décalage d’un lien se règlent dans la liste sous le dessin, avec **Changer…**.
+- Au clavier, tout se fait dans cette liste. Les éléments sans date sont dessous, dans **Non planifiés**, avec leurs liens.
 
 ## Le plan de l’équipe
 

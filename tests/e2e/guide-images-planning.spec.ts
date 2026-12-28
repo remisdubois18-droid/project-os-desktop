@@ -177,6 +177,11 @@ test('images du guide : le Kanban, ses lignes et son filtre, la frise, le Gantt,
     await page.getByTestId('gantt-today').click();
     await reposer(page);
     await photoGuide(page, 'img-gantt');
+    await presentation.getByText('Réseau', { exact: true }).click();
+    await expect(page.locator('[data-network-box]')).toHaveCount(11);
+    await page.getByRole('button', { name: 'Tout afficher' }).click();
+    await reposer(page);
+    await photoGuide(page, 'img-reseau');
     await presentation.getByText('Équipe', { exact: true }).click();
     await expect(page.getByRole('region', { name: NADIA, exact: true })).toContainText('j à plusieurs tâches');
     await expect(page.getByRole('region', { name: INES, exact: true })).toContainText('1 tâche en retard');

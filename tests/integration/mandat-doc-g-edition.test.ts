@@ -197,7 +197,7 @@ describe('matrice des formats et réponse d’un document Word', () => {
     const { documentId: _d, versionId: _v, latestVersionId: _l, header, ...rest } = doc;
     expect(header).toEqual({ part: 'word/header1.xml', lines: [[{ kind: 'text', text: 'Référence {{reference}}' }]] });
     // Réponse complète obtenue sur la base fc07efd1 (avant la tranche Doc-G), même fichier du corpus, figée ici mot pour mot ; identique
-    // hors `header` (doc-i : l'en-tête de `note.docx` est lu) et hors D-590 (tableau mis en forme dans Word, désormais modifiable ; motif du titre).
+    // hors `header` (doc-i : l'en-tête de `note.docx` est lu) et hors D-590 (tableau mis en forme dans Word, désormais modifiable) et D-754 (tailles de texte et en-tête en gras montrés).
     expect(rest).toEqual({
       "version": 1,
       "latestVersion": 1,
@@ -207,9 +207,11 @@ describe('matrice des formats et réponse d’un document Word', () => {
       "refusal": null,
       "blocks": [
         {
-          "kind": "locked",
-          "reason": "plusieurs mises en forme dans le paragraphe",
-          "preview": "Note — {{projet}}"
+          "kind": "text",
+          "text": "Note — {{projet}}",
+          "links": [],
+          "spans": expect.any(Array),
+          "styled": true
         },
         {
           "kind": "text",
@@ -247,8 +249,7 @@ describe('matrice des formats et réponse d’un document Word', () => {
         {
           "kind": "table",
           "columns": ["Réf.", "Action", "Échéance"],
-          "rows": [{ "cells": ["{{actions.ref}}", "{{actions.titre}}", "{{actions.echeance}}"], "links": [[], [], []] }],
-          "styled": true
+          "rows": [{ "cells": ["{{actions.ref}}", "{{actions.titre}}", "{{actions.echeance}}"], "links": [[], [], []] }]
         },
         {
           "kind": "text",

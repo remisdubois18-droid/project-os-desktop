@@ -37,10 +37,10 @@ export function devUrlOk(raw: string): boolean {
  * l'espace. Son empreinte SHA-256 doit être celle fixée à la construction (`pins`, par nom de fichier). Rend le motif d'un
  * refus (à montrer avant de quitter), ou `null`.
  */
-export function nativeModuleProblem(path: string, pins: Readonly<Record<string, string | null>> | undefined): string | null {
+export function nativeModuleProblem(path: string, pins: Readonly<Record<string, string | null>> | undefined, component = 'Le module de base de données', folder = 'sqlite'): string | null {
   const name = basename(path);
   const expected = pins?.[name];
-  const what = `Le module de base de données livré avec Project OS (resources/sqlite/${name})`;
+  const what = `${component} livré avec Project OS (resources/${folder}/${name})`;
   if (!expected) return `${what} n’a pas d’empreinte de référence dans cette construction : il n’est pas chargé. Réinstallez Project OS.`;
   let actual: string;
   try {

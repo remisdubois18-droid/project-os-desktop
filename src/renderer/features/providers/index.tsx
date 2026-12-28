@@ -14,6 +14,7 @@ import { FormulaByAssistant } from './FormulaByAssistant';
 const MeetingProposalsPanel = lazyScreen(() => import('./MeetingProposalsPanel'), 'MeetingProposalsPanel');
 const ProvidersPage = lazyScreen(() => import('./ProvidersPage'), 'ProvidersPage');
 const AssistantPage = lazyScreen(() => import('./AssistantPage'), 'AssistantPage');
+const ReadingPage = lazyScreen(() => import('./ReadingPage'), 'ReadingPage');
 import './providers.css';
 import './sent-text.css';
 import './assistant.css';
@@ -25,6 +26,8 @@ export const providersFeature: FeatureModule = {
     // Chantier ASSISTANT-IA-CLAUDE : brancher Claude et interroger un projet, en une page.
     { key: 'assistant-ia', label: 'Assistant IA', order: 3, render: () => <AssistantPage /> },
     { key: 'providers', label: 'Services d’IA', order: 16, render: () => <ProvidersPage /> },
+    // D-740 : l'application Claude ou ChatGPT de ce poste lit les projets choisis.
+    { key: 'lecture-ia', label: 'Lecture par une IA', order: 16.5, render: () => <ReadingPage /> },
   ],
   projectTabs: [
     {

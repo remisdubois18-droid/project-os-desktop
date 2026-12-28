@@ -1,9 +1,11 @@
 /** Fichier à envoyer et message prêt à copier (D-703), pour un formulaire ou un sondage. L'application n'envoie rien elle-même. */
 import { useId, useState } from 'react';
-import { FORM_FILE_EXTENSIONS, type FormFileKind } from '../../../core/contracts/api/forms';
+import { FORM_FILE_EXTENSIONS, type FormFileKind, type FormPageLook } from '../../../core/contracts/api/forms';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { sendingMessage } from '../../../core/forms';
 import { call, toApiError } from '../../api/client';
+import { useLook } from '../../shell/looks';
+import { lookName } from '../../shell/looks-panel';
 import { CopyButton } from '../CopyButton';
 import { useToast } from '../toast';
 import { Button, ErrorBanner } from '../ui';
@@ -18,6 +20,8 @@ const FILTERS: Record<FormFileKind, string> = { page: 'Page à remplir', workboo
 export interface FormTargetFile {
   targetPath: string;
   overwrite: boolean;
+  /** Apparence de la page ; un classeur n'en a pas. */
+  look?: FormPageLook;
 }
 
 export function SendForm({ title, write, onWritten }: { title: string; write: (kind: FormFileKind, target: FormTargetFile) => Promise<{ path: string }>; onWritten?: () => void }) {
@@ -26,6 +30,7 @@ export function SendForm({ title, write, onWritten }: { title: string; write: (k
   const [kind, setKind] = useState<FormFileKind>('page');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string } | null>(null);
+  const look = useLook('form');
   const message = sendingMessage(title, kind);
 
   const save = async () => {
@@ -36,7 +41,7 @@ export function SendForm({ title, write, onWritten }: { title: string; write: (k
       const extension = FORM_FILE_EXTENSIONS[kind];
       const target = await call('shell.chooseSaveTarget', { title: 'Enregistrer le formulaire à envoyer', defaultPath: `${portableFileName(title, 'Formulaire', 120)}.${extension}`, filters: [{ name: FILTERS[kind], extensions: [extension] }] });
       if (!target) return;
-      const { path } = await write(kind, { targetPath: target.path, overwrite: target.replaceConfirmed });
+      const { path } = await write(kind, { targetPath: target.path, overwrite: target.replaceConfirmed, ...(kind === 'page' ? { look } : {}) });
       toast.success(`Formulaire enregistré : ${path}`);
       onWritten?.();
     } catch (e) {
@@ -59,6 +64,7 @@ export function SendForm({ title, write, onWritten }: { title: string; write: (k
             </span>
           </label>
         ))}
+        {kind === 'page' && <p className="small muted">Présentation de la page : {lookName('form', look)}. Elle se change dans Paramètres, rubrique « Apparence ».</p>}
         <Button disabled={busy} onClick={() => void save()}>
           Enregistrer le fichier
         </Button>

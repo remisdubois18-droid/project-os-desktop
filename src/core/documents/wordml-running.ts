@@ -1,5 +1,5 @@
 /**
- * En-tête et pied de page d'un modèle Word écrits dans Project OS (D-678) : une ligne en trois places (gauche, centre, droite), avec du
+ * En-tête et pied de page d'un modèle Word écrits dans Project OS (D-678, D-754) : des lignes en trois places (gauche, centre, droite), avec du
  * texte, des données `{{…}}`, le numéro de page et un logo. Seul un en-tête écrit ici se relit pour être modifié : il se reconnaît parce que
  * sa réécriture donne exactement le même fichier. Un en-tête venu de Word est montré, gardé, et remplacé seulement si la personne le
  * demande. Logique pure : l'appelant donne le texte des parties et range celles qui changent.
@@ -60,7 +60,14 @@ function partXml(kind: Kind, z: RunningZone, width: number, logo: LogoFile | nul
   const drawing = logo ? `<w:r>${drawingXml({ width: logo.width * scale, height: logo.height * scale, alt: 'Logo' }, LOGO_REL, LOGO_ID[kind])}</w:r>${z.left ? `<w:r>${RPR}<w:t xml:space="preserve">  </w:t></w:r>` : ''}` : '';
   const tab = `<w:r>${RPR}<w:tab/></w:r>`;
   const tabs = `<w:tabs><w:tab w:val="center" w:pos="${Math.round(width / 2)}"/><w:tab w:val="right" w:pos="${width}"/></w:tabs>`;
-  return `${HEAD}<${root} xmlns:w="${W_NS}"><w:p><w:pPr>${tabs}<w:spacing w:before="${kind === 'footer' ? GAP : 0}" w:after="${kind === 'header' ? GAP : 0}"/></w:pPr>${drawing}${cellXml(z.left)}${tab}${cellXml(z.center)}${tab}${cellXml(z.right)}</w:p></${root}>`;
+  const lines = PLACES.map((p) => z[p].split('\n'));
+  const count = Math.max(...lines.map((l) => l.length));
+  const rows = Array.from({ length: count }, (_, i) => {
+    const [left, center, right] = lines.map((l) => cellXml(l[i] ?? ''));
+    const spacing = `<w:spacing w:before="${kind === 'footer' && i === 0 ? GAP : 0}" w:after="${kind === 'header' && i === count - 1 ? GAP : 0}"/>`;
+    return `<w:p><w:pPr>${tabs}${spacing}</w:pPr>${i === 0 ? drawing : ''}${left}${tab}${center}${tab}${right}</w:p>`;
+  });
+  return `${HEAD}<${root} xmlns:w="${W_NS}">${rows.join('')}</${root}>`;
 }
 const partRelsXml = (logo: LogoFile): string => `${HEAD}<Relationships xmlns="${RELS_NS}"><Relationship Id="${LOGO_REL}" Type="${R_NS}/image" Target="${logo.part.slice('word/'.length)}"/></Relationships>`;
 
@@ -77,18 +84,26 @@ function textWidth(sect: XmlElement | undefined): number {
   return Number.isFinite(width) && width > 1000 ? Math.round(width) : 9072;
 }
 
-/** Ligne d'un en-tête écrit ici ; `null` : il ne vient pas d'ici, ou a été retouché ailleurs. */
+/** Lignes d'un en-tête écrit ici ; `null` : il ne vient pas d'ici, ou a été retouché ailleurs. */
 function zoneOf(kind: Kind, doc: XmlDocument, width: number, logo: LogoFile | null): RunningZone | null {
-  const p = elements(rootElement(doc));
-  if (p.length !== 1 || p[0]!.name !== 'w:p') return null;
-  const cells = ['', '', ''];
-  let at = 0;
-  for (const c of elements(p[0]!)) {
-    if (c.name === 'w:fldSimple') cells[at] += /NUMPAGES/.test(attr(c, 'w:instr') ?? '') ? RUNNING_PAGES : RUNNING_PAGE;
-    else if (firstElement(c, 'w:tab')) at++;
-    else if (c.name === 'w:r') cells[at] += elements(c, 'w:t').map(innerText).join('');
-    if (at > 2) return null;
+  const rows = elements(rootElement(doc));
+  if (rows.length === 0 || rows.some((p) => p.name !== 'w:p')) return null;
+  const lines: string[][] = [[], [], []];
+  for (const p of rows) {
+    const row = ['', '', ''];
+    let at = 0;
+    for (const c of elements(p)) {
+      if (c.name === 'w:fldSimple') row[at] += /NUMPAGES/.test(attr(c, 'w:instr') ?? '') ? RUNNING_PAGES : RUNNING_PAGE;
+      else if (firstElement(c, 'w:tab')) at++;
+      else if (c.name === 'w:r') row[at] += elements(c, 'w:t').map(innerText).join('');
+      if (at > 2) return null;
+    }
+    row.forEach((t, i) => lines[i]!.push(t));
   }
+  // Une place s'arrête à sa dernière ligne écrite ; des lignes vides sous les trois places reviennent à la gauche.
+  const shown = lines.map((l) => l.slice(0, Math.max(1, l.findLastIndex((t) => t !== '') + 1)));
+  if (Math.max(...shown.map((l) => l.length)) < rows.length) shown[0] = lines[0]!;
+  const cells = shown.map((l) => l.join('\n'));
   const zone = (left: string): RunningZone => ({ left, center: cells[1]!, right: cells[2]!, ...(logo ? { logo: logo.id } : {}) });
   const same = (z: RunningZone) => serializeXml(parseXml(partXml(kind, z, width, logo))) === serializeXml(doc);
   // Deux espaces séparent le logo du texte.

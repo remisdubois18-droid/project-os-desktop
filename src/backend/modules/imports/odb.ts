@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdtempSync, mkdirSync, openSync, readFileSync, readdirSync, readlinkSync, readSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { isAbsolute, join, posix } from 'node:path';
 import { z } from 'zod';
-import type { ImportSettings, OdbComponentIdentity, OdbReaderStatus, OdbStatusCode } from '../../../core/contracts/api/imports';
+import type { ImportSettings, OdbComponentIdentity, OdbLibreOfficeIdentity, OdbReaderStatus, OdbStatusCode } from '../../../core/contracts/api/imports';
 import { IMPORT_MAX_BYTES, ODB_STATUS_CODES } from '../../../core/contracts/api/imports';
 import { PosError } from '../../../core/contracts/errors';
 import { attr, decodeXml, parseXml, rawDepthExceeds, rawNodeCount, type XmlElement } from '../../../core/documents/xml';
@@ -14,6 +14,7 @@ import { readBoundedFile } from '../../util/bounded-file';
 import { buildOdbIsolationPlan, ODB_RUNTIME_SLOTS, type OdbOperation, type VerifiedOdbRuntime } from '../../util/odb-isolation';
 import { sha256 } from '../../util/hash';
 import { ZipReader } from '../../util/zip';
+import { integratedOdbStatus, readOdbIntegrated } from './odb-integrated';
 import { temporaryFolder } from '../../util/private-dir';
 
 type Engine = 'hsqldb' | 'firebird';
@@ -29,7 +30,7 @@ const CONFIG = 'urn:oasis:names:tc:opendocument:xmlns:config:1.0';
 const DB_ELEMENTS = new Set(['data-source', 'connection-data', 'connection-resource', 'login', 'driver-settings',
   'application-connection-settings', 'table-filter', 'table-include-filter', 'table-filter-pattern', 'queries', 'forms', 'reports',
   'data-source-settings', 'data-source-setting', 'data-source-setting-value']);
-/** Conduite montrée à tout poste sans lecteur ODB : aucune clé technique, même principe que le refus des `.ods`. */
+/** Conduite du lecteur LibreOffice hors de son poste qualifié (l'application y emploie son propre lecteur, D-751) : aucune clé technique, même principe que le refus des `.ods`. */
 const ODB_CONDUITE = 'Les bases LibreOffice (.odb) ne sont pas lues sur ce poste. Ouvrez la base dans LibreOffice Base, copiez la table dans Calc, enregistrez-la en XLSX ou CSV, puis importez ce fichier.';
 const reject = (code: OdbStatusCode, message: string, unsupported = false): never => { throw new PosError(unsupported ? 'UNSUPPORTED' : 'VALIDATION', message, { reason: code }); };
 const reasonOf = (error: unknown): string | undefined => {
@@ -228,9 +229,10 @@ async function verifyInterpreters(runtime: VerifiedOdbRuntime, run: typeof runEx
   validateOdbInterpreterVersions(py.stdout, jvm.stderr);
 }
 
+const isDebian13 = (release: string): boolean => /^ID=debian$/m.test(release) && /^VERSION_ID="?13"?$/m.test(release);
+
 async function installedRuntime(configurationDirectory: string): Promise<VerifiedOdbRuntime> {
-  const release = readFileSync('/etc/os-release', 'utf8');
-  if (!/^ID=debian$/m.test(release) || !/^VERSION_ID="?13"?$/m.test(release)) return reject('PLATFORM_UNSUPPORTED', ODB_CONDUITE, true);
+  if (!isDebian13(readFileSync('/etc/os-release', 'utf8'))) return reject('PLATFORM_UNSUPPORTED', ODB_CONDUITE, true);
   const config = writeOdbPrivateConfiguration(configurationDirectory);
   const bwrapPath = '/usr/bin/bwrap';
   if (!existsSync(bwrapPath)) return reject('SANDBOX_UNAVAILABLE', 'Bubblewrap 0.12.0 est requis pour lire les bases ODB.', true);
@@ -293,7 +295,7 @@ export function createOdbReader(port: OdbReaderPort = {}) {
     if (result.code !== 0) return reject('PROTOCOL_INVALID', 'Le lecteur ODB s’est arrêté avec une erreur. Rien n’est importé.', true);
     return value;
   }
-  async function identity(root: string, c: Component, runtime: VerifiedOdbRuntime): Promise<OdbComponentIdentity> {
+  async function identity(root: string, c: Component, runtime: VerifiedOdbRuntime): Promise<OdbLibreOfficeIdentity> {
     const probes: z.infer<typeof probeSchema>[] = [];
     for (const engine of ['hsqldb', 'firebird'] as const) {
       if (preflightOdb(c.probes[engine]) !== engine) return reject('ENGINE_INCOMPLETE', 'Le témoin ODB ne correspond pas à son moteur.', true);
@@ -318,7 +320,7 @@ export function createOdbReader(port: OdbReaderPort = {}) {
       if (!table || !list.tables.some((t) => t.name === table && t.selectable)) return reject('EXTERNAL_TABLE', 'Aucune table locale sélectionnable dans cette base ODB.');
       const excluded = settings.mapping?.flatMap((target, i) => target === '' ? [i] : []) ?? [];
       const result = parseOdbResult(await command(root, c, runtime, snapshot, engine, 'export-table', table, excluded), 'export-table', excluded);
-      if (result.table !== table || result.engine !== 'libreoffice-' + engine || result.libreOfficeVersion !== id.libreOfficeVersion || result.databaseVersion !== id.engines.find((e) => e.engine === engine)?.version || JSON.stringify(result.tables) !== JSON.stringify(list.tables)) return reject('PROTOCOL_INVALID', 'Le moteur ou le schéma ODB a changé pendant la lecture.');
+      if (result.table !== table || !('libreOfficeVersion' in result) || result.engine !== 'libreoffice-' + engine || result.libreOfficeVersion !== id.libreOfficeVersion || result.databaseVersion !== id.engines.find((e) => e.engine === engine)?.version || JSON.stringify(result.tables) !== JSON.stringify(list.tables)) return reject('PROTOCOL_INVALID', 'Le moteur ou le schéma ODB a changé pendant la lecture.');
       return { result, identity: id };
     });
   }
@@ -326,5 +328,10 @@ export function createOdbReader(port: OdbReaderPort = {}) {
 }
 
 const installed = createOdbReader();
-export const odbStatus = (refresh = false): Promise<OdbReaderStatus> => installed.status(refresh);
-export const readOdb = (content: Uint8Array, settings: ImportSettings): Promise<{ result: OdbResult; identity: OdbComponentIdentity }> => installed.read(content, settings);
+/** Debian 13 avec LibreOffice : le lecteur qualifié avec ce LibreOffice reste en place. Partout ailleurs (Windows) : celui de Project OS (D-751). */
+function libreOfficeHost(): boolean {
+  if (process.platform !== 'linux' || process.arch !== 'x64' || !existsSync('/usr/lib/libreoffice')) return false;
+  try { return isDebian13(readFileSync('/etc/os-release', 'utf8')); } catch { return false; }
+}
+export const odbStatus = async (refresh = false): Promise<OdbReaderStatus> => (libreOfficeHost() ? installed.status(refresh) : integratedOdbStatus());
+export const readOdb = (content: Uint8Array, settings: ImportSettings): Promise<{ result: OdbResult; identity: OdbComponentIdentity }> => (libreOfficeHost() ? installed.read(content, settings) : readOdbIntegrated(content, settings));

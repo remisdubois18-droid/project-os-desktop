@@ -22,7 +22,7 @@ const api = <T>(page: Page, method: string, params: unknown): Promise<T> =>
   );
 
 async function creer(page: Page, carte: string, nom: string, depart: string) {
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator(`main [data-create="${carte}"]`).click();
   const fenetre = page.getByRole('dialog', { name: /^Créer un modèle/ });
   await fenetre.getByLabel(/^Nom du modèle/).fill(nom);
@@ -52,7 +52,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
 
   // Le Studio s'ouvre sur son accueil.
   await partie(page, 'Studio');
-  await expect(page.getByRole('heading', { name: 'Que voulez-vous créer ?', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Modèles', level: 1 })).toBeVisible();
 
   // Word : une donnée placée au curseur, enregistrée, puis publiée d'ici.
   await creer(page, 'docx', 'Fiche maison', 'Page vide');
@@ -80,7 +80,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await expect(entete.getByRole('img', { name: 'Logo' })).toBeVisible();
   await entete.getByLabel('En-tête, à droite').click();
   await page.getByTestId('template-data').getByRole('button', { name: 'Placer : Projet — Nom' }).click();
-  await expect(entete.getByLabel('En-tête, à droite')).toHaveValue('{{projet_nom}}');
+  await expect(entete.getByLabel('En-tête, à droite')).toHaveValue('‹Projet — Nom›');
   await page.getByTestId('template-footer-add').click();
   const pied = page.getByTestId('template-footer');
   await pied.getByLabel('Pied de page, au centre').fill('Document interne');
@@ -100,12 +100,12 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
       // Logo sur toutes les diapositives, image sur une nouvelle (D-676).
       await page.getByLabel('Logo de la présentation').setInputFiles(logo);
       await expect(page.getByTestId('template-logo').first()).toBeVisible();
-      await page.getByRole('button', { name: 'Ajouter une diapositive' }).click();
+      await page.getByTestId('template-add-slide').click();
       await page.getByRole('menuitem', { name: /^Image/ }).click();
       await page.getByLabel('Image de la diapositive', { exact: true }).setInputFiles(logo);
       await page.getByLabel('Description de l’image').fill('Plan du hall');
       await expect(page.getByTestId('template-deck').getByRole('img', { name: 'Plan du hall' })).toBeVisible();
-      await page.getByRole('button', { name: 'Enregistrer et voir l’aperçu' }).click();
+      await page.getByRole('button', { name: 'Voir avec un vrai projet' }).click();
       await expect(page.getByTestId('template-pages').or(page.getByText('En attendant, voici le texte du document rempli.'))).toBeVisible({ timeout: 90_000 });
       await page.keyboard.press('Escape');
       await expect(page.locator('.template-editor-head')).toContainText('Tout est enregistré');
@@ -115,7 +115,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   }
 
   // Message : écrit une fois, proposé dans le projet.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await page.locator('main [data-create="message"]').click();
   await page.getByLabel(/^Nom du modèle/).fill('Point du lundi');
   await page.getByRole('button', { name: 'Créer et écrire' }).click();
@@ -128,7 +128,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await expect(page.locator('[data-message="Point du lundi"]')).toContainText('Point : [Projet]');
 
   // L'accueil les reprend, le plus récent d'abord.
-  await rubrique(page, 'Créer');
+  await rubrique(page, 'Modèles');
   await expect(page.locator('.studio-home-title')).toHaveText(['Point du lundi', 'Point maison', 'Suivi maison', 'Fiche maison']);
 
   // Dans le projet : le document généré porte le nom du projet, le message se copie.
