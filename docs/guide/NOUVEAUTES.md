@@ -14,6 +14,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Exigences et formations
+
+- Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.
+- Project OS vous prévient avant la fin d’une preuve. « Renouveler… » prépare la suivante, « Contrôle fait… » note un contrôle et propose la date du prochain.
+- Nouvelle rubrique « Formations » : les sessions et leurs places, les inscriptions, les présences, et qui a déjà suivi chaque formation.
+- Inscrivez un groupe en collant une liste de noms, et imprimez la feuille de présence à signer.
+- Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
+- Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
+
 ## 0.10.4
 
 ### Studio
