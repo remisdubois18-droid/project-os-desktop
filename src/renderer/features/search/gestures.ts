@@ -95,6 +95,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Préparer la recette', words: 'recette test cas anomalie reserve campagne', tab: hasTab('tab:quality') },
   { label: 'Ajouter ou générer un document', words: 'document fichier piece generer note cadrage livrable rediger modele word pdf', tab: hasTab('tab:documents') },
   { label: 'Remettre ou valider un livrable', words: 'livrable remettre remise valider validation refuser acceptation reserve critere', tab: hasTab('tab:deliverables') },
+  { label: 'Suivre une exigence, une preuve ou une assurance', words: 'exigence preuve conformite certificat attestation assurance habilitation validite echeance controle renouveler norme', tab: hasTab('tab:compliance') },
+  { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee', tab: hasTab('tab:training') },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },
   { label: 'Dérouler une opération heure par heure', words: 'deroule heure bascule coupure evenement operation etape minute retour arriere repetition', tab: hasTab('tab:runsheets') },
   { label: 'Modifier la fiche du projet', words: 'fiche cadrage objectifs perimetre contexte description modifier', tab: hasTab('sheet') },
