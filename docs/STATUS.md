@@ -128,6 +128,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | « Modèles » (branche `version-2`) : tous les modèles créés, cherchés et rangés dans une page ; éditeurs de page, rapport, sondage et tâche ; versions précédentes ; export et import d’un modèle | D-735 à D-739 |
 | — | Éditeur de modèles Word, Excel et PowerPoint (branche `version-2`) : blocs et données à glisser, vraie page, réglages ; modèle créé depuis sa méthode et publié avec elle | D-753 à D-756 |
 | — | Création d’office (branche `version-2`) : une méthode crée elle-même ses documents et ses réunions attendus, au début d’une étape ou quand ils deviennent obligatoires ; date proposée à vérifier, reprise de ce qui manque | D-767 à D-769 |
+| — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 | — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe | D-806 à D-808 ; `d806-materiel-salles.spec.ts` |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,

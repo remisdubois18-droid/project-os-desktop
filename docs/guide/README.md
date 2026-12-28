@@ -39,6 +39,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 |---|---|---|
 | 5 | [Étapes, jalons, changements et clôture](05-phases-jalons.md) | Passer une étape, traiter un changement, clôturer |
 | 6 | [Risques et budget](06-risques-budget.md) | Risques, décisions, budget, achats, temps passé |
+| 22 | [Exigences, preuves et formations](22-exigences-formations.md) | Certificats et assurances à renouveler, contrôles, inscriptions, présences |
 | 7 | [Portefeuille](07-portefeuille.md) | Tous les projets ensemble : tâches, charge, demandes, rapports |
 | 14 | [Historique](14-historique.md) | Qui a fait quoi, et quand |
 
