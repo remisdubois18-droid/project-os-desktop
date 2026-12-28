@@ -111,7 +111,7 @@
 .studio-editor > .page-header .create-group .btn:not(.btn-primary, :disabled):hover { background: var(--surface-2); }
 .studio-validation:not(.has-errors) { margin-bottom: 12px; padding: 0; border: 0; background: transparent; }
 
-/* Vue simple / réglages avancés : la piste des autres écrans (outils.css). */
+/* Schéma / réglages avancés : la piste des autres écrans (outils.css). */
 .studio-mode-button { min-height: 32px; padding: 4px 14px; border: 0; background: var(--surface-2); font-weight: var(--weight-normal); box-shadow: inset 0 0 0 2px var(--surface-2); }
 .studio-mode-button:first-of-type { border-radius: 9px 0 0 9px; }
 .studio-mode-button + .studio-mode-button { margin: 0; border-radius: 0 9px 9px 0; }
