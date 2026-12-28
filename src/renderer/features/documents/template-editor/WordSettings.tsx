@@ -33,28 +33,31 @@ function TextSettings({ s, page }: { s: PageSelection; page: PageEditorApi }) {
   );
 }
 
-function ImageSettings({ block: b, width, set, remove }: { block: Extract<NativeBlock, { kind: 'image' }>; width: number; set: (next: NativeBlock) => void; remove: () => void }) {
+type ImageBlock = Extract<NativeBlock, { kind: 'image' }>;
+
+/** `set` reçoit le geste, pas son résultat : deux réglages qui se suivent de près s'ajoutent, le second ne défait pas le premier. */
+function ImageSettings({ block: b, width, set, remove }: { block: ImageBlock; width: number; set: (step: (now: ImageBlock) => ImageBlock) => void; remove: () => void }) {
   const place = b.wrap ?? (b.align === 'center' || b.align === 'right' ? b.align : 'left');
-  const { align: _align, wrap: _wrap, ...rest } = b;
-  const put = (to: string, around: boolean) => set(around ? { ...rest, wrap: to === 'right' ? 'right' : 'left' } : { ...rest, ...(to === 'left' ? {} : { align: to as 'center' | 'right' }) });
+  const put = (to: string, around: boolean) => set(({ align: _align, wrap: _wrap, ...rest }) => (around ? { ...rest, wrap: to === 'right' ? 'right' : 'left' } : { ...rest, ...(to === 'left' ? {} : { align: to as 'center' | 'right' }) }));
   return (
     <Settings title="Image choisie" first testId="template-image-settings">
-      <Measure label="Largeur" unit="cm" value={Math.round(b.width) / 10} min={0.5} max={Math.floor(width) / 10} step={0.5} onChange={(cm) => set({ ...b, ...sizedTo(b, cm * 10) })} />
+      <Measure label="Largeur" unit="cm" value={Math.round(b.width) / 10} min={0.5} max={Math.floor(width) / 10} step={0.5} onChange={(cm) => set((now) => ({ ...now, ...sizedTo(now, cm * 10) }))} />
       <Segments label="Place" value={place} options={b.wrap ? PLACES.filter(([k]) => k !== 'center') : PLACES} onChange={(k) => put(k, !!b.wrap)} />
       <Segments label="Texte autour" value={b.wrap ? 'oui' : 'non'} options={[['oui', 'Oui'], ['non', 'Non']]} onChange={(k) => put(place, k === 'oui')} />
       <Row label="Description" htmlFor="template-image-alt">
-        <input id="template-image-alt" data-no-insert value={b.alt} maxLength={1000} placeholder="Ce qu’elle montre" title="Lue à qui ne voit pas l’image" onChange={(e) => set({ ...b, alt: e.target.value })} />
+        <input id="template-image-alt" data-no-insert value={b.alt} maxLength={1000} placeholder="Ce qu’elle montre" title="Lue à qui ne voit pas l’image" onChange={(e) => { const alt = e.target.value; set((now) => ({ ...now, alt })); }} />
       </Row>
       <Button size="sm" variant="ghost" onClick={remove}>Retirer l’image</Button>
     </Settings>
   );
 }
 
-function TableSettings({ data, cell, accent, set, remove }: { data: TableData; cell: PaperCell | null; accent: string | null; set: (next: TableData) => void; remove: () => void }) {
+function TableSettings({ data, cell, accent, set, remove }: { data: TableData; cell: PaperCell | null; accent: string | null; set: (step: (now: TableData) => TableData) => void; remove: () => void }) {
   const { block: b } = data;
   const row = Math.min(cell?.row ?? 0, b.rows.length - 1);
   const col = Math.min(cell?.col ?? 0, b.columns.length - 1);
   const look = b.look ?? {};
+  const dress = (step: (now: TableData['block']) => TableData['block']) => set((now) => ({ ...now, block: step(now.block) }));
   const off = (why: string | false) => (why ? { disabled: why } : {});
   const full = b.rows.length >= NATIVE_LIMITS.rows && `Un tableau compte au plus ${NATIVE_LIMITS.rows} lignes.`;
   const wide = b.columns.length >= NATIVE_LIMITS.columns && `Un tableau compte au plus ${NATIVE_LIMITS.columns} colonnes.`;
@@ -63,21 +66,21 @@ function TableSettings({ data, cell, accent, set, remove }: { data: TableData; c
     <Settings title="Tableau choisi" first testId="template-table-settings">
       <div className="template-row-actions">
         <MenuButton size="sm" label="Ligne" ariaLabel="Ligne du tableau" entries={[
-          { key: 'above', label: 'Ajouter une ligne au-dessus', onSelect: () => set(addRow(data, Math.max(row, 0))), ...off(full || (row < 0 && 'La première ligne reste en haut.')) },
-          { key: 'below', label: 'Ajouter une ligne en dessous', onSelect: () => set(addRow(data, row + 1)), ...off(full) },
-          { key: 'remove', label: 'Supprimer la ligne', separatorBefore: true, onSelect: () => set(removeRow(data, row)), ...off(row < 0 && 'La première ligne ne se supprime pas.') },
+          { key: 'above', label: 'Ajouter une ligne au-dessus', onSelect: () => set((now) => addRow(now, Math.max(row, 0))), ...off(full || (row < 0 && 'La première ligne reste en haut.')) },
+          { key: 'below', label: 'Ajouter une ligne en dessous', onSelect: () => set((now) => addRow(now, row + 1)), ...off(full) },
+          { key: 'remove', label: 'Supprimer la ligne', separatorBefore: true, onSelect: () => set((now) => removeRow(now, row)), ...off(row < 0 && 'La première ligne ne se supprime pas.') },
         ]} />
         <MenuButton size="sm" label="Colonne" ariaLabel="Colonne du tableau" entries={[
-          { key: 'left', label: 'Ajouter une colonne à gauche', onSelect: () => set(addColumn(data, col)), ...off(wide) },
-          { key: 'right', label: 'Ajouter une colonne à droite', onSelect: () => set(addColumn(data, col + 1)), ...off(wide) },
-          { key: 'remove', label: 'Supprimer la colonne', separatorBefore: true, onSelect: () => set(removeColumn(data, col)), ...off(b.columns.length <= 1 && 'Un tableau garde au moins une colonne.') },
+          { key: 'left', label: 'Ajouter une colonne à gauche', onSelect: () => set((now) => addColumn(now, col)), ...off(wide) },
+          { key: 'right', label: 'Ajouter une colonne à droite', onSelect: () => set((now) => addColumn(now, col + 1)), ...off(wide) },
+          { key: 'remove', label: 'Supprimer la colonne', separatorBefore: true, onSelect: () => set((now) => removeColumn(now, col)), ...off(b.columns.length <= 1 && 'Un tableau garde au moins une colonne.') },
         ]} />
       </div>
-      <Segments label="Première ligne" value={look.plain ? 'plain' : 'head'} options={[['head', 'En-tête'], ['plain', 'Ordinaire']]} onChange={(k) => set({ ...data, block: lookOf(b, { plain: k === 'plain' ? true : undefined }) })} />
-      <Colors label="Fond de la première ligne" none="Aucun fond" value={look.fill ?? null} options={options} onChange={(fill) => set({ ...data, block: lookOf(b, { fill: fill ?? undefined }) })} />
-      <Choose label="Traits" value={look.lines ?? ''} options={[['', 'Partout'], ['rows', 'Entre les lignes'], ['none', 'Aucun']]} onChange={(k) => set({ ...data, block: lookOf(b, { lines: k ? (k as 'rows' | 'none') : undefined }) })} />
-      {b.columns.length > 1 && <Measure label={`Largeur de la colonne ${col + 1}`} unit="%" value={Math.round(widthsOf(b)[col]!)} min={minWidth(b.columns.length)} max={100 - minWidth(b.columns.length) * (b.columns.length - 1)} onChange={(w) => set({ ...data, block: columnWidth(b, col, w) })} />}
-      {look.widths && <Button size="sm" variant="ghost" onClick={() => set({ ...data, block: lookOf(b, { widths: undefined }) })}>Colonnes égales</Button>}
+      <Segments label="Première ligne" value={look.plain ? 'plain' : 'head'} options={[['head', 'En-tête'], ['plain', 'Ordinaire']]} onChange={(k) => dress((now) => lookOf(now, { plain: k === 'plain' ? true : undefined }))} />
+      <Colors label="Fond de la première ligne" none="Aucun fond" value={look.fill ?? null} options={options} onChange={(fill) => dress((now) => lookOf(now, { fill: fill ?? undefined }))} />
+      <Choose label="Traits" value={look.lines ?? ''} options={[['', 'Partout'], ['rows', 'Entre les lignes'], ['none', 'Aucun']]} onChange={(k) => dress((now) => lookOf(now, { lines: k ? (k as 'rows' | 'none') : undefined }))} />
+      {b.columns.length > 1 && <Measure label={`Largeur de la colonne ${col + 1}`} unit="%" value={Math.round(widthsOf(b)[col]!)} min={minWidth(b.columns.length)} max={100 - minWidth(b.columns.length) * (b.columns.length - 1)} onChange={(w) => dress((now) => columnWidth(now, col, w))} />}
+      {look.widths && <Button size="sm" variant="ghost" onClick={() => dress((now) => lookOf(now, { widths: undefined }))}>Colonnes égales</Button>}
       <Button size="sm" variant="ghost" onClick={remove}>Retirer le tableau</Button>
     </Settings>
   );
@@ -89,8 +92,8 @@ export function SelectionSettings({ selection: s, page, pageApi, cell, accent }:
   const { widget } = s;
   const { block } = widget;
   const remove = () => pageApi.removeBlock(s.key);
-  if (block.kind === 'image') return <ImageSettings block={block} width={textWidth(page)} set={(next) => pageApi.setWidget(s.key, { ...widget, block: next })} remove={remove} />;
-  if (block.kind === 'table') return <TableSettings data={{ ...widget, block }} cell={cell} accent={accent} set={(next) => pageApi.setWidget(s.key, next)} remove={remove} />;
+  if (block.kind === 'image') return <ImageSettings block={block} width={textWidth(page)} set={(step) => pageApi.setWidget(s.key, (now) => (now.block.kind === 'image' ? { ...now, block: step(now.block) } : now))} remove={remove} />;
+  if (block.kind === 'table') return <TableSettings data={{ ...widget, block }} cell={cell} accent={accent} set={(step) => pageApi.setWidget(s.key, (now) => (now.block.kind === 'table' ? { ...now, ...step({ ...now, block: now.block }) } : now))} remove={remove} />;
   return null;
 }
 
