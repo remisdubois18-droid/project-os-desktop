@@ -1,0 +1,18 @@
+@layer ecrans {
+/* Formations (D-801, D-802). */
+.training-courses { display: grid; gap: var(--space-3); }
+.training-course-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-3); }
+.training-course-head h3 { margin: 0; }
+.training-note { margin: var(--space-1) 0 var(--space-2); color: var(--text-2); }
+.training-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.training-table td, .training-people td, .training-people th { vertical-align: top; }
+.training-table tr[data-cancelled] { color: var(--muted); }
+.training-over { color: var(--danger); }
+.training-head { display: flex; margin-bottom: var(--space-3); }
+.training-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.training-head .form-field label { margin: 0; }
+.training-head select { width: auto; }
+.training-people th[scope='row'], .training-attendance th[scope='row'] { text-align: left; font-weight: var(--weight-strong); }
+.training-cell { padding: 0; border: 0; background: none; cursor: pointer; }
+.training-attendance input[type='radio'] { width: 18px; height: 18px; margin: 0; }
+}

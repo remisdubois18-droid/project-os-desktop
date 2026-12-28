@@ -33,7 +33,7 @@ export const GROUP_LABELS: Record<ReminderGroupKey, string> = {
   meetings: 'Réunions',
   soon: 'Échéances proches',
   decisions: 'Décisions à prendre',
-  modules: 'Risques, marchés et décisions à revoir',
+  modules: 'À revoir dans vos projets',
 };
 
 /**
@@ -71,7 +71,7 @@ const BREAKDOWN_WORDS: Record<ReminderGroupKey, [string, string]> = {
   meetings: ['réunion', 'réunions'],
   soon: ['échéance proche', 'échéances proches'],
   decisions: ['décision à prendre', 'décisions à prendre'],
-  modules: ['risque, marché ou décision à revoir', 'risques, marchés ou décisions à revoir'],
+  modules: ['élément à revoir', 'éléments à revoir'],
 };
 
 /** Visa que la personne peut donner maintenant, dans un projet partagé (D-535). */
