@@ -71,6 +71,7 @@ En savoir plus : [chapitre 5](05-phases-jalons.md), [chapitre 20](20-planning-ca
 | **Date limite** | Un repère posé sur une tâche. L’écran prévient si la fin prévue le dépasse, mais rien n’est bloqué. |
 | **Dépendance** | Un lien entre deux éléments, quand l’un attend l’autre. |
 | **Frise**, **Gantt** | Deux dessins du planning. La frise se lit vite, le Gantt montre aussi les liens et permet de déplacer les barres. |
+| **Réseau** | Un dessin du planning sans échelle de temps : une case par tâche, reliée à celles qui l’attendent. |
 | **Marge** | Le retard possible sur une tâche sans repousser la fin du planning. |
 | **Chemin critique** | Les tâches qui décident de la date de fin. Si l’une prend du retard, la date de fin est repoussée. |
 | **Référence** du projet | Une photo du contenu, des dates et du budget, un jour donné. Elle sert à mesurer les écarts. |
