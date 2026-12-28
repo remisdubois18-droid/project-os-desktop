@@ -276,8 +276,8 @@ function ProjectRolesEditor({ def, onChange }: { def: MethodDefinition; onChange
     <section id="studio-project-roles" aria-labelledby="studio-project-roles-title">
       <h3 id="studio-project-roles-title">Rôles de projet</h3>
       <p className="muted small">
-        Rôles cités par les étapes (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Ils ne donnent aucun droit. Un
-        changement de statut peut être réservé à un rôle, dans l’onglet « Statuts ».
+        Rôles cités par les étapes (pilote) et les jalons (décideur), attribués dans chaque projet à une personne. Ils ne donnent aucun droit, mais un
+        jalon peut refuser la décision des autres personnes. Un changement de statut peut être réservé à un rôle, dans l’onglet « Statuts ».
       </p>
       {roles.length === 0 && <p className="muted">Aucun rôle de projet.</p>}
       <ul className="studio-list">
