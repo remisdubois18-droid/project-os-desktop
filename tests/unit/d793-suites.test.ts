@@ -39,8 +39,14 @@ describe('exemple et réglage', () => {
   });
   it('refuse un type qui sert déjà, ou sans échéance : il resterait modifiable après la clôture', () => {
     expect(validateFollowupsConfig({ typeKey: 'action' }, def).issues.map((i) => i.message).join()).toContain('a déjà un usage');
+    for (const typeKey of ['reserve', 'visite', 'facture', 'marche', 'probleme']) expect(validateFollowupsConfig({ typeKey }, def).issues.map((i) => i.message).join(), typeKey).toContain('a déjà un usage');
     expect(validateFollowupsConfig({ typeKey: 'materiel' }, def).issues.map((i) => i.message).join()).toContain('n’a pas d’échéance');
     expect(followupType({ ...def, modules: { ...def.modules, followups: { typeKey: 'action' } } } as MethodDefinition)).toBeNull();
+  });
+  it('refuse un champ obligatoire que la clôture ne remplirait pas', () => {
+    const strict = structuredClone(def);
+    strict.objectTypes.find((t) => t.key === 'suite')!.fields.find((f) => f.key === 'suivi_par')!.required = true;
+    expect(validateFollowupsConfig(config, strict).issues.map((i) => i.message).join()).toContain('est obligatoire');
   });
 });
 
@@ -56,6 +62,17 @@ describe('ce que la clôture propose', () => {
     const open = item('reserve', 'Joint', { suivi_par: 'Alix Martin', echeance: '2027-02-01' }, 'ouverte');
     const done = item('reserve', 'Porte', {}, 'levee');
     expect(offered([open, done])).toMatchObject([{ kind: 'reserve', due: '2027-02-01', owner: 'Alix Martin', sources: [open.id] }]);
+  });
+  it('sans personne ni date, la réserve prend celles de l’action qui la lève', () => {
+    const open = item('reserve', 'Joint', {}, 'ouverte');
+    const action = item('action', 'Lever', { responsable: 'Dominique Petit', echeance: '2027-01-10' }, 'a_faire');
+    expect(offered([open, action], [relates(action, open)])).toMatchObject([{ due: '2027-01-10', owner: 'Dominique Petit' }]);
+  });
+  it('deux dates d’un même type : deux lignes à part, et jamais deux fois le même élément', () => {
+    const twice = { ...config, dates: [{ typeKey: 'risque', dateField: 'a' }, { typeKey: 'risque', dateField: 'b' }] };
+    const read = (a: string, b: string) => followupProposals(def, twice, [item('risque', 'Toit', { a, b })], [], TODAY);
+    expect(new Set(read('2027-05-01', '2028-05-01').map((p) => p.key)).size).toBe(2);
+    expect(read('2027-05-01', '2027-05-01').map((p) => p.sources.length)).toEqual([1]);
   });
   it('un élément déjà relié à une suite n’est pas proposé deux fois', () => {
     const open = item('reserve', 'Joint', {}, 'ouverte');

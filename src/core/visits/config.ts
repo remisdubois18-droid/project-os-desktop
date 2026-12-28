@@ -61,6 +61,11 @@ function crossCheck(config: VisitsConfig, def: MethodDefinition): Issue[] {
     c.field('reserves.photosField', type, r.photosField, 'Photos', ['file']);
     c.field('reserves.spotField', type, r.spotField, 'Endroit sur le plan', ['text'], true);
     c.field('reserves.liftedField', type, r.liftedField, 'Levée le', ['date'], true);
+    // Ces champs sont écrits d'un clic : partagés avec un autre usage, ils effaceraient ce qui s'y trouve.
+    const uses = [r.companyField, r.placeField, r.photosField, r.planField, r.visitField, r.spotField, r.liftedField, ...Object.values(type.roles ?? {})];
+    for (const [key, field] of [['spotField', r.spotField], ['liftedField', r.liftedField]] as const) {
+      if (field !== undefined && uses.filter((x) => x === field).length > 1) c.add(`reserves.${key}`, `Le champ « ${type.fields.find((f) => f.key === field)?.label ?? field} » sert déjà à autre chose : choisissez-en un autre.`);
+    }
     if (r.planField !== undefined) {
       const f = type.fields.find((x) => x.key === r.planField);
       const target = def.objectTypes.find((t) => t.key === f?.refType);

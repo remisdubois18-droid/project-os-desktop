@@ -7,7 +7,7 @@ import { resolveComplianceConfig } from '../compliance/config';
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
-import { displayValue } from '../domain/fields';
+import { displayValue, TEXT_MAX } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate, stateCategory } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { computeProcurement } from '../procurement/compute';
@@ -16,6 +16,7 @@ import { reserveStatus } from '../quality/campaigns';
 import { resolveQualityConfig } from '../quality/config';
 import { boundedTitle, CHAIN_LINK_KIND } from '../raid/treatments';
 import { assigneeOf } from '../reminders/work';
+import { visitsOverview } from '../visits/compute';
 import { resolveVisitsConfig } from '../visits/config';
 import { FOLLOWUP_NOTICE_DAYS, type FollowupKind, type FollowupsConfig } from './config';
 
@@ -123,15 +124,15 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
   const labelOf = (i: Item) => findType(def, i.typeKey)?.label ?? i.typeKey;
   const ahead = (d: string | null): d is string => d !== null && d >= today;
   const out: FollowupProposal[] = [];
-  const add = (kind: FollowupKind, id: string, title: string, detail: string, due: string | null) => {
+  const add = (kind: FollowupKind, id: string, title: string, detail: string, due: string | null, owner = byId.has(id) ? assigneeOf(def, byId.get(id)!) : null) => {
     const item = byId.get(id);
-    if (item && !covered.has(id)) out.push({ key: `${kind}:${id}`, kind, title: boundedTitle(title), detail: `${labelOf(item)} ${item.ref} : ${item.title}. ${detail}`.trim(), due, owner: assigneeOf(def, item), sources: [id] });
+    if (item && !covered.has(id)) out.push({ key: `${kind}:${id}:${due ?? ''}`, kind, title: boundedTitle(title), detail: `${labelOf(item)} ${item.ref} : ${item.title}. ${detail}`.trim(), due, owner, sources: [id] });
   };
 
   // Garanties : une ligne par date de fin, un lot de matériel se suit d'un seul rappel.
   const warranties = new Map<string, Item[]>();
   const guard = (item: Item | undefined, date: unknown) => {
-    if (item && !covered.has(item.id) && typeof date === 'string' && isIsoDate(date) && ahead(date) && stateCategory(def, item.typeKey, item.state) !== 'cancelled') warranties.set(date, [...(warranties.get(date) ?? []), item]);
+    if (item && !covered.has(item.id) && typeof date === 'string' && isIsoDate(date) && ahead(date) && stateCategory(def, item.typeKey, item.state) !== 'cancelled' && !warranties.get(date)?.includes(item)) warranties.set(date, [...(warranties.get(date) ?? []), item]);
   };
   const buying = resolveProcurementConfig(def);
   const p = buying.config ? computeProcurement(def, buying, live, today) : null;
@@ -167,11 +168,17 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
     add('somme', f.id, `Retenue de garantie à rendre : ${byId.get(f.id)?.title ?? ''}`, `Montant retenu : ${f.retention.toLocaleString('fr-FR')}.`, f.retentionDue);
   }
 
-  const reserveTypes = new Set([resolveVisitsConfig(def).config?.reserves.typeKey, resolveQualityConfig(def).config?.reserves?.typeKey]);
+  // La personne et l'échéance d'une réserve peuvent venir de l'action qui la lève : la même lecture que « Réserves et visites ».
+  const visits = resolveVisitsConfig(def).config;
+  const seen = new Map((visits ? visitsOverview(def, visits, live, today, links).reserves : []).map((r) => [r.id, r]));
+  const reserveTypes = new Set([visits?.reserves.typeKey, resolveQualityConfig(def).config?.reserves?.typeKey]);
   for (const i of live) {
     if (!reserveTypes.has(i.typeKey)) continue;
     const status = reserveStatus(def, i);
-    if (status === 'open' || status === 'blocked') add('reserve', i.id, `Réserve à lever : ${i.title}`, '', roleDate(findType(def, i.typeKey), i.fields, 'due'));
+    if (status === 'open' || status === 'blocked') {
+      const line = seen.get(i.id);
+      add('reserve', i.id, `Réserve à lever : ${i.title}`, '', line ? line.due : roleDate(findType(def, i.typeKey), i.fields, 'due'), line ? line.owner : assigneeOf(def, i));
+    }
   }
 
   const rules = resolveComplianceConfig(def).config;
@@ -187,7 +194,7 @@ export function followupDraft(def: MethodDefinition, config: FollowupsConfig, p:
   const fields: Record<string, string> = {};
   const set = (key: string | undefined, value: string | null) => {
     const f = type.fields.find((x) => x.key === key);
-    if (f && !f.formula && value) fields[f.key] = value;
+    if (f && !f.formula && value) fields[f.key] = f.type === 'text' && value.length > TEXT_MAX ? `${value.slice(0, TEXT_MAX - 1)}…` : value;
   };
   set(type.roles?.due, p.due);
   set(type.roles?.assignee, p.owner);

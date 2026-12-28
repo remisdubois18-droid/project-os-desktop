@@ -99,6 +99,8 @@ export function visitsOverview(def: MethodDefinition, config: VisitsConfig, item
       const by = helpers.find((a) => (!own.owner && assigneeOf(def, a)) || (!own.due && roleDate(findType(def, a.typeKey), a.fields, 'due')));
       const due = own.due ?? (by ? roleDate(findType(def, by.typeKey), by.fields, 'due') : null);
       const planId = r.planField ? (linkedIds(item.fields[r.planField])[0] ?? null) : null;
+      const plan = planId ? byId.get(planId) : undefined;
+      const spot = r.spotField ? readPlanSpot(item.fields[r.spotField]) : null;
       const lifted = r.liftedField ? item.fields[r.liftedField] : null;
       return {
         id: item.id,
@@ -113,8 +115,9 @@ export function visitsOverview(def: MethodDefinition, config: VisitsConfig, item
         action: by ? { id: by.id, ref: by.ref } : null,
         late: isPending({ status }) && due !== null && dayNumber(due) < dayNumber(today),
         photos: r.photosField ? fileLinks(item.fields[r.photosField]) : [],
-        planId: planId && byId.has(planId) ? planId : null,
-        spot: r.spotField ? readPlanSpot(item.fields[r.spotField]) : null,
+        planId: plan?.id ?? null,
+        // Le plan a été changé dans la fiche : l'endroit choisi sur l'ancien ne se montre pas sur le nouveau.
+        spot: spot && spot.plan === plan?.ref ? spot : null,
         visitId: r.visitField ? (linkedIds(item.fields[r.visitField])[0] ?? null) : null,
         // Une réserve rouverte garde sa date dans la fiche : elle n’est plus levée pour autant.
         lifted: status === 'lifted' && isIsoDate(lifted) ? lifted : null,

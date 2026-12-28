@@ -123,7 +123,7 @@ export function PlanDialog({ ctx, config, rows, reserve, rev, onClose }: { ctx: 
                 reveal={reveal}
                 onRevealed={onRevealed}
                 onSelect={setActive}
-                onPick={(spot) => setDraft({ page, ...spot, version: shown.version })}
+                onPick={(spot) => setDraft({ plan: ctx.items.find((i) => i.id === planId)?.ref ?? '', page, ...spot, version: shown.version })}
                 onCancel={() => setDraft(null)}
                 what="Endroit de la réserve"
               />
