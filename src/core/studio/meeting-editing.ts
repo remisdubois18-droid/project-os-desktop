@@ -25,6 +25,8 @@ export interface MeetingPatch {
   point?: string | null;
   /** Rôles de projet attendus. */
   roles?: string[];
+  /** Planification d'office (D-768) ; `null` : à la main. */
+  autoCreate?: ExpectedMeeting['autoCreate'] | null;
 }
 type Refusal = { refused: string };
 
@@ -146,6 +148,8 @@ export function updateMeeting(def: MethodDefinition, id: string, patch: MeetingP
     else next.point = patch.point;
   }
   if (patch.obligation !== undefined) next.obligation = patch.obligation;
+  if (patch.autoCreate === null) delete next.autoCreate;
+  else if (patch.autoCreate !== undefined) next.autoCreate = patch.autoCreate;
   // ARB-I-08, étendu aux réunions (D-198) : un point « pour information » n'arrête rien ; il ne peut pas demander une réunion obligatoire.
   if (next.obligation === 'required' && next.point !== undefined && next.phase !== null) {
     const asked = pointChoices(def, next.phase).find((p) => p.id === next.point);

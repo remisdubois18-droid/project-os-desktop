@@ -43,6 +43,7 @@ import { DecisionRequestButton, DecisionRequestDialog, missingPointsText, type D
 import { CarriedOverItems } from './CarriedOverItems';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
+import { ExpectedMissing } from './ExpectedMissing';
 import { StateBadge } from './StateBadge';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { decisionPlace, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
@@ -761,6 +762,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="phases-tab">
       {follow.notice}
+      <ExpectedMissing ctx={ctx} auto={o.auto} />
       {!phaseDef ? (
         <EmptyState title="Toutes les étapes sont passées">Le projet peut être clôturé depuis la fiche projet.</EmptyState>
       ) : (

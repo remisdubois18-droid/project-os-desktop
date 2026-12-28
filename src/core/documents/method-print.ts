@@ -4,6 +4,7 @@
  */
 import type { MethodVersionRecord } from '../contracts/entities';
 import type { MethodDefinition, MilestoneDef } from '../contracts/method';
+import { autoCreateText } from '../domain/auto-create';
 import { flowText, methodFlows } from '../domain/method-flows';
 import { reservationWords } from '../domain/passage-who';
 import { interpretMethod } from '../domain/method-reader';
@@ -76,16 +77,19 @@ export function methodPrintDocument(record: Pick<MethodVersionRecord, 'name' | '
     ['Étape', 'Point', 'Niveau', 'Ce qui est vérifié'],
     def.phases.flatMap((p) => (p.points ?? []).map((x) => [p.label, x.label, x.level === 'required' ? 'Obligatoire' : 'Pour information', decision(x, true)])),
   );
+  // La colonne n'apparaît que si la méthode crée quelque chose d'office (D-767).
+  const autoDocuments = (def.deliverables ?? []).some((d) => d.autoCreate);
+  const autoMeetings = (def.expectedMeetings ?? []).some((m) => m.autoCreate);
   add(
     'Documents attendus',
-    ['Étape', 'Document', 'Obligatoire', 'Précisions'],
-    (def.deliverables ?? []).map((d) => [stepLabel(d.phase), d.label, d.obligation === 'required' ? 'Oui' : 'Non', d.description ?? '']),
+    ['Étape', 'Document', 'Obligatoire', 'Précisions', ...(autoDocuments ? ['Création'] : [])],
+    (def.deliverables ?? []).map((d) => [stepLabel(d.phase), d.label, d.obligation === 'required' ? 'Oui' : 'Non', d.description ?? '', ...(autoDocuments ? [autoCreateText(d, 'deliverable')] : [])]),
   );
   const meetingTypes = resolveMeetingsConfig(def).config.meetingTypes;
   add(
     'Réunions attendues',
-    ['Étape', 'Réunion', 'Obligatoire', 'But', 'Participants'],
-    (def.expectedMeetings ?? []).map((m) => [stepLabel(m.phase), m.label, m.obligation === 'required' ? 'Oui' : 'Non', m.objective ?? meetingTypes.find((t) => t.key === m.meetingType)?.label ?? '', (m.roles ?? []).map(roleLabel).join(', ')]),
+    ['Étape', 'Réunion', 'Obligatoire', 'But', 'Participants', ...(autoMeetings ? ['Création'] : [])],
+    (def.expectedMeetings ?? []).map((m) => [stepLabel(m.phase), m.label, m.obligation === 'required' ? 'Oui' : 'Non', m.objective ?? meetingTypes.find((t) => t.key === m.meetingType)?.label ?? '', (m.roles ?? []).map(roleLabel).join(', '), ...(autoMeetings ? [autoCreateText(m, 'meeting')] : [])]),
   );
   add('Rôles du projet', ['Rôle', 'Description'], (def.projectRoles ?? []).map((r) => [r.label, r.description ?? '']));
   add(
