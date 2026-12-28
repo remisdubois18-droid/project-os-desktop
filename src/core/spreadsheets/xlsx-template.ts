@@ -31,7 +31,6 @@ import {
   cellTag,
   emptyListTag,
   EMPTY_LIST_TEXT,
-  missingMarker,
   parsePlaceholder,
   parseTag,
   PLACEHOLDER_RE,
@@ -42,7 +41,7 @@ import {
   type RenderModel,
   type RenderReport,
 } from '../documents/wordml';
-import { readValue } from '../documents/missing-marker';
+import { readValue, sheetMissingMarker } from '../documents/missing-marker';
 import { columnLetters, editSheetXml, type XlsxCellEdit, type XlsxSheetEdits } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
@@ -441,7 +440,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
             tag = cellTag(p.slot, list.row.key, p.column);
             if (v.text === null) {
               report.missing.push({ slot: p.slot, rowKey: list.row.key, column: p.column, label: v.label });
-              text = missingMarker(v.label);
+              text = sheetMissingMarker(v.label);
             } else {
               filled(p.slot);
               text = v.text;
@@ -453,7 +452,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
             if (!known && !report.unbound.includes(p.slot)) report.unbound.push(p.slot);
             tag = known ? `pos:${p.slot}.${p.column}` : cellTag(p.slot, '?', p.column);
             report.missing.push({ slot: p.slot, rowKey: null, column: p.column, label });
-            text = missingMarker(label);
+            text = sheetMissingMarker(label);
           }
         } else {
           const v = model.scalars[p.slot];
@@ -461,10 +460,10 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
           if (!v) {
             if (!report.unbound.includes(p.slot)) report.unbound.push(p.slot);
             report.missing.push({ slot: p.slot, rowKey: null, column: null, label: p.slot });
-            text = missingMarker(p.slot);
+            text = sheetMissingMarker(p.slot);
           } else if (v.text === null) {
             report.missing.push({ slot: p.slot, rowKey: null, column: null, label: v.label });
-            text = missingMarker(v.label);
+            text = sheetMissingMarker(v.label);
           } else {
             filled(p.slot);
             text = v.text;
