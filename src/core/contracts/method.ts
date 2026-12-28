@@ -541,6 +541,12 @@ export const MilestoneSchema = z.strictObject({
    * `projectRoles`, distinctes du rôle décideur et entre elles ; jamais une liste vide.
    */
   delegateRoles: z.array(keySchema).optional(),
+  /**
+   * Blocage strict du décideur (D-770) : toute décision du jalon (refus et exception compris) est refusée à qui ne tient pas le rôle
+   * décideur, sauf délégataire pendant une absence déclarée, ou décision reçue inscrite par la personne responsable (D-771). Seulement
+   * avec `approval: 'reserved'` ; absent : la décision d'une autre personne est notée, comme avant. Jamais écrit à `false`.
+   */
+  strict: z.literal(true).optional(),
 });
 export type MilestoneDef = z.infer<typeof MilestoneSchema>;
 
