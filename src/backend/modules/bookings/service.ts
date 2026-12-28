@@ -124,7 +124,7 @@ export class BookingsService {
   list(p: { from?: string | undefined; to?: string | undefined; projectId?: string | undefined; itemId?: string | undefined }): Booking[] {
     const asked: [string, SqlValue | undefined][] = [['b.end_at > ?', p.from], ['b.start_at < ?', p.to], ['b.project_id = ?', p.projectId], ['b.item_id = ?', p.itemId]];
     const kept = asked.filter((a): a is [string, SqlValue] => a[1] !== undefined);
-    return this.told(this.s.db.all<SlotRow>(`${SLOT} AND ${kept.map(([where]) => where).join(' AND ')} ORDER BY b.start_at, t.name, b.id`, ...kept.map(([, value]) => value)));
+    return this.told(this.s.db.all<SlotRow>(`${SLOT}${kept.map(([where]) => ` AND ${where}`).join('')} ORDER BY b.start_at, t.name, b.id`, ...kept.map(([, value]) => value)));
   }
 
   free(span: Span, except?: string): ThingFree[] {

@@ -155,6 +155,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'phases.overview': (p) => s().phases.overview(p.projectId),
     'phases.decide': (p) => s().phases.decide(p),
     'phases.plan': (p) => s().phases.plan(p),
+    'phases.createExpected': (p) => s().expectedItems.catchUp(p.projectId),
     'phases.assignRole': (p) => s().phases.assignRole(p),
 
     'items.list': (p) => s().items.listReadable(p),

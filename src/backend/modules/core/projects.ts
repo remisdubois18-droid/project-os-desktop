@@ -346,6 +346,8 @@ export class ProjectService {
         ...diffRecords(current.fields, values, 'fields.'),
       ];
       if (changes.length === 0) return current;
+      // Une réponse peut rendre un document ou une réunion nécessaire : ce qui apparaît est créé d'office (D-767).
+      const expected = this.s.expectedItems.expected(current.id);
       const now = this.s.now();
       this.s.db.run(
         `UPDATE projects SET name = ?, code = ?, description = ?, fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,
@@ -358,6 +360,7 @@ export class ProjectService {
         current.id,
       );
       this.s.record({ projectId: current.id, entityKind: 'project', entityId: current.id, action: 'updated', changes });
+      this.s.expectedItems.appeared(current.id, expected);
       return this.get(current.id);
     });
   }

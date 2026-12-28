@@ -2,7 +2,16 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.4 — en préparation
+## 0.10.5 — en préparation
+
+### Méthodes
+
+- Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».
+- Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
+- Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
+- Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
+
+## 0.10.4
 
 ### Studio
 

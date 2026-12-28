@@ -52,6 +52,7 @@ import {
   type UnevaluableRule,
 } from '../../../core/domain/obligations';
 import { evaluateMilestone, evaluatePoint, missingRequiredPoints, phaseMilestoneLabel, pointState, suggestMilestoneDates, type CheckContext } from '../../../core/domain/phases';
+import { autoElements, type AutoElement } from '../../../core/domain/auto-create';
 import type { StepCounting } from '../../../core/domain/step-durations';
 import { logTech, type TechEvent } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
@@ -395,6 +396,19 @@ export class PhaseService {
     };
   }
 
+  /**
+   * Ce que la méthode prévoit d'office à cet instant (D-767), créé ou non. La fin du projet se prépare dans la dernière étape : plus aucune étape
+   * à passer après celle en cours.
+   */
+  autoElements(project: Project): AutoElement[] {
+    const model = this.s.methods.model(project.methodKey, project.methodVersion);
+    if (![...model.deliverables, ...model.expectedMeetings].some((e) => e.autoCreate)) return [];
+    const { rows, current } = this.effective(project, model.definition);
+    const at = model.phases.findIndex((p) => p.key === current);
+    const closing = current === null || !model.phases.slice(at + 1).some((p) => rows.find((r) => r.phase_key === p.key)?.status !== 'passed');
+    return autoElements(model, this.ruleResolution(current === project.currentPhase ? project : { ...project, currentPhase: current }), { current, closing });
+  }
+
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
   private stepPoints(project: Project, phaseKey: string): readonly PointModel[] {
     const points = this.s.methods.model(project.methodKey, project.methodVersion).phases.find((p) => p.key === phaseKey)?.points ?? [];
@@ -542,6 +556,7 @@ export class PhaseService {
     // Points de validation (SM-14) : une méthode sans point rend deux listes vides et le reste de la vue d'avant, sans changement.
     const points = current ? this.pointViews(fresh, def, current.key, all) : [];
     const missing = current ? missingRequiredPoints(this.stepPoints(fresh, current.key), all) : [];
+    const auto = this.s.expectedItems.view(fresh);
     return {
       phases,
       current: current?.key ?? null,
@@ -555,6 +570,7 @@ export class PhaseService {
       missingPoints: missing.map((p) => ({ key: p.id!, label: p.label ?? '' })),
       // Obligation effective des documents et réunions attendus (SM-26, D4 de SM-22) : le calcul du passage, montré tel quel par les écrans.
       expected: expectedObligationViews(this.s.methods.model(fresh.methodKey, fresh.methodVersion), this.ruleResolution(fresh), this.versionChanges(fresh)),
+      ...(auto ? { auto } : {}),
       // Approbation réservée du jalon de sortie (mandat D-288) : présente seulement si la méthode la réserve ; la vue d'avant sinon.
       ...(current ? this.approvalView(fresh, def, current.exit) : {}),
     };
@@ -1050,8 +1066,11 @@ export class PhaseService {
       if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de l’étape courante peut être décidé.');
       const index = def.phases.findIndex((p) => p.key === current);
       const phase = def.phases[index]!;
+      // Étape qui commence, ou règle qui lit cette décision : ce que le geste fait apparaître est créé d'office, une fois la décision écrite (D-767).
+      const expected = this.s.expectedItems.expected(project.id);
       if (params.pointKey !== undefined) {
         this.decidePoint(project, def, phase.key, { ...params, pointKey: params.pointKey });
+        this.s.expectedItems.appeared(project.id, expected);
         return;
       }
       const comment = params.comment?.trim() || null;
@@ -1123,6 +1142,7 @@ export class PhaseService {
             (reserved.summary || decider.summary),
         },
       });
+      this.s.expectedItems.appeared(project.id, expected);
     });
     return this.overview(params.projectId);
   }
