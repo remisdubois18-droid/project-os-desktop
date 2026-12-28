@@ -22,6 +22,7 @@ import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
 import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
+import { ADD_SPACE_TITLE, AddSpaceDialog } from './AddSpaceDialog';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
@@ -60,7 +61,7 @@ import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
 import { followupReadOnlyReason } from '../../../core/followups/config';
-import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
+import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, ownsProject, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
 import { groupedCreateTypes, primaryCreateType } from './create-menu';
@@ -165,6 +166,7 @@ export function ProjectPage({
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
   const [fromTemplate, setFromTemplate] = useState(false);
+  const [addingSpace, setAddingSpace] = useState(false);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -426,6 +428,7 @@ export function ProjectPage({
           else goTab(k);
         });
       }}
+      onAddSpace={!copy && projectWritable(project) && ownsProject(project) ? () => afterLeaveGuards(() => setAddingSpace(true)) : undefined}
     />
   );
 
@@ -550,6 +553,9 @@ export function ProjectPage({
             }}
           />
         ))}
+      </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(false)}>{panel}</Modal>}>
+        {addingSpace && <AddSpaceDialog project={project} onClose={() => setAddingSpace(false)} />}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (

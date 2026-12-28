@@ -257,6 +257,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'projects.migrationPlan',
   'projects.migrations',
   'projects.resolutions',
+  'projects.spacePlan',
+  'projects.spaces',
   'proposals.list',
   'providers.answers',
   'providers.askPreview',

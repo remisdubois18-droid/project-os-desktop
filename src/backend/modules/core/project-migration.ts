@@ -17,7 +17,7 @@ import { twinKey } from '../../../core/domain/method-twin';
 import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
 import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
-import type { MethodModel } from '../../../core/domain/method-reader';
+import { interpretMethod, type MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
 import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
@@ -129,9 +129,9 @@ export class ProjectMigrationService {
    * Éléments nouveaux restés derrière le projet (Q-MIGRATION), chacun avec la décision donnée. Un élément déjà tranché n'est pas redemandé. Un projet
    * sans aucune ligne d'étape (ancien, reçu) : « aucune ligne » vaut « toutes à venir », jamais « rien à trancher » (relance 1, Z14).
    */
-  private leftBehindItems(project: Project, key: string, toVersion: string, resolutions: Record<string, LeftBehindDecision> | undefined): LeftBehindItem[] {
+  private leftBehindItems(project: Project, to: MethodModel, resolutions: Record<string, LeftBehindDecision> | undefined): LeftBehindItem[] {
     const states = this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ?', project.id);
-    const raw = leftBehindOf(this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion), {
+    const raw = leftBehindOf(this.s.methods.model(project.methodKey, project.methodVersion), to, {
       statusOf: (k) => states.find((r) => r.phase_key === k)?.status ?? 'pending',
       currentPhase: project.currentPhase,
       decided: this.decidedKeys(project.id),
@@ -250,30 +250,36 @@ export class ProjectMigrationService {
       const what = key === project.methodKey ? `La version ${toVersion}` : `La version ${toVersion} de « ${target.name} »`;
       throw new PosError('VALIDATION', `${what} est archivée : elle ne peut pas être la cible d’un changement de version.`);
     }
+    return this.planAgainst(project, target.definition, mappings, resolutions);
+  }
+
+  /** Plan vers une définition donnée, enregistrée ou non (D-783 : l'ajout d'un espace se montre avant d'exister). Rien n'est écrit. */
+  planAgainst(project: Project, to: MethodDefinition, mappings: StateMappings = {}, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
+    const projectId = project.id;
+    const model = interpretMethod(to);
     const from = this.s.projects.methodOf(project);
     const items = this.allItems(projectId);
     const plan = planMethodMigration({
       projectId,
       from,
-      to: target.definition,
+      to,
       projectName: project.name,
       projectFields: project.fields,
       items,
       mappings,
       currentPhase: project.currentPhase,
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
-      leftBehind: this.leftBehindItems(project, key, toVersion, resolutions),
+      leftBehind: this.leftBehindItems(project, model, resolutions),
     });
     plan.impacts = [
-      ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), this.s.methods.model(key, toVersion)),
-      ...movedRoles(from, target.definition, items),
-      ...this.newPeople(project, items, from, target.definition),
+      ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), model),
+      ...movedRoles(from, to, items),
+      ...this.newPeople(project, items, from, to),
     ];
-    plan.stops = this.stopsOf(projectId, from, target.definition);
+    plan.stops = this.stopsOf(projectId, from, to);
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
     else if (project.status !== 'active') plan.blocking.push('Le projet est clôturé ou archivé : il ne peut pas changer de version de méthode.');
     else if (this.s.handedBack(project.id)) plan.blocking.push('Le projet a été rendu depuis ce poste : il ne peut pas y changer de version de méthode.');
-    // Limite (STU-5 b, SD) : les modèles de documents de l'ancienne méthode ne servent plus à ce projet après un changement de clé.
     return plan;
   }
 

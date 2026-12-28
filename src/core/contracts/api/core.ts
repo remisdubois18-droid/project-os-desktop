@@ -83,6 +83,31 @@ const actualDate = z
 export const METHOD_DEPRECATION_REASON_MAX = 1000;
 /** Longueurs maximales de la note de version (SM-11, posée à la publication) et de « À quels projets » (ARB-I-03). */
 export const METHOD_RELEASE_NOTE_MAX = 2000;
+
+/** D-783 : espaces demandés, par leur identifiant (`core/spaces/catalog.ts`). */
+const spaceIds = z.array(z.string().min(1).max(60)).min(1, 'Choisissez au moins une rubrique.').max(50);
+/** `project` : une copie de la méthode, pour ce projet seul ; `method` : une nouvelle version de la méthode, que d'autres projets peuvent suivre. */
+const spaceScope = z.enum(['project', 'method']);
+export type SpaceScope = z.infer<typeof spaceScope>;
+
+export interface ProjectSpacesOverview {
+  spaces: { id: string; label: string; purpose: string; present: boolean; refusal: string | null }[];
+  /** Choix permis, celui proposé en premier. */
+  scopes: SpaceScope[];
+  /** Autres projets qui suivent la même méthode. */
+  otherProjects: number;
+}
+
+export interface ProjectSpacePlan {
+  /** Méthode que le projet suivra. */
+  methodName: string;
+  methodVersion: string;
+  /** Espaces ajoutés, par leur nom. */
+  spaces: string[];
+  types: string[];
+  fields: string[];
+  plan: MigrationPlan;
+}
 export const METHOD_APPLIES_TO_MAX = 500;
 
 /**
@@ -539,6 +564,12 @@ export const coreParams = {
     /** SM-26 : décision de chaque élément nouveau resté derrière le projet (`‹sorte›:‹identifiant›` → « complete » ou « not_applicable »). */
     resolutions: leftBehindResolutions.optional(),
   }),
+  /** D-783 : espaces que le projet a déjà, et ceux qu'il peut recevoir. Lecture. */
+  'projects.spaces': z.strictObject({ id: idSchema }),
+  /** D-783 : ce que l'ajout ferait. Rien n'est écrit. */
+  'projects.spacePlan': z.strictObject({ id: idSchema, spaces: spaceIds, scope: spaceScope }),
+  /** D-783 : prépare la version de la méthode, la publie et y fait passer le projet, en une fois. */
+  'projects.addSpaces': z.strictObject({ id: idSchema, rev: revSchema, spaces: spaceIds, scope: spaceScope }),
   'projects.migrations': z.strictObject({ id: idSchema }),
   /** SM-26 : décisions prises sur les éléments restés derrière le projet, toutes gardées (la première n'est jamais effacée). */
   'projects.resolutions': z.strictObject({ id: idSchema }),
@@ -868,6 +899,9 @@ export interface CoreResults {
   'projects.update': Project;
   'projects.migrationPlan': MigrationPlan;
   'projects.migrate': { project: Project; migration: MigrationRecord };
+  'projects.spaces': ProjectSpacesOverview;
+  'projects.spacePlan': ProjectSpacePlan;
+  'projects.addSpaces': { project: Project; migration: MigrationRecord };
   'projects.migrations': MigrationRecord[];
   'projects.resolutions': LeftBehindRecord[];
   'projects.resolveLeftBehind': Project;

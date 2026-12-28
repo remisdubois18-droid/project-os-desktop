@@ -33,6 +33,11 @@ export function matchesLibrary(def: MethodDefinition): boolean {
   return !!entry && canonicalJson(entry.definition) === canonicalJson(def);
 }
 
+/** Nom d'une méthode sans la mention « (inspirée de …) » de la bibliothèque. */
+export function withoutInspiration(name: string): string {
+  return name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '');
+}
+
 /**
  * Nom proposé pour la copie d'une méthode : la mention « (inspirée de …) » d'une méthode prête à l'emploi n'est pas reprise
  * (Q-STU-1 : la marque ne passe ni dans le nom ni dans la clé d'une copie). Partagé par le noyau et l'écran.
@@ -40,7 +45,7 @@ export function matchesLibrary(def: MethodDefinition): boolean {
 export function copyName(name: string): string {
   const suffix = ' (copie)';
   // Le nom d'une méthode compte 120 signes au plus (contrat) : la base est rognée pour que le mot « (copie) » tienne toujours.
-  return `${name.replace(/\s*\(inspirée d[^)]*\)\s*$/, '').slice(0, 120 - suffix.length).trimEnd()}${suffix}`;
+  return `${withoutInspiration(name).slice(0, 120 - suffix.length).trimEnd()}${suffix}`;
 }
 
 /** État d'une entrée de la bibliothèque dans l'espace, pour le dialogue d'ajout. */

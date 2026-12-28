@@ -21,6 +21,7 @@ import { BaselineService } from '../modules/core/baselines';
 import { ExpectedItems } from '../modules/core/expected-items';
 import { PhaseService } from '../modules/core/phases';
 import { ProjectMigrationService } from '../modules/core/project-migration';
+import { ProjectSpaceService } from '../modules/core/project-spaces';
 import { ProjectService } from '../modules/core/projects';
 import { ProposalService } from '../modules/core/proposals';
 import type {
@@ -550,6 +551,9 @@ export class WorkspaceSession {
   }
   get projectMigrations(): ProjectMigrationService {
     return this.service('core.projectMigrations', (s) => new ProjectMigrationService(s));
+  }
+  get projectSpaces(): ProjectSpaceService {
+    return this.service('core.projectSpaces', (s) => new ProjectSpaceService(s));
   }
   get history(): HistoryService {
     return this.service('core.history', (s) => new HistoryService(s));
