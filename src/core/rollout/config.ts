@@ -9,6 +9,8 @@ import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
 import { findType, findWorkflow } from '../domain/method-model';
 import { readDeclared } from '../domain/method-reader';
+import { resolveProcurementConfig } from '../procurement/config';
+import { equipmentTypeKeys } from '../procurement/follow-up';
 
 export const ROLLOUT_MODULE_ID = 'rollout';
 export const GRIDS_MAX = 6;
@@ -38,6 +40,8 @@ export const RolloutGridSchema = z.strictObject({
   reasonField: keySchema.optional(),
   /** Champ à choix multiples dont les choix sont les étapes : celles qui ne concernent pas la ligne. */
   skippedField: keySchema.optional(),
+  /** Champ « lien » vers le matériel suivi dans les achats (D-782). */
+  equipmentField: keySchema.optional(),
   steps: z.array(RolloutStepSchema).min(1, 'Au moins une étape.').max(STEPS_MAX),
 });
 
@@ -78,6 +82,8 @@ function checkGrid(grid: RolloutGrid, type: ObjectTypeDef, def: MethodDefinition
   field('kindField', grid.kindField, 'Nature', ['enum']);
   field('placeField', grid.placeField, 'Lieu ou service', ['enum', 'text']);
   field('reasonField', grid.reasonField, 'Raison du blocage', ['text', 'longtext']);
+  const equipment = field('equipmentField', grid.equipmentField, 'Matériel', ['reference', 'references']);
+  if (equipment && !equipmentTypeKeys(resolveProcurementConfig(def).config).includes(equipment.refType ?? '')) say('equipmentField', `Matériel : le champ « ${equipment.label} » doit désigner un matériel suivi dans « Marchés et achats ».`);
   const used = new Set<string>();
   const keys = new Set<string>();
   grid.steps.forEach((step, i) => {

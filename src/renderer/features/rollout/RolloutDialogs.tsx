@@ -1,14 +1,15 @@
 /** Fenêtres d'un déploiement (D-780) : noter une étape sur une ou plusieurs lignes, signaler un blocage, changer de vague, ajouter des lignes. */
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { gridItems, skippedSteps } from '../../../core/rollout/compute';
 import type { RolloutGrid } from '../../../core/rollout/config';
+import { equipmentToFollow, equipmentValue } from '../../../core/rollout/equipment';
 import { plural } from '../../components/text';
 import { Button, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { readRows, ROWS_MAX, type StepChange } from './rollout-run';
+import { readRows, ROWS_MAX, type NewRow, type StepChange } from './rollout-run';
 import type { RolloutGestures } from './use-rollout';
 
 export interface DialogProps {
@@ -179,6 +180,8 @@ function WaveChoice({ id, waves, value, onChange }: { id: string; waves: readonl
   );
 }
 
+const RECEIVED_SHOWN = 8;
+
 export function AddRowsDialog({ ctx, grid, gestures, waves, onClose, onDone }: Omit<DialogProps, 'items'> & { waves: readonly Item[] }) {
   const type = findType(ctx.method.definition, grid.typeKey)!;
   const kind = type.fields.find((f) => f.key === grid.kindField);
@@ -189,23 +192,49 @@ export function AddRowsDialog({ ctx, grid, gestures, waves, onClose, onDone }: O
   const [where, setWhere] = useState('');
   const [wave, setWave] = useState('');
   const read = readRows(text, gridItems(grid, ctx.items).map((i) => i.title), placeIsText);
-  const tooMany = read.rows.length > ROWS_MAX;
+  const received = useMemo(() => equipmentToFollow(ctx.method.definition, grid, ctx.items), [ctx.method.definition, grid, ctx.items]);
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
+  const [allShown, setAllShown] = useState(false);
+  // Un matériel remis ou suivi par une autre personne pendant la saisie n'est plus à choisir.
+  const picked = received.filter((e) => chosen.has(e.id));
+  const rows: NewRow[] = [...picked.map((e) => ({ title: e.name.slice(0, 500), place: null, own: equipmentValue(ctx.method.definition, grid, e.id) })), ...read.rows];
+  const tooMany = rows.length > ROWS_MAX;
   const fields: FieldValues = { ...(kind && kindKey ? { [kind.key]: kindKey } : {}), ...(place && where.trim() ? { [place.key]: where.trim() } : {}), ...(grid.waveField && wave ? { [grid.waveField]: wave } : {}) };
   return (
     <Frame
       title={`Ajouter : ${type.pluralLabel.toLocaleLowerCase('fr')}`}
-      label={read.rows.length > 1 ? `Ajouter ${read.rows.length} lignes` : 'Ajouter'}
-      ready={read.rows.length > 0 && !tooMany && read.tooLong === 0}
+      label={rows.length > 1 ? `Ajouter ${rows.length} lignes` : 'Ajouter'}
+      ready={rows.length > 0 && !tooMany && read.tooLong === 0}
       gestures={gestures}
       onClose={onClose}
-      onRun={() => void gestures.add(read.rows, fields).then((ok) => ok && onDone())}
+      onRun={() => void gestures.add(rows, fields).then((ok) => ok && onDone())}
     >
+      {received.length > 0 && (
+        <fieldset className="rollout-received">
+          <legend>Matériel reçu, pas encore suivi ici</legend>
+          <label className="checkbox">
+            <input type="checkbox" checked={picked.length === received.length} onChange={(e) => setChosen(new Set(e.target.checked ? received.map((x) => x.id) : []))} />
+            Tout choisir : une ligne pour chacun
+          </label>
+          {received.slice(0, allShown ? undefined : RECEIVED_SHOWN).map((e) => (
+            <label key={e.id} className="checkbox">
+              <input type="checkbox" checked={chosen.has(e.id)} onChange={(ev) => setChosen((now) => new Set(ev.target.checked ? [...now, e.id] : [...now].filter((x) => x !== e.id)))} />
+              {e.name}
+            </label>
+          ))}
+          {!allShown && received.length > RECEIVED_SHOWN && (
+            <Button size="sm" variant="ghost" onClick={() => setAllShown(true)}>
+              Montrer les {received.length - RECEIVED_SHOWN} autres
+            </Button>
+          )}
+        </fieldset>
+      )}
       <FormField
-        label="Noms, un par ligne"
+        label={received.length > 0 ? 'Autres noms, un par ligne' : 'Noms, un par ligne'}
         htmlFor="rollout-names"
-        required
+        required={received.length === 0}
         hint={placeIsText ? 'Vous pouvez coller une colonne d’un tableur. Une seconde colonne donne le lieu ou le service.' : 'Vous pouvez coller une colonne d’un tableur.'}
-        error={tooMany ? `${read.rows.length} lignes : ${ROWS_MAX} au plus à la fois.` : read.tooLong > 0 ? 'Un nom dépasse 500 signes : raccourcissez-le.' : undefined}
+        error={tooMany ? `${rows.length} lignes : ${ROWS_MAX} au plus à la fois.` : read.tooLong > 0 ? 'Un nom dépasse 500 signes : raccourcissez-le.' : undefined}
       >
         <textarea id="rollout-names" rows={8} data-autofocus value={text} onChange={(e) => setText(e.target.value)} />
       </FormField>

@@ -226,6 +226,8 @@ const NAME_MAX = 500;
 export interface NewRow {
   title: string;
   place: string | null;
+  /** Valeurs propres à cette ligne : le matériel qu'elle suit. */
+  own?: FieldValues;
 }
 
 /** Une ligne de texte par nom ; une seconde colonne collée d'un tableur donne le lieu. Les noms déjà suivis ou écrits deux fois sont mis à part. */
@@ -250,6 +252,6 @@ export function readRows(text: string, known: readonly string[], withPlace: bool
 export const addRows = (atomic: Atomic<CallFn>, projectId: string, grid: RolloutGrid, rows: readonly NewRow[], fields: FieldValues): Promise<Item[]> =>
   atomic(async (call) => {
     const made: Item[] = [];
-    for (const row of rows) made.push(await call('items.create', { projectId, typeKey: grid.typeKey, title: row.title, fields: { ...fields, ...(row.place !== null && grid.placeField ? { [grid.placeField]: row.place } : {}) } }));
+    for (const row of rows) made.push(await call('items.create', { projectId, typeKey: grid.typeKey, title: row.title, fields: { ...fields, ...(row.place !== null && grid.placeField ? { [grid.placeField]: row.place } : {}), ...row.own } }));
     return made;
   });

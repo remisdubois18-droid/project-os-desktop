@@ -9,6 +9,7 @@ import { ItemBookings } from './ItemBookings';
 import { MeetingBookings } from './MeetingBookings';
 import { offersBookings } from './offer';
 import { BookingsCard, ProjectBookingsTab } from './ProjectBookings';
+import { useShareEquipment } from './ShareEquipment';
 import { BookingsStudioInsert } from './StudioInsert';
 import './bookings.css';
 
@@ -27,8 +28,9 @@ export const bookingsFeature: FeatureModule = {
       render: (ctx) => <ProjectBookingsTab ctx={ctx} />,
     },
   ],
-  cockpitCards: [{ key: 'bookings', order: 45, isAvailable: (ctx) => offersBookings(ctx.method.definition), render: (ctx) => <BookingsCard ctx={ctx} /> }],
+  cockpitCards: [{ key: 'bookings', order: 47, isAvailable: (ctx) => offersBookings(ctx.method.definition), render: (ctx) => <BookingsCard ctx={ctx} /> }],
   studioInserts: [{ key: 'bookings-block', target: 'types', order: 55, render: (ctx) => <BookingsStudioInsert {...ctx} /> }],
+  equipmentGesture: useShareEquipment,
   meetingPreparationPanels: [{ key: 'bookings-meeting', order: 5, withPlace: true, render: (ctx) => <MeetingBookings ctx={ctx} /> }],
   itemFieldMarks: [
     {

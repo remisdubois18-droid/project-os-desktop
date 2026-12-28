@@ -7,12 +7,20 @@ import { refusalText } from '../../api/refusal';
 import { useToast } from '../../components/toast';
 import { Button, FormField, Modal } from '../../components/ui';
 
-const draftOf = (t: SharedThing | null) => ({ name: t?.name ?? '', kind: t?.kind ?? ('room' as ThingKind), place: t?.place ?? '', count: String(t?.count ?? 1), notes: t?.notes ?? '' });
+/** Matériel d'un projet à rendre réservable : ce que la fiche nouvelle propose, à relire par la personne. */
+export interface ThingStart {
+  name: string;
+  place: string;
+  count: number;
+  materialId: string;
+}
 
-export function ThingDialog({ thing, onClose, onSaved }: { thing: SharedThing | null; onClose(): void; onSaved?(t: SharedThing): void }) {
+const draftOf = (t: SharedThing | null, from?: ThingStart) => ({ name: t?.name ?? from?.name ?? '', kind: t?.kind ?? ((from ? 'equipment' : 'room') as ThingKind), place: t?.place ?? from?.place ?? '', count: String(t?.count ?? from?.count ?? 1), notes: t?.notes ?? '' });
+
+export function ThingDialog({ thing, from, onClose, onSaved }: { thing: SharedThing | null; from?: ThingStart; onClose(): void; onSaved?(t: SharedThing): void }) {
   const id = useId();
   const toast = useToast();
-  const [start] = useState(() => draftOf(thing));
+  const [start] = useState(() => draftOf(thing, from));
   const [draft, setDraft] = useState(start);
   const [error, setError] = useState<{ field: 'name' | 'count' | 'save'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -29,7 +37,7 @@ export function ThingDialog({ thing, onClose, onSaved }: { thing: SharedThing | 
     const values = { name: draft.name, kind: draft.kind, place: draft.place, count, notes: draft.notes };
     setBusy(true);
     try {
-      const saved = await (thing ? call('bookings.updateThing', { id: thing.id, rev: thing.rev, ...values }) : call('bookings.addThing', values));
+      const saved = await (thing ? call('bookings.updateThing', { id: thing.id, rev: thing.rev, ...values }) : call('bookings.addThing', { ...values, ...(from ? { materialId: from.materialId } : {}) }));
       toast.success(`« ${saved.name} » est ${thing ? 'à jour' : 'dans la liste'}.`);
       onClose();
       onSaved?.(saved);
@@ -40,7 +48,7 @@ export function ThingDialog({ thing, onClose, onSaved }: { thing: SharedThing | 
   };
   return (
     <Modal
-      title={thing ? `Modifier « ${thing.name} »` : 'Ajouter une salle ou un matériel'}
+      title={thing ? `Modifier « ${thing.name} »` : from ? `Mettre « ${from.name} » en réservation` : 'Ajouter une salle ou un matériel'}
       onClose={onClose}
       unsaved={JSON.stringify(draft) !== JSON.stringify(start)}
       footer={
@@ -53,6 +61,7 @@ export function ThingDialog({ thing, onClose, onSaved }: { thing: SharedThing | 
       }
     >
       <form id={`${id}-form`} onSubmit={(e) => void submit(e)} noValidate>
+        {from && <p className="small muted">Cette fiche rejoint « Matériel et salles », commun à tous vos projets. Dans une équipe, tous les membres la lisent.</p>}
         <FormField label="Nom" htmlFor={`${id}-name`} required error={error?.field === 'name' ? error.text : undefined}>
           <input id={`${id}-name`} type="text" maxLength={THING_NAME_MAX} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
         </FormField>

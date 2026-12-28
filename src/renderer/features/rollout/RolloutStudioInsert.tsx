@@ -8,7 +8,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
 import { validateMethodDefinition } from '../../../core/domain/method-validation';
 import {
-  addGridStep, GRID_PRESETS, gridTypes, GRIDS_MAX, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, setGridField, STEPS_MAX, withoutGrid, withoutRollout, withRecommendedRollout, withRolloutGrid, type RolloutGrid,
+  addGridStep, GRID_PRESETS, gridTypes, GRIDS_MAX, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, setGridField, STEPS_MAX, withoutGrid, withoutRollout, withRecommendedRollout, withGridEquipment, withRolloutGrid, equipmentTypesOf, isEquipmentField, type RolloutGrid,
 } from '../../../core/rollout';
 import { fieldsOfType } from '../../../core/studio/module-blocks';
 import { Sign } from '../../components/icons';
@@ -83,6 +83,9 @@ export function RolloutStudioInsert({ draft, apply }: StudioDraftContext) {
   );
 }
 
+/** Aucune clé de champ ne peut s'écrire ainsi. */
+const NEW_FIELD = '+';
+
 function GridEditor({ draft, grid, commit }: { draft: MethodDefinition; grid: RolloutGrid; commit: (next: MethodDefinition) => void }) {
   const [label, setLabel] = useState('');
   const name = findType(draft, grid.typeKey)?.label ?? grid.typeKey;
@@ -106,6 +109,8 @@ function GridEditor({ draft, grid, commit }: { draft: MethodDefinition; grid: Ro
       </select>
     </div>
   );
+  const equipmentTypes = equipmentTypesOf(draft);
+  const equipmentFields = (findType(draft, grid.typeKey)?.fields ?? []).filter((f) => isEquipmentField(f, equipmentTypes) && !f.formula);
   return (
     <section aria-labelledby={`${id}-title`} data-rollout-grid={grid.typeKey}>
       <div className="studio-subtitle" id={`${id}-title`}>
@@ -147,6 +152,20 @@ function GridEditor({ draft, grid, commit }: { draft: MethodDefinition; grid: Ro
         </Button>
         {choice('kindField', 'Champ de la nature', ['enum'])}
         {choice('placeField', 'Champ du lieu ou du service', ['text', 'enum'])}
+        {equipmentTypes.length > 0 && (
+          <div className="studio-label">
+            <label htmlFor={`${id}-equipmentField`}>Champ du matériel reçu</label>
+            <select id={`${id}-equipmentField`} value={grid.equipmentField ?? ''} onChange={(e) => commit(e.target.value === NEW_FIELD ? withGridEquipment(draft, grid.typeKey) : (setGridField(draft, grid.typeKey, 'equipmentField', e.target.value) ?? draft))}>
+              <option value="">Aucun</option>
+              {equipmentFields.map((f) => (
+                <option key={f.key} value={f.key}>
+                  {f.label}
+                </option>
+              ))}
+              {equipmentFields.length === 0 && <option value={NEW_FIELD}>Ajouter un champ « Matériel »</option>}
+            </select>
+          </div>
+        )}
       </div>
       <Button size="sm" variant="ghost" onClick={() => commit(withoutGrid(draft, grid.typeKey))}>
         Retirer cette grille
