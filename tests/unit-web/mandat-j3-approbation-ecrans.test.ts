@@ -172,3 +172,25 @@ describe('Approbation réservée, vue du projet', () => {
     expect(text(render(createElement(ClosureEntryDialogs, { ctx, entry })))).toContain(CLOSE_BLOCKED_NOTE);
   });
 });
+
+describe('Blocage strict du décideur (D-770)', () => {
+  const button = (html: string, name: string) => html.match(new RegExp(`<button[^>]*>${name}[^<]*</button>`))![0];
+  const strict = (more: object) => ({ ...approval, strict: { deciders: ['Marie Martin'], mine: false, receive: false, refusal: null, ...more } });
+  it('refusé : boutons grisés et raison dite ; décision reçue : bouton offert et phrase', () => {
+    overview = phaseOverview(strict({ refusal: 'Cette décision revient à Marie Martin (rôle « Sponsor »).' }));
+    let html = render(createElement(PhasesTab, { ctx }));
+    expect(text(html)).toContain('Cette décision revient à Marie Martin');
+    expect(button(html, 'Décider le jalon…')).toContain('disabled');
+    expect(button(html, 'Décider le point')).toContain('disabled');
+    overview = phaseOverview(strict({ receive: true }));
+    html = render(createElement(PhasesTab, { ctx }));
+    expect(text(html)).toContain('Seule la décision de Marie Martin compte.');
+    expect(button(html, 'Décider le jalon…')).not.toContain('disabled');
+  });
+  it('Studio : troisième choix de l’approbation, coché quand la méthode le porte', () => {
+    const html = block(panel(methode({ point: { approval: 'reserved', strict: true } }), noop));
+    expect(html).toMatch(/id="studio-phases-0-points-0-strict"[^>]* checked=""/);
+    expect(html).not.toMatch(/id="studio-phases-0-points-0-approval"[^>]* checked/);
+    expect(text(html)).toContain('la décision d’une autre personne est notée ou refusée');
+  });
+});

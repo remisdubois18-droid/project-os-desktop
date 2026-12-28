@@ -1,5 +1,5 @@
 /**
- * Méthode fournie « par phases », version 1.15.0. En préparation pour la version 2, puis figée à sa remise (empreinte vérifiée par
+ * Méthode fournie « par phases », version 1.15.0. FIGÉE : livrée avec la 0.10.1 (empreinte vérifiée par
  * tests/unit/builtin-frozen.test.ts). Version figée précédente : 1.14.0 (`phases-1.14.0.ts`).
  * 1.15.0 = 1.14.0 + charge d'une action et suivi de la charge, durées conseillées dans quatre statuts (D-674).
  * Aucun champ, état ni vue retiré : passage sans perte.
