@@ -11,6 +11,17 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Déploiement
+
+- Une nouvelle rubrique, « Déploiement », suit vos sites, postes, services ou applications, étape par étape, avec leurs dates.
+- Rangez les lignes par vague, notez une étape sur plusieurs lignes à la fois, et écrivez la raison d’un blocage.
+- Une courbe compare le prévu et le fait. La même grille sert à une migration ou à un inventaire.
+- Ajoutez-la à votre méthode dans le Studio : « Types d’éléments », puis « Déploiement par vagues ».
+
+### Tâches
+
+- Quand toutes les sous-tâches d’une tâche sont terminées, Project OS propose de terminer la tâche aussi.
+
 ## 0.10.4
 
 ### Studio
