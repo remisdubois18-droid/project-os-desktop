@@ -75,7 +75,7 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
 
       const id = (await api<{ id: string; name: string; methodKey: string }[]>(page, 'projects.list', {})).find((p) => p.name === m.projet && p.methodKey === m.key)!.id;
       const items = await api<{ title: string }[]>(page, 'items.list', { projectId: id });
-      const depart = METHOD_LIBRARY.find((e) => e.definition.key === m.key)!.definition.modules.starter!.items.filter((d) => d.checked !== false);
+      const depart = (METHOD_LIBRARY.find((e) => e.definition.key === m.key)!.definition.modules!.starter as { items: { title: string; checked?: boolean }[] }).items.filter((d) => d.checked !== false);
       expect(depart.length, m.nom).toBeGreaterThanOrEqual(3);
       expect(items.map((x) => x.title), m.nom).toEqual(expect.arrayContaining(depart.map((d) => d.title)));
 
