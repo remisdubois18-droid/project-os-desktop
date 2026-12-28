@@ -107,7 +107,7 @@ const columns = (db: SqliteDb, table: string) => db.all<{ name: string }>('SELEC
 
 describe('D-460 : colonnes du compte de l’auteur retirées par migration', () => {
   /** Migrations ajoutées depuis, qui ne touchent pas aux colonnes retirées. */
-  const LATER = ['recordings.0015_contents', 'timesheets.0006_visa_covered', 'providers.0012_accord_montants_precise', 'providers.0013_trace_des_propositions'];
+  const LATER = ['recordings.0015_contents', 'timesheets.0006_visa_covered', 'providers.0012_accord_montants_precise', 'providers.0013_trace_des_propositions', 'providers.0014_lecture_par_une_application'];
   it('les migrations de D-460 suivent toutes les précédentes de leur module', () => {
     for (const id of NEW) {
       const mod = BACKEND_MODULES.find((m) => id.startsWith(`${m.id}.`))!;

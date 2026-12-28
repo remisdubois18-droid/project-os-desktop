@@ -24,7 +24,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
 - « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
 
-## 0.10.3
+### Assistant IA
+
+- Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous ouvrez dans Paramètres, « Lecture par Claude et ChatGPT ». Coupé par défaut, lecture seule, chaque lecture est inscrite, et « Tout couper » arrête tout.
+
+## 0.10.3 — en préparation
 
 ### Assistant IA
 

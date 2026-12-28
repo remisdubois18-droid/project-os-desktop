@@ -23,6 +23,7 @@ import { hybride_1_0_0 as simple } from '../../src/core/methods/library/hybride-
 import { parseTranscriptFile } from '../../src/core/recordings/transcript-import';
 import { numberFormatStyles } from '../../src/core/spreadsheets/sheet-cells';
 import { parseResponseFile } from '../../src/core/surveys';
+import { withCodexBlock } from '../../src/core/providers/reading/codex-config';
 
 const visioPage = (s: string) => {
   const texte = s.replace(/[<&"]/g, '[');
@@ -56,6 +57,7 @@ const LECTURES: Record<string, (s: string) => unknown> = {
     readDiagramReply(`{"elements":[{"texte":${texte},"dans":${texte}}]}`, 'mindmap');
     readMethodReply(`{"etapes":[{"nom":${texte},"documents":[${texte}]}]}`);
   },
+  'réglages de ChatGPT': (s) => [withCodexBlock(s, 23_456, 'c'.repeat(43)), withCodexBlock(`\n${s}=`, 23_456, 'c'.repeat(43))],
   'relations d’un modèle': (s) => withoutDesignRelation(s),
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],
