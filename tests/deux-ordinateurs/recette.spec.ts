@@ -4,6 +4,7 @@
  * Sauf mention contraire, personne ne clique « Échanger maintenant » : le temps mesuré est celui qu'une personne attendrait.
  */
 import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -26,7 +27,10 @@ const dodo = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Rendez-vous.
 const chef = (chemin: string, method = 'GET', corps?: unknown) => fetch(`http://10.78.0.1:7000/${chemin}`, { method, ...(corps === undefined ? {} : { body: typeof corps === 'string' ? corps : JSON.stringify(corps) }) });
-const donner = async (cle: string, v: unknown = true) => void (await chef(`valeur/${encodeURIComponent(cle)}`, 'PUT', JSON.stringify(v)));
+async function donner(cle: string, v: unknown = true): Promise<void> {
+  // Au réveil, le réseau revient quelques secondes après l'ordinateur.
+  await expect(async () => void (await chef(`valeur/${encodeURIComponent(cle)}`, 'PUT', JSON.stringify(v)))).toPass({ timeout: 3 * MINUTE });
+}
 async function recevoir<T = unknown>(cle: string, minutes = 10): Promise<T> {
   for (const limite = Date.now() + minutes * MINUTE; Date.now() < limite; await dodo(300)) {
     const r = await chef(`valeur/${encodeURIComponent(cle)}`).catch(() => null);
@@ -72,7 +76,7 @@ async function rouvrir(): Promise<void> {
 }
 
 const vue = () => appelPont<TeamOverview>(page, 'team.overview');
-const titres = async (projectId: string) => (await appelPont<Item[]>(page, 'items.list', { projectId })).map((i) => i.title).sort();
+const titres = async (projectId: string) => (await appelPont<Item[]>(page, 'items.list', { projectId })).filter((i) => i.typeKey === 'action').map((i) => i.title).sort();
 const creer = (projectId: string, title: string) => appelPont<Item>(page, 'items.create', { projectId, typeKey: 'action', title });
 const lire = (id: string) => appelPont<Item>(page, 'items.get', { id });
 async function changer(id: string, quoi: { title?: string; fields?: Record<string, unknown> }): Promise<void> {
@@ -331,14 +335,26 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
       expect(await titres(projet)).not.toContain('Interdit à Nadia');
     });
 
-    await test.step('15 : les deux ordinateurs figés dix minutes', async () => {
+    await test.step('15 : les deux ordinateurs en veille prolongée dix minutes', async () => {
       await ensemble('avant veille');
-      if (A) await chef('figer', 'POST', { postes: ['a', 'b'], secondes: 600 });
-      await dodo(15_000);
+      await chef('veille', 'POST', { p: A ? 'a' : 'b', secondes: 600 });
+      const avant = Date.now();
+      execFileSync('shutdown', ['/h']);
+      // L'ordinateur s'éteint ici, session ouverte. Au réveil, son horloge a avancé d'un coup.
+      while (Date.now() - avant < 8 * MINUTE) await dodo(1_000);
+      const reveil = Date.now();
+      await dodo(5_000);
+      const motDePasse = page.locator('input[type="password"]').first();
+      const verrouille = await motDePasse.isVisible();
+      if (verrouille) {
+        await motDePasse.fill(MOT_DE_PASSE);
+        await motDePasse.press('Enter');
+        await expect(menu()).toBeVisible({ timeout: MINUTE });
+      }
       await ensemble('réveil', undefined, 20);
       await creer(projet, `Au réveil de ${MOI}`);
-      const s = await dici('les saisies du réveil', async () => ['Au réveil de Camille', 'Au réveil de Nadia'].every((t, _i, l) => l.includes(t)) && (await titres(projet)).filter((t) => t.startsWith('Au réveil')).length === 2);
-      await noter('15', `les échanges reprennent seuls, en ${s} s`);
+      const s = await dici('les saisies du réveil', async () => (await titres(projet)).filter((t) => t.startsWith('Au réveil')).length === 2);
+      await noter('15', `endormi ${Math.round((reveil - avant) / MINUTE)} min ; mot de passe redemandé : ${verrouille ? 'oui' : 'non'} ; les échanges reprennent seuls, en ${s} s`);
       await ensemble('15');
     });
 

@@ -1,6 +1,7 @@
-# Session de la personne (compte standard) : installe l'application comme elle le ferait, puis joue sa moitié de la recette.
+﻿# Session de la personne (compte standard) : installe l'application comme elle le ferait, puis joue sa moitié de la recette.
 $ErrorActionPreference = 'Continue'
 Set-Location C:\essai
+[Console]::OutputEncoding = [Text.Encoding]::UTF8
 $o = Get-Content -Raw ordinateur.json | ConvertFrom-Json
 function Dire($t) { try { Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "http://10.78.0.1:7000/journal/$($o.role)" -Body ([Text.Encoding]::UTF8.GetBytes($t)) | Out-Null } catch { } }
 foreach ($i in 1..60) { try { Invoke-RestMethod -TimeoutSec 3 'http://10.78.0.1:7000/vivant' | Out-Null; break } catch { Start-Sleep 2 } }

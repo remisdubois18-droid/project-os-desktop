@@ -1,4 +1,4 @@
-# Première session (administrateur) : crée le compte standard de la personne, copie l'essai, puis redémarre dans ce compte.
+﻿# Première session (administrateur) : crée le compte standard de la personne, copie l'essai, puis redémarre dans ce compte.
 $ErrorActionPreference = 'Continue'
 $cd = $PSScriptRoot
 $o = Get-Content -Raw (Join-Path $cd 'ordinateur.json') | ConvertFrom-Json
@@ -6,6 +6,8 @@ function Dire($t) { try { Invoke-RestMethod -Method Post -TimeoutSec 10 -Uri "ht
 Get-NetConnectionProfile | Set-NetConnectionProfile -NetworkCategory Private
 Dire "première session : $((Get-CimInstance Win32_OperatingSystem).Caption) $([Environment]::OSVersion.Version)"
 powercfg /change standby-timeout-ac 0; powercfg /change monitor-timeout-ac 0; powercfg /change hibernate-timeout-ac 0
+# Au réveil, la session de la personne continue sans écran de verrouillage : l'essai doit pouvoir agir.
+powercfg /setacvalueindex SCHEME_CURRENT SUB_NONE CONSOLELOCK 0; powercfg /setactive SCHEME_CURRENT
 Dire "veilles possibles : $((powercfg /a) -join ' ')"
 # Rien d'autre ne doit occuper la machine pendant l'essai.
 foreach ($s in 'wuauserv', 'WSearch', 'SysMain', 'DiagTrack') { Stop-Service $s -Force; Set-Service $s -StartupType Disabled }

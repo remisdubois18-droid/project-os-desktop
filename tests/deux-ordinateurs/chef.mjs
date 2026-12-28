@@ -1,5 +1,5 @@
 /**
- * Démarre les deux Windows, leur sert de rendez-vous (valeurs échangées, câble coupé, machine figée), relève leur journal et rend le verdict.
+ * Démarre les deux Windows, leur sert de rendez-vous (valeurs échangées, câble coupé, veille), relève leur journal et rend le verdict.
  * Une image de chaque écran est écrite dans le journal, réduite et en base64 : les artefacts ne se lisent pas depuis une session de travail.
  */
 import { execFileSync, spawn } from 'node:child_process';
@@ -43,6 +43,7 @@ async function image(p, pourquoi) {
 
 const fin = {};
 const valeurs = new Map();
+const veilles = {};
 const vuA = { a: Date.now(), b: Date.now() };
 const lireCorps = async (req) => { const t = []; for await (const c of req) t.push(c); return Buffer.concat(t).toString('utf8'); };
 const serveur = createServer(async (req, res) => {
@@ -67,18 +68,8 @@ const serveur = createServer(async (req, res) => {
     }
     // Câble débranché ou rebranché : Windows voit sa carte perdre le réseau.
     if (quoi === 'cable') { const { p, branche } = JSON.parse(await lireCorps(req)); await qmp(p, 'set_link', { name: 'bureau', up: branche }); dire(`câble de ${p} : ${branche ? 'branché' : 'débranché'}`); return rendre(200); }
-    // Machine figée, puis reprise : le reste du monde a avancé sans elle, comme pendant une veille.
-    if (quoi === 'figer') {
-      const { postes, secondes } = JSON.parse(await lireCorps(req));
-      rendre(200);
-      await attendre(1_000);
-      for (const p of postes) await qmp(p, 'stop');
-      dire(`figés ${secondes} s : ${postes.join(', ')}`);
-      await attendre(secondes * 1_000);
-      for (const p of postes) { await qmp(p, 'cont'); vuA[p] = Date.now(); }
-      dire('repris');
-      return undefined;
-    }
+    // Cette machine va se mettre en veille prolongée : son arrêt est attendu, et elle se rallume au bout du délai.
+    if (quoi === 'veille') { const { p, secondes } = JSON.parse(await lireCorps(req)); veilles[p] = secondes; return rendre(200); }
     return rendre(404);
   } catch (e) { dire(`rendez-vous : ${e.stack}`); return rendre(500, e.message); }
 });
@@ -86,7 +77,9 @@ serveur.listen(7000, '10.78.0.1');
 
 /** L'horloge de B avance de 90 secondes sur celle de A, comme entre deux vrais ordinateurs mal réglés. */
 const horloge = (p) => new Date(Date.now() + 3_600_000 + (p === 'b' ? 90_000 : 0)).toISOString().slice(0, 19);
-const machines = Object.fromEntries(['a', 'b'].map((p, i) => {
+const machines = {};
+function allumer(p) {
+  const i = p === 'a' ? 0 : 1;
   const f = (n) => join(D, n);
   const m = spawn('qemu-system-x86_64', [
     '-name', p, '-machine', 'q35,accel=kvm,smm=off', '-cpu', 'host,hv_relaxed,hv_spinlocks=0x1fff,hv_vapic,hv_time', '-smp', '2', '-m', '6G',
@@ -99,9 +92,16 @@ const machines = Object.fromEntries(['a', 'b'].map((p, i) => {
     '-device', 'VGA,edid=on,xres=1440,yres=900', '-display', 'none', '-device', 'qemu-xhci', '-device', 'usb-tablet',
     '-rtc', `base=${horloge(p)}`, '-qmp', `unix:${f(`qmp-${p}`)},server=on,wait=off`,
   ], { stdio: ['ignore', 'inherit', 'inherit'] });
-  m.on('exit', (c) => { dire(`machine ${p} arrêtée (${c})`); fin[p] ??= 'machine arrêtée'; });
-  return [p, m];
-}));
+  machines[p] = m;
+  m.on('exit', (c) => {
+    const secondes = veilles[p];
+    dire(`machine ${p} arrêtée (${c})${secondes ? `, en veille ${secondes} s` : ''}`);
+    if (!secondes) { fin[p] ??= 'machine arrêtée'; return; }
+    delete veilles[p];
+    setTimeout(() => { vuA[p] = Date.now(); allumer(p); dire(`machine ${p} rallumée`); }, secondes * 1_000);
+  });
+}
+for (const p of ['a', 'b']) allumer(p);
 
 let code = 1;
 try {
