@@ -21,7 +21,8 @@ Ce chapitre vous aide à suivre ce qui menace un projet, ce qui s’y décide et
 - La **Méthode simple** et la **Méthode par phases** suivent les risques, les décisions et le budget sans aucun réglage.
 - Dans ces deux méthodes, l’enveloppe du budget est le champ **Budget envisagé** de la fiche du projet. Aucun seuil d’alerte n’y est réglé.
 - Dans la **Méthode par phases**, une commande ou une facture reliée à une ligne du budget y est comptée.
-- Les dix **Méthodes prêtes à l’emploi** suivent les mêmes sujets avec moins de champs : ni coût d’un risque, ni revue, ni virement, par exemple.
+- Les cinq méthodes prêtes **par type de projet** suivent aussi le coût d’un risque, sa revue, les virements et la réserve.
+- Les dix méthodes prêtes **par façon de gérer** ont moins de champs : ni coût d’un risque, ni revue, ni virement, par exemple.
   Un champ décrit ici manque ? Voyez « Régler les risques et le RAID dans le Studio » ou « Régler le budget dans la méthode ».
 - Le seuil d’alerte du budget et le suivi de la charge se règlent dans le Studio, onglet **Modules**. Voir le [chapitre 3](03-methodes-studio.md).
 
@@ -313,7 +314,10 @@ Un registre s’exporte en PDF ou en Excel, pour un comité ou pour vos archives
 
 La **Méthode simple** et la **Méthode par phases** sont déjà réglées. Ce qui suit sert à votre propre méthode.
 
-Les **méthodes prêtes à l’emploi** suivent déjà les risques, leur niveau et le budget. Réglez une copie pour y ajouter les hypothèses,
+Les méthodes prêtes **par type de projet** suivent aussi la revue et le coût des risques. Seule **Déploiement sur plusieurs sites** suit les
+problèmes ; aucune ne suit les hypothèses.
+
+Les méthodes prêtes **par façon de gérer** suivent les risques, leur niveau et le budget. Réglez une copie pour y ajouter les hypothèses,
 les problèmes, les revues, le coût probable ou les dates de décision.
 
 Ces réglages désignent des champs de vos éléments. Créez donc d’abord les champs qui manquent, par exemple une date de revue ou un coût :
@@ -390,7 +394,8 @@ En tête, de grands chiffres donnent l’enveloppe, le prévu, le commandé et l
 commandé ou payé. Une barre montre la part de l’enveloppe déjà utilisée.
 
 L’enveloppe est le montant total dont le projet dispose. Elle se saisit dans la fiche projet ; un lien y mène tant qu’elle est vide. Le champ
-s’appelle **Budget envisagé** dans la Méthode simple et la Méthode par phases, **Enveloppe budgétaire** dans les méthodes prêtes à l’emploi.
+s’appelle **Budget envisagé** dans la Méthode simple, la Méthode par phases et les méthodes par type de projet. Les méthodes prêtes par façon
+de gérer l’appellent **Enveloppe budgétaire**.
 
 Viennent ensuite les alertes, les dépassements, les lignes, puis les virements. Une alerte sur une ligne propose **Ouvrir la fiche**. Le tableau
 des lignes est large : faites-le défiler vers la droite pour voir toutes ses colonnes.
@@ -656,8 +661,8 @@ Selon la méthode, une partie est déjà réglée :
 
 | Méthode | Déjà réglé | À régler si besoin |
 |---|---|---|
-| **Méthode simple**, **Méthode par phases** | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
-| **Méthodes prêtes à l’emploi** | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
+| **Méthode simple**, **Méthode par phases**, méthodes par type de projet | Virements, réserve, nature, devis, quantité, paiement prévu, charge | Seuil d’alerte, plusieurs années |
+| Méthodes prêtes par façon de gérer | Seuil d’alerte à 90 %, charge | Virements, réserve, nature, devis, quantité, paiement prévu, plusieurs années |
 
 ### Coût des ressources au budget
 
@@ -1308,8 +1313,8 @@ Pour choisir ou ranger les encarts, voyez le [chapitre 4](04-projets-vues.md).
 Cette rubrique suit vos marchés et contrats, avec leurs avenants, devis, commandes et factures. Elle calcule ce qui reste et vous prévient avant
 les dates importantes.
 
-Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Pour une autre méthode, voyez plus bas
-« Ajouter les marchés à votre méthode ».
+Elle est dans le volet **Budget et achats**. La **Méthode par phases** l’a déjà. Les méthodes prêtes pour un achat, un déploiement,
+des travaux ou un événement l’ont aussi. Pour une autre méthode, voyez plus bas « Ajouter les marchés à votre méthode ».
 
 La rubrique a six onglets dans la Méthode par phases :
 
@@ -1505,7 +1510,7 @@ Une analyse garde ce que vous y écrivez. Elle ne décide rien et n’ajoute rie
 
 **Où trouver la rubrique :**
 
-- Les dix méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
+- Les méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
 - La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
   [chapitre 3](03-methodes-studio.md).
 - Un projet qui a déjà des analyses garde toujours la rubrique.

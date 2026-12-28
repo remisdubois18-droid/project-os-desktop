@@ -4,6 +4,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.5 — en préparation
 
+### Méthodes par type de projet
+
+- « Nouveau projet » propose cinq méthodes par type de projet : achat de matériel, déploiement, travaux, événement et accompagnement d’un changement.
+- Chacune arrive avec ses étapes, ses rubriques et quelques éléments de départ. Vous décochez ce qui ne vous sert pas.
+- Toutes les méthodes prêtes à l’emploi ont maintenant un registre des enseignements.
+
 ### Méthodes
 
 - Le Studio montre votre méthode en un seul schéma : les étapes, avec leurs documents, leurs réunions et leurs validations. Cliquez sur une case pour la régler.

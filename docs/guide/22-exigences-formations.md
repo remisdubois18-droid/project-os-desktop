@@ -12,7 +12,7 @@ Ce chapitre vous aide à prouver que le projet respecte ses règles, à renouvel
 | Inscrire des personnes et suivre les places | « Formations » |
 | Faire signer une feuille de présence | « Noter les présences » |
 
-**Avant de commencer.** Ces deux rubriques paraissent seulement si la méthode du projet les suit. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à la méthode :
+**Avant de commencer.** Ces deux rubriques paraissent seulement si la méthode du projet les suit. **Travaux et aménagement** suit les exigences. **Déploiement sur plusieurs sites** et **Accompagnement d’un changement** suivent les formations. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à la méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Exigences et preuves** ou **Formations**.

@@ -164,9 +164,26 @@ cliquez sur **Préciser davantage**.
 
 ## Méthodes prêtes à l’emploi
 
-Dix méthodes complètes, inspirées d’approches connues, évitent de partir de zéro. Chacune apporte des étapes avec leurs jalons et
-quelques éléments de départ. Elle permet de suivre le travail à faire, les décisions, les risques, les documents, les réunions, les
-réserves et le budget.
+Quinze méthodes complètes évitent de partir de zéro. Chacune apporte des étapes avec leurs jalons et quelques éléments de départ. Elle
+permet de suivre le travail à faire, les décisions, les risques, les documents, les réunions, les réserves, le budget et les enseignements.
+
+### Méthodes par type de projet
+
+Choisissez l’une de ces cinq méthodes quand votre projet ressemble à sa description. Ses rubriques sont déjà en place.
+
+| Méthode | Pour quel projet | Rubriques déjà en place |
+|---|---|---|
+| **Achat de matériel** | Acheter, recevoir, remettre et payer du matériel | Demandes de matériel, marchés et achats, livraisons, factures |
+| **Déploiement sur plusieurs sites** | Installer la même chose à plusieurs endroits, après un site pilote | Grille des sites et des étapes, achats, formations, déroulés |
+| **Travaux et aménagement** | Rénover ou aménager des locaux avec des entreprises | Lots, achats, réserves et visites, exigences et preuves, changements |
+| **Événement** | Préparer un salon, une inauguration, un séminaire | Programme, déroulés, matériel et salles, argent à recevoir, communication |
+| **Accompagnement d’un changement** | Aider des équipes à passer à un nouvel outil ou une nouvelle organisation | Grille des groupes, formations, parties prenantes, communication |
+
+Toutes les cinq ont aussi les **Suites du projet** : ce qu’il faut encore suivre après la clôture.
+
+### Méthodes par façon de gérer
+
+Ces dix méthodes sont inspirées d’approches connues. Elles conviennent à tout type de projet.
 
 | Méthode | Pour quel projet |
 |---|---|
@@ -181,13 +198,13 @@ réserves et le budget.
 | **Équipes d’équipes agiles (inspirée de SAFe®)** | Plusieurs équipes qui livrent ensemble |
 | **Hybride : jalons et itérations** | Un début et une fin contrôlés par jalons, une réalisation par périodes courtes |
 
-Trois façons de les ajouter :
+Trois façons d’ajouter une méthode prête à l’emploi :
 
-- **Depuis la galerie** : les six premières ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
+- **Depuis la galerie** : les six premières de ce second tableau ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
 - **Depuis la liste complète** : cliquez sur **Méthodes prêtes à l’emploi…**, en bas de la galerie. Prenez le numéro de version le
   plus élevé.
-- **À la création d’un projet** : dépliez **Plus de méthodes prêtes à l’emploi**, choisissez-en une, puis cliquez sur **Ajouter la
-  méthode et continuer**.
+- **À la création d’un projet** : dépliez **Méthodes par type de projet** ou **Plus de méthodes prêtes à l’emploi**. Choisissez-en
+  une, puis cliquez sur **Ajouter la méthode et continuer**.
 
 **À savoir :**
 
@@ -195,6 +212,7 @@ Trois façons de les ajouter :
 - L’ajout est définitif, mais une version ajoutée peut être archivée.
 - Si une version plus récente existe ensuite, ajoutez-la par **Méthodes prêtes à l’emploi…**. Vos projets gardent la leur.
 - Les valeurs sont des exemples. Pour les changer, copiez la méthode.
+- Une rubrique manque à votre projet ? **Ajouter une rubrique…**, au bas du menu du projet, la pose sans changer de méthode.
 - ITIL® et PRINCE2® sont des marques de PeopleCert, et PMBOK® du Project Management Institute. AgilePM® appartient à Agile Business
   Consortium et SAFe® à Scaled Agile.
 - Ces méthodes ne reprennent aucun texte de ces organismes. Elles ne sont ni affiliées ni approuvées.

@@ -1012,7 +1012,7 @@ Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
 ### Noter un enseignement
 
-La **Méthode simple**, la **Méthode par phases** et les méthodes agiles ont un registre dans leur version la plus récente.
+La **Méthode simple**, la **Méthode par phases** et les méthodes prêtes à l’emploi ont un registre dans leur version la plus récente.
 
 1. Dans le volet **Tâches** du projet, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
 2. Écrivez ce que vous avez appris, et ce que vous recommandez au projet suivant.
