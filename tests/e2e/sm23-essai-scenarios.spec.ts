@@ -127,7 +127,8 @@ test('essai par scénarios : maquette, écarts écrits, 300 ms, aucun appel, auc
   await expect(dialog).toBeHidden();
 
   // Rien n'est sorti de la fenêtre.
-  const reads = new Set(['methods.validate']);
+  // Le raccourci d'ajout est lu au démarrage, parfois un peu tard : une lecture, sans rapport avec l'essai de la méthode.
+  const reads = new Set(['methods.validate', 'shell.getQuickAddShortcut']);
   expect((await calls(app)).filter((m) => !reads.has(m))).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projectsBefore);
   expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(eventsBefore);
