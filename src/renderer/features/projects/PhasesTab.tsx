@@ -15,6 +15,8 @@ import type {
   PointState,
   ProjectRoleAbsenceView,
   ProjectRoleView,
+  ReceivedDecision,
+  StrictDecider,
 } from '../../../core/contracts/entities';
 import { findType } from '../../../core/domain/method-model';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -50,7 +52,8 @@ import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 import { Sign } from '../../components/icons';
-import { projectWritable } from '../../../core/domain/project-writable';
+import { ownsProject, projectWritable } from '../../../core/domain/project-writable';
+import { STRICT_ROLE_NOTE, strictRoles } from '../../../core/domain/decider-who';
 
 export const DECISION_LABELS: Record<MilestoneDecisionKind, string> = {
   approved: 'Validé',
@@ -100,6 +103,14 @@ export function ApprovalNote({ approval, what }: { approval: MilestoneApprovalVi
         <p data-approval="holder-absence">
           {holderAbsenceText(away)}
           {changed ? ` ${changed}` : ''}
+        </p>
+      )}
+      {approval.strict && (
+        <p data-approval="strict">
+          {approval.strict.refusal ??
+            (approval.strict.mine
+              ? 'La décision vous revient : elle est refusée aux autres personnes.'
+              : `Seule la décision de ${approval.strict.deciders.join(' ou ')} compte. Vous pouvez l’inscrire en disant où et quand elle a été prise.`)}
         </p>
       )}
     </div>
@@ -200,10 +211,11 @@ export function DecisionDialog({
   why,
   remaining,
   notice,
+  strict,
 }: {
   title: string;
   kinds: MilestoneDecisionKind[];
-  onSubmit: (kind: MilestoneDecisionKind, comment: string, reserves: string) => Promise<void>;
+  onSubmit: (kind: MilestoneDecisionKind, comment: string, reserves: string, received?: ReceivedDecision) => Promise<void>;
   onClose: () => void;
   commentLabel?: string;
   commentAlwaysRequired?: boolean;
@@ -216,26 +228,32 @@ export function DecisionDialog({
   remaining?: readonly string[];
   /** Encart propre à cette décision (clôture : le minuteur qui tourne dans le projet). */
   notice?: ReactNode;
+  /** Blocage strict du décideur (D-770) : une personne qui ne décide pas elle-même dit de qui vient la décision, et d'où (D-771). */
+  strict?: StrictDecider | undefined;
 }) {
   const [kind, setKind] = useState<MilestoneDecisionKind>(kinds[0]!);
   const [comment, setComment] = useState('');
   const [reserves, setReserves] = useState('');
+  const [person, setPerson] = useState(strict?.deciders[0] ?? '');
+  const [source, setSource] = useState('');
+  const receives = strict?.receive === true;
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   // RCI-05 (audit du 21/12/2026) : commentaire, bilan ou réserves tapés et pas encore enregistrés : quitter la rubrique demande
   // confirmation (fenêtre de décision d'une étape, d'un point de contrôle ou de la clôture).
-  useDirtyGuard(comment.trim() !== '' || reserves.trim() !== '');
+  useDirtyGuard(comment.trim() !== '' || reserves.trim() !== '' || source.trim() !== '');
   const commentRequired = commentAlwaysRequired || kind === 'rejected' || kind === 'derogation';
   const commentName = commentLabel ?? (kind === 'derogation' ? 'Motif de l’exception justifiée' : kind === 'rejected' ? 'Motif du refus' : 'Commentaire');
   // Bouton grisé : l'aide du champ manquant le dit et le bouton y est relié (W4-6, D-222).
   const missingComment = commentRequired && !comment.trim();
   const missingReserves = kind === 'approved_with_reserves' && !reserves.trim();
-  const whyDisabled = [missingReserves ? 'decision-reserves-hint' : null, missingComment ? 'decision-comment-hint' : null].filter(Boolean).join(' ');
+  const missingSource = receives && !source.trim();
+  const whyDisabled = [missingSource ? 'decision-source-hint' : null, missingReserves ? 'decision-reserves-hint' : null, missingComment ? 'decision-comment-hint' : null].filter(Boolean).join(' ');
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      await onSubmit(kind, comment.trim(), reserves.trim());
+      await onSubmit(kind, comment.trim(), reserves.trim(), receives ? { person, source: source.trim() } : undefined);
       onClose();
     } catch (e) {
       setError(toApiError(e));
@@ -252,7 +270,7 @@ export function DecisionDialog({
           <Button onClick={onClose}>Annuler</Button>
           <Button
             variant="primary"
-            disabled={busy || missingComment || missingReserves}
+            disabled={busy || missingSource || missingComment || missingReserves}
             aria-describedby={whyDisabled || undefined}
             onClick={() => void submit()}
           >
@@ -269,6 +287,27 @@ export function DecisionDialog({
             <p key={i}>{i === 0 ? <strong>{line}</strong> : line}</p>
           ))}
         </div>
+      )}
+      {receives && (
+        <>
+          <FormField label="Décision prise par" htmlFor="decision-person" required>
+            <select id="decision-person" value={person} onChange={(e) => setPerson(e.target.value)}>
+              {strict.deciders.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+          <FormField
+            label="Où et quand"
+            htmlFor="decision-source"
+            required
+            hint={`${missingSource ? 'Remplissez « Où et quand » pour pouvoir enregistrer la décision. ' : ''}Par exemple : comité du 12 janvier, courriel du 3 mars.`}
+          >
+            <input id="decision-source" maxLength={500} value={source} onChange={(e) => setSource(e.target.value)} />
+          </FormField>
+        </>
       )}
       <fieldset className="decision-kinds" aria-describedby={why && why.length > 0 ? 'decision-why' : undefined}>
         <legend>Décision</legend>
@@ -469,6 +508,9 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
   };
   // D-631 : passages réservés à un rôle.
   const passages = def.workflows.some((w) => w.transitions?.some((t) => t.roles?.length));
+  // D-770 : rôles qui disent qui peut valider ; D-772 : dans un projet partagé, la personne responsable les attribue.
+  const strict = strictRoles(def);
+  const named = (r: ProjectRoleView) => ownsProject(ctx.project) || !strict.has(r.key);
   // Ce que le rôle pilote et décide (jalons-suites, EXT-A-10) : sorties d'étape, points, clôture, et leur approbation réservée.
   const reservedTail = (reserved: boolean | undefined) => (reserved ? ' (approbation réservée)' : '');
   const uses = (r: ProjectRoleView) =>
@@ -480,7 +522,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
     <section className="card" aria-labelledby="project-roles-title" data-phases="roles">
       <h2 id="project-roles-title">Rôles du projet</h2>
       <p className="small muted">
-        {passages ? 'Rôles prévus par la méthode. Ils ne donnent aucun droit, mais certains changements de statut leur sont réservés.' : 'Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.'}
+        {strict.size > 0 ? 'Rôles prévus par la méthode. Certaines validations sont refusées à qui ne tient pas le rôle qui décide.' : passages ? 'Rôles prévus par la méthode. Ils ne donnent aucun droit, mais certains changements de statut leur sont réservés.' : 'Rôles prévus par la méthode ; information seulement : ils ne donnent ni ne retirent aucun droit.'}
       </p>
       <ErrorBanner error={error} />
       <div className="table-wrap">
@@ -505,7 +547,12 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                   <td>
                     {writable && r.inMethod ? (
                       <>
-                        <form
+                        {!named(r) && (
+                          <>
+                            {r.person ?? <span className="muted">non attribué</span>} <span className="small muted">{STRICT_ROLE_NOTE}</span>
+                          </>
+                        )}
+                        {named(r) && <form
                           className="inline-form"
                           onSubmit={(e) => {
                             e.preventDefault();
@@ -523,8 +570,8 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                           <Button size="sm" type="submit" disabled={draft.trim() === (r.person ?? '') && !r.accountId}>
                             Enregistrer
                           </Button>
-                        </form>
-                        {r.person && (
+                        </form>}
+                        {r.person && named(r) && (
                           <Button size="sm" variant="ghost" data-role-absence="open" aria-haspopup="dialog" onClick={() => setAbsenceOf(r)}>
                             Absence du titulaire…
                           </Button>
@@ -545,7 +592,7 @@ function ProjectRoles({ ctx, roles }: { ctx: ProjectContext; roles: ProjectRoleV
                         {r.absences!.map((a) => (
                           <li key={a.id} data-absence-state={a.state}>
                             {`${absenceStateText(a, a.state)} : ${absenceLineText(a)}`}
-                            {writable && a.state !== 'withdrawn' && (
+                            {writable && named(r) && a.state !== 'withdrawn' && (
                               <>
                                 {' '}
                                 <Button
@@ -789,7 +836,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                     {p.approval && <ApprovalNote approval={p.approval} what="de ce point" />}
                     <CheckList checks={p.checks} ctx={ctx} />
                     {canDecide && (
-                      <Button size="sm" onClick={() => setDecidingPoint(p)}>
+                      <Button size="sm" disabled={!!p.approval?.strict?.refusal} onClick={() => setDecidingPoint(p)}>
                         {`Décider le point « ${p.label} »…`}
                       </Button>
                     )}
@@ -823,7 +870,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
           )}
           {canDecide && (
             <p>
-              <Button variant="primary" onClick={() => setDeciding(true)}>
+              <Button variant="primary" disabled={!!o.approval?.strict?.refusal} onClick={() => setDeciding(true)}>
                 Décider le jalon…
               </Button>
               {!o.canApprove && (
@@ -850,9 +897,10 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Point « ${decidingPoint.label} »`}
           kinds={pointKinds(decidingPoint)}
+          strict={decidingPoint.approval?.strict}
           why={pointWhy(decidingPoint, pointKinds(decidingPoint))}
           onClose={() => setDecidingPoint(null)}
-          onSubmit={async (kind, comment, reserves) => {
+          onSubmit={async (kind, comment, reserves, received) => {
             const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
@@ -861,6 +909,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               kind,
               ...(comment ? { comment } : {}),
               ...(reserves ? { reserves } : {}),
+              ...(received ? { received } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
             follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: decidingPoint.key, kind });
@@ -873,9 +922,10 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
         <DecisionDialog
           title={`Jalon « ${o.milestoneLabel} »`}
           kinds={kinds}
+          strict={o.approval?.strict}
           why={exitWhy(o, kinds)}
           onClose={() => setDeciding(false)}
-          onSubmit={async (kind, comment, reserves) => {
+          onSubmit={async (kind, comment, reserves, received) => {
             const view = await call('phases.decide', {
               projectId: ctx.project.id,
               rev: ctx.project.rev,
@@ -883,6 +933,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
               kind,
               ...(comment ? { comment } : {}),
               ...(reserves ? { reserves } : {}),
+              ...(received ? { received } : {}),
             });
             toast.success(`Décision enregistrée : ${DECISION_LABELS[kind]}`);
             follow.afterDecision(view.decisions, { phaseKey: phaseDef.key, pointKey: null, kind });
