@@ -406,6 +406,11 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 /* MC71-UA-1 : la pastille ne prend que sa place ; la référence et le début du titre restent lisibles (ellipse sur le bouton). */
 .timeline-row .timeline-label-col { display: flex; align-items: center; }
 .timeline-row .timeline-label-col .overdue-tag { flex: none; }
+/* D-814 : repères « Aller à » en haut d'une longue fiche. */
+.sheet-jumps { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-bottom: 8px; }
+/* D-814 : « 4 j » dans une colonne de noms ; la phrase entière est au survol. */
+.late-short { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+:is(.timeline-label-col, .plan-table-mark) .late-short-word { display: none; }
 .timeline-row .timeline-label-col .link-button { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* MC71-UA-2 : une étiquette du calendrier ne déborde jamais de la case du jour (titre coupé par l'ellipse). */
 .calendar-items { grid-template-columns: minmax(0, 1fr); }

@@ -53,11 +53,13 @@ function Preview({ preview, scope, otherProjects }: { preview: ProjectSpacePlan;
   );
 }
 
-export function AddSpaceDialog({ project, onClose }: { project: Project; onClose: () => void }) {
+export function AddSpaceDialog({ project, initial = [], onClose }: { project: Project; /** Rubriques cochées d'emblée. */ initial?: readonly string[]; onClose: () => void }) {
   const toast = useToast();
   const prefs = usePrefs();
   const overview = useQuery(() => call('projects.spaces', { id: project.id }), [project.id, project.rev]);
-  const [chosen, setChosen] = useState<readonly string[]>([]);
+  /** `null` : rien de touché, les rubriques demandées à l'ouverture sont cochées si le projet peut les recevoir. */
+  const [touched, setChosen] = useState<readonly string[] | null>(null);
+  const chosen = touched ?? initial.filter((id) => overview.data?.spaces.some((s) => s.id === id && !s.present && !s.refusal));
   const [picked, setPicked] = useState<SpaceScope | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
@@ -67,7 +69,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
     () => (chosen.length > 0 && scope ? call('projects.spacePlan', { id: project.id, spaces: [...chosen], scope }) : Promise.resolve(null)),
     [project.id, project.rev, chosen.join(' '), scope],
   );
-  useLockGuard(chosen.length > 0, 'refuse');
+  useLockGuard(!!touched?.length, 'refuse');
   const ready = chosen.length > 0 && !!preview.data && !preview.loading && !preview.failed && preview.data.plan.blocking.length === 0;
 
   const add = async () => {
@@ -92,7 +94,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
     <Modal
       title={ADD_SPACE_TITLE}
       onClose={onClose}
-      unsaved={chosen.length > 0 && !busy}
+      unsaved={!!touched?.length && !busy}
       wide
       footer={
         <>
@@ -144,7 +146,7 @@ export function AddSpaceDialog({ project, onClose }: { project: Project; onClose
               </p>
               {chosen.length > 0 && preview.data && !preview.loading && !preview.error && scope && <Preview preview={preview.data} scope={scope} otherProjects={otherProjects} />}
               {refused.length > 0 && (
-                <details>
+                <details open={refused.some((s) => initial.includes(s.id)) || undefined}>
                   <summary>{plural(refused.length, 'rubrique ne peut pas être ajoutée', 'rubriques ne peuvent pas être ajoutées')} ici</summary>
                   <ul className="reasons">
                     {refused.map((s) => (

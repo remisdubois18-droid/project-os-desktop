@@ -136,11 +136,11 @@ describe('onglet RAID', () => {
     expect(state.calls).toEqual(['risks.register']);
   });
 
-  it('« Nouvel élément » : seulement sur un projet modifiable', () => {
+  it('« + Type » : seulement sur un projet modifiable', () => {
     state.query.data = unconfigured;
-    expect(html()).toContain('Nouvel élément : ');
-    expect(html('closed')).not.toContain('Nouvel élément');
-    expect(html('archived')).not.toContain('Nouvel élément');
+    expect(html()).toMatch(/<button[^>]*>\+ /);
+    expect(html('closed')).not.toMatch(/<button[^>]*>\+ /);
+    expect(html('archived')).not.toMatch(/<button[^>]*>\+ /);
   });
 
   it('décisions sans « Pourquoi » : nombre des lignes affichées, avec sa portée écrite', () => {

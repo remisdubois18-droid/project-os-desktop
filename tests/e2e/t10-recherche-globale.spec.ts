@@ -157,13 +157,14 @@ test('clavier seul : Ctrl + K, saisie, Tab dans l’ordre, flèches, Entrée ; �
   await expect(field(page)).toBeFocused();
   await field(page).fill('déménagement');
   await announces(page, '3 résultats');
-  // Ordre de tabulation : champ, les quatre critères et « Enregistrer » (D-600), la liste (un seul arrêt), puis « Plus de critères »
+  // Ordre de tabulation : champ, les quatre critères et « Enregistrer » (D-600), la liste (un seul arrêt), « Chercher dans le guide » (D-813), puis « Plus de critères »
   // (NOV-16 : après les résultats) : projet, mots à écarter, ordre, archivées, corbeille. Les flèches mènent à la liste depuis le champ.
   const d = dialog(page);
   const stops = [
     ...['Type', 'Statut', 'Responsable', 'Échéance'].map((name) => d.getByRole('combobox', { name, exact: true })),
     d.getByRole('button', { name: 'Enregistrer cette recherche' }),
     d.getByRole('listbox'),
+    d.getByRole('button', { name: /^Chercher dans le guide/ }),
     d.locator('[data-search-criteria] > summary'),
     d.getByLabel('Projet', { exact: true }),
     d.getByLabel('Sans les mots'),

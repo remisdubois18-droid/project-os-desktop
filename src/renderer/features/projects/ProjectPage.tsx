@@ -9,6 +9,7 @@
  * aucun onglet de module (leurs données ne sont pas rendues en copie) et aucune écriture (création, modification,
  * transitions, phases, références, propositions). La liste des objets et l'historique restent des lectures.
  */
+import { missingRaidParts } from '../../../core/raid/config';
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -166,7 +167,8 @@ export function ProjectPage({
   const closeDocRequest = () => setDocRequest(null);
   useEffect(() => setDocRequest(null), [projectId]);
   const [fromTemplate, setFromTemplate] = useState(false);
-  const [addingSpace, setAddingSpace] = useState(false);
+  /** `null` : fenêtre fermée ; sinon, les rubriques cochées d'emblée (celle que la recherche a proposée). */
+  const [addingSpace, setAddingSpace] = useState<readonly string[] | null>(null);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -347,9 +349,10 @@ export function ProjectPage({
     menuSlot?.closeNav();
     goTab(tab);
   };
+  const canAddSpace = !!ctx && !isCopy(ctx.project) && projectWritable(ctx.project) && ownsProject(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
-    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, openTab: (tab) => openTabRef.current(tab) });
+    if (ctx) publishProjectNav({ projectId: ctx.project.id, projectName: ctx.project.name, groups, activeLabel, raidMissing: missingRaidParts(ctx.method.definition), openTab: (tab) => openTabRef.current(tab), addSpace: canAddSpace ? (space) => setAddingSpace(space ? [space] : []) : undefined });
   });
   useEffect(() => () => publishProjectNav(null), []);
   // S6 (D-443) : la rubrique est aussi retenue pour son espace, rouverte quand on y revient.
@@ -428,7 +431,7 @@ export function ProjectPage({
           else goTab(k);
         });
       }}
-      onAddSpace={!copy && projectWritable(project) && ownsProject(project) ? () => afterLeaveGuards(() => setAddingSpace(true)) : undefined}
+      onAddSpace={canAddSpace ? () => afterLeaveGuards(() => setAddingSpace([])) : undefined}
     />
   );
 
@@ -554,8 +557,8 @@ export function ProjectPage({
           />
         ))}
       </ErrorBoundary>
-      <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(false)}>{panel}</Modal>}>
-        {addingSpace && <AddSpaceDialog project={project} onClose={() => setAddingSpace(false)} />}
+      <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(null)}>{panel}</Modal>}>
+        {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} />}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (

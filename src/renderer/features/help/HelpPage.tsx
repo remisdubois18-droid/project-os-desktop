@@ -20,10 +20,10 @@ import { Markdown } from './markdown';
 import { FieldsHelp } from '../projects/fields-help';
 import { FunctionsHelp, panelFor } from './functions-help';
 import { HowToHelp, howToFor } from './how-to-help';
-import { GuideHelp } from './guide-help';
+import { GuideHelp, GuideStart } from './guide-help';
 import { FreeSoftwareHelp } from './free-software-help';
 import { ShortcutsHelp } from './shortcuts-help';
-import { onHelpTopic, takeHelpTopic } from '../../shell/menu/help-request';
+import { onHelpRequest, takeHelpRequest } from '../../shell/menu/help-request';
 
 type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'raccourcis' | 'guide' | 'nouveautes' | 'logiciels';
 
@@ -34,14 +34,22 @@ type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'raccourcis' | 'guid
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   // Fiche demandée par la recherche (lue une fois, au premier rendu) : ouverte et sous le curseur. Fiche liée à la rubrique d'où
   // l'on vient : seulement ouverte, le curseur reste où il est. `request` compte les demandes : la même fiche redemandée se rouvre.
-  const [asked] = useState(() => takeHelpTopic());
+  const [request] = useState(() => takeHelpRequest());
+  const asked = request && 'topic' in request ? request.topic : null;
   const [shown, setShown] = useState<{ topic: string | null; request: number }>({ topic: asked ?? howToFor(from)?.id ?? null, request: asked ? 1 : 0 });
-  const [panel, setPanel] = useState<Panel>(initialPanel ?? (shown.topic ? 'comment' : panelFor(from)));
+  /** Recherche dans le guide demandée par « Rechercher ou demander » (D-813). */
+  const [guide, setGuide] = useState<{ query: string; request: number }>(request && 'guide' in request ? { query: request.guide, request: 1 } : { query: '', request: 0 });
+  const [panel, setPanel] = useState<Panel>(initialPanel ?? (guide.request > 0 ? 'guide' : shown.topic ? 'comment' : panelFor(from)));
   // Aide déjà affichée : une fiche demandée par la recherche s'ouvre ici.
   useEffect(
     () =>
-      onHelpTopic((t) => {
-        setShown((s) => ({ topic: t, request: s.request + 1 }));
+      onHelpRequest((r) => {
+        if ('guide' in r) {
+          setGuide((g) => ({ query: r.guide, request: g.request + 1 }));
+          setPanel('guide');
+          return;
+        }
+        setShown((s) => ({ topic: r.topic, request: s.request + 1 }));
         setPanel('comment');
       }),
     [],
@@ -73,6 +81,14 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           <p className="muted">Repères pour commencer, les tâches de base pas à pas, aide sur les fonctions et sur les champs, et le guide d’utilisation complet.</p>
         </div>
       </header>
+      {panel !== 'guide' && (
+        <GuideStart
+          onSearch={(query) => {
+            setGuide((g) => ({ query, request: g.request + 1 }));
+            setPanel('guide');
+          }}
+        />
+      )}
       <Tabs<Panel>
         label="Rubriques de l’aide"
         active={panel}
@@ -116,7 +132,7 @@ export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: 
           </section>
         )}
         {panel === 'raccourcis' && <ShortcutsHelp />}
-        {panel === 'guide' && <GuideHelp />}
+        {panel === 'guide' && <GuideHelp key={guide.request} search={guide.query} />}
         {panel === 'nouveautes' && <ReleaseNotes />}
         {panel === 'logiciels' && <FreeSoftwareHelp />}
       </Tabs>

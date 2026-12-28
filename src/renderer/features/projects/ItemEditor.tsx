@@ -9,6 +9,7 @@ import { DELIVERABLE_LINK_KIND } from '../../../core/documents/deliverable-item'
 import { useContext, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { DEROGATE_BUTTON } from './status-texts';
 import { ItemTransitionForm } from './ItemTransitionForm';
+import { SheetJumps, statusButtonLabel } from './SheetJumps';
 import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { resolveQualityConfig } from '../../../core/quality/config';
@@ -318,6 +319,8 @@ export function ItemEditor({
   const item = auto.item;
   const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
   const type = typeKey ? findType(method.definition, typeKey) : undefined;
+  /** Une réunion et un document portent leurs fichiers ailleurs. */
+  const hasFiles = !!type && !type.traits.includes('meeting') && !type.traits.includes('document');
   const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;
 
   // Saisie d'une création, gardée ici jusqu'à « Créer ».
@@ -844,6 +847,7 @@ export function ItemEditor({
       {restoring.error && <ErrorBanner error={restoring.error} />}
       <div className="editor">
         <div className="editor-main">
+          {item && <SheetJumps sheet={sheet} files={hasFiles} />}
           {/* D-373 : focus initial dans le titre (data-autofocus). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
           <div className={item ? 'item-title' : 'item-title is-new'} onInput={countStroke}>
             <div {...frame('title')}>
@@ -874,7 +878,7 @@ export function ItemEditor({
                           onClick={() => void changeStatus(t)}
                           aria-describedby={t.allowed ? (t.reserved ? `reserved-${t.to}` : undefined) : `why-${t.to}`}
                         >
-                          {t.label}
+                          {statusButtonLabel(t.label, findState(workflow, t.to)?.label)}
                         </Button>
                         {!t.allowed && (
                           <ul id={`why-${t.to}`} className="reasons">
@@ -996,7 +1000,7 @@ export function ItemEditor({
             <WbsSection item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} />
             <ItemLinksSection key={`links:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} writable={writable} onOpenItem={onOpenItem} />
             <RelatedItemsSection key={`related:${item.id}`} item={item} def={method.definition} projectId={projectId} items={items} onOpenItem={onOpenItem} onShowDecisions={onShowDecisions} onUnlink={writable ? (links, other) => void unlink(links, other) : undefined} />
-            {!type.traits.includes('meeting') && !type.traits.includes('document') && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} said={!!readOnly} />}
+            {hasFiles && <CardFiles itemId={item.id} projectId={projectId} typeKey={item.typeKey} deleted={!!item.deletedAt} said={!!readOnly} />}
           </div>
         )}
         </div>
@@ -1010,7 +1014,7 @@ export function ItemEditor({
             <StatusRepeatSection key={`status-repeat:${projectId}:${item.id}`} item={item} def={method.definition} projectId={projectId} readOnly={!!readOnly} />
             {/* Chantier IA-ANON : encarts des modules près de l'historique (champs remplis par l'assistant, « Annuler »). */}
             {marks(undefined)}
-            <section>
+            <section data-sheet-part="history">
               <h3>Historique</h3>
               {history.error && <ReadFailed what="l’historique de l’élément" error={history.error} onRetry={history.reload} stale={!!history.data} testId="historique-non-lu" />}
               {/* ACC-N08 (lot G4) : liste qui défile, atteignable au clavier pour être lue en entier. */}

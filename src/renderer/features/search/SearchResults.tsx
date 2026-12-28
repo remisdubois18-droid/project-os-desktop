@@ -8,7 +8,7 @@ import { Avatar } from '../../components/Avatar';
 import { formatDate } from '../../components/dates';
 import { BlockedTag, OverdueTag } from '../../components/overdue';
 import type { Gesture } from './gestures';
-import { GESTURES_HEAD, KIND_LABEL, KIND_ORDER, PROJECT_STATE_LABEL, STATE_LABEL } from './search-messages';
+import { CLOSE_GESTURES_HEAD, GESTURES_HEAD, KIND_LABEL, KIND_ORDER, PROJECT_STATE_LABEL, STATE_LABEL } from './search-messages';
 
 /** À droite d'un élément : ce qui bloque, puis le retard (les deux s'il y a lieu), sinon le statut ; la date ; le responsable. */
 function Facts({ facts, projectId }: { facts: NonNullable<SearchHit['facts']>; projectId: string }) {
@@ -67,7 +67,7 @@ export function SearchResults({
       {gestures.length > 0 && (
         <div role="group" aria-labelledby={`${listId}-g-gestes`} className="search-group" data-search-gestures>
           <div id={`${listId}-g-gestes`} className="search-group-head">
-            {GESTURES_HEAD}
+            {gestures[0]!.close ? CLOSE_GESTURES_HEAD : GESTURES_HEAD}
           </div>
           {gestures.map((g, i) => (
             <div

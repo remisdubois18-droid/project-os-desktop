@@ -4,6 +4,8 @@
  * valeur à la fois, en mémoire de l'écran seulement (jamais écrite) ; la page la retire en se démontant.
  */
 
+import type { RaidPart } from '../../../core/raid/config';
+
 export interface CurrentProjectNav {
   projectId: string;
   projectName: string;
@@ -13,23 +15,29 @@ export interface CurrentProjectNav {
   activeLabel?: string | undefined;
   /** Ouvre une rubrique de ce projet sur l'écran déjà affiché (la route du projet peut déjà nommer cette rubrique). */
   openTab(tab: string): void;
+  /** Parties de RAID que la méthode du projet n'a pas (D-812) : la rubrique existe quand même. */
+  raidMissing?: readonly RaidPart[] | undefined;
+  /** Ouvre « Ajouter une rubrique », `space` déjà cochée (D-812) ; absent quand la personne ne peut pas changer la méthode du projet. */
+  addSpace?: ((space?: string) => void) | undefined;
 }
 
 let current: CurrentProjectNav | null = null;
 let signature = '';
 let latestOpen: ((tab: string) => void) | null = null;
+let latestAdd: CurrentProjectNav['addSpace'];
 const listeners = new Set<() => void>();
 
 /**
  * Publie le projet affiché (la page publie à chaque rendu). La valeur lue reste la même tant que le projet et son menu ne changent
- * pas (instantané stable pour `useSyncExternalStore`) ; son `openTab` appelle toujours la fonction la plus récente.
+ * pas (instantané stable pour `useSyncExternalStore`) ; son `openTab` et son `addSpace` appellent toujours la fonction la plus récente.
  */
 export function publishProjectNav(value: CurrentProjectNav | null): void {
   latestOpen = value ? value.openTab : null;
-  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups, value.activeLabel ?? null]) : '';
+  latestAdd = value?.addSpace;
+  const next = value ? JSON.stringify([value.projectId, value.projectName, value.groups, value.activeLabel ?? null, value.raidMissing ?? [], !!value.addSpace]) : '';
   if (next === signature) return;
   signature = next;
-  current = value ? { ...value, openTab: (tab) => latestOpen?.(tab) } : null;
+  current = value ? { ...value, openTab: (tab) => latestOpen?.(tab), ...(value.addSpace ? { addSpace: (space?: string) => latestAdd?.(space) } : {}) } : null;
   for (const l of listeners) l();
 }
 

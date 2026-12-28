@@ -48,6 +48,51 @@ export const HOW_TO: readonly HowTo[] = [
     ],
   },
   {
+    id: 'changer-date',
+    title: 'Changer la date d’une tâche',
+    words: 'date tache action echeance delai changer decaler reporter repousser avancer planning calendrier',
+    entry: 'all-tasks',
+    steps: [
+      'Cliquez la tâche pour ouvrir sa fiche, puis changez « Échéance » : la fiche s’enregistre toute seule.',
+      'Dans le Calendrier ou dans le « Gantt » d’un projet, glissez la tâche vers une autre date.',
+      'Si d’autres tâches attendent celle-ci, « Recalculer le planning… », dans le « Gantt », propose leurs nouvelles dates. Rien ne change sans votre accord.',
+    ],
+  },
+  {
+    id: 'joindre-fichier',
+    title: 'Joindre un fichier à une tâche',
+    words: 'joindre fichier piece jointe document ajouter attacher photo pdf tache fiche',
+    entry: 'shell:projects',
+    steps: [
+      'Ouvrez la fiche de la tâche, puis cliquez « Pièces jointes », en haut.',
+      'Cliquez « Ajouter un fichier… » et choisissez le fichier. Vous pouvez aussi le glisser sur la fiche.',
+      'Project OS en garde une copie. Le fichier d’origine ne change pas.',
+    ],
+  },
+  {
+    id: 'temps-passe',
+    title: 'Noter le temps passé',
+    words: 'temps passe heure jour noter saisir ajouter pointer feuille minuteur mes',
+    entry: 'shell:projects',
+    steps: [
+      'Ouvrez la fiche d’une tâche, partie « Temps passé ». « Démarrer le minuteur » compte pour vous, « Ajouter un temps » écrit une durée.',
+      'Pour toute une semaine, ouvrez le projet, volet « Tâches », rubrique « Temps ».',
+      'Si la rubrique manque, cliquez « Ajouter une rubrique… », sous le menu du projet, et cochez « Temps et charge ».',
+    ],
+  },
+  {
+    id: 'cloturer-projet',
+    title: 'Clôturer, archiver ou supprimer un projet',
+    words: 'cloturer clore fermer terminer finir archiver supprimer effacer projet bilan',
+    entry: 'shell:projects',
+    steps: [
+      'Ouvrez le projet, volet « Fiche projet », puis cliquez « Clôture », en haut.',
+      'Cliquez « Clôturer le projet… » et donnez la décision. Le projet se lit encore, mais ne se modifie plus.',
+      'Une fois le projet clôturé, « Archiver » paraît au même endroit : il le retire des listes courantes.',
+      'Pour le supprimer, cliquez « Suppression », en haut de la « Fiche projet », puis « Supprimer le projet… ».',
+    ],
+  },
+  {
     id: 'preparer-reunion',
     title: 'Préparer une réunion',
     words: 'reunion preparer planifier convoquer comite copil ordre jour invitation',
@@ -325,7 +370,8 @@ export const HOW_TO: readonly HowTo[] = [
     words: 'rappel rappeler rappelle alerte alarme prevenir notification oublier echeance memo',
     steps: [
       'Sur un élément : ouvrez sa fiche, puis « Me le rappeler ». Choisissez un moment proposé, ou « Choisir la date et l’heure… ».',
-      'Sans élément : cliquez « Rappels », en haut de l’écran, puis « Nouveau rappel ».',
+      'Sans élément : cliquez « Rappels », puis « Nouveau rappel ».',
+      'Pour choisir quand Project OS vous prévient : « Rappels », puis « Réglages ».',
       'Le moment venu, le rappel s’affiche si l’Espace de travail est ouvert. Sinon, il attend dans « Rappels ».',
       'Il disparaît avec « Fait », ou revient au moment choisi avec « Plus tard ».',
     ],
