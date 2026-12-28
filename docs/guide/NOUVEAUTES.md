@@ -6,9 +6,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Méthodes
 
-- Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
-- Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
-- L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
+- Le Studio montre votre méthode en un seul schéma : les étapes, avec leurs documents, leurs réunions et leurs validations. Cliquez sur une case pour la régler.
+- Glissez un document ou une réunion vers une autre étape, ou sur la validation qui le demande.
+- Les statuts, les règles et les rôles s’ouvrent aussi depuis ce schéma. Il remplace « Vue simple ».
+- La page d’une méthode montre son schéma, à lire seulement.
 - Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
 - Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
 - La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
@@ -16,6 +17,21 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
+
+### Exigences et formations
+
+- Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.
+- Project OS vous prévient avant la fin d’une preuve. « Renouveler… » prépare la suivante, « Contrôle fait… » note un contrôle et propose la date du prochain.
+- Nouvelle rubrique « Formations » : les sessions et leurs places, les inscriptions, les présences, et qui a déjà suivi chaque formation.
+- Inscrivez un groupe en collant une liste de noms, et imprimez la feuille de présence à signer.
+- Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
+- Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
+
+### Projets
+
+- Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
+- Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
+- L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
 
 ## 0.10.4
 

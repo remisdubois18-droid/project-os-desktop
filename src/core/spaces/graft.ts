@@ -65,10 +65,10 @@ export function graftBlock(def: MethodDefinition, id: string, parts: Readonly<Re
  * Phrase du refus quand la méthode `before` se sert déjà, pour autre chose, d'un nom que l'espace attend : un type sans les champs, les
  * statuts ou les usages voulus, ou un jeu de statuts différent. `null` : aucune gêne. `reference` : ce que l'espace pose dans une méthode vide.
  */
-export function clashOf(before: MethodDefinition, result: MethodDefinition, reference: MethodDefinition): string | null {
+export function clashOf(before: MethodDefinition, result: MethodDefinition, reference: MethodDefinition, reused?: string): string | null {
   for (const wanted of reference.objectTypes) {
     const type = result.objectTypes.find((t) => t.key === wanted.key);
-    if (!type) continue;
+    if (!type || type.key === reused) continue;
     const workflow = findWorkflow(result, type.key);
     const states = new Set((workflow?.states ?? []).map((s) => s.key));
     const statesOk = (findWorkflow(reference, wanted.key)?.states ?? []).every((s) => states.has(s.key));

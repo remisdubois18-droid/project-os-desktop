@@ -48,7 +48,8 @@ async function activer(page: Page, name: string | RegExp, exact = true) {
 }
 const frise = (page: Page) => page.getByRole('region', { name: 'Frise des étapes' });
 const annonce = (page: Page) => page.getByRole('status', { name: 'Annonce de la frise' });
-const ordre = async (page: Page) => (await frise(page).getByRole('listitem').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
+/** Noms des étapes, dans l'ordre : le bouton de chaque colonne du schéma (D-763), sans ses cases ni la colonne « Fin du projet ». */
+const ordre = async (page: Page) => (await frise(page).locator('.studio-frise-button').allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim());
 
 test('au clavier seul : quatre étapes créées, renommées, déplacées, dupliquées, retirées', async () => {
   const { app, page } = await ouvrirBrouillon('Copier « Méthode simple » v1.3.0', 'Atelier clavier');

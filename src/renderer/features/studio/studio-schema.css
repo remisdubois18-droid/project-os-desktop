@@ -1,0 +1,56 @@
+@layer ecrans {
+/*
+ * Schéma de la méthode (D-763, D-764) : une colonne par étape, quatre bandes alignées d'une colonne à l'autre, le panneau de la case choisie
+ * à droite (dessous quand la place manque). Les colonnes passent à la ligne : la page ne défile jamais de côté.
+ */
+.studio-map { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; }
+.studio-map-main, .studio-map-panel { min-width: 0; }
+.studio-map-list { --map-column: 200px; }
+.studio-map-cards, .studio-map-end { min-width: 0; }
+.studio-map-lane { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 0 10px; border-top: 1px solid var(--line); }
+.studio-map-lane-title { color: var(--muted); font-size: var(--size-small); }
+.studio-map-card, .studio-map-tile { display: grid; gap: 2px; box-sizing: border-box; width: 100%; min-width: 0; padding: 7px 10px; border: 1px dashed var(--border-strong); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; text-align: left; overflow-wrap: anywhere; }
+button.studio-map-card, .studio-map-tile { cursor: pointer; }
+.studio-map-card[draggable='true'] { cursor: grab; }
+.studio-map-card[data-firm] { border-style: solid; }
+.studio-map-tile { border-style: solid; border-color: var(--border); align-content: start; }
+.studio-map-name { font-weight: var(--weight-medium); }
+.studio-map-note { color: var(--text-2); font-size: var(--size-small); }
+.studio-map-line, .studio-map-users { display: block; }
+/* Une validation se reconnaît à sa forme : une pointe de chaque côté, comme un point de passage. */
+.studio-map-card:is([data-map='point'], [data-map='exit'], [data-map='closure']) { border-radius: 999px / 24px; padding-inline: 16px; text-align: center; }
+.studio-map-card:is([data-map='exit'], [data-map='closure'])[data-firm] { background: var(--surface-2); }
+button.studio-map-card:hover, .studio-map-tile:hover { background: var(--primary-soft); }
+.studio-map-card[data-lit] { border-color: var(--primary); }
+.studio-map-card[data-wrong] { border-color: var(--danger); }
+:is(.studio-map-card, .studio-map-tile, .studio-map-end-title)[aria-current='true'] { border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 0 1px var(--primary); }
+.studio-map-cards[data-over] { border-radius: 8px; background: var(--primary-soft); }
+.studio-map-card[data-over] { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary); }
+.studio-map-add { justify-self: start; align-self: flex-start; padding: 2px 6px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: inherit; font-size: var(--size-small); cursor: pointer; }
+.studio-map-add:hover { background: var(--surface-2); color: var(--text); }
+.studio-map-others { margin: 0; color: var(--muted); font-size: var(--size-small); overflow-wrap: anywhere; }
+.studio-map-end-title { box-sizing: border-box; display: block; width: 100%; min-height: 38px; padding: 8px 14px; border: 1px dashed var(--border-strong); border-radius: 12px; background: transparent; color: var(--text); font: inherit; font-weight: var(--weight-medium); text-align: left; }
+button.studio-map-end-title { cursor: pointer; }
+.studio-map-wide h2 { margin: 12px 0 8px; font-size: var(--size-lead); }
+.studio-map-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 10px; }
+.studio-element-where { margin: 0 0 6px; }
+.studio-element-panel > .studio-label { margin-bottom: 10px; }
+}
+
+@layer apparence {
+.studio-frise-list.studio-map-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(var(--map-column), 100%), 1fr)); align-items: stretch; gap: 0 14px !important; margin-bottom: 8px; }
+/* Chaque colonne occupe les cinq mêmes lignes : son nom, puis quatre bandes à la même hauteur que ses voisines. */
+.studio-map-list > li { display: grid; grid-template-rows: subgrid; grid-row: span 5; align-items: stretch; min-width: 0; margin-bottom: 18px; }
+.studio-map-list > li::after { content: none !important; }
+.studio-map-list .studio-map-end, .studio-map-list .studio-map-cards { display: grid; grid-template-rows: subgrid; }
+.studio-map-list .studio-map-end { grid-row: span 5; }
+.studio-map-list .studio-map-cards { grid-row: span 4; }
+.studio-map-list .studio-frise-button { box-sizing: border-box; width: 100%; border-radius: 12px; }
+span.studio-frise-button { cursor: default; text-decoration: none !important; }
+.studio-map-main > .studio-frise > .studio-frise-actions { margin-bottom: 8px; }
+@media (min-width: 1200px) {
+  .studio-map:not([data-wide]) { grid-template-columns: minmax(0, 1fr) minmax(360px, 34%); }
+  .studio-map:not([data-wide]) .studio-map-panel { position: sticky; top: calc(var(--studio-bar, 0px) + 8px); align-self: start; max-height: calc(100vh - var(--studio-bar, 0px) - 90px); overflow-y: auto; padding: 0 4px 0 20px; border-left: 1px solid var(--line); }
+  .studio-map:not([data-wide]) .studio-step-panel { border-top: 0; padding-top: 0; }
+}
+}

@@ -345,7 +345,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await expect(publication).toBeHidden();
   });
 
-  test('étape 8 (suite) — le bouton du bloquant s’appelle « Aller au document » et mène à l’étape du document', async () => {
+  test('étape 8 (suite) — le bouton du bloquant s’appelle « Aller au document » et mène à la case du document', async () => {
     // DEMANDE D1 (= SM-24 DA, confiée à SM-29 par D-209) : le chemin du problème est `deliverables[i].point`, que `targetOfPath` ne connaît pas
     // (il attend `documents`) et que `goToProblem` (DraftEditor.tsx) ne sait pas ouvrir : le bouton s'appelle « Aller à l’élément » et mène à
     // l'onglet « Général ». Attendu (PARCOURS E09) : [Aller au document] ouvre sa fiche, étape « Réalisation ». Rouge le jour du correctif.
@@ -354,7 +354,10 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const bouton = problemes.getByRole('button', { name: /^Aller au document — Le document « Procès-verbal de recette »/ });
     await expect(bouton).toHaveCount(1, { timeout: 2000 });
     await bouton.click();
-    await expect(page.getByRole('region', { name: 'Étape Réalisation' })).toBeVisible({ timeout: 2000 });
+    // D-764 : la case du document s'ouvre dans le schéma, avec son étape.
+    const fiche = page.getByRole('region', { name: 'Procès-verbal de recette', exact: true });
+    await expect(fiche).toBeVisible({ timeout: 2000 });
+    await expect(fiche).toContainText('Réalisation');
   });
 
   test('étape 8 (fin) — l’erreur se corrige dans le panneau de l’étape « Réalisation » : « Demandé pour » = « Recette prononcée »', async () => {

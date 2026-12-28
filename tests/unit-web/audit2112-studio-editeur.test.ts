@@ -213,7 +213,7 @@ beforeEach(() => {
 });
 afterEach(() => fake.unmount());
 
-describe('ERG-01 : une bascule visible « Vue simple | Réglages avancés »', () => {
+describe('ERG-01 : une bascule visible « Schéma | Réglages avancés » (D-763)', () => {
   it('plus aucun repli `details` « studio-more » / « studio-reglages », dans le rendu comme dans le source', async () => {
     const tree = await settle();
     expect(findAll(tree, (e) => e.type === 'details')).toHaveLength(0);
@@ -224,7 +224,7 @@ describe('ERG-01 : une bascule visible « Vue simple | Réglages avancés »', (
     const tree = await settle();
     expect(modeButton(tree, 'simple').props['aria-pressed']).toBe(true);
     expect(modeButton(tree, 'advanced').props['aria-pressed']).toBe(false);
-    expect(texte(modeButton(tree, 'simple').props.children)).toBe('Vue simple');
+    expect(texte(modeButton(tree, 'simple').props.children)).toBe('Schéma');
     expect(texte(modeButton(tree, 'advanced').props.children)).toBe('Réglages avancés');
     expect(timeline(tree)).toBeDefined();
     expect(findAll(tree, (e) => e.type === StepPanel)).toHaveLength(1);
@@ -259,10 +259,10 @@ describe('ERG-01 : une bascule visible « Vue simple | Réglages avancés »', (
 
   it('« Ce que vous pouvez adapter » mène droit à la bonne partie des réglages avancés', async () => {
     let tree = await settle();
-    (findAll(tree, (e) => e.type === AdaptList)[0]!.props.onOpen as (tab: string) => void)('rules');
+    (findAll(tree, (e) => e.type === AdaptList)[0]!.props.onOpen as (tab: string) => void)('views');
     tree = renderEditor();
     expect(modeButton(tree, 'advanced').props['aria-pressed']).toBe(true);
-    expect(tabPanels(tree).map((p) => p.props.id)).toEqual(['studio-tab-rules']);
+    expect(tabPanels(tree).map((p) => p.props.id)).toEqual(['studio-tab-views']);
   });
 });
 
@@ -466,7 +466,7 @@ describe('NOV-14 : `adaptEntries`', () => {
     const lignes = adaptEntries(def);
     const parties = lignes.map((l) => l.tab);
     expect(new Set(parties).size).toBe(parties.length);
-    expect(parties).toEqual(['projectFields', 'types', 'workflows', 'views', 'rules', 'general']);
+    expect(parties).toEqual(['projectFields', 'types', 'views', 'general']);
     for (const p of parties) expect(SETTINGS_TABS.map((t) => t.key)).toContain(p);
     const internes = [def.key, ...def.objectTypes.map((t) => t.key).filter((k) => /[_.]/.test(k)), ...def.workflows.map((w) => w.key).filter((k) => /[_.]/.test(k))];
     for (const l of lignes) {
@@ -484,9 +484,7 @@ describe('NOV-14 : `adaptEntries`', () => {
     expect(adaptEntries(vide).map((l) => l.content)).toEqual([
       'Aucun champ ajouté à la fiche du projet',
       'Aucun type d’élément',
-      'Aucun statut',
       'Aucune vue',
-      'Aucune règle « Si… alors… »',
       'Pas encore de description',
     ]);
   });
