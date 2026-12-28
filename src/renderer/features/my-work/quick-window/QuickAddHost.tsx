@@ -5,7 +5,7 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { parseQuickAdd } from '../../../../core/domain/quick-add';
-import { quickKeysText, type FromQuickHost, type QuickDone, type ToQuickHost } from '../../../../core/ui/quick-window';
+import { quickKeysText, settledShortcut, type FromQuickHost, type QuickDone, type ToQuickHost } from '../../../../core/ui/quick-window';
 import { call, callQuietly, toApiError } from '../../../api/client';
 import { currentPerson } from '../../../api/me';
 import { refusalText } from '../../../api/refusal';
@@ -106,8 +106,10 @@ export function QuickAddHost() {
 
   // Touches tenues par un autre logiciel : dit une fois, pas à chaque ouverture.
   useEffect(() => {
-    void call('shell.getQuickAddShortcut').then(
+    let left = false;
+    void settledShortcut(() => call('shell.getQuickAddShortcut')).then(
       ({ state, keys }) => {
+        if (left) return;
         if (state !== 'taken') return localStorage.removeItem(TOLD_KEY);
         if (localStorage.getItem(TOLD_KEY) === keys) return;
         localStorage.setItem(TOLD_KEY, keys);
@@ -117,6 +119,9 @@ export function QuickAddHost() {
       },
       () => undefined,
     );
+    return () => {
+      left = true;
+    };
   }, []);
   return null;
 }

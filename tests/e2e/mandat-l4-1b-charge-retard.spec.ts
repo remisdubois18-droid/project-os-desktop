@@ -98,7 +98,7 @@ test('onglet « Charge » : « En retard, à replanifier » séparé de la charg
   // Fiche de Paul : le retard dit est celui de la personne, pas celui du projet (Claire en a, Paul non).
   await page.getByRole('button', { name: 'Ouvrir la fiche ressource de Paul' }).first().click();
   await expect(page.locator('[data-resources="reste-retard"]')).toHaveText('aucun reste en retard dans ce projet');
-  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 
   await app.close();
 });
