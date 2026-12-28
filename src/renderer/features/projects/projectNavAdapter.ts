@@ -103,6 +103,7 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['resources', 'planning'],
   ['leveling', 'planning'],
   ['runsheets', 'planning'],
+  ['bookings', 'planning'],
   ['raid', 'risques'],
   ['decisions', 'risques'],
   ['changes', 'risques'],

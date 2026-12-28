@@ -4,6 +4,7 @@
  */
 import type { TeamCell, TeamRow, TeamValue } from '../../contracts/team';
 import { isSupplierName, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_EMAIL_MAX, SUPPLIER_NOTES_MAX, SUPPLIER_OTHER_NAMES_MAX, SUPPLIER_PHONE_MAX } from '../../suppliers';
+import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_MAX, THING_NOTES_MAX, THING_PLACE_MAX } from '../../bookings';
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
@@ -32,6 +33,8 @@ const isNameList: Check = (v) => {
     return false;
   }
 };
+const isCount: Check = (v) => Number.isInteger(v) && from(1, THING_COUNT_MAX)(v);
+const atMost = (max: number): Check => (v) => typeof v === 'string' && v.length <= max;
 const isAmount = from(0, 1e12);
 const isSeq: Check = (v) => Number.isInteger(v) && from(1, 1e9)(v);
 /** La référence d'une demande ou d'un arbitrage se tire de son numéro. */
@@ -52,6 +55,8 @@ const CHECKS: Readonly<Record<string, Readonly<Record<string, Check>>>> = {
   people: { name: isPersonName },
   resources_capacities: { capacity: from(0, Number.MAX_SAFE_INTEGER) },
   suppliers_cards: { name: (v) => typeof v === 'string' && isSupplierName(v), other_names: isNameList, contact: atMost(SUPPLIER_CONTACT_MAX), phone: atMost(SUPPLIER_PHONE_MAX), email: atMost(SUPPLIER_EMAIL_MAX), address: atMost(SUPPLIER_ADDRESS_MAX), notes: atMost(SUPPLIER_NOTES_MAX) },
+  bookings_things: { name: (v) => isText(v) && atMost(THING_NAME_MAX)(v), place: atMost(THING_PLACE_MAX), notes: atMost(THING_NOTES_MAX), kind: among(...THING_KINDS), count: isCount },
+  bookings_slots: { start_at: isMoment, end_at: isMoment, quantity: isCount, label: atMost(BOOKING_LABEL_MAX) },
   portfolio_programs: { name: isText, starts_on: isIsoDate, ends_on: isIsoDate, envelope: isAmount },
   portfolio_selections: { name: isText, budget: isAmount, load_days: isAmount },
   portfolio_requests: {

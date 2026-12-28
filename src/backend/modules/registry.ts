@@ -79,6 +79,8 @@ import { workTemplatesModule } from './worktemplates';
 import { templatesModule } from './templates';
 // Annuaire des fournisseurs (D-786).
 import { suppliersModule } from './suppliers';
+// Matériel et salles partagés (D-806).
+import { bookingsModule } from './bookings';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -135,6 +137,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   mydayModule,
   resourcesModule,
   suppliersModule,
+  bookingsModule,
   mailsendModule,
   decisionsModule,
   trashModule,

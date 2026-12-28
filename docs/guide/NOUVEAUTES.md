@@ -92,6 +92,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quand vous créez un projet, vous lisez ce que les projets clos de la même méthode ont noté, avec leurs recommandations.
 - Pour un projet en cours, changez de version dans la « Fiche projet » : rien ne se perd.
 
+### Matériel et salles
+
+- Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
+- Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
+- Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
+
 ## 0.10.4
 
 ### Studio

@@ -32,7 +32,7 @@ export type ScreenExportFormat = (typeof SCREEN_EXPORT_FORMATS)[number];
  * `procurement` (`procurement.summary`, marchés et achats, étape E4), `budgetChart` (`finance.budget`, graphique du budget
  * dans le PDF et ses valeurs en tableau dans le classeur, étape E5, D-265).
  */
-export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart'] as const;
+export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'proposals', 'activity', 'documents', 'weather', 'procurement', 'budgetChart', 'bookings'] as const;
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
 /** Listes d'un projet exportées par `documents.exportRegister` (D-636). */
