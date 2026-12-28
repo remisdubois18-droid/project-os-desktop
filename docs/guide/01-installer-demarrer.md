@@ -131,7 +131,7 @@ L’application est rangée en **cinq parties**. Chacune a ses rubriques, toujou
 | Partie | Ce qu’on y trouve | Rubriques |
 |---|---|---|
 | **Ma journée** | Ce que vous faites aujourd’hui | **Mon travail**, **Assistant IA**, puis vos **Projets en cours** |
-| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
+| **Portefeuille** | Ce qui relie tous les projets | **Vue d’ensemble**, **Toutes les tâches**, **Projets**, **Demandes**, **Rapports**, **Registre des décisions**, **Risques et problèmes**, **Fournisseurs et marchés**, **Liste des personnes**, **Équipe**, **Réunions**, **Enregistrements** |
 | **Projet** | Le projet ouvert | **Tableau de bord**, **Tâches**, **Planning**, **Risques et décisions**, **Réunions et communication**, **Budget et achats**, **Documents**, **Fiche projet** |
 | **Studio** | Votre façon de gérer les projets | **Modèles**, **Méthodes**, **Charte** |
 | **Paramètres** | Les réglages et les services branchés | Trois groupes : **Application**, **Services branchés**, **Avancé** |
@@ -359,7 +359,9 @@ Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre
 
 **À savoir :**
 
-- **Plus de méthodes prêtes à l’emploi**, sous ces quatre choix, en propose d’autres. Le bouton devient alors **Ajouter la méthode et
+- **Méthodes par type de projet**, sous ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
+  accompagnement d’un changement. Leurs rubriques sont déjà en place.
+- **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
   continuer**, et l’écran peut demander quelques informations de plus.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard

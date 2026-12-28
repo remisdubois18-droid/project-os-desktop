@@ -54,6 +54,11 @@ const summary = (over: Partial<ProcurementSummary> = {}): ProcurementSummary =>
     amendments: [],
     pieces: [],
     suppliers: [],
+    orders: [],
+    invoices: [],
+    orderLines: [],
+    receipts: [],
+    equipment: [],
     alerts: [
       { level: 'warning', kind: 'threshold', itemId: 'c2', message: 'MC-2 : seuil d’alerte atteint.' },
       { level: 'danger', kind: 'ceiling', itemId: 'c1', message: 'MC-1 : plafond dépassé.' },

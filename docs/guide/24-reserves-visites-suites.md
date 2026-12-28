@@ -1,0 +1,101 @@
+# 24. Réserves, visites et suites après la clôture
+
+[Retour au sommaire](README.md)
+
+Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu de visite, et à ne rien oublier une fois le projet clôturé.
+
+| Vous voulez… | Lisez |
+|---|---|
+| Savoir qui doit lever quoi, où et pour quand | « Noter une réserve » |
+| Montrer une réserve sur un plan | « Placer une réserve sur le plan » |
+| Envoyer un compte rendu avec les photos | « Écrire le compte rendu d’une visite » |
+| Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
+
+**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Pour les ajouter à une autre méthode :
+
+1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
+2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites** ou **Suites du projet**.
+3. Cliquez sur **Partir de l’exemple recommandé**. Rien n’est remplacé dans votre méthode.
+4. Publiez la méthode. Un projet en cours prend la nouvelle version quand vous le décidez : voir le [chapitre 3](03-methodes-studio.md).
+
+## Réserves et visites
+
+Une **réserve** est un défaut ou un manque qui reste à corriger. Une **visite** est un passage sur place où l’on en note. Ouvrez le volet
+**Documents** du projet, puis **Réserves et visites**.
+
+### Noter une réserve
+
+1. Cliquez sur **Ajouter : réserve**. Pour une réserve vue sur place, ouvrez plutôt **Visites** et cliquez sur **Noter une réserve**.
+2. Remplissez l’entreprise, le lieu, la personne qui suit et **À lever avant le**, puis cliquez sur **Créer**.
+3. Ouvrez la fiche de la réserve pour y joindre ses photos.
+
+**Montrer** choisit les réserves à lever, en retard, ou toutes. **Ranger par** les regroupe par entreprise, par lieu ou par visite.
+
+Une réserve sans personne ni échéance prend celles de l’action qui la lève. La ligne dit alors de quelle action elles viennent.
+
+### Placer une réserve sur le plan
+
+1. Ajoutez d’abord le plan dans **Documents**, en PDF ou en image.
+2. Sur la ligne de la réserve, cliquez sur **Placer sur le plan…** et choisissez le plan.
+3. Cliquez à l’endroit voulu, puis sur **Enregistrer l’endroit**.
+
+**Voir sur le plan** montre le repère, avec ceux des autres réserves à lever. Le numéro du repère est celui de la réserve.
+
+Un repère vaut pour la version du plan où il a été posé. Si le plan change, la fenêtre dit combien de repères sont à placer de nouveau.
+
+### Lever une réserve
+
+1. Sur sa ligne, cliquez sur **Lever…**.
+2. Vérifiez la date, écrivez si besoin ce qui a été fait, puis cliquez sur **Lever la réserve**.
+
+Si votre méthode réserve ce geste à une personne, la fiche s’ouvre à la place de la fenêtre.
+
+### Écrire le compte rendu d’une visite
+
+1. Dans **Visites**, cliquez sur **Compte rendu…** sur la ligne de la visite.
+2. Choisissez **PDF**, avec ou sans les photos, ou **Excel**.
+3. Cliquez sur le bouton d’export et choisissez où ranger le fichier.
+
+Le compte rendu donne les réserves vues ce jour-là, puis les autres réserves à lever.
+
+**À savoir :**
+
+- Le fichier montre 40 photos au plus et nomme les autres. Le classeur Excel n’en montre aucune.
+- Les photos y sont plus petites, sans le lieu ni l’appareil enregistrés par le téléphone.
+- Une photo illisible ou absente de cet ordinateur est nommée dans le compte rendu.
+
+## Suites du projet
+
+Une **suite** est une chose à regarder après la fin du projet : une garantie, un contrat, une réserve, un résultat à mesurer. Ouvrez le volet
+**Fiche projet**, puis **Suites du projet**.
+
+### Garder des suites à la clôture
+
+1. Dans **Fiche projet**, cliquez sur **Clôturer le projet…**.
+2. Sous **À garder après la clôture**, laissez cochées les lignes à suivre et vérifiez leur date.
+3. Pour regarder plus tard si le projet a atteint son but, cochez **Un résultat à mesurer plus tard**.
+4. Choisissez la **Personne qui suit**, écrivez le bilan, puis cliquez sur **Enregistrer la décision**.
+
+La fenêtre propose ce que le projet contient encore : garanties, contrats ouverts, retenues à rendre, réserves à lever, preuves à renouveler. Une ligne
+décochée ne crée rien. Une ligne sans date reste dans la liste, sans rappel.
+
+### Suivre les suites
+
+Dans un projet clôturé ou archivé, les suites sont la seule liste qui se modifie encore. Vous pouvez :
+
+- cliquer sur **Ajouter une suite** ;
+- changer une date ou une personne avec **Modifier…** ;
+- noter ce qui a été constaté avec **Terminer…** ;
+- classer une ligne avec **Sans suite…**, en disant pourquoi ;
+- la remettre à suivre avec **Reprendre**.
+
+**À savoir :**
+
+- Les [Rappels](21-ma-journee-rappels.md) montrent chaque suite 30 jours avant sa date, puis tant qu’elle est en retard. Ce délai se règle dans le Studio.
+- **Mon travail** ne montre pas les suites d’un projet clôturé.
+- Joindre un fichier, commenter ou supprimer une suite demande de rouvrir le projet.
+- Terminer une suite ne lève pas la réserve et ne ferme pas le contrat d’origine.
+
+## Exporter
+
+**Exporter…** met chaque rubrique dans un fichier PDF ou Excel. Le fichier contient tout, même si l’écran est filtré.

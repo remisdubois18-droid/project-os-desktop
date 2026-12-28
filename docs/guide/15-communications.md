@@ -248,7 +248,7 @@ Le message cite :
 **À savoir :**
 
 - Rien n’est envoyé ni enregistré, et l’historique n’en garde pas de trace.
-- Le bouton paraît si la méthode dit qui décide du jalon. Les dix méthodes prêtes à l’emploi le disent.
+- Le bouton paraît si la méthode dit qui décide du jalon. Les méthodes prêtes à l’emploi le disent.
 - **Méthode par phases** ne le dit pas : ajoutez un décideur dans votre copie de la méthode (voir le [chapitre 3](03-methodes-studio.md)).
 - Si personne n’est nommé, l’écran vous invite à nommer le décideur dans **Rôles du projet**, plus bas dans **Étapes et jalons**.
 - Le bouton disparaît d’un point validé ou passé par exception.

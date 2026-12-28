@@ -3,6 +3,10 @@
  * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
  */
 import { CHECK_LABELS, COVER_LABELS, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
+import { FUNDING_STATUS_LABELS, PAYMENT_STATUS_LABELS, PROOF_STATUS_LABELS as SENT_STATUS_LABELS, type IncomeOverview } from '../income/compute';
+import { FOLLOWUP_STATUS_LABELS, type FollowupsOverview } from '../followups/compute';
+import { RESERVE_STATUS_WORDS, type VisitsOverview } from '../visits/compute';
+import { planSpotText } from '../visits/place';
 import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { ProgressReportSummary } from '../contracts/api/reports';
@@ -18,7 +22,12 @@ import type { QualityConfig } from '../quality/config';
 import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type QualityOverview } from '../quality/campaigns';
 import type { TraceMatrix } from '../quality/traceability';
 import { WEATHER_DISPLAY } from '../reports/weather';
+import type { Runsheet } from '../runsheets/model';
+import { runsheetTables } from '../runsheets/print';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
+import { EQUIPMENT_STATUS_LABELS } from '../procurement/screen';
+import { rolloutGroups, rolloutRows, type RolloutCell } from '../rollout/compute';
+import type { RolloutConfig } from '../rollout/config';
 import { remainingSourceText } from '../timesheets';
 import { NO_VALUE } from './dashboard-print';
 import type { PrintTable } from './print-html';
@@ -26,7 +35,7 @@ import type { PrintWorkbookCell } from './print-workbook';
 
 /** Case d'une liste : un texte, ou une valeur écrite en toutes lettres dans le PDF et en nombre dans le classeur. */
 type Cell = string | { text: string; value: PrintWorkbookCell };
-interface ListTable {
+export interface ListTable {
   heading?: string;
   columns: string[];
   rows: Cell[][];
@@ -37,7 +46,7 @@ export interface ProjectList {
   typed: (PrintWorkbookCell | null)[][][];
 }
 
-const build = (tables: readonly ListTable[]): ProjectList => ({
+export const build = (tables: readonly ListTable[]): ProjectList => ({
   tables: tables.map((t) => ({ ...t, rows: t.rows.map((r) => r.map((c) => (typeof c === 'string' ? c : c.text))) })),
   typed: tables.map((t) => t.rows.map((r) => r.map((c) => (typeof c === 'string' ? null : c.value)))),
 });
@@ -138,7 +147,10 @@ export function procurementList(s: ProcurementSummary): ProjectList {
   const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${s.currency}`, value: { kind: 'amount', value: v } });
   const contract = new Map(s.contracts.map((c) => [c.id, c.ref]));
   const status = (x: { stateLabel: string | null; excluded: boolean }) => (x.excluded ? `${x.stateLabel ?? 'Annulé'} (non compté)` : or(x.stateLabel));
-  const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces].map((x) => [x.id, `${x.ref} ${x.title}`]));
+  const pieceRef = new Map(s.pieces.map((p) => [p.id, p.ref]));
+  const lineRef = new Map(s.orderLines.map((l) => [l.id, l.ref]));
+  const pieceOf = new Map(s.pieces.map((p) => [p.id, p]));
+  const refs = new Map([...s.contracts, ...s.amendments, ...s.pieces, ...s.orderLines, ...s.receipts, ...s.equipment].map((x) => [x.id, `${x.ref} ${x.title}`]));
   return build([
     ...filled({
       heading: 'Marchés',
@@ -150,6 +162,29 @@ export function procurementList(s: ProcurementSummary): ProjectList {
       heading: 'Devis, commandes et factures',
       columns: ['Réf.', 'Pièce', 'Type', 'Marché', 'Fournisseur', 'Statut', 'Date', 'Payée le', 'Montant'],
       rows: s.pieces.map((p) => [p.ref, p.title, p.typeLabel, or(contract.get(p.contractId ?? '')), or(p.supplier?.label), status(p), day(p.date), day(p.paidDate), money(p.amount)]),
+    }),
+    ...filled({
+      heading: 'Paiement des factures',
+      columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer'],
+      rows: s.invoices.flatMap((f) => {
+        const p = pieceOf.get(f.id)!;
+        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), money(f.retention), day(f.retentionDue), day(f.retentionReleased), money(f.toPay)]];
+      }),
+    }),
+    ...filled({
+      heading: 'Lignes de commande',
+      columns: ['Réf.', 'Article', 'Commande', 'Livraison attendue', 'Commandé', 'Livré', 'Refusé', 'Reste à livrer', 'Prix unitaire', 'Montant'],
+      rows: s.orderLines.filter((l) => !l.excluded).map((l) => [l.ref, l.title, or(pieceRef.get(l.orderId ?? '')), day(l.expected), num(l.quantity), num(l.delivered), num(l.refused), num(l.remaining), money(l.unitPrice), money(l.amount)]),
+    }),
+    ...filled({
+      heading: 'Réceptions',
+      columns: ['Réf.', 'Livraison', 'Commande', 'Reçu le', 'Bon de livraison', 'Reçu par', 'Ligne', 'Livré', 'Refusé', 'Motif'],
+      rows: s.receipts.filter((x) => !x.excluded).flatMap((x) => (x.lines.length ? x.lines : [null]).map((l) => [x.ref, x.title, or(pieceRef.get(x.orderId ?? '')), day(x.date), or(x.note), or(x.person), or(lineRef.get(l?.orderLineId ?? '')), num(l?.delivered ?? null), num(l?.refused ?? null), or(l?.reason ?? null)])),
+    }),
+    ...filled({
+      heading: 'Matériel remis',
+      columns: ['Réf.', 'Matériel', 'Numéro de série', 'Quantité', 'Situation', 'Remis à', 'Lieu', 'Remis le', 'Fin de garantie', 'Ancien matériel', 'Repris le'],
+      rows: s.equipment.map((e) => [e.ref, e.title, or(e.serial), num(e.quantity), EQUIPMENT_STATUS_LABELS[e.status], or(e.holder), or(e.place), day(e.handover), day(e.warranty), or(e.old), day(e.oldReturned)]),
     }),
     ...filled({ heading: 'Alertes', columns: ['Élément', 'Alerte'], rows: s.alerts.map((a) => [or(refs.get(a.itemId)), a.message]) }),
   ]);
@@ -210,6 +245,88 @@ export function qualityList(def: MethodDefinition, config: QualityConfig, items:
 
 export function reportsList(reports: readonly ProgressReportSummary[]): ProjectList {
   return build([{ columns: ['Date du point', 'Météo', 'Commentaire', 'Fait par'], rows: reports.map((r) => [day(r.reportDate), WEATHER_DISPLAY[r.weather].label, or(r.weatherNote), or(r.createdBy)]) }]);
+}
+
+/** Financements, puis sommes à recevoir (D-795, D-796). */
+export function incomeList(o: IncomeOverview): ProjectList {
+  const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${o.currency}`, value: { kind: 'amount', value: v } });
+  const refs = new Map(o.funding.map((f) => [f.id, f.ref]));
+  return build([
+    ...filled({
+      heading: 'Financements',
+      columns: ['Réf.', 'Financement', 'Payeur', 'Responsable', 'Statut', 'Situation', 'Montant', 'Prix d’une journée', 'Sommes prévues', 'Reçu', 'Reste à recevoir'],
+      rows: o.funding.map((f) => [f.ref, f.title, or(f.payer), or(f.owner), or(f.stateLabel), FUNDING_STATUS_LABELS[f.status], money(f.amount), money(f.dayPrice), money(f.planned), money(f.received), money(f.remaining)]),
+    }),
+    ...filled({
+      heading: 'Sommes à recevoir',
+      columns: ['Réf.', 'Objet', 'Financement', 'Responsable', 'Numéro', 'Situation', 'Jours', 'Montant', 'Demandée le', 'Attendue le', 'Déjà reçu', 'Reçue le', 'Reste à recevoir', 'Justificatif avant le', 'Remis le', 'Justificatif'],
+      rows: o.payments.map((p) => [
+        p.ref,
+        p.title,
+        or(p.fundingId && refs.get(p.fundingId)),
+        or(p.owner),
+        or(p.number),
+        p.late ? `${PAYMENT_STATUS_LABELS[p.status]}, en retard` : PAYMENT_STATUS_LABELS[p.status],
+        num(p.days),
+        money(p.amount),
+        day(p.asked),
+        day(p.expected),
+        money(p.received),
+        day(p.receivedOn),
+        money(p.remaining),
+        day(p.proofDue),
+        day(p.proofSent),
+        SENT_STATUS_LABELS[p.proof],
+      ]),
+    }),
+  ]);
+}
+
+export const runsheetsList = (sheets: readonly Runsheet[], now: number): ProjectList => build(sheets.flatMap((r) => runsheetTables(r, now, true)));
+
+const NOT_DONE: Partial<Record<RolloutCell['state'], string>> = { skipped: 'Sans objet', blocked: 'Bloquée' };
+
+/** Déploiement (D-780) : l'avancement des vagues de chaque grille, puis ses lignes. Une étape a deux colonnes, le prévu et le fait. */
+export function rolloutList(def: MethodDefinition, config: RolloutConfig, items: readonly Item[], today: string): ProjectList {
+  return build(
+    config.grids.flatMap((grid) => {
+      const type = findType(def, grid.typeKey)!;
+      const rows = rolloutRows(def, grid, items, today);
+      const waves = grid.waveField ? rolloutGroups(def, config, grid, 'wave', rows, items) : [];
+      const waveOf = new Map(waves.flatMap((g) => g.rows.map((r) => [r.item.id, g.label] as const)));
+      const shown = (key: string | undefined, item: Item) => or(displayValue(type.fields.find((f) => f.key === key), key === undefined ? null : item.fields[key]));
+      return [
+        ...filled({
+          heading: `${type.pluralLabel} : avancement des vagues`,
+          columns: ['Vague', 'Début', 'Fin', 'Lignes', 'Finies', 'En retard', 'Bloquées'],
+          rows: waves.map((g) => [g.label ?? 'Sans vague', day(g.wave?.start), day(g.wave?.end), num(g.totals.total), num(g.totals.finished), num(g.totals.late), num(g.totals.blocked)]),
+        }),
+        ...filled({
+          heading: type.pluralLabel,
+          columns: [
+            'Réf.',
+            type.titleLabel ?? 'Nom',
+            ...(grid.waveField ? ['Vague'] : []),
+            ...(grid.kindField ? ['Nature'] : []),
+            ...(grid.placeField ? ['Lieu ou service'] : []),
+            'Statut',
+            ...grid.steps.flatMap((s) => [`${s.label} : prévu`, `${s.label} : fait`]),
+            'Raison du blocage',
+          ],
+          rows: rows.map((r) => [
+            r.item.ref,
+            r.item.title,
+            ...(grid.waveField ? [or(waveOf.get(r.item.id))] : []),
+            ...(grid.kindField ? [shown(grid.kindField, r.item)] : []),
+            ...(grid.placeField ? [shown(grid.placeField, r.item)] : []),
+            or(findState(findWorkflow(def, r.item.typeKey), r.item.state)?.label),
+            ...r.cells.flatMap((c) => [day(c.planned), c.done ? day(c.done) : (NOT_DONE[c.state] ?? NO_VALUE)]),
+            or(r.reason),
+          ]),
+        }),
+      ];
+    }),
+  );
 }
 
 /** Exigences avec leur preuve et leur contrôle, puis toutes les preuves avec leur validité (D-800). */
@@ -288,4 +405,32 @@ export function attendanceSheet(course: string, s: SessionRow): ProjectList {
     },
     ...filled({ heading: 'Présences', columns: ['Nom', 'Signature'], rows: s.registrations.map((r) => [r.person, '']) }),
   ]);
+}
+
+/** « Réserves et visites » (D-791) : toutes les réserves, puis les visites. */
+export function visitsList(o: VisitsOverview): ProjectList {
+  const visits = new Map(o.visits.map((v) => [v.id, v.ref]));
+  return build([
+    ...filled({
+      heading: 'Réserves',
+      columns: ['Réf.', 'Réserve', 'Situation', 'Statut', 'Entreprise', 'Lieu', 'Responsable', 'À lever pour le', 'En retard', 'Visite', 'Endroit sur le plan', 'Photos', 'Levée le'],
+      rows: o.reserves.map((r) => [r.ref, r.title, RESERVE_STATUS_WORDS[r.status], or(r.stateLabel), or(r.company), or(r.place), or(r.owner), day(r.due), r.late ? 'Oui' : 'Non', or(visits.get(r.visitId ?? '')), or(r.spot && planSpotText(r.spot)), num(r.photos.length), day(r.lifted)]),
+    }),
+    ...filled({
+      heading: 'Visites',
+      columns: ['Réf.', 'Visite', 'Date', 'Lieu', 'Personnes présentes', 'Statut', 'Réserves vues', 'Restent à lever'],
+      rows: o.visits.map((v) => [v.ref, v.title, day(v.date), or(v.place), or(v.people), or(v.stateLabel), num(v.reserveIds.length), num(v.open)]),
+    }),
+  ]);
+}
+
+/** « Suites du projet » (D-793) : ce qui reste à suivre, puis ce qui est terminé. */
+export function followupsList(o: FollowupsOverview): ProjectList {
+  const table = (heading: string, rows: FollowupsOverview['open']): ListTable[] =>
+    filled({
+      heading,
+      columns: ['Réf.', 'Suite', 'Nature', 'Situation', 'Responsable', 'Échéance', 'Résultat attendu', 'Constaté'],
+      rows: rows.map((l) => [l.ref, l.title, or(l.kind), FOLLOWUP_STATUS_LABELS[l.status], or(l.owner), day(l.due), or(l.expected), or(l.outcome)]),
+    });
+  return build([...table('À suivre', o.open), ...table('Terminées ou sans suite', o.closed)]);
 }

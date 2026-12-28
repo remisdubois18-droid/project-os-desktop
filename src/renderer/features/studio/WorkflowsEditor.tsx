@@ -613,7 +613,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
       />
 
       <h3>Passages d’un statut à l’autre</h3>
-      <fieldset className="studio-radios" id={fid(...base, 'transitions')}>
+      <fieldset className="studio-radios is-line" id={fid(...base, 'transitions')}>
         <legend>Quels passages sont permis ?</legend>
         <label className="checkbox">
           <input type="radio" name={`mode-${workflow.key}`} checked={!transitions} onChange={() => setWf(makeFree(workflow))} />

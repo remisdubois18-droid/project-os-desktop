@@ -1,0 +1,14 @@
+@layer ecrans {
+/* Argent à recevoir (D-795, D-796). */
+.income-tab .table td { vertical-align: top; }
+.income-tab tr[data-status='dropped'] { color: var(--muted); }
+.income-note { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); color: var(--text-2); font-size: var(--size-small); }
+.income-note:empty { display: none; }
+.income-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.income-warn { color: var(--warning); }
+.income-balance { margin: 0 0 var(--space-3); }
+.income-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.income-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.income-head .form-field label { margin: 0; }
+.income-head select { width: auto; }
+}

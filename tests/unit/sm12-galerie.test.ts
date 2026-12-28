@@ -328,7 +328,7 @@ describe('méthodes de référence : six cartes, quatre états (point 7)', () =>
     const cartes = section(g, 'provided').cards.filter((c) => c.reference === 'absent');
     expect(cartes.map((c) => c.key)).toEqual(REFERENCE_METHOD_KEYS);
     for (const c of cartes) expect(c.version, c.key).toBe(proposees.get(c.key));
-    expect(card(g, 'Cycle en V').version).toBe('2.4.0');
+    expect(card(g, 'Cycle en V').version).toBe('2.5.0');
   });
   it('déjà dans l’espace dans une version récente seulement (ajoutée par « Nouveau projet ») : carte ordinaire, plus « Pas encore dans l’espace »', () => {
     const version = recente.definition.version;

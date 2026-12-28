@@ -4,6 +4,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.5 — en préparation
 
+### Méthodes par type de projet
+
+- « Nouveau projet » propose cinq méthodes par type de projet : achat de matériel, déploiement, travaux, événement et accompagnement d’un changement.
+- Chacune arrive avec ses étapes, ses rubriques et quelques éléments de départ. Vous décochez ce qui ne vous sert pas.
+- Toutes les méthodes prêtes à l’emploi ont maintenant un registre des enseignements.
+
 ### Méthodes
 
 - Le Studio montre votre méthode en un seul schéma : les étapes, avec leurs documents, leurs réunions et leurs validations. Cliquez sur une case pour la régler.
@@ -17,6 +23,52 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
+- Dans les réglages avancés du Studio, une méthode qui a beaucoup de types reste lisible : la fiche d’une vue montre d’abord ses types, et les types sans vue tiennent en une ligne à déplier.
+
+### Achats
+
+- « Marchés et achats » a trois nouveaux onglets : « Commandes et réceptions », « Factures » et « Matériel ».
+- Une commande demande un accord avant de partir. Elle compte dans le budget une fois passée : vérifiez vos commandes restées « En préparation ».
+- Écrivez les articles d’une commande, puis « Recevoir une livraison… » : ce qui est arrivé, ce qui est refusé et ce qui reste à livrer.
+- Inscrivez le matériel reçu, avec son numéro de série et sa garantie. « Remettre… » dit à qui, où, et quel ancien matériel reprendre.
+- Une facture attend son « Bon à payer ». Une livraison en retard ou une facture à payer vous est rappelée.
+- L’acompte, les pénalités et la retenue de garantie se retirent du montant à payer.
+- La Méthode par phases vérifie à la clôture qu’aucune commande ne reste ouverte et que chaque facture est payée.
+- Pour une autre méthode, ajoutez ces suivis dans le Studio, rubrique « Marchés et achats ».
+
+### Offres et argent à recevoir
+
+- « Marchés et achats » a un onglet « Comparer les offres » : vos devis côte à côte, notés sur vos critères. Il existe aussi dans la Méthode par phases.
+- « Retenir… » garde le motif de votre choix, écarte les autres offres et prépare la commande, si vous le voulez.
+- Nouvelle rubrique « Argent à recevoir » : les subventions, les participations et les contrats avec vos clients, puis chaque somme attendue.
+- Notez ce qui arrive, en une ou plusieurs fois. Une somme en retard ou un justificatif à remettre vous est rappelé.
+- Donnez le prix d’une journée, puis « Facturer des jours… » calcule le montant.
+- Cette rubrique est facultative : ajoutez-la à votre méthode dans le Studio. Le chapitre 23 du guide l’explique.
+
+### Fournisseurs
+
+- Un fournisseur a une seule fiche pour tous vos projets, avec son téléphone, son courriel et son adresse.
+- « Fournisseurs et marchés », dans le Portefeuille, réunit les marchés, les montants et les alertes de tous vos projets. La liste s’exporte.
+- La page propose d’ajouter à l’annuaire les fournisseurs déjà présents dans vos projets.
+- Dans un projet, « Choisir dans l’annuaire… » ajoute un fournisseur déjà connu.
+- Dans une équipe, ce que vous écrivez dans l’annuaire est vu de tous.
+
+### Planning et calendrier
+
+- Préparez une bascule, une coupure ou un évènement heure par heure : dans la fiche d’une mise en production, cliquez « Préparer un déroulé ».
+- Le jour venu, l’heure réelle s’écrit à côté de l’heure prévue, et la fin attendue se recalcule. À chaque point de décision, choisissez de continuer ou de revenir en arrière.
+
+### Déploiement
+
+- Une nouvelle rubrique, « Déploiement », suit vos sites, postes, services ou applications, étape par étape, avec leurs dates.
+- Rangez les lignes par vague, notez une étape sur plusieurs lignes à la fois, et écrivez la raison d’un blocage.
+- Une courbe compare le prévu et le fait. La même grille sert à une migration ou à un inventaire.
+- Le matériel reçu se choisit dans une liste : chaque ligne dit ensuite s’il est en stock ou remis.
+- Ajoutez-la à votre méthode dans le Studio : « Types d’éléments », puis « Déploiement par vagues ».
+
+### Tâches
+
+- Quand toutes les sous-tâches d’une tâche sont terminées, Project OS propose de terminer la tâche aussi.
 
 ### Exigences et formations
 
@@ -26,6 +78,40 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Inscrivez un groupe en collant une liste de noms, et imprimez la feuille de présence à signer.
 - Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
 - Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
+
+### Réserves, visites et suites après la clôture
+
+- Nouvelle rubrique « Réserves et visites » : qui doit lever chaque réserve, où, pour quand, avec ses photos.
+- « Placer sur le plan… » pose la réserve sur un plan du projet, en PDF ou en image.
+- « Compte rendu… » écrit une visite en PDF, avec ses réserves et leurs photos, ou en Excel.
+- À la clôture, cochez ce qui reste à suivre : garanties, contrats, réserves, preuves, résultat à mesurer.
+- Ces lignes entrent dans « Suites du projet ». Elles se modifient et se rappellent encore, même dans un projet archivé.
+- Dans le Studio, ajoutez ces deux rubriques aux méthodes qui en ont besoin. Le chapitre 24 du guide les explique.
+
+### Projets agiles
+
+- Les méthodes Scrum, Agile itératif et Hybride suivent les anomalies : gravité, sprint, version où elles seront corrigées.
+- « Suivi des sprints » montre un tableau des versions : ce qui est prévu, fait, et ce qu’il reste à finir avant de livrer.
+- Scrum a maintenant des versions, comme les deux autres.
+
+### Enseignements
+
+- La Méthode simple, la Méthode par phases et les méthodes agiles ont un registre des enseignements.
+- Quand vous créez un projet, vous lisez ce que les projets clos de la même méthode ont noté, avec leurs recommandations.
+- Pour un projet en cours, changez de version dans la « Fiche projet » : rien ne se perd.
+
+### Matériel et salles
+
+- Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
+- Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
+- Dans « Marchés et achats », « Mettre en réservation… » ajoute à cette liste un matériel reçu.
+- Dans le Studio, une case montre cette rubrique dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
+
+### Projets
+
+- Ajoutez une rubrique à un projet déjà commencé : achats, recette, déploiement, visites, argent à recevoir, sprints… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
+- Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
+- L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
 
 ## 0.10.4
 

@@ -26,6 +26,7 @@ const PORTEES: Record<string, string[]> = {
   'boards.views': ['board_views.config'],
   'boards.templates': ['board_card_templates.fields'],
   flows: ['flows.spec'],
+  'runsheets.assignee': ['runsheet_steps.assignee'],
   meetings: ['meeting_participants.name', 'meeting_agenda.presenter'],
   docreviews: ['doc_review_reviewers.reviewer_name'],
   portfolio_request: ['portfolio_requests.owner', 'portfolio_requests.requester', 'portfolio_requests.sponsor'],
@@ -45,6 +46,7 @@ const ECARTEES: Record<string, string> = {
   'project_templates.content': LIBRE,
   'work_templates.content': LIBRE,
   'template_versions.content': LIBRE,
+  'suppliers_cards.contact': LIBRE,
   'actors.name': 'nom de session, propre au compte',
   'people.name': LISTE,
   'people.followed': LISTE,
@@ -120,6 +122,8 @@ board_display label rank merged_into
 board_extra name type_keys
 board_models name data
 board_views name
+bookings_slots start_at end_at label
+bookings_things name place notes
 card_comments text
 card_files file_name
 checklist_items text
@@ -217,9 +221,12 @@ retention_reports copy_name
 retention_rule station_token blocked_message
 rule_fired rule card
 rule_runs rule card reason
+runsheet_steps track title details decision note
+runsheets title notes
 survey_ballot_answers question value
 survey_defs title intro info questions layout results
 survey_responses answers nonce
+suppliers_cards name other_names phone email address notes
 team_invitations code nonce offer request answer placed
 timesheets_entries note
 timesheets_visas period_start period_end reason covered

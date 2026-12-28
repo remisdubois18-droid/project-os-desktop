@@ -1,27 +1,36 @@
 /**
  * Listes d'un projet pour `documents.exportRegister` (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats,
- * recette, points d'avancement. Tout est relu par les méthodes des écrans, donc avec les mêmes droits. Lecture seule.
+ * recette, points d'avancement, déroulés. Tout est relu par les méthodes des écrans, donc avec les mêmes droits. Lecture seule.
  */
 import type { ApiParams } from '../../../core/contracts/api';
 import type { ProjectListKey } from '../../../core/contracts/api/documents-exports';
 import { PosError } from '../../../core/contracts/errors';
-import type { PrintTable } from '../../../core/documents/print-html';
+import type { PrintDocument, PrintTable } from '../../../core/documents/print-html';
 import type { PrintWorkbookTyped } from '../../../core/documents/print-workbook';
 import { complianceOverview } from '../../../core/compliance/compute';
 import { resolveComplianceConfig } from '../../../core/compliance/config';
 import { trainingOverview } from '../../../core/training/compute';
 import { resolveTrainingConfig } from '../../../core/training/config';
-import { attendanceSheet, communicationsList, complianceList, trainingList, procurementList, qualityList, reportsList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
+import { incomeOverview } from '../../../core/income/compute';
+import { resolveIncomeConfig } from '../../../core/income/config';
+import { followupsOverview } from '../../../core/followups/compute';
+import { resolveFollowupsConfig } from '../../../core/followups/config';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
+import { visitReport, visitsOverview } from '../../../core/visits/compute';
+import { resolveVisitsConfig } from '../../../core/visits/config';
+import { attendanceSheet, communicationsList, complianceList, incomeList, followupsList, trainingList, visitsList, procurementList, qualityList, reportsList, runsheetsList, rolloutList, stakeholdersList, timesList, type ProjectList, type TimeLine } from '../../../core/documents/project-lists-print';
 import { monthOf, daysInMonth, shiftWeeks } from '../../../core/domain/calendar-weeks';
 import { formatDateFr } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
-import { formatAmount } from '../../../core/finance/format';
+import { formatAmount, formatMoney } from '../../../core/finance/format';
 import { qualityOverview } from '../../../core/quality/campaigns';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix } from '../../../core/quality/traceability';
+import { resolveRolloutConfig, rolloutRows, rolloutTotals } from '../../../core/rollout';
 import { computeCommunicationPlan, computeRaciMatrix, computeStakeholderRegister, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import type { ModuleContext } from '../types';
 import { lateCounterOf } from './bao16-common';
+import { visitReportContent } from './visit-report';
 
 type Params = ApiParams<'documents.exportRegister'>;
 interface Content {
@@ -29,6 +38,8 @@ interface Content {
   summary: string;
   tables: PrintTable[];
   typed: PrintWorkbookTyped;
+  /** Mise en page propre à ce fichier : son titre, son corps et ses images remplacent les tableaux dans le PDF. */
+  layout?: Partial<PrintDocument>;
 }
 
 const content = (rows: number, summary: string, list: ProjectList, currency = ''): Content => ({ rows, summary, tables: list.tables, typed: { currency, tables: list.typed } });
@@ -79,10 +90,15 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const reports = await ctx.app.call('report.list', { projectId });
     return content(reports.length, `${plural(reports.length, 'point', 'points')}${reports.length > 0 ? `, le dernier du ${formatDateFr(reports.reduce((d, r) => (r.reportDate > d ? r.reportDate : d), ''))}` : ''}.`, reportsList(reports));
   }
+  if (key === 'runsheets') {
+    const sheets = (await ctx.app.call('runsheet.list', { projectId })).filter((r) => p.runsheetId === undefined || r.id === p.runsheetId);
+    const rows = sheets.reduce((n, r) => n + r.steps.length, 0);
+    return content(rows, `${plural(sheets.length, 'déroulé', 'déroulés')}, ${plural(rows, 'étape', 'étapes')}.`, runsheetsList(sheets, Date.now()));
+  }
   if (key === 'procurement') {
     const s = await ctx.app.call('procurement.summary', { projectId });
     if (!s.configured) throw unset('les marchés et les achats');
-    const rows = s.contracts.length + s.amendments.length + s.pieces.length;
+    const rows = s.contracts.length + s.amendments.length + s.pieces.length + s.orderLines.length + s.receipts.length + s.equipment.length;
     return content(rows, `${plural(s.contracts.length, 'marché', 'marchés')}, ${plural(s.pieces.length, 'devis, commande ou facture', 'devis, commandes et factures')}.`, procurementList(s), s.currency);
   }
   const project = session.projects.get(projectId);
@@ -98,6 +114,13 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
     return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);
   }
+  if (key === 'rollout') {
+    const { config } = resolveRolloutConfig(def);
+    if (!config) throw unset('le déploiement');
+    const rows = config.grids.flatMap((g) => rolloutRows(def, g, items, today));
+    const t = rolloutTotals(rows);
+    return content(rows.length, `${plural(t.finished, 'ligne finie', 'lignes finies', 'Aucune ligne finie')} sur ${t.total}, ${t.late} en retard, ${plural(t.blocked, 'bloquée', 'bloquées', 'aucune bloquée')}.`, rolloutList(def, config, items, today));
+  }
   if (key === 'compliance') {
     const { config } = resolveComplianceConfig(def);
     if (!config) throw unset('les exigences et les preuves');
@@ -105,6 +128,13 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     const c = o.counts;
     const covered = c.requirements > 0 ? [`${c.covered} sur ${plural(c.requirements, 'exigence couverte', 'exigences couvertes')}`] : [];
     return content(o.requirements.length + o.proofs.length, `${[...covered, plural(c.expired, 'preuve échue', 'preuves échues'), `${c.soon} à renouveler`].join(', ')}.`, complianceList(o));
+  }
+  if (key === 'income') {
+    const { config } = resolveIncomeConfig(def);
+    if (!config) throw unset('l’argent à recevoir');
+    const o = incomeOverview(def, config, items, today);
+    const money = (v: number) => `${formatMoney(v)} ${o.currency}`;
+    return content(o.funding.length + o.payments.length, `${money(o.totals.received)} reçus sur ${money(o.totals.granted)} accordés, ${money(o.totals.remaining)} à recevoir.`, incomeList(o), o.currency);
   }
   if (key === 'training') {
     const { config } = resolveTrainingConfig(def);
@@ -117,6 +147,24 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
       return content(sheet.registrations.length, `${course.title}. ${plural(sheet.registrations.length, 'personne inscrite', 'personnes inscrites')}.`, attendanceSheet(course.title, sheet));
     }
     return content(o.courses.length, `${plural(o.courses.length, 'formation', 'formations')}, ${o.counts.upToDate} sur ${plural(o.counts.people, 'personne à jour', 'personnes à jour')}.`, trainingList(o));
+  }
+  if (key === 'visits') {
+    const { config } = resolveVisitsConfig(def);
+    if (!config) throw unset('les réserves');
+    const o = visitsOverview(def, config, items, today, session.links.list({ projectId, kind: CHAIN_LINK_KIND }));
+    if (p.visit) {
+      const report = visitReport(o, p.visit.id);
+      if (!report) throw new PosError('NOT_FOUND', 'Cette visite n’existe plus.');
+      const { rows, summary, list, layout } = visitReportContent(project, report, p.visit.photos ?? [], p.format);
+      return { ...content(rows, summary, list), layout };
+    }
+    return content(o.reserves.length + o.visits.length, `${plural(o.counts.open, 'réserve à lever', 'réserves à lever')}, dont ${o.counts.late} en retard. ${plural(o.visits.length, 'visite', 'visites')}.`, visitsList(o));
+  }
+  if (key === 'followups') {
+    const { config } = resolveFollowupsConfig(def);
+    if (!config) throw unset('les suites du projet');
+    const o = followupsOverview(def, config, items, today);
+    return content(o.open.length + o.closed.length, `${plural(o.counts.open, 'suite à suivre', 'suites à suivre')}, dont ${o.counts.late} en retard.`, followupsList(o));
   }
   const { config } = resolveStakeholdersConfig(def);
   if (!config) throw unset('les parties prenantes');

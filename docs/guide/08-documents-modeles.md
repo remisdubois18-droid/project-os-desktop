@@ -786,8 +786,8 @@ d’exploitation.
 
 | Méthode | Statuts d’un document |
 |---|---|
-| Méthode simple, Méthode par phases, Méthode vierge | « En cours », puis « Terminé » |
-| Méthodes prêtes à l’emploi | « En rédaction », « À valider », puis « Validé » ou « Fourni » ; ou « Abandonné » |
+| Méthode simple, Méthode par phases, Méthode vierge, méthodes par type de projet | « En cours », puis « Terminé » |
+| Méthodes prêtes par façon de gérer | « En rédaction », « À valider », puis « Validé » ou « Fourni » ; ou « Abandonné » |
 
 Pour d’autres champs ou un autre circuit de validation, adaptez une méthode dans le Studio : voir [Méthodes et Studio](03-methodes-studio.md).
 

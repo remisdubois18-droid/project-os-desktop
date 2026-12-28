@@ -1,0 +1,270 @@
+/**
+ * Suivi des commandes, des paiements, des réceptions et du matériel remis (D-773 à D-777). Fonctions pures, calcul à la lecture, mêmes
+ * règles que `compute.ts` : objets supprimés absents, objets annulés sans effet, un message d'alerte ne nomme que l'objet de son `itemId`.
+ *
+ * - Une réception annulée ou supprimée ne compte pas, ses lignes non plus ; le reste à livrer vaut commandé − accepté (un refus se relivre).
+ * - Parts reçue et facturée : rapports entre montants de même nature (lignes entre elles, factures et commande entre elles), donc sans
+ *   comparer un montant HT à un montant TTC.
+ * - Sans réglage de la méthode, chaque liste est vide et aucune alerte n'est donnée.
+ */
+import type { FieldValues, Item } from '../contracts/entities';
+import type {
+  DeliveryStatus,
+  ProcurementAlert,
+  ProcurementConfig,
+  ProcurementEquipmentRow,
+  ProcurementInvoiceFollowUp,
+  ProcurementOrderFollowUp,
+  ProcurementOrderLineRow,
+  ProcurementPieceRow,
+  ProcurementReceiptRow,
+} from '../contracts/api/procurement';
+import type { MethodDefinition } from '../contracts/method';
+import { dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
+import { findState, findType, findWorkflow } from '../domain/method-model';
+import { plural } from '../domain/text';
+import { roundAmount } from '../finance/format';
+import { invoiceAmounts, num } from './amounts';
+
+export interface FollowUp {
+  orders: ProcurementOrderFollowUp[];
+  invoices: ProcurementInvoiceFollowUp[];
+  orderLines: ProcurementOrderLineRow[];
+  receipts: ProcurementReceiptRow[];
+  equipment: ProcurementEquipmentRow[];
+  alerts: ProcurementAlert[];
+}
+
+export const EMPTY_FOLLOW_UP: FollowUp = { orders: [], invoices: [], orderLines: [], receipts: [], equipment: [], alerts: [] };
+
+const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
+/** Quantités : trois décimales, sans reste de calcul binaire. */
+const qty = (n: number): number => Math.round(n * 1000) / 1000;
+const total = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
+
+export const quantityText = (n: number): string => String(n).replace('.', ',');
+
+export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig, live: readonly Item[], pieces: readonly ProcurementPieceRow[], today: string): FollowUp {
+  const alerts: ProcurementAlert[] = [];
+  const byId = new Map(live.map((i) => [i.id, i]));
+  const stateOf = (i: Item) => findState(findWorkflow(def, i.typeKey), i.state);
+  const text = (v: FieldValues, key: string | undefined): string | null => {
+    const x = key ? v[key] : undefined;
+    return typeof x === 'string' && x.trim() !== '' ? x.trim() : null;
+  };
+  const date = (v: FieldValues, key: string | undefined): string | null => {
+    const x = key ? v[key] : undefined;
+    return isIsoDate(x) ? x : null;
+  };
+  /** Valeur lisible d'un champ texte, liste ou élément lié. */
+  const words = (i: Item, key: string | undefined): string | null => {
+    const value = text(i.fields, key);
+    const f = findType(def, i.typeKey)?.fields.find((x) => x.key === key);
+    if (value === null || !f) return null;
+    if (f.type === 'reference') return byId.get(value)?.title ?? null;
+    return f.type === 'enum' ? (f.options?.find((o) => o.key === value)?.label ?? value) : value;
+  };
+  /** Élément que montre `words` quand le champ est un lien : la réduction aux droits l'efface s'il n'est pas lisible. */
+  const linkedId = (i: Item, key: string | undefined): string | null =>
+    findType(def, i.typeKey)?.fields.find((x) => x.key === key)?.type === 'reference' ? text(i.fields, key) : null;
+  const late = (d: string | null): number => (d !== null && isIsoDate(today) ? Math.max(0, dayNumber(today) - dayNumber(d)) : 0);
+  const rowsOf = <T extends { typeKey: string }>(cfgs: readonly T[] | undefined): { i: Item; cfg: T }[] => {
+    const of = new Map((cfgs ?? []).filter((c) => findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
+    return live.flatMap((i) => {
+      const cfg = of.get(i.typeKey);
+      return cfg ? [{ i, cfg }] : [];
+    });
+  };
+  /** Élément lié, s'il est d'un des types désignés. */
+  const link = (v: FieldValues, key: string | undefined, cfgs: readonly { typeKey: string }[] | undefined): Item | null => {
+    const target = byId.get(text(v, key) ?? '');
+    return target && (cfgs ?? []).some((c) => c.typeKey === target.typeKey) ? target : null;
+  };
+  const push = (i: { id: string; ref: string; title: string }, level: ProcurementAlert['level'], kind: ProcurementAlert['kind'], message: string) =>
+    alerts.push({ level, kind, itemId: i.id, message: `${i.ref} « ${i.title} » : ${message}` });
+
+  const pieceOf = new Map(pieces.map((p) => [p.id, p]));
+  const orderCfgs = (config.pieces ?? []).filter((c) => c.kind === 'order');
+
+  /* Réceptions, puis ce qui est arrivé par ligne de commande. */
+  const receiptLines = rowsOf(config.receiptLines)
+    .filter(({ i }) => stateOf(i)?.category !== 'cancelled')
+    .map(({ i, cfg }) => ({
+      id: i.id,
+      ref: i.ref,
+      receiptId: link(i.fields, cfg.receiptField, config.receipts)?.id ?? null,
+      orderLineId: link(i.fields, cfg.orderLineField, config.orderLines)?.id ?? null,
+      delivered: num(i.fields, cfg.deliveredField) ?? 0,
+      refused: num(i.fields, cfg.refusedField) ?? 0,
+      reason: text(i.fields, cfg.reasonField),
+    }))
+    .sort(byRef);
+  const receipts: ProcurementReceiptRow[] = rowsOf(config.receipts)
+    .map(({ i, cfg }) => {
+      const file = cfg.fileField ? i.fields[cfg.fileField] : undefined;
+      return {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        state: i.state,
+        excluded: stateOf(i)?.category === 'cancelled',
+        orderId: link(i.fields, cfg.orderField, orderCfgs)?.id ?? null,
+        date: date(i.fields, cfg.dateField),
+        note: text(i.fields, cfg.noteField),
+        person: text(i.fields, cfg.personField),
+        hasFile: Array.isArray(file) && file.length > 0,
+        lines: receiptLines.filter((l) => l.receiptId === i.id).map((l) => ({ id: l.id, orderLineId: l.orderLineId, delivered: l.delivered, refused: l.refused, reason: l.reason })),
+      };
+    })
+    .sort(byRef);
+  const counted = receipts.filter((r) => !r.excluded).flatMap((r) => r.lines);
+
+  const orderLines: ProcurementOrderLineRow[] = rowsOf(config.orderLines)
+    .map(({ i, cfg }): ProcurementOrderLineRow => {
+      const category = stateOf(i)?.category ?? null;
+      const target = link(i.fields, cfg.orderField, orderCfgs);
+      const order = target ? pieceOf.get(target.id) : undefined;
+      // Commande annulée ou à la corbeille : sa ligne n'attend plus rien et n'alerte plus.
+      const excluded = category === 'cancelled' || !order || order.excluded;
+      const orderClosed = target !== null && stateOf(target)?.category === 'done';
+      const quantity = num(i.fields, cfg.quantityField);
+      const unitPrice = num(i.fields, cfg.unitPriceField);
+      const mine = counted.filter((l) => l.orderLineId === i.id);
+      const delivered = qty(total(mine.map((l) => l.delivered)));
+      const refused = qty(total(mine.map((l) => l.refused)));
+      const accepted = qty(delivered - refused);
+      const missing = quantity === null ? null : Math.max(0, qty(quantity - accepted));
+      const complete = missing === 0 && accepted > 0;
+      const status: DeliveryStatus = complete ? 'received' : category === 'done' || orderClosed ? 'closed' : delivered > 0 ? 'partial' : 'waiting';
+      const waits = !excluded && (status === 'waiting' || status === 'partial');
+      const expected = date(i.fields, cfg.expectedField);
+      const row: ProcurementOrderLineRow = {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        state: i.state,
+        excluded,
+        orderId: order && !order.excluded ? order.id : null,
+        quantity,
+        unitPrice,
+        amount: quantity === null || unitPrice === null ? null : roundAmount(quantity * unitPrice),
+        expected,
+        delivered,
+        refused,
+        accepted,
+        remaining: waits ? missing : missing === null ? null : 0,
+        status,
+        lateDays: waits ? late(expected) : 0,
+      };
+      if (!excluded && row.lateDays > 0) {
+        if (order?.pending) push(i, 'warning', 'order_not_placed', `livraison attendue le ${formatDateFr(expected!)}, mais la commande n’est pas encore passée.`);
+        else push(i, 'warning', 'delivery_late', `livraison attendue le ${formatDateFr(expected!)}${row.remaining === null ? '' : `, reste ${quantityText(row.remaining)} à livrer`}.`);
+      }
+      if (!excluded && quantity !== null && accepted > quantity) push(i, 'warning', 'over_delivery', `${quantityText(accepted)} reçus pour ${quantityText(quantity)} commandés : à vérifier par une personne.`);
+      return row;
+    })
+    .sort(byRef);
+
+  /* Commandes. */
+  const invoicePieces = pieces.filter((p) => p.kind === 'invoice' && !p.excluded);
+  const approvedStates = new Map((config.pieces ?? []).filter((c) => c.kind === 'invoice').map((c) => [c.typeKey, c.approvedStates]));
+  const payable = (p: ProcurementPieceRow) => p.paidDate !== null || (p.state !== null && approvedStates.get(p.typeKey)?.includes(p.state) === true);
+  const orders: ProcurementOrderFollowUp[] = pieces
+    .filter((p) => p.kind === 'order')
+    .map((p): ProcurementOrderFollowUp => {
+      const lines = orderLines.filter((l) => l.orderId === p.id && !l.excluded);
+      const priced = lines.length > 0 && lines.every((l) => l.amount !== null);
+      const linesTotal = priced ? roundAmount(total(lines.map((l) => l.amount!))) : null;
+      const open = lines.filter((l) => l.status === 'waiting' || l.status === 'partial');
+      const started = lines.some((l) => l.delivered > 0);
+      const delivery: DeliveryStatus | null =
+        lines.length === 0 ? null : open.length > 0 ? (started || open.length < lines.length ? 'partial' : 'waiting') : lines.some((l) => l.status === 'closed') ? 'closed' : 'received';
+      const invoices = invoicePieces.filter((f) => f.previousId === p.id);
+      const invoiced = roundAmount(total(invoices.map((f) => f.net ?? 0)));
+      const invoicedShare = p.amount !== null && p.amount > 0 ? invoiced / p.amount : null;
+      const receivedShare = linesTotal !== null && linesTotal > 0 ? total(lines.map((l) => Math.min(l.accepted, l.quantity!) * l.unitPrice!)) / linesTotal : null;
+      const dates = open.flatMap((l) => (l.expected ? [l.expected] : [])).sort();
+      // Une facture d'acompte précède la livraison : la comparaison commence à la première réception, sur ce qui part au paiement.
+      const paying = p.amount !== null && p.amount > 0 ? roundAmount(total(invoices.filter(payable).map((f) => f.net ?? 0))) / p.amount : null;
+      if (!p.excluded && started && paying !== null && receivedShare !== null && Math.round(paying * 100) > Math.round(receivedShare * 100)) {
+        push(p, 'warning', 'invoiced_over_received', `${Math.round(paying * 100)} % à payer ou payé pour ${Math.round(receivedShare * 100)} % reçu : à vérifier par une personne.`);
+      }
+      return { id: p.id, delivery, lineCount: lines.length, linesTotal, receivedShare, invoicedShare, nextExpected: dates[0] ?? null, lateDays: Math.max(0, ...lines.map((l) => l.lateDays)) };
+    });
+
+  /* Factures. */
+  const invoiceCfg = new Map((config.pieces ?? []).filter((c) => c.kind === 'invoice').map((c) => [c.typeKey, c]));
+  const invoices: ProcurementInvoiceFollowUp[] = pieces
+    .filter((p) => p.kind === 'invoice')
+    .map((p): ProcurementInvoiceFollowUp => {
+      const cfg = invoiceCfg.get(p.typeKey)!;
+      const item = byId.get(p.id)!;
+      const st = stateOf(item);
+      const amounts = invoiceAmounts(cfg, item.fields);
+      const due = date(item.fields, cfg.dueField);
+      // Date de paiement désignée : elle seule dit la facture payée, comme dans le budget (« facturé » ne vaut jamais « payé »).
+      const paid = p.paidDate !== null || (!cfg.paymentDateField && st?.category === 'done');
+      const approved = cfg.approvedStates ? p.state !== null && cfg.approvedStates.includes(p.state) : null;
+      const retentionDue = date(item.fields, cfg.retentionDueField);
+      const retentionReleased = date(item.fields, cfg.retentionReleasedField);
+      const lateDays = paid || p.excluded ? 0 : late(due);
+      if (!p.excluded) {
+        if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
+        else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
+          push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
+        }
+        if (approved === false && p.paidDate !== null) push(p, 'warning', 'paid_without_approval', 'date de paiement écrite sans « bon à payer » : à vérifier par une personne.');
+        if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
+      }
+      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay };
+    });
+
+  /* Matériel remis. */
+  const equipment: ProcurementEquipmentRow[] = rowsOf(config.equipment)
+    .map(({ i, cfg }): ProcurementEquipmentRow => {
+      const category = stateOf(i)?.category;
+      const warranty = date(i.fields, cfg.warrantyField);
+      return {
+        id: i.id,
+        ref: i.ref,
+        title: i.title,
+        typeKey: i.typeKey,
+        state: i.state,
+        status: category === 'done' ? 'handed' : category === 'cancelled' ? 'retired' : 'stock',
+        serial: text(i.fields, cfg.serialField),
+        quantity: num(i.fields, cfg.quantityField) ?? 1,
+        orderLineId: link(i.fields, cfg.orderLineField, config.orderLines)?.id ?? null,
+        holder: text(i.fields, cfg.holderField),
+        place: words(i, cfg.placeField),
+        placeItemId: linkedId(i, cfg.placeField),
+        handover: date(i.fields, cfg.handoverField),
+        warranty,
+        warrantyOver: late(warranty) > 0,
+        old: words(i, cfg.oldField),
+        oldItemId: linkedId(i, cfg.oldField),
+        oldReturned: date(i.fields, cfg.oldReturnedField),
+      };
+    })
+    .sort(byRef);
+  const oldTracked = new Set((config.equipment ?? []).filter((c) => c.oldReturnedField).map((c) => c.typeKey));
+  const serials = new Map<string, number>();
+  const serialKey = (e: ProcurementEquipmentRow) => (e.serial === null || e.status === 'retired' ? null : e.serial.toLowerCase());
+  for (const e of equipment) {
+    const k = serialKey(e);
+    if (k) serials.set(k, (serials.get(k) ?? 0) + 1);
+  }
+  for (const e of equipment) {
+    const same = serials.get(serialKey(e) ?? '') ?? 0;
+    if (same > 1) push(e, 'warning', 'serial_twice', `numéro de série porté par ${plural(same, 'matériel', 'matériels')} : à vérifier par une personne.`);
+    if (e.status === 'handed' && oldTracked.has(e.typeKey) && e.old !== null && e.oldReturned === null) push(e, 'warning', 'old_not_returned', 'ancien matériel pas encore repris.');
+  }
+
+  return { orders, invoices, orderLines, receipts, equipment, alerts };
+}
+
+/** Types du matériel remis, pour les autres modules (déploiement, réservations) ; vide sans réglage. */
+export function equipmentTypeKeys(config: ProcurementConfig | null): string[] {
+  return (config?.equipment ?? []).map((c) => c.typeKey);
+}

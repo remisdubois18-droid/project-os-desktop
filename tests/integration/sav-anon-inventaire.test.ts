@@ -37,7 +37,7 @@ const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'board_status_choice', 'board_views', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
+  'board_placements', 'board_status_choice', 'board_views', 'bookings_slots', 'bookings_things', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
   'diagram_templates', 'document_charter', 'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
@@ -54,8 +54,10 @@ const TABLES_FIGEES = [
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
+  'suppliers_cards', // D-786
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'runsheets', 'runsheet_steps', // D-789 : déroulés heure par heure.
   'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
   'activity_seen', 'analyses', 'portfolio_criteria', 'portfolio_scores', 'progress_reports', 'resources_assignments', 'resources_known_people',
@@ -506,6 +508,40 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).
+  runsheets: {
+    id: ID,
+    project_id: ID,
+    item_id: ID,
+    title: libre('nom du déroulé, saisi'),
+    notes: libre('notes du déroulé, saisies'),
+    start_at: DATE,
+    started_at: DATE,
+    back_at: DATE,
+    ended_at: DATE,
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
+  runsheet_steps: {
+    id: ID,
+    runsheet_id: ID,
+    project_id: ID,
+    track: ETAT,
+    kind: ETAT,
+    title: libre('nom de l’étape, saisi'),
+    details: libre('consignes de l’étape, saisies'),
+    offset_min: NOMBRE,
+    duration_min: NOMBRE,
+    started_at: DATE,
+    ended_at: DATE,
+    skipped: ETAT,
+    decision: ETAT,
+    note: libre('ce qui s’est passé, saisi'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
   form_defs: {
     id: ID,
     project_id: ID,
@@ -587,6 +623,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : auteurs (`created_by`, `updated_by`, `decided_by`, `archived_by`) déjà traités ;
   // demandeur et sponsor d'une demande : colonnes de noms de la table (`PERSON_NAME_TABLE_COLUMNS`).
+  // D-786 : le contact est remplacé ; téléphone, courriel, adresse et notes ne sortent pas (`WITHHELD_COLUMNS`).
+  suppliers_cards: { id: ID, name: libre('nom de l’entreprise, saisi : règle des titres'), other_names: libre('autres écritures du même nom'), created_at: DATE, updated_at: DATE, rev: REV },
   portfolio_requests: {
     id: ID,
     ref: technique('référence lisible (DEM-001)'),
@@ -611,6 +649,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     updated_at: DATE,
     rev: REV,
   },
+  // D-806, D-807 : les textes libres suivent la règle des titres (un nom connu de l'espace y est remplacé).
+  bookings_things: { id: ID, name: libre('nom de la salle ou du matériel, saisi'), kind: ETAT, place: libre('lieu, saisi'), count: NOMBRE, notes: libre('remarques, saisies'), material_id: ID, retired_at: DATE, created_at: DATE, updated_at: DATE, rev: REV },
+  bookings_slots: { id: ID, thing_id: ID, project_id: ID, item_id: ID, start_at: DATE, end_at: DATE, quantity: NOMBRE, label: libre('motif de la réservation, saisi'), created_at: DATE, updated_at: DATE, rev: REV },
   portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
   portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
   portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('but du programme, saisi'), starts_on: DATE, ends_on: DATE, envelope: NOMBRE, currency: technique('devise de l’enveloppe'), rev: REV, archived_at: DATE, created_at: DATE, updated_at: DATE },

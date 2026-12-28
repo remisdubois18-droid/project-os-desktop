@@ -3,7 +3,7 @@
  * ERG-01 : une liste à gauche, une seule fiche à droite (une vue ; une étape, la clôture, les rôles de projet ou les durées).
  */
 import { useState, type FormEvent } from 'react';
-import { VIEW_KINDS, type FieldDef, type MethodDefinition, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
+import { VIEW_KINDS, type FieldDef, type MethodDefinition, type ObjectTypeDef, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
 import { addStep, removeStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
@@ -22,6 +22,9 @@ import { fid, type SettingsPlace } from './paths';
 import { boardMode } from '../../../core/domain/board';
 import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 
+/** Au-delà, une vue montre d'abord les types qu'elle affiche. */
+const TYPES_IN_SIGHT = 24;
+
 function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void }) {
   const view = def.views[vi]!;
   const base = ['views', vi] as const;
@@ -38,6 +41,22 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   /** Champs « Fichier ou image » des types montrés (D-734). */
   const images = [...new Map(def.objectTypes.filter((t) => view.typeKeys.includes(t.key)).flatMap((t) => t.fields.filter((f) => f.type === 'file').map((f): [string, FieldDef] => [f.key, f]))).values()];
   const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
+  // Beaucoup de types : ceux de la vue d'abord, les autres repliés. Une case cochée reste à sa place tant que la fiche est ouverte.
+  const [atOpening] = useState(view.typeKeys);
+  const foldTypes = def.objectTypes.length > TYPES_IN_SIGHT && def.objectTypes.some((t) => atOpening.includes(t.key));
+  const shown = foldTypes ? def.objectTypes.filter((t) => atOpening.includes(t.key)) : def.objectTypes;
+  const others = foldTypes ? def.objectTypes.filter((t) => !atOpening.includes(t.key)) : [];
+  const othersTicked = others.filter((t) => view.typeKeys.includes(t.key)).length;
+  const typeBox = (t: ObjectTypeDef) => (
+    <label key={t.key} className="checkbox">
+      <input
+        type="checkbox"
+        checked={view.typeKeys.includes(t.key)}
+        onChange={(e) => reshape({ ...view, typeKeys: e.target.checked ? [...view.typeKeys, t.key] : view.typeKeys.filter((k) => k !== t.key) })}
+      />
+      {t.pluralLabel}
+    </label>
+  );
 
   return (
     <fieldset className="studio-card" id={fid(...base)}>
@@ -90,18 +109,12 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
       </div>
       <div className="studio-label" role="group" aria-label={`Types affichés dans la vue ${view.label}`} id={fid(...base, 'typeKeys')}>
         <span>Types affichés</span>
-        <div className="checkbox-group">
-          {def.objectTypes.map((t) => (
-            <label key={t.key} className="checkbox">
-              <input
-                type="checkbox"
-                checked={view.typeKeys.includes(t.key)}
-                onChange={(e) => reshape({ ...view, typeKeys: e.target.checked ? [...view.typeKeys, t.key] : view.typeKeys.filter((k) => k !== t.key) })}
-              />
-              {t.pluralLabel}
-            </label>
-          ))}
-        </div>
+        <div className="checkbox-group">{shown.map(typeBox)}</div>
+        {others.length > 0 && (
+          <Fold title="Autres types" detail={othersTicked > 0 ? `${others.length}, dont ${plural(othersTicked, 'coché', 'cochés')}` : String(others.length)}>
+            <div className="checkbox-group">{others.map(typeBox)}</div>
+          </Fold>
+        )}
       </div>
       {view.kind === 'kanban' && boardMode(def, view).mode === 'free' && (
         <p className="banner banner-info" role="note">

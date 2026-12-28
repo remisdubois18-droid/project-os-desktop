@@ -46,7 +46,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
   const o = shown.overview;
   const kinds = closureKinds(o);
   const strict = o.approval?.strict;
-  if (kinds.length > 0 && !strict?.refusal) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} strict={strict} onClose={close} />;
+  if (kinds.length > 0 && !strict?.refusal) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} strict={strict} ctx={ctx} onClose={close} />;
   return (
     <Modal
       title={CLOSE_TITLE}

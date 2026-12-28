@@ -412,7 +412,7 @@ export function dossierReadme(input: DossierIndexInput): string {
     `Exportée le ${instantText(input.generatedAt)} par ${input.generatedBy} (Project OS version ${input.appVersion}).`,
     '',
     'Contenu',
-    '- index.html : index lisible dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…), réunions et comptes rendus, points d’avancement, analyses, communications, sondages, documents avec toutes leurs versions et leur empreinte, visas, journal.',
+    '- index.html : index lisible dans un navigateur, sans connexion : projet, éléments par type (actions, risques, décisions…), réunions et comptes rendus, points d’avancement, analyses, communications, sondages, déroulés heure par heure, documents avec toutes leurs versions et leur empreinte, visas, journal.',
     '- Les pièces sont copiées telles qu’enregistrées : une pièce HTML, SVG ou un programme s’ouvre comme un fichier ordinaire, hors de l’index.',
     '- documents/ : une pièce pour chaque version de chaque document ; le nom d’origine de chaque fichier est donné par l’index.',
     `- Un schéma ou un tableau blanc (${DIAGRAM_FILE_EXTENSION}) s’ouvre avec Project OS ; son dessin, à côté (.svg), s’ouvre dans un navigateur.`,

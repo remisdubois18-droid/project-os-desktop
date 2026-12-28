@@ -1,5 +1,6 @@
 /**
  * CONTRAT DE MODULE « procurement » — responsable : chantier BAO-10 — Marchés et contrats, achats détaillés (UC-18).
+ * D-773 à D-778 : accord avant commande, bon à payer, échéance, retenue de garantie, lignes de commande, réceptions, matériel remis.
  * Les méthodes de ce module sont préfixées par `procurement.`. Seul le responsable du module modifie ce fichier.
  *
  * Principes :
@@ -82,6 +83,73 @@ export interface ProcurementPieceTypeConfig {
   quoteField?: string | undefined;
   /** Facture seulement : champ `reference` vers un type de commande du bloc (la commande facturée). */
   orderField?: string | undefined;
+  /** Devis seulement (D-798) : champ `text` ou `longtext` qui garde pourquoi l'offre est retenue ou écartée. */
+  choiceReasonField?: string | undefined;
+  /**
+   * Commande seulement (D-773) : statuts où la commande n'est pas encore passée (en préparation, accord demandé, accordée). Elle est
+   * alors montrée « en attente », sans compter ni dans le commandé ni dans le budget. Absent : toute commande non annulée compte.
+   */
+  pendingStates?: string[] | undefined;
+  /** Facture seulement (D-774) : statuts où le paiement est autorisé (« bon à payer », payée). */
+  approvedStates?: string[] | undefined;
+  /** Facture seulement (D-774) : champ `date` de l'échéance de paiement. */
+  dueField?: string | undefined;
+  /** Facture seulement (D-775) : champs `number` retirés du montant : acomptes déjà facturés à part, pénalités. */
+  depositField?: string | undefined;
+  penaltyField?: string | undefined;
+  /** Facture seulement (D-775) : retenue de garantie (`number`), date où elle peut être rendue et date où elle l'a été (`date`). */
+  retentionField?: string | undefined;
+  retentionDueField?: string | undefined;
+  retentionReleasedField?: string | undefined;
+}
+
+/** Ligne de commande (D-776) : le titre de l'élément est l'article. */
+export interface ProcurementOrderLineTypeConfig {
+  typeKey: string;
+  /** Champ `reference` vers un type de commande du bloc. */
+  orderField: string;
+  quantityField: string;
+  unitPriceField?: string | undefined;
+  /** Champ `date` : livraison attendue. */
+  expectedField?: string | undefined;
+}
+
+/** Réception (D-776) : une livraison, avec son bon ; ses quantités sont dans ses lignes. */
+export interface ProcurementReceiptTypeConfig {
+  typeKey: string;
+  orderField: string;
+  dateField: string;
+  /** Champ `text` du numéro de bon de livraison, et champ `file` du bon joint. */
+  noteField?: string | undefined;
+  fileField?: string | undefined;
+  /** Champ `person` : qui a reçu. */
+  personField?: string | undefined;
+}
+
+/** Ligne de réception (D-776) : ce qui est arrivé et ce qui a été refusé, pour une ligne de commande. */
+export interface ProcurementReceiptLineTypeConfig {
+  typeKey: string;
+  receiptField: string;
+  orderLineField: string;
+  deliveredField: string;
+  refusedField?: string | undefined;
+  reasonField?: string | undefined;
+}
+
+/** Matériel remis (D-777). Statut ouvert : en stock ; terminé : remis ; annulé : retiré. */
+export interface ProcurementEquipmentTypeConfig {
+  typeKey: string;
+  serialField?: string | undefined;
+  orderLineField?: string | undefined;
+  quantityField?: string | undefined;
+  /** Champ `person` ou `text` : à qui il est remis ; champ `text`, `reference` ou `enum` : où. */
+  holderField?: string | undefined;
+  placeField?: string | undefined;
+  handoverField?: string | undefined;
+  warrantyField?: string | undefined;
+  /** Champ `text` ou `reference` : l'ancien matériel à reprendre, et champ `date` de sa reprise. */
+  oldField?: string | undefined;
+  oldReturnedField?: string | undefined;
 }
 
 /** Type de fournisseur : le titre de l'objet est le nom. */
@@ -100,6 +168,12 @@ export interface ProcurementConfig {
   amendments?: ProcurementAmendmentTypeConfig[] | undefined;
   pieces?: ProcurementPieceTypeConfig[] | undefined;
   suppliers?: ProcurementSupplierTypeConfig[] | undefined;
+  orderLines?: ProcurementOrderLineTypeConfig[] | undefined;
+  receipts?: ProcurementReceiptTypeConfig[] | undefined;
+  receiptLines?: ProcurementReceiptLineTypeConfig[] | undefined;
+  equipment?: ProcurementEquipmentTypeConfig[] | undefined;
+  /** Horizon, en jours du calendrier, d'une échéance de paiement « proche » ; absent : alerte quand elle est passée seulement. */
+  paymentHorizonDays?: number | undefined;
   /** Symbole ou code monétaire ; défaut : celui du budget (`modules.finance`), sinon « € ». */
   currency?: string | undefined;
   /** Seuil d'alerte préventive du plafond, part entre 0 et 1 ; absent : alerte au dépassement seulement. */
@@ -170,6 +244,8 @@ export interface ProcurementContractRow {
   cap: number | null;
   capSource: 'ceiling' | 'current' | null;
   ordered: number;
+  /** Commandes pas encore passées (`pendingStates`) : hors du commandé (D-773). */
+  pending: number;
   invoiced: number;
   /** Consommé = le plus grand du commandé et du facturé. */
   consumed: number;
@@ -193,6 +269,10 @@ export interface ProcurementPieceRow {
   stateLabel: string | null;
   excluded: boolean;
   amount: number | null;
+  /** Montant compté : pour une facture, montant − acomptes déduits − pénalités (D-775) ; sinon `amount`. */
+  net: number | null;
+  /** Commande pas encore passée (`pendingStates`, D-773). */
+  pending: boolean;
   date: string | null;
   /** Facture : date de paiement (`paymentDateField`, AAAA-MM-JJ) ; `null` si vide, illisible, non désignée, ou pour une autre nature. */
   paidDate: string | null;
@@ -223,9 +303,134 @@ export interface ProcurementAmendmentRow {
   contractId: string | null;
 }
 
+/** Livraison d'une ligne ou d'une commande : `closed` = soldée sans tout recevoir. */
+export type DeliveryStatus = 'waiting' | 'partial' | 'received' | 'closed';
+
+export interface ProcurementOrderLineRow {
+  id: string;
+  ref: string;
+  title: string;
+  typeKey: string;
+  state: string | null;
+  excluded: boolean;
+  /** Commande liée (retenue, non annulée) ; `null` sinon. */
+  orderId: string | null;
+  quantity: number | null;
+  unitPrice: number | null;
+  /** Quantité × prix unitaire ; `null` si l'un manque. */
+  amount: number | null;
+  expected: string | null;
+  delivered: number;
+  refused: number;
+  /** Livré − refusé. */
+  accepted: number;
+  /** Reste à livrer (jamais négatif) ; 0 pour une ligne soldée ou annulée, `null` sans quantité. */
+  remaining: number | null;
+  status: DeliveryStatus;
+  /** Jours du calendrier de retard de livraison ; 0 si à l'heure. */
+  lateDays: number;
+}
+
+export interface ProcurementReceiptRow {
+  id: string;
+  ref: string;
+  title: string;
+  typeKey: string;
+  state: string | null;
+  excluded: boolean;
+  orderId: string | null;
+  date: string | null;
+  note: string | null;
+  person: string | null;
+  /** Bon de livraison joint. */
+  hasFile: boolean;
+  lines: { id: string; orderLineId: string | null; delivered: number; refused: number; reason: string | null }[];
+}
+
+/** Suivi d'une commande (D-773, D-776) ; `id` est celui de la pièce. */
+export interface ProcurementOrderFollowUp {
+  id: string;
+  /** Aucune ligne : `null`, la livraison n'est pas suivie. */
+  delivery: DeliveryStatus | null;
+  lineCount: number;
+  /** Total des lignes chiffrées ; `null` si une ligne n'a pas de montant. */
+  linesTotal: number | null;
+  /** Part reçue et part facturée, de 0 à 1 ; `null` si elle ne se calcule pas. */
+  receivedShare: number | null;
+  invoicedShare: number | null;
+  /** Prochaine livraison attendue parmi les lignes ouvertes. */
+  nextExpected: string | null;
+  lateDays: number;
+}
+
+/** Suivi du paiement d'une facture (D-774, D-775) ; `id` est celui de la pièce. */
+export interface ProcurementInvoiceFollowUp {
+  id: string;
+  due: string | null;
+  lateDays: number;
+  /** `null` : la méthode ne désigne pas les statuts qui autorisent le paiement. */
+  approved: boolean | null;
+  paid: boolean;
+  /** Paiement suspendu : le statut signale un blocage. */
+  blocked: boolean;
+  deposit: number;
+  penalty: number;
+  retention: number;
+  retentionDue: string | null;
+  retentionReleased: string | null;
+  /** Montant à payer à l'échéance : compté − retenue de garantie ; `null` sans montant. */
+  toPay: number | null;
+}
+
+export type EquipmentStatus = 'stock' | 'handed' | 'retired';
+
+export interface ProcurementEquipmentRow {
+  id: string;
+  ref: string;
+  title: string;
+  typeKey: string;
+  state: string | null;
+  status: EquipmentStatus;
+  serial: string | null;
+  quantity: number;
+  orderLineId: string | null;
+  holder: string | null;
+  place: string | null;
+  /** Élément visé quand le lieu est un lien, sinon `null`. */
+  placeItemId: string | null;
+  handover: string | null;
+  warranty: string | null;
+  /** Garantie terminée à la date du calcul. */
+  warrantyOver: boolean;
+  old: string | null;
+  /** Élément visé quand l'ancien matériel est un lien, sinon `null`. */
+  oldItemId: string | null;
+  oldReturned: string | null;
+}
+
+export type ProcurementAlertKind =
+  | 'ceiling'
+  | 'invoiced_over_ordered'
+  | 'notice'
+  | 'threshold'
+  | 'amendments'
+  | 'negative'
+  | 'without_order'
+  | 'pending_over_cap'
+  | 'payment_late'
+  | 'payment_soon'
+  | 'paid_without_approval'
+  | 'retention_due'
+  | 'delivery_late'
+  | 'order_not_placed'
+  | 'over_delivery'
+  | 'invoiced_over_received'
+  | 'serial_twice'
+  | 'old_not_returned';
+
 export interface ProcurementAlert {
   level: 'danger' | 'warning';
-  kind: 'ceiling' | 'invoiced_over_ordered' | 'notice' | 'threshold' | 'amendments' | 'negative' | 'without_order';
+  kind: ProcurementAlertKind;
   /** Objet concerné ; le message ne nomme que lui. */
   itemId: string;
   message: string;
@@ -242,6 +447,11 @@ export interface ProcurementSummary {
   pieces: ProcurementPieceRow[];
   /** Fournisseurs (objets des types du bloc), non supprimés. */
   suppliers: { id: string; ref: string; title: string; typeKey: string }[];
+  orders: ProcurementOrderFollowUp[];
+  invoices: ProcurementInvoiceFollowUp[];
+  orderLines: ProcurementOrderLineRow[];
+  receipts: ProcurementReceiptRow[];
+  equipment: ProcurementEquipmentRow[];
   alerts: ProcurementAlert[];
   explanations: ProcurementExplanation[];
   /** Types désignés, pour la création depuis l'écran. */
@@ -250,6 +460,9 @@ export interface ProcurementSummary {
     amendments: { typeKey: string; label: string; contractField: string }[];
     pieces: { typeKey: string; label: string; kind: PieceKind; contractField: string | null }[];
     suppliers: { typeKey: string; label: string }[];
+    orderLines: { typeKey: string; label: string }[];
+    receipts: { typeKey: string; label: string }[];
+    equipment: { typeKey: string; label: string }[];
   };
   /** Le bloc relie au moins un type de pièce à une ligne budgétaire. */
   budgetLinked: boolean;
@@ -264,7 +477,10 @@ export interface ProcurementFeedSource {
   amount: number;
   /** Date de la pièce (`dateField`, AAAA-MM-JJ) ; `null` sans date lisible. Pour une commande, elle donne l'année de son commandé. */
   date: string | null;
-  /** Facture : date de paiement ; `null` : pas encore payée, ou type sans `paymentDateField`. Toujours `null` pour une commande. */
+  /**
+   * Facture : date de paiement ; `null` : pas encore payée, ou type sans `paymentDateField`. Toujours `null` pour une commande. Une
+   * facture avec retenue de garantie donne deux sources du même `itemId` : le montant payé à l'échéance, puis la retenue (D-775).
+   */
   paidDate: string | null;
 }
 

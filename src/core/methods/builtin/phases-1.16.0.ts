@@ -5,7 +5,12 @@
  * créer d'autre version. Aucun champ, état ni vue retiré : passage sans perte.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
+import { ACHATS_CLOTURE, ACHATS_REGLAGES, ACHATS_STATUTS, COMMANDE_REGLAGE, FACTURE_REGLAGE } from './phases-1.16.0-achats';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 import { phasesObjectTypes_1_16_0 } from './phases-1.16.0-elements';
+import { DEVIS_REGLAGE } from './phases-1.16.0-offres';
+import { VISITE_STATUTS, VISITES_REGLAGE } from './phases-1.16.0-visites';
+import { SUITE_STATUTS, SUITES_REGLAGE } from './suites-phases-1.16.0-simple-1.18.0';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
 const done: Condition = { op: 'eq', field: 'category', value: 'done' };
@@ -17,7 +22,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
   version: '1.16.0',
   name: 'Méthode par phases',
   description:
-    'Projet découpé en phases génériques (Cadrage, Réalisation, Clôture) avec un jalon de validation à la fin de chaque phase : les prérequis sont contrôlés automatiquement, la décision reste humaine. Dans le menu du projet, huit volets : Tableau de bord ; Tâches (livrables, actions) ; Planning (planning, étapes et jalons, références) ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions ; changements) ; Réunions et communication (réunions, parties prenantes : registre, carte, plan de communication) ; Budget et achats (budget : lignes prévues, commandées, payées, reliées aux commandes et factures ; marchés et achats : marchés, devis, commandes, factures) ; Documents (documents, recette : cas de test, campagnes, anomalies, réserves ; mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage : contexte, besoin, périmètre, contraintes…, repris par la note de cadrage).',
+    'Projet découpé en phases génériques (Cadrage, Réalisation, Clôture) avec un jalon de validation à la fin de chaque phase : les prérequis sont contrôlés automatiquement, la décision reste humaine. Dans le menu du projet, huit volets : Tableau de bord ; Tâches (livrables, actions) ; Planning (planning, étapes et jalons, références) ; Risques et décisions (RAID : risques, hypothèses, problèmes, dépendances ; registre des décisions ; changements) ; Réunions et communication (réunions, parties prenantes : registre, carte, plan de communication) ; Budget et achats (budget : lignes prévues, commandées, payées, reliées aux commandes et factures ; marchés et achats : marchés, devis, commandes et leur accord, réceptions, factures jusqu’au paiement, matériel remis) ; Documents (documents, recette : cas de test, campagnes, anomalies, réserves ; visites et leurs comptes rendus ; mises en production avec check-list de bascule et période de garantie) ; Fiche projet (avec le cadrage : contexte, besoin, périmètre, contraintes…, repris par la note de cadrage, et les suites à garder après la clôture).',
   projectFields: [
     { key: 'objectifs', label: 'Objectifs', type: 'longtext', description: 'Ce que le projet doit atteindre. Exemple : « réduire de moitié le délai de traitement des demandes ».' },
     { key: 'chef_projet', label: 'Chef de projet', type: 'person' },
@@ -64,8 +69,11 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       },
     },
   ],
-  objectTypes: phasesObjectTypes_1_16_0,
+  objectTypes: [...phasesObjectTypes_1_16_0, ENSEIGNEMENT_TYPE],
   workflows: [
+    ...ACHATS_STATUTS,
+    VISITE_STATUTS,
+    SUITE_STATUTS,
     {
       key: 'livrable',
       label: 'Cycle des livrables',
@@ -402,6 +410,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    ENSEIGNEMENT_WORKFLOW,
   ],
   phases: [
     {
@@ -436,7 +445,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       key: 'cloture',
       label: 'Clôture',
       description: 'Réceptionner, faire le bilan et préparer l’archivage.',
-      deliverableTypes: ['livrable', 'mise_en_production'],
+      deliverableTypes: ['livrable', 'mise_en_production', 'enseignement'],
       exit: {
         label: 'Validation de la clôture',
         checks: [{ kind: 'all_items', typeKeys: ['livrable'], scope: 'phase', condition: closed, message: 'Les livrables de clôture sont validés ou abandonnés.' }],
@@ -450,6 +459,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       { kind: 'all_items', typeKeys: ['decision'], scope: 'project', condition: closed, message: 'Aucune décision ne reste à instruire.' },
       { kind: 'all_items', typeKeys: ['changement'], scope: 'project', condition: closed, message: 'Aucune demande de changement ne reste en cours d’arbitrage.' },
       { kind: 'all_items', typeKeys: ['mise_en_production'], scope: 'project', condition: closed, message: 'Aucune mise en production ne reste en cours.' },
+      ...ACHATS_CLOTURE,
     ],
   },
   views: [
@@ -481,8 +491,12 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       typeKeys: ['marche'],
       columns: ['ref', 'title', 'state', 'numero', 'titulaire', 'montant_initial', 'plafond', 'date_fin', 'date_limite_preavis'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
+    // D-791 à D-794 : réserves et visites, suites après la clôture.
+    visits: VISITES_REGLAGE,
+    followups: SUITES_REGLAGE,
     // Audit du 2026-12-16, FUN-N19 : impacts des demandes de changement comptés (délai en jours de travail, coût).
     changes: { types: [{ typeKey: 'changement', delayField: 'impact_delai', costField: 'impact_cout', urgencyField: 'urgence', dueField: 'reponse_avant', deciderField: 'decideur' }] },
     // D-574 : remise, validation et refus des livrables.
@@ -631,8 +645,8 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       ],
       amendments: [{ typeKey: 'avenant', contractField: 'marche', amountField: 'montant', dateField: 'date_avenant' }],
       pieces: [
-        { typeKey: 'devis', kind: 'quote', amountField: 'montant', contractField: 'marche', supplierField: 'fournisseur', dateField: 'date_piece' },
-        { typeKey: 'commande', kind: 'order', amountField: 'montant', contractField: 'marche', budgetLineField: 'ligne_budgetaire', supplierField: 'fournisseur', dateField: 'date_piece', quoteField: 'devis' },
+        { typeKey: 'devis', kind: 'quote', amountField: 'montant', contractField: 'marche', supplierField: 'fournisseur', dateField: 'date_piece', ...DEVIS_REGLAGE },
+        { typeKey: 'commande', kind: 'order', amountField: 'montant', contractField: 'marche', budgetLineField: 'ligne_budgetaire', supplierField: 'fournisseur', dateField: 'date_piece', quoteField: 'devis', ...COMMANDE_REGLAGE },
         {
           typeKey: 'facture',
           kind: 'invoice',
@@ -643,9 +657,11 @@ export const phasesMethod_1_16_0: MethodDefinition = {
           dateField: 'date_piece',
           orderField: 'commande',
           paymentDateField: 'date_paiement',
+          ...FACTURE_REGLAGE,
         },
       ],
       suppliers: [{ typeKey: 'fournisseur' }],
+      ...ACHATS_REGLAGES,
       thresholds: [],
     },
     // Budget générique (FUN-N17) : prévu, commandé, payé, par catégorie, enveloppe = « Budget envisagé » de la fiche ; aucun seuil d'alerte.

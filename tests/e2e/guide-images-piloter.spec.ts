@@ -100,9 +100,10 @@ async function marche(p: Projet): Promise<void> {
   const devis = await p.creer('devis', 'Devis de la première année', { ...lien, montant: 6000, date_piece: jour(-290) });
   await p.passer(devis, 'close');
   const commande = await p.creer('commande', 'Maintenance, première année', { ...lien, devis: devis.id, montant: 6000, date_piece: jour(-280) });
-  await p.passer(commande, 'en_cours');
-  await p.passer(await p.creer('facture', 'Premier semestre', { ...lien, commande: commande.id, montant: 3000, date_piece: jour(-110), date_paiement: jour(-85) }), 'close');
-  await p.passer(await p.creer('facture', 'Dépannage urgent', { ...lien, montant: 450, date_piece: jour(-15) }), 'en_cours');
+  await p.passer(await p.passer(await p.passer(commande, 'accord_demande'), 'accordee'), 'en_cours');
+  const semestre = await p.creer('facture', 'Premier semestre', { ...lien, commande: commande.id, montant: 3000, date_piece: jour(-110), date_echeance: jour(-80), date_paiement: jour(-85) });
+  await p.passer(await p.passer(semestre, 'bon_a_payer'), 'close');
+  await p.creer('facture', 'Dépannage urgent', { ...lien, montant: 450, date_piece: jour(-15), date_echeance: jour(15) });
 }
 
 /** Une semaine fixe, sans jour férié : la feuille est la même à chaque passage. */

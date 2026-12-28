@@ -194,6 +194,53 @@ export function progressTypeFilter(def: MethodDefinition): (type: ObjectTypeDef)
   return (t) => base(t) && (!workOnly || isWorkType(t));
 }
 
+/** Types désignés par un réglage de module (parties prenantes, fournisseurs…) : leur place est ailleurs que dans l'avancement. */
+function typesOfModules(value: unknown, out = new Set<string>()): Set<string> {
+  if (Array.isArray(value)) for (const v of value) typesOfModules(v, out);
+  else if (typeof value === 'object' && value !== null) {
+    for (const [k, v] of Object.entries(value)) {
+      if (/^(typeKey|sprintType)$/.test(k) && typeof v === 'string') out.add(v);
+      else typesOfModules(v, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * Types dont le projet a des éléments à statuts, mais qui n'entrent pas dans l'avancement faute d'usage réglé (D-784). Un type qui porte un
+ * usage, ou qu'un module suit déjà, n'y est pas : son absence est voulue. Rien non plus pour une méthode fournie ou prête à l'emploi : ses
+ * types sont écartés exprès (D-422), et elle ne se modifie pas.
+ */
+export function typesLeftOut(def: MethodDefinition, items: readonly Item[]): { type: ObjectTypeDef; count: number }[] {
+  if (/^(builtin|pret)\./.test(def.key)) return [];
+  const counts = progressTypeFilter(def);
+  const elsewhere = typesOfModules(def.modules);
+  return def.objectTypes
+    .filter((t) => !!t.workflow && t.traits.length === 0 && !counts(t) && !elsewhere.has(t.key))
+    .map((type) => ({ type, count: items.filter((i) => !i.deletedAt && i.typeKey === type.key).length }))
+    .filter((x) => x.count > 0);
+}
+
+/** Types comptés avant et plus après : un premier type d'action, de livrable, de jalon ou de document écarte ceux qui n'ont pas d'usage. */
+export function typesNoLongerCounted(before: MethodDefinition, after: MethodDefinition): ObjectTypeDef[] {
+  const counts = progressTypeFilter(after);
+  return before.objectTypes.filter(progressTypeFilter(before)).filter((t) => {
+    const now = after.objectTypes.find((x) => x.key === t.key);
+    return !!now && !counts(now);
+  });
+}
+
+/** « 40 éléments « Site » n'entrent pas dans l'avancement… » : ce qui n'est pas compté, puis où le régler. */
+export function leftOutText(left: readonly { type: ObjectTypeDef; count: number }[]): string {
+  const total = left.reduce((n, x) => n + x.count, 0);
+  const names = left.map((x) => `« ${x.type.label} »`).join(', ');
+  return (
+    `${total} ${total > 1 ? 'éléments' : 'élément'} (${names}) ${total > 1 ? 'n’entrent' : 'n’entre'} pas dans l’avancement. ` +
+    `Pour ${total > 1 ? 'les' : 'le'} compter, ouvrez ${left.length > 1 ? 'ces types' : 'ce type'} dans « Méthodes » et cochez « Livrable », « Jalon » ou « Action suivie » sous « Usages transverses ». ` +
+    'Publiez, puis passez le projet à cette version.'
+  );
+}
+
 /**
  * Total de l'avancement (FUN-N23, D-422) : somme des types comptés, terminés parmi les non annulés — le même total que la synthèse du
  * portefeuille (`done` / `counted`) et que la liste des projets.

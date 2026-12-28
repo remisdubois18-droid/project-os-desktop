@@ -53,7 +53,10 @@ describe('contenu identique écrit une seule fois', () => {
     // 6 Mio de document (copie de travail et version) et 4 Mio de pièce (deux places et le contenu gardé) : 24 Mio de fichiers, 10 écrits.
     const files = m.entries.filter((e) => e.path.startsWith('files/'));
     expect(files.reduce((n, e) => n + e.size, 0)).toBeGreaterThan(24 * MIB);
-    expect(info.size).toBeLessThan(14 * MIB);
+    // La base (chiffrée, donc à sa taille) grandit avec chaque table : elle se compte à part.
+    const rest = m.entries.filter((e) => !e.path.startsWith('files/')).reduce((n, e) => n + e.size, 0);
+    expect(info.size - rest).toBeGreaterThan(9 * MIB);
+    expect(info.size - rest).toBeLessThan(11 * MIB);
     expect(info.summary.files).toBe(files.length);
 
     expect(await t.app.call('backup.inspect', { path: info.path, password: PASSWORD })).toMatchObject({ valid: true });

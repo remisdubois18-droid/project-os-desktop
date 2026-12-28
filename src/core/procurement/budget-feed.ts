@@ -10,6 +10,8 @@
  *
  * Étape 4 (D-270, réponses 3 et 6 ; D-271, réponse 10 ; demande BAO-8-D15) : chaque source porte la date de la pièce
  * (`dateField`) et, pour une facture, sa date de paiement (`paymentDateField`) ; `null` si vide, illisible ou non désignée.
+ * D-773 et D-775 : une commande pas encore passée n'est pas dans le raccord ; une facture y compte pour son montant moins acomptes déduits
+ * et pénalités, et sa retenue de garantie est une source à part, payée le jour où elle est rendue.
  * « Dont payé » = somme des factures liées qui ont une date de paiement ; une facture d'un type qui ne désigne pas la date
  * de paiement n'est jamais dite payée (`paidUnknownCount`) : facturé ne vaut jamais payé.
  */
@@ -20,6 +22,7 @@ import { isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
+import { invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
 
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
@@ -36,28 +39,32 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const cfg = cfgOf.get(i.typeKey);
     if (!cfg) continue;
     if (findState(findWorkflow(def, i.typeKey), i.state)?.category === 'cancelled') continue;
+    if (orderPending(cfg, i.state)) continue; // Commande pas encore passée (D-773) : elle n'engage rien.
     const type = findType(def, i.typeKey);
-    const raw = i.fields[cfg.amountField];
-    const amount = typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
+    const parts = invoiceAmounts(cfg, i.fields);
+    const amount = cfg.kind === 'invoice' ? parts.net : num(i.fields, cfg.amountField);
     const d = cfg.dateField ? i.fields[cfg.dateField] : undefined;
     const paid = cfg.kind === 'invoice' && cfg.paymentDateField ? i.fields[cfg.paymentDateField] : undefined;
     const source: ProcurementFeedSource = {
       itemId: i.id,
       ref: i.ref,
       kind: cfg.kind as ProcurementFeedSource['kind'],
-      amount: amount ?? 0,
+      amount: (cfg.kind === 'invoice' ? parts.toPay : amount) ?? 0,
       date: isIsoDate(d) ? d : null,
       paidDate: isIsoDate(paid) ? paid : null,
     };
+    // Retenue de garantie (D-775) : payée le jour où elle est rendue, à part du reste de la facture.
+    const released = cfg.retentionReleasedField ? i.fields[cfg.retentionReleasedField] : undefined;
+    const own = parts.retention > 0 ? [source, { ...source, amount: parts.retention, paidDate: isIsoDate(released) ? released : null }] : [source];
     const lineField = cfg.budgetLineField ? type?.fields.find((f) => f.key === cfg.budgetLineField) : undefined;
     const target = lineField ? i.fields[lineField.key] : undefined;
     const line = typeof target === 'string' ? byId.get(target) : undefined;
     if (!line || !lineField?.refType || line.typeKey !== lineField.refType) {
-      unattached.push(source);
+      unattached.push(...own);
       continue;
     }
     const entry = lines.get(line.id) ?? { sources: [], empty: 0, unknown: 0, labels: new Set<string>() };
-    entry.sources.push(source);
+    entry.sources.push(...own);
     if (amount === null) entry.empty++;
     if (cfg.kind === 'invoice' && !cfg.paymentDateField) entry.unknown++;
     entry.labels.add(type?.fields.find((f) => f.key === cfg.amountField)?.label ?? 'Montant');
@@ -68,17 +75,18 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     const sources = e.sources.sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
     const orders = sources.filter((s) => s.kind === 'order');
     const invoices = sources.filter((s) => s.kind === 'invoice');
+    const invoiceCount = new Set(invoices.map((s) => s.itemId)).size;
     const committed = orders.reduce((a, s) => roundAmount(a + s.amount), 0);
     const actual = invoices.reduce((a, s) => roundAmount(a + s.amount), 0);
     const paid = invoices.filter((s) => s.paidDate).reduce((a, s) => roundAmount(a + s.amount), 0);
     // Toutes inconnues : « non connu » ; aucune : le montant payé ; entre les deux : le montant, puis le nombre d'inconnues.
     const paidText =
-      invoices.length > 0 && e.unknown === invoices.length
+      invoiceCount > 0 && e.unknown === invoiceCount
         ? 'non connu'
         : `${formatMoney(paid)} ${currency}${e.unknown ? ` ; ${plural(e.unknown, 'facture d’un type sans date de paiement', 'factures d’un type sans date de paiement')}` : ''}`;
     const parts = [
       `Commandé selon les pièces : ${plural(orders.length, 'commande non annulée liée', 'commandes non annulées liées')}`,
-      `facturé selon les pièces : ${formatMoney(actual)} ${currency} (${plural(invoices.length, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
+      `facturé selon les pièces : ${formatMoney(actual)} ${currency} (${plural(invoiceCount, 'facture non annulée liée', 'factures non annulées liées')}), dont payé : ${paidText}`,
       `d’après ${[...e.labels].map((x) => `« ${x} »`).join(' et ')} des pièces`,
     ];
     if (e.empty) parts.push(`${plural(e.empty, 'pièce sans montant comptée', 'pièces sans montant comptées')} pour 0`);
