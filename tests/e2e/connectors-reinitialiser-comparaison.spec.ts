@@ -66,7 +66,7 @@ test('réinitialiser la comparaison d’une source Redmine après un coffre remp
     expect(items.map((i) => i.title).sort()).toEqual(['Demande 1', 'Demande 2', 'Demande 3']);
     const first = items.find((i) => i.title === 'Demande 1')!;
     await api(page, 'items.update', { id: first.id, rev: first.rev, title: 'Demande 1 reformulée dans Project OS' });
-    await page.getByRole('button', { name: 'Fermer' }).click();
+    await page.getByRole('button', { name: 'Fermer', exact: true }).click();
 
     // Coffre du poste remplacé : déclaration retirée, coffre neuf (la clé de comparaison n'y est plus) ; jeton ressaisi.
     await api(page, 'vault.forget', undefined);
