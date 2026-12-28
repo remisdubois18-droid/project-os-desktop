@@ -25,8 +25,8 @@ function latestOfEach(): MethodDefinition[] {
   return [...best.values()];
 }
 
-/** Espaces que la méthode ne peut pas recevoir d'un geste : elle a déjà un type du même nom, ou rien à mettre dans un sprint. */
-const REFUSED: Record<string, string[]> = { 'builtin.board': ['agile'], 'pret.services': ['changes'], 'pret.safe': ['agile'] };
+/** Espaces que la méthode ne peut pas recevoir d'un geste : aucun type d'action où compter le temps, elle a déjà un type du même nom, ou rien à mettre dans un sprint. */
+const REFUSED: Record<string, string[]> = { 'builtin.blank': ['workload'], 'builtin.board': ['agile'], 'pret.services': ['changes'], 'pret.safe': ['agile'] };
 
 const simple = latestOfEach().find((d) => d.key === 'builtin.simple')!;
 
@@ -56,7 +56,7 @@ describe('D-783 : espaces à ajouter', () => {
     expect(JSON.stringify(def)).toBe(frozen);
     // Sans « Marchés et achats », ses deux parties renvoient à la rubrique, qui les comprend.
     const parts = def.modules?.procurement === undefined ? ['payments', 'receipts'] : [];
-    expect(refused).toEqual([...parts, ...(REFUSED[key] ?? [])]);
+    expect([...refused].sort()).toEqual([...parts, ...(REFUSED[key] ?? [])].sort());
     const all = addSpaces(def, key, PROJECT_SPACES.map((s) => s.id).filter((id) => !refused.includes(id)));
     expect(all.refusal).toBeNull();
     const prefixes = all.definition!.objectTypes.map((t) => t.refPrefix);
@@ -167,5 +167,25 @@ describe('D-783 : cas particuliers', () => {
     const orders = [item('commande', 'en_preparation', { montant: 10000 }), item('commande', 'en_cours', { montant: 5 }), item('commande', 'annulee', { montant: 7 })];
     expect(ordersNoLongerCounted(before, after, orders)).toMatch(/^1 commande pas encore passée ne comptera plus dans le commandé \(10\s000,00/);
     expect(ordersNoLongerCounted(after, after, orders)).toBeNull();
+  });
+});
+
+describe('D-812 : « Temps et charge »', () => {
+  it('donne une durée de travail au premier type d’action, et reprend le champ de charge déjà là', () => {
+    const blank = latestOfEach().find((d) => d.key === 'builtin.blank')!;
+    expect(addSpace(blank, blank.key, space('workload')).refusal).toContain('type d’action');
+    const { workload: _, ...finance } = (simple.modules?.finance ?? {}) as Record<string, unknown>;
+    const bare: MethodDefinition = { ...simple, modules: { ...simple.modules, finance } as MethodDefinition['modules'] };
+    const r = addSpace(bare, bare.key, space('workload'));
+    const { typeKey, loadField } = (r.definition!.modules!.finance as unknown as { workload: { types: { typeKey: string; loadField: string }[] } }).workload.types[0]!;
+    const fields = r.definition!.objectTypes.find((t) => t.key === typeKey)!.fields;
+    expect(fields.filter((f) => f.key === loadField)).toHaveLength(1);
+    expect(fields.find((f) => f.key === loadField)!.type).toBe('number');
+    // Un champ de même clé compté en heures, ou calculé, reste à la méthode : la charge en jours a le sien.
+    const hours: MethodDefinition = { ...bare, objectTypes: bare.objectTypes.map((t) => (t.key === typeKey ? { ...t, fields: [...t.fields.filter((f) => f.key !== 'charge'), { key: 'charge', label: 'Charge (h)', type: 'number' as const, unit: 'h' }] } : t)) };
+    const h = addSpace(hours, hours.key, space('workload')).definition!;
+    expect((h.modules!.finance as unknown as { workload: { types: { loadField: string }[] } }).workload.types[0]!.loadField).not.toBe('charge');
+    // Le reste du budget n'a pas bougé.
+    expect(r.definition!.modules!.finance).toMatchObject(finance);
   });
 });

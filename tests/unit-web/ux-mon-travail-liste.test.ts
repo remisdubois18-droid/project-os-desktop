@@ -125,7 +125,10 @@ describe('encarts tronqués : « Voir les N éléments » (C04)', () => {
     const html = page();
     expect(html).toContain('data-testid="my-work-all-clear"');
     expect(html).not.toContain('data-testid="my-work-overdue"');
-    expect(html).not.toContain('Nouveau projet');
+    // « Nouveau projet » est à côté du titre de l'encart « Mes projets » (D-814) ; aucun bouton dans la phrase.
+    expect(html).not.toContain('Créer mon premier projet');
+    expect(html.split('Nouveau projet')).toHaveLength(2);
+    expect(html.indexOf('Nouveau projet')).toBeGreaterThan(html.indexOf('Mes projets'));
     expect(html).not.toContain('Voir les');
   });
 

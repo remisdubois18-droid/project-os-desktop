@@ -172,7 +172,7 @@ export async function ouvrirProjet(page: Page, nom: string, options: { exact?: b
 }
 
 /**
- * S1 (D-431) : ouvre la fenêtre de création d'un projet d'où que l'on soit. « Mon travail » ne porte plus « Nouveau projet » :
+ * S1 (D-431) : ouvre la fenêtre de création d'un projet d'où que l'on soit. « Mon travail » porte « Nouveau projet » dans « Mes projets » (D-814) ;
  * espace vide, son seul bouton « Créer mon premier projet » (ou « Créer un projet » s'il ne reste que des projets clôturés) ;
  * page qui porte « Nouveau projet » (Projets) : ce bouton ; sinon (« Mon travail » avec des projets) : Portefeuille › Projets.
  */

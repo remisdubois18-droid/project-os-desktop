@@ -35,7 +35,7 @@ La section **Risques** est en haut.
 
 ### Ajouter un risque
 
-1. Cliquez sur **Nouvel élément : Risque**.
+1. Cliquez sur **+ Risque**.
 2. Écrivez le titre, puis choisissez la **Probabilité** et l’**Impact**. La criticité, c’est-à-dire l’importance du risque, se calcule seule.
 3. Choisissez le **Propriétaire** : la personne qui suit le risque.
 4. Cliquez sur **Créer**.
@@ -187,7 +187,7 @@ La rubrique **RAID** ne contient pas que les risques. Elle réunit six sections 
 
 ### Hypothèses
 
-1. Cliquez sur **Nouvel élément : Hypothèse**. Écrivez ce que vous supposez, qui le vérifie et avant quelle date.
+1. Cliquez sur **+ Hypothèse**. Écrivez ce que vous supposez, qui le vérifie et avant quelle date.
 2. Si l’hypothèse est vraie, cliquez sur **Confirmer** dans sa fiche. Sinon, cliquez sur **Invalider** et dites pourquoi.
 3. Pour une hypothèse invalidée, cliquez sur **Transformer en risque**, dans la section **Hypothèses**. Le risque créé lui est relié.
 4. Ouvrez ce risque, puis donnez-lui une probabilité et un impact.
@@ -195,7 +195,7 @@ La rubrique **RAID** ne contient pas que les risques. Elle réunit six sections 
 
 ### Problèmes
 
-1. Cliquez sur **Nouvel élément : Problème**. Donnez la personne en charge et l’échéance.
+1. Cliquez sur **+ Problème**. Donnez la personne en charge et l’échéance.
 2. Dans sa fiche, cliquez sur **Prendre en charge** quand le travail commence.
 3. Écrivez la **Résolution**, puis cliquez sur **Résoudre**.
 
@@ -1327,10 +1327,10 @@ La rubrique a six onglets dans la Méthode par phases :
 
 ### Ajouter un marché et ses pièces
 
-1. Si le fournisseur n’existe pas encore, cliquez sur **Nouvel élément : Fournisseur** dans **Suivi des marchés**. Donnez son nom, puis **Créer**.
+1. Si le fournisseur n’existe pas encore, cliquez sur **+ Fournisseur** dans **Suivi des marchés**. Donnez son nom, puis **Créer**.
    S’il sert déjà à un autre projet, cliquez plutôt sur **Choisir dans l’annuaire…** : sa fiche montrera son téléphone et son courriel
    ([chapitre 7](07-portefeuille.md)).
-2. Cliquez sur **Nouvel élément : Marché ou contrat**.
+2. Cliquez sur **+ Marché ou contrat**.
 3. Donnez l’objet, le numéro, le fournisseur, le montant initial et, s’il existe, le plafond.
 4. Remplissez les dates de début et de fin, puis le **Préavis (jours)**. Cliquez sur **Créer**.
 5. Sur le marché, cliquez sur **Ajouter : Avenant**, **Ajouter : Devis**, **Ajouter : Commande** ou **Ajouter : Facture**.

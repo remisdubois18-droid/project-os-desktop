@@ -22,6 +22,7 @@ import { ArbitrationsPanel } from './arbitrations/ArbitrationsPanel';
 import { PortfolioExportButton } from '../../components/print/PortfolioExportButton';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
+import { useCreateProject } from '../projects/use-create-project';
 import { isArbitrationAnchor } from '../../../core/decisions';
 
 type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations' | 'selection';
@@ -108,6 +109,7 @@ export function PortfolioPage() {
   const [includeClosed, setIncludeClosed] = useState(false);
   // Une saisie que l'écran ne peut pas enregistrer (nombre illisible) ne part pas sans question en changeant de vue.
   const show = (next: PanelKey) => afterLeaveGuards(() => setPanel(next));
+  const create = useCreateProject({ quiet: true });
   const today = todayIso();
   const overview = useQuery<PortfolioOverview>(() => call('portfolio.overview', { today, includeClosed }), [today, includeClosed]);
   // BAO-16 (ajout) : projets affichés par « Projets à surveiller » (recherche et filtres appliqués), pour l'export.
@@ -115,12 +117,14 @@ export function PortfolioPage() {
   const viewLabel = panel === 'indicators' ? MAIN_VIEW_LABEL : OTHER_VIEWS.find((v) => v.key === panel)!.label;
   return (
     <div className="page portfolio">
+      {create.dialog}
       <header className="page-header">
         <div>
           <h1>Vue d’ensemble du portefeuille</h1>
           {/* Dite pour le tableau des projets : une autre vue a sa propre phrase. */}
           {panel === 'indicators' && <p className="muted">Les projets qui demandent votre attention. Cliquez une valeur pour ouvrir le projet.</p>}
         </div>
+        {(overview.data?.rows.length ?? 0) > 0 && <div className="page-header-actions">{create.button}</div>}
       </header>
       <div className="portfolio-toolbar">
         {panel !== 'indicators' && (

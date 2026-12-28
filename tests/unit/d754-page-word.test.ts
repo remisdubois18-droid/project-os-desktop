@@ -2,12 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock, NativeEditBlock } from '../../src/core/contracts/api/documents';
 import type { NativeTableLook } from '../../src/core/contracts/api/documents-native';
-import { templatePageSchema, templateRunningSchema } from '../../src/core/contracts/api/documents-template-editor';
+import { RUNNING_PAGE, RUNNING_PAGES, templatePageSchema, templateRunningSchema } from '../../src/core/contracts/api/documents-template-editor';
 import { contentOf, draftEdit, initialDraft } from '../../src/core/documents/native-draft';
 import { applyNativeEdits, nativeApiBlocks, nativeDocumentXml, NativeParts, readNativeBody } from '../../src/core/documents/wordml';
 import { MAIN_PART_NAME, minimalPackageParts, W_NS } from '../../src/core/documents/wordml-build';
 import { drawingXml } from '../../src/core/documents/wordml-image';
 import { editPage, readPage } from '../../src/core/documents/wordml-page';
+import { blankPageParts } from '../../src/core/documents/page-docx';
 import { editRunning, readRunning } from '../../src/core/documents/wordml-running';
 import { darkFill } from '../../src/core/documents/wordml-table';
 import { parseXml, serializeXml } from '../../src/core/documents/xml';
@@ -178,6 +179,24 @@ describe('D-754 — en-tête à plusieurs lignes', () => {
   };
   it('chaque ligne garde ses trois places', () => {
     for (const zone of [{ left: 'Direction', center: '', right: '{{projet_nom}}' }, { left: 'Direction\nService', center: 'Note', right: 'a\nb\nc' }, { left: '', center: '\nbas', right: '' }]) expect(write(zone)).toEqual(zone);
+  });
+  it('numéro de page : la forme que Word garde, et celle des fichiers déjà faits se relit', () => {
+    const zone = { left: '', center: '', right: `Page ${RUNNING_PAGE} sur ${RUNNING_PAGES}` };
+    const parts = files();
+    const read = (name: string) => parts.get(name) ?? null;
+    for (const [name, text] of editRunning(read, [...parts.keys()], { footer: zone, skipFirst: false }, () => null)) if (text !== null) parts.set(name, text);
+    const [name, xml] = [...parts].find(([n]) => /footer\d+\.xml$/.test(n))!;
+    expect(xml).toContain('w:instr=" PAGE \\* MERGEFORMAT "');
+    expect(readRunning(read, () => null).footer).toEqual(zone);
+    parts.set(name, xml.replaceAll(' \\* MERGEFORMAT', ''));
+    expect(readRunning(read, () => null).footer).toEqual(zone);
+  });
+  it('un document neuf s’ouvre dans Word sans « Mode de compatibilité »', () => {
+    for (const parts of [files(), new Map(blankPageParts().map((p) => [p.name, p.text]))]) {
+      expect(parts.get('word/settings.xml')).toMatch(/w:name="compatibilityMode"[^>]* w:val="15"/);
+      expect(parts.get('[Content_Types].xml')).toContain('PartName="/word/settings.xml"');
+      expect(parts.get('word/_rels/document.xml.rels')!.match(/<Relationship /g)).toHaveLength(parts.has('word/styles.xml') ? 2 : 1);
+    }
   });
   it('six lignes au plus', () => {
     expect(templateRunningSchema.safeParse({ header: { left: 'a\nb\nc\nd\ne\nf', center: '', right: '' }, skipFirst: false }).success).toBe(true);

@@ -182,7 +182,7 @@ export function CommunicationPlanView({ ctx, config, onOpen }: { ctx: ProjectCon
       <PageActions>
         {writable && (
           <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-            Nouvel élément : {type.label}
+            + {type.label}
           </Button>
         )}
         {plan.rows.length > 0 && <RegisterExportButton register="communications" project={ctx.project} />}

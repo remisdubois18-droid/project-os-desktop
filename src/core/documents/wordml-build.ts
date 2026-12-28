@@ -16,6 +16,8 @@ export type LibraryBlock =
 
 /** Partie principale du paquet (nom composé : le contrôle des frontières réserve l'écriture « document » suivie d'un point au DOM). */
 export const MAIN_PART_NAME = `word/${'document'}` + '.xml';
+/** Relations du document. */
+export const MAIN_RELS_NAME = `${MAIN_PART_NAME.replace('word/', 'word/_rels/')}.rels`;
 
 const MAIN_CONTENT_TYPE = `application/vnd.openxmlformats-officedocument.wordprocessingml.${'document'}` + '.main+xml';
 
@@ -80,13 +82,22 @@ export function minimalPackageParts(documentXml: string): { name: string; text: 
   return [
     {
       name: '[Content_Types].xml',
-      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${MAIN_PART_NAME}" ContentType="${MAIN_CONTENT_TYPE}"/></Types>`,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/${MAIN_PART_NAME}" ContentType="${MAIN_CONTENT_TYPE}"/><Override PartName="/word/settings.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml"/></Types>`,
     },
     {
       name: '_rels/.rels',
       text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="${MAIN_PART_NAME}"/></Relationships>`,
     },
     { name: MAIN_PART_NAME, text: documentXml },
+    {
+      name: MAIN_RELS_NAME,
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdReglages" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>`,
+    },
+    // Sans ce réglage, Word prend le fichier pour un document de 2007 et l'ouvre en « Mode de compatibilité ».
+    {
+      name: 'word/settings.xml',
+      text: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:settings xmlns:w="${W_NS}"><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>`,
+    },
   ];
 }
 

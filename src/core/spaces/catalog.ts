@@ -11,7 +11,8 @@ import { COMPLIANCE_MODULE_ID } from '../compliance/config';
 import { withRecommendedCompliance } from '../compliance/recommended';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { withRecommendedDocuments } from '../documents/recommended';
-import { recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
+import { FINANCE_MODULE_ID } from '../finance/config';
+import { RECOMMENDED_LOAD_FIELD, recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
 import { FOLLOWUPS_MODULE_ID } from '../followups/config';
 import { withRecommendedFollowups } from '../followups/recommended';
 import { INCOME_MODULE_ID } from '../income/config';
@@ -137,6 +138,19 @@ function withBudget(def: MethodDefinition): MethodDefinition {
   return graftBlock(withRecommendedFinance(def), 'finance', { budget: recommendedFinanceBlock(null).budget });
 }
 
+/** Temps et charge : les actions qui ont une personne et une date reçoivent leur durée de travail ; un champ de charge déjà là est repris. */
+function withWorkload(def: MethodDefinition): MethodDefinition | SpaceRefusal {
+  const out = structuredClone(def);
+  const action = out.objectTypes.find((t) => t.traits.includes('action') && t.roles?.assignee && (t.roles.start || t.roles.due));
+  if (!action) return { refusal: 'La méthode n’a aucun type d’action avec une personne et une date : il en faut un pour compter le temps.' };
+  const own = action.fields.find((f) => f.key === RECOMMENDED_LOAD_FIELD.key);
+  // Un nombre d'heures ou un champ calculé n'est pas une charge en jours à saisir : la méthode reçoit alors son propre champ.
+  const reusable = own?.type === 'number' && !own.formula && (own.unit === undefined || own.unit === 'j');
+  const loadField = !own || reusable ? RECOMMENDED_LOAD_FIELD.key : uniqueFieldKey(RECOMMENDED_LOAD_FIELD.label, action.fields);
+  if (!reusable) action.fields.push({ ...structuredClone(RECOMMENDED_LOAD_FIELD), key: loadField });
+  return graftBlock(out, FINANCE_MODULE_ID, { workload: { types: [{ typeKey: action.key, loadField }], period: 'week', unit: 'j' } });
+}
+
 /** Sprints : le premier type d'action de la méthode reçoit ses points et son sprint. */
 function withSprints(def: MethodDefinition): MethodDefinition | SpaceRefusal {
   const own = def.objectTypes.find((t) => t.key === 'iteration');
@@ -172,6 +186,14 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     purpose: 'Suivre les dépenses prévues, commandées et payées, et la charge des personnes.',
     isPresent: hasTrait('cost'),
     add: withBudget,
+  },
+  {
+    // Après le budget, qui le comprend quand la méthode ne règle encore rien (D-812).
+    id: 'workload',
+    label: 'Temps et charge',
+    purpose: 'Noter le temps passé et voir la charge des personnes.',
+    isPresent: (def) => partOf(def, FINANCE_MODULE_ID, 'workload') !== undefined,
+    add: withWorkload,
   },
   {
     id: 'procurement',

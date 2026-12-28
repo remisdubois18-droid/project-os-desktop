@@ -282,7 +282,7 @@ function Mark({ row: r }: { row: PlanTableRow }) {
   if (r.late)
     return (
       <span className="plan-table-mark is-late">
-        <LateWords due={r.end} who={r.person} />
+        <LateWords due={r.end} who={r.person} short />
       </span>
     );
   if (r.alert !== null)

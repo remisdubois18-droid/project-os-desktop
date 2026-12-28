@@ -89,13 +89,13 @@ describe('Mandat B-2 — diaporama de comité relu par un lecteur indépendant',
     const pointDay = formatDateFr(w.point.reportDate);
     const r = await w.app.call('report.exportDeck', { projectId: w.p.id, reportId: w.point.id, targetPath: join(w.out, 'comite.pptx') });
     const slides = readIndependently(bin, r.written.path);
-    expect(slides).toHaveLength(10);
+    expect(slides).toHaveLength(11);
     const kpi = slides.find((s) => s.texts[0] === 'Avancement')!;
     // D-422 (FUN-N23) : la décision n'entre plus dans l'avancement (types de travail seulement).
     expect(kpi.texts).toEqual(['Avancement', '0 %', '0 élément terminé sur 1', `Arrêté au ${pointDay}`, `Source : ${DECK_PROGRESS_SOURCE}`]);
     // Par défaut, aucune note : rien de plus ne voyage avec le fichier diffusé (choix de la session, à confirmer).
-    expect(slides.map((s) => s.notes)).toEqual(Array.from({ length: 10 }, () => null));
-    expect(slideNotes(r.written.path)).toEqual(Array.from({ length: 10 }, () => null));
+    expect(slides.map((s) => s.notes)).toEqual(Array.from({ length: 11 }, () => null));
+    expect(slideNotes(r.written.path)).toEqual(Array.from({ length: 11 }, () => null));
     const lo = soffice();
     if (lo) {
       openWithLibreOffice(lo, r.written.path, w.out);
