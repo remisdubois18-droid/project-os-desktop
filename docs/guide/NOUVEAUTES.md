@@ -9,6 +9,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
 - Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
 - L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
+- Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
+- Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
+- La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
 - Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
