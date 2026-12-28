@@ -107,6 +107,7 @@ test('ouvrir la lecture, lire, voir la trace, tout couper', async () => {
     const config = readFileSync(join(reglages, 'config.toml'), 'utf8');
     expect(config).toContain('model = "essai"');
     const url = /url = "([^"]+)"/.exec(config)![1]!;
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\//);
     const cle = /"X-Project-OS-Cle" = "([^"]+)"/.exec(config)![1]!;
     const lire = () =>
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Project-OS-Cle': cle }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'projets', arguments: {} } }) });
