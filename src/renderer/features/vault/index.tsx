@@ -9,6 +9,8 @@ import { useState } from 'react';
 import type { FeatureModule } from '../types';
 import { Button, Modal } from '../../components/ui';
 import { VaultPanel } from './VaultPanel';
+import { ProxyCard } from '../../components/proxy-login';
+import { useVaultStatus } from './vault-state';
 import { EncryptionPanel } from './EncryptionPanel';
 
 /** Accès au panneau du coffre depuis l'accueil sans espace ouvert (déclarer un coffre reçu, acceptation tracée…). */
@@ -29,6 +31,11 @@ function VaultWelcomeAction() {
   );
 }
 
+/** Identification auprès du proxy (D-749) : gardée dans ce coffre, donc montrée à côté de lui. */
+function StationProxyCard() {
+  return <ProxyCard vault={useVaultStatus().status?.status} />;
+}
+
 export const vaultFeature: FeatureModule = {
   id: 'vault',
   sections: [
@@ -46,6 +53,7 @@ export const vaultFeature: FeatureModule = {
             <h2 id="vault-station-title">Coffre de ce poste</h2>
             <VaultPanel />
           </section>
+          <StationProxyCard />
         </div>
       ),
     },

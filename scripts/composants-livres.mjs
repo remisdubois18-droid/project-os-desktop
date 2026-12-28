@@ -46,6 +46,7 @@ export const NSIS_VERSION = '3.0.4.1';
 const RUNTIME_PACKAGES = {
   electron: [],
   'better-sqlite3-multiple-ciphers': ['resources/sqlite/win32-x64.node'],
+  koffi: ['resources/koffi/win32-x64.node'],
   'sherpa-onnx-node': ['resources/engine/node_modules/sherpa-onnx-node'],
   'sherpa-onnx-win-x64': ['resources/engine/node_modules/sherpa-onnx-win-x64'],
 };
@@ -254,6 +255,8 @@ export function nativeNotices({ complet = false, root = ROOT } = {}) {
   const direct = nativeComponents({ complet, root });
   // Un seul exemplaire du texte Apache-2.0, pour sherpa-onnx et celles de ses bibliothèques qui la partagent.
   const parts = SHERPA_PARTS.map((p) => (p.notice ? p : { ...p, sameAs: 'sherpa-onnx' }));
-  const blocks = [...direct.filter((c) => c.notice), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
+  // koffi (D-749) : seul son module natif est livré, sans son dossier npm ni sa licence.
+  const koffi = { name: 'koffi', version: JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8')).packages['node_modules/koffi'].version, license: 'MIT', notice: 'koffi.txt' };
+  const blocks = [koffi, ...direct.filter((c) => c.notice), ...parts].map((c) => `${c.name} ${c.version} — ${c.license}\n${c.source?.url ? `Sources : ${c.source.url}\n` : ''}\n${c.notice ? [c.notice].flat().map(read).join('\n\n') : `Texte de la licence : le même que pour ${c.sameAs}, ci-dessus.`}`);
   return `${RULE}\n\nComposants natifs livrés hors du regroupement\n\nLes autres composants ont leurs textes dans leur dossier (resources\\java\\legal, resources\\mpp, resources\\access,\nresources\\one, resources\\sheetjs, resources\\dictionaries). Liste complète : ${COMPONENTS_FILE}.\n\n${RULE}\n\n${blocks.join(`\n\n${RULE}\n\n`)}\n`;
 }

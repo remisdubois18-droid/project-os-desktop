@@ -31,6 +31,8 @@ export interface BackendInit {
   packaged: boolean;
   /** Module natif de SQLite (D-315) ; `null` : celui du paquet installé (essais sous Node). */
   sqliteBinding: string | null;
+  /** Module natif de l'identification de Windows auprès d'un proxy (D-749), déjà contrôlé ; `null` : hors de Windows, ou écarté. */
+  windowsLogin: string | null;
   /** Dossier du journal technique du poste (SM-05) ; `null` : aucun journal (essais). */
   techLogDir: string | null;
   /** Clé du poste ouverte par la protection du système (`station-key.ts`) ; `null` : protection indisponible. */

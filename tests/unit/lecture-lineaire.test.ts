@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { NAME_BEFORE_ADDRESS, namedAddress, addressShaped, multiWord } from '../../src/backend/modules/backup/anonymize-text';
 import { davEntries } from '../../src/backend/modules/connectors/agenda/caldav-port';
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
+import { parseChallenges } from '../../src/backend/util/proxy-challenge';
 import { snippetOf } from '../../src/backend/modules/connectors/mail-wire';
 import { receivedFileName } from '../../src/core/connectors/mail/received';
 import { depositFileName } from '../../src/core/connectors/microsoft/files';
@@ -37,6 +38,7 @@ const SUITES = ['<', '>', '[', ' ', '.', '. ', '1', '@', 'a@', '`', '```', '<v '
 const octets = (s: string) => new TextEncoder().encode(s);
 const base = 'https://nuage.exemple/dav/';
 const LECTURES: Record<string, (s: string) => unknown> = {
+  'demandes d’un proxy': (s) => parseChallenges([`Digest realm="${s}`, `Basic ${s}, a=${s}`]),
   'nom d’une pièce reçue': (s) => receivedFileName(`a${s}b`, 'piece-1'),
   'extension d’un fichier': (s) => normalizedExtension(`a${s}b`),
   'nom d’un dépôt': (s) => depositFileName(`a${s}b`, 'v1.docx'),

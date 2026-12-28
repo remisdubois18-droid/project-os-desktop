@@ -231,7 +231,7 @@ describe('choix du chemin', () => {
 });
 
 describe('proxy qui ne laisse pas passer : rien n’est parti, et la cause est dite', () => {
-  const IDENTIFICATION = 'le proxy de votre réseau demande une identification, que Project OS ne sait pas donner';
+  const IDENTIFICATION = 'le proxy de votre réseau demande une identification d’un genre que Project OS ne sait pas donner';
 
   it('identification, refus, serveur introuvable, coupure, proxy éteint, SOCKS', async () => {
     const issue = async () => {
@@ -241,7 +241,7 @@ describe('proxy qui ne laisse pas passer : rien n’est parti, et la cause est d
     const code = (c: string) => ({ kind: 'refused-link', sent: 'no', code: c });
     for (const refus of [407, 403, 502]) {
       proxy.refuse = refus;
-      expect(await issue()).toEqual(code(refus === 407 ? 'POS_PROXY_AUTH' : `POS_PROXY_REFUSED_${refus}`));
+      expect(await issue()).toEqual(code(refus === 407 ? 'POS_PROXY_AUTH_KIND' : `POS_PROXY_REFUSED_${refus}`));
     }
     proxy.refuse = null;
     proxy.cut = true;
