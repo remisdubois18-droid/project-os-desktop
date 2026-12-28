@@ -353,17 +353,24 @@ Un modèle se prépare une fois, puis sert à tous les projets qui suivent sa m�
 1. Dans la partie **Studio**, ouvrez **Modèles** et cliquez sur **Word**, **Excel** ou **PowerPoint**.
 2. Donnez le **Nom du modèle** et choisissez un **Point de départ**. La méthode de la plupart de vos projets est déjà choisie.
 3. Cliquez sur **Créer et écrire**, puis écrivez le modèle.
-4. Pour une donnée du projet, cliquez à l’endroit voulu, puis sur la donnée dans **Insérer une donnée**.
-5. Cliquez sur **Aperçu** pour voir les pages du modèle rempli, avec des données d’exemple ou celles d’un projet.
-6. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode, et des méthodes copiées d’elle.
+4. Pour ajouter un bloc, glissez-le depuis la gauche, ou cliquez dessus.
+5. Pour une donnée du projet, cherchez-la à gauche, puis glissez-la à sa place. Un clic la pose au curseur.
+6. Cliquez sur **Voir avec un vrai projet** pour lire le modèle rempli, avec un exemple ou un de vos projets.
+7. Cliquez sur **Publier**. Le modèle est proposé dans les projets de sa méthode, et des méthodes copiées d’elle.
 
-| Modèle | Ce que vous composez |
-|---|---|
-| Word | Une page, avec les mêmes blocs que **Écrire une page**, un en-tête et un pied de page |
-| Excel | Des feuilles, des lignes et des colonnes, avec l’aspect de chaque case, des calculs, des couleurs et des graphiques |
-| PowerPoint | Des diapositives : titre, texte, tableau, image, grand chiffre ou diapositive libre, et un logo |
+L’écran a trois zones, les mêmes dans Word, Excel et PowerPoint :
 
-Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donnée**, cochez ses colonnes, puis cliquez sur
+- à gauche, les blocs et les données du projet ;
+- au centre, la vraie page, la feuille ou la diapositive ;
+- à droite, les réglages de ce que vous avez choisi, puis ceux de tout le modèle.
+
+| Modèle | Blocs à glisser | Réglages à droite |
+|---|---|---|
+| Word | Titre, texte, tableau, image, colonnes, encadré, saut de page | Format et marges, polices et couleurs, taille et place d’une image, aspect d’un tableau |
+| Excel | Titre, tableau, total, graphique, couleurs, logo | Aspect, écriture et fond d’une case, largeur, impression en portrait ou en paysage |
+| PowerPoint | Titre, texte, tableau, image, graphique, frise, forme, trait, chiffre, schéma | Place, taille et couleurs d’un bloc, fond de la diapositive, notes de l’orateur |
+
+Pour une liste du projet, comme les risques, ouvrez-la à gauche, cochez ses colonnes, puis cliquez sur
 **Placer ce tableau**. La ligne se répète pour chaque élément.
 
 ![Modèle Word en cours d’écriture, avec le nom du projet placé](images/img-modele-word.webp)
@@ -374,6 +381,7 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 - Pour corriger un modèle, cliquez sur **Modifier dans Project OS** sur sa fiche. Une version publiée ne change pas : un brouillon la suit.
 - L’application s’est arrêtée pendant que vous écriviez ? Rouvrez le modèle, puis cliquez sur **Reprendre ce texte**.
 - Le modèle est un vrai fichier : il s’ouvre aussi sans Project OS.
+- Une donnée s’affiche par son nom, entre « ‹ » et « › ». Dans le document produit, sa valeur la remplace.
 - L’aperçu a besoin de LibreOffice ou d’Office pour montrer les pages. Sans eux, il montre le texte rempli.
 - Une longue liste continue sur les diapositives suivantes, avec son en-tête. Chaque diapositive porte son numéro.
 - Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
@@ -384,13 +392,16 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 
 1. Au-dessus de la page, cliquez sur **Ajouter un en-tête**. Au-dessous, cliquez sur **Ajouter un pied de page**.
 2. Écrivez à gauche, au centre ou à droite. Une donnée du projet s’y place comme dans la page.
-3. **Numéro de page** ajoute le numéro, seul ou sous la forme « Page … sur … ». **Ajouter un logo** pose une image à gauche.
+3. Appuyez sur Entrée pour une nouvelle ligne.
+4. **Numéro de page** ajoute le numéro, seul ou sous la forme « Page … sur … ». **Ajouter un logo** pose une image à gauche.
 
 **Dans un modèle PowerPoint :**
 
-- **Ajouter un logo** le met sur toutes les diapositives.
-- **Ajouter une diapositive**, puis **Image**, donne une diapositive avec une image et sa légende.
+- Sous **Toute la présentation**, **Ajouter un logo** le met sur toutes les diapositives.
+- **+ Diapositive**, puis **Image**, donne une diapositive avec une image et sa légende.
 - **Ajouter une image à côté** pose une image près du texte.
+
+**Dans un modèle Excel :** glissez **Logo** sur une case. Déplacez-le ensuite à la souris.
 
 **À savoir :**
 
@@ -401,19 +412,25 @@ Pour une liste du projet, comme les risques, ouvrez-la dans **Insérer une donn�
 
 Sur une diapositive libre, vous placez chaque bloc où vous voulez.
 
-1. Dans un modèle PowerPoint, cliquez sur **Ajouter une diapositive**, puis sur **Diapositive libre**.
-2. Choisissez une disposition toute prête, ou cliquez sur **Ajouter un bloc**.
-3. Glissez un bloc pour le déplacer. Tirez son coin pour l’agrandir.
-4. Cliquez sur un bloc : ses réglages s’affichent sous la diapositive. Un second clic ouvre son texte.
+1. Dans un modèle PowerPoint, cliquez sur **+ Diapositive**, puis sur **Diapositive libre**.
+2. Choisissez une disposition toute prête, ou glissez un bloc depuis la gauche.
+3. Glissez un bloc pour le déplacer. Tirez un de ses coins pour l’agrandir.
+4. Cliquez sur un bloc : ses réglages s’affichent à droite. Un second clic ouvre son texte.
+
+Un bloc lâché sur une diapositive toute prête la rend libre : son contenu garde sa place, et se déplace à son tour.
+Pour changer l’ordre des diapositives, glissez leurs vignettes, en bas.
 
 | Bloc | Ce qu’il montre |
 |---|---|
 | **Texte** | Vos phrases et les données du projet, avec une taille, une couleur et un fond |
-| **Image…** | Une image PNG ou JPEG |
+| **Titre**, **Chiffre** | Un texte déjà grand et en couleur |
+| **Image** | Une image PNG ou JPEG |
+| **Forme** | Un rectangle, un ovale ou une flèche, avec du texte |
+| **Trait** | Une ligne ou une flèche fine |
 | **Tableau** | Un tableau que vous remplissez |
-| **Graphique du projet** | Les risques, les actions ou une autre liste, comptés par statut, par responsable… |
-| **Frise des étapes** | Les étapes et leurs dates, sur une ligne |
-| **Schéma…** | Un de vos modèles de schéma, sous forme d’image |
+| **Graphique** | Les risques, les actions ou une autre liste, comptés par statut, par responsable… |
+| **Frise** | Les étapes et leurs dates, sur une ligne |
+| **Schéma** | Un de vos modèles de schéma, sous forme d’image |
 
 Le graphique et la frise se remplissent avec le projet, à chaque création du document. À l’écran, vous en voyez un exemple.
 
@@ -423,7 +440,7 @@ Le graphique et la frise se remplissent avec le projet, à chaque création du d
 
 **À savoir :**
 
-- Une diapositive compte 12 blocs au plus, et une frise 12 étapes. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
+- Une diapositive compte 40 blocs au plus, et une frise 12 étapes. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
 - Dans PowerPoint, l’aspect du graphique se change, mais pas ses chiffres : ils viennent du projet.
 - Gardez de la place sous un tableau du projet : il grandit avec la liste. Au-delà, il continue sur une autre diapositive.
 - Un schéma placé est une image. S’il change ensuite, placez-le de nouveau.
@@ -453,7 +470,8 @@ modèle créé dans Project OS.
 
 - Dans Excel, seules la couleur et les polices changent.
 - Une police absente d’un ordinateur y est remplacée par une autre.
-- Les pages écrites dans un projet et les listes exportées en Word ou en Excel ne prennent pas la charte.
+- Une liste exportée en Excel prend la couleur et les polices sur sa première ligne.
+- Les pages écrites dans un projet ne prennent pas la charte.
 - En équipe, la charte est commune. Un administrateur la règle.
 - En rejoignant une équipe, vous perdez votre propre charte. Gardez votre logo dans un fichier.
 
@@ -464,7 +482,7 @@ Les nombres, les montants, les pourcentages et les dates du projet arrivent dans
 1. Choisissez une case au-dessus de la liste, ou sous des nombres.
 2. Cliquez sur **Calcul**, puis sur **Total de la colonne**, ou écrivez le calcul : `=SOMME(C6:C6)`. Dans une liste, il compte toutes les
    lignes ajoutées.
-3. Dans **Écriture du résultat**, choisissez au besoin un montant, un pourcentage ou une date.
+3. À droite, dans **Écriture**, choisissez au besoin un montant, un pourcentage ou une date.
 
 | Vous voulez | Écrivez |
 |---|---|
@@ -480,7 +498,7 @@ dans Excel, puis importez le fichier. Un tableau copié d’Excel se colle case 
 
 ### Colorer des cases selon leur valeur
 
-1. Dans un modèle Excel, choisissez une case de la colonne, puis cliquez sur **Ajouter une couleur**.
+1. Dans un modèle Excel, choisissez une case de la colonne, puis cliquez à gauche sur **Couleurs**.
 2. Dans **Quand la valeur**, choisissez la condition : au-dessus d’un nombre, égale à un mot, date dépassée, et d’autres.
 3. Écrivez la **Valeur**. Une case fonctionne aussi : `=B6` compare chaque ligne à sa colonne B.
 4. Choisissez la **Couleur**. Cochez **Toute la ligne** pour colorer la ligne entière.
@@ -489,10 +507,10 @@ Un dégradé ou une barre montre d’un coup d’œil les plus grandes valeurs. 
 
 ### Ajouter un graphique dans un modèle Excel
 
-1. Choisissez une case de la colonne à montrer, puis cliquez sur **Ajouter un graphique**.
+1. Choisissez une case de la colonne à montrer, puis cliquez à gauche sur **Graphique**.
 2. Choisissez sa **Forme** : colonnes, barres, courbe ou secteurs. Donnez-lui un **Titre**.
 3. Vérifiez **Cases des noms** et **Cases des valeurs**. Pour comparer deux colonnes voisines, citez-les ensemble, comme `B6:C6`.
-4. Cliquez sur **Enregistrer et voir l’aperçu**.
+4. Glissez le graphique à sa place sur la feuille, puis cliquez sur **Voir avec un vrai projet**.
 
 C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redessine. Dans une liste, il montre toutes les lignes ajoutées.
 

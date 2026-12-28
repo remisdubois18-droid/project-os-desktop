@@ -350,7 +350,7 @@ export function FreeSlide({ slide, edit, data, accent, chosen, onChoose, onAdd, 
           <Settings key={at} title={`${NAMES[block.kind]} : réglages`} first testId="free-block-settings">
             <BlockTools block={block} edit={editAt(at)} data={data} accent={accent} onPicture={() => onPicture(at)} />
           </Settings>
-          <PlaceTools block={block} edit={editAt(at)}>
+          <PlaceTools key={`place${at}`} block={block} edit={editAt(at)}>
             <div className="template-row-actions">
               <Button size="sm" disabled={at === blocks.length - 1} onClick={() => { edit(blockRaised(slide, at, 1)); choose(Math.min(at + 1, blocks.length - 1)); }}>Passer devant</Button>
               <Button size="sm" disabled={at === 0} onClick={() => { edit(blockRaised(slide, at, -1)); choose(Math.max(at - 1, 0)); }}>Passer derrière</Button>

@@ -2,6 +2,7 @@
 /* Page Word montrée comme sur le papier (D-755). `--mm` et `--pt` : un millimètre et un point à l'échelle de l'écran. Blanche dans les deux thèmes. */
 .template-canvas:has(.page-paper) { container-type: inline-size; }
 .template-canvas .page-editor-bar { justify-content: center; margin-inline: -24px; padding-inline: 24px; background: var(--surface); }
+.template-canvas .page-editor-bar > .rich-editor-bar:first-child { border-left: 0; }
 .page-paper {
   --mm: calc(min(100cqw - 48px, var(--page-w) * 3.7795px) / var(--page-w));
   --pt: calc(var(--mm) * 0.352778);

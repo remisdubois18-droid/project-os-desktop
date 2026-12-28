@@ -111,6 +111,9 @@ export interface DeckComposerProps {
   charter?: ReactNode;
 }
 
+/** Sur un fond de la couleur principale, une forme de cette même couleur ne se verrait plus : elle devient claire. */
+const seenOnColor = (blocks: FreeBlock[]): FreeBlock[] => blocks.map((b) => (b.kind === 'text' && b.fill === 'accent' ? { ...b, fill: 'light' } : b));
+
 export function DeckComposer({ design, onChange, current, onCurrent, data, placer, typed, charter }: DeckComposerProps) {
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
@@ -305,7 +308,7 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
         <li className="template-slide-new"><MenuButton label="+ Diapositive" ariaLabel="Ajouter une diapositive" testId="template-add-slide" entries={KINDS.map(([kind, label]) => ({ key: kind, label, onSelect: () => add(newSlide(kind)), ...(full ? { disabled: full } : {}) }))} /></li>
       </ol>
       <Settings title={`Diapositive ${at + 1}`} testId="template-slide-settings">
-        <Segments label="Fond" value={(slide.kind === 'free' && slide.back) || ''} options={[['', 'Blanc'], ['light', 'Clair'], ['accent', 'Couleur']]} onChange={(v) => { const { back: _was, ...rest } = free; edit(v ? { ...rest, back: v as 'light' | 'accent' } : slide.kind === 'free' ? rest : slide); }} />
+        <Segments label="Fond" value={(slide.kind === 'free' && slide.back) || ''} options={[['', 'Blanc'], ['light', 'Clair'], ['accent', 'Couleur']]} onChange={(v) => { const { back: _was, ...rest } = free; edit(v ? { ...rest, blocks: v === 'accent' ? seenOnColor(rest.blocks) : rest.blocks, back: v as 'light' | 'accent' } : slide.kind === 'free' ? rest : slide); }} />
         <div className="template-row-actions">
           <Button size="sm" disabled={at === 0} onClick={() => move(at, at - 1)}>Avancer</Button>
           <Button size="sm" disabled={at === slides.length - 1} onClick={() => move(at, at + 1)}>Reculer</Button>
