@@ -1,5 +1,5 @@
 /**
- * Éditeur de brouillon d'une méthode : une bascule visible « Vue simple | Réglages avancés » (audit du 21/12/2026, ERG-01 ; elle
+ * Éditeur de brouillon d'une méthode : une bascule visible « Schéma | Réglages avancés » (audit du 21/12/2026, ERG-01 ; elle
  * remplace les deux replis « Plus d’options ▸ Réglages détaillés » de SM-09). Les dix parties de la méthode sont dans les
  * réglages avancés ; la frise et le panneau de l'étape sont dans la vue simple. Un parcours qui ouvre une partie appelle d'abord
  * `ouvrirReglagesDetailles` ; un parcours qui revient à la frise ou au panneau de l'étape appelle `ouvrirVueSimple`. Chaque aide
