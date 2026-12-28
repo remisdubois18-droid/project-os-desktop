@@ -2,6 +2,8 @@
 import type { ObjectTypeDef } from '../../contracts/method';
 import { ACHATS_TYPES, COMMANDE_CHAMPS, FACTURE_CHAMPS } from './phases-1.16.0-achats';
 import { DEVIS_CHAMPS } from './phases-1.16.0-offres';
+import { RESERVE_CHAMPS, VISITE_TYPE } from './phases-1.16.0-visites';
+import { SUITE_TYPE } from './suites-phases-1.16.0-simple-1.18.0';
 
 export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
   {
@@ -210,14 +212,15 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
     label: 'Réserve',
     pluralLabel: 'Réserves',
     refPrefix: 'RS',
-    description: 'Réserve émise à une validation, suivie jusqu’à sa levée. La personne et l’échéance sont portées par l’action qui la lève.',
+    description: 'Défaut ou manque constaté à une validation ou à une visite, suivi jusqu’à sa levée. Sans personne ni échéance, elle prend celles de l’action qui la lève.',
     traits: [],
     workflow: 'reserve',
     fields: [
       { key: 'description', label: 'Description', type: 'longtext' },
       { key: 'campagne', label: 'Campagne de recette', type: 'reference', refType: 'campagne', description: 'La campagne de recette qui a émis la réserve, s’il y en a une.' },
+      ...RESERVE_CHAMPS,
     ],
-    roles: { description: 'description' },
+    roles: { due: 'echeance', assignee: 'suivi_par', description: 'description' },
   },
   {
     key: 'risque',
@@ -683,6 +686,8 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
     roles: { date: 'date_piece', due: 'date_echeance' },
   },
   ...ACHATS_TYPES,
+  VISITE_TYPE,
+  SUITE_TYPE,
   // Recette (audit US-026, FUN-01) : cas de test, campagnes, exécutions et anomalies ; la réserve existante se relie à sa campagne.
   {
     key: 'cas_de_test',

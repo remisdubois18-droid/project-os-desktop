@@ -5,11 +5,13 @@
 import { resolveComplianceConfig } from '../compliance/config';
 import type { Project } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
+import { followupType } from '../followups/config';
 import { resolveStakeholdersConfig } from '../stakeholders/config';
 import type { TeamRubric } from '../team/profiles';
 import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
 import { resolveTrainingConfig } from '../training/config';
 import { resolveIncomeConfig } from '../income/config';
+import { resolveVisitsConfig } from '../visits/config';
 import { hasTeamRight, readRubric, teamReadNote, typesWritable, writesSomething } from './project-writable';
 
 /** Rubrique que demandent les gestes de chaque rubrique du menu. Absente : elle mêle plusieurs types d'éléments, ou ne fait que montrer. */
@@ -47,6 +49,14 @@ function tabTypes(def: MethodDefinition, tab: string | null): string[] | null {
   if (tab === 'tab:income') {
     const config = resolveIncomeConfig(def).config;
     return config ? [config.payments.typeKey, config.funding.typeKey] : [];
+  }
+  if (tab === 'tab:visits') {
+    const config = resolveVisitsConfig(def).config;
+    return config ? [config.reserves.typeKey, ...(config.visits ? [config.visits.typeKey] : [])] : [];
+  }
+  if (tab === 'tab:followups') {
+    const key = followupType(def);
+    return key ? [key] : [];
   }
   return null;
 }

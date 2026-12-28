@@ -55,6 +55,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
 - Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
 
+### Réserves, visites et suites après la clôture
+
+- Nouvelle rubrique « Réserves et visites » : qui doit lever chaque réserve, où, pour quand, avec ses photos.
+- « Placer sur le plan… » pose la réserve sur un plan du projet, en PDF ou en image.
+- « Compte rendu… » écrit une visite en PDF, avec ses réserves et leurs photos, ou en Excel.
+- À la clôture, cochez ce qui reste à suivre : garanties, contrats, réserves, preuves, résultat à mesurer.
+- Ces lignes entrent dans « Suites du projet ». Elles se modifient et se rappellent encore, même dans un projet archivé.
+- Dans le Studio, ajoutez ces deux rubriques aux méthodes qui en ont besoin. Le chapitre 24 du guide les explique.
+
 ## 0.10.4
 
 ### Studio

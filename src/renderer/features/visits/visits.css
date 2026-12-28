@@ -1,0 +1,17 @@
+@layer ecrans {
+/* Réserves et visites (D-791, D-792). */
+.visits-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.visits-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.visits-head .form-field label { margin: 0; }
+.visits-head select { width: auto; }
+.visits-table td { vertical-align: top; }
+.visits-table tr[data-status='cancelled'], .visits-table tr[data-status='dropped'] { color: var(--muted); }
+.visits-group th { background: var(--surface-2); text-align: left; }
+.visits-note { margin-top: var(--space-1); color: var(--text-2); font-size: var(--size-small); }
+.visits-photos { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-top: var(--space-1); }
+.visits-photo { width: 72px; }
+.visits-photo:empty { display: none; }
+.visits-photo .kanban-cover-image { height: 54px; border-radius: var(--radius); }
+.visits-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.visits-late { color: var(--warning); }
+}

@@ -18,6 +18,7 @@ import { neutralizeBraces } from '../../../core/communications';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { COMMENT_TEXT_MAX } from '../../../core/domain/card-notes';
+import { projectWriteRefusal } from '../../../core/domain/project-trash';
 import { addDays, formatDateFr } from '../../../core/domain/dates';
 import { actionsOf, actsOnce, conditionHolds, dueOf, dueReached, fillText, FLOW_CAP, flowProblem, flowSentence, isTimed, NO_ITEM, subItemsDone, type StoppedFlows, type SubItem } from '../../../core/domain/flows';
 import { lastTime, localMinute, nextTime } from '../../../core/domain/flow-times';
@@ -238,7 +239,8 @@ export class FlowService {
 
   /** `from` : ce que le geste a changé, tel que c'était avant. */
   private because(item: Item, from: FieldValues, run: () => void): void {
-    if (this.running) return;
+    // Une suite se modifie encore après la clôture (D-794) ; les automatismes, eux, s'arrêtent avec le projet.
+    if (this.running || projectWriteRefusal(this.s.projects.get(item.projectId)) !== null) return;
     const cause = { item: item.id, state: STATE_KEY in from, fired: [] as Fired[] };
     this.cause = cause;
     try {

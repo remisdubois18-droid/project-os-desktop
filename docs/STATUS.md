@@ -131,6 +131,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Achats jusqu’au paiement (branche `version-2`) : accord avant commande, articles et livraisons partielles, matériel remis, bon à payer, échéance, retenue de garantie ; contrôle à la clôture | D-773 à D-778 |
 | — | Fournisseurs communs à tous les projets (branche `version-2`) : annuaire avec téléphone et courriel, retrouvé par le nom ; marchés, montants et alertes de tous les projets, export PDF et Excel | D-786 à D-788 |
 | — | Argent à recevoir et offres (branche `version-2`) : financements, versements, factures aux clients, prix d’une journée, justificatifs ; devis comparés, offre retenue avec son motif | D-795 à D-798 |
+| — | Réserves, visites et suites (branche `version-2`) : entreprise, lieu, photos, endroit sur un plan, compte rendu de visite ; à la clôture, garanties, contrats et réserves gardés, modifiables et rappelés | D-791 à D-794 |
 | — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,

@@ -43,6 +43,8 @@ import { qualityModule } from './quality';
 import { changesModule } from './changes';
 import { deliverablesModule } from './deliverables';
 import { complianceModule } from './compliance';
+import { visitsModule } from './visits';
+import { followupsModule } from './followups';
 import { trainingModule } from './training';
 import { incomeModule } from './income';
 import { agileModule } from './agile';
@@ -117,6 +119,8 @@ export const BACKEND_MODULES: BackendModule[] = [
   changesModule,
   deliverablesModule,
   complianceModule,
+  visitsModule,
+  followupsModule,
   trainingModule,
   incomeModule,
   agileModule,

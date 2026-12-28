@@ -12,7 +12,7 @@ import { stationZone } from '../meetings/order';
 import type { ProjectChart, ProjectChartsRun } from '../contracts/api/portfolio-reports';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
-import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
+import type { HistoryEvent, Item, Link, Proposal } from '../contracts/entities';
 import type { DashboardBuiltinCard, DashboardCardDef, MethodDefinition, StateCategory } from '../contracts/method';
 import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
@@ -31,6 +31,10 @@ import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
+import { followupsFigures, followupsOverview } from '../followups/compute';
+import { resolveFollowupsConfig } from '../followups/config';
+import { visitsFigures, visitsOverview } from '../visits/compute';
+import { resolveVisitsConfig } from '../visits/config';
 import { trainingFigures, trainingOverview } from '../training/compute';
 import { resolveTrainingConfig } from '../training/config';
 import { incomeFigures, incomeOverview } from '../income/compute';
@@ -64,7 +68,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], income: [] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], income: [], visits: [], followups: [] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -141,6 +145,8 @@ export interface DashboardPrintInput {
   cockpit: Cockpit;
   /** Éléments du projet (listes de vues, objet des dernières modifications). */
   items: Item[];
+  /** Liens d'une réserve vers l'action qui la lève : sa personne et son échéance peuvent en venir (D-791). */
+  links?: Link[];
   /** Repères du tableau sur les cartes sans statuts, comme à l'écran (`viewCardEntries`) ; absents : toutes les cartes sont listées. */
   marks?: BoardMarks;
   /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
@@ -387,7 +393,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   ];
 }
 
-/** « Exigences et preuves », « Formations » et « Argent à recevoir » : les chiffres de l'encart, calculés sur les éléments du projet. */
+/** Encarts des rubriques facultatives (exigences, formations, argent à recevoir, réserves, suites) : leurs chiffres, calculés sur les éléments du projet. */
 function figuresTable(heading: string, figures: readonly { label: string; value: string | number }[]): PrintTable {
   return figures.length > 0 ? { heading, columns: ['Mesure', 'Valeur'], rows: figures.map((f) => [f.label, String(f.value)]) } : note(heading, 'Réglage de la méthode à corriger dans le Studio.');
 }
@@ -404,6 +410,14 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
   if (key === 'income') {
     const { config } = resolveIncomeConfig(input.def);
     return [figuresTable('Argent à recevoir', config ? incomeFigures(incomeOverview(input.def, config, input.items, input.today)) : [])];
+  }
+  if (key === 'visits') {
+    const { config } = resolveVisitsConfig(input.def);
+    return [figuresTable('Réserves et visites', config ? visitsFigures(visitsOverview(input.def, config, input.items, input.today, input.links)) : [])];
+  }
+  if (key === 'followups') {
+    const { config } = resolveFollowupsConfig(input.def);
+    return [figuresTable('Suites du projet', config ? followupsFigures(followupsOverview(input.def, config, input.items, input.today)) : [])];
   }
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);
