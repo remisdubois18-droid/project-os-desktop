@@ -45,7 +45,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Compte rendu… » écrit une visite en PDF, avec ses réserves et leurs photos, ou en Excel.
 - À la clôture, cochez ce qui reste à suivre : garanties, contrats, réserves, preuves, résultat à mesurer.
 - Ces lignes entrent dans « Suites du projet ». Elles se modifient et se rappellent encore, même dans un projet archivé.
-- Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 23 du guide les explique.
+- Dans le Studio, ajoutez ces deux rubriques aux méthodes qui en ont besoin. Le chapitre 23 du guide les explique.
 
 ## 0.10.4
 
