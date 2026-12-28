@@ -16,6 +16,8 @@ import type { QualityConfig } from '../quality/config';
 import { byRef, OUTCOME_LABELS, outcomeOf, refField, type AnomalyCounts, type QualityOverview } from '../quality/campaigns';
 import type { TraceMatrix } from '../quality/traceability';
 import { WEATHER_DISPLAY } from '../reports/weather';
+import type { Runsheet } from '../runsheets/model';
+import { runsheetTables } from '../runsheets/print';
 import { RACI_LABELS, RACI_LETTERS, type CommunicationPlan, type RaciMatrix, type StakeholderRegister } from '../stakeholders';
 import { remainingSourceText } from '../timesheets';
 import { NO_VALUE } from './dashboard-print';
@@ -209,3 +211,5 @@ export function qualityList(def: MethodDefinition, config: QualityConfig, items:
 export function reportsList(reports: readonly ProgressReportSummary[]): ProjectList {
   return build([{ columns: ['Date du point', 'Météo', 'Commentaire', 'Fait par'], rows: reports.map((r) => [day(r.reportDate), WEATHER_DISPLAY[r.weather].label, or(r.weatherNote), or(r.createdBy)]) }]);
 }
+
+export const runsheetsList = (sheets: readonly Runsheet[], now: number): ProjectList => build(sheets.flatMap((r) => runsheetTables(r, now, true)));

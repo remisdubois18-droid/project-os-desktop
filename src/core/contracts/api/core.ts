@@ -163,6 +163,7 @@ export const HISTORY_KINDS = [
   'resource_assignment',
   'resource_capacity',
   'resource_rate',
+  'runsheet',
   'storage_account',
   'storage_file',
   'survey',

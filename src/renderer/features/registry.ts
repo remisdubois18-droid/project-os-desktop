@@ -59,6 +59,7 @@ import { deliverablesFeature } from './deliverables';
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
+import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
 import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
@@ -116,6 +117,7 @@ export const FEATURES: FeatureModule[] = [
   deliverablesFeature,
   teamFeature,
   remindersFeature,
+  runsheetsFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {

@@ -29,6 +29,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le Planning a un quatrième affichage, « Réseau » : une case par tâche, reliée à celles qui l’attendent, sans échelle de temps.
 - Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
 - « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
+- Préparez une bascule, une coupure ou un évènement heure par heure : dans la fiche d’une mise en production, cliquez « Préparer un déroulé ».
+- Le jour venu, l’heure réelle s’écrit à côté de l’heure prévue, et la fin attendue se recalcule. À chaque point de décision, choisissez de continuer ou de revenir en arrière.
 
 ### Apparence
 

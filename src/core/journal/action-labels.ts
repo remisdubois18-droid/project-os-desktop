@@ -433,6 +433,7 @@ export const MODULE_ACTION_LABELS: Record<string, string> = {
   analysis: 'Analyse',
   // SONDAGES (D-258, intégration D-260) : actions `survey.*` du module des sondages.
   survey: 'Sondage',
+  runsheet: 'Déroulé heure par heure',
 };
 
 /**

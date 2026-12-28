@@ -17,6 +17,7 @@ export const TAB_RUBRIC: Readonly<Record<string, TeamRubric>> = {
   'tab:reports': 'pilotage',
   'tab:communications': 'pilotage',
   'tab:analyses': 'pilotage',
+  'tab:runsheets': 'pilotage',
   'tab:surveys': 'pilotage',
   'tab:forms': 'pilotage',
   'tab:flows': 'pilotage',

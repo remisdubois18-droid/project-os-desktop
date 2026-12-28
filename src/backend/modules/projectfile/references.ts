@@ -28,7 +28,7 @@ export const NOT_A_ROW: Readonly<Record<string, string>> = {
  */
 const OWNER_COLUMNS: ReadonlySet<string> = new Set(['item_id', 'document_id', 'meeting_id', 'survey_id', 'circuit_id', 'proposal_id', 'from_id', 'to_id', 'target_item_id', 'result_item_id', 'source_id', 'item', 'card', 'next_card', 'target_card']);
 /** Mêmes noms, mais la ligne ne fait que citer : elle reste. */
-const ONLY_CITES: ReadonlySet<string> = new Set(['meeting_agenda.item_id', 'survey_defs.meeting_id', 'automation_runs.source_id']);
+const ONLY_CITES: ReadonlySet<string> = new Set(['meeting_agenda.item_id', 'survey_defs.meeting_id', 'automation_runs.source_id', 'runsheets.item_id']);
 export const ownerColumns = (table: string, columns: readonly string[]): string[] => columns.filter((c) => OWNER_COLUMNS.has(c) && !ONLY_CITES.has(`${table}.${c}`));
 
 export interface LooseReference {
@@ -67,5 +67,6 @@ export const LOOSE_REFERENCES: Readonly<Record<string, LooseReference>> = {
   'migration_resolutions.migration_id': { target: 'project_migrations' },
   'migration_resolutions.project_id': { target: 'projects' },
   'progress_reports.baseline_id': { target: 'project_baselines' },
+  'runsheets.item_id': { target: 'items' },
   'survey_defs.meeting_id': { target: 'items' },
 };

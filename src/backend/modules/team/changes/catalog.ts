@@ -61,6 +61,8 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],
   form_defs: [['title', 'definition'], ['sent_at', 'sent']],
+  runsheets: [['started_at', 'back_at', 'ended_at']],
+  runsheet_steps: [['started_at', 'ended_at', 'skipped', 'decision', 'decided_by']],
   meeting_minutes_drafts: [['day_items', 'day_items_at']],
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],
@@ -141,6 +143,7 @@ export const LOOSE_REFS: Readonly<Record<string, readonly ForeignKeyInfo[]>> = {
   board_card_template_labels: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   checklist_items: [{ from: 'list_id', table: 'checklist_lists', to: 'id' }],
   survey_defs: [{ from: 'meeting_id', table: 'items', to: 'id' }],
+  runsheets: [toItem],
 };
 
 /** Contenus de fichiers cités par une ligne. */

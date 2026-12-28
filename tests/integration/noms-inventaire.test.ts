@@ -26,6 +26,7 @@ const PORTEES: Record<string, string[]> = {
   'boards.views': ['board_views.config'],
   'boards.templates': ['board_card_templates.fields'],
   flows: ['flows.spec'],
+  'runsheets.assignee': ['runsheet_steps.assignee'],
   meetings: ['meeting_participants.name', 'meeting_agenda.presenter'],
   docreviews: ['doc_review_reviewers.reviewer_name'],
   portfolio_request: ['portfolio_requests.owner', 'portfolio_requests.requester', 'portfolio_requests.sponsor'],
@@ -217,6 +218,8 @@ retention_reports copy_name
 retention_rule station_token blocked_message
 rule_fired rule card
 rule_runs rule card reason
+runsheet_steps track title details decision note
+runsheets title notes
 survey_ballot_answers question value
 survey_defs title intro info questions layout results
 survey_responses answers nonce

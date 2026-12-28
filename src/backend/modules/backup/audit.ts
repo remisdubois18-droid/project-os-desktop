@@ -144,6 +144,7 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   workcal_person: 'Jours de travail d’une personne',
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
   survey: 'Sondage',
+  runsheet: 'Déroulé heure par heure',
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',
