@@ -226,8 +226,9 @@ Les projets qui utilisent cette version de la méthode ont alors :
 
 - Une réservation ne se répète pas : réservez chaque séance.
 - Si vous déplacez une réunion, changez aussi sa réservation.
-- Un projet supprimé libère ses salles. S’il est restauré, il les reprend.
+- Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
+- Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
 
 ## Demandes
 

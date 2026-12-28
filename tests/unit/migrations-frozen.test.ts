@@ -490,6 +490,7 @@ const INTEGRATED: Record<string, string> = {
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
   'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
   // D-738 (2026-12-27) : versions précédentes des modèles, table neuve et ses quatre déclencheurs.
+  'bookings.0001_materiel_et_salles': '4ea3fc6413833da9865dd83fae4995036bc195c826146d40921e201f6a9f63d8',
   'templates.0001_versions': 'bd784b8ed86b856a8fbe894966d503baf97af2082de0d2fe8bab34324c96cb9f',
   // D-500, demande 2 : index de la table des contenus par usage et propriétaire.
   'core.0024_stored_contents_owner': 'ff52a11786d86a86f86cd814f34e4758c1730eae5820cdc11e8a3be19a5332e6',

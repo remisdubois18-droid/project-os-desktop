@@ -115,7 +115,7 @@ describe('composition du tableau de bord', () => {
     };
     expect(issuesOf(bad)).toEqual([
       'Encart en double dans le tableau de bord : « En retard ».',
-      'Encart de module inconnu : meteo (encarts disponibles : reports, risks, finance, procurement, documents).',
+      'Encart de module inconnu : meteo (encarts disponibles : reports, risks, finance, procurement, documents, bookings).',
       'L’encart « Risques principaux » exige un type d’élément qui porte l’usage « Risque (module Risques : matrice et registre) » : aucun type de la méthode ne le porte.',
       'L’encart de liste cite une vue inconnue : inconnue.',
     ]);

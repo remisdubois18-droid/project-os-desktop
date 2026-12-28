@@ -7,6 +7,7 @@
  */
 import type { BookingsApi } from '../../../core/contracts/api';
 import { validateBookingsBlock } from '../../../core/bookings';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { clearColumnWhere, owned } from '../../util/purge-rows';
 import { bookingsMigrations } from './migrations';
@@ -26,17 +27,23 @@ function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi 
   };
 }
 
+const inTeam = (s: WorkspaceSession): boolean => (s.teamIdOf?.(s) ?? null) !== null;
+
 export const bookingsModule: BackendModule = {
   id: 'bookings',
   migrations: bookingsMigrations,
   createHandlers: createBookingsHandlers,
   validateMethodBlock: (block) => validateBookingsBlock(block),
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM bookings_slots WHERE project_id = ? LIMIT 1', projectId),
-  /** La salle reste réservée pour le projet : seul le lien vers l'élément effacé part. */
+  /**
+   * La salle reste réservée pour le projet : seul le lien vers l'élément effacé part. Dans une équipe, rien ne part d'ici : le projet vit peut-être
+   * encore chez un autre, et son effacement (ou le retrait d'une copie) libérerait ses salles pour tous, ou les montrerait libres ici seulement.
+   */
   purgeItemData: (session, { itemIds }) => {
-    clearColumnWhere(session.db, 'bookings_slots', 'item_id', itemIds);
+    if (!inTeam(session)) clearColumnWhere(session.db, 'bookings_slots', 'item_id', itemIds);
     return owned();
   },
-  purgeProjectData: (session, projectId) => Number(session.db.run('DELETE FROM bookings_slots WHERE project_id = ?', projectId).changes),
-  replication: { stationTables: ['bookings_things', 'bookings_slots'] },
+  purgeProjectData: (session, projectId) => (inTeam(session) ? 0 : Number(session.db.run('DELETE FROM bookings_slots WHERE project_id = ?', projectId).changes)),
+  // De l'espace, pas du poste : l'effacement d'un projet viderait sinon lui-même une table du poste qui a une colonne `project_id`.
+  tableScopes: { bookings_things: { kind: 'workspace' }, bookings_slots: { kind: 'workspace' } },
 };

@@ -34,7 +34,11 @@ export interface Booking {
   /** `null` : sans projet. `unknown` : projet d'un autre membre de l'équipe, absent de cet ordinateur. */
   project: { id: string; name: string; code: string | null } | 'unknown' | null;
   item: { id: string; ref: string; title: string } | null;
+  /** Lien tel qu'il est gardé, même si l'élément est à la corbeille : à renvoyer tel quel. */
+  itemId: string | null;
   createdBy: string;
+  /** `cancel` : son projet est absent, supprimé ou clôturé, elle s'annule seulement. `null` : elle se lit. */
+  may: 'change' | 'cancel' | null;
   /** Il en faudrait plus que ce qui existe pendant une partie de cette réservation. */
   clash: boolean;
   rev: number;
@@ -61,8 +65,8 @@ export const bookingsParams = {
   'bookings.updateThing': z.strictObject({ id: idSchema, ...thing, rev: revSchema }),
   /** Retire de la liste, ou remet : rien n'est effacé. */
   'bookings.retireThing': z.strictObject({ id: idSchema, retired: z.boolean() }),
-  /** Réservations qui touchent la période ; sans `to`, toutes celles qui finissent après `from`. */
-  'bookings.list': z.strictObject({ from: moment, to: moment.optional(), projectId: idSchema.optional(), itemId: idSchema.optional() }),
+  /** Réservations qui touchent la période  ; sans `from` ou sans `to`, sans limite de ce côté. */
+  'bookings.list': z.strictObject({ from: moment.optional(), to: moment.optional(), projectId: idSchema.optional(), itemId: idSchema.optional() }),
   /** Exemplaires libres pendant toute la période, pour chaque chose réservable ; `except` : la réservation que l'on modifie. */
   'bookings.free': z.strictObject({ startAt: moment, endAt: moment, except: idSchema.optional() }),
   /** Crée (sans `id`) ou change une réservation. Prise ailleurs au même moment, rien n'est écrit et `clashes` dit par qui, sauf si `anyway`. */
@@ -77,6 +81,8 @@ export const bookingsParams = {
     projectId: idSchema.nullable(),
     itemId: idSchema.nullable(),
     anyway: z.boolean().optional(),
+    /** Remet une réservation telle qu'elle était, après « Annuler ». */
+    restoring: z.boolean().optional(),
   }),
   'bookings.cancel': z.strictObject({ id: idSchema }),
 };

@@ -1,12 +1,15 @@
 /**
  * Matériel et salles partagés (D-806, D-807). Une réservation prise en trop n'est jamais effacée ni refusée en silence : à la saisie, elle demande un
- * second accord ; arrivée d'un autre ordinateur, elle se montre. Les réservations d'un projet à la corbeille ne comptent pas, et reviennent avec lui.
+ * second accord ; arrivée d'un autre ordinateur, elle se montre. Une réservation compte quel que soit l'état de son projet ici : dans une équipe, une
+ * salle libre sur un ordinateur et prise sur un autre serait réservée deux fois.
  */
 import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
 import type { Booking, SharedThing, ThingFree } from '../../../core/contracts/api/bookings';
 import { PosError } from '../../../core/contracts/errors';
 import { mostTaken, overbooked, spanProblem, type Span, type ThingKind } from '../../../core/bookings';
 import { spanText, thingText } from '../../../core/bookings/words';
+import { PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import type { SqlValue } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -39,14 +42,15 @@ interface SlotRow {
   known_item: string | null;
   item_ref: string;
   item_title: string;
+  item_id: string | null;
 }
 
 const FROM = `FROM bookings_slots b
   JOIN bookings_things t ON t.id = b.thing_id
   LEFT JOIN projects p ON p.id = b.project_id
   LEFT JOIN items i ON i.id = b.item_id AND i.project_id = b.project_id AND i.deleted_at IS NULL
-  WHERE p.deleted_at IS NULL`;
-const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.rev, t.name AS thing_name, t.kind AS thing_kind,
+  WHERE 1 = 1`;
+const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.rev, t.name AS thing_name, t.kind AS thing_kind,
   p.id AS known_project, p.name AS project_name, p.code AS project_code, i.id AS known_item, i.ref AS item_ref, i.title AS item_title ${FROM}`;
 
 const spanOf = (r: { start_at: string; end_at: string }): Span => ({ startAt: r.start_at, endAt: r.end_at });
@@ -117,7 +121,7 @@ export class BookingsService {
 
   /* ------------------------------------------------------------------ Réservations */
 
-  list(p: { from: string; to?: string | undefined; projectId?: string | undefined; itemId?: string | undefined }): Booking[] {
+  list(p: { from?: string | undefined; to?: string | undefined; projectId?: string | undefined; itemId?: string | undefined }): Booking[] {
     const asked: [string, SqlValue | undefined][] = [['b.end_at > ?', p.from], ['b.start_at < ?', p.to], ['b.project_id = ?', p.projectId], ['b.item_id = ?', p.itemId]];
     const kept = asked.filter((a): a is [string, SqlValue] => a[1] !== undefined);
     return this.told(this.s.db.all<SlotRow>(`${SLOT} AND ${kept.map(([where]) => where).join(' AND ')} ORDER BY b.start_at, t.name, b.id`, ...kept.map(([, value]) => value)));
@@ -141,16 +145,19 @@ export class BookingsService {
         if (before.rev !== p.rev) throw new PosError('CONFLICT', `Cette réservation ${OUTDATED}`, { currentRev: before.rev });
       }
       const thing = this.thingRow(p.thingId);
-      if (thing.retired_at !== null && before?.thing_id !== thing.id) throw new PosError('VALIDATION', `« ${thing.name} » n’est plus dans la liste : il ne se réserve plus.`);
-      if (p.quantity > thing.count) throw new PosError('VALIDATION', `« ${thing.name} » : ${thing.count === 1 ? 'il n’y en a qu’un exemplaire' : `il n’y en a que ${thing.count}`}.`);
+      // Remise après « Annuler », elle retrouve sa place, même si la fiche a changé depuis.
+      if (!p.restoring && thing.retired_at !== null && before?.thing_id !== thing.id) throw new PosError('VALIDATION', `« ${thing.name} » n’est plus dans la liste : il ne se réserve plus.`);
+      if (!p.restoring && p.quantity > thing.count) throw new PosError('VALIDATION', `« ${thing.name} » : ${thing.count === 1 ? 'il n’y en a qu’un exemplaire' : `il n’y en a que ${thing.count}`}.`);
       if (p.itemId !== null && p.projectId === null) throw new PosError('VALIDATION', 'Une tâche se choisit avec son projet.');
       if (p.projectId !== null) {
-        this.s.projects.assertWritable(this.s.projects.get(p.projectId));
-        if (p.itemId !== null && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', p.itemId, p.projectId)) throw new PosError('NOT_FOUND', 'Cet élément n’est plus dans le projet.');
+        const refused = this.writeRefusal(p.projectId);
+        if (refused) throw refused;
+        // Le lien déjà là se garde : son élément est peut-être à la corbeille.
+        if (p.itemId !== null && !p.restoring && !(before?.item_id === p.itemId && before.project_id === p.projectId) && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', p.itemId, p.projectId)) throw new PosError('NOT_FOUND', 'Cet élément n’est plus dans le projet.');
       }
       const others = this.during(p, p.id).filter((r) => r.thing_id === thing.id);
       const free = Math.max(0, thing.count - mostTaken(others.map(takenOf), p));
-      if (free < p.quantity && !p.anyway) return { saved: null, clashes: this.told(others), free };
+      if (free < p.quantity && !p.anyway && !p.restoring) return { saved: null, clashes: this.told(others), free };
       const id = before?.id ?? this.s.newEntityId();
       const now = this.s.now();
       const by = this.s.actor.name;
@@ -172,8 +179,8 @@ export class BookingsService {
   cancel(id: string): Booking {
     return this.s.tx(() => {
       const row = this.slotRow(id);
-      this.assertChangeable(row);
       const told = this.told([row])[0]!;
+      if (told.may === null) this.assertChangeable(row);
       this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', id);
       this.recordSlot(row, 'cancelled', 'Réservation annulée');
       return told;
@@ -223,6 +230,13 @@ export class BookingsService {
     const counts = new Map(this.s.db.all<{ id: string; count: number }>('SELECT id, count FROM bookings_things').map((t) => [t.id, t.count]));
     const clashing = new Set<string>();
     for (const [thing, near] of perThing(this.during({ startAt: from, endAt: to }))) for (const id of overbooked(near.map(takenOf), counts.get(thing)!)) clashing.add(id);
+    const may = new Map<string, Booking['may']>();
+    const mayOf = (r: SlotRow): Booking['may'] => {
+      if (r.project_id === null) return 'change';
+      if (r.known_project === null) return this.mayRelease(r) ? 'cancel' : null;
+      if (!may.has(r.project_id)) may.set(r.project_id, this.mayTouch(r));
+      return may.get(r.project_id)!;
+    };
     return rows.map((r) => ({
       id: r.id,
       thingId: r.thing_id,
@@ -233,16 +247,44 @@ export class BookingsService {
       label: r.label,
       project: r.project_id === null ? null : r.known_project === null ? 'unknown' : { id: r.known_project, name: r.project_name, code: r.project_code },
       item: r.known_item === null ? null : { id: r.known_item, ref: r.item_ref, title: r.item_title },
+      itemId: r.item_id,
       createdBy: r.created_by,
+      may: mayOf(r),
       clash: clashing.has(r.id),
       rev: r.rev,
     }));
   }
 
+  private writeRefusal(projectId: string): PosError | null {
+    try {
+      this.s.projects.assertWritable(this.s.projects.get(projectId));
+    } catch (e) {
+      if (PosError.is(e)) return e;
+      throw e;
+    }
+    return hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }) ? null : new PosError('FORBIDDEN', 'Vous avez ce projet en lecture : sa réservation se lit seulement.');
+  }
+  /**
+   * Projet absent d'ici : encore chez un autre, ou effacé partout, rien ne le dit. Seuls la personne qui a réservé et un administrateur
+   * libèrent alors la salle.
+   */
+  private mayRelease(r: SlotRow): boolean {
+    return r.created_by === this.s.actor.name || this.s.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => () => 'none')() === 'admins';
+  }
+  /**
+   * Projet à la corbeille ou clôturé : sa réservation ne se change plus, mais elle s'annule. Sans cette issue, un projet effacé garderait
+   * la salle prise pour toujours.
+   */
+  private mayTouch(r: SlotRow): Booking['may'] {
+    if (this.writeRefusal(r.known_project!) === null) return 'change';
+    const project = this.s.projects.get(r.known_project!);
+    return project.status !== 'active' || project.deletedAt ? 'cancel' : null;
+  }
   private assertChangeable(r: SlotRow): void {
     if (r.project_id === null) return;
-    if (r.known_project === null) throw new PosError('FORBIDDEN', `Cette réservation est d’un projet qui n’est pas sur cet ordinateur. Demandez à ${r.created_by} de la changer.`);
-    this.s.projects.assertWritable(this.s.projects.get(r.project_id));
+    if (r.known_project === null) throw new PosError('FORBIDDEN', `Cette réservation est d’un projet qui n’est pas sur cet ordinateur. Demandez à ${r.created_by}, ou à un administrateur de l’équipe, de l’annuler.`);
+    const refused = this.writeRefusal(r.project_id);
+    if (refused) throw refused;
   }
 
   /* ------------------------------------------------------------------ Journal */
@@ -252,6 +294,8 @@ export class BookingsService {
   }
   private recordSlot(r: SlotRow, action: string, said: string): void {
     const title = thingText(r.thing_name, r.quantity);
-    this.s.record({ projectId: r.known_project, entityKind: 'booking', entityId: r.id, action: `booking.${action}`, data: { title, summary: `${said} : ${title}, ${spanText(spanOf(r))}` } });
+    // Le Journal d'un projet fermé ou supprimé ne reçoit plus rien : l'annulation s'écrit alors dans celui de l'espace.
+    const project = r.known_project !== null && this.writeRefusal(r.known_project) === null ? r.known_project : null;
+    this.s.record({ projectId: project, entityKind: 'booking', entityId: r.id, action: `booking.${action}`, data: { title, summary: `${said} : ${title}, ${spanText(spanOf(r))}` } });
   }
 }

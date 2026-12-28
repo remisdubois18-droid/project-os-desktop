@@ -19,7 +19,7 @@ export const bookingName = (b: Booking): string => `${thingText(b.thingName, b.q
 
 /** Remet une réservation telle qu'elle était : elle était acceptée, un conflit n'arrête pas ce retour. */
 export const saveAgain = (b: Booking, now?: { id: string; rev: number }) =>
-  call('bookings.save', { ...now, thingId: b.thingId, startAt: b.startAt, endAt: b.endAt, quantity: b.quantity, label: b.label, projectId: b.project !== null && b.project !== 'unknown' ? b.project.id : null, itemId: b.item?.id ?? null, anyway: true });
+  call('bookings.save', { ...now, thingId: b.thingId, startAt: b.startAt, endAt: b.endAt, quantity: b.quantity, label: b.label, projectId: b.project !== null && b.project !== 'unknown' ? b.project.id : null, itemId: b.itemId, restoring: true });
 
 export function useBookingGestures() {
   const toast = useToast();
@@ -32,7 +32,8 @@ export function useBookingGestures() {
     cancel: async (b: Booking): Promise<string | null> => {
       try {
         const was = await call('bookings.cancel', { id: b.id });
-        toast.success(`Réservation annulée : ${thingText(was.thingName, was.quantity)}, ${spanText(was)}.`, undo(() => saveAgain(was)));
+        // Celle d'un projet absent ou fermé ne se remet pas : la fenêtre l'a dit.
+        toast.success(`Réservation annulée : ${thingText(was.thingName, was.quantity)}, ${spanText(was)}.`, was.may === 'change' ? undo(() => saveAgain(was)) : undefined);
         return null;
       } catch (e) {
         return refusalText(toApiError(e));
