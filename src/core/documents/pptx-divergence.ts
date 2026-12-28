@@ -25,7 +25,9 @@
  * relue (retrait réel). Les drapeaux emoji (étiquettes `a`–`z`, `0`–`9` terminées par U+E007F) ne sont jamais pris
  * pour un repère : un repère commence toujours par U+E007B ou U+E007D, que ces drapeaux n'emploient pas.
  *
- * Limites : conservation éprouvée avec LibreOffice Impress 24.2 sous Linux seulement (PowerPoint non essayé) ; les repères
+ * PowerPoint 16 (essai du 28/12/2026) garde tous les repères, dans l'ordre, mais leur donne une largeur selon la police : `MARKER_FONT`.
+ *
+ * Limites : conservation éprouvée avec LibreOffice Impress 24.2 et PowerPoint 16 pour Windows (pas sur un Mac) ; les repères
  * suivent le texte copié dans l'éditeur du poste (presse-papiers) ; depuis FMT-PPTX2 (D-256), ils sont retirés de ce qui sort
  * de l'espace par le produit (PDF, aperçu, ancien format Office, copie d'un modèle) ; un texte collé à la frontière d'une
  * valeur peut tomber hors des repères.
@@ -69,9 +71,20 @@ export function valueMarkers(tag: string, seal: string): [string, string] {
   return [`${String.fromCodePoint(OPEN)}${p}${String.fromCodePoint(END)}`, `${String.fromCodePoint(CLOSE)}${p}${String.fromCodePoint(END)}`];
 }
 
+/** Seule police essayée où PowerPoint ne donne aucune largeur à ces caractères ; ailleurs, chaque repère laisse un grand blanc. */
+const MARKER_FONT = 'Segoe UI Emoji';
+/** Enfants de `a:rPr` que le schéma place après la police d'Asie. */
+const AFTER_EA = new Set(['a:cs', 'a:sym', 'a:hlinkClick', 'a:hlinkMouseOver', 'a:rtl', 'a:extLst']);
+
+/** Mise en forme de la valeur ; seule la police d'Asie change, pour qu'un texte tapé contre le repère garde la sienne. */
 const markerRun = (text: string, from: XmlNode | undefined): XmlElement => {
-  const rPr = from && from.type === 'element' ? firstElement(from, 'a:rPr') : undefined;
-  return el('a:r', {}, [...(rPr ? [cloneNode(rPr)] : []), el('a:t', {}, [textNode(text)])]);
+  const own = from && from.type === 'element' ? firstElement(from, 'a:rPr') : undefined;
+  const rPr = own ? (cloneNode(own) as XmlElement) : el('a:rPr');
+  const kept = rPr.children.filter((c) => c.type !== 'element' || c.name !== 'a:ea');
+  const at = kept.findIndex((c) => c.type === 'element' && AFTER_EA.has(c.name));
+  kept.splice(at < 0 ? kept.length : at, 0, el('a:ea', { typeface: MARKER_FONT }));
+  rPr.children = kept;
+  return el('a:r', {}, [rPr, el('a:t', {}, [textNode(text)])]);
 };
 
 /**
@@ -98,8 +111,8 @@ export function markValueRuns(nodes: XmlNode[], where: { slot: string; rowKey: s
   return open.length + close.length;
 }
 
-/** Nœuds au moins ajoutés par les deux repères d'une valeur (deux runs : `a:r`, `a:t`, texte), pour le plan du rendu (m1). */
-export const MARKER_PLAN_NODES = 6;
+/** Nœuds au moins ajoutés par les deux repères d'une valeur (deux runs : `a:r`, `a:rPr`, `a:ea`, `a:t`, texte), pour le plan du rendu (m1). */
+export const MARKER_PLAN_NODES = 10;
 
 /** Retire les repères d'un texte (texte de recherche, notes, aide à la relecture). */
 export function stripMarkers(text: string): string {

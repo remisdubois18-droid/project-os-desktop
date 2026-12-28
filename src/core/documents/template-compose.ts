@@ -187,11 +187,14 @@ export function pasted(s: SheetDesign, r: number, c: number, text: string): { sh
   return { sheet: next, cut };
 }
 
+/** Apostrophes courbes : interdites dans un nom de feuille, Excel y perd ses liens dès qu'une case contient un emoji (D-758). */
+const CURLY = /[\u2018\u2019\uff07]/g;
+
 /** Nom de feuille accepté par Excel et libre dans ce classeur ; `otherwise` si rien n'en reste. */
 export function sheetName(wanted: string, taken: readonly string[], otherwise: string): string {
-  const clean = wanted.replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 31).replace(/^[' ]+|[' ]+$/g, '') || otherwise;
+  const clean = wanted.replace(/[[\]:*?/\\]/g, ' ').replace(/\s+/g, ' ').replace(CURLY, "'").trim().slice(0, 31).replace(/^[' ]+|[' ]+$/g, '') || otherwise;
   // « History » est un nom réservé par Excel.
-  const used = new Set(['history', ...taken.map((t) => t.toLowerCase())]);
+  const used = new Set(['history', ...taken.map((t) => t.replace(CURLY, "'").toLowerCase())]);
   if (!used.has(clean.toLowerCase())) return clean;
   for (let n = 2; ; n++) {
     const next = `${clean.slice(0, 31 - String(n).length - 1).trim()} ${n}`;

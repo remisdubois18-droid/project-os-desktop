@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { NativeBlock } from '../../src/core/contracts/api/documents';
-import { containsRedactionMarker, isMissingMarker, isRedactionMarker, missingMarker, missingWords, modernMarker, readValue, REDACTION_LABEL } from '../../src/core/documents/missing-marker';
+import { containsRedactionMarker, isMissingMarker, isRedactionMarker, missingMarker, missingWords, modernMarker, readValue, REDACTION_LABEL, sheetMissingMarker } from '../../src/core/documents/missing-marker';
 import { compareNativeVersions, mergeNativeVersions } from '../../src/core/documents/native-merge';
 import { alignSegments, nativeApiBlocks, readControls, readNativeBody, Renderer } from '../../src/core/documents/wordml';
 import { parseXml, serializeXml } from '../../src/core/documents/xml';
@@ -58,6 +58,23 @@ describe('NOV-01 — un texte de la personne n’est jamais pris pour le repère
     expect(isMissingMarker(m.replace(' :', '\u00a0:'))).toBe(true);
     expect(isRedactionMarker(missingMarker('À rédiger — contexte').replace(' :', '\u202f:'))).toBe(true);
     expect(isMissingMarker(`\n ${m} `)).toBe(true);
+  });
+});
+
+describe('repère d’un classeur, avec les signes qu’Excel supporte', () => {
+  it('ni U+200C ni U+200D ; relu comme le repère, et l’ancienne écriture aussi', () => {
+    const marker = sheetMissingMarker('Projet — Contexte');
+    expect(marker).toMatch(/^[\u200b\u2060]{24}À compléter : contexte$/);
+    expect(readValue(marker)).toBeNull();
+    expect(readValue(missingMarker('Projet — Contexte'))).toBeNull();
+  });
+
+  it('complété ou remplacé dans Excel : la saisie, sans signe restant', () => {
+    const marker = sheetMissingMarker('Projet — Contexte');
+    expect(readValue(`${marker}, vu avec Paul`)).toBe('À compléter : contexte, vu avec Paul');
+    expect(readValue(marker.slice(0, 24) + '12')).toBe('12');
+    // Un texte collé d'une page web peut commencer par un de ces signes : il ne devient pas un écart.
+    expect(readValue('\u200bTexte collé')).toBe('\u200bTexte collé');
   });
 });
 
