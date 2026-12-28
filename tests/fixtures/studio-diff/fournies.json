@@ -448,5 +448,66 @@
       "~ Statut « En instruction » modifié (statuts de « Arbitrage des changements ») : durée conseillée : aucune → 10 jours",
       "~ Réglages des modules : modification"
     ]
+  },
+  "builtin.simple@1.17.0→1.18.0": {
+    "synthese": "+ 2 nouveaux types d’éléments, + 1 nouvelle vue, + 2 nouveaux réglages, ~ 2 réglages modifiés",
+    "detail": [
+      "+ Type d’élément « Suite » ajouté",
+      "+ Type d’élément « Enseignement » ajouté",
+      "+ Vue « Enseignements » ajoutée",
+      "+ Statuts de « Suivi des suites » : ajout",
+      "+ Statuts de « Enseignements » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
+  },
+  "builtin.phases@1.15.0→1.16.0": {
+    "synthese": "~ 1 étape modifiée, + 7 nouveaux types d’éléments, ~ 2 types d’éléments modifiés, + 22 nouveaux champs, + 1 nouvelle vue, ~ 1 validation modifiée, + 8 nouveaux réglages, ~ 2 réglages modifiés",
+    "detail": [
+      "~ Étape « Clôture » modifiée : types d’éléments attendus modifiés",
+      "+ Type d’élément « Ligne de commande » ajouté",
+      "+ Type d’élément « Réception » ajouté",
+      "+ Type d’élément « Ligne de réception » ajouté",
+      "+ Type d’élément « Matériel » ajouté",
+      "+ Type d’élément « Visite » ajouté",
+      "+ Type d’élément « Suite » ajouté",
+      "+ Type d’élément « Enseignement » ajouté",
+      "~ Type d’élément « Réserve » modifié : noms ou description modifiés ; rôles des champs modifiés",
+      "~ Type d’élément « Facture » modifié : rôles des champs modifiés",
+      "+ Champ « Entreprise » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Lieu » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Responsable » ajouté (type d’élément « Réserve »)",
+      "+ Champ « À lever avant le » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Photos » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Vue à la visite » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Plan » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Endroit sur le plan » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Levée le » ajouté (type d’élément « Réserve »)",
+      "+ Champ « Motif du choix » ajouté (type d’élément « Devis »)",
+      "+ Champ « Accord donné par » ajouté (type d’élément « Commande »)",
+      "+ Champ « Accord donné le » ajouté (type d’élément « Commande »)",
+      "+ Champ « Numéro de facture » ajouté (type d’élément « Facture »)",
+      "+ Champ « Échéance de paiement » ajouté (type d’élément « Facture »)",
+      "+ Champ « Acompte à déduire » ajouté (type d’élément « Facture »)",
+      "+ Champ « Pénalités » ajouté (type d’élément « Facture »)",
+      "+ Champ « Retenue de garantie » ajouté (type d’élément « Facture »)",
+      "+ Champ « Retenue à rendre le » ajouté (type d’élément « Facture »)",
+      "+ Champ « Retenue rendue le » ajouté (type d’élément « Facture »)",
+      "+ Champ « Net à payer » ajouté (type d’élément « Facture »)",
+      "+ Champ « Bon à payer donné par » ajouté (type d’élément « Facture »)",
+      "+ Champ « Bon à payer donné le » ajouté (type d’élément « Facture »)",
+      "+ Vue « Enseignements » ajoutée",
+      "~ Validation « Clôture du projet » modifiée : 2 prérequis ajoutés",
+      "+ Statuts de « Cycle de la commande » : ajout",
+      "+ Statuts de « Cycle de la facture » : ajout",
+      "+ Statuts de « Cycle d’une ligne de commande » : ajout",
+      "+ Statuts de « Cycle d’une réception » : ajout",
+      "+ Statuts de « Cycle du matériel » : ajout",
+      "+ Statuts de « Suivi des visites » : ajout",
+      "+ Statuts de « Suivi des suites » : ajout",
+      "+ Statuts de « Enseignements » : ajout",
+      "~ Description de la méthode : modification",
+      "~ Réglages des modules : modification"
+    ]
   }
 }

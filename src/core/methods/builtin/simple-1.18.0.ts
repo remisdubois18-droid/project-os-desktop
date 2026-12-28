@@ -1,5 +1,5 @@
 /**
- * Méthode fournie « simple », version 1.18.0. En préparation pour la 0.10.5, puis figée à sa remise (empreinte vérifiée par
+ * Méthode fournie « simple », version 1.18.0. FIGÉE à la remise de la 0.10.5 (empreinte vérifiée par
  * tests/unit/builtin-frozen.test.ts). Version figée précédente : 1.17.0 (`simple-1.17.0.ts`).
  * Ouverte une seule fois pour tous les chantiers de la revue par type de projet (28/12) : chacun ajoute ici ce qui lui revient, sans
  * créer d'autre version. Aucun champ, état ni vue retiré : passage sans perte.
