@@ -13,10 +13,13 @@ import { brokenTemplates } from '../../../core/studio/method-projects';
 import type { SimulationReport } from '../../../core/studio/simulation';
 import type { ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
+import { linkedTemplate } from '../../../core/documents/template-serving';
 import { ChangesAgainstPrevious } from './ChangesView';
 import { NO_TRIAL_REMINDER, PUBLISH_PARTS, RELEASE_NOTE_LABEL, TRY_FIRST_LABEL } from './mots-methodes';
+import { useMethodTemplates } from './DeliverableTemplate';
 import { FindingsList } from './SimulationPanel';
 
+export type DraftTemplate = { id: string; name: string };
 export type TemplateImpact = { templateId: string; templateName: string; version: number; issues: BindingIssue[] };
 
 /** Impact documentaire de la version (D-3) : modèles publiés dont les correspondances ne tiennent plus. */
@@ -101,8 +104,8 @@ export function PublishDialog({
   /** La définition à publier n'est pas celle de la dernière définition essayée : rappel, jamais bloquant. */
   reminder: boolean;
   onCancel: () => void;
-  /** La note de version saisie (vide : aucune note n'est envoyée). */
-  onConfirm: (releaseNote: string) => void;
+  /** Note de version saisie (vide : aucune n'est envoyée) et modèles en brouillon à publier avec la méthode. */
+  onConfirm: (releaseNote: string, templates: readonly DraftTemplate[]) => void;
   /** Ferme ce dialogue puis ouvre l'essai. */
   onTryFirst: () => void;
   /** Ferme ce dialogue puis met au point l'élément du problème (E11 : « Voir le problème »). */
@@ -110,6 +113,10 @@ export function PublishDialog({
 }) {
   const [docsAcknowledged, setDocsAcknowledged] = useState(false);
   const [releaseNote, setReleaseNote] = useState('');
+  const [withTemplates, setWithTemplates] = useState(true);
+  const templates = useMethodTemplates(def.key).data ?? [];
+  // Modèles jamais publiés des documents attendus : sans eux, la méthode publiée ne produirait aucun document (D-753).
+  const drafts = [...new Map((def.deliverables ?? []).flatMap((d) => linkedTemplate(templates, d.id) ?? []).filter((t) => t.publishedVersion === null).map((t) => [t.id, { id: t.id, name: t.name }])).values()];
   // Une liste unique (ARB-I-28) : bloquants = validation + ce que la barre de publication refuse ; à vérifier = le reste des alertes.
   const problems = problemsFromReports(issues, report?.findings ?? [], def);
   const blocking = problems.filter((p) => p.severity === 'blocking');
@@ -127,7 +134,7 @@ export function PublishDialog({
       footer={
         <>
           <Button onClick={onCancel}>Annuler</Button>
-          <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={() => onConfirm(releaseNote.trim())}>
+          <Button variant="primary" disabled={busy || blocked || docsPending || (docsAtRisk && !docsAcknowledged)} onClick={() => onConfirm(releaseNote.trim(), withTemplates ? drafts : [])}>
             {publishButtonLabel(def.version, warnings.length)}
           </Button>
         </>
@@ -172,6 +179,12 @@ export function PublishDialog({
       )}
       {!blocked && warnings.length === 0 && <p>Simulation : aucune alerte.</p>}
       {!blocked && <DocumentImpact impact={impact} error={impactError} />}
+      {!blocked && drafts.length > 0 && (
+        <label className="checkbox" data-testid="publish-draft-templates">
+          <input type="checkbox" checked={withTemplates} onChange={(e) => setWithTemplates(e.target.checked)} />
+          Publier aussi {drafts.length > 1 ? 'les modèles' : 'le modèle'} en brouillon : {drafts.map((t) => `« ${t.name} »`).join(', ')}
+        </label>
+      )}
       {!blocked && docsAtRisk && (
         <label className="checkbox">
           <input type="checkbox" checked={docsAcknowledged} onChange={(e) => setDocsAcknowledged(e.target.checked)} />

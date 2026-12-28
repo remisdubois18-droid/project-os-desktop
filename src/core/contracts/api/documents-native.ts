@@ -41,6 +41,30 @@ export interface NativeSpan {
   color?: string;
   /** D-608 (ajout) : couleur derrière le texte (surligné), même écriture. */
   fill?: string;
+  /** D-754 (ajout) : taille du texte, en points (demi-points admis). Absente : celle du paragraphe. */
+  size?: number;
+}
+/** D-754 — tailles de texte admises, en points. */
+export const NATIVE_TEXT_SIZE = { min: 6, max: 96 } as const;
+
+/** D-754 — côté de la page où se range une image que le texte contourne. */
+export const NATIVE_WRAPS = ['left', 'right'] as const;
+export type NativeWrap = (typeof NATIVE_WRAPS)[number];
+
+/** D-754 — traits d'un tableau, hors du quadrillage entier : entre les lignes seulement, ou aucun. */
+export const NATIVE_TABLE_LINES = ['rows', 'none'] as const;
+/**
+ * D-754 — aspect d'un tableau, tel que Project OS sait le montrer et le changer. Une clé absente : aspect ordinaire (quadrillage, en-tête
+ * en gras, colonnes égales), ou écrit d'une façon propre au fichier, qui est alors gardée telle quelle.
+ */
+export interface NativeTableLook {
+  /** Fond de la ligne d'en-tête, six chiffres hexadécimaux en majuscules ; son texte passe en blanc sur un fond sombre. */
+  fill?: string;
+  lines?: (typeof NATIVE_TABLE_LINES)[number];
+  /** La première ligne est une ligne comme les autres (colonnes de texte côte à côte). */
+  plain?: true;
+  /** Part de chaque colonne dans la largeur du tableau, en pour cent. */
+  widths?: number[];
 }
 
 /** D-590 — mises en forme d'un passage, dans l'ordre où elles s'écrivent. */
@@ -92,9 +116,9 @@ export type NativeBlock =
   | { kind: 'title' | 'heading'; text: string; links: NativeLink[]; level?: NativeLevel; align?: NativeAlign; styled?: true }
   | { kind: 'field'; label: string; text: string; links: NativeLink[] }
   | { kind: 'text'; text: string; links: NativeLink[]; spans: NativeSpan[]; role?: NativeRole; depth?: number; list?: string; align?: NativeAlign; styled?: true }
-  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; styled?: true }
+  | { kind: 'table'; columns: string[]; rows: { cells: string[]; links: NativeLink[][] }[]; look?: NativeTableLook; styled?: true }
   | { kind: 'divider'; page?: true }
-  | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign; styled?: true }
+  | { kind: 'image'; picture: string; alt: string; width: number; height: number; align?: NativeAlign; /** D-754 : le texte passe à côté. */ wrap?: NativeWrap; styled?: true }
   /**
    * D-717, D-718 — liste ou graphique du projet. `data` : ce que porte le fichier, à sa date. `source` : ce qui le tient à jour, `null` si
    * le fichier l'a perdu. `elsewhere` : il vient d'un autre projet ; il garde ses données tant que personne ne le règle ici.
@@ -331,8 +355,14 @@ export const nativePicturesSchema = z
   .max(200, 'Au plus 200 images par enregistrement.');
 export type NativePictureInput = z.infer<typeof nativePicturesSchema>[number];
 const nativeSpanSchema = z
-  .strictObject({ kind: z.enum(['text', ...NATIVE_FORMATS, 'link']), text: nativeText, plus: z.array(z.enum(NATIVE_FORMATS)).max(NATIVE_FORMATS.length).optional(), href: z.string().max(2048).optional(), color: nativeColor, fill: nativeColor })
+  .strictObject({ kind: z.enum(['text', ...NATIVE_FORMATS, 'link']), text: nativeText, plus: z.array(z.enum(NATIVE_FORMATS)).max(NATIVE_FORMATS.length).optional(), href: z.string().max(2048).optional(), color: nativeColor, fill: nativeColor, size: z.number().min(NATIVE_TEXT_SIZE.min, `Un texte mesure au moins ${NATIVE_TEXT_SIZE.min} points.`).max(NATIVE_TEXT_SIZE.max, `Un texte mesure au plus ${NATIVE_TEXT_SIZE.max} points.`).multipleOf(0.5).optional() })
   .refine((s) => (s.kind === 'link') === (s.href !== undefined), 'Un lien porte une adresse, et lui seul.');
+const nativeTableLook = z.strictObject({
+  fill: nativeColor,
+  lines: z.enum(NATIVE_TABLE_LINES).optional(),
+  plain: z.literal(true).optional(),
+  widths: z.array(z.number().min(1).max(100)).max(NATIVE_LIMITS.columns).optional(),
+});
 export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('keep'), from: nativeFrom }),
   z.strictObject({ kind: z.enum(['title', 'heading']), text: nativeText, level: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(), align: nativeAlign, from: nativeFrom.optional(), like: nativeFrom.optional() }),
@@ -349,7 +379,7 @@ export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
     like: nativeFrom.optional(),
   }),
   z.strictObject({ kind: z.literal('divider'), page: z.literal(true).optional() }),
-  z.strictObject({ kind: z.literal('image'), picture: pictureId, alt: z.string().max(1000, 'La description d’une image compte au plus 1 000 caractères.'), width: pictureSide, height: pictureSide, align: nativeAlign, from: nativeFrom.optional() }),
+  z.strictObject({ kind: z.literal('image'), picture: pictureId, alt: z.string().max(1000, 'La description d’une image compte au plus 1 000 caractères.'), width: pictureSide, height: pictureSide, align: nativeAlign, wrap: z.enum(NATIVE_WRAPS).optional(), from: nativeFrom.optional() }),
   /** D-717, D-718 — les données ne viennent jamais de l'écran : le service les lit au moment d'enregistrer. */
   z.strictObject({ kind: z.literal('live'), source: liveSourceSchema, from: nativeFrom.optional() }),
   z.strictObject({
@@ -357,6 +387,7 @@ export const nativeEditBlockSchema = z.discriminatedUnion('kind', [
     from: nativeFrom.optional(),
     columns: z.array(nativeText).min(1).max(NATIVE_LIMITS.columns),
     columnsFrom: z.array(z.number().int().min(0).max(NATIVE_LIMITS.columns).nullable()).max(NATIVE_LIMITS.columns).optional(),
+    look: nativeTableLook.optional(),
     rows: z.array(z.strictObject({ cells: z.array(nativeText).max(NATIVE_LIMITS.columns), from: nativeFrom.optional() })).max(NATIVE_LIMITS.rows, `Un tableau compte au plus ${NATIVE_LIMITS.rows} lignes.`),
   }),
 ]);

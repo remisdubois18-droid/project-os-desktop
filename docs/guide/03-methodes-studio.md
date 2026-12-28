@@ -478,7 +478,7 @@ Une étape peut demander des documents et des réunions. Le projet les affiche e
 - **Obligation** : tout est facultatif au départ. Choisissez « Obligatoire » pour que le jalon l’exige.
   Si l’étape n’a ni jalon de sortie réglé ni point de validation, c’est un simple rappel.
 - **Demandé pour** choisit où l’attente est contrôlée : à la sortie de l’étape ou à un point de validation.
-- **Modèle de document** relie le document au modèle qui sert à le rédiger. Enregistrez d’abord le brouillon si le document vient d’être ajouté.
+- **Modèle de document** relie le document au modèle qui sert à le rédiger. **Créer son modèle** en ouvre un neuf, déjà relié. Vous l’écrivez, puis vous revenez à la méthode. À la publication, cochez-le pour le publier en même temps.
 
 ![Documents à fournir : un cahier des charges obligatoire, un dossier facultatif](images/img-studio-documents.webp)
 

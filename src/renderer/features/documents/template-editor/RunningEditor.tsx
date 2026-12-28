@@ -1,10 +1,10 @@
-/** En-tête ou pied de page d'un modèle Word (D-678) : trois places sur une ligne, posées au-dessus ou au-dessous de la page. */
+/** En-tête ou pied de page d'un modèle Word (D-678) : trois places, de six lignes au plus (D-754), dans la marge de la page. */
 import { useState } from 'react';
-import { RUNNING_PAGE, RUNNING_PAGES, RUNNING_TEXT_MAX, type RunningZone, type TemplateRunning, type TemplateRunningEdit } from '../../../../core/contracts/api/documents-template-editor';
+import { RUNNING_LINES_MAX, RUNNING_PAGE, RUNNING_PAGES, RUNNING_TEXT_MAX, type RunningZone, type TemplateRunning, type TemplateRunningEdit } from '../../../../core/contracts/api/documents-template-editor';
 import { MenuButton } from '../../../components/Menu';
 import { Button } from '../../../components/ui';
 import { PictureShown, usePictureChoice } from './SlidePicture';
-import { SlotInput } from './SlotInput';
+import { SlotArea } from './SlotInput';
 
 type Kind = 'header' | 'footer';
 const NAMES: Record<Kind, { name: string; add: string; here: string }> = {
@@ -28,6 +28,9 @@ export function runningEdit(now: TemplateRunning | undefined, saved: TemplateRun
   return { skipFirst: now.skipFirst, ...Object.fromEntries(changed.map((k) => [k, written(now[k])])) };
 }
 
+/** Au plus six lignes, chacune à la longueur que le fichier accepte ; une tabulation collée devient une espace. */
+const fitted = (text: string): string => text.replace(/\t/g, ' ').split('\n').slice(0, RUNNING_LINES_MAX).map((l) => l.slice(0, RUNNING_TEXT_MAX)).join('\n');
+
 export function RunningEditor({ kind, value, saved, onChange }: { kind: Kind; value: TemplateRunning; /** Tel qu'enregistré. */ saved: TemplateRunning | undefined; onChange: (next: TemplateRunning) => void }) {
   const { name, add, here } = NAMES[kind];
   const { [`${kind}Elsewhere` as const]: elsewhere, ...own } = value;
@@ -35,10 +38,10 @@ export function RunningEditor({ kind, value, saved, onChange }: { kind: Kind; va
   const [last, setLast] = useState<(typeof PLACES)[number][0]>('right');
   const set = (next: RunningZone | null) => onChange({ ...(own as TemplateRunning), [kind]: next });
   const logo = usePictureChoice(`Logo ${here}`, (id) => set({ ...(zone ?? EMPTY), logo: id }));
-  if (value.refusal) return kind === 'header' ? <p className="template-running small muted" role="note">En-tête et pied de page : {value.refusal}</p> : null;
+  if (value.refusal) return kind === 'header' ? <p className="template-running small muted" data-kind={kind} role="note">En-tête et pied de page : {value.refusal}</p> : null;
   if (elsewhere !== undefined) {
     return (
-      <section className="template-running" aria-label={name}>
+      <section className="template-running" data-kind={kind} aria-label={name}>
         <p className="small muted">{name} écrit dans Word, gardé tel quel : « {elsewhere} »</p>
         <div className="documents-actions">
           <Button size="sm" variant="ghost" onClick={() => set({ ...EMPTY })}>Le remplacer par un texte écrit ici</Button>
@@ -52,7 +55,7 @@ export function RunningEditor({ kind, value, saved, onChange }: { kind: Kind; va
   const restore = fromWord !== undefined && <Button size="sm" variant="ghost" onClick={() => onChange({ ...(own as TemplateRunning), [kind]: null, [`${kind}Elsewhere`]: fromWord })}>Reprendre celui de Word</Button>;
   if (!zone) {
     return (
-      <div className="template-running is-empty">
+      <div className="template-running is-empty" data-kind={kind}>
         <Button size="sm" variant="ghost" onClick={() => set({ ...EMPTY })} data-testid={`template-${kind}-add`}>{add}</Button>
         {restore}
       </div>
@@ -61,11 +64,11 @@ export function RunningEditor({ kind, value, saved, onChange }: { kind: Kind; va
   /** Entrée du menu : ajoute ce texte à la place où l'on écrivait, si elle le contient. */
   const entry = (key: string, label: string, text: string) => {
     const next = `${zone[last]}${zone[last] && !zone[last].endsWith(' ') ? ' ' : ''}${text}`;
-    return { key, label, onSelect: () => set({ ...zone, [last]: next }), ...(next.length > RUNNING_TEXT_MAX ? { disabled: 'Cette place est pleine.' } : {}) };
+    return { key, label, onSelect: () => set({ ...zone, [last]: next }), ...(next.split('\n').some((l) => l.length > RUNNING_TEXT_MAX) ? { disabled: 'Cette place est pleine.' } : {}) };
   };
   const { logo: shown, ...withoutLogo } = zone;
   return (
-    <section className="template-running" aria-label={name} data-testid={`template-${kind}`} inert={logo.busy}>
+    <section className="template-running" data-kind={kind} aria-label={name} data-testid={`template-${kind}`} inert={logo.busy}>
       <div className="template-running-head">
         <span className="small muted">{name}</span>
         <MenuButton size="sm" label="Numéro de page" ariaLabel={`Numéro de page ${here}`} entries={[entry('page', 'Numéro de la page', RUNNING_PAGE), entry('pages', 'Page … sur …', `Page ${RUNNING_PAGE} sur ${RUNNING_PAGES}`)]} />
@@ -79,7 +82,7 @@ export function RunningEditor({ kind, value, saved, onChange }: { kind: Kind; va
         {PLACES.map(([place, label]) => (
           <div key={place} data-place={place}>
             {place === 'left' && shown && <PictureShown picture={{ id: shown, alt: 'Logo' }} className="template-running-logo" />}
-            <SlotInput aria-label={`${name}, ${label.toLowerCase()}`} placeholder={label} value={zone[place]} maxLength={RUNNING_TEXT_MAX} onFocus={() => setLast(place)} onChange={(e) => set({ ...zone, [place]: e.target.value })} />
+            <SlotArea rows={Math.max(1, zone[place].split('\n').length)} aria-label={`${name}, ${label.toLowerCase()}`} placeholder={label} value={zone[place]} onFocus={() => setLast(place)} onChange={(e) => set({ ...zone, [place]: fitted(e.target.value) })} />
           </div>
         ))}
       </div>

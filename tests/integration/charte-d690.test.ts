@@ -86,6 +86,24 @@ describe('sur un ordinateur', () => {
     expect(doc.text).not.toContain('{{');
   });
 
+  it('une liste exportée en Excel la prend sur son en-tête, sans changer ses valeurs (D-756)', async () => {
+    const exported = async (name: string) => {
+      const targetPath = join(env.root, name);
+      await app.call('documents.exportView', { projectId, viewKey: 'actions', format: 'xlsx', targetPath });
+      const parts = new Map(readEntries(targetPath, (d) => new Error(d) as never, []).map((e) => [e.name, e.data.toString('utf8')]));
+      return { styles: parts.get('xl/styles.xml')!, sheet: parts.get('xl/worksheets/sheet1.xml')! };
+    };
+    await app.call('items.create', { projectId, typeKey: 'action', title: 'Une action' });
+    const plain = await exported('sans.xlsx');
+    expect(plain.styles).toContain('<cellXfs count="1">');
+    await app.call('documents.saveCharter', { charter: CHARTE, logo: LOGO, rev: 0 });
+    const dressed = await exported('avec.xlsx');
+    expect(dressed.styles).toMatch(/<name val="Verdana"\/>.*<name val="Georgia"\/>.*FF7A1F5C.*<cellXfs count="2">/s);
+    expect(dressed.sheet).toMatch(/<c r="A1" s="1"/);
+    expect(dressed.sheet).not.toMatch(/<c r="A2" s="1"/);
+    expect(dressed.sheet.replaceAll(' s="1"', '')).toBe(plain.sheet);
+  });
+
   it.each(CREATED_FORMATS)('un modèle %s écrit avant la prend à la demande, sans changer son texte', async (format) => {
     const t = await create(format);
     const before = await read(t.versions[0]!.id);

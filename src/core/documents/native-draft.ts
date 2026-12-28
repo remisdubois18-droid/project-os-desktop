@@ -59,13 +59,13 @@ export function contentOf(b: NativeBlock): string {
     case 'field':
       return JSON.stringify([b.kind, b.label, b.text]);
     case 'text':
-      return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? '', s.color ?? '', s.fill ?? '']), b.align ?? '']);
+      return JSON.stringify([b.kind, b.text, b.role ?? '', b.depth ?? 0, b.links.length ? [] : flowSpans(b.spans).map((s) => [s.kind, s.text, s.plus ?? [], s.href ?? '', s.color ?? '', s.fill ?? '', ...(s.size ? [s.size] : [])]), b.align ?? '']);
     case 'table':
-      return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells)]);
+      return JSON.stringify([b.kind, b.columns, b.rows.map((r) => r.cells), ...(b.look && Object.keys(b.look).length ? [b.look.fill ?? '', b.look.lines ?? '', !!b.look.plain, b.look.widths ?? []] : [])]);
     case 'divider':
       return JSON.stringify([b.kind, !!b.page]);
     case 'image':
-      return JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, b.align ?? '']);
+      return JSON.stringify([b.kind, b.picture, b.alt, b.width, b.height, b.align ?? '', ...(b.wrap ? [b.wrap] : [])]);
     // Ses données suivent le projet : seul ce que la personne a choisi compte comme un changement.
     case 'live':
       return JSON.stringify([b.kind, b.source ?? b.data, !!b.elsewhere]);
@@ -112,6 +112,7 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
       return {
         kind: 'table',
         columns: b.columns,
+        ...(b.look ? { look: b.look } : {}),
         ...(start !== null && columnsFrom && !straight(columnsFrom, b.columns.length) ? { columnsFrom } : {}),
         rows: b.rows.map((r, n) => {
           const row = d.rowsFrom?.[n] ?? null;
@@ -123,7 +124,7 @@ export function draftEdit(d: DraftBlock, at?: number | null): NativeEditBlock {
     case 'divider':
       return start === null ? { kind: 'divider', ...(b.page ? { page: true as const } : {}) } : { kind: 'keep', from: start };
     case 'image':
-      return { kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...aligned, ...(start === null ? {} : { from: start }) };
+      return { kind: 'image', picture: b.picture, alt: b.alt, width: b.width, height: b.height, ...aligned, ...(b.wrap ? { wrap: b.wrap } : {}), ...(start === null ? {} : { from: start }) };
     case 'live':
       if (b.source && !b.elsewhere) return { kind: 'live', source: b.source, ...(start === null ? {} : { from: start }) };
       if (start !== null) return { kind: 'keep', from: start };

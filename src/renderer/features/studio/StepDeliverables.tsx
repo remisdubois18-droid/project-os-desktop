@@ -8,7 +8,6 @@
  * au niveau « visas », l'auteur peut cocher « Un visa « Favorable avec réserves » ne suffit pas » (non coché : il suffit, comme avant).
  */
 import { useState } from 'react';
-import { linkedTemplate, templateChoices } from '../../../core/documents/template-serving';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { Deliverable, DeliverableEvidence, EvidenceLevel, VisaTarget } from '../../../core/contracts/method-v2';
 import { EVIDENCE_LABELS, evidenceOf, RESERVES_EXCLUDED_LABEL, withDeliverableEvidence } from '../../../core/domain/obligations';
@@ -24,22 +23,20 @@ import {
   updateDeliverable,
   type DeliverablePatch,
 } from '../../../core/studio/deliverable-editing';
-import { call, toApiError } from '../../api/client';
-import { useQuery } from '../../api/hooks';
-import { exceptProjectContent } from '../../api/refresh';
 import { Button } from '../../components/ui';
+import { DeliverableTemplate, useMethodTemplates } from './DeliverableTemplate';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultatif' } as const;
 const EXIT_CHOICE = 'La sortie de l’étape';
 const LEVELS: readonly EvidenceLevel[] = ['state', 'file', 'version', 'visa'];
 
-export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string | null; onChange: (def: MethodDefinition) => void }) {
+export function StepDeliverables({ def, stepKey, onChange, onSave }: { def: MethodDefinition; stepKey: string | null; onChange: (def: MethodDefinition) => void; /** Enregistre le brouillon s'il a changé : un modèle ne se relie qu'à un document enregistré. */ onSave: () => Promise<boolean> }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [newCategory, setNewCategory] = useState('');
   // Modèles de document de la méthode (module Documents) : le lien d'un modèle à un document attendu n'est jamais dans la définition.
-  const templates = useQuery(() => call('documents.listTemplates', { methodKey: def.key }), [def.key], exceptProjectContent);
+  const templates = useMethodTemplates(def.key);
   const documents = deliverablesAt(def, stepKey);
   const categories = def.deliverableCategories ?? [];
   const types = documentTypes(def);
@@ -48,14 +45,6 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
     setRefusal(null);
     setNotice(null);
     onChange(next);
-  };
-  const link = (d: Deliverable, templateId: string) => {
-    setRefusal(null);
-    setNotice(null);
-    call('documents.setDeliverableTemplate', { methodKey: def.key, deliverableId: d.id, templateId: templateId || null }).then(
-      () => templates.reload(),
-      (e: unknown) => setRefusal(`${toApiError(e).message} Un document ajouté à l’instant doit d’abord être enregistré dans le brouillon.`),
-    );
   };
   const patch = (d: Deliverable, change: DeliverablePatch) => {
     const r = updateDeliverable(def, d.id, change);
@@ -137,17 +126,7 @@ export function StepDeliverables({ def, stepKey, onChange }: { def: MethodDefini
                   </select>
                 </label>
               )}
-              <label className="studio-inline-label">
-                Modèle de document{' '}
-                <select aria-label={`Modèle de document du document « ${d.label} »`} value={linkedTemplate(templates.data ?? [], d.id)?.id ?? ''} disabled={!templates.data} onChange={(e) => link(d, e.target.value)}>
-                  <option value="">{templates.failed && !templates.data ? 'Non lu' : 'Aucun'}</option>
-                  {templateChoices(templates.data ?? [], { methodKey: def.key, typeKey: d.typeKey }).map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <DeliverableTemplate def={def} deliverable={d} templates={templates} mode="edit" onSave={onSave} onRefused={setRefusal} />
               <label className="studio-inline-label">
                 Preuve exigée au jalon{' '}
                 <select

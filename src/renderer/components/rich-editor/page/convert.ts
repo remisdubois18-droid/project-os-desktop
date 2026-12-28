@@ -3,7 +3,7 @@
  * que la personne n'a pas touché garde le bloc même de la version de départ, donc les octets de Word.
  */
 import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isLineBreakNode, $isTextNode, type ElementNode, type LexicalNode, type TextFormatType, type TextNode } from 'lexical';
-import type { NativeBlock, NativeFormat, NativeSpan } from '../../../../core/contracts/api/documents';
+import { NATIVE_TEXT_SIZE, type NativeBlock, type NativeFormat, type NativeSpan } from '../../../../core/contracts/api/documents';
 import { paintOf, spanFormats, spanOf, type Paint } from '../../../../core/documents/native-spans';
 import { safeRichLink } from '../../../../core/domain/rich-text-links';
 import { $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
@@ -14,12 +14,13 @@ import { $createPageTextNode, $createPageWidgetNode, $isPageNode, $isPageTextNod
 
 export const FORMATS: ReadonlyArray<[TextFormatType, NativeFormat]> = [['bold', 'strong'], ['italic', 'em'], ['underline', 'u'], ['strikethrough', 's']];
 
-/** Couleurs d'un passage dans le style d'un nœud de texte : deux propriétés à soi, dessinées par `page-editor.css` dans les deux thèmes. */
-export const inkStyle = ({ color, fill }: Paint): string => [color && `--ink: #${color}`, fill && `--fill: #${fill}`].filter(Boolean).join('; ');
+/** Couleurs et taille d'un passage dans le style d'un nœud de texte : des propriétés à soi, dessinées par `page-editor.css` dans les deux thèmes. */
+export const inkStyle = ({ color, fill, size }: Paint): string => [color && `--ink: #${color}`, fill && `--fill: #${fill}`, size && `--size: ${size}`].filter(Boolean).join('; ');
 export function paintOfStyle(style: string): Paint {
   const read = (name: string) => new RegExp(`(?:^|;)\\s*--${name}:\\s*#([\\dA-F]{6})\\s*(?:;|$)`, 'i').exec(style)?.[1]?.toUpperCase();
   const [color, fill] = [read('ink'), read('fill')];
-  return paintOf({ ...(color ? { color } : {}), ...(fill ? { fill } : {}) });
+  const size = Number(/(?:^|;)\s*--size:\s*(\d{1,2}(?:\.5)?)\s*(?:;|$)/.exec(style)?.[1] ?? 0);
+  return paintOf({ ...(color ? { color } : {}), ...(fill ? { fill } : {}), ...(size >= NATIVE_TEXT_SIZE.min && size <= NATIVE_TEXT_SIZE.max ? { size } : {}) });
 }
 
 /** Bloc prêt à entrer dans la page. */

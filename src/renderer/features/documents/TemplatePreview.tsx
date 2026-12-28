@@ -1,5 +1,5 @@
 /** Aperçu d'une version de modèle, avec des données d'exemple, un projet que le modèle sert ou une réunion : sur sa fiche et dans l'éditeur. */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { TemplateVersion } from '../../../core/contracts/api/documents';
 import type { MeetingSummary } from '../../../core/contracts/api/meetings';
 import { servedProjects } from '../../../core/documents/template-serving';
@@ -68,7 +68,7 @@ function TemplatePages({ source, bindings, onMissing }: { source: Source; bindin
  * `version` : ses correspondances suffisent ; une autre valeur relit l'aperçu. `pages` : les pages se montrent d'elles-mêmes ; sinon un
  * bouton les demande, leur préparation prenant quelques secondes.
  */
-export function PreviewPanel({ version, methodKey, minutes = false, pages = false, meetings }: { pages?: boolean; version: Pick<TemplateVersion, 'id' | 'bindings'>; methodKey: string | null; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
+export function PreviewPanel({ version, methodKey, minutes = false, pages = false, real = false, meetings }: { pages?: boolean; /** Montre d'abord un vrai projet, s'il y en a un. */ real?: boolean; version: Pick<TemplateVersion, 'id' | 'bindings'>; methodKey: string | null; minutes?: boolean; meetings: { data: MeetingsRead | undefined; loading: boolean } }) {
   const [projectId, setProjectId] = useState('');
   const [meetingId, setMeetingId] = useState('');
   const [asPages, setAsPages] = useState(pages);
@@ -79,6 +79,12 @@ export function PreviewPanel({ version, methodKey, minutes = false, pages = fals
     const [all, methods] = await Promise.all([call('projects.list'), call('methods.list')]);
     return servedProjects(methodKey, all, methods);
   }, [methodKey]);
+  const offered = useRef(!real);
+  useEffect(() => {
+    if (offered.current || !projects.data) return;
+    offered.current = true;
+    if (projects.data[0]) setProjectId(projects.data[0].id);
+  }, [projects.data]);
   const published = (meetings.data?.rows ?? []).filter((m) => m.minutesVersion !== null);
   const source = useMemo(
     (): Source | null => (minutes ? (meetingId ? { versionId: version.id, meetingId } : null) : { versionId: version.id, ...(projectId ? { projectId } : {}) }),

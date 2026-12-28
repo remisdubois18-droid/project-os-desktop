@@ -2,7 +2,7 @@
  * Section « Modèles de documents » (UC-23, UC-24) : modèles de l'espace (importés, ajoutés depuis la bibliothèque,
  * copiés), bibliothèque générique anonyme, import avec association facultative, modèle sélectionné.
  */
-import { useContext, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { ContentReview, LibraryEntry, TemplateSummary } from '../../../core/contracts/api/documents';
 import { CREATED_FORMATS, CREATED_HERE, type CreatedFormat } from '../../../core/contracts/api/documents-template-editor';
 import { MINUTES_LIBRARY_KEY } from '../../../core/documents/library-minutes';
@@ -24,9 +24,10 @@ import { TemplateEditor } from './template-editor/TemplateEditor';
 import { useMessageTemplates } from '../../components/message-templates';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useExtensionOrigins } from '../projects/extension-origins';
+import { BACK_TO_TEMPLATES } from '../../components/templates/TemplateFrame';
 import { useRunner } from '../../components/use-runner';
 import { afterLeaveGuards } from '../../components/leave-guard';
-import { NavigationContext, sectionAnchorOf } from '../../shell/navigation';
+import { NavigationContext, readTemplateAnchor, sectionAnchorOf, type Route } from '../../shell/navigation';
 
 export const ORIGIN_LABELS: Record<TemplateSummary['origin'], string> = {
   imported: 'Importé',
@@ -41,14 +42,14 @@ const CREATE_CARDS: Record<CreatedFormat, { label: string; hint: string }> = {
   pptx: { label: 'PowerPoint', hint: 'Point d’avancement, demande de décision' },
 };
 
-/** Version à écrire, demandée par la route (« Ouvrir le modèle » d'un brouillon gardé). */
-const askedVersion = (anchor: string | null): string | null => after(anchor, 'modele-');
 const after = (anchor: string | null, prefix: string): string | null => (anchor?.startsWith(prefix) ? anchor.slice(prefix.length) : null);
 
 interface Writing {
   templateId: string;
   versionId: string;
   minutes: boolean;
+  /** Rubrique d'où l'on vient, et où l'on revient (D-753). */
+  back?: Route | null;
 }
 
 /** `minutes` : import d'un modèle de compte rendu de réunion (sans méthode ni type de document ; il le devient par ses correspondances). */
@@ -400,20 +401,22 @@ export function TemplatesPage() {
   const messages = useMessageTemplates();
   /** Modèle en cours d'écriture : il prend la place de la page. */
   const [writing, setWriting] = useState<Writing | null>(null);
-  const route = useContext(NavigationContext)?.route;
-  const wanted = route ? askedVersion(sectionAnchorOf(route, 'documents')) : null;
+  const navigation = useContext(NavigationContext);
+  const route = navigation?.route;
+  /** Version à écrire, demandée par la route. */
+  const wanted = useMemo(() => (route ? readTemplateAnchor(sectionAnchorOf(route, 'documents')) : null), [route]);
   useEffect(() => {
     if (!wanted) return;
-    void call('documents.readTemplateContent', { versionId: wanted }).then(
+    void call('documents.readTemplateContent', { versionId: wanted.versionId }).then(
       (c) =>
         afterLeaveGuards(() => {
           setMessage(null);
           setCreating(null);
-          setWriting({ templateId: c.templateId, versionId: c.versionId, minutes: false });
+          setWriting({ templateId: c.templateId, versionId: c.versionId, minutes: false, back: wanted.back });
         }),
       () => undefined,
     );
-  }, [route, wanted]);
+  }, [wanted]);
   // Demandes de l'accueil du Studio (D-625) : créer un modèle, ouvrir une fiche ou un message.
   useEffect(() => {
     const anchor = route ? sectionAnchorOf(route, 'documents') : null;
@@ -476,9 +479,13 @@ export function TemplatesPage() {
     return (
       <TemplateEditor
         key={writing.versionId}
-        {...writing}
+        templateId={writing.templateId}
+        versionId={writing.versionId}
+        minutes={writing.minutes}
+        backLabel={writing.back?.kind === 'section' && writing.back.key === 'studio' ? 'Retour à la méthode' : BACK_TO_TEMPLATES}
         onClose={() => {
           setWriting(null);
+          if (writing.back && navigation) return navigation.navigate(writing.back);
           minutesTemplates.reload();
           show(writing.templateId);
         }}
@@ -488,6 +495,7 @@ export function TemplatesPage() {
 
   return (
     <div className="page documents-page">
+      <Button variant="ghost" size="sm" onClick={() => navigation?.navigate({ kind: 'section', key: 'studio-home' })}>{BACK_TO_TEMPLATES}</Button>
       <header className="page-header">
         <div>
           <h1>Modèles de documents</h1>

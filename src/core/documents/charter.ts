@@ -11,7 +11,7 @@ import { inkOn } from './ink';
 import { PRINT_CSP, PRINT_CSP_IMAGES } from './print-html';
 import { insertScalar, type DataChoice } from './template-slots';
 import { cssString } from './timeline-print';
-import { attr, el, elements, escapeXml, firstElement, parseXml, rootElement, serializeXml } from './xml';
+import { attr, el, elements, escapeXml, firstElement, parseXml, rootElement, serializeXml, type XmlElement } from './xml';
 
 export const DEFAULT_CHARTER: Charter = {
   accent: '2B5797',
@@ -117,7 +117,7 @@ export function stylesWrittenHere(styles: string): boolean {
 }
 
 /** Styles d'une page Word de Project OS, à la charte : police du texte dans les réglages du document, titres dans des styles que Word reconnaît. */
-export function charterStylesXml(styles: string, c: Charter): string {
+export function charterStylesXml(styles: string, c: Pick<Charter, 'accent' | 'second' | 'titleFont' | 'textFont'>): string {
   const doc = parseXml(styles);
   const root = rootElement(doc);
   root.children = root.children.filter((s) => s.type !== 'element' || s.name !== 'w:style' || !CHARTER_STYLES.some((x) => x.id === attr(s, 'w:styleId')));
@@ -141,6 +141,27 @@ export function charterStylesXml(styles: string, c: Charter): string {
     ]));
   }
   return serializeXml(doc);
+}
+
+/** Couleurs et polices de la charte, ou celles de départ. */
+export const charterAspect = (c: Charter | null | undefined): Pick<Charter, 'accent' | 'second' | 'titleFont' | 'textFont'> => {
+  const { accent, second, titleFont, textFont } = c ?? DEFAULT_CHARTER;
+  return { accent, second, titleFont, textFont };
+};
+
+/** Polices et couleurs qu'une page Word tient de ses réglages et des styles de la charte (D-755). */
+export function stylesAspect(styles: string): { titleFont: string; textFont: string; accent: string | null; second: string | null } {
+  const root = rootElement(parseXml(styles));
+  const rPrIn = (e: XmlElement | undefined) => e && firstElement(e, 'w:rPr');
+  const fontIn = (rPr: XmlElement | undefined) => (rPr && attr(firstElement(rPr, 'w:rFonts') ?? rPr, 'w:ascii')) || undefined;
+  const usual = firstElement(root, 'w:docDefaults');
+  const textFont = fontIn(rPrIn(usual && firstElement(usual, 'w:rPrDefault'))) ?? DEFAULT_CHARTER.textFont;
+  const own = (color: 'accent' | 'second') => rPrIn(elements(root, 'w:style').find((s) => attr(s, 'w:styleId') === CHARTER_STYLES.find((x) => x.color === color)!.id));
+  const colorIn = (rPr: XmlElement | undefined) => {
+    const found = rPr && attr(firstElement(rPr, 'w:color') ?? rPr, 'w:val');
+    return found && /^[\dA-F]{6}$/i.test(found) ? found.toUpperCase() : null;
+  };
+  return { textFont, titleFont: fontIn(own('accent')) ?? textFont, accent: colorIn(own('accent')), second: colorIn(own('second')) };
 }
 
 /* ------------------------------------------------------------------ Documents imprimés */

@@ -31,8 +31,8 @@ export function calcIssues(s: SheetDesign): { cell: string; why: string }[] {
 /** Les calculs suivent les cases qu'ils comptent quand une ligne ou une colonne `at` s'ajoute ou s'en va. */
 const shifted = (rows: readonly SheetCellDesign[][], axis: 'row' | 'column', at: number, by: 1 | -1): SheetCellDesign[][] => rows.map((row) => row.map((c) => (c.text.trimStart().startsWith('=') ? { ...c, text: shiftCalc(c.text, axis, at, by) } : c)));
 
-/** Couleurs et graphiques suivent de même leurs cases ; ceux qui n'ont plus rien à montrer s'en vont. */
-function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 1 | -1): Pick<SheetDesign, 'rules' | 'charts'> {
+/** Couleurs, graphiques et logo suivent de même leurs cases ; ceux qui n'ont plus rien à montrer s'en vont. */
+function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 1 | -1): Pick<SheetDesign, 'rules' | 'charts' | 'logo'> {
   const move = (zone: string): string | null => (readZone(zone) ? shiftRange(zone, axis, at, by) : zone);
   const rules = s.rules?.flatMap((r): SheetRuleDesign[] => {
     const on = move(r.on);
@@ -43,7 +43,7 @@ function shiftedVisuals(s: SheetDesign, axis: 'row' | 'column', at: number, by: 
     // La case d'accroche peut disparaître : le graphique reste à la même place.
     return names === null || values === null ? [] : [{ ...c, names, values, at: move(c.at) ?? c.at }];
   });
-  return { ...(rules ? { rules } : {}), ...(charts ? { charts } : {}) };
+  return { ...(rules ? { rules } : {}), ...(charts ? { charts } : {}), ...(s.logo ? { logo: { ...s.logo, at: move(s.logo.at) ?? s.logo.at } } : {}) };
 }
 
 /** Couleurs et graphiques qui ne se verront pas, ou mal, avec la raison. */
@@ -111,6 +111,39 @@ export function rowMoved(s: SheetDesign, at: number, by: -1 | 1): SheetDesign {
   const rows = s.rows.map((row) => row.map((c) => (c.text.trimStart().startsWith('=') ? { ...c, text: swap(c.text) } : c)));
   [rows[at], rows[at + by]] = [rows[at + by]!, rows[at]!];
   return { ...s, ...(s.rules ? { rules: s.rules.map((r) => ({ ...r, on: swap(r.on), ...(r.value?.trimStart().startsWith('=') ? { value: swap(r.value) } : {}) })) } : {}), ...(s.charts ? { charts: s.charts.map((c) => ({ ...c, names: swap(c.names), values: swap(c.values) })) } : {}), rows };
+}
+
+/**
+ * Petit tableau neuf, un en-tête et deux lignes, à partir de la case choisie ; s'il en recouvrait d'autres, sous ce qui est déjà écrit.
+ * Une liste garde son en-tête contre sa ligne : le tableau passe alors au-dessus d'elle. Rend aussi sa première case ; `null` : plus de place.
+ */
+export function tableAdded(s: SheetDesign, r: number, c: number): { sheet: SheetDesign; r: number; c: number } | null {
+  const [lines, columns] = [3, 3];
+  let next = s;
+  while (next.widths.length < c + columns && next.widths.length < LIMITS.columns) next = columnAdded(next, next.widths.length);
+  const from = Math.min(c, Math.max(0, next.widths.length - columns));
+  const written = (i: number) => next.rows[i]!.some((x) => x.text !== '' || !!x.look);
+  const own = next.rows.length - (isListRow(next.rows.at(-1)) ? 1 : 0);
+  const free = (i: number) => i >= next.rows.length || (i < own && next.rows[i]!.slice(from, from + columns).every((x) => x.text === '' && !x.look));
+  let top = r;
+  const insert = (at: number, count: number) => { for (let i = 0; i < count; i++) next = rowAdded(next, at); };
+  if (!Array.from({ length: lines }, (_, i) => r + i).every(free)) {
+    if (own < next.rows.length) {
+      top = own;
+      while (top > 0 && written(top - 1)) top--;
+      if (top === 0) top = Math.max(0, own - 1);
+      if (next.rows.length + lines + 1 > LIMITS.rows) return null;
+      insert(top, lines + 1);
+    } else {
+      let end = own;
+      while (end > 0 && !written(end - 1)) end--;
+      top = end > 0 ? end + 1 : 0;
+    }
+  }
+  if (top + lines > LIMITS.rows) return null;
+  if (next.rows.length < top + lines) insert(next.rows.length, top + lines - next.rows.length);
+  for (let i = 0; i < lines; i++) for (let k = 0; k < Math.min(columns, next.widths.length); k++) next = withCell(next, top + i, from + k, i === 0 ? { text: `Colonne ${k + 1}`, look: 'header' } : { text: '', look: 'cell' });
+  return { sheet: next, r: top, c: from };
 }
 
 export function columnAdded(s: SheetDesign, at: number): SheetDesign {
@@ -260,6 +293,33 @@ export function blockChanged(s: FreeSlideDesign, at: number, next: FreeBlock): F
   return { ...s, blocks: s.blocks.map((b, i) => (i === at ? { ...sized, ...heldFrame(sized) } : b)) };
 }
 export const blockRemoved = (s: FreeSlideDesign, at: number): FreeSlideDesign => ({ ...s, blocks: s.blocks.filter((_, i) => i !== at) });
+/**
+ * La même diapositive, en blocs à déplacer (D-756) : chaque texte, image ou tableau garde la place et la taille qu'il a dans le fichier.
+ * Le titre d'une page de titre devient un bloc : celui d'une diapositive libre est toujours en haut.
+ */
+export function freed(s: SlideDesign): FreeSlideDesign {
+  if (s.kind === 'free') return s;
+  const body = { x: 60, y: 180, w: 1480, h: 660 };
+  const made = (title: string, blocks: (FreeBlock | null)[]): FreeSlideDesign => ({ kind: 'free', title, blocks: blocks.filter((b) => b !== null), ...(s.notes === undefined ? {} : { notes: s.notes }) });
+  const text = (value: string | undefined, block: Omit<Extract<FreeBlock, { kind: 'text' }>, 'kind' | 'text'>): FreeBlock | null => (value?.trim() ? { kind: 'text', text: value, ...block } : null);
+  if (s.kind === 'title') return made('', [text(s.title, { x: 60, y: 300, w: 1480, h: 180, size: 40, bold: true, color: 'accent' }), text(s.subtitle, { x: 60, y: 492, w: 1480, h: 120, size: 20 })]);
+  if (s.kind === 'table') return made(s.title, [{ kind: 'table', ...body, h: freeTableHeight(s.rows.length), columns: s.columns, rows: s.rows }]);
+  if (s.kind === 'figure') return made(s.title, [text(s.value, { ...body, h: 200, size: 60, bold: true, color: 'accent' }), text(s.detail, { ...body, y: 390, h: 120, size: 20 })]);
+  if (s.kind === 'image') return made(s.title, [{ kind: 'image', ...body, ...(s.caption?.trim() ? { h: 588 } : {}), ...(s.picture ? { picture: s.picture } : {}) }, text(s.caption, { ...body, y: 768, h: 72, size: 14 })]);
+  const items = s.items.filter((x) => x.trim() !== '');
+  // Un bloc de texte a sa longueur la plus grande : des puces très longues en remplissent plusieurs, l'un sous l'autre.
+  const parts: string[] = [];
+  for (const x of items) {
+    const joined = parts.length === 0 ? x : `${parts.at(-1)}\n${x}`;
+    if (parts.length > 0 && joined.length <= LIMITS.text) parts[parts.length - 1] = joined;
+    else parts.push(x);
+  }
+  const h = Math.floor(body.h / Math.max(1, parts.length));
+  return made(s.title, [
+    ...parts.map((part, i) => text(part, { ...body, y: body.y + i * h, h, ...(s.picture ? { w: 829 } : {}), size: items.length <= 6 ? 24 : 18, bullets: true })),
+    s.picture ? { kind: 'image', x: 919, y: 192, w: 621, h: 648, picture: s.picture } : null,
+  ]);
+}
 /** Passe un bloc devant ou derrière son voisin. */
 export function blockRaised(s: FreeSlideDesign, at: number, by: -1 | 1): FreeSlideDesign {
   if (!s.blocks[at + by]) return s;

@@ -80,7 +80,7 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
   await expect(entete.getByRole('img', { name: 'Logo' })).toBeVisible();
   await entete.getByLabel('En-tête, à droite').click();
   await page.getByTestId('template-data').getByRole('button', { name: 'Placer : Projet — Nom' }).click();
-  await expect(entete.getByLabel('En-tête, à droite')).toHaveValue('{{projet_nom}}');
+  await expect(entete.getByLabel('En-tête, à droite')).toHaveValue('‹Projet — Nom›');
   await page.getByTestId('template-footer-add').click();
   const pied = page.getByTestId('template-footer');
   await pied.getByLabel('Pied de page, au centre').fill('Document interne');
@@ -100,12 +100,12 @@ test('Studio : créer, publier et utiliser ses modèles', async () => {
       // Logo sur toutes les diapositives, image sur une nouvelle (D-676).
       await page.getByLabel('Logo de la présentation').setInputFiles(logo);
       await expect(page.getByTestId('template-logo').first()).toBeVisible();
-      await page.getByRole('button', { name: 'Ajouter une diapositive' }).click();
+      await page.getByTestId('template-add-slide').click();
       await page.getByRole('menuitem', { name: /^Image/ }).click();
       await page.getByLabel('Image de la diapositive', { exact: true }).setInputFiles(logo);
       await page.getByLabel('Description de l’image').fill('Plan du hall');
       await expect(page.getByTestId('template-deck').getByRole('img', { name: 'Plan du hall' })).toBeVisible();
-      await page.getByRole('button', { name: 'Enregistrer et voir l’aperçu' }).click();
+      await page.getByRole('button', { name: 'Voir avec un vrai projet' }).click();
       await expect(page.getByTestId('template-pages').or(page.getByText('En attendant, voici le texte du document rempli.'))).toBeVisible({ timeout: 90_000 });
       await page.keyboard.press('Escape');
       await expect(page.locator('.template-editor-head')).toContainText('Tout est enregistré');

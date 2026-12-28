@@ -164,7 +164,7 @@ function $cut(): void {
   else if ($isNodeSelection(selection)) for (const b of $selectedBlocks()) $removeBlock(b);
 }
 
-function $selectAtPoint(editor: LexicalEditor, x: number, y: number): void {
+export function $selectAtPoint(editor: LexicalEditor, x: number, y: number): void {
   const doc = editor.getRootElement()?.ownerDocument;
   const caret = doc?.caretRangeFromPoint?.(x, y);
   const node = caret ? $getNearestNodeFromDOMNode(caret.startContainer) : null;

@@ -110,12 +110,59 @@ export function writtenBindings(bindings: readonly Binding[], slots: readonly Te
   });
 }
 
+/** Nom d'un emplacement relié, entre chevrons ; `null` : il ne l'est pas. */
+function nameOfSlot(inner: string, bindings: readonly Binding[]): string | null {
+  const p = parsePlaceholder(inner);
+  const b = p && bindings.find((x) => x.slot === p.slot);
+  return p && b ? `‹${b.kind === 'list' ? (b.columns.find((c) => c.column === p.column)?.label ?? b.label) : b.label}›` : null;
+}
 /** Le texte tel que la personne le lit : chaque emplacement relié est remplacé par le nom de sa donnée, entre chevrons. */
-export function readableText(text: string, bindings: readonly Binding[]): string {
-  return text.replace(PLACEHOLDER_RE, (whole, inner: string) => {
-    const p = parsePlaceholder(inner);
-    const b = p && bindings.find((x) => x.slot === p.slot);
-    if (!p || !b) return whole;
-    return `‹${b.kind === 'list' ? (b.columns.find((c) => c.column === p.column)?.label ?? b.label) : b.label}›`;
-  });
+export const readableText = (text: string, bindings: readonly Binding[]): string => text.replace(PLACEHOLDER_RE, (whole, inner: string) => nameOfSlot(inner, bindings) ?? whole);
+
+/**
+ * Ce que devient un texte quand la personne en modifie la lecture (`readableText`) : elle n'écrit jamais dans le nom d'une donnée. Un nom
+ * entamé part en entier ; ce qui est tapé au milieu vient après. `caret` : place du curseur dans la nouvelle lecture.
+ */
+export function editedText(text: string, bindings: readonly Binding[], next: string): { text: string; caret: number } {
+  const parts: { from: number; to: number; raw: string }[] = [];
+  let shown = '';
+  let at = 0;
+  for (const m of text.matchAll(PLACEHOLDER_RE)) {
+    const name = nameOfSlot(m[1]!, bindings);
+    if (name === null) continue;
+    shown += text.slice(at, m.index);
+    parts.push({ from: shown.length, to: shown.length + name.length, raw: m[0] });
+    shown += name;
+    at = m.index + m[0].length;
+  }
+  shown += text.slice(at);
+  const most = Math.min(shown.length, next.length);
+  let start = 0;
+  while (start < most && shown[start] === next[start]) start++;
+  let tail = 0;
+  while (tail < most - start && shown[shown.length - 1 - tail] === next[next.length - 1 - tail]) tail++;
+  let end = shown.length - tail;
+  const typed = next.slice(start, next.length - tail);
+  for (const p of parts) {
+    if (start === end) {
+      if (start > p.from && start < p.to) start = end = p.to;
+    } else if (start < p.to && end > p.from) {
+      start = Math.min(start, p.from);
+      end = Math.max(end, p.to);
+    }
+  }
+  /** Texte d'origine d'un bout de la lecture ; aucun nom n'y est coupé. */
+  const back = (from: number, to: number) => {
+    let out = '';
+    let i = from;
+    for (const p of parts) {
+      if (p.from < from || p.to > to) continue;
+      out += shown.slice(i, p.from) + p.raw;
+      i = p.to;
+    }
+    return out + shown.slice(i, to);
+  };
+  // Un nom de la même case, collé ailleurs, reste une donnée.
+  const known = parts.reduce((t, p) => t.replaceAll(shown.slice(p.from, p.to), p.raw), typed);
+  return { text: back(0, start) + known + back(end, shown.length), caret: start + readableText(known, bindings).length };
 }

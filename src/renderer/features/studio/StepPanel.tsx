@@ -40,6 +40,7 @@ export function StepPanel({
   stepKey,
   onRename,
   onChangeDef,
+  onSave,
   onOpenSettings,
   onEscape,
   focusRequest,
@@ -50,6 +51,8 @@ export function StepPanel({
   onRename: (label: string) => void;
   /** Remplace la méthode (points de validation et couleur de l'étape, SM-14). */
   onChangeDef: (def: MethodDefinition) => void;
+  /** Enregistre le brouillon s'il a changé ; `false` : l'enregistrement est refusé. */
+  onSave: () => Promise<boolean>;
   onOpenSettings: () => void;
   /** Échap dans le panneau : le focus retourne à l'étape de la frise. */
   onEscape?: () => void;
@@ -118,9 +121,9 @@ export function StepPanel({
           ))}
         </ul>
       )}
-      <StepDeliverables def={def} stepKey={stepKey} onChange={onChangeDef} />
+      <StepDeliverables def={def} stepKey={stepKey} onChange={onChangeDef} onSave={onSave} />
       {def.phases[def.phases.length - 1]?.key === stepKey && (
-        <StepDeliverables def={def} stepKey={null} onChange={onChangeDef} />
+        <StepDeliverables def={def} stepKey={null} onChange={onChangeDef} onSave={onSave} />
       )}
       {/* STU-18 : un seul bloc pour les réunions de l'étape ; les réunions créées au départ du projet y sont dites, s'il y en a. */}
       <StepMeetings

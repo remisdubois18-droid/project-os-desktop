@@ -109,8 +109,10 @@ export abstract class DocumentNative extends DocumentSync {
 
   /** Paquet et corps d'un fichier Word sans macros ; `PosError` s'il ne se lit pas. */
   protected wordPackage(path: string): WordPackage {
+    return this.wordPackageOf(readPackageEntries(path, invalidPackage('un document Word (.docx)'), ['[Content_Types].xml', NATIVE_MAIN_PART]));
+  }
+  protected wordPackageOf(entries: Entry[]): WordPackage {
     const invalid = invalidPackage('un document Word (.docx)');
-    const entries = readPackageEntries(path, invalid, ['[Content_Types].xml', NATIVE_MAIN_PART]);
     checkMainType(entries, NATIVE_MAIN_PART, [NATIVE_DOCUMENT_MAIN], 'un document Word (.docx)', 'document Word sans macros', invalid);
     const main = entries.find((e) => e.name === NATIVE_MAIN_PART)!;
     const doc = parsePackagePart(main, invalid);
