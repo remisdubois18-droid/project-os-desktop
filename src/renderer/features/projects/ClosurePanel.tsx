@@ -17,6 +17,7 @@ import { TimerNotice } from './time/StopTimer';
 import { DecisionRequestButton, DecisionRequestDialog, type DecisionRequestTarget } from './DecisionRequestDialog';
 import { ExpectedDocuments } from './ExpectedDocuments';
 import { ExpectedMeetings } from './ExpectedMeetings';
+import { SheetExpectedMissing } from './ExpectedMissing';
 import { ownerNote, readOnlyNote } from '../../../core/domain/project-writable';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
@@ -229,6 +230,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
               Décideur attendu de la clôture : {o.decider.label} ({o.decider.person ?? 'non attribué'}) ; une clôture décidée par une autre personne reste possible et est tracée.
             </p>
           )}
+          {project.currentPhase === null && <SheetExpectedMissing ctx={ctx} />}
           <ExpectedDocuments ctx={ctx} phaseKey={null} />
           <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />

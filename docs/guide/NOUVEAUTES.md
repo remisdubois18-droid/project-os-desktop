@@ -6,9 +6,17 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Méthodes
 
+- Le Studio montre votre méthode en un seul schéma : les étapes, avec leurs documents, leurs réunions et leurs validations. Cliquez sur une case pour la régler.
+- Glissez un document ou une réunion vers une autre étape, ou sur la validation qui le demande.
+- Les statuts, les règles et les rôles s’ouvrent aussi depuis ce schéma. Il remplace « Vue simple ».
+- La page d’une méthode montre son schéma, à lire seulement.
 - Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
 - Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
 - La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
+- Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».
+- Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
+- Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
+- Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
 ## 0.10.4
 

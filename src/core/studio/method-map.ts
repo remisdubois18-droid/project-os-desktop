@@ -43,6 +43,7 @@ export interface MapColumn {
 
 export const FREE_GATE = 'Passage libre';
 export const FREE_CLOSURE = 'Clôture libre';
+export const AUTO_CREATED = 'créé d’office';
 export const BY_CASE = 'selon le cas';
 
 /** Identité d'une case, en un texte. */
@@ -60,7 +61,7 @@ function ruledIds(def: MethodDefinition): Set<string> {
 function milestoneNotes(def: MethodDefinition, m: MilestoneDef): string[] {
   const decider = m.deciderRole ? (def.projectRoles?.find((r) => r.key === m.deciderRole)?.label ?? 'rôle absent de la méthode') : null;
   return [
-    ...(decider ? [`${m.approval === 'reserved' ? 'réservé à' : 'décide :'} ${decider}`] : []),
+    ...(decider ? [`${m.strict === true ? 'seul à décider :' : m.approval === 'reserved' ? 'réservé à' : 'décide :'} ${decider}`] : []),
     ...(m.checks.length > 0 ? [`${m.checks.length} prérequis`] : []),
     ...(m.derogable ? ['exception possible'] : []),
   ];
@@ -77,6 +78,9 @@ function askedBy(def: MethodDefinition, element: Pick<Deliverable | ExpectedMeet
   const point = element.point === undefined ? undefined : step?.points?.find((p) => p.id === element.point);
   return point ? [`pour « ${point.label} »`] : [];
 }
+
+/** Le projet crée l'élément lui-même (D-767). */
+const onItsOwn = (element: Pick<Deliverable | ExpectedMeeting, 'autoCreate'>): string[] => (element.autoCreate === undefined ? [] : [AUTO_CREATED]);
 
 const obligation = (required: boolean, byCase: boolean, feminine: boolean): string[] => [required ? 'obligatoire' : feminine ? 'facultative' : 'facultatif', ...(byCase ? [BY_CASE] : [])];
 
@@ -100,7 +104,7 @@ function columnAt(def: MethodDefinition, key: string | null, ruled: ReadonlySet<
         item: { kind: 'document', id: d.id },
         label: d.label,
         firm: d.obligation === 'required',
-        notes: [...obligation(d.obligation === 'required', d.appliesByDefault === false || ruled.has(`deliverable:${d.id}`), false), ...askedBy(def, d), ...(evidence === 'state' ? [] : [`preuve : ${EVIDENCE_LABELS[evidence].toLowerCase()}`])],
+        notes: [...obligation(d.obligation === 'required', d.appliesByDefault === false || ruled.has(`deliverable:${d.id}`), false), ...onItsOwn(d), ...askedBy(def, d), ...(evidence === 'state' ? [] : [`preuve : ${EVIDENCE_LABELS[evidence].toLowerCase()}`])],
         asks: d.point,
       };
     }),
@@ -108,7 +112,7 @@ function columnAt(def: MethodDefinition, key: string | null, ruled: ReadonlySet<
       item: { kind: 'meeting', id: m.id },
       label: m.label,
       firm: m.obligation === 'required',
-      notes: [...obligation(m.obligation === 'required', m.appliesByDefault === false || ruled.has(`meeting:${m.id}`), true), ...askedBy(def, m)],
+      notes: [...obligation(m.obligation === 'required', m.appliesByDefault === false || ruled.has(`meeting:${m.id}`), true), ...onItsOwn(m), ...askedBy(def, m)],
       asks: m.point,
     })),
     points: (step?.points ?? []).map((p) => ({

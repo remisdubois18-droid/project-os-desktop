@@ -184,7 +184,7 @@ Un document **Obligatoire** qui manque bloque ce contrôle, sauf exception justi
 
 **À savoir :**
 
-- Rien n’est créé d’office au début du projet.
+- La méthode peut créer des documents d’office : voir plus bas, « Ce que la méthode crée d’office ».
 - Un document abandonné ou annulé ne compte pas. Vous pouvez en créer un autre.
 - La coche « Terminé » d’une carte et l’archivage ne comptent pas non plus : seul le statut compte.
 - Si l’étape n’a ni jalon de sortie réglé ni point de validation, le document est un simple rappel.
@@ -226,6 +226,32 @@ Tant qu’elle n’est pas tenue, le passage est bloqué, sauf exception justifi
 - La coche « Terminé » d’une carte et l’archivage ne comptent pas.
 
 Pour tenir la réunion et noter les présences, voir le [chapitre 9](09-reunions-enregistrements.md).
+
+## Ce que la méthode crée d’office
+
+Une méthode peut créer elle-même des documents et des réunions attendus. Ce choix se fait dans le Studio, pour chacun d’eux.
+
+| Quand | Ce qui se passe |
+|---|---|
+| Le projet est créé | Les éléments de la première étape sont créés avec lui |
+| Une étape est passée | Ceux de l’étape suivante sont créés |
+| Un élément devient obligatoire | Il est créé si la méthode l’a prévu ainsi, par exemple après une réponse dans la fiche du projet |
+| La dernière étape commence | Ceux de la fin du projet sont créés |
+
+Un message dit combien d’éléments viennent d’être créés. **Ouvrir** mène à **Étapes et jalons**.
+
+Une réunion créée d’office a une **date proposée**, un jour de travail. La ligne dit « à vérifier » tant que vous gardez cette date.
+Ouvrez la réunion pour la changer. Personne n’est invité d’office.
+
+Si un élément prévu manque, un encadré le dit en haut de la page. Cliquez sur **Les créer**. S’il ne peut pas être créé, la raison est à côté de son nom.
+
+**À savoir :**
+
+- Un élément que vous supprimez ne revient pas. Si vous videz la corbeille, l’encadré le propose de nouveau.
+- Un projet créé par un import de données ne reçoit rien d’office : l’encadré propose les éléments.
+- Un élément déjà créé reste, même si votre réponse change ensuite.
+- Un document créé d’office est une fiche vide, comme avec **Créer ce document**. Un jalon qui demande de terminer tous les documents attend aussi celui-ci.
+- Dans un projet partagé, il faut le droit d’écrire dans la rubrique. Sinon l’étape passe quand même, et l’encadré le dit.
 
 ## Rôles du projet
 

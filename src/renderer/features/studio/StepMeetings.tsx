@@ -8,6 +8,7 @@
 import { useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { ExpectedMeeting } from '../../../core/contracts/method-v2';
+import { AUTO_MEETING_DAYS } from '../../../core/domain/auto-create';
 import { pointChoices } from '../../../core/studio/deliverable-editing';
 import {
   addMeeting,
@@ -28,6 +29,7 @@ import {
   type MeetingPatch,
 } from '../../../core/studio/meeting-editing';
 import { Button } from '../../components/ui';
+import { AutoCreateField } from './AutoCreateField';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultative' } as const;
 const EXIT_CHOICE = 'La sortie de l’étape';
@@ -151,6 +153,7 @@ export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = tr
                   </select>
                 </label>
               )}
+              <AutoCreateField kind="meeting" element={m} onChange={(v) => patch(m, { autoCreate: v && { when: v.when, after: v.after ?? AUTO_MEETING_DAYS } })} />
               <label className="studio-inline-label">
                 Objectif{' '}
                 <textarea aria-label={`Objectif de la réunion « ${m.label} »`} rows={2} maxLength={2000} value={m.objective ?? ''} onChange={(e) => patch(m, { objective: e.target.value || null })} />

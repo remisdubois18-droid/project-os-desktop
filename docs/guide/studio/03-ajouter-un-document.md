@@ -21,6 +21,7 @@
 |---|---|
 | **Catégorie** | Ranger les documents. Créez vos catégories plus bas, sous **Catégories de documents**. |
 | **Type d’élément** | Choisir le type du document dans le projet. Ce réglage apparaît si la méthode a plusieurs types. |
+| **Création dans le projet** | Laisser une personne créer le document, ou le créer d’office. |
 | **Modèle de document** | Proposer un modèle déjà prêt. Enregistrez d’abord le brouillon. |
 | **Preuve exigée au jalon** | Choisir ce qui prouve que le document est fourni. |
 | **Description** | Expliquer ce que le document doit contenir. |
@@ -36,6 +37,18 @@ La preuve se choisit parmi quatre niveaux :
 
 Un visa « Favorable avec réserves » suffit, sauf si vous cochez la case qui le refuse.
 
+## Créer le document d’office
+
+Dans **Création dans le projet**, choisissez :
+
+| Choix | Ce qui se passe |
+|---|---|
+| **À la main** | Une personne clique sur **Créer ce document**. C’est le choix proposé. |
+| **D’office, au début de l’étape** | Le document est créé quand l’étape commence. |
+| **D’office, quand il devient obligatoire** | Le document est créé quand une règle de la méthode le rend obligatoire. |
+
+Une réunion a le même réglage. Elle a aussi une **Date proposée** : le nombre de jours de travail après sa création.
+
 ## Ce que voit le projet
 
 1. Dans le projet, ouvrez le volet **Planning**, puis la rubrique **Étapes et jalons**.
@@ -46,11 +59,14 @@ Un document compte comme fourni quand il est dans un statut terminé, par exempl
 
 **À savoir :**
 
-- Rien n’est créé d’office dans le projet.
+- Un document « À la main » attend que quelqu’un le crée.
 - Un document obligatoire bloque le passage seulement si son étape a une validation. Sinon, c’est un rappel.
 - La colonne **Fin du projet** porte les documents à fournir à la fin du projet. Ils sont vérifiés à la clôture.
 
 ## Si ça ne marche pas
+
+> La vérification dit que le type d’un document créé d’office demande une réponse : ce type a un champ obligatoire.
+> Rendez ce champ facultatif, ou revenez à « À la main ».
 
 > « Le document obligatoire « … » est dans une étape sans point de validation. » : ajoutez un point à cette étape.
 > Sans point, le document reste un simple rappel.
