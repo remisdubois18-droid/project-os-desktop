@@ -112,6 +112,7 @@ export const HISTORY_KINDS = [
   'message_template',
   'diagram_template',
   'document_charter',
+  'network',
   'project_template',
   'work_template',
   'element_pack',

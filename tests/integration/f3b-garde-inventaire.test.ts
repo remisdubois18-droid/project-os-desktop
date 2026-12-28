@@ -517,8 +517,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'team.takeTeamCopy',
 ]);
 
-/** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre) : aucune n'écrit dans un projet. */
-const STATION_METHODS = /^(app|profile|workspace|shell|backup|vault)\./;
+/** Espaces de méthodes du poste (réglages, espace ouvert, sauvegarde, coffre, proxy du réseau) : aucune n'écrit dans un projet. */
+const STATION_METHODS = /^(app|profile|workspace|shell|backup|vault|network)\./;
 
 function writeMethods(): string[] {
   const out: string[] = [];
