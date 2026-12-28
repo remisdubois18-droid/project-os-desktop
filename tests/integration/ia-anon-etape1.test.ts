@@ -28,6 +28,8 @@ const AMOUNT_TEXT = '12 500 €';
 const BUDGET = 918273;
 const ONLINE_HOST = 'ia-en-ligne.localhost';
 const SECRETS = [PERSON, ALIAS, 'Durand', OTHER, 'Lemaitre', EMAIL, PHONE, '0465', '12 500', String(BUDGET)];
+/** Sans les identifiants et empreintes tirés au hasard (32 caractères hexadécimaux et plus) : « 0465 » peut s'y trouver par hasard. */
+const sansHasard = (text: string) => text.replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}|[0-9a-f]{32,}/g, '');
 
 let env: TestEnv;
 let app: BackendApp;
@@ -130,6 +132,11 @@ function wholeDisk(root: string): string {
 }
 
 describe('connexion en ligne : rien de nominatif ne part', () => {
+  it('l’outil de contrôle n’écarte que le hasard : un téléphone resté dans le texte est vu', () => {
+    expect(sansHasard('empreinte 2bb0580574f663fda807a8f951963000c0951cdb1391efe5582707046561eaf9')).not.toContain('0465');
+    for (const secret of SECRETS) expect(sansHasard(`reste ${secret} ici`)).toContain(secret);
+  });
+
   it('le produit tient la connexion pour « hors du poste »', async () => {
     const c = await connect(onlineBase());
     expect(c.sendsOutside).toBe(true);
@@ -141,9 +148,9 @@ describe('connexion en ligne : rien de nominatif ne part', () => {
     const { preview, result, body } = await askAll(c.id);
     expect(result.run.outcome).toBe('answered');
     expect(body).toBe(preview.request.body);
-    for (const secret of SECRETS) expect(body, secret).not.toContain(secret);
+    for (const secret of SECRETS) expect(sansHasard(body), secret).not.toContain(secret);
     // Aucune requête de clavardage reçue ne porte une donnée masquée.
-    for (const r of chats()) for (const secret of SECRETS) expect(r.body, secret).not.toContain(secret);
+    for (const r of chats()) for (const secret of SECRETS) expect(sansHasard(r.body), secret).not.toContain(secret);
     const text = (JSON.parse(body) as { messages: { content: string }[] }).messages[1]!.content;
     expect(text).toContain('Relancer Personne 1 (Courriel 1, Téléphone 1) pour Montant A');
     // Même personne (alias de la liste), même étiquette ; la valeur d'un champ « personne » du projet est un nom connu.
@@ -165,7 +172,7 @@ describe('connexion en ligne : rien de nominatif ne part', () => {
     expect(notices).toContain('1 téléphone');
     expect(notices).toContain('2 montants');
     expect(notices).toContain('ni envoyée ni enregistrée');
-    for (const secret of SECRETS) expect(JSON.stringify(preview), secret).not.toContain(secret);
+    for (const secret of SECRETS) expect(sansHasard(JSON.stringify(preview)), secret).not.toContain(secret);
   });
 
   it('la réponse affichée et la réponse gardée portent les vrais noms ; la source citée reste vérifiée', async () => {
@@ -241,7 +248,7 @@ describe('connexion en ligne : rien de nominatif ne part', () => {
     await app.call('assistantSettings.acceptDataClasses', { configId: c.id, classes: ['project.people'], consent: true });
     const { body } = await askAll(c.id);
     expect(body).toMatch(/Responsable : Personne \d/);
-    for (const secret of SECRETS) expect(body, secret).not.toContain(secret);
+    for (const secret of SECRETS) expect(sansHasard(body), secret).not.toContain(secret);
   });
 });
 
