@@ -4,8 +4,8 @@
  */
 import { useState, type ReactNode } from 'react';
 import type { Item, Project } from '../../../core/contracts/entities';
-import { delayText, durationText, runsheetTiming, STEP_STATE_LABELS, type StepTiming } from '../../../core/runsheets/forecast';
-import { RUNSHEET_DECISION_LABELS, RUNSHEET_STATE_LABELS, runsheetState, type Runsheet, type RunsheetStep, type RunsheetTrack } from '../../../core/runsheets/model';
+import { delayText, durationText, runsheetTiming, stepWord, type StepTiming } from '../../../core/runsheets/forecast';
+import { RUNSHEET_STATE_LABELS, runsheetState, type Runsheet, type RunsheetStep, type RunsheetTrack } from '../../../core/runsheets/model';
 import { call } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
@@ -77,7 +77,7 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
     ...(act ? [{ key: 'edit', label: 'Modifier le déroulé…', onSelect: () => setOpen({ kind: 'edit' }) }] : []),
     ...(writable ? [{ key: 'copy', label: 'Copier le déroulé…', onSelect: () => setOpen({ kind: 'copy' }) }] : []),
     ...(act && state === 'running' ? [{ key: 'back', label: 'Revenir en arrière…', separatorBefore: true, onSelect: () => void goBack() }] : []),
-    ...(writable && (sheet.endedAt !== null || (state === 'running' && untouched) || (state === 'back' && !sheet.steps.some((s) => s.decision === 'back' || (s.track === 'back' && s.endedAt !== null))))
+    ...(writable && (sheet.endedAt !== null || (state === 'running' && untouched) || (state === 'back' && !sheet.steps.some((s) => s.decision === 'back' || (s.track === 'back' && (s.startedAt !== null || s.endedAt !== null)))))
       ? [{ key: 'reopen', label: sheet.endedAt !== null ? 'Rouvrir le déroulé' : state === 'back' ? 'Annuler le retour en arrière' : 'Remettre en préparation', onSelect: () => void runner.run(() => call('runsheet.reopen', { id })) }]
       : []),
     ...(writable && removable ? [{ key: 'remove', label: 'Supprimer le déroulé…', separatorBefore: true, onSelect: () => void remove() }] : []),
@@ -90,7 +90,7 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
     return [
       ...(act && t.state !== 'dropped' ? [{ key: 'edit', label: 'Modifier…', onSelect: () => setOpen({ kind: 'step', track: s.track, step: s }) }] : []),
       ...(act && t.state === 'todo' ? [{ key: 'shift', label: 'Décaler la suite…', onSelect: () => setOpen({ kind: 'shift', step: s }) }] : []),
-      ...(act && current && t.state === 'todo' && s.kind === 'step' ? [{ key: 'done', label: 'Marquer faite', onSelect: () => step('endStep', s) }] : []),
+      ...(act && current && t.state === 'todo' && s.kind === 'step' ? [{ key: 'start', label: 'Commencer l’étape', onSelect: () => step('startStep', s) }, { key: 'done', label: 'Marquer faite', onSelect: () => step('endStep', s) }] : []),
       ...(act && current && (t.state === 'todo' || t.state === 'running') ? [{ key: 'skip', label: 'Passer l’étape…', onSelect: () => setOpen({ kind: 'skip', step: s }) }] : []),
       ...(writable && timed ? [{ key: 'correct', label: 'Heures réelles et note…', onSelect: () => setOpen({ kind: 'correct', step: s }) }] : []),
       ...(act && timed && (current || s.decision === 'back') ? [{ key: 'reopen', label: s.kind === 'gate' ? 'Annuler la décision' : 'Remettre à faire', onSelect: () => step('reopenStep', s) }] : []),
@@ -100,7 +100,6 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
 
   const row = (t: StepTiming) => {
     const s = t.step;
-    const word = s.decision ? RUNSHEET_DECISION_LABELS[s.decision] : t.state === 'todo' && s.kind === 'gate' ? 'À décider' : STEP_STATE_LABELS[t.state];
     const late = t.delayMin !== null && t.delayMin > 0 && t.state !== 'dropped';
     const menu = rowMenu(t);
     return (
@@ -112,6 +111,8 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
               {hourOf(t.start, day)}
               {t.state === 'done' && s.kind === 'step' && t.end !== null && ` à ${hourOf(t.end, day)}`}
             </>
+          ) : t.state === 'dropped' && s.startedAt !== null ? (
+            hourOf(s.startedAt, day)
           ) : live && t.start !== null && late ? (
             <span className="muted">vers {hourOf(t.start, day)}</span>
           ) : (
@@ -134,7 +135,7 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
         <td>{s.assignee ?? <span className="muted">—</span>}</td>
         <td className="runsheet-hour">{durationText(s.durationMin)}</td>
         <td>
-          <Badge tone={t.state === 'running' ? 'info' : s.decision === 'back' ? 'warning' : t.state === 'done' ? 'success' : undefined}>{word}</Badge>
+          <Badge tone={t.state === 'running' ? 'info' : s.decision === 'back' ? 'warning' : t.state === 'done' ? 'success' : undefined}>{stepWord(t)}</Badge>
         </td>
         <td className="runsheet-menu">{menu.length > 0 && <MenuButton label={<Sign kind="more" />} ariaLabel={`Gestes de « ${s.title} »`} bare floating size="sm" entries={menu} />}</td>
       </tr>
@@ -212,7 +213,7 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
         )}
         {(over || timing.total === 0) && (
           <div className="runsheet-now-line">
-            <strong>{over ? 'Toutes les étapes sont faites.' : 'Aucune étape de retour en arrière n’est préparée.'}</strong>
+            <strong>{over ? 'Toutes les étapes sont faites.' : state === 'back' ? 'Aucune étape de retour en arrière n’est préparée.' : 'Ce déroulé n’a plus d’étape.'}</strong>
             {act && (
               <Button variant="primary" disabled={runner.busy} onClick={() => void close()}>
                 Terminer le déroulé

@@ -1,8 +1,8 @@
 /** Un déroulé en tableaux (D-790) : export PDF ou Excel, archive d'un projet lisible sans Project OS. Heures du poste. Fonctions pures. */
 import { formatDateFr } from '../domain/dates';
 import { clockIn } from '../meetings/order';
-import { delayText, durationText, runsheetTiming, STEP_STATE_LABELS, type StepTiming } from './forecast';
-import { RUNSHEET_DECISION_LABELS, RUNSHEET_KIND_LABELS, RUNSHEET_STATE_LABELS, RUNSHEET_TRACK_LABELS, runsheetState, type Runsheet, type RunsheetTrack } from './model';
+import { delayText, durationText, runsheetTiming, stepWord, type StepTiming } from './forecast';
+import { RUNSHEET_KIND_LABELS, RUNSHEET_STATE_LABELS, RUNSHEET_TRACK_LABELS, runsheetState, type Runsheet, type RunsheetTrack } from './model';
 
 /** « 28/12/2026 22:30 », à l'heure du poste. */
 export function momentText(at: number | string): string {
@@ -21,7 +21,7 @@ const NONE = '—';
 
 const line = (t: StepTiming): string[] => {
   const s = t.step;
-  const state = s.decision ? RUNSHEET_DECISION_LABELS[s.decision] : STEP_STATE_LABELS[t.state];
+  const state = stepWord(t);
   return [
     t.plannedStart === null ? `${durationText(s.offsetMin)} après la décision` : momentText(t.plannedStart),
     durationText(s.durationMin),

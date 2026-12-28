@@ -1,17 +1,15 @@
 /** Fenêtres d'un déroulé (D-790) : le déroulé, une étape, un décalage, une étape passée, une correction d'heure. */
 import { useId, useState, type ReactNode } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { localDay, localInstant, localTime } from '../../../core/reminders/personal';
-import { nextOffset, RUNSHEET_KIND_LABELS, RUNSHEET_STEP_KINDS, type Runsheet, type RunsheetStep, type RunsheetStepKind, type RunsheetTrack } from '../../../core/runsheets/model';
+import { nextOffset, RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, type Runsheet, type RunsheetStep, type RunsheetStepKind, type RunsheetTrack } from '../../../core/runsheets/model';
 import { call } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner, type Runner } from '../../components/use-runner';
+import { instantOf, toDay, toTime } from './moment';
 
 const MINUTE = 60_000;
-const toDay = (iso: string) => localDay(new Date(iso));
-const toTime = (iso: string) => localTime(new Date(iso));
 
 function Frame({ title, action, runner, onClose, onSave, children, disabled = false }: { title: string; action: string; runner: Runner; onClose(): void; onSave(): void; children: ReactNode; disabled?: boolean }) {
   const id = useId();
@@ -71,9 +69,11 @@ export interface SheetStart {
 }
 
 /** Créer, modifier ou copier un déroulé. `items` : éléments proposés ; absent, le lien ne se choisit pas ici. */
-export function SheetDialog({ projectId, mode, from, start, items, onClose, onDone }: { projectId: string; mode: 'create' | 'edit' | 'copy'; from?: Runsheet; start: SheetStart; items?: readonly Pick<Item, 'id' | 'ref' | 'title'>[]; onClose(): void; onDone(r: Runsheet): void }) {
+export function SheetDialog({ projectId, mode, from: given, start: givenStart, items, onClose, onDone }: { projectId: string; mode: 'create' | 'edit' | 'copy'; from?: Runsheet; start: SheetStart; items?: readonly Pick<Item, 'id' | 'ref' | 'title'>[]; onClose(): void; onDone(r: Runsheet): void }) {
   const id = useId();
   const runner = useRunner({ once: true });
+  // Ce qui était affiché à l'ouverture : un changement reçu entre-temps se signale à l'enregistrement, il ne s'écrase pas.
+  const [{ from, start }] = useState({ from: given, start: givenStart });
   const [title, setTitle] = useState(start.title);
   const [day, setDay] = useState(toDay(start.startAt));
   const [time, setTime] = useState(toTime(start.startAt));
@@ -82,7 +82,8 @@ export function SheetDialog({ projectId, mode, from, start, items, onClose, onDo
   const [bad, setBad] = useState('');
   const launched = mode === 'edit' && from!.startedAt !== null;
   const save = async () => {
-    const startAt = localInstant(day, time);
+    // Une heure laissée telle quelle garde son instant : au passage à l'heure d'hiver, 02:30 existe deux fois.
+    const startAt = instantOf(start.startAt, { day, time });
     if (startAt === null) return setBad(NO_MOMENT);
     setBad('');
     const r = await runner.run(
@@ -130,10 +131,12 @@ export function SheetDialog({ projectId, mode, from, start, items, onClose, onDo
 const wholeNumber = (raw: string): number | null => (/^\d{1,6}$/.test(raw.trim()) ? Number(raw) : null);
 
 /** Ajouter ou modifier une étape. L'heure se choisit à la pendule ; dans le retour en arrière, en minutes après la décision. */
-export function StepDialog({ sheet, track, step, onClose }: { sheet: Runsheet; track: RunsheetTrack; step?: RunsheetStep; onClose(): void }) {
+export function StepDialog({ sheet: given, track, step, onClose }: { sheet: Runsheet; track: RunsheetTrack; step?: RunsheetStep; onClose(): void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   const people = usePeople();
+  // Le début affiché à l'ouverture : l'écart en minutes se compte depuis lui, même s'il change entre-temps ailleurs.
+  const [sheet] = useState(given);
   const base = Date.parse(sheet.startAt);
   const offset = step?.offsetMin ?? nextOffset(sheet.steps, track);
   const planned = new Date(base + offset * MINUTE).toISOString();
@@ -148,12 +151,12 @@ export function StepDialog({ sheet, track, step, onClose }: { sheet: Runsheet; t
   const [bad, setBad] = useState<{ at?: string; duration?: string }>({});
   const begun = step !== undefined && (step.startedAt !== null || step.endedAt !== null);
   const save = async () => {
-    const at = localInstant(day, time);
+    const at = instantOf(planned, { day, time });
     const offsetMin = begun ? offset : track === 'back' ? wholeNumber(after) : at === null ? null : Math.round((Date.parse(at) - base) / MINUTE);
     const durationMin = wholeNumber(duration);
     const wrong = {
-      ...(offsetMin === null ? { at: track === 'back' ? 'Écrivez un nombre de minutes.' : NO_MOMENT } : offsetMin < 0 ? { at: 'Cette heure est avant le début du déroulé.' } : {}),
-      ...(durationMin === null ? { duration: 'Écrivez un nombre de minutes.' } : {}),
+      ...(offsetMin === null ? { at: track === 'back' ? 'Écrivez un nombre de minutes.' : NO_MOMENT } : offsetMin < 0 ? { at: 'Cette heure est avant le début du déroulé.' } : offsetMin > RUNSHEET_OFFSET_MAX ? { at: 'Une étape commence au plus 30 jours après le début.' } : {}),
+      ...(durationMin === null ? { duration: 'Écrivez un nombre de minutes.' } : durationMin > RUNSHEET_DURATION_MAX ? { duration: 'Une étape dure au plus 7 jours.' } : {}),
     };
     setBad(wrong);
     if (Object.keys(wrong).length > 0) return;
@@ -208,6 +211,7 @@ export function ShiftDialog({ sheet, step, onClose }: { sheet: Runsheet; step: R
   const save = async () => {
     const n = wholeNumber(minutes);
     if (!n) return setBad('Écrivez un nombre de minutes.');
+    if (n > RUNSHEET_OFFSET_MAX) return setBad('Décalez de 30 jours au plus.');
     setBad('');
     if (await runner.run(() => call('runsheet.shift', { id: sheet.id, stepId: step.id, minutes: n * sign }), 'Heures prévues décalées')) onClose();
   };
@@ -232,7 +236,7 @@ export function ShiftDialog({ sheet, step, onClose }: { sheet: Runsheet; step: R
 export function SkipDialog({ sheet, step, onClose }: { sheet: Runsheet; step: RunsheetStep; onClose(): void }) {
   const id = useId();
   const runner = useRunner({ once: true });
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState(step.note);
   const save = async () => {
     if (await runner.run(() => call('runsheet.skipStep', { id: sheet.id, stepId: step.id, note }))) onClose();
   };
@@ -254,11 +258,9 @@ export function CorrectDialog({ sheet, step, onClose }: { sheet: Runsheet; step:
   const [note, setNote] = useState(step.note);
   const [bad, setBad] = useState<{ start?: string; end?: string }>({});
   const oneTime = step.kind === 'gate' || step.skipped;
-  /** Une heure laissée telle quelle garde ses secondes. */
-  const instantOf = (kept: string | null, v: { day: string; time: string } | null) => (kept === null || v === null ? null : v.day === toDay(kept) && v.time === toTime(kept) ? kept : localInstant(v.day, v.time));
   const save = async () => {
-    const startedAt = instantOf(step.startedAt, start);
-    const endedAt = instantOf(step.endedAt, end);
+    const startedAt = step.startedAt !== null && start ? instantOf(step.startedAt, start) : null;
+    const endedAt = step.endedAt !== null && end ? instantOf(step.endedAt, end) : null;
     const wrong = { ...(step.startedAt !== null && startedAt === null ? { start: NO_MOMENT } : {}), ...(step.endedAt !== null && endedAt === null ? { end: NO_MOMENT } : {}) };
     setBad(wrong);
     if (Object.keys(wrong).length > 0) return;

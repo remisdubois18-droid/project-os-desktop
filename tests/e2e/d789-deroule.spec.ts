@@ -91,9 +91,13 @@ test('déroulé : préparer, suivre le jour J, revenir en arrière, terminer, co
     await expect(ligne('Copier les boîtes')).toContainText('vers');
     await mesurer(page);
     await shot(page, 'd789-en-cours');
-    await maintenant.getByRole('button', { name: 'Terminer l’étape' }).click();
+    await expect(ligne('Couper les accès')).toContainText('30 min de retard');
+    // Deux étapes à la fois : la seconde se commence depuis son menu.
+    await page.getByRole('button', { name: 'Gestes de « Copier les boîtes »' }).click();
+    await page.getByRole('menuitem', { name: 'Commencer l’étape' }).click();
+    await expect(ligne('Copier les boîtes')).toHaveAttribute('data-state', 'running');
+    await maintenant.getByRole('button', { name: 'Terminer l’étape' }).first().click();
     await expect(ligne('Couper les accès')).toHaveAttribute('data-state', 'done');
-    await maintenant.getByRole('button', { name: 'Commencer l’étape' }).click();
     // L'étape d'après attend la décision.
     await expect(maintenant).toContainText('À décider');
     await maintenant.getByRole('button', { name: 'Terminer l’étape' }).click();

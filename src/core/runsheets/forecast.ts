@@ -4,7 +4,7 @@
  * Heure attendue d'une étape pas commencée : son heure prévue, ou plus tard si une étape qui devait finir avant elle est en retard. Un temps
  * libre entre deux étapes absorbe donc le retard, et des étapes menées en même temps ne se repoussent pas l'une l'autre.
  */
-import { runsheetState, stepsOf, type Runsheet, type RunsheetStep, type RunsheetTrack } from './model';
+import { RUNSHEET_DECISION_LABELS, runsheetState, stepsOf, type Runsheet, type RunsheetStep, type RunsheetTrack } from './model';
 
 const MINUTE = 60_000;
 const ms = (at: string): number => Date.parse(at);
@@ -14,6 +14,14 @@ const gap = (from: number, to: number): number => Math.floor(to / MINUTE) - Math
 /** `dropped` : jamais faite, l'opération s'est arrêtée ou est revenue en arrière avant elle. */
 export type StepState = 'todo' | 'running' | 'done' | 'skipped' | 'dropped';
 export const STEP_STATE_LABELS: Record<StepState, string> = { todo: 'À faire', running: 'En cours', done: 'Faite', skipped: 'Passée', dropped: 'Non faite' };
+
+/** Mot d'état d'une étape : la décision prise, « À décider », ou « Interrompue » si l'opération s'est arrêtée pendant qu'elle se faisait. */
+export function stepWord(t: Pick<StepTiming, 'step' | 'state'>): string {
+  const { step: s, state } = t;
+  if (s.decision) return RUNSHEET_DECISION_LABELS[s.decision];
+  if (state === 'todo' && s.kind === 'gate') return 'À décider';
+  return state === 'dropped' && s.startedAt !== null ? 'Interrompue' : STEP_STATE_LABELS[state];
+}
 
 export interface StepTiming {
   step: RunsheetStep;

@@ -1,6 +1,7 @@
 /** D-789 : heures attendues, retard et mots d'un déroulé. L'heure est donnée, jamais lue. */
 import { describe, expect, it } from 'vitest';
-import { delayText, durationText, launchProblem, runsheetTiming } from '../../src/core/runsheets/forecast';
+import { delayText, durationText, launchProblem, runsheetTiming, stepWord } from '../../src/core/runsheets/forecast';
+import { instantOf, toDay, toTime } from '../../src/renderer/features/runsheets/moment';
 import { nextOffset, runsheetsAvailable, runsheetState, validateRunsheetsBlock, type Runsheet, type RunsheetStep } from '../../src/core/runsheets/model';
 
 const START = Date.parse('2026-12-28T21:00:00.000Z');
@@ -70,6 +71,25 @@ describe('heures attendues', () => {
 });
 
 describe('états et mots', () => {
+  it('au passage à l’heure d’hiver, une heure laissée telle quelle garde son instant', () => {
+    const zone = process.env.TZ;
+    process.env.TZ = 'Europe/Paris';
+    try {
+      // Le second 02:30 de la nuit.
+      const kept = '2026-10-25T01:30:00.000Z';
+      expect([toDay(kept), toTime(kept)]).toEqual(['2026-10-25', '02:30']);
+      expect(instantOf(kept, { day: '2026-10-25', time: '02:30' })).toBe(kept);
+      expect(instantOf(kept, { day: '2026-10-25', time: '04:00' })).toBe('2026-10-25T03:00:00.000Z');
+      expect(instantOf(kept, { day: '', time: '04:00' })).toBeNull();
+    } finally {
+      if (zone === undefined) delete process.env.TZ;
+      else process.env.TZ = zone;
+    }
+  });
+  it('une étape en cours quand on revient en arrière est interrompue', () => {
+    const t = runsheetTiming(sheet([step(0, 30, { startedAt: at(0) }), step(30, 10)], { backAt: at(10) }), START + 12 * 60_000);
+    expect(t.main.map(stepWord)).toEqual(['Interrompue', 'Non faite']);
+  });
   it('l’état se lit des heures', () => {
     expect([{ startedAt: null }, {}, { backAt: at(1) }, { endedAt: at(2) }, { backAt: at(1), endedAt: at(2) }].map((x) => runsheetState(sheet([], x)))).toEqual(['preparation', 'running', 'back', 'done', 'rolled_back']);
   });

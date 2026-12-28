@@ -9,6 +9,7 @@ export interface SheetRow {
   notes: string;
   start_at: string;
   started_at: string | null;
+  /** Retour décidé hors d'un point de décision ; sinon il se lit de l'étape (`backAtOf`). */
   back_at: string | null;
   ended_at: string | null;
   rev: number;
@@ -59,6 +60,13 @@ export const toStep = (r: StepRow): RunsheetStep => ({
   rev: Number(r.rev),
 });
 
+/**
+ * Heure du retour en arrière : celle du point qui l'a décidé, ou celle du geste fait hors d'un point. Elle n'est écrite qu'à un seul endroit : deux
+ * ordinateurs d'une équipe qui décident en même temps finissent avec une seule décision, pas avec deux moitiés.
+ */
+const backAtOf = (r: SheetRow, steps: readonly RunsheetStep[]): string | null =>
+  steps.reduce<string | null>((at, s) => (s.decision === 'back' && s.endedAt !== null && (at === null || s.endedAt < at) ? s.endedAt : at), r.back_at);
+
 export const toSheet = (r: SheetRow, steps: readonly RunsheetStep[]): Runsheet => ({
   id: r.id,
   projectId: r.project_id,
@@ -68,7 +76,7 @@ export const toSheet = (r: SheetRow, steps: readonly RunsheetStep[]): Runsheet =
   notes: r.notes,
   startAt: r.start_at,
   startedAt: r.started_at,
-  backAt: r.back_at,
+  backAt: backAtOf(r, steps),
   endedAt: r.ended_at,
   steps: [...steps].sort(compareSteps),
   createdAt: r.created_at,
