@@ -24,7 +24,7 @@ projet par fichier entre deux postes reste décrit au [chapitre 16](16-partage-d
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un Espace de travail, rappel « jamais sauvegardé » sans programmation (D-371) ; copie chiffrée d’un projet déposée toute seule dans son dossier, reprise depuis ce dossier et mot de passe du projet (D-485, D-502, D-505) | [2](02-espace-sauvegarde.md) |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | [1](01-installer-demarrer.md) |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | [1](01-installer-demarrer.md), [4](04-projets-vues.md) |
-| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | [10](10-import.md) |
+| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (sans LibreOffice, D-751) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | [10](10-import.md) |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | [3](03-methodes-studio.md) |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors visibilité réglée par vue ou par champ | [3](03-methodes-studio.md) |
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), rôles de projet compris | [5](05-phases-jalons.md) |

@@ -10,7 +10,7 @@
   modèles du moteur de transcription local (téléchargement, empreintes épinglées), construction de
   l'installateur, installation silencieuse (profil utilisateur, sans droits administrateur) puis
   parcours de bout en bout sur l'application réellement installée.
-  Les lecteurs OneNote (.one) et ODF Base (.odb) sont actifs sous Linux x64 seulement à cette révision : ils ne sont pas
+  Le lecteur OneNote (.one) natif et le lecteur ODF Base (.odb) de Debian 13 sont actifs sous Linux x64 seulement à cette révision : ils ne sont pas
   préparés ici, leurs essais sont ignorés avec motif et le rapport les signale comme non éprouvés sur cette plate-forme.
   Un rapport est écrit dans verification-windows.txt à la racine du dépôt.
 
@@ -192,7 +192,7 @@ function Resume {
   foreach ($r in $resultats) { Ecrire $r }
   # Composants actifs sous Linux x64 seulement à cette révision : leurs essais s'ignorent d'eux-mêmes ici, que la recette les
   # ait atteints ou non ; une absence n'est jamais un succès.
-  Ecrire 'Non éprouvé sur cette plate-forme : lecteur OneNote (.one) et lecteur ODF Base (.odb), actifs sous Linux x64 seulement à cette révision ; essais ignorés avec motif, marques correspondantes de la matrice des formats non prouvées (docs/formats/COMPOSANTS_FACULTATIFS.md).'
+  Ecrire 'Non éprouvé sur cette plate-forme : lecteur OneNote (.one) natif et lecteur ODF Base (.odb) de Debian 13, actifs sous Linux x64 seulement à cette révision ; essais ignorés avec motif, marques OneNote de la matrice des formats non prouvées (docs/formats/COMPOSANTS_FACULTATIFS.md).'
   Ecrire $script:etatAccess
   Ecrire "Rapport : $(SansProfil $rapport)"
 }

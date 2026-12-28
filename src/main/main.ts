@@ -25,7 +25,7 @@ import { DesktopReminders, electronNotificationPort, recordingNotificationPort, 
 import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
 import { ElectronPdfTextReader } from './pdf-text-host';
-import { convertXlsbInPage, readOneInPage } from './received-file-hosts';
+import { convertXlsbInPage, readOdbInPage, readOneInPage } from './received-file-hosts';
 import { SEALED_MODULES_SCHEME_PRIVILEGES, stopSealedPages } from './sealed-page';
 import { createCommunicationsHandlers, createShellHandlers } from './shell-handlers';
 import { cleanStalePrivateDirs } from '../backend/util/private-dir';
@@ -887,10 +887,11 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       // Processus Node séparés (transcription) par `utilityProcess` : aucun ne dépend du fusible RunAsNode, coupé à la construction
       // (SEC-02).
       nodeHost: electronNodeProcessHost,
-      // SAP-06 : PDF, sections OneNote et export XLSB lus dans des fenêtres cachées en bac à sable, sans réseau ni fichiers.
+      // SAP-06 : PDF, sections OneNote, export XLSB et bases LibreOffice lus dans des fenêtres cachées en bac à sable, sans réseau ni fichiers.
       pdfTextReader: new ElectronPdfTextReader(),
       readOne: readOneInPage,
       convertXlsb: convertXlsbInPage,
+      readOdb: readOdbInPage,
       // D-652 : session en mémoire, sans aucune page, qui suit le proxy du poste (celle de l'interface n'a pas de réseau).
       findProxy: proxyFinder({
         resolve: (url) => session.fromPartition(PROXY_SESSION, { cache: false }).resolveProxy(url),

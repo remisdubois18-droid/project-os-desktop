@@ -18,7 +18,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | UC-03 | Sauvegarde, export, restauration | vérifié (Linux) ; copie proposée à la création d’un Espace de travail, rappel « jamais sauvegardé » sans programmation (D-371) ; copie chiffrée d’un projet déposée toute seule dans son dossier, reprise depuis ce dossier et mot de passe du projet (D-485, D-502, D-505) | `w3-4-a-sauvegarde-restauration.spec.ts` (sauvegarde puis restauration complète), `documents-dossier-poste-neuf.spec.ts`, `sauvegarde-programmee.spec.ts`, `resilience.spec.ts`, `d371-rappel-sauvegarde.spec.ts`, `d485-copie-projet.spec.ts`, `d485-reprise-projet.spec.ts`, `d485-partage-projet.spec.ts` |
 | UC-04 | Choisir une méthode | vérifié (Linux) ; méthodes prêtes à l’emploi proposées dans « Nouveau projet » (D-356) | `tranche1.spec.ts`, `d356-methodes-nouveau-projet.spec.ts` |
 | UC-05 | Créer un projet guidé/expert | vérifié (Linux) | `ux-six-familles.spec.ts`, `tranche1.spec.ts` |
-| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (Linux Debian 13 seulement) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
+| UC-06 | Importer un projet | vérifié (Linux) pour CSV et XLSX ; `.vcf`, `.mpx`, XML de projet, Access `.mdb`/`.accdb` et ODB (sans LibreOffice, D-751) intégrés ; `.mpp` binaire non pris en charge, dit clairement (pièce et assistant d’import, vérifié Linux) | `fin-d-mpp-non-pris-en-charge.spec.ts`, `imports-profils.spec.ts`, `documents-one.spec.ts` |
 | UC-07 | Objets, champs, relations | vérifié (Linux) | `studio.spec.ts` |
 | UC-08 | Formulaires, vues, tableaux de bord | vérifié (Linux), hors visibilité réglée par vue ou par champ | `permissions.spec.ts`, `ux-personnalisation.spec.ts`, `forms.spec.ts` |
 | UC-09 | Phases, livrables, jalons, rôles | vérifié (Linux), rôles de projet compris | `fin-b1-roles.spec.ts`, `phases.spec.ts`, `milestone-suggestion.spec.ts` |
@@ -162,8 +162,8 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   seule fait passer un fournisseur à « vérifié sur un compte réel », avec sa date. Courriel, Microsoft 365 et autres
   connecteurs : pas encore de vérification équivalente. Microsoft 365 (D-358) attend l'inscription de l'application par
   la DSI : liste de ce qu'elle doit fournir dans `docs/exploitation/microsoft-365-dsi.md`.
-- Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), ODB (Debian 13 seulement),
-  LibreOffice. Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
+- Composants facultatifs : OneNote (lecteur WebAssembly à construire), Access (Jackcess), LibreOffice. ODB n'en est plus
+  un : Project OS le lit lui-même (D-751). Sans eux, les essais concernés sont **ignorés avec leur motif** ; `docs/DEVELOPMENT.md` dit comment
   les préparer. D-341 : l'installateur Windows embarque le lecteur OneNote, le lecteur Access et un runtime Java réduit
   (le paquet est refusé s'ils manquent) ; sans LibreOffice, Word, Excel et PowerPoint du poste font l'aperçu fidèle et
   l'export PDF (lanceur d'essai, jamais essayé avec un vrai Office) ; LibreOffice n'est plus

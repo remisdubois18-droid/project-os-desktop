@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { CONSTRAINT_TYPES } from '../../domain/task-constraint';
+import { IMPORT_MAX_ROWS } from '../../imports/limits';
 import type { FieldType } from '../method';
 import { idSchema, type ModuleApi } from './common';
 
@@ -40,7 +41,7 @@ export const IMPORT_TARGET_PATTERN = /^(|title|ref|externalKey|state|phase|field
 export const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
 /** Taille maximale d'une partie XML décompressée d'un classeur (protection contre les archives piégées). */
 export const IMPORT_MAX_XLSX_PART_BYTES = 64 * 1024 * 1024;
-export const IMPORT_MAX_ROWS = 5000;
+export { IMPORT_MAX_ROWS };
 /** D-424 : liens entre tâches créés au plus par un import (au-delà : écartés et comptés). */
 export const IMPORT_MAX_LINKS = 20_000;
 /** D-424 : phrases de détail gardées au plus dans un bilan de liens. */
@@ -458,7 +459,15 @@ export const ODB_STATUS_CODES = [
   'UNSUPPORTED_COLUMN', 'LIMIT_EXCEEDED', 'CORRUPT_SOURCE', 'ENCRYPTED_UNSUPPORTED',
 ] as const;
 export type OdbStatusCode = (typeof ODB_STATUS_CODES)[number];
-export interface OdbComponentIdentity {
+/** Lecteur de Project OS lui-même (D-751) : aucun composant à installer, page isolée. */
+export interface OdbIntegratedIdentity {
+  protocol: 1;
+  isolationProfile: 'sealed-page-v1';
+  /** Version des règles de lecture : un aperçu fait avec d'autres règles est à refaire. */
+  readerVersion: string;
+}
+/** LibreOffice du poste, sur Debian 13 seulement. */
+export interface OdbLibreOfficeIdentity {
   protocol: 1;
   bridgeSha256: string;
   isolationProfile: 'linux-base-v1';
@@ -467,6 +476,7 @@ export interface OdbComponentIdentity {
   libreOfficeVersion: string;
   engines: { engine: 'hsqldb' | 'firebird'; version: string }[];
 }
+export type OdbComponentIdentity = OdbIntegratedIdentity | OdbLibreOfficeIdentity;
 export interface OdbReaderStatus {
   state: 'missing' | 'incomplete' | 'available' | 'unsupported';
   code: OdbStatusCode;
@@ -502,7 +512,7 @@ export interface ImportSource {
   /** ODB embarqué local ; capacités et identité recontrôlées avant l’import. */
   odb?: OdbComponentIdentity & {
     fileFormat: 'odb-hsqldb' | 'odb-firebird';
-    engine: 'libreoffice-hsqldb' | 'libreoffice-firebird';
+    engine: 'libreoffice-hsqldb' | 'libreoffice-firebird' | 'project-os-hsqldb' | 'project-os-firebird';
     databaseVersion: string;
     columns: TypedImportColumn[];
     diagnostics: TypedImportDiagnostic[];

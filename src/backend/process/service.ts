@@ -30,6 +30,7 @@ import { registerProxyLookup } from '../util/proxy';
 import { registerOnePageReader } from '../util/one-wasm-host';
 import { registerPdfPageReader } from '../util/pdf-text';
 import { registerXlsbPageConverter } from '../modules/documents/xlsb';
+import { registerOdbPageReader } from '../modules/imports/odb-integrated';
 import { TEST_SERVERS } from '../shared/location';
 import { projectFoldersOf } from '../workspace/project-folders';
 import { documentsFolderOf } from '../workspace/integrity';
@@ -155,6 +156,8 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     // SAP-06 : sections OneNote (Windows) et export XLSB, de même.
     registerOnePageReader((input, timeoutMs) => peer.request<unknown>('one.read', { input, timeoutMs }));
     registerXlsbPageConverter((input) => peer.request<unknown>('xlsb.convert', { input }));
+    // D-751 : données des bases LibreOffice, de même.
+    registerOdbPageReader((input) => peer.request<unknown>('odb.read', { input }));
     const keyCipher = stationCipher(init.stationKey ? Uint8Array.from(init.stationKey) : null);
     const keyringStore = new FileSecretStore(join(init.settingsDir, 'secrets.json'), keyCipher);
     const vault = new VaultManager({
