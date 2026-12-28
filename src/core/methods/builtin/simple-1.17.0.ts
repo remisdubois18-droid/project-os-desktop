@@ -1,5 +1,5 @@
 /**
- * Méthode fournie « simple », version 1.17.0. En préparation pour la version 2, puis figée à sa remise (empreinte vérifiée par
+ * Méthode fournie « simple », version 1.17.0. FIGÉE : livrée avec la 0.10.1 (empreinte vérifiée par
  * tests/unit/builtin-frozen.test.ts). Version figée précédente : 1.16.0 (`simple-1.16.0.ts`).
  * 1.17.0 = 1.16.0 + charge d'une action et suivi de la charge, durées conseillées dans deux statuts (D-674).
  * Aucun champ, état ni vue retiré : passage sans perte.

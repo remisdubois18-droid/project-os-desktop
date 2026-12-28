@@ -54,6 +54,7 @@ Un point de validation dit ce qu’il faut décider avant de passer à l’étap
 1. Dans **Réglages avancés**, partie **Étapes**, ouvrez la fiche **Rôles de projet** et déclarez les rôles.
 2. Revenez à l’étape dans la **Vue simple**. Sous **Décideurs attendus**, choisissez le rôle de chaque point.
 3. Gardez **Rôle indicatif**, pour information seulement, ou choisissez **Approbation réservée au rôle**.
+   Pour bloquer les autres personnes, choisissez **Refuser la décision des autres personnes**.
 4. Avec une approbation réservée, cochez sous **Délégataires prévus** les rôles qui peuvent remplacer le décideur.
 5. Cliquez sur **Enregistrer le brouillon**.
 
