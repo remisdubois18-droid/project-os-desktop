@@ -11,7 +11,7 @@ import { loadStationKey } from './station-key';
 import { WINDOW_BACKGROUND, windowBackground, type WindowBackground } from '../core/ui/window-background';
 import { initialBounds, loadWindowState, MIN_SIZE, trackWindowState } from './window-state';
 import { displayMediaGrant } from '../backend/app/media-gate';
-import { configureTechLog } from '../backend/app/tech-log';
+import { configureTechLog, logTech } from '../backend/app/tech-log';
 import { defaultWorkspacesRoot } from '../backend/modules/backup/synced-folder';
 import { safeStorageCipher } from '../backend/app/secrets';
 import { aclStatusMessage, hardenStationStorage, stationAclNotices } from '../backend/util/acl';
@@ -86,6 +86,19 @@ function sqliteBindingPath(): string {
 }
 /** Empreintes SHA-256 des modules SQLite livrés, fixées à la construction (`scripts/build.mjs`) ; absentes dans les essais directs. */
 declare const __POS_SQLITE_SHA256__: Readonly<Record<string, string | null>> | undefined;
+
+/**
+ * Module natif koffi (D-749), par lequel la partie locale demande à Windows de s'identifier auprès d'un proxy : Windows seulement. Un module absent,
+ * ou différent de celui de la construction, n'est pas chargé ; l'application s'ouvre, seule cette identification manque.
+ */
+function windowsLoginModule(): string | null {
+  if (process.platform !== 'win32' || process.arch !== 'x64') return null;
+  const path = app.isPackaged ? join(process.resourcesPath, 'koffi', 'win32-x64.node') : join(__dirname, '..', '..', 'node_modules', '@koromix', 'koffi-win32-x64', 'win32_x64', 'koffi.node');
+  const problem = app.isPackaged ? nativeModuleProblem(path, typeof __POS_KOFFI_SHA256__ !== 'undefined' ? __POS_KOFFI_SHA256__ : undefined, 'Le module d’identification de Windows', 'koffi') : null;
+  if (problem) logTech({ code: 'PROXY_LOGIN_MODULE', process: 'main', reason: 'module-refused' });
+  return problem ? null : path;
+}
+declare const __POS_KOFFI_SHA256__: Readonly<Record<string, string | null>> | undefined;
 
 // Interface en français : formats de date et libellés natifs de Chromium.
 app.commandLine.appendSwitch('lang', 'fr');
@@ -902,6 +915,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         // Moteur SQLite chiffré (D-315) : module natif N-API livré hors de l'archive (`resources/sqlite/`, electron-builder.yml),
         // ou pris dans node_modules en développement.
         sqliteBinding,
+        windowsLogin: windowsLoginModule(),
         techLogDir: join(app.getPath('userData'), 'logs'),
         stationKey: stationKey.key,
         // Coffre à mots de passe du poste (CH-87, SEC-01, décision propriétaire) : trousseau du système (`secrets.json`, chiffré par

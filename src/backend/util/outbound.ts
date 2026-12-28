@@ -9,7 +9,9 @@ import type { Socket } from 'node:net';
 import { pipeline, Readable } from 'node:stream';
 import { connect as tlsConnect } from 'node:tls';
 import { constants, createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
-import { hopsTo, ProxyFailure, reachThrough, serverName, type Hop } from './proxy';
+import { firstPassage, hopsTo, ProxyFailure, reachThrough, serverName, type Hop } from './proxy';
+import { mustLogIn, passThrough, type ProxyTarget } from './proxy-login';
+import { dial } from './proxy-wire';
 
 export interface OutboundInit {
   method?: string;
@@ -85,19 +87,50 @@ async function throughProxy(url: string, init: OutboundInit, hops: readonly Hop[
   const headers = headersOf(u, init);
   let socket: Socket | null = null;
   try {
-    socket = await reachThrough(hops, secure ? { host, port: Number(u.port) || 443 } : null, init.signal);
+    if (!secure) return await inClear(u, init, hops, headers);
+    socket = await reachThrough(hops, { host, port: Number(u.port) || 443 }, init.signal);
     // Aucun proxy ne répond et Windows permet alors la liaison directe.
     if (!socket) return await fetch(url, { ...init, redirect: 'manual' } as RequestInit);
-    if (secure) socket = await secured(socket, host, init.signal);
-    const res = await send(u, secure, init, headers, socket);
-    // Serveur non chiffré : c'est le proxy qui répond, sans transmettre la demande.
-    if (!secure && res.statusCode === 407) throw new ProxyFailure('POS_PROXY_AUTH');
-    return answered(res);
+    socket = await secured(socket, host, init.signal);
+    return answered(await send(u, secure, init, headers, socket));
   } catch (e) {
     socket?.destroy();
     // Même forme que l'échec de `fetch` : la cause porte le code.
     if (e instanceof TypeError) throw e;
     throw failed(e);
+  }
+}
+
+/**
+ * Serveur non chiffré : la demande est adressée au proxy. S'il exige une identification, il répond à la place du serveur, sans rien transmettre :
+ * la demande est alors refaite après l'identification. Un envoi en flux ne se refait pas : l'identification passe donc avant lui.
+ */
+async function inClear(u: URL, init: OutboundInit, hops: readonly Hop[], headers: Headers): Promise<Response> {
+  const target: ProxyTarget = { secure: false, authority: `${u.hostname}:${u.port || 80}` };
+  const method = (init.method ?? 'GET').toUpperCase();
+  const uri = `${u.origin}${u.pathname}${u.search}`;
+  let socket: Socket | null = null;
+  try {
+    for (let again = false; ; again = true) {
+      const way = await firstPassage(hops, async (hop) => {
+        const passage = again || mustLogIn(hop) || init.body instanceof ReadableStream ? await passThrough(hop, target, init.signal) : null;
+        return { passage, socket: passage?.socket ?? (await dial(hop, init.signal)) };
+      });
+      if (!way) return await fetch(u, { ...init, redirect: 'manual' } as RequestInit);
+      socket = way.socket;
+      const proof = way.passage?.header({ method, uri });
+      if (proof) headers.set('proxy-authorization', proof);
+      // Laissée en pause par l'identification ; le proxy ne dit rien avant la demande.
+      socket.resume();
+      const res = await send(u, false, init, headers, socket);
+      if (res.statusCode !== 407) return answered(res);
+      res.resume();
+      socket.destroy();
+      if (way.passage) throw new ProxyFailure('POS_PROXY_AUTH_KIND');
+    }
+  } catch (e) {
+    socket?.destroy();
+    throw e;
   }
 }
 

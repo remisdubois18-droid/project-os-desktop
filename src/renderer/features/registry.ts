@@ -20,6 +20,7 @@ import { extensionsFeature } from './extensions';
 import { connectorsFeature } from './connectors';
 import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
+import { networkFeature } from './network';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { flowsFeature } from './flows';
@@ -83,6 +84,7 @@ export const FEATURES: FeatureModule[] = [
   historyFeature,
   backupFeature,
   vaultFeature,
+  networkFeature,
   communicationsFeature,
   flowsFeature,
   trashFeature,

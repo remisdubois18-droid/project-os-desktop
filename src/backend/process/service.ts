@@ -17,9 +17,11 @@ import { declarePackaged } from '../app/packaged';
 import type { HtmlPrinter } from '../app/print-gate';
 import { FileSecretStore } from '../app/secrets';
 import { stationCipher } from '../app/station-cipher';
-import { configureTechLog, logTech, watchUncaught } from '../app/tech-log';
+import { configureTechLog, errorFieldsOf, logTech, watchUncaught } from '../app/tech-log';
 import type { LockReason } from '../app/workspace-lock';
 import { refusedSecrets, VaultManager } from '../app/vault';
+import { registerWindowsLogin } from '../util/proxy-login';
+import { windowsLogins } from '../util/windows-login';
 import { configureSqliteBinding } from '../db/sqlite';
 import { registerExtensionHost, type ExtensionHost, type HostCall, type HostReply, type HostRunOutcome, type HostRunRequest, type RunClock } from '../modules/extensions/host-port';
 import type { HandlerTable } from '../modules/types';
@@ -138,6 +140,14 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     trustWindowsAuthorities();
     // D-652 : proxy réglé dans Windows, lu par le processus principal, à qui seule l'origine de l'adresse est donnée.
     registerProxyLookup((origin) => peer.request<string>('proxy.find', { origin }));
+    // D-749 : un module qui ne se charge pas prive seulement de l'identification de Windows.
+    if (init.windowsLogin) {
+      try {
+        registerWindowsLogin(windowsLogins(init.windowsLogin));
+      } catch (e) {
+        logTech({ code: 'PROXY_LOGIN_MODULE', process: 'backend', ...errorFieldsOf(e) });
+      }
+    }
     configureSqliteBinding(init.sqliteBinding);
     registerNodeProcessHost(relayedNodeHost(peer));
     // SAP-06 : texte des PDF reçus lu dans une fenêtre cachée en bac à sable du processus principal (octets passés, jamais le chemin).

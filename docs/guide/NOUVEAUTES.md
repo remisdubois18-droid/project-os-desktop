@@ -28,7 +28,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous ouvrez dans Paramètres, « Lecture par Claude et ChatGPT ». Coupé par défaut, lecture seule, chaque lecture est inscrite, et « Tout couper » arrête tout.
 
-## 0.10.3 — en préparation
+### Connecteurs et réseau
+
+- Le proxy de votre réseau demande qui vous êtes ? Répondez une fois, avec votre compte Windows ou un identifiant gardé dans le coffre de votre poste.
+
+## 0.10.3
 
 ### Assistant IA
 

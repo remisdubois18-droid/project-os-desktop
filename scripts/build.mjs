@@ -44,6 +44,8 @@ const common = {
 // EFC-08) : modules SQLite livrés (electron-builder.yml, depuis node_modules) et script du moteur de transcription.
 const sha256Of = (path) => (existsSync(path) ? createHash('sha256').update(readFileSync(path)).digest('hex') : null);
 const sqlitePins = Object.fromEntries(['win32-x64.node', 'linux-x64.node'].map((n) => [n, sha256Of(`node_modules/better-sqlite3-multiple-ciphers/prebuilds/${n}`)]));
+// D-749 : identification de Windows auprès d'un proxy ; paquet npm installé seulement sous Windows.
+const koffiPins = { 'win32-x64.node': sha256Of('node_modules/@koromix/koffi-win32-x64/win32_x64/koffi.node') };
 // Processus de travail de la transcription locale (R-34) : lancé par child_process.fork ; sherpa-onnx-node n'est
 // pas regroupé (createRequire à l'exécution, résolu depuis le dossier moteur — installateur ou node_modules). Construit
 // avant la partie locale, qui porte son empreinte.
@@ -52,7 +54,7 @@ const sttWorkerPin = sha256Of('dist/stt-worker.js');
 
 // Version du logiciel figée à la construction (app.getVersion() dépend du mode de lancement). Paquet de recette
 // (`POS_DIST_RECETTE=1`) fixé ici aussi : seul lui garde les options de débogage au lancement (SAP-04).
-net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1'), __POS_SQLITE_SHA256__: JSON.stringify(sqlitePins) } })).metafile);
+net.checkMetafile((await build({ ...common, entryPoints: ['src/main/main.ts'], outfile: 'dist/main/main.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), ...stampDefines(stamp), __POS_RECETTE__: JSON.stringify(process.env.POS_DIST_RECETTE === '1'), __POS_SQLITE_SHA256__: JSON.stringify(sqlitePins), __POS_KOFFI_SHA256__: JSON.stringify(koffiPins) } })).metafile);
 // Partie locale dans son processus séparé (US-017, D-331) : à côté de main.js, pour que les chemins qu'elle calcule depuis
 // `__dirname` (processus de travail, lecteur PDF) restent ceux d'avant.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/process/entry.ts'], outfile: 'dist/main/backend.js', define: { ...common.define, 'process.env.POS_APP_VERSION': JSON.stringify(pkg.version), __POS_STT_WORKER_SHA256__: JSON.stringify(sttWorkerPin) } })).metafile);
