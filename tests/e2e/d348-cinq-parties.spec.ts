@@ -21,7 +21,7 @@ const partieOuverte = (page: Page) => parties(page).locator('[aria-current="true
 const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', string[]> = {
   'Ma journée': ['Mon travail', 'Assistant IA'],
   // NOV-13 (audit du 21/12, choix du propriétaire) : la synthèse, « Vue d’ensemble », en tête.
-  Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Risques et problèmes', 'Liste des personnes', 'Équipe', 'Réunions', 'Enregistrements'],
+  Portefeuille: ['Vue d’ensemble', 'Toutes les tâches', 'Projets', 'Demandes', 'Rapports', 'Registre des décisions', 'Risques et problèmes', 'Fournisseurs et marchés', 'Liste des personnes', 'Équipe', 'Réunions', 'Enregistrements'],
   Studio: ['Modèles', 'Méthodes', 'Charte'],
   Paramètres: [
     'Sauvegarde et restauration',

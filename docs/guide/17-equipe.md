@@ -300,6 +300,7 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 - les modèles de message, de schéma et de projet proposés à l’équipe ;
 - le modèle de document choisi pour chaque livrable d’une méthode ;
 - les critères du portefeuille ;
+- l’annuaire des fournisseurs ;
 - les jours de travail de l’équipe et ceux de chaque personne, avec les fermetures et les absences ;
 - le nom et la capacité de chaque membre.
 

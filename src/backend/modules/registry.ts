@@ -70,6 +70,8 @@ import { projectTemplatesModule } from './projecttemplates';
 import { workTemplatesModule } from './worktemplates';
 // Versions précédentes et fichiers des modèles (D-738, D-739) : après les tables qu'il suit.
 import { templatesModule } from './templates';
+// Annuaire des fournisseurs (D-786).
+import { suppliersModule } from './suppliers';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -119,6 +121,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   timesheetsModule,
   mydayModule,
   resourcesModule,
+  suppliersModule,
   mailsendModule,
   decisionsModule,
   trashModule,

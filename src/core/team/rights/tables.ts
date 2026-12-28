@@ -251,6 +251,8 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
+  // Qui travaille dans un projet partagé tient l'annuaire avec les autres (D-788).
+  suppliers_cards: { key: byId, who: 'choice' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },

@@ -165,6 +165,7 @@ export const HISTORY_KINDS = [
   'resource_rate',
   'storage_account',
   'storage_file',
+  'supplier',
   'survey',
   'sync_point',
   'team',

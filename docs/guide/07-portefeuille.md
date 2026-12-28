@@ -12,6 +12,7 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Repérer les projets qui bloquent | **Vue d’ensemble**, la première rubrique du menu |
 | Voir et déplacer les tâches de tous vos projets | **Toutes les tâches** |
 | Voir ce qui menace vos projets | **Risques et problèmes** |
+| Voir tous vos marchés, ou retrouver le téléphone d’un fournisseur | **Fournisseurs et marchés** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
 | Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
@@ -182,6 +183,36 @@ Cette rubrique réunit les risques et les problèmes ouverts de tous vos projets
 - Cliquez sur un titre pour ouvrir la fiche. En la fermant, vous revenez à la liste.
 - **Exporter…** enregistre les lignes affichées en PDF ou en Excel.
 - Chaque niveau est celui que règle la méthode du projet. Deux projets peuvent donc avoir des niveaux différents.
+
+## Fournisseurs et marchés
+
+Cette rubrique réunit les marchés de tous vos projets actifs, et les coordonnées de vos fournisseurs. Elle a trois onglets.
+
+### Marchés
+
+- Chaque ligne montre le montant actuel, le commandé, le facturé et le reste, comme dans **Marchés et achats** du projet.
+- Filtrez par projet ou par fournisseur, cherchez un mot, ou cochez **Avec une alerte**. Les totaux du haut suivent vos filtres.
+- Cliquez sur un marché pour ouvrir sa fiche. En la fermant, vous revenez à la liste.
+- **Exporter…** enregistre les marchés affichés en PDF ou en Excel.
+
+### Fournisseurs
+
+L’annuaire garde une seule fiche par fournisseur : personne à joindre, téléphone, courriel, adresse et notes.
+
+1. En haut, la page cite les fournisseurs de vos projets qui n’y sont pas encore. Cliquez sur **Ajouter**, ou sur **Tout ajouter**.
+2. Si l’un d’eux est déjà là, écrit autrement, cliquez sur **Déjà là sous un autre nom…** et choisissez sa fiche.
+3. Cliquez sur un nom pour écrire ses coordonnées, puis sur **Enregistrer**.
+
+**À savoir :**
+
+- Un projet retrouve la fiche par le nom du fournisseur. Les majuscules et les accents ne comptent pas.
+- Si vous changez le nom d’une fiche, l’ancien nom reste reconnu. Rien ne change dans vos projets.
+- **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
+- **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
+
+### Alertes
+
+Cet onglet cite ce qui est à vérifier dans les marchés, les commandes et les factures de tous vos projets, le plus grave en premier.
 
 ## Demandes
 

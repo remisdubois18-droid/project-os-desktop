@@ -22,6 +22,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - La Méthode par phases vérifie à la clôture qu’aucune commande ne reste ouverte et que chaque facture est payée.
 - Pour une autre méthode, ajoutez ces suivis dans le Studio, rubrique « Marchés et achats ».
 
+### Fournisseurs
+
+- Un fournisseur a une seule fiche pour tous vos projets, avec son téléphone, son courriel et son adresse.
+- « Fournisseurs et marchés », dans le Portefeuille, réunit les marchés, les montants et les alertes de tous vos projets. La liste s’exporte.
+- La page propose d’ajouter à l’annuaire les fournisseurs déjà présents dans vos projets.
+- Dans un projet, « Choisir dans l’annuaire… » ajoute un fournisseur déjà connu.
+- Dans une équipe, l’annuaire est le même pour tous.
+
 ## 0.10.4
 
 ### Studio

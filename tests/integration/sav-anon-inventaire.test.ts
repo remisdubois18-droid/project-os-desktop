@@ -54,6 +54,7 @@ const TABLES_FIGEES = [
   'workcal_team_rhythms', 'workspace_meta',
   // D-588 : canaux de discussion (leur adresse reste au coffre du poste).
   'connector_channels', 'connector_channel_sends',
+  'suppliers_cards', // D-786
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
   'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
@@ -587,6 +588,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : auteurs (`created_by`, `updated_by`, `decided_by`, `archived_by`) déjà traités ;
   // demandeur et sponsor d'une demande : colonnes de noms de la table (`PERSON_NAME_TABLE_COLUMNS`).
+  // D-786 : le contact est remplacé ; téléphone, courriel, adresse et notes ne sortent pas (`WITHHELD_COLUMNS`).
+  suppliers_cards: { id: ID, name: libre('nom de l’entreprise, saisi : règle des titres'), other_names: libre('autres écritures du même nom'), created_at: DATE, updated_at: DATE, rev: REV },
   portfolio_requests: {
     id: ID,
     ref: technique('référence lisible (DEM-001)'),

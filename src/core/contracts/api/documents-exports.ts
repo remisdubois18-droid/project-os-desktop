@@ -74,6 +74,8 @@ const exportSheet = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('tasks'), projects: projectRows('tâches') }),
   /** Risques et problèmes affichés de tous les projets, dans l'ordre de l'écran (D-638). */
   z.strictObject({ kind: z.literal('risks'), rows: z.array(z.strictObject({ projectId: idSchema, id: idSchema })).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('lignes')) }),
+  /** Marchés affichés de tous les projets, dans l'ordre de l'écran (D-787). */
+  z.strictObject({ kind: z.literal('markets'), rows: z.array(z.strictObject({ projectId: idSchema, id: idSchema })).max(PORTFOLIO_EXPORT_MAX_ROWS, tooMany('marchés')) }),
 ]);
 export type ExportSheet = z.infer<typeof exportSheet>;
 

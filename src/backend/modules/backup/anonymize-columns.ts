@@ -82,6 +82,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   portfolio_requests: new Set(['requester', 'sponsor', 'owner']),
   portfolio_programs: new Set(['sponsor', 'owner']),
   portfolio_goals: new Set(['owner']),
+  // D-786 : personne à joindre chez un fournisseur.
+  suppliers_cards: new Set(['contact']),
 };
 
 /**
@@ -290,6 +292,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_storage_accounts: new Set(['url']),
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
+  // D-786 : de quoi joindre une personne chez un fournisseur.
+  suppliers_cards: new Set(['phone', 'email', 'address', 'notes']),
 };
 
 /** Domaine des adresses fictives : `.invalid` est réservé (RFC 2606), une telle adresse n'est jamais joignable. */

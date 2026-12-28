@@ -13,6 +13,7 @@ import { workTemplatesFeature } from './work-templates';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
+import { suppliersFeature } from './suppliers';
 import { allTasksFeature } from './all-tasks';
 import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
@@ -76,6 +77,7 @@ export const FEATURES: FeatureModule[] = [
   portfolioFeature,
   allTasksFeature,
   allRisksFeature,
+  suppliersFeature,
   importsFeature,
   connectorsFeature,
   providersFeature,

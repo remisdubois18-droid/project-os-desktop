@@ -1,0 +1,162 @@
+/** Onglet « Fournisseurs » : l'annuaire, et les noms des projets qui n'y sont pas encore (D-786). */
+import { useState } from 'react';
+import { SUPPLIERS_ADDED_MAX, type SupplierCard } from '../../../core/contracts/api/suppliers';
+import { searchFold } from '../../../core/domain/search-text';
+import { SUPPLIER_NAME_MAX } from '../../../core/suppliers';
+import type { SupplierLine } from '../../../core/suppliers/markets';
+import { askConfirm } from '../../components/confirm-dialog';
+import { Sign } from '../../components/icons';
+import { MenuButton } from '../../components/Menu';
+import { MoreButton, SLICE } from '../../components/slices';
+import { plural } from '../../components/text';
+import { Badge, Button, EmptyState } from '../../components/ui';
+import { useSupplierGestures } from './data';
+import { Totals } from './MarketsList';
+import { SameSupplierDialog, type SameSupplier } from './SameSupplierDialog';
+import { SupplierDialog } from './SupplierDialog';
+
+const projectsOf = (l: SupplierLine) => (l.projects.length === 0 ? <span className="muted">Aucun</span> : <span title={l.projects.map((p) => p.name).join(', ')}>{l.projects.length === 1 ? l.projects[0]!.name : `${l.projects.length} projets`}</span>);
+
+export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly SupplierCard[]; lines: readonly SupplierLine[]; onMarkets(supplier: string): void }) {
+  const gestures = useSupplierGestures();
+  const [text, setText] = useState('');
+  const [limit, setLimit] = useState(SLICE);
+  const [editing, setEditing] = useState<SupplierCard | null>(null);
+  const [same, setSame] = useState<SameSupplier | null>(null);
+  const words = searchFold(text).split(/\s+/).filter(Boolean);
+  const listed = lines.filter((l) => l.card !== null);
+  const outside = lines.filter((l) => l.card === null);
+  const shown = listed.filter(({ card: c, projects }) => {
+    const all = searchFold([c!.name, ...c!.otherNames, c!.contact, c!.phone, c!.email, c!.address, c!.notes, ...projects.map((p) => p.name)].join(' '));
+    return words.every((w) => all.includes(w));
+  });
+  const remove = async (card: SupplierCard, projects: number) => {
+    const message = projects > 0 ? `${plural(projects, 'projet garde ce fournisseur', 'projets gardent ce fournisseur')}, sans ses coordonnées communes.` : 'Ses coordonnées seront effacées.';
+    if (await askConfirm({ title: `Retirer « ${card.name} » de l’annuaire ?`, message, confirmLabel: 'Retirer', cancelLabel: 'Garder' })) await gestures.remove(card);
+  };
+  const markets = (l: SupplierLine) =>
+    l.openContracts === 0 ? (
+      <span className="muted">—</span>
+    ) : (
+      <button type="button" className="link-button" aria-label={`Voir ${plural(l.openContracts, 'marché en cours', 'marchés en cours')} de ${l.name}`} onClick={() => onMarkets(l.key)}>
+        {l.openContracts}
+      </button>
+    );
+  return (
+    <>
+      {outside.length > 0 && (
+        <section className="suppliers-outside" aria-labelledby="suppliers-outside-title">
+          <header>
+            <h2 id="suppliers-outside-title">Dans vos projets, pas encore dans l’annuaire ({outside.length})</h2>
+            {outside.length > 1 && (
+              <Button size="sm" onClick={() => void gestures.addNames(outside.map((l) => l.name).filter((n) => n.length <= SUPPLIER_NAME_MAX).slice(0, SUPPLIERS_ADDED_MAX))}>
+                Tout ajouter
+              </Button>
+            )}
+          </header>
+          <ul>
+            {outside.map((l) => (
+              <li key={l.key} data-supplier={l.name}>
+                <strong>{l.name}</strong>
+                <span className="muted small">{l.projects.map((p) => p.name).join(', ')}</span>
+                <Button size="sm" aria-label={`Ajouter ${l.name} à l’annuaire`} onClick={() => void gestures.addNames([l.name])}>
+                  Ajouter
+                </Button>
+                {cards.length > 0 && (
+                  <Button size="sm" variant="ghost" aria-label={`${l.name} est déjà dans l’annuaire sous un autre nom`} onClick={() => setSame({ name: l.name })}>
+                    Déjà là sous un autre nom…
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {listed.length === 0 ? (
+        <EmptyState title="L’annuaire est vide">Ajoutez un fournisseur avec son téléphone et son courriel : tous vos projets retrouveront sa fiche par son nom.</EmptyState>
+      ) : (
+        <>
+          <div className="all-tasks-filters" role="group" aria-label="Filtrer">
+            <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={text} onChange={(e) => setText(e.target.value)} />
+            <span className="muted small" role="status" data-testid="suppliers-count">
+              {words.length > 0 ? `${shown.length} sur ${plural(listed.length, 'fournisseur', 'fournisseurs')}` : plural(listed.length, 'fournisseur', 'fournisseurs')}
+            </span>
+          </div>
+          {shown.length === 0 ? (
+            <p className="muted">Rien ne correspond à ces mots.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table suppliers-table" aria-label="Annuaire des fournisseurs">
+                <thead>
+                  <tr>
+                    <th scope="col">Fournisseur</th>
+                    <th scope="col">Téléphone</th>
+                    <th scope="col">Courriel</th>
+                    <th scope="col">Projets</th>
+                    <th scope="col">Marchés en cours</th>
+                    <th scope="col" className="finance-num">
+                      Commandé
+                    </th>
+                    <th scope="col" className="finance-num">
+                      Facturé
+                    </th>
+                    <th scope="col">Alertes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.slice(0, limit).map((l) => (
+                    <tr key={l.key} data-supplier={l.name}>
+                      <th scope="row">
+                        <div className="suppliers-name">
+                          <span>
+                            <button type="button" className="link-button" onClick={() => setEditing(l.card)}>
+                              {l.name}
+                            </button>{' '}
+                            {l.double && <Badge tone="warning">En double</Badge>}
+                            {l.card!.contact && <small className="suppliers-under">{l.card!.contact}</small>}
+                          </span>
+                          <MenuButton
+                            bare
+                            floating
+                            size="sm"
+                            label={<Sign kind="more" />}
+                            ariaLabel={`Gestes de « ${l.name} »`}
+                            entries={[
+                              { key: 'edit', label: 'Modifier la fiche…', onSelect: () => setEditing(l.card) },
+                              ...(cards.length > 1 ? [{ key: 'merge', label: 'Réunir avec une autre fiche…', onSelect: () => setSame({ other: l.card! }) }] : []),
+                              { key: 'remove', label: 'Retirer de l’annuaire…', separatorBefore: true, onSelect: () => void remove(l.card!, l.projects.length) },
+                            ]}
+                          />
+                        </div>
+                      </th>
+                      <td>{l.card!.phone || <span className="muted">—</span>}</td>
+                      <td className="suppliers-mail">{l.card!.email || <span className="muted">—</span>}</td>
+                      <td>{projectsOf(l)}</td>
+                      <td>{markets(l)}</td>
+                      <td className="finance-num">
+                        <Totals totals={l.amounts} of="ordered" />
+                      </td>
+                      <td className="finance-num">
+                        <Totals totals={l.amounts} of="invoiced" />
+                      </td>
+                      <td>{l.alerts > 0 ? <Badge tone="warning">{plural(l.alerts, 'alerte', 'alertes')}</Badge> : <span className="muted">—</span>}</td>
+                    </tr>
+                  ))}
+                  {shown.length > limit && (
+                    <tr>
+                      <td colSpan={8}>
+                        <MoreButton what="fournisseurs" rest={shown.length - limit} onMore={() => setLimit(limit + SLICE)} />
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
+      )}
+      {editing && <SupplierDialog card={editing} onClose={() => setEditing(null)} />}
+      {same && <SameSupplierDialog same={same} cards={cards} onClose={() => setSame(null)} />}
+    </>
+  );
+}

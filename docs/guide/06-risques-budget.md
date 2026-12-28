@@ -1319,6 +1319,8 @@ La rubrique a cinq onglets dans la Méthode par phases :
 ### Ajouter un marché et ses pièces
 
 1. Si le fournisseur n’existe pas encore, cliquez sur **Nouvel élément : Fournisseur** dans **Suivi des marchés**. Donnez son nom, puis **Créer**.
+   S’il sert déjà à un autre projet, cliquez plutôt sur **Choisir dans l’annuaire…** : sa fiche montrera son téléphone et son courriel
+   ([chapitre 7](07-portefeuille.md)).
 2. Cliquez sur **Nouvel élément : Marché ou contrat**.
 3. Donnez l’objet, le numéro, le fournisseur, le montant initial et, s’il existe, le plafond.
 4. Remplissez les dates de début et de fin, puis le **Préavis (jours)**. Cliquez sur **Créer**.
