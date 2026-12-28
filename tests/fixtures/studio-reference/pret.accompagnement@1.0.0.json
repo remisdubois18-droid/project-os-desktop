@@ -4,7 +4,7 @@
   "nom": "Accompagnement d’un changement",
   "origine": "library",
   "pur": {
-    "empreinte": "8d986e5d7ab1447d402cbbc02e7aa1d1237137d559bc91ba89dfc5f69a1b7cb3",
+    "empreinte": "d06f6f2540b07527f15fc24b36fa1242a5b717b1f9ea03787a0889ff20ee5bd6",
     "validation": {
       "ok": true,
       "problemes": []
@@ -67,7 +67,7 @@
       "champsProjet": 7,
       "reglesDeType": 2,
       "rolesProjet": 3,
-      "prerequisEtapes": 7,
+      "prerequisEtapes": 5,
       "prerequisCloture": 4
     },
     "etapes": [
@@ -95,29 +95,13 @@
               "scope": "project",
               "min": 1,
               "message": "Au moins un groupe concerné est inscrit.",
-              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "L’étude des impacts est terminée.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"etude_impacts\"}],\"op\":\"all\"}"
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"neq\",\"value\":\"cancelled\"}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
             "message": "Au moins un groupe concerné est inscrit.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
-          {
-            "message": "L’étude des impacts est terminée.",
             "ok": false,
             "detail": "0 élément pour 1 attendu.",
             "failing": []
@@ -209,7 +193,7 @@
               ],
               "scope": "project",
               "message": "Chaque groupe est passé ou abandonné.",
-              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]},{\"field\":\"passage_fait\",\"op\":\"filled\"}],\"op\":\"any\"}"
             }
           ]
         },
@@ -246,34 +230,18 @@
             {
               "kind": "min_items",
               "typeKeys": [
-                "document"
-              ],
-              "scope": "project",
-              "min": 1,
-              "message": "Le bilan est terminé.",
-              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
-            },
-            {
-              "kind": "min_items",
-              "typeKeys": [
                 "suite"
               ],
               "scope": "project",
               "min": 1,
-              "message": "Au moins un résultat à mesurer est noté dans les suites.",
-              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+              "message": "Au moins un résultat à mesurer est noté dans les suites, avec sa date.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"resultat\"},{\"field\":\"echeance\",\"op\":\"filled\"},{\"field\":\"category\",\"op\":\"neq\",\"value\":\"cancelled\"}],\"op\":\"all\"}"
             }
           ]
         },
         "evaluationProjetVide": [
           {
-            "message": "Le bilan est terminé.",
-            "ok": false,
-            "detail": "0 élément pour 1 attendu.",
-            "failing": []
-          },
-          {
-            "message": "Au moins un résultat à mesurer est noté dans les suites.",
+            "message": "Au moins un résultat à mesurer est noté dans les suites, avec sa date.",
             "ok": false,
             "detail": "0 élément pour 1 attendu.",
             "failing": []
@@ -439,7 +407,7 @@
       }
     },
     "elementsDeDepart": {
-      "nombre": 8,
+      "nombre": 7,
       "elements": [
         {
           "key": "lancement",
@@ -454,15 +422,6 @@
           "fields": {
             "nature": "equipe",
             "notes": "Choisissez un groupe volontaire : ses retours aideront les suivants."
-          }
-        },
-        {
-          "key": "impacts",
-          "typeKey": "document",
-          "title": "Étudier les impacts",
-          "phase": "comprendre",
-          "fields": {
-            "nature": "etude_impacts"
           }
         },
         {
@@ -534,12 +493,6 @@
     "verificationsCourantes": [
       {
         "message": "Au moins un groupe concerné est inscrit.",
-        "ok": false,
-        "detail": "0 élément pour 1 attendu.",
-        "enDefaut": 0
-      },
-      {
-        "message": "L’étude des impacts est terminée.",
         "ok": false,
         "detail": "0 élément pour 1 attendu.",
         "enDefaut": 0

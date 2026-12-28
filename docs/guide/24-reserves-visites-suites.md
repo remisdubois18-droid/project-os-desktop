@@ -11,7 +11,7 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 | Envoyer un compte rendu avec les photos | « Écrire le compte rendu d’une visite » |
 | Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
 
-**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. La **Méthode simple** a **Suites du projet**. Pour les ajouter à une autre méthode :
+**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Pour les ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites** ou **Suites du projet**.

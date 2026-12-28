@@ -127,7 +127,7 @@ export const achatMateriel_1_0_0: MethodDefinition = {
         { key: 'redacteur', label: 'Rédacteur', type: 'person' },
         { key: 'echeance', label: 'Échéance', type: 'date' },
         { key: 'description', label: 'Description', type: 'longtext' },
-        { key: 'objet', label: 'Objet', type: 'text', description: 'Ce qui est vérifié. Exemple : « peinture du premier étage ».' },
+        { key: 'objet', label: 'Objet', type: 'text', description: 'Ce qui est vérifié. Exemple : « 12 écrans livrés le 3 mars ».' },
         { key: 'participants', label: 'Participants', type: 'longtext', description: 'Personnes présentes à la vérification.' },
         {
           key: 'reserves',
@@ -262,16 +262,16 @@ export const achatMateriel_1_0_0: MethodDefinition = {
       points: [
         {
           id: 'pt_offres',
-          label: 'Offres comparées',
+          label: 'Offres à comparer',
           level: 'info',
           checks: [
             {
               kind: 'min_items',
-              typeKeys: ['document'],
+              typeKeys: ['devis'],
               scope: 'project',
-              min: 1,
-              condition: { op: 'all', conditions: [done, { op: 'eq', field: 'nature', value: 'analyse_offres' }] },
-              message: 'L’analyse des offres est terminée.',
+              min: 2,
+              condition: { op: 'filled', field: 'montant' },
+              message: 'Au moins deux devis ont un montant.',
             },
           ],
         },
@@ -290,7 +290,14 @@ export const achatMateriel_1_0_0: MethodDefinition = {
             condition: { op: 'filled', field: 'montant' },
             message: 'Au moins un devis est enregistré.',
           },
-          { kind: 'min_items', typeKeys: ['decision'], scope: 'project', min: 1, condition: done, message: 'Le choix du fournisseur est écrit dans une décision prise.' },
+          {
+            kind: 'min_items',
+            typeKeys: ['decision'],
+            scope: 'project',
+            min: 1,
+            condition: done,
+            message: 'Au moins une décision est prise : écrivez-y le choix du fournisseur.',
+          },
         ],
       },
     },
@@ -315,6 +322,7 @@ export const achatMateriel_1_0_0: MethodDefinition = {
             message: 'Au moins une commande est passée.',
           },
           { kind: 'all_items', typeKeys: ['ligne_commande'], scope: 'project', condition: closed, message: 'Chaque ligne de commande est soldée ou annulée.' },
+          { kind: 'min_items', typeKeys: ['reception'], scope: 'project', min: 1, condition: done, message: 'Au moins une livraison est contrôlée.' },
           { kind: 'all_items', typeKeys: ['reception'], scope: 'project', condition: closed, message: 'Chaque livraison est contrôlée ou annulée.' },
         ],
       },
@@ -401,21 +409,7 @@ export const achatMateriel_1_0_0: MethodDefinition = {
       items: [
         { key: 'lancement', typeKey: 'reunion', title: 'Réunion de lancement' },
         { key: 'recenser', typeKey: 'action', title: 'Recenser les demandes de matériel', phase: 'besoin' },
-        {
-          key: 'cahier_charges',
-          typeKey: 'document',
-          title: 'Rédiger le cahier des charges',
-          phase: 'besoin',
-          fields: { nature: 'cahier_charges', description: 'Caractéristiques, quantités, délai de livraison, garantie demandée.' },
-        },
         { key: 'devis', typeKey: 'action', title: 'Demander des devis à plusieurs fournisseurs', phase: 'consultation' },
-        {
-          key: 'analyse',
-          typeKey: 'document',
-          title: 'Comparer les offres',
-          phase: 'consultation',
-          fields: { nature: 'analyse_offres' },
-        },
         { key: 'controle', typeKey: 'action', title: 'Désigner qui contrôle les livraisons', phase: 'livraison' },
         { key: 'ancien', typeKey: 'action', title: 'Organiser la reprise de l’ancien matériel', phase: 'remise', checked: false },
         {

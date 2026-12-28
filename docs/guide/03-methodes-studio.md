@@ -212,9 +212,9 @@ Trois façons d’ajouter une méthode prête à l’emploi :
 - L’ajout est définitif, mais une version ajoutée peut être archivée.
 - Si une version plus récente existe ensuite, ajoutez-la par **Méthodes prêtes à l’emploi…**. Vos projets gardent la leur.
 - Les valeurs sont des exemples. Pour les changer, copiez la méthode.
+- Une rubrique manque à votre projet ? **Ajouter une rubrique…**, au bas du menu du projet, la pose sans changer de méthode.
 - ITIL® et PRINCE2® sont des marques de PeopleCert, et PMBOK® du Project Management Institute. AgilePM® appartient à Agile Business
   Consortium et SAFe® à Scaled Agile.
-- Une rubrique manque à votre projet ? **Ajouter une rubrique…**, au bas du menu du projet, la pose sans changer de méthode.
 - Ces méthodes ne reprennent aucun texte de ces organismes. Elles ne sont ni affiliées ni approuvées.
 
 ## Éléments de départ

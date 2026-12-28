@@ -623,7 +623,7 @@ Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin att
 5. Cliquez **Ajouter une étape de retour** pour écrire ce qu’il faudra faire si l’on revient en arrière.
 
 Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
-Pour l’avoir d’office, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
+Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d’office. Pour une autre, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
 
 ### Suivre l’opération
 
