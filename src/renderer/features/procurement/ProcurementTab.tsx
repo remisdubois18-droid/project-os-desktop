@@ -282,7 +282,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
           {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
           {[...s.types.contracts, ...s.types.suppliers].map((t, i) => (
             <Button key={t.typeKey} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(t.typeKey)}>
-              Nouvel élément : {t.label}
+              + {t.label}
             </Button>
           ))}
           {supplierType !== undefined && <Button onClick={() => setPicking(true)}>Choisir dans l’annuaire…</Button>}
@@ -290,7 +290,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
             .filter((t) => !t.contractField)
             .map((t) => (
               <Button key={t.typeKey} onClick={() => ctx.createItem(t.typeKey)}>
-                Nouvel élément : {t.label}
+                + {t.label}
               </Button>
             ))}
           </>

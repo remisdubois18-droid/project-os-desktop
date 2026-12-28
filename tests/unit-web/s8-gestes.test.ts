@@ -3,7 +3,8 @@
  * page qui les porte ; geste absent quand sa page n'existe pas ; rubriques du projet affiché ; question reprise par l'assistant.
  */
 import { describe, expect, it } from 'vitest';
-import { findGestures, queryWords } from '../../src/renderer/features/search/gestures';
+import { queryWords } from '../../src/core/ui/request-words';
+import { findGestures } from '../../src/renderer/features/search/gestures';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
 import { onAssistantQuestion, requestAssistantQuestion, takeAssistantQuestion } from '../../src/renderer/shell/menu/assistant-request';
 import type { Route } from '../../src/renderer/shell/navigation';

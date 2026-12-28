@@ -4,6 +4,7 @@ import type { LateUnit } from '../../../core/domain/late-days';
 import { LATE_SCOPE } from '../../../core/ui/layout';
 import { toApiError, type ApiError } from '../../api/client';
 import { ErrorBanner } from '../../components/ui';
+import { requestReminderSettings } from '../../shell/menu/reminders-request';
 import { usePrefs } from '../../shell/menu/usePreferences';
 
 export const LATE_TITLE = 'Compter un retard';
@@ -55,6 +56,13 @@ export function LateDaysChoice() {
           </label>
         ))}
       </fieldset>
+      {/* D-812 : on cherche dans Paramètres quand être prévenu ; le réglage reste dans le panneau « Rappels ». */}
+      <p className="muted">
+        Pour choisir quand Project OS vous prévient :{' '}
+        <button type="button" className="link-button" onClick={() => requestReminderSettings()}>
+          Régler les rappels
+        </button>
+      </p>
       {prefs.cannotSaveReason && <p role="status">{prefs.cannotSaveReason}</p>}
       <ErrorBanner error={error} />
     </section>

@@ -13,7 +13,8 @@ import { call } from '../../api/client';
 import { useNavigation, type Route } from '../../shell/navigation';
 import { routeOf } from '../../shell/menu/model';
 import { requestAssistantQuestion } from '../../shell/menu/assistant-request';
-import { requestHelpTopic } from '../../shell/menu/help-request';
+import { requestGuideSearch, requestHelpTopic } from '../../shell/menu/help-request';
+import { requestReminderSettings } from '../../shell/menu/reminders-request';
 import { currentProjectNav, subscribeProjectNav } from '../projects/current-project-nav';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -41,6 +42,7 @@ import {
   SEARCH_MORE_CRITERIA,
   ASK_ASSISTANT,
   ASK_ASSISTANT_NOTE,
+  SEARCH_GUIDE,
   SEARCH_TRASH_LABEL,
   SORT_LABEL,
   noResultText,
@@ -48,6 +50,7 @@ import {
   GONE_PROJECT,
   UNREAD_PROJECT,
   WITHOUT_LABEL,
+  closeGesturesText,
   gesturesCountText,
   resultCountText,
 } from './search-messages';
@@ -80,6 +83,8 @@ async function readTypes(): Promise<string[]> {
   return [...new Set(methods.flatMap((m) => m.definition.objectTypes.map((t) => t.label)))].sort((a, b) => a.localeCompare(b, 'fr'));
 }
 
+const NO_GESTURES: readonly Gesture[] = [];
+
 export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** Rubriques de l'application présentes (S8). */ entries?: readonly { key: string; label: string }[] }) {
   const people = usePeople() ?? [];
   const { state, controller } = useSearch(undefined, (who) => searchedNames(people, who));
@@ -100,7 +105,11 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
   // UX-01 (D-640) : hors d'un projet, les gestes d'un projet sont proposés dans les derniers projets ouverts.
   const recents = useQuery(() => (shownProject ? Promise.resolve([]) : readRecentNavs()), [shownProject === null], projectsChanged).data;
-  const gestures = useMemo(() => findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf }), [state.query, entries, shownProject, recents]);
+  const found = useMemo(() => findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf }), [state.query, entries, shownProject, recents]);
+  // D-812 : les gestes « au plus proche » n'arrivent que si rien d'autre ne répond, jamais devant un élément trouvé.
+  const close = found.some((g) => g.close);
+  const nothingElse = state.status === 'ready' && state.answered.trim() === state.query.trim() && state.total === 0;
+  const gestures = close && !nothingElse ? NO_GESTURES : found;
   // Les gestes des projets arrivent après l'ouverture, en tête : la ligne choisie ne glisse pas sur une autre.
   useEffect(() => setActive(-1), [recents]);
   const total = gestures.length + hits.length;
@@ -140,6 +149,16 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
       go(g.route);
       return;
     }
+    if (g.action) {
+      if (hasUnsavedDraft()) {
+        setRefusal(SEARCH_DRAFT_REFUSAL);
+        return;
+      }
+      onClose();
+      if (g.action.kind === 'reminder-settings') requestReminderSettings();
+      else currentProjectNav()?.addSpace?.(g.action.space);
+      return;
+    }
     // Projet déjà affiché : la rubrique est ouverte sur l'écran (la route peut déjà la nommer, naviguer ne changerait rien).
     const shown = currentProjectNav();
     if (g.route.kind === 'project' && g.route.tab && shown?.projectId === g.route.projectId) {
@@ -160,6 +179,16 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     }
     requestAssistantQuestion(question);
     go(routeOf('assistant-ia'));
+  };
+  // D-813 : le guide n'est pas chargé ici ; l'Aide s'ouvre sur sa recherche, déjà remplie.
+  const canSearchGuide = question.length >= 2 && entries.some((e) => e.key === 'shell:help');
+  const openGuide = () => {
+    if (hasUnsavedDraft()) {
+      setRefusal(SEARCH_DRAFT_REFUSAL);
+      return;
+    }
+    requestGuideSearch(question);
+    go(routeOf('shell:help'));
   };
   const openAt = (index: number) => {
     if (index < gestures.length) openGesture(gestures[index]!);
@@ -216,7 +245,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const count = state.status === 'ready' && state.total > 0 ? resultCountText(state.total) : '';
   // Des gestes proposés : « aucun résultat » ne contredit pas la liste ; l'annonce les compte.
   const empty =
-    state.status === 'ready' && state.total === 0 ? (gestures.length > 0 ? gesturesCountText(gestures.length) : noResultText(state.answered, state.includeArchived, state.includeTrash)) : '';
+    state.status === 'ready' && state.total === 0 ? (gestures.length > 0 ? (close ? closeGesturesText(state.answered) : gesturesCountText(gestures.length)) : noResultText(state.answered, state.includeArchived, state.includeTrash)) : '';
 
   return (
     <Modal title={SEARCH_TITLE} onClose={onClose} wide>
@@ -293,6 +322,13 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
               onKeyDown={(e) => void move(e)}
             />
           </>
+        )}
+        {canSearchGuide && (
+          <div className="search-ask" data-search-guide>
+            <button type="button" className="btn btn-sm" onClick={openGuide}>
+              {SEARCH_GUIDE} : « {question.length > 80 ? `${question.slice(0, 79)}…` : question} »
+            </button>
+          </div>
         )}
         {canAsk && (
           <div className="search-ask" data-search-ask>

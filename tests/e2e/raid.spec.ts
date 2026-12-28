@@ -56,7 +56,7 @@ test('RAID : bloc réglé dans le Studio, problème créé et vu dans l’onglet
   await ongletProjet(page, 'RAID', { exact: true });
   const problems = page.locator('[data-raid-section="problems"]');
   await expect(problems).toContainText('Aucun élément dans cette sélection.');
-  await problems.getByRole('button', { name: 'Nouvel élément : Problème' }).click();
+  await problems.getByRole('button', { name: '+ Problème' }).click();
   await dialog.getByLabel('Titre').fill('Matériau non conforme');
   await pickPerson(dialog.getByLabel('Personne en charge'), 'Carla');
   await dialog.getByRole('button', { name: 'Créer' }).click();

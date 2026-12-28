@@ -75,10 +75,10 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(guide.getByRole('heading', { name: 'Départ rapide', exact: true })).toBeVisible();
     // Un lien du guide ouvre l'autre chapitre, au clavier aussi.
     await guide.getByRole('button', { name: 'Travailler en équipe', exact: true }).click();
-    await expect(guide.getByRole('heading', { name: '17. Travailler en équipe' })).toBeFocused();
-    await expect(guide.getByLabel('Chapitre').locator('optgroup').first()).toHaveAttribute('label', 'Pour commencer');
-    await guide.getByLabel('Chapitre').selectOption({ label: '6. Risques et budget' });
-    await expect(guide.getByRole('heading', { name: '6. Risques et budget' })).toBeVisible();
+    await expect(guide.getByRole('heading', { name: 'Travailler en équipe (chapitre 17)' })).toBeFocused();
+    await expect(guide.getByLabel('Chapitre', { exact: true }).locator('optgroup').first()).toHaveAttribute('label', 'Pour commencer');
+    await guide.getByLabel('Chapitre', { exact: true }).selectOption({ label: 'Risques et budget (chapitre 6)' });
+    await expect(guide.getByRole('heading', { name: 'Risques et budget (chapitre 6)' })).toBeVisible();
     // Les images du guide se lisent dans l'application, sans réseau.
     const image = guide.getByRole('img').first();
     await image.scrollIntoViewIfNeeded();

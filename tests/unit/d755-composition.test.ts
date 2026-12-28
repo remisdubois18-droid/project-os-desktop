@@ -1,10 +1,12 @@
 /** D-755, D-756 — gestes de l'éditeur de modèles : largeurs de colonnes, tableau et logo d'une feuille, diapositive rendue libre. */
 import { describe, expect, it } from 'vitest';
 import { deckDesignSchema, TEMPLATE_DESIGN_LIMITS as LIMITS, workbookDesignSchema, type SheetDesign } from '../../src/core/contracts/api/documents-template-editor';
-import { columnAdded, columnRemoved, freed, rowAdded, rowRemoved, tableAdded } from '../../src/core/documents/template-compose';
+import { columnAdded, columnRemoved, freed, rowAdded, rowRemoved, sheetName, tableAdded } from '../../src/core/documents/template-compose';
+import { designParts } from '../../src/core/documents/template-design';
 import { columnWidth, evened, widthsOf } from '../../src/renderer/features/documents/template-editor/table-steps';
 
 const sheet = (rows: number, more: Partial<SheetDesign> = {}): SheetDesign => ({ name: 'Suivi', widths: [18, 18, 18], rows: Array.from({ length: rows }, () => [{ text: '' }, { text: '' }, { text: '' }]), ...more });
+const charted = (name: string): SheetDesign => ({ ...sheet(4), name, rows: Array.from({ length: 4 }, (_, i) => [{ text: `P${i}` }, { text: String(i) }, { text: '' }]), charts: [{ form: 'column', title: 'Coût', names: 'A2:A4', values: 'B2:B4', at: 'D2', size: 'small' }] });
 
 describe('D-755 — largeurs d’un tableau', () => {
   it('trente colonnes gardent chacune une largeur, et la somme fait cent', () => {
@@ -46,6 +48,20 @@ describe('D-756 — feuille et diapositive', () => {
     expect(free.blocks.map((b) => (b.kind === 'text' ? b.text : ''))).toEqual(items);
     expect(deckDesignSchema.safeParse({ kind: 'pptx', accent: '1F3A8A', slides: [free] }).success).toBe(true);
     expect(freed({ kind: 'bullets', title: 'Points', items: ['a', 'b'] }).blocks).toMatchObject([{ text: 'a\nb', y: 180, h: 660 }]);
+  });
+  it('une apostrophe courbe dans un nom de feuille s’écrit droite, dans le classeur et dans ses références', () => {
+    const partsOfBook = designParts({ kind: 'xlsx', accent: '1F3A8A', sheets: [charted('Suivi d’été'), sheet(2)] });
+    const text = partsOfBook.map((p) => ('text' in p ? p.text : '')).join('\n');
+    expect(sheetName('L’été’', [], 'Feuille')).toBe("L'été");
+    expect(sheetName('l’été', ["L'été"], 'Feuille')).toBe("l'été 2");
+    expect(text).not.toContain('’');
+    expect(text).toMatch(/<sheet name="Suivi d(?:'|&apos;|&#39;)été"/);
+    expect(text).toMatch(/<c:f>(?:'|&apos;|&#39;)Suivi d(?:'|&apos;|&#39;){2}été/);
+    // Un modèle d'avant, avec les deux écritures du même nom, se relit et s'écrit.
+    const twins = { kind: 'xlsx' as const, accent: '1F3A8A', sheets: [{ ...sheet(1), name: 'L’été' }, { ...sheet(1), name: "L'été" }] };
+    expect(workbookDesignSchema.safeParse(twins).success).toBe(true);
+    const book = designParts(twins).find((p) => p.name === 'xl/workbook.xml')!;
+    expect('text' in book && [...book.text.matchAll(/<sheet name="([^"]*)"/g)].map((m) => m[1]!.replace(/&(?:apos|#39);/g, "'"))).toEqual(["L'été", "L'été 2"]);
   });
   it('les couleurs de fond d’un classeur sont comptées', () => {
     const colored = (n: number) => ({ kind: 'xlsx', accent: '1F3A8A', sheets: [{ name: 'A', widths: [18], rows: Array.from({ length: n }, (_, i) => [{ text: '', fill: (0x100000 + i).toString(16).toUpperCase() }]) }] });

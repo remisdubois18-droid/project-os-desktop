@@ -114,7 +114,7 @@ describe('classeur composé et rempli', () => {
   it('les graphiques couvrent toutes les lignes ajoutées, avec leurs valeurs', () => {
     const entries = entriesOf(produced('graphiques', LINES));
     const chart = part(entries, 'xl/charts/chart1.xml');
-    expect(chart).toContain("<c:f>'Suivi d’été'!$C$11:$C$14</c:f>");
+    expect(chart).toContain("<c:f>'Suivi d''été'!$C$11:$C$14</c:f>");
     expect(chart).toContain('<c:v>Formation</c:v>');
     // Des dates gardent leur format au bas d'une courbe.
     expect(part(entries, 'xl/charts/chart3.xml')).toMatch(/<c:cat><c:numRef><c:f>[^<]*\$G\$14<\/c:f><c:numCache><c:formatCode>dd\/mm\/yyyy/);
