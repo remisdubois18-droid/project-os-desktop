@@ -8,8 +8,10 @@ import { compareSemver } from '../../src/core/domain/semver';
 import { resolveFinanceConfig } from '../../src/core/finance/config';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
+import { ordersNoLongerCounted } from '../../src/core/procurement/pending-impact';
 import { addSpace, addSpaces, spaceAdditions } from '../../src/core/spaces/add';
 import { PROJECT_SPACES } from '../../src/core/spaces/catalog';
+import { item } from '../fixtures/bao19/method';
 
 const space = (id: string) => PROJECT_SPACES.find((s) => s.id === id)!;
 
@@ -138,5 +140,32 @@ describe('D-783 : cas particuliers', () => {
       expect(states(after)).toEqual(expect.arrayContaining(states(before)));
     }
     expect(addSpace(simple, simple.key, space('receipts')).refusal).toContain('« Marchés et achats »');
+  });
+
+  it('deux rubriques s’ajoutent dans un ordre ou dans l’autre', { timeout: 60_000 }, () => {
+    for (const def of ['builtin.simple', 'builtin.board', 'pret.agile'].map((k) => latestOfEach().find((d) => d.key === k)!)) {
+      const free = PROJECT_SPACES.filter((s) => !s.isPresent(def, def.key));
+      const alone = new Map(free.map((s) => [s.id, addSpace(def, def.key, s).definition]));
+      for (const a of free) for (const b of free) {
+        const first = alone.get(a.id);
+        if (a === b || !first || !alone.get(b.id) || b.isPresent(first, def.key)) continue;
+        expect([def.key, a.id, b.id, addSpace(first, def.key, b).refusal]).toEqual([def.key, a.id, b.id, null]);
+      }
+    }
+  });
+
+  it('documents et visites cochés ensemble : une réserve se place sur un plan', () => {
+    const board = latestOfEach().find((d) => d.key === 'builtin.board')!;
+    const keys = (ids: string[]) => addSpaces(board, board.key, ids).definition!.objectTypes.find((t) => t.key === 'reserve')!.fields.map((f) => f.key);
+    expect(keys(['visits', 'documents'])).toEqual(expect.arrayContaining(['plan', 'endroit_plan']));
+    expect(keys(['quality'])).not.toContain('endroit_plan');
+  });
+
+  it('les commandes que l’accord sort du commandé sont annoncées, avec leur montant', () => {
+    const before = BUILTIN_METHODS.find((d) => d.key === 'builtin.phases' && d.version === '1.15.0')!;
+    const after = addSpace(before, before.key, space('payments')).definition!;
+    const orders = [item('commande', 'en_preparation', { montant: 10000 }), item('commande', 'en_cours', { montant: 5 }), item('commande', 'annulee', { montant: 7 })];
+    expect(ordersNoLongerCounted(before, after, orders)).toMatch(/^1 commande pas encore passée ne comptera plus dans le commandé \(10\s000,00/);
+    expect(ordersNoLongerCounted(after, after, orders)).toBeNull();
   });
 });

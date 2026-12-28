@@ -21,6 +21,8 @@ function ShareEquipment({ row, things }: { row: ProcurementEquipmentRow; things:
         Voir les réservations{reference}
       </Button>
     ) : null;
+  // Retiré du projet mais encore réservable : la liste commune se corrige de là-bas, il ne s'y ajoute plus.
+  if (row.status === 'retired') return null;
   return (
     <>
       <Button size="sm" onClick={() => (thing ? void retire(thing.id, thing.name, false) : setAdding(true))}>

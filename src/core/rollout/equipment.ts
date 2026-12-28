@@ -8,7 +8,7 @@ import { formatDateFr, isIsoDate } from '../domain/dates';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { resolveProcurementConfig } from '../procurement/config';
-import { equipmentTypeKeys } from '../procurement/follow-up';
+import { equipmentTypeKeys, quantityText } from '../procurement/follow-up';
 import type { RolloutGrid } from './config';
 
 /** Types du matériel que la méthode suit dans ses achats ; vide sans ce réglage. */
@@ -38,7 +38,9 @@ export function equipmentReader(def: MethodDefinition): (item: Item) => LinkedEq
     const status = category === 'done' ? 'handed' : category === 'cancelled' ? 'retired' : 'stock';
     const day = textIn(item, cfg?.handoverField);
     const words = status === 'handed' ? (isIsoDate(day) ? `remis le ${formatDateFr(day)}` : 'remis') : status === 'retired' ? 'retiré' : 'reçu, pas encore remis';
-    return { id: item.id, name: [item.title, textIn(item, cfg?.serialField)].filter(Boolean).join(', '), words, status };
+    const quantity = cfg?.quantityField === undefined ? null : item.fields[cfg.quantityField];
+    const title = typeof quantity === 'number' && quantity !== 1 ? `${item.title} × ${quantityText(quantity)}` : item.title;
+    return { id: item.id, name: [title, textIn(item, cfg?.serialField)].filter(Boolean).join(', '), words, status };
   };
 }
 

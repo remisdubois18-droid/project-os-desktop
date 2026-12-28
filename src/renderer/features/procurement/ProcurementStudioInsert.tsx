@@ -12,6 +12,7 @@ import type { ProcurementConfig, ProcurementContractTypeConfig, ProcurementPiece
 import type { Issue } from '../../../core/contracts/errors';
 import type { FieldType, MethodDefinition } from '../../../core/contracts/method';
 import { attemptProcurementDraft, percentText, PROCUREMENT_MODULE_ID, validateProcurementConfig, withRecommendedProcurement } from '../../../core/procurement';
+import { withoutLostEquipment } from '../../../core/rollout';
 import { fieldsOfType, setModuleBlock } from '../../../core/studio/module-blocks';
 import { Button } from '../../components/ui';
 import { FollowUpSettings } from './FollowUpSettings';
@@ -42,7 +43,7 @@ export function ProcurementStudioInsert({ draft, apply }: StudioDraftContext) {
   const editable = !!config && typeof config === 'object' && Array.isArray(config.contracts);
 
   const commit = (next: MethodDefinition) => {
-    const r = attemptProcurementDraft(next);
+    const r = attemptProcurementDraft(withoutLostEquipment(next));
     if (r.definition) {
       setRefused([]);
       apply(r.definition);
