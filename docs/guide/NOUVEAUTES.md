@@ -6,6 +6,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ### Méthodes
 
+- Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
+- Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
+- La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
 - Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
@@ -21,6 +24,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’acompte, les pénalités et la retenue de garantie se retirent du montant à payer.
 - La Méthode par phases vérifie à la clôture qu’aucune commande ne reste ouverte et que chaque facture est payée.
 - Pour une autre méthode, ajoutez ces suivis dans le Studio, rubrique « Marchés et achats ».
+
+### Exigences et formations
+
+- Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.
+- Project OS vous prévient avant la fin d’une preuve. « Renouveler… » prépare la suivante, « Contrôle fait… » note un contrôle et propose la date du prochain.
+- Nouvelle rubrique « Formations » : les sessions et leurs places, les inscriptions, les présences, et qui a déjà suivi chaque formation.
+- Inscrivez un groupe en collant une liste de noms, et imprimez la feuille de présence à signer.
+- Ces rubriques sont facultatives : ajoutez-les à votre méthode dans le Studio. Le chapitre 22 du guide les explique.
+- Dans les rappels, le groupe « Risques, marchés et décisions à revoir » s’appelle maintenant « À revoir dans vos projets ».
 
 ## 0.10.4
 

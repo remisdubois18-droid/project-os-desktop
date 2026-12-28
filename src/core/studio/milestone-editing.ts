@@ -658,10 +658,10 @@ export function withPointDeciderRole(def: MethodDefinition, phaseKey: string, po
  * changer de décideur retire ce rôle des délégataires (un délégataire est un autre rôle), et la liste devenue vide disparaît.
  */
 export function withMilestoneDecider<M extends MilestoneDef>(m: M, roleKey: string | null): M {
-  const { deciderRole: _d, approval: _a, delegateRoles: delegates, ...rest } = m;
+  const { deciderRole: _d, approval: _a, delegateRoles: delegates, strict, ...rest } = m;
   if (!roleKey) return rest as M;
   const kept = (delegates ?? []).filter((k) => k !== roleKey);
-  return { ...rest, deciderRole: roleKey, ...(m.approval === 'reserved' ? { approval: 'reserved' as const } : {}), ...(m.approval === 'reserved' && kept.length > 0 ? { delegateRoles: kept } : {}) } as M;
+  return { ...rest, deciderRole: roleKey, ...(m.approval === 'reserved' ? { approval: 'reserved' as const } : {}), ...(m.approval === 'reserved' && kept.length > 0 ? { delegateRoles: kept } : {}), ...(m.approval === 'reserved' && strict ? { strict } : {}) } as M;
 }
 
 /** Jalon visé par un réglage d'approbation : sortie d'une étape, point de validation d'une étape, ou clôture. */
@@ -680,12 +680,14 @@ export function milestoneAt(def: MethodDefinition, target: MilestoneTarget): Mil
  * et aux délégataires prévus ; `indicative` retire le membre (le Studio n'écrit jamais `approval: 'indicative'`) avec les délégataires.
  * Refus : jalon absent, aucun décideur choisi, délégataire inconnu, en double ou égal au décideur, délégataires sans approbation
  * réservée. Une liste de délégataires vide retire le membre. Les autres membres du jalon restent tels quels.
+ * `strict` (D-770) : refuse la décision des autres personnes ; absent, le réglage du jalon est gardé ; `indicative` le retire.
  */
 export function withMilestoneApproval(
   def: MethodDefinition,
   target: MilestoneTarget,
   approval: MilestoneApproval,
   delegateRoles: readonly string[] = [],
+  strict?: boolean,
 ): { def: MethodDefinition } | { refused: string } {
   const m = milestoneAt(def, target);
   if (!m) return { refused: 'Ce jalon n’existe plus.' };
@@ -697,8 +699,8 @@ export function withMilestoneApproval(
     if (key === m.deciderRole) return { refused: 'Le rôle décideur ne peut pas être son propre délégataire.' };
     if (delegateRoles.indexOf(key) !== k) return { refused: 'Ce délégataire est déjà prévu.' };
   }
-  const { approval: _a, delegateRoles: _r, ...rest } = m;
-  const next: MilestoneDef = approval === 'reserved' ? { ...rest, approval: 'reserved', ...(delegateRoles.length > 0 ? { delegateRoles: [...delegateRoles] } : {}) } : rest;
+  const { approval: _a, delegateRoles: _r, strict: was, ...rest } = m;
+  const next: MilestoneDef = approval === 'reserved' ? { ...rest, approval: 'reserved', ...(delegateRoles.length > 0 ? { delegateRoles: [...delegateRoles] } : {}), ...((strict ?? was) ? { strict: true as const } : {}) } : rest;
   return { def: replaceMilestone(def, target, next) };
 }
 
