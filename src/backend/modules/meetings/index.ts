@@ -4,7 +4,7 @@
  * Migrations : identifiants `meetings.NNNN_nom`. Méthodes d'API : `meetings.*` (contrat : src/core/contracts/api/meetings.ts).
  */
 import type { MeetingsApi } from '../../../core/contracts/api';
-import { validateMeetingsConfig } from '../../../core/meetings/config';
+import { MEETING_TYPE_SERVICE, validateMeetingsConfig, type MeetingTypeSetter } from '../../../core/meetings/config';
 import { exampleMeetingsConfig } from '../../../core/meetings/examples';
 import type { BackendModule, Handlers, ModuleContext, ProjectPath } from '../types';
 import { meetingsMigrations } from './migrations';
@@ -204,6 +204,7 @@ export const meetingsModule: BackendModule = {
   onSessionOpen: (session) => {
     const { db } = session;
     session.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).add('meetings', new MeetingPersonNames(session));
+    session.service<MeetingTypeSetter>(MEETING_TYPE_SERVICE, (s) => (meetingId, meetingType) => void s.service('meetings', (x) => new MeetingService(x)).setMeetingType(meetingId, meetingType));
     attachFolderSources(db, {
       minutes: (projectId) =>
         db
