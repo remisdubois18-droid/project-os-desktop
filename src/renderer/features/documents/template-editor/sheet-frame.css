@@ -9,6 +9,7 @@
 .template-sheet thead tr { height: 28px; }
 .template-sheet tbody th { left: 0; }
 .template-sheet thead th { z-index: 3; }
+.template-sheet thead th:first-child { left: 0; z-index: 4; }
 .template-sheet tbody tr { height: 30px; }
 .template-sheet td { height: 30px; }
 .template-sheet td .slot-input > input { height: 29px; min-height: 0; padding: 0 6px; }

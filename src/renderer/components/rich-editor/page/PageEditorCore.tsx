@@ -382,7 +382,13 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     // Un tableau nouveau s'écrit tout de suite, dès sa première case.
     editor.update(() => undefined, { discrete: true });
     const added = editor.getEditorState().read(() => $selectedBlocks()[0]?.getKey());
-    window.setTimeout(() => (added ? editor.getElementByKey(added) : null)?.querySelector('textarea')?.select(), 50);
+    // Son cadre se dessine au rendu suivant : la case est prise dès qu'elle existe, pour ne perdre aucune frappe.
+    const into = (left: number) => {
+      const cell = (added ? editor.getElementByKey(added) : null)?.querySelector('textarea');
+      if (cell) cell.select();
+      else if (left > 0) window.setTimeout(() => into(left - 1), 0);
+    };
+    window.setTimeout(() => into(20), 0);
   };
 
   const live = useRef({ open, choices, slashAt, choose, openLink, addPictures, act, pictures, onPicture, nameOf, onPreparing, addBlock, align, paint });
