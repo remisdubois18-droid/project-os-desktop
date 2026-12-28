@@ -4,8 +4,8 @@
  */
 import type { MethodDefinition } from '../contracts/method';
 import { validateMethodDefinition } from '../domain/method-validation';
-import { alreadyThere, PROJECT_SPACES, type ProjectSpace } from './catalog';
-import { clashingType, withFreePrefixes } from './graft';
+import { PROJECT_SPACES, type ProjectSpace } from './catalog';
+import { clashOf, withFreePrefixes } from './graft';
 
 export type SpaceResult = { definition: MethodDefinition; refusal: null } | { definition: null; refusal: string };
 
@@ -14,15 +14,17 @@ function bare(def: MethodDefinition): MethodDefinition {
   return { ...def, objectTypes: [], workflows: [], views: [] };
 }
 
-export function addSpace(def: MethodDefinition, space: ProjectSpace): SpaceResult {
+export function addSpace(def: MethodDefinition, methodKey: string, space: ProjectSpace): SpaceResult {
   const added = space.add(def);
   if ('refusal' in added) return { definition: null, refusal: added.refusal };
   const definition = withFreePrefixes(def, added);
   const expected = space.add(bare(def));
-  const clash = 'refusal' in expected ? null : clashingType(definition, expected);
-  if (clash) return { definition: null, refusal: alreadyThere(clash) };
+  const clash = 'refusal' in expected ? null : clashOf(def, definition, expected);
+  if (clash) return { definition: null, refusal: clash };
   const v = validateMethodDefinition(definition);
   if (!v.ok) return { definition: null, refusal: `La méthode ne peut pas recevoir cet espace : ${v.issues[0]?.message ?? 'sa définition contient une erreur.'}` };
+  // Dernier garde-fou : un espace qui ne paraîtrait pas dans le projet n'est jamais annoncé comme ajouté.
+  if (!space.isPresent(definition, methodKey)) return { definition: null, refusal: 'La méthode règle déjà une partie de cet espace : complétez-la dans Méthodes.' };
   return { definition, refusal: null };
 }
 
@@ -31,7 +33,7 @@ export function addSpaces(def: MethodDefinition, methodKey: string, ids: readonl
   let out = def;
   for (const space of PROJECT_SPACES) {
     if (!ids.includes(space.id) || space.isPresent(out, methodKey)) continue;
-    const r = addSpace(out, space);
+    const r = addSpace(out, methodKey, space);
     if (!r.definition) return r;
     out = r.definition;
   }

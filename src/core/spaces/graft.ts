@@ -62,17 +62,26 @@ export function graftBlock(def: MethodDefinition, id: string, parts: Readonly<Re
 }
 
 /**
- * Libellé d'un type de `result` qui porte la clé d'un type attendu par l'espace sans en avoir les champs ou les statuts : la méthode s'en
- * sert déjà pour autre chose. `null` : aucun.
+ * Phrase du refus quand la méthode `before` se sert déjà, pour autre chose, d'un nom que l'espace attend : un type sans les champs, les
+ * statuts ou les usages voulus, ou un jeu de statuts différent. `null` : aucune gêne. `reference` : ce que l'espace pose dans une méthode vide.
  */
-export function clashingType(result: MethodDefinition, reference: MethodDefinition): string | null {
+export function clashOf(before: MethodDefinition, result: MethodDefinition, reference: MethodDefinition): string | null {
   for (const wanted of reference.objectTypes) {
     const type = result.objectTypes.find((t) => t.key === wanted.key);
     if (!type) continue;
-    const fieldsOk = wanted.fields.every((f) => type.fields.some((x) => x.key === f.key && x.type === f.type && x.refType === f.refType));
-    const states = new Set((findWorkflow(result, type.key)?.states ?? []).map((s) => s.key));
+    const workflow = findWorkflow(result, type.key);
+    const states = new Set((workflow?.states ?? []).map((s) => s.key));
     const statesOk = (findWorkflow(reference, wanted.key)?.states ?? []).every((s) => states.has(s.key));
-    if (!fieldsOk || !statesOk) return type.label;
+    if (!before.objectTypes.some((t) => t.key === wanted.key)) {
+      if (!statesOk) return statesAlreadyThere(workflow?.label ?? type.label);
+      continue;
+    }
+    const fieldsOk = wanted.fields.every((f) => type.fields.some((x) => x.key === f.key && x.type === f.type && x.refType === f.refType));
+    if (!fieldsOk || !statesOk || !wanted.traits.every((x) => type.traits.includes(x))) return typeAlreadyThere(type.label);
   }
   return null;
 }
+
+const SET_IN_METHODS = 'ajoutez cet espace dans Méthodes.';
+export const typeAlreadyThere = (label: string): string => `La méthode a déjà un type « ${label} », réglé autrement : ${SET_IN_METHODS}`;
+export const statesAlreadyThere = (label: string): string => `La méthode a déjà des statuts « ${label} », réglés autrement : ${SET_IN_METHODS}`;

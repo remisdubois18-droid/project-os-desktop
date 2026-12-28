@@ -7,7 +7,7 @@ import { launch, sandbox, shot } from './app';
 import { graves, decrire, lisibleClairEtSombre, mesurerAccessibilite } from './helpers/accessibilite';
 import { ouvrirProjet, partie } from './helpers/espaces';
 import { creerMesProjets } from './helpers/guide-exemple';
-import { ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
+import { espaceProjet, ongletProjet, rubriqueProjet } from './helpers/onglets-projet';
 import { appelPont } from './helpers/pont';
 
 test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avancement', async () => {
@@ -45,9 +45,14 @@ test('ajouter un espace, revenir en arrière, et lire ce qui manque à l’avanc
   await dialog.getByRole('checkbox', { name: /Changements/ }).check();
   await dialog.getByRole('button', { name: 'Ajouter cet espace' }).click();
   await expect(dialog).toBeHidden();
+  await ongletProjet(page, 'Changements', { exact: true });
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler le changement de version' }).click();
+  await expect(page.getByText('Retour à la version')).toBeVisible();
+  // L'espace qui rangeait la rubrique est ouvert : ses rubriques sont lisibles, celle-là n'y est plus.
+  await espaceProjet(page, 'Risques et décisions').click();
+  await expect(rubriqueProjet(page, 'RAID')).toBeVisible();
   await expect(rubriqueProjet(page, 'Changements')).toHaveCount(0);
 
   // Un type fait au Studio, sans usage : l'avancement dit pourquoi il est vide.
