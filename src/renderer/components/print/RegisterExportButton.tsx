@@ -24,6 +24,7 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   procurement: { title: 'Exporter les marchés et achats', intro: 'Les marchés, les avenants, les devis, les commandes, les factures et les alertes.', stem: 'marches', numbers: true },
   quality: { title: 'Exporter la recette', intro: 'Les campagnes, les résultats des essais, les anomalies et les réserves.', stem: 'recette', numbers: true },
   reports: { title: 'Exporter les points d’avancement', intro: 'La liste des points, avec leur météo et leur commentaire. Chaque rapport s’exporte à part.', stem: 'points-d-avancement', numbers: true },
+  runsheets: { title: 'Exporter le déroulé', intro: 'Toutes les étapes, avec leur heure prévue, leur responsable et leur heure réelle.', stem: 'deroule' },
   compliance: { title: 'Exporter les exigences et les preuves', intro: 'Chaque exigence avec sa preuve et son contrôle, puis toutes les preuves avec leur validité.', stem: 'exigences-et-preuves', numbers: true },
   income: { title: 'Exporter l’argent à recevoir', intro: 'Les financements, puis chaque somme à recevoir avec ses dates, ce qui est reçu et ce qui reste.', stem: 'argent-a-recevoir', numbers: true },
   visits: { title: 'Exporter les réserves et les visites', intro: 'Toutes les réserves, avec qui les lève, où et pour quand, puis les visites.', stem: 'reserves-et-visites', notes: ['Les photos sont dans le compte rendu de chaque visite.'], numbers: true },
@@ -34,7 +35,7 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
 /** Feuille de présence d'une session, à imprimer et à faire signer (D-802). */
 const SHEET = { title: 'Feuille de présence à signer', intro: 'Une ligne par personne inscrite à cette session, avec une case pour signer.', stem: 'feuille-de-presence' };
 
-export function RegisterExportButton({ register, project, session }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string } }) {
+export function RegisterExportButton({ register, project, session, runsheetId }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string }; /** Un seul déroulé. */ runsheetId?: string }) {
   const w: (typeof WORDS)[RegisterKey] = session ? SHEET : WORDS[register];
   // Temps : le détail d'un mois, en plus du cumul du projet.
   const [month, setMonth] = useState(() => toIsoDate(new Date()).slice(0, 7));
@@ -44,7 +45,7 @@ export function RegisterExportButton({ register, project, session }: { register:
       {...(session ? { label: 'Feuille à signer…', ariaLabel: `Feuille à signer : ${session.ref}` } : {})}
       title={w.title}
       intro={w.intro}
-      notes={[...(session ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
+      notes={[...(session || register === 'runsheets' ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
       formatDetails={w.numbers && { xlsx: NUMBERS }}
       options={
         register === 'times' && (
@@ -54,7 +55,7 @@ export function RegisterExportButton({ register, project, session }: { register:
         )
       }
       fileStem={`${project.code ?? project.name}-${w.stem}${session ? `-${session.ref}` : ''}`}
-      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
     />
   );
 }
