@@ -19,14 +19,17 @@ import { appelPont } from '../e2e/helpers/pont';
 
 const A = process.env.ROLE === 'a';
 const MOI = A ? 'Camille' : 'Nadia';
-const DOSSIER = '\\\\serveur\\equipe';
+// Mise au point sans Windows : deux copies de ce fichier, un dossier ordinaire et un chef d'essai (`a-blanc.mjs`).
+const DOSSIER = process.env.EQUIPE_DOSSIER ?? '\\\\serveur\\equipe';
+const CHEF = process.env.EQUIPE_CHEF ?? 'http://10.78.0.1:7000';
+const A_BLANC = process.env.EQUIPE_CHEF !== undefined;
 const MOT_DE_PASSE = 'essai-chiffrement';
 const PROJET = 'Refonte du portail';
 const MINUTE = 60_000;
 const dodo = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // Rendez-vous.
-const chef = (chemin: string, method = 'GET', corps?: unknown) => fetch(`http://10.78.0.1:7000/${chemin}`, { method, ...(corps === undefined ? {} : { body: typeof corps === 'string' ? corps : JSON.stringify(corps) }) });
+const chef = (chemin: string, method = 'GET', corps?: unknown) => fetch(`${CHEF}/${chemin}`, { method, ...(corps === undefined ? {} : { body: typeof corps === 'string' ? corps : JSON.stringify(corps) }) });
 async function donner(cle: string, v: unknown = true): Promise<void> {
   // Au réveil, le réseau revient quelques secondes après l'ordinateur.
   await expect(async () => void (await chef(`valeur/${encodeURIComponent(cle)}`, 'PUT', JSON.stringify(v)))).toPass({ timeout: 3 * MINUTE });
@@ -55,7 +58,7 @@ const fenetre = (titre: string | RegExp) => page.getByRole('dialog', { name: tit
 
 async function lancer(): Promise<void> {
   // Le vrai profil de la personne : ni dossier temporaire ni variable d'essai.
-  app = await _electron.launch({ executablePath: process.env.PROJECT_OS_E2E_EXECUTABLE!, args: [], timeout: 2 * MINUTE });
+  app = await _electron.launch({ executablePath: process.env.PROJECT_OS_E2E_EXECUTABLE!, args: A_BLANC ? ['--no-sandbox', process.env.EQUIPE_PRINCIPAL!] : [], timeout: 2 * MINUTE });
   page = await app.firstWindow({ timeout: MINUTE });
   page.setDefaultTimeout(30_000);
   page.on('pageerror', (e) => console.error('[erreur de l’écran]', e.message));
@@ -162,6 +165,7 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
         await page.getByRole('button', { name: 'J’ai reçu un code…' }).click();
         const entrer = fenetre('Rejoindre une équipe');
         await entrer.getByLabel('Code reçu').fill(code);
+        if (A_BLANC) await entrer.getByLabel('Nom de cet ordinateur').fill('Ordinateur de Nadia');
         await entrer.getByRole('button', { name: 'Choisir le dossier…' }).click();
         await expect(entrer.getByTestId('team-place')).toContainText(DOSSIER);
         await entrer.getByRole('button', { name: 'Demander à entrer' }).click();
@@ -278,13 +282,12 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
     });
 
     await test.step('10 : un document de 60 Mo, câble débranché pendant l’envoi', async () => {
-      const dossier = mkdtempSync(join(tmpdir(), 'pos-'));
       if (!A) {
         const deposes = async () => (await (await chef('taille')).json()) as number;
         const avant = await deposes();
         // Débit d'un Wi-Fi ordinaire : sans cela, l'envoi finit avant la coupure.
         await chef('debit', 'POST', { p: 'b', mbits: 40 });
-        const source = join(dossier, 'plan.bin.txt');
+        const source = join(mkdtempSync(join(tmpdir(), 'pos-')), 'plan.bin.txt');
         writeFileSync(source, randomBytes(30 * 1024 * 1024).toString('hex'));
         await appelPont(page, 'documents.importFile', { projectId: projet, typeKey: 'document', sourcePath: source, title: 'Plan complet' });
         // Débranché au milieu de l'envoi : au moins un morceau est arrivé, pas tous.
@@ -306,10 +309,9 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
           return !!d && (await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.item.id })).versions.every((v) => v.intact);
         }, 10);
         const d = (await appelPont<DocumentSummary[]>(page, 'documents.list', { projectId: projet })).find((x) => x.item.title === 'Plan complet')!;
-        const { versions } = await appelPont<DocumentDetail>(page, 'documents.get', { documentId: d.item.id });
-        const copie = join(dossier, 'copie.txt');
-        const ecrit = await appelPont<{ path: string }>(page, 'documents.exportOriginal', { documentId: d.item.id, versionId: versions[0]!.id, targetPath: copie });
-        expect(empreinte(ecrit.path)).toBe(attendu);
+        const ecrit = join(mkdtempSync(join(tmpdir(), 'pos-')), 'recu.txt');
+        await appelPont(page, 'documents.exportNative', { documentId: d.item.id, format: 'original', targetPath: ecrit });
+        expect(empreinte(ecrit)).toBe(attendu);
         await noter('10', `document entier, au bit près, ${s} s après le retour du réseau`);
       }
       await ensemble('10', undefined, 15);
@@ -347,10 +349,11 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
     await test.step('15 : les deux ordinateurs en veille prolongée dix minutes', async () => {
       await ensemble('avant veille');
       await chef('veille', 'POST', { p: A ? 'a' : 'b', secondes: 600 });
+      const dejaVerrouille = await page.locator('input[type="password"]').first().isVisible();
       const avant = Date.now();
-      execFileSync('shutdown', ['/h']);
+      if (!A_BLANC) execFileSync('shutdown', ['/h']);
       // L'ordinateur s'éteint ici, session ouverte. Au réveil, son horloge a avancé d'un coup.
-      while (Date.now() - avant < 8 * MINUTE) await dodo(1_000);
+      while (Date.now() - avant < (A_BLANC ? 5_000 : 8 * MINUTE)) await dodo(1_000);
       const reveil = Date.now();
       await dodo(5_000);
       const motDePasse = page.locator('input[type="password"]').first();
@@ -363,7 +366,7 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
       await ensemble('réveil', undefined, 20);
       await creer(projet, `Au réveil de ${MOI}`);
       const s = await dici('les saisies du réveil', async () => (await titres(projet)).filter((t) => t.startsWith('Au réveil')).length === 2);
-      await noter('15', `endormi ${Math.round((reveil - avant) / MINUTE)} min ; mot de passe redemandé : ${verrouille ? 'oui' : 'non'} ; les échanges reprennent seuls, en ${s} s`);
+      await noter('15', `endormi ${Math.round((reveil - avant) / MINUTE)} min ; mot de passe redemandé : ${verrouille ? 'oui' : 'non'} (avant la veille : ${dejaVerrouille ? 'oui' : 'non'}) ; les échanges reprennent seuls, en ${s} s`);
       await ensemble('15');
     });
 
