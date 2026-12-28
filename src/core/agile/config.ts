@@ -21,12 +21,16 @@ export const AgileItemConfigSchema = z.strictObject({
   pointsField: keySchema,
   /** Champ `reference` vers le type sprint. */
   sprintField: keySchema,
+  /** Champ `reference` vers le type version (D-803) ; facultatif, demande `versionType`. */
+  versionField: keySchema.optional(),
 });
 
 export const AgileConfigSchema = z.strictObject({
   /** Type dont les rôles `start` et `due` donnent les dates du sprint ; « terminé » = état de catégorie `done`. */
   sprintType: keySchema,
   items: z.array(AgileItemConfigSchema).min(1, 'Au moins un type d’élément portant des points.').max(20),
+  /** Type des versions livrées, compté sous les sprints (D-803) ; facultatif. */
+  versionType: keySchema.optional(),
   /** Libellé de l'unité affichée (ex. « points », « jours »). */
   unit: z.string().trim().min(1, 'Unité obligatoire (ex. « points »).').max(20),
   /** Nombre de sprints terminés pris dans la moyenne de vélocité. */
@@ -53,11 +57,23 @@ function checkSprintType(type: ObjectTypeDef | undefined, key: string, issues: I
   if (!type.workflow) issues.push({ path, message: `Le type « ${type.label} » doit avoir des statuts : un sprint est terminé quand son statut est de catégorie « terminé ».` });
 }
 
+function checkVersionType(config: AgileConfig, def: MethodDefinition, issues: Issue[]): void {
+  if (config.versionType === undefined) return;
+  const path = `${PREFIX}.versionType`;
+  const type = findType(def, config.versionType);
+  if (!type) return void issues.push({ path, message: `Type de version inconnu : ${config.versionType}.` });
+  if (config.versionType === config.sprintType) issues.push({ path, message: `Le type « ${type.label} » est déjà le type de sprint : il ne peut pas être aussi la version.` });
+  if (config.items.some((i) => i.typeKey === config.versionType)) issues.push({ path, message: `Le type « ${type.label} » porte déjà des points : il ne peut pas être aussi la version.` });
+  if (!type.workflow) issues.push({ path, message: `Le type « ${type.label} » doit avoir des statuts : une version est livrée quand son statut est de catégorie « terminé ».` });
+  if (!config.items.some((i) => i.versionField !== undefined)) issues.push({ path, message: 'Choisissez le champ qui relie un élément à sa version.' });
+}
+
 /** Cohérence du bloc avec une définition : types et champs désignés existent et sont bien typés. */
 export function crossCheckAgileConfig(config: AgileConfig, def: MethodDefinition): Issue[] {
   const issues: Issue[] = [];
   const sprint = findType(def, config.sprintType);
   checkSprintType(sprint, config.sprintType, issues);
+  checkVersionType(config, def, issues);
   config.items.forEach((cfg, i) => {
     const p = `${PREFIX}.items.${i}`;
     const type = findType(def, cfg.typeKey);
@@ -72,6 +88,12 @@ export function crossCheckAgileConfig(config: AgileConfig, def: MethodDefinition
     else if (ref.refType !== config.sprintType) {
       issues.push({ path: `${p}.sprintField`, message: `Sprint : le champ « ${ref.label} » doit viser le type de sprint « ${sprint?.label ?? config.sprintType} » (il vise « ${ref.refType ?? '—'} »).` });
     }
+    if (cfg.versionField === undefined) return;
+    const version = type.fields.find((f) => f.key === cfg.versionField);
+    const path = `${p}.versionField`;
+    if (config.versionType === undefined) issues.push({ path, message: 'Version : choisissez d’abord le type qui représente la version.' });
+    else if (!version) issues.push({ path, message: `Version : champ « ${cfg.versionField} » inconnu dans le type « ${type.label} ».` });
+    else if (version.type !== 'reference' || version.refType !== config.versionType) issues.push({ path, message: `Version : le champ « ${version.label} » doit être un lien vers le type « ${findType(def, config.versionType)?.label ?? config.versionType} ».` });
   });
   return issues;
 }

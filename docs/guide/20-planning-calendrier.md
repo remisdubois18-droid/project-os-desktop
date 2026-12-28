@@ -614,7 +614,7 @@ La personne et la date changent ensemble. Un seul **Annuler** remet les deux.
 Un sprint est une courte période de travail avec un objectif. La rubrique **Suivi des sprints** compte ce qui est fait.
 
 Elle paraît dans le volet **Tâches** quand le suivi est réglé dans la méthode du projet. C’est déjà fait dans trois méthodes fournies :
-**Scrum : itérations courtes** (version 2.5.0), **Agile itératif** et **Hybride : jalons et itérations** (version 1.5.0).
+**Scrum : itérations courtes** (depuis la version 2.5.0), **Agile itératif** et **Hybride : jalons et itérations** (depuis la version 1.5.0).
 Pour une version plus ancienne, changez de version dans la **Fiche projet**. Pour une autre méthode, voyez « Préparer la méthode », plus bas.
 
 ### Préparer un sprint
@@ -663,6 +663,33 @@ Cliquez un sprint pour ouvrir sa fiche. Sous le tableau, dépliez **Éléments d
 
 **Carnet hors sprint** compte le travail à faire qui n’est dans aucun sprint. Les éléments annulés ne comptent nulle part.
 
+### Suivre les anomalies
+
+Une anomalie est un écart entre ce que le produit fait et ce qu’il devrait faire. Les trois méthodes ci-dessus les suivent dans leur version
+la plus récente : **Scrum** 2.6.0, **Agile itératif** 1.6.0 et **Hybride** 1.6.0.
+
+1. Dans le volet **Tâches**, ouvrez **Anomalies**, puis cliquez **+ Anomalie**.
+2. Écrivez ce qui ne va pas, comment le reproduire, et la gravité : bloquante, majeure ou mineure.
+3. Choisissez la version où elle sera corrigée. Donnez-lui des points si vous voulez la compter dans un sprint.
+4. Dans **Préparer un sprint**, rangez-la avec les autres éléments.
+
+**À savoir :**
+
+- Une anomalie corrigée reste à vérifier. Elle est finie quand quelqu’un l’a déclarée **Vérifiée**.
+- **Tableau des anomalies** les montre en colonnes. Le tableau de bord en garde la liste.
+- À la clôture du projet, une anomalie encore ouverte est signalée. Le passage par exception reste possible.
+- Un projet en cours garde sa méthode. Pour avoir les anomalies, changez de version dans la **Fiche projet** : rien ne se perd.
+
+### Suivre les versions
+
+Une version réunit ce qui sera livré en même temps. Dans **Suivi des sprints**, le tableau **Versions** dit où en est chacune.
+
+1. Créez une version avec sa date visée.
+2. Dans chaque élément du carnet, choisissez sa **Version prévue**.
+3. Lisez le tableau : points prévus, faits et restants. **Encore à finir** compte les éléments et les anomalies qui restent.
+
+Dépliez **Éléments de…** pour voir le détail. Livrer une version reste votre geste, dans sa fiche : l’écran compte, il ne décide pas.
+
 ### Vélocité et burndown
 
 - **Burndown** : le travail qui reste, jour après jour. La **Ligne idéale**, en pointillé, descend régulièrement jusqu’à zéro.
@@ -688,8 +715,10 @@ Pour vos propres méthodes, ce réglage se fait une fois, dans le Studio (voir l
 3. Choisissez le type qui représente le sprint. Il lui faut un début, une fin et des statuts.
 4. Choisissez le type qui porte les points, son champ de points et le champ qui le relie au sprint.
 5. Vérifiez l’unité et le nombre de sprints de la moyenne. Les valeurs proposées sont des exemples.
-6. Cliquez **Écrire le suivi agile dans le brouillon**, puis **Enregistrer le brouillon**.
-7. Publiez la méthode, puis faites passer le projet à cette version.
+6. Pour suivre des versions, choisissez aussi leur type et le champ qui y relie un élément. C’est facultatif,
+   et chaque type qui porte des points a son propre champ.
+7. Cliquez **Écrire le suivi agile dans le brouillon**, puis **Enregistrer le brouillon**.
+8. Publiez la méthode, puis faites passer le projet à cette version.
 
 **À savoir :**
 

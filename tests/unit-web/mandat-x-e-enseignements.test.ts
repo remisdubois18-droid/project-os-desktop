@@ -8,14 +8,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DocumentSummary } from '../../src/core/contracts/api/documents';
 import type { ProjectSummary } from '../../src/core/contracts/entities';
-import {
-  ClosedLessonsView,
-  isLessonDocument,
-  LESSONS_FAILED,
-  LESSONS_NONE,
-  readClosedLessons,
-  type ClosedLesson,
-} from '../../src/renderer/features/projects/NewProjectWizard';
+import { ClosedLessonsView, LESSONS_FAILED, LESSONS_NONE } from '../../src/renderer/features/projects/ClosedLessons';
+import { isLessonDocument, readClosedLessons, type ClosedLesson } from '../../src/renderer/features/projects/closed-lessons';
 
 const projet = (id: string, name: string, status: string, updatedAt: string, extra: Partial<ProjectSummary> = {}) =>
   ({ id, name, methodKey: 'builtin.simple', status, updatedAt, ...extra }) as unknown as ProjectSummary;

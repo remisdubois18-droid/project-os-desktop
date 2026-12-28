@@ -11,6 +11,18 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
 
+### Projets agiles
+
+- Les méthodes Scrum, Agile itératif et Hybride suivent les anomalies : gravité, sprint, version où elles seront corrigées.
+- « Suivi des sprints » montre un tableau des versions : ce qui est prévu, fait, et ce qu’il reste à finir avant de livrer.
+- Scrum a maintenant des versions, comme les deux autres.
+
+### Enseignements
+
+- La Méthode simple, la Méthode par phases et les méthodes agiles ont un registre des enseignements.
+- Quand vous créez un projet, vous lisez ce que les projets clos de la même méthode ont noté, avec leurs recommandations.
+- Pour un projet en cours, changez de version dans la « Fiche projet » : rien ne se perd.
+
 ## 0.10.4
 
 ### Studio

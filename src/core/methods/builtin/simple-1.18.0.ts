@@ -5,6 +5,7 @@
  * créer d'autre version. Aucun champ, état ni vue retiré : passage sans perte.
  */
 import type { MethodDefinition } from '../../contracts/method';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 
 export const simpleMethod_1_18_0: MethodDefinition = {
   format: 'project-os/method',
@@ -623,8 +624,10 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       ],
       roles: { date: 'date_virement', assignee: 'decideur' },
     },
+    ENSEIGNEMENT_TYPE,
   ],
   workflows: [
+    ENSEIGNEMENT_WORKFLOW,
     {
       key: 'action',
       label: 'Suivi des actions',
@@ -861,6 +864,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
       typeKeys: ['mise_en_production'],
       columns: ['ref', 'title', 'state', 'debut', 'fenetre', 'fin_garantie'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
     // Audit US-035 (FUN-06) : RAID au sens courant — hypothèses (transformables en risque) et problèmes.
