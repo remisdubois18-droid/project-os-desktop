@@ -103,6 +103,9 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
         const allowed = value === 'inherit' || /^var\(--(size|weight)-\w+\)$/.test(value)
           // Page imprimée et feuille de la clé de secours : en points. Losange d'un jalon : texte masqué par une taille nulle, lu par l'infobulle.
           || (['components/print/print.css', 'components/recovery/recovery.css'].includes(f) && /^\d+pt(?: !important)?$/.test(value))
+          // Page Word montrée comme sur le papier (D-755) : c'est le texte du document, en points à l'échelle de la page.
+          || (['features/documents/template-editor/paper.css', 'components/rich-editor/page/page-editor.css'].includes(f) && /^(calc\((\d+|var\(--size\)) \* var\(--pt(, 1pt)?\)\)|bold)$/.test(value))
+          || (['features/documents/template-editor/deck-frame.css', 'features/documents/template-editor/free-slide.css'].includes(f) && /^[\d.]+cqw$/.test(value))
           // Base des cinq tailles, en rem : la seule taille en pixels (le réglage « Taille du texte » la remplace).
           || (f === 'styles.css' && value === '14px') || (f === 'accessibilite.css' && /^1[68]px$/.test(value))
           || (f === 'features/projects/milestones/milestones.css' && value === '0');
@@ -115,8 +118,8 @@ describe('charte — texte (ERG-13, DSA-06)', () => {
     for (const { f, css } of code) {
       if (f === 'shell/text-size-panel.tsx') continue; // aperçu des trois tailles offertes par le réglage
       // Diapositive libre (D-693) : le texte du document suit la largeur de la diapositive, en points de PowerPoint ; ce n'est pas du texte d'écran.
-      const slide = /^features\/documents\/template-editor\/Free(Slide|Blocks)\.tsx$/.test(f);
-      for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) if (!slide || !/^points\([\w.]+\)$/.test(m[1]!.trim())) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
+      const slide = /^features\/documents\/template-editor\/(FreeSlide|FreeBlocks|SlideMini)\.tsx$/.test(f);
+      for (const m of css.matchAll(/font(?:Size|Weight):\s*([^,}\n]+)/g)) if (!slide || !/^points\([\w.]+(?: \?\? \d+)?\)$/.test(m[1]!.trim())) expect(m[1]!.trim(), f).toMatch(/^'var\(--(size|weight)-\w+\)'$/);
     }
   });
 });

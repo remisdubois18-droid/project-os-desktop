@@ -267,7 +267,7 @@ export function SheetComposer({ design, onChange, current, onCurrent, value, typ
         ))}
         <Button size="sm" variant="ghost" disabled={design.sheets.length >= LIMITS.sheets} onClick={() => { onChange(addSheet(design)); onCurrent(design.sheets.length); }}>Ajouter une feuille</Button>
       </div>
-      <Settings title={`Case ${columnLetters(c)}${r + 1}`} testId="template-cell-settings">
+      <Settings title={`Case choisie : ${columnLetters(c)}${r + 1}`} testId="template-cell-settings">
         <Choose label="Aspect" value={chosen.look ?? ''} options={LOOKS} onChange={(v) => paint(false, looked(v as SheetLook | ''))} />
         <Choose label="Écriture" value={chosen.format ?? ''} options={[['', 'Ordinaire'], ...CALC_FORMATS.map((f) => [f, FORMATS[f]] as const)]} onChange={(v) => paint(false, ({ format: _was, ...x }) => (v ? { ...x, format: v as CalcFormat } : x))} />
         <Segments label="Place" value={chosen.align ?? ''} options={ALIGNS} onChange={(align) => paint(false, ({ align: _was, ...x }) => (align ? { ...x, align: align as 'center' | 'right' } : x))} />

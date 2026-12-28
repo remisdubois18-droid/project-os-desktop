@@ -54,12 +54,3 @@
   .template-studio .template-canvas { overflow: visible; }
 }
 }
-@layer accessibilite {
-.layout.layout.layout:has(.template-studio) { display: flex; flex-direction: column; }
-.layout.layout.layout:has(.template-studio) > :not(.content, .modal-backdrop, .toasts) { display: none; }
-.layout.layout.layout:has(.template-studio) > .content { flex: 1; min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
-.template-studio .template-editor-head h1 { font-size: var(--size-lead); }
-.page.template-editor { max-width: none; height: 100%; padding: 0; display: flex; flex-direction: column; }
-.page.template-editor > .template-studio { flex: 1; height: auto; min-height: 0; }
-.page.template-editor > :not(.template-studio) { margin: 10px 16px; }
-}
