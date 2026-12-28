@@ -27,7 +27,7 @@ export const providersFeature: FeatureModule = {
     { key: 'assistant-ia', label: 'Assistant IA', order: 3, render: () => <AssistantPage /> },
     { key: 'providers', label: 'Services d’IA', order: 16, render: () => <ProvidersPage /> },
     // D-740 : l'application Claude ou ChatGPT de ce poste lit les projets choisis.
-    { key: 'lecture-ia', label: 'Lecture par Claude et ChatGPT', order: 16.5, render: () => <ReadingPage /> },
+    { key: 'lecture-ia', label: 'Lecture par une IA', order: 16.5, render: () => <ReadingPage /> },
   ],
   projectTabs: [
     {

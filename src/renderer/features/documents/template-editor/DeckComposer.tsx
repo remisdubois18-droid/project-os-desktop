@@ -330,7 +330,7 @@ export function DeckComposer({ design, onChange, current, onCurrent, data, place
           ) : <Button size="sm" disabled={logo.busy} onClick={logo.pick} data-testid="template-logo-add">Ajouter un logo</Button>}
         </div>
         <FormField label="Pied de page" htmlFor="template-deck-footer">
-          <SlotInput id="template-deck-footer" aria-label="Pied de page des diapositives" placeholder="Au bas de chaque diapositive" value={design.footer ?? ''} maxLength={LIMITS.text} onChange={(e) => onChange(withFooter(design, e.target.value), 'footer')} />
+          <SlotInput id="template-deck-footer" placeholder="Au bas de chaque diapositive" value={design.footer ?? ''} maxLength={LIMITS.text} onChange={(e) => onChange(withFooter(design, e.target.value), 'footer')} />
         </FormField>
         {charter}
       </Settings>

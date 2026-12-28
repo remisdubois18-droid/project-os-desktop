@@ -37,7 +37,7 @@ export function claudeManifest(port: number, appVersion: string): Record<string,
     },
     tools: READ_TOOLS.map((t) => ({ name: t.name, description: t.description })),
     user_config: {
-      code: { type: 'string', title: 'Code de Project OS', description: 'Dans Project OS : Paramètres, « Lecture par Claude et ChatGPT », « Copier le code ».', sensitive: true, required: true },
+      code: { type: 'string', title: 'Code de Project OS', description: 'Dans Project OS : Paramètres, « Lecture par une IA », « Copier le code ».', sensitive: true, required: true },
     },
     compatibility: { platforms: ['win32', 'darwin', 'linux'], runtimes: { node: '>=18.0.0' } },
   };
