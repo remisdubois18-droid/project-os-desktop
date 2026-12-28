@@ -83,4 +83,6 @@ export const FRISE = {
   undoRemove: 'Annuler le retrait',
   stepName: 'Nom de l’étape',
   openSettings: 'Ouvrir les réglages de l’étape',
+  hint: 'Cliquez sur une case pour la régler. Glissez un document ou une réunion vers une autre étape, ou sur la validation qui le demande.',
+  legend: 'Contour plein : obligatoire. Tirets : facultatif ou libre.',
 } as const;

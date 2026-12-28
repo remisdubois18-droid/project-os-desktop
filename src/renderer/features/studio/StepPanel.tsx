@@ -9,8 +9,10 @@ import { duplicateStepLabelMessage, duplicateStepLabels } from '../../../core/st
 import { withClosureDeciderRole, withMilestoneApproval, withPointDeciderRole, type MilestoneTarget } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
+import { Fold } from './Fold';
 import { fid } from './paths';
 import { StepDeliverables } from './StepDeliverables';
+import { StepAbout } from './StepFields';
 import { StepMeetings } from './StepMeetings';
 import { StepColor, StepPoints } from './StepPoints';
 
@@ -113,6 +115,11 @@ export function StepPanel({
         </div>
         <StepColor def={def} stepKey={stepKey} onChange={onChangeDef} />
       </div>
+      <Fold title="Description, durée et pilote">
+        <div className="studio-grid">
+          <StepAbout def={def} index={stepIndex} onChange={onChangeDef} />
+        </div>
+      </Fold>
       <h3>Documents à fournir</h3>
       {documents.length > 0 && (
         <ul>
@@ -180,7 +187,18 @@ export function StepPanel({
  * Identifiants au chemin du contrat (`phases[i].points[j].deciderRole`, `closure.deciderRole`) : une erreur de validation y mène.
  * Un rôle cité mais absent de la méthode reste affiché (« Rôle absent de la méthode ») pour être corrigé, jamais effacé en silence.
  */
-function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void }) {
+export function StepDeciders({
+  def,
+  stepKey,
+  onChange,
+  only,
+}: {
+  def: MethodDefinition;
+  stepKey: string;
+  onChange: (def: MethodDefinition) => void;
+  /** Ce point seul (son identifiant), ou la clôture seule (panneau du schéma, D-764). */
+  only?: { point: string } | 'closure';
+}) {
   const [refusal, setRefusal] = useState<string | null>(null);
   const index = def.phases.findIndex((p) => p.key === stepKey);
   const step = def.phases[index];
@@ -197,7 +215,7 @@ function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepK
       onChange(r.def);
     }
   };
-  const lines: DeciderLine[] = [
+  const every: DeciderLine[] = [
     ...points.map((pt, j) => ({
       id: fid('phases', index, 'points', j, 'deciderRole'),
       label: `Rôle décideur du point « ${pt.label} »`,
@@ -223,12 +241,13 @@ function StepDeciders({ def, stepKey, onChange }: { def: MethodDefinition; stepK
         ]
       : []),
   ];
+  const lines = only === undefined ? every : every.filter((l) => (l.target.kind === 'point' ? only !== 'closure' && only.point === l.target.pointId : only === 'closure'));
   // Phrase d'information (mandat D-288) : celle d'avant tant qu'aucun jalon du bloc n'est à approbation réservée.
   const anyStrict = lines.some((l) => l.milestone?.strict);
   const anyReserved = lines.some((l) => l.milestone?.approval === 'reserved');
   return (
     <div className="studio-step-deciders" data-step-deciders>
-      <h4>Décideurs attendus</h4>
+      {only === undefined && <h4>Décideurs attendus</h4>}
       <p className="muted small">
         {anyReserved
           ? anyStrict
