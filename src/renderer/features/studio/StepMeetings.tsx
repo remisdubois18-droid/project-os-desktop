@@ -40,14 +40,16 @@ export interface StepMeetingsProps {
   withAttendanceOption?: boolean;
   /** STU-18 : titres des réunions créées au départ du projet pour cette étape, dites dans ce même bloc (rien s'il n'y en a pas). */
   starters?: readonly string[];
+  /** Cette réunion seule, sans la liste ni l'ajout (panneau du schéma, D-764). */
+  only?: string;
 }
 
-export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = true, starters = [] }: StepMeetingsProps) {
+export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = true, starters = [], only }: StepMeetingsProps) {
   // Dernier refus de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   // Dernier ajout fait d'un clic (type « Réunion ») : dit, puis effacé à l'action suivante.
   const [done, setDone] = useState<string | null>(null);
-  const meetings = meetingsAt(def, stepKey);
+  const meetings = meetingsAt(def, stepKey).filter((m) => only === undefined || m.id === only);
   const types = meetingTypeChoices(def);
   const roles = roleChoices(def);
   const choices = stepKey === null ? [] : pointChoices(def, stepKey);
@@ -83,7 +85,7 @@ export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = tr
 
   return (
     <div className="studio-step-meetings" data-step-meetings>
-      <h3>{stepKey === null ? 'Réunions à tenir à la fin du projet' : 'Réunions à tenir'}</h3>
+      {only === undefined && <h3>{stepKey === null ? 'Réunions à tenir à la fin du projet' : 'Réunions à tenir'}</h3>}
       {refusal && (
         <p role="alert" className="banner banner-warning">
           {refusal}
@@ -186,18 +188,18 @@ export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = tr
           </fieldset>
         );
       })}
-      <p>
-        <Button
-          size="sm"
-          onClick={() => {
-            const r = addMeeting(def, stepKey);
-            if ('refused' in r) refuse(r.refused);
-            else apply(r.def);
-          }}
-        >
-          Ajouter une réunion
-        </Button>
-      </p>
+      {only === undefined && <p>
+          <Button
+            size="sm"
+            onClick={() => {
+              const r = addMeeting(def, stepKey);
+              if ('refused' in r) refuse(r.refused);
+              else apply(r.def);
+            }}
+          >
+            Ajouter une réunion
+          </Button>
+        </p>}
       {starters.length > 0 && (
         <p className="small" data-starter-meetings>
           {starters.length === 1 ? 'Réunion créée au départ du projet : ' : 'Réunions créées au départ du projet : '}

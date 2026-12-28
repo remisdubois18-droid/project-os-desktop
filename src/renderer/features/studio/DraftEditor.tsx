@@ -43,10 +43,16 @@ import { TypesEditor } from './TypesEditor';
 import { DashboardEditor } from './DashboardEditor';
 import { PhasesEditor, ViewsEditor } from './ViewsPhasesEditor';
 import { ADD_STEP_FOCUS, PhaseTimeline } from './PhaseTimeline';
+import { ElementPanel, isWidePanel } from './ElementPanel';
+import { ColumnCards, EndColumn, MethodWide, type MapEdit } from './MethodMap';
 import { ProjectFieldsRules, RulesEditor } from './RulesEditor';
 import { StepPanel, type PanelFocusRequest } from './StepPanel';
 import { citationsSentence, defaultStepName, heirSentence, REMOVE_REASSURANCE, removeStepTitle, stepAddedMessage, stepDuplicatedMessage, stepMovedMessage, stepRemovedMessage, stepRestoredMessage, stepRestoredRenamedMessage } from './step-messages';
 import { WorkflowsEditor } from './WorkflowsEditor';
+import { addDeliverable } from '../../../core/studio/deliverable-editing';
+import { addMeeting, addMeetingKind, meetingKinds } from '../../../core/studio/meeting-editing';
+import { askElementFor, itemAtPath, itemKey, methodColumns, moveElement, stepOfItem, type MapItem } from '../../../core/studio/method-map';
+import { addPoint } from '../../../core/studio/milestone-editing';
 import { studioInserts } from '../registry';
 import type { StudioInsertTarget } from '../types';
 import { STATUS_LABELS } from './labels';
@@ -126,7 +132,7 @@ export function DraftEditor({
   const [windows, setWindows] = useGroupedState(NO_WINDOW);
   const { publishing, trying, tried, archiving, archiveError, closeAsk, removing } = windows;
   const [view, setView] = useGroupedState(INITIAL_VIEW);
-  const { mode, tab, typeIndex, workflowIndex, place, selectedStep, timelineFocus, panelFocus, fieldReveal, reveal } = view;
+  const { mode, tab, typeIndex, workflowIndex, place, selectedStep, picked: wantedItem, timelineFocus, panelFocus, fieldReveal, reveal } = view;
   const savedChecksumRef = useRef<string | null>(null);
   const pendingFocus = useRef<string[] | null>(null);
   const dirtyRef = useRef(false);
@@ -340,6 +346,8 @@ export function DraftEditor({
     if (!r) return;
     history.current = r.history;
     setDefState(r.state);
+    // La case réglée part avec la modification : si l'on écrivait dans son panneau, le focus va à son étape.
+    if (item && stepOfItem(r.state, item) === undefined && document.activeElement?.closest('.studio-map-panel')) setView({ timelineFocus: r.state.phases.some((p) => p.key === stepKey) ? stepKey : ADD_STEP_FOCUS });
     // Le bandeau « Annuler le retrait » d'une étape ne vaut plus quand l'étape est revenue par « Annuler » ; sinon il reste.
     if (undo && r.state.phases.some((p) => p.key === undo.removed.step.key)) setUndo(null);
     setHistoryNote(direction === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.');
@@ -391,21 +399,18 @@ export function DraftEditor({
   const goToProblem = (problem: Problem) => {
     const index = stepIndexOf(problem.path);
     const phase = index === null ? undefined : def.phases[index];
-    if (phase) {
-      selectStep(phase.key);
-      // Le problème vise un réglage d'un point de validation (un prérequis replié, son texte) : la ligne se déplie et reçoit le focus.
-      const segments = pathSegments(problem.path);
-      if (segments.length > 4) {
-        setView({ reveal: { segments, n: ++revealSeq.current } });
-        pendingFocus.current = targetOf(problem.path).ids;
-      }
-      return;
+    const target = itemAtPath(def, problem.path);
+    if (!phase && !target) return navigate(problem.path);
+    // PARCOURS E09, D-764 : un document, une réunion, une validation, une sortie s'ouvrent dans le schéma.
+    if (target) pickItem(target);
+    else if (phase) selectStep(phase.key);
+    // Le problème vise un réglage d'une validation (un prérequis replié, son texte) : la ligne se déplie et reçoit le focus.
+    const segments = pathSegments(problem.path);
+    const own = target?.kind === 'point' ? 4 : target?.kind === 'exit' ? 3 : target?.kind === 'closure' ? 1 : Infinity;
+    if (segments.length > own) {
+      setView({ reveal: { segments, n: ++revealSeq.current } });
+      pendingFocus.current = targetOf(problem.path).ids;
     }
-    // Intégration g41 (PARCOURS E09, SM-30 D1) : un document ou une réunion attendu ouvre l'étape qui le porte.
-    const element = /^(deliverables|expectedMeetings)\[(\d+)\]/.exec(problem.path ?? '');
-    const owner = element ? (element[1] === 'deliverables' ? def.deliverables : def.expectedMeetings)?.[Number(element[2])]?.phase : undefined;
-    if (owner && def.phases.some((p) => p.key === owner)) return selectStep(owner);
-    navigate(problem.path);
   };
 
   /** Conflit (stu-T5a) : relit la version actuelle et ouvre le choix. */
@@ -595,14 +600,64 @@ export function DraftEditor({
   for (const p of def.phases) sessionStepKeys.current.add(p.key);
   /** Clés qu'une étape ou une phase neuve ne reprend jamais : autres versions, ancêtres, étapes vues pendant la session, clés encore citées. */
   const avoidKeys = [...new Set([...otherKeys, ...sessionStepKeys.current, ...citedStepKeys(def)])];
-  const stepKey = def.phases.some((p) => p.key === selectedStep) ? selectedStep : (def.phases[0]?.key ?? null);
+  // D-763 : la case choisie dans le schéma, tant qu'elle existe ; sinon l'étape choisie. Une case d'étape désigne aussi son étape.
+  const itemStep = wantedItem ? stepOfItem(def, wantedItem) : undefined;
+  const item = wantedItem?.kind !== 'step' && itemStep !== undefined ? wantedItem : null;
+  const stepKey = item && itemStep ? itemStep : def.phases.some((p) => p.key === selectedStep) ? selectedStep : (def.phases[0]?.key ?? null);
   const positionOf = (next: MethodDefinition, key: string) => next.phases.findIndex((p) => p.key === key) + 1;
   const askPanelFocus = (kind: PanelFocusRequest['kind']) => setView((now) => ({ panelFocus: { kind, n: (now.panelFocus?.n ?? 0) + 1 } }));
   const selectStep = (key: string) => {
     // L'étape se lit dans la vue simple : un problème ou un lien qui y mène quitte les réglages avancés.
-    setView({ mode: 'simple', selectedStep: key });
+    setView({ mode: 'simple', picked: null, selectedStep: key });
     askPanelFocus('title');
   };
+  /** Une case du schéma ouvre ses réglages (D-764) ; une étape, son panneau. */
+  const pickItem = (next: MapItem) => {
+    if (next.kind === 'step') return selectStep(next.key);
+    setView({ mode: 'simple', picked: next, selectedStep: stepOfItem(def, next) ?? selectedStep, ...(next.kind === 'workflow' ? { workflowIndex: next.index } : {}) });
+    // Passer d'une suite de statuts à l'autre se fait dans leur liste : le focus y reste.
+    if (next.kind !== 'workflow' || item?.kind !== 'workflow') askPanelFocus('title');
+  };
+  /** Geste du schéma : la méthode changée et la case à montrer, ou la phrase du refus. */
+  const mapGesture = (r: { def: MethodDefinition; detached?: string } | { refused: string }, show: (next: MethodDefinition) => MapItem, focus?: PanelFocusRequest['kind']) => {
+    if ('refused' in r) return void toast.error(r.refused);
+    if (r.def !== def) setDef(r.def);
+    if (r.detached) toast.info(r.detached);
+    const shown = show(r.def);
+    setView({ picked: shown, selectedStep: stepOfItem(r.def, shown) ?? selectedStep });
+    if (focus) askPanelFocus(focus);
+  };
+  const addToColumn: MapEdit['onAdd'] = (kind, step) => {
+    if (kind === 'document') {
+      const r = addDeliverable(def, step);
+      return mapGesture(r, () => ({ kind, id: 'def' in r ? r.deliverableId : '' }), 'name');
+    }
+    if (kind === 'point') {
+      const r = addPoint(def, step!);
+      return mapGesture(r, () => ({ kind, step: step!, id: 'def' in r ? r.pointId : '' }), 'name');
+    }
+    // Sans sorte « réunion » dans la méthode, le schéma l'ajoute avec la réunion demandée.
+    const base = meetingKinds(def).length === 0 ? addMeetingKind(def) : { def };
+    const r = 'refused' in base ? base : addMeeting(base.def, step);
+    mapGesture(r, () => ({ kind, id: 'meetingId' in r ? r.meetingId : '' }), 'name');
+  };
+  const itemsWithProblem = new Set(problems.flatMap((p) => itemAtPath(def, p.path) ?? []).map(itemKey));
+  const mapEdit: MapEdit = {
+    selected: item,
+    hasProblem: (one) => itemsWithProblem.has(itemKey(one)),
+    onPick: pickItem,
+    onAdd: addToColumn,
+    onMove: (element, step) => mapGesture(moveElement(def, element, step), () => element),
+    onAsk: (element, target) => mapGesture(askElementFor(def, element, target), () => element),
+  };
+  const columns = mode === 'simple' ? methodColumns(def) : [];
+  /** Modification faite dans le panneau d'une case : si elle retire la case, le focus va à son étape (les statuts choisissent leurs voisins). */
+  const changeItem = (next: MethodDefinition) => {
+    setDef(next);
+    if (item && item.kind !== 'workflow' && stepOfItem(next, item) === undefined) setView({ picked: null, timelineFocus: stepKey ?? ADD_STEP_FOCUS });
+  };
+  /** Échap dans le panneau : le focus retourne à la case du schéma. */
+  const backToCard = () => document.querySelector<HTMLElement>('.studio-map [aria-current="true"]')?.focus();
   const onAddStep = () => {
     let n = def.phases.length + 1;
     while (def.phases.some((p) => p.label === defaultStepName(n - 1))) n++;
@@ -610,7 +665,7 @@ export function DraftEditor({
     const added = next.phases[next.phases.length - 1];
     if (!added) return;
     setDef(next);
-    setView({ selectedStep: added.key });
+    setView({ picked: null, selectedStep: added.key });
     setUndo(null);
     setAnnouncement(stepAddedMessage(next.phases.length, next.phases.length));
     askPanelFocus('name');
@@ -619,13 +674,13 @@ export function DraftEditor({
     const next = moveStep(def, key, delta);
     if (next === def || positionOf(next, key) === positionOf(def, key)) return;
     setDef(next);
-    setView({ selectedStep: key });
+    setView({ picked: null, selectedStep: key });
     setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
   };
   const onMoveStepTo = (key: string, index: number) => {
     const next = moveStepTo(def, key, index);
     setDef(next);
-    setView({ selectedStep: key });
+    setView({ picked: null, selectedStep: key });
     setAnnouncement(stepMovedMessage(positionOf(next, key), next.phases.length));
   };
   const onDuplicateStep = (key: string) => {
@@ -634,7 +689,7 @@ export function DraftEditor({
     const copy = next.phases[at + 1];
     if (!copy || next === def) return;
     setDef(next);
-    setView({ selectedStep: copy.key });
+    setView({ picked: null, selectedStep: copy.key });
     setUndo(null);
     setAnnouncement(stepDuplicatedMessage(at + 2, next.phases.length));
   };
@@ -647,7 +702,7 @@ export function DraftEditor({
     if (!removed) return;
     const neighbour = def.phases[at + 1]?.key ?? def.phases[at - 1]?.key ?? null;
     setDef(next);
-    setView({ selectedStep: neighbour, place: { ...place, phasesItem: neighbour ? { step: neighbour } : null }, ...(mode === 'simple' ? { timelineFocus: neighbour ?? ADD_STEP_FOCUS } : {}) });
+    setView({ picked: null, selectedStep: neighbour, place: { ...place, phasesItem: neighbour ? { step: neighbour } : null }, ...(mode === 'simple' ? { timelineFocus: neighbour ?? ADD_STEP_FOCUS } : {}) });
     setUndo({ removed, label: removed.step.label });
     setAnnouncement(stepRemovedMessage(removed.step.label));
   };
@@ -657,7 +712,7 @@ export function DraftEditor({
     const r = restoreStepKeyed(def, undo.removed, avoidKeys);
     if (!r.key) return;
     setDef(r.def);
-    setView({ selectedStep: r.key, timelineFocus: r.key });
+    setView({ picked: null, selectedStep: r.key, timelineFocus: r.key });
     setAnnouncement(r.renamed ? stepRestoredRenamedMessage(undo.label) : stepRestoredMessage(undo.label));
     setUndo(null);
   };
@@ -763,7 +818,7 @@ export function DraftEditor({
           </button>
         ))}
         <span className="muted small studio-mode-hint">
-          {mode === 'simple' ? 'Les étapes du projet, une par une.' : 'Champs, types, statuts, vues, règles de la méthode : tout ce qu’elle contient.'}
+          {mode === 'simple' ? FRISE.hint : 'Champs, types, statuts, vues, règles de la méthode : tout ce qu’elle contient.'}
         </span>
       </div>
 
@@ -779,33 +834,46 @@ export function DraftEditor({
       )}
       {mode === 'simple' && (
         <>
-          <PhaseTimeline
-            phases={def.phases}
-            selectedKey={stepKey}
-            announcement={announcement}
-            announcementId={announcementId}
-            onSelect={selectStep}
-            onAdd={onAddStep}
-            onMove={onMoveStep}
-            onMoveTo={onMoveStepTo}
-            onDuplicate={onDuplicateStep}
-            onRemove={(key) => setWindows({ removing: key })}
-            focusKey={timelineFocus}
-            onFocused={() => setView({ timelineFocus: null })}
-          />
-          {stepKey && (
-            <StepPanel
-              def={def}
-              stepKey={stepKey}
-              onRename={(label) => setDef(renameStep(def, stepKey, label))}
-              onChangeDef={setDef}
-              onSave={async () => !dirtyRef.current || saveRef.current()}
-              onOpenSettings={() => openSettingsFor(stepKey)}
-              onEscape={() => setView({ timelineFocus: stepKey })}
-              focusRequest={panelFocus}
-              onFocusHandled={() => setView({ panelFocus: null })}
-            />
-          )}
+          <div className="studio-map" data-wide={isWidePanel(item) || undefined}>
+            <div className="studio-map-main">
+              <PhaseTimeline
+                phases={def.phases}
+                selectedKey={item && itemStep === null ? null : stepKey}
+                announcement={announcement}
+                announcementId={announcementId}
+                onSelect={selectStep}
+                onAdd={onAddStep}
+                onMove={onMoveStep}
+                onMoveTo={onMoveStepTo}
+                onDuplicate={onDuplicateStep}
+                onRemove={(key) => setWindows({ removing: key })}
+                focusKey={timelineFocus}
+                onFocused={() => setView({ timelineFocus: null })}
+                below={(i) => <ColumnCards column={columns[i]!} name={def.phases[i]!.label} edit={mapEdit} />}
+                end={<EndColumn column={columns.at(-1)!} edit={mapEdit} />}
+              />
+              <p className="muted small">{FRISE.legend}</p>
+              <MethodWide def={def} edit={mapEdit} />
+            </div>
+            <div className="studio-map-panel">
+              {item && (
+                <ElementPanel key={item.kind === 'workflow' ? item.kind : itemKey(item)} def={def} item={item} onPick={pickItem} onMove={mapEdit.onMove} onChange={changeItem} onSave={async () => !dirtyRef.current || saveRef.current()} onEscape={backToCard} focusRequest={panelFocus} onFocusHandled={() => setView({ panelFocus: null })} />
+              )}
+              {!item && stepKey && (
+                <StepPanel
+                  def={def}
+                  stepKey={stepKey}
+                  onRename={(label) => setDef(renameStep(def, stepKey, label))}
+                  onChangeDef={setDef}
+                  onSave={async () => !dirtyRef.current || saveRef.current()}
+                  onOpenSettings={() => openSettingsFor(stepKey)}
+                  onEscape={() => setView({ timelineFocus: stepKey })}
+                  focusRequest={panelFocus}
+                  onFocusHandled={() => setView({ panelFocus: null })}
+                />
+              )}
+            </div>
+          </div>
           <AdaptList def={def} onOpen={openTab} />
         </>
       )}
