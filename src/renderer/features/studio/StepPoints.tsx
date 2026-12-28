@@ -45,7 +45,7 @@ export function StepColor({ def, stepKey, onChange }: { def: MethodDefinition; s
   );
 }
 
-export function StepPoints({ def, stepKey, onChange }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void }) {
+export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefinition; stepKey: string; onChange: (def: MethodDefinition) => void; /** Ce point seul, sans la liste ni l'ajout (panneau du schéma, D-764). */ only?: string }) {
   // Dernier refus ou dernière information de l'écran : il disparaît à l'action suivante.
   const [refusal, setRefusal] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -71,8 +71,9 @@ export function StepPoints({ def, stepKey, onChange }: { def: MethodDefinition; 
           {notice}
         </p>
       )}
-      {points.length === 0 && <p className="muted small">Aucun autre point de validation dans cette étape.</p>}
+      {points.length === 0 && only === undefined && <p className="muted small">Aucun autre point de validation dans cette étape.</p>}
       {points.map((pt, j) => {
+        if (only !== undefined && pt.id !== only) return null;
         const level = pt.level;
         const name = `Point de validation ${j + 1}`;
         return (
@@ -150,18 +151,18 @@ export function StepPoints({ def, stepKey, onChange }: { def: MethodDefinition; 
           </fieldset>
         );
       })}
-      <p>
-        <Button
-          size="sm"
-          onClick={() => {
-            const r = addPoint(def, stepKey);
-            if ('refused' in r) setRefusal(r.refused);
-            else apply(r.def);
-          }}
-        >
-          Ajouter un point de validation
-        </Button>
-      </p>
+      {only === undefined && <p>
+          <Button
+            size="sm"
+            onClick={() => {
+              const r = addPoint(def, stepKey);
+              if ('refused' in r) setRefusal(r.refused);
+              else apply(r.def);
+            }}
+          >
+            Ajouter un point de validation
+          </Button>
+        </p>}
     </div>
   );
 }

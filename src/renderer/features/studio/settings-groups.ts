@@ -46,6 +46,6 @@ export const SETTINGS_GROUPS: SettingsGroup[] = [
 
 export const SETTINGS_TABS: { key: EditorTab; label: string }[] = SETTINGS_GROUPS.flatMap((g) => g.tabs);
 
-/** Vue de l'éditeur : la vue simple (frise et étape choisie) ou les réglages avancés (les dix parties). */
+/** Vue de l'éditeur : le schéma de la méthode et la case choisie (`simple`, D-763) ou les réglages avancés (les dix parties). */
 export type EditorMode = 'simple' | 'advanced';
-export const MODE_LABELS: Record<EditorMode, string> = { simple: 'Vue simple', advanced: 'Réglages avancés' };
+export const MODE_LABELS: Record<EditorMode, string> = { simple: 'Schéma', advanced: 'Réglages avancés' };
