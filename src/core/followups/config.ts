@@ -43,14 +43,25 @@ export interface FollowupsConfigState {
 
 const PREFIX = `modules.${FOLLOWUPS_MODULE_ID}`;
 
+/** Réglages qui donnent à un type un usage métier : ses éléments ne doivent plus bouger après la clôture. */
+const OWNERS = ['changes', 'compliance', 'deliverables', 'finance', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'stakeholders', 'training', 'visits'];
+
+function cites(block: unknown, typeKey: string): boolean {
+  if (typeof block !== 'object' || block === null) return false;
+  return Object.entries(block).some(([key, value]) => (key === 'typeKey' ? value === typeKey : cites(value, typeKey)));
+}
+
 function crossCheck(config: FollowupsConfig, def: MethodDefinition): Issue[] {
   const c = new BlockCheck(PREFIX, def);
   const type = c.type('typeKey', config.typeKey);
   if (type) {
     // Ces éléments restent modifiables après la clôture : jamais un document, une réunion ou une décision.
-    if (type.traits.length > 0) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : les suites demandent un type à part.`);
+    if (type.traits.length > 0 || OWNERS.some((id) => cites(def.modules?.[id], type.key))) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : les suites demandent un type à part.`);
     if (!type.roles?.due) c.add('typeKey', `Le type « ${type.label} » n’a pas d’échéance : une suite est rappelée à sa date.`);
     if (!findWorkflow(def, type.key)?.states.some((s) => s.category === 'done')) c.add('typeKey', `Le type « ${type.label} » n’a pas de statut terminé : une suite doit pouvoir se terminer.`);
+    // La fenêtre de clôture ne remplit que ses propres champs : un autre champ exigé ferait refuser la clôture.
+    for (const f of type.fields) if ((f.required || f.requiredWhen) && f.defaultValue === undefined && !f.formula) c.add('typeKey', `Le champ « ${f.label} » est obligatoire : une suite se crée à la clôture sans lui. Rendez-le facultatif.`);
+    if (config.outcomeField !== undefined && [config.expectedField, type.roles?.description].includes(config.outcomeField)) c.add('outcomeField', 'Ce qui a été constaté : choisissez un champ qui ne sert pas déjà.');
     c.field('kindField', type, config.kindField, 'Nature', ['enum'], true);
     c.field('expectedField', type, config.expectedField, 'Résultat attendu', ['text', 'longtext'], true);
     c.field('outcomeField', type, config.outcomeField, 'Ce qui a été constaté', ['text', 'longtext'], true);
@@ -91,3 +102,7 @@ export const followupType = (def: MethodDefinition): string | null => resolveFol
 /** Les gestes sur une suite sont-ils offerts ? Que le projet soit en cours, clôturé ou archivé ; jamais sur une copie, un projet rendu ou supprimé. */
 export const followupWritable = (project: Pick<Project, 'copy' | 'handedBack' | 'deletedAt' | 'teamRights'>, def: MethodDefinition, typeKey: string): boolean =>
   project.copy !== true && project.handedBack === undefined && !project.deletedAt && hasItemRight(project, def, typeKey);
+
+/** Fiche d'une suite ouverte dans un projet clôturé ou archivé : où elle se modifie encore. `null` : la raison ordinaire vaut. */
+export const followupReadOnlyReason = (project: Pick<Project, 'status' | 'copy' | 'handedBack' | 'deletedAt' | 'teamRights'>, def: MethodDefinition, typeKey: string | undefined): string | null =>
+  typeKey !== undefined && project.status !== 'active' && followupType(def) === typeKey && followupWritable(project, def, typeKey) ? 'Le projet est terminé, mais cette suite se modifie encore : ouvrez « Suites du projet », dans le volet « Fiche projet ».' : null;

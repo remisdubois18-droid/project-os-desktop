@@ -59,6 +59,7 @@ import { TrashedProjectNotice } from './TrashedProjectNotice';
 import { createDeletedItemsLoader } from './deleted-items';
 import { useRecordRecent } from './use-record-recent';
 import { plural } from '../../components/text';
+import { followupReadOnlyReason } from '../../../core/followups/config';
 import { closedNote, hasItemRight, itemReadOnlyReason, itemRightNote, projectWritable } from '../../../core/domain/project-writable';
 import { teamTabNote } from '../../../core/domain/team-tabs';
 import { absorbingModule } from '../../../core/ui/register-views';
@@ -526,7 +527,7 @@ export function ProjectPage({
             method={ctx.method}
             items={ctx.items}
             projectId={project.id}
-            readOnly={itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
+            readOnly={followupReadOnlyReason(project, def, editingItem?.typeKey) ?? itemReadOnlyReason(project, def, editingItem?.typeKey ?? (editor.mode === 'edit' ? '' : editor.typeKey))}
             teamRights={project.teamRights}
             deleteNote={editingItem ? itemRightNote(project, def, editingItem.typeKey, 'delete') : null}
             onClose={closeEditor}

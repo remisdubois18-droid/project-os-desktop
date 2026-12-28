@@ -538,6 +538,8 @@ export class ItemService {
     const item = this.get(p.id);
     requireRev(item.rev, p.rev);
     if (!p.undo || item.deletedAt) return item;
+    // Une suite s'écrit encore après la clôture (D-794), mais une annulation déferait d'autres éléments du projet : jamais dans un projet terminé.
+    this.s.projects.assertWritable(this.s.projects.get(item.projectId));
     for (const hook of this.s.itemHooks.undoing) hook(this.s, { item, to });
     return this.get(p.id);
   }

@@ -627,7 +627,6 @@ export const simpleMethod_1_18_0: MethodDefinition = {
     SUITE_TYPE,
   ],
   workflows: [
-    SUITE_STATUTS,
     {
       key: 'action',
       label: 'Suivi des actions',
@@ -830,6 +829,7 @@ export const simpleMethod_1_18_0: MethodDefinition = {
         { from: ['valide', 'refuse'], to: 'propose', label: 'Rouvrir', commentRequired: true },
       ],
     },
+    SUITE_STATUTS,
   ],
   phases: [],
   views: [

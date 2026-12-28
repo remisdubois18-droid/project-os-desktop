@@ -113,6 +113,7 @@ export function ClosureDialog({
       onClose={onClose}
       onSubmit={async (kind, comment, reserves, received) => {
         if (kind === 'rejected') return;
+        if (followups.unread) throw new Error(followups.unread);
         // Les suites cochées et la clôture s'écrivent ensemble : une clôture refusée n'en laisse aucune.
         const close = { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}), ...(received ? { received } : {}) };
         if (followups.count === 0) await call('projects.close', close);

@@ -11,6 +11,7 @@ import { followupDraft, followupProposals, followupWritable, resolveFollowupsCon
 import { CHAIN_LINK_KIND } from '../../core/raid/treatments';
 import { call, type CallFn } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { useDirtyGuard } from './leave-guard';
 import { usePeople } from './people-context';
 import { PersonInput } from './PersonInput';
 import { ReadFailed } from './query-state';
@@ -26,6 +27,8 @@ const NO_ITEMS: readonly Item[] = [];
 export interface FollowupPicker {
   node: ReactNode;
   count: number;
+  /** Pourquoi la clôture attend ; `null` : les propositions ont été lues, ou la personne s'en passe. */
+  unread: string | null;
   create(inBatch: CallFn): Promise<void>;
 }
 
@@ -36,11 +39,13 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
   const offered = !!def && !!config && followupWritable(project, def, config.typeKey);
   const links = useQuery(() => (offered ? call('links.list', { projectId: project.id, kind: CHAIN_LINK_KIND }) : Promise.resolve([])), [project.id, offered], (n) => n.some((x) => x.projectId === project.id));
   const today = toIsoDate(new Date());
+  const [without, setWithout] = useState(false);
   const proposals = useMemo(() => (offered && links.data ? followupProposals(def, config, items, links.data, today) : []), [offered, def, config, items, links.data, today]);
   const [changes, setChanges] = useState<ReadonlyMap<string, Change>>(new Map());
   const [person, setPerson] = useState('');
   const [result, setResult] = useState({ on: false, title: '', due: '' });
-  if (!offered) return { node: null, count: 0, create: async () => undefined };
+  useDirtyGuard(changes.size > 0 || person !== '' || result.on);
+  if (!offered) return { node: null, count: 0, unread: null, create: async () => undefined };
 
   const type = findType(def, config.typeKey)!;
   const change = (key: string, next: Change) => setChanges((m) => new Map(m).set(key, { ...m.get(key), ...next }));
@@ -52,6 +57,8 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
   ].map((p) => ({ ...p, owner: p.owner ?? (person || null) }));
   const undated = chosen.filter((p) => p.due === null).length;
 
+  // Proposées trop tard, les suites manqueraient sans que personne le sache.
+  const unread = links.data || without ? null : links.error ? 'Ce qui reste à suivre n’a pas pu être lu. Réessayez, ou cochez « Clôturer sans garder de suites ».' : 'Ce qui reste à suivre se lit encore. Recommencez dans un instant.';
   const create = async (inBatch: CallFn) => {
     for (const p of chosen) {
       const suite = await inBatch('items.create', { projectId: project.id, ...followupDraft(def, config, p) });
@@ -63,6 +70,11 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
       <legend>À garder après la clôture</legend>
       <p className="small">Chaque ligne cochée entre dans « Suites du projet » et reste dans « Rappels » une fois le projet clôturé.</p>
       {links.error && <ReadFailed what="ce qui reste à suivre" error={links.error} onRetry={links.reload} testId="suites-non-lues" />}
+      {links.error && !links.data && (
+        <label className="checkbox">
+          <input type="checkbox" checked={without} onChange={(e) => setWithout(e.target.checked)} /> Clôturer sans garder de suites
+        </label>
+      )}
       {!links.data && !links.error && <Spinner />}
       {links.data && proposals.length === 0 && <p className="small muted">Aucune garantie, aucun contrat ni aucune réserve à suivre.</p>}
       {proposals.length > 0 && (
@@ -100,6 +112,6 @@ export function useFollowupPicker(project: Project, def: MethodDefinition | unde
       {undated > 0 && <p className="small text-warning">{plural(undated, 'ligne sans échéance ne sera pas rappelée', 'lignes sans échéance ne seront pas rappelées')}.</p>}
     </fieldset>
   );
-  return { node, count: chosen.length, create };
+  return { node, count: chosen.length, unread, create };
 }
 

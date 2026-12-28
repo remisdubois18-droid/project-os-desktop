@@ -112,6 +112,7 @@ describe('suites après la clôture', () => {
     await expect(app.call('items.update', { id: reserve.id, rev: reserve.rev, title: 'X' })).rejects.toMatchObject(refused);
     await expect(app.call('items.transition', { id: reserve.id, rev: reserve.rev, to: 'levee' })).rejects.toMatchObject(refused);
     await expect(make('reserve', 'Nouvelle')).rejects.toMatchObject(refused);
+    await expect(app.call('items.transition', { id: suite.id, rev: changed.rev, to: 'terminee', undo: true })).rejects.toMatchObject(refused);
     await expect(app.call('items.delete', { id: added.id, rev: added.rev })).rejects.toMatchObject(refused);
     await expect(app.call('links.create', { projectId, fromId: added.id, toId: reserve.id, kind: 'relates' })).rejects.toMatchObject(refused);
 

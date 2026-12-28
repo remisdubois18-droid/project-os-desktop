@@ -47,6 +47,8 @@ describe('exemple et réglage', () => {
   it('refuse un réglage qui ne tient pas, avec sa raison', () => {
     const wrong = (change: (c: VisitsConfig) => VisitsConfig) => validateVisitsConfig(change(structuredClone(config)), def).issues.map((i) => i.path);
     expect(wrong((c) => ({ ...c, reserves: { ...c.reserves, spotField: undefined } }) as never)).toContain('modules.visits.reserves.spotField');
+    expect(wrong((c) => ({ ...c, reserves: { ...c.reserves, liftedField: 'echeance' } }))).toContain('modules.visits.reserves.liftedField');
+    expect(wrong((c) => ({ ...c, reserves: { ...c.reserves, spotField: 'lieu' } }))).toContain('modules.visits.reserves.spotField');
     expect(wrong((c) => ({ reserves: c.reserves }))).toContain('modules.visits.reserves.visitField');
     expect(wrong((c) => ({ ...c, visits: { ...c.visits!, typeKey: 'reserve' } }))).toContain('modules.visits.visits.typeKey');
     expect(wrong((c) => ({ ...c, reserves: { ...c.reserves, planField: 'entreprise' } }))).toContain('modules.visits.reserves.planField');
@@ -56,12 +58,12 @@ describe('exemple et réglage', () => {
 
 describe('endroit sur le plan', () => {
   it('s’écrit en toutes lettres et se relit', () => {
-    const spot = { page: 2, x: 4520, y: 3010, version: 3 };
-    expect(planSpotText(spot)).toBe('Page 2, 45,2 % depuis la gauche, 30,1 % depuis le haut (version 3)');
-    for (const s of [spot, { page: 1, x: 0, y: 10000, version: 1 }]) expect(readPlanSpot(planSpotText(s))).toEqual(s);
+    const spot = { plan: 'DOC-4', page: 2, x: 4520, y: 3010, version: 3 };
+    expect(planSpotText(spot)).toBe('Page 2, 45,2 % depuis la gauche, 30,1 % depuis le haut (DOC-4, version 3)');
+    for (const s of [spot, { plan: 'D-1', page: 1, x: 0, y: 10000, version: 1 }]) expect(readPlanSpot(planSpotText(s))).toEqual(s);
   });
   it('une phrase écrite autrement, ou hors de la page, ne donne pas de repère', () => {
-    for (const v of ['près de la porte', '', null, 'Page 0, 1 % depuis la gauche, 1 % depuis le haut (version 1)', 'Page 1, 101 % depuis la gauche, 1 % depuis le haut (version 1)']) expect(readPlanSpot(v)).toBeNull();
+    for (const v of ['près de la porte', '', null, 'Page 0, 1 % depuis la gauche, 1 % depuis le haut (D-1, version 1)', 'Page 1, 101 % depuis la gauche, 1 % depuis le haut (D-1, version 1)']) expect(readPlanSpot(v)).toBeNull();
   });
 });
 
@@ -84,6 +86,13 @@ describe('suivi', () => {
   });
   it('sans personne ni échéance, elle prend celles de l’action ouverte qui la lève, jamais d’une action finie', () => {
     expect(line(helped)).toMatchObject({ owner: 'Dominique Petit', due: '2027-01-10', late: false, action: { id: action.id } });
+  });
+  it('un repère posé sur un plan ne se montre pas sur un autre', () => {
+    const [a, b] = [item('document', 'Plan A'), item('document', 'Plan B')];
+    const spot = { plan: a.ref, page: 1, x: 100, y: 200, version: 1 };
+    const on = (plan: Item) => visitsOverview(def, config, [a, b, reserve('Joint', { plan: plan.id, endroit_plan: planSpotText(spot) })], TODAY).reserves[0]!.spot;
+    expect(on(a)).toEqual(spot);
+    expect(on(b)).toBeNull();
   });
   it('une réserve levée n’est jamais en retard ; rouverte, elle n’est plus levée', () => {
     expect(line(lifted)).toMatchObject({ status: 'lifted', lifted: '2026-12-10', late: false });
