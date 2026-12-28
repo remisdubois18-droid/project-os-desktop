@@ -28,6 +28,7 @@ import c19 from '../../../../docs/guide/19-kanban.md?raw';
 import c20 from '../../../../docs/guide/20-planning-calendrier.md?raw';
 import c21 from '../../../../docs/guide/21-ma-journee-rappels.md?raw';
 import c22 from '../../../../docs/guide/22-exigences-formations.md?raw';
+import c23 from '../../../../docs/guide/23-argent-a-recevoir.md?raw';
 import lexique from '../../../../docs/guide/LEXIQUE.md?raw';
 import serveur from '../../../../docs/guide/SERVEUR-EQUIPE.md?raw';
 import microsoft from '../../../../docs/exploitation/microsoft-365-dsi.md?raw';
@@ -71,7 +72,7 @@ const GROUPS: readonly (readonly [string, Readonly<Record<string, string>>])[] =
       '13-jours-de-travail': c13,
     },
   ],
-  ['Piloter', { '05-phases-jalons': c05, '06-risques-budget': c06, '22-exigences-formations': c22, '07-portefeuille': c07, '14-historique': c14 }],
+  ['Piloter', { '05-phases-jalons': c05, '06-risques-budget': c06, '23-argent-a-recevoir': c23, '22-exigences-formations': c22, '07-portefeuille': c07, '14-historique': c14 }],
   ['À plusieurs', { '17-equipe': c17, '16-partage-de-projet': c16 }],
   ['Régler et relier', { '03-methodes-studio': c03, '10-import': c10, '11-extensions': c11, '12-connecteurs-assistants': c12 }],
   [

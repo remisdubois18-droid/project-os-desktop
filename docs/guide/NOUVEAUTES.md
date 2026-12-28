@@ -29,6 +29,15 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - La Méthode par phases vérifie à la clôture qu’aucune commande ne reste ouverte et que chaque facture est payée.
 - Pour une autre méthode, ajoutez ces suivis dans le Studio, rubrique « Marchés et achats ».
 
+### Offres et argent à recevoir
+
+- « Marchés et achats » a un onglet « Comparer les offres » : vos devis côte à côte, notés sur vos critères. Il existe aussi dans la Méthode par phases.
+- « Retenir… » garde le motif de votre choix, écarte les autres offres et prépare la commande, si vous le voulez.
+- Nouvelle rubrique « Argent à recevoir » : les subventions, les participations et les contrats avec vos clients, puis chaque somme attendue.
+- Notez ce qui arrive, en une ou plusieurs fois. Une somme en retard ou un justificatif à remettre vous est rappelé.
+- Donnez le prix d’une journée, puis « Facturer des jours… » calcule le montant.
+- Cette rubrique est facultative : ajoutez-la à votre méthode dans le Studio. Le chapitre 23 du guide l’explique.
+
 ### Fournisseurs
 
 - Un fournisseur a une seule fiche pour tous vos projets, avec son téléphone, son courriel et son adresse.
