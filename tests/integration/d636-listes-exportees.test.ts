@@ -10,6 +10,7 @@ import type { QualityConfig } from '../../src/core/quality/config';
 import { RACI_KINDS } from '../../src/core/stakeholders';
 import { pilotageSimpleMethod } from '../fixtures/example-methods';
 import { zipEntries } from '../fixtures/formats/odf-builder';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter } from '../helpers/print';
 
@@ -95,7 +96,9 @@ describe('listes d’un projet (D-636)', () => {
     const p = await project('Gamma');
     const m = await make(p, 'marche', 'Hébergement', { montant_initial: 1000 });
     await make(p, 'avenant', 'Rallonge', { marche: m.id, montant: 250.5 });
-    await make(p, 'commande', 'Bon 1', { marche: m.id, montant: 400, date_piece: '2026-12-01' });
+    const bon = await make(p, 'commande', 'Bon 1', { marche: m.id, montant: 400, date_piece: '2026-12-01' });
+    // Une commande ne compte qu'une fois passée (D-773).
+    await passerCommande((method, params) => app.call(method as never, params as never) as Promise<unknown>, bon.id);
     const { rows } = await list(p, 'procurement');
     const line = rows.find((r) => r[1] === 'Hébergement')!;
     expect(line.slice(8)).toEqual([1000, 250.5, 1250.5, 400, 0, 850.5]);
