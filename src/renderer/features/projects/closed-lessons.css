@@ -1,0 +1,8 @@
+@layer ecrans {
+/* Encart « Enseignements des projets clos » (D-309, D-805). */
+.closed-lessons-list { margin: 8px 0; padding: 0; list-style: none; }
+.closed-lessons-list > li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+.closed-lessons-list > li > span { min-width: 0; overflow-wrap: anywhere; }
+.closed-lessons-list > li > .btn { flex: none; }
+.closed-lessons-text { display: block; margin-top: 2px; }
+}

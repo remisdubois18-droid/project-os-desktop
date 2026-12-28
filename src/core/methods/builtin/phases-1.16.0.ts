@@ -5,6 +5,7 @@
  * créer d'autre version. Aucun champ, état ni vue retiré : passage sans perte.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
+import { ENSEIGNEMENT_TYPE, ENSEIGNEMENT_VIEW, ENSEIGNEMENT_WORKFLOW } from './enseignements-d804';
 import { phasesObjectTypes_1_16_0 } from './phases-1.16.0-elements';
 
 const closed: Condition = { op: 'in', field: 'category', values: ['done', 'cancelled'] };
@@ -64,8 +65,9 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       },
     },
   ],
-  objectTypes: phasesObjectTypes_1_16_0,
+  objectTypes: [...phasesObjectTypes_1_16_0, ENSEIGNEMENT_TYPE],
   workflows: [
+    ENSEIGNEMENT_WORKFLOW,
     {
       key: 'livrable',
       label: 'Cycle des livrables',
@@ -436,7 +438,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       key: 'cloture',
       label: 'Clôture',
       description: 'Réceptionner, faire le bilan et préparer l’archivage.',
-      deliverableTypes: ['livrable', 'mise_en_production'],
+      deliverableTypes: ['livrable', 'mise_en_production', 'enseignement'],
       exit: {
         label: 'Validation de la clôture',
         checks: [{ kind: 'all_items', typeKeys: ['livrable'], scope: 'phase', condition: closed, message: 'Les livrables de clôture sont validés ou abandonnés.' }],
@@ -481,6 +483,7 @@ export const phasesMethod_1_16_0: MethodDefinition = {
       typeKeys: ['marche'],
       columns: ['ref', 'title', 'state', 'numero', 'titulaire', 'montant_initial', 'plafond', 'date_fin', 'date_limite_preavis'],
     },
+    ENSEIGNEMENT_VIEW,
   ],
   modules: {
     // Audit du 2026-12-16, FUN-N19 : impacts des demandes de changement comptés (délai en jours de travail, coût).

@@ -24,17 +24,28 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
   const [typeKey, setTypeKey] = useState<string>(first?.typeKey ?? '');
   const [pointsField, setPointsField] = useState<string>(first?.pointsField ?? '');
   const [sprintField, setSprintField] = useState<string>(first?.sprintField ?? '');
+  const [versionType, setVersionType] = useState<string>(typeof raw?.versionType === 'string' ? raw.versionType : '');
+  const [versionField, setVersionField] = useState<string>(first?.versionField ?? '');
+  // Champ de version des autres porteurs : choisi ici, jamais deviné (un type peut viser la version par plusieurs champs).
+  const [otherVersion, setOtherVersion] = useState<Record<string, string>>(() => Object.fromEntries(otherCarriers(draft).map((c) => [c.typeKey, c.versionField ?? ''])));
   const [unit, setUnit] = useState<string>(typeof raw?.unit === 'string' ? raw.unit : EXAMPLE_UNIT);
   const [windowSize, setWindowSize] = useState<string>(String(typeof raw?.velocityWindow === 'number' ? raw.velocityWindow : EXAMPLE_WINDOW));
   // Les types porteurs déjà déclarés au-delà du premier sont gardés tels quels : listés à l'écran et retirés des choix.
   const others = useMemo(() => otherCarriers(draft), [draft]);
-  const choices = agileChoices(draft, sprintType, typeKey, others.map((c) => c.typeKey));
+  const choices = agileChoices(draft, sprintType, typeKey, others.map((c) => c.typeKey), versionType);
   const ready = !!(sprintType && typeKey && pointsField && sprintField);
   const result = useMemo(() => {
     if (!ready) return null;
-    const config: AgileConfig = { sprintType, items: [{ typeKey, pointsField, sprintField }, ...others], unit: unit.trim(), velocityWindow: Number(windowSize) };
+    const kept = others.map(({ versionField: _before, ...c }) => ({ ...c, ...(versionType && otherVersion[c.typeKey] ? { versionField: otherVersion[c.typeKey] } : {}) }));
+    const config: AgileConfig = {
+      sprintType,
+      items: [{ typeKey, pointsField, sprintField, ...(versionType && versionField ? { versionField } : {}) }, ...kept],
+      ...(versionType ? { versionType } : {}),
+      unit: unit.trim(),
+      velocityWindow: Number(windowSize),
+    };
     return insertAgileBlock(draft, config);
-  }, [draft, ready, others, sprintType, typeKey, pointsField, sprintField, unit, windowSize]);
+  }, [draft, otherVersion, ready, others, sprintType, typeKey, pointsField, sprintField, versionType, versionField, unit, windowSize]);
 
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
@@ -67,7 +78,7 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
             </div>
             <div className="studio-label">
               <label htmlFor="agile-item-type">Type qui porte les points</label>
-              <select id="agile-item-type" value={typeKey} onChange={(e) => { setTypeKey(e.target.value); setPointsField(''); setSprintField(''); }}>
+              <select id="agile-item-type" value={typeKey} onChange={(e) => { setTypeKey(e.target.value); setPointsField(''); setSprintField(''); setVersionField(''); }}>
                 <option value="">— choisir —</option>
                 {choices.itemTypes.map((t) => (
                   <option key={t.key} value={t.key}>{t.label}</option>
@@ -93,6 +104,40 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
               </select>
             </div>
             <div className="studio-label">
+              <label htmlFor="agile-version-type">Type qui représente la version (facultatif)</label>
+              <select id="agile-version-type" value={versionType} onChange={(e) => { setVersionType(e.target.value); setVersionField(''); setOtherVersion({}); }} disabled={!typeKey}>
+                <option value="">— aucun —</option>
+                {choices.versionTypes.map((t) => (
+                  <option key={t.key} value={t.key}>{t.label}</option>
+                ))}
+                {versionType !== '' && !choices.versionTypes.some((t) => t.key === versionType) && <option value={versionType}>{findType(draft, versionType)?.label ?? versionType}</option>}
+              </select>
+            </div>
+            <div className="studio-label">
+              <label htmlFor="agile-version-field">Champ qui relie l’élément à sa version</label>
+              <select id="agile-version-field" value={versionField} onChange={(e) => setVersionField(e.target.value)} disabled={!typeKey || !versionType}>
+                <option value="">— choisir —</option>
+                {choices.versionFields.map((f) => (
+                  <option key={f.key} value={f.key}>{f.label}</option>
+                ))}
+              </select>
+            </div>
+            {versionType !== '' &&
+              others.map((c) => {
+                const type = findType(draft, c.typeKey);
+                return (
+                  <div className="studio-label" key={c.typeKey}>
+                    <label htmlFor={`agile-version-field-${c.typeKey}`}>Champ de version de « {type?.label ?? c.typeKey} »</label>
+                    <select id={`agile-version-field-${c.typeKey}`} value={otherVersion[c.typeKey] ?? ''} onChange={(e) => setOtherVersion({ ...otherVersion, [c.typeKey]: e.target.value })}>
+                      <option value="">— aucun : non compté dans les versions —</option>
+                      {type?.fields.filter((f) => f.type === 'reference' && f.refType === versionType).map((f) => (
+                        <option key={f.key} value={f.key}>{f.label}</option>
+                      ))}
+                    </select>
+                  </div>
+                );
+              })}
+            <div className="studio-label">
               <label htmlFor="agile-unit">Unité affichée (exemple, modifiable)</label>
               <input id="agile-unit" value={unit} maxLength={20} onChange={(e) => setUnit(e.target.value)} />
             </div>
@@ -103,7 +148,7 @@ export function AgileStudioInsert({ draft, apply }: StudioDraftContext) {
           </div>
           {others.length > 0 && (
             <p className="muted small" data-agile="autres-porteurs">
-              Autres types qui portent des points, déjà déclarés et conservés tels quels :{' '}
+              Autres types qui portent des points, déjà déclarés et conservés avec leurs points et leur sprint :{' '}
               {others.map((c) => findType(draft, c.typeKey)?.label ?? c.typeKey).join(', ')}. Pour les changer, retirez le suivi agile puis réécrivez-le.
             </p>
           )}
