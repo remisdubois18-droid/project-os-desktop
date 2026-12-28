@@ -55,6 +55,8 @@ const serveur = createServer(async (req, res) => {
       const t = await lireCorps(req);
       vuA[cle] = Date.now();
       dire(`${cle.toUpperCase()} : ${t}`);
+      // Le menu Démarrer s'ouvre seul à la première session et couvre les images.
+      if (t.startsWith('Running')) await qmp(cle, 'send-key', { keys: [{ type: 'qcode', data: 'esc' }] }).catch(() => undefined);
       const f = /^FIN (.*)/.exec(t);
       if (f) fin[cle] = f[1];
       return rendre(200);
@@ -65,6 +67,14 @@ const serveur = createServer(async (req, res) => {
     if (quoi === 'image') { await image(cle, 'demandée'); return rendre(200); }
     if (quoi === 'fichiers') { // Ce que contient le partage, lu sur le serveur : pour l'étape 13.
       return rendre(200, JSON.parse(execFileSync('sudo', ['node', join(import.meta.dirname, 'chercher.mjs'), '/srv/equipe'], { input: await lireCorps(req), encoding: 'utf8' })));
+    }
+    if (quoi === 'taille') return rendre(200, Number(execFileSync('sudo', ['du', '-sb', '/srv/equipe'], { encoding: 'utf8' }).split('\t')[0]));
+    // Ce que l'ordinateur envoie entre par sa prise du pont : c'est là que son débit se borne.
+    if (quoi === 'debit') {
+      const { p, mbits } = JSON.parse(await lireCorps(req));
+      execFileSync('sudo', ['tc', 'qdisc', 'replace', 'dev', `bureau-${p}`, 'ingress']);
+      execFileSync('sudo', ['tc', 'filter', 'add', 'dev', `bureau-${p}`, 'parent', 'ffff:', 'matchall', 'action', 'police', 'rate', `${mbits}mbit`, 'burst', '256k', 'mtu', '64kb', 'conform-exceed', 'drop']);
+      return rendre(200);
     }
     // Câble débranché ou rebranché : Windows voit sa carte perdre le réseau.
     if (quoi === 'cable') { const { p, branche } = JSON.parse(await lireCorps(req)); await qmp(p, 'set_link', { name: 'bureau', up: branche }); dire(`câble de ${p} : ${branche ? 'branché' : 'débranché'}`); return rendre(200); }
