@@ -1,7 +1,7 @@
 /**
  * Méthode prête à l'emploi « Travaux et aménagement », version 1.0.0 (D-809, ajout 9 de la revue par type de projet du 2026-12-28).
  * Lots confiés à des entreprises, visites et réserves, assurances et autorisations, retenue de garantie.
- * En préparation pour la 0.10.5, puis FIGÉE à sa remise (empreinte épinglée, tests/unit/stu-bibliotheque.test.ts). Valeurs d'exemple,
+ * FIGÉE à la remise de la 0.10.5 (empreinte épinglée, tests/unit/stu-bibliotheque.test.ts). Valeurs d'exemple,
  * modifiables ; aucune règle d'organisation.
  */
 import type { Condition, MethodDefinition } from '../../contracts/method';
