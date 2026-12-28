@@ -1,0 +1,93 @@
+/**
+ * D-783 : chaque espace s'ajoute à la dernière version de chaque méthode fournie ou prête à l'emploi, sans rien y remplacer, et la
+ * méthode obtenue passe les contrôles de publication de chaque module.
+ */
+import { describe, expect, it } from 'vitest';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { compareSemver } from '../../src/core/domain/semver';
+import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
+import { addSpace, addSpaces, spaceAdditions } from '../../src/core/spaces/add';
+import { PROJECT_SPACES } from '../../src/core/spaces/catalog';
+
+const space = (id: string) => PROJECT_SPACES.find((s) => s.id === id)!;
+
+function latestOfEach(): MethodDefinition[] {
+  const all = [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((e) => ('definition' in e ? (e as { definition: MethodDefinition }).definition : (e as MethodDefinition)))];
+  const best = new Map<string, MethodDefinition>();
+  for (const d of all) {
+    const known = best.get(d.key);
+    if (!known || compareSemver(d.version, known.version) > 0) best.set(d.key, d);
+  }
+  return [...best.values()];
+}
+
+/** Espaces que la méthode ne peut pas recevoir d'un geste : elle a déjà un type du même nom, ou rien à mettre dans un sprint. */
+const REFUSED: Record<string, string[]> = { 'builtin.board': ['agile'], 'pret.services': ['changes'], 'pret.safe': ['agile'] };
+
+const simple = latestOfEach().find((d) => d.key === 'builtin.simple')!;
+
+describe('D-783 : espaces à ajouter', () => {
+  it.each(latestOfEach().map((d) => [d.key, d] as const))('%s reçoit chaque espace qui lui manque, un par un puis tous ensemble', (key, def) => {
+    const frozen = JSON.stringify(def);
+    const refused: string[] = [];
+    for (const s of PROJECT_SPACES.filter((x) => !x.isPresent(def, key))) {
+      const r = addSpace(def, s);
+      if (!r.definition) {
+        expect(r.refusal).toMatch(/\.$/);
+        refused.push(s.id);
+        continue;
+      }
+      expect(s.isPresent(r.definition, key), s.id).toBe(true);
+      // Rien de ce qui était là n'est retiré ni changé, sauf des champs ajoutés.
+      for (const t of def.objectTypes) {
+        const now = r.definition.objectTypes.find((x) => x.key === t.key)!;
+        expect(now.fields.slice(0, t.fields.length)).toEqual(t.fields);
+        expect({ ...now, fields: [] }).toEqual({ ...t, fields: [] });
+      }
+      expect(r.definition.workflows.slice(0, def.workflows.length)).toEqual(def.workflows);
+      expect(r.definition.views.slice(0, def.views.length)).toEqual(def.views);
+    }
+    expect(JSON.stringify(def)).toBe(frozen);
+    expect(refused).toEqual(REFUSED[key] ?? []);
+    const all = addSpaces(def, key, PROJECT_SPACES.map((s) => s.id).filter((id) => !refused.includes(id)));
+    expect(all.refusal).toBeNull();
+    const prefixes = all.definition!.objectTypes.map((t) => t.refPrefix);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+});
+
+describe('D-783 : cas particuliers', () => {
+  it('les achats ajoutés avec le budget désignent leur ligne budgétaire', () => {
+    const board = latestOfEach().find((d) => d.key === 'builtin.board')!;
+    const r = addSpaces(board, board.key, ['procurement', 'budget']);
+    expect(r.definition!.objectTypes.find((t) => t.key === 'facture')!.fields.some((f) => f.refType === 'ligne_budgetaire')).toBe(true);
+    expect(spaceAdditions(board, r.definition!).types).toEqual(expect.arrayContaining(['Fournisseurs', 'Factures', 'Lignes budgétaires']));
+  });
+
+  it('un type de même clé servant à autre chose fait refuser l’espace, avec son nom', () => {
+    const own: MethodDefinition = {
+      ...simple,
+      objectTypes: [...simple.objectTypes, { key: 'campagne', label: 'Campagne d’affichage', pluralLabel: 'Campagnes d’affichage', refPrefix: 'CAF', traits: [], fields: [{ key: 'ville', label: 'Ville', type: 'text' }] }],
+    };
+    const r = addSpace(own, space('quality'));
+    expect(r.definition).toBeNull();
+    expect(r.refusal).toContain('« Campagne d’affichage »');
+  });
+
+  it('un préfixe déjà pris n’est pas donné deux fois', () => {
+    const own: MethodDefinition = { ...simple, objectTypes: simple.objectTypes.map((t) => (t.key === 'action' ? { ...t, refPrefix: 'FO' } : t)) };
+    expect(addSpace(own, space('procurement')).definition!.objectTypes.find((t) => t.key === 'fournisseur')!.refPrefix).toBe('FO2');
+  });
+
+  it('un cas de test ajouté sans livrables n’a pas de lien vers un type inconnu', () => {
+    const r = addSpace(simple, space('quality'));
+    expect(r.definition!.objectTypes.find((t) => t.key === 'cas_de_test')!.fields.map((f) => f.key)).not.toContain('livrable');
+  });
+
+  it('sans type d’action, les sprints sont refusés avec la raison', () => {
+    const blank = latestOfEach().find((d) => d.key === 'builtin.blank');
+    const def = { ...(blank ?? simple), objectTypes: [], views: [], modules: {} } as MethodDefinition;
+    expect(addSpace(def, space('agile')).refusal).toContain('aucun type d’action');
+  });
+});
