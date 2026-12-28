@@ -71,8 +71,20 @@ test('composer à la souris un modèle Word, Excel et PowerPoint', async () => {
   await choix.setFiles(image);
   await page.locator('.page-input img').click();
   const reglages = page.getByTestId('template-image-settings');
-  await reglages.getByLabel('Largeur').fill('6');
+  await reglages.getByLabel('Largeur').fill('5');
   await page.keyboard.press('Enter');
+  await expect(reglages.getByLabel('Largeur')).toHaveValue('5');
+  // Deux réglages faits sans attendre que l'écran se redessine : le second garde le premier.
+  await reglages.evaluate((zone) => {
+    const ecrire = (champ: HTMLInputElement, valeur: string) => {
+      champ.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(champ, valeur);
+      champ.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+    ecrire(zone.querySelector<HTMLInputElement>('input[type="number"]')!, '6');
+    ecrire(zone.querySelector<HTMLInputElement>('#template-image-alt')!, 'Plan');
+  });
+  await expect(reglages.getByLabel('Largeur')).toHaveValue('6');
   await reglages.getByLabel('Description').fill('Plan du hall');
   await reglages.getByRole('button', { name: 'Oui' }).click();
   // Deux lignes dans l'en-tête.

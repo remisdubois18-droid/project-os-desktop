@@ -44,8 +44,8 @@ export interface PageEditorApi {
   setAlign(align: NativeAlign | 'left'): void;
   /** Taille du texte choisi, en points ; `null` : celle du paragraphe. */
   setSize(size: number | null): void;
-  /** Change ou retire un bloc qui ne s'écrit pas au fil du texte. */
-  setWidget(key: string, next: WidgetData): void;
+  /** Change ou retire un bloc qui ne s'écrit pas au fil du texte ; `step` part du bloc tel qu'il est au moment du geste, pas tel que l'écran l'a dessiné. */
+  setWidget(key: string, step: (now: WidgetData) => WidgetData): void;
   removeBlock(key: string): void;
 }
 
@@ -521,7 +521,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       },
       setAlign: (to) => live.current.align(to),
       setSize: (size) => live.current.paint({ size: size ?? 0 }),
-      setWidget: (key, next) => editor.update(() => { const n = $getNodeByKey(key); if ($isPageWidgetNode(n)) n.setWidget(next); }, { discrete: true }),
+      setWidget: (key, step) => editor.update(() => { const n = $getNodeByKey(key); if ($isPageWidgetNode(n)) n.setWidget(step(n.getWidget())); }, { discrete: true }),
       removeBlock: (key) => live.current.act(() => { const n = $getNodeByKey(key); if ($isPageNode(n)) $removeBlock(n); }),
     };
     return () => {
