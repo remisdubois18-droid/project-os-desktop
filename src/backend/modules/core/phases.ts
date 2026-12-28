@@ -406,7 +406,7 @@ export class PhaseService {
     const { rows, current } = this.effective(project, model.definition);
     const at = model.phases.findIndex((p) => p.key === current);
     const closing = current === null || !model.phases.slice(at + 1).some((p) => rows.find((r) => r.phase_key === p.key)?.status !== 'passed');
-    return autoElements(model, this.ruleResolution({ ...project, currentPhase: current }), { current, closing });
+    return autoElements(model, this.ruleResolution(current === project.currentPhase ? project : { ...project, currentPhase: current }), { current, closing });
   }
 
   /** Points de validation d'une étape selon le modèle interprété (SM-14) : jamais la forme stockée. */
@@ -1066,11 +1066,11 @@ export class PhaseService {
       if (params.phaseKey !== current) throw new PosError('CONFLICT', 'Seul le jalon de l’étape courante peut être décidé.');
       const index = def.phases.findIndex((p) => p.key === current);
       const phase = def.phases[index]!;
+      // Étape qui commence, ou règle qui lit cette décision : ce que le geste fait apparaître est créé d'office, une fois la décision écrite (D-767).
+      const expected = this.s.expectedItems.expected(project.id);
       if (params.pointKey !== undefined) {
-        // Une règle peut lire cette décision : ce qu'elle ajoute est créé d'office (D-767).
-        const before = this.s.expectedItems.expected(project.id);
         this.decidePoint(project, def, phase.key, { ...params, pointKey: params.pointKey });
-        this.s.expectedItems.appeared(project.id, before);
+        this.s.expectedItems.appeared(project.id, expected);
         return;
       }
       const comment = params.comment?.trim() || null;
@@ -1142,8 +1142,7 @@ export class PhaseService {
             (reserved.summary || decider.summary),
         },
       });
-      // Étape qui commence : ses documents et ses réunions prévus d'office (D-767), une fois la décision écrite.
-      if (params.kind !== 'rejected') this.s.expectedItems.create(project.id);
+      this.s.expectedItems.appeared(project.id, expected);
     });
     return this.overview(params.projectId);
   }

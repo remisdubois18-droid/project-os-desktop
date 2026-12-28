@@ -14,13 +14,15 @@ import { atelier } from '../helpers/sm22-atelier';
 type Json = Record<string, any>;
 type Souple = any;
 
+let maintenant = '';
 let env: TestEnv;
 let app: BackendApp;
 let avis: { action: string; entityId: string }[];
 beforeEach(async () => {
+  maintenant = '2026-11-02T08:00:00.000Z';
   env = testEnv();
   // Lundi 2 novembre 2026 ; le mercredi 11 est férié.
-  app = env.makeApp({ clock: () => new Date('2026-11-02T08:00:00.000Z') });
+  app = env.makeApp({ clock: () => new Date(maintenant) });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
   avis = [];
   app.requireSession().onChange((n) => avis.push(...n));
@@ -78,7 +80,7 @@ describe('début d’une étape', () => {
     const reunion = (await elements(id)).find((i) => i.methodElement === 'reu_etude')!;
     expect(reunion).toMatchObject({ typeKey: 'reunion', title: 'Revue d’étude', fields: { date_reunion: '2026-11-09' } });
     expect((await vue(id)).auto).toEqual({ missing: [], proposedDates: [{ itemId: reunion.id, date: '2026-11-09' }] });
-    expect(avis.filter((n) => n.action === 'expected_created')).toHaveLength(2);
+    expect(avis.filter((n) => n.action === 'expected.created')).toHaveLength(2);
     const journal = app.requireSession().db.all<Json>("SELECT entity_kind, project_id FROM events WHERE action = 'expected_created'");
     expect(journal).toHaveLength(3);
     expect(journal.every((e) => e.entity_kind === 'item' && e.project_id === id)).toBe(true);
@@ -110,6 +112,22 @@ describe('début d’une étape', () => {
     expect((await vue(id)).auto.missing).toEqual([]);
   });
 
+  it('la corbeille vidée, un passage sans rapport ne le ramène pas ; l’écran le propose', async () => {
+    const id = await projet();
+    const saut = { kind: 'derogation', comment: 'Essai' };
+    await fournir(id, 'doc_demande');
+    await passer(id, 'demande');
+    for (const etape of ['etude', 'realisation']) await passer(id, etape, saut);
+    const doc = (await elements(id)).find((i) => i.methodElement === 'doc_cloture')!;
+    await app.call('items.delete', { id: doc.id, rev: doc.rev } as never);
+    app.requireSession().db.run('DELETE FROM items WHERE id = ?', doc.id);
+    expect((await vue(id)).auto.missing).toMatchObject([{ id: 'doc_cloture' }]);
+    await app.call('items.create', { projectId: id, typeKey: 'livrable', title: 'Bilan', methodElement: 'doc_bilan' });
+    await fournir(id, 'doc_bilan');
+    await passer(id, 'bilan');
+    expect(await crees(id)).not.toContain('doc_cloture');
+  });
+
   it('sans réglage dans la méthode, rien ne change : aucun élément, aucune ligne dans la vue', async () => {
     const id = await projet(atelier('user.sans_reglage'));
     expect(await crees(id)).toEqual([]);
@@ -135,6 +153,17 @@ describe('élément devenu obligatoire', () => {
     expect(await crees(id)).toContain('doc_dp');
   });
 
+  it('devenu obligatoire après son étape : créé à l’étape où il est désormais contrôlé', async () => {
+    const id = await projet();
+    await fournir(id, 'doc_demande');
+    await passer(id, 'demande');
+    await passer(id, 'etude', { kind: 'derogation', comment: 'Essai' });
+    expect(await crees(id)).not.toContain('doc_dp');
+    maintenant = '2026-11-03T08:00:00.000Z';
+    await repondre(id, { ...NON, donnees_perso: 'oui' });
+    expect(await crees(id)).toContain('doc_dp');
+  });
+
   it('une décision de point lue par une règle le crée', async () => {
     const def = methode((d) => {
       d.conditionalRules.push({ id: 'r_point', label: 'Suite du point', when: { op: 'point', point: 'pt_suivi', is: 'approved' }, then: [{ do: 'require', target: { kind: 'deliverable', id: 'doc_dp' } }] });
@@ -153,7 +182,7 @@ describe('élément devenu obligatoire', () => {
     const { id } = await app.call('projects.create', { name: 'Projet', methodKey: def.key, fields: NON });
     await repondre(id, { ...NON, criticite: 'elevee' });
     expect(await crees(id)).toEqual([]);
-    expect((await vue(id)).auto.missing).toEqual([{ kind: 'deliverable', id: 'doc_demande', label: 'Fiche de demande', why: null }]);
+    expect((await vue(id)).auto.missing).toEqual([{ kind: 'deliverable', id: 'doc_demande', label: 'Fiche de demande', why: null, blocked: false }]);
   });
 });
 
@@ -168,7 +197,7 @@ describe('refus', () => {
     const o = await vue(id);
     expect(o.current).toBe('etude');
     expect(await crees(id)).toEqual(['doc_demande', 'reu_etude']);
-    expect(o.auto.missing).toMatchObject([{ id: 'doc_etude', why: expect.stringMatching(/\S/) }]);
+    expect(o.auto.missing).toMatchObject([{ id: 'doc_etude', why: expect.stringMatching(/\S/), blocked: true }]);
     expect(avis.filter((n) => n.action === 'expected.refused')).toHaveLength(1);
     session.teamRightsOf = droits('edit');
     await app.call('phases.createExpected', { projectId: id });
@@ -187,7 +216,21 @@ describe('refus', () => {
     }) as never;
     await passer(id, 'demande');
     expect(await crees(id)).toEqual(['doc_demande', 'reu_etude']);
-    expect((await vue(id)).current).toBe('etude');
+    const o = await vue(id);
+    expect(o.current).toBe('etude');
+    expect(o.auto.missing).toMatchObject([{ id: 'doc_etude', why: 'La création a échoué.', blocked: false }]);
+    items.create = create as never;
+    await app.call('phases.createExpected', { projectId: id });
+    expect(await crees(id)).toEqual(['doc_demande', 'doc_etude', 'reu_etude']);
+  });
+
+  it('calendrier illisible et date exigée : aucune date inventée, la raison est dite', async () => {
+    const id = await projet();
+    await fournir(id, 'doc_demande');
+    (app.requireSession().expectedItems as unknown as { workday: unknown }).workday = () => null;
+    await passer(id, 'demande');
+    expect(await crees(id)).toEqual(['doc_demande', 'doc_etude']);
+    expect((await vue(id)).auto.missing).toMatchObject([{ id: 'reu_etude', why: expect.stringMatching(/date/i), blocked: true }]);
   });
 
   it('un projet clôturé ne reçoit rien', async () => {
@@ -237,8 +280,8 @@ describe('ce que l’écran en dit', () => {
     );
     const id = await projet();
     const avisDe = (action: string, entityId: string) => ({ action, entityId, projectId: id, entityKind: 'item' });
-    news.hear([avisDe('expected_created', 'a'), avisDe('created', 'z')]);
-    news.hear([avisDe('expected_created', 'b'), avisDe('expected.refused', id)]);
+    news.hear([avisDe('expected.created', 'a'), avisDe('created', 'z')]);
+    news.hear([avisDe('expected.created', 'b'), avisDe('expected.refused', id)]);
     await vi.waitFor(() => expect(dits).toHaveLength(3), { timeout: 5000 });
     expect(dits).toEqual(['La méthode a créé d’office 2 éléments dans « Projet ».', 'Des éléments prévus par la méthode n’ont pas pu être créés dans « Projet »', 'La raison est dans « Étapes et jalons ».']);
     expect(routes).toEqual([{ kind: 'project', projectId: id, tab: 'phases' }]);

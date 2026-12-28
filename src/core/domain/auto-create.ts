@@ -8,7 +8,7 @@ import type { AutoMoment, Deliverable, ExpectedMeeting } from '../contracts/meth
 import { decideCreation } from './item-decisions';
 import { findType, findWorkflow, typesWithTrait } from './method-model';
 import type { MethodModel } from './method-reader';
-import { deliverableObligations, meetingObligations, type RuleResolution } from './obligations';
+import { deliverableObligations, meetingObligations, type Checkpoint, type RuleResolution } from './obligations';
 import { plural } from './text';
 
 /** Jours de travail proposés au départ, dans le Studio. */
@@ -27,19 +27,24 @@ export interface AutoElement {
 
 /**
  * Ce que le projet doit avoir d'office à cet instant : ce qui s'applique à l'étape en cours et, dans la dernière étape (`closing`), à la fin du
- * projet. `required` : seulement tant que l'élément est obligatoire.
+ * projet. `required` : seulement tant que l'élément est obligatoire. Devenu nécessaire après son étape, un élément est contrôlé plus loin
+ * (`rule.late`) : il est attendu là où il est contrôlé.
  */
 export function autoElements(model: MethodModel, rules: RuleResolution | undefined, at: { current: string | null; closing: boolean }): AutoElement[] {
-  const now = (phase: string | null, when: AutoMoment | undefined, required: boolean) =>
-    when !== undefined && (when === 'start' || required) && (phase === null ? at.closing : phase === at.current);
+  const now = (own: string | null, when: AutoMoment | undefined, o: { required: boolean; checkpoint: Checkpoint; rule?: { late: boolean } }) => {
+    const phase = o.rule?.late ? (o.checkpoint.kind === 'closure' ? null : o.checkpoint.phaseKey) : own;
+    return when !== undefined && (when === 'start' || o.required) && (phase === null ? at.closing : phase === at.current);
+  };
   const meetingType = typesWithTrait(model.definition, 'meeting')[0]?.key ?? null;
   return [
-    ...deliverableObligations(model, rules).flatMap(({ deliverable: d, required }): AutoElement[] =>
-      now(d.phase, d.autoCreate?.when, required) ? [{ kind: 'deliverable', id: d.id, label: d.label, typeKey: d.typeKey }] : [],
-    ),
-    ...meetingObligations(model, rules).flatMap(({ meeting: m, required }): AutoElement[] =>
-      m.autoCreate && now(m.phase, m.autoCreate.when, required) ? [{ kind: 'meeting', id: m.id, label: m.label, typeKey: meetingType, after: m.autoCreate.after, meetingType: m.meetingType }] : [],
-    ),
+    ...deliverableObligations(model, rules).flatMap((o): AutoElement[] => {
+      const d = o.deliverable;
+      return now(d.phase, d.autoCreate?.when, o) ? [{ kind: 'deliverable', id: d.id, label: d.label, typeKey: d.typeKey }] : [];
+    }),
+    ...meetingObligations(model, rules).flatMap((o): AutoElement[] => {
+      const m = o.meeting;
+      return m.autoCreate && now(m.phase, m.autoCreate.when, o) ? [{ kind: 'meeting', id: m.id, label: m.label, typeKey: meetingType, after: m.autoCreate.after, meetingType: m.meetingType }] : [];
+    }),
   ];
 }
 
@@ -53,12 +58,15 @@ export function autoFields(def: MethodDefinition, typeKey: string, date: string 
   return key && date ? { [key]: date } : {};
 }
 
-/** Pourquoi cette sorte d'élément ne peut pas se créer sans personne pour répondre ; `null` : elle le peut. Une sorte absente est dite ailleurs. */
-export function autoCreateProblem(def: MethodDefinition, typeKey: string): string | null {
+/**
+ * Pourquoi cette sorte d'élément ne peut pas se créer sans personne pour répondre ; `null` : elle le peut. Une sorte absente est dite ailleurs.
+ * Sans `real` (contrôle de la méthode), un titre et une date d'exemple.
+ */
+export function autoCreateProblem(def: MethodDefinition, typeKey: string, real: { title: string; date: string | null } = { title: 'Titre', date: '2026-01-05' }): string | null {
   const type = findType(def, typeKey);
   if (!type) return null;
-  const fields = autoFields(def, typeKey, '2026-01-05');
-  return decideCreation({ type, workflow: findWorkflow(def, type.key), title: 'Titre', fields, references: () => [], phaseIssues: [] }).issues[0]?.message ?? null;
+  const fields = autoFields(def, typeKey, real.date);
+  return decideCreation({ type, workflow: findWorkflow(def, type.key), title: real.title, fields, references: () => [], phaseIssues: [] }).issues[0]?.message ?? null;
 }
 
 /** Choix du Studio, par sorte et par étape (`null` : fin du projet). */

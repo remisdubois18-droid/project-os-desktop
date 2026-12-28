@@ -740,8 +740,8 @@ export interface PhaseOverview {
 }
 
 export interface AutoCreationView {
-  /** Prévus d'office à cette étape et jamais créés. `why` : ce qui l'empêche ; `null` : rien ne l'empêche plus. */
-  missing: { kind: 'deliverable' | 'meeting'; id: string; label: string; why: string | null }[];
+  /** Prévus d'office à cette étape et jamais créés. `why` : la raison, si elle est connue ; `blocked` : réessayer ne changerait rien. */
+  missing: { kind: 'deliverable' | 'meeting'; id: string; label: string; why: string | null; blocked: boolean }[];
   /** Réunions planifiées d'office : date proposée à la création, pour dire qu'elle reste à vérifier tant que personne ne l'a changée. */
   proposedDates: { itemId: Id; date: string }[];
 }

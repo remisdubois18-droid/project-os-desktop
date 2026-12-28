@@ -19,7 +19,9 @@ export function ExpectedMissing({ ctx, auto }: { ctx: ProjectContext; auto: Auto
     setBusy(true);
     setError(null);
     try {
-      await call('phases.createExpected', { projectId: ctx.project.id });
+      const after = await call('phases.createExpected', { projectId: ctx.project.id });
+      // L'encadré disparaît avec son bouton : le clavier reprend sur le premier élément de l'étape.
+      if (!after.auto?.missing.length) setTimeout(() => document.querySelector<HTMLElement>('[data-expected-documents] .link-button, [data-expected-meetings] .link-button')?.focus(), 200);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -37,7 +39,7 @@ export function ExpectedMissing({ ctx, auto }: { ctx: ProjectContext; auto: Auto
         ))}
       </ul>
       <ErrorBanner error={error} />
-      {missing.some((m) => m.why === null) && (
+      {missing.some((m) => !m.blocked) && (
         <Button size="sm" disabled={busy} onClick={() => void create()}>
           Les créer
         </Button>

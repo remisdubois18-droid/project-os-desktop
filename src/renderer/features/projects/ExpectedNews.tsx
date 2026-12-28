@@ -26,11 +26,11 @@ export function expectedNews(tell: () => ToastApi, open: (route: Route) => void)
   };
   return {
     hear: (notices) => {
-      const mine = notices.filter((n) => n.projectId && (n.action === 'expected_created' || n.action === 'expected.refused'));
+      const mine = notices.filter((n) => n.projectId && (n.action === 'expected.created' || n.action === 'expected.refused'));
       if (mine.length === 0) return;
       for (const n of mine) {
         const of = news.get(n.projectId!) ?? { made: new Set<string>(), refused: false };
-        if (n.action === 'expected_created') of.made.add(n.entityId);
+        if (n.action === 'expected.created') of.made.add(n.entityId);
         else of.refused = true;
         news.set(n.projectId!, of);
       }
