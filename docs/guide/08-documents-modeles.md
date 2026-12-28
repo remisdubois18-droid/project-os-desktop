@@ -521,7 +521,7 @@ C’est un vrai graphique Excel : changez un nombre dans le fichier, il se redes
 
 ### Créer un modèle de message
 
-1. Dans la partie **Studio**, ouvrez **Créer** et cliquez sur **Modèle de message**.
+1. Dans la partie **Studio**, ouvrez **Modèles** et cliquez sur **Message**.
 2. Donnez un nom, puis partez d’un message vide ou d’un exemple fourni.
 3. Écrivez l’**Objet** et le **Message**. Cliquez sur une donnée, à droite, pour la placer.
 4. Relisez l’aperçu : il montre un projet imaginaire, en mail, pour Teams ou pour Word.
