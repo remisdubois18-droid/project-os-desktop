@@ -6,7 +6,7 @@ import { finishesParent, parentDoneFlow } from '../../src/core/domain/flows';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import {
   addGridStep, curveGap, filterRows, GRID_PRESETS, equipmentByRow, equipmentToFollow, equipmentValue, gridTypes, groupings, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, rolloutCurve, rolloutGroups, rolloutRow, rolloutRows, rolloutTotals, setGridField, stepTotals,
-  validateRolloutBlock, withoutGrid, withoutRollout, withGridEquipment, withRecommendedRollout, withRolloutGrid, type RolloutConfig,
+  validateRolloutBlock, withoutGrid, withoutLostEquipment, withoutRollout, withGridEquipment, withRecommendedRollout, withRolloutGrid, type RolloutConfig,
 } from '../../src/core/rollout';
 import { resolveProcurementConfig } from '../../src/core/procurement/config';
 import { BUILTIN_METHODS, simpleMethod } from '../../src/core/methods/builtin';
@@ -256,6 +256,9 @@ describe('matériel reçu (D-782)', () => {
     const { equipment: _gone, ...rest } = linked.modules!.procurement as Record<string, unknown>;
     expect(resolveRolloutConfig({ ...linked, modules: { ...linked.modules, procurement: rest } }).issues.map((i) => i.path)).toEqual(['modules.rollout.grids.0.equipmentField']);
     expect(key).toBe('materiel_deploye');
+    const kept = resolveRolloutConfig(withoutLostEquipment({ ...linked, modules: { ...linked.modules, procurement: rest } }));
+    expect([kept.issues, kept.config!.grids[0]!.steps.length, kept.config!.grids[0]!.equipmentField]).toEqual([[], 1, undefined]);
+    expect(withoutLostEquipment(linked)).toEqual(linked);
   });
   it('chaque ligne dit où en est son matériel ; seul ce qui est en stock et pas encore suivi se propose', () => {
     const screen = gear(stateOf('done'), 'Écran', { [cfg.serialField!]: 'SN-1', [cfg.handoverField!]: '2026-03-04' });

@@ -161,7 +161,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
             {(equipment.get(r.item.id) ?? []).slice(0, EQUIPMENT_SHOWN).map((e) => (
               <span key={e.id} className="rollout-equipment">
                 <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
-                  {e.name}
+                  {e.name === r.item.title ? 'Matériel' : e.name}
                 </button>{' '}
                 : {e.words}
               </span>

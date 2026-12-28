@@ -138,7 +138,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
                                   Ancien repris<span className="sr-only"> {e.ref}</span>
                                 </Button>
                               )}
-                              {e.status !== 'retired' && otherGesture(e)}
+                              {otherGesture(e)}
                             </div>
                           )}
                         </td>

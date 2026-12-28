@@ -1,7 +1,7 @@
 /**
  * Espaces qu'un projet en cours peut recevoir (D-783). Une entrée par espace ; un module nouveau ajoute la sienne ici, avec une
  * fonction pure qui complète une définition sans rien remplacer. L'ordre compte : il est celui de l'écran et celui de l'ajout
- * (le budget avant les achats, pour que les pièces d'achat désignent leur ligne).
+ * (le budget avant les achats, pour que les pièces d'achat désignent leur ligne ; les documents avant les réserves, pour leur plan).
  */
 import { AGILE_MODULE_ID } from '../agile/config';
 import { ANALYSES_MODULE_ID, analysesTabAvailable, withAnalysesTab } from '../analyses/config';
@@ -33,7 +33,7 @@ import { uniqueFieldKey } from '../studio/editing';
 import { setModuleBlock } from '../studio/module-blocks';
 import { TRAINING_MODULE_ID } from '../training/config';
 import { withRecommendedTraining } from '../training/recommended';
-import { VISITS_MODULE_ID } from '../visits/config';
+import { resolveVisitsConfig, VISITS_MODULE_ID } from '../visits/config';
 import { withRecommendedVisits } from '../visits/recommended';
 import { graftBlock, graftTypes, statesAlreadyThere, typeAlreadyThere } from './graft';
 
@@ -51,9 +51,11 @@ export interface ProjectSpace {
   isPresent: (def: MethodDefinition, methodKey: string) => boolean;
   /** Définition complétée (copie). Rien de même clé n'est remplacé. */
   add: (def: MethodDefinition) => MethodDefinition | SpaceRefusal;
-  /** Type de la méthode que l'ajout reprend et complète : sa forme n'a pas à être celle de l'exemple. */
-  reuses?: (def: MethodDefinition) => string | undefined;
+  /** Types de la méthode que l'ajout reprend et complète : leur forme n'a pas à être celle de l'exemple. */
+  reuses?: (def: MethodDefinition) => string[];
 }
+
+const listOf = (key: string | undefined): string[] => (key === undefined ? [] : [key]);
 
 type Trait = ObjectTypeDef['traits'][number];
 const hasTrait = (trait: Trait) => (def: MethodDefinition) => def.objectTypes.some((t) => t.traits.includes(trait));
@@ -77,15 +79,34 @@ function ownAnomalies(def: MethodDefinition): ObjectTypeDef | undefined {
   return type?.workflow && partOf(def, QUALITY_MODULE_ID, 'anomalies') === undefined && levels(type) === levels(example) && !type.fields.some((f) => f.key === 'execution' && f.refType !== 'execution') ? type : undefined;
 }
 
+/** Réserves que « Réserves et visites » suit déjà (D-791) : la recette les reprend et y pose sa campagne. */
+function visitedReserves(def: MethodDefinition): ObjectTypeDef | undefined {
+  if (partOf(def, QUALITY_MODULE_ID, 'reserves') !== undefined) return undefined;
+  const type = def.objectTypes.find((t) => t.key === resolveVisitsConfig(def).config?.reserves.typeKey);
+  return type?.workflow && !type.fields.some((f) => f.key === 'campagne' && f.refType !== 'campagne') ? type : undefined;
+}
+
+/** Ajoute à `type` le champ de même clé de la « Méthode par phases », s'il lui manque. */
+function withPhasesField(type: ObjectTypeDef, role: keyof typeof QUALITY_TYPES, key: string): void {
+  const field = phasesMethod.objectTypes.find((t) => t.key === QUALITY_TYPES[role])!.fields.find((f) => f.key === key)!;
+  if (!type.fields.some((f) => f.key === key)) type.fields.push(structuredClone(field));
+}
+
 /** Recette : une méthode qui ne suit que ses réserves garde leur type et reçoit le reste. */
 function withQuality(def: MethodDefinition): MethodDefinition {
   const missing = Object.entries(QUALITY_TYPES).filter(([role]) => partOf(def, QUALITY_MODULE_ID, role) === undefined);
   const parts = Object.fromEntries(missing.map(([role]) => [role, phasesBlock(QUALITY_MODULE_ID)[role]]));
-  const out = graftTypes(def, phasesMethod, missing.map(([, type]) => type));
-  const anomalies = ownAnomalies(def) && out.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies)!;
-  if (anomalies && !anomalies.fields.some((f) => f.key === 'execution')) {
-    anomalies.fields.push(structuredClone(phasesMethod.objectTypes.find((t) => t.key === QUALITY_TYPES.anomalies)!.fields.find((f) => f.key === 'execution')!));
+  const reserves = visitedReserves(def);
+  const out = graftTypes(def, phasesMethod, missing.filter(([role]) => !(reserves && role === 'reserves')).map(([, type]) => type));
+  const typeIn = (key: string) => out.objectTypes.find((t) => t.key === key)!;
+  if (reserves) {
+    withPhasesField(typeIn(reserves.key), 'reserves', 'campagne');
+    parts.reserves = { ...(parts.reserves as object), typeKey: reserves.key };
   }
+  // Sans document, une réserve n'a pas de plan : l'endroit sur le plan ne se remplirait jamais.
+  const added = def.objectTypes.some((t) => t.key === QUALITY_TYPES.reserves) ? undefined : out.objectTypes.find((t) => t.key === QUALITY_TYPES.reserves);
+  if (added && !added.fields.some((f) => f.key === 'plan')) added.fields = added.fields.filter((f) => f.key !== 'endroit_plan');
+  if (ownAnomalies(def)) withPhasesField(typeIn(QUALITY_TYPES.anomalies), 'anomalies', 'execution');
   return graftBlock(out, QUALITY_MODULE_ID, parts);
 }
 
@@ -133,7 +154,7 @@ function withSprints(def: MethodDefinition): MethodDefinition | SpaceRefusal {
 }
 
 /** Les exigences que la recette suit déjà : l'exemple reprend ce type et y pose ses champs de contrôle. */
-const requirementTypeOf = (def: MethodDefinition): string | undefined => resolveQualityConfig(def).config?.requirements?.typeKey;
+const requirementTypeOf = (def: MethodDefinition): string[] => listOf(resolveQualityConfig(def).config?.requirements?.typeKey);
 
 const hasBlock = (id: string) => (def: MethodDefinition) => def.modules?.[id] !== undefined;
 
@@ -142,7 +163,7 @@ const purchasePart = (add: (def: MethodDefinition) => MethodDefinition) => (def:
   def.modules?.procurement === undefined ? { refusal: 'Ajoutez « Marchés et achats » : cette rubrique le comprend déjà.' } : add(def);
 
 /** Les réserves que la recette suit déjà : l'exemple reprend ce type et y pose l'entreprise, le lieu et la visite. */
-const reserveTypeOf = (def: MethodDefinition): string | undefined => resolveQualityConfig(def).config?.reserves?.typeKey;
+const reserveTypeOf = (def: MethodDefinition): string[] => listOf(resolveQualityConfig(def).config?.reserves?.typeKey);
 
 export const PROJECT_SPACES: readonly ProjectSpace[] = [
   {
@@ -184,12 +205,19 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     add: withRecommendedIncome,
   },
   {
+    id: 'documents',
+    label: 'Documents',
+    purpose: 'Ranger les documents du projet et garder leurs versions.',
+    isPresent: hasTrait('document'),
+    add: withRecommendedDocuments,
+  },
+  {
     id: 'quality',
     label: 'Recette',
     purpose: 'Vérifier ce qui est livré : cas de test, campagnes, anomalies et réserves.',
     isPresent: (def) => ['requirements', 'tests', 'campaigns'].some((part) => partOf(def, QUALITY_MODULE_ID, part) !== undefined),
     add: withQuality,
-    reuses: (def) => ownAnomalies(def)?.key,
+    reuses: (def) => [...listOf(ownAnomalies(def)?.key), ...listOf(visitedReserves(def)?.key)],
   },
   {
     id: VISITS_MODULE_ID,
@@ -247,13 +275,6 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     purpose: 'Préparer les réunions et rédiger leurs comptes rendus.',
     isPresent: hasTrait('meeting'),
     add: (def) => graftTypes(def, phasesMethod, ['reunion']),
-  },
-  {
-    id: 'documents',
-    label: 'Documents',
-    purpose: 'Ranger les documents du projet et garder leurs versions.',
-    isPresent: hasTrait('document'),
-    add: withRecommendedDocuments,
   },
   {
     id: 'stakeholders',
