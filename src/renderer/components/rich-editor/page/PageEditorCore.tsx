@@ -67,8 +67,10 @@ export interface PagePaper {
   above: ReactNode;
   below: ReactNode;
   onSelection(selection: PageSelection | null): void;
-  /** Un contenu a été lâché ; le curseur est déjà à cet endroit. */
-  onDropped(payload: string): void;
+  /** Bloc de la palette lâché : l'écran lit ses propres glisser, l'éditeur ne lit que du texte. Seul un bloc connu se pose. */
+  droppedBlock(transfer: DataTransfer): string;
+  /** Une donnée a été lâchée ; le curseur est déjà à cet endroit. */
+  onDropped(transfer: DataTransfer): void;
 }
 
 /** Bloc qui ne s'écrit pas au fil du texte, tel que l'écran le dessine. */
@@ -641,11 +643,11 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
     e.preventDefault();
     e.stopPropagation();
     setDrop(null);
-    if (kind === 'block') return addBlock(e.dataTransfer.getData(BLOCK_DRAG), lineAt(e.clientY).before);
+    if (kind === 'block') return addBlock(paper!.droppedBlock(e.dataTransfer), lineAt(e.clientY).before);
     const field = (e.target as HTMLElement).closest<HTMLElement>('input, textarea');
     if (field) field.focus({ preventScroll: true });
     else act(() => $selectAtPoint(editor, e.clientX, e.clientY));
-    paper!.onDropped(e.dataTransfer.getData(DATA_DRAG));
+    paper!.onDropped(e.dataTransfer);
   };
   /** Une image ou un trait se choisit d'un clic ; un tableau se choisit dès qu'on écrit dans une de ses cases. */
   const onPick = (e: React.SyntheticEvent): void => {
