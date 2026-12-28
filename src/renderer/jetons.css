@@ -187,6 +187,9 @@
 
 /* Thème sombre, posé par `shell/theme.ts` (data-theme). */
 :root[data-theme='dark'] {
+  /* La feuille reste blanche : mêmes commandes qu'en clair. */
+  --paper-link: #3a4bd8;
+  --paper-link-soft: #eef0fe;
   --bg: #131211;
   --surface: #1c1b19;
   --surface-2: #272522;
