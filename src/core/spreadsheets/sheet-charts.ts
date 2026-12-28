@@ -83,7 +83,7 @@ function chartXml(s: SheetDesign, c: SheetChartDesign, zones: { names: Zone; val
     // Une couleur par part, écrite : un classeur sans thème n'en propose pas partout.
     const slices = pie ? Array.from({ length: 24 }, (_, k) => `<c:dPt><c:idx val="${k}"/><c:bubble3D val="0"/><c:spPr>${solid([accent, ...MORE_COLORS][k % (MORE_COLORS.length + 1)]!)}<a:ln w="9525">${solid('FFFFFF')}</a:ln></c:spPr></c:dPt>`).join('') : '';
     const shape = c.form === 'line' ? `<c:spPr><a:ln w="28575" cap="rnd">${solid(color)}<a:round/></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="6"/><c:spPr>${solid(color)}</c:spPr></c:marker>` : pie ? '' : `<c:spPr>${solid(color)}</c:spPr><c:invertIfNegative val="0"/>`;
-    const labels = pie ? `<c:dLbls>${look(900)}<c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="0"/></c:dLbls>` : '';
+    const labels = pie ? `<c:dLbls>${look(900)}<c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="1"/><c:showBubbleSize val="0"/><c:showLeaderLines val="0"/></c:dLbls>` : '';
     return (
       `<c:ser><c:idx val="${i}"/><c:order val="${i}"/>${header ? `<c:tx><c:strRef><c:f>${escapeXml(cited(s.name, { r1: values.r1 - 1, r2: values.r1 - 1, c1: col, c2: col }))}</c:f></c:strRef></c:tx>` : ''}${shape}${slices}${labels}` +
       `<c:cat><c:strRef><c:f>${escapeXml(cited(s.name, names))}</c:f></c:strRef></c:cat><c:val><c:numRef><c:f>${escapeXml(cited(s.name, { ...values, c1: col, c2: col }))}</c:f></c:numRef></c:val>${c.form === 'line' ? '<c:smooth val="0"/>' : ''}</c:ser>`

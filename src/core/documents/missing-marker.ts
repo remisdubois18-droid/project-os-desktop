@@ -10,12 +10,20 @@
  *   aussi sa saisie ; les signes restés devant sont retirés à la relecture (`withoutSignature`).
  * Une copie qui perdrait la signature serait lue comme une saisie, montrée en écart et jamais reprise d'office.
  *
+ * Dans un classeur, la signature s'écrit avec U+200B et U+2060 (`sheetMissingMarker`) : essayé dans Excel 16 le 28/12/2026, U+200C ou
+ * U+200D dans une case fait perdre leurs liens aux graphiques d'une feuille au nom à apostrophe courbe, et refuser le classeur suivant.
+ * Les deux écritures se relisent partout.
+ *
  * L'ancien repère « [Valeur absente : Projet — Contexte] », sans signature, reste reconnu : des documents déjà produits le portent.
  */
 import { xmlLineText } from './xml';
 
 const ZERO = '\u200c';
 const ONE = '\u200d';
+/** Les mêmes signes, pour un classeur. */
+const SHEET_ZERO = '\u200b';
+const SHEET_ONE = '\u2060';
+const SIGNS = `[${ZERO}${ONE}${SHEET_ZERO}${SHEET_ONE}]`;
 const SIGNATURE_BITS = 24;
 
 /** Libellé d'une section « à rédiger dans le document » (source `redaction.texte`), et son préfixe quand la section est nommée. */
@@ -27,7 +35,7 @@ const TO_FILL = 'À compléter : ';
 const LEGACY_RE = /^\[Valeur absente : .*\]$/s;
 /** Espaces de tout genre : un éditeur peut mettre une espace insécable devant les deux-points. */
 const anySpace = (t: string): string => t.replace(/ /g, '\\s');
-const SIGNED_RE = new RegExp(`^([${ZERO}${ONE}]{${SIGNATURE_BITS}})((?:${anySpace(TO_FILL)}|${anySpace(TO_WRITE)}).*)$`, 's');
+const SIGNED_RE = new RegExp(`^(${SIGNS}{${SIGNATURE_BITS}})((?:${anySpace(TO_FILL)}|${anySpace(TO_WRITE)}).*)$`, 's');
 
 const TO_WRITE_RE = new RegExp(`^${anySpace(TO_WRITE)}`);
 
@@ -77,17 +85,22 @@ export function missingMarker(label: string): string {
   return signatureOf(visible) + visible;
 }
 
+/** Même repère, avec les signes qu'Excel supporte. */
+export function sheetMissingMarker(label: string): string {
+  return missingMarker(label).replaceAll(ZERO, SHEET_ZERO).replaceAll(ONE, SHEET_ONE);
+}
+
 /** Vrai si le texte relu est encore le repère écrit par Project OS, ancien ou nouveau ; les espaces autour ne comptent pas. */
 export function isMissingMarker(text: string): boolean {
   const t = text.trim();
   if (LEGACY_RE.test(t)) return true;
   const m = SIGNED_RE.exec(t);
-  return m !== null && signatureOf(m[2]!) === m[1];
+  return m !== null && signatureOf(m[2]!) === m[1]!.replaceAll(SHEET_ZERO, ZERO).replaceAll(SHEET_ONE, ONE);
 }
 
 /** Saisie d'une personne, sans les signes d'une signature restés devant ou autour quand elle a remplacé le texte visible. */
 export function withoutSignature(text: string): string {
-  return text.replace(new RegExp(`^[${ZERO}${ONE}]+|[${ZERO}${ONE}]{8,}`, 'g'), '');
+  return text.replace(new RegExp(`^[${ZERO}${ONE}]+|${SIGNS}{8,}`, 'g'), '');
 }
 
 /** Texte relu d'une valeur : `null` si c'est encore le repère, sinon la saisie de la personne. */
@@ -118,7 +131,7 @@ export function isRedactionMarker(text: string): boolean {
   return TO_WRITE_RE.test(t) || t.startsWith(`[Valeur absente : ${REDACTION_PREFIX}`) || t === `[Valeur absente : ${REDACTION_LABEL}]`;
 }
 
-const REDACTION_START_RE = new RegExp(`[${ZERO}${ONE}]${anySpace(TO_WRITE)}|\\[Valeur absente : À rédiger`);
+const REDACTION_START_RE = new RegExp(`${SIGNS}${anySpace(TO_WRITE)}|\\[Valeur absente : À rédiger`);
 /** Vrai si un texte plus long (aperçu d'un passage verrouillé) contient le début d'un repère « à rédiger ». */
 export const containsRedactionMarker = (text: string): boolean => REDACTION_START_RE.test(text);
 
