@@ -42,6 +42,7 @@ import { stakeholdersFeature } from './stakeholders';
 import { qualityFeature } from './quality';
 import { changesFeature } from './changes';
 import { agileFeature } from './agile';
+import { rolloutFeature } from './rollout';
 import { analysesFeature } from './analyses';
 import { complementsFeature } from './complements';
 import { mailsendFeature } from './mailsend';
@@ -113,6 +114,7 @@ export const FEATURES: FeatureModule[] = [
   qualityFeature,
   changesFeature,
   agileFeature,
+  rolloutFeature,
   analysesFeature,
   complementsFeature,
   mailsendFeature,

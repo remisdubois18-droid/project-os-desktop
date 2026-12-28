@@ -51,6 +51,17 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Préparez une bascule, une coupure ou un évènement heure par heure : dans la fiche d’une mise en production, cliquez « Préparer un déroulé ».
 - Le jour venu, l’heure réelle s’écrit à côté de l’heure prévue, et la fin attendue se recalcule. À chaque point de décision, choisissez de continuer ou de revenir en arrière.
 
+### Déploiement
+
+- Une nouvelle rubrique, « Déploiement », suit vos sites, postes, services ou applications, étape par étape, avec leurs dates.
+- Rangez les lignes par vague, notez une étape sur plusieurs lignes à la fois, et écrivez la raison d’un blocage.
+- Une courbe compare le prévu et le fait. La même grille sert à une migration ou à un inventaire.
+- Ajoutez-la à votre méthode dans le Studio : « Types d’éléments », puis « Déploiement par vagues ».
+
+### Tâches
+
+- Quand toutes les sous-tâches d’une tâche sont terminées, Project OS propose de terminer la tâche aussi.
+
 ### Exigences et formations
 
 - Nouvelle rubrique « Exigences et preuves » : chaque règle à respecter, sa preuve et le dernier jour de validité. Les assurances et les certificats s’y suivent aussi.

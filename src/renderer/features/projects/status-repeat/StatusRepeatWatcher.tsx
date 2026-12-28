@@ -6,6 +6,7 @@
 import { useEffect, useRef } from 'react';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { useToast } from '../../../components/toast';
+import { ParentDoneWatcher } from '../parent-done/ParentDoneWatcher';
 import { isRepeatClaimed, keepAdvance, subscribeStatusReached } from './status-events';
 import { advanceStatus, undoStatus } from './status-repeat-screen';
 
@@ -30,5 +31,6 @@ export function StatusRepeatWatcher({ defOf }: { defOf: (projectId: string) => M
       }),
     [],
   );
-  return null;
+  // Même geste, autre suite : un parent dont tout est fini se propose à terminer (D-781).
+  return <ParentDoneWatcher defOf={defOf} />;
 }
