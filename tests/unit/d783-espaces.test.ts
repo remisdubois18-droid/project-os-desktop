@@ -44,13 +44,17 @@ describe('D-783 : espaces à ajouter', () => {
       for (const t of def.objectTypes) {
         const now = r.definition.objectTypes.find((x) => x.key === t.key)!;
         expect(now.fields.slice(0, t.fields.length)).toEqual(t.fields);
-        expect({ ...now, fields: [] }).toEqual({ ...t, fields: [] });
+        // Un rôle qui manquait peut désigner un champ ajouté ; ceux déjà réglés restent.
+        expect(now.roles ?? {}).toMatchObject(t.roles ?? {});
+        expect({ ...now, fields: [], roles: null }).toEqual({ ...t, fields: [], roles: null });
       }
       expect(r.definition.workflows.slice(0, def.workflows.length)).toEqual(def.workflows);
       expect(r.definition.views.slice(0, def.views.length)).toEqual(def.views);
     }
     expect(JSON.stringify(def)).toBe(frozen);
-    expect(refused).toEqual(REFUSED[key] ?? []);
+    // Sans « Marchés et achats », ses deux parties renvoient à la rubrique, qui les comprend.
+    const parts = def.modules?.procurement === undefined ? ['payments', 'receipts'] : [];
+    expect(refused).toEqual([...parts, ...(REFUSED[key] ?? [])]);
     const all = addSpaces(def, key, PROJECT_SPACES.map((s) => s.id).filter((id) => !refused.includes(id)));
     expect(all.refusal).toBeNull();
     const prefixes = all.definition!.objectTypes.map((t) => t.refPrefix);
@@ -115,5 +119,24 @@ describe('D-783 : cas particuliers', () => {
     const config = resolveFinanceConfig(addSpace(own, own.key, space('budget')).definition!).config;
     expect(config?.budget?.types[0]?.typeKey).toBe('ligne_budgetaire');
     expect(config?.workload?.types[0]?.loadField).toBe('effort');
+  });
+
+  it('une méthode agile qui suit ses anomalies reçoit la recette avec elles', () => {
+    const agile = latestOfEach().find((d) => d.key === 'pret.agile')!;
+    const { definition } = addSpace(agile, agile.key, space('quality'));
+    expect(definition!.objectTypes.filter((t) => t.key === 'anomalie')).toHaveLength(1);
+    expect(definition!.objectTypes.find((t) => t.key === 'anomalie')!.fields.find((f) => f.key === 'execution')?.refType).toBe('execution');
+  });
+
+  it('les achats d’avant reçoivent le suivi jusqu’au paiement, les réceptions et le matériel, sans perdre un statut', () => {
+    const before = BUILTIN_METHODS.find((d) => d.key === 'builtin.phases' && d.version === '1.15.0')!;
+    expect(['payments', 'receipts'].map((id) => space(id).isPresent(before, before.key))).toEqual([false, false]);
+    const after = addSpaces(before, before.key, ['payments', 'receipts']).definition!;
+    expect(['payments', 'receipts'].map((id) => space(id).isPresent(after, before.key))).toEqual([true, true]);
+    for (const key of ['commande', 'facture']) {
+      const states = (d: MethodDefinition) => d.workflows.find((w) => w.key === d.objectTypes.find((t) => t.key === key)!.workflow)!.states.map((s) => s.key);
+      expect(states(after)).toEqual(expect.arrayContaining(states(before)));
+    }
+    expect(addSpace(simple, simple.key, space('receipts')).refusal).toContain('« Marchés et achats »');
   });
 });

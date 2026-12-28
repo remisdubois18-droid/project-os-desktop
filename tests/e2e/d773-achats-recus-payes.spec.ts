@@ -102,6 +102,22 @@ test('une commande accordée, livrée en deux fois, son matériel remis, sa fact
   await sn1.getByRole('button', { name: /^Ancien repris/ }).click();
   await expect(sn1).toContainText('repris le');
 
+  // D-782 : le second écran rejoint la liste commune, sans son numéro de série ; ses réservations s'ouvrent ensuite d'ici.
+  const sn2 = page.getByRole('row', { name: /SN-2/ });
+  await sn2.getByRole('button', { name: /^Mettre en réservation/ }).click();
+  await expect(dialog.getByRole('textbox', { name: 'Nom' })).toHaveValue('Écran 24 pouces');
+  await expect(dialog.getByLabel('Sorte')).toHaveValue('equipment');
+  await shot(page, 'd782-01-reservation');
+  await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(sn2.getByRole('button', { name: /^Voir les réservations/ })).toBeVisible();
+  const { things } = await api<{ things: { id: string; notes: string; materialId: string | null }[] }>(page, 'bookings.things');
+  expect(JSON.stringify(things)).not.toContain('SN-2');
+  expect(things).toHaveLength(1);
+  await api(page, 'bookings.retireThing', { id: things[0]!.id, retired: true });
+  await expect(sn2.getByRole('button', { name: /^Mettre en réservation/ })).toBeVisible();
+  await sn2.getByRole('button', { name: /^Mettre en réservation/ }).click();
+  await expect(sn2.getByRole('button', { name: /^Voir les réservations/ })).toBeVisible();
+
   await onglets.getByRole('tab', { name: 'Factures', exact: true }).click();
   const fa = page.getByRole('row', { name: /Facture des écrans/ });
   await expect(fa).toContainText('retard');

@@ -56,6 +56,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une nouvelle rubrique, « Déploiement », suit vos sites, postes, services ou applications, étape par étape, avec leurs dates.
 - Rangez les lignes par vague, notez une étape sur plusieurs lignes à la fois, et écrivez la raison d’un blocage.
 - Une courbe compare le prévu et le fait. La même grille sert à une migration ou à un inventaire.
+- Le matériel reçu se choisit dans une liste : chaque ligne dit ensuite s’il est en stock ou remis.
 - Ajoutez-la à votre méthode dans le Studio : « Types d’éléments », puis « Déploiement par vagues ».
 
 ### Tâches
@@ -96,11 +97,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Le Portefeuille a une rubrique « Matériel et salles » : la liste est commune à tous vos projets, et chacun y réserve à l’heure ou à la journée.
 - Une salle déjà prise est signalée avant d’enregistrer, avec le nom de qui l’a réservée. Vous pouvez changer l’heure ou réserver quand même.
-- Dans le Studio, une case montre cet espace dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
+- Dans « Marchés et achats », « Mettre en réservation… » ajoute à cette liste un matériel reçu.
+- Dans le Studio, une case montre cette rubrique dans les projets d’une méthode : les fiches et les réunions proposent alors de réserver à leurs dates.
 
 ### Projets
 
-- Ajoutez une rubrique à un projet déjà commencé : achats, recette, livrables, changements, sprints, analyses… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
+- Ajoutez une rubrique à un projet déjà commencé : achats, recette, déploiement, visites, argent à recevoir, sprints… Cliquez sur « Ajouter une rubrique… », sous le menu du projet.
 - Project OS prépare la méthode, vous montre ce qui change et attend votre accord. Vos autres projets ne changent pas.
 - L’encart « Avancement » dit quels éléments il ne compte pas, et où le régler.
 

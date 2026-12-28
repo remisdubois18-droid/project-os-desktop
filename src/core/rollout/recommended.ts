@@ -8,12 +8,15 @@ import { decidedByPeople } from '../domain/flows';
 import { findType, findWorkflow } from '../domain/method-model';
 import { move, uniqueFieldKey, uniqueKey, uniqueRefPrefix } from '../studio/editing';
 import { setModuleBlock } from '../studio/module-blocks';
+import { equipmentTypesOf, isEquipmentField } from './equipment';
 import { ROLLOUT_MODULE_ID, resolveRolloutConfig, STEPS_MAX, validateRolloutConfig, type RolloutConfig, type RolloutGrid, type RolloutStep } from './config';
 
 const WORKFLOW_KEY = 'cycle_deploiement';
 const WAVE_WORKFLOW_KEY = 'cycle_vague';
 const WAVE_KEY = 'vague_deploiement';
 const REASON_KEY = 'raison_blocage';
+
+const equipmentLink = (refType: string): FieldDef => ({ key: 'materiel_deploye', label: 'Matériel', type: 'references', refType, description: 'Le matériel reçu qui concerne cette ligne.' });
 
 export interface GridSpec {
   /** Type existant à suivre ; absent : un type nouveau, à ce nom. */
@@ -181,6 +184,9 @@ export function withRolloutGrid(def: MethodDefinition, spec: GridSpec): MethodDe
   for (const label of names) steps.push(withStep(fields, steps, label));
   const skippedField = add({ key: 'etapes_sans_objet', label: 'Étapes sans objet', type: 'multienum', options: steps.map((s) => ({ key: s.key, label: s.label })), description: 'Les étapes qui ne concernent pas cette ligne : elles ne comptent pas.' });
   const reasonField = add({ key: REASON_KEY, label: 'Raison du blocage', type: 'text' });
+  // Une méthode qui suit son matériel relie chaque ligne nouvelle à ce qui a été reçu ; pour un type déjà là, le lien se choisit au Studio.
+  const received = equipmentTypesOf(out)[0];
+  const equipmentField = own || received === undefined ? undefined : add(equipmentLink(received));
   const notes = own ? undefined : add({ key: 'notes', label: 'Notes', type: 'longtext' });
   let typeKey = own?.key;
   if (typeKey === undefined) {
@@ -199,7 +205,7 @@ export function withRolloutGrid(def: MethodDefinition, spec: GridSpec): MethodDe
       roles: { ...(steps[0] ? { start: steps[0].plannedField, due: steps[steps.length - 1]!.plannedField } : {}), ...(person ? { assignee: person } : {}), ...(notes ? { description: notes } : {}) },
     });
   }
-  const grid: RolloutGrid = { typeKey, waveField, ...(kindField ? { kindField } : {}), ...(placeField ? { placeField } : {}), reasonField, skippedField, steps };
+  const grid: RolloutGrid = { typeKey, waveField, ...(kindField ? { kindField } : {}), ...(placeField ? { placeField } : {}), reasonField, skippedField, ...(equipmentField ? { equipmentField } : {}), steps };
   return setModuleBlock(out, ROLLOUT_MODULE_ID, { waveType: wave, grids: [...(current?.grids ?? []), grid] } satisfies RolloutConfig);
 }
 
@@ -293,10 +299,23 @@ export function gridTypes(def: MethodDefinition): ObjectTypeDef[] {
 }
 
 /** Change les champs facultatifs d'une grille (nature, lieu). `null` : le résultat ne tiendrait pas, rien ne change. */
-export function setGridField(def: MethodDefinition, typeKey: string, field: 'kindField' | 'placeField', value: string): MethodDefinition | null {
+export function setGridField(def: MethodDefinition, typeKey: string, field: 'kindField' | 'placeField' | 'equipmentField', value: string): MethodDefinition | null {
   const next = editGrid(def, typeKey, (grid) => {
     const { [field]: _old, ...rest } = grid;
     return value === '' ? rest : { ...rest, [field]: value };
   });
   return validateRolloutConfig(next.modules?.[ROLLOUT_MODULE_ID], next).config ? next : null;
 }
+
+/** Relie une grille au matériel des achats, par un champ « Matériel » ajouté au type de ses lignes ou déjà là. Sans matériel suivi : rien ne change. */
+export const withGridEquipment = (def: MethodDefinition, typeKey: string): MethodDefinition =>
+  editGrid(def, typeKey, (grid, type) => {
+    const types = equipmentTypesOf(def);
+    if (types.length === 0) return null;
+    const known = type.fields.find((f) => isEquipmentField(f, types) && !f.formula);
+    if (known) return { ...grid, equipmentField: known.key };
+    const field = equipmentLink(types[0]!);
+    const key = uniqueFieldKey(field.key, type.fields);
+    type.fields.push({ ...field, key });
+    return { ...grid, equipmentField: key };
+  });

@@ -5,9 +5,10 @@ import type { MethodDefinition } from '../../src/core/contracts/method';
 import { finishesParent, parentDoneFlow } from '../../src/core/domain/flows';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import {
-  addGridStep, curveGap, filterRows, GRID_PRESETS, gridTypes, groupings, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, rolloutCurve, rolloutGroups, rolloutRow, rolloutRows, rolloutTotals, setGridField, stepTotals,
-  validateRolloutBlock, withoutGrid, withoutRollout, withRecommendedRollout, withRolloutGrid, type RolloutConfig,
+  addGridStep, curveGap, filterRows, GRID_PRESETS, equipmentByRow, equipmentToFollow, equipmentValue, gridTypes, groupings, moveGridStep, removeGridStep, renameGridStep, resolveRolloutConfig, rolloutCurve, rolloutGroups, rolloutRow, rolloutRows, rolloutTotals, setGridField, stepTotals,
+  validateRolloutBlock, withoutGrid, withoutRollout, withGridEquipment, withRecommendedRollout, withRolloutGrid, type RolloutConfig,
 } from '../../src/core/rollout';
+import { resolveProcurementConfig } from '../../src/core/procurement/config';
 import { BUILTIN_METHODS, simpleMethod } from '../../src/core/methods/builtin';
 import { followingStatus } from '../../src/renderer/features/rollout/rollout-run';
 import { agileMethod, item } from '../fixtures/bao19/method';
@@ -224,5 +225,48 @@ describe('corrections de la relecture', () => {
     const say = { kind: 'comment', text: 'Fini' } as const;
     expect(finishesParent(plain, type, { ...spec, then: [say] })).toEqual({ yes: false, only: false });
     expect(finishesParent(plain, type, { ...spec, then: [...spec.then, say] })).toEqual({ yes: true, only: false });
+  });
+});
+
+describe('matériel reçu (D-782)', () => {
+  const phases = BUILTIN_METHODS.find((m) => m.key === 'builtin.phases' && m.version === '1.16.0')!;
+  const full = withRecommendedRollout(phases);
+  const g = resolveRolloutConfig(full).config!.grids[0]!;
+  const gear = (state: string, title: string, fields: Record<string, unknown> = {}) => item('materiel', state, fields, title);
+  const cfg = resolveProcurementConfig(phases).config!.equipment![0]!;
+  const flow = phases.workflows.find((w) => w.key === phases.objectTypes.find((t) => t.key === 'materiel')!.workflow)!;
+  const stateOf = (category: string) => flow.states.find((s) => s.category === category)!.key;
+
+  it('une méthode qui suit son matériel relie ses lignes ; une autre non', () => {
+    expect(validateMethodDefinition(full).issues).toEqual([]);
+    expect(full.objectTypes.find((t) => t.key === g.typeKey)!.fields.find((f) => f.key === g.equipmentField)).toMatchObject({ type: 'references', refType: 'materiel' });
+    expect(resolveRolloutConfig(withRecommendedRollout(simpleMethod)).config!.grids[0]).not.toHaveProperty('equipmentField');
+  });
+  it('le lien s’ajoute à une grille déjà là, et se refuse vers autre chose qu’un matériel', () => {
+    const own = withRolloutGrid(phases, { typeKey: 'action', label: '', pluralLabel: '', kinds: [], steps: ['Pose'] });
+    expect(resolveRolloutConfig(own).config!.grids[0]!.equipmentField).toBeUndefined();
+    const linked = withGridEquipment(own, 'action');
+    expect(validateMethodDefinition(linked).issues).toEqual([]);
+    const key = resolveRolloutConfig(linked).config!.grids[0]!.equipmentField!;
+    // Retiré puis remis : le même champ, avec ce qui y est saisi.
+    expect(withGridEquipment(setGridField(linked, 'action', 'equipmentField', '')!, 'action')).toEqual(linked);
+    expect(setGridField(linked, 'action', 'equipmentField', 'vague')).toBeNull();
+    expect(withGridEquipment(withRolloutGrid(simpleMethod, { typeKey: 'action', label: '', pluralLabel: '', kinds: [], steps: ['Pose'] }), 'action').modules!.rollout).not.toHaveProperty('grids.0.equipmentField');
+    // Sans matériel suivi dans les achats, le réglage dit ce qui ne va plus.
+    const { equipment: _gone, ...rest } = linked.modules!.procurement as Record<string, unknown>;
+    expect(resolveRolloutConfig({ ...linked, modules: { ...linked.modules, procurement: rest } }).issues.map((i) => i.path)).toEqual(['modules.rollout.grids.0.equipmentField']);
+    expect(key).toBe('materiel_deploye');
+  });
+  it('chaque ligne dit où en est son matériel ; seul ce qui est en stock et pas encore suivi se propose', () => {
+    const screen = gear(stateOf('done'), 'Écran', { [cfg.serialField!]: 'SN-1', [cfg.handoverField!]: '2026-03-04' });
+    const arm = gear(flow.initial, 'Bras');
+    const spare = gear(flow.initial, 'Clavier', { [cfg.serialField!]: 'SN-9' });
+    const old = gear(stateOf('cancelled'), 'Vieux');
+    const row = item(g.typeKey, 'a_faire', { [g.equipmentField!]: [screen.id, arm.id, 'disparu'] }, 'Bureau 12');
+    const items = [screen, arm, spare, old, row];
+    expect(equipmentByRow(full, g, items).get(row.id)!.map((e) => `${e.name} : ${e.words}`)).toEqual(['Écran, SN-1 : remis le 04/03/2026', 'Bras : reçu, pas encore remis']);
+    expect(equipmentToFollow(full, g, items).map((e) => e.name)).toEqual(['Clavier, SN-9']);
+    expect(equipmentValue(full, g, spare.id)).toEqual({ [g.equipmentField!]: [spare.id] });
+    expect(equipmentToFollow(full, g, items.map((i) => (i === row ? { ...row, deletedAt: '2026-03-05T00:00:00.000Z' } : i))).map((e) => e.name)).toEqual(['Bras', 'Clavier, SN-9']);
   });
 });
