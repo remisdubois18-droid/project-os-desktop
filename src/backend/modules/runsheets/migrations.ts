@@ -7,7 +7,8 @@ export const runsheetsMigrations: Migration[] = [
     description: 'Déroulés heure par heure : opérations, étapes, points de décision, retour en arrière, heures réelles',
     up(db) {
       db.exec(`
-        -- Un déroulé. start_at : début prévu (instant). L'état ne s'écrit pas : il se lit de started_at, back_at et ended_at.
+        -- Un déroulé. start_at : début prévu (instant). L'état ne s'écrit pas : il se lit de started_at, back_at, ended_at
+        -- et des points de décision. back_at : retour décidé hors d'un point de décision.
         -- item_id : élément cité, sans clé étrangère ; vidé si l'élément est effacé.
         CREATE TABLE runsheets (
           id TEXT PRIMARY KEY,
@@ -26,7 +27,7 @@ export const runsheetsMigrations: Migration[] = [
           updated_by TEXT NOT NULL
         );
         CREATE INDEX runsheets_project ON runsheets (project_id, start_at);
-        -- Une étape. offset_min : minutes depuis start_at (main) ou depuis back_at (back). Un point de décision (gate) garde son choix.
+        -- Une étape. offset_min : minutes depuis start_at (main) ou depuis la décision de revenir (back). Un point de décision (gate) garde son choix.
         CREATE TABLE runsheet_steps (
           id TEXT PRIMARY KEY,
           runsheet_id TEXT NOT NULL REFERENCES runsheets (id),

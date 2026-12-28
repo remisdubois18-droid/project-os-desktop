@@ -139,6 +139,50 @@ describe('dérouler', () => {
   });
 });
 
+describe('corrections de la relecture', () => {
+  it('une étape placée après un point de décision l’attend, même si leurs heures se chevauchent', async () => {
+    const { id } = await app.call('runsheet.create', { projectId, title: 'Coupure', startAt: START });
+    await add(id, 'On coupe ?', 10, 15, { kind: 'gate' });
+    let r = await add(id, 'Couper', 20, 5);
+    await app.call('runsheet.start', { id });
+    await refused(app.call('runsheet.startStep', { id, stepId: named(r, 'Couper').id }), 'Décidez d’abord');
+    await app.call('runsheet.decide', { id, stepId: named(r, 'On coupe ?').id, decision: 'continue' });
+    r = await app.call('runsheet.startStep', { id, stepId: named(r, 'Couper').id });
+    expect(named(r, 'Couper').startedAt).not.toBeNull();
+  });
+
+  it('un responsable absent de l’appel reste, et le renommage change la version de l’étape', async () => {
+    let r = await bascule();
+    const before = named(r, 'Couper les accès');
+    r = await app.call('runsheet.updateStep', { id: r.id, stepId: before.id, rev: before.rev, title: before.title, offsetMin: 0, durationMin: 12 });
+    expect(named(r, 'Couper les accès')).toMatchObject({ assignee: 'Camille Roy', durationMin: 12 });
+    const camille = (await app.call('people.list', undefined)).people.find((p) => p.name === 'Camille Roy')!;
+    await app.call('people.rename', { id: camille.id, name: 'Camille Leroy' });
+    expect(named((await app.call('runsheet.list', { projectId }))[0]!, 'Couper les accès').rev).toBe(before.rev + 2);
+  });
+
+  it('un retour commencé ne s’annule qu’après avoir remis ses étapes à faire', async () => {
+    const r = await bascule();
+    const back = named(r, 'Remettre l’ancien serveur').id;
+    await app.call('runsheet.start', { id: r.id });
+    await app.call('runsheet.goBack', { id: r.id });
+    await app.call('runsheet.startStep', { id: r.id, stepId: back });
+    await refused(app.call('runsheet.reopen', { id: r.id }), 'remettez-la d’abord à faire');
+    await app.call('runsheet.reopenStep', { id: r.id, stepId: back });
+    expect(await app.call('runsheet.reopen', { id: r.id })).toMatchObject({ backAt: null });
+  });
+
+  it('une fin corrigée dans la minute du début est acceptée', async () => {
+    let r = await bascule();
+    await app.call('runsheet.start', { id: r.id });
+    r = await app.call('runsheet.endStep', { id: r.id, stepId: named(r, 'Couper les accès').id });
+    const s = named(r, 'Couper les accès');
+    const minute = new Date(Math.floor(Date.parse(s.startedAt!) / 60_000) * 60_000).toISOString();
+    r = await app.call('runsheet.correctStep', { id: r.id, stepId: s.id, rev: s.rev, startedAt: s.startedAt, endedAt: minute, note: '' });
+    expect(named(r, 'Couper les accès').endedAt).toBe(s.startedAt);
+  });
+});
+
 describe('avec le reste du projet', () => {
   it('cite un élément sans le changer, et le perd quand il est effacé pour de bon', async () => {
     const item = await app.call('items.create', { projectId, typeKey: 'mise_en_production', title: 'Bascule', fields: {} });

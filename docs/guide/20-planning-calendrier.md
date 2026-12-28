@@ -641,9 +641,10 @@ Pour l’avoir d’office, ouvrez la méthode dans le Studio. Cochez **Espace «
 
 **À savoir :**
 
+- Deux étapes peuvent avancer en même temps. Commencez la seconde depuis son menu **…**.
 - Le menu **…** d’une étape permet de la modifier, de la passer ou de décaler la suite. Il corrige aussi une heure oubliée.
 - **Autres gestes**, puis **Copier le déroulé…**, prépare une répétition : les étapes sont reprises, sans les heures réelles.
-- **Exporter…** donne le déroulé en PDF, en Word ou en Excel, par exemple pour l’afficher dans la salle.
+- **Exporter…** donne le déroulé en PDF ou en Excel, par exemple pour l’afficher dans la salle.
 - Un déroulé ne change jamais la mise en production elle-même. Son statut reste à votre main.
 - Les étapes ne sont pas dans le Planning ni dans **Ma journée**, et ne donnent pas de rappel.
 - Supprimer un déroulé est définitif. Le Journal en garde la trace.

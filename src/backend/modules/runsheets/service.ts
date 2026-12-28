@@ -213,7 +213,7 @@ export class RunsheetsService {
       const s = this.step(r, p.stepId);
       if (p.rev !== s.rev) throw new PosError('CONFLICT', STALE, { currentRev: s.rev });
       if (p.offsetMin !== s.offsetMin && (s.startedAt !== null || s.endedAt !== null)) refuse('Cette étape est commencée : son heure prévue ne change plus.', 'offsetMin');
-      const next = { title: this.title(p.title, 'à l’étape', s.title), details: this.text(p.details ?? s.details, 'details'), assignee: this.person(p.assignee, s.assignee), offset_min: p.offsetMin, duration_min: p.durationMin };
+      const next = { title: this.title(p.title, 'à l’étape', s.title), details: this.text(p.details ?? s.details, 'details'), assignee: p.assignee === undefined ? s.assignee : this.person(p.assignee, s.assignee), offset_min: p.offsetMin, duration_min: p.durationMin };
       const what = [
         next.title !== s.title && 'nom',
         next.offset_min !== s.offsetMin && 'heure prévue',
@@ -273,7 +273,7 @@ export class RunsheetsService {
   }
 
   private gateBefore(r: Runsheet, s: RunsheetStep): void {
-    const gate = r.steps.find((g) => g.track === s.track && g.kind === 'gate' && g.id !== s.id && g.endedAt === null && compareSteps(g, s) < 0 && g.offsetMin + g.durationMin <= s.offsetMin);
+    const gate = r.steps.find((g) => g.track === s.track && g.kind === 'gate' && g.id !== s.id && g.endedAt === null && compareSteps(g, s) < 0);
     if (gate) refuse(`Décidez d’abord au point « ${gate.title} ».`);
   }
 
@@ -315,7 +315,6 @@ export class RunsheetsService {
       this.gateBefore(r, s);
       const note = p.note === undefined ? s.note : this.text(p.note, 'note');
       this.write('runsheet_steps', s.id, { started_at: now, ended_at: now, decision: p.decision, decided_by: this.s.actor.name, note });
-      if (p.decision === 'back') this.write('runsheets', r.id, { back_at: now });
       this.note(r, 'decided', `Décision : ${RUNSHEET_DECISION_LABELS[p.decision].toLowerCase()}`, { 'Point de décision': s.title });
     });
   }
@@ -352,7 +351,6 @@ export class RunsheetsService {
       if (r.backAt !== null && s.track === 'main' && !back) refuse('Le retour en arrière est décidé : corrigez plutôt les heures de cette étape.');
       if (back && r.steps.some((x) => x.track === 'back' && (x.startedAt !== null || x.endedAt !== null))) refuse('Le retour en arrière est commencé : cette décision ne s’annule plus.');
       this.write('runsheet_steps', s.id, { started_at: null, ended_at: null, skipped: 0, decision: null, decided_by: null });
-      if (back) this.write('runsheets', r.id, { back_at: null });
       this.note(r, 'step_reopened', s.kind === 'gate' ? 'Décision annulée' : 'Étape remise à faire', { Étape: s.title });
     });
   }
@@ -367,12 +365,12 @@ export class RunsheetsService {
       const [started, ended] = [s.startedAt !== p.startedAt, s.endedAt !== p.endedAt];
       if ((started && (s.startedAt === null || p.startedAt === null)) || (ended && (s.endedAt === null || p.endedAt === null))) refuse('Seule une heure déjà écrite se corrige.');
       if ([p.startedAt, p.endedAt].some((at) => at !== null && at > now)) refuse('Une heure réelle ne peut pas être à venir.', 'endedAt');
-      const endedAt = p.endedAt;
-      const startedAt = gate ? endedAt : p.startedAt;
-      if (startedAt !== null && endedAt !== null && startedAt > endedAt) refuse('La fin est avant le début.', 'endedAt');
+      const startedAt = gate ? p.endedAt : p.startedAt;
+      if (startedAt !== null && p.endedAt !== null && toMinute(startedAt) > toMinute(p.endedAt)) refuse('La fin est avant le début.', 'endedAt');
+      // L'écran donne des minutes : une fin dans la minute du début ne passe pas avant lui.
+      const endedAt = startedAt !== null && p.endedAt !== null && startedAt > p.endedAt ? startedAt : p.endedAt;
       if (!started && !ended && note === s.note) return;
       this.write('runsheet_steps', s.id, { started_at: startedAt, ended_at: endedAt, note });
-      if (gate && s.decision === 'back' && ended && r.backAt === s.endedAt) this.write('runsheets', r.id, { back_at: endedAt });
       this.note(r, 'step_corrected', started || ended ? 'Heure réelle corrigée' : 'Note écrite', { Étape: s.title });
     });
   }
@@ -388,7 +386,8 @@ export class RunsheetsService {
       }
       const touched = (track: RunsheetTrack) => r.steps.some((s) => s.track === track && (s.startedAt !== null || s.endedAt !== null));
       if (state === 'back') {
-        if (touched('back') || r.steps.some((s) => s.decision === 'back')) refuse('Annulez plutôt la décision, à son point de décision.');
+        if (r.steps.some((s) => s.decision === 'back')) refuse('Annulez plutôt la décision, à son point de décision.');
+        if (touched('back')) refuse('Une étape du retour en arrière est commencée : remettez-la d’abord à faire.');
         this.write('runsheets', r.id, { back_at: null });
         this.note(r, 'reopened', 'Retour en arrière annulé');
         return;
@@ -421,7 +420,7 @@ export class RunsheetAssigneeNames implements PersonNameHolder {
       const mine = rows.filter((r) => r.runsheet_id === sheetId);
       const projectId = mine[0]!.project_id;
       this.s.projects.assertLentConfirmed({ id: projectId });
-      for (const r of mine) this.s.db.run('UPDATE runsheet_steps SET assignee = ?, updated_at = ?, updated_by = ? WHERE id = ?', to, this.s.now(), this.s.actor.name, r.id);
+      for (const r of mine) this.s.db.run('UPDATE runsheet_steps SET assignee = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', to, this.s.now(), this.s.actor.name, r.id);
       const title = this.s.db.get<{ title: string }>('SELECT title FROM runsheets WHERE id = ?', sheetId)?.title ?? '';
       this.s.record({
         projectId,
