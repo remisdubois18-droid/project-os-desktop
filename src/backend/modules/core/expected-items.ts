@@ -3,7 +3,8 @@
  * une réponse ou une décision fait apparaître un élément, ou une personne demande de reprendre ce qui manque (projet neuf compris).
  *
  * - Tout se fait dans la transaction du geste, chaque élément dans un sous-`tx` : un refus n'arrête ni le geste ni les autres, et l'écran le dit.
- * - Un élément qui a déjà existé, même à la corbeille ou annulé, n'est jamais recréé : la personne a choisi.
+ * - Un élément qui a déjà existé, même à la corbeille ou annulé, n'est jamais recréé : la personne a choisi. Une fois la corbeille vidée, il n'en
+ *   reste aucune trace : il redevient « manquant », mais aucun geste sans rapport ne le ramène (`appeared`).
  * - Projet partagé : l'ordinateur du geste crée, avec les droits de sa personne ; ce qui arrive d'un collègue ne crée rien.
  */
 import type { AutoCreationView, PhaseOverview, Project } from '../../../core/contracts/entities';
@@ -22,6 +23,9 @@ const NO_MEETING_KIND = 'La méthode n’a pas de sorte d’élément « réunio
 const CREATED = 'expected_created';
 
 export class ExpectedItems {
+  /** Dernier refus inattendu d'un élément, pour le dire à l'écran jusqu'à la fermeture de l'espace. */
+  private readonly failures = new Map<string, string>();
+
   constructor(private readonly s: WorkspaceSession) {}
 
   /** Ce qui est prévu d'office maintenant, créé ou non ; à lire avant un geste, pour `appeared`. */
@@ -52,8 +56,13 @@ export class ExpectedItems {
     for (const e of todo) {
       try {
         this.s.tx(() => this.make(project, def, e));
-      } catch {
-        refused = true; // le geste de la personne reste ; « Étapes et jalons » garde la ligne et sa raison
+        this.failures.delete(`${projectId}/${e.id}`);
+        // Avis de ce seul ordinateur : l'événement du Journal, lui, arrive aussi chez les collègues.
+        this.s.notify({ entityKind: 'item', entityId: e.id, projectId, action: 'expected.created' });
+      } catch (err) {
+        // Le geste de la personne reste ; « Étapes et jalons » garde la ligne et sa raison.
+        this.failures.set(`${projectId}/${e.id}`, err instanceof PosError ? err.message : 'La création a échoué.');
+        refused = true;
       }
     }
     if (refused) this.s.notify({ entityKind: 'project', entityId: projectId, projectId, action: 'expected.refused' });
@@ -65,7 +74,10 @@ export class ExpectedItems {
     if (![...model.deliverables, ...model.expectedMeetings].some((e) => e.autoCreate)) return null;
     const def = model.definition;
     return {
-      missing: this.neverMade(project).map((e) => ({ kind: e.kind, id: e.id, label: e.label, why: this.refusal(project, def, e) })),
+      missing: this.neverMade(project).map((e) => {
+        const refusal = this.refusal(project, def, e);
+        return { kind: e.kind, id: e.id, label: e.label, why: refusal ?? this.failures.get(`${project.id}/${e.id}`) ?? null, blocked: refusal !== null };
+      }),
       proposedDates: model.expectedMeetings.some((m) => m.autoCreate) ? this.proposedDates(project.id) : [],
     };
   }
@@ -81,13 +93,13 @@ export class ExpectedItems {
   private refusal(project: Project, def: MethodDefinition, e: AutoElement): string | null {
     if (e.typeKey === null) return NO_MEETING_KIND;
     const teamRights = this.s.teamRightsOf?.(this.s, project.id);
-    return (teamRights ? itemRightNote({ teamRights }, def, e.typeKey) : null) ?? autoCreateProblem(def, e.typeKey);
+    return (teamRights ? itemRightNote({ teamRights }, def, e.typeKey) : null) ?? autoCreateProblem(def, e.typeKey, { title: e.label, date: this.dateOf(project.id, e) });
   }
 
   private make(project: Project, def: MethodDefinition, e: AutoElement): void {
     const why = this.refusal(project, def, e);
     if (why !== null || e.typeKey === null) throw new PosError('VALIDATION', why ?? NO_MEETING_KIND);
-    const fields = autoFields(def, e.typeKey, e.after === undefined ? null : this.workday(project.id, e.after));
+    const fields = autoFields(def, e.typeKey, this.dateOf(project.id, e));
     const item = this.s.items.create({ projectId: project.id, typeKey: e.typeKey, title: e.label, methodElement: e.id, fields });
     if (e.meetingType) this.s.service<MeetingTypeSetter>(MEETING_TYPE_SERVICE, () => () => undefined)(item.id, e.meetingType);
     const proposedDate = Object.values(fields)[0];
@@ -98,6 +110,10 @@ export class ExpectedItems {
       action: CREATED,
       data: { summary: e.kind === 'meeting' ? 'Réunion planifiée d’office par la méthode' : 'Document créé d’office par la méthode', ref: item.ref, ...(typeof proposedDate === 'string' ? { proposedDate } : {}) },
     });
+  }
+
+  private dateOf(projectId: string, e: AutoElement): string | null {
+    return e.after === undefined ? null : this.workday(projectId, e.after);
   }
 
   /** Jour de travail de l'équipe, `after` jours après aujourd'hui ; `null` : calendrier illisible, aucune date n'est inventée. */

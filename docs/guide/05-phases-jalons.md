@@ -247,7 +247,8 @@ Si un élément prévu manque, un encadré le dit en haut de la page. Cliquez su
 
 **À savoir :**
 
-- Un élément que vous supprimez ne revient pas.
+- Un élément que vous supprimez ne revient pas. Si vous videz la corbeille, l’encadré le propose de nouveau.
+- Un projet créé par un import de données ne reçoit rien d’office : l’encadré propose les éléments.
 - Un élément déjà créé reste, même si votre réponse change ensuite.
 - Un document créé d’office est une fiche vide, comme avec **Créer ce document**. Un jalon qui demande de terminer tous les documents attend aussi celui-ci.
 - Dans un projet partagé, il faut le droit d’écrire dans la rubrique. Sinon l’étape passe quand même, et l’encadré le dit.

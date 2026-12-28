@@ -4,7 +4,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.5 — en préparation
 
-### Méthodes et étapes
+### Méthodes
 
 - Une méthode peut créer elle-même ses documents et ses réunions dans le projet. Le choix se fait dans le Studio, pour chacun : « Création dans le projet ».
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
