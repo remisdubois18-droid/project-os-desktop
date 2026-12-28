@@ -1,4 +1,6 @@
 /** D-806 et D-807 : matériel et salles communs à tous les projets, réservations à l'heure, conflits, projet supprimé ou clôturé. */
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { testEnv, type TestEnv } from '../helpers/backend';
@@ -118,6 +120,16 @@ describe('D-807, projet supprimé, clôturé, effacé', () => {
     await expect(app.call('bookings.save', { ...valeurs(id), id: b.id, rev: b.rev })).rejects.toThrow();
     await app.call('bookings.cancel', { id: b.id });
     expect(await jour()).toEqual([]);
+  });
+  it('un projet prêté se change encore : le geste demande l’accord', async () => {
+    const { id } = await salle();
+    const b = await reserve({ ...valeurs(id), projectId: projet });
+    await app.call('documents.setFolder', { folderPath: mkdtempSync(join(env.root, 'partage-')) });
+    await app.call('projectfile.createSigner', {});
+    await app.call('projectfile.give', { projectId: projet, plain: true });
+    expect((await jour())[0]!.may).toBe('change');
+    await expect(app.call('bookings.cancel', { id: b.id })).rejects.toMatchObject({ code: 'FORBIDDEN', details: { reason: 'lent_confirmation_required' } });
+    expect(await jour()).toHaveLength(1);
   });
   it('effacer l’élément garde la salle ; effacer le projet la rend', async () => {
     const { id } = await salle();

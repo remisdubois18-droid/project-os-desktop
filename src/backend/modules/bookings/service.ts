@@ -55,6 +55,8 @@ const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.en
 
 const spanOf = (r: { start_at: string; end_at: string }): Span => ({ startAt: r.start_at, endAt: r.end_at });
 const takenOf = (r: { id: string; start_at: string; end_at: string; quantity: number }) => ({ id: r.id, quantity: r.quantity, ...spanOf(r) });
+/** Raison du refus d'un projet prêté (`projectfile/lent-guard.ts`, qu'un autre module n'importe pas). */
+const LENT_CONFIRMATION_REQUIRED = 'lent_confirmation_required';
 const OUTDATED = 'a été modifiée entre-temps. Rien n’a été enregistré : fermez cette fenêtre, puis recommencez.';
 
 function perThing(rows: readonly SlotRow[]): Map<string, SlotRow[]> {
@@ -180,7 +182,7 @@ export class BookingsService {
     return this.s.tx(() => {
       const row = this.slotRow(id);
       const told = this.told([row])[0]!;
-      if (told.may === null) this.assertChangeable(row);
+      if (told.may !== 'cancel') this.assertChangeable(row);
       this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', id);
       this.recordSlot(row, 'cancelled', 'Réservation annulée');
       return told;
@@ -234,8 +236,9 @@ export class BookingsService {
     const mayOf = (r: SlotRow): Booking['may'] => {
       if (r.project_id === null) return 'change';
       if (r.known_project === null) return this.mayRelease(r) ? 'cancel' : null;
-      if (!may.has(r.project_id)) may.set(r.project_id, this.mayTouch(r));
-      return may.get(r.project_id)!;
+      if (!may.has(r.project_id)) may.set(r.project_id, this.mayTouch(r.project_id));
+      const found = may.get(r.project_id)!;
+      return found === null && this.isClosed(r.project_id) && this.mayRelease(r) ? 'cancel' : found;
     };
     return rows.map((r) => ({
       id: r.id,
@@ -262,7 +265,7 @@ export class BookingsService {
       if (PosError.is(e)) return e;
       throw e;
     }
-    return hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined }) ? null : new PosError('FORBIDDEN', 'Vous avez ce projet en lecture : sa réservation se lit seulement.');
+    return this.mayWrite(projectId) ? null : new PosError('FORBIDDEN', 'Vous avez ce projet en lecture : sa réservation se lit seulement.');
   }
   /**
    * Projet absent d'ici : encore chez un autre, ou effacé partout, rien ne le dit. Seuls la personne qui a réservé et un administrateur
@@ -275,10 +278,18 @@ export class BookingsService {
    * Projet à la corbeille ou clôturé : sa réservation ne se change plus, mais elle s'annule. Sans cette issue, un projet effacé garderait
    * la salle prise pour toujours.
    */
-  private mayTouch(r: SlotRow): Booking['may'] {
-    if (this.writeRefusal(r.known_project!) === null) return 'change';
-    const project = this.s.projects.get(r.known_project!);
-    return project.status !== 'active' || project.deletedAt ? 'cancel' : null;
+  private mayTouch(projectId: string): Booking['may'] {
+    const refused = this.writeRefusal(projectId);
+    // Un projet prêté demande une confirmation au moment du geste : rien n'est encore refusé.
+    if (refused === null || (refused.details as { reason?: string } | undefined)?.reason === LENT_CONFIRMATION_REQUIRED) return this.mayWrite(projectId) ? 'change' : null;
+    return this.isClosed(projectId) && this.mayWrite(projectId) ? 'cancel' : null;
+  }
+  private isClosed(projectId: string): boolean {
+    const project = this.s.projects.get(projectId);
+    return project.status !== 'active' || !!project.deletedAt;
+  }
+  private mayWrite(projectId: string): boolean {
+    return hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, projectId) ?? undefined });
   }
   private assertChangeable(r: SlotRow): void {
     if (r.project_id === null) return;
