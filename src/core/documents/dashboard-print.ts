@@ -10,9 +10,11 @@ import type { BudgetSummary } from '../contracts/api/finance';
 import { meetingHoursLabel } from '../contracts/api/meetings';
 import { stationZone } from '../meetings/order';
 import type { ProjectChart, ProjectChartsRun } from '../contracts/api/portfolio-reports';
+import { bookingFor, spanText, thingText } from '../bookings/words';
+import type { Booking } from '../contracts/api/bookings';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { RiskRegister } from '../contracts/api/risks';
-import type { HistoryEvent, Item, Proposal } from '../contracts/entities';
+import type { HistoryEvent, Item, Link, Proposal } from '../contracts/entities';
 import type { DashboardBuiltinCard, DashboardCardDef, MethodDefinition, StateCategory } from '../contracts/method';
 import type { CommitteeIndicators } from '../contracts/api/reports';
 import { MEASURE_DISTINCT_TEXT, viewCardEntries, type Cockpit, type CockpitEntry, shownNextAction } from '../domain/cockpit';
@@ -31,8 +33,14 @@ import { paidOverrunAlertLabel } from '../finance/budget-export';
 import { procurementCockpitFigures } from '../procurement/screen';
 import { complianceFigures, complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
+import { followupsFigures, followupsOverview } from '../followups/compute';
+import { resolveFollowupsConfig } from '../followups/config';
+import { visitsFigures, visitsOverview } from '../visits/compute';
+import { resolveVisitsConfig } from '../visits/config';
 import { trainingFigures, trainingOverview } from '../training/compute';
 import { resolveTrainingConfig } from '../training/config';
+import { incomeFigures, incomeOverview } from '../income/compute';
+import { resolveIncomeConfig } from '../income/config';
 import { weatherCardText, type WeatherCardSource } from '../reports/weather';
 import { EDITIONS_UNREAD_TEXT, editionsExcludedText } from '../reports/edition-progress';
 import { committeeIndicatorCells, DECK_INDICATOR_COLUMNS, showsLoadIndicators } from '../reports/deck';
@@ -62,7 +70,7 @@ export interface DashboardExportPlan {
 }
 
 /** Encarts de modules repris dans le fichier et leurs lectures (les autres encarts de modules affichés sont nommés dans `omitted`). */
-const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [] };
+const EXPORTED_MODULE_CARDS: Readonly<Record<string, readonly DashboardExportSection[]>> = { reports: ['weather'], risks: ['risks'], finance: ['budget', 'budgetChart'], procurement: ['procurement'], documents: ['documents'], compliance: [], training: [], income: [], visits: [], followups: [], bookings: ['bookings'] };
 /** Lecture facultative d'un encart fixe. */
 const BUILTIN_SECTIONS: Partial<Record<DashboardBuiltinCard, DashboardExportSection>> = { 'prochain-jalon': 'milestone', propositions: 'proposals', activite: 'activity' };
 /** Raison écrite pour un encart affiché non repris. */
@@ -139,6 +147,8 @@ export interface DashboardPrintInput {
   cockpit: Cockpit;
   /** Éléments du projet (listes de vues, objet des dernières modifications). */
   items: Item[];
+  /** Liens d'une réserve vers l'action qui la lève : sa personne et son échéance peuvent en venir (D-791). */
+  links?: Link[];
   /** Repères du tableau sur les cartes sans statuts, comme à l'écran (`viewCardEntries`) ; absents : toutes les cartes sont listées. */
   marks?: BoardMarks;
   /** Encarts du plan (`dashboardExportPlan`), dans l'ordre. */
@@ -161,6 +171,8 @@ export interface DashboardPrintInput {
   weather?: WeatherCardSource | null;
   /** Marchés et achats (`procurement.summary`) ; absents : non lus. */
   procurement?: ProcurementSummary;
+  /** Réservations à venir du projet (`bookings.list`) ; absentes : non lues. */
+  bookings?: readonly Booking[];
   /** Graphiques du plan, calculés (`portfolio.projectCharts`), dans l'ordre des encarts `chart` ; absents : non lus. */
   charts?: Pick<ProjectChartsRun, 'widgets' | 'currency'>;
   /** Graphique du budget demandé (section `budgetChart`, étape E5) ; dessiné seulement si `budget` a été lu. */
@@ -358,6 +370,14 @@ function weatherTable(src: WeatherCardSource | null | undefined): PrintTable {
   return { heading: 'Météo du projet', columns: ['Situation'], rows: weatherCardText(src).lines.map((l) => [l]) };
 }
 
+/** « Matériel et salles » : toutes les réservations à venir du projet. */
+function bookingsTable(list: readonly Booking[] | undefined): PrintTable {
+  const heading = 'Matériel et salles';
+  if (!list) return note(heading, NOT_ASKED);
+  if (list.length === 0) return note(heading, 'Aucune réservation à venir.');
+  return { heading, columns: ['Salle ou matériel', 'Quand', 'Pour', 'Conflit'], rows: list.map((b) => [thingText(b.thingName, b.quantity), spanText(b), bookingFor(b), b.clash ? 'Oui' : '']) };
+}
+
 /** « Marchés et achats » : chiffres et alertes par la règle de l’encart (`procurementCockpitFigures`), toutes les alertes. */
 function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   const heading = 'Marchés et achats';
@@ -374,6 +394,8 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
         ['Marchés ouverts', String(f.openContracts)],
         ['Consommé (marchés ouverts)', amount(f.consumed)],
         ['Facturé (marchés ouverts)', amount(f.invoiced)],
+        ...(f.toPay ? [['Factures non payées', `${f.toPay.count} (${amount(f.toPay.amount)})`]] : []),
+        ...(f.toReceive !== null ? [['Commandes à recevoir', String(f.toReceive)]] : []),
       ],
     },
     f.alertCount === 0
@@ -383,7 +405,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
   ];
 }
 
-/** « Exigences et preuves » et « Formations » : les chiffres de l'encart, calculés sur les éléments du projet (D-800, D-802). */
+/** Encarts des rubriques facultatives (exigences, formations, argent à recevoir, réserves, suites) : leurs chiffres, calculés sur les éléments du projet. */
 function figuresTable(heading: string, figures: readonly { label: string; value: string | number }[]): PrintTable {
   return figures.length > 0 ? { heading, columns: ['Mesure', 'Valeur'], rows: figures.map((f) => [f.label, String(f.value)]) } : note(heading, 'Réglage de la méthode à corriger dans le Studio.');
 }
@@ -397,8 +419,21 @@ function moduleTables(key: string, input: DashboardPrintInput): PrintTable[] {
     const { config } = resolveTrainingConfig(input.def);
     return [figuresTable('Formations', config ? trainingFigures(trainingOverview(input.def, config, input.items, input.today)) : [])];
   }
+  if (key === 'income') {
+    const { config } = resolveIncomeConfig(input.def);
+    return [figuresTable('Argent à recevoir', config ? incomeFigures(incomeOverview(input.def, config, input.items, input.today)) : [])];
+  }
+  if (key === 'visits') {
+    const { config } = resolveVisitsConfig(input.def);
+    return [figuresTable('Réserves et visites', config ? visitsFigures(visitsOverview(input.def, config, input.items, input.today, input.links)) : [])];
+  }
+  if (key === 'followups') {
+    const { config } = resolveFollowupsConfig(input.def);
+    return [figuresTable('Suites du projet', config ? followupsFigures(followupsOverview(input.def, config, input.items, input.today)) : [])];
+  }
   if (key === 'reports') return [weatherTable(input.weather)];
   if (key === 'procurement') return procurementTables(input.procurement);
+  if (key === 'bookings') return [bookingsTable(input.bookings)];
   if (key === 'documents') return [documentsTable(input.documents)];
   if (key === 'finance') return input.budget ? [...budgetTables(input.budget), ...budgetChartRefused(input)] : [note('Budget', NOT_ASKED)];
   if (key === 'risks') return input.risks ? [risksTable(input.risks)] : [note(RISKS_HEADING, NOT_ASKED)];

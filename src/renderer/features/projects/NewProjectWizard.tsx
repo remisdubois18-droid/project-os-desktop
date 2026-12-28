@@ -4,18 +4,19 @@
  * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
  *
  * Mandat D-288, tranche x-e (EXT-E4, étape x-e-rex) : aux étapes 1 et 2, l'encart « Enseignements des projets clos » montre les
- * bilans et retours d'expérience des projets clos (ou archivés) **de la même méthode** (`readClosedLessons`),
- * chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
+ * bilans, les retours d'expérience et le registre des enseignements des projets clos (ou archivés) **de la même méthode**
+ * (`ClosedLessons.tsx`, D-309 puis D-805), chacun à ouvrir d'un clic ; rien n'est recopié dans le nouveau projet.
  */
 import { shortText } from '../../../core/ui/lexique';
 import { createsExpected } from '../../../core/domain/auto-create';
 import { offeredFlows } from '../../../core/domain/method-flows';
 import { sameNameProjects } from '../../../core/domain/project-homonyms';
-import { Fragment, useContext, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { FieldValue, FieldValues, MethodVersionRecord } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition, StarterItemDef } from '../../../core/contracts/method';
 import { choiceOrigin, methodToUse } from '../../../core/studio/gallery';
 import { libraryChoices, libraryEntry } from '../../../core/studio/library';
+import type { MethodLibraryEntry } from '../../../core/methods/library';
 import { findStarterMeeting, isStarterMeeting, starterCheckedByDefault, starterFailureUncertain, starterFieldsToAsk, starterItems, starterRequest } from '../../../core/studio/starter-items';
 import { applyFormulas } from '../../../core/domain/expressions';
 import { changeField } from '../../../core/domain/field-rules';
@@ -29,13 +30,9 @@ import { FieldInput } from '../../components/FieldInput';
 import { usePeople, withPeopleList, type PersonChoice } from '../../components/people-context';
 import { useShownFields } from '../../components/use-shown-fields';
 import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
-import { NavigationContext } from '../../shell/navigation';
-import { requestDocument } from '../../shell/menu/document-request';
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
-// x-e (EXT-E4) : règle de lecture des enseignements, pure (essayée aussi par l'API réelle en intégration).
-import { readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
-export { isLessonDocument, LESSONS_MAX, readClosedLessons, type ClosedLesson, type LessonReads } from './closed-lessons';
+import { ClosedLessons } from './ClosedLessons';
 import { latestPublishedMethods } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
@@ -45,6 +42,11 @@ import { isLinkField } from '../../../core/domain/link-fields';
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
   'Choisie ici, une méthode est ajoutée à l’Espace de travail quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
+
+/** D-810 : méthodes écrites pour un type de projet, dans leur propre groupe, avant les façons de gérer. */
+export const PROJECT_TYPES_TITLE = 'Méthodes par type de projet : achat, déploiement, travaux…';
+export const PROJECT_TYPES_NOTE =
+  'Chacune arrive avec les rubriques utiles à ce type de projet, par exemple les achats et les réceptions. Choisie ici, elle est ajoutée à l’Espace de travail quand vous continuez. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -136,90 +138,6 @@ function MethodSummary({ definition, rest }: { definition: MethodDefinition | un
       </div>
     </details>
   );
-}
-
-/* ------------------------------------------------------------------ Enseignements des projets clos (x-e, EXT-E4) */
-
-const LESSON_READS: LessonReads = {
-  projects: () => call('projects.list', { status: ['closed', 'archived'] }),
-  documents: (projectId) => call('documents.list', { projectId }),
-};
-
-export const LESSONS_TITLE = 'Enseignements des projets clos de cette méthode';
-export const LESSONS_NONE = 'Aucun bilan ni retour d’expérience dans les projets clos de cette méthode.';
-export const LESSONS_FAILED = 'Les enseignements des projets clos n’ont pas pu être lus. Rouvrez « Nouveau projet » pour réessayer.';
-
-/** Vue de l'encart (sans état propre). `onOpen` absent : aucune navigation possible, le bouton n'est pas proposé. */
-export function ClosedLessonsView({ lessons, failed, onOpen }: { lessons: ClosedLesson[] | null; failed: boolean; onOpen?: ((l: ClosedLesson) => void) | undefined }) {
-  return (
-    <section className="closed-lessons" aria-label={LESSONS_TITLE} data-testid="closed-lessons">
-      <h3>{LESSONS_TITLE}</h3>
-      {failed ? (
-        <p className="muted small">{LESSONS_FAILED}</p>
-      ) : lessons === null ? (
-        <Spinner />
-      ) : lessons.length === 0 ? (
-        <p className="muted small">{LESSONS_NONE}</p>
-      ) : (
-        <>
-          <p className="muted small">À lire avant de démarrer : rien n’est recopié dans le nouveau projet.</p>
-          <ul className="closed-lessons-list">
-            {lessons.map((l) => (
-              <li key={l.documentId} data-lesson={l.ref}>
-                <span>
-                  {l.projectName} — <span className="ref">{l.ref}</span> {l.title} <span className="muted small">(version {l.version})</span>
-                </span>{' '}
-                {onOpen && (
-                  <Button size="sm" onClick={() => onOpen(l)} aria-label={`Ouvrir « ${l.title} » du projet ${l.projectName}`}>
-                    Ouvrir
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </section>
-  );
-}
-
-/**
- * Encart des enseignements pour la méthode choisie. « Ouvrir » mène à l'onglet « Documents » du projet clos, document et dernière
- * version choisis (demande `requestDocument`, la même que la recherche globale) ; la garde de sortie du formulaire s'applique.
- */
-function ClosedLessons({ methodKey }: { methodKey: string }) {
-  const nav = useContext(NavigationContext);
-  const [state, setState] = useState<{ key: string; lessons: ClosedLesson[] | null; failed: boolean }>({ key: methodKey, lessons: null, failed: false });
-  useEffect(() => {
-    let live = true;
-    setState({ key: methodKey, lessons: null, failed: false });
-    readClosedLessons(methodKey, LESSON_READS).then(
-      (lessons) => live && setState({ key: methodKey, lessons, failed: false }),
-      () => live && setState({ key: methodKey, lessons: null, failed: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [methodKey]);
-  const open = async (l: ClosedLesson) => {
-    if (!nav) return;
-    // Dernière version ; si elle n'est pas lue, l'onglet « Documents » s'ouvre sans document choisi.
-    let versionId: string | null = null;
-    try {
-      const d = await call('documents.get', { documentId: l.documentId });
-      versionId = (d.versions.find((x) => x.version === d.currentVersion) ?? d.versions.at(-1))?.id ?? null;
-    } catch {
-      versionId = null;
-    }
-    // Même demande que la recherche globale (`requestDocument`, consommée une fois par l'onglet « Documents » de ce projet) ;
-    // `requestOpening` de la recherche n'est pas importable ici (frontière des modules d'interface).
-    if (versionId) requestDocument(l.projectId, l.documentId, versionId);
-    nav.navigate({ kind: 'project', projectId: l.projectId, tab: 'tab:documents' });
-  };
-  const lessons = state.key === methodKey ? state.lessons : null;
-  // NOV-09 : rien à lire (aucun projet clos, cas du premier projet) : l'encart ne s'affiche pas.
-  if (lessons !== null && lessons.length === 0 && !state.failed) return null;
-  return <ClosedLessonsView lessons={lessons} failed={state.key === methodKey && state.failed} onOpen={nav ? (l) => void open(l) : undefined} />;
 }
 
 /**
@@ -522,6 +440,7 @@ export function NewProjectWizard({
   const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data], exceptProjectContent);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
   const [libraryError, setLibraryError] = useState<ApiError | null>(null);
   const [adding, setAdding] = useState(false);
@@ -672,6 +591,49 @@ export function NewProjectWizard({
     });
   };
 
+  // Un groupe ouvert le reste quand la personne choisit une méthode dans l'autre.
+  const rememberGroup = (id: string, open: boolean) =>
+    setOpenGroups((prev) => {
+      if (prev.has(id) === open) return prev;
+      const next = new Set(prev);
+      if (open) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  /** Un groupe replié de méthodes prêtes à l'emploi, ouvert quand la méthode choisie s'y trouve ; rien si toutes sont déjà dans l'espace. */
+  const libraryGroup = (testId: string, title: string, note: string, entries: readonly MethodLibraryEntry[]) =>
+    entries.length > 0 && (
+      <details
+        className="method-library"
+        data-testid={testId}
+        open={openGroups.has(testId) || entries.some((e) => e.definition.key === libraryPick)}
+        onToggle={(ev) => rememberGroup(testId, ev.currentTarget.open)}
+      >
+        <summary>
+          {title} ({entries.length})
+        </summary>
+        <p className="muted small">{note}</p>
+        <fieldset className="method-choices">
+          <legend className="sr-only">{title}, pas encore dans l’Espace de travail</legend>
+          {entries.map((e) => (
+            <Fragment key={e.definition.key}>
+              <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
+                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                <span className="method-choice-body">
+                  <span className="method-choice-title">
+                    {e.definition.name}
+                    <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
+                  </span>
+                  <span className="muted">{firstSentence(e.idea).head}</span>
+                </span>
+              </label>
+              {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
+            </Fragment>
+          ))}
+        </fieldset>
+      </details>
+    );
+
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
     if (!picked) return setStep(2);
@@ -796,31 +758,9 @@ export function NewProjectWizard({
           ))}
         </fieldset>
       )}
-      {step === 1 && library.length > 0 && (
-        <details className="method-library" data-testid="wizard-library" open={libraryPick !== null || undefined}>
-          <summary>Plus de méthodes prêtes à l’emploi ({library.length})</summary>
-          <p className="muted small">{WIZARD_LIBRARY_NOTE}</p>
-          <ErrorBanner error={libraryError} />
-          <fieldset className="method-choices">
-            <legend className="sr-only">Méthodes prêtes à l’emploi, pas encore dans l’Espace de travail</legend>
-            {library.map((e) => (
-              <Fragment key={e.definition.key}>
-                <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                  <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
-                  <span className="method-choice-body">
-                    <span className="method-choice-title">
-                      {e.definition.name}
-                      <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
-                    </span>
-                    <span className="muted">{firstSentence(e.idea).head}</span>
-                  </span>
-                </label>
-                {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
-              </Fragment>
-            ))}
-          </fieldset>
-        </details>
-      )}
+      {step === 1 && libraryError && <ErrorBanner error={libraryError} />}
+      {step === 1 && libraryGroup('wizard-project-types', PROJECT_TYPES_TITLE, PROJECT_TYPES_NOTE, library.filter((e) => e.projectType))}
+      {step === 1 && libraryGroup('wizard-library', 'Plus de méthodes prêtes à l’emploi', WIZARD_LIBRARY_NOTE, library.filter((e) => !e.projectType))}
       {step === 1 && selectedKey && !libraryPick && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>

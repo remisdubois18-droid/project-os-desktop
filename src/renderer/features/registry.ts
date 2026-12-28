@@ -13,6 +13,7 @@ import { workTemplatesFeature } from './work-templates';
 import { financeFeature } from './finance';
 import { procurementFeature } from './procurement';
 import { allRisksFeature } from './all-risks';
+import { suppliersFeature } from './suppliers';
 import { allTasksFeature } from './all-tasks';
 import { portfolioFeature } from './portfolio';
 import { importsFeature } from './imports';
@@ -21,6 +22,8 @@ import { connectorsFeature } from './connectors';
 import { providersFeature } from './providers';
 import { recordingsFeature } from './recordings';
 import { networkFeature } from './network';
+// Matériel et salles partagés (D-806).
+import { bookingsFeature } from './bookings';
 import { vaultFeature } from './vault';
 import { communicationsFeature } from './communications';
 import { flowsFeature } from './flows';
@@ -41,6 +44,7 @@ import { stakeholdersFeature } from './stakeholders';
 import { qualityFeature } from './quality';
 import { changesFeature } from './changes';
 import { agileFeature } from './agile';
+import { rolloutFeature } from './rollout';
 import { analysesFeature } from './analyses';
 import { complementsFeature } from './complements';
 import { mailsendFeature } from './mailsend';
@@ -56,14 +60,18 @@ import { projectfolderFeature } from './projectfolder';
 // Suivi des livrables (D-574).
 import { deliverablesFeature } from './deliverables';
 import { complianceFeature } from './compliance';
+import { visitsFeature } from './visits';
+import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
+import { incomeFeature } from './income';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
+import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -78,6 +86,8 @@ export const FEATURES: FeatureModule[] = [
   portfolioFeature,
   allTasksFeature,
   allRisksFeature,
+  suppliersFeature,
+  bookingsFeature,
   importsFeature,
   connectorsFeature,
   providersFeature,
@@ -107,6 +117,7 @@ export const FEATURES: FeatureModule[] = [
   qualityFeature,
   changesFeature,
   agileFeature,
+  rolloutFeature,
   analysesFeature,
   complementsFeature,
   mailsendFeature,
@@ -117,9 +128,13 @@ export const FEATURES: FeatureModule[] = [
   projectfolderFeature,
   deliverablesFeature,
   complianceFeature,
+  visitsFeature,
+  followupsFeature,
   trainingFeature,
+  incomeFeature,
   teamFeature,
   remindersFeature,
+  runsheetsFeature,
 ];
 
 export function workspaceSections(): WorkspaceSection[] {
@@ -160,8 +175,18 @@ export function modulePanels(placement: ModulePanelPlacement): ModulePanel[] {
 }
 
 /** D-274 : fenêtre de génération d'un document fournie par un module (la première ; `null` sans fournisseur). */
+export function analysisRenderer(): AnalysisRenderer | undefined {
+  return FEATURES.find((f) => f.renderAnalysis)?.renderAnalysis;
+}
+
 export function documentGenerator(): DocumentGenerator | null {
   return FEATURES.find((f) => f.documentGenerator)?.documentGenerator ?? null;
+}
+
+/** Geste d'un autre module sur chaque matériel des achats (D-782). Les modules ne changent pas en cours de route : l'ordre des hooks est stable. */
+export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equipmentGesture']>> {
+  const hook = FEATURES.find((f) => f.equipmentGesture)?.equipmentGesture;
+  return hook ? hook() : () => null;
 }
 
 /** Éditeur de modèle de page du module des documents (D-736). */

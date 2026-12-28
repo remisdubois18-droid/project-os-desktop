@@ -362,6 +362,11 @@ export class MethodService {
     return key;
   }
 
+  /** Clé libre pour une copie de ce nom : une méthode de l'espace copiée pour un seul projet garde ainsi la sienne (D-783). */
+  freeUserKey(name: string): string {
+    return this.uniqueKey(`user.${slugify(name)}`);
+  }
+
   /** Identité d'une clé : celle de ses versions, à défaut celle de ses brouillons archivés ; nulle si la clé n'en a pas. */
   private uidOfKey(key: string): string | null {
     return (
@@ -421,7 +426,7 @@ export class MethodService {
         definition = { ...structuredClone(initial ?? source!.definition), key, version, name };
       } else {
         name = params.name ?? initial?.name ?? (source ? copyName(source.name) : 'Nouvelle méthode');
-        key = params.key ?? this.uniqueKey(`user.${slugify(name)}`);
+        key = params.key ?? this.freeUserKey(name);
         if (params.key !== undefined && this.s.db.get('SELECT 1 FROM method_versions WHERE method_key = ?', key)) {
           throw new PosError('CONFLICT', `Une méthode utilise déjà le nom court ${key}.`);
         }

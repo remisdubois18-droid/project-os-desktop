@@ -13,6 +13,9 @@ export function pointsText(value: number, unit: string): string {
 
 export const sprintName = (s: { ref: string; title: string }): string => `${s.ref} · ${s.title}`;
 
+/** Ce qu'il reste à finir avant de livrer, par type : « Élément du carnet : 2, Anomalie : 1 » (aucun pluriel à deviner). */
+export const openText = (open: readonly { label: string; count: number }[]): string => (open.length === 0 ? 'Tout est fini' : open.map((o) => `${o.label} : ${o.count}`).join(', '));
+
 export const SCOPE_NOTE = 'Totaux et vélocité d’après l’appartenance actuelle des éléments aux sprints et leurs points actuels.';
 /** Sprints terminés dont des éléments sont partis à la clôture (D-710). */
 export const CARRIED_NOTE = 'Un sprint terminé compte aussi, dans « Engagé », ce qu’il n’avait pas fini à sa clôture.';

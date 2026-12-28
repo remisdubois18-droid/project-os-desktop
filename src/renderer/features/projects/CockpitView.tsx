@@ -28,7 +28,9 @@ import {
   viewCardEntries,
   type CockpitEntry,
   type ProgressMeasures,
+  leftOutText,
   shownNextAction,
+  typesLeftOut,
 } from '../../../core/domain/cockpit';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { formatAmount } from '../../../core/finance/format';
@@ -392,6 +394,11 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
   // Tranche l3-4 : mêmes mesures en indicateurs de comité du jour.
   const indicators = useMemo(() => committeeIndicators({ asOf: today, progress: measures.done, measures }), [today, measures]);
 
+  // D-784 : dit seulement quand l'essentiel du projet manque au compte, pour ne pas répéter un choix voulu de la méthode.
+  const leftOut = useMemo(() => {
+    const left = typesLeftOut(ctx.method.definition, ctx.items);
+    return left.reduce((n, x) => n + x.count, 0) > progressTotal(cockpit.progress).counted ? left : [];
+  }, [ctx.method.definition, ctx.items, cockpit.progress]);
   // UX-N06 (C5) : barres des types d'actions et de livrables en tête (au plus deux autres types sinon), le reste replié.
   const mainTraits = new Set(ctx.method.definition.objectTypes.filter((t) => t.traits.includes('action') || t.traits.includes('deliverable')).map((t) => t.key));
   const progressMain = mainTraits.size > 0 ? cockpit.progress.filter((p) => mainTraits.has(p.typeKey)) : cockpit.progress.slice(0, 2);
@@ -418,7 +425,7 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
     avancement: () => (
       <DashboardCard title="Avancement" testId="avancement">
         {cockpit.progress.length === 0 ? (
-          <p className="muted small">Aucun élément suivi pour l’instant.</p>
+          <p className="muted small">{leftOut.length > 0 ? 'Aucun élément ne compte dans l’avancement pour l’instant.' : 'Aucun élément suivi pour l’instant.'}</p>
         ) : (
           <>
             <ul className="cockpit-progress">{progressMain.map(progressLine)}</ul>
@@ -437,6 +444,12 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
           <p className="small" data-testid="avancement-total" title={progressScopeText(ctx.method.definition)}>
             {`Total : ${progressTotal(cockpit.progress).done} sur ${progressTotal(cockpit.progress).counted} terminés`}
             <span className="sr-only">{` (${progressScopeText(ctx.method.definition)})`}</span>
+          </p>
+        )}
+        {/* D-784 : un type fait au Studio sans usage n'est pas compté ; l'écran dit lequel et où le régler. */}
+        {leftOut.length > 0 && (
+          <p className="small" role="note" data-testid="avancement-non-comptes">
+            {leftOutText(leftOut)}
           </p>
         )}
         {excluded.size > 0 && (

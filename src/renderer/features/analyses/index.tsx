@@ -9,6 +9,7 @@ import type { FeatureModule } from '../types';
 import { AnalysesStudioInsert } from './AnalysesStudioInsert';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const AnalysesTab = lazyScreen(() => import('./AnalysesTab'), 'AnalysesTab');
+const AnalysisEditor = lazyScreen(() => import('./editors'), 'AnalysisEditor');
 import './analyses.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
@@ -26,5 +27,6 @@ export const analysesFeature: FeatureModule = {
       render: (ctx) => <AnalysesTab ctx={ctx} />,
     },
   ],
+  renderAnalysis: (ctx, record, canWrite) => <AnalysisEditor key={record.id} ctx={ctx} record={record} canWrite={canWrite} />,
   studioInserts: [{ key: 'analyses-block', target: 'types', order: 45, render: (ctx) => <AnalysesStudioInsert {...ctx} /> }],
 };

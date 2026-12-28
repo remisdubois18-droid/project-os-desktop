@@ -51,9 +51,9 @@ function EntryCard({ entry, state, failed, busy, onAdd, onReinstate }: {
   const label = state ? STATE_LABELS[state] : failed ? { text: 'État inconnu', tone: 'neutral' } : { text: 'Lecture…', tone: 'neutral' };
   return (
     <li className="studio-card" data-library={def.key}>
-      <h3>
+      <h4>
         {def.name} <span className="muted small">v{def.version}</span>
-      </h3>
+      </h4>
       <p>
         <Badge tone={label.tone}>{label.text}</Badge>
       </p>
@@ -166,10 +166,16 @@ export function LibraryDialog({
         Méthodes complètes — actions, décisions, réunions, documents, risques, budget, charge, étapes et jalons — à ajouter à l’Espace de travail pour démarrer tout de suite.
         Toutes leurs valeurs sont des exemples, modifiables en copiant la méthode ; aucune n’est une règle de votre organisation.
       </p>
-      <p className="small muted">Les deux méthodes déjà fournies vont plus loin sur trois points : hypothèses et problèmes, revue et coût probable des risques, date limite des décisions.</p>
       <p className="small muted">L’ajout est définitif (une version ajoutée peut ensuite être archivée).</p>
+      <h3>Pour un type de projet</h3>
+      <p className="small muted">Chacune arrive avec les rubriques utiles : achats, réceptions, déploiement, formations… selon le type de projet.</p>
+      <ul className="studio-list" aria-label="Méthodes par type de projet">
+        {LATEST.filter((e) => e.projectType).map(card)}
+      </ul>
+      <h3>Pour une façon de gérer</h3>
+      <p className="small muted">Les deux méthodes déjà fournies vont plus loin sur trois points : hypothèses et problèmes, revue et coût probable des risques, date limite des décisions.</p>
       <ul className="studio-list" aria-label="Méthodes prêtes à l’emploi">
-        {LATEST.map(card)}
+        {LATEST.filter((e) => !e.projectType).map(card)}
       </ul>
       <details className="library-older">
         <summary>{plural(OLDER.length, 'version plus ancienne', 'versions plus anciennes')}</summary>

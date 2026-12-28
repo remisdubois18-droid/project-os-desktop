@@ -18,6 +18,7 @@ import { withRecommendedFinance } from '../../src/core/finance';
 import { dateStyles, readSheet } from '../../src/core/imports/xlsx';
 import { withRecommendedProcurement } from '../../src/core/procurement';
 import { zipEntries } from '../fixtures/formats/odf-builder';
+import { passerCommande } from '../helpers/achats';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
 
@@ -58,10 +59,12 @@ async function world(pieces: Piece[] = ALL, withMateriel = false): Promise<World
   const licences = await create('ligne_budgetaire', 'Licences', { montant_prevu: 10000, montant_engage: 6000, montant_realise: 3000, date_commande: '2026-03-01', fin_ligne: '2027-12-31' });
   const ids: World['ids'] = {};
   if (pieces.includes('commande')) ids.commande = await create('commande', 'Commande des licences', { ligne_budgetaire: licences, montant: 6000, date_piece: '2026-03-10' });
+  if (ids.commande) await passerCommande((m, q) => app.call(m as never, q as never), ids.commande);
   if (pieces.includes('secrete')) ids.secrete = await create('facture', 'Facture secrète', { ligne_budgetaire: licences, montant: 2000, date_piece: '2026-11-05', date_paiement: '2027-01-10' });
   if (pieces.includes('ouverte')) ids.ouverte = await create('facture', 'Facture ouverte', { ligne_budgetaire: licences, montant: 1000, date_piece: '2026-12-01' });
   const materiel = withMateriel ? await create('ligne_budgetaire', 'Matériel', { montant_prevu: 9000, montant_engage: 7777, date_commande: '2028-01-15' }) : null;
   const commandeMateriel = materiel ? await create('commande', 'Commande du matériel', { ligne_budgetaire: materiel, montant: 7777, date_piece: '2028-02-02' }) : null;
+  if (commandeMateriel) await passerCommande((m, q) => app.call(m as never, q as never), commandeMateriel);
   const names: [string | null | undefined, string][] = [
     [projectId, '<projet>'],
     [licences, '<licences>'],

@@ -7,12 +7,14 @@ import { z } from 'zod';
 import { PIECE_KINDS, type ProcurementConfig, type ProcurementConfigState } from '../contracts/api/procurement';
 import type { Issue } from '../contracts/errors';
 import { KEY_PATTERN, type FieldDef, type FieldType, type MethodDefinition, type ObjectTypeDef } from '../contracts/method';
+import { findWorkflow } from '../domain/method-model';
 import { readDeclared } from '../domain/method-reader';
 import { validateFinanceConfig } from '../finance/config';
 
 export const PROCUREMENT_MODULE_ID = 'procurement';
 
 const keySchema = z.string().regex(KEY_PATTERN, 'Clé invalide : minuscules, chiffres et « _ », commençant par une lettre.');
+const statesSchema = z.array(keySchema).min(1).max(50);
 const amountSchema = z.number().finite().min(0, 'Le montant d’un seuil ne peut pas être négatif.').max(1e12);
 
 export const ProcurementContractTypeSchema = z.strictObject({
@@ -46,6 +48,54 @@ export const ProcurementPieceTypeSchema = z.strictObject({
   paymentDateField: keySchema.optional(),
   quoteField: keySchema.optional(),
   orderField: keySchema.optional(),
+  choiceReasonField: keySchema.optional(),
+  pendingStates: statesSchema.optional(),
+  approvedStates: statesSchema.optional(),
+  dueField: keySchema.optional(),
+  depositField: keySchema.optional(),
+  penaltyField: keySchema.optional(),
+  retentionField: keySchema.optional(),
+  retentionDueField: keySchema.optional(),
+  retentionReleasedField: keySchema.optional(),
+});
+
+export const ProcurementOrderLineTypeSchema = z.strictObject({
+  typeKey: keySchema,
+  orderField: keySchema,
+  quantityField: keySchema,
+  unitPriceField: keySchema.optional(),
+  expectedField: keySchema.optional(),
+});
+
+export const ProcurementReceiptTypeSchema = z.strictObject({
+  typeKey: keySchema,
+  orderField: keySchema,
+  dateField: keySchema,
+  noteField: keySchema.optional(),
+  fileField: keySchema.optional(),
+  personField: keySchema.optional(),
+});
+
+export const ProcurementReceiptLineTypeSchema = z.strictObject({
+  typeKey: keySchema,
+  receiptField: keySchema,
+  orderLineField: keySchema,
+  deliveredField: keySchema,
+  refusedField: keySchema.optional(),
+  reasonField: keySchema.optional(),
+});
+
+export const ProcurementEquipmentTypeSchema = z.strictObject({
+  typeKey: keySchema,
+  serialField: keySchema.optional(),
+  orderLineField: keySchema.optional(),
+  quantityField: keySchema.optional(),
+  holderField: keySchema.optional(),
+  placeField: keySchema.optional(),
+  handoverField: keySchema.optional(),
+  warrantyField: keySchema.optional(),
+  oldField: keySchema.optional(),
+  oldReturnedField: keySchema.optional(),
 });
 
 export const ProcurementConfigSchema = z.strictObject({
@@ -53,6 +103,11 @@ export const ProcurementConfigSchema = z.strictObject({
   amendments: z.array(ProcurementAmendmentTypeSchema).max(20).optional(),
   pieces: z.array(ProcurementPieceTypeSchema).max(20).optional(),
   suppliers: z.array(z.strictObject({ typeKey: keySchema })).max(20).optional(),
+  orderLines: z.array(ProcurementOrderLineTypeSchema).max(20).optional(),
+  receipts: z.array(ProcurementReceiptTypeSchema).max(20).optional(),
+  receiptLines: z.array(ProcurementReceiptLineTypeSchema).max(20).optional(),
+  equipment: z.array(ProcurementEquipmentTypeSchema).max(20).optional(),
+  paymentHorizonDays: z.number().int('Nombre entier de jours.').min(0, 'L’horizon ne peut pas être négatif.').max(3650).optional(),
   currency: z.string().trim().min(1).max(8).optional(),
   /** Même règle que le seuil d'alerte du budget : au-delà de 1, le dépassement déclenche déjà une alerte. */
   warningRatio: z
@@ -105,6 +160,102 @@ function budgetTypesOf(def: MethodDefinition): string[] | null {
   if (block === undefined) return null;
   const { config } = validateFinanceConfig(block, def);
   return config?.budget ? config.budget.types.map((t) => t.typeKey) : null;
+}
+
+/** Statuts désignés : chacun existe dans le suivi du type. */
+function checkStates(def: MethodDefinition, type: ObjectTypeDef, keys: string[] | undefined, path: string, role: string, issues: Issue[]): void {
+  const states = findWorkflow(def, type.key)?.states ?? [];
+  for (const k of keys ?? []) if (!states.some((s) => s.key === k)) issues.push({ path, message: `${role} : statut « ${k} » inconnu pour le type « ${type.label} ».` });
+}
+
+/** Suivi jusqu'au paiement, réceptions et matériel remis (D-773 à D-777). */
+function crossCheckFollowUp(config: ProcurementConfig, def: MethodDefinition, typeOf: (key: string, path: string) => ObjectTypeDef | undefined, issues: Issue[]): void {
+  (config.pieces ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.pieces.${i}`;
+    const type = def.objectTypes.find((t) => t.key === cfg.typeKey);
+    if (!type) return;
+    if (cfg.choiceReasonField && cfg.kind !== 'quote') issues.push({ path: `${p}.choiceReasonField`, message: 'Motif du choix : ce réglage ne vaut que pour un devis.' });
+    else if (check(type, cfg.choiceReasonField, ['text', 'longtext'], `${p}.choiceReasonField`, 'Motif du choix', issues)?.formula) issues.push({ path: `${p}.choiceReasonField`, message: 'Motif du choix : choisissez un champ saisi, pas un champ calculé.' });
+    if (cfg.pendingStates && cfg.kind !== 'order') issues.push({ path: `${p}.pendingStates`, message: 'Commande pas encore passée : ces statuts ne valent que pour une commande.' });
+    else checkStates(def, type, cfg.pendingStates, `${p}.pendingStates`, 'Commande pas encore passée', issues);
+    const invoiceOnly = [
+      ['dueField', 'Échéance de paiement', 'date'],
+      ['depositField', 'Acompte déduit', 'number'],
+      ['penaltyField', 'Pénalités', 'number'],
+      ['retentionField', 'Retenue de garantie', 'number'],
+      ['retentionDueField', 'Retenue à rendre le', 'date'],
+      ['retentionReleasedField', 'Retenue rendue le', 'date'],
+    ] as const;
+    for (const [name, role, kind] of invoiceOnly) {
+      if (!cfg[name]) continue;
+      if (cfg.kind !== 'invoice') issues.push({ path: `${p}.${name}`, message: `${role} : ce réglage ne vaut que pour une facture.` });
+      else check(type, cfg[name], [kind], `${p}.${name}`, role, issues);
+    }
+    if (cfg.approvedStates && cfg.kind !== 'invoice') issues.push({ path: `${p}.approvedStates`, message: 'Paiement autorisé : ces statuts ne valent que pour une facture.' });
+    else checkStates(def, type, cfg.approvedStates, `${p}.approvedStates`, 'Paiement autorisé', issues);
+    if ((cfg.retentionDueField || cfg.retentionReleasedField) && !cfg.retentionField) {
+      issues.push({ path: `${p}.retentionField`, message: 'Retenue de garantie : désignez aussi le champ de son montant.' });
+    }
+    if (cfg.kind === 'invoice' && cfg.retentionField && !cfg.retentionReleasedField) {
+      issues.push({ path: `${p}.retentionReleasedField`, message: 'Retenue de garantie : désignez aussi « Retenue rendue le ». Sans lui, elle ne serait jamais rendue.' });
+    }
+    // Une somme retirée est saisie, et n'est ni le montant, ni une autre déduction : sinon elle serait retirée deux fois.
+    const taken = new Set([cfg.amountField]);
+    for (const [name, role] of invoiceOnly.filter(([, , kind]) => kind === 'number')) {
+      const key = cfg[name];
+      if (!key || cfg.kind !== 'invoice') continue;
+      if (taken.has(key)) issues.push({ path: `${p}.${name}`, message: `${role} : ce champ sert déjà à un autre montant.` });
+      else if (fieldIn(type, key)?.formula) issues.push({ path: `${p}.${name}`, message: `${role} : choisissez un champ saisi, pas un champ calculé.` });
+      taken.add(key);
+    }
+  });
+
+  const orders = (config.pieces ?? []).filter((c) => c.kind === 'order').map((c) => c.typeKey);
+  const lines = (config.orderLines ?? []).map((c) => c.typeKey);
+  const receipts = (config.receipts ?? []).map((c) => c.typeKey);
+  (config.orderLines ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.orderLines.${i}`;
+    const type = typeOf(cfg.typeKey, `${p}.typeKey`);
+    if (!type) return;
+    checkReference(type, cfg.orderField, orders, 'un type de commande du bloc', `${p}.orderField`, 'Commande', issues);
+    check(type, cfg.quantityField, ['number'], `${p}.quantityField`, 'Quantité', issues);
+    check(type, cfg.unitPriceField, ['number'], `${p}.unitPriceField`, 'Prix unitaire', issues);
+    check(type, cfg.expectedField, ['date'], `${p}.expectedField`, 'Livraison attendue', issues);
+  });
+  (config.receipts ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.receipts.${i}`;
+    const type = typeOf(cfg.typeKey, `${p}.typeKey`);
+    if (!type) return;
+    checkReference(type, cfg.orderField, orders, 'un type de commande du bloc', `${p}.orderField`, 'Commande', issues);
+    check(type, cfg.dateField, ['date'], `${p}.dateField`, 'Date de réception', issues);
+    check(type, cfg.noteField, ['text'], `${p}.noteField`, 'Bon de livraison', issues);
+    check(type, cfg.fileField, ['file'], `${p}.fileField`, 'Bon de livraison joint', issues);
+    check(type, cfg.personField, ['person'], `${p}.personField`, 'Reçu par', issues);
+  });
+  (config.receiptLines ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.receiptLines.${i}`;
+    const type = typeOf(cfg.typeKey, `${p}.typeKey`);
+    if (!type) return;
+    checkReference(type, cfg.receiptField, receipts, 'un type de réception du bloc', `${p}.receiptField`, 'Réception', issues);
+    checkReference(type, cfg.orderLineField, lines, 'un type de ligne de commande du bloc', `${p}.orderLineField`, 'Ligne de commande', issues);
+    check(type, cfg.deliveredField, ['number'], `${p}.deliveredField`, 'Quantité livrée', issues);
+    check(type, cfg.refusedField, ['number'], `${p}.refusedField`, 'Quantité refusée', issues);
+    check(type, cfg.reasonField, ['text', 'longtext'], `${p}.reasonField`, 'Motif du refus', issues);
+  });
+  (config.equipment ?? []).forEach((cfg, i) => {
+    const p = `${PREFIX}.equipment.${i}`;
+    const type = typeOf(cfg.typeKey, `${p}.typeKey`);
+    if (!type) return;
+    check(type, cfg.serialField, ['text'], `${p}.serialField`, 'Numéro de série', issues);
+    if (cfg.orderLineField) checkReference(type, cfg.orderLineField, lines, 'un type de ligne de commande du bloc', `${p}.orderLineField`, 'Ligne de commande', issues);
+    check(type, cfg.quantityField, ['number'], `${p}.quantityField`, 'Quantité', issues);
+    check(type, cfg.holderField, ['person', 'text'], `${p}.holderField`, 'Remis à', issues);
+    check(type, cfg.placeField, ['text', 'enum', 'reference'], `${p}.placeField`, 'Lieu', issues);
+    check(type, cfg.handoverField, ['date'], `${p}.handoverField`, 'Remis le', issues);
+    check(type, cfg.warrantyField, ['date'], `${p}.warrantyField`, 'Fin de garantie', issues);
+    check(type, cfg.oldField, ['text', 'reference'], `${p}.oldField`, 'Ancien matériel', issues);
+    check(type, cfg.oldReturnedField, ['date'], `${p}.oldReturnedField`, 'Ancien matériel repris le', issues);
+  });
 }
 
 export function crossCheckProcurementConfig(config: ProcurementConfig, def: MethodDefinition): Issue[] {
@@ -175,6 +326,8 @@ export function crossCheckProcurementConfig(config: ProcurementConfig, def: Meth
     }
   });
 
+  crossCheckFollowUp(config, def, typeOf, issues);
+
   (config.suppliers ?? []).forEach((cfg, i) => void typeOf(cfg.typeKey, `${PREFIX}.suppliers.${i}.typeKey`));
   return issues;
 }
@@ -193,6 +346,10 @@ export function validateProcurementConfig(block: unknown, def?: MethodDefinition
     ['amendments', config.amendments],
     ['pieces', config.pieces],
     ['suppliers', config.suppliers],
+    ['orderLines', config.orderLines],
+    ['receipts', config.receipts],
+    ['receiptLines', config.receiptLines],
+    ['equipment', config.equipment],
   ];
   for (const [part, list] of roles) {
     (list ?? []).forEach((t, i) => {

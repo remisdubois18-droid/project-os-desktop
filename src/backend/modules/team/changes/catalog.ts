@@ -36,6 +36,9 @@ export const TEAM_TABLES = [
   'project_templates',
   'work_templates',
   'portfolio_criteria',
+  'suppliers_cards',
+  'bookings_things',
+  'bookings_slots',
   'workcal_team',
   'workcal_team_days',
   'workcal_team_rhythms',
@@ -61,6 +64,9 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   links: [['dep_type', 'lag_days']],
   board_card_covers: [['color', 'file_id']],
   form_defs: [['title', 'definition'], ['sent_at', 'sent']],
+  // `ended_at` à part : un déroulé terminé ici et ramené en arrière là-bas garde les deux.
+  runsheets: [['started_at', 'back_at']],
+  runsheet_steps: [['started_at', 'ended_at', 'skipped', 'decision', 'decided_by']],
   meeting_minutes_drafts: [['day_items', 'day_items_at']],
   meeting_details: [['start_time', 'end_time', 'time_zone']],
   doc_review_circuits: [['state', 'ended_at', 'ended_by_actor_id']],
@@ -75,6 +81,9 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   flow_times: [['status', 'detail', 'ran_at']],
   timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
   timesheets_review_settings: [['mode', 'period']],
+  suppliers_cards: [['name', 'other_names']],
+  bookings_things: [['kind', 'count']],
+  bookings_slots: [['start_at', 'end_at'], ['thing_id', 'quantity'], ['project_id', 'item_id']],
   portfolio_requests: [['status', 'project_id', 'converted_at'], ['ref', 'seq'], ['cost', 'currency']],
   portfolio_programs: [['envelope', 'currency']],
   portfolio_selections: [['budget', 'currency']],
@@ -141,6 +150,7 @@ export const LOOSE_REFS: Readonly<Record<string, readonly ForeignKeyInfo[]>> = {
   board_card_template_labels: [{ from: 'card_template_id', table: 'board_card_templates', to: 'id' }],
   checklist_items: [{ from: 'list_id', table: 'checklist_lists', to: 'id' }],
   survey_defs: [{ from: 'meeting_id', table: 'items', to: 'id' }],
+  runsheets: [toItem],
 };
 
 /** Contenus de fichiers cités par une ligne. */

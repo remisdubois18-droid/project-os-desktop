@@ -4,6 +4,7 @@
  * d'élément existante, référence préremplie (`ctx.createItem`). Projet clos, archivé ou copie reçue : aucun bouton de
  * création (`projectWritable`).
  */
+import { useMemo, useState, type ReactNode } from 'react';
 import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -12,14 +13,14 @@ import { typesWritable } from '../../../core/domain/project-writable';
 import { hasSampleOptions } from '../../../core/domain/sample-options';
 import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { calendarsForProject } from '../../../core/domain/workcal-lent';
-import { formatMoney } from '../../../core/finance/format';
-import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract } from '../../../core/procurement';
+import { payableInvoiceTypes, paymentMention, piecesWithoutReadableContract, resolveProcurementConfig } from '../../../core/procurement';
 import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { RegisterTabs } from '../projects/RegisterTabs';
@@ -27,17 +28,15 @@ import { lateDays } from '../../../core/domain/late-days';
 import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
+import type { ProcurementConfig } from '../../../core/contracts/api/procurement';
+import { PickSuppliersDialog } from './PickSuppliersDialog';
+import { EquipmentPanel } from './EquipmentPanel';
+import { InvoicesPanel } from './InvoicesPanel';
+import { Money } from '../../components/money';
+import { OffersPanel } from './OffersPanel';
+import { OrdersPanel } from './OrdersPanel';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
-
-export function Money({ value, currency }: { value: number | null; currency: string }) {
-  if (value === null) return <span className="muted">—</span>;
-  return (
-    <span className={value < 0 ? 'finance-negative' : undefined}>
-      {formatMoney(value)} {currency}
-    </span>
-  );
-}
 
 export function useProcurement(ctx: ProjectContext) {
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id);
@@ -94,7 +93,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   const payable = payableInvoiceTypes(def);
   // Remarque d'une pièce : sans commande liée, devis non suivi, et (étape 4) mention de paiement d'une facture.
   const pieceNote = (p: (typeof pieces)[number]) =>
-    [p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
+    [p.pending ? 'Pas encore passée' : '', p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
   return (
     <section className={`finance-block procurement-contract ${alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} data-procurement="marche" data-item-ref={c.ref} aria-labelledby={`procurement-${c.id}`}>
       <h2 id={`procurement-${c.id}`}>
@@ -124,6 +123,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
         <Figure label="Montant actuel" value={c.current} currency={s.currency} how={how('current')} testId="actuel" />
         <Figure label="Part des avenants" value={c.amendmentShare} currency={null} how={how('amendment_share')} testId="part-avenants" />
         <Figure label="Commandé" value={c.ordered} currency={s.currency} how={how('ordered')} testId="commande" />
+        {c.pending > 0 && <Figure label="Commandes pas encore passées" value={c.pending} currency={s.currency} how={undefined} testId="en-attente" />}
         <Figure label="Facturé" value={c.invoiced} currency={s.currency} how={how('invoiced')} testId="facture" />
         <Figure label={c.capSource === 'ceiling' ? 'Reste sous le plafond' : 'Reste sous le montant actuel'} value={c.remaining} currency={s.currency} how={how('remaining')} testId="reste" />
         {c.quotesPending !== null && (
@@ -202,21 +202,57 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   );
 }
 
+/** Onglets que la méthode règle (D-773 à D-777) : sans réglage, l'écran reste celui des marchés. */
+function followUpTabs(config: ProcurementConfig | null): { key: string; label: string; Panel: typeof OrdersPanel }[] {
+  const pieces = config?.pieces ?? [];
+  return [
+    ...(pieces.some((p) => p.kind === 'quote') ? [{ key: 'offres', label: 'Comparer les offres', Panel: OffersPanel }] : []),
+    ...(pieces.some((p) => p.kind === 'order' && p.pendingStates) || (config?.orderLines ?? []).length > 0 ? [{ key: 'commandes', label: 'Commandes et réceptions', Panel: OrdersPanel }] : []),
+    ...(pieces.some((p) => p.kind === 'invoice' && (p.dueField || p.approvedStates)) ? [{ key: 'factures', label: 'Factures', Panel: InvoicesPanel }] : []),
+    ...((config?.equipment ?? []).length > 0 ? [{ key: 'materiel', label: 'Matériel', Panel: EquipmentPanel }] : []),
+  ];
+}
+
 /** Rubrique « Marchés et achats » ; D-363 : la vue liste des marchés de la méthode (« Registre des marchés ») y est un onglet. */
 export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
+  const q = useProcurement(ctx);
+  const def = ctx.method.definition;
+  const config = useMemo(() => resolveProcurementConfig(def).config, [def]);
+  const loaded = (render: (s: ProcurementSummary) => ReactNode) => {
+    if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer les marchés et achats." />;
+    return q.data === undefined ? <Spinner /> : render(q.data);
+  };
   return (
-    <RegisterTabs ctx={ctx} holder="procurement" mainLabel="Suivi des marchés" label="Marchés et achats du projet">
-      <ProcurementScreen ctx={ctx} />
+    <RegisterTabs
+      ctx={ctx}
+      holder="procurement"
+      mainLabel="Suivi des marchés"
+      label="Marchés et achats du projet"
+      extra={followUpTabs(config).map(({ key, label, Panel }) => ({
+        key,
+        label,
+        render: () =>
+          loaded((s) => (
+            <>
+              <MethodUpdateNote ctx={ctx} screen="procurement" />
+              <Panel ctx={ctx} s={s} config={config!} />
+            </>
+          )),
+      }))}
+    >
+      {loaded((s) => (
+        <>
+          <MethodUpdateNote ctx={ctx} screen="procurement" />
+          <ProcurementScreen ctx={ctx} s={s} />
+        </>
+      ))}
     </RegisterTabs>
   );
 }
 
-function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
-  const q = useProcurement(ctx);
+function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSummary }) {
   const noticeText = useNoticeText(ctx);
-  if (q.error) return <ErrorBanner error={q.error} title="Impossible de calculer les marchés et achats." />;
-  if (q.data === undefined) return <Spinner />;
-  const s = q.data;
+  const [picking, setPicking] = useState(false);
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">
@@ -236,6 +272,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
   const writable = typesWritable(ctx.project, ctx.method.definition, [...s.types.contracts, ...s.types.suppliers, ...s.types.pieces].map((t) => t.typeKey));
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
+  const supplierType = s.types.suppliers[0]?.typeKey;
   const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
   return (
     <div className="finance procurement" data-procurement="onglet">
@@ -248,6 +285,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
               Nouvel élément : {t.label}
             </Button>
           ))}
+          {supplierType !== undefined && <Button onClick={() => setPicking(true)}>Choisir dans l’annuaire…</Button>}
           {s.types.pieces
             .filter((t) => !t.contractField)
             .map((t) => (
@@ -259,6 +297,7 @@ function ProcurementScreen({ ctx }: { ctx: ProjectContext }) {
         )}
         {s.contracts.length + s.amendments.length + s.pieces.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
       </PageActions>
+      {picking && supplierType !== undefined && <PickSuppliersDialog projectId={ctx.project.id} typeKey={supplierType} present={s.suppliers} onClose={() => setPicking(false)} />}
       <MoreHelp lead="Une alerte de seuil est à vérifier par une personne.">
       <p>
         Montants additionnés tels que saisis (aucune

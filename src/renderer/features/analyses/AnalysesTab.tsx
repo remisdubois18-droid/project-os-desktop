@@ -8,6 +8,7 @@ import { ANALYSIS_KIND_LABELS, type AnalysisKind } from '../../../core/analyses/
 import type { AnalysisRecord } from '../../../core/contracts/api/analyses';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ANALYSES_EMPTY, ANALYSES_INTRO, ANALYSES_READ_ONLY, creatableKinds, defaultTitle, localDayText } from './analyses-text';
@@ -62,7 +63,7 @@ export function AnalysesTab({ ctx }: { ctx: ProjectContext }) {
           <ul className="analyses-list" data-analyses="liste">
             {records.map((r) => (
               <li key={r.id}>
-                <button type="button" className="analyses-item" aria-current={r.id === selectedId} onClick={() => setSelectedId(r.id)} data-analysis-id={r.id}>
+                <button type="button" className="analyses-item" aria-current={r.id === selectedId} onClick={() => afterLeaveGuards(() => setSelectedId(r.id))} data-analysis-id={r.id}>
                   <span className="analyses-item-title">{r.title}</span>
                   <span className="small muted">
                     {ANALYSIS_KIND_LABELS[r.kind]} · modifiée le {localDayText(r.updatedAt)}

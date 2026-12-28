@@ -1,7 +1,7 @@
 /** Aides pures des écrans Marchés et achats (BAO-10, relance 1) : pièces hors marché, somme arrondie, ratio affiché, brouillon du Studio. */
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
-import type { ProcurementAlert, ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
+import type { DeliveryStatus, EquipmentStatus, ProcurementAlert, ProcurementContractRow, ProcurementPieceRow, ProcurementSummary } from '../contracts/api/procurement';
 import { formatDateFr } from '../domain/dates';
 import { validateMethodDefinition } from '../domain/method-validation';
 import { roundAmount } from '../finance/format';
@@ -11,6 +11,11 @@ import { PROCUREMENT_MODULE_ID, resolveProcurementConfig, validateProcurementCon
 export function piecesWithoutReadableContract(s: Pick<ProcurementSummary, 'pieces'>): ProcurementPieceRow[] {
   return s.pieces.filter((p) => p.contractId === null && !p.excluded);
 }
+
+/** Où en est un matériel, dans les mots de l'écran et de l'export. */
+export const EQUIPMENT_STATUS_LABELS: Record<EquipmentStatus, string> = { stock: 'En stock', handed: 'Remis', retired: 'Retiré' };
+
+export const DELIVERY_STATUS_LABELS: Record<DeliveryStatus, string> = { waiting: 'À livrer', partial: 'Livrée en partie', received: 'Tout est reçu', closed: 'Soldée, incomplète' };
 
 /** Étape 4 : types de facture du bloc (valide) qui désignent une date de paiement (`paymentDateField`). */
 export function payableInvoiceTypes(def: MethodDefinition): Set<string> {
@@ -57,6 +62,10 @@ export interface ProcurementCockpitFigures {
   consumed: number;
   invoiced: number;
   currency: string;
+  /** Factures à payer (ni payées, ni annulées) d'une méthode qui suit leur échéance ; `null` sinon. */
+  toPay: { count: number; amount: number } | null;
+  /** Commandes passées dont la livraison n'est pas complète ; `null` sans ligne de commande. */
+  toReceive: number | null;
   /** Alertes, « danger » d'abord, ordre du calcul gardé sinon. */
   alerts: ProcurementAlert[];
   alertCount: number;
@@ -64,9 +73,14 @@ export interface ProcurementCockpitFigures {
   tone: 'danger' | 'warning' | null;
 }
 
-export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency'>): ProcurementCockpitFigures {
+export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency' | 'pieces' | 'orders' | 'invoices'>): ProcurementCockpitFigures {
   const alerts = [...s.alerts.filter((a) => a.level === 'danger'), ...s.alerts.filter((a) => a.level !== 'danger')];
+  const pieces = new Map(s.pieces.map((p) => [p.id, p]));
+  const due = s.invoices.filter((f) => !f.paid && !pieces.get(f.id)?.excluded);
+  const followed = s.orders.filter((o) => o.delivery !== null);
   return {
+    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + (f.toPay ?? 0), 0)) } : null,
+    toReceive: followed.length === 0 ? null : followed.filter((o) => (o.delivery === 'waiting' || o.delivery === 'partial') && !pieces.get(o.id)?.pending && !pieces.get(o.id)?.excluded).length,
     openContracts: s.contracts.filter((c) => c.open).length,
     consumed: openContractsTotal(s.contracts, 'consumed'),
     invoiced: openContractsTotal(s.contracts, 'invoiced'),

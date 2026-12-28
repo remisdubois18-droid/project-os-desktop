@@ -4,10 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item, Project, ProjectTeamRights } from '../../src/core/contracts/entities';
 import type { DecisionEntry } from '../../src/core/decisions';
+import { findWorkflow } from '../../src/core/domain/method-model';
 import { canLinkTypes, teamRightNote } from '../../src/core/domain/project-writable';
 import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
+import { iterationsCourtes_2_6_0 as scrum } from '../../src/core/methods/library/iterations-courtes-2.6.0';
 import { TEAM_RUBRICS, type TeamCellRight, type TeamRubric } from '../../src/core/team/profiles';
 import { ToastProvider } from '../../src/renderer/components/toast';
+import { SprintsTab } from '../../src/renderer/features/agile/SprintsTab';
 import { ChangeAction } from '../../src/renderer/features/changes/ChangeFollow';
 import { DecisionDetails } from '../../src/renderer/features/decisions/DecisionFollow';
 import { DeliverablesTab } from '../../src/renderer/features/deliverables/DeliverablesTab';
@@ -33,6 +36,20 @@ const draw = (node: Parameters<typeof renderToStaticMarkup>[0]) => renderToStati
 /** Balise du bouton qui porte ce nom. */
 const button = (html: string, name: string): string => (html.match(/<button[^>]*>/g) ?? []).find((b) => b.includes(name)) ?? 'ABSENT';
 const noop = () => undefined;
+
+describe('Suivi des sprints', () => {
+  const el = (id: string, typeKey: string, state: string, data: object = {}) => ({ id, ref: id, title: id, typeKey, state, fields: data, deletedAt: null, projectId: 'p1', priority: null }) as unknown as Item;
+  const sprint = el('S1', 'sprint', findWorkflow(scrum, 'sprint')!.states.find((s) => s.category === 'active')!.key);
+  const first = (type: string) => findWorkflow(scrum, type)!.states[0]!.key;
+  const items = [sprint, el('H1', 'histoire', first('histoire'), { sprint: 'S1' }), el('B1', 'anomalie', first('anomalie'), { sprint: 'S1' })];
+  const tab = (given: Partial<Record<TeamRubric, TeamCellRight>>, list = items) => draw(createElement(SprintsTab, { ctx: context(rights(given), list, { method: { definition: scrum } }) }));
+
+  it('« Clore… » demande le droit sur tout ce qui reste ouvert : carnet et anomalies', () => {
+    expect(tab({ documents: 'edit', autres: 'edit' })).toContain('Clore…');
+    expect(tab({ autres: 'edit' })).not.toContain('Clore…');
+    expect(tab({ autres: 'edit' }, [sprint, items[2]!])).toContain('Clore…');
+  });
+});
 
 describe('Kanban', () => {
   const view = def.views.find((v) => v.kind === 'kanban')!;

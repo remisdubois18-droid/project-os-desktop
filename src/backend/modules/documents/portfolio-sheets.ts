@@ -14,6 +14,9 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { risksPrintDocument, type RisksPrintLine } from '../../../core/documents/risks-print';
+import { marketsPrintDocument, type MarketsPrintLine } from '../../../core/documents/markets-print';
+import { SupplierDirectory } from '../../../core/suppliers';
+import { projectMarkets } from '../../../core/suppliers/markets';
 import { riskLines } from '../../../core/raid';
 import { withUncounted } from '../../../core/documents/portfolio-print';
 import { programPrintDocument } from '../../../core/documents/program-print';
@@ -143,6 +146,24 @@ const SHEETS: { [K in ExportSheet['kind']]: { stem: string; name: string; build:
       const lines = [...new Set(sheet.rows.map((r) => r.id))].flatMap((id) => known.get(id) ?? []);
       if (lines.length === 0) throw new PosError('VALIDATION', 'Aucun risque ni problème à exporter.');
       return { ...risksPrintDocument({ lines, today, count: await lateCounterOf(ctx, today), footer: printedBy(new Date()) }), count: lines.length };
+    },
+  },
+  markets: {
+    stem: 'marches',
+    name: 'Marchés',
+    async build(ctx, sheet, today) {
+      const active = new Map((await ctx.app.call('projects.list', { status: ['active'] })).map((p) => [p.id, p]));
+      const known = new Map<string, MarketsPrintLine>();
+      for (const projectId of new Set(sheet.rows.map((r) => r.projectId))) {
+        const project = active.get(projectId);
+        if (!project) continue;
+        const { currency, contracts } = projectMarkets(await ctx.app.call('procurement.summary', { projectId }));
+        for (const contract of contracts) known.set(contract.id, { project, currency, contract });
+      }
+      const lines = [...new Set(sheet.rows.map((r) => r.id))].flatMap((id) => known.get(id) ?? []);
+      if (lines.length === 0) throw new PosError('VALIDATION', 'Aucun marché à exporter.');
+      const directory = new SupplierDirectory((await ctx.app.call('suppliers.list', {})).suppliers);
+      return { ...marketsPrintDocument({ lines, directory, today, footer: printedBy(new Date()) }), count: lines.length };
     },
   },
 };

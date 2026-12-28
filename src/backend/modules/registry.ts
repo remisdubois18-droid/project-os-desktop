@@ -43,13 +43,18 @@ import { qualityModule } from './quality';
 import { changesModule } from './changes';
 import { deliverablesModule } from './deliverables';
 import { complianceModule } from './compliance';
+import { visitsModule } from './visits';
+import { followupsModule } from './followups';
 import { trainingModule } from './training';
+import { incomeModule } from './income';
 import { agileModule } from './agile';
+import { rolloutModule } from './rollout';
 import { activityModule } from './activity';
 import { flowsModule } from './flows';
 import { formsModule } from './forms';
 import { networkModule } from './network';
 import { remindersModule } from './reminders';
+import { runsheetsModule } from './runsheets';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -72,6 +77,10 @@ import { projectTemplatesModule } from './projecttemplates';
 import { workTemplatesModule } from './worktemplates';
 // Versions précédentes et fichiers des modèles (D-738, D-739) : après les tables qu'il suit.
 import { templatesModule } from './templates';
+// Annuaire des fournisseurs (D-786).
+import { suppliersModule } from './suppliers';
+// Matériel et salles partagés (D-806).
+import { bookingsModule } from './bookings';
 import type { BackendModule } from './types';
 
 export const BACKEND_MODULES: BackendModule[] = [
@@ -114,8 +123,12 @@ export const BACKEND_MODULES: BackendModule[] = [
   changesModule,
   deliverablesModule,
   complianceModule,
+  visitsModule,
+  followupsModule,
   trainingModule,
+  incomeModule,
   agileModule,
+  rolloutModule,
   activityModule,
   analysesModule,
   docReviewsModule,
@@ -123,6 +136,8 @@ export const BACKEND_MODULES: BackendModule[] = [
   timesheetsModule,
   mydayModule,
   resourcesModule,
+  suppliersModule,
+  bookingsModule,
   mailsendModule,
   decisionsModule,
   trashModule,
@@ -135,6 +150,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   networkModule,
   remindersModule,
   flowsModule,
+  runsheetsModule,
   formsModule,
   teamModule,
 ];

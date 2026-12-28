@@ -299,7 +299,7 @@ test('relance — constat 5 : un bloquant de la barre de publication ne s’acco
   await app.close();
 });
 
-test('relance — constat 6 : un problème du jalon de clôture mène à l’onglet des étapes, focus dans la carte de clôture', async () => {
+test('relance — constat 6 : un problème du jalon de clôture ouvre la clôture dans le schéma (D-763), focus dans sa carte', async () => {
   const s = sandbox();
   const { app, page } = await start(s);
   const key = 'user.cloture';
@@ -319,7 +319,8 @@ test('relance — constat 6 : un problème du jalon de clôture mène à l’ong
   const item = summary(page).getByRole('listitem').filter({ hasText: 'Budget respecté' });
   await expect(item).toBeVisible();
   await item.getByRole('button').click();
-  await expect(page.getByRole('tab', { name: 'Étapes', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#studio-mode-simple')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('heading', { name: 'Clôture du projet' })).toBeVisible();
   await expect.poll(() => focusedId(page)).toMatch(/^studio-closure/);
   await app.close();
 });

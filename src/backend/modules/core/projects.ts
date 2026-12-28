@@ -16,6 +16,7 @@ import { isBlankText } from '../../../core/domain/text';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { notFound, requireRev } from './errors';
+import { followupType } from '../../../core/followups/config';
 import { isProjectTrashed, projectWriteRefusal } from '../../../core/domain/project-trash';
 import { NO_TEAM_DOUBLE, TEAM_DOUBLE_SERVICE, type TeamDouble } from '../../../core/domain/team-double';
 import { settlePersonFields } from './person-names';
@@ -134,9 +135,17 @@ export class ProjectService {
     return boardHolds(view, new Set(labelled.map((r) => r.item_id)));
   }
 
-  /** Refuse l'écriture dans un projet supprimé, clôturé ou archivé (règle unique : `project-trash`). */
-  assertWritable(project: Project): void {
-    const refusal = projectWriteRefusal(project);
+  /** D-794 : une fois le projet clôturé ou archivé, ses suites, et elles seules, se créent, se modifient et se terminent encore. */
+  private staysOpen(project: Project, typeKey: string | undefined): boolean {
+    return typeKey !== undefined && project.status !== 'active' && !isProjectTrashed(project) && followupType(this.methodOf(project)) === typeKey;
+  }
+
+  /**
+   * Refuse l'écriture dans un projet supprimé, clôturé ou archivé (règle unique : `project-trash`). `typeKey` : type de l'élément écrit, donné
+   * par les seuls gestes permis sur une suite (`staysOpen`).
+   */
+  assertWritable(project: Project, typeKey?: string): void {
+    const refusal = this.staysOpen(project, typeKey) ? null : projectWriteRefusal(project);
     if (refusal) throw new PosError('FORBIDDEN', refusal);
     // D-535 : une personne en Lecture est refusée avant tout travail ; le droit de chaque rubrique se juge à la validation.
     const team = this.s.teamRightsOf?.(this.s, project.id);

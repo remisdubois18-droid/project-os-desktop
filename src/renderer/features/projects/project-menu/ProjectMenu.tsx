@@ -37,11 +37,14 @@ export function ProjectMenu<K extends string>({
   active,
   onChange,
   onSpace,
+  onAddSpace,
 }: {
   groups: ProjectMenuGroup<K>[];
   active: K;
   onChange: (key: K) => void;
   onSpace: (group: ProjectMenuGroup<K>) => void;
+  /** D-783 : ouvre « Ajouter une rubrique » ; absent quand la personne ne peut pas changer la méthode du projet. */
+  onAddSpace?: (() => void) | undefined;
 }) {
   // D-644 : l'espace ouvert qui la liste déjà la montre seul, le lien du bas ferait doublon.
   const trashListed = groups.some((g) => g.tabs.length > 1 && g.tabs.some((t) => t.key === TRASH_TAB) && g.tabs.some((t) => t.key === active));
@@ -103,6 +106,11 @@ export function ProjectMenu<K extends string>({
             );
           })}
       </ul>
+      {onAddSpace && (
+        <button type="button" className="sidebar-link project-menu-add" data-testid="project-menu-add-space" onClick={onAddSpace}>
+          Ajouter une rubrique…
+        </button>
+      )}
       {/* Audit du 21/12/2026 (NOV-19) : la corbeille du projet à un clic, en bas du menu — seulement si la rubrique existe
           (pas sur une copie de projet, qui n'a pas d'onglets de modules). */}
       {trash && (
