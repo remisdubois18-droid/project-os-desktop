@@ -25,7 +25,14 @@ export function reduceProcurementSummary(s: ProcurementSummary, reads: (id: stri
     receipts: s.receipts
       .filter((x) => reads(x.id))
       .map((x) => ({ ...x, orderId: link(x.orderId), lines: x.lines.filter((l) => reads(l.id)).map((l) => ({ ...l, orderLineId: link(l.orderLineId) })) })),
-    equipment: s.equipment.filter((e) => reads(e.id)).map((e) => ({ ...e, orderLineId: link(e.orderLineId) })),
+    equipment: s.equipment
+      .filter((e) => reads(e.id))
+      .map((e) => ({
+        ...e,
+        orderLineId: link(e.orderLineId),
+        ...(e.placeItemId !== null && !reads(e.placeItemId) ? { place: null, placeItemId: null } : {}),
+        ...(e.oldItemId !== null && !reads(e.oldItemId) ? { old: null, oldItemId: null } : {}),
+      })),
     alerts: s.alerts.filter((a) => reads(a.itemId)),
   };
 }

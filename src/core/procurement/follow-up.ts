@@ -64,6 +64,9 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
     if (f.type === 'reference') return byId.get(value)?.title ?? null;
     return f.type === 'enum' ? (f.options?.find((o) => o.key === value)?.label ?? value) : value;
   };
+  /** Élément que montre `words` quand le champ est un lien : la réduction aux droits l'efface s'il n'est pas lisible. */
+  const linkedId = (i: Item, key: string | undefined): string | null =>
+    findType(def, i.typeKey)?.fields.find((x) => x.key === key)?.type === 'reference' ? text(i.fields, key) : null;
   const late = (d: string | null): number => (d !== null && isIsoDate(today) ? Math.max(0, dayNumber(today) - dayNumber(d)) : 0);
   const rowsOf = <T extends { typeKey: string }>(cfgs: readonly T[] | undefined): { i: Item; cfg: T }[] => {
     const of = new Map((cfgs ?? []).filter((c) => findType(def, c.typeKey)).map((c) => [c.typeKey, c]));
@@ -122,7 +125,9 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const category = stateOf(i)?.category ?? null;
       const target = link(i.fields, cfg.orderField, orderCfgs);
       const order = target ? pieceOf.get(target.id) : undefined;
-      const excluded = category === 'cancelled' || order?.excluded === true;
+      // Commande annulée ou à la corbeille : sa ligne n'attend plus rien et n'alerte plus.
+      const excluded = category === 'cancelled' || !order || order.excluded;
+      const orderClosed = target !== null && stateOf(target)?.category === 'done';
       const quantity = num(i.fields, cfg.quantityField);
       const unitPrice = num(i.fields, cfg.unitPriceField);
       const mine = counted.filter((l) => l.orderLineId === i.id);
@@ -131,7 +136,7 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const accepted = qty(delivered - refused);
       const missing = quantity === null ? null : Math.max(0, qty(quantity - accepted));
       const complete = missing === 0 && accepted > 0;
-      const status: DeliveryStatus = complete ? 'received' : category === 'done' ? 'closed' : delivered > 0 ? 'partial' : 'waiting';
+      const status: DeliveryStatus = complete ? 'received' : category === 'done' || orderClosed ? 'closed' : delivered > 0 ? 'partial' : 'waiting';
       const waits = !excluded && (status === 'waiting' || status === 'partial');
       const expected = date(i.fields, cfg.expectedField);
       const row: ProcurementOrderLineRow = {
@@ -233,10 +238,12 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         orderLineId: link(i.fields, cfg.orderLineField, config.orderLines)?.id ?? null,
         holder: text(i.fields, cfg.holderField),
         place: words(i, cfg.placeField),
+        placeItemId: linkedId(i, cfg.placeField),
         handover: date(i.fields, cfg.handoverField),
         warranty,
         warrantyOver: late(warranty) > 0,
         old: words(i, cfg.oldField),
+        oldItemId: linkedId(i, cfg.oldField),
         oldReturned: date(i.fields, cfg.oldReturnedField),
       };
     })

@@ -73,6 +73,16 @@ describe('achats de bout en bout', () => {
     s = await m.summary();
     expect(s.equipment[0]).toMatchObject({ status: 'handed', place: 'Bâtiment B', handover: '2026-01-15', old: 'Ancien écran' });
 
+    // Repris en stock puis remis ailleurs : rien ne reste de la première remise, et le nouvel ancien est à reprendre.
+    let mt = await m.get(own.id);
+    mt = (await m.any('items.update', { id: mt.id, rev: mt.rev, fields: { ancien_repris_le: '2026-01-16', remis_a: 'Camille Exemple' } })) as Item;
+    mt = (await m.any('items.transition', { id: mt.id, rev: mt.rev, to: 'en_stock' })) as Item;
+    mt = (await m.any('items.update', { id: mt.id, rev: mt.rev, fields: { remis_a: 'Camille Exemple' } })) as Item;
+    mt = await handOver(m.call, m.def, eq, mt, { holder: '', place: 'Bâtiment C', date: '2026-01-20', old: 'Autre écran' });
+    expect(mt.fields).toMatchObject({ lieu: 'Bâtiment C', ancien_materiel: 'Autre écran' });
+    expect(mt.fields.remis_a ?? null).toBeNull();
+    expect(mt.fields.ancien_repris_le ?? null).toBeNull();
+
     const fa = await m.create('facture', 'Facture des écrans', { commande: bc.id, montant: 1500, date_echeance: '2026-02-15', retenue_garantie: 100 });
     expect(fa.fields.net_a_payer).toBe(1400);
     expect((await m.summary()).alerts.map((a) => a.kind)).toContain('payment_late');
@@ -90,7 +100,7 @@ describe('achats de bout en bout', () => {
     await m.create('commande', 'Commande oubliée', { montant: 10 });
     await m.create('facture', 'Facture oubliée', { montant: 10 });
     const { checks } = await m.app.call('projects.closureOverview', { id: m.p.id });
-    expect(checks.filter((c) => !c.ok).map((c) => c.message)).toEqual(expect.arrayContaining(['Aucune commande ne reste ouverte.', 'Aucune facture ne reste à payer.']));
+    expect(checks.filter((c) => !c.ok).map((c) => c.message)).toEqual(expect.arrayContaining(['Aucune commande ne reste ouverte.', 'Chaque facture est « Payée », avec sa date de paiement, ou annulée.']));
   }, 60_000);
 
   it('un projet commencé sous la 1.15.0 change de version sans perte', async () => {

@@ -75,7 +75,7 @@ export async function receiveDelivery(call: GestureCall, def: MethodDefinition, 
   if (!rc || !rl) throw new PosError('VALIDATION', 'La méthode ne règle pas les réceptions de cette commande.');
   const arrived = input.lines.filter((l) => l.delivered > 0);
   if (arrived.length === 0) throw new PosError('VALIDATION', 'Écrivez la quantité livrée d’au moins un article.');
-  const wrong = arrived.find((l) => l.refused > l.delivered);
+  const wrong = input.lines.find((l) => l.refused > l.delivered);
   if (wrong) throw new PosError('VALIDATION', `${wrong.line.title} : la quantité refusée dépasse la quantité livrée.`);
   let receipt = await call('items.create', {
     projectId: order.projectId,
@@ -136,9 +136,14 @@ export interface HandoverInput {
   old: string;
 }
 
-/** Matériel remis à une personne ou dans un lieu. */
-export function handOver(call: GestureCall, def: MethodDefinition, cfg: ProcurementEquipmentTypeConfig, item: Pick<Item, 'id' | 'rev'>, input: HandoverInput): Promise<Item> {
-  return fillAndClose(call, def, item, values([[cfg.holderField, input.holder], [cfg.placeField, input.place], [cfg.handoverField, input.date], [cfg.oldField, input.old]]));
+/** Matériel remis à une personne ou dans un lieu. Ce qui est vidé est effacé : rien ne reste de la remise d'avant, ni la reprise d'un autre ancien. */
+export function handOver(call: GestureCall, def: MethodDefinition, cfg: ProcurementEquipmentTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, input: HandoverInput): Promise<Item> {
+  const fields: FieldValues = {};
+  for (const [key, value] of [[cfg.holderField, input.holder], [cfg.placeField, input.place], [cfg.handoverField, input.date], [cfg.oldField, input.old]] as const) {
+    if (key && (value || null) !== (item.fields[key] ?? null)) fields[key] = value || null;
+  }
+  if (cfg.oldField && cfg.oldReturnedField && cfg.oldField in fields && item.fields[cfg.oldReturnedField]) fields[cfg.oldReturnedField] = null;
+  return fillAndClose(call, def, item, fields);
 }
 
 /** Facture payée : sa date, puis son statut. */

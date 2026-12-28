@@ -30,7 +30,7 @@ export const RECOMMENDED_ORDER_WORKFLOW: WorkflowDef = {
     { from: ['en_cours'], to: 'close', label: 'Clore' },
     { from: ['close'], to: 'en_cours', label: 'Rouvrir', commentRequired: true },
     { from: ['en_preparation', 'accord_demande', 'accordee', 'en_cours'], to: 'annulee', label: 'Annuler', commentRequired: true },
-    { from: ['annulee'], to: 'en_preparation', label: 'Reprendre' },
+    { from: ['annulee'], to: 'en_preparation', label: 'Reprendre', set: [{ field: 'accord_par', to: 'clear' }, { field: 'accord_le', to: 'clear' }] },
   ],
 };
 
@@ -60,7 +60,7 @@ export const RECOMMENDED_INVOICE_WORKFLOW: WorkflowDef = {
     { from: ['bon_a_payer'], to: 'close', label: 'Payer', ask: [{ field: 'date_paiement', required: true }] },
     { from: ['close'], to: 'bon_a_payer', label: 'Annuler le paiement', commentRequired: true, set: [{ field: 'date_paiement', to: 'clear' }] },
     { from: ['en_preparation', 'en_cours', 'bon_a_payer', 'contestee'], to: 'annulee', label: 'Annuler la facture', commentRequired: true },
-    { from: ['annulee'], to: 'en_preparation', label: 'Reprendre' },
+    { from: ['annulee'], to: 'en_preparation', label: 'Reprendre', set: [{ field: 'bon_a_payer_par', to: 'clear' }, { field: 'bon_a_payer_le', to: 'clear' }] },
   ],
 };
 
@@ -159,9 +159,9 @@ export const INVOICE_FOLLOW_UP_CONFIG: Partial<ProcurementPieceTypeConfig> = {
   retentionReleasedField: 'retenue_liberee_le',
 };
 
-export function orderLineType(orderType: string): ObjectTypeDef {
+export function orderLineType(orderType: string, key = 'ligne_commande'): ObjectTypeDef {
   return {
-    key: 'ligne_commande',
+    key,
     label: 'Ligne de commande',
     pluralLabel: 'Lignes de commande',
     refPrefix: 'LC',
@@ -180,9 +180,9 @@ export function orderLineType(orderType: string): ObjectTypeDef {
   };
 }
 
-export function receiptType(orderType: string): ObjectTypeDef {
+export function receiptType(orderType: string, key = 'reception'): ObjectTypeDef {
   return {
-    key: 'reception',
+    key,
     label: 'Réception',
     pluralLabel: 'Réceptions',
     refPrefix: 'RC',
@@ -201,9 +201,9 @@ export function receiptType(orderType: string): ObjectTypeDef {
   };
 }
 
-export function receiptLineType(): ObjectTypeDef {
+export function receiptLineType(receipt = 'reception', line = 'ligne_commande', key = 'ligne_reception'): ObjectTypeDef {
   return {
-    key: 'ligne_reception',
+    key,
     label: 'Ligne de réception',
     pluralLabel: 'Lignes de réception',
     refPrefix: 'LR',
@@ -211,8 +211,8 @@ export function receiptLineType(): ObjectTypeDef {
     description: 'Ce qui est arrivé pour un article commandé, et ce qui a été refusé.',
     traits: [],
     fields: [
-      { key: 'reception', label: 'Réception', type: 'reference', refType: 'reception', required: true },
-      { key: 'ligne_commande', label: 'Ligne de commande', type: 'reference', refType: 'ligne_commande', required: true },
+      { key: 'reception', label: 'Réception', type: 'reference', refType: receipt, required: true },
+      { key: 'ligne_commande', label: 'Ligne de commande', type: 'reference', refType: line, required: true },
       { key: 'quantite_livree', label: 'Quantité livrée', type: 'number', min: 0, required: true },
       { key: 'quantite_refusee', label: 'Dont refusée', type: 'number', min: 0 },
       { key: 'motif_refus', label: 'Motif du refus', type: 'text' },
@@ -228,9 +228,9 @@ export function receiptLineType(): ObjectTypeDef {
   };
 }
 
-export function equipmentType(): ObjectTypeDef {
+export function equipmentType(line: string | null = 'ligne_commande', key = 'materiel'): ObjectTypeDef {
   return {
-    key: 'materiel',
+    key,
     label: 'Matériel',
     pluralLabel: 'Matériel remis',
     refPrefix: 'MT',
@@ -241,7 +241,7 @@ export function equipmentType(): ObjectTypeDef {
     fields: [
       { key: 'numero_serie', label: 'Numéro de série', type: 'text' },
       { key: 'quantite', label: 'Quantité', type: 'number', min: 0, description: 'Vide : un seul. À remplir pour un lot sans numéros de série.' },
-      { key: 'ligne_commande', label: 'Ligne de commande', type: 'reference', refType: 'ligne_commande' },
+      ...(line ? [{ key: 'ligne_commande', label: 'Ligne de commande', type: 'reference' as const, refType: line }] : []),
       { key: 'remis_a', label: 'Remis à', type: 'person' },
       { key: 'lieu', label: 'Lieu', type: 'text', description: 'Exemple : « Bâtiment B, bureau 12 ».' },
       { key: 'date_remise', label: 'Remis le', type: 'date' },
@@ -288,6 +288,20 @@ export function addMissing(out: MethodDefinition, types: readonly ObjectTypeDef[
   for (const w of workflows) if (!out.workflows.some((x) => x.key === w.key)) out.workflows.push(structuredClone(w));
 }
 
+/**
+ * Clé du type à désigner. Un type de même clé qui a déjà tous ces champs est repris ; un type étranger qui porte la même clé reste intact, et
+ * l'ajout prend une clé libre (`reception_2`…).
+ */
+function ensureType(out: MethodDefinition, key: string, make: (key: string) => ObjectTypeDef, workflow?: WorkflowDef): string {
+  for (let n = 1; ; n++) {
+    const candidate = make(n === 1 ? key : `${key}_${n}`);
+    const own = out.objectTypes.find((t) => t.key === candidate.key);
+    if (own && !candidate.fields.every((f) => own.fields.some((x) => x.key === f.key && x.type === f.type && x.refType === f.refType))) continue;
+    addMissing(out, [candidate], workflow ? [workflow] : []);
+    return candidate.key;
+  }
+}
+
 const blockOf = (def: MethodDefinition): ProcurementConfig | undefined => def.modules?.procurement as ProcurementConfig | undefined;
 
 /** La méthode suit déjà les réceptions (lignes de commande et livraisons) et le matériel remis. */
@@ -302,18 +316,23 @@ export function withRecommendedReceipts(def: MethodDefinition): MethodDefinition
   if (!order) return def;
   const out = structuredClone(def);
   const block = structuredClone(blockOf(out)!);
+  const recommended = structuredClone(RECEIPTS_CONFIG);
   if ((block.receiptLines ?? []).length === 0) {
-    addMissing(out, [orderLineType(order.typeKey), receiptType(order.typeKey), receiptLineType()], [RECOMMENDED_ORDER_LINE_WORKFLOW, RECOMMENDED_RECEIPT_WORKFLOW]);
-    Object.assign(block, structuredClone({ orderLines: RECEIPTS_CONFIG.orderLines, receipts: RECEIPTS_CONFIG.receipts, receiptLines: RECEIPTS_CONFIG.receiptLines }));
+    // Des lignes ou des réceptions déjà réglées par la méthode restent les siennes.
+    if ((block.orderLines ?? []).length === 0) {
+      block.orderLines = [{ ...recommended.orderLines![0]!, typeKey: ensureType(out, 'ligne_commande', (key) => orderLineType(order.typeKey, key), RECOMMENDED_ORDER_LINE_WORKFLOW) }];
+    }
+    if ((block.receipts ?? []).length === 0) {
+      block.receipts = [{ ...recommended.receipts![0]!, typeKey: ensureType(out, 'reception', (key) => receiptType(order.typeKey, key), RECOMMENDED_RECEIPT_WORKFLOW) }];
+    }
+    const [receipt, line] = [block.receipts![0]!.typeKey, block.orderLines![0]!.typeKey];
+    block.receiptLines = [{ ...recommended.receiptLines![0]!, typeKey: ensureType(out, 'ligne_reception', (key) => receiptLineType(receipt, line, key)) }];
   }
   if ((block.equipment ?? []).length === 0) {
-    const equipment = equipmentType();
-    // Lignes de commande propres à la méthode : le matériel ne désigne que celles de l'exemple.
-    const linked = block.orderLines?.some((l) => l.typeKey === 'ligne_commande');
-    addMissing(out, [linked ? equipment : { ...equipment, fields: equipment.fields.filter((f) => f.key !== 'ligne_commande') }], [RECOMMENDED_EQUIPMENT_WORKFLOW]);
-    const [cfg] = structuredClone(RECEIPTS_CONFIG.equipment!);
-    if (!linked) delete cfg!.orderLineField;
-    block.equipment = [cfg!];
+    const line = block.orderLines?.[0]?.typeKey ?? null;
+    const cfg = { ...recommended.equipment![0]!, typeKey: ensureType(out, 'materiel', (key) => equipmentType(line, key), RECOMMENDED_EQUIPMENT_WORKFLOW) };
+    if (!line) delete cfg.orderLineField;
+    block.equipment = [cfg];
   }
   out.modules = { ...out.modules, procurement: block };
   return out;

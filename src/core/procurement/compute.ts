@@ -311,7 +311,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         if (empty) parts.push(`${plural(empty, `${k.one} sans montant, comptée`, `${k.many} sans montant, comptées`)} pour 0`);
         if (cancelled) parts.push(plural(cancelled, `${k.one} annulée, non comptée`, `${k.many} annulées, non comptées`));
         if (key === 'ordered' && waiting.length) parts.push(`${plural(waiting.length, 'commande pas encore passée, non comptée', 'commandes pas encore passées, non comptées')} (${money(pending)})`);
-        if (key === 'invoiced' && list.some((p) => p.net !== p.amount)) parts.push('acomptes déduits et pénalités retirés');
+        if (key === 'invoiced' && list.some((p) => p.amount !== null && p.net !== roundAmount(p.amount))) parts.push('acomptes déduits et pénalités retirés');
         const value = key === 'ordered' ? ordered : invoiced;
         ex.push({ key, label, value, text: `${parts.join(' ; ')} = ${money(value)}.` });
       }

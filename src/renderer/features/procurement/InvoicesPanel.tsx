@@ -116,6 +116,8 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                   const workflow = findWorkflow(def, p.typeKey);
                   const may = !!item && !p.excluded && itemWritable(ctx.project, def, p.typeKey);
                   const open = (workflow?.states ?? []).filter((x) => x.category !== 'done').map((x) => x.key);
+                  // Date écrite sans le statut « Payée » : la facture garde ses gestes, la clôture attend les deux.
+                  const settled = f.paid && workflow?.states.find((x) => x.key === p.state)?.category === 'done';
                   const ask = (kind: 'pay' | 'retention') => (e: { currentTarget: HTMLElement }) => setAsked({ id: p.id, kind, end: rowGestureFocus(e.currentTarget) });
                   return (
                     <tr key={p.id} data-item-ref={p.ref} data-paid={f.paid} className={p.excluded ? 'finance-excluded' : undefined}>
@@ -157,7 +159,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                         <td>
                           {may && (
                             <div className="procurement-gestures">
-                              {cfg?.paymentDateField && !f.paid && f.approved !== false && (
+                              {cfg?.paymentDateField && !settled && f.approved !== false && (
                                 <Button size="sm" onClick={ask('pay')}>
                                   Payer…<span className="sr-only"> {p.ref}</span>
                                 </Button>
@@ -167,7 +169,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                                   Rendre la retenue…<span className="sr-only"> {p.ref}</span>
                                 </Button>
                               )}
-                              {!f.paid && workflow && <TransitionButtons item={item!} openItem={ctx.openItem} targets={cfg?.paymentDateField ? open : undefined} workflow={workflow} />}
+                              {!settled && workflow && <TransitionButtons item={item!} openItem={ctx.openItem} targets={cfg?.paymentDateField ? open : undefined} workflow={workflow} />}
                             </div>
                           )}
                         </td>
@@ -185,6 +187,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
           title={`Payer ${target.p.ref}`}
           label="Payée le"
           submit="Écrire le paiement"
+          initial={target.p.paidDate}
           success={`${target.p.ref} est payée.`}
           text={
             <p>

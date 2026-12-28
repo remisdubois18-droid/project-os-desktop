@@ -88,6 +88,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Préparer un point d’avancement', words: 'point avancement rapport meteo statut reporting flash', tab: hasTab('tab:reports') },
   { label: 'Ajouter une ligne budgétaire', words: 'budget cout depense montant argent euros enveloppe', tab: hasTab('tab:finance') },
   { label: 'Suivre un marché, un devis ou une commande', words: 'marche achat commande devis facture fournisseur', tab: hasTab('tab:procurement') },
+  { label: 'Recevoir une livraison ou remettre du matériel', words: 'reception bon livraison materiel numero serie garantie stock', tab: hasTab('tab:procurement') },
+  { label: 'Payer une facture', words: 'paiement echeance bon a payer acompte retenue garantie penalite', tab: hasTab('tab:procurement') },
   { label: 'Ajouter une partie prenante', words: 'partie prenante acteur influence interet raci role responsabilite', tab: hasTab('tab:stakeholders') },
   { label: 'Envoyer une communication', words: 'communication informer message annonce plan', tab: hasTab('tab:communications') },
   { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction', tab: hasTab('tab:surveys') },

@@ -370,7 +370,7 @@ function procurementTables(s: ProcurementSummary | undefined): PrintTable[] {
         ['Marchés ouverts', String(f.openContracts)],
         ['Consommé (marchés ouverts)', amount(f.consumed)],
         ['Facturé (marchés ouverts)', amount(f.invoiced)],
-        ...(f.toPay ? [['Factures à payer', `${f.toPay.count} (${amount(f.toPay.amount)})`]] : []),
+        ...(f.toPay ? [['Factures non payées', `${f.toPay.count} (${amount(f.toPay.amount)})`]] : []),
         ...(f.toReceive !== null ? [['Commandes à recevoir', String(f.toReceive)]] : []),
       ],
     },
