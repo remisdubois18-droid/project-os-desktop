@@ -8,6 +8,7 @@ import { LIST_FILTERS } from '../../../../core/contracts/api/documents';
 import { LIST_COLUMN_SOURCE } from '../../../../core/documents/sources';
 import type { DataChoice, ListChoice } from '../../../../core/documents/template-slots';
 import { Sign } from '../../../components/icons';
+import { DATA_DRAG } from '../../../components/rich-editor/page/drag-types';
 import { Button, FormField, Spinner } from '../../../components/ui';
 import { FILTER_LABELS } from '../common';
 
@@ -58,11 +59,13 @@ export interface DataPanelProps {
   unlinked: readonly string[];
   /** Colonnes au plus d'un tableau ; 0 : une liste ne se place pas dans ce fichier. */
   maxColumns: number;
+  /** Une donnée se glisse aussi dans la page. */
+  draggable?: boolean;
   onValue: (choice: DataChoice) => void;
   onList: (choice: ListChoice) => void;
 }
 
-export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onValue, onList }: DataPanelProps) {
+export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, draggable = false, onValue, onList }: DataPanelProps) {
   const [query, setQuery] = useState('');
   const groups = useMemo(() => {
     const words = plain(query).split(/\s+/).filter(Boolean);
@@ -73,13 +76,13 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onVal
   }, [catalog, query]);
   const searching = query.trim() !== '';
   return (
-    <aside className="template-data" aria-label="Insérer une donnée" data-testid="template-data">
-      <h2>Insérer une donnée</h2>
+    <section className="template-data" aria-label="Données du projet" data-testid="template-data">
+      <h2>Données du projet</h2>
       {catalog === undefined && <Spinner />}
       {catalog === null && choose}
       {catalog && (
         <>
-          <p className="small muted">Cliquez dans le modèle, puis sur la donnée à y placer. Elle sera remplie pour chaque projet.</p>
+          <p className="small muted">{draggable ? 'Cliquez sur une donnée pour la placer au curseur, ou glissez-la dans la page.' : 'Cliquez dans le modèle, puis sur la donnée à y placer.'} Elle sera remplie pour chaque projet.</p>
           <FormField label="Chercher une donnée" htmlFor="template-data-search">
             <input id="template-data-search" type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="nom, échéance, budget…" />
           </FormField>
@@ -90,7 +93,7 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onVal
               <ul>
                 {options.map((o) => (
                   <li key={o.source}>
-                    <button type="button" className="template-value" title={o.label} aria-label={`Placer : ${o.label}`} data-source={o.source} onMouseDown={(e) => e.preventDefault()} onClick={() => onValue({ source: o.source, label: o.label })}>
+                    <button type="button" className="template-value" title={o.label} aria-label={`Placer : ${o.label}`} data-source={o.source} draggable={draggable} onDragStart={(e) => { e.dataTransfer.setData(DATA_DRAG, JSON.stringify({ source: o.source, label: o.label })); e.dataTransfer.effectAllowed = 'copy'; }} onMouseDown={draggable ? undefined : (e) => e.preventDefault()} onClick={() => onValue({ source: o.source, label: o.label })}>
                       {short(o)}
                     </button>
                   </li>
@@ -100,7 +103,7 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onVal
           ))}
           {maxColumns > 0 && groups.lists.length > 0 && (
             <section aria-label="Listes">
-              <h3>Listes, en tableau</h3>
+              <h3>Listes du projet, en tableau</h3>
               {groups.lists.map((l) => (
                 <details key={l.typeKey} data-list={l.typeKey}>
                   <summary>{l.label}</summary>
@@ -128,6 +131,6 @@ export function DataPanel({ catalog, choose, placed, unlinked, maxColumns, onVal
           <Sign kind="warning" /> À relier avant de publier : {unlinked.map((s) => `{{${s}}}`).join(', ')}.
         </p>
       )}
-    </aside>
+    </section>
   );
 }

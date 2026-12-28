@@ -1,0 +1,102 @@
+@layer ecrans {
+/* Page Word montrée comme sur le papier (D-755). `--mm` et `--pt` : un millimètre et un point à l'échelle de l'écran. Blanche dans les deux thèmes. */
+.template-canvas:has(.page-paper) { container-type: inline-size; }
+.template-canvas .page-editor-bar { justify-content: center; margin-inline: -24px; padding-inline: 24px; background: var(--surface); }
+.template-canvas .page-editor-bar > .rich-editor-bar:first-child { border-left: 0; }
+.page-paper {
+  --mm: calc(min(100cqw - 48px, var(--page-w) * 3.7795px) / var(--page-w));
+  --pt: calc(var(--mm) * 0.352778);
+  --text: var(--paper-text);
+  --text-2: var(--sheet-ink-2);
+  --muted: var(--sheet-ink-2);
+  --surface: var(--paper);
+  --surface-2: var(--sheet-head);
+  --border: var(--sheet-line);
+  --primary: var(--paper-link);
+  --primary-hover: var(--paper-link);
+  --primary-soft: var(--paper-link-soft);
+  --focus: var(--paper-link);
+  color-scheme: light;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: calc(var(--page-w) * var(--mm));
+  min-height: calc(var(--page-h) * var(--mm));
+  margin: 20px auto;
+  background: var(--paper);
+  color: var(--paper-text);
+  font-family: var(--page-text-font, Calibri), Carlito, 'Segoe UI', sans-serif;
+  font-size: calc(11 * var(--pt));
+  line-height: 1.32;
+  box-shadow: var(--shadow-pop);
+}
+.page-paper .page-sheet { flex: 1; max-width: none; margin: 0 calc(var(--page-right) * var(--mm)) 0 calc(var(--page-left) * var(--mm)); padding: 0; }
+.page-paper .page-input { min-height: 100%; box-sizing: border-box; padding: 0 0 calc(12 * var(--mm)); color: inherit; }
+.page-paper .page-input::after { content: ''; display: block; clear: both; }
+.page-paper .page-grip { left: -34px; }
+.page-paper .page-drop { left: 0; }
+.page-paper .page-slash { color-scheme: light; font-family: var(--font-ui); font-size: var(--size-body); }
+/* Mêmes écarts et mêmes tailles que le fichier. */
+.page-paper .page-block { margin: 0 0 calc(6 * var(--pt)); }
+.page-paper :is(.page-title, .page-h1, .page-h2, .page-h3) { color: var(--page-accent, inherit); font-family: var(--page-title-font, inherit), Carlito, 'Segoe UI', sans-serif; font-weight: bold; }
+.page-paper .page-title { font-size: calc(16 * var(--pt)); }
+.page-paper .page-h1 { margin: calc(16 * var(--pt)) 0 calc(6 * var(--pt)); font-size: calc(14 * var(--pt)); }
+.page-paper .page-h2 { margin: calc(12 * var(--pt)) 0 calc(4 * var(--pt)); color: var(--page-second, inherit); font-size: calc(12 * var(--pt)); }
+.page-paper .page-h3 { margin: calc(10 * var(--pt)) 0 calc(3 * var(--pt)); font-size: calc(11 * var(--pt)); }
+.page-paper .page-code { font-size: calc(10 * var(--pt)); }
+.page-paper .page-widget { margin: 0 0 calc(6 * var(--pt)); padding: 0; border-radius: 0; }
+.page-paper .page-widget[data-picked] { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
+/* Champ « libellé : valeur » : sur une ligne, comme dans le fichier. */
+.page-paper .page-widget .form-field { display: flex; align-items: baseline; gap: 0; }
+.page-paper .page-widget .form-field > label { flex: none; margin: 0; color: inherit; font-size: inherit; font-weight: bold; }
+.page-paper .page-widget .form-field > label::after { content: ' : '; white-space: pre; }
+.page-paper .page-widget .form-field .input-row { flex: 1; min-width: 0; }
+.page-paper .page-widget .slot-input > input { min-height: 0; padding: 0 3px; border: 0; border-radius: 2px; background: transparent; box-shadow: none; color: inherit; font: inherit; }
+/* Saut de page : la feuille s'arrête, une autre commence. */
+.page-paper .page-break { clear: both; margin: calc(8 * var(--mm)) calc(var(--page-right) * var(--mm) * -1) calc(8 * var(--mm)) calc(var(--page-left) * var(--mm) * -1); padding: 5px 0; border: 0; background: var(--sheet-line); color: var(--sheet-ink-2); font-family: var(--font-ui); }
+
+/* Tableau du fichier : ses traits, son en-tête, ses largeurs. */
+.paper-table table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.paper-table :is(th, td) { position: relative; padding: 0; border: 1px solid var(--sheet-ink-2); text-align: left; vertical-align: top; font-weight: inherit; }
+.paper-table th { font-weight: bold; }
+.paper-table table[data-lines='rows'] :is(th, td) { border-inline: 0; }
+.paper-table table[data-lines='none'] :is(th, td) { border: 1px dashed var(--sheet-line); }
+.paper-table tr[data-filled] { background: var(--head-fill); color: var(--head-ink); }
+.paper-table textarea { display: block; width: 100%; min-width: 0; min-height: 0; padding: calc(0.6 * var(--mm)) calc(1.9 * var(--mm)); border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; box-shadow: none; resize: none; field-sizing: content; }
+.paper-table textarea:focus { outline: 2px solid var(--focus); outline-offset: -2px; box-shadow: none; }
+.paper-edge { position: absolute; top: 0; right: -5px; z-index: 1; width: 9px; height: 100%; cursor: col-resize; touch-action: none; }
+.paper-edge:hover, .paper-edge:active { background: linear-gradient(to right, transparent 3px, var(--focus) 3px, var(--focus) 6px, transparent 6px); }
+.paper-note { margin: 3px 0 0; color: var(--sheet-ink-2); font-family: var(--font-ui); font-size: var(--size-small); }
+
+/* Image : à sa taille sur le papier, le texte à côté si la personne l'a voulu. */
+.paper-image-box { position: relative; display: inline-block; max-width: 100%; width: calc(var(--w) * var(--mm)); vertical-align: top; }
+/* La largeur vient de la boîte, à l'échelle de l'écran : celle que porte l'image est en millimètres de papier. */
+.paper-image-box .page-picture { display: block; width: 100% !important; }
+.page-paper .page-widget-image:has([data-wrap='left']) { float: left; margin: 0 calc(3.2 * var(--mm)) calc(1 * var(--mm)) 0; }
+.page-paper .page-widget-image:has([data-wrap='right']) { float: right; margin: 0 0 calc(1 * var(--mm)) calc(3.2 * var(--mm)); }
+.paper-corner { position: absolute; right: -6px; bottom: -6px; display: none; width: 13px; height: 13px; border: 2px solid var(--focus); border-radius: 3px; background: var(--paper); cursor: nwse-resize; touch-action: none; }
+.paper-corner.is-left { right: auto; left: -6px; cursor: nesw-resize; }
+:is([data-picked], .paper-image:hover) .paper-corner { display: block; }
+
+/* En-tête et pied, dans les marges ; leurs outils se montrent quand on y écrit ou qu'on y passe. */
+.page-paper .template-running { position: relative; box-sizing: border-box; flex: none; margin: 0; padding: calc(12.5 * var(--mm)) calc(var(--page-right) * var(--mm)) calc(2 * var(--mm)) calc(var(--page-left) * var(--mm)); min-height: calc(var(--page-top) * var(--mm)); border: 0; border-radius: 0; }
+.page-paper .template-running[data-kind='footer'] { padding-block: calc(2 * var(--mm)) calc(12.5 * var(--mm)); min-height: calc(var(--page-bottom) * var(--mm)); }
+.page-paper .template-running.is-empty { padding-top: 10px; text-align: center; font-family: var(--font-ui); }
+.page-paper .template-running-line { gap: calc(2 * var(--mm)); }
+.page-paper .template-running-line > div { align-items: flex-start; }
+.page-paper .template-running-line textarea { display: block; width: 100%; min-height: 0; padding: 2px 4px; border: 1px dashed transparent; border-radius: 4px; background: transparent; box-shadow: none; color: inherit; font: inherit; line-height: 1.32; resize: none; field-sizing: content; }
+.page-paper .template-running:is(:hover, :focus-within) textarea { border-color: var(--sheet-line); }
+.page-paper .template-running-line [data-place='center'] textarea { text-align: center; }
+.page-paper .template-running-line [data-place='right'] textarea { text-align: right; }
+.page-paper .template-running-logo { flex: none; max-width: calc(60 * var(--mm)); max-height: calc(15 * var(--mm)); }
+.page-paper :is(.template-running-head, .template-running > .checkbox) { font-family: var(--font-ui); font-size: var(--size-small); }
+.page-paper .template-running-head { position: absolute; inset: 2px 8px auto; z-index: 2; margin: 0; }
+.page-paper .template-running[data-kind='footer'] .template-running-head { inset: auto 8px 2px; }
+.page-paper .template-running:not(:hover, :focus-within) :is(.template-running-head, .checkbox) { opacity: 0; }
+.page-paper .template-running > .checkbox { justify-content: center; margin-top: 4px; }
+.template-canvas .page-editor-foot { justify-content: center; border: 0; }
+}
+@layer ecrans {
+:root[data-theme='dark'] .page-paper .page-block [style*='--ink'] { color: var(--ink); }
+:root[data-theme='dark'] .page-paper .page-block [style*='--fill'] { background: var(--fill); }
+}

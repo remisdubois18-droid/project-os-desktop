@@ -88,6 +88,7 @@ test('images du guide : créer un modèle Word, un message, accueil du Studio', 
     await photoGuide(page, 'img-diapositive-libre');
     await page.keyboard.press('Control+s');
     await expect(page.locator('.template-editor-head')).toContainText('Tout est enregistré');
+    await page.getByTestId('template-finish').click();
 
     await rubrique(page, 'Charte');
     await page.getByRole('button', { name: 'Affirmé' }).click();

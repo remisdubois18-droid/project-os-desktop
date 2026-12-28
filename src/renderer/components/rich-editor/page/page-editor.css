@@ -29,6 +29,8 @@
 .page-quote { padding: 2px 0 2px 14px; border-left: 3px solid var(--border-strong); color: var(--text-2); }
 .page-callout { padding: 10px 14px; border-radius: var(--radius); background: var(--primary-soft); }
 .page-code { padding: 10px 14px; border-radius: var(--radius); background: var(--surface-2); font-family: ui-monospace, Consolas, 'Courier New', monospace; font-size: var(--size-small); }
+/* Taille d'un passage, en points (D-754) ; `--pt` : ce que vaut un point sur une page montrée plus petite que le papier. */
+.page-block [style*='--size'] { font-size: calc(var(--size) * var(--pt, 1pt)); }
 /* Couleurs du document (D-608) : celles du fichier en thème clair, le même ton rendu lisible en thème sombre. */
 .page-block [style*='--ink'] { color: var(--ink); }
 .page-block [style*='--fill'] { background: var(--fill); border-radius: 2px; }

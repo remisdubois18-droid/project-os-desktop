@@ -1,6 +1,6 @@
 /**
- * Couleurs selon la valeur et graphiques d'une feuille composée (D-712, D-713) : une ligne de réglages par couleur ou par graphique, sous
- * la grille. Le tableur les applique lui-même ; « Aperçu » montre le résultat.
+ * Couleurs selon la valeur et graphiques d'une feuille composée (D-712, D-713) : une ligne de réglages par couleur ou par graphique, dans la
+ * zone de droite. Le tableur les applique lui-même ; « Aperçu » montre le résultat.
  */
 import { CHART_FORMS, RULE_KINDS, RULE_TONES, SHEET_CHART_SIZES, TEMPLATE_DESIGN_LIMITS as LIMITS, type ChartForm, type RuleKind, type RuleTone, type SheetChartDesign, type SheetChartSize, type SheetDesign, type SheetRuleDesign } from '../../../../core/contracts/api/documents-template-editor';
 import { chartIssues, isListRow, listLineOf, newChart, newRule, ruleIssues } from '../../../../core/documents/template-compose';
@@ -8,7 +8,8 @@ import { CHART_SIZES } from '../../../../core/spreadsheets/sheet-charts';
 import { DEFAULT_TONE, isShaded, needsValue, readZone, TONES, type Zone } from '../../../../core/spreadsheets/sheet-rules';
 import { MoreHelp } from '../../../components/MoreHelp';
 import { Button, FormField } from '../../../components/ui';
-import { CHART_LABELS, ChartSketch } from './FreeBlocks';
+import { Zone as Side } from './EditorZones';
+import { CHART_LABELS } from './FreeBlocks';
 import './free-slide.css';
 
 const KINDS: Readonly<Record<RuleKind, string>> = {
@@ -28,19 +29,21 @@ interface Props {
   sheet: SheetDesign;
   /** Rang de la feuille, pour réunir les frappes d'un même champ. */
   at: number;
-  cell: { r: number; c: number };
   onChange: (next: SheetDesign, field?: string) => void;
   /** Cases à montrer dans la grille pendant un réglage. */
   onSpot: (zones: Zone[]) => void;
+  /** Devant les autres réglages. */
+  first?: boolean;
 }
 const zones = (...texts: string[]) => texts.map(readZone).filter((z) => z !== null);
 
 export const addRule = (s: SheetDesign, r: number, c: number): SheetDesign => ({ ...s, rules: [...(s.rules ?? []), newRule(s, r, c)] });
-export const addChart = (s: SheetDesign, r: number, c: number): SheetDesign => ({ ...s, charts: [...(s.charts ?? []), newChart(s, r, c)] });
+/** `at` : case où le poser ; sinon à droite du tableau. */
+export const addChart = (s: SheetDesign, r: number, c: number, at?: string): SheetDesign => ({ ...s, charts: [...(s.charts ?? []), { ...newChart(s, r, c), ...(at ? { at } : {}) }] });
 export const fullRules = (s: SheetDesign) => (s.rules?.length ?? 0) >= LIMITS.rules;
 export const fullCharts = (s: SheetDesign) => (s.charts?.length ?? 0) >= LIMITS.charts;
 
-export function SheetVisuals({ sheet, at, onChange, onSpot }: Omit<Props, 'cell'>) {
+export function SheetVisuals({ sheet, at, onChange, onSpot, first = false }: Props) {
   const rules = sheet.rules ?? [];
   const charts = sheet.charts ?? [];
   if (rules.length + charts.length === 0) return null;
@@ -51,7 +54,8 @@ export function SheetVisuals({ sheet, at, onChange, onSpot }: Omit<Props, 'cell'
   const setChart = (i: number, next: SheetChartDesign | null, field?: string) => onChange({ ...sheet, charts: next ? charts.map((c, k) => (k === i ? next : c)) : charts.filter((_, k) => k !== i) }, field && `${at}.chart${i}.${field}`);
   const removed = (then: () => void) => () => { onSpot([]); then(); };
   return (
-    <div data-no-insert onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onSpot([])}>
+    <Side at="settings">
+    <div data-no-insert className="template-settings" data-first={first || undefined} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && onSpot([])}>
       {rules.length > 0 && (
         <section className="template-visuals" aria-label="Couleurs selon la valeur" data-testid="template-rules">
           <h2>Couleurs selon la valeur</h2>
@@ -97,7 +101,6 @@ export function SheetVisuals({ sheet, at, onChange, onSpot }: Omit<Props, 'cell'
             );
             return (
               <div key={i} role="group" aria-label={`Graphique ${i + 1}`} className="template-tools" onFocus={() => onSpot(zones(c.names, c.values))}>
-                <span className="template-chart-sketch"><ChartSketch form={c.form} /></span>
                 <FormField label="Forme" htmlFor={`${id}-form`}>
                   <select id={`${id}-form`} value={c.form} onChange={(e) => setChart(i, { ...c, form: e.target.value as ChartForm })}>
                     {CHART_FORMS.map((f) => <option key={f} value={f}>{CHART_LABELS[f]}</option>)}
@@ -125,5 +128,6 @@ export function SheetVisuals({ sheet, at, onChange, onSpot }: Omit<Props, 'cell'
       )}
       {list !== null && <p className="small muted" role="note">Une plage qui touche la ligne {list} va jusqu’au bout de la liste.</p>}
     </div>
+    </Side>
   );
 }

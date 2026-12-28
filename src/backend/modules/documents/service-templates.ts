@@ -42,7 +42,7 @@ import { temporaryFolder } from '../../util/private-dir';
 /** Couche des modèles du service des documents (voir `service.ts`). */
 export abstract class DocumentTemplates extends DocumentServiceBase {
   sources(methodKey: string, methodVersion: string | undefined, typeKey: string): SourceCatalog {
-    const version = methodVersion ?? this.latestMethodVersion(methodKey);
+    const version = methodVersion ?? this.latestMethodVersion(methodKey, typeKey);
     const def = this.s.methods.definition(methodKey, version);
     const type = this.documentType(def, typeKey);
     return { methodKey, methodVersion: version, typeKey, ...sourceCatalog(def, type) };
@@ -60,7 +60,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
 
   protected labels(methodKey: string, typeKey: string): { methodName: string | null; typeLabel: string | null } {
     if (!methodKey) return { methodName: null, typeLabel: null };
-    const v = this.referenceMethodVersion(methodKey);
+    const v = this.referenceMethodVersion(methodKey) ?? this.draftMethodVersion(methodKey);
     if (!v) return { methodName: null, typeLabel: null };
     const def = this.s.methods.definition(methodKey, v);
     return { methodName: def.name, typeLabel: findType(def, typeKey)?.label ?? null };
@@ -328,7 +328,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
 
   /** Contrôle d'une association demandée (méthode existante, type de document) ; retourne le libellé du type. */
   protected checkAssociation(methodKey: string, typeKey: string): string {
-    const def = this.s.methods.definition(methodKey, this.latestMethodVersion(methodKey));
+    const def = this.s.methods.definition(methodKey, this.latestMethodVersion(methodKey, typeKey));
     return this.documentType(def, typeKey).label;
   }
 
@@ -468,7 +468,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         ? []
         : sameTarget
           ? keptBindings(known, stored.inspection.slots)
-          : reboundBindings(known, stored.inspection.slots, { def: this.s.methods.definition(target.methodKey, this.latestMethodVersion(target.methodKey)), docTypeKey: target.typeKey });
+          : reboundBindings(known, stored.inspection.slots, { def: this.s.methods.definition(target.methodKey, this.latestMethodVersion(target.methodKey, target.typeKey)), docTypeKey: target.typeKey });
       const keep = target;
       this.writeNewTemplate(
         {
@@ -630,7 +630,7 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
         valid: false,
       };
     }
-    const version = methodVersion ?? this.latestMethodVersion(a.methodKey);
+    const version = methodVersion ?? this.latestMethodVersion(a.methodKey, a.typeKey);
     const def = this.s.methods.definition(a.methodKey, version);
     const issues = this.issuesFor(v, t, def);
     return { versionId, methodKey: a.methodKey, methodVersion: version, issues, valid: !issues.some((i) => i.severity === 'error') };
@@ -676,6 +676,10 @@ export abstract class DocumentTemplates extends DocumentServiceBase {
           held = this.holdTemplateVersionFile(v.relative_path);
         }
         const validation = this.validateBindingsOf(v.id, methodVersion);
+        // Un brouillon de méthode change encore : un modèle ne se publie que contre une version publiée (D-753).
+        if (!minutes && this.s.methods.list({ includeDrafts: true }).some((m) => m.key === t.method_key && m.version === validation.methodVersion && m.status === 'draft')) {
+          throw new PosError('VALIDATION', `La méthode « ${this.methodNameOf(t.method_key)} » est encore en préparation : publiez-la, ce modèle peut être publié avec elle.`);
+        }
         const errors = validation.issues.filter((i) => i.severity === 'error');
         if (errors.length) {
           throw new PosError(

@@ -26,7 +26,7 @@ it('long paragraphe et tableau fusionné : lus en entier, gardés à l’enregis
   const long = 'phrase '.repeat(230).trim();
   const p = (text: string, props = '') => `<w:p><w:r>${props}<w:t xml:space="preserve">${text}</w:t></w:r></w:p>`;
   const cell = (text: string, props = '') => `<w:tc>${props}${p(text)}</w:tc>`;
-  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W_NS}"><w:body><w:p><w:r><w:rPr><w:sz w:val="40"/></w:rPr><w:t xml:space="preserve">Grand </w:t></w:r><w:r><w:t>${long}</w:t></w:r></w:p><w:tbl><w:tr>${cell('fusionnée', '<w:tcPr><w:gridSpan w:val="2"/></w:tcPr>')}</w:tr><w:tr>${cell('x')}${cell('y')}</w:tr></w:tbl>${p('Fin')}</w:body></w:document>`;
+  const xml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="${W_NS}"><w:body><w:p><w:r><w:rPr><w:rFonts w:ascii="Arial"/></w:rPr><w:t xml:space="preserve">Grand </w:t></w:r><w:r><w:t>${long}</w:t></w:r></w:p><w:tbl><w:tr>${cell('fusionnée', '<w:tcPr><w:gridSpan w:val="2"/></w:tcPr>')}</w:tr><w:tr>${cell('x')}${cell('y')}</w:tr></w:tbl>${p('Fin')}</w:body></w:document>`;
   const sourcePath = join(out, 'recu.docx');
   writeFileSync(sourcePath, packageBytes(minimalPackageParts(xml).map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ['[Content_Types].xml']));
   const doc = await app.call('documents.importFile', { projectId: project.id, typeKey, sourcePath, title: 'Reçu' });

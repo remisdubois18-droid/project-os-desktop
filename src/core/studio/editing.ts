@@ -15,6 +15,7 @@ import {
   type PhaseDef,
   STARTER_MODULE_ID,
   type TransitionDef,
+  type ViewDef,
   type WorkflowDef,
 } from '../contracts/method';
 import { COMPUTABLE_TYPES } from '../domain/expressions';
@@ -256,6 +257,17 @@ export function newObjectType(def: MethodDefinition, label: string, workflowKey?
   };
   if (workflowKey) t.workflow = workflowKey;
   return t;
+}
+
+/**
+ * Vues d'un type ajouté à la main (D-753) : sa liste, et un Kanban pour le premier type à statuts d'une méthode sans vue.
+ * Sans vue, ses éléments ne se trouveraient nulle part dans le menu d'un projet. Elles se changent ou se retirent dans « Vues ».
+ */
+export function viewsOfNewType(def: MethodDefinition, type: ObjectTypeDef): ViewDef[] {
+  const keys = def.views.map((v) => v.key);
+  const list: ViewDef = { key: uniqueKey(type.pluralLabel, keys), label: type.pluralLabel, kind: 'list', typeKeys: [type.key], columns: ['ref', 'title', ...(type.workflow ? ['state'] : [])] };
+  if (!type.workflow || def.views.length > 0) return [list];
+  return [list, { key: uniqueKey('Kanban', [list.key]), label: 'Kanban', kind: 'kanban', typeKeys: [type.key] }];
 }
 
 /* ------------------------------------------------------------------ Étapes (SM-09, §16 ; une étape est une `phase`) */

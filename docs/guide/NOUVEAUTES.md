@@ -10,6 +10,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Créez un modèle de page, de rapport, de sondage ou de tâche sans partir d’un projet, et corrigez-le quand vous voulez.
 - « Versions précédentes… » montre ce qu’un modèle contenait avant, et permet d’y revenir.
 - Dupliquez un modèle, ou exportez-le dans un fichier. « Importer un modèle… » le reprend sur un autre ordinateur.
+- Un nouvel éditeur compose vos modèles Word, Excel et PowerPoint à la souris. Les blocs et les données sont à gauche, la vraie page au centre, les réglages à droite.
+- Réglez la page d’un modèle Word, la taille et la place d’une image, les couleurs d’un tableau, et écrivez plusieurs lignes d’en-tête.
+- Dans un modèle PowerPoint, ajoutez des formes, des traits et un fond de couleur. Une diapositive accepte 40 blocs.
+- Dans un modèle Excel, déplacez les graphiques et le logo sur la feuille, et colorez le fond d’une case.
+- Créez le modèle d’un document depuis sa méthode, même avant de publier la méthode.
+- Une liste exportée en Excel prend votre charte.
 - Un modèle de page garde ses images.
 - Dans un modèle de projet, rangez un élément sous un autre, changez l’ordre et ajoutez un délai.
 

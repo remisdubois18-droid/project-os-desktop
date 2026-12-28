@@ -12,12 +12,13 @@ import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
+import { charteredList } from '../../../core/spreadsheets/charter-list';
 import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { ModuleContext } from '../types';
 import { ODF_WRITE } from './odt';
 import { packageBytes } from './package';
-import { charterPrint } from './charter';
+import { charterOf, charterPrint } from './charter';
 import { projectDefinition, readViewTable, viewOf } from './view-data';
 
 // BAO-16 (D2) : `sheetNameOf` et `cutAt` déplacés dans la brique commune du noyau ; réexportés pour les appelants.
@@ -98,7 +99,8 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
       const parts = minimalWorkbook(sheetNameOf(view.label));
       const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });
       parts['xl/worksheets/sheet1.xml'] = sheet.xml;
-      content = packageBytes(Object.entries(parts).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
+      const look = charterOf(session)?.charter;
+      content = packageBytes(Object.entries(look ? charteredList(parts, look) : parts).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
     } else {
       const parts = odsTablePackage(sheetNameOf(view.label), header, rows);
       content = packageBytes(parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);

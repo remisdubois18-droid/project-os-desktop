@@ -103,3 +103,14 @@
 .nav-item:not(.active):hover { color: var(--sidebar-text); }
 .project-space.open > .nav-item { font-weight: var(--weight-strong); color: var(--sidebar-text); }
 .project-menu-name { font-weight: var(--weight-strong); }
+
+/* Éditeur de modèles Word, Excel et PowerPoint (D-755) : il prend toute la fenêtre, et les champs posés sur la page ont la hauteur du texte imprimé. */
+.page-paper .page-widget :is(input, textarea), .page-paper .template-running-line textarea { min-height: 0; }
+.page-paper .page-widget .form-field .slot-input > input { padding-block: 0; }
+.layout.layout.layout:has(.template-studio) { display: flex; flex-direction: column; }
+.layout.layout.layout:has(.template-studio) > :not(.content, .modal-backdrop, .toasts) { display: none; }
+.layout.layout.layout:has(.template-studio) > .content { flex: 1; min-height: 0; margin: 0; border-radius: 0; box-shadow: none; }
+.template-studio .template-editor-head h1 { font-size: var(--size-lead); }
+.page.template-editor { max-width: none; height: 100%; padding: 0; display: flex; flex-direction: column; }
+.page.template-editor > .template-studio { flex: 1; height: auto; min-height: 0; }
+.page.template-editor > :not(.template-studio) { margin: 10px 16px; }

@@ -83,6 +83,9 @@
   /* Pages et images de document : restent claires en thème sombre (c'est la page, pas l'interface). */
   --paper: #ffffff;
   --paper-text: #1c2330;
+  /* Commandes posées sur une feuille, blanche dans les deux thèmes. */
+  --paper-link: #3a4bd8;
+  --paper-link-soft: #eef0fe;
   --label-gris-bg: #e3e6eb; --label-gris-fg: #2f3744; --label-gris-border: #6b7686;
   --label-bleu-bg: #dbe7fb; --label-bleu-fg: #12356e; --label-bleu-border: #2b5797;
   --label-vert-bg: #d9f0e0; --label-vert-fg: #0f4f26; --label-vert-border: #17703a;

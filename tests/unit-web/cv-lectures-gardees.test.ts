@@ -191,7 +191,8 @@ describe('« Insérer une donnée » dans le dernier champ écrit', () => {
     expect(l.insert('{{nom}}')).toBe(true);
     expect(f.value).toBe('Bonjour {{nom}} !');
     expect([f.selectionStart, f.selectionEnd]).toEqual([15, 15]);
-    expect(f.evenements).toEqual(['input', 'focus']);
+    // Le focus d'abord : une case qui montre le nom des données replace elle-même le curseur après l'écriture (D-755).
+    expect(f.evenements).toEqual(['focus', 'input']);
   });
   it('sans position connue : à la fin', async () => {
     const l = (await crochet(useLastField))();

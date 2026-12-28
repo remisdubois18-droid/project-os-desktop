@@ -72,7 +72,7 @@ function methode(patch: Record<string, unknown> = {}): MethodDefinition {
 const noop = () => undefined;
 const first = phasesMethod.phases[0]!.key;
 const panel = (def: MethodDefinition, onChangeDef: (d: MethodDefinition) => void) =>
-  renderToStaticMarkup(createElement(StepPanel, { def, stepKey: first, onRename: noop, onOpenSettings: noop, onChangeDef }));
+  renderToStaticMarkup(createElement(StepPanel, { def, stepKey: first, onRename: noop, onOpenSettings: noop, onSave: async () => true, onChangeDef }));
 /** Le bloc « Décideurs attendus » seul : de son marqueur au titre « Réunions » qui le suit dans le panneau. */
 const block = (html: string) => {
   const start = html.indexOf('data-step-deciders');

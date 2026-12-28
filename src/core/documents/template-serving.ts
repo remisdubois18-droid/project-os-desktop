@@ -35,9 +35,9 @@ export interface TemplateChoice {
   inheritedFrom?: { key: string; name: string | null } | undefined;
 }
 
-/** Modèles publiés, non archivés, de cette méthode et de cette sorte : le choix d'un document attendu. */
+/** Modèles non archivés de cette méthode et de cette sorte, publiés ou encore en brouillon (D-753) : le choix d'un document attendu. */
 export function templateChoices(templates: readonly TemplateChoice[], of: { methodKey: string; typeKey: string }): TemplateChoice[] {
-  return templates.filter((t) => !t.archived && t.publishedVersion !== null && t.methodKey === of.methodKey && t.typeKey === of.typeKey);
+  return templates.filter((t) => !t.archived && t.methodKey === of.methodKey && t.typeKey === of.typeKey);
 }
 
 /** Modèle rattaché à ce document attendu, s'il y en a un. */
