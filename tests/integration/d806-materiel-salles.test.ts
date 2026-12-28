@@ -66,6 +66,20 @@ describe('D-807, réservations', () => {
     expect(await jour()).toEqual([]);
     expect((await app.call('history.list', { projectId: projet })).filter((e) => e.entityKind === 'booking').map((e) => e.action)).toEqual(['booking.cancelled', 'booking.updated', 'booking.created']);
   });
+  it('« Annuler » remet la réservation, même si la fiche est retirée ou son élément à la corbeille', async () => {
+    const { id } = await salle();
+    const action = await app.call('items.create', { projectId: projet, typeKey: 'action', title: 'Atelier' });
+    const b = await reserve({ ...valeurs(id), projectId: projet, itemId: action.id });
+    await app.call('items.delete', { id: action.id, rev: action.rev });
+    // L'élément à la corbeille garde son lien quand la réservation change.
+    const c = (await app.call('bookings.save', { ...valeurs(id), id: b.id, rev: b.rev, projectId: projet, itemId: b.itemId, label: 'Revu' })).saved!;
+    expect(c).toMatchObject({ item: null, itemId: action.id });
+    await app.call('bookings.cancel', { id: b.id });
+    await app.call('bookings.retireThing', { id, retired: true });
+    expect((await app.call('bookings.save', { ...valeurs(id), projectId: projet, itemId: c.itemId, label: 'Revu', restoring: true })).saved).toMatchObject({ label: 'Revu', itemId: action.id });
+    // Sans début : tout, passé compris (fiche d'un élément, réservations passées du projet).
+    expect(await app.call('bookings.list', { projectId: projet, itemId: action.id })).toHaveLength(1);
+  });
   it('refuse des moments impossibles, un élément sans projet ou d’un autre projet', async () => {
     const { id } = await salle();
     await expect(app.call('bookings.save', valeurs(id, '10:00', '09:00'))).rejects.toMatchObject({ code: 'VALIDATION' });
@@ -81,21 +95,28 @@ describe('D-807, réservations', () => {
 const rev = async () => (await app.call('projects.get', { id: projet })).project.rev;
 
 describe('D-807, projet supprimé, clôturé, effacé', () => {
-  it('à la corbeille, un projet libère ses salles ; restauré, il les reprend', async () => {
+  it('à la corbeille, un projet garde ses salles ; sa réservation s’annule, sans se changer', async () => {
     const { id } = await salle();
     await reserve({ ...valeurs(id), projectId: projet });
     const supprime = await app.call('projects.delete', { id: projet, rev: await rev() });
-    expect(await jour()).toEqual([]);
-    await reserve(valeurs(id));
+    const [b] = await jour();
+    expect(b).toMatchObject({ may: 'cancel', project: { name: 'Déménagement' } });
+    expect((await app.call('bookings.save', valeurs(id))).saved).toBeNull();
+    await expect(app.call('bookings.save', { ...valeurs(id), id: b!.id, rev: b!.rev })).rejects.toThrow();
     await app.call('projects.restore', { id: projet, rev: supprime.rev });
-    expect((await jour()).map((b) => b.clash)).toEqual([true, true]);
+    expect((await jour())[0]!.may).toBe('change');
+    await app.call('projects.delete', { id: projet, rev: await rev() });
+    await app.call('bookings.cancel', { id: b!.id });
+    expect(await jour()).toEqual([]);
   });
   it('clôturé, sa réservation compte encore et ne se change plus', async () => {
     const { id } = await salle();
     const b = await reserve({ ...valeurs(id), projectId: projet });
     await app.call('projects.close', { id: projet, rev: await rev(), kind: 'approved', comment: 'Terminé' });
     expect((await app.call('bookings.save', valeurs(id))).saved).toBeNull();
-    await expect(app.call('bookings.cancel', { id: b.id })).rejects.toThrow();
+    await expect(app.call('bookings.save', { ...valeurs(id), id: b.id, rev: b.rev })).rejects.toThrow();
+    await app.call('bookings.cancel', { id: b.id });
+    expect(await jour()).toEqual([]);
   });
   it('effacer l’élément garde la salle ; effacer le projet la rend', async () => {
     const { id } = await salle();

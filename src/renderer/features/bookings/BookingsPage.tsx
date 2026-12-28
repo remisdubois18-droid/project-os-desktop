@@ -69,7 +69,7 @@ export function BookingsPage() {
       <header className="page-header">
         <div>
           <h1>Matériel et salles</h1>
-          <p className="muted">Ce que vos projets se partagent, et qui l’a réservé.{q.data?.inTeam ? ' Toute l’équipe voit cette page et peut y réserver.' : ''}</p>
+          <p className="muted">Ce que vos projets se partagent, et qui l’a réservé.{q.data?.inTeam ? ' Ce qui s’ajoute ici est vu de toute l’équipe.' : ''}</p>
         </div>
         {all.length > 0 && (
           <div className="page-header-actions">

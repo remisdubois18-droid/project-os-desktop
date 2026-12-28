@@ -12,6 +12,7 @@ import { plural } from '../../../core/domain/text';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { refusalText } from '../../api/refusal';
+import { askConfirm } from '../../components/confirm-dialog';
 import { ReadFailed } from '../../components/query-state';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
 import { useBookingGestures, useThings } from './data';
@@ -41,6 +42,7 @@ function draftOf(b: Booking | null, start: BookingStart) {
     quantity: String(b?.quantity ?? 1),
     label: b?.label ?? start.label ?? '',
     projectId: project && project !== 'unknown' ? project.id : (start.projectId ?? ''),
+    itemId: b?.itemId ?? start.item?.id ?? null,
     item: b?.item ?? start.item ?? null,
   };
 }
@@ -58,19 +60,41 @@ export function BookingDialog({ booking = null, start = {}, onClose, onOpen }: {
       </Modal>
     );
   }
-  const own = booking?.project;
-  if (booking && (own === 'unknown' || (own && !projects.data.some((p) => p.id === own.id)))) return <ReadOnlyBooking booking={booking} onClose={onClose} />;
+  if (booking && booking.may !== 'change') return <ReadOnlyBooking booking={booking} onClose={onClose} />;
   return <BookingForm booking={booking} start={start} projects={projects.data} things={things.data} onClose={onClose} onOpen={onOpen} />;
 }
 
 function ReadOnlyBooking({ booking: b, onClose }: { booking: Booking; onClose(): void }) {
+  const gestures = useBookingGestures();
+  const [error, setError] = useState<string | null>(null);
+  const cancel = async () => {
+    const message = b.project === 'unknown' ? 'Son projet n’est pas sur votre ordinateur. Vérifiez qu’il n’en a plus besoin.' : 'Son projet est fermé.';
+    if (!(await askConfirm({ title: 'Annuler cette réservation ?', message: `${message} La salle ou le matériel sera de nouveau libre, et ce geste ne se défait pas.`, confirmLabel: 'Annuler la réservation', cancelLabel: 'Garder' }))) return;
+    const refused = await gestures.cancel(b);
+    if (refused === null) onClose();
+    else setError(refused);
+  };
   return (
-    <Modal title={thingText(b.thingName, b.quantity)} onClose={onClose} footer={<Button onClick={onClose}>Fermer</Button>}>
+    <Modal
+      title={thingText(b.thingName, b.quantity)}
+      onClose={onClose}
+      footer={
+        <>
+          {b.may === 'cancel' && (
+            <Button variant="ghost" onClick={() => void cancel()}>
+              Annuler la réservation…
+            </Button>
+          )}
+          <Button onClick={onClose}>Fermer</Button>
+        </>
+      }
+    >
       <p>
         Réservé {spanText(b)} par {b.createdBy}
         {bookingFor(b) === b.createdBy ? '.' : ` : ${bookingFor(b)}.`}
       </p>
-      <p className="muted">{b.project === 'unknown' ? `Cette réservation est d’un projet que vous n’avez pas. Pour la changer, demandez à ${b.createdBy}.` : 'Vous ne pouvez pas modifier ce projet : sa réservation se lit seulement.'}</p>
+      <p className="muted">{b.project === 'unknown' ? (b.may === 'cancel' ? 'Son projet n’est pas sur cet ordinateur : elle ne se change plus, mais vous pouvez l’annuler.' : `Cette réservation est d’un projet que vous n’avez pas. Pour l’annuler, demandez à ${b.createdBy} ou à un administrateur de l’équipe.`) : b.may === 'cancel' ? 'Son projet est clôturé, archivé ou supprimé : elle ne se change plus.' : 'Vous ne pouvez pas modifier ce projet : sa réservation se lit seulement.'}</p>
+      {error && <p role="alert">{error}</p>}
     </Modal>
   );
 }
@@ -94,7 +118,8 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
   const set = (next: Partial<Draft>) => {
     setDraft((d) => {
       const after = { ...d, ...next };
-      return after.endDay < after.day ? { ...after, endDay: after.day } : after;
+      // Un seul jour le reste quand on change le premier ; sinon la fin ne passe jamais avant le début.
+      return (next.day !== undefined && d.endDay === d.day) || after.endDay < after.day ? { ...after, endDay: after.day } : after;
     });
     setClash(null);
     setError(null);
@@ -113,7 +138,7 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > thing.count) return setError({ field: 'quantity', text: `Un nombre entier, de 1 à ${thing.count}.` });
     setBusy(true);
     try {
-      const r = await call('bookings.save', { ...(booking ? { id: booking.id, rev: booking.rev } : {}), ...span, thingId: thing.id, quantity, label: draft.label, projectId: draft.projectId || null, itemId: draft.item?.id ?? null, ...(anyway ? { anyway } : {}) });
+      const r = await call('bookings.save', { ...(booking ? { id: booking.id, rev: booking.rev } : {}), ...span, thingId: thing.id, quantity, label: draft.label, projectId: draft.projectId || null, itemId: draft.itemId, ...(anyway ? { anyway } : {}) });
       if (r.saved) {
         gestures.told(r.saved, booking);
         onClose();
@@ -225,7 +250,7 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
         </p>
         {start.projectId === undefined && (
           <FormField label="Projet (facultatif)" htmlFor={`${id}-project`}>
-            <select id={`${id}-project`} value={draft.projectId} onChange={(e) => set({ projectId: e.target.value, item: null })}>
+            <select id={`${id}-project`} value={draft.projectId} onChange={(e) => set({ projectId: e.target.value, itemId: null, item: null })}>
               <option value="">Aucun projet</option>
               {projects.map((p) => (
                 <option key={p.id} value={p.id}>

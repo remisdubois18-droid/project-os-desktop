@@ -77,6 +77,7 @@ const TOGETHER: Readonly<Record<string, readonly (readonly string[])[]>> = {
   flow_times: [['status', 'detail', 'ran_at']],
   timesheets_visas: [['state', 'reason', 'covered', 'created_at', 'created_by'], ['period_start', 'period_end']],
   timesheets_review_settings: [['mode', 'period']],
+  bookings_things: [['kind', 'count']],
   bookings_slots: [['start_at', 'end_at'], ['thing_id', 'quantity'], ['project_id', 'item_id']],
   portfolio_requests: [['status', 'project_id', 'converted_at'], ['ref', 'seq'], ['cost', 'currency']],
   portfolio_programs: [['envelope', 'currency']],

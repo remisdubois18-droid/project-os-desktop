@@ -30,7 +30,7 @@ const spanFor = ({ from, to, hours }: ItemBookingsProps): Span | undefined => {
 
 export function ItemBookings(p: ItemBookingsProps) {
   const [form, setForm] = useState<{ booking: Booking | null } | null>(null);
-  const q = useQuery(() => call('bookings.list', { from: '0001-01-01T00:00', projectId: p.projectId, itemId: p.item.id }), [p.projectId, p.item.id]);
+  const q = useQuery(() => call('bookings.list', { projectId: p.projectId, itemId: p.item.id }), [p.projectId, p.item.id]);
   const list = q.data ?? [];
   const canBook = p.writable && p.offered;
   if (!q.failed && !canBook && list.length === 0) return null;

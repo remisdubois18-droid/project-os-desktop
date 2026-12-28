@@ -13,9 +13,7 @@ import type { ProjectContext } from '../types';
 import { BookingDialog } from './BookingDialog';
 import { bookingName, nowMoment } from './data';
 
-/** Premier moment qui s'écrive : toutes les réservations du projet, passées comprises. */
-const EVER = '0001-01-01T00:00';
-const useProjectBookings = (projectId: string, past: boolean) => useQuery(() => call('bookings.list', { from: past ? EVER : nowMoment(), projectId }), [projectId, past]);
+const useProjectBookings = (projectId: string, past: boolean) => useQuery(() => call('bookings.list', { ...(past ? {} : { from: nowMoment() }), projectId }), [projectId, past]);
 
 export function ProjectBookingsTab({ ctx }: { ctx: ProjectContext }) {
   const nav = useContext(NavigationContext);
