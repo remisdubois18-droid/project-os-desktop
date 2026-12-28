@@ -29,8 +29,8 @@ export function MarketsList(p: MarketsShared) {
   const all = projects.flatMap(({ project, markets }) => markets.contracts.map((contract) => ({ project, currency: markets.currency, contract })));
   const counted = all.filter((l) => f.closed || l.contract.open);
   const shown = counted.filter(({ project, contract: c }) => (!f.alerts || c.alerts > 0) && matches(project.id, c.supplier, `${c.ref} ${c.title} ${c.number ?? ''} ${project.name}`));
-  const [more, setMore] = useState(SLICE);
-  const limit = back === null ? more : Math.max(more, sliceWith(shown.findIndex((l) => l.contract.id === back), SLICE));
+  // Au retour d'une fiche, sa ligne est dessinée d'emblée, et le reste.
+  const [limit, setLimit] = useState(() => (back === null ? SLICE : Math.max(SLICE, sliceWith(shown.findIndex((l) => l.contract.id === back), SLICE))));
   if (all.length === 0) {
     return <EmptyState title="Aucun marché dans vos projets">Un marché se crée dans la rubrique « Marchés et achats » d’un projet. Il apparaîtra ici.</EmptyState>;
   }
@@ -129,7 +129,7 @@ export function MarketsList(p: MarketsShared) {
               {shown.length > limit && (
                 <tr>
                   <td colSpan={9}>
-                    <MoreButton what="marchés" rest={shown.length - limit} onMore={() => setMore(limit + SLICE)} />
+                    <MoreButton what="marchés" rest={shown.length - limit} onMore={() => setLimit(limit + SLICE)} />
                   </td>
                 </tr>
               )}

@@ -1,6 +1,7 @@
 /** Lectures et gestes de l'annuaire (D-786) et des marchés de tous les projets actifs (D-787). */
 import { useEffect, useState } from 'react';
 import type { SupplierCard } from '../../../core/contracts/api/suppliers';
+import { toIsoDate } from '../../../core/domain/dates';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { projectMarkets, type MarketProject, type ProjectMarkets } from '../../../core/suppliers/markets';
 import { call, onAppEvent, toApiError } from '../../api/client';
@@ -19,6 +20,13 @@ export interface AllMarkets {
   failed: string[];
 }
 
+/** Un réglage des achats qui ne se lit pas n'est pas un projet sans marché : il se dit. */
+async function readProject(projectId: string): Promise<ProjectMarkets> {
+  const summary = await call('procurement.summary', { projectId });
+  if (!summary.configured && summary.issues.length > 0) throw new Error(summary.issues[0]!.message);
+  return projectMarkets(summary);
+}
+
 export function useAllMarkets(): QueryState<AllMarkets> {
   const [cache] = useState(() => new ProjectCache<ProjectMarkets>());
   // Inscrit avant `useQuery` : même après une lecture en échec, un changement périme ce qui était gardé.
@@ -27,10 +35,12 @@ export function useAllMarkets(): QueryState<AllMarkets> {
     async () => {
       const list = (await call('projects.list', { status: ['active'] })).filter((p) => p.handedBack === undefined);
       const failed: string[] = [];
+      // Une échéance passe avec le jour : ce qui a été lu hier est relu.
+      const key = toIsoDate(new Date());
       const read = await Promise.all(
         list.map(async ({ id, name }): Promise<MarketProject | null> => {
           try {
-            return { project: { id, name }, markets: await cache.get(id, async () => projectMarkets(await call('procurement.summary', { projectId: id }))) };
+            return { project: { id, name }, markets: await cache.get(id, () => readProject(id), { key }) };
           } catch {
             failed.push(name);
             return null;
@@ -62,7 +72,7 @@ export function useSupplierGestures() {
     remove: (card: SupplierCard) =>
       run(async () => {
         const { id: _, rev: __, ...was } = await call('suppliers.remove', { id: card.id, rev: card.rev });
-        toast.success(`« ${was.name} » n’est plus dans l’annuaire.`, { actions: [{ label: 'Annuler', run: () => void run(async () => void (await call('suppliers.add', was))) }] });
+        toast.success(`« ${was.name} » n’est plus dans l’annuaire.`, { actions: [{ label: 'Annuler', run: () => void run(async () => void (await call('suppliers.add', { ...was, restoring: true }))) }] });
       }),
   };
 }

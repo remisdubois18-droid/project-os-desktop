@@ -19,8 +19,14 @@ export const SUPPLIER_OTHER_NAMES_MAX = 30;
 export const SUPPLIER_DETAILS = ['contact', 'phone', 'email', 'address', 'notes'] as const;
 export const SUPPLIER_DETAIL_LABELS: Readonly<Record<(typeof SUPPLIER_DETAILS)[number], string>> = { contact: 'Contact', phone: 'Téléphone', email: 'Courriel', address: 'Adresse', notes: 'Notes' };
 
-/** Ce qui dit qu'un nom désigne le même fournisseur : ni casse, ni accents, ni blancs en trop. Rien d'autre n'est deviné. */
-export const supplierKey = (name: string): string => searchFold(name).trim();
+/** Ce qui dit qu'un nom désigne le même fournisseur : ni casse, ni accents, ni blancs en trop, ni signes cachés. Rien d'autre n'est deviné. */
+export const supplierKey = (name: string): string => searchFold(name.replace(/\p{Cf}/gu, '')).trim();
+
+/** Un nom sur une ligne, blancs réunis. */
+export const supplierName = (name: string): string => name.replace(/\s+/g, ' ').trim();
+
+/** Un nom qui se lit : ni vide, ni trop long, ni fait de signes cachés. Même règle pour ce qui est saisi et ce qu'un collègue envoie. */
+export const isSupplierName = (name: string): boolean => name.length <= SUPPLIER_NAME_MAX && !/\p{Cc}/u.test(name) && supplierKey(name) !== '';
 
 /** Une adresse plausible ; l'écrire de travers est l'erreur courante, pas l'inventer. */
 export const isSupplierEmail = (value: string): boolean => value === '' || /^[^\s@]+@[^\s@]+$/.test(value);
@@ -30,7 +36,7 @@ export function cleanOtherNames(name: string, others: readonly string[]): string
   const seen = new Set([supplierKey(name)]);
   const out: string[] = [];
   for (const raw of others) {
-    const other = raw.trim().replace(/\s+/g, ' ');
+    const other = supplierName(raw);
     const key = supplierKey(other);
     if (key === '' || seen.has(key)) continue;
     seen.add(key);

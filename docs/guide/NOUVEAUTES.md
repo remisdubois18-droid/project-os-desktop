@@ -28,7 +28,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Fournisseurs et marchés », dans le Portefeuille, réunit les marchés, les montants et les alertes de tous vos projets. La liste s’exporte.
 - La page propose d’ajouter à l’annuaire les fournisseurs déjà présents dans vos projets.
 - Dans un projet, « Choisir dans l’annuaire… » ajoute un fournisseur déjà connu.
-- Dans une équipe, l’annuaire est le même pour tous.
+- Dans une équipe, ce que vous écrivez dans l’annuaire est vu de tous.
 
 ## 0.10.4
 

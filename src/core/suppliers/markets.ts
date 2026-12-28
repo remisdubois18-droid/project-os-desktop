@@ -47,8 +47,11 @@ export function projectMarkets(s: ProcurementSummary): ProjectMarkets {
   for (const c of s.contracts) put(c, c.id, c.supplier?.label ?? null);
   for (const a of s.amendments) put(a, a.contractId, null);
   for (const p of s.pieces) put(p, p.contractId, p.supplier?.label ?? null);
-  // Une facture sans marché ni fournisseur suit la commande qu'elle règle.
-  for (const p of s.pieces) if (p.kind === 'invoice' && p.contractId === null && p.supplier === null) under(p, p.previousId);
+  // Une facture sans marché suit la commande qu'elle règle ; son propre fournisseur, s'il est écrit, passe avant.
+  for (const p of s.pieces) {
+    const order = p.kind === 'invoice' && p.contractId === null && p.previousId !== null ? about.get(p.previousId) : undefined;
+    if (order) put(p, order.contractId, p.supplier?.label ?? order.supplier);
+  }
   for (const l of s.orderLines) under(l, l.orderId);
   for (const r of s.receipts) under(r, r.orderId);
   for (const e of s.equipment) under(e, e.orderLineId);
