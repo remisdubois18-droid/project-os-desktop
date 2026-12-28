@@ -122,12 +122,12 @@ export function ScreenExportDialog({ title, intro, notes, fileStem, onExport, te
 }
 
 /** Bouton « Exporter… » et sa boîte. */
-export function ScreenExportButton(props: ScreenExportProps) {
+export function ScreenExportButton({ label = 'Exporter…', ariaLabel, ...props }: ScreenExportProps & { label?: string; ariaLabel?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" onClick={() => setOpen(true)} data-export={props.testId}>
-        Exporter…
+      <Button size="sm" onClick={() => setOpen(true)} data-export={props.testId} aria-label={ariaLabel}>
+        {label}
       </Button>
       {open && <ScreenExportDialog {...props} onClose={() => setOpen(false)} />}
     </>

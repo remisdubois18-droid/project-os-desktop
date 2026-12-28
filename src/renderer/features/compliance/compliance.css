@@ -1,0 +1,16 @@
+@layer ecrans {
+/* Exigences et preuves (D-799, D-800). */
+.compliance-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-bottom: var(--space-3); }
+.compliance-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.compliance-head .form-field label { margin: 0; }
+.compliance-head select { width: auto; }
+.compliance-table td { vertical-align: top; }
+.compliance-table tr[data-cover='dropped'], .compliance-table tr[data-status='dropped'], .compliance-table tr[data-status='replaced'] { color: var(--muted); }
+.compliance-note { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); color: var(--text-2); font-size: var(--size-small); }
+.compliance-note:empty { display: none; }
+.compliance-table td > .badge { margin-right: var(--space-2); }
+.compliance-date { display: inline-block; white-space: nowrap; }
+.compliance-proofs { margin: var(--space-1) 0 0; padding-left: var(--space-4); font-size: var(--size-small); }
+.compliance-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.compliance-late { color: var(--warning); }
+}
