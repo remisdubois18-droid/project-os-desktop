@@ -103,7 +103,7 @@ test('déploiement : lignes collées, vague, étape à plusieurs, blocage, fin d
     for (const n of names) await tab.getByRole('checkbox', { name: `Choisir ${n}`, exact: true }).check();
     await tab.getByRole('button', { name: 'Noter une étape…' }).click();
     await dialog.getByLabel('Étape').selectOption({ label: step });
-    await dialog.getByRole('radio', { name: 'Elle est prévue' }).check();
+    await dialog.getByRole('radio', { name: 'Sa date prévue' }).check();
     await dialog.getByLabel('Prévue le').fill(addDays(today, offset));
     await dialog.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(dialog).toHaveCount(0);

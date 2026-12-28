@@ -126,6 +126,8 @@ export interface RolloutGroup {
   wave: { item: Item; start: string | null; end: string | null; category: StateCategory | null } | null;
   /** Vague ouverte dont toutes les lignes sont finies : à proposer, jamais fait d'office. */
   ready: boolean;
+  /** Lignes de cette vague pas encore finies dans les autres grilles : la vague les attend aussi. */
+  elsewhere: number;
 }
 
 /** Regroupements que la grille permet, dans l'ordre proposé. */
@@ -141,10 +143,10 @@ export function wavesOf(def: MethodDefinition, config: RolloutConfig, items: rea
 
 /** `keepEmpty` : une vague sans ligne se montre aussi (faux quand un filtre est posé). */
 export function rolloutGroups(def: MethodDefinition, config: RolloutConfig, grid: RolloutGrid, by: RolloutGrouping, rows: readonly RolloutRow[], items: readonly Item[], keepEmpty = true): RolloutGroup[] {
-  const group = (key: string, label: string | null, own: RolloutRow[], wave: RolloutGroup['wave'] = null): RolloutGroup => {
+  const group = (key: string, label: string | null, own: RolloutRow[], wave: RolloutGroup['wave'] = null, elsewhere = 0): RolloutGroup => {
     const totals = rolloutTotals(own);
     const open = wave !== null && wave.category !== 'done' && wave.category !== 'cancelled';
-    return { key, label, rows: own, totals, wave, ready: open && totals.total > 0 && totals.finished === totals.total };
+    return { key, label, rows: own, totals, wave, elsewhere, ready: open && elsewhere === 0 && totals.total > 0 && totals.finished === totals.total };
   };
   if (by === 'none') return rows.length > 0 || keepEmpty ? [group('all', null, [...rows])] : [];
   if (by === 'wave') {
@@ -158,8 +160,14 @@ export function rolloutGroups(def: MethodDefinition, config: RolloutConfig, grid
       if (!ids.has(id)) loose.push(r);
       else of.set(id, [...(of.get(id) ?? []), r]);
     }
+    const others = new Map<string, number>();
+    for (const g of config.grids)
+      if (g.typeKey !== grid.typeKey && g.waveField !== undefined)
+        // Le jour ne compte pas ici : il ne dit que le retard.
+        for (const r of rolloutRows(def, g, items, ''))
+          if (!r.finished && !r.cancelled) others.set(textOf(r.item, g.waveField), (others.get(textOf(r.item, g.waveField)) ?? 0) + 1);
     const waves = known
-      .map((w) => group(w.id, w.title, of.get(w.id) ?? [], { item: w, start: roleDate(type, w.fields, 'start'), end: roleDate(type, w.fields, 'due'), category: findState(findWorkflow(def, w.typeKey), w.state)?.category ?? null }))
+      .map((w) => group(w.id, w.title, of.get(w.id) ?? [], { item: w, start: roleDate(type, w.fields, 'start'), end: roleDate(type, w.fields, 'due'), category: findState(findWorkflow(def, w.typeKey), w.state)?.category ?? null }, others.get(w.id) ?? 0))
       .filter((g) => keepEmpty || g.rows.length > 0);
     return loose.length > 0 ? [...waves, group('loose', null, loose)] : waves;
   }
@@ -183,15 +191,17 @@ export function rolloutGroups(def: MethodDefinition, config: RolloutConfig, grid
 
 export type RolloutShow = 'all' | 'open' | 'late' | 'blocked' | 'finished';
 
-export function filterRows(rows: readonly RolloutRow[], show: RolloutShow, search: string, grid: RolloutGrid): RolloutRow[] {
+export function filterRows(def: MethodDefinition, rows: readonly RolloutRow[], show: RolloutShow, search: string, grid: RolloutGrid): RolloutRow[] {
   const words = searchFold(search).split(/\s+/).filter(Boolean);
+  const place = findType(def, grid.typeKey)?.fields.find((f) => f.key === grid.placeField);
+  const placeText = (r: RolloutRow) => (textOf(r.item, grid.placeField) === '' ? '' : displayValue(place, textOf(r.item, grid.placeField)));
   const kept = (r: RolloutRow): boolean => {
     if (show === 'open' && (r.finished || r.cancelled)) return false;
     if (show === 'late' && !r.late) return false;
     if (show === 'blocked' && !r.blocked) return false;
     if (show === 'finished' && !r.finished) return false;
     if (words.length === 0) return true;
-    const text = searchFold([r.item.ref, r.item.title, textOf(r.item, grid.placeField), r.reason ?? ''].join(' '));
+    const text = searchFold([r.item.ref, r.item.title, placeText(r), r.reason ?? ''].join(' '));
     return words.every((w) => text.includes(w));
   };
   return rows.filter(kept);
@@ -207,7 +217,11 @@ export interface RolloutCurve {
   /** Lignes sans date prévue, et lignes finies sans date de fin : elles manquent à la courbe. */
   unplanned: number;
   undated: number;
+  /** Lignes dont une date est à plus de dix ans d'aujourd'hui (« 9999 », faute de frappe) : elle n'est pas dessinée. */
+  far: number;
 }
+
+const FAR_DAYS = 3660;
 
 /** Date prévue et date de fin d'une ligne : celles d'une étape, ou de toute la ligne (`null`). `undefined` : l'étape ne la concerne pas. */
 function curveDates(row: RolloutRow, stepKey: string | null): { planned: string | null; done: string | null; finished: boolean } | undefined {
@@ -224,9 +238,11 @@ const monday = (iso: string) => fromDayNumber(dayNumber(iso) - ((new Date(`${iso
 /** Cumul du prévu et du fait, par jour, par semaine ou par mois selon la durée. `null` : aucune date à dessiner. */
 export function rolloutCurve(rows: readonly RolloutRow[], stepKey: string | null, today: string): RolloutCurve | null {
   const all = rows.filter((r) => !r.cancelled).flatMap((r) => curveDates(r, stepKey) ?? []);
-  const planned = all.flatMap((d) => d.planned ?? []).sort();
+  // Sans cette borne, une seule date lointaine étirerait la courbe sur des milliers de mois.
+  const near = (d: string | null): string[] => (d !== null && Math.abs(dayNumber(d) - dayNumber(today)) <= FAR_DAYS ? [d] : []);
+  const planned = all.flatMap((d) => near(d.planned)).sort();
   // Une fin écrite dans l'avenir est une faute de frappe : elle ne compte pas avant son jour.
-  const done = all.flatMap((d) => d.done ?? []).sort();
+  const done = all.flatMap((d) => near(d.done)).sort();
   const dates = [...planned, ...done].sort();
   if (dates.length === 0) return null;
   const [first, last] = [dates[0]!, dates[dates.length - 1]!];
@@ -243,7 +259,7 @@ export function rolloutCurve(rows: readonly RolloutRow[], stepKey: string | null
     const end = next(at);
     points.push({ label: unit === 'month' ? `${at.slice(5, 7)}/${at.slice(0, 4)}` : formatDateFr(at).slice(0, unit === 'week' && first.slice(0, 4) !== last.slice(0, 4) ? 10 : 5), planned: upTo(planned, end), done: at > today ? null : upTo(done.filter((d) => d <= today), end) });
   }
-  return { unit, points, total: all.length, unplanned: all.filter((d) => d.planned === null).length, undated: all.filter((d) => d.finished && d.done === null).length };
+  return { unit, points, total: all.length, unplanned: all.filter((d) => d.planned === null).length, undated: all.filter((d) => d.finished && d.done === null).length, far: all.filter((d) => [d.planned, d.done].some((x) => x !== null && near(x).length === 0)).length };
 }
 
 /** Écart d'aujourd'hui : ce qui devait être fini, face à ce qui l'est. */

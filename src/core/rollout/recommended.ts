@@ -4,6 +4,7 @@
  * personne : aucune règle propre à une organisation.
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
+import { decidedByPeople } from '../domain/flows';
 import { findType, findWorkflow } from '../domain/method-model';
 import { move, uniqueFieldKey, uniqueKey, uniqueRefPrefix } from '../studio/editing';
 import { setModuleBlock } from '../studio/module-blocks';
@@ -253,7 +254,7 @@ export const renameGridStep = (def: MethodDefinition, typeKey: string, stepKey: 
     const [was, now] = [stepFields(step.label), stepFields(label.trim())];
     [step.plannedField, step.doneField].forEach((key, i) => {
       const field = type.fields.find((f) => f.key === key);
-      if (field !== undefined && field.label === was[i]) field.label = now[i]!;
+      if (field && field.label === was[i]) field.label = now[i]!;
     });
     return { ...grid, steps: grid.steps.map((s) => (s.key === stepKey ? { ...s, label: label.trim() } : s)) };
   });
@@ -284,11 +285,11 @@ export function withoutGrid(def: MethodDefinition, typeKey: string): MethodDefin
 /** Réglage retiré en entier, même faux. */
 export const withoutRollout = (def: MethodDefinition): MethodDefinition => setModuleBlock(def, ROLLOUT_MODULE_ID, undefined);
 
-/** Types existants qui peuvent devenir les lignes d'une grille : des statuts dont un termine, ni vague, ni déjà suivis. */
+/** Types existants qui peuvent devenir les lignes d'une grille : des statuts dont un termine, ni vague, ni déjà suivis, ni finis par la décision d'une personne (livrable, jalon…). */
 export function gridTypes(def: MethodDefinition): ObjectTypeDef[] {
   const { config } = resolveRolloutConfig(def);
   const taken = new Set([config?.waveType, ...(config?.grids.map((g) => g.typeKey) ?? [])]);
-  return def.objectTypes.filter((t) => !taken.has(t.key) && !t.traits.some((x) => x === 'meeting' || x === 'document') && findWorkflow(def, t.key)?.states.some((s) => s.category === 'done'));
+  return def.objectTypes.filter((t) => !taken.has(t.key) && !decidedByPeople(t) && findWorkflow(def, t.key)?.states.some((s) => s.category === 'done'));
 }
 
 /** Change les champs facultatifs d'une grille (nature, lieu). `null` : le résultat ne tiendrait pas, rien ne change. */

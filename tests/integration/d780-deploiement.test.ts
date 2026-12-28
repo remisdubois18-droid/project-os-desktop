@@ -106,6 +106,41 @@ describe('gestes sur les lignes', () => {
   });
 });
 
+describe('après la relecture', () => {
+  const all = async (i: Item) => {
+    for (const s of grid.steps) await noteStep(atomic, def, grid, [i], s.key, { kind: 'done', date: '2031-03-07' }, true, TODAY);
+  };
+  it('une étape remise à faire rouvre la ligne terminée ; pas quand la case est décochée, ni pour une date prévue', async () => {
+    const [a, b] = rows as [Item, Item];
+    await all(a);
+    await all(b);
+    const r = await noteStep(atomic, def, grid, [a], step(3).key, { kind: 'undone' }, true, TODAY);
+    expect([(await get(a)).state, r.moved.length]).toEqual(['en_cours', 1]);
+    await atomic((c) => undoRollout(c, r.undo));
+    expect([(await get(a)).state, (await get(a)).fields[step(3).doneField]]).toEqual(['termine', '2031-03-07']);
+    await noteStep(atomic, def, grid, [b], step(3).key, { kind: 'undone' }, false, TODAY);
+    await noteStep(atomic, def, grid, [b], step(3).key, { kind: 'planned', date: '2031-04-01' }, true, TODAY);
+    expect((await get(b)).state).toBe('termine');
+  });
+  it('sans champ pour la raison, ou quand la méthode demande un motif, la raison part comme motif', async () => {
+    const { reasonField: _r, ...bare } = grid;
+    const other = structuredClone(def);
+    const flow = other.workflows.find((w) => w.key === other.objectTypes.find((t) => t.key === grid.typeKey)!.workflow)!;
+    flow.transitions = flow.transitions!.map((t) => (t.to === 'bloque' ? { from: '*', to: 'bloque', commentRequired: true } : t));
+    await app.call('methods.importDefinition', { definition: { ...other, key: 'test.motif' } });
+    const p = (await app.call('projects.create', { name: 'Motif', methodKey: 'test.motif' })).id;
+    const [x] = (await addRows(atomic, p, grid, [{ title: 'Site X', place: null }], {})) as [Item];
+    const r = await blockRows(atomic, other, bare, [x], 'Local fermé');
+    expect(r.skipped).toEqual([]);
+    expect((await get(x)).state).toBe('bloque');
+    expect(JSON.stringify(await app.call('history.list', { projectId: p, kinds: ['item'], limit: 100 }))).toContain('Local fermé');
+  });
+  it('fin relue au moment du geste : ce qui n’est plus prêt est laissé de côté', async () => {
+    const r = await finishItems(atomic, def, [rows[0]!], { projectId, ids: () => new Set() });
+    expect([r.changed, r.skipped]).toEqual([[], [{ ref: rows[0]!.ref, why: 'tout n’y est plus fini' }]]);
+  });
+});
+
 describe('grille exportée', () => {
   it('une ligne par cible, une colonne par étape, dans un classeur', async () => {
     await noteStep(atomic, def, grid, rows, step(0).key, { kind: 'done', date: '2031-03-07' }, true, TODAY);

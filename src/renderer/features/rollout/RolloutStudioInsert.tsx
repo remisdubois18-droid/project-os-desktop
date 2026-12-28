@@ -20,11 +20,12 @@ export function RolloutStudioInsert({ draft, apply }: StudioDraftContext) {
   const [open, setOpen] = useState(false);
   const [refused, setRefused] = useState<Issue[]>([]);
   const state = resolveRolloutConfig(draft);
-  const commit = (next: MethodDefinition) => {
+  const commit = (next: MethodDefinition): boolean => {
     const checked = validateMethodDefinition(next);
     const issues = [...(checked.ok ? [] : checked.issues), ...resolveRolloutConfig(next).issues];
     setRefused(issues);
     if (issues.length === 0) apply(next);
+    return issues.length === 0;
   };
   return (
     <details className="packs-insert" open={open} onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)} data-testid="rollout-studio">
@@ -157,7 +158,7 @@ function GridEditor({ draft, grid, commit }: { draft: MethodDefinition; grid: Ro
 const NEW_TYPE = '';
 
 /** Une grille de plus : un modèle de départ, un type nouveau ou un type déjà là, et ses étapes. */
-function NewGrid({ draft, commit }: { draft: MethodDefinition; commit: (next: MethodDefinition) => void }) {
+function NewGrid({ draft, commit }: { draft: MethodDefinition; commit: (next: MethodDefinition) => boolean }) {
   const [open, setOpen] = useState(false);
   const [presetKey, setPresetKey] = useState(GRID_PRESETS[1]!.key);
   const preset = GRID_PRESETS.find((p) => p.key === presetKey)!;
@@ -228,8 +229,8 @@ function NewGrid({ draft, commit }: { draft: MethodDefinition; commit: (next: Me
         size="sm"
         disabled={!ready}
         onClick={() => {
-          commit(withRolloutGrid(draft, { ...preset, ...(typeKey === NEW_TYPE ? {} : { typeKey }), label, pluralLabel: plural, steps: named }));
-          setOpen(false);
+          // Refusée, la saisie reste : la raison est écrite dessous.
+          if (commit(withRolloutGrid(draft, { ...preset, ...(typeKey === NEW_TYPE ? {} : { typeKey }), label, pluralLabel: plural, steps: named }))) setOpen(false);
         }}
       >
         Ajouter la grille

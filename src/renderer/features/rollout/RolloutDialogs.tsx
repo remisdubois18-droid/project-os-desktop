@@ -71,12 +71,14 @@ export function StepDialog({ grid, gestures, items, stepKey, onClose, onDone }: 
     setChoice('done');
   };
   const future = choice === 'done' && doneOn > today;
-  const ready = choice === 'done' ? doneOn !== '' && !future : true;
-  const change: StepChange = choice === 'done' ? { kind: 'done', date: doneOn } : choice === 'planned' ? { kind: 'planned', date: plannedOn || null } : { kind: choice };
+  const ready = choice === 'done' ? doneOn !== '' && !future : choice !== 'planned' || plannedOn !== '';
+  const somePlanned = items.some((i) => !!i.fields[step.plannedField]);
+  const change: StepChange = choice === 'done' ? { kind: 'done', date: doneOn } : choice === 'planned' ? { kind: 'planned', date: plannedOn } : { kind: choice };
   const said = {
     done: `« ${step.label} » faite le ${formatDateFr(doneOn)}`,
     undone: `« ${step.label} » n’est plus faite`,
-    planned: plannedOn ? `« ${step.label} » prévue le ${formatDateFr(plannedOn)}` : `« ${step.label} » sans date prévue`,
+    planned: `date prévue de « ${step.label} », ${formatDateFr(plannedOn)}`,
+    unplanned: `« ${step.label} » sans date prévue`,
     skipped: `« ${step.label} » sans objet`,
     needed: `« ${step.label} » de nouveau à faire`,
   }[choice];
@@ -98,19 +100,20 @@ export function StepDialog({ grid, gestures, items, stepKey, onClose, onDone }: 
         </select>
       </FormField>
       <fieldset className="rollout-choices">
-        <legend>Où en est-elle ?</legend>
+        <legend>Que voulez-vous noter ?</legend>
         {radio('done', 'Elle est faite')}
         {choice === 'done' && (
           <FormField label="Faite le" htmlFor="rollout-done" error={future ? 'Une étape faite ne peut pas porter une date à venir.' : undefined}>
             <input id="rollout-done" type="date" max={today} value={doneOn} onChange={(e) => setDoneOn(e.target.value)} />
           </FormField>
         )}
-        {radio('planned', 'Elle est prévue')}
+        {radio('planned', 'Sa date prévue')}
         {choice === 'planned' && (
-          <FormField label="Prévue le" htmlFor="rollout-planned" hint="Videz ce champ pour retirer la date prévue.">
+          <FormField label="Prévue le" htmlFor="rollout-planned">
             <input id="rollout-planned" type="date" value={plannedOn} onChange={(e) => setPlannedOn(e.target.value)} />
           </FormField>
         )}
+        {somePlanned && radio('unplanned', 'Plus de date prévue : l’effacer')}
         {someDone && radio('undone', 'Elle n’est pas faite : effacer la date')}
         {grid.skippedField !== undefined && radio('skipped', 'Elle est sans objet ici')}
         {someSkipped && radio('needed', 'Elle est de nouveau à faire')}
@@ -119,7 +122,7 @@ export function StepDialog({ grid, gestures, items, stepKey, onClose, onDone }: 
         <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} />
         Mettre aussi le statut à jour
       </label>
-      <p className="muted small">En cours dès la première étape faite, terminé après la dernière. Une ligne bloquée le reste tant que ses étapes ne sont pas toutes faites.</p>
+      <p className="muted small">En cours dès la première étape faite, terminé après la dernière, rouvert si une étape n’est plus faite. Une ligne bloquée le reste tant que ses étapes ne sont pas toutes faites.</p>
     </Frame>
   );
 }
@@ -131,7 +134,7 @@ export function BlockDialog({ ctx, grid, gestures, items, onClose, onDone }: Dia
   const known = [...new Set(gridItems(grid, ctx.items).flatMap((i) => (grid.reasonField && typeof i.fields[grid.reasonField] === 'string' ? [(i.fields[grid.reasonField] as string).trim()] : [])).filter(Boolean))];
   return (
     <Frame title={`Signaler un blocage : ${nameOf(items)}`} label="Signaler" ready={reason.trim() !== ''} gestures={gestures} onClose={onClose} onRun={() => void gestures.block(items, reason.trim()).then((ok) => ok && onDone())}>
-      <FormField label="Raison du blocage" htmlFor="rollout-reason" required hint="Elle s’affiche dans la grille et au tableau de bord.">
+      <FormField label="Raison du blocage" htmlFor="rollout-reason" required hint={grid.reasonField ? 'Elle s’affiche dans la grille et au tableau de bord.' : 'Elle s’écrit dans l’historique de la ligne.'}>
         <input id="rollout-reason" type="text" maxLength={500} list="rollout-reasons" data-autofocus value={reason} onChange={(e) => setReason(e.target.value)} />
       </FormField>
       <datalist id="rollout-reasons">

@@ -286,6 +286,12 @@ export function parentDoneFlow(def: MethodDefinition, type: ObjectTypeDef): Flow
   return flowProblem(spec, def) === null ? spec : null;
 }
 
+/** Cet automatisme termine-t-il un parent fini, sans condition ? `only` : il ne fait rien d'autre. */
+export const finishesParent = (def: MethodDefinition, type: ObjectTypeDef, spec: FlowSpec): { yes: boolean; only: boolean } => {
+  const yes = spec.when.kind === 'children' && spec.typeKey === type.key && spec.only.length === 0 && spec.then.some((a) => a.kind === 'state' && findWorkflow(def, type.key)?.states.find((s) => s.key === a.to)?.category === 'done');
+  return { yes, only: yes && spec.then.length === 1 };
+};
+
 /**
  * Éléments à statuts encore ouverts dont tous les sous-éléments sont terminés (D-781) : `ids` seulement, dans l'ordre de la liste. Un
  * sous-élément sans statuts compte comme ouvert : sa case « Terminé » n'est pas lue ici.

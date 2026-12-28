@@ -60,10 +60,11 @@ export function RolloutCurve({ rows, grid, today }: { rows: readonly RolloutRow[
         <>
           <Chart model={curveModel(curve, chosen ? `« ${chosen.label} »` : 'lignes finies')} name="rollout-courbe" height={280} />
           <p data-rollout="ecart">{gapSentence(curveGap(rows, key, today))}</p>
-          {curve.unplanned + curve.undated > 0 && (
+          {curve.unplanned + curve.undated + curve.far > 0 && (
             <p className="muted small">
               {curve.unplanned > 0 && <>{plural(curve.unplanned, 'ligne n’a pas', 'lignes n’ont pas')} de date prévue à la dernière étape. </>}
-              {curve.undated > 0 && <>{plural(curve.undated, 'ligne finie est absente', 'lignes finies sont absentes')} de « Fait » : une étape n’a pas sa date.</>}
+              {curve.undated > 0 && <>{plural(curve.undated, 'ligne finie est absente', 'lignes finies sont absentes')} de « Fait » : une étape n’a pas sa date. </>}
+              {curve.far > 0 && <>{plural(curve.far, 'ligne a une date', 'lignes ont une date')} à plus de dix ans : elle n’est pas dessinée.</>}
             </p>
           )}
         </>

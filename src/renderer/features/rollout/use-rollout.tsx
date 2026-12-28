@@ -15,7 +15,7 @@ import { undoWithGesture } from '../projects/status-repeat/status-repeat-screen'
 import { undoAdded } from '../projects/tasks/add-titles';
 import type { Skipped } from '../projects/tasks/task-gestures';
 import type { ProjectContext } from '../types';
-import { addRows, blockRows, finishItems, noteStep, setWave, unblockRows, undoRollout, type NewRow, type RolloutResult, type StepChange } from './rollout-run';
+import { addRows, blockRows, finishItems, noteStep, setWave, unblockRows, undoRollout, type NewRow, type RolloutResult, type StepChange, type StillReady } from './rollout-run';
 
 const listed = (list: readonly Skipped[]): string => `${list.slice(0, 3).map((s) => `${s.ref} (${s.why.replace(/\.$/, '')})`).join(', ')}${list.length > 3 ? '…' : '.'}`;
 const leftOut = (list: readonly Skipped[]): string => (list.length === 0 ? '' : `${plural(list.length, 'ligne laissée de côté', 'lignes laissées de côté')} : ${listed(list)}`);
@@ -30,7 +30,7 @@ export interface RolloutGestures {
   wave(items: readonly Item[], waveId: string | null, said: string): Promise<boolean>;
   block(items: readonly Item[], reason: string): Promise<boolean>;
   unblock(items: readonly Item[]): Promise<boolean>;
-  finish(items: readonly Item[]): Promise<boolean>;
+  finish(items: readonly Item[], ids: StillReady['ids']): Promise<boolean>;
   add(rows: readonly NewRow[], fields: FieldValues): Promise<boolean>;
 }
 
@@ -92,9 +92,9 @@ export function useRollout(ctx: ProjectContext, grid: RolloutGrid): RolloutGestu
     wave: (items, waveId, said) => guarded(async () => tell(await setWave(withBatch, def, grid, items, waveId), (what) => `${what} : ${said}.`)),
     block: (items, reason) => guarded(async () => tell(await blockRows(withBatch, def, grid, items, reason), (what) => `${what} : blocage signalé.`)),
     unblock: (items) => guarded(async () => tell(await unblockRows(withBatch, def, grid, items, today()), (what) => `${what} : blocage levé.`)),
-    finish: (items) =>
+    finish: (items, ids) =>
       guarded(async () => {
-        const r = await finishItems(withBatch, def, items);
+        const r = await finishItems(withBatch, def, items, { projectId, ids });
         return tell(r, (what) => `${what} : ${stateOf(r.changed[0]).toLocaleLowerCase('fr')}.`);
       }),
     add: (rows, fields) =>

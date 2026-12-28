@@ -5,14 +5,15 @@
 import type { FieldValues, Item, TransitionOption } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { isEmpty } from '../../../core/domain/empty';
+import { decidedByPeople } from '../../../core/domain/flows';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { searchFold } from '../../../core/domain/search-text';
 import { rolloutRow, skippedSteps } from '../../../core/rollout/compute';
 import type { RolloutGrid } from '../../../core/rollout/config';
 import type { Atomic, CallFn } from '../../api/atomic';
-import { changeStatus, changeValues, doneTarget, undoGesture, type Skipped, type TaskPatch, type TaskUndo } from '../projects/tasks/task-gestures';
+import { changeStatus, changeValues, doneTarget, undoGesture, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from '../projects/tasks/task-gestures';
 
-export type StepChange = { kind: 'done'; date: string } | { kind: 'undone' } | { kind: 'planned'; date: string | null } | { kind: 'skipped' } | { kind: 'needed' };
+export type StepChange = { kind: 'done'; date: string } | { kind: 'undone' } | { kind: 'planned'; date: string } | { kind: 'unplanned' } | { kind: 'skipped' } | { kind: 'needed' };
 
 export interface RolloutResult {
   changed: Item[];
@@ -42,7 +43,9 @@ export function stepPatch(grid: RolloutGrid, item: Item, stepKey: string, change
     case 'undone':
       return { fields: { [step.doneField]: null } };
     case 'planned':
-      return { fields: { [step.plannedField]: change.date, ...(change.date === null ? {} : without()) } };
+      return { fields: { [step.plannedField]: change.date, ...without() } };
+    case 'unplanned':
+      return { fields: { [step.plannedField]: null } };
     case 'needed':
       return { fields: without() };
     case 'skipped':
@@ -56,13 +59,13 @@ type Pick = (item: Item, options: readonly TransitionOption[]) => string | { why
 const category = (def: MethodDefinition, item: Item, key: string) => findState(findWorkflow(def, item.typeKey), key);
 
 /** Un statut choisi pour la personne : jamais celui qui demande un motif ou une information que la fiche seule sait demander. */
-function plain(def: MethodDefinition, item: Item, options: readonly TransitionOption[], to: string | null, given: FieldValues = {}): string | { why: string } | null {
+function plain(def: MethodDefinition, item: Item, options: readonly TransitionOption[], to: string | null, given: StatusAnswers = {}): string | { why: string } | null {
   const option = options.find((o) => o.to === to);
   if (to === null || !option) return to;
   const fields = findType(def, item.typeKey)?.fields ?? [];
-  const missing = (option.ask ?? []).filter((a) => a.required && isEmpty(given[a.field] ?? item.fields[a.field])).map((a) => `« ${fields.find((f) => f.key === a.field)?.label ?? a.field} »`);
+  const missing = (option.ask ?? []).filter((a) => a.required && isEmpty(given.fields?.[a.field] ?? item.fields[a.field])).map((a) => `« ${fields.find((f) => f.key === a.field)?.label ?? a.field} »`);
   if (missing.length > 0) return { why: `ce statut demande ${missing.join(', ')} : changez-le depuis la fiche` };
-  return option.commentRequired ? { why: 'ce statut demande un motif : changez-le depuis la fiche' } : to;
+  return option.commentRequired && !given.comment ? { why: 'ce statut demande un motif : changez-le depuis la fiche' } : to;
 }
 
 /** Statut en cours, non bloqué, le premier permis. */
@@ -71,18 +74,25 @@ const activeTarget = (def: MethodDefinition, item: Item, options: readonly Trans
   return (on.find((o) => o.allowed) ?? on[0])?.to ?? null;
 };
 
-/** Le statut que les étapes appellent ; `null` : il convient déjà. Une ligne bloquée ne se débloque pas toute seule. */
-export function followingStatus(def: MethodDefinition, grid: RolloutGrid, today: string): Pick {
+/**
+ * Le statut que les étapes appellent ; `null` : il convient déjà. Une ligne bloquée ne se débloque pas toute seule. `reopen` : une étape vient
+ * d'être remise à faire, une ligne terminée se rouvre.
+ */
+export function followingStatus(def: MethodDefinition, grid: RolloutGrid, today: string, reopen = false): Pick {
   return (item, options) => {
     const row = rolloutRow(def, grid, item, today);
-    if (row.cancelled || row.category === 'done') return null;
+    const open = () => plain(def, item, options, (row.started ? activeTarget(def, item, options) : null) ?? doneTarget(def, item, options, false)) ?? { why: 'la méthode ne prévoit pas de la rouvrir' };
+    if (row.cancelled) return null;
+    if (row.category === 'done') return reopen && !row.stepsDone ? open() : null;
+    const type = findType(def, item.typeKey);
+    if (row.stepsDone && type && decidedByPeople(type)) return { why: 'sa fin se décide depuis la fiche' };
     if (row.stepsDone) return plain(def, item, options, doneTarget(def, item, options, true));
-    return row.started && row.category === 'todo' ? plain(def, item, options, activeTarget(def, item, options)) : null;
+    return row.started && row.category === 'todo' && !row.blocked ? plain(def, item, options, activeTarget(def, item, options)) : null;
   };
 }
 
 /** Passe chaque ligne au statut que `pick` choisit, une à une : chacune a ses conditions. */
-async function moveEach(call: CallFn, def: MethodDefinition, items: readonly Item[], pick: Pick, answers: FieldValues = {}): Promise<{ changed: Item[]; skipped: Skipped[]; undo: TaskUndo | null }> {
+async function moveEach(call: CallFn, def: MethodDefinition, items: readonly Item[], pick: Pick, answers: StatusAnswers = {}): Promise<{ changed: Item[]; skipped: Skipped[]; undo: TaskUndo | null }> {
   const changed: Item[] = [];
   const skipped: Skipped[] = [];
   const rows: Extract<TaskUndo, { kind: 'status' }>['rows'] = [];
@@ -97,7 +107,7 @@ async function moveEach(call: CallFn, def: MethodDefinition, items: readonly Ite
         nothing = to === null;
         return to;
       },
-      { fields: answers },
+      answers,
     );
     if (nothing || 'waiting' in r) continue;
     changed.push(...r.changed);
@@ -113,7 +123,7 @@ const steps = (...undos: (TaskUndo | null)[]): TaskUndo[] => undos.filter((u): u
 export const noteStep = (atomic: Atomic<CallFn>, def: MethodDefinition, grid: RolloutGrid, items: readonly Item[], stepKey: string, change: StepChange, follow: boolean, today: string): Promise<RolloutResult> =>
   atomic(async (call) => {
     const values = await changeValues(inLot(call), items, (item) => stepPatch(grid, item, stepKey, change), def);
-    const moves = follow ? await moveEach(call, def, values.changed, followingStatus(def, grid, today)) : { changed: [], skipped: [], undo: null };
+    const moves = follow ? await moveEach(call, def, values.changed, followingStatus(def, grid, today, change.kind === 'undone' || change.kind === 'needed')) : { changed: [], skipped: [], undo: null };
     return { changed: values.changed, skipped: values.skipped, kept: moves.skipped, moved: moves.changed, undo: steps(values.undo, moves.undo) };
   });
 
@@ -139,10 +149,12 @@ export const blockRows = (atomic: Atomic<CallFn>, def: MethodDefinition, grid: R
         continue;
       }
       if (!isBlocked(def, item)) {
-        const option = (await call('items.availableTransitions', { id })).find((o) => category(def, item, o.to)?.blocked);
+        const blocking = (await call('items.availableTransitions', { id })).filter((o) => category(def, item, o.to)?.blocked);
+        const option = blocking.find((o) => o.allowed) ?? blocking[0];
         // La raison part avec le statut quand la méthode la demande ; sinon elle s'écrit juste après.
         const asked = key !== undefined && option?.ask?.some((a) => a.field === key) === true;
-        const given: FieldValues = asked ? { [key]: reason } : {};
+        // Sans champ pour elle, ou quand la méthode demande un motif, la raison est le motif du changement de statut.
+        const given: StatusAnswers = { ...(asked ? { fields: { [key]: reason } } : {}), ...(key === undefined || option?.commentRequired ? { comment: reason } : {}) };
         const r = await moveEach(call, def, [item], (now, options) => plain(def, now, options, option?.to ?? null, given) ?? { why: 'sa méthode n’a pas de statut bloqué' }, given);
         out.skipped.push(...r.skipped);
         if (r.changed.length === 0) continue;
@@ -158,8 +170,12 @@ export const blockRows = (atomic: Atomic<CallFn>, def: MethodDefinition, grid: R
       }
       const r = await write([item]);
       if (r.undo) out.undo.push(r.undo);
-      if (r.changed.length > 0 || !isBlocked(def, item)) out.changed.push(r.changed[0] ?? item);
-      else out.skipped.push(...r.skipped);
+      out.changed.push(...r.changed);
+      // Bloquée juste avant, sans que sa raison ait pu s'écrire : les deux se disent.
+      if (r.changed.length === 0 && !isBlocked(def, item)) {
+        out.changed.push(item);
+        out.skipped.push(...r.skipped.map((s) => ({ ref: s.ref, why: `bloquée, mais sa raison n’est pas écrite : ${s.why}` })));
+      } else out.skipped.push(...r.skipped);
     }
     return out;
   });
@@ -176,10 +192,17 @@ export const unblockRows = (atomic: Atomic<CallFn>, def: MethodDefinition, grid:
     return { changed: r.changed, skipped: r.skipped, kept: [], moved: r.changed, undo: steps(r.undo) };
   });
 
+/** Relit le projet avant d'écrire : ce qui n'est plus prêt à finir est laissé de côté. */
+export interface StillReady {
+  projectId: string;
+  ids(items: readonly Item[]): ReadonlySet<string>;
+}
+
 /** Termine des lignes ou une vague dont tout est fait. */
-export const finishItems = (atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[]): Promise<RolloutResult> =>
+export const finishItems = (atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], still?: StillReady): Promise<RolloutResult> =>
   atomic(async (call) => {
-    const r = await moveEach(call, def, items, (item, options) => plain(def, item, options, doneTarget(def, item, options, true)) ?? { why: 'la méthode ne prévoit pas ce passage' });
+    const ready = still ? still.ids(await call('items.list', { projectId: still.projectId })) : null;
+    const r = await moveEach(call, def, items, (item, options) => ready && !ready.has(item.id) ? { why: 'tout n’y est plus fini' } : plain(def, item, options, doneTarget(def, item, options, true)) ?? { why: 'la méthode ne prévoit pas ce passage' });
     return { changed: r.changed, skipped: r.skipped, kept: [], moved: r.changed, undo: steps(r.undo) };
   });
 
