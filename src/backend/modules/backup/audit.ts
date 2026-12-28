@@ -102,6 +102,9 @@ export const ENTITY_KIND_LABELS: Record<string, string> = {
   portfolio_priority: 'Note de priorité',
   // Annuaire des fournisseurs (D-786).
   supplier: 'Fournisseur',
+  // Matériel et salles partagés (D-806).
+  shared_thing: 'Matériel ou salle',
+  booking: 'Réservation',
   import: 'Import',
   extension: 'Extension',
   network: 'Proxy du réseau',

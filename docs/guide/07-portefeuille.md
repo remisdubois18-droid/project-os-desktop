@@ -13,6 +13,7 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Voir et déplacer les tâches de tous vos projets | **Toutes les tâches** |
 | Voir ce qui menace vos projets | **Risques et problèmes** |
 | Voir tous vos marchés, ou retrouver le téléphone d’un fournisseur | **Fournisseurs et marchés** |
+| Réserver une salle ou du matériel | **Matériel et salles** |
 | Noter un besoin et y répondre | **Demandes** |
 | Composer une page de chiffres | **Rapports** |
 | Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
@@ -214,6 +215,52 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 ### Alertes
 
 Cet onglet cite ce qui est à vérifier dans les marchés, les commandes et les factures de tous vos projets, le plus grave en premier.
+
+## Matériel et salles
+
+Cette rubrique réunit ce que vos projets se partagent : salles, véhicules, vidéoprojecteurs, outils. Chaque projet peut les réserver, à
+l’heure ou à la journée.
+
+### Préparer la liste
+
+1. Cliquez **Ajouter une salle ou un matériel…**.
+2. Donnez un nom et une sorte. Pour du matériel, dites combien d’exemplaires se réservent en même temps.
+3. Ajoutez si besoin un lieu et une note, par exemple « Clé à l’accueil ».
+
+Les trois points d’une ligne ouvrent ses gestes : **Réserver…**, **Modifier la fiche…**, **Retirer de la liste**. Rien n’est effacé :
+**Montrer ce qui est retiré** permet de revenir en arrière.
+
+### Réserver
+
+1. Cliquez **Réserver…**, ou la case vide d’un jour.
+2. Choisissez les dates et les heures, ou cochez **Toute la journée**.
+3. Choisissez la salle ou le matériel. La liste dit ce qui est libre à ce moment.
+4. Ajoutez si besoin un projet et un motif.
+
+Si la salle est déjà prise, rien n’est enregistré : l’écran dit par qui et quand. Changez l’heure, ou cliquez **Réserver quand même** après
+vous être mis d’accord. Les deux réservations sont alors marquées en rouge.
+
+Cliquez une réservation pour la changer ou l’annuler. **Annuler** défait votre dernier geste.
+
+### Dans un projet
+
+1. Dans le [Studio](03-methodes-studio.md), ouvrez une méthode, puis l’onglet **Types d’éléments** de ses réglages avancés.
+2. Dépliez **Ajouts prêts à l’emploi et réglages des modules (risques, qualité, marchés…)**, puis **Matériel et salles**.
+3. Cochez **Montrer « Matériel et salles » dans les projets**, puis publiez la méthode.
+
+Les projets qui utilisent cette version de la méthode ont alors :
+
+- une rubrique **Matériel et salles**, dans le volet **Planning** ;
+- un encart sur leur tableau de bord ;
+- **Réserver une salle ou du matériel…** dans chaque fiche et chaque réunion, déjà rempli avec leurs dates et leurs heures.
+
+**À savoir :**
+
+- Une réservation ne se répète pas : réservez chaque séance.
+- Si vous déplacez une réunion, changez aussi sa réservation.
+- Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
+- Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
+- Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
 
 ## Demandes
 

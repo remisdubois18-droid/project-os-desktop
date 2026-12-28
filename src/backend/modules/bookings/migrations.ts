@@ -1,0 +1,50 @@
+/** Schéma du module « bookings » (D-806, D-807). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
+import type { Migration } from '../../db/migrations';
+
+export const bookingsMigrations: Migration[] = [
+  {
+    id: 'bookings.0001_materiel_et_salles',
+    description: 'Matériel et salles communs à tous les projets, et leurs réservations (D-806, D-807)',
+    up(db) {
+      db.exec(`
+        -- material_id : l'objet reçu d'une commande que l'on partage, s'il y en a un ; il est d'un autre module, sans clé étrangère.
+        CREATE TABLE bookings_things (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          kind TEXT NOT NULL CHECK (kind IN ('room', 'equipment')),
+          place TEXT NOT NULL,
+          count INTEGER NOT NULL CHECK (count >= 1),
+          notes TEXT NOT NULL,
+          material_id TEXT,
+          retired_at TEXT,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+
+        -- start_at, end_at : AAAA-MM-JJTHH:MM, à l'heure du lieu ; la fin n'est pas comprise. Aucune clé vers projects ni items : dans une
+        -- équipe, une réservation se voit aussi chez qui n'a pas le projet.
+        CREATE TABLE bookings_slots (
+          id TEXT PRIMARY KEY,
+          thing_id TEXT NOT NULL REFERENCES bookings_things (id),
+          project_id TEXT,
+          item_id TEXT,
+          start_at TEXT NOT NULL,
+          end_at TEXT NOT NULL CHECK (end_at > start_at),
+          quantity INTEGER NOT NULL CHECK (quantity >= 1),
+          label TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE INDEX bookings_slots_thing ON bookings_slots (thing_id, end_at);
+        CREATE INDEX bookings_slots_project ON bookings_slots (project_id);
+        CREATE INDEX bookings_slots_item ON bookings_slots (item_id);
+      `);
+    },
+  },
+];

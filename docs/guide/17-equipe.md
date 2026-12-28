@@ -18,7 +18,7 @@ La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Projets*
 | Quoi | Qui le reçoit |
 |---|---|
 | Un projet que vous partagez, avec tout son contenu | Les personnes à qui vous l’ouvrez |
-| Les méthodes, les modèles de documents publiés et les jours de travail | Toute l’équipe |
+| Les méthodes, les modèles de documents publiés, les jours de travail, le matériel et les salles | Toute l’équipe |
 | Les demandes et les arbitrages du portefeuille | Les administrateurs |
 | Un projet que vous ne partagez pas, vos notes et vos réglages | Personne |
 

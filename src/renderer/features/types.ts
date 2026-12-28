@@ -245,6 +245,8 @@ export interface ItemFieldMarks {
 export interface MeetingPanel {
   key: string;
   order: number;
+  /** À côté de l'horaire et du lieu, toujours visible ; sinon, dans le bloc replié de l'enregistrement. */
+  withPlace?: true;
   render(ctx: MeetingPanelContext): ReactNode;
 }
 

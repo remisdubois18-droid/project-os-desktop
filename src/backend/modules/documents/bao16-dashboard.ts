@@ -92,6 +92,8 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
   // Étape E4 : marchés et achats (même lecture que l'encart).
   const procurement = sections.has('procurement') ? await ctx.app.call('procurement.summary', { projectId: p.projectId }) : undefined;
 
+  const bookings = sections.has('bookings') ? await ctx.app.call('bookings.list', { from: `${p.today}T00:00`, projectId: p.projectId }) : undefined;
+
   // Graphiques (D-699) : ceux que la page montre, calculés comme à l'écran.
   const drawn = plan.cards.flatMap((c) => (c.kind === 'chart' ? [c.chart] : []));
   const charts = drawn.length > 0 ? await ctx.app.call('portfolio.projectCharts', { projectId: p.projectId, today: p.today, charts: drawn }) : undefined;
@@ -120,6 +122,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     ...(documents ? { documents } : {}),
     ...(weather !== undefined ? { weather } : {}),
     ...(procurement ? { procurement } : {}),
+    ...(bookings ? { bookings } : {}),
     ...(charts ? { charts } : {}),
     ...(sections.has('budgetChart') ? { budgetChart: true } : {}),
     ...(indicators ? { indicators } : {}),
