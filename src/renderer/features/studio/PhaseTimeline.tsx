@@ -1,10 +1,11 @@
 /**
  * Frise des étapes (SM-09, §16, E05) : liste ordonnée de boutons, horizontale, verticale en fenêtre étroite. Une étape se
  * choisit d'un clic ou d'Entrée ; Alt + flèches (ou les boutons, ou le glisser natif) la déplacent, l'annonce dit sa
- * position ; ajouter, dupliquer, retirer.
+ * position ; ajouter, dupliquer, retirer. D-763 : `below` pose sous chaque étape ses documents, réunions et validations, et `end` la fin du
+ * projet : la frise devient le schéma de la méthode.
  * Jamais de clé ni de JSON à l'écran : les clés ne servent qu'à relier le rendu à la définition.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
@@ -25,13 +26,17 @@ export interface PhaseTimelineProps {
   /** Étape dont le bouton reçoit le focus après le rendu (déplacement, retrait) ou `ADD_STEP_FOCUS` (« Ajouter une étape ») ; `onFocused` l'acquitte. */
   focusKey?: string | null;
   onFocused?: () => void;
+  /** Contenu de la colonne de l'étape, sous son bouton (rang de l'étape). */
+  below?: (index: number) => ReactNode;
+  /** Dernière colonne, après la dernière étape. */
+  end?: ReactNode;
 }
 
 /** Cible de mise au point : le bouton « Ajouter une étape » (frise vide après un retrait). Une clé d'étape ne contient jamais « @ ». */
 export const ADD_STEP_FOCUS = '@add';
 
 export function PhaseTimeline(props: PhaseTimelineProps) {
-  const { phases, selectedKey, announcement, announcementId = 0, onSelect, onAdd, onMove, onMoveTo, onDuplicate, onRemove, focusKey, onFocused } = props;
+  const { phases, selectedKey, announcement, announcementId = 0, onSelect, onAdd, onMove, onMoveTo, onDuplicate, onRemove, focusKey, onFocused, below, end } = props;
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const [dragging, setDragging] = useState<string | null>(null);
   // Déplacement au clavier : le nœud est déplacé par le rendu, qui peut lui retirer le focus ; l'étape le reprend.
@@ -87,45 +92,6 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
 
   return (
     <section className="studio-frise" aria-label={FRISE.title} ref={root}>
-      {phases.length === 0 && <p className="muted">{FRISE.emptyEditable}</p>}
-      <ol className="studio-frise-list">
-        {phases.map((p, i) => (
-          <li
-            key={p.key}
-            className={p.key === selectedKey ? 'studio-frise-step selected' : 'studio-frise-step'}
-            draggable
-            onDragStart={(e) => {
-              setDragging(p.key);
-              e.dataTransfer.effectAllowed = 'move';
-              e.dataTransfer.setData('text/plain', String(i));
-            }}
-            onDragOver={(e) => {
-              if (dragging) e.preventDefault();
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              if (dragging && dragging !== p.key) onMoveTo(dragging, i);
-              setDragging(null);
-            }}
-            onDragEnd={() => setDragging(null)}
-          >
-            <button
-              type="button"
-              ref={(el) => {
-                if (el) buttons.current.set(p.key, el);
-                else buttons.current.delete(p.key);
-              }}
-              className="studio-frise-button"
-              aria-current={p.key === selectedKey ? 'step' : undefined}
-              onClick={() => onSelect(p.key)}
-              onKeyDown={(e) => onKeyDown(e, p.key)}
-            >
-              {p.color && <span className="studio-swatch step-swatch" aria-hidden={true} style={{ background: p.color }} />}
-              {i + 1}. {p.label}
-            </button>
-          </li>
-        ))}
-      </ol>
       <div className="studio-frise-actions">
         <Button data-add-step onClick={onAdd}>
           {FRISE.add}
@@ -167,6 +133,48 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
           </div>
         )}
       </div>
+      {phases.length === 0 && <p className="muted">{FRISE.emptyEditable}</p>}
+      <ol className={below ? 'studio-frise-list studio-map-list' : 'studio-frise-list'}>
+        {phases.map((p, i) => (
+          <li
+            key={p.key}
+            className={p.key === selectedKey ? 'studio-frise-step selected' : 'studio-frise-step'}
+            onDragOver={(e) => {
+              if (dragging) e.preventDefault();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              if (dragging && dragging !== p.key) onMoveTo(dragging, i);
+              setDragging(null);
+            }}
+            onDragEnd={() => setDragging(null)}
+          >
+            <button
+              type="button"
+              ref={(el) => {
+                if (el) buttons.current.set(p.key, el);
+                else buttons.current.delete(p.key);
+              }}
+              className="studio-frise-button"
+              // L'étape se prend par son nom : ses cases, dans la même colonne, se glissent pour leur compte.
+              draggable
+              onDragStart={(e) => {
+                setDragging(p.key);
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(i));
+              }}
+              aria-current={p.key === selectedKey ? 'step' : undefined}
+              onClick={() => onSelect(p.key)}
+              onKeyDown={(e) => onKeyDown(e, p.key)}
+            >
+              {p.color && <span className="studio-swatch step-swatch" aria-hidden={true} style={{ background: p.color }} />}
+              {i + 1}. {p.label}
+            </button>
+            {below?.(i)}
+          </li>
+        ))}
+        {end && <li className="studio-map-last">{end}</li>}
+      </ol>
       <p className="sr-only" role="status" aria-label={FRISE.announcementLabel}>
         {spoken}
       </p>

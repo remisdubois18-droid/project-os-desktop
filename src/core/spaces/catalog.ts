@@ -6,18 +6,22 @@
 import { AGILE_MODULE_ID } from '../agile/config';
 import { ANALYSES_MODULE_ID, analysesTabAvailable, withAnalysesTab } from '../analyses/config';
 import { CHANGES_MODULE_ID } from '../changes/config';
+import { COMPLIANCE_MODULE_ID } from '../compliance/config';
+import { withRecommendedCompliance } from '../compliance/recommended';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { withRecommendedDocuments } from '../documents/recommended';
 import { recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
 import { phasesMethod } from '../methods/builtin';
 import { agile_1_5_0 } from '../methods/library/agile-1.5.0';
 import { withRecommendedProcurement } from '../procurement/recommended';
-import { QUALITY_MODULE_ID } from '../quality/config';
+import { QUALITY_MODULE_ID, resolveQualityConfig } from '../quality/config';
 import { RAID_MODULE_ID } from '../raid/config';
 import { withAssumptionExample, withProblemExample } from '../raid/recommended';
 import { withRecommendedRisks } from '../risks/recommended';
 import { withRecommendedStakeholders } from '../stakeholders/recommended';
 import { uniqueFieldKey } from '../studio/editing';
+import { TRAINING_MODULE_ID } from '../training/config';
+import { withRecommendedTraining } from '../training/recommended';
 import { graftBlock, graftTypes, statesAlreadyThere, typeAlreadyThere } from './graft';
 
 /** L'ajout ne peut pas se faire : la phrase dit pourquoi. */
@@ -34,6 +38,8 @@ export interface ProjectSpace {
   isPresent: (def: MethodDefinition, methodKey: string) => boolean;
   /** Définition complétée (copie). Rien de même clé n'est remplacé. */
   add: (def: MethodDefinition) => MethodDefinition | SpaceRefusal;
+  /** Type de la méthode que l'ajout reprend et complète : sa forme n'a pas à être celle de l'exemple. */
+  reuses?: (def: MethodDefinition) => string | undefined;
 }
 
 type Trait = ObjectTypeDef['traits'][number];
@@ -99,6 +105,9 @@ function withSprints(def: MethodDefinition): MethodDefinition | SpaceRefusal {
   action.fields.push({ key: sprintField, label: 'Itération', type: 'reference', refType: 'iteration' });
   return graftBlock(out, AGILE_MODULE_ID, { sprintType: 'iteration', items: [{ typeKey: action.key, pointsField, sprintField }], unit: 'points', velocityWindow: 3 });
 }
+
+/** Les exigences que la recette suit déjà : l'exemple reprend ce type et y pose ses champs de contrôle. */
+const requirementTypeOf = (def: MethodDefinition): string | undefined => resolveQualityConfig(def).config?.requirements?.typeKey;
 
 export const PROJECT_SPACES: readonly ProjectSpace[] = [
   {
@@ -198,5 +207,20 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     purpose: 'Comparer des options, chercher des causes, étudier un impact.',
     isPresent: (def, methodKey) => analysesTabAvailable({ methodKey, modules: def.modules, hasData: false }),
     add: (def) => withAnalysesTab(def, true),
+  },
+  {
+    id: COMPLIANCE_MODULE_ID,
+    label: 'Exigences et preuves',
+    purpose: 'Suivre les règles à respecter, leurs preuves et leur dernier jour de validité.',
+    isPresent: (def) => def.modules?.[COMPLIANCE_MODULE_ID] !== undefined,
+    add: withRecommendedCompliance,
+    reuses: requirementTypeOf,
+  },
+  {
+    id: TRAINING_MODULE_ID,
+    label: 'Formations',
+    purpose: 'Préparer les sessions, les inscriptions et les présences.',
+    isPresent: (def) => def.modules?.[TRAINING_MODULE_ID] !== undefined,
+    add: withRecommendedTraining,
   },
 ];

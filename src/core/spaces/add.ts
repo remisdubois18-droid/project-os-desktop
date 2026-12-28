@@ -19,7 +19,7 @@ export function addSpace(def: MethodDefinition, methodKey: string, space: Projec
   if ('refusal' in added) return { definition: null, refusal: added.refusal };
   const definition = withFreePrefixes(def, added);
   const expected = space.add(bare(def));
-  const clash = 'refusal' in expected ? null : clashOf(def, definition, expected);
+  const clash = 'refusal' in expected ? null : clashOf(def, definition, expected, space.reuses?.(def));
   if (clash) return { definition: null, refusal: clash };
   const v = validateMethodDefinition(definition);
   if (!v.ok) return { definition: null, refusal: `La méthode ne peut pas recevoir cette rubrique : ${v.issues[0]?.message ?? 'sa définition contient une erreur.'}` };
