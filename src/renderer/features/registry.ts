@@ -58,13 +58,14 @@ import { projectfolderFeature } from './projectfolder';
 import { deliverablesFeature } from './deliverables';
 import { complianceFeature } from './compliance';
 import { trainingFeature } from './training';
+import { incomeFeature } from './income';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -120,6 +121,7 @@ export const FEATURES: FeatureModule[] = [
   deliverablesFeature,
   complianceFeature,
   trainingFeature,
+  incomeFeature,
   teamFeature,
   remindersFeature,
 ];
@@ -162,6 +164,10 @@ export function modulePanels(placement: ModulePanelPlacement): ModulePanel[] {
 }
 
 /** D-274 : fenêtre de génération d'un document fournie par un module (la première ; `null` sans fournisseur). */
+export function analysisRenderer(): AnalysisRenderer | undefined {
+  return FEATURES.find((f) => f.renderAnalysis)?.renderAnalysis;
+}
+
 export function documentGenerator(): DocumentGenerator | null {
   return FEATURES.find((f) => f.documentGenerator)?.documentGenerator ?? null;
 }

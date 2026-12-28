@@ -19,7 +19,7 @@ import {
   validateProcurementConfig,
   withRecommendedPayments,
   withRecommendedProcurement,
-  withRecommendedReceipts,
+  withRecommendedChoiceReason, withRecommendedReceipts,
 } from '../../src/core/procurement';
 import { procurementList } from '../../src/core/documents/project-lists-print';
 
@@ -37,9 +37,9 @@ const kinds = (items: Item[], d = def) => run(items, d).alerts.map((a) => `${a.l
 
 describe('méthode par phases 1.16.0', () => {
   it('ses achats écrits en toutes lettres sont ceux que le Studio ajoute à la 1.15.0', () => {
-    const added = withRecommendedReceipts(withRecommendedPayments(phasesMethod_1_15_0));
+    const added = withRecommendedReceipts(withRecommendedPayments(withRecommendedChoiceReason(phasesMethod_1_15_0)));
     const byKey = <T extends { key: string }>(list: readonly T[], keys: string[]) => keys.map((k) => list.find((x) => x.key === k));
-    const types = ['commande', 'facture', 'ligne_commande', 'reception', 'ligne_reception', 'materiel'];
+    const types = ['devis', 'commande', 'facture', 'ligne_commande', 'reception', 'ligne_reception', 'materiel'];
     const cycles = ['cycle_commande', 'cycle_facture', 'cycle_ligne_commande', 'cycle_reception', 'cycle_materiel'];
     expect(byKey(phasesMethod_1_16_0.objectTypes, types)).toEqual(byKey(added.objectTypes, types));
     expect(byKey(phasesMethod_1_16_0.workflows, cycles)).toEqual(byKey(added.workflows, cycles));

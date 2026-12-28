@@ -4,6 +4,7 @@ export * from './compute';
 export * from './amounts';
 export * from './follow-up';
 export * from './gestures';
+export * from './offers';
 export * from './budget-feed';
 export * from './recommended';
 export * from './recommended-follow-up';

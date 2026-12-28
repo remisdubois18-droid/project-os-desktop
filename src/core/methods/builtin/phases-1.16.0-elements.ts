@@ -1,6 +1,7 @@
 /** Types d'éléments de la « Méthode par phases » 1.16.0, à part de `phases-1.16.0.ts` pour garder des fichiers relisibles. */
 import type { ObjectTypeDef } from '../../contracts/method';
 import { ACHATS_TYPES, COMMANDE_CHAMPS, FACTURE_CHAMPS } from './phases-1.16.0-achats';
+import { DEVIS_CHAMPS } from './phases-1.16.0-offres';
 
 export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
   {
@@ -640,6 +641,7 @@ export const phasesObjectTypes_1_16_0: ObjectTypeDef[] = [
       { key: 'fournisseur', label: 'Fournisseur', type: 'reference', refType: 'fournisseur', description: 'Fournisseur concerné, choisi parmi les fournisseurs du projet.' },
       { key: 'montant', label: 'Montant', type: 'number', min: 0, description: 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.' },
       { key: 'date_piece', label: 'Date', type: 'date' },
+      ...DEVIS_CHAMPS,
     ],
     roles: { date: 'date_piece' },
   },

@@ -90,6 +90,8 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Suivre un marché, un devis ou une commande', words: 'marche achat commande devis facture fournisseur', tab: hasTab('tab:procurement') },
   { label: 'Recevoir une livraison ou remettre du matériel', words: 'reception bon livraison materiel numero serie garantie stock', tab: hasTab('tab:procurement') },
   { label: 'Payer une facture', words: 'paiement echeance bon a payer acompte retenue garantie penalite', tab: hasTab('tab:procurement') },
+  { label: 'Suivre une subvention ou l’argent d’un client', words: 'subvention financement financeur client facture versement recette argent recevoir encaisser justificatif prix journee', tab: hasTab('tab:income') },
+  { label: 'Comparer les offres reçues', words: 'offre devis comparer comparaison choisir fournisseur matrice notes criteres prix', tab: hasTab('tab:procurement') },
   { label: 'Ajouter une partie prenante', words: 'partie prenante acteur influence interet raci role responsabilite', tab: hasTab('tab:stakeholders') },
   { label: 'Envoyer une communication', words: 'communication informer message annonce plan', tab: hasTab('tab:communications') },
   { label: 'Lancer un sondage', words: 'sondage enquete avis vote satisfaction', tab: hasTab('tab:surveys') },

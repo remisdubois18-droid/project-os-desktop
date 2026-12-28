@@ -2,7 +2,7 @@
  * Fenêtres du suivi des achats (D-774, D-776, D-777) : lignes d'une commande, livraison reçue, matériel inscrit, remis, facture payée. Les
  * gestes sont ceux de `core/procurement/gestures.ts`, chacun dans un seul lot.
  */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import type { ProcurementConfig, ProcurementEquipmentRow, ProcurementEquipmentTypeConfig, ProcurementOrderLineRow, ProcurementPieceRow } from '../../../core/contracts/api/procurement';
 import type { FieldDef } from '../../../core/contracts/method';
 import type { FieldValue, Item } from '../../../core/contracts/entities';
@@ -13,9 +13,10 @@ import { addOrderLines, deliveryTypes, handOver, quantityText, receiveDelivery, 
 import { call, withBatch } from '../../api/client';
 import { FieldInput } from '../../components/FieldInput';
 import { FileChoice } from '../../components/file-choice';
+import { Dialog } from '../../components/gesture-dialog';
 import { plural } from '../../components/text';
-import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
-import { useRunner, type Runner } from '../../components/use-runner';
+import { Button, FormField } from '../../components/ui';
+import { useRunner } from '../../components/use-runner';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
 
@@ -28,27 +29,6 @@ const number = (s: string): number | null => {
 /** Case remplie par autre chose qu'un nombre positif : le geste attend, rien n'est compté à zéro en silence. */
 const unread = (s: string): boolean => s.trim() !== '' && number(s) === null;
 const NOT_A_NUMBER = 'Une quantité ou un prix n’est pas un nombre.';
-
-function Dialog({ title, submit, ready, runner, onSubmit, onClose, wide = false, children }: { title: string; submit: string; ready: boolean; runner: Runner; onSubmit: () => void; onClose: () => void; wide?: boolean; children: ReactNode }) {
-  return (
-    <Modal
-      title={title}
-      onClose={onClose}
-      wide={wide}
-      footer={
-        <>
-          <Button onClick={onClose}>Annuler</Button>
-          <Button variant="primary" disabled={runner.busy || !ready} onClick={onSubmit}>
-            {submit}
-          </Button>
-        </>
-      }
-    >
-      {children}
-      <ErrorBanner error={runner.error} title="Rien n’a été enregistré." />
-    </Modal>
-  );
-}
 
 /** Champ de la méthode, tel que la fiche le montre (personne, texte, liste). */
 function MethodField({ ctx, typeKey, field, value, onChange }: { ctx: ProjectContext; typeKey: string; field: string | undefined; value: string; onChange: (v: string) => void }) {
@@ -289,25 +269,6 @@ export function HandoverDialog({ ctx, cfg, row, item, onClose }: { ctx: ProjectC
         </FormField>
       )}
       <MethodField ctx={ctx} typeKey={row.typeKey} field={cfg.oldField} value={old} onChange={setOld} />
-    </Dialog>
-  );
-}
-
-/** Une date, puis un geste : payer une facture, rendre une retenue de garantie. */
-export function DateDialog({ initial, title, label, submit, success, text, save, onClose }: { initial?: string | null; title: string; label: string; submit: string; success: string; text: ReactNode; save: (date: string) => Promise<unknown>; onClose: (saved: boolean) => void }) {
-  const id = useId();
-  const runner = useRunner({ once: true });
-  const [date, setDate] = useState(initial ?? today());
-  const send = async () => {
-    const done = await runner.run(async () => (await save(date), true), success);
-    if (done) onClose(true);
-  };
-  return (
-    <Dialog title={title} submit={submit} ready={date !== ''} runner={runner} onSubmit={() => void send()} onClose={() => onClose(false)}>
-      {text}
-      <FormField label={label} htmlFor={id} required>
-        <input id={id} type="date" value={date} onChange={(e) => setDate(e.target.value)} data-autofocus="" />
-      </FormField>
     </Dialog>
   );
 }

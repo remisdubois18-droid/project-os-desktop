@@ -7,6 +7,7 @@
 import type { ProcurementConfig, ProcurementPieceTypeConfig } from '../contracts/api/procurement';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, ViewDef, WorkflowDef } from '../contracts/method';
 import { validateFinanceConfig } from '../finance/config';
+import { withRecommendedChoiceReason } from './offers';
 import { addMissing, withRecommendedPayments, withRecommendedReceipts } from './recommended-follow-up';
 
 const MONTANT_AIDE = 'Saisissez le montant tel que votre organisation le suit (HT ou TTC) : le logiciel ne convertit rien.';
@@ -221,5 +222,5 @@ export function withRecommendedProcurement(def: MethodDefinition): MethodDefinit
   if (out.modules.procurement !== undefined) return out;
   out.modules.procurement = recommendedProcurementBlock(budgetType);
   // D-773 à D-777 : accord, bon à payer, échéance, réceptions et matériel remis font partie de l'exemple.
-  return withRecommendedReceipts(withRecommendedPayments(out));
+  return withRecommendedReceipts(withRecommendedPayments(withRecommendedChoiceReason(out)));
 }

@@ -20,7 +20,7 @@ import { TransitionButtons } from '../../components/TransitionButtons';
 import { Button, EmptyState, FormField } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { DateDialog } from './dialogs';
+import { DateDialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
 
 type Row = { p: ProcurementPieceRow; f: ProcurementInvoiceFollowUp };
