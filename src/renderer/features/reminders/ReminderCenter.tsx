@@ -16,6 +16,7 @@ import { MeetingTime } from '../../components/MeetingTime';
 import { BlockedTag } from '../../components/overdue';
 import { Button, ErrorBanner } from '../../components/ui';
 import { useNavigation, type Route } from '../../shell/navigation';
+import { onReminderSettings, takeReminderSettings } from '../../shell/menu/reminders-request';
 import { BoardCardsSection } from './BoardCardsSection';
 import { BOARD_NOTIFICATION_LABEL, BOARD_NOTIFICATION_NOTE, BOARD_NOTIFICATION_ONLY_NOTE, LEAD_CHOICES, LEAD_LABEL, LEAD_LABELS, BOARD_SECTION_LABEL, boardBadgeName } from './board-cards-model';
 import { cancelReminders, loadRemindersShared, localToday, type RemindersLoad } from './data';
@@ -111,6 +112,8 @@ export function ReminderPanel({
   onSettings,
   settingsError,
   onClose,
+  settingsAsked = 0,
+  onSettingsShown,
   board,
   cases,
   boardLead,
@@ -136,6 +139,10 @@ export function ReminderPanel({
   onSettings: (patch: Partial<ReminderSettings>) => void;
   settingsError: ApiError | null;
   onClose?: () => void;
+  /** Nombre de demandes « Régler » venues d'ailleurs (D-812) : à chacune, le panneau descend à ses réglages. */
+  settingsAsked?: number;
+  /** Réglages montrés : la demande est faite, rouvrir le panneau n'y redescend pas. */
+  onSettingsShown?: () => void;
   /** Cartes du tableau (TL1B, D-69) : facultatives, le panneau se rend sans elles comme avant. */
   board?: BoardCardReminders;
   /** Cases en retard (T7, étape 11 bis) : lignes du groupe « Cartes du tableau », hors de ses nombres. */
@@ -160,6 +167,16 @@ export function ReminderPanel({
   const leadId = useId();
   const root = useRef<HTMLDivElement>(null);
   const boardTitle = useRef<HTMLHeadingElement>(null);
+  const settingsBox = useRef<HTMLFieldSetElement>(null);
+  const goToSettings = () => {
+    settingsBox.current?.scrollIntoView({ block: 'start' });
+    settingsBox.current?.focus({ preventScroll: true });
+  };
+  useEffect(() => {
+    if (settingsAsked === 0) return;
+    goToSettings();
+    onSettingsShown?.();
+  }, [settingsAsked, onSettingsShown]);
   const focusedCard = useRef<HTMLElement | null>(null);
   // Une carte focalisée qui disparaît (cochée ailleurs, réglage changé) : le focus va au titre de la section, ou au panneau si
   // la section entière disparaît, jamais à `body`.
@@ -193,11 +210,16 @@ export function ReminderPanel({
           <h2>Rappels du jour</h2>
           <p className="muted small reminders-date">{dayInWords(today)}</p>
         </div>
-        {onClose && (
-          <Button size="sm" onClick={onClose}>
-            Fermer
+        <div className="reminders-head-actions">
+          <Button size="sm" variant="ghost" onClick={goToSettings}>
+            Réglages
           </Button>
-        )}
+          {onClose && (
+            <Button size="sm" onClick={onClose}>
+              Fermer
+            </Button>
+          )}
+        </div>
       </div>
       {personal}
       {missing.map((m) => (
@@ -238,7 +260,7 @@ export function ReminderPanel({
       )}
       {board && boardTotal > 0 && <BoardCardsSection ref={boardTitle} board={board} cases={cases} onOpen={onOpen} />}
       {extra}
-      <fieldset className="reminders-settings" data-testid="reminders-settings">
+      <fieldset className="reminders-settings" data-testid="reminders-settings" ref={settingsBox} tabIndex={-1}>
         <legend>Réglages des rappels</legend>
         <label className="reminders-choice">
           <input type="checkbox" checked={settings.enabled} disabled={off} onChange={(e) => onSettings({ enabled: e.target.checked })} />
@@ -327,6 +349,17 @@ export function ReminderCenter() {
   const [boardEnabled, setBoardEnabled] = useState(true);
   const button = useRef<HTMLButtonElement>(null);
   const panelId = useId();
+  // « Régler les rappels » choisi dans la recherche ou dans Paramètres (D-812).
+  const [settingsAsked, setSettingsAsked] = useState(0);
+  useEffect(() => {
+    const show = () => {
+      if (!takeReminderSettings()) return;
+      setOpen(true);
+      setSettingsAsked((n) => n + 1);
+    };
+    show();
+    return onReminderSettings(show);
+  }, []);
   const dayRef = useRef('');
   // « Pour vous » (BAO-21) : chargement séparé des rappels (il ne les retarde pas), annulé à la sortie de l'espace.
   const [activity, setActivity] = useState<ActivityLoad | null>(null);
@@ -583,6 +616,8 @@ export function ReminderCenter() {
               settingsError={settingsError}
               onSettings={change}
               onClose={close}
+              settingsAsked={settingsAsked}
+              onSettingsShown={() => setSettingsAsked(0)}
               onOpen={(route) => {
                 setOpen(false);
                 navigate(route);

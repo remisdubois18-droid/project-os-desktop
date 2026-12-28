@@ -2,26 +2,36 @@
  * Fiche de l'Aide à montrer (audit du 21/12/2026, NOV-02) : demandée par « Rechercher ou demander » (résultat « Aide : … »), reprise
  * par l'Aide à son affichage. Aide déjà affichée : elle la reçoit tout de suite. Sinon une seule demande attend, reprise dans les
  * 15 secondes, puis oubliée (même règle que la question passée à l'assistant, `assistant-request.ts`).
+ * D-813 : une recherche dans le guide se demande de la même façon.
  */
 const WAIT_MS = 15_000;
-let pending: { topic: string; at: number } | null = null;
-const listeners = new Set<(topic: string) => void>();
+export type HelpRequest = { topic: string } | { guide: string };
+let pending: { request: HelpRequest; at: number } | null = null;
+const listeners = new Set<(request: HelpRequest) => void>();
+
+function ask(request: HelpRequest, now: number): void {
+  pending = null;
+  if (listeners.size > 0) for (const l of listeners) l(request);
+  else pending = { request, at: now };
+}
 
 export function requestHelpTopic(topic: string, now = Date.now()): void {
-  pending = null;
-  if (listeners.size > 0) for (const l of listeners) l(topic);
-  else pending = { topic, at: now };
+  ask({ topic }, now);
 }
 
-/** Rend la fiche demandée depuis moins de 15 secondes (et l'oublie), sinon `null`. */
-export function takeHelpTopic(now = Date.now()): string | null {
+export function requestGuideSearch(query: string, now = Date.now()): void {
+  ask({ guide: query.trim() }, now);
+}
+
+/** Rend ce qui est demandé depuis moins de 15 secondes (et l'oublie), sinon `null`. */
+export function takeHelpRequest(now = Date.now()): HelpRequest | null {
   const p = pending;
   pending = null;
-  return p && now - p.at <= WAIT_MS ? p.topic : null;
+  return p && now - p.at <= WAIT_MS ? p.request : null;
 }
 
-/** Aide affichée : reçoit les fiches demandées pendant qu'elle est à l'écran. Rend la fonction de retrait. */
-export function onHelpTopic(listener: (topic: string) => void): () => void {
+/** Aide affichée : reçoit les demandes faites pendant qu'elle est à l'écran. Rend la fonction de retrait. */
+export function onHelpRequest(listener: (request: HelpRequest) => void): () => void {
   listeners.add(listener);
   return () => void listeners.delete(listener);
 }

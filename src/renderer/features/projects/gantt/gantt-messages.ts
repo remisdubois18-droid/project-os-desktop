@@ -316,6 +316,8 @@ export const RESCHEDULE_LATE_HINT =
   'Une tâche commencée garde son début réel. Si sa fin prévue est aujourd’hui ou passée, le reste de sa durée reprend le premier jour de travail après aujourd’hui. Une tâche non commencée ne commence pas avant ce jour-là.';
 export const LATE_MOVE = 'travail en retard reporté';
 export const CONSTRAINED_MOVE = 'placé par sa contrainte de date';
+/** D-814 : mène à la rubrique « Imports » du projet, où le fichier se choisit. */
+export const IMPORT_MSP = 'Importer depuis MS Project…';
 export const EXPORT_MSP = 'Exporter vers MS Project…';
 export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
 export const EXPORT_MSP_HINT =

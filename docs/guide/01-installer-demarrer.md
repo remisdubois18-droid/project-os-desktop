@@ -209,6 +209,8 @@ Le menu du projet est décrit au [chapitre 4](04-projets-vues.md).
 
 En bas de l’Aide, **Autres gestes** contient **Exporter le journal technique**, utile si l’on vous le demande pour un dépannage.
 
+En haut de l’Aide, **Chercher dans le guide** cherche vos mots dans tous les chapitres. Cliquez un passage trouvé pour le lire à sa place.
+
 ![Aide, onglet « Comment faire… » : la fiche « Préparer une réunion » dépliée](images/img-aide.webp)
 
 ### Les messages en bas à droite
@@ -275,8 +277,11 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 ### Ce que la fenêtre propose
 
 - **Aller à** : les écrans et les gestes qui répondent à vos mots, six au plus. Chaque ligne dit où elle mène.
+  Si rien ne répond à tous vos mots, la fenêtre propose les gestes les plus proches et le dit.
+  Si une rubrique manque dans le projet ouvert, elle propose de l’ajouter.
   Ouvrez d’abord un projet pour y trouver ses gestes, comme « ajouter une tâche » ou « budget ».
 - **Aide** : les fiches pas à pas, sous la forme « Aide : … ».
+- **Chercher dans le guide** : vos mots, cherchés dans le guide de l’Aide.
 - **Demander à l’assistant** : ce choix paraît quand un service d’IA est branché. Vous relisez votre question avant de l’envoyer.
 - **Les contenus trouvés**, rangés par famille. Un élément montre son statut, sa date, son responsable et ce qui le bloque.
 

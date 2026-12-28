@@ -2,9 +2,9 @@
  * Aide › « Guide complet » (audit du 21/12/2026, NOV-02) : les chapitres du guide d'utilisation, lus dans l'application, sans
  * réseau. Les textes (`?raw`) et les images de `docs/guide/` sont repris à la construction, avec les deux fiches à remettre au
  * service informatique ; rien d'autre n'y est permis (`check-boundaries.mjs`). Un chapitre à la fois, choisi dans la liste ou par un
- * lien d'un autre chapitre.
+ * lien d'un autre chapitre. D-813 : un champ cherche dans tous les chapitres à la fois.
  */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
 import c00 from '../../../../docs/guide/00-depart-rapide.md?raw';
 import c01 from '../../../../docs/guide/01-installer-demarrer.md?raw';
 import c02 from '../../../../docs/guide/02-espace-sauvegarde.md?raw';
@@ -43,7 +43,11 @@ import s05 from '../../../../docs/guide/studio/05-essayer-sa-methode.md?raw';
 import s06 from '../../../../docs/guide/studio/06-publier.md?raw';
 import s07 from '../../../../docs/guide/studio/07-creer-une-nouvelle-version.md?raw';
 import s08 from '../../../../docs/guide/studio/08-migrer-un-projet.md?raw';
+import './guide-search.css';
 import { Markdown, type LinkTo } from './markdown';
+import { guideParts, searchGuide, type GuidePart } from './guide-search';
+import { Button } from '../../components/ui';
+import { plural } from '../../components/text';
 
 /** Images du guide, par nom : des fichiers à part, chargés au fil de la lecture. */
 const IMAGES: Readonly<Record<string, string>> = Object.fromEntries(
@@ -119,8 +123,40 @@ export function guideTarget(href: string, from: string): { file: string; anchor:
   }
 }
 
-export function GuideHelp() {
+/** Nom d'un chapitre dans la liste : ce qu'il explique d'abord ; son numéro, cité ailleurs dans le guide, vient après. */
+export const chapterLabel = (title: string): string => title.replace(/^(\d+)\.\s+(.+)$/, '$2 (chapitre $1)');
+
+let parts: readonly GuidePart[] | null = null;
+/** Découpé à la première recherche seulement. */
+const allParts = () => (parts ??= GUIDE_CHAPTERS.flatMap(guideParts));
+
+const SEARCH_LABEL = 'Chercher dans le guide';
+
+/** Le même champ, à l'ouverture de l'Aide : il mène au guide, sur les réponses. */
+export function GuideStart({ onSearch }: { onSearch: (query: string) => void }) {
+  const [query, setQuery] = useState('');
+  const id = useId();
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (query.trim() !== '') onSearch(query);
+  };
+  return (
+    <form className="guide-search" role="search" onSubmit={submit}>
+      <label htmlFor={id}>{SEARCH_LABEL}</label>
+      <input id={id} type="search" value={query} maxLength={200} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+      <Button type="submit" disabled={query.trim() === ''}>
+        Chercher
+      </Button>
+    </form>
+  );
+}
+
+export function GuideHelp({ search = '' }: { search?: string }) {
   const [file, setFile] = useState(GUIDE_CHAPTERS[0]!.file);
+  const [query, setQuery] = useState(search);
+  const sought = useDeferredValue(query);
+  const found = useMemo(() => (sought.trim() === '' ? null : searchGuide(allParts(), sought)), [sought]);
+  const searchId = useId();
   /** Lien suivi : `request` compte les clics, le même lien redemandé y ramène. */
   const [asked, setAsked] = useState<{ anchor: string | null; request: number }>({ anchor: null, request: 0 });
   const article = useRef<HTMLElement>(null);
@@ -145,20 +181,53 @@ export function GuideHelp() {
   return (
     <section className="help-guide" data-testid="help-guide">
       <p className="muted small">Le guide d’utilisation complet, chapitre par chapitre. Pour une tâche précise, l’onglet « Comment faire… » est plus court.</p>
+      <div className="guide-search" role="search">
+        <label htmlFor={searchId}>{SEARCH_LABEL}</label>
+        <input id={searchId} type="search" value={query} maxLength={200} autoComplete="off" onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      <p role="status" className="small muted">
+        {found === null
+          ? ''
+          : found.hits.length === 0
+            ? `Le guide ne parle pas de « ${sought.trim()} ». Essayez un autre mot.`
+            : found.exact
+              ? `${plural(found.total, 'passage trouvé', 'passages trouvés')}${found.total > found.hits.length ? `, les ${found.hits.length} plus utiles d’abord` : ''}. Cliquez pour lire.`
+              : 'Aucun passage ne contient tous ces mots. Voici les plus proches.'}
+      </p>
+      {found && found.hits.length > 0 && (
+        <ul className="guide-found" data-testid="guide-found">
+          {found.hits.map((h) => (
+            <li key={`${h.file}#${h.anchor ?? ''}`}>
+              <button
+                type="button"
+                className="guide-hit"
+                onClick={() => {
+                  setFile(h.file);
+                  setAsked((a) => ({ anchor: h.anchor, request: a.request + 1 }));
+                }}
+              >
+                <strong>{h.heading === h.chapter ? chapterLabel(h.heading) : h.heading}</strong>
+                {h.heading !== h.chapter && <span className="small muted">{chapterLabel(h.chapter)}</span>}
+                <span className="small">{h.extract}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <label htmlFor={id}>Chapitre</label>{' '}
       <select id={id} value={file} onChange={(e) => setFile(e.target.value)}>
         {GUIDE_GROUPS.map((g) => (
           <optgroup key={g.label} label={g.label}>
             {g.chapters.map((c) => (
               <option key={c.file} value={c.file}>
-                {c.title}
+                {chapterLabel(c.title)}
               </option>
             ))}
           </optgroup>
         ))}
       </select>
-      <article ref={article} aria-label={chapter.title} data-guide-chapter={file}>
-        <h2 tabIndex={-1}>{chapter.title}</h2>
+      <article ref={article} aria-label={chapterLabel(chapter.title)} data-guide-chapter={file}>
+        <h2 tabIndex={-1}>{chapterLabel(chapter.title)}</h2>
         <Markdown source={chapter.text} linkTo={linkTo} imageOf={imageOf} />
       </article>
     </section>

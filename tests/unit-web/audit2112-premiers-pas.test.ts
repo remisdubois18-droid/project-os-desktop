@@ -11,7 +11,7 @@ import { HOW_TO, PASSWORD_FORGOTTEN_TEXT } from '../../src/core/ui/how-to';
 import { SPACES } from '../../src/core/ui/spaces';
 import { findGestures } from '../../src/renderer/features/search/gestures';
 import type { CurrentProjectNav } from '../../src/renderer/features/projects/current-project-nav';
-import { onHelpTopic, requestHelpTopic, takeHelpTopic } from '../../src/renderer/shell/menu/help-request';
+import { onHelpRequest, requestGuideSearch, requestHelpTopic, takeHelpRequest } from '../../src/renderer/shell/menu/help-request';
 import { routeOf } from '../../src/renderer/shell/menu/model';
 import { peopleFrom, withPeopleList } from '../../src/renderer/components/people-context';
 import { firstSentence, isKeyField } from '../../src/renderer/features/projects/NewProjectWizard';
@@ -25,7 +25,7 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
     expect(new Set(HOW_TO.map((t) => t.id)).size).toBe(HOW_TO.length);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeGreaterThanOrEqual(3);
     for (const t of HOW_TO) expect(t.steps.length, t.id).toBeLessThanOrEqual(8);
-    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'fournisseurs-communs', 'creer-modele', 'ranger-modeles', 'modele-schema', 'charte', 'modele-projet', 'autre-modele', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
+    expect(HOW_TO.map((t) => t.id)).toEqual(['creer-projet', 'ajouter-tache', 'changer-date', 'joindre-fichier', 'temps-passe', 'cloturer-projet', 'preparer-reunion', 'compte-rendu', 'note-cadrage', 'budget', 'sauvegarde', 'rouvrir', 'mot-de-passe-oublie', 'creer-equipe', 'rejoindre-equipe', 'toutes-taches', 'tous-risques', 'fournisseurs-communs', 'creer-modele', 'ranger-modeles', 'modele-schema', 'charte', 'modele-projet', 'autre-modele', 'corbeille', 'changer-nom', 'imprimer', 'me-rappeler', 'automatiser', 'raccourcis-clavier']);
   });
 
   it('aucun mot interne : ni sigle de cas d’usage, ni numéro de décision, ni état de vérification', () => {
@@ -49,15 +49,16 @@ describe('NOV-02 — fiches « Comment faire… »', () => {
 
   it('fiche demandée par la recherche : reprise une fois, ou reçue tout de suite par l’Aide affichée', () => {
     requestHelpTopic('budget', 1_000);
-    expect(takeHelpTopic(2_000)).toBe('budget');
-    expect(takeHelpTopic(2_000)).toBeNull();
+    expect(takeHelpRequest(2_000)).toEqual({ topic: 'budget' });
+    expect(takeHelpRequest(2_000)).toBeNull();
     requestHelpTopic('budget', 1_000);
-    expect(takeHelpTopic(20_000)).toBeNull();
-    const got: string[] = [];
-    const off = onHelpTopic((t) => got.push(t));
+    expect(takeHelpRequest(20_000)).toBeNull();
+    const got: unknown[] = [];
+    const off = onHelpRequest((r) => got.push(r));
     requestHelpTopic('corbeille');
-    expect(got).toEqual(['corbeille']);
-    expect(takeHelpTopic()).toBeNull();
+    requestGuideSearch(' jalon ');
+    expect(got).toEqual([{ topic: 'corbeille' }, { guide: 'jalon' }]);
+    expect(takeHelpRequest()).toBeNull();
     off();
   });
 });

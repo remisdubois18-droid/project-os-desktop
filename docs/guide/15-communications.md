@@ -260,7 +260,7 @@ projet, voir la relève au [chapitre 7](07-portefeuille.md).
 
 Une partie prenante est une personne ou un groupe concerné par le projet. La rubrique les liste et aide à savoir qui associer de près.
 
-1. Ouvrez la rubrique **Parties prenantes**, puis cliquez sur **Nouvel élément : Partie prenante**.
+1. Ouvrez la rubrique **Parties prenantes**, puis cliquez sur **+ Partie prenante**.
 2. Choisissez la **Personne** : son nom est recopié dans **Personne ou groupe**. Pour un groupe, remplissez seulement **Personne ou groupe**.
 3. Cliquez sur **Continuer**.
 4. Remplissez l’**Influence**, l’**Intérêt**, les **Attentes** et la **Façon de l’associer**, puis cliquez sur **Créer**.
@@ -344,7 +344,7 @@ Si vous ne le voyez pas, suivez « Si la rubrique n’apparaît pas », plus hau
 
 ![Plan de communication : cinq lignes, dont une en retard](images/img-plan-communication.webp)
 
-1. Cliquez sur **Nouvel élément : Communication prévue**.
+1. Cliquez sur **+ Communication prévue**.
 2. Choisissez le **Destinataire** parmi les parties prenantes.
 3. Dans **Communication**, choisissez un texte de **Vos communications**. Son titre est recopié dans **Objet de la communication**.
 4. Indiquez l’**Échéance**, puis cliquez sur **Continuer**.

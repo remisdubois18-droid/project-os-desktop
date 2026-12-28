@@ -258,7 +258,8 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
             {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}
             <Button disabled={kinds.length === 0 || notMine !== null || !!strict?.refusal} onClick={() => setClosing(true)}>
               Clôturer le projet…
-            </Button>
+            </Button>{' '}
+            <span className="small muted">Une fois clôturé, le projet pourra être archivé ici.</span>
             {(notMine ?? (kinds.length === 0 ? CLOSE_BLOCKED_NOTE : null)) && (
               <span className="small muted" data-closure="blocked">
                 {' '}

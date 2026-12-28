@@ -106,7 +106,7 @@
 .documents-list .btn-secondary:not(:disabled):hover { background: var(--sidebar-active); }
 
 /* Recherche, compte, « Affichage… » et « Exporter… » tiennent sur une ligne à 1280 px. */
-.view-list .kanban-filter-row > .view-toolbar-inline input[type='search'] { max-width: 190px; }
+.view-list .kanban-filter-row .view-toolbar-inline input[type='search'] { max-width: 190px; }
 
 /* ---------- Gestes d'une liste (D-561) : choisir, terminer, modifier sur place. Les cases se montrent au survol, ou dès qu'une ligne est choisie ---------- */
 .list-choose { width: 16px; height: 16px; margin: 0 8px 0 0; vertical-align: middle; opacity: 0; cursor: pointer; }

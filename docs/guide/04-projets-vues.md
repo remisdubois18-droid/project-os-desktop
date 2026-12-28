@@ -244,7 +244,7 @@ Une vue montre les mêmes éléments d’une autre façon. Une action garde part
 
 **À savoir :**
 
-- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 jours de travail de retard », ou « 5 j de retard » sur une carte et dans le calendrier.
+- Un élément dont l’échéance est passée est **En retard**. Chaque vue écrit le nombre de jours en jaune, par exemple « 5 jours de travail de retard », « 5 j de retard » sur une carte et dans le calendrier, ou « 5 j » à côté d’un nom dans le Planning.
 - Un élément bloqué porte une main et le mot de son statut, en rouge.
 - La Liste montre d’abord 200 lignes et le Kanban 200 cartes par colonne. La suite s’affiche quand vous descendez,
   ou avec le bouton placé à la fin. Les comptes, le tri, le filtre et l’export portent sur tout.

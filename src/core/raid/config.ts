@@ -230,3 +230,15 @@ export function resolveRaidConfig(def: MethodDefinition): RaidConfigState {
   const { config, issues } = validateRaidConfig(block, def);
   return config ? { config, source: 'method', issues: [] } : { config: null, source: 'method', issues };
 }
+
+export type RaidPart = 'risks' | 'problems' | 'assumptions';
+
+/** Ce que la rubrique RAID affiche sans que la méthode en ait le type : un geste « Ajouter un risque » n'y mènerait à rien (D-812). */
+export function missingRaidParts(def: MethodDefinition): RaidPart[] {
+  const raid = def.modules?.[RAID_MODULE_ID] as { problems?: unknown; assumptions?: unknown } | undefined;
+  return [
+    ...(def.objectTypes.some((t) => t.traits.includes('risk')) ? [] : (['risks'] as const)),
+    ...(raid?.problems === undefined ? (['problems'] as const) : []),
+    ...(raid?.assumptions === undefined ? (['assumptions'] as const) : []),
+  ];
+}
