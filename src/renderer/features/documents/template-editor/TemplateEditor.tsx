@@ -43,6 +43,7 @@ import { jsonEqual } from '../../../../core/domain/canonical';
 import { RunningEditor, runningEdit } from './RunningEditor';
 import { KnownPictures } from './SlidePicture';
 import { useLastField } from './last-field';
+import { BLOCK_DRAG, DATA_DRAG } from '../../../components/rich-editor/page/drag-types';
 import { droppedData } from './dropped-data';
 import { SheetComposer } from './SheetComposer';
 import { PlacedData } from './SlotInput';
@@ -461,8 +462,9 @@ function Body({ templateId, minutes = false, backLabel = BACK, onClose, start, r
         above: running && <RunningEditor kind="header" value={running} saved={saved.running} onChange={setRunning} />,
         below: running && <RunningEditor kind="footer" value={running} saved={saved.running} onChange={setRunning} />,
         onSelection: setSelection,
-        onDropped: (payload) => {
-          const choice = droppedData(payload);
+        droppedBlock: (transfer) => transfer.getData(BLOCK_DRAG),
+        onDropped: (transfer) => {
+          const choice = droppedData(transfer.getData(DATA_DRAG));
           if (choice) dropped.current(choice);
         },
       }
