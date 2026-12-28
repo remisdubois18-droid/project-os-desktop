@@ -70,6 +70,8 @@ const rankSchema = z
 const methodDefinition = jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES);
 /** Clé déclarée dans une méthode — type d'objet, état ou phase (SEC-D-7) : marge des clés de champs (`FIELD_KEY_MAX`). */
 const methodLocalKey = z.string().min(1).max(200);
+/** Décision reçue du décideur, inscrite par la personne responsable (D-771) ; même forme que `ReceivedDecision`. */
+const receivedDecision = z.strictObject({ person: shortText(200).min(1), source: shortText(500).min(1) });
 /** Date réelle d'un élément (D-333) : AAAA-MM-JJ qui existe (même contrôle que le noyau, `isIsoDate`). */
 const actualDate = z
   .string()
@@ -548,6 +550,7 @@ export const coreParams = {
     kind: z.enum(['approved', 'approved_with_reserves', 'derogation']),
     comment: shortText(10000).min(1),
     reserves: shortText(5000).optional(),
+    received: receivedDecision.optional(),
   }),
   'projects.reopen': z.strictObject({ id: idSchema, rev: revSchema, reason: shortText(2000).min(1) }),
   'projects.archive': z.strictObject({ id: idSchema, rev: revSchema }),
@@ -572,6 +575,7 @@ export const coreParams = {
     kind: z.enum(MILESTONE_DECISIONS),
     comment: shortText(5000).optional(),
     reserves: shortText(5000).optional(),
+    received: receivedDecision.optional(),
   }),
   /**
    * Planifie (ou déplanifie avec `null`) la date prévue du jalon de sortie d'une phase non passée. Contrôle de version (audit du 2026-12-11,
