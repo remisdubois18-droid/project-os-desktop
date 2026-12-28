@@ -3,6 +3,9 @@
  * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
  */
 import { CHECK_LABELS, COVER_LABELS, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
+import { FOLLOWUP_STATUS_LABELS, type FollowupsOverview } from '../followups/compute';
+import { RESERVE_STATUS_WORDS, type VisitsOverview } from '../visits/compute';
+import { planSpotText } from '../visits/place';
 import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { ProgressReportSummary } from '../contracts/api/reports';
@@ -27,7 +30,7 @@ import type { PrintWorkbookCell } from './print-workbook';
 
 /** Case d'une liste : un texte, ou une valeur écrite en toutes lettres dans le PDF et en nombre dans le classeur. */
 type Cell = string | { text: string; value: PrintWorkbookCell };
-interface ListTable {
+export interface ListTable {
   heading?: string;
   columns: string[];
   rows: Cell[][];
@@ -38,7 +41,7 @@ export interface ProjectList {
   typed: (PrintWorkbookCell | null)[][][];
 }
 
-const build = (tables: readonly ListTable[]): ProjectList => ({
+export const build = (tables: readonly ListTable[]): ProjectList => ({
   tables: tables.map((t) => ({ ...t, rows: t.rows.map((r) => r.map((c) => (typeof c === 'string' ? c : c.text))) })),
   typed: tables.map((t) => t.rows.map((r) => r.map((c) => (typeof c === 'string' ? null : c.value)))),
 });
@@ -315,4 +318,32 @@ export function attendanceSheet(course: string, s: SessionRow): ProjectList {
     },
     ...filled({ heading: 'Présences', columns: ['Nom', 'Signature'], rows: s.registrations.map((r) => [r.person, '']) }),
   ]);
+}
+
+/** « Réserves et visites » (D-791) : toutes les réserves, puis les visites. */
+export function visitsList(o: VisitsOverview): ProjectList {
+  const visits = new Map(o.visits.map((v) => [v.id, v.ref]));
+  return build([
+    ...filled({
+      heading: 'Réserves',
+      columns: ['Réf.', 'Réserve', 'Situation', 'Statut', 'Entreprise', 'Lieu', 'Responsable', 'À lever pour le', 'En retard', 'Visite', 'Endroit sur le plan', 'Photos', 'Levée le'],
+      rows: o.reserves.map((r) => [r.ref, r.title, RESERVE_STATUS_WORDS[r.status], or(r.stateLabel), or(r.company), or(r.place), or(r.owner), day(r.due), r.late ? 'Oui' : 'Non', or(visits.get(r.visitId ?? '')), or(r.spot && planSpotText(r.spot)), num(r.photos.length), day(r.lifted)]),
+    }),
+    ...filled({
+      heading: 'Visites',
+      columns: ['Réf.', 'Visite', 'Date', 'Lieu', 'Personnes présentes', 'Statut', 'Réserves vues', 'Restent à lever'],
+      rows: o.visits.map((v) => [v.ref, v.title, day(v.date), or(v.place), or(v.people), or(v.stateLabel), num(v.reserveIds.length), num(v.open)]),
+    }),
+  ]);
+}
+
+/** « Suites du projet » (D-793) : ce qui reste à suivre, puis ce qui est terminé. */
+export function followupsList(o: FollowupsOverview): ProjectList {
+  const table = (heading: string, rows: FollowupsOverview['open']): ListTable[] =>
+    filled({
+      heading,
+      columns: ['Réf.', 'Suite', 'Nature', 'Situation', 'Responsable', 'Échéance', 'Résultat attendu', 'Constaté'],
+      rows: rows.map((l) => [l.ref, l.title, or(l.kind), FOLLOWUP_STATUS_LABELS[l.status], or(l.owner), day(l.due), or(l.expected), or(l.outcome)]),
+    });
+  return build([...table('À suivre', o.open), ...table('Terminées ou sans suite', o.closed)]);
 }

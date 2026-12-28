@@ -1,0 +1,12 @@
+@layer ecrans {
+/* Suites du projet (D-793, D-794). */
+.followups-table td { vertical-align: top; }
+.followups-table tr[data-status='dropped'] { color: var(--muted); }
+.followups-note { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); margin-top: var(--space-1); color: var(--text-2); font-size: var(--size-small); }
+.followups-note:empty { display: none; }
+.followups-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.followups-late { color: var(--danger); }
+.followups-studio-add { justify-self: start; }
+.followups-closed { margin-top: var(--space-4); }
+.followups-closed summary { cursor: pointer; }
+}

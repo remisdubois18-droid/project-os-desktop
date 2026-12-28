@@ -47,6 +47,9 @@ export const MODULE_DASHBOARD_CARDS: readonly { key: string; label: string; trai
   // D-800, D-802 : utiles quand la méthode porte leur bloc.
   { key: 'compliance', label: 'Exigences et preuves', trait: 'deliverable', order: 42, block: 'compliance' },
   { key: 'training', label: 'Formations', trait: 'deliverable', order: 44, block: 'training' },
+  // D-791, D-793 : de même.
+  { key: 'visits', label: 'Réserves et visites', trait: 'deliverable', order: 45, block: 'visits' },
+  { key: 'followups', label: 'Suites du projet', trait: 'deliverable', order: 46, block: 'followups' },
 ];
 
 /**

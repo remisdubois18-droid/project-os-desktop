@@ -14,6 +14,7 @@ import { printedBy } from '../../../core/documents/print-html';
 import { isPortfolioEvent } from '../../../core/journal/station-events';
 import { dashboardOverlayOf } from '../../../core/ui/layout';
 import { boardMarks } from '../../workspace/board-marks';
+import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
 import type { ModuleContext } from '../types';
 import { screenExportTarget, writeScreenExport } from './bao16-common';
 
@@ -107,6 +108,7 @@ export async function exportDashboard(ctx: ModuleContext, p: ApiParams<'document
     def,
     cockpit,
     items,
+    ...(plan.cards.some((c) => c.kind === 'module' && c.key === 'visits') ? { links: await ctx.app.call('links.list', { projectId: p.projectId, kind: CHAIN_LINK_KIND }) } : {}),
     ...(marks ? { marks } : {}),
     cards: plan.cards,
     omitted: plan.omitted,

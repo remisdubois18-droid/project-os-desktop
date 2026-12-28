@@ -54,6 +54,7 @@ export function PlaceLayer({
   onSelect,
   onPick,
   onCancel,
+  what = 'Endroit à commenter',
 }: {
   pins: readonly Pin[];
   active: string | null;
@@ -69,6 +70,8 @@ export function PlaceLayer({
   onSelect: (id: string) => void;
   onPick: (spot: Spot) => void;
   onCancel: () => void;
+  /** Ce que la personne place, dit au lecteur d'écran. */
+  what?: string;
 }) {
   const layer = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLButtonElement>(null);
@@ -114,7 +117,7 @@ export function PlaceLayer({
   return (
     <div className="place-layer" ref={layer} data-placing={placing || undefined} data-testid="place-layer">
       {placing && (
-        <button ref={target} type="button" className="place-target" aria-label="Endroit à commenter : flèches pour déplacer la cible, Entrée pour choisir, Échap pour arrêter" onClick={onClick} onKeyDown={onKeyDown} data-testid="place-target">
+        <button ref={target} type="button" className="place-target" aria-label={`${what} : flèches pour déplacer la cible, Entrée pour choisir, Échap pour arrêter`} onClick={onClick} onKeyDown={onKeyDown} data-testid="place-target">
           {keys && <span className="place-cursor" style={at(cursor)} />}
         </button>
       )}

@@ -39,6 +39,8 @@ function world(w: World): Fn {
         const caps = (ok: boolean, m: string) => (ok ? [{ method: m, decision: 'always' }] : []);
         return { account: null, capabilities: [{ method: 'projects.get', decision: 'always' }, { method: 'items.list', decision: 'always' }, { method: 'board.getDone', decision: 'always' }, { method: 'phases.overview', decision: 'always' }, ...caps(p.mayArchive !== false, 'board.getArchive')] };
       }
+      case 'followups.projects':
+        return [];
       case 'projects.list':
         return w.projects.map((x) => ({ id: x.id, name: `Projet ${x.id}` }));
       case 'projects.get':

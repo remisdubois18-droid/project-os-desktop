@@ -45,7 +45,7 @@ export function ClosureEntryDialogs({ ctx, entry }: { ctx: ProjectContext; entry
   if (shown.kind === 'reopen') return <ReopenDialog project={ctx.project} onClose={close} />;
   const o = shown.overview;
   const kinds = closureKinds(o);
-  if (kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={close} />;
+  if (kinds.length > 0) return <ClosureDialog project={ctx.project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} ctx={ctx} onClose={close} />;
   return (
     <Modal
       title={CLOSE_TITLE}

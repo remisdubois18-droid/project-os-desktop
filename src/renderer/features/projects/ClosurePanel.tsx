@@ -5,10 +5,11 @@
  */
 import { useRef, useState } from 'react';
 import type { ClosureOverview, MilestoneDecisionKind, Project } from '../../../core/contracts/entities';
-import { call, toApiError, type ApiError } from '../../api/client';
+import { call, toApiError, withBatch, type ApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { ReadFailed } from '../../components/query-state';
+import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import type { ProjectContext } from '../types';
@@ -23,6 +24,7 @@ import { useReserveFollow } from '../../components/reserve-follow';
 import { decisionWhy } from './decision-why';
 import { closureRemaining, closureRemainingLines, closureReminderLines } from '../../../core/domain/closure-remaining';
 import { toIsoDate } from '../../../core/domain/dates';
+import { useFollowupPicker } from '../../components/followup-picker';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
 export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable'>): MilestoneDecisionKind[] {
@@ -75,6 +77,7 @@ export function ClosureDialog({
   onClose,
   why,
   remaining,
+  ctx,
 }: {
   project: Project;
   kinds: MilestoneDecisionKind[];
@@ -82,9 +85,12 @@ export function ClosureDialog({
   why?: readonly string[];
   /** FUN-N29 : ce qui reste ouvert, lu sur les éléments du projet (`closureLines`). */
   remaining?: readonly string[];
+  /** Méthode et éléments du projet : les suites à garder après la clôture (D-793). */
+  ctx?: Pick<ProjectContext, 'method' | 'items'>;
 }) {
   const toast = useToast();
   const reminders = useQuery(() => call('reminder.list', {}), []);
+  const followups = useFollowupPicker(project, ctx?.method?.definition, ctx?.items);
   const kept = (reminders.data ?? []).filter((r) => r.projectId === project.id && r.when.kind === 'at').length;
   return (
     <DecisionDialog
@@ -92,14 +98,26 @@ export function ClosureDialog({
       kinds={kinds}
       {...(why ? { why } : {})}
       remaining={[...(remaining ?? []), ...closureReminderLines(kept)]}
-      notice={<TimerNotice scope={{ projectId: project.id }} once="le projet clôturé" />}
+      notice={
+        <>
+          <TimerNotice scope={{ projectId: project.id }} once="le projet clôturé" />
+          {followups.node}
+        </>
+      }
       commentLabel="Bilan de clôture"
       commentAlwaysRequired
       onClose={onClose}
       onSubmit={async (kind, comment, reserves) => {
         if (kind === 'rejected') return;
-        await call('projects.close', { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}) });
-        toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})`);
+        // Les suites cochées et la clôture s'écrivent ensemble : une clôture refusée n'en laisse aucune.
+        const close = { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}) };
+        if (followups.count === 0) await call('projects.close', close);
+        else
+          await withBatch(async (inBatch) => {
+            await followups.create(inBatch);
+            await inBatch('projects.close', close);
+          });
+        toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})${followups.count > 0 ? `. ${plural(followups.count, 'suite gardée', 'suites gardées')} dans « Suites du projet »` : ''}`);
       }}
     />
   );
@@ -258,7 +276,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
       <h3>Décisions de clôture</h3>
       <DecisionHistory decisions={o.decisions} label={() => 'clôture'} follow={follow.summary} anchor={ctx.opening} />
       {follow.dialog}
-      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} onClose={() => setClosing(false)} />}
+      {closing && <ClosureDialog project={project} kinds={kinds} why={closureWhy(o, kinds)} remaining={closureLines(ctx)} ctx={ctx} onClose={() => setClosing(false)} />}
       {requesting !== null && expected.data?.open === requesting && requestTarget && (
         <DecisionRequestDialog ctx={ctx} target={requestTarget} views={expected.data.views} roles={expected.data.roles} onClose={() => setRequesting(null)} />
       )}

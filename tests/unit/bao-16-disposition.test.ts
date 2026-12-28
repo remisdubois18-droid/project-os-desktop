@@ -42,7 +42,7 @@ const doc = (def: MethodDefinition, plan: ReturnType<typeof dashboardExportPlan>
 const headings = (d: ReturnType<typeof doc>) => d.tables.map((t) => t.heading);
 
 describe('règle unique de la composition par défaut (point 2 bis)', () => {
-  it('encarts de modules dans l’ordre des rangs de l’écran : Météo, Risques, Budget, Marchés et achats, Documents', () => {
+  it('encarts de modules dans l’ordre des rangs de l’écran : Météo, Risques, Budget, Marchés et achats, Documents, Suites', () => {
     expect(ids(projectDefaultDashboard(full, {}))).toEqual([
       'builtin:blocages',
       'builtin:retards',
@@ -59,10 +59,11 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
       'module:finance',
       'module:procurement',
       'module:documents',
+      'module:followups',
       'builtin:activite',
     ]);
     // Point de départ du Studio (sans projet) : même ordre.
-    expect(ids(defaultDashboard(full)).filter((x) => x.startsWith('module:'))).toEqual(['module:reports', 'module:risks', 'module:finance', 'module:procurement', 'module:documents']);
+    expect(ids(defaultDashboard(full)).filter((x) => x.startsWith('module:'))).toEqual(['module:reports', 'module:risks', 'module:finance', 'module:procurement', 'module:documents', 'module:followups']);
   });
 
   it('« Documents à examiner » : absent sans type Document ni `moduleData.documents`, présent avec l’un des deux', () => {
