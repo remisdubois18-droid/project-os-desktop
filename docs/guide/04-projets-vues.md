@@ -168,6 +168,12 @@ Dans la fiche, allez au cadre **Découpage** :
 **À savoir :** un sous-élément créé ici prend le type et l’étape de son parent. Le découpage compte 10 niveaux au plus.
 Un élément ne peut pas être rangé sous l’un de ses propres sous-éléments.
 
+### Terminer le parent
+
+Quand le dernier sous-élément se termine, une notification propose de terminer aussi le parent. Sa fiche le propose tant qu’il
+reste ouvert. **Toujours le faire** ajoute un automatisme au projet, réglable dans la rubrique **Automatismes**. Rien ne se
+termine sans votre accord.
+
 ### Voir l’arbre
 
 En haut à droite d’une liste, la bascule **Liste | Arbre | Galerie** propose trois présentations. **Arbre** montre les mêmes éléments rangés sous leur parent.
@@ -474,6 +480,38 @@ Kanban, le nombre de cartes par colonne, par responsable et par étiquette. Ces 
 
 **Imprimer**, à côté, ouvre la fenêtre d’impression de votre ordinateur. Seul le tableau de bord sort, sous le nom du projet et la
 date, sans menu ni boutons. Les parties repliées sont imprimées ouvertes. La répartition des cartes sort si vous l’avez affichée.
+
+## Suivre un déploiement par vagues
+
+La rubrique **Déploiement**, dans l’espace **Tâches**, suit chaque site, poste, service ou application, étape par étape. Elle
+sert aussi à une migration ou à un inventaire. Elle est facultative : la méthode du projet doit l’avoir.
+
+Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillon, puis **Réglages avancés**, **Types d’éléments**,
+**Déploiement par vagues**. Cliquez sur **Partir de l’exemple recommandé**. Renommez, ajoutez, déplacez ou retirez les étapes.
+
+### Remplir la grille
+
+1. Créez vos vagues avec **Ajouter une vague**, chacune avec ses dates. Les vagues sont facultatives.
+2. Cliquez sur **Ajouter plusieurs lignes…** et collez une liste de noms. Depuis un tableur, une seconde colonne donne le lieu.
+3. Cliquez sur une case pour noter l’étape : faite, prévue ou sans objet.
+
+Pour noter la même chose sur plusieurs lignes, cochez-les, puis cliquez sur **Noter une étape…**. **Annuler** défait tout le
+geste.
+
+Le statut suit les étapes : en cours dès la première faite, terminé après la dernière. Décochez **Mettre aussi le statut à
+jour** pour le laisser.
+
+### Signaler un blocage
+
+Cochez les lignes, puis **Signaler un blocage…** et écrivez la raison. Elle s’affiche dans la grille et au tableau de bord.
+**Lever le blocage** rend à chaque ligne le statut que ses étapes appellent.
+
+### Lire l’avancement
+
+- Chaque vague montre ses lignes finies, en retard et bloquées. Quand tout est fini, **Terminer la vague** apparaît.
+- **Prévu et fait** compare, jour après jour, ce qui devait être fini et ce qui l’est.
+- Une étape sans objet ne compte pas. Une ligne abandonnée non plus.
+- **Exporter…** écrit la grille entière dans un document ou un classeur.
 
 ## Météo et points d’avancement
 
