@@ -1,0 +1,695 @@
+{
+  "cle": "pret.deploiement",
+  "version": "1.0.0",
+  "nom": "Déploiement sur plusieurs sites",
+  "origine": "library",
+  "pur": {
+    "empreinte": "cda0c6991cedcd337c9499a3e529d007dd830dfb53aa07ec74cc1c482ed38003",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[4]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[6]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Virement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Fournisseur » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[11]",
+        "message": "Les éléments de type « Avenant » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[12]",
+        "message": "Les éléments de type « Devis » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[13]",
+        "message": "Les éléments de type « Commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[14]",
+        "message": "Les éléments de type « Facture » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[15]",
+        "message": "Les éléments de type « Ligne de commande » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[16]",
+        "message": "Les éléments de type « Réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[17]",
+        "message": "Les éléments de type « Ligne de réception » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[18]",
+        "message": "Les éléments de type « Matériel » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[21]",
+        "message": "Les éléments de type « Formation » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[23]",
+        "message": "Les éléments de type « Inscription » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[25]",
+        "message": "Les éléments de type « Suite » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 26,
+      "workflows": 22,
+      "etapes": 4,
+      "vues": 10,
+      "champsProjet": 6,
+      "reglesDeType": 3,
+      "rolesProjet": 3,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 6
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "preparation",
+        "label": "Préparation",
+        "livrablesAttendus": [
+          "site_a_deployer",
+          "document",
+          "commande"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Prêt pour le site pilote",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "site_a_deployer"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un site est inscrit dans la grille.",
+              "conditionCanonique": null
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le mode opératoire est terminé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"mode_operatoire\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un site est inscrit dans la grille.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Le mode opératoire est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "30 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "pilote",
+        "label": "Site pilote",
+        "livrablesAttendus": [
+          "site_a_deployer",
+          "probleme",
+          "document"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Lancement des vagues",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "site_a_deployer"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un site est terminé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le bilan du site pilote est terminé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan_pilote\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un site est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Le bilan du site pilote est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-24",
+          "suggestionBasis": "20 jours après la date suggérée du jalon précédent (04/02/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "vagues",
+        "label": "Vagues de déploiement",
+        "livrablesAttendus": [
+          "vague_deploiement",
+          "site_a_deployer",
+          "materiel",
+          "session_formation"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "referent_site",
+        "jalon": {
+          "label": "Tous les sites sont prêts",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "site_a_deployer"
+              ],
+              "scope": "project",
+              "message": "Chaque site est terminé ou abandonné.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            },
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "probleme"
+              ],
+              "scope": "project",
+              "message": "Chaque problème est résolu ou annulé.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Chaque site est terminé ou abandonné.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          },
+          {
+            "message": "Chaque problème est résolu ou annulé.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "bilan",
+        "label": "Bilan",
+        "livrablesAttendus": [
+          "document",
+          "enseignement",
+          "suite"
+        ],
+        "dureeIndicativeJours": 20,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Déploiement accepté",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le bilan est terminé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le bilan est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "commanditaire",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "site_a_deployer"
+            ],
+            "scope": "project",
+            "message": "Aucun site ne reste à déployer.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "probleme"
+            ],
+            "scope": "project",
+            "message": "Aucun problème ne reste ouvert.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "commande"
+            ],
+            "scope": "project",
+            "message": "Aucune commande ne reste ouverte.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]}],\"op\":\"any\"}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "facture"
+            ],
+            "scope": "project",
+            "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+            "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"cancelled\"]},{\"conditions\":[{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\"]},{\"field\":\"date_paiement\",\"op\":\"filled\"}],\"op\":\"all\"}],\"op\":\"any\"}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun site ne reste à déployer.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "point_vague",
+              "label": "Point de vague",
+              "description": "Exemple : suivre les sites de la vague en cours. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Avancement des sites"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Sites terminés",
+                "Sites bloqués",
+                "Vague suivante"
+              ]
+            },
+            {
+              "key": "lancement_vagues",
+              "label": "Lancement des vagues",
+              "description": "Exemple : décider de continuer après le site pilote. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Bilan présenté"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décision et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Bilan du site pilote",
+                "Changements du mode opératoire",
+                "Décision"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 8,
+      "elements": [
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement"
+        },
+        {
+          "key": "site_pilote",
+          "typeKey": "site_a_deployer",
+          "title": "Site pilote",
+          "phase": "pilote",
+          "fields": {
+            "nature": "site",
+            "notes": "Choisissez un site ordinaire, avec des personnes disponibles pour donner leur avis."
+          }
+        },
+        {
+          "key": "vague_1",
+          "typeKey": "vague_deploiement",
+          "title": "Vague 1",
+          "phase": "vagues"
+        },
+        {
+          "key": "liste_sites",
+          "typeKey": "action",
+          "title": "Établir la liste des sites",
+          "phase": "preparation"
+        },
+        {
+          "key": "mode_operatoire",
+          "typeKey": "document",
+          "title": "Rédiger le mode opératoire",
+          "phase": "preparation",
+          "fields": {
+            "nature": "mode_operatoire"
+          }
+        },
+        {
+          "key": "prevenir",
+          "typeKey": "action",
+          "title": "Prévenir les sites de leur date de passage",
+          "phase": "preparation"
+        },
+        {
+          "key": "bilan_pilote",
+          "typeKey": "document",
+          "title": "Faire le bilan du site pilote",
+          "phase": "pilote",
+          "fields": {
+            "nature": "bilan_pilote"
+          }
+        },
+        {
+          "key": "site_pas_pret",
+          "typeKey": "risque",
+          "title": "Site pas prêt le jour prévu",
+          "fields": {
+            "description": "L’accès, le réseau ou les personnes manquent le jour du passage."
+          }
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "preparation",
+        "label": "Préparation",
+        "statut": "active"
+      },
+      {
+        "key": "pilote",
+        "label": "Site pilote",
+        "statut": "pending"
+      },
+      {
+        "key": "vagues",
+        "label": "Vagues de déploiement",
+        "statut": "pending"
+      },
+      {
+        "key": "bilan",
+        "label": "Bilan",
+        "statut": "pending"
+      }
+    ],
+    "courante": "preparation",
+    "jalonCourant": "Prêt pour le site pilote",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins un site est inscrit dans la grille.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Le mode opératoire est terminé.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Mode opératoire ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "commanditaire",
+        "label": "Commanditaire"
+      },
+      {
+        "key": "referent_site",
+        "label": "Référent des sites"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun site ne reste à déployer.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun problème ne reste ouvert.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune commande ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Chaque facture est « Payée », avec sa date de paiement, ou annulée.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

@@ -1,0 +1,603 @@
+{
+  "cle": "pret.accompagnement",
+  "version": "1.0.0",
+  "nom": "Accompagnement d’un changement",
+  "origine": "library",
+  "pur": {
+    "empreinte": "8d986e5d7ab1447d402cbbc02e7aa1d1237137d559bc91ba89dfc5f69a1b7cb3",
+    "validation": {
+      "ok": true,
+      "problemes": []
+    },
+    "simulation": [
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[4]",
+        "message": "Les éléments de type « Risque » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[5]",
+        "message": "Les éléments de type « Partie prenante » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[7]",
+        "message": "Les éléments de type « Ligne budgétaire » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[8]",
+        "message": "Les éléments de type « Virement » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[9]",
+        "message": "Les éléments de type « Réserve » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[12]",
+        "message": "Les éléments de type « Formation » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[14]",
+        "message": "Les éléments de type « Inscription » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      },
+      {
+        "rule": "type_without_view",
+        "severity": "info",
+        "path": "objectTypes[16]",
+        "message": "Les éléments de type « Suite » n’apparaissent dans aucune vue : ils ne seront visibles qu’au travers d’autres modules."
+      }
+    ],
+    "comptes": {
+      "typesObjet": 17,
+      "workflows": 16,
+      "etapes": 4,
+      "vues": 8,
+      "champsProjet": 7,
+      "reglesDeType": 2,
+      "rolesProjet": 3,
+      "prerequisEtapes": 7,
+      "prerequisCloture": 4
+    },
+    "etapes": [
+      {
+        "position": 0,
+        "key": "comprendre",
+        "label": "Comprendre les impacts",
+        "livrablesAttendus": [
+          "groupe_a_accompagner",
+          "partie_prenante",
+          "document"
+        ],
+        "dureeIndicativeJours": 30,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Impacts connus",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "groupe_a_accompagner"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un groupe concerné est inscrit.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "L’étude des impacts est terminée.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"etude_impacts\"}],\"op\":\"all\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins un groupe concerné est inscrit.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "L’étude des impacts est terminée.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-02-04",
+          "suggestionBasis": "30 jours après la création du projet (05/01/2026)"
+        }
+      },
+      {
+        "position": 1,
+        "key": "preparer",
+        "label": "Informer et former",
+        "livrablesAttendus": [
+          "communication_prevue",
+          "formation",
+          "session_formation"
+        ],
+        "dureeIndicativeJours": 60,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Prêt à changer",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "communication_prevue"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une communication est faite.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "session_formation"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins une session de formation est faite.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Au moins une communication est faite.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Au moins une session de formation est faite.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": "2026-04-05",
+          "suggestionBasis": "60 jours après la date suggérée du jalon précédent (04/02/2026)"
+        }
+      },
+      {
+        "position": 2,
+        "key": "passer",
+        "label": "Passage",
+        "livrablesAttendus": [
+          "groupe_a_accompagner",
+          "inscription"
+        ],
+        "dureeIndicativeJours": null,
+        "roleResponsable": "chef_projet",
+        "jalon": {
+          "label": "Tous les groupes sont passés",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "all_items",
+              "typeKeys": [
+                "groupe_a_accompagner"
+              ],
+              "scope": "project",
+              "message": "Chaque groupe est passé ou abandonné.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Chaque groupe est passé ou abandonné.",
+            "ok": true,
+            "detail": "Aucun élément concerné.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      },
+      {
+        "position": 3,
+        "key": "ancrer",
+        "label": "Suivi dans la durée",
+        "livrablesAttendus": [
+          "document",
+          "suite",
+          "enseignement"
+        ],
+        "dureeIndicativeJours": 60,
+        "roleResponsable": "relais",
+        "jalon": {
+          "label": "Changement installé",
+          "derogable": true,
+          "deciderRole": "commanditaire",
+          "prerequis": [
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "document"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Le bilan est terminé.",
+              "conditionCanonique": "{\"conditions\":[{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"},{\"field\":\"nature\",\"op\":\"eq\",\"value\":\"bilan\"}],\"op\":\"all\"}"
+            },
+            {
+              "kind": "min_items",
+              "typeKeys": [
+                "suite"
+              ],
+              "scope": "project",
+              "min": 1,
+              "message": "Au moins un résultat à mesurer est noté dans les suites.",
+              "conditionCanonique": "{\"field\":\"category\",\"op\":\"eq\",\"value\":\"done\"}"
+            }
+          ]
+        },
+        "evaluationProjetVide": [
+          {
+            "message": "Le bilan est terminé.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          },
+          {
+            "message": "Au moins un résultat à mesurer est noté dans les suites.",
+            "ok": false,
+            "detail": "0 élément pour 1 attendu.",
+            "failing": []
+          }
+        ],
+        "dateSuggereeProjetCreeLe": {
+          "creation": "2026-01-05",
+          "suggestedEnd": null,
+          "suggestionBasis": null
+        }
+      }
+    ],
+    "cloture": {
+      "jalon": {
+        "label": null,
+        "derogable": true,
+        "deciderRole": "commanditaire",
+        "prerequis": [
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "action"
+            ],
+            "scope": "project",
+            "message": "Aucune action ne reste ouverte.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "decision"
+            ],
+            "scope": "project",
+            "message": "Aucune décision ne reste à instruire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "groupe_a_accompagner"
+            ],
+            "scope": "project",
+            "message": "Aucun groupe ne reste à accompagner.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          },
+          {
+            "kind": "all_items",
+            "typeKeys": [
+              "communication_prevue"
+            ],
+            "scope": "project",
+            "message": "Aucune communication ne reste à faire.",
+            "conditionCanonique": "{\"field\":\"category\",\"op\":\"in\",\"values\":[\"done\",\"cancelled\"]}"
+          }
+        ]
+      },
+      "evaluationProjetVide": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucun groupe ne reste à accompagner.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        },
+        {
+          "message": "Aucune communication ne reste à faire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "failing": []
+        }
+      ]
+    },
+    "livrables": [],
+    "documents": [
+      "document"
+    ],
+    "reunions": {
+      "types": [
+        "reunion"
+      ],
+      "configuration": {
+        "config": {
+          "meetingTypes": [
+            {
+              "key": "point_relais",
+              "label": "Point avec les relais",
+              "description": "Exemple : recueillir les questions des groupes. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Questions et difficultés"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Réponses et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Questions entendues",
+                "Difficultés",
+                "Réponses à donner"
+              ]
+            },
+            {
+              "key": "point_suivi",
+              "label": "Point de suivi",
+              "description": "Exemple : suivre le passage de chaque groupe. À adapter librement.",
+              "sections": [
+                {
+                  "key": "participants",
+                  "kind": "participants",
+                  "title": "Participants"
+                },
+                {
+                  "key": "faits",
+                  "kind": "facts",
+                  "title": "Avancement des groupes"
+                },
+                {
+                  "key": "valide",
+                  "kind": "validated",
+                  "title": "Décisions et actions validées"
+                },
+                {
+                  "key": "en_attente",
+                  "kind": "pending",
+                  "title": "Propositions en attente"
+                }
+              ],
+              "agenda": [
+                "Groupes passés",
+                "Groupes en difficulté",
+                "Aides à apporter"
+              ]
+            }
+          ]
+        },
+        "source": "method",
+        "issues": []
+      }
+    },
+    "elementsDeDepart": {
+      "nombre": 8,
+      "elements": [
+        {
+          "key": "lancement",
+          "typeKey": "reunion",
+          "title": "Réunion de lancement"
+        },
+        {
+          "key": "groupe_pilote",
+          "typeKey": "groupe_a_accompagner",
+          "title": "Groupe pilote",
+          "phase": "passer",
+          "fields": {
+            "nature": "equipe",
+            "notes": "Choisissez un groupe volontaire : ses retours aideront les suivants."
+          }
+        },
+        {
+          "key": "impacts",
+          "typeKey": "document",
+          "title": "Étudier les impacts",
+          "phase": "comprendre",
+          "fields": {
+            "nature": "etude_impacts"
+          }
+        },
+        {
+          "key": "relais",
+          "typeKey": "action",
+          "title": "Trouver un relais dans chaque groupe",
+          "phase": "comprendre"
+        },
+        {
+          "key": "annonce",
+          "typeKey": "communication_prevue",
+          "title": "Annoncer le changement et sa raison",
+          "phase": "preparer"
+        },
+        {
+          "key": "formation",
+          "typeKey": "formation",
+          "title": "Formation à la nouvelle façon de travailler",
+          "phase": "preparer"
+        },
+        {
+          "key": "mesure",
+          "typeKey": "suite",
+          "title": "Mesurer le résultat trois mois après",
+          "fields": {
+            "nature": "resultat"
+          }
+        },
+        {
+          "key": "refus",
+          "typeKey": "risque",
+          "title": "Personnes prévenues trop tard",
+          "fields": {
+            "description": "Le changement est mal reçu parce que les personnes l’apprennent au dernier moment."
+          }
+        }
+      ],
+      "problemesPublication": []
+    },
+    "champsCriticite": [
+      "risque.criticite"
+    ]
+  },
+  "projet": {
+    "etapes": [
+      {
+        "key": "comprendre",
+        "label": "Comprendre les impacts",
+        "statut": "active"
+      },
+      {
+        "key": "preparer",
+        "label": "Informer et former",
+        "statut": "pending"
+      },
+      {
+        "key": "passer",
+        "label": "Passage",
+        "statut": "pending"
+      },
+      {
+        "key": "ancrer",
+        "label": "Suivi dans la durée",
+        "statut": "pending"
+      }
+    ],
+    "courante": "comprendre",
+    "jalonCourant": "Impacts connus",
+    "verificationsCourantes": [
+      {
+        "message": "Au moins un groupe concerné est inscrit.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "L’étude des impacts est terminée.",
+        "ok": false,
+        "detail": "0 élément pour 1 attendu.",
+        "enDefaut": 0
+      },
+      {
+        "message": "Documents obligatoires fournis",
+        "ok": false,
+        "detail": "0 sur 1 fourni. Manquant : « Étude des impacts ».",
+        "enDefaut": 0
+      }
+    ],
+    "peutValider": false,
+    "derogable": true,
+    "roles": [
+      {
+        "key": "chef_projet",
+        "label": "Chef de projet"
+      },
+      {
+        "key": "commanditaire",
+        "label": "Commanditaire"
+      },
+      {
+        "key": "relais",
+        "label": "Relais"
+      }
+    ],
+    "cloture": {
+      "statut": "active",
+      "etapesToutesPassees": false,
+      "verifications": [
+        {
+          "message": "Aucune action ne reste ouverte.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune décision ne reste à instruire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucun groupe ne reste à accompagner.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        },
+        {
+          "message": "Aucune communication ne reste à faire.",
+          "ok": true,
+          "detail": "Aucun élément concerné.",
+          "enDefaut": 0
+        }
+      ],
+      "peutCloturer": false,
+      "derogable": true
+    }
+  }
+}

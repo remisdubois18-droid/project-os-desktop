@@ -1505,7 +1505,7 @@ Une analyse garde ce que vous y écrivez. Elle ne décide rien et n’ajoute rie
 
 **Où trouver la rubrique :**
 
-- Les dix méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
+- Les méthodes prêtes à l’emploi l’ont déjà, par exemple **Cycle en V** ou **Hybride : jalons et itérations**.
 - La **Méthode simple** et la **Méthode par phases** ne l’ont pas. Pour l’ajouter à votre méthode, voyez « Proposer les analyses aux projets » au
   [chapitre 3](03-methodes-studio.md).
 - Un projet qui a déjà des analyses garde toujours la rubrique.

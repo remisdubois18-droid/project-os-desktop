@@ -359,7 +359,9 @@ Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre
 
 **À savoir :**
 
-- **Plus de méthodes prêtes à l’emploi**, sous ces quatre choix, en propose d’autres. Le bouton devient alors **Ajouter la méthode et
+- **Méthodes par type de projet**, sous ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
+  accompagnement d’un changement. Leurs rubriques sont déjà en place.
+- **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
   continuer**, et l’écran peut demander quelques informations de plus.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
