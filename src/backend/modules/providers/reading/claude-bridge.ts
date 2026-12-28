@@ -13,7 +13,7 @@ import { isReadTool } from '../../../../core/providers/reading/tools';
 
 const CLOSED = 'Project OS ne répond pas. Ouvrez Project OS et votre Espace de travail sur cet ordinateur, puis recommencez.';
 /** Accès coupé, code renouvelé, ou autre programme à cette adresse : sans preuve, le code n'est pas donné. */
-const REFUSED = 'Project OS ne reconnaît pas ce code : l’accès a été coupé ou renouvelé. Dans Project OS, rubrique « Lecture par Claude et ChatGPT », donnez un nouveau code à Claude.';
+const REFUSED = 'Project OS ne reconnaît pas ce code : l’accès a été coupé ou renouvelé. Dans Project OS, rubrique « Lecture par une IA », donnez un nouveau code à Claude.';
 const NO_CODE = 'Le code de Project OS manque ou est incomplet. Collez-le dans les réglages de cette extension, dans Claude.';
 const REPLY_MAX = 2 * 1024 * 1024;
 const LINE_MAX = 256 * 1024;

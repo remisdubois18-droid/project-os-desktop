@@ -1,5 +1,5 @@
 /**
- * Rubrique « Lecture par Claude et ChatGPT » (D-740 à D-743) : ouvrir à l'application Claude ou ChatGPT de ce poste la lecture de projets choisis, voir
+ * Rubrique « Lecture par une IA » (D-740 à D-743) : ouvrir à l'application Claude ou ChatGPT de ce poste la lecture de projets choisis, voir
  * ce qui a été lu, tout couper d'un geste. Coupé par défaut ; aucun projet ni aucune donnée n'est coché d'avance.
  */
 import { useId, useState } from 'react';
@@ -333,7 +333,7 @@ export function ReadingPage() {
     <div className="page reading-page" data-testid="reading-page">
       <header className="page-header">
         <div>
-          <h1>Lecture par Claude et ChatGPT</h1>
+          <h1>Lecture par une IA</h1>
           <p className="muted">Posez vos questions dans Claude ou ChatGPT : ils lisent les projets que vous ouvrez ici. Ils ne peuvent rien modifier.</p>
         </div>
         {anyOn && (

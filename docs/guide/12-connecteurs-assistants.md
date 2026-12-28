@@ -843,7 +843,7 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
 Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne peut
 rien modifier. Tout est coupé au départ.
 
-1. Ouvrez **Paramètres**, puis **Lecture par Claude et ChatGPT**.
+1. Ouvrez **Paramètres**, puis **Lecture par une IA**.
 2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
 3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
 4. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.

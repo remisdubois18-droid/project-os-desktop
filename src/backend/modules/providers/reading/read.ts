@@ -40,7 +40,7 @@ const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
 
 const STATUS = { active: 'en cours', closed: 'clôturé', archived: 'archivé' } as const;
 export const UNKNOWN_PROJECT = 'Aucun projet ouvert à cette application ne porte cet identifiant. Appelez « projets » pour voir ceux qui le sont.';
-export const NO_OPEN_PROJECT = 'Aucun projet n’est ouvert à cette application. La personne peut en ouvrir dans Project OS, partie « Paramètres », rubrique « Lecture par Claude et ChatGPT ».';
+export const NO_OPEN_PROJECT = 'Aucun projet n’est ouvert à cette application. La personne peut en ouvrir dans Project OS, partie « Paramètres », rubrique « Lecture par une IA ».';
 const CUT = '\n(La réponse est coupée ici : demandez une page, un type ou un élément à la fois.)';
 
 const id = z.string().trim().min(1).max(100);

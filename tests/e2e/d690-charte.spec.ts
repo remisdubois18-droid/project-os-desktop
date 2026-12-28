@@ -72,7 +72,7 @@ test('D-690, D-691 : régler la charte, puis la retrouver dans les modèles', as
   await page.getByTestId('template-charter').click();
   await dialog.getByRole('button', { name: 'Appliquer la charte' }).click();
   await expect(page.getByTestId('template-deck').locator('.template-slide-logo')).toBeVisible();
-  await expect(page.getByLabel('Pied de page des diapositives')).toHaveValue(/^Service Projets · /);
+  await expect(page.getByTestId('template-deck-settings').getByLabel('Pied de page')).toHaveValue(/^Service Projets · /);
   await shot(page, 'd691-01-presentation');
   await page.getByTestId('template-back').click();
 

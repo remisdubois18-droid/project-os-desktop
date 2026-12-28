@@ -58,7 +58,7 @@ test('ouvrir la lecture, lire, voir la trace, tout couper', async () => {
     const [methode] = await appelPont<{ key: string; version: string }[]>(page, 'methods.list', {});
     for (const [name, code] of [['Nouvelle paie', 'PAIE'], ['Site interne', 'SITE']]) await appelPont(page, 'projects.create', { name, code, methodKey: methode!.key, methodVersion: methode!.version });
 
-    await rubrique(page, 'Lecture par Claude et ChatGPT');
+    await rubrique(page, 'Lecture par une IA');
     const claude = page.locator('[data-reader="claude"]');
     const chatgpt = page.locator('[data-reader="chatgpt"]');
     await expect(claude).toContainText('Coupé');
