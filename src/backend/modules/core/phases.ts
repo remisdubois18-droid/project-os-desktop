@@ -18,6 +18,7 @@ import type {
   Project,
   ProjectRoleAbsence,
   ProjectRoleView,
+  ReceivedDecision,
 } from '../../../core/contracts/entities';
 import type { MethodDefinition, MilestoneApproval, MilestoneDef } from '../../../core/contracts/method';
 import { formatDateFr, isIsoDate } from '../../../core/domain/dates';
@@ -58,6 +59,7 @@ import { parseJson } from '../../util/json';
 import { readCalendarOf } from '../workcal/read';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import { assertDecider, assertRoleNamed, strictDeciderOf, type DecisionAuthor } from './decider-who';
 import { plannedEndConflict, requireRev } from './errors';
 import { settleRolePerson } from './person-names';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
@@ -182,7 +184,13 @@ type AbsenceParam =
 type AbsenceRecord = Pick<ProjectRoleAbsence, 'holder' | 'delegates'>;
 
 /** Jalon tel que la garde de l'approbation réservée le lit (définition ou modèle interprété) : décideur, approbation, délégataires. */
-type ApprovalSource = { deciderRole?: string | null | undefined; approval?: MilestoneApproval | undefined; delegateRoles?: readonly string[] | undefined } | null | undefined;
+type ApprovalSource = { deciderRole?: string | null | undefined; approval?: MilestoneApproval | undefined; delegateRoles?: readonly string[] | undefined; strict?: true | undefined } | null | undefined;
+
+/** Commentaire gardé avec la décision : celui de la personne, puis d'où vient une décision reçue (D-771). */
+const withReceived = (comment: string | null, author: DecisionAuthor): string | null => (author.received ? [comment, author.received].filter(Boolean).join(' — ') : comment);
+/** Fin de la ligne d'historique : décision reçue, sinon absence du titulaire, sinon écart avec le décideur attendu (jamais avec le blocage strict). */
+const decisionEnd = (reserved: { summary: string; author: DecisionAuthor }, decider: { summary: string }): string =>
+  reserved.author.summary === null ? reserved.summary || decider.summary : reserved.author.summary + reserved.summary;
 
 const toDecision = (r: DecisionRow): MilestoneDecision => ({
   id: r.id,
@@ -664,6 +672,7 @@ export class PhaseService {
       const before = held[params.roleKey] ?? null;
       const entry = assigned[params.roleKey] ?? null;
       const raw = params.person?.trim() || null;
+      assertRoleNamed(this.s, project.id, params.roleKey);
       // Absence datée du titulaire (j4a) : l'appel n'écrit que l'absence, jamais l'attribution.
       if (params.absence) return this.writeAbsence(project, params.roleKey, role?.label ?? null, assigned, held, raw, params.absence, record, params.absenceRecord);
       if (!role && (raw !== null || !before)) throw new PosError('VALIDATION', 'Ce rôle n’existe pas dans la méthode du projet.', { roleKey: params.roleKey });
@@ -957,8 +966,8 @@ export class PhaseService {
 
   /**
    * Approbation réservée d'un jalon (sortie, point ou clôture), ou `null` pour un jalon indicatif. Lue par la vue des écrans
-   * (`approval`) et par la trace de la décision (`reservedTrace`). La personne du poste décide toujours ; un décideur attendu
-   * différent est tracé par `deciderTrace`.
+   * (`approval`) et par la trace de la décision (`reservedTrace`). Sans blocage strict (D-770), la personne du poste décide toujours ;
+   * un décideur attendu différent est tracé par `deciderTrace`.
    */
   private reservedApproval(project: Project, def: MethodDefinition, m: ApprovalSource): MilestoneApprovalView | null {
     if (m?.approval !== 'reserved' || !m.deciderRole) return null;
@@ -981,7 +990,8 @@ export class PhaseService {
           },
         }
       : {};
-    return { mode: 'reserved' as const, role, delegates, ...holderAbsence };
+    const view: MilestoneApprovalView = { mode: 'reserved', role, delegates, ...holderAbsence };
+    return m.strict ? { ...view, strict: strictDeciderOf(this.s, project.id, view) } : view;
   }
 
   /** Membre `approval` d'une vue : présent seulement pour un jalon réservé (la vue d'un jalon indicatif ne change pas). */
@@ -991,11 +1001,15 @@ export class PhaseService {
   }
 
   /** Trace d'une décision sur un jalon à approbation réservée : données et fin du résumé de la ligne d'historique. Jalon indicatif : rien. */
-  private reservedTrace(project: Project, def: MethodDefinition, m: ApprovalSource): { data: Record<string, unknown>; summary: string } {
+  private reservedTrace(project: Project, def: MethodDefinition, m: ApprovalSource, received?: ReceivedDecision): { data: Record<string, unknown>; summary: string; author: DecisionAuthor } {
     const view = this.reservedApproval(project, def, m);
-    if (!view) return { data: {}, summary: '' };
+    // Blocage strict (D-770) : une personne que le jalon n'attend pas est refusée ici, avant tout contrôle et toute écriture.
+    const author = assertDecider(this.s, project.id, view, received);
+    if (!view) return { data: {}, summary: '', author };
     return {
+      author,
       data: {
+        ...author.data,
         reservedApproval: {
           roleKey: view.role.key,
           label: view.role.label,
@@ -1039,6 +1053,8 @@ export class PhaseService {
     kind: MilestoneDecisionKind;
     comment?: string | undefined;
     reserves?: string | undefined;
+    /** Décision reçue du décideur (D-771) : seulement pour un jalon au blocage strict. */
+    received?: ReceivedDecision | undefined;
   }): PhaseOverview {
     this.s.tx(() => {
       const project = this.s.projects.get(params.projectId);
@@ -1056,7 +1072,7 @@ export class PhaseService {
       }
       const comment = params.comment?.trim() || null;
       const reserves = params.reserves?.trim() || null;
-      const reserved = this.reservedTrace(project, def, phase.exit);
+      const reserved = this.reservedTrace(project, def, phase.exit, params.received);
       // Texte gardé avec la décision (`record`) : relu plus tard, il ne dit rien des pièces, qui peuvent changer.
       const checks = this.checks(project, def, phase.exit, phase.key, true);
       // Points « obligatoires » (SM-14) : le passage est refusé tant qu'un point qui s'applique n'est pas décidé, par exception
@@ -1069,7 +1085,7 @@ export class PhaseService {
         ]);
       }
       this.validateDecision(params.kind, checks, phase.exit?.derogable ?? false, comment, reserves);
-      const decisionId = this.recordDecision(project, phase.key, params.kind, comment, reserves, checks);
+      const decisionId = this.recordDecision(project, phase.key, params.kind, withReceived(comment, reserved.author), reserves, checks);
       // Décideur attendu (ADR-R7) : information ; une décision prise par une autre personne est acceptée et tracée.
       const decider = this.deciderTrace(project, def, phase.exit?.deciderRole, phase.exit?.approval === 'reserved');
       // Versions qui font preuve (mandat D-288, L2.4-d), lues avant tout changement d'étape ; aucune pour un refus.
@@ -1120,7 +1136,7 @@ export class PhaseService {
             (caughtUp.length > 0 ? ` — étape rattrapée : ${caughtUp.map((p) => `« ${p.label} »`).join(', ')}` : '') +
             proof.summary +
             // Délégation : la ligne dit le délégataire et le titulaire ; l'écart de décideur reste dans les données (`expectedDecider`).
-            (reserved.summary || decider.summary),
+            decisionEnd(reserved, decider),
         },
       });
     });
@@ -1142,7 +1158,7 @@ export class PhaseService {
     project: Project,
     def: MethodDefinition,
     phaseKey: string,
-    params: { pointKey: string; kind: MilestoneDecisionKind; comment?: string | undefined; reserves?: string | undefined },
+    params: { pointKey: string; kind: MilestoneDecisionKind; comment?: string | undefined; reserves?: string | undefined; received?: ReceivedDecision | undefined },
   ): void {
     const point = this.stepPoints(project, phaseKey).find((p) => p.id === params.pointKey);
     if (!point) throw new PosError('VALIDATION', 'Point de validation inconnu pour l’étape courante.');
@@ -1150,14 +1166,14 @@ export class PhaseService {
     const comment = params.comment?.trim() || null;
     const reserves = params.reserves?.trim() || null;
     // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture.
-    const reserved = this.reservedTrace(project, def, point);
+    const reserved = this.reservedTrace(project, def, point, params.received);
     // Texte gardé avec la décision du point : rien des pièces (relecture de j2).
     const evaluation = this.pointEvaluation(project, point, this.checkContext(project, def, phaseKey, true), phaseKey, true);
     if (point.level === 'info' && params.kind === 'derogation') {
       throw new PosError('VALIDATION', 'Un point pour information n’arrête rien : il n’a pas d’exception justifiée.');
     }
     this.validateDecision(params.kind, point.level === 'info' ? [] : evaluation.checks, point.derogable, comment, reserves);
-    const decisionId = this.recordDecision(project, phaseKey, params.kind, comment, reserves, evaluation.checks, point.id);
+    const decisionId = this.recordDecision(project, phaseKey, params.kind, withReceived(comment, reserved.author), reserves, evaluation.checks, point.id);
     const decider = this.deciderTrace(project, def, point.deciderRole, point.approval === 'reserved');
     const proof = params.kind === 'rejected' || point.level === 'info' || point.id === null ? NO_PROOF : this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'point', phaseKey, pointId: point.id });
     this.s.db.run('UPDATE projects SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', this.s.now(), this.s.actor.name, project.id);
@@ -1179,7 +1195,7 @@ export class PhaseService {
         ...decider.data,
         ...reserved.data,
         ...proof.data,
-        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + proof.summary + (reserved.summary || decider.summary),
+        summary: `Point « ${point.label ?? ''} » : ${KIND_LABELS[params.kind]}${comment ? ` — « ${comment} »` : ''}` + proof.summary + decisionEnd(reserved, decider),
       },
     });
   }
@@ -1206,7 +1222,7 @@ export class PhaseService {
     };
   }
 
-  close(params: { id: string; rev: number; kind: 'approved' | 'approved_with_reserves' | 'derogation'; comment: string; reserves?: string | undefined }): Project {
+  close(params: { id: string; rev: number; kind: 'approved' | 'approved_with_reserves' | 'derogation'; comment: string; reserves?: string | undefined; received?: ReceivedDecision | undefined }): Project {
     return this.s.tx(() => {
       const project = this.s.projects.get(params.id);
       requireRev(project.rev, params.rev);
@@ -1217,13 +1233,13 @@ export class PhaseService {
       const comment = params.comment.trim() || null;
       const reserves = params.reserves?.trim() || null;
       // Approbation réservée (mandat D-288) : avant tout contrôle et toute écriture ; le bilan tient lieu de motif d'un délégataire.
-      const reserved = this.reservedTrace(project, def, def.closure);
+      const reserved = this.reservedTrace(project, def, def.closure, params.received);
       // Texte gardé avec la décision de clôture : rien des pièces (relecture de j2).
       const overview = this.closureOverview(project.id, true);
       if (!comment) throw new PosError('VALIDATION', 'Le bilan de clôture est obligatoire.');
       const blocking = overview.phasesComplete ? [] : ['Toutes les étapes doivent avoir passé leur jalon.'];
       this.validateDecision(params.kind, overview.checks, def.closure?.derogable ?? false, comment, reserves, blocking);
-      const decisionId = this.recordDecision(project, null, params.kind, comment, reserves, overview.checks);
+      const decisionId = this.recordDecision(project, null, params.kind, withReceived(comment, reserved.author), reserves, overview.checks);
       // Décideur attendu de la clôture (SM-14) : lu pour information, comme celui d'une sortie ; la décision d'une autre personne est acceptée et tracée.
       const decider = this.deciderTrace(project, def, def.closure?.deciderRole, def.closure?.approval === 'reserved');
       const proof = this.proofData(project, this.s.items.list({ projectId: project.id }), { kind: 'closure' });
@@ -1242,7 +1258,7 @@ export class PhaseService {
           ...decider.data,
           ...reserved.data,
           ...proof.data,
-          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + proof.summary + (reserved.summary || decider.summary),
+          summary: `Projet clôturé (${KIND_LABELS[params.kind]}) — bilan : « ${comment} »` + proof.summary + decisionEnd(reserved, decider),
         },
       });
       return this.s.projects.get(project.id);

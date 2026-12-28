@@ -2,7 +2,15 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.4 — en préparation
+## 0.10.5 — en préparation
+
+### Méthodes
+
+- Une méthode peut refuser les validations faites par une autre personne que le décideur prévu. Le choix se fait pour chaque point, chaque jalon et la clôture.
+- Pendant une absence déclarée, un délégataire prévu peut décider à la place du décideur.
+- La personne responsable du projet peut inscrire une décision reçue, en disant où et quand elle a été prise.
+
+## 0.10.4
 
 ### Studio
 
