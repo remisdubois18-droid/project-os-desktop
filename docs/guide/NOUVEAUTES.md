@@ -23,6 +23,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Ils naissent au début de l’étape, ou quand une réponse ou une décision les rend obligatoires.
 - Une réunion créée d’office a une date proposée, un jour de travail. « Étapes et jalons » vous rappelle de la vérifier.
 - Si un élément prévu manque dans un projet, « Étapes et jalons » dit pourquoi et propose « Les créer ».
+- Dans les réglages avancés du Studio, une méthode qui a beaucoup de types reste lisible : la fiche d’une vue montre d’abord ses types, et les types sans vue tiennent en une ligne à déplier.
 
 ### Achats
 
