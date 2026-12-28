@@ -122,7 +122,7 @@ export class FormService {
     const extension = FORM_FILE_EXTENSIONS[p.kind];
     const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'Le formulaire', example: `C:\\Users\\vous\\Documents\\formulaire.${extension}`, extension: `.${extension}` });
     const sheet = { formKey: row.form_key, questionnaire };
-    const written = writeExportFile(target, p.kind === 'page' ? formPage(sheet) : formWorkbook(sheet), 'Le formulaire n’a pas pu être écrit à cet emplacement.');
+    const written = writeExportFile(target, p.kind === 'page' ? formPage(sheet, p.look) : formWorkbook(sheet), 'Le formulaire n’a pas pu être écrit à cet emplacement.');
     this.s.tx(() => {
       if (row.sent_at === null) this.s.db.run('UPDATE form_defs SET sent_at = ?, sent = ?, rev = rev + 1 WHERE id = ?', this.s.now(), row.definition, row.id);
       this.record(row.project_id, row.id, 'forms.exported', 'Formulaire enregistré pour être envoyé', row.title);

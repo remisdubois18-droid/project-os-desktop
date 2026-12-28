@@ -19,6 +19,16 @@ export const EMPTY_READ_ONLY = 'Ce projet n’a pas encore de tâche.';
 export const NO_DATE = 'Sans date';
 export const inside = (parent: string): string => `Dans ${parent}`;
 export const alsoAfter = (refs: readonly string[]): string => `Attend aussi ${refs.join(', ')}`;
+/** Même chose, là où la place manque. */
+export const alsoAfterShort = (n: number): string => `+ ${n} avant`;
+export const LATE = 'En retard';
+export const DONE = 'Terminé';
+export const EARLY_START = 'Début tôt';
+export const EARLY_FINISH = 'Fin tôt';
+export const LATE_START = 'Début tard';
+export const LATE_FINISH = 'Fin tard';
+export const DURATION = 'Durée';
+export const FLOAT = 'Marge';
 export const MILESTONE = 'Jalon';
 export const CRITICAL = 'critique';
 export const removeArrow = 'Retirer cet enchaînement';
@@ -31,3 +41,4 @@ export const KEEP_HINT = 'Un schéma du projet, à arranger à la main, à impri
 export const keptTitle = (day: string): string => `Réseau des tâches du ${day}`;
 export const KEEP_NOTHING = 'Il n’y a aucune tâche à garder.';
 export const keepTooMany = (max: number): string => `Un schéma porte ${max.toLocaleString('fr')} cases au plus : réduisez le réseau avec le filtre.`;
+export const progress = (percent: number): string => `fait à ${percent} %`;

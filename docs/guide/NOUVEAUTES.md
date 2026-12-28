@@ -30,6 +30,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Tirez une flèche d’une case à l’autre pour enchaîner deux tâches. « Annuler » remet tout en place.
 - « Garder comme schéma » en fait un schéma du projet, à arranger, à imprimer ou à exporter.
 
+### Apparence
+
+- Choisissez la présentation de cinq écrans dans Paramètres, « Apparence » : réseau des tâches, page « Modèles », éditeur de modèles, commentaires sur un PDF et page d’un formulaire. Sans choix de votre part, rien ne change.
+
 ### Assistant IA
 
 - Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous ouvrez dans Paramètres, « Lecture par une IA ». Coupé par défaut, lecture seule, chaque lecture est inscrite, et « Tout couper » arrête tout.

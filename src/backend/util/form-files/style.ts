@@ -1,4 +1,6 @@
 /** Apparence de la page à remplir (D-703). Les couleurs sont celles de `jetons.css`, recopiées : la page voyage seule. */
+import type { FormPageLook } from '../../../core/contracts/api/forms';
+
 const COLORS = `:root{color-scheme:light dark;--bg:#f3f2f0;--surface:#fff;--soft:#f4f3f1;--border:#e6e3df;--strong:#7f7b74;--text:#1b1a18;--text-2:#4d4a45;--muted:#625f5a;--primary:#3a4bd8;--primary-2:#2c3bbd;--primary-soft:#eef0fe;--on-primary:#fff;--danger:#bf3217;--danger-soft:#fdf0ec}
 @media (prefers-color-scheme:dark){:root{--bg:#16161a;--surface:#1f1f25;--soft:#292930;--border:#3a3a43;--strong:#8f8e99;--text:#f1f0ee;--text-2:#cfcdc9;--muted:#b0aea9;--primary:#a9b3ff;--primary-2:#c3caff;--primary-soft:#2a2d4d;--on-primary:#14152b;--danger:#ff9d86;--danger-soft:#3b211b}}`;
 
@@ -57,4 +59,34 @@ form .actions{display:grid;gap:.5rem;justify-items:start;margin-top:.5rem}
 .blocked{margin-top:1.5rem}
 @media (max-width:40rem){main{padding:1.5rem .75rem 3rem}form,.done{padding:1.25rem 1rem}form .primary,.done button{width:100%}}`;
 
-export const PAGE_STYLE = `\n${COLORS}\n${BASE}\n${SHEET}\n`;
+/** Des cartes : une carte par question, l'intitulé en tête sur un bandeau de couleur. */
+const CARDS = `main{max-width:44rem;margin:0 auto;padding:1.5rem 1rem 4rem}
+header{padding:2rem;border-radius:14px;background:var(--primary);color:var(--on-primary)}
+header .intro,header .info{color:inherit}
+form{margin-top:.75rem}
+.question,.done{margin-bottom:.75rem;padding:1.35rem 2rem;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+.question:focus-within{border-color:var(--primary);box-shadow:inset 4px 0 0 var(--primary)}
+.wrong{border-color:var(--danger)}
+section>h2{margin:1.75rem 0 .75rem}
+.done{margin-top:.75rem;padding:2rem}
+form .actions{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;margin-top:1.25rem}
+.summary,.blocked{margin:.75rem 0}
+@media (max-width:40rem){main{padding:.75rem .5rem 3rem}header{padding:1.25rem}.question,.done{padding:1.1rem 1rem}form .primary,.done button{width:100%}}`;
+
+/** Un formulaire administratif : l'intitulé à gauche, la réponse à droite, des traits fins. */
+const COLUMNS = `body{background:var(--surface)}
+main{max-width:60rem;margin:0 auto;padding:3rem 1.5rem 4rem}
+header{padding-bottom:1.5rem;border-bottom:2px solid var(--text)}
+header .intro,header .info{max-width:44rem}
+.question{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr);column-gap:2.5rem;padding:1.35rem 0;border-bottom:1px solid var(--border)}
+.question .label,.question .help{grid-column:1;clear:none}
+.question .answer{grid-column:2;grid-row:1/span 3;margin-top:0}
+section>h2{margin:2.25rem 0 .25rem}
+.done{margin-top:2rem}
+form .actions{display:flex;flex-wrap:wrap;gap:.5rem 1.25rem;align-items:center;margin-top:1.75rem}
+.summary,.blocked{margin-top:1.25rem}
+@media (max-width:44rem){main{padding:1.5rem 1rem 3rem}.question{display:block}.question .answer{margin-top:.5rem}form .primary,.done button{width:100%}}`;
+
+const styled = (look: string): string => `\n${COLORS}\n${BASE}\n${look}\n`;
+/** Au choix de la personne qui envoie (D-757). */
+export const PAGE_STYLES: Record<FormPageLook, string> = { sheet: styled(SHEET), cards: styled(CARDS), columns: styled(COLUMNS) };

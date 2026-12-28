@@ -1,6 +1,7 @@
 /**
  * « Modèles » (D-735) : tout ce qui se prépare une fois pour le reprendre dans les projets. En haut, une carte par sorte à créer ; dessous, tous les
  * modèles de l'espace dans une seule liste, avec les mêmes gestes pour chacun. Un modèle s'ouvre dans l'éditeur de sa sorte.
+ * Deux autres présentations au choix (D-757) : rangée par sorte, ou en vitrine. Mêmes modèles, mêmes gestes.
  */
 import { useContext, useMemo, useState } from 'react';
 import type { WorkTemplateKind } from '../../../core/work-templates/model';
@@ -18,12 +19,14 @@ import { TemplateContentDialog } from './TemplateContentDialog';
 import { TemplateVersionsDialog } from '../../components/templates/TemplateVersionsDialog';
 import { Badge, Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { useLook } from '../../shell/looks';
 import { NavigationContext, NEW_FORM_ANCHOR, type Route } from '../../shell/navigation';
 import { CreateFromTemplateDialog } from '../projects/project-templates/CreateFromTemplateDialog';
 import { kindCounts, shownTemplates, TEMPLATE_KINDS, templateRows, type TemplateKind, type TemplateOrder, type TemplateRow } from './catalog';
 import { ImportTemplateDialog } from './ImportTemplateDialog';
 import { NewWorkTemplateDialog } from './NewWorkTemplateDialog';
 import { RenameTemplateDialog } from './RenameTemplateDialog';
+import { TemplateTile } from './TemplateTile';
 
 const section = (key: string, anchor?: string): Route => ({ kind: 'section', key, ...(anchor ? { anchor } : {}) });
 
@@ -88,17 +91,32 @@ export function StudioHomePage() {
   const [archived, setArchived] = useState(false);
   const [opened, setOpened] = useState<Opened | null>(null);
   const { run, error } = useRunner();
+  const look = useLook('templates');
   const inTeam = useInTeam();
   const kept = useMemo(() => (rows ?? []).filter((r) => archived || !r.archived), [rows, archived]);
   const counts = kindCounts(kept);
   // La dernière d'une sorte vient d'être archivée : le filtre ne montrerait plus rien.
-  const filter = counts.some((c) => c.kind === kind) ? kind : null;
+  // Rangée par sorte, une sorte vide se montre : c'est là qu'on en crée le premier modèle.
+  const filter = look === 'kinds' || counts.some((c) => c.kind === kind) ? kind : null;
   const shown = shownTemplates(kept, { query, kind: filter, order });
   const close = () => setOpened(null);
   const open = (route: Route) => {
     setOpened(null);
     navigate?.(route);
   };
+
+  const create = (k: TemplateKind) => (CREATED_ELSEWHERE[k] ? open(CREATED_ELSEWHERE[k]) : setOpened({ what: 'create', kind: k as WorkTemplateKind }));
+  const kinds = Object.keys(TEMPLATE_KINDS) as TemplateKind[];
+  const createMenu = <MenuButton primary floating label="Créer un modèle" testId="template-create" entries={kinds.map((k) => ({ key: k, label: TEMPLATE_KINDS[k], testId: `template-create-${k}`, onSelect: () => create(k) }))} />;
+  const importing = <Button onClick={() => setOpened({ what: 'import' })}>Importer un modèle…</Button>;
+  const seeAlso = (
+    <p className="studio-home-more small muted">
+      Voir aussi :{' '}
+      <button type="button" className="link-button" onClick={() => open(section('documents'))}>Modèles de documents</button> (exemples fournis, fichiers et réglages){' '}
+      et{' '}
+      <button type="button" className="link-button" onClick={() => open(section('requests', NEW_FORM_ANCHOR))}>Formulaire à remplir</button> (sans Project OS).
+    </p>
+  );
 
   const entriesOf = (r: TemplateRow): MenuEntry[] => {
     const { family } = r;
@@ -121,6 +139,14 @@ export function StudioHomePage() {
     ];
   };
 
+  const marksOf = (r: TemplateRow) => (
+    <>
+      {r.archived && <Badge tone="muted">Archivé</Badge>}
+      {!r.archived && r.draft && <Badge tone="info">À finir</Badge>}
+      {!r.archived && inTeam && !r.shared && <Badge tone="neutral">Sur cet ordinateur seulement</Badge>}
+    </>
+  );
+
   return (
     <div className="page studio-home" data-testid="templates-hub">
       <header className="page-header">
@@ -128,35 +154,44 @@ export function StudioHomePage() {
           <h1>Modèles</h1>
           <p className="muted">Tout ce que vous préparez une fois pour le reprendre dans vos projets.</p>
         </div>
-        <Button onClick={() => setOpened({ what: 'import' })}>Importer un modèle…</Button>
+        {look === 'gallery' ? <div className="studio-home-actions">{importing}{createMenu}</div> : importing}
       </header>
-      <section aria-labelledby="templates-create">
+      {look === 'cards' && <section aria-labelledby="templates-create">
         <h2 id="templates-create">Créer un modèle</h2>
         <div className="studio-home-cards">
-          {(Object.keys(TEMPLATE_KINDS) as TemplateKind[]).map((k) => (
-            <CreateCard key={k} kind={k} label={TEMPLATE_KINDS[k]} hint={HINTS[k]} onClick={() => (CREATED_ELSEWHERE[k] ? open(CREATED_ELSEWHERE[k]) : setOpened({ what: 'create', kind: k as WorkTemplateKind }))} />
+          {kinds.map((k) => (
+            <CreateCard key={k} kind={k} label={TEMPLATE_KINDS[k]} hint={HINTS[k]} onClick={() => create(k)} />
           ))}
         </div>
-        <p className="studio-home-more small muted">
-          Voir aussi :{' '}
-          <button type="button" className="link-button" onClick={() => open(section('documents'))}>Modèles de documents</button> (exemples fournis, fichiers et réglages){' '}
-          et{' '}
-          <button type="button" className="link-button" onClick={() => open(section('requests', NEW_FORM_ANCHOR))}>Formulaire à remplir</button> (sans Project OS).
-        </p>
-      </section>
+        {seeAlso}
+      </section>}
+      <div className={look === 'kinds' ? 'studio-home-by-kind' : undefined}>
+      {look === 'kinds' && (
+        <nav className="studio-home-nav" aria-label="Sortes de modèle">
+          <button type="button" aria-pressed={filter === null} onClick={() => setKind(null)}><span /> Tous les modèles <span className="studio-home-count">{kept.length}</span></button>
+          {kinds.map((k) => (
+            <button key={k} type="button" data-kind={k} aria-pressed={filter === k} onClick={() => setKind(k)}>
+              <MenuIcon entryKey={`creer:${k}`} /> {TEMPLATE_KINDS[k]} <span className="studio-home-count">{counts.find((c) => c.kind === k)?.count ?? 0}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       <section aria-labelledby="templates-list">
-        <h2 id="templates-list">Vos modèles</h2>
+        <div className="studio-home-list-head">
+          <h2 id="templates-list" className={look === 'gallery' ? 'sr-only' : undefined}>{look === 'kinds' && filter ? `Modèles : ${TEMPLATE_KINDS[filter]}` : 'Vos modèles'}</h2>
+          {look === 'kinds' && (filter ? <Button variant="primary" data-testid="template-create-kind" onClick={() => create(filter)}>Créer un modèle : {TEMPLATE_KINDS[filter]}</Button> : createMenu)}
+        </div>
         <ErrorBanner error={readError ?? error} />
         {!rows && !readError && <Spinner />}
-        {rows && rows.length === 0 && <EmptyState title="Aucun modèle pour l’instant">Choisissez ci-dessus ce que vous voulez préparer. Une page, un rapport, un sondage ou une tâche d’un projet peut aussi être gardé comme modèle.</EmptyState>}
+        {rows && rows.length === 0 && <EmptyState title="Aucun modèle pour l’instant">{look === 'cards' ? 'Choisissez ci-dessus ce que vous voulez préparer.' : 'Commencez avec le bouton « Créer un modèle ».'} Une page, un rapport, un sondage ou une tâche d’un projet peut aussi être gardé comme modèle.</EmptyState>}
         {rows && rows.length > 0 && (
           <>
             <div className="studio-home-tools">
               <input type="search" value={query} placeholder="Chercher un modèle" aria-label="Chercher un modèle" onChange={(e) => setQuery(e.target.value)} />
-              <div className="studio-home-kinds" role="group" aria-label="Sorte de modèle">
+              {look !== 'kinds' && <div className="studio-home-kinds" role="group" aria-label="Sorte de modèle">
                 <button type="button" aria-pressed={filter === null} onClick={() => setKind(null)}>Tous ({kept.length})</button>
                 {counts.map((c) => <button key={c.kind} type="button" aria-pressed={filter === c.kind} onClick={() => setKind(filter === c.kind ? null : c.kind)}>{TEMPLATE_KINDS[c.kind]} ({c.count})</button>)}
-              </div>
+              </div>}
               <select value={order} aria-label="Ordre de la liste" onChange={(e) => setOrder(e.target.value as TemplateOrder)}>
                 <option value="recent">Les plus récents d’abord</option>
                 <option value="name">Par nom</option>
@@ -164,31 +199,33 @@ export function StudioHomePage() {
             </div>
             {/* Sans modèle montré, la liste reste vide sous sa phrase : la recherche garde sa place. */}
             <p className="sr-only" role="status">{plural(shown.length, 'modèle montré', 'modèles montrés')}</p>
-            {shown.length === 0 && <p className="muted">{kept.length === 0 ? 'Tous vos modèles sont archivés.' : 'Aucun modèle ne répond à cette recherche.'}</p>}
-            <ul className="studio-home-list" aria-label="Vos modèles">
+            {shown.length === 0 && <p className="muted">{kept.length === 0 ? 'Tous vos modèles sont archivés.' : filter && query === '' ? 'Aucun modèle de cette sorte pour l’instant.' : 'Aucun modèle ne répond à cette recherche.'}</p>}
+            {look === 'gallery' ? (
+              <ul className="studio-home-tiles" aria-label="Vos modèles">
+                {shown.map((r) => <TemplateTile inTeam={inTeam} key={`${r.family}-${r.id}`} row={r} marks={marksOf(r)} entries={entriesOf(r)} onOpen={() => open(r.route)} />)}
+              </ul>
+            ) : <ul className="studio-home-list" aria-label="Vos modèles">
               {shown.map((r) => (
                 <li key={`${r.family}-${r.id}`} data-template={r.title}>
                   <button type="button" className="studio-home-row" disabled={r.archived} onClick={() => open(r.route)}>
                     <MenuIcon entryKey={`creer:${r.kind}`} />
                     <span className="studio-home-title">{r.title}</span>
                     <span className="small muted">{TEMPLATE_KINDS[r.kind]}{r.detail && ` · ${r.detail}`}</span>
-                    <span className="studio-home-marks">
-                      {r.archived && <Badge tone="muted">Archivé</Badge>}
-                      {!r.archived && r.draft && <Badge tone="info">À finir</Badge>}
-                      {!r.archived && inTeam && !r.shared && <Badge tone="neutral">Sur cet ordinateur seulement</Badge>}
-                    </span>
+                    <span className="studio-home-marks">{marksOf(r)}</span>
                     <span className="small muted" >{formatDayOf(r.at)}{inTeam && r.by && ` · ${r.by}`}</span>
                   </button>
                   <MenuButton size="sm" bare floating label={<Sign kind="more" />} ariaLabel={`Actions pour ${r.title}`} entries={entriesOf(r)} />
                 </li>
               ))}
-            </ul>
+            </ul>}
             <label className="checkbox small">
               <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les modèles archivés
             </label>
           </>
         )}
+        {look !== 'cards' && seeAlso}
       </section>
+      </div>
       {opened?.what === 'create' && <NewWorkTemplateDialog kind={opened.kind} onClose={close} onDone={(t) => open(routeOfTemplate('work', t.id))} />}
       {opened?.what === 'import' && <ImportTemplateDialog onClose={close} onDone={(family, id) => open(routeOfTemplate(family, id))} onOfficeFile={() => open(section('documents'))} />}
       {opened?.what === 'rename' && <RenameTemplateDialog row={opened.row} onClose={close} />}
