@@ -81,7 +81,8 @@ const paymentType = (funding: string): ObjectTypeDef => ({
     { key: 'responsable', label: 'Responsable', type: 'person' },
     { key: 'remarques', label: 'Remarques', type: 'longtext' },
   ],
-  roles: { due: 'attendue_le', assignee: 'responsable', description: 'remarques' },
+  // Pas de rôle « échéance » : une somme attendue n'est pas une tâche en retard, `incomeDeadlines` la rappelle selon ce qui est vraiment reçu.
+  roles: { date: 'attendue_le', assignee: 'responsable', description: 'remarques' },
 });
 
 /** Ajoute l'exemple à une copie de la définition ; un bloc existant est gardé tel quel. */

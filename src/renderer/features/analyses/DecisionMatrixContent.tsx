@@ -21,6 +21,7 @@ import {
   type DecisionMatrixOption,
   type MatrixDirection,
 } from '../../../core/analyses/model';
+import { stateCategory } from '../../../core/domain/method-model';
 import { plural } from '../../../core/domain/text';
 import { resolveProcurementConfig } from '../../../core/procurement/config';
 import { PRICE_CRITERION_ID, PRICE_NOTES_RULE, withPriceNotes } from '../../../core/procurement/offers';
@@ -54,20 +55,29 @@ function useScores(data: DecisionMatrixData): MatrixScoreResult | null {
   }, [data]);
 }
 
-/** Montants des devis que la matrice compare (D-797) ; vide pour une matrice qui ne vient pas des achats. */
-function useQuoteAmounts(ctx: ProjectContext, data: DecisionMatrixData): { id: string; amount: number | null }[] {
-  const quotes = useMemo(() => new Map((resolveProcurementConfig(ctx.method.definition).config?.pieces ?? []).filter((p) => p.kind === 'quote').map((p) => [p.typeKey, p.amountField])), [ctx.method.definition]);
-  return data.options.flatMap((o) => {
+/** Note du prix tirée des montants des devis comparés (D-797) ; rien pour une matrice qui ne vient pas des achats. Un devis écarté ne compte pas. */
+function PriceNotes({ ctx, data, onChange }: Pick<Props, 'ctx' | 'data' | 'onChange'>) {
+  const def = ctx.method?.definition;
+  const quotes = useMemo(() => new Map((def ? (resolveProcurementConfig(def).config?.pieces ?? []) : []).filter((p) => p.kind === 'quote').map((p) => [p.typeKey, p.amountField])), [def]);
+  if (!def || quotes.size === 0) return null;
+  const amounts = data.options.flatMap((o) => {
     const item = ctx.items.find((i) => i.id === o.id);
     const field = item && quotes.get(item.typeKey);
-    const amount = field ? item.fields[field] : undefined;
-    return field ? [{ id: o.id, amount: typeof amount === 'number' ? amount : null }] : [];
+    const amount = field && stateCategory(def, item.typeKey, item.state) !== 'cancelled' ? item.fields[field] : null;
+    return typeof amount === 'number' ? [{ id: o.id, amount }] : [];
   });
+  if (amounts.length < 2) return null;
+  return (
+    <p className="small analyses-row" data-matrice="prix">
+      <Button size="sm" onClick={() => onChange(withPriceNotes(data, amounts))}>
+        Noter le prix d’après les montants
+      </Button>
+      <span className="muted">{PRICE_NOTES_RULE}</span>
+    </p>
+  );
 }
 
 export function DecisionMatrixContent({ data, editable, onChange, ctx }: Props) {
-  const amounts = useQuoteAmounts(ctx, data);
-  const priced = amounts.filter((a) => a.amount !== null).length >= 2 && data.criteria.some((c) => c.id === PRICE_CRITERION_ID);
   const result = useScores(data);
   const ids = [...data.criteria.map((c) => c.id), ...data.options.map((o) => o.id)];
   const setCriterion = (i: number, c: DecisionMatrixCriterion) => onChange({ ...data, criteria: data.criteria.map((x, k) => (k === i ? c : x)) });
@@ -153,14 +163,7 @@ export function DecisionMatrixContent({ data, editable, onChange, ctx }: Props) 
           </p>
         </section>
       )}
-      {editable && priced && (
-        <p className="small analyses-row" data-matrice="prix">
-          <Button size="sm" onClick={() => onChange(withPriceNotes(data, amounts))}>
-            Noter le prix d’après les montants
-          </Button>
-          <span className="muted">{PRICE_NOTES_RULE}</span>
-        </p>
-      )}
+      {editable && data.criteria.some((c) => c.id === PRICE_CRITERION_ID) && <PriceNotes ctx={ctx} data={data} onChange={onChange} />}
       {data.criteria.length > 0 && data.options.length > 0 && (editable || grid === null) && (
         <div className="table-wrap">
           <table className="analyses-table" data-matrice="notes">

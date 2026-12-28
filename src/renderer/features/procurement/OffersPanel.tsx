@@ -17,6 +17,7 @@ import { useQuery } from '../../api/hooks';
 import { rowGestureFocus } from '../../components/gesture-focus';
 import { Dialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import { plural } from '../../components/text';
@@ -44,6 +45,8 @@ export function OffersPanel({ ctx, s, config }: PanelProps) {
   if (!view.data) return view.error ? <ErrorBanner error={view.error} title="Comparaisons non lues." /> : <Spinner />;
   const list = offerComparisons(view.data, new Set(quotes.map((q) => q.id)));
   const record = list.find((r) => r.id === chosen) ?? list[0];
+  // La comparaison affichée reste la même si une autre, plus récente, arrive d'ailleurs.
+  if (record && chosen !== record.id) setChosen(record.id);
   const canWrite = projectWritable(project, 'pilotage');
   const open = quotes.filter((q) => !q.excluded);
   const canCreate = canWrite && open.length >= OFFERS_MIN;
@@ -52,7 +55,7 @@ export function OffersPanel({ ctx, s, config }: PanelProps) {
     <section className="finance procurement" data-procurement="offres" aria-label="Comparer les offres">
       <PageActions>
         {canCreate && (
-          <Button variant="primary" onClick={() => setCreating(true)}>
+          <Button variant="primary" onClick={() => afterLeaveGuards(() => setCreating(true))}>
             Comparer des offres…
           </Button>
         )}
@@ -76,7 +79,10 @@ export function OffersPanel({ ctx, s, config }: PanelProps) {
         <>
           {list.length > 1 && (
             <FormField label="Comparaison" htmlFor={pickId}>
-              <select id={pickId} value={record.id} onChange={(e) => setChosen(e.target.value)}>
+              <select id={pickId} value={record.id} onChange={(e) => {
+                const id = e.target.value;
+                afterLeaveGuards(() => setChosen(id));
+              }}>
                 {list.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.title}

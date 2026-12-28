@@ -30,10 +30,12 @@ Ouvrez le volet **Budget et achats** du projet, puis **Argent à recevoir**.
 
 | Chiffre | Ce qu’il compte |
 |---|---|
-| **Accordé** | Les financements accordés. Une demande sans réponse est comptée à part |
+| **Accordé** | Les financements accordés, et les sommes sans financement. Une demande sans réponse est comptée à part |
 | **Reçu** | Tout ce que vous avez noté comme reçu |
 | **Reste à recevoir** | Ce que les financements accordés doivent encore |
-| **En retard** | Les sommes dont la date attendue est passée |
+| **En retard** | Les sommes accordées dont la date attendue est passée |
+
+Un financement soldé compte pour ce qui est arrivé, et pour ses lignes encore ouvertes.
 
 Si le projet suit un budget dans la même monnaie, une phrase dit ce qui reste à financer. Elle dit aussi si le projet a avancé de l’argent.
 
@@ -64,7 +66,7 @@ Une fois le document envoyé, cliquez sur **Justificatif remis…** et vérifiez
 ## Être prévenu et exporter
 
 Le tableau de bord du projet a un encart **Argent à recevoir**. Les [Rappels](21-ma-journee-rappels.md) montrent une somme en retard, et un
-justificatif à remettre dans les 30 jours. **Exporter…** met les financements et les sommes dans un fichier PDF ou Excel.
+justificatif à remettre dans les 30 jours. S’il y a les deux, le rappel dit le justificatif. **Exporter…** met les financements et les sommes dans un fichier PDF ou Excel.
 
 **À savoir :**
 

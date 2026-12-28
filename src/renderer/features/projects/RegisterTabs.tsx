@@ -9,6 +9,7 @@
  */
 import { useState, type ReactNode } from 'react';
 import { registerViewsOf, type RegisterHolder } from '../../../core/ui/register-views';
+import { afterLeaveGuards } from '../../components/leave-guard';
 import { Tabs } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ListTreeSwitch } from './wbs/ListTreeSwitch';
@@ -26,7 +27,7 @@ export function RegisterTabs({ ctx, holder, mainLabel, label, extra = [], childr
   const view = views.find((v) => `view:${v.key}` === shown);
   return (
     <div className="register-tabs" data-register-tabs={holder}>
-      <Tabs tabs={tabs} active={shown} onChange={setTab} label={label}>
+      <Tabs tabs={tabs} active={shown} onChange={(key) => afterLeaveGuards(() => setTab(key))} label={label}>
         {view ? <ListTreeSwitch view={view} ctx={ctx} /> : own ? own.render() : children}
       </Tabs>
     </div>

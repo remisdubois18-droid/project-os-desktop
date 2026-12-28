@@ -5,7 +5,7 @@
  */
 import type { ApiParams, ApiResult } from '../contracts/api';
 import type { ProcurementConfig, ProcurementEquipmentTypeConfig, ProcurementOrderLineRow, ProcurementOrderLineTypeConfig, ProcurementPieceTypeConfig, ProcurementReceiptLineTypeConfig, ProcurementReceiptTypeConfig } from '../contracts/api/procurement';
-import type { FieldValues, Item } from '../contracts/entities';
+import type { FieldValues, Item, TransitionOption } from '../contracts/entities';
 import { PosError } from '../contracts/errors';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
@@ -28,6 +28,10 @@ export function values(pairs: readonly (readonly [string | undefined, FieldValue
   return Object.fromEntries(pairs.filter(([k, v]) => k !== undefined && v !== undefined && v !== null && v !== '')) as FieldValues;
 }
 
+const isEmpty = (v: FieldValues[string] | undefined): boolean => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
+/** Le passage demande un champ obligatoire encore vide : il se fait depuis la fiche. */
+export const asksMore = (option: Pick<TransitionOption, 'ask'>, fields: FieldValues): boolean => (option.ask ?? []).some((a) => a.required && isEmpty(fields[a.field]));
+
 /**
  * Passe l'élément au premier statut de cette catégorie que la méthode permet, et le rend à jour. `null` : aucun passage direct (commentaire,
  * condition ou réserve) ; le statut reste, la fiche dit pourquoi.
@@ -36,7 +40,7 @@ export async function moveTo(call: GestureCall, def: MethodDefinition, item: Ite
   const workflow = findWorkflow(def, item.typeKey);
   if (!workflow || findState(workflow, item.state)?.category === category) return item;
   const options = await call('items.availableTransitions', { id: item.id });
-  const to = options.find((o) => o.allowed && !o.commentRequired && findState(workflow, o.to)?.category === category);
+  const to = options.find((o) => o.allowed && !o.commentRequired && !asksMore(o, item.fields) && findState(workflow, o.to)?.category === category);
   return to ? call('items.transition', { id: item.id, rev: item.rev, to: to.to }) : null;
 }
 

@@ -11,7 +11,7 @@ import { PosError } from '../contracts/errors';
 import type { FieldDef, MethodDefinition, StateCategory } from '../contracts/method';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { uniqueFieldKey } from '../studio/editing';
-import { values, type GestureCall } from './gestures';
+import { asksMore, values, type GestureCall } from './gestures';
 
 /** Critère « Prix » posé à la création : ses notes peuvent se tirer des montants. Son nom peut changer, pas cet identifiant. */
 export const PRICE_CRITERION_ID = 'prix';
@@ -105,7 +105,7 @@ export async function retainOffer(call: GestureCall, def: MethodDefinition, conf
     const saved = key ? await call('items.update', { id: item.id, rev: item.rev, fields: { [key]: text } }) : item;
     const workflow = findWorkflow(def, item.typeKey);
     if (workflow && findState(workflow, saved.state)?.category === category) return { moved: true, noted: !!key };
-    const to = workflow && (await call('items.availableTransitions', { id: item.id })).find((o) => o.allowed && !o.ask?.some((a) => a.required) && findState(workflow, o.to)?.category === category);
+    const to = workflow && (await call('items.availableTransitions', { id: item.id })).find((o) => o.allowed && !asksMore(o, saved.fields) && findState(workflow, o.to)?.category === category);
     if (!to) return { moved: false, noted: !!key };
     await call('items.transition', { id: item.id, rev: saved.rev, to: to.to, comment: text.slice(0, 2000) });
     return { moved: true, noted: true };

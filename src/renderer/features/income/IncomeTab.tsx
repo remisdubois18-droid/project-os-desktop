@@ -398,6 +398,7 @@ export function IncomeTab({ ctx }: { ctx: ProjectContext }) {
         <DateDialog
           title={`Justificatif de ${asked.row.ref}`}
           label="Remis le"
+          max={today}
           submit="Écrire la date"
           success={`Justificatif de ${asked.row.ref} remis.`}
           text={

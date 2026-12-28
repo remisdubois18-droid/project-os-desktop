@@ -6,6 +6,7 @@ import { validateMethodDefinition } from '../../src/core/domain/method-validatio
 import { incomeList } from '../../src/core/documents/project-lists-print';
 import { blankMethod, simpleMethod } from '../../src/core/methods/builtin';
 import { incomeBalance, incomeDeadlines, incomeOverview, invoiceDays, leftOf, receiveMoney, resolveIncomeConfig, withRecommendedIncome, type IncomeConfig } from '../../src/core/income';
+import { computeReminders } from '../../src/core/reminders/compute';
 import type { GestureCall } from '../../src/core/procurement/gestures';
 
 const TODAY = '2026-12-28';
@@ -21,6 +22,13 @@ const sr = (f: Item | null, state: string, fields: FieldValues = {}) => make('so
 const read = (items: Item[]) => incomeOverview(def, config, items, TODAY);
 
 describe('calcul', () => {
+  it('financement supprimé ou pas encore accordé : la somme n’est ni accordée, ni en retard', () => {
+    const wanted = fi('demande', { montant: 1000 });
+    const line = sr(wanted, 'prevue', { montant: 1000, attendue_le: '2026-12-01', deja_recu: 50 });
+    expect(read([wanted, line])).toMatchObject({ totals: { granted: 50, remaining: 0, late: 0 }, counts: { late: 0 } });
+    expect(read([line])).toMatchObject({ totals: { granted: 50, received: 50, remaining: 0, late: 0 }, orphans: [{ firm: false }] });
+    expect(read([sr(null, 'demandee', { montant: 80, attendue_le: '2026-12-01' })]).totals).toMatchObject({ granted: 80, remaining: 80, late: 80 });
+  });
   it('accordé, reçu, reste et retard ; un financement refusé ou demandé ne compte pas comme accordé', () => {
     const a = fi('accorde', { montant: 1000 });
     const b = fi('demande', { montant: 500 });
@@ -88,7 +96,7 @@ describe('gestes', () => {
 
 it('rappels : le justificatif d’abord, sinon la somme en retard ; rien pour ce qui est soldé', () => {
   const items = [sr(null, 'demandee', { montant: 5, attendue_le: '2026-12-01' }), sr(null, 'demandee', { montant: 5, attendue_le: '2026-12-01', justificatif_avant: '2027-01-05' }), sr(null, 'recue', { montant: 5, attendue_le: '2026-12-01' })];
-  expect(incomeDeadlines(def, items, TODAY, null).map((r) => [r.date, r.title.split(' :')[0]])).toEqual([['2026-12-01', 'Somme attendue, pas encore reçue'], ['2027-01-05', 'Justificatif à remettre']].sort());
+  expect(incomeDeadlines(def, items, TODAY, null).map((r) => [r.date, r.title.split(' :')[0]])).toEqual([['2026-12-01', 'Somme attendue, pas encore reçue'], ['2027-01-05', 'Justificatif à remettre avant le 05/01/2027']].sort());
   expect(incomeDeadlines(simpleMethod, items, TODAY, null)).toEqual([]);
 });
 
@@ -96,6 +104,25 @@ it('liste à imprimer : chaque financement et chaque somme', () => {
   const a = fi('accorde', { montant: 1000, payeur: 'Région' });
   const text = JSON.stringify(incomeList(read([a, sr(a, 'prevue', { montant: 400 })])));
   for (const word of ['Région', a.ref, 'Élément', '1000']) expect(text.replace(/\s/g, '')).toContain(word.replace(/\s/g, ''));
+});
+
+it('centre des rappels : une seule ligne par somme ; reçue ou refusée, aucune, même si le statut n’a pas suivi', () => {
+  const refused = fi('refuse', { montant: 10 });
+  const items = [
+    refused,
+    sr(refused, 'prevue', { montant: 10, attendue_le: '2026-12-01' }),
+    sr(null, 'demandee', { montant: 10, deja_recu: 10, attendue_le: '2026-12-01' }),
+    sr(null, 'demandee', { montant: 10, attendue_le: '2026-12-20', justificatif_avant: '2026-12-10' }),
+  ];
+  const titles = (d: MethodDefinition) => {
+    const r = computeReminders([{ id: 'p', name: 'Alpha', definition: d, items }], TODAY);
+    return r.groups.flatMap((g) => g.lines.map((l) => l.title.split(' :')[0]));
+  };
+  expect(titles(def)).toEqual(['Justificatif à remettre avant le 10/12/2026']);
+  // Une méthode qui fait de la date attendue une échéance garde sa ligne « En retard » : elle dit quand même le justificatif.
+  const own = structuredClone(def);
+  own.objectTypes.find((t) => t.key === 'somme_a_recevoir')!.roles = { due: 'attendue_le' };
+  expect(titles(own)).toContain('Justificatif à remettre avant le 10/12/2026');
 });
 
 describe('exemple et réglage', () => {
@@ -107,6 +134,11 @@ describe('exemple et réglage', () => {
       expect(withRecommendedIncome(d)).toBe(d);
     }
   });
+  it('refuse un type de sommes sans statuts : rien ne dirait qu’une somme est soldée', () => {
+    const d = structuredClone(def);
+    delete d.objectTypes.find((t) => t.key === 'somme_a_recevoir')!.workflow;
+    expect(resolveIncomeConfig(d).issues.length).toBeGreaterThan(0);
+  });
   it('refuse le même type des deux côtés, le même champ pour montant et reçu, un justificatif sans date de remise', () => {
     const change = (f: (c: IncomeConfig) => void) => {
       const d = structuredClone(def);
@@ -115,6 +147,7 @@ describe('exemple et réglage', () => {
     };
     expect(change((c) => { c.payments.typeKey = 'financement'; })).toBeGreaterThan(0);
     expect(change((c) => { c.payments.receivedField = 'montant'; })).toBeGreaterThan(0);
+    expect(change((c) => { delete c.payments.daysField; })).toBeGreaterThan(0);
     expect(change((c) => { delete c.payments.proofSentField; })).toBeGreaterThan(0);
   });
 });

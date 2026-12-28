@@ -65,12 +65,12 @@ describe('comparaison nouvelle', () => {
 });
 
 describe('offre retenue', () => {
-  function world(allowed = true) {
+  function world(allowed = true, ask?: { field: string; required: boolean }[]) {
     const log: unknown[][] = [];
     const call = (async (method: string, p: { id: string; to?: string; fields?: FieldValues; comment?: string }) => {
-      if (method === 'items.availableTransitions') return ['close', 'annulee'].map((to) => ({ to, allowed }));
+      if (method === 'items.availableTransitions') return ['close', 'annulee'].map((to) => ({ to, allowed, ...(ask ? { ask } : {}) }));
       log.push([method, p.id, p.to ?? p.fields, p.comment]);
-      return method === 'items.create' ? { ...p, id: 'cmd', ref: 'BC-1' } : { ...item(Number(p.id.slice(1))), rev: 2 };
+      return method === 'items.create' ? { ...p, id: 'cmd', ref: 'BC-1' } : { ...item(Number(p.id.slice(1)), p.fields), rev: 2 };
     }) as unknown as GestureCall;
     return { log, call };
   }
@@ -92,6 +92,11 @@ describe('offre retenue', () => {
     await expect(retainOffer(call, def, config, { winner, losers: [], reason: ' ', order: false })).rejects.toThrow('Écrivez pourquoi');
     expect(log).toEqual([]);
     await expect(retainOffer(call, def, config, { winner, losers: [], reason: 'x', order: false })).rejects.toThrow('DV-1');
+  });
+  it('un passage qui demande le motif se fait ; un autre champ vide le renvoie à la fiche', async () => {
+    const input = { winner, losers: [], reason: 'x', order: false };
+    await expect(retainOffer(world(true, [{ field: 'motif_choix', required: true }]).call, def, config, input)).resolves.toMatchObject({ left: [] });
+    await expect(retainOffer(world(true, [{ field: 'autre', required: true }]).call, def, config, input)).rejects.toThrow('DV-1');
   });
   it('sans type de commande, rien n’est préparé', () => {
     expect(orderFromQuote(def, { ...config, pieces: config.pieces!.filter((p) => p.kind === 'quote') }, winner)).toBeNull();
