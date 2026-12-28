@@ -31,6 +31,8 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
   quality: 'Recette',
   reports: 'Points d’avancement',
   runsheets: 'Déroulé heure par heure',
+  compliance: 'Exigences et preuves',
+  training: 'Formations',
 };
 
 const or = (v: string | null | undefined) => (v && v.trim() ? v : NO_VALUE);

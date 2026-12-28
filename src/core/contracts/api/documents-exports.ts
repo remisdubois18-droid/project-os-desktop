@@ -36,7 +36,7 @@ export const DASHBOARD_EXPORT_SECTIONS = ['milestone', 'budget', 'risks', 'propo
 export type DashboardExportSection = (typeof DASHBOARD_EXPORT_SECTIONS)[number];
 
 /** Listes d'un projet exportées par `documents.exportRegister` (D-636). */
-export const PROJECT_LIST_KEYS = ['times', 'stakeholders', 'communications', 'procurement', 'quality', 'reports', 'runsheets'] as const;
+export const PROJECT_LIST_KEYS = ['times', 'stakeholders', 'communications', 'procurement', 'quality', 'reports', 'runsheets', 'compliance', 'training'] as const;
 export type ProjectListKey = (typeof PROJECT_LIST_KEYS)[number];
 /** Registres d'un projet exportés par `documents.exportRegister` (D-572 à D-574), et ses autres listes. */
 export const REGISTER_KEYS = ['risks', 'decisions', 'changes', 'deliverables', ...PROJECT_LIST_KEYS] as const;
@@ -118,6 +118,8 @@ export const documentsExportsParams = {
     month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Mois attendu au format AAAA-MM.').optional(),
     /** Un seul déroulé (D-790) ; absent : tous ceux du projet. */
     runsheetId: idSchema.optional(),
+    /** Formations seulement : la feuille de présence à signer de cette session, à la place de la liste. */
+    sessionId: idSchema.optional(),
     today: isoDate,
     format: z.enum(SCREEN_EXPORT_FORMATS),
     ...exportTarget,

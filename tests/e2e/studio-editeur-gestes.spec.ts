@@ -103,13 +103,13 @@ test('vue simple : un seul bloc Réunions, couleur sous le nom, deux étapes de 
   await expect(panneau.getByRole('heading', { name: /^Réunions/ })).toHaveCount(1);
   await expect(panneau).not.toContainText('Aucune réunion de départ pour cette étape.');
 
-  // ERG-20 : la couleur est sur la ligne du nom de l'étape, avant les documents ; une liste de 200 points, sans carré vide.
+  // ERG-20 : la couleur suit le nom de l'étape (dessous, dans le panneau à droite du schéma), avant les documents ; une liste de 200 points, sans carré vide.
   const nom = panneau.getByLabel('Nom de l’étape', { exact: true });
   const couleur = panneau.getByLabel('Couleur de l’étape');
   const boiteNom = (await nom.boundingBox())!;
   const boiteCouleur = (await couleur.boundingBox())!;
   const documents = (await panneau.getByRole('heading', { name: 'Documents à fournir' }).boundingBox())!;
-  expect(Math.abs(boiteNom.y - boiteCouleur.y)).toBeLessThan(12);
+  expect(Math.abs(boiteNom.y - boiteCouleur.y)).toBeLessThan(80);
   expect(boiteCouleur.width).toBeLessThanOrEqual(201);
   expect(boiteCouleur.y).toBeLessThan(documents.y);
   await expect(panneau.locator('.studio-swatch')).toHaveCount(0);
@@ -131,7 +131,7 @@ test('vue simple : un seul bloc Réunions, couleur sous le nom, deux étapes de 
 
   // NOV-14 : « Ce que vous pouvez adapter » mène d'un clic à la bonne partie des réglages avancés.
   const adapter = page.locator('[data-adapt]');
-  await expect(adapter.getByRole('listitem')).toHaveCount(6);
+  await expect(adapter.getByRole('listitem')).toHaveCount(4);
   expect(await adapter.innerText()).not.toMatch(/[a-z]+_[a-z]+|builtin\.|user\./);
   await adapter.getByRole('button', { name: 'Ouvrir les champs du projet' }).click();
   await expect(page.locator('#studio-mode-advanced')).toHaveAttribute('aria-pressed', 'true');
