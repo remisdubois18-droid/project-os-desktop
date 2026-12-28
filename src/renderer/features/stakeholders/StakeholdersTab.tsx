@@ -237,7 +237,7 @@ export function StakeholdersTab({ ctx }: { ctx: ProjectContext }) {
             {writable && (
               <PageActions>
                 <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
-                  Nouvel élément : {type.label}
+                  + {type.label}
                 </Button>
                 <Button onClick={() => setReusing(true)}>Reprendre d’un autre projet…</Button>
               </PageActions>

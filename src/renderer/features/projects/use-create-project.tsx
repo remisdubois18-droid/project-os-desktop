@@ -12,11 +12,16 @@ import { useNavigation } from '../../shell/navigation';
 
 const NewProjectWizard = lazyScreen(() => import('./NewProjectWizard'), 'NewProjectWizard');
 
-export function useCreateProject(): { button: ReactNode; dialog: ReactNode } {
+/** `quiet` : bouton discret, là où créer un projet n'est pas le geste principal de la page (D-814). */
+export function useCreateProject({ quiet = false }: { quiet?: boolean } = {}): { button: ReactNode; dialog: ReactNode } {
   const { navigate } = useNavigation();
   const [creating, setCreating] = useState(false);
   return {
-    button: (
+    button: quiet ? (
+      <Button size="sm" variant="ghost" onClick={() => setCreating(true)}>
+        Nouveau projet
+      </Button>
+    ) : (
       <Button variant="primary" data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setCreating(true)}>
         Créer un projet
       </Button>

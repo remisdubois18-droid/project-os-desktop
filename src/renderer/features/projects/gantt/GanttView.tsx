@@ -35,7 +35,7 @@ import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
 import { findType } from '../../../../core/domain/method-model';
-import { hasItemRight, hasTeamRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
+import { everyTypeWritable, hasItemRight, hasTeamRight, itemRightNote, typesWritable } from '../../../../core/domain/project-writable';
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -905,6 +905,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
                   : []),
                 ...(isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
                 { key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) },
+                ...(!copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
               ]}
             />
             {!isNetwork && shownRows.length === 0 && scaleSelect}

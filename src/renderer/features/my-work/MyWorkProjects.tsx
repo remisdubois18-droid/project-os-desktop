@@ -3,6 +3,7 @@
  * des projets pour l'avancement (`cardWorkCounts`). Toujours tous les projets, quelle que soit l'étendue choisie : un projet n'est
  * pas « à moi » ou à un autre, il est ouvert ou non.
  */
+import type { ReactNode } from 'react';
 import { Sign } from '../../components/icons';
 import { plural } from '../../components/text';
 import { ProgressBar } from '../../components/progress-bar';
@@ -16,10 +17,13 @@ const blockedOf = (p: ProjectWork) => p.blocked?.length ?? 0;
 /** Un élément bloqué et en retard n'est compté que bloqué, comme en tête de l'écran ; une carte de tableau ne met pas son projet en retard (D-69). */
 const lateOf = (p: ProjectWork) => p.overdue.filter((e) => !p.blocked?.some((b) => b.id === e.id) && !p.cards?.has(e.id)).length;
 
+/** Bloqués dont la date est aussi passée : dits avec les bloqués, pour que le compte se retrouve dans le Portefeuille (D-814). */
+const blockedLateOf = (p: ProjectWork) => p.overdue.filter((e) => p.blocked?.some((b) => b.id === e.id) && !p.cards?.has(e.id)).length;
+
 /** Projets par gravité : blocages, puis retards ; à égalité, l'ordre reçu. */
 export const projectsBySeverity = (w: MyWork): ProjectWork[] => [...w.projects].sort((a, b) => blockedOf(b) - blockedOf(a) || lateOf(b) - lateOf(a));
 
-export function MyProjects({ work, mine = false, onOpen, onAll }: { work: MyWork; mine?: boolean; onOpen: (projectId: string) => void; onAll: () => void }) {
+export function MyProjects({ work, mine = false, onOpen, onAll, create }: { work: MyWork; mine?: boolean; onOpen: (projectId: string) => void; onAll: () => void; /** « Nouveau projet » (D-814). */ create?: ReactNode }) {
   const projects = projectsBySeverity(work);
   return (
     <DashboardCard title="Mes projets" count={projects.length} testId="my-work-projects">
@@ -42,8 +46,8 @@ export function MyProjects({ work, mine = false, onOpen, onAll }: { work: MyWork
               {unread && <span className="small muted my-work-project-state">Blocages et retards non lus</span>}
               {!unread && blocked + late > 0 && (
                 <span className="small my-work-project-state">
-                  {blocked > 0 && <span className="is-blocked"><Sign kind="blocked" /> {plural(blocked, 'bloqué', 'bloqués')}</span>}
-                  {late > 0 && <span className="is-late"><Sign kind="late" /> {late} en retard</span>}
+                  {blocked > 0 && <span className="is-blocked"><Sign kind="blocked" /> {plural(blocked, 'bloqué', 'bloqués')}{blockedLateOf(p) > 0 && (blocked === 1 ? ', en retard aussi' : `, dont ${blockedLateOf(p)} en retard`)}</span>}
+                  {late > 0 && <span className="is-late"><Sign kind="late" /> {blockedLateOf(p) > 0 ? plural(late, 'autre en retard', 'autres en retard') : `${late} en retard`}</span>}
                 </span>
               )}
             </li>
@@ -55,6 +59,7 @@ export function MyProjects({ work, mine = false, onOpen, onAll }: { work: MyWork
           Tous les projets ({projects.length})
         </Button>
       )}
+      {create}
     </DashboardCard>
   );
 }

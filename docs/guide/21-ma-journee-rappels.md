@@ -295,7 +295,7 @@ Pour les retards, vous pouvez préférer les jours du calendrier : voir [Compter
 
 ### Régler la notification
 
-Les réglages sont en bas du panneau, sous **Réglages des rappels**.
+Ouvrez **Rappels**, puis cliquez **Réglages**, en haut du panneau : il descend aux **Réglages des rappels**.
 
 | Réglage | Effet |
 |---|---|
