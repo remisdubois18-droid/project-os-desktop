@@ -1,0 +1,6 @@
+@layer ecrans {
+/* Raccourci d'ajout (D-748). */
+.quick-keys { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.quick-keys > .hint { flex-basis: 100%; margin: 0; }
+.quick-keys-error { color: var(--danger); }
+}

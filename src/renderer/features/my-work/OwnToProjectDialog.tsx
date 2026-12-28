@@ -10,7 +10,7 @@ import { Button, FormField, Modal } from '../../components/ui';
 import { tellMyDay } from '../projects/time/my-day-store';
 import { publishCardCreated } from '../projects/views/rules-events';
 import type { MyWork } from './data';
-import { quickFields } from './QuickAdd';
+import { quickFields } from './add-phrase';
 
 export function OwnToProjectDialog({ line, task, work, onOpen, onClose }: { line: DayLine; task: OwnTask; work: MyWork; onOpen: (projectId: string, itemId: string) => void; onClose: () => void }) {
   const toast = useToast();

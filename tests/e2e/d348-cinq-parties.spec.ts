@@ -27,6 +27,7 @@ const MENUS: Record<'Ma journée' | 'Portefeuille' | 'Studio' | 'Paramètres', s
     'Sauvegarde et restauration',
     'Apparence',
     'Mes jours de travail',
+    'Raccourci d’ajout',
     'Coffre à mots de passe',
     'Mises à jour',
     'Services d’IA',

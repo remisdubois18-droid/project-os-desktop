@@ -112,6 +112,7 @@ export const APP_GESTURES: readonly AppGesture[] = [
   { label: 'Brancher l’assistant IA', words: 'ia assistant claude chatgpt openai ollama cle brancher intelligence artificielle', entry: 'providers' },
   { label: 'Poser une question à l’assistant', words: 'assistant ia question demander claude chatgpt', entry: 'assistant-ia' },
   { label: 'Changer l’apparence (clair, sombre)', words: 'apparence theme sombre clair couleur police taille texte caractere police grand taille ecran', entry: 'apparence' },
+  { label: 'Changer le raccourci qui ajoute une tâche', words: 'raccourci clavier touches ajouter tache ajout rapide couper', entry: 'quick-add' },
   { label: 'Mes jours de travail et absences', words: 'jours travail conges vacances absence ferie temps partiel retard compter', entry: 'workdays' },
   { label: 'Créer ou modifier une méthode', words: 'methode statut workflow type champ studio', entry: 'studio' },
   { label: 'Créer ou retrouver un modèle', words: 'modele gabarit creer word excel powerpoint message mail projet tache page schema rapport sondage importer exporter version', entry: 'studio-home' },

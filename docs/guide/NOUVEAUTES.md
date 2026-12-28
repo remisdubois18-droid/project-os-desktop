@@ -13,6 +13,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Un modèle de page garde ses images.
 - Dans un modèle de projet, rangez un élément sous un autre, changez l’ordre et ajoutez un délai.
 
+### Ma journée
+
+- Ajoutez une tâche sans quitter votre logiciel : Ctrl + Alt + T ouvre une petite fenêtre, même quand Project OS n’est pas devant.
+- Ce raccourci se change ou se coupe dans Paramètres, rubrique « Raccourci d’ajout ». Project OS vous prévient si un autre logiciel tient déjà ces touches.
+
 ## 0.10.3
 
 ### Assistant IA

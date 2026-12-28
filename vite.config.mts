@@ -75,19 +75,22 @@ const lazyScreenStyles: Plugin = {
   },
 };
 
-export default defineConfig({
+/** Pages d'entrée. `mode: 'quick-add'` : la petite fenêtre d'ajout seule (D-747), posée à côté de l'interface déjà construite. */
+const pages = (...names: string[]) => Object.fromEntries(names.map((name) => [name, fileURLToPath(new URL(`src/renderer/${name}.html`, import.meta.url))]));
+
+export default defineConfig(({ mode }) => ({
   root: 'src/renderer',
   base: './',
   plugins: [react(), productionCsp, lazyScreenStyles],
   build: {
     outDir: '../../dist/renderer',
-    emptyOutDir: true,
+    emptyOutDir: mode !== 'quick-add',
     sourcemap: true,
     target: 'chrome130',
     // Application desktop chargée depuis le disque : un paquet unique est acceptable.
     chunkSizeWarningLimit: 3000,
     // Seconde page d'entrée (SCR-E4) : l'écran public, distinct de l'interface (il n'importe pas `App`).
-    rollupOptions: { input: { index: fileURLToPath(new URL('src/renderer/index.html', import.meta.url)), public: fileURLToPath(new URL('src/renderer/public.html', import.meta.url)) } },
+    rollupOptions: { input: mode === 'quick-add' ? pages('quick-add') : pages('index', 'public') },
   },
   server: { port: 5173, strictPort: true },
-});
+}));
