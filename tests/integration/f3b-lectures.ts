@@ -88,6 +88,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-536 : l'équipe, un partage, l'essai d'un dossier et l'état des échanges, lus sans rien écrire dans un projet.
   'team.checkPlace',
   'team.exchange',
+  // D-1042 : état du dossier partagé, mesuré au plus, jamais écrit.
+  'team.health',
   'team.handedOver',
   // D-618 : avis de l'équipe, calculés à la lecture.
   'team.notices',

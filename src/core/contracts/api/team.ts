@@ -109,6 +109,8 @@ export const teamParams = {
   'team.exchange': noParams,
   /** « Échanger maintenant » : attend la fin du passage, bornée dans le temps. Une panne se lit dans `problem`, jamais en erreur. */
   'team.exchangeNow': noParams,
+  /** L'état de l'endroit où l'équipe échange (D-1042), pour ses administrateurs seulement. `measure` : le dossier est mesuré avant de répondre. */
+  'team.health': z.strictObject({ measure: z.boolean() }),
   /**
    * L'équipe a changé de place : même équipe, vérifiée avant d'être adoptée. En passant à un serveur, ou d'un serveur à un dossier exporté, ce que
    * l'ancienne place a de plus est repris. Chaque ordinateur de l'équipe fait ce geste. `restart` : le dossier de l'équipe est perdu ou vidé, et un
@@ -405,6 +407,31 @@ export interface TeamExchangeView {
   placeBytes?: number;
 }
 
+/** Un ordinateur, vu par l'état du dossier partagé (D-1042). */
+export interface TeamHealthDevice {
+  id: string;
+  /** `null` : ce dossier n'est celui d'aucun ordinateur connu de l'équipe. */
+  label: string | null;
+  memberName: string | null;
+  here: boolean;
+  /** Il n'est plus de l'équipe ; ce qu'il a déposé y reste. */
+  removed: boolean;
+  lastSeenAt: string | null;
+  /** `null` : jamais mesuré, ou l'équipe échange par un serveur. */
+  bytes: number | null;
+  /** `damaged` : un de ses envois est abîmé et les suivants attendent ; `silent` : plus aucun signe depuis longtemps ; `never` : ajouté depuis longtemps, jamais vu. */
+  state: 'ok' | 'damaged' | 'silent' | 'never';
+}
+export interface TeamHealthView {
+  place: 'folder' | 'server' | null;
+  /** Dernière mesure ; `null` : aucune depuis l'ouverture, ou un serveur. `files` : part des fichiers joints et des documents. */
+  measure: { at: string; bytes: number; files: number } | null;
+  /** À regarder d'abord, puis les autres ; un ordinateur retiré n'y est que s'il occupe de la place. */
+  devices: TeamHealthDevice[];
+  /** Fichiers que cet ordinateur attend et que personne n'a encore déposés. */
+  expected: number;
+}
+
 /** Ce qui est passé d'une sorte de place à l'autre. `partly` : des envois d'un ordinateur étaient abîmés ou mal signés ; `nothing` : l'ancienne place ne répondait plus. */
 export type TeamCarried = 'whole' | 'partly' | 'nothing';
 export interface TeamMoveView extends TeamExchangeView {
@@ -444,6 +471,7 @@ export interface TeamResults {
   'team.checkPlace': TeamPlaceCheck;
   'team.exchange': TeamExchangeView;
   'team.exchangeNow': TeamExchangeView;
+  'team.health': TeamHealthView;
   'team.movePlace': TeamMoveView;
 }
 

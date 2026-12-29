@@ -110,7 +110,7 @@ export const isBigPlace = (e: TeamExchangeView): boolean => (e.placeBytes ?? 0) 
 export function placeSizeText(e: TeamExchangeView): string | null {
   if (e.placeBytes === undefined) return null;
   const size = `Taille du dossier : ${formatSize(e.placeBytes)}.`;
-  return isBigPlace(e) ? `${size} Rien n’est bloqué, mais vérifiez qu’il reste assez de place sur ce serveur. Le dossier garde tous les échanges de l’équipe et grandit avec eux.` : size;
+  return isBigPlace(e) ? `${size} Rien n’est bloqué, mais vérifiez qu’il reste assez de place sur ce serveur. Le dossier garde tous les échanges de l’équipe et ses fichiers.` : size;
 }
 
 const DAY = 24 * 60 * MINUTE;
