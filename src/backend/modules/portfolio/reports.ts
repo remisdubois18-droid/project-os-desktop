@@ -24,6 +24,7 @@ import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 import { listRequests } from './demand';
 import type { PortfolioService } from './service';
+import { dueOr, hasDueRule } from '../../../core/domain/work-due';
 
 const situation = (key: keyof typeof REPORT_SITUATION_LABELS): ReportKey => ({ key, label: REPORT_SITUATION_LABELS[key] });
 const named = (value: string | null | undefined): ReportKey | null => (value ? { key: value, label: value } : null);
@@ -115,7 +116,7 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
       const state = i.state === null || !type.workflow ? undefined : flows.get(type.workflow)?.get(i.state);
       const category = state?.category ?? null;
       const raw = type.roles?.due ? i.fields[type.roles.due] : null;
-      const due = isIsoDate(raw) ? raw : null;
+      const due = dueOr(def, i, isIsoDate(raw) ? raw : null);
       // La part terminée compte les mêmes éléments que l'avancement du projet.
       const counts = inProgress(type) && !excluded?.has(i.id);
       const closed = category === 'done' || category === 'cancelled';
@@ -128,7 +129,7 @@ function projectFacts(svc: PortfolioService, seen: readonly SeenProject[], rows:
         title: i.title,
         project: project.name,
         due,
-        late: type.roles?.due ? Number(late.has(i.id)) : null,
+        late: hasDueRule(def, type) ? Number(late.has(i.id)) : null,
         blocked: type.workflow && blockable.has(type.workflow) ? Number(blocked.has(i.id)) : null,
         done: counts && category === 'done' ? 1 : 0,
         counted: counts && category !== 'cancelled' ? 1 : 0,

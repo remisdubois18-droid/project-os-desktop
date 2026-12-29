@@ -23,6 +23,7 @@ import { OpenFolderGate } from '../features/projectfolder/OpenFolderGate';
 import { useToast } from '../components/toast';
 import { notifyPeopleChanged, PeopleContext, peopleFrom } from '../components/people-context';
 import { PeopleListProvider } from '../features/people/PeopleListProvider'; // RES-PERS
+import { useMovedWaves } from '../features/rollout/wave-notices';
 import { FEATURES, workspaceSections } from '../features/registry';
 import { currentProjectNav, subscribeProjectNav } from '../features/projects/current-project-nav';
 import { PanelBoundary } from '../features/projects/module-panel-list';
@@ -217,6 +218,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   );
   // Personnes proposées dans les champs « personne » (PIL-P) : le nom du profil.
   const people = useMemo(() => peopleFrom(profile.data), [profile.data]);
+  useMovedWaves(); // D-864
   const toast = useToast();
   // Recherche globale (T10) : fenêtre montée seulement ouverte (rien n'est gardé) ; Ctrl + K (Cmd + K) l'ouvre tant que l'espace
   // est ouvert, sauf dans un texte riche ou un commentaire, pendant une composition ou quand un autre dialogue est ouvert.

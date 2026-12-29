@@ -9,7 +9,7 @@
  * (type, titre, champs, étape, document attendu, `parentId` **neuf**), contrainte et date limite (`items.setScheduling`, avant tout sous-élément : une tâche
  * parente refuse une contrainte), couverture d'une couleur (`board.setCover`), étiquettes posées par leur nom (`label.attach`), listes à cocher décochées
  * (`checklist.addList`, `checklist.add`, `checklist.setDetails`) ; (5) champs `reference` vers un élément copié plus bas (`items.get` puis `items.update`) ; (6) dépendances
- * internes (`links.create`, `depends_on`, type et décalage de GANTT-LIENS).
+ * internes (`links.create`, `depends_on`, type et décalage de GANTT-LIENS) ; (7) déroulés (`runsheet.create`, étapes comprises, D-861).
  *
  * **En entier ou pas du tout** (audit du 2026-12-11, DATA-01, D-314) : l'écran passe `atomic` (lot de l'écran) ; un échec, un refus, un arrêt ou
  * l'application fermée en cours de copie n'écrivent rien (`rolledBack`). Sans `atomic` (essais), un échec laisse un projet partiel, et le dit.
@@ -25,21 +25,24 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../../../core
 import { createsExpected } from '../../../../core/domain/auto-create';
 import type { DetailedCopyList } from '../../../../core/domain/card-copy';
 import { foldText } from '../../../../core/domain/text';
+import { happenedFields, happenedTypes } from '../../../../core/domain/happened-fields';
 import { findWorkflow } from '../../../../core/domain/method-model';
 import {
-  isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped,
+  isLentToHere, planProjectCopy, sourceRefusal, type DateChoice, type ProjectCopyInput, type ProjectCopyPlan, type PlanSkipped, type SourceRunsheet,
 } from '../../../../core/domain/project-copy';
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import { isWorkday, MAX_DATE, MIN_DATE } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
-import { createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
+import { createRunsheet, createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
+import type { Runsheet } from '../../../../core/runsheets/model';
 import { isLinkField, mapLinked } from '../../../../core/domain/link-fields';
+import { hasTeamRight } from '../../../../core/domain/project-writable';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
-export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links';
+export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links' | 'runsheets';
 
 export interface ProjectCopyFailure {
   stage: ProjectCopyStage;
@@ -72,6 +75,10 @@ export interface ProjectCopyResult {
   refsTotal: number;
   linksDone: number;
   linksTotal: number;
+  runsheetsDone: number;
+  runsheetsTotal: number;
+  /** Déroulés laissés : la personne n'a pas le droit d'en écrire dans le projet d'arrivée. */
+  runsheetsRefused: number;
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;
@@ -92,6 +99,10 @@ export interface ProjectCopyTarget {
   /** Reçoit l'identifiant neuf de chaque élément d'origine. */
   onMade?: ((sourceId: string, made: Item) => void) | undefined;
 }
+
+/** Écrit un déroulé du plan dans le projet neuf, rattaché à la copie de son élément (D-861). */
+export const writePlannedRunsheet = (call: CopyCall, projectId: string, { itemSourceId, ...sheet }: ProjectCopyPlan['runsheets'][number], mapped: (sourceId: string) => string, leftOut: PersonLeftOut[]): Promise<Runsheet> =>
+  createRunsheet(call, { ...sheet, projectId, itemId: itemSourceId === null ? null : mapped(itemSourceId) }, leftOut);
 
 export interface ProjectCopyOptions {
   /** Relu avant chaque opération : vrai = arrêter proprement. */
@@ -127,6 +138,9 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
     refsTotal: plan.items.filter((i) => Object.keys(i.laterRefs).length > 0).length,
     linksDone: 0,
     linksTotal: plan.links.length,
+    runsheetsDone: 0,
+    runsheetsTotal: plan.runsheets.length,
+    runsheetsRefused: 0,
     skipped: plan.skipped,
     complete: false,
   };
@@ -257,6 +271,18 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
       });
       result.linksDone += 1;
     }
+
+    stage = 'runsheets';
+    progress();
+    // Vers un projet qui existe déjà, écrire un déroulé est un droit à part : les éléments partent quand même, et le bilan le dit. Jugé avant d'écrire :
+    // dans un lot, le droit n'est vérifié qu'à la fin, et tout serait refusé.
+    if (target.into && !hasTeamRight(target.into.project, 'pilotage')) result.runsheetsRefused = plan.runsheets.length;
+    else
+      for (const sheet of plan.runsheets) {
+        check();
+        await writePlannedRunsheet(call, projectId, sheet, mapped, result.peopleLeftOut);
+        result.runsheetsDone += 1;
+      }
     result.complete = true;
   } catch (e) {
     if (e instanceof Stop) result.stopped = true;
@@ -278,6 +304,16 @@ export async function readLentHere(call: CopyCall, projectId: string): Promise<b
   return isLentToHere((await call('projectfile.relays', {})) as Parameters<typeof isLentToHere>[0], projectId);
 }
 
+/** Un déroulé tel qu'il se copie : ce qui est prévu seulement. */
+export const copiedRunsheet = (r: Runsheet): SourceRunsheet => ({
+  title: r.title,
+  notes: r.notes,
+  startAt: r.startAt,
+  itemId: r.itemId,
+  launched: r.startedAt !== null || r.endedAt !== null,
+  steps: r.steps.map(({ track, kind, title, details, assignee, offsetMin, durationMin }) => ({ track, kind, title, details, assignee, offsetMin, durationMin })),
+});
+
 /** Lit ce qu'il faut du projet source (lectures seulement). */
 export async function readProjectSource(call: CopyCall, sourceId: string): Promise<SourceRead> {
   const detail = (await call('projects.get', { id: sourceId })) as ProjectDetail;
@@ -293,6 +329,8 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
   const boardKey = def.views.find((v) => v.kind === 'kanban')?.key;
   const covers = detail.project.copy === true || boardKey === undefined ? [] : ((await call('board.getLook', { projectId: sourceId, viewKey: boardKey })) as BoardLookState).covers;
   const colorOf = new Map(covers.flatMap((c) => ('color' in c ? [[c.itemId, c.color] as const] : [])));
+  // Déroulés (D-861), sans leurs heures réelles.
+  const sheets = detail.project.copy === true ? [] : ((await call('runsheet.list', { projectId: sourceId })) as Runsheet[]);
   const listsOf = new Map<string, DetailedCopyList[]>();
   const live = items.filter((i) => i.deletedAt === null);
   if (live.length > 0) {
@@ -317,6 +355,8 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       projectValues: detail.project.fields,
       types: def.objectTypes as ObjectTypeDef[],
       initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
+      factsOf: (typeKey) => happenedFields(def, typeKey),
+      factTypes: happenedTypes(def),
       phases: phases.map((p) => ({ key: p.key, plannedEnd: p.plannedEnd })),
       items: items.map((i) => ({
         id: i.id,
@@ -336,6 +376,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
       assignments: labels.assignments,
       archivedItemIds: new Set(archived.map((c) => c.itemId)),
       listsOf,
+      runsheets: sheets.map(copiedRunsheet),
       links: links.filter((l) => l.projectId === sourceId),
     },
   };
@@ -371,7 +412,7 @@ export async function copyInOneGo(call: CopyCall, copy: (c: CopyCall) => Promise
   } catch (e) {
     const r = partial as ProjectCopyResult | null;
     if (!r) throw e;
-    return { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, peopleLeftOut: [], refsDone: 0, linksDone: 0 };
+    return { ...r, project: null, rolledBack: true, phasesDone: 0, labelsDone: 0, itemsDone: 0, schedulingDone: 0, peopleLeftOut: [], refsDone: 0, linksDone: 0, runsheetsDone: 0 };
   }
 }
 

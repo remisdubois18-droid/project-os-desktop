@@ -47,6 +47,8 @@ const repond = (method: string, params: unknown): unknown => {
       return { phases: [] };
     case 'checklist.counts':
       return { counts: {} };
+    case 'runsheet.list':
+      return [];
     default:
       throw new Error(`Méthode non servie par l’essai : ${method}`);
   }

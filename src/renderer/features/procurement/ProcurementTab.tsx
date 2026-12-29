@@ -5,6 +5,7 @@
  * création (`projectWritable`).
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { lineDueLabel } from '../../../core/reminders/due-label';
 import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -54,7 +55,7 @@ function useNoticeText(ctx: ProjectContext) {
     if (state && item) {
       const cal = calendarFor(assigneeOf(ctx.method.definition, item), calendarsForProject(state, ctx.project.id), { asOf: today }).calendar;
       const w = reminderWork(cal, today, c.noticeDeadline);
-      if (w && !w.late) return `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
+      if (w && !w.late) return lineDueLabel({ days: c.noticeDaysLeft, work: w });
     }
     const d = c.noticeDaysLeft;
     if (d >= 0) return `dans ${plural(d, 'jour', 'jours')} du calendrier`;

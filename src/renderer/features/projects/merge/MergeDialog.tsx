@@ -98,6 +98,8 @@ export function mergeGains(plan: MergePlan): string {
     ...many(plan.files.length, 'pièce jointe', 'pièces jointes'),
     ...many(plan.parts.length, 'personne affectée', 'personnes affectées'),
     ...many(plan.links.length, 'lien', 'liens'),
+    ...many(plan.runsheets.length, 'déroulé', 'déroulés'),
+    ...many(plan.bookings.length, 'réservation', 'réservations'),
     ...many(plan.children.length, 'sous-élément', 'sous-éléments'),
   ];
   return list.length === 0 ? '' : list.length === 1 ? list[0]! : `${list.slice(0, -1).join(', ')} et ${list.at(-1)!}`;
@@ -106,7 +108,7 @@ export function mergeGains(plan: MergePlan): string {
 /** Ce qui se passe et ce qui ne suit pas. */
 export function mergeNotes(plan: MergePlan, keep: Item, drop: Item): string[] {
   const gains = mergeGains(plan);
-  const { files, links, fields, other } = plan.left;
+  const { files, links, fields, other, runsheets, bookings } = plan.left;
   return [
     gains ? `${keep.ref} reçoit de ${drop.ref} : ${gains}.` : `${drop.ref} n’apporte rien de plus à ${keep.ref}.`,
     ...(plan.refs.length > 0 ? [`${plural(new Set(plan.refs.map((r) => r.itemId)).size, 'élément qui désignait', 'éléments qui désignaient')} ${drop.ref} ${new Set(plan.refs.map((r) => r.itemId)).size > 1 ? 'désigneront' : 'désignera'} ${keep.ref}.`] : []),
@@ -114,6 +116,8 @@ export function mergeNotes(plan: MergePlan, keep: Item, drop: Item): string[] {
     `${keep.ref} garde son statut et son avancement.`,
     ...(files.length > 0 ? [`${files.length > 1 ? 'Non reprises, car absentes de ce poste ou modifiées hors de l’application' : 'Non reprise, car absente de ce poste ou modifiée hors de l’application'} : ${files.map((f) => `« ${f} »`).join(', ')}.`] : []),
     ...(links > 0 ? [`${plural(links, 'lien non repris', 'liens non repris')} : venu d’un autre projet, ou qui tournerait en rond.`] : []),
+    ...(runsheets > 0 ? [`${plural(runsheets, 'déroulé reste', 'déroulés restent')} avec ${drop.ref} : dans ce projet partagé, vous ne pouvez pas écrire les déroulés.`] : []),
+    ...(bookings > 0 ? [`${plural(bookings, 'réservation reste', 'réservations restent')} avec ${drop.ref} : vous ne pouvez pas ${bookings > 1 ? 'les' : 'la'} changer.`] : []),
     ...(fields.length > 0 ? [`Vide ou non repris, car le choix ne va pas avec le reste de la fiche : ${fields.map((f) => `« ${f} »`).join(', ')}.`] : []),
     ...(other.length > 0 ? [`${keep.ref} a déjà les siens, donc restent avec ${drop.ref} : ${other.join(' ; ')}.`] : []),
   ];

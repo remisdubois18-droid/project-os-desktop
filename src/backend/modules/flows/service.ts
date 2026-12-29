@@ -26,7 +26,7 @@ import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
 import { hasItemRight, hasTeamRight, itemRightNote, teamRightNote, writesSomething } from '../../../core/domain/project-writable';
 import { cutText } from '../../../core/domain/text';
-import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
+import { dueField, isClosedItem, isSetAside, dueOr } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { workdayFrom } from '../../../core/domain/workdays';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
@@ -545,7 +545,7 @@ export class FlowService {
   }
 
   private isLate(item: Item, def: MethodDefinition): boolean {
-    const due = dueOf(findType(def, item.typeKey), item);
+    const due = dueOr(def, item, dueOf(findType(def, item.typeKey), item));
     return due !== null && isDate(due) && due < this.s.today() && !isClosedItem(def, item, isMarkedDone(this.s, item.id));
   }
 

@@ -26,6 +26,8 @@ button.rollout-cell:hover { border-color: var(--border-strong); }
 .rollout-cell.is-late { background: var(--warning-soft); color: var(--warning-text); }
 .rollout-cell.is-blocked { background: var(--danger-soft); color: var(--danger-text); }
 .rollout-cell.is-planned { background: var(--surface-2); color: var(--text); }
+/* Prévue hors de sa vague : un trait pointillé, dit aussi dans le nom de la case. */
+.rollout-cell.is-outside { border: 1px dashed var(--border-strong); }
 .rollout-cell.is-skipped, .rollout-cell.is-closed, .rollout-cell.is-empty { color: var(--muted); }
 .rollout-cancelled .link-button { text-decoration: line-through; }
 .rollout-grid .rollout-group > th { padding: 12px 14px 8px; background: var(--surface-2); color: var(--text); font-size: inherit; letter-spacing: normal; }

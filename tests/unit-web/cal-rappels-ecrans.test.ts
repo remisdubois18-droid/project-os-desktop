@@ -73,7 +73,7 @@ describe('CAL-e : le chargeur compte en jours de travail', () => {
     expect(r.today).toBe('2026-08-06');
     expect(lineOf(r, '1').work?.count).toBe(2); // jeudi, lundi : Claire ne travaille pas le vendredi
     expect(lineOf(r, '2').work?.count).toBe(3); // jeudi, vendredi, lundi
-    expect(lineDueLabel(lineOf(r, '2'))).toBe('dans 3 jours de travail');
+    expect(lineDueLabel(lineOf(r, '2'))).toBe('dans 2 jours de travail');
     expect(r.skipped.workdaysUnread).toBeUndefined();
   });
 

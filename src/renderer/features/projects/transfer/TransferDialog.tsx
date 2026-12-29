@@ -15,7 +15,7 @@ import { QueryView } from '../../../components/query-state';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
-import { leftOutSentences } from '../project-copy/project-copy-messages';
+import { leftOutSentences, runsheetsRefusedText } from '../project-copy/project-copy-messages';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { RepeatNotice } from '../status-repeat/RepeatNotice';
 import { TimerNotice } from '../time/StopTimer';
@@ -58,6 +58,11 @@ export function transferNotes(mode: TransferMode, t: TransferPlan | null): strin
     ...(s && s.linksOutside > 0 ? [`${plural(s.linksOutside, 'dépendance', 'dépendances')} avec des éléments qui ne partent pas : non ${s.linksOutside > 1 ? 'reprises' : 'reprise'}.`] : []),
     ...(s && s.linksOtherKind > 0 ? [`${plural(s.linksOtherKind, 'autre lien non repris', 'autres liens non repris')}.`] : []),
     ...(s && s.refsCleared > 0 ? [`${plural(s.refsCleared, 'information désigne un élément qui ne part pas : elle sera vide', 'informations désignent un élément qui ne part pas : elles seront vides')}.`] : []),
+    ...(t && t.plan.runsheets.length > 0 ? [`${plural(t.plan.runsheets.length, 'déroulé suit', 'déroulés suivent')}, avec ${t.plan.runsheets.length > 1 ? 'leurs' : 'ses'} étapes et sans aucune heure réelle.${mode === 'move' ? ` L’original reste ici, avec l’élément mis à la corbeille.` : ''}`] : []),
+    ...(t && t.runsheetsRefused > 0 ? [`${plural(t.runsheetsRefused, 'déroulé ne suivra pas', 'déroulés ne suivront pas')} : dans l’autre projet, vous ne pouvez pas écrire les déroulés.`] : []),
+    ...(t && t.runsheetsStay > 0 ? [`${plural(t.runsheetsStay, 'déroulé déjà lancé reste', 'déroulés déjà lancés restent')} dans ce projet : ${t.runsheetsStay > 1 ? 'ils racontent' : 'il raconte'} ce qui s’est passé.`] : []),
+    ...(t && t.bookings.length > 0 ? [`${plural(t.bookings.length, 'réservation suit', 'réservations suivent')}, à la même heure.`] : []),
+    ...(t && t.bookingsStay > 0 ? [mode === 'copy' ? `${plural(t.bookingsStay, 'réservation reste', 'réservations restent')} à l’élément d’ici : la copie n’en a pas.` : `${plural(t.bookingsStay, 'réservation reste', 'réservations restent')} au nom de ce projet : vous ne pouvez pas ${t.bookingsStay > 1 ? 'les' : 'la'} changer.`] : []),
     ...(t && t.archivedLeft > 0 ? [`${plural(t.archivedLeft, 'sous-élément archivé n’est pas copié', 'sous-éléments archivés ne sont pas copiés')}.`] : []),
     ...(t && t.pointing > 0 ? [`${plural(t.pointing, 'élément qui reste ici désigne un élément qui part : ce lien sera perdu', 'éléments qui restent ici désignent un élément qui part : ces liens seront perdus')}.`] : []),
     ...(t && t.statusReset > 0 ? [`${plural(t.statusReset, 'élément reprendra', 'éléments reprendront')} au statut de départ : l’autre projet n’a pas ce statut.`] : []),
@@ -71,6 +76,8 @@ export function doneText(done: TransferDone, projectName: string): string {
   return [
     `${what} ${verb} dans « ${projectName} »${done.made.length === 1 ? ` (${first.ref})` : ''}.`,
     done.statusLeft > 0 ? `${plural(done.statusLeft, 'statut n’a pas pu être remis', 'statuts n’ont pas pu être remis')} : l’autre projet demande un motif ou une information.` : '',
+    runsheetsRefusedText(done.plan.runsheetsRefused),
+    done.bookingsLeft > 0 ? `${plural(done.bookingsLeft, 'réservation est restée', 'réservations sont restées')} au nom du projet de départ.` : '',
     ...leftOutSentences(done.peopleLeftOut),
   ].filter(Boolean).join(' ');
 }

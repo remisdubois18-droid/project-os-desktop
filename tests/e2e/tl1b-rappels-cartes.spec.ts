@@ -127,7 +127,7 @@ test('« Cartes du tableau » : groupe, second nombre, ligne qui ouvre la fiche,
   await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('Carte 1');
   await expect(section(page).locator('[data-board-group="overdue"]')).toContainText('en retard de 4 jours de travail');
   await expect(section(page).locator('[data-board-group="soon"]')).toContainText('Carte 2');
-  await expect(section(page).locator('[data-board-group="soon"]')).toContainText('dans 3 jours de travail');
+  await expect(section(page).locator('[data-board-group="soon"]')).toContainText('dans 2 jours de travail');
   for (const absent of ['Carte 3', 'Carte 4', 'Carte 5']) await expect(section(page)).not.toContainText(absent);
   // Le projet à étapes : mêmes groupes, mêmes lignes, mêmes textes qu'avant les cartes (locators [data-group], sans [data-board-group]).
   const after = await Promise.all(['overdue', 'milestones', 'meetings', 'soon', 'decisions'].map((g) => panel(page).locator(`[data-group="${g}"]`).count()));

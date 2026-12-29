@@ -16,6 +16,7 @@ import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
 import { dateOf, roleOf } from './common';
 import { orderColumn, rankForIndex, type Card, type DropPlan, type KeyDirection, type KeyMove } from './kanban-order';
+import { dueOr } from '../../../../core/domain/work-due';
 
 export interface FilterCard {
   id: string;
@@ -100,7 +101,7 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
     },
     dueOf: (c) => {
       const item = byId.get(c.id);
-      return item ? dateOf(args.def, item, 'due', 'date') : null;
+      return item ? dueOr(args.def, item, dateOf(args.def, item, 'due', 'date')) : null;
     },
     late: args.late,
     today: args.today,

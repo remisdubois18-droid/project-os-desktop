@@ -10,6 +10,7 @@ import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleDate } from '../domain/method-model';
 import { searchFold } from '../domain/search-text';
 import type { RolloutConfig, RolloutGrid, RolloutStep } from './config';
+import { stepDues } from '../domain/work-due';
 
 /** `skipped` : sans objet ; `blocked` : l'étape où la ligne est arrêtée ; `closed` : ligne terminée ou annulée, étape jamais faite. */
 export type CellState = 'done' | 'skipped' | 'blocked' | 'late' | 'planned' | 'closed' | 'empty';
@@ -75,7 +76,8 @@ export function rolloutRow(def: MethodDefinition, grid: RolloutGrid, item: Item,
     };
     return { step, planned, done, state: is() };
   });
-  const late = open && cells.some((c) => c.done === null && c.state !== 'skipped' && c.planned !== null && c.planned < today);
+  // La même règle que partout ailleurs (D-863).
+  const late = open && (stepDues(def, item)?.[0]?.date ?? today) < today;
   return { item, cells, category, blocked, reason: blocked ? textOf(item, grid.reasonField) || null : null, cancelled, stepsDone, finished, late, started: dates.some((d) => d.done !== null) };
 }
 

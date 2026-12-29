@@ -154,17 +154,17 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('2');
   await expect(cockpit).toContainText(/consommé 950,00\s€, soit 95 % du plafond/);
 
-  // Rappels existants (rôle « échéance » = date de fin) : fin dans 2 jours = 3 jours de travail (aujourd'hui et la fin compris).
+  // Rappels existants (rôle « échéance » = date de fin) : fin dans 2 jours = 2 jours de travail après aujourd'hui (D-863).
   const reminders = page.getByTestId('reminders-button');
   await reminders.click();
   const panel = page.getByTestId('reminders-panel');
   await expect(panel.locator('[data-group="soon"]')).toContainText('Marché de maintenance');
-  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 3 jours de travail');
+  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 2 jours de travail');
   // Étape 5 : préavis du marché par le point d'extension « échéances des modules » (BAO-11), en jours de travail.
   const notice = panel.locator('[data-group="modules"]');
   await expect(notice.getByRole('heading')).toHaveText('À revoir dans vos projets (1)');
   await expect(notice).toContainText('Préavis du marché : Marché à reconduire');
-  await expect(notice).toContainText('dans 3 jours de travail');
+  await expect(notice).toContainText('dans 2 jours de travail');
   await expect(notice).not.toContainText('Marché de maintenance');
   await expect(panel.locator('[data-group="soon"]')).not.toContainText('Marché à reconduire');
   await shot(page, 'bao10-03-rappels-preavis');

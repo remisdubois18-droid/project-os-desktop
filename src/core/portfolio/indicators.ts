@@ -30,7 +30,7 @@ import type { RiskLevelRef, RisksConfigState, RiskTypeConfig } from '../contract
 import { progressTypeFilter } from '../domain/cockpit';
 import { isIsoDate } from '../domain/dates';
 import { plural } from '../domain/text';
-import { isFreeCard } from '../domain/work-due';
+import { isFreeCard, dueOr, hasDueRule } from '../domain/work-due';
 import { formatMoney, linePaidOverrun, paidOverrunAlertKind, paidOverrunMessage, resolveFinanceConfig, roundAmount } from '../finance';
 import { countedAmounts } from '../finance/budget';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
@@ -154,7 +154,7 @@ function prepare(def: MethodDefinition): Prepared {
     if (!types.has(t.key)) types.set(t.key, { type: t, states, work });
     if (work) workTypes.push(t);
     if (t.traits.includes('milestone')) noMilestoneType = false;
-    if (t.workflow && t.roles?.due) hasDue = true;
+    if (t.workflow && hasDueRule(def, t)) hasDue = true;
     if (t.roles?.date && isFreeCard(def, t.key)) hasCards = true;
     if (t.traits.includes('decision')) hasDecision = true;
   }
@@ -438,9 +438,9 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
       progressBuckets.set(i.typeKey, b);
     }
     // États bloquants : sans condition « ouvert » (règle du tableau de bord).
-    if (st?.blocked === true) blocked.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due') });
+    if (st?.blocked === true) blocked.push({ id: i.id, ref: i.ref, title: i.title, date: dueOr(def, i, roleDateOf(slot, i.fields, 'due')) });
     if (open) {
-      const due = roleDateOf(slot, i.fields, 'due');
+      const due = dueOr(def, i, roleDateOf(slot, i.fields, 'due'));
       if (due !== null && due < today) overdue.push({ id: i.id, ref: i.ref, title: i.title, date: due });
       const t = slot?.type;
       if (t?.traits.includes('decision')) decisions.push({ id: i.id, ref: i.ref, title: i.title, date: roleDateOf(slot, i.fields, 'due', 'date') });

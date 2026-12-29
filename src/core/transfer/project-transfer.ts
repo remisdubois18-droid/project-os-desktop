@@ -89,7 +89,17 @@ function translated(from: FieldDef, to: FieldDef, value: FieldValue): FieldValue
   return kept.includes(null) ? null : normalizeFieldValue(to, kept).value;
 }
 
+/** Réservation d'une salle ou d'un matériel pour un élément ; `movable` : la personne peut la changer. */
+export interface MovableBooking {
+  id: string;
+  itemId: string;
+  movable: boolean;
+}
+
 export interface TransferInput {
+  bookings?: readonly MovableBooking[];
+  /** La personne peut écrire les déroulés du projet d'arrivée ; sinon ils ne partent pas. */
+  canPilot: boolean;
   mode: TransferMode;
   source: Omit<ProjectCopyInput, 'typeKeys' | 'dates' | 'workday'>;
   /** Éléments d'ici dont la case « Terminé » du tableau est cochée. */
@@ -119,6 +129,13 @@ export interface TransferPlan {
   archivedLeft: number;
   /** Éléments qui restent ici et désignent un élément qui part (déplacement seulement). */
   pointing: number;
+  /** Déroulés déjà lancés, qui restent avec l'élément d'ici (déplacement seulement). */
+  runsheetsStay: number;
+  /** Déroulés que la personne n'a pas le droit d'écrire là-bas. */
+  runsheetsRefused: number;
+  /** Réservations qui suivent leur élément (déplacement seulement), et celles qui restent ici. */
+  bookings: MovableBooking[];
+  bookingsStay: number;
 }
 
 export function planTransfer(input: TransferInput): { ok: true; transfer: TransferPlan } | { ok: false; message: string } {
@@ -138,7 +155,10 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
     if (!type || !target) return { ok: false, message: TRANSFER_NO_TYPE(type?.pluralLabel ?? key) };
     places.set(key, { source: type, target, fields: fieldPlaces(type, target) });
   }
-  const planned = planProjectCopy({ ...source, items, projectFields: [], projectValues: {}, phases: [], archivedItemIds: new Set<string>(), typeKeys, dates: { mode: 'keep' } });
+  const sheets = (source.runsheets ?? []).filter((r) => r.itemId !== null && ids.has(r.itemId));
+  const going = mode === 'copy' ? sheets : sheets.filter((r) => !r.launched);
+  // Un déplacement garde ce qui est arrivé (accord, paiement, remise…) ; une copie repart de zéro (D-860). Un fait choisi lui-même part toujours.
+  const planned = planProjectCopy({ ...source, factsOf: mode === 'copy' ? source.factsOf : undefined, factTypes: undefined, runsheets: input.canPilot ? going : [], items, projectFields: [], projectValues: {}, phases: [], archivedItemIds: new Set<string>(), typeKeys, dates: { mode: 'keep' } });
   if (!planned.ok) return planned;
 
   const lost = new Set<string>();
@@ -232,7 +252,9 @@ export function planTransfer(input: TransferInput): { ok: true; transfer: Transf
   const refKeys = new Map(from.objectTypes.map((t) => [t.key, t.fields.filter(isLinkField).map((f) => f.key)]));
   const stays = source.items.filter((i) => i.deletedAt === null && !ids.has(i.id));
   const pointing = mode === 'copy' ? 0 : stays.filter((i) => (refKeys.get(i.typeKey) ?? []).some((k) => linkedIds(i.fields[k]).some((id) => ids.has(id)))).length;
-  return { ok: true, transfer: { ticked, archived, archivedLeft: all.size - ids.size, pointing, plan: { ...planned.plan, description: '', projectFields: {}, phases: [], items: out }, paths, lost: [...lost], statusReset } };
+  const booked = (input.bookings ?? []).filter((b) => ids.has(b.itemId));
+  const bookings = mode === 'copy' ? [] : booked.filter((b) => b.movable);
+  return { ok: true, transfer: { ticked, archived, archivedLeft: all.size - ids.size, pointing, runsheetsStay: mode === 'copy' ? 0 : sheets.filter((r) => r.launched).length, runsheetsRefused: input.canPilot ? 0 : going.length, bookings, bookingsStay: booked.length - bookings.length, plan: { ...planned.plan, description: '', projectFields: {}, phases: [], items: out }, paths, lost: [...lost], statusReset } };
 }
 
 /** Un déplacement garde les cases cochées ; une copie les décoche, comme toute copie. */

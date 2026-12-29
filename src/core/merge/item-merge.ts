@@ -33,6 +33,10 @@ export interface MergeSide {
   parts: readonly AssignmentPart[];
   /** Du temps passé est saisi sur cet élément. */
   hasTime: boolean;
+  /** Déroulés heure par heure qui citent cet élément (D-861). */
+  runsheetIds: readonly string[];
+  /** Réservations de salles et de matériel pour cet élément ; `movable` : la personne peut les changer. */
+  bookings: readonly { id: string; movable: boolean }[];
 }
 
 export type MergePick = 'keep' | 'drop' | 'both';
@@ -150,8 +154,12 @@ export interface MergePlan {
   /** Autres éléments qui désignaient celui qui part, et le champ qui le fait. */
   refs: { itemId: string; key: string }[];
   children: string[];
+  /** Déroulés à rattacher à l'élément gardé. */
+  runsheets: string[];
+  /** Réservations à rattacher à l'élément gardé. */
+  bookings: string[];
   /** Ce qui ne suivra pas, compté ou nommé. */
-  left: { files: string[]; links: number; fields: string[]; other: string[] };
+  left: { files: string[]; links: number; fields: string[]; other: string[]; runsheets: number; bookings: number };
 }
 
 /** Cases de `drop` qui manquent à `keep`. Une liste du même nom se complète ; une case déjà là ne se double pas, et reste cochée si l'une l'était. */
@@ -259,6 +267,8 @@ export interface MergeInput {
   drop: MergeSide;
   /** Choix de la personne par différence ; absent : la valeur de l'élément gardé. */
   picks: Readonly<Record<string, MergePick>>;
+  /** La personne peut écrire les déroulés du projet ; sinon ils restent avec l'élément qui part. */
+  canPilot: boolean;
   /** Jour local d'un instant. */
   dayOf: (at: string) => string;
 }
@@ -325,8 +335,10 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       parts,
       links: links.links,
       refs: live.flatMap((i) => (refKeys.get(i.typeKey) ?? []).filter((k) => linkedIds(i.fields[k]).includes(drop.item.id)).map((key) => ({ itemId: i.id, key }))),
+      runsheets: input.canPilot ? [...drop.runsheetIds] : [],
+      bookings: drop.bookings.filter((b) => b.movable).map((b) => b.id),
       children: live.filter((i) => i.parentId === drop.item.id).map((i) => i.id),
-      left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left, other },
+      left: { files: drop.files.filter((f) => !usable.includes(f)).map((f) => f.fileName), links: links.left, fields: left, other, runsheets: input.canPilot ? 0 : drop.runsheetIds.length, bookings: drop.bookings.filter((b) => !b.movable).length },
     },
   };
 }
