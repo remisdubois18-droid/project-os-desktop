@@ -93,6 +93,20 @@ describe('D-1091 : revenir à la version d’avant après avoir travaillé', () 
     expect((await app.call('projects.migrations', { id: p.id })).find((m) => m.id === migration.id)).toMatchObject({ back: { version: '1.0.0' } });
   });
 
+  it('ne remplace pas ce qui a été touché puis remis comme le passage l’avait laissé', async () => {
+    const { p, a, migration } = await start();
+    const first = await app.call('items.get', { id: a.id });
+    const filled = await app.call('items.update', { id: a.id, rev: first.rev, fields: { priorite: 'normale' } });
+    const emptied = await app.call('items.update', { id: a.id, rev: filled.rev, fields: { priorite: null } });
+    const moved = await app.call('items.transition', { id: a.id, rev: emptied.rev, to: 'en_cours' });
+    await app.call('items.transition', { id: a.id, rev: moved.rev, to: 'a_faire' });
+    await app.call('projects.migrate', { id: p.id, rev: await rev(p.id), toVersion: '1.0.0', back: migration.id });
+    const item = await app.call('items.get', { id: a.id });
+    expect(item.state).toBe('a_faire');
+    expect(item.fields.priorite).toBeUndefined();
+    expect(item.fields.description).toBe('texte de A');
+  });
+
   it('fonctionne vers une version archivée, un élément supprimé définitivement compris', async () => {
     const { p, a, b, migration } = await start();
     const now = await app.call('items.get', { id: b.id });

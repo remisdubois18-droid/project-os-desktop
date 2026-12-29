@@ -78,7 +78,7 @@ test('formule tapée, totaux, couleurs partout, retour à la version d’avant',
   await fenetre.getByRole('button', { name: 'Ajouter une condition' }).click();
   await fenetre.getByLabel('Condition 1 : information').selectOption({ label: 'Priorité' });
   await fenetre.getByRole('checkbox', { name: 'Haute', exact: true }).check();
-  await expect(fenetre).toContainText('1 élément coloré dans cette vue.');
+  await expect(fenetre).toContainText('1 élément prend une couleur, filtre non compris.');
   await shot(page, 'd1092-reglage');
   await fenetre.getByRole('button', { name: 'Fermer', exact: true }).last().click();
   const legende = page.getByTestId('item-colors-legend');

@@ -19,7 +19,7 @@ export interface FormulaFunction {
 }
 
 export const FORMULA_FUNCTIONS: readonly FormulaFunction[] = [
-  { name: 'SI', usage: 'SI(condition; valeur si oui; valeur si non)', help: 'Une valeur ou une autre, selon une condition.' },
+  { name: 'SI', usage: 'SI(condition; valeur si oui; valeur si non)', help: 'Une valeur ou une autre, selon une condition. VIDE ne met rien.' },
   { name: 'SOMME', usage: 'SOMME(valeur; valeur…)', help: 'Additionne. Vide si une valeur est vide.' },
   { name: 'MOYENNE', usage: 'MOYENNE(valeur; valeur…)', help: 'Moyenne des valeurs. Vide si une valeur est vide.' },
   { name: 'PRODUIT', usage: 'PRODUIT(valeur; valeur…)', help: 'Multiplie les valeurs.' },
@@ -75,9 +75,11 @@ function fieldKey(name: string, fields: readonly FieldDef[]): string | null {
 
 /* ------------------------------------------------------------------ Lecture */
 
-type Token = { t: 'num'; v: number; at: number } | { t: 'text'; v: string; at: number } | { t: 'field'; v: string; at: number } | { t: 'word'; v: string; at: number } | { t: 'sign'; v: string; at: number } | { t: 'end'; v: ''; at: number };
+type Token = { t: 'num'; v: number; at: number; /** Écrit avec une virgule. */ comma: boolean } | { t: 'text'; v: string; at: number } | { t: 'field'; v: string; at: number } | { t: 'word'; v: string; at: number } | { t: 'sign'; v: string; at: number } | { t: 'end'; v: ''; at: number };
 
 const plain = (w: string) => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+
+const COMMA = 'Séparez les valeurs par un point-virgule ; la virgule sert aux décimales.';
 
 function tokens(text: string): Token[] {
   const out: Token[] = [];
@@ -92,7 +94,7 @@ function tokens(text: string): Token[] {
     }
     const n = /^\d+(?:[.,]\d+)?/.exec(rest);
     if (n) {
-      out.push({ t: 'num', v: Number(n[0].replace(',', '.')), at });
+      out.push({ t: 'num', v: Number(n[0].replace(',', '.')), at, comma: n[0].includes(',') });
       i += n[0].length;
       continue;
     }
@@ -132,7 +134,8 @@ function tokens(text: string): Token[] {
     }
     const s = /^(?:<>|<=|>=|[-+*/&()=<>;,%≤≥≠×÷−])/.exec(rest);
     if (!s) throw new Refusal(`Le signe « ${c} » n’est pas compris.`, at);
-    const known: Record<string, string> = { '≤': '<=', '≥': '>=', '≠': '<>', '×': '*', '÷': '/', '−': '-', ',': ';' };
+    if (s[0] === ',') throw new Refusal(COMMA, at);
+    const known: Record<string, string> = { '≤': '<=', '≥': '>=', '≠': '<>', '×': '*', '÷': '/', '−': '-' };
     out.push({ t: 'sign', v: known[s[0]] ?? s[0], at });
     i += s[0].length;
   }
@@ -146,6 +149,7 @@ type Compare = Extract<Condition, { op: 'eq' | 'neq' | 'gt' | 'gte' | 'lt' | 'lt
 const COMPARE: Record<string, Compare> = { '=': 'eq', '<>': 'neq', '>': 'gt', '>=': 'gte', '<': 'lt', '<=': 'lte' };
 const FLIP: Record<Compare, Compare> = { eq: 'eq', neq: 'neq', gt: 'lt', gte: 'lte', lt: 'gt', lte: 'gte' };
 const ALIASES: Record<string, string> = { IF: 'SI', SUM: 'SOMME', AVERAGE: 'MOYENNE', PRODUCT: 'PRODUIT', ROUND: 'ARRONDI', DAYS: 'JOURS', SWITCH: 'SI.MULTIPLE', AND: 'ET', OR: 'OU', NOT: 'NON', ISBLANK: 'ESTVIDE', 'EST.VIDE': 'ESTVIDE', CONCATENER: 'CONCAT', TRUE: 'VRAI', FALSE: 'FAUX' };
+const SEVERAL: ReadonlySet<string> = new Set(['SOMME', 'MOYENNE', 'PRODUIT', 'MIN', 'MAX', 'ARRONDI']);
 type FieldRef = Exclude<Expression, { op: string } | { value: Scalar }>;
 const isField = (e: Expression): e is FieldRef => 'field' in e && !('op' in e);
 const isValue = (e: Expression): e is { value: Scalar } => 'value' in e;
@@ -236,6 +240,8 @@ class Reader {
       if (!day) throw new Refusal(`« ${value} » n’est pas une date : écrivez-la "31/12/2026".`, at);
       value = day;
     }
+    if (op !== 'eq' && op !== 'neq' && (def?.type === 'enum' || def?.type === 'multienum')) throw new Refusal(`« ${def.label} » est une liste : comparez-la avec = ou <>.`, at);
+    if (typeof value === 'number' && isText(def, field)) throw new Refusal(`« ${def?.label ?? TITLE} » est un texte : écrivez la valeur entre guillemets.`, at);
     if (def?.type === 'number' && typeof value !== 'number') throw new Refusal(`« ${def.label} » est un nombre : écrivez la valeur sans guillemets.`, at);
     if (def?.type === 'boolean' && typeof value !== 'boolean') throw new Refusal(`« ${def.label} » se compare à VRAI ou à FAUX.`, at);
     return { op, field, value };
@@ -318,6 +324,7 @@ class Reader {
     if (token.t === 'word') {
       const word = plain(token.v);
       const name = ALIASES[word] ?? word;
+      if (name === 'VIDE' && !(this.now.t === 'sign' && this.now.v === '(')) return { kind: 'value', e: { value: null }, at };
       if (this.take('(')) return this.nested(() => this.call(name, token.v, at));
       if (name === 'VRAI' || name === 'FAUX') return { kind: 'value', e: { value: name === 'VRAI' }, at };
       return this.field(token.v, at);
@@ -342,6 +349,9 @@ class Reader {
       while (this.take(';'));
       this.need(')', 'Il manque une parenthèse fermante, ou un point-virgule entre deux valeurs.');
     }
+    // « ARRONDI([Coût]/3,2) » : la virgule a été lue comme une décimale, alors que la fonction attendait une autre valeur.
+    const last = this.list[this.i - 2];
+    if (args.length === 1 && SEVERAL.has(name) && last?.t === 'num' && last.comma) throw new Refusal(`${COMMA} ${name} s’écrit : ${usage}.`, last.at);
     const wrong = () => new Refusal(`${name} s’écrit : ${usage}.`, at);
     const count = (min: number, max = Infinity) => {
       if (args.length < min || args.length > max) throw wrong();
@@ -349,9 +359,13 @@ class Reader {
     const values = () => args.map((a) => this.value(a));
     const value = (e: Expression): Node => ({ kind: 'value', e, at, closed: true });
     switch (name) {
-      case 'SI':
+      case 'SI': {
         count(2, 3);
-        return value({ op: 'if', condition: this.condition(args[0]!), then: this.value(args[1]!), else: args[2] ? this.value(args[2]) : { value: null } });
+        const [yes, no] = [this.value(args[1]!), args[2] ? this.value(args[2]) : { value: null }];
+        // « "" » à côté d'un nombre ou d'une date veut dire « rien », pas un texte.
+        const nothing = (e: Expression, other: Expression): Expression => (isValue(e) && e.value === '' && !['text', 'any'].includes(this.kind(other)) ? { value: null } : e);
+        return value({ op: 'if', condition: this.condition(args[0]!), then: nothing(yes, no), else: nothing(no, yes) });
+      }
       case 'SOMME':
         count(1);
         return value({ op: 'add', args: values() });
@@ -434,6 +448,8 @@ function chain(op: 'add' | 'sub' | 'mul' | 'div', left: Node, a: Expression, b: 
 
 const opposite = (e: Expression): Expression => (isValue(e) && typeof e.value === 'number' ? { value: e.value === 0 ? 0 : -e.value } : { op: 'mul', args: [{ value: -1 }, e] });
 
+const isText = (def: FieldDef | undefined, key: string) => key === 'title' || def?.type === 'text' || def?.type === 'longtext';
+
 function optionKey(def: FieldDef, text: string): string | null {
   const options = def.options ?? [];
   return (options.find((o) => o.label === text) ?? options.find((o) => same(o.label, text)) ?? options.find((o) => near(o.label, text)) ?? options.find((o) => o.key === text))?.key ?? null;
@@ -481,7 +497,7 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
     return fieldName(key, fields);
   };
   const scalar = (v: Scalar): string => {
-    if (v === null) return '""';
+    if (v === null) return 'VIDE';
     if (typeof v === 'boolean') return v ? 'VRAI' : 'FAUX';
     if (typeof v === 'string') return isIsoDate(v) ? `DATE(${v.split('-').map(Number).join('; ')})` : quote(v);
     // Un nombre très grand ou très petit s'écrit avec un exposant que le texte ne lit pas.
@@ -512,7 +528,8 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
         const sign = Object.keys(COMPARE).find((k) => COMPARE[k] === c.op)!;
         if ('otherField' in c) return `${field(c.field)}${sign}${field(c.otherField)}`;
         // Comparer à « vide » n'est pas la même chose que « est vide » : laissé aux listes.
-        if (c.value === null || c.value === '') throw new Unwritable();
+        const def = fields.find((f) => f.key === c.field);
+        if (c.value === null || c.value === '' || (typeof c.value === 'number' && isText(def, c.field)) || (c.op !== 'eq' && c.op !== 'neq' && (def?.type === 'enum' || def?.type === 'multienum'))) throw new Unwritable();
         return `${field(c.field)}${sign}${option(fields.find((f) => f.key === c.field), c.value)}`;
       }
     }
@@ -558,7 +575,7 @@ export function formulaText(formula: Expression, ctx: ExpressionContext): string
         if (e.args.length < 2) throw new Unwritable();
         return `SIVIDE(${each(e.args, result)})`;
       case 'if':
-        return `SI(${condition(e.condition)}; ${write(e.then, 0, result)}; ${write(e.else, 0, result)})`;
+        return `SI(${condition(e.condition)}; ${write(e.then, 0, result)}${isValue(e.else) && e.else.value === null ? '' : `; ${write(e.else, 0, result)}`})`;
       case 'lookup': {
         const def = fields.find((f) => f.key === e.field);
         const rows = Object.entries(e.table);

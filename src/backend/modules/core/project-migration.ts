@@ -12,10 +12,11 @@ import { jsonEqual } from '../../../core/domain/canonical';
 import { diffRecords } from '../../../core/domain/diff';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { STOPPED_FLOWS_SERVICE, type StoppedFlows } from '../../../core/domain/flows';
+import { isPersonField } from '../../../core/domain/fields';
 import { findType } from '../../../core/domain/method-model';
 import { boardsStoppedBy } from '../../../core/domain/project-boards';
 import { twinKey } from '../../../core/domain/method-twin';
-import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
+import { absentPersons, arrivingPersons, keptPersons, peopleNames, settleMigratedPersons } from './person-names';
 import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, withPlaceBack, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
 import { fieldsGivenBack, itemGivenBack, type GivenBack } from '../../../core/domain/migration-back';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
@@ -86,6 +87,8 @@ interface Snapshot {
   modules?: Record<string, unknown>;
 }
 
+const REFERENCE_TYPES: ReadonlySet<string> = new Set(['reference', 'references']);
+
 const METHOD_GONE = 'La méthode d’avant ce changement de version n’est plus sur cet ordinateur : le retour automatique n’est plus possible.';
 
 export class ProjectMigrationService {
@@ -114,8 +117,8 @@ export class ProjectMigrationService {
   }
 
   /**
-   * D-1091 : version quittée par le dernier changement de version en vigueur, où le projet peut revenir après y avoir travaillé. Un
-   * changement plus ancien se défait en repassant par le suivant : chacun rend ce qu'il avait retiré.
+   * D-1091 : version quittée par le dernier changement de version en vigueur, où le projet peut revenir après y avoir travaillé. Seul
+   * le dernier se défait ainsi : après un retour, c'est le retour lui-même qui est le dernier.
    */
   private wayBack(project: Project, migrationId: string): { row: MigrationRow; key: string; version: string } {
     const row = this.lastLive(project.id);
@@ -136,15 +139,47 @@ export class ProjectMigrationService {
     const snap = this.snapshotOf(row);
     const now = this.s.projects.methodOf(project);
     const done = this.s.db.get<{ data: string | null }>(`SELECT data FROM events WHERE correlation_id = ? AND project_id = ? AND entity_kind = 'project' AND action = 'migrated' LIMIT 1`, row.id, project.id);
+    const touched = this.touchedSince(project.id, row.event_seq);
+    const byId = new Map(items.map((i) => [i.id, i]));
+    const people = peopleNames(this.s);
+    // Nom d'aujourd'hui d'une personne renommée ou fusionnée ; un élément effacé pour de bon n'est plus relié.
+    const settle = (defs: readonly FieldDef[], values: FieldValues): FieldValues =>
+      Object.fromEntries(
+        Object.entries(values).flatMap(([key, value]) => {
+          const def = defs.find((d) => d.key === key);
+          const person = def !== undefined && isPersonField(def);
+          if (!person && !(def && REFERENCE_TYPES.has(def.type))) return [[key, value]];
+          const many = Array.isArray(value);
+          const names = (many ? value : [value]).flatMap((v) => (typeof v !== 'string' ? [] : person ? [people.canonical(v)] : byId.has(v) ? [v] : []));
+          return names.length === 0 ? [] : [[key, many ? [...new Set(names)] : names[0]!]];
+        }),
+      );
     const mappings = parseJson<{ stateMappings?: StateMappings }>(done?.data ?? null, {}).stateMappings ?? {};
     const out = new Map<string, GivenBack>();
-    const fields = fieldsGivenBack(left.projectFields, now.projectFields, snap.project.fields, project.fields, project.name);
+    const fields = settle(left.projectFields, fieldsGivenBack(left.projectFields, now.projectFields, snap.project.fields, project.fields, project.name, touched.get(project.id)));
     if (Object.keys(fields).length > 0) out.set('', { fields });
-    const byId = new Map(items.map((i) => [i.id, i]));
     for (const kept of snap.items) {
       const item = byId.get(kept.id);
-      const given = item && itemGivenBack({ left, now, item, kept, mappings });
-      if (given) out.set(kept.id, given);
+      const given = item && itemGivenBack({ left, now, item, kept, mappings, touched: touched.get(kept.id) });
+      if (!given) continue;
+      const settled = { ...given, fields: settle(findType(left, item.typeKey)?.fields ?? [], given.fields) };
+      if (Object.keys(settled.fields).length > 0 || settled.state !== undefined || settled.phase !== undefined) out.set(kept.id, settled);
+    }
+    return out;
+  }
+
+  /** Ce que quelqu'un, ou un automatisme, a écrit depuis ce passage : par élément (ou projet), les informations changées. */
+  private touchedSince(projectId: string, seq: number): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    const rows = this.s.db.all<{ entity_id: string; changes: string }>(
+      `SELECT entity_id, changes FROM events WHERE project_id = ? AND seq > ? AND entity_kind IN ('item', 'project') AND action NOT IN ('migrated', 'migration_reverted')`,
+      projectId,
+      seq,
+    );
+    for (const row of rows) {
+      const fields = out.get(row.entity_id) ?? new Set<string>();
+      for (const c of parseJson<{ field?: string }[]>(row.changes, [])) if (c.field) fields.add(c.field);
+      out.set(row.entity_id, fields);
     }
     return out;
   }

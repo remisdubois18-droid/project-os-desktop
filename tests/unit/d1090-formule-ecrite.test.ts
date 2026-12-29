@@ -61,7 +61,7 @@ describe('D-1090 : lire une formule', () => {
     ['=[Titre]&" : "&[Coût]', 'Mon titre : 10'],
     ['=[double_1]+[double_2]', 3],
     ['=[Fin]>[Début]', true],
-    ['=IF([cout]=10, 1, 0)', 1],
+    ['=IF([cout]=10; 1; 0)', 1],
     ['Cout*2', 20],
     ['=SOMME(1,5; 2)', 3.5],
   ])('%s', (text, expected) => {
@@ -208,6 +208,28 @@ describe('D-1090 : écrire puis relire', () => {
   it('une condition sur des éléments liés reste aux listes', () => {
     expect(formulaText({ op: 'if', condition: { op: 'linked', typeKey: 'x', via: { link: 'relates' }, require: 'none' }, then: { value: 1 }, else: { value: 0 } }, ctx)).toBeNull();
     expect(formulaText({ field: 'absent' }, ctx)).toBeNull();
+  });
+
+  it('une virgule entre deux valeurs est refusée, jamais prise pour une décimale en silence', () => {
+    for (const text of ['=ARRONDI([Coût]/3,2)', '=SOMME(1,2,3)', '=SOMME(1,2)', '=SOMME([Coût],[Coût])', '=IF([cout]=10, 1, 0)']) expect(readFormula(text, ctx).error, text).toContain('point-virgule');
+    expect(run('=ARRONDI([Coût]/3,2;2)')).toBe(3.13);
+    expect(run('=SOMME([Coût];1,5)')).toBe(11.5);
+  });
+
+  it('« rien » se relit « rien », jamais un texte vide', () => {
+    const self: FieldDef = { key: 'jour', label: 'Jour', type: 'date' };
+    const c = { self, fields: [...fields, self] };
+    const two = read('=SI([Fin]>[Début];[Fin])', c);
+    expect(formulaText(two, c)).toBe('=SI([Fin]>[Début]; [Fin])');
+    expect(read('=SI([Fin]>[Début];[Fin];"")', c)).toEqual(two);
+    const plus = read('=SI([Fin]>[Début];[Fin])+3', c);
+    expect(evaluateExpression(read(formulaText(plus, c)!, c), values)).toBe('2026-01-18');
+    expect(formulaText(read('=SI([Fait];VIDE;1)'), ctx)).toBe('=SI([Fait]=VRAI; VIDE; 1)');
+  });
+
+  it('une comparaison qui ne peut pas être vraie est refusée', () => {
+    expect(readFormula('=SI([Lieu]=3;1;0)', ctx).error).toContain('entre guillemets');
+    expect(readFormula('=SI([Niveau]>"Faible";1;0)', ctx).error).toContain('= ou <>');
   });
 
   it('noms et propositions', () => {

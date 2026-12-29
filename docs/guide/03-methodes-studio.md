@@ -321,6 +321,7 @@ L’éditeur propose les champs et les fonctions pendant que vous tapez. Il sign
 
 - **Fonctions** montre celles qui existent, avec un exemple. Les noms français et anglais sont compris : `SI` ou `IF`, `SOMME` ou `SUM`.
 - Les valeurs se séparent par un point-virgule. Les décimales s’écrivent avec une virgule ou un point.
+- `VIDE` ne met rien, par exemple `=SI([Charge]>0; [Prix]; VIDE)`.
 - **Construire avec des listes** compose la même formule sans rien écrire.
 
 ![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
