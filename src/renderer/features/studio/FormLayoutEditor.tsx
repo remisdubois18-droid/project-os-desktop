@@ -35,6 +35,7 @@ export function FormLayoutEditor({
   onRemoveField,
   refusal,
   onOpenField,
+  noFile,
 }: {
   type: ObjectTypeDef;
   ti: number;
@@ -43,7 +44,7 @@ export function FormLayoutEditor({
   onChange: (type: ObjectTypeDef) => void;
   /** Chemin des identifiants (erreurs cliquables) ; par défaut le formulaire du type `ti` (`projectForm` : fiche projet, EC-10). */
   idBase?: readonly (string | number)[];
-} & Pick<SheetComposerProps, 'onRemoveField' | 'refusal' | 'onOpenField'>) {
+} & Pick<SheetComposerProps, 'onRemoveField' | 'refusal' | 'onOpenField' | 'noFile'>) {
   const base = idBase ?? (['objectTypes', ti, 'form'] as const);
   const unplaced = unplacedFields(type);
   const [label, setLabel] = useState('');
@@ -52,10 +53,12 @@ export function FormLayoutEditor({
   // Une ligne par section, un clic l'ouvre (ERG-01 : une fiche tient en peu d'écrans) ; une section neuve s'ouvre d'elle-même.
   // Suivies par leur clé : déplacer un champ change deux sections à la fois, aucune ne doit se refermer.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [byHand, setByHand] = useState(false);
   const toggle = (key: string, open: boolean) => setOpened((now) => (now.has(key) === open ? now : new Set(open ? [...now, key] : [...now].filter((k) => k !== key))));
   /** Applique le changement et ouvre la section qu'il ajoute. */
   const changeAndOpen = (next: ObjectTypeDef) => {
     onChange(next);
+    setByHand(true);
     for (const s of next.form?.sections ?? []) if (!sections.some((x) => x.key === s.key)) toggle(s.key, true);
   };
   const fieldLabel = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
@@ -84,7 +87,7 @@ export function FormLayoutEditor({
     </select>
   );
 
-  const composer = <SheetComposer type={type} onChange={onChange} onRemoveField={onRemoveField} refusal={refusal} onOpenField={onOpenField} />;
+  const composer = <SheetComposer type={type} onChange={onChange} onRemoveField={onRemoveField} refusal={refusal} onOpenField={onOpenField} noFile={noFile} />;
   if (type.fields.length === 0) return <div id={fid(...base)}>{composer}</div>;
 
   return (
@@ -98,7 +101,7 @@ export function FormLayoutEditor({
           </Button>
         </div>
       ) : (
-        <>
+        <Fold title="Régler les sections sans glisser" detail={plural(sections.length, 'section', 'sections')} alerts={issues.filter((i) => `${(i.path ?? '').replace(/\[(\d+)\]/g, '.$1')}.`.startsWith(`${base.join('.')}.`)).length} open={byHand} onToggle={setByHand}>
           <p className="muted small">
             Une section regroupe des champs sous un intitulé. Les champs non placés restent affichés dans « Autres informations » : la mise en page ne
             masque rien. Une section repliée s’ouvre d’elle-même si l’un de ses champs est en erreur.
@@ -218,7 +221,7 @@ export function FormLayoutEditor({
           <Button size="sm" variant="danger" onClick={() => onChange(disableForm(type))}>
             Retirer la mise en page
           </Button>
-        </>
+        </Fold>
       )}
     </div>
   );

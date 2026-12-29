@@ -248,7 +248,7 @@ export function WorkflowDrawing({ workflow: w, roles, picked, edit }: { workflow
               key={b.id}
               type="button"
               {...look}
-              {...(s && edit.onRename && { onDoubleClick: () => names.start(s.key), title: s.description || RENAME_HINT })}
+              {...(s && edit.onRename && { onDoubleClick: names.openers(s.key).onDoubleClick, 'data-rename': names.openers(s.key)['data-rename'], title: s.description || RENAME_HINT })}
               data-moving={(drag?.kind === 'move' && drag.id === b.id) || undefined}
               data-over={(drag?.kind === 'link' && drag.over === b.id) || undefined}
               aria-pressed={picked === b.id}

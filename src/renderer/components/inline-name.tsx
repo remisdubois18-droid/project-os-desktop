@@ -2,18 +2,26 @@
  * Renommer sur place (D-913) : double-clic ou F2 sur le nom, Entrée ou un clic ailleurs garde, Échap rend l'ancien nom. Un nom vidé n'est
  * jamais gardé.
  */
-import { useRef, useState, type ReactNode } from 'react';
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { focusWhenReady } from './focus-when-ready';
 
 export const RENAME_HINT = 'Double-clic ou F2 pour renommer';
 
 export function useInlineName() {
   const [editing, setEditing] = useState<string | null>(null);
+  const own = useId();
+  const place = (id: string) => `${own}${id}`;
   return {
     editing,
-    stop: () => setEditing(null),
+    /** Fini au clavier, le nom reprend le curseur. */
+    stop: (keyboard?: boolean) => {
+      if (keyboard && editing !== null) focusWhenReady(() => document.querySelector<HTMLElement>(`[data-rename="${CSS.escape(place(editing))}"]`));
+      setEditing(null);
+    },
     start: setEditing,
     /** Sur le bouton ou le texte qui porte le nom. */
     openers: (id: string) => ({
+      'data-rename': place(id),
       onDoubleClick: () => setEditing(id),
       onKeyDown: (e: React.KeyboardEvent) => {
         if (e.key !== 'F2') return;

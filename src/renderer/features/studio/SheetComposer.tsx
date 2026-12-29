@@ -10,7 +10,6 @@ import { formSections, type FormSectionView } from '../../../core/domain/method-
 import { changeFieldType } from '../../../core/studio/editing';
 import { addFieldAt, duplicateField, moveSection, placeField, placeFieldAt, placeSectionAt, removeSection, sectionFromField, stepField, unplacedFields, updateSection } from '../../../core/studio/form-layout';
 import { FieldInput } from '../../components/FieldInput';
-import { focusWhenReady } from '../../components/focus-when-ready';
 import { InlineNameInput, RENAME_HINT, useInlineName } from '../../components/inline-name';
 import { useSortDrag, type SortItem, type SortSpot } from '../../components/sort/use-sort-drag';
 import { Button, FormField } from '../../components/ui';
@@ -31,11 +30,14 @@ export interface SheetComposerProps {
   refusal?: string | undefined;
   /** Ouvre tous les réglages du champ (choix d'une liste, conditions, formule…). */
   onOpenField?: ((key: string) => void) | undefined;
+  /** Fiche du projet : elle ne reçoit pas de fichier (D-731). */
+  noFile?: boolean | undefined;
 }
 
 type Picked = { kind: 'field' | 'section'; key: string };
 
-export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenField }: SheetComposerProps) {
+export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenField, noFile }: SheetComposerProps) {
+  const kinds = noFile ? FIELD_TYPES.filter((k) => k !== 'file') : FIELD_TYPES;
   const [wanted, setPicked] = useState<Picked | null>(null);
   const names = useInlineName();
   const sections = formSections(type);
@@ -47,6 +49,8 @@ export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenFi
 
   /** Applique le geste ; une section que le geste vide disparaît : c'est dit. */
   const apply = (next: ObjectTypeDef, words: string): string => {
+    // Reposé à sa place, ou une flèche au bord : rien à annuler ensuite.
+    if (JSON.stringify([next.fields, next.form]) === JSON.stringify([type.fields, type.form])) return '';
     const gone = placed.filter((s) => !next.form?.sections.some((x) => x.key === s.key)).map((s) => `« ${s.label} »`);
     onChange(next);
     return gone.length > 0 ? `${words} Section ${gone.join(', ')} retirée : elle n’a plus de champ.` : words;
@@ -102,12 +106,11 @@ export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenFi
         label={`Nouveau nom ${what} « ${label} »`}
         onRename={rename}
         onDone={(keyboard) => {
-          names.stop();
-          if (keyboard) focusWhenReady(() => document.querySelector<HTMLElement>(`[data-composer-name="${CSS.escape(id)}"]`));
+          names.stop(keyboard);
         }}
       />
     ) : (
-      <button type="button" className="composer-name" data-sort-through="" data-composer-name={id} aria-pressed={picked} title={RENAME_HINT} {...names.openers(id)} onClick={sort.unlessDragged(pick)}>
+      <button type="button" className="composer-name" data-sort-through="" aria-pressed={picked} title={RENAME_HINT} {...names.openers(id)} onClick={sort.unlessDragged(pick)}>
         {label || '(sans libellé)'}
         {mark}
       </button>
@@ -144,7 +147,7 @@ export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenFi
     <div className="composer" {...sort.rootProps}>
       <div className="composer-palette" role="group" aria-label="Champs à ajouter">
         <span className="composer-palette-title">Ajouter un champ</span>
-        {FIELD_TYPES.map((kind) => {
+        {kinds.map((kind) => {
           const item: SortItem = { id: `${NEW}${kind}`, kind: 'new', label: FIELD_TYPE_LABELS[kind] };
           return (
             <button key={kind} type="button" className="composer-chip" title="Glisser dans la fiche, ou cliquer pour ajouter à la fin" {...sort.grab(item)} onClick={sort.unlessDragged(() => sort.say(add(kind, null, type.fields.length)))}>
@@ -198,6 +201,7 @@ export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenFi
           <FieldPanel
             key={field.key}
             field={field}
+            kinds={kinds}
             sections={placed}
             at={placed.find((s) => s.fields.includes(field.key))?.key ?? ''}
             onField={setField}
@@ -248,6 +252,7 @@ export function SheetComposer({ type, onChange, onRemoveField, refusal, onOpenFi
 
 interface FieldPanelProps {
   field: FieldDef;
+  kinds: readonly FieldType[];
   sections: readonly { key: string; label: string }[];
   /** Section du champ ; vide : aucune. */
   at: string;
@@ -259,7 +264,7 @@ interface FieldPanelProps {
 }
 
 /** L'essentiel d'un champ ; le reste s'ouvre dans « Champs ». */
-function FieldPanel({ field, sections, at, onField, onPlace, onDuplicate, onOpen, onRemove }: FieldPanelProps) {
+function FieldPanel({ field, kinds, sections, at, onField, onPlace, onDuplicate, onOpen, onRemove }: FieldPanelProps) {
   return (
     <>
       <h4>Champ « {field.label} »</h4>
@@ -270,7 +275,7 @@ function FieldPanel({ field, sections, at, onField, onPlace, onDuplicate, onOpen
       <div className="studio-label">
         <label htmlFor="composer-field-type">Genre</label>
         <select id="composer-field-type" value={field.type} onChange={(e) => onField(changeFieldType(field, e.target.value as FieldType))}>
-          {FIELD_TYPES.map((t) => (
+          {kinds.map((t) => (
             <option key={t} value={t}>
               {FIELD_TYPE_LABELS[t]}
             </option>

@@ -168,8 +168,11 @@ export function useSortDrag({ onDrop, onStep, idAfter }: SortOptions) {
     const delta = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : 0;
     if (delta === 0 || !latest.current.onStep || e.altKey !== alt || e.ctrlKey || e.metaKey) return;
     e.preventDefault();
-    refocus.current = idAfter?.(item, delta) ?? item.id;
-    setSaid(latest.current.onStep(item, delta) || '');
+    const back = idAfter?.(item, delta) ?? item.id;
+    const words = latest.current.onStep(item, delta) || '';
+    // Rien n'a bougé : la poignée garde le curseur, il n'y a rien à lui rendre plus tard.
+    if (words) refocus.current = back;
+    setSaid(words);
   };
 
   const grip = (item: SortItem, name = `Déplacer « ${item.label} »`) => (
