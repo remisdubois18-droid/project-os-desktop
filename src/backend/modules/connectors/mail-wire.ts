@@ -456,8 +456,8 @@ function htmlText(html: string): string {
     at = token.lastIndex;
     if (tag === '<!--' || m[1]) {
       // Comme un navigateur : `--!>` ferme aussi un commentaire, et `<!-->` est déjà fermé.
-      const close = tag === '<!--' ? /-->|(?<!<!)--!>/g : new RegExp(`</${m[1]}(?=[\\s/>])`, 'gi');
-      close.lastIndex = tag === '<!--' ? at - 2 : at;
+      const close = tag === '<!--' ? /--!?>/g : new RegExp(`</${m[1]}(?=[\\s/>])`, 'gi');
+      close.lastIndex = tag === '<!--' && html[at] !== '!' ? at - 2 : at;
       const end = close.exec(html) ? html.indexOf('>', close.lastIndex - 1) : -1;
       at = end < 0 ? html.length : end + 1;
     } else if (!tag.endsWith('>')) {
