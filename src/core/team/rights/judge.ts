@@ -396,12 +396,17 @@ class ProjectJudge {
 
   /** Le nom affiché ne peut pas être celui d'un autre membre. */
   private takesName(row: TeamRow): boolean {
-    const { signer, signs } = PROJECT_TABLE_RULES[row.table]!;
+    const rule = PROJECT_TABLE_RULES[row.table]!;
+    const { signer, signs } = rule;
     const column = row.kind === 'insert' ? (signer ?? signs) : row.kind === 'update' ? signs : undefined;
     const name = column ? valueOf(row, column) : null;
     // Une décision posée ou changée sans dire par qui resterait signée de son auteur d'avant.
     if (signs && !isGone(row) && typeof name !== 'string') return true;
-    return typeof name === 'string' && !isErased(name) && (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames.has(memberNameKey(name));
+    const takes = (value: TeamValue | undefined, names: ReadonlySet<string>) => typeof value === 'string' && !isErased(value) && names.has(memberNameKey(value));
+    if (takes(name, (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames)) return true;
+    // Toute colonne qui nomme une personne, quand elle est écrite, ne porte jamais le nom d'un autre membre (EQ-5, EQ-9).
+    if (!isGone(row)) for (const col of rule.authored ?? []) if (takes(valueOf(row, col), this.author.otherNames)) return true;
+    return false;
   }
 
   /**
