@@ -32,7 +32,7 @@ import type { PassageRange } from '../../../core/meetings/proposal-source';
 import { notedParticipants } from '../../../core/meetings/noted-participants';
 import { MinutesPanel } from './MinutesPanel';
 import { ClosurePrompt } from './MinutesProcessing';
-import { requestPassage } from './SpokenText';
+import { passageRequestOf, requestPassage } from '../../shell/menu/meeting-request';
 import { PreparationPanel } from './PreparationPanel';
 import { pendingCount, ReviewPanel, useAssistantProposals } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
@@ -187,7 +187,7 @@ export function MeetingContent({
   /** Ouvre une autre réunion de la série (D-566) ; absent : les dates sont seulement lues. */
   onOpenMeeting?: ((meetingId: string) => void) | undefined;
 }) {
-  const [step, setStep] = useState<Step>('preparation');
+  const [step, setStep] = useState<Step>(() => (passageRequestOf(d.meeting.id) ? 'minutes' : 'preparation'));
   const { run, error } = useRunner();
   const m = d.meeting;
   const meetingId = m.id;

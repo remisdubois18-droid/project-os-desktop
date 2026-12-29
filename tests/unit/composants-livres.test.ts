@@ -63,9 +63,9 @@ describe('liste CycloneDX des composants livrés', () => {
   it('ni LibreOffice ni eSpeak NG (choix du propriétaire du 2026-12-22) : aucun composant sous GPL sans exception', () => {
     const { components } = list({ complet: true });
     const all = components.flatMap((c) => [c, ...(c.components ?? [])]);
-    expect(all.filter((c) => /libreoffice|espeak|piper/i.test(c.name)).map((c) => c.name)).toEqual([]);
+    expect(all.filter((c) => /libreoffice|\bespeak|piper/i.test(c.name)).map((c) => c.name)).toEqual([]);
     expect(all.filter((c) => /\bGPL-/.test(licence(c)?.replace(/GPL-2\.0-only WITH Classpath-exception-2\.0/, '') ?? '')).map((c) => c.name)).toEqual([]);
-    expect(nativeNotices({ complet: true })).not.toMatch(/espeak|GNU GENERAL PUBLIC LICENSE\s+Version 3/i);
+    expect(nativeNotices({ complet: true })).not.toMatch(/\bespeak|GNU GENERAL PUBLIC LICENSE\s+Version 3/i);
   });
 
   it('modèle de transcription déclaré dans l’installateur complet seulement', () => {

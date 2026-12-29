@@ -346,6 +346,7 @@ describe('export vers un serveur', () => {
         "documents.exportView",
         "finance.exportBudget",
         "imports.exportReport",
+        "meetings.exportBriefing",
         "meetings.exportMinutes",
         "people.openEverything",
         "portfolio.exportDependenciesVsdx",

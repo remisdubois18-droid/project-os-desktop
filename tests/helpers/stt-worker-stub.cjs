@@ -40,6 +40,11 @@ if (!job.wavPath || !existsSync(job.wavPath)) {
   out({ ok: false, error: { kind: 'bad_job', message: 'Fichier de travail absent.' } });
   process.exit(1);
 }
+// Qui a parlé (D-1073) : une seule voix, sur tout le son.
+if (job.mode === 'voices') {
+  out({ ok: true, result: { turns: [{ startMs: 0, endMs: 1000, voice: 0 }], seconds: 1 } });
+  process.exit(0);
+}
 const size = readFileSync(job.wavPath).length;
 const finish = () => {
   if (process.env.POS_STUB_PASSAGE === '1') out({ passage: { startMs: 0, endMs: 900, text: 'transcription locale simulée' } });

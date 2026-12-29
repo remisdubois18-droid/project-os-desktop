@@ -117,7 +117,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     await expect(panel).toContainText('Prévenir les participants');
     await expect(panel).toContainText('Aucun accord d’enregistrement en vigueur');
     await expect(panel.getByRole('button', { name: 'Démarrer l’enregistrement' })).toBeDisabled();
-    await expect(panel.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();
+    await expect(panel.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' })).toBeDisabled();
     await panel.locator('[data-notice]').scrollIntoViewIfNeeded();
     await shot(page, 'c2-01-notice-proposee');
     const purpose = panel.getByLabel('Finalité');
@@ -148,7 +148,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
     clicks = 0;
     await stubOpenDialog(app, first);
     await check(panel.getByLabel('Les participants ont reçu l’information ci-dessus'));
-    await click(panel.getByRole('button', { name: 'Importer un fichier audio…' }));
+    await click(panel.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }));
     const card1 = panel.locator('[data-recording="comite.wav"]');
     await expect(card1).toBeVisible();
     await expect(panel).toContainText('Enregistrement accordé le');
@@ -179,7 +179,7 @@ test('transcription, chemin court : import et micro, moteur préparé en un gest
 
     // 3. Second fichier : quitter la réunion pendant la transcription, revenir (le panneau se rattache), annuler, recommencer.
     await stubOpenDialog(app, second);
-    await panel.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    await panel.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
     const card2 = panel.locator('[data-recording="suite.wav"]');
     await expect(card2).toBeVisible();
     await card2.getByRole('button', { name: 'Transcrire', exact: true }).click();

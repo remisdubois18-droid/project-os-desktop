@@ -23,6 +23,7 @@ const SIGNATURES: Record<string, { label: string; test: (b: Uint8Array) => boole
   '.oga': { label: 'Ogg (OggS)', test: (b) => ascii(b, 0, 'OggS') },
   '.opus': { label: 'Ogg (OggS)', test: (b) => ascii(b, 0, 'OggS') },
   '.webm': { label: 'EBML (WebM)', test: (b) => b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3 },
+  '.mp4': { label: 'conteneur MP4 (ftyp)', test: (b) => ascii(b, 4, 'ftyp') },
   '.flac': { label: 'fLaC ou ID3', test: (b) => ascii(b, 0, 'fLaC') || id3(b) },
 };
 

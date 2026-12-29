@@ -95,6 +95,8 @@ describe('fichiers audio (M2-M-6, M2-M-7) et frontière multipart (M2-M-10)', ()
     expect(audioSignatureProblem('.mp3', b([0xff, 0xfb, 0x90]))).toBeNull();
     expect(audioSignatureProblem('.mp3', b('Ceci est un texte'))).toMatch(/ne correspond pas au format \.mp3/);
     expect(audioSignatureProblem('.m4a', b([0, 0, 0, 0x20], 'ftypM4A '))).toBeNull();
+    expect(audioSignatureProblem('.mp4', b([0, 0, 0, 0x20], 'ftypisom'))).toBeNull();
+    expect(audioSignatureProblem('.mp4', b('RIFF'))).toMatch(/ftyp/);
     expect(audioSignatureProblem('.aac', b([0xff, 0xf1, 0x50]))).toBeNull();
     for (const ext of ['.ogg', '.oga', '.opus']) expect(audioSignatureProblem(ext, b('OggS', [0]))).toBeNull();
     expect(audioSignatureProblem('.webm', b([0x1a, 0x45, 0xdf, 0xa3]))).toBeNull();

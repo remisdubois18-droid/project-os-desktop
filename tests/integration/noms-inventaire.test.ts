@@ -171,7 +171,7 @@ links dep_type
 mailsend_phrases body
 meeting_agenda title notes purpose carried_from
 meeting_attachments file_name
-meeting_details meeting_type general_notes modality access_link start_time end_time time_zone series_unit series_origin
+meeting_details meeting_type general_notes briefing modality access_link start_time end_time time_zone series_unit series_origin
 meeting_minutes meeting_type reason
 meeting_minutes_choice drafted_mode
 meeting_minutes_drafts meeting_type source_fingerprint

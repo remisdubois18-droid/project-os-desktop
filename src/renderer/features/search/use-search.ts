@@ -15,7 +15,7 @@ import { dirtyGuards } from '../../components/leave-guard';
 import { aliasChoice, type PersonChoice } from '../../components/people-context';
 import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
-import { requestMeeting } from '../../shell/menu/meeting-request';
+import { requestMeeting, requestPassage } from '../../shell/menu/meeting-request';
 import { supplierAnchor, type Route } from '../../shell/navigation';
 import { KIND_ORDER, ME_UNKNOWN, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
@@ -315,7 +315,7 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
   if (hit.kind === 'document' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:documents' }, meetingId: null, document: { documentId: hit.itemId, versionId: hit.id } };
   // Pièce jointe d'une réunion (D-322) : la réunion qui la porte ; d'une carte : la fiche de la carte (dernière ligne).
   if (hit.kind === 'file' && hit.parent === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
-  if (hit.kind === 'meeting' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
+  if ((hit.kind === 'meeting' || hit.kind === 'spoken') && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:meetings' }, meetingId: hit.itemId };
   return { route: { kind: 'project', projectId: hit.projectId, ...(hit.itemId ? { itemId: hit.itemId } : {}) }, meetingId: null };
 }
 
@@ -324,10 +324,12 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
  * X-S) pour le projet visé, puis rend l'écran où aller. Seule implémentation du geste, appelée par `SearchDialog` ; l'ouverture ne
  * restaure ni ne désarchive rien.
  */
-export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): Route {
+export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent']; spoken?: SearchHit['spoken'] }): Route {
   const { route, meetingId, document } = routeOfHit(hit);
   if (hit.projectId === null) return route;
   if (meetingId) requestMeeting(hit.projectId, meetingId);
+  // Ce qui s'est dit (D-1074) : la réunion s'ouvre sur le passage.
+  if (meetingId && hit.spoken) requestPassage(meetingId, hit.spoken.recordingId, { ...hit.spoken, last: hit.spoken.first });
   if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
   return route;
 }

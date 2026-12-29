@@ -21,3 +21,23 @@
 .recordings-live { border: 2px solid var(--danger); border-radius: var(--radius); padding: 8px 12px; display: grid; gap: 6px; }
 .recordings-live-paused { border-color: var(--border); }
 }
+
+/* Qui a parlé (D-1073) : une voix par ligne, son nom à remplir, un extrait pour la reconnaître. */
+.recordings-voices {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.recordings-voices li {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(160px, 1.2fr) minmax(0, 2.4fr);
+  gap: 4px 12px;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .recordings-voices li {
+    grid-template-columns: 1fr;
+  }
+}
