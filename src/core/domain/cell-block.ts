@@ -56,8 +56,8 @@ export interface Spread {
   /** Lignes et colonnes collées qui n'ont pas de place dans la liste. */
   lostRows: number;
   lostCols: number;
-  /** Texte de la case à cette place. */
-  at(row: number, col: number): string;
+  /** Texte de la case à cette place ; `undefined` : la ligne collée est plus courte, rien ne va dans cette case. */
+  at(row: number, col: number): string | undefined;
 }
 
 /**
@@ -66,10 +66,10 @@ export interface Spread {
  */
 export function spread(table: readonly (readonly string[])[], chosen: { rows: number; cols: number }, room: { rows: number; cols: number }): Spread {
   const height = table.length;
-  const width = Math.max(1, ...table.map((r) => r.length));
+  const width = table.reduce((most, r) => Math.max(most, r.length), 1);
   const times = (all: number, one: number) => (all > one && all % one === 0 ? all : one);
   const wanted = { rows: times(chosen.rows, height), cols: times(chosen.cols, width) };
   const rows = Math.min(wanted.rows, room.rows);
   const cols = Math.min(wanted.cols, room.cols);
-  return { rows, cols, lostRows: wanted.rows - rows, lostCols: wanted.cols - cols, at: (r, c) => table[r % height]?.[c % width] ?? '' };
+  return { rows, cols, lostRows: wanted.rows - rows, lostCols: wanted.cols - cols, at: (r, c) => table[r % height]?.[c % width] };
 }

@@ -69,6 +69,12 @@ test('liste : bloc de cases, coller depuis un tableur, recopier vers le bas, cop
   await expect(dialog).toContainText(`${items[3]!.ref}, Échéance : « 31/02/2026 » : cette date n’existe pas.`);
   await shot(page, 'd1000-avant-de-coller');
   expect(await fields('echeance')).toEqual([null, null, null, null]);
+  // Échap ferme la fenêtre du premier coup, sans rien écrire.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  expect(await fields('echeance')).toEqual([null, null, null, null]);
+  await cell(2, 'echeance').focus();
+  await page.keyboard.press('ControlOrMeta+v');
   await dialog.getByRole('button', { name: 'Changer 1 case' }).click();
   await expect.poll(() => fields('echeance')).toEqual([null, null, dates[0], null]);
 
