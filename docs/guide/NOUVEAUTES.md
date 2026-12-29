@@ -50,6 +50,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Exporter en PDF, dessin seul » donne le dessin sans le plan écrit. Un grand dessin tient sur la première page.
 - L’étiquette d’un lien court ne cache plus sa flèche, et le texte de « Base de données » reste sous son trait.
 
+### Vitesse
+
+- L’export du Journal ne bloque plus l’application et peut s’annuler.
+- Sur un gros Espace de travail, enregistrer n’attend plus la fin du chargement de l’écran.
+- La rubrique « Temps » d’un long projet s’ouvre nettement plus vite.
+
 ## 0.10.7
 
 ### Déroulés heure par heure

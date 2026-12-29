@@ -3,7 +3,7 @@
  * export CSV. Lecture seule : l'historique n'est modifiable par personne depuis l'application.
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { Fragment, useContext, useId, useMemo, useState } from 'react';
+import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
 import { itemNames } from '../../../core/domain/fields';
 import { call, toApiError, type ApiError } from '../../api/client';
@@ -64,6 +64,12 @@ export function JournalPage() {
   const [exportForm, setExportForm] = useState(false);
   const [exportPw, setExportPw] = useState('');
   const [exportPw2, setExportPw2] = useState('');
+  const [exporting, setExporting] = useState<'non' | 'oui' | 'annulation'>('non');
+  const here = useRef(true);
+  useEffect(() => {
+    here.current = true;
+    return () => void (here.current = false);
+  }, []);
   const toast = useToast();
   const nav = useContext(NavigationContext);
   const params = useMemo(() => toParams(filters), [filters]);
@@ -94,14 +100,29 @@ export function JournalPage() {
         filters: [{ name: 'Export chiffré Project OS', extensions: ['posexport'] }],
       });
       if (!target) return;
+      setExporting('oui');
       const r = await call('backup.auditExportCsv', { ...params, destination: target.path, password, overwrite: target.replaceConfirmed });
       setExportForm(false);
       setExportPw('');
       setExportPw2('');
       toast.success(`Journal exporté (chiffré) : ${plural(r.rows, 'événement', 'événements')}${r.replaced ? ' ; fichier existant remplacé' : ''}`);
     } catch (e) {
-      setError(toApiError(e));
+      const failure = toApiError(e);
+      if (failure.code === 'CANCELLED') toast.info('Export annulé : aucun fichier n’a été gardé.');
+      // Écran quitté pendant l'export : l'échec se dit quand même.
+      else if (!here.current) toast.error('Journal non exporté', [failure.message]);
+      else setError(failure);
+    } finally {
+      setExporting('non');
     }
+  };
+
+  const cancelExport = () => {
+    setExporting('annulation');
+    void call('backup.cancel').catch((e: unknown) => {
+      setExporting('oui');
+      setError(toApiError(e));
+    });
   };
 
   const toggle = (id: string) =>
@@ -149,7 +170,7 @@ export function JournalPage() {
             size="sm"
             variant="primary"
             type="submit"
-            disabled={secretPasswordProblem(exportPw, 'fichier') !== null || exportPw !== exportPw2}
+            disabled={exporting !== 'non' || secretPasswordProblem(exportPw, 'fichier') !== null || exportPw !== exportPw2}
             aria-describedby={newPasswordBlocker(exportPw, exportPw2, 'fichier', true) ? 'journal-export-why' : undefined}
           >
             Exporter
@@ -175,6 +196,15 @@ export function JournalPage() {
             </Button>
           </p>
         </form>
+      )}
+
+      {exporting !== 'non' && (
+        <div className="history-audit-integrity">
+          <span role="status">Export du Journal en cours… Vous pouvez continuer à travailler.</span>
+          <Button size="sm" disabled={exporting === 'annulation'} onClick={cancelExport}>
+            {exporting === 'annulation' ? 'Annulation…' : 'Annuler l’export'}
+          </Button>
+        </div>
       )}
 
       {integrity.data && (
