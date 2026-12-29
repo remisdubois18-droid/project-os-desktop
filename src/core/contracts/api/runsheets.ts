@@ -8,7 +8,8 @@
  * - Tout geste rend le déroulé entier, étapes comprises.
  */
 import { z } from 'zod';
-import { RUNSHEET_DECISIONS, RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, RUNSHEET_TEXT_MAX, RUNSHEET_TITLE_MAX, RUNSHEET_TRACKS, type Runsheet } from '../../runsheets/model';
+import { RUNSHEET_DECISIONS, RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, RUNSHEET_STEPS_MAX, RUNSHEET_TEXT_MAX, RUNSHEET_TITLE_MAX, RUNSHEET_TRACKS, type Runsheet } from '../../runsheets/model';
+import type { UpcomingStep } from '../../runsheets/upcoming';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
 /** Les textes sont jugés par le service (phrase en français) ; ici une borne contre une entrée démesurée. */
@@ -28,7 +29,10 @@ const step = z.strictObject({ id: idSchema, stepId: idSchema });
 export const runsheetParams = {
   /** Déroulés du projet, ou d'un seul de ses éléments, du plus proche au plus ancien. */
   'runsheet.list': z.strictObject({ projectId: idSchema, itemId: idSchema.optional() }),
-  'runsheet.create': z.strictObject({ projectId: idSchema, title, startAt: instant, itemId: idSchema.nullable().optional(), notes: text.optional() }),
+  /** Étapes ouvertes des projets actifs jusqu'à `until`, tous responsables réunis (D-819) ; `from` : début du jour de la personne. */
+  'runsheet.upcoming': z.strictObject({ from: instant, until: instant }),
+  /** `steps` : étapes déjà préparées, écrites avec le déroulé ou pas du tout (D-819). */
+  'runsheet.create': z.strictObject({ projectId: idSchema, title, startAt: instant, itemId: idSchema.nullable().optional(), notes: text.optional(), steps: z.array(z.strictObject(stepFields)).max(RUNSHEET_STEPS_MAX).optional() }),
   /** Une fois le déroulé lancé, son heure de début ne change plus. */
   'runsheet.update': z.strictObject({ id: idSchema, rev: revSchema, title, startAt: instant, itemId: idSchema.nullable(), notes: text }),
   'runsheet.remove': sheet,
@@ -54,6 +58,6 @@ export const runsheetParams = {
   'runsheet.reopen': sheet,
 } as const;
 
-type Changes = Exclude<keyof typeof runsheetParams, 'runsheet.list' | 'runsheet.remove'>;
-export type RunsheetsResults = Record<Changes, Runsheet> & { 'runsheet.list': Runsheet[]; 'runsheet.remove': { removed: true } };
+type Changes = Exclude<keyof typeof runsheetParams, 'runsheet.list' | 'runsheet.upcoming' | 'runsheet.remove'>;
+export type RunsheetsResults = Record<Changes, Runsheet> & { 'runsheet.list': Runsheet[]; 'runsheet.upcoming': UpcomingStep[]; 'runsheet.remove': { removed: true } };
 export type RunsheetsApi = ModuleApi<typeof runsheetParams, RunsheetsResults>;

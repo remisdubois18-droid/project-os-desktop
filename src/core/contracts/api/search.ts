@@ -31,8 +31,10 @@ import type { ModuleApi } from './common';
  * par son texte (lu en tâche de fond, gardé en mémoire seulement). `id` est la pièce, `itemId` sa carte ou sa réunion (`parent`
  * le dit), `title` le nom du fichier, `ref` la référence de la carte ou de la réunion, `typeLabel` « sur la carte « … » » ou « sur
  * la réunion « … » ».
+ * `supplier`, `thing`, `runsheet` (D-830, ajout en fin) : fournisseur de l'annuaire, salle ou matériel partagé, déroulé d'un projet. Les deux
+ * premiers sont à l'Espace de travail : `projectId` est `null`. `typeLabel` dit les coordonnées, le lieu, ou l'état et le début prévu.
  */
-export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file'] as const;
+export const SEARCH_KINDS = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file', 'supplier', 'thing', 'runsheet'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 export type SearchState = 'archived' | 'trash' | null;
 /** Projet qui n'est plus actif : écrit sur chaque ligne qui en vient ; absent pour un projet actif. */
@@ -80,7 +82,8 @@ export interface SearchRawRow {
   kind: SearchKind;
   /** Identifiant de la ligne : projet, carte, réunion, commentaire, case ou version d'un document. */
   id: string;
-  projectId: string;
+  /** `null` : à l'Espace de travail (fournisseur, salle ou matériel). */
+  projectId: string | null;
   /** Carte, réunion, carte du commentaire ou de la case, ou document de la version ; `null` pour un projet. */
   itemId: string | null;
   projectName: string;
@@ -117,9 +120,10 @@ export interface SearchRawResult {
 export interface SearchHit {
   kind: SearchKind;
   id: string;
-  projectId: string;
+  /** `null` : à l'Espace de travail (fournisseur, salle ou matériel). */
+  projectId: string | null;
   itemId: string | null;
-  /** Nom du projet ; `null` quand le compte ne le lit pas. */
+  /** Nom du projet ; `null` sans projet. */
   projectName: string | null;
   /** Code du projet, écrit devant la référence (RCD-19) ; absent s'il n'en a pas. */
   projectCode?: string;

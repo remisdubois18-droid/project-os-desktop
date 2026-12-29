@@ -4,10 +4,35 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.6 — en préparation
 
+### Recherche
+
+- « Rechercher ou demander » trouve aussi les fournisseurs, les salles, le matériel et les déroulés. Le téléphone d’un fournisseur se lit tout de suite, et un clic ouvre la fiche, les réservations ou le déroulé.
+
 ### Menu au choix
 
 - Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.
 - Dans les trois derniers, « Enregistrements » s’ouvre depuis « Réunions ». Dans un projet, « Changements » et « Suivi des changements » n’en font plus qu’une, avec deux affichages. « Livrables » aussi.
+
+### Méthodes
+
+- Un document créé d’office par la méthode arrive avec son fichier, quand un modèle lui est rattaché.
+
+### Achats
+
+- Le montant d’une commande ou d’une facture a changé après l’accord : l’application le signale, et « Redonner l’accord… » le règle.
+- Une facture se paie en plusieurs fois : écrivez la somme payée, l’application montre ce qui reste.
+
+### Déroulés heure par heure
+
+- « Ma journée » montre les étapes de déroulé du jour. Vos étapes d’aujourd’hui et de demain sont aussi dans « Rappels ».
+- La fiche d’une vague de déploiement propose « Préparer un déroulé », avec une étape par ligne à faire.
+
+### Matériel et salles
+
+- Réservez une salle ou du matériel chaque semaine en une seule fois. Si des dates sont prises, l’application les montre et réserve les autres.
+- Une réunion qui se répète réserve sa salle pour toute la série.
+- Vous déplacez une réunion : sa réservation suit. Vous l’annulez : la salle est de nouveau libre.
+- « Rappels » vous prévient quand une de vos réservations est en conflit avec une autre.
 
 ## 0.10.5
 

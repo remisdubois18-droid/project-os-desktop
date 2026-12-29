@@ -15,7 +15,7 @@ import { evaluateRules } from './rules';
 import { plural } from './text';
 import { isLinkField, linkedIds } from './link-fields';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire, gardées si le type reste budgétaire.
-import { budgetToolFields } from '../finance/budget-outlook';
+import { toolFields } from './tool-fields';
 
 export type StateMappings = Record<string, Record<string, string>>;
 
@@ -263,9 +263,9 @@ export function planMethodMigration(input: {
         });
       }
     }
-    const before = [...t.fields, ...budgetToolFields(from, t.key)];
+    const before = [...t.fields, ...toolFields(from, t.key)];
     for (const item of ofType) {
-      const migrated = migrateFieldValues(before, [...target.fields, ...budgetToolFields(to, target.key)], item.fields, item.title);
+      const migrated = migrateFieldValues(before, [...target.fields, ...toolFields(to, target.key)], item.fields, item.title);
       for (const d of migrated.dropped) dataLoss.push({ itemId: item.id, ref: item.ref, field: d.field, value: d.value, shown: shown(before, d.field, d.value) });
       if (item.state !== null && !newWf) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'state', value: item.state, shown: findState(oldWf, item.state)?.label ?? item.state });
       if (item.deletedAt) continue;

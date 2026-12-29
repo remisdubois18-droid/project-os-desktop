@@ -18,6 +18,7 @@ import { Badge, Button, EmptyState, FormField } from '../../components/ui';
 import { plural } from '../../components/text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { AgreementNote } from './AgreementNote';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
 import { Money } from '../../components/money';
 
@@ -66,6 +67,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
           Le total des articles est de <Money value={follow.linesTotal} currency={s.currency} />.
         </p>
       )}
+      {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.currency} piece={order} item={item} may={may(order.typeKey)} />}
       {!order.excluded && (
         <div className="finance-toolbar">
           {item && may(order.typeKey) && <TransitionButtons item={item} openItem={ctx.openItem} workflow={findWorkflow(def, order.typeKey)} />}

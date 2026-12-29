@@ -9,7 +9,7 @@ import { CONSTRAINT_LABELS, type ConstraintType } from '../../../core/domain/tas
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { REPLACEMENT_END_LABEL } from '../../../core/portfolio/dependencies';
 // BAO-8, relance 1 de 4a (D-271, CH-218) : données de l'outil d'une ligne budgétaire, nommées par leur libellé.
-import { budgetToolFieldDef, budgetToolFields } from '../../../core/finance/budget-outlook';
+import { toolFieldDef, toolFields } from '../../../core/domain/tool-fields';
 import { KIND_LABELS } from '../../../core/journal/kind-labels';
 import { ACTION_LABELS as JOURNAL_ACTION_LABELS, KIND_ACTION_LABELS, flowNameOf, journalActionText } from './action-labels';
 import { parentChangeText, parentRefsOf } from './wbs/wbs-history';
@@ -169,7 +169,7 @@ export function linkEventDetail(
 }
 
 /** Clé de l'outil du budget (`fields.outil_depassement_*`) : sa définition, même hors type budgétaire (CH-232). */
-const toolFieldOf = (field: string) => (field.startsWith('fields.') ? budgetToolFieldDef(field.slice('fields.'.length)) : undefined);
+const toolFieldOf = (field: string) => (field.startsWith('fields.') ? toolFieldDef(field.slice('fields.'.length)) : undefined);
 
 /** Avancement réel d'un élément (D-333) : changements inscrits par `items.setProgress`. */
 const ACTUAL_LABELS: Record<string, string> = { percentComplete: '% achevé', actualStart: 'Début réel', actualEnd: 'Fin réelle', constraintType: 'Contrainte de date', constraintDate: 'Date de la contrainte', deadline: 'Date limite' };
@@ -193,7 +193,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
   const summary = moduleSummary(ev);
   if (summary) return summary;
   const wf = findWorkflow(method.definition, typeKey);
-  const defs = [...(type?.fields ?? []), ...budgetToolFields(method.definition, typeKey)];
+  const defs = [...(type?.fields ?? []), ...toolFields(method.definition, typeKey)];
   // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil (type qui n'est plus budgétaire).
   const fieldOf = (field: string) => defs.find((f) => `fields.${f.key}` === field) ?? toolFieldOf(field);
   const label = (field: string) => (field === 'title' ? 'Titre' : field === 'phase' ? 'Étape' : ACTUAL_LABELS[field] ?? fieldOf(field)?.label ?? field);
@@ -281,7 +281,7 @@ export function describeProjectEvent(ev: HistoryEvent, method: MethodVersionReco
   const summary = moduleSummary(ev);
   if (summary) return { subject, detail: summary };
   const changeText = (c: HistoryEvent['changes'][number]) => {
-    const f = [...(type?.fields ?? []), ...(item ? budgetToolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
+    const f = [...(type?.fields ?? []), ...(item ? toolFields(def, item.typeKey) : [])].find((x) => `fields.${x.key}` === c.field) ?? (item ? toolFieldOf(c.field) : undefined);
     const label = c.field === 'title' ? 'Titre' : c.field === 'phase' ? 'Étape' : f?.label ?? c.field;
     const show = (v: unknown) => (v === null || v === undefined ? '(vide)' : c.field === 'phase' ? phaseLabel(def, v) : referenceText(f, v, itemsById) ?? (displayValue(f, v as FieldValue) || String(v)));
     return `${label} : ${show(c.before)} → ${show(c.after)}`;

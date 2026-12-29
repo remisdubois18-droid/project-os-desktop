@@ -1,8 +1,9 @@
 /** Espace « Déroulés » d'un projet (D-790) : la liste, puis un déroulé ouvert à sa place. */
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { projectReadOnlyReason, projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
 import { RUNSHEET_STATE_LABELS, offersRunsheet, runsheetState, type Runsheet } from '../../../core/runsheets/model';
+import { waveSteps } from '../../../core/rollout/runsheet';
 import { Sign } from '../../components/icons';
 import { PageActions } from '../../components/page-actions';
 import { ReadFailed } from '../../components/query-state';
@@ -23,10 +24,14 @@ export function sortRunsheets(list: readonly Runsheet[]): Runsheet[] {
 export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
   const { project } = ctx;
   const q = useRunsheets(project.id);
-  const [shown, setShown] = useState<string | null>(null);
+  // Ouvert depuis « Mon travail » ou les rappels (D-819) : le déroulé demandé, tout de suite.
+  const [shown, setShown] = useState<string | null>(ctx.opening?.anchor ?? null);
   const [creating, setCreating] = useState(false);
   const writable = projectWritable(project, 'pilotage');
-  const items = ctx.items.filter((i) => offersRunsheet(ctx.method.definition, i.typeKey));
+  const def = ctx.method.definition;
+  const offered = useMemo(() => new Set(def.objectTypes.filter((t) => offersRunsheet(def, t.key)).map((t) => t.key)), [def]);
+  const items = ctx.items.filter((i) => offered.has(i.typeKey));
+  const prepare = useCallback((id: string) => waveSteps(def, ctx.items, id), [def, ctx.items]);
   if (!q.data) return q.failed ? <ReadFailed what="les déroulés" error={q.error!} onRetry={q.reload} /> : <Spinner />;
   const list = sortRunsheets(q.data);
   const sheet = list.find((r) => r.id === shown);
@@ -78,6 +83,7 @@ export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
           mode="create"
           start={{ title: '', startAt: defaultStart(null), itemId: null, notes: '' }}
           items={items}
+          prepare={prepare}
           onClose={() => setCreating(false)}
           onDone={(r) => {
             setCreating(false);

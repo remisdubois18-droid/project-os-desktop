@@ -24,6 +24,7 @@ import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
+import { installmentsOf, installmentsTotal } from './payments';
 
 export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
   const config = state.config;
@@ -55,7 +56,14 @@ export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementC
     };
     // Retenue de garantie (D-775) : payée le jour où elle est rendue, à part du reste de la facture.
     const released = cfg.retentionReleasedField ? i.fields[cfg.retentionReleasedField] : undefined;
-    const own = parts.retention > 0 ? [source, { ...source, amount: parts.retention, paidDate: isIsoDate(released) ? released : null }] : [source];
+    // Paiements partiels (D-818) : chacun payé à sa date, le reste de la facture à la sienne. Leur somme reste le montant à payer.
+    const partial = cfg.kind === 'invoice' ? installmentsOf(i.fields) : [];
+    const rest = partial.length > 0 ? { ...source, amount: roundAmount(source.amount - installmentsTotal(partial)) } : source;
+    const own = [
+      ...partial.map((x) => ({ ...source, amount: x.amount, paidDate: x.date })),
+      ...(partial.length === 0 || rest.amount !== 0 ? [rest] : []),
+      ...(parts.retention > 0 ? [{ ...source, amount: parts.retention, paidDate: isIsoDate(released) ? released : null }] : []),
+    ];
     const lineField = cfg.budgetLineField ? type?.fields.find((f) => f.key === cfg.budgetLineField) : undefined;
     const target = lineField ? i.fields[lineField.key] : undefined;
     const line = typeof target === 'string' ? byId.get(target) : undefined;

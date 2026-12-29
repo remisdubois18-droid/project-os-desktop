@@ -178,7 +178,7 @@ export class WorkspaceSession {
     this.teamIdOf = opts.teamIdOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.itemTransitionFacts = opts.itemTransitionFacts ?? [];
-    this.itemHooks = opts.itemHooks ?? { created: [], updated: [], marked: [], undoing: [], gestures: new Map() };
+    this.itemHooks = opts.itemHooks ?? { created: [], updated: [], hours: [], marked: [], undoing: [], gestures: new Map() };
     this.projectCreateHooks = opts.projectCreateHooks ?? new Map();
     this.projectMigrationHooks = opts.projectMigrationHooks ?? new Map();
   }

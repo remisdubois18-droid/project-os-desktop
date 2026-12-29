@@ -40,6 +40,8 @@ vi.mock('../../src/renderer/components/toast', () => ({
 // « Confié par vos collègues » (D-540) a ses propres essais.
 vi.mock('../../src/renderer/features/my-work/MyWorkHanded', () => ({ HANDED_TITLE: '', HandedOver: () => null, useHandedOver: () => [] }));
 vi.mock('../../src/renderer/shell/menu/usePreferences', () => ({ usePrefs: () => null }));
+// Les étapes de déroulé du jour (D-819) ont leurs propres essais.
+vi.mock('../../src/renderer/components/runsheet-steps', async (orig) => ({ ...(await orig<object>()), useRunsheetSteps: () => ({ mine: [], all: [], today: '2026-10-09', failed: false }) }));
 // Le plan du jour (D-563) a ses propres essais.
 vi.mock('../../src/renderer/features/projects/time/my-day-store', () => ({ useMyDay: () => ({ data: undefined }), writeMyDay: () => Promise.resolve() }));
 vi.mock('../../src/renderer/shell/navigation', () => ({ useNavigation: () => ({ route: { kind: 'my-work' }, navigate: () => undefined }) }));

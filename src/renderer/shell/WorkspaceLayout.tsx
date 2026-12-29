@@ -283,7 +283,12 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(
     () =>
       startLaunchReminder({
-        load: () => loadRemindersShared().then((d) => d.reminders.counts),
+        load: async () => {
+          const { counts } = (await loadRemindersShared()).reminders;
+          // Réservations non lues : les autres rappels partent quand même.
+          const clashes = await call('bookings.conflicts', {}).catch(() => []);
+          return clashes.length > 0 ? { ...counts, bookings: clashes.length } : counts;
+        },
         notify: (counts) => call('shell.notifyDesktop', counts),
         settings: () => call('shell.getReminderSettings'),
         say: (message) => sayRef.current(message),

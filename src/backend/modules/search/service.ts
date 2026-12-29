@@ -7,8 +7,8 @@
  * Ce que l'on cherche : projet (nom, code, description) ; carte (titre, référence, description et responsable, **par les rôles
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
- * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe). Un
- * élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe) ;
+ * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
@@ -28,7 +28,9 @@ import { keptContentsOf } from '../../workspace/kept-contents';
 import { HIDDEN_CARDS_SERVICE, type HiddenCards } from '../../../core/domain/board-archive';
 import type { WorkspaceSession } from '../../workspace/session';
 import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
-import { SearchTextIndex, type Candidates, type IndexKind } from './text-index';
+import { NO_PROJECT_ID, SearchTextIndex, type Candidates, type IndexKind } from './text-index';
+import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
+import { sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
 import { AttachmentTexts } from './attachment-text';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 
@@ -240,7 +242,7 @@ export class SearchService {
         }
         if (rows.length >= 2 * SEARCH_RAW_MAX) keepSoonest();
       }
-      const status = statusOf.get(row.projectId);
+      const status = row.projectId === null ? undefined : statusOf.get(row.projectId);
       rows.push(status === undefined || status === 'active' ? row : { ...row, projectState: status });
       return true;
     };
@@ -250,6 +252,11 @@ export class SearchService {
     // Sans aucun mot (critères seuls), l'index ne désigne rien : tout est lu.
     const candidates = words.length === 0 ? null : await this.candidates(words, p.projectId);
     const ids = (projectId: string, kind: IndexKind): Ids => (candidates === null ? null : (candidates.get(projectId)?.get(kind) ?? []));
+    // À aucun projet (D-830) : pas cherchés dans un projet choisi, ni sous le préfixe d'un projet.
+    if (p.projectId === undefined && named.length === 0) {
+      if (wants('supplier')) this.sharedRows<SupplierRow>('suppliers', ids(NO_PROJECT_ID, 'supplier'), (r) => supplierHit(r, words), add);
+      if (wants('thing')) this.sharedRows<ThingRow>('things', ids(NO_PROJECT_ID, 'thing'), (r) => thingHit(r, words), add);
+    }
     for (const row of projects) {
       if (full) break;
       // Index : un projet sans aucun candidat n'est pas lu (ni lui, ni ses éléments).
@@ -259,7 +266,7 @@ export class SearchService {
       if (projectDeleted && !p.includeTrash) continue;
       if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
-      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file')) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet')) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -271,6 +278,7 @@ export class SearchService {
           if (wants('card') || wants('meeting')) await this.itemRows(row, def, projectDeleted, words, p, wants, add, () => full, archived, ids(row.id, 'item'), types);
           if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
           if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
+          if (wants('runsheet') && !full) this.runsheetRows(row, projectDeleted, words, add, ids(row.id, 'runsheet'));
           if (documents && !full) await this.documentRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'version'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'card', ids(row.id, 'cardfile'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'meeting', ids(row.id, 'meetingfile'));
@@ -280,6 +288,24 @@ export class SearchService {
     }
     if (rows.length > SEARCH_RAW_MAX) keepSoonest();
     return { rows, wordCount: words.length, capped, types: [...types].sort((a, b) => a.localeCompare(b, 'fr')) };
+  }
+
+  /** Fournisseurs, ou salles et matériel : une table courte, lue d'un coup. */
+  private sharedRows<T>(table: 'suppliers' | 'things', only: Ids, hit: (row: T) => SearchRawRow | null, add: (r: SearchRawRow) => boolean): void {
+    if (only?.length === 0) return;
+    for (const r of only === null ? this.s.db.all<T>(SQL[table]) : this.s.db.all<T>(SQL_CANDIDATES[table], JSON.stringify(only))) {
+      const row = hit(r);
+      if (row && !add(row)) return;
+    }
+  }
+
+  /** Déroulés d'un projet (200 au plus) ; l'état suit celui du projet : un déroulé n'a pas de corbeille. */
+  private runsheetRows(project: ProjectRow, projectDeleted: boolean, words: readonly string[], add: (r: SearchRawRow) => boolean, only: Ids): void {
+    if (only?.length === 0) return;
+    for (const r of only === null ? this.s.db.all<SheetRow>(SQL.runsheets, project.id) : this.s.db.all<SheetRow>(SQL_CANDIDATES.runsheets, project.id, JSON.stringify(only))) {
+      const hit = sheetHit(r, this.s.db.all<StepRow>(SQL.runsheetSteps, r.id), words);
+      if (hit && !add({ ...hit, projectId: project.id, projectName: project.name, ...withProjectCode(project), state: projectDeleted ? 'trash' : null, projectDeleted })) return;
+    }
   }
 
   /** Méthode d'un projet, ou `null` si elle est introuvable (jamais une exception). */
