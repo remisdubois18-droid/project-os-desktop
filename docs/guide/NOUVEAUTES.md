@@ -4,6 +4,125 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.9 — en préparation
 
+### Listes, filtres et tâches
+
+- Filtrer : ajoutez des conditions sur n’importe quelle information, avec « toutes » ou « au moins une ».
+- Une vue enregistrée garde aussi votre filtre, et se choisit d’un clic au-dessus de la liste.
+- « Toutes les tâches » a un affichage en liste : triez, corrigez une case sur place, gardez vos vues.
+- Dans une liste, choisissez un bloc de cases en glissant la souris, collez-y un tableau copié d’Excel ou recopiez une valeur vers le bas. Un seul « Annuler » défait tout.
+- Colorez les lignes, les cartes et les barres qui remplissent une condition.
+- Faites la somme ou la moyenne d’une colonne au pied d’une liste.
+- Glissez des fichiers ou un courriel sur « Documents », une fiche ou une réunion pour les ranger. Un courriel glissé devient une tâche en un geste.
+
+### Planning
+
+- Dans le Gantt, vous revenez sur vos vingt derniers gestes, puis vous les rétablissez.
+- Vous déplacez plusieurs barres d’un seul geste, vous rangez les lignes à la souris et vous choisissez les colonnes du tableau.
+- Le Gantt s’imprime en PDF avec ses dépendances, son chemin critique et sa référence.
+- « Vérifier le planning » signale les tâches reliées à rien, les dates non tenues et l’avancement oublié.
+- Vous essayez une variante du planning sans toucher au projet, puis vous reprenez les changements choisis.
+- Le planning donne la chance de tenir la date de fin, et les tâches qui pèsent le plus.
+- La charge des personnes se lit sous le Gantt, et l’application propose un lissage entre plusieurs projets.
+- « Jalons qui glissent » montre comment les dates ont bougé. La valeur acquise se lit aussi à une date passée.
+
+### Au quotidien
+
+- Le plan du jour dit le temps libre qui reste, et « Faire le point sur la semaine » réunit ce qui est à replacer.
+- L’ajout rapide comprend « tous les lundis », et une tâche personnelle peut revenir toute seule.
+- « Dicter » écrit une tâche à votre place. Le son est lu sur votre ordinateur et n’est pas gardé.
+- « Suivre » montre ce que d’autres changent dans une fiche, et « Copier le lien » donne son adresse.
+- « Choisir mes favoris » garde vos rubriques en haut du menu.
+- Un clic droit sur l’icône de la barre des tâches ajoute une tâche, ouvre votre journée ou lance une recherche.
+- « Annuler » et « Rétablir » valent dans les formulaires, les sondages, les rapports, le tableau de bord et les modèles.
+- Un commentaire commencé n’est plus perdu si l’application s’arrête : la fiche propose de le reprendre.
+- Une pièce jointe retirée par erreur se retrouve dans « Éléments supprimés », sur le même ordinateur.
+
+### Projets et modèles
+
+- « Nouveau projet » demande quel est votre projet (achat, travaux, événement…) et choisit la méthode qui convient. Vos modèles paraissent sous leur type.
+- Un modèle de projet se compose sur un planning : glissez les barres, tirez un trait pour enchaîner, tapez les titres l’un après l’autre.
+- Un modèle de projet garde aussi les réunions, avec leur ordre du jour, et les automatismes.
+- Un projet d’exemple s’ouvre d’un clic et s’efface quand vous voulez.
+- La fiche du projet liste ce qui reste ouvert avant la clôture, et peut annuler les réservations à venir.
+
+### Studio et automatismes
+
+- Composez la fiche à la souris : glissez un genre de champ, déplacez un champ ou une section, réglez-les à côté.
+- Rangez champs, choix, statuts, vues et colonnes en les glissant, et changez un nom sur place d’un double-clic.
+- Voyez une vue avec des exemples pendant que vous la réglez.
+- Ajoutez un champ depuis la fiche d’un élément ou du projet, sans ouvrir le Studio.
+- Écrivez une formule comme dans un tableur, par exemple =ARRONDI([Charge]*[Prix];2).
+- Revenez à la version d’avant d’une méthode même après avoir travaillé : votre travail reste.
+- Essayez un automatisme avant de l’activer : l’application montre les éléments qu’il toucherait et ce qu’il changerait, sans rien modifier.
+
+### Formulaires et sondages
+
+- Dans un formulaire ou un sondage nominatif, une question peut n’apparaître que selon la réponse à une autre.
+- « Voir la page » et « Voir le sondage » montrent un questionnaire avant l’envoi, sans rien enregistrer.
+- Les questions se déplacent à la souris, et la page garde les réponses en cours si la personne la recharge.
+
+### Réunions et visites
+
+- Réservez la salle en planifiant la réunion, et préparez une page à lire avant, à donner en PDF.
+- Les notes de réunion s’enregistrent seules et acceptent des listes et des cases à cocher.
+- L’application sépare les voix d’un enregistrement, sur votre ordinateur ; vous dites qui est qui. Une vidéo .mp4 se transcrit comme un son.
+- La recherche trouve ce qui s’est dit en réunion et ouvre le passage, que vous pouvez ajouter à vos notes.
+- En visite, notez vos réserves en cliquant sur le plan, contrôlez une liste de points et ajoutez vos photos en une fois.
+
+### Documents et schémas
+
+- Dans une page, tapez « @ » pour citer une tâche, un risque ou un jalon. La fiche montre à son tour les pages qui la citent.
+- Préparez une page de suivi pour une personne qui n’a pas l’application, et mettez-la à jour au même endroit d’un clic.
+- Montrez un document dans tous les projets, sans le copier. Appliquez votre charte à tous vos modèles en une fois.
+- La recherche trouve le texte des PDF scannés et des photos de documents.
+- Schémas : choisissez plusieurs formes d’un coup pour les aligner, les copier, les coller ou les supprimer.
+- Procédures : glissez une forme depuis la palette, cliquez sur « + » pour l’étape suivante, ou collez un tableau d’étapes copié d’Excel.
+- Procédures : « Chercher les étapes oubliées » montre les étapes isolées ou sans suite.
+- Tableau blanc : allez à la ligne dans les formes et les textes.
+
+### Tests, événements et formations
+
+- Recette : déroulez les tests d’une campagne l’un après l’autre. Un test en échec propose son anomalie déjà remplie.
+- Événement : le programme se lit par salle, et chaque invité garde son invitation, sa réponse et son arrivée.
+- Formations : convoquez les personnes inscrites par courriel, chacune avec son propre message.
+- Exigences : demandez plusieurs preuves pour une même exigence.
+
+### Portefeuille et sprints
+
+- Un objectif du portefeuille peut avancer tout seul avec ses projets, et dire le gain prévu et le gain obtenu.
+- « Mises en production » réunit celles de tous les projets, et signale celles qui tombent au même moment ou pendant une période interdite.
+- Vous glissez un projet dans la feuille de route pour voir l’effet, sans rien changer.
+- Chaque version a une fin prévue, selon la vitesse de l’équipe et les absences. Le suivi des sprints dit ce qui a été ajouté ou retiré en cours de route.
+
+### Assistants IA
+
+- Interdisez un projet sensible aux IA en ligne, d’une case dans sa fiche : l’assistant, Claude et ChatGPT n’en reçoivent plus rien.
+- Choisissez des mots toujours masqués avant un envoi à une IA en ligne. L’assistant dit combien de valeurs il a masquées, et peut montrer ce qui part.
+- Quand une réponse de l’IA contredit vos éléments, l’application le signale et explique l’écart.
+- Décrivez un automatisme, un formulaire ou un rapport en une phrase : l’IA le propose, vous le réglez avant de l’enregistrer.
+
+### Connexions
+
+- « Connecteurs » dit d’un coup d’œil si chaque connexion marche, et quoi faire sinon.
+- Un événement ou un ticket illisible n’empêche plus de lire les autres : il est nommé.
+- Un bouton envoie un courriel de test à votre propre adresse.
+- L’application peut vous prévenir quand un agenda ou un outil relié a changé. Rien n’est appliqué sans vous.
+
+### Équipe
+
+- Le bouton « Journal… » dit qui a changé une fiche fournisseur, une salle ou une réservation, et quand.
+- Un administrateur voit l’état du dossier partagé : sa taille, l’ordinateur qui ne donne plus signe, un envoi abîmé et quoi faire.
+- Le dossier partagé grossit moins vite : une ancienne version de document que tout le monde a reçue en part au bout de 30 jours. Chaque ordinateur garde les siennes.
+- Un automatisme de tableau ne se déclenche que pour une personne qui a le droit de faire ce qu’il fait.
+
+### Sauvegarde et vitesse
+
+- Vous continuez à travailler pendant la sauvegarde ou la vérification d’un gros Espace de travail.
+- Un fichier manquant n’empêche plus de sauvegarder : la sauvegarde se fait, dit qu’elle est incomplète et nomme ce qui manque.
+- RAID, achats, visites et recette s’ouvrent plus vite ; la suite des longues listes s’affiche en descendant.
+- Quand il y a beaucoup d’alertes d’achats, elles sont regroupées par sujet avec leur nombre.
+- Pour un très gros projet, le tableau de bord vous conseille de le clôturer puis de l’archiver.
+
 ## 0.10.8
 
 ### Écrans et rubriques
