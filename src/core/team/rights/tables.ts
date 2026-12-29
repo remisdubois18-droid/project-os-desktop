@@ -114,7 +114,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   form_receipts: { key: byId, place: at.some, remove: 'edit', parents: { form: 'form_defs', item: 'items' } },
 
   /* Éléments et ce qui s'y rattache */
-  items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'], authored: ['created_by', 'updated_by'] },
+  items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'], authored: ['created_by'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
   card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
