@@ -241,11 +241,31 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 
 | Écran | Présentations (la première est celle de départ) |
 | --- | --- |
+| Menu de gauche | **Complet**, **Liste courte**, **Groupes à ouvrir** ou **Deux colonnes** |
 | Cases du réseau des tâches | **Carte**, **Compacte** ou **Détaillée, avec les marges** |
 | Page « Modèles » du Studio | **Créer en haut, liste dessous**, **Rangée par sorte** ou **Vitrine** |
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
 | Commentaires sur un PDF ou une image | **À côté de la page** ou **En bulle, sur la page** |
 | Page d’un formulaire à remplir | **Feuille**, **Cartes** ou **Deux colonnes** |
+
+Pour le menu de gauche :
+
+- **Complet** montre toutes les rubriques et les noms des projets en cours.
+- **Liste courte** retire les noms des projets du menu de **Portefeuille** : la liste est plus courte. Ils restent dans **Projets** et dans **Ma journée**.
+- **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois.
+- **Deux colonnes** met les parties de l’application à gauche, et leurs rubriques à côté. Dans une petite fenêtre, les parties reviennent en haut.
+
+Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’une, et vous choisissez l’affichage en haut de la page :
+
+| Rubrique | Affichages |
+| --- | --- |
+| **Réunions**, dans **Portefeuille** | **Réunions** ou **Enregistrements** |
+| **Changements**, dans un projet | **À décider et effets** (le suivi des changements) ou **Liste complète** |
+| **Livrables**, dans un projet | **À valider et à produire** (le suivi des livrables) ou **Liste complète** |
+
+Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
+
+Ce guide décrit le menu **Complet**.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 

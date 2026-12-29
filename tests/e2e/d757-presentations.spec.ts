@@ -38,7 +38,7 @@ test('réseau des tâches : carte, compacte, détaillée ; le choix tient après
     for (const suivante of [rediger, relire]) await appelPont(page, 'links.create', { projectId, fromId: suivante.id, toId: cadrer.id, kind: 'depends_on' });
     await page.reload();
     await rubrique(page, 'Apparence');
-    await expect(page.locator('[data-look-choice] input:checked')).toHaveCount(5);
+    await expect(page.locator('[data-look-choice] input:checked')).toHaveCount(6);
     await lisibleClairEtSombre(page, 'Paramètres, Apparence');
     await shot(page, 'd757-01-reglages');
 

@@ -10,7 +10,7 @@ export interface CurrentProjectNav {
   projectId: string;
   projectName: string;
   /** Espaces du menu du projet (`projectNavGroups`), dans l'ordre. */
-  groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string }[] }[];
+  groups: readonly { key: string; label: string; tabs: readonly { key: string; label: string; aliases?: string }[] }[];
   /** Nom de la rubrique affichée : titre de la fenêtre (DSA-05, audit du 21/12/2026). */
   activeLabel?: string | undefined;
   /** Ouvre une rubrique de ce projet sur l'écran déjà affiché (la route du projet peut déjà nommer cette rubrique). */

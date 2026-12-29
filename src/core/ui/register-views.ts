@@ -55,6 +55,24 @@ export function absorbingModule(def: MethodDefinition, viewKey: string, moduleKe
   return holder && moduleKeys.includes(holder) ? holder : null;
 }
 
+/**
+ * Rubriques réunies hors du menu complet (D-815) : le suivi du module et la liste de la méthode qui montre les mêmes éléments deviennent
+ * une seule rubrique, avec un choix entre les deux affichages.
+ */
+export const TWIN_SCREENS = [
+  { module: 'changes', trait: 'change', label: 'Changements', first: 'À décider et effets' },
+  { module: 'deliverables', trait: 'deliverable', label: 'Livrables', first: 'À valider et à produire' },
+] as const;
+
+/**
+ * Liste de la méthode qui répète le suivi du module : elle porte le nom de la rubrique réunie et montre tous les éléments suivis, sans
+ * condition. Une liste d'un autre nom (« Carnet de produit », « Exigences »…) est une rubrique à elle, même si ses éléments sont des livrables.
+ */
+export function twinViewOf(def: MethodDefinition, twin: (typeof TWIN_SCREENS)[number]): ViewDef | undefined {
+  const followed = def.objectTypes.filter((t) => t.traits.includes(twin.trait)).map((t) => t.key);
+  return def.views.find((v) => v.kind === 'list' && v.label === twin.label && !v.showWhen && !v.showPeriod && v.typeKeys.every((k) => followed.includes(k)) && followed.every((k) => v.typeKeys.includes(k)));
+}
+
 /** Vues liste reprises par l'écran du module `holder`, dans l'ordre de la méthode (l'écran est supposé présent). */
 export function registerViewsOf(def: MethodDefinition, holder: RegisterHolder): ViewDef[] {
   return def.views.filter((v) => registerHolderOf(def, v) === holder);
