@@ -60,7 +60,7 @@ export async function nameEverywhere(app: BackendApp, name: NameOf): Promise<{ p
   await both('modèle de carte', (who) => app.call('board.saveTemplate', { projectId, typeKey: 'action', title: `Modèle ${who}`.slice(0, 9), fields: { responsable: who, equipe: [who] }, labelNames: [], entries: [] }));
   let viewId: string | undefined;
   await both('affichage du tableau', async (who) => {
-    const filter = { text: '', labelIds: [], noLabel: false, people: [who], noPerson: false, due: [], done: 'all' as const, mine: false };
+    const filter = { text: '', labelIds: [], noLabel: false, people: [who], noPerson: false, due: [], done: 'all' as const, mine: false, rules: { match: 'all' as const, groups: [{ match: 'all' as const, rules: [{ field: 'responsable', op: 'any' as const, values: [], people: [who] }] }] } };
     viewId = (await app.call('board.saveView', { projectId, viewKey, ...(viewId ? { id: viewId } : {}), name: 'Gardé', config: { display: DEFAULT_DISPLAY, filter } })).id;
   });
   let buttonId: string | undefined;
@@ -81,6 +81,11 @@ export async function nameEverywhere(app: BackendApp, name: NameOf): Promise<{ p
   await both('recherche', (who) =>
     app.call('ui.setPreferences', { scope: 'searches', data: { format: 'project-os/ui-searches', version: 1, searches: [{ id: '0b0e7f6e-3f0b-4d6c-9a51-6a4f3c0d1e01', name: 'Gardée', query: '', sort: 'relevance', person: { kind: 'named', name: who } }] } as never }),
   );
+  await both('vue de liste', (who) => {
+    const filter = { text: '', labelIds: [], noLabel: false, people: [who], noPerson: false, due: [], done: 'all', mine: false, rules: { match: 'all', groups: [{ match: 'all', rules: [{ field: 'person', op: 'any', values: [], people: [who] }] }] } };
+    const saved = [{ name: 'Gardée', display: { columns: null, groupBy: 'none', sort: { key: 'due', dir: 1 }, hideClosed: false, filter } }];
+    return app.call('ui.setPreferences', { scope: 'lists:all-tasks', data: { format: 'project-os/ui-lists', version: 1, projectId: 'all-tasks', lists: { list: { current: null, saved } } } as never });
+  });
 
   /* Réunion à venir. */
   const { meeting } = await app.call('meetings.schedule', { projectId, title: 'Comité', date: '2031-02-03' });

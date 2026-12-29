@@ -115,7 +115,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
   flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
   // Personne posée par un bouton du tableau ; personnes d'un filtre gardé.
   automation_buttons: { steps: ['steps[].name'] },
-  board_views: { config: ['filter.people[]'] },
+  board_views: { config: ['filter.people[]', 'filter.rules.groups[].rules[].people[]'] },
   // Simulation de charge jointe à un arbitrage : personne visée, autres personnes touchées, personne et parts avant et après.
   portfolio_arbitrations: {
     inputs: [
@@ -130,7 +130,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
     ],
   },
   // D-600 : responsable d'une recherche enregistrée.
-  ui_preferences: { data: ['searches[].person.name'] },
+  ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]'] },
 };
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */
