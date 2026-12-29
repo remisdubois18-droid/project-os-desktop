@@ -4,4 +4,7 @@
 .my-work-today h2 { font-size: var(--size-lead); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
 /* ERG-15 : la suite de la semaine, à part de ce qui est à faire aujourd’hui. */
 .my-work-later-title { font-size: var(--size-body); margin: 16px 0 8px; display: flex; align-items: center; gap: 8px; }
+/* Étapes de déroulé (D-819), au-dessus de la grille. */
+section.my-work-steps { margin-bottom: 16px; }
+.my-work-hour { font-variant-numeric: tabular-nums; margin-right: 4px; }
 }

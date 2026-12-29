@@ -22,7 +22,7 @@ export function AgreementNote({ change, currency, piece, item, may }: { change: 
   return (
     <div className="small" data-agreement="changed">
       <span className="text-warning">
-        Montant changé depuis l’accord : <Money value={change.agreed} currency={currency} /> accordé.
+        Montant changé depuis l’accord : <Money value={change.agreed} currency={currency} /> accordé, <Money value={change.now} currency={currency} /> maintenant.
       </span>{' '}
       {may && item && (
         <Button size="sm" onClick={() => setOpen(true)}>
