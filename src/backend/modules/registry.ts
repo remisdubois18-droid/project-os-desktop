@@ -25,6 +25,7 @@ import { boardsModule } from './boards';
 import { labelsModule } from './labels';
 import { commentsModule } from './comments';
 import { cardfilesModule } from './cardfiles';
+import { dropsModule } from './drops';
 import { automationsModule } from './automations';
 import { projectfileModule } from './projectfile';
 import { searchModule } from './search';
@@ -107,6 +108,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   labelsModule,
   commentsModule,
   cardfilesModule,
+  dropsModule,
   automationsModule,
   projectfileModule,
   searchModule,

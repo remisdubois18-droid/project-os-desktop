@@ -22,6 +22,7 @@ import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
 import { impossibleAddress } from '../../../core/domain/mail-address';
 import { receivedTitle, stripInvisibleChars } from '../../../core/domain/text';
+import { HIDDEN_TEXT_NOTE, hidesContent } from '../../../core/documents/mail';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
 import { isCertificateRefusal } from '../../util/certificate';
@@ -437,10 +438,6 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
   return stripInvisibleChars(text.replace(/\s+/g, ' ')).trim().slice(0, max);
 }
 
-const HIDDEN_TEXT_NOTE = '[Ce message contient du texte caché, montré ici.]';
-/** Balise dont le contenu ne s'affiche pas dans le message de l'expéditeur, mais se lit ici. */
-const HIDING_TAG = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d]|\s*\.)/i;
-
 /**
  * Texte d'un message en HTML (D-851) : balises, commentaires, styles et scripts retirés, jusqu'au bout du texte lu quand l'un d'eux
  * n'y est pas fermé. Un texte caché à la lecture reste, annoncé en tête. Une seule traversée : coût linéaire (D-650).
@@ -463,7 +460,7 @@ function htmlText(html: string): string {
     } else if (!tag.endsWith('>')) {
       // Rien ne ferme ce signe : balise coupée par la fin de la lecture, ou « plus petit que » écrit dans le texte.
       if (!/^<[/!a-z]/i.test(tag)) out.push(tag);
-    } else hidden ||= HIDING_TAG.test(tag) || /\shidden[\s/>=]/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'));
+    } else hidden ||= hidesContent(tag);
     if (at >= html.length) break;
     token.lastIndex = at;
   }

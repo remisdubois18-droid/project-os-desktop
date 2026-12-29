@@ -55,6 +55,7 @@ const RULES_BLOCK = new Set(['projects.close']);
 const TESTED_IN: Record<string, string> = {
   'projects.restore': 'f3-gardes-usage.test.ts (restauration d’un projet prêté, geste d’accord compris)',
   'projects.reopen': 'f3b-garde-api.test.ts (réouverture : même fonction `setStatus` que la clôture, balayage ci-dessous)',
+  'drop.place': 'd930-fichiers-glisses.test.ts (projet clôturé refusé, rien d’écrit ; remet le fichier à la méthode de l’endroit choisi, qui porte le garde)',
   'people.fillProfile': 'd728-profils.test.ts (projet clôturé refusé, rien de changé ; `assertWritable` avant toute écriture)',
 };
 

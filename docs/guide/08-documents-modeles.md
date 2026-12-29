@@ -11,6 +11,7 @@ Tout part de la rubrique **Documents** du projet :
 |---|---|
 | Écrire un texte dans l’application | **Écrire une page** |
 | Ranger un fichier que vous avez déjà | **Ajouter un document…** |
+| Ranger plusieurs fichiers, ou faire une tâche d’un courriel | Rien : glissez-les sur la page |
 | Faire une note de cadrage ou un autre livrable courant | **Créer un livrable (note de cadrage…)** |
 | Remplir un de vos modèles | **Générer un document** |
 | Faire un document par ligne d’une liste | Le menu « … » au-dessus de la liste, puis **Générer depuis une liste…** |
@@ -191,6 +192,29 @@ Pour ranger tout un dossier d’un coup, voir [Importer un projet déjà commenc
 - **Taille.** Il n’y a pas de limite. Le texte d’un très gros fichier n’est pas trouvé par la recherche.
 - **Aperçu.** Un PDF ou une image PNG ou JPEG s’affiche sans autre logiciel. Pour un fichier Word, Excel ou PowerPoint, il faut
   LibreOffice ou Microsoft Office sur votre poste. Un dessin Visio, Publisher ou `.odg` demande LibreOffice.
+
+### Glisser des fichiers ou un courriel
+
+Glissez un ou plusieurs fichiers, ou un courriel, depuis un dossier de l’ordinateur. Cela marche sur la page **Documents**, sur la fiche
+d’un élément et sur une réunion. Le cadre « Déposez ici » montre l’endroit.
+
+1. Déposez. Une fenêtre montre ce qui a été reçu. Rien n’est encore enregistré.
+2. Décochez ce que vous ne voulez pas garder. Pour un courriel, chaque pièce jointe a sa case.
+3. Choisissez **Ranger dans les documents** (ou **Joindre…**), ou bien **Créer une tâche**.
+4. Pour une tâche, vérifiez le **Titre**, le **Responsable**, l’**Échéance** et la **Description**, puis cliquez sur **Créer la tâche**.
+   Les fichiers cochés deviennent ses pièces jointes.
+
+Sans glisser : en bas de la page, cliquez sur **choisissez-le sur l’ordinateur…**. La même fenêtre s’ouvre.
+
+**À savoir :**
+
+- **Courriel.** Un fichier `.eml` ou `.msg` est lu : l’objet devient le titre, le texte devient la description. Les images du texte, comme
+  un logo de signature, ne sont pas cochées.
+- **Depuis la messagerie.** Si rien n’arrive, enregistrez d’abord le courriel dans un dossier, puis glissez ce fichier.
+- **Depuis une fiche ou une réunion.** La tâche créée lui est reliée.
+- **Contenu reçu de l’extérieur.** Un programme est refusé, même joint à un courriel. Un fichier Office s’ouvre d’abord en mode protégé.
+- **Bornes.** 20 fichiers à la fois, 100 Mo par fichier, 200 Mo en tout. Un élément porte 20 pièces jointes au plus.
+- **Un fichier refusé** n’arrête pas les autres : il est nommé, avec la raison. **Réessayer** ne refait que ce qui manque.
 
 ### Les anciens formats de Microsoft Office
 

@@ -111,7 +111,8 @@ const technical = (key: string, value: unknown): boolean => ID_KEY.test(key) || 
 function textsOf(value: unknown, out: string[], depth = 0): string[] {
   if (typeof value === 'string') out.push(value);
   else if (typeof value === 'number') out.push(String(value));
-  else if (value !== null && typeof value === 'object' && depth < 12) for (const [k, v] of Object.entries(value)) if (!technical(k, v)) textsOf(v, out, depth + 1);
+  // Octets d'un son ou d'un fichier déposé : aucune saisie, et des millions de cases.
+  else if (value !== null && typeof value === 'object' && !ArrayBuffer.isView(value) && depth < 12) for (const [k, v] of Object.entries(value)) if (!technical(k, v)) textsOf(v, out, depth + 1);
   return out;
 }
 
