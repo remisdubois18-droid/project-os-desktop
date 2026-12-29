@@ -6,7 +6,9 @@
 import type { FileRef } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import type { FilesPort } from '../modules/types';
+import { lstatSync } from '../util/fs';
 import type { WorkspaceSession } from './session';
+import { onShares, shareRootOf, withShareScope } from './share-run';
 import { dropRefused, isWhole, keptContentsOf, removeUnusedContent } from './kept-contents';
 
 export type RemovedFrom = 'card_files' | 'meeting_attachments';
@@ -45,13 +47,22 @@ export async function removeKeeping<T>(s: WorkspaceSession, files: FilesPort | n
   const path = await pathOf();
   if (path === null) return act(false);
   let added = false;
-  let staged: FileRef;
+  let staged: FileRef | null;
+  const stage = (from: string) => files.stage(from, { maxBytes: ref.size, onAdded: () => (added = true) });
   try {
-    staged = await files.stage(path, { maxBytes: ref.size, onAdded: () => (added = true) });
+    // Dossier de projet sur un partage (D-490) : le programme à part apporte le fichier sur le poste, il est lu là.
+    staged =
+      shareRootOf(s, path) === null
+        ? await stage(path)
+        : await withShareScope(s, async () => {
+            const local = await onShares(s, () => (lstatSync(path, { throwIfNoEntry: false })?.isFile() ? path : null), (found, bring) => found && bring(found));
+            return local === null ? null : stage(local);
+          });
   } catch (e) {
     if (PosError.is(e) && (e.code === 'NOT_FOUND' || e.code === 'VALIDATION')) return act(false);
     throw e;
   }
+  if (staged === null) return act(false);
   // Un autre contenu que celui enregistré n'est pas la pièce : il ne reste pas dans le magasin.
   const same = staged.sha256 === ref.sha256;
   const done = await dropRefused(s.db, { sha256: staged.sha256, added }, async () => act(same));

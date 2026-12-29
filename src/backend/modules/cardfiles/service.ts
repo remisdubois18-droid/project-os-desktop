@@ -331,7 +331,7 @@ export class CardFileService {
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
     if (unchanged) remove(false);
-    else await removeKeeping(this.s, files, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, () => this.toFile(row).absolutePath, remove);
+    else await removeKeeping(this.s, files, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, () => onShares(this.s, () => this.toFile(row).absolutePath), remove);
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.
     if (existsSync(path)) removeQuietly(path);
     return onShares(this.s, () => this.list_(row.item_id));
