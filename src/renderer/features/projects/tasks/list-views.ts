@@ -4,6 +4,7 @@
  */
 import { SAVED_LISTS_MAX, type ListDisplay, type ListsLayout, type UiDocument } from '../../../../core/ui/layout';
 import { call } from '../../../api/client';
+import { sameStoredFilter } from '../views/kanban-view-config';
 
 export type ListEntry = ListsLayout['lists'][string];
 export type SavedViews = ListEntry['saved'];
@@ -12,7 +13,12 @@ export const NOTHING: ListEntry = { current: null, saved: [] };
 
 const nameKey = (name: string) => name.trim().toLocaleLowerCase('fr');
 const placeOf = (saved: SavedViews, name: string) => saved.findIndex((s) => nameKey(s.name) === nameKey(name));
-const same = (a: ListDisplay, b: ListDisplay) => JSON.stringify([a.columns, a.groupBy, a.sort.key, a.sort.dir, a.hideClosed]) === JSON.stringify([b.columns, b.groupBy, b.sort.key, b.sort.dir, b.hideClosed]);
+const sameFilterOf = (a: ListDisplay, b: ListDisplay) => a.project === b.project && (a.filter === undefined) === (b.filter === undefined) && sameStoredFilter(a.filter ?? null, b.filter ?? null);
+/** L'affichage seul : le filtre en cours ne se garde que sous un nom (D-84, D-921). */
+export const withoutFilter = ({ filter: _filter, project: _project, ...display }: ListDisplay): ListDisplay => display;
+const same = (a: ListDisplay, b: ListDisplay) => sameFilterOf(a, b) && JSON.stringify([a.columns, a.groupBy, a.sort.key, a.sort.dir, a.hideClosed]) === JSON.stringify([b.columns, b.groupBy, b.sort.key, b.sort.dir, b.hideClosed]);
+/** L'écran montre exactement cette vue ; une vue d'avant D-921 n'a pas d'avis sur le filtre. */
+export const isShownView = (view: ListDisplay, shown: ListDisplay): boolean => same(view, view.filter === undefined ? withoutFilter(shown) : shown);
 
 /** La vue qui porte déjà ce nom, aux majuscules près. */
 export const viewNamed = (saved: SavedViews, name: string): SavedView | undefined => saved[placeOf(saved, name)];
@@ -88,7 +94,7 @@ export async function saveView(store: ListStore, name: string, display: ListDisp
     if (!saved) return null;
     const at = placeOf(before, name);
     result = { full: false, replaced: before[at] && !same(before[at].display, display) ? gone(store, before[at], at, display) : null };
-    return { current: display, saved };
+    return { current: withoutFilter(display), saved };
   });
   return result;
 }

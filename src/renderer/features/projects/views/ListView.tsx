@@ -9,7 +9,7 @@
  * Copie partielle (`project.copy`, L5-3b) : aucun appel de colonne de module (leurs données ne sont pas rendues en
  * copie), compteur et liste vide parlent du périmètre, jamais d'une consigne de création.
  */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { toIsoDate } from '../../../../core/domain/dates';
@@ -24,7 +24,6 @@ import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
 import { useStableCallbacks } from '../../../components/stable-callbacks';
 import { plural } from '../../../components/text';
-import { afterLeaveGuards } from '../../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner } from '../../../components/ui';
 import { overdueIds } from '../../../components/overdue';
 import type { ProjectContext, ViewExportScope } from '../../types';
@@ -34,6 +33,7 @@ import { typesOf } from './common';
 import { ExportScopePublisher } from './export-scope-publisher';
 import { ArchiveMention } from './KanbanArchivePanel';
 import { KanbanFilterBar } from './KanbanFilterBar';
+import { screenFilter, storedFilterOf } from './kanban-view-config';
 import { ViewHidesAll } from './FilterHidesAll';
 import { FILTER_EMPTY_LIST, VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from './kanban-filter-messages';
 import { LIST_LABELS_HEADER } from './list-labels-messages';
@@ -44,9 +44,11 @@ import { Sign } from '../../../components/icons';
 import { ListAdd } from '../tasks/ListAdd';
 import { ListBulkBar } from '../tasks/ListBulkBar';
 import type { CellEdit } from '../tasks/ListCellEditor';
-import { ListDisplayDialog } from '../tasks/ListDisplayDialog';
+import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
+import { ListViewsRow } from '../tasks/ListViewsRow';
 import { ListRow } from '../tasks/ListRow';
 import { cellPatch, selectionAfter } from '../tasks/list-edit';
+import { moveInTable, useCellEditing } from '../tasks/use-cell-editing';
 import { useListDisplay } from '../tasks/use-list-display';
 import { useTaskGestures } from '../tasks/use-task-gestures';
 
@@ -61,29 +63,6 @@ const NO_GESTURES = {
 };
 /** Une liste sans regroupement est un seul groupe sans en-tête. */
 const wholeList = (items: Item[]): ListGroup[] => [{ key: '', label: '', items, preset: null }];
-
-/** Flèches entre les cases d'une ligne et entre les lignes ; un champ de saisie garde les siennes. */
-function moveInTable(e: KeyboardEvent<HTMLTableElement>): void {
-  const from = e.target as HTMLElement;
-  if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key) || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const cell = from.closest('td');
-  const row = cell?.closest('tr');
-  if (from.tagName !== 'BUTTON' || !cell || !row) return;
-  const target = (c: Element | undefined) => c?.querySelector<HTMLElement>('button.link-button, button.list-cell') ?? null;
-  const cells = [...row.cells];
-  const at = cells.indexOf(cell);
-  let next: HTMLElement | null = null;
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    const step = e.key === 'ArrowRight' ? 1 : -1;
-    for (let c = at + step; c >= 0 && c < cells.length && !next; c += step) next = target(cells[c]);
-  } else {
-    const rows = [...e.currentTarget.querySelectorAll<HTMLTableRowElement>('tr[data-item-ref]')];
-    next = target(rows[rows.indexOf(row) + (e.key === 'ArrowDown' ? 1 : -1)]?.cells[at]);
-  }
-  if (!next) return;
-  e.preventDefault();
-  next.focus();
-}
 
 export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) {
   const def = ctx.method.definition;
@@ -136,8 +115,10 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const limit = slices.limitOf(sliceKey);
   // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
   const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed };
+  const stored = { filter: storedFilterOf(filter.barProps.filter) };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
+    if (next.filter !== undefined) filter.barProps.onChange(screenFilter(next.filter));
     if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
   };
   // Retour au départ de la méthode (D-597) : la personne n'a plus rien choisi ; la recherche en cours reste.
@@ -164,19 +145,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const lastPicked = useRef<string | null>(null);
   const chosenRows = useMemo(() => rows.filter((i) => picked.has(i.id)), [rows, picked]);
-  const [editing, setEditing] = useState<{ row: string; column: string } | null>(null);
-  const backTo = useRef<{ cell: string; until: number } | null>(null);
-  useEffect(() => {
-    if (editing || !backTo.current) return;
-    // La personne est peut-être déjà ailleurs quand l'écriture finit : le curseur ne lui est pas repris.
-    const free = document.activeElement === null || document.activeElement === document.body;
-    const { cell, until } = backTo.current;
-    // Le nouveau statut a pu changer la ligne de groupe : même élément, même colonne, à sa nouvelle place, après la relecture.
-    const cells = [...document.querySelectorAll<HTMLElement>('.view-list [data-cell]')];
-    const place = cell.split(' ').slice(-2).join(' ');
-    if (free) (cells.find((c) => c.dataset.cell === cell) ?? cells.find((c) => c.dataset.cell?.endsWith(` ${place}`)))?.focus();
-    if (Date.now() > until) backTo.current = null;
-  }, [editing, rows]);
+  const { editing, edit, done: doneEditing } = useCellEditing(rows);
 
   const [gestures, latest] = useStableCallbacks(NO_GESTURES);
   latest.current = {
@@ -186,20 +155,14 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       lastPicked.current = id;
     },
     check: (item, done) => void tasks.check([item], done),
-    // Une case dont la valeur a été refusée garde son texte : en ouvrir une autre demande d'abord.
-    edit: (row, column) => (editing ? afterLeaveGuards(() => setEditing({ row, column })) : setEditing({ row, column })),
+    edit,
     references: (item, refType) => referenceChoices(ctx.items, refType, item.id),
     save: (item, { column, value, from }) => {
       if (column === 'state') return tasks.status([item], String(value), typeof from === 'string' ? from : undefined);
       const label = `« ${viewColumn(def, view, column).label} » changé`;
       return tasks.values([item], cellPatch(def, column, value, from), label);
     },
-    done: (row, column, refocus) => {
-      // Une autre case est peut-être déjà ouverte : seule celle qui finit se ferme.
-      if (editing?.row !== row || editing.column !== column) return;
-      backTo.current = refocus ? { cell: `${row} ${column}`, until: Date.now() + 2000 } : null;
-      setEditing(null);
-    },
+    done: doneEditing,
   };
   // Lignes montrées : les tranches comptent les lignes des groupes ouverts, dans l'ordre.
   let room = limit;
@@ -255,11 +218,12 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           </span>
         }
       />
+      {!copy && <ListViewsRow saved={saved.saved} display={display} columns={columns} stored={stored} onApply={show} />}
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
       {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} canDelete={chosenRows.every((i) => itemWritable(ctx.project, def, i.typeKey, 'delete'))} onClear={() => setPicked(new Set())} />}
       {tasks.dialog}
-      {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labelList ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
+      {dialog && <ListDisplayDialog choices={listChoices(def, view, (labelList ?? []).length > 0)} columns={columns} display={display} stored={stored} state={saved} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         filter.viewEmpties() ? (
           <ViewHidesAll text={query.trim() || hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />

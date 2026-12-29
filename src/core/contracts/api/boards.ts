@@ -50,6 +50,7 @@
  * - D-553 (ajout seul) : `board.getFlow` relit au Journal les changements de statut des cartes du tableau ; aucune écriture, aucune table.
  * - D-734 (ajout seul) : `board.getImages` rend l'image de chaque élément du projet, pour la galerie ; aucune écriture, aucune table.
  */
+import { StoredFilterSchema } from '../filter-rules';
 import { z } from 'zod';
 import { BOARD_CREATE_MAX, BOARD_LABEL_CONTROL, BOARD_LABEL_CONTROL_MESSAGE, BOARD_LABEL_MAX, BOARD_REMOVE_MAX_CARDS } from '../../domain/board';
 import { BOARD_LIMIT_MAX, BOARD_LIMIT_MIN, LIMIT_PROBLEM } from '../../domain/board-limits';
@@ -190,18 +191,7 @@ const boardViewConfigSchema = z.strictObject({
     compact: z.boolean(),
     sum: shortKey.nullable(),
   }) satisfies z.ZodType<BoardDisplay>,
-  filter: z
-    .strictObject({
-      text: z.string().max(200),
-      labelIds: z.array(z.string().max(200)).max(200),
-      noLabel: z.boolean(),
-      people: z.array(z.string().max(200)).max(200),
-      noPerson: z.boolean(),
-      due: z.array(z.string().max(20)).max(10),
-      done: z.enum(['all', 'hide', 'only']),
-      mine: z.boolean(),
-    })
-    .nullable(),
+  filter: StoredFilterSchema.nullable(),
 });
 
 export const boardParams = {

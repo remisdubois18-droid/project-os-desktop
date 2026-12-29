@@ -20,6 +20,8 @@ import { TaskCheck } from './TaskLine';
 
 export interface ListRowProps {
   item: Item;
+  /** Référence écrite, avec le code du projet dans une liste qui en mêle plusieurs. */
+  refText?: string;
   /** Cette ligne parmi toutes : un élément à deux étiquettes est dans deux groupes. */
   rowKey: string;
   def: MethodDefinition;
@@ -35,6 +37,8 @@ export interface ListRowProps {
   /** Projet modifiable : cases et modification sur place. */
   writable: boolean;
   selected: boolean;
+  /** Case pour choisir la ligne ; `false` : la liste n'a pas de geste sur plusieurs lignes. */
+  choosable?: boolean;
   /** Colonne en cours de modification sur cette ligne. */
   editing: string | null;
   onOpen: (id: string) => void;
@@ -69,7 +73,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
     return plain(c);
   };
   const cell = (c: string): ReactNode => {
-    if (c === 'ref') return <span className="ref">{i.ref}</span>;
+    if (c === 'ref') return <span className="ref">{p.refText ?? i.ref}</span>;
     if (c === 'title')
       return (
         <button type="button" className="link-button" onClick={() => p.onOpen(i.id)}>
@@ -87,10 +91,10 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
     );
   };
   return (
-    <tr data-item-ref={i.ref} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
+    <tr data-item-id={i.id} data-item-ref={i.ref} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
       {columns.map((c, at) => (
         <td key={c}>
-          {at === 0 && writable && (
+          {at === 0 && writable && p.choosable !== false && (
             <input
               type="checkbox"
               className="list-choose"
