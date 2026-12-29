@@ -4,8 +4,11 @@
  */
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { join } from 'node:path';
-import { launch, nouveauProjet, optionsCreation, sandbox, shot } from './app';
-import { rubrique } from './helpers/espaces';
+import { launch, optionsCreation, sandbox, shot } from './app';
+import { lisibleClairEtSombre } from './helpers/accessibilite';
+import { ouvrirProjet, rubrique } from './helpers/espaces';
+import { creerMesProjets } from './helpers/guide-exemple';
+import { appelPont } from './helpers/pont';
 import { ouvrirToutesLesVersions } from './helpers/studio-galerie';
 import { ouvrirReglagesDetailles, ouvrirVueSimple } from './helpers/studio-reglages';
 
@@ -60,6 +63,8 @@ test('D-910 à D-914 : fiche, champs, colonnes et cases composés à la souris',
 
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments', exact: true }).click();
+  const volets = page.getByRole('tablist', { name: /^Parties du type/ });
+  await volets.getByRole('tab', { name: 'Formulaire' }).click();
   const fiche = page.locator('.composer');
   await expect(fiche).toBeVisible();
   const champs = fiche.locator('[data-sort-item]').filter({ hasNot: page.locator('[data-sort-item]') });
@@ -85,6 +90,7 @@ test('D-910 à D-914 : fiche, champs, colonnes et cases composés à la souris',
   expect(await champs.evaluateAll((l) => l.map((n) => n.getAttribute('data-sort-item')))).toEqual(ordre);
 
   // Liste des champs : poignée, au clavier aussi, et copie.
+  await volets.getByRole('tab', { name: /^Champs/ }).click();
   const cartes = page.locator('.studio-fields fieldset.studio-field');
   const nom = async (i: number) => (await cartes.nth(i).locator('legend').innerText()).replace(/^Champ /, '');
   const [un, deux] = [await nom(0), await nom(1)];
@@ -116,9 +122,29 @@ test('D-910 à D-914 : fiche, champs, colonnes et cases composés à la souris',
 });
 
 test('D-915 : un champ ajouté depuis la fiche d’une action se remplit aussitôt', async () => {
-  const { app, page } = await espace('Champs');
-  await nouveauProjet(page, 'Réaménagement');
-  await page.getByRole('button', { name: /Nouvelle action|Ajouter une action|Action/ }).first().click();
-  await shot(page, 'd915-projet');
+  const { app, page } = await launch(sandbox());
+  page.setDefaultTimeout(8_000);
+  await creerMesProjets(page);
+  const project = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Réaménagement', methodKey: 'builtin.simple' });
+  await appelPont(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Commander le mobilier' });
+  await page.reload();
+  await ouvrirProjet(page, 'Réaménagement');
+  await page.getByText('Commander le mobilier').first().click();
+  const fiche = page.getByRole('dialog');
+  await fiche.getByRole('button', { name: 'Ajouter un champ à cette fiche…' }).click();
+  const ajout = page.getByRole('dialog', { name: 'Ajouter un champ' });
+  await expect(ajout.getByRole('button', { name: 'Ajouter ce champ' })).toBeDisabled();
+  await ajout.getByLabel('Nom du champ').fill('Secteur');
+  await ajout.getByLabel('Genre').selectOption({ label: 'Liste (un choix)' });
+  await ajout.getByLabel('Choix, un par ligne').fill('Nord\nSud');
+  await expect(ajout.getByTestId('add-space-preview')).toContainText('Champ ajouté : Action : Secteur');
+  await lisibleClairEtSombre(page, 'Ajouter un champ');
+  await shot(page, 'd915-ajouter-un-champ');
+  await ajout.getByRole('button', { name: 'Ajouter ce champ' }).click();
+  await expect(ajout).toBeHidden();
+  // La fiche quittée se rouvre avec son champ.
+  await expect(fiche.getByLabel('Secteur')).toBeVisible();
+  await fiche.getByLabel('Secteur').selectOption({ label: 'Sud' });
+  await shot(page, 'd915-fiche');
   await app.close();
 });

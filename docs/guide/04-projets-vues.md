@@ -56,6 +56,17 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 - Une rubrique ne peut pas être ajoutée si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
 - Dans un projet partagé, seule la personne responsable du projet peut ajouter une rubrique.
 
+### Ajouter un champ
+
+Une information manque à la fiche d’une action, d’un risque ou du projet ? Ajoutez-la sans ouvrir le Studio.
+
+1. Ouvrez la fiche, puis cliquez sur **Ajouter un champ à cette fiche…**, en bas.
+2. Donnez un nom au champ et choisissez son genre. Pour une liste, écrivez un choix par ligne.
+3. Lisez **Ce qui change**, puis cliquez sur **Ajouter ce champ**. La fiche se rouvre avec son champ.
+
+**À savoir :** le champ paraît dans toutes les fiches de ce type. La méthode du projet change comme pour une rubrique ajoutée, et le
+retour en arrière est le même. Un calcul ou une référence à un autre élément se règle dans le [Studio](03-methodes-studio.md).
+
 ## Créer et modifier des actions
 
 Une action est un travail à faire, avec une personne et une échéance.
