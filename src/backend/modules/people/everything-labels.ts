@@ -111,6 +111,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_connections: ['echanges', 'Connexion'],
   connector_links: ['echanges', 'Élément échangé'],
   connector_syncs: ['echanges', 'Échange'],
+  connector_checks: ['echanges', 'État d’une connexion'],
   connector_writeback: ['echanges', 'Réglage du renvoi vers un outil'],
   connector_writeback_sends: ['echanges', 'Envoi vers un outil'],
   connector_m365_accounts: ['echanges', 'Compte Microsoft 365'],
@@ -203,6 +204,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'template_origin_marks',
   'trash_pending_files',
   'connector_secrets_to_forget',
+  'connector_checks', // D-1020 : état des connexions de ce poste.
   'retention_rule',
   'retention_announcements',
   'retention_holds',

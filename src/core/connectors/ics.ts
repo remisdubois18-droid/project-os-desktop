@@ -270,12 +270,23 @@ export interface ParsedEvent {
   /** `RECURRENCE-ID` (exception d'une série), relance 1 de ti-invitation : présent seulement s'il est écrit. */
   recurrenceId?: string;
 }
-
 export interface IcsParseResult {
   calendarName: string | null;
   events: ParsedEvent[];
   /** Problèmes lisibles (ligne, cause) ; un événement illisible est ignoré, jamais deviné. */
   problems: string[];
+  /** Problèmes du fichier lui-même : rien ne peut en être conclu. */
+  blocking: string[];
+  /** Événements présents mais laissés de côté par une lecture qui continue (D-1021), avec leur raison. */
+  aside: IcsAside[];
+}
+
+export interface IcsAside {
+  /** `null` : l'événement n'en a pas. */
+  uid: string | null;
+  title: string;
+  date: string | null;
+  reason: string;
 }
 
 /** Bornes de lecture (fichier d'échange) : au-delà, la lecture s'arrête avec un message. */
@@ -378,6 +389,19 @@ function parseStamp(value: string): string | null {
  */
 export function parseIcs(text: string): IcsParseResult {
   const problems: string[] = [];
+  const blocking: string[] = [];
+  const aside: IcsAside[] = [];
+  /** Défauts d'un événement, à part de sa lecture : les autres événements n'en souffrent pas (D-1021). */
+  const flaws = new Map<object, string[]>();
+  const flaw = (message: string, reason: string) => {
+    problems.push(message);
+    if (cur) flaws.set(cur, [...(flaws.get(cur) ?? []), reason]);
+    else blocking.push(message);
+  };
+  const block = (message: string) => {
+    problems.push(message);
+    blocking.push(message);
+  };
   const events: ParsedEvent[] = [];
   let calendarName: string | null = null;
   const lines = text.replace(/^\uFEFF/, '').replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
@@ -388,12 +412,12 @@ export function parseIcs(text: string): IcsParseResult {
     const raw = lines[n]!;
     if (raw.trim() === '') continue;
     if (raw.length > ICS_MAX_LINE) {
-      problems.push(`Ligne ${n + 1} : trop longue (plus de ${ICS_MAX_LINE} caractères), ignorée.`);
+      flaw(`Ligne ${n + 1} : trop longue (plus de ${ICS_MAX_LINE} caractères), ignorée.`, 'Une de ses lignes est trop longue.');
       continue;
     }
     const l = parseLine(raw);
     if (!l) {
-      problems.push(`Ligne ${n + 1} : illisible, ignorée.`);
+      flaw(`Ligne ${n + 1} : illisible, ignorée.`, 'Une de ses lignes est illisible.');
       continue;
     }
     if (l.name === 'BEGIN') {
@@ -402,7 +426,7 @@ export function parseIcs(text: string): IcsParseResult {
       if (comp === 'VCALENDAR') sawCalendar = true;
       if (comp === 'VEVENT' && stack.length === 2 && stack[0] === 'VCALENDAR') {
         if (events.length >= ICS_MAX_EVENTS) {
-          problems.push(`Plus de ${ICS_MAX_EVENTS} événements : lecture arrêtée.`);
+          block(`Plus de ${ICS_MAX_EVENTS} événements : lecture arrêtée.`);
           break;
         }
         cur = { line: n + 1, summary: '', description: '', categories: [], sequence: 0, status: null, lastModified: null, recurring: false, endDate: null, endTime: null, endTimeZone: null };
@@ -412,14 +436,19 @@ export function parseIcs(text: string): IcsParseResult {
     if (l.name === 'END') {
       const comp = l.value.trim().toUpperCase();
       if (stack[stack.length - 1] !== comp) {
-        problems.push(`Ligne ${n + 1} : fin de « ${comp} » inattendue.`);
+        block(`Ligne ${n + 1} : fin de « ${comp} » inattendue.`);
         continue;
       }
       stack.pop();
       if (comp === 'VEVENT' && cur && stack.length === 1) {
-        if (!cur.uid) problems.push(`Événement de la ligne ${cur.line} : sans identifiant (UID), ignoré.`);
-        else if (!cur.date) problems.push(`Événement « ${cur.uid} » : date de début absente ou illisible, ignoré.`);
-        else events.push(cur as ParsedEvent);
+        const named = { uid: cur.uid || null, title: cur.summary ?? '', date: cur.date ?? null };
+        if (!cur.uid) {
+          problems.push(`Événement de la ligne ${cur.line} : sans identifiant (UID), ignoré.`);
+          aside.push({ ...named, reason: 'Il n’a pas d’identifiant.' });
+        } else if (!cur.date) {
+          problems.push(`Événement « ${cur.uid} » : date de début absente ou illisible, ignoré.`);
+          aside.push({ ...named, reason: 'Sa date de début est absente ou illisible.' });
+        } else events.push(cur as ParsedEvent);
         cur = null;
       }
       continue;
@@ -442,12 +471,12 @@ export function parseIcs(text: string): IcsParseResult {
       case 'DTSTART': {
         const d = parseDateValue(l);
         if (d) Object.assign(cur, d);
-        else problems.push(`Ligne ${n + 1} : date de début illisible (« ${l.value.slice(0, 40)} »).`);
+        else flaw(`Ligne ${n + 1} : date de début illisible (« ${l.value.slice(0, 40)} »).`, 'Sa date de début est illisible.');
         break;
       }
       case 'DTEND': {
         const d = parseDateValue(l);
-        if (!d) problems.push(`Ligne ${n + 1} : date de fin illisible (« ${l.value.slice(0, 40)} »).`);
+        if (!d) flaw(`Ligne ${n + 1} : date de fin illisible (« ${l.value.slice(0, 40)} »).`, 'Sa date de fin est illisible.');
         cur.endDate = d ? d.date : null;
         cur.endTime = d ? d.time : null;
         cur.endTimeZone = d ? d.timeZone : null;
@@ -455,7 +484,7 @@ export function parseIcs(text: string): IcsParseResult {
       }
       case 'DURATION':
         cur.duration = l.value.trim();
-        problems.push(`Ligne ${n + 1} : durée DURATION non prise en charge ; indiquez une fin DTEND explicite pour importer cet agenda sans perte.`);
+        flaw(`Ligne ${n + 1} : durée DURATION non prise en charge ; indiquez une fin DTEND explicite pour importer cet agenda sans perte.`, 'Sa fin est donnée par une durée, que Project OS ne lit pas.');
         break;
       case 'SEQUENCE':
         cur.sequence = /^\d{1,9}$/.test(l.value.trim()) ? Number(l.value.trim()) : 0;
@@ -498,13 +527,16 @@ export function parseIcs(text: string): IcsParseResult {
         break;
     }
   }
-  if (!sawCalendar) problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
-  else if (stack.length) problems.push('Fichier incomplet : un composant n’est pas fermé (END manquant).');
+  if (!sawCalendar) {
+    problems.unshift('Le fichier ne contient pas d’agenda iCalendar (BEGIN:VCALENDAR absent).');
+    blocking.unshift(problems[0]!);
+  } else if (stack.length) block('Fichier incomplet : un composant n’est pas fermé (END manquant).');
   if (events.some((e) => e.recurring)) problems.push('Événements récurrents : seule la première occurrence est lue.');
   // Un même UID : la première occurrence est gardée, sauf si c'est une exception (`RECURRENCE-ID`) et qu'un événement principal
   // de la série suit (relance 1 de ti-invitation) : l'événement principal prend sa place, à la même position.
   const kept = new Map<string, number>();
   const unique: ParsedEvent[] = [];
+  const twice = new Set<string>();
   for (const e of events) {
     const at = kept.get(e.uid);
     if (at === undefined) {
@@ -512,12 +544,17 @@ export function parseIcs(text: string): IcsParseResult {
       unique.push(e);
       continue;
     }
+    twice.add(e.uid);
     if (unique[at]!.recurrenceId !== undefined && e.recurrenceId === undefined) {
       unique[at] = e;
       problems.push(`Identifiant « ${e.uid} » en double : seul l’événement principal de la série est gardé.`);
     } else problems.push(`Identifiant « ${e.uid} » en double : seule la première occurrence est gardée.`);
   }
-  return { calendarName, events: unique, problems };
+  for (const e of unique) {
+    const reason = e.recurring ? 'Il se répète : Project OS ne lit pas les événements en série dans un fichier.' : twice.has(e.uid) ? 'Un autre événement du fichier porte le même identifiant.' : flaws.get(e)?.join(' ');
+    if (reason) aside.push({ uid: e.uid, title: e.summary, date: e.date, reason });
+  }
+  return { calendarName, events: unique, problems, blocking, aside };
 }
 
 /**

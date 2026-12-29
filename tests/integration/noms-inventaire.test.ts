@@ -135,6 +135,7 @@ connector_agenda_links event_uid base
 connector_agenda_runs counts lines
 connector_channel_sends error
 connector_channels label tool
+connector_checks family last_error seen fresh
 connector_connections label config archive_reason remote
 connector_google_accounts label uses username auth_state
 connector_m365_accounts label tenant authority graph uses username auth_state

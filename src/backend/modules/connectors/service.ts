@@ -28,6 +28,7 @@
  * (analyse sans écriture, application confirmée, écriture vers la feuille ou l'agenda, échecs tracés). Aides sans
  * état : `service-support.ts`.
  */
+import { asideAbsence, asideEvents, asideRecords } from '../../../core/connectors/aside';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import type { ConnectorAnalysis, ConnectorPolicyRun, ConnectorSyncDetail, ConnectorSyncRow, SpreadsheetConfig, SyncChoices } from '../../../core/contracts/api/connectors';
@@ -187,7 +188,19 @@ export class ConnectorService extends ConnectorSettings {
       const allProblems = [...refusals, ...problems, ...plan.problems];
       const rows = allProblems.length ? [] : plan.rows;
       const warnings = [...plan.warnings];
-      if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Récurrences refusées. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
+      // Laissés de côté et nommés (D-1021) ; leur absence du tableau ne dit pas qu'ils ont disparu.
+      const aside = agenda?.aside ?? [];
+      const unread = reading?.unread ?? [];
+      if (aside.length || unread.length) {
+        warnings.push(incoming ? asideEvents(aside) : asideRecords(unread));
+        const keyOf = new Map(links.map((l) => [l.item_id, l.row_key]));
+        for (const row of rows) {
+          if (row.kind !== 'missing_in_file') continue;
+          const known = aside.some((x) => x.uid !== null && x.uid === keyOf.get(row.itemId));
+          row.warnings = [asideAbsence(row.ref ?? row.title, incoming ? 'agenda' : 'source', known)];
+        }
+      }
+      if (incoming) warnings.push('Agenda entrant : fichier conservé à l’identique, seuls les champs associés sont repris. Dates civiles, heures et fuseaux restent distincts ; fin de journée entière exclusive. Événements en série laissés de côté. Annulations et disparitions signalées sans supprimer ni modifier l’objet.');
       if (isSrc) warnings.push('Lecture de l’outil : elle n’y écrit jamais rien ; seuls les champs associés sont repris. Un enregistrement absent de la source est signalé, jamais supprimé.');
       // Cellules des colonnes reliées coupées à la lecture (relecture 2, défaut 7) : signalées, jamais en silence ; une
       // différence au-delà de la coupure ne se voit pas. L'avertissement reste hors de l'empreinte d'application (relecture

@@ -166,6 +166,7 @@ export class GoogleAccountService {
       missing: state === 'connected' && record ? googleMissing(uses, record.scopes).map((x) => x.purpose) : [],
       pending: p ? { authorizationUrl: p.flow.url, redirectUri: p.flow.redirectUri, expiresAt: p.flow.expiresAt, opened: p.opened } : null,
       lastError: this.lastError.get(r.id) ?? null,
+      endsAt: state === 'connected' ? (record?.endsAt ?? null) : null,
       rev: Number(r.rev),
       createdAt: r.created_at,
       createdBy: r.created_by,
@@ -336,7 +337,7 @@ export class GoogleAccountService {
       this.bump(id);
       this.refreshing.delete(id);
       this.memory.delete(id);
-      writeOAuthRecord(this.secrets, tokenKey(id), { v: 2, kind: 'oauth2', ...this.bindingOf(r), account: username ?? '', refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes });
+      writeOAuthRecord(this.secrets, tokenKey(id), { v: 2, kind: 'oauth2', ...this.bindingOf(r), account: username ?? '', refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, ...(tokens.endsAt ? { endsAt: tokens.endsAt } : {}), scopes: tokens.scopes });
       try {
         this.s.tx(() => {
           this.s.db.run('UPDATE connector_google_accounts SET username = ?, auth_state = NULL, rev = rev + 1, updated_at = ?, updated_by = ? WHERE id = ?', username, this.s.now(), who, id);
@@ -437,7 +438,7 @@ export class GoogleAccountService {
     }
     if (superseded()) throw new PosError('VALIDATION', NOT_CONNECTED);
     // Portées accordées : celles de la connexion ; `oauth.ts` rendrait celles demandées si la réponse les omettait.
-    const next: OAuthRecord = { ...current, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt };
+    const next: OAuthRecord = { ...current, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken, expiresAt: tokens.expiresAt, ...(tokens.endsAt ? { endsAt: tokens.endsAt } : {}) };
     try {
       writeOAuthRecord(this.secrets, tokenKey(r.id), next);
       this.clearReconnect(r.id);

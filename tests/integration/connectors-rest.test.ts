@@ -243,6 +243,22 @@ describe('R-3 : empreinte d’application d’une source', () => {
     expect((await items()).length).toBe(3);
   });
 
+  it('un enregistrement sans identifiant n’arrête pas les autres (D-1021) : nommé, compté dans sa page, jamais pris pour une disparition ; aucun lisible → refus', async () => {
+    rest().issues.push(...genericIssues(4));
+    const id = await createSource();
+    await sync(id);
+    const whole = rest().issues.splice(0);
+    rest().issues.push(...whole.map((x, i) => (i === 1 ? { ...x, iid: '' } : x)));
+    const a = await analyse(id);
+    expect(a.problems).toEqual([]);
+    expect(a.source).toMatchObject({ pages: 2, records: 3 });
+    expect(a.warnings.join(' ')).toMatch(/1 enregistrement laissé de côté, sans identifiant lisible ; les autres sont lus : « Ticket 2 »/);
+    expect(a.rows.filter((r) => r.status !== 'unchanged').map((r) => [r.kind, r.warnings[0]])).toEqual([['missing_in_file', expect.stringContaining('il est peut-être l’un d’eux')]]);
+    rest().issues.splice(0, 4, ...(whole.map((x) => ({ ...x, iid: '' }))));
+    expect((await analyse(id)).problems.join(' ')).toMatch(/aucun enregistrement n’a d’identifiant lisible/);
+    expect(await items()).toHaveLength(4);
+  });
+
   it('colonne reliée changée entre analyse et application → `CONFLICT`, rien d’écrit', async () => {
     rest().issues.push(...genericIssues(3));
     const id = await createSource();

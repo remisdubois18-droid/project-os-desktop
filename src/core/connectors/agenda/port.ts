@@ -91,6 +91,10 @@ export interface AgendaPort {
   remove(p: { calendarId: string; id: string; etag: string }): Promise<void>;
 }
 
+export const UNREAD_DATES = 'Ses dates ne se lisent pas.';
+/** Événement sans identifiant : aucun lien ne peut le reconnaître, il est nommé quand même. */
+export const UNREAD_NO_ID = 'Il n’a pas d’identifiant.';
+
 /** L'événement existe, mais ne se lit pas : ni supprimé, ni modifié. */
 export class AgendaUnreadError extends PosError {
   constructor(readonly event: AgendaUnread) {

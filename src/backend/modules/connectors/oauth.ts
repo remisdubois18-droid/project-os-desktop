@@ -59,6 +59,8 @@ export interface OAuthTokens {
   refreshToken: string | null;
   /** Échéance du jeton d'accès (ISO). */
   expiresAt: string;
+  /** Fin annoncée de la connexion entière (ISO), au-delà de laquelle rien ne se renouvelle ; absente si le fournisseur ne la dit pas. */
+  endsAt?: string | null;
   scopes: string[];
   /** Vrai si le fournisseur a renvoyé `scope` ; sinon `scopes` reprend les droits demandés (D-430). */
   scopesReturned?: boolean;
@@ -171,8 +173,11 @@ async function tokenRequest(p: OAuthProvider, form: Record<string, string>, secr
   const refresh = typeof body.refresh_token === 'string' && body.refresh_token.length >= 8 ? body.refresh_token : null;
   const scopesReturned = typeof body.scope === 'string' && !!body.scope.trim();
   const granted = scopesReturned ? (body.scope as string).trim().split(/\s+/).slice(0, 100) : [...p.scopes];
+  const ends = Number(body.refresh_token_expires_in);
+  // Dix ans : au-delà, ce n'est pas une fin.
+  const endsAt = Number.isFinite(ends) && ends > 0 && ends < 10 * 366 * 86_400 ? new Date(now() + ends * 1000).toISOString() : null;
   const idToken = typeof body.id_token === 'string' && body.id_token.length >= 8 ? body.id_token : null;
-  return { accessToken: access, refreshToken: refresh, expiresAt: new Date(now() + Math.min(expires, 24 * 3600) * 1000).toISOString(), scopes: granted, scopesReturned, rotated: refresh !== null, idToken, clientId: form.client_id ?? p.clientId };
+  return { accessToken: access, refreshToken: refresh, expiresAt: new Date(now() + Math.min(expires, 24 * 3600) * 1000).toISOString(), endsAt, scopes: granted, scopesReturned, rotated: refresh !== null, idToken, clientId: form.client_id ?? p.clientId };
 }
 
 export interface PendingAuthorization {
@@ -291,7 +296,7 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
       try {
         const t = await tokenRequest({ ...p, clientId }, { grant_type: 'authorization_code', client_id: clientId, code, redirect_uri: redirectUri, code_verifier: verifier }, [code, verifier, state], now);
         reply(res, 200, 'Connexion réussie', 'Retournez dans Project OS. Vous pouvez fermer cette fenêtre.');
-        finish({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt, scopes: t.scopes, scopesReturned: t.scopesReturned, idToken: t.idToken ?? null, clientId });
+        finish({ accessToken: t.accessToken, refreshToken: t.refreshToken, expiresAt: t.expiresAt, endsAt: t.endsAt ?? null, scopes: t.scopes, scopesReturned: t.scopesReturned, idToken: t.idToken ?? null, clientId });
       } catch (e) {
         failed(e instanceof OAuthError ? e : new OAuthError('protocol', 'Échange du code refusé.'));
       }
@@ -313,7 +318,7 @@ export async function startAuthorization(p: OAuthProvider, deps: OAuthDeps = {})
  */
 export async function refreshTokens(p: OAuthProvider, refreshToken: string, deps: OAuthDeps = {}): Promise<OAuthTokens> {
   const t = await tokenRequest(p, { grant_type: 'refresh_token', client_id: p.clientId, refresh_token: refreshToken, ...(p.refreshSendsScope === false ? {} : { scope: p.scopes.join(' ') }) }, [refreshToken], deps.now ?? Date.now);
-  return { accessToken: t.accessToken, refreshToken: t.refreshToken ?? refreshToken, expiresAt: t.expiresAt, scopes: t.scopes, idToken: t.idToken ?? null, clientId: p.clientId };
+  return { accessToken: t.accessToken, refreshToken: t.refreshToken ?? refreshToken, expiresAt: t.expiresAt, endsAt: t.endsAt ?? null, scopes: t.scopes, idToken: t.idToken ?? null, clientId: p.clientId };
 }
 
 /** Révocation (RFC 7009) : `false` si le fournisseur n'en déclare pas ; un échec n'empêche jamais l'effacement local. */

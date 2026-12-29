@@ -13,7 +13,7 @@
  */
 import { PosError } from '../../../../core/contracts/errors';
 import { civilOf, isDay, momentInstant, touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_DATES, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { isKnownTimeZone } from '../../../../core/connectors/ics';
 import { ianaZone } from '../../../../core/connectors/agenda/ics-resource';
 import { addDays } from '../../../../core/domain/dates';
@@ -92,11 +92,14 @@ export function graphAgendaPort(p: { exchange: GraphExchange; stationZone: strin
       return allDay ? { date: at[1]! } : { dateTime: `${at[1]}T${at[2]}`, timeZone: zone };
     };
     const [start, end] = [moment(r.start), moment(r.end)];
-    if (!id || !start || !end) throw new PosError('CONFLICT', 'Un événement de l’agenda Outlook est illisible. La lecture est refusée plutôt qu’incomplète. Rien n’a été modifié.');
     const sensitivity = typeof r.sensitivity === 'string' ? r.sensitivity.toLowerCase() : 'normal';
     const hidden = sensitivity !== 'normal' && sensitivity !== '';
     const text = (v: unknown) => (typeof v === 'string' && !hidden ? v : '');
     const key = (Array.isArray(r.singleValueExtendedProperties) ? (r.singleValueExtendedProperties as Record<string, unknown>[]) : []).find((x) => String(x?.id).toLowerCase() === GRAPH_KEY_PROPERTY.toLowerCase())?.value;
+    if (!id || !start || !end) {
+      const day = /^\d{4}-\d{2}-\d{2}/.exec(String((r.start as Record<string, unknown> | null | undefined)?.dateTime ?? ''))?.[0] ?? null;
+      throw new AgendaUnreadError({ id, ownKey: typeof key === 'string' && key ? key : null, title: text(r.subject), private: hidden, date: day, reason: id ? UNREAD_DATES : UNREAD_NO_ID });
+    }
     const revision = typeof r['@odata.etag'] === 'string' ? r['@odata.etag'] : typeof r.changeKey === 'string' && r.changeKey ? `W/"${r.changeKey}"` : null;
     return {
       id,
@@ -146,15 +149,27 @@ export function graphAgendaPort(p: { exchange: GraphExchange; stationZone: strin
   return {
     provider: 'microsoft',
     async calendars(): Promise<AgendaCalendar[]> {
-      return (await readAll('me/calendars?$select=id,name,canEdit&$top=100', 'Liste des agendas')).map((raw) => {
+      const found = await readAll('me/calendars?$select=id,name,canEdit&$top=100', 'Liste des agendas');
+      const calendars = found.flatMap((raw) => {
         const r = (raw ?? {}) as Record<string, unknown>;
-        if (typeof r.id !== 'string' || !r.id) throw new PosError('CONFLICT', 'Liste des agendas : réponse inattendue de Microsoft Graph.');
-        return { id: r.id, label: (typeof r.name === 'string' && r.name.trim() ? r.name.trim() : 'Agenda').slice(0, 200), writable: r.canEdit !== false };
+        if (typeof r.id !== 'string' || !r.id) return [];
+        return [{ id: r.id, label: (typeof r.name === 'string' && r.name.trim() ? r.name.trim() : 'Agenda').slice(0, 200), writable: r.canEdit !== false }];
       });
+      // Un agenda illisible n'empêche pas les autres (D-1021) ; aucun lisible : la réponse n'est pas celle attendue.
+      if (found.length > 0 && calendars.length === 0) throw new PosError('CONFLICT', 'Liste des agendas : réponse inattendue de Microsoft Graph.');
+      return calendars;
     },
-    async list({ calendarId, from, to }) {
+    async list({ calendarId, from, to, unread }) {
       const range = `startDateTime=${addDays(from, -1)}T00:00:00Z&endDateTime=${addDays(to, 1)}T00:00:00Z`;
-      const events = (await readAll(`${calendar(calendarId)}/calendarView?${range}&${query}&$top=${PAGE}`, 'Lecture de l’agenda Outlook')).map(eventOf);
+      const events = (await readAll(`${calendar(calendarId)}/calendarView?${range}&${query}&$top=${PAGE}`, 'Lecture de l’agenda Outlook')).flatMap((raw) => {
+        try {
+          return [eventOf(raw)];
+        } catch (e) {
+          if (!unread || !(e instanceof AgendaUnreadError)) throw e;
+          unread(e.event);
+          return [];
+        }
+      });
       return [...new Map(events.map((e) => [e.id, e])).values()].filter((e) => touches(e, from, to));
     },
     get: ({ calendarId, id }) => get(calendarId, id),
