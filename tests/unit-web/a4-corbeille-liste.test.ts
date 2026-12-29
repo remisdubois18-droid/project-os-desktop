@@ -100,7 +100,7 @@ describe('liste des éléments supprimés', () => {
       restoreBlockedReason({ status: 'archived' }) ?? '',
     ];
     for (const p of phrases) expect(p).not.toMatch(/\(s\)/);
-    expect(TRASH_SCOPE_NOTE).toBe('Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive.');
+    expect(TRASH_SCOPE_NOTE).toBe('Éléments, points d’avancement et sondages supprimés restent ici jusqu’à leur suppression définitive. Une pièce jointe retirée reste seulement sur l’ordinateur où elle a été retirée.');
     expect(trashSummary(1)).toBe('1 élément supprimé');
     expect(trashSummary(3)).toBe('3 éléments supprimés');
     expect(trashEmptyText('project')).toBe('Aucun élément supprimé dans ce projet.');

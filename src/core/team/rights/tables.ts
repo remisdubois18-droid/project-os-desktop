@@ -396,6 +396,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   portfolio_release_types: 'pilotage du portefeuille, non échangé',
   workcal_project_copies: 'jours de travail portés par un projet prêté',
   trash_pending_files: 'fichiers encore à effacer de cet ordinateur',
+  trash_files: 'pièces jointes retirées, dans la corbeille de cet ordinateur',
 };
 
 /** Familles de tables qui ne s'échangent jamais : connexions, secrets, sons, extensions, dossiers et réglages de l'ordinateur. */

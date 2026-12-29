@@ -1175,7 +1175,9 @@ Le cadre **Et les sauvegardes ?** dit ensuite quelles sauvegardes en gardent une
 
 - Rien ne quitte la corbeille tout seul.
 - Les points d’avancement et les sondages y vont aussi.
-- Un commentaire, une dépendance, une case à cocher ou une pièce jointe n’y va pas. Un participant ou un point de l’ordre du jour non plus.
+- Une pièce jointe retirée d’une fiche ou d’une réunion y va aussi, mais seulement sur l’ordinateur où vous l’avez retirée. Restaurée, elle revient
+  dans sa fiche ; si elle servait d’image à la carte, choisissez l’image de nouveau.
+- Un commentaire, une dépendance ou une case à cocher n’y va pas. Un participant ou un point de l’ordre du jour non plus.
 - Dans un projet clôturé, rouvrez d’abord le projet. S’il est archivé, sortez-le des archives, puis rouvrez-le.
 - Dans un projet partagé avec une équipe, restaurer demande le droit **Suppression** ([chapitre 17](17-equipe.md)). Effacer pour de bon le demande
   sur tous les éléments.

@@ -104,12 +104,13 @@ function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone
     setError(null);
     call('backup.declareFileLost', { path: file.path })
       .then(async (r) => {
-        const blocked = r.remaining.some((f) => f.kind !== 'card' && f.kind !== 'meeting');
+        // Absente ou modifiée, une autre pièce n'empêche plus la sauvegarde : elle la rend incomplète (D-1032).
+        const blocked = r.remaining.some((f) => !f.declarable && f.kind !== 'card' && f.kind !== 'meeting');
         if (!scheduled || blocked) {
           toast.success(
             blocked
               ? `Pièce déclarée perdue : ${r.declared.title}. D’autres pièces bloquent encore la sauvegarde.`
-              : `Pièce déclarée perdue : ${r.declared.title}. La sauvegarde de l’Espace de travail est de nouveau possible (rubrique Sauvegarde).`,
+              : `Pièce déclarée perdue : ${r.declared.title}. Les prochaines sauvegardes ne la réclameront plus.`,
           );
           onDone(r.remaining);
           return;
@@ -139,8 +140,8 @@ function DeclareLostForm({ file, onDone, onCancel }: { file: FileToCheck; onDone
   return (
     <div className="files-to-check-form" role="group" aria-label="Je n’ai aucune copie de cette pièce">
       <p>
-        Si aucune sauvegarde ni aucune copie ne contient cette pièce, déclarez-la perdue : la sauvegarde de tout le reste de
-        l’Espace de travail redevient possible. Rien n’est effacé, la pièce reste citée {file.kind === 'document' ? 'dans l’historique du document' : 'dans l’Espace de travail'} mais
+        Si aucune sauvegarde ni aucune copie ne contient cette pièce, déclarez-la perdue : les sauvegardes ne la
+        réclameront plus et ne seront plus dites incomplètes à cause d’elle. Rien n’est effacé, la pièce reste citée {file.kind === 'document' ? 'dans l’historique du document' : 'dans l’Espace de travail'} mais
         ne pourra plus être ouverte. Ce choix est inscrit au Journal. Si une sauvegarde plus ancienne la contient encore,
         remplacez-la plutôt depuis cette sauvegarde.
       </p>
@@ -226,7 +227,7 @@ export function FilesToCheckPanel() {
         intact. Remplacez chaque pièce depuis une sauvegarde, ou par une copie du fichier d’origine : elle n’est acceptée que si
         son empreinte est exactement celle enregistrée.
         {list.some((f) => f.kind !== 'card' && f.kind !== 'meeting')
-          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas, et la sauvegarde de l’Espace de travail est refusée, pour ne jamais enregistrer une pièce abîmée comme bonne. Sans aucune copie, choisissez « Je n’ai aucune copie » : la sauvegarde de tout le reste redevient possible.'
+          ? ' D’ici là, un document, modèle, enregistrement, fichier importé ou extension signalé ne s’ouvre pas. Vos sauvegardes se font sans les pièces absentes ou modifiées et sont dites incomplètes ; une pièce illisible, ou remplacée par un lien, les empêche. Sans aucune copie, choisissez « Je n’ai aucune copie ».'
           : ''}
       </p>
       <ul className="files-to-check-list">

@@ -1,6 +1,6 @@
 /**
  * Onglet de projet « Éléments supprimés » (A4, UC-37, UC-16 ; D-326) : éléments supprimés depuis leur fiche, avec « Ouvrir » (la fiche,
- * A5B) et « Restaurer » en un clic ; points d'avancement et sondages supprimés (`trash.list`), « Restaurer » (`trash.restore`).
+ * A5B) et « Restaurer » en un clic ; points d'avancement, sondages supprimés et pièces jointes retirées (`trash.list`), « Restaurer » (`trash.restore`).
  * « Supprimer définitivement » (une ligne, `trash.purge`) et « Vider la corbeille » (les objets affichés du projet, `trash.purge`) demandent une
  * confirmation qui dit ce qui est effacé et que le geste ne se défait pas.
  */
@@ -17,7 +17,7 @@ import { focusLost } from '../../components/focus-back';
 import { dropToastsAbout, useToast } from '../../components/toast';
 import { timerWarning } from '../projects/time/StopTimer';
 import { Button, EmptyState, ErrorBanner, Spinner, formatDateTime } from '../../components/ui';
-import type { TrashEntry, TrashTarget } from '../../../core/trash';
+import type { TrashEntry, TrashKind, TrashTarget } from '../../../core/trash';
 import { useNavigation } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { RestoreItemButton, useRestoreItem } from './RestoreItemButton';
@@ -29,6 +29,7 @@ import {
   groupTargets,
   groupTrash,
   purgeConfirmMessage,
+  purgeFileMessage,
   restoreBlockedReason,
   PURGE_RIGHT_NOTE,
   TRASH_RIGHT_NOTE,
@@ -62,7 +63,7 @@ export function TrashTable({
   onRestore: (item: Item, project: Project) => void;
   /** Ouvre la fiche de l'élément (A5B) ; absent : ni bouton « Ouvrir » ni repère de ligne, rendu inchangé. */
   onOpen?: ((item: Item, project: Project) => void) | undefined;
-  /** Restaure un point d'avancement ou un sondage (`trash.restore`). */
+  /** Restaure un point d'avancement, un sondage ou une pièce jointe (`trash.restore`). */
   onRestoreOther?: ((entry: TrashEntry, project: Project) => void) | undefined;
   /** Suppression définitive d'une ligne (D-326) ; absent : aucun bouton. */
   onPurge?: ((target: TrashTarget, label: string, project: Project) => void) | undefined;
@@ -251,7 +252,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     }
   };
   const onRestoreOther = (entry: TrashEntry) =>
-    void act(entry.id, () => call('trash.restore', { kind: entry.kind as 'report' | 'survey', id: entry.id }), `« ${entry.title} » restauré`);
+    void act(entry.id, () => call('trash.restore', { kind: entry.kind as Exclude<TrashKind, 'item'>, id: entry.id }), `« ${entry.title} » restauré`);
   const erase = async (projectId: string, targets: TrashTarget[]) => {
     await call('trash.purge', { projectId, targets });
     setErasedAt(new Date().toISOString());
@@ -267,7 +268,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     }
   };
   const onPurge = async (target: TrashTarget, label: string, project: Project) => {
-    const ok = await confirmWithAside(project.id, async (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: purgeConfirmMessage(label, aside, project.teamRights !== undefined) + (await timerWarning({ itemIds: [target.id] })), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
+    const ok = await confirmWithAside(project.id, async (aside) => askConfirm({ title: 'Supprimer définitivement ?', message: (target.kind === 'file' ? purgeFileMessage(label, aside, project.teamRights !== undefined) : purgeConfirmMessage(label, aside, project.teamRights !== undefined)) + (await timerWarning({ itemIds: [target.id] })), confirmLabel: 'Supprimer définitivement', cancelLabel: 'Garder dans la corbeille' }));
     if (ok) await act(target.id, () => erase(project.id, [target]), `« ${label} » supprimé définitivement`);
   };
   const onEmpty = async (group: TrashGroup) => {
