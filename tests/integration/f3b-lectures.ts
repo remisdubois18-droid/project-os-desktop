@@ -330,6 +330,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'shell.expectStep',
   'shell.openExternal',
   'shell.openPath',
+  'shell.previewForm',
   'shell.showItemInFolder',
   'studio.exportPack',
   'studio.readPack',
