@@ -25,7 +25,7 @@ import { assertPathId, copyFailureReason, ioCode } from '../../util/managed-file
 import { removeQuietly } from '../../util/files';
 import { readRefusal } from '../../util/temp-files';
 import { placeNow } from '../../workspace/integrity';
-import { withRealFile } from '../../workspace/kept-contents';
+import { dropRefused, withRealFile } from '../../workspace/kept-contents';
 import { meetingHoursOf } from '../../workspace/meeting-hours';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow, MAX_ATTACHMENT_BYTES, MEETING_PATH_ID_MESSAGE, MEETING_SOURCE_KIND, type MeetingContext, judgedAccessLink, judgedHours, toAgenda, toParticipant } from './service-support';
@@ -660,6 +660,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         throw new PosError('UNSUPPORTED', 'Le magasin des contenus de l’Espace de travail n’est pas branché : pièce jointe impossible.');
       }
       // La version d'un document, jointe à la réunion, peut n'être que dans le magasin (D-500).
+      let added = false;
       const ref = await withRealFile(this.s.db, placeNow(this.s.db, this.s.info.directory, p.sourcePath), async (source) => {
         let size: number;
         try {
@@ -673,9 +674,9 @@ export abstract class MeetingContent extends MeetingMinutesInput {
           throw new PosError('VALIDATION', `Le fichier dépasse la taille maximale de ${MAX_ATTACHMENT_BYTES / 1024 / 1024} Mo.`);
         }
         // Dépôt dans le magasin : jamais une opération (empreinte calculée pendant la copie, borne confirmée).
-        return deps.files.stage(source, { maxBytes: MAX_ATTACHMENT_BYTES });
+        return deps.files.stage(source, { maxBytes: MAX_ATTACHMENT_BYTES, onAdded: () => (added = true) });
       });
-      return await this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id }));
+      return await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ meetingId: p.meetingId, fileRef: ref, projectId: c.project.id })));
     }
     const ref = p.fileRef!;
     if (p.projectId !== c.project.id) {

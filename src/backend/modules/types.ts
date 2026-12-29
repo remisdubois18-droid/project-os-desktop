@@ -210,8 +210,9 @@ export interface FilesPort {
   /**
    * Copie le fichier `absolutePath` dans le magasin et rend sa référence ; sans effet si le contenu y est déjà.
    * `VALIDATION` au-delà de `maxBytes` (rien n'est copié) ; `NOT_FOUND` si le fichier, l'espace ou le magasin manque.
+   * `onAdded` : le contenu n'y était pas (l'appelant refusé ensuite le retire, `dropRefused`).
    */
-  stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
+  stage(absolutePath: string, opts?: { maxBytes?: number; onAdded?: () => void }): Promise<FileRef>;
   /**
    * Vrai si le contenu de `ref` est présent (empreinte et taille) ; faux si l'espace ou le magasin est absent.
    * `VALIDATION` si le magasin est refusé (lien ou fichier à sa place) ; `WORKSPACE_NOT_OPEN` sans espace ouvert.

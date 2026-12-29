@@ -141,8 +141,11 @@ export const uiModule: BackendModule = {
     session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes +
     session.db.run('DELETE FROM ui_drafts WHERE project_id = ?', projectId).changes +
     session.db.run('DELETE FROM ui_preferences WHERE scope IN (?, ?)', `lists:${projectId}`, projectDashboardScope(projectId)).changes,
-  /** Effacement définitif d'un document : ses brouillons partent avec lui. */
-  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'ui_drafts', 'subject_id', itemIds)),
+  /** Effacement définitif d'un élément, d'une réunion ou d'un document : ses brouillons et ses saisies mises à l'abri partent avec lui. */
+  purgeItemData: (session, { itemIds }) => {
+    deleteRowsWhere(session.db, 'ui_unsaved_copies', 'about_id', itemIds);
+    return owned(deleteRowsWhere(session.db, 'ui_drafts', 'subject_id', itemIds));
+  },
   createHandlers: (ctx): Handlers<keyof UiApi & string> => {
     const svc = () => new UiService(ctx);
     // Lu une fois : si le poste ne peut pas garder son identifiant, il reste au moins le même jusqu'à la fermeture de l'application.

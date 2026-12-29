@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest';
 import type { Item, Project } from '../../src/core/contracts/entities';
 import { isPurgedEventData, PURGED_EVENT_LABEL, scrubPurged, scrubPurgedJson, type TrashEntry } from '../../src/core/trash';
 import { moduleSummary } from '../../src/renderer/features/projects/history-text';
+import { foreignLockOf, LockTakeOverPanel } from '../../src/renderer/shell/LockTakeOver';
 import { TrashTable } from '../../src/renderer/features/trash/TrashPanel';
-import { emptyConfirmMessage, groupTrash, purgeConfirmMessage } from '../../src/renderer/features/trash/trash-model';
+import { emptyConfirmMessage, filesLeftText, groupTrash, purgeConfirmMessage } from '../../src/renderer/features/trash/trash-model';
 
 const project = (over: Partial<Project> & { id: string; name: string }): Project =>
   ({ code: null, description: '', methodKey: 'builtin.simple', methodVersion: '1.7.0', status: 'active', fields: {}, currentPhase: null, createdAt: '', createdBy: 'Alex', updatedAt: '', updatedBy: 'Alex', rev: 1, ...over }) as Project;
@@ -108,5 +109,23 @@ describe('nettoyage des instantanés', () => {
     expect(scrubPurged({ frozen }, ids)).toEqual({ value: { frozen: { ...frozen, nextAction: null, nextMeeting: null } }, removed: 2 });
     // L'objet lui-même n'est la valeur d'aucune propriété : rien ne le retire d'ici.
     expect(scrubPurged({ id: 'a' }, ids)).toEqual({ value: { id: 'a' }, removed: 0 });
+  });
+});
+
+describe('ce qui reste à retirer ou à reprendre (D-840, D-841)', () => {
+  it('fichiers effacés encore sur le disque : dits, avec ce qui va se passer ; rien à dire sinon', () => {
+    expect(filesLeftText(0)).toBeNull();
+    expect(filesLeftText(1)).toMatch(/^1 fichier .* sera retiré à la prochaine ouverture/);
+    expect(filesLeftText(3)).toMatch(/^3 fichiers .* seront retirés à la prochaine ouverture/);
+  });
+  it('marque « ouvert » illisible : panneau de reprise, sans poste, compte ni date', () => {
+    const details = { host: 'verrou-illisible', since: '01234567-89ab-cdef-0123-456789abcdef.json', user: null, account: false, otherHost: false, canTakeOver: true, damaged: true };
+    const lock = foreignLockOf({ code: 'WORKSPACE_LOCKED', message: '', details }, 'C:\\Espaces\\Bureau')!;
+    expect(lock).toMatchObject({ damaged: true, changed: false });
+    const html = renderToStaticMarkup(createElement(LockTakeOverPanel, { lock, busy: false, onTakeOver: () => undefined }));
+    expect(html).toContain('coupure de courant');
+    expect(html).toContain('Je confirme que personne n’utilise cet');
+    expect(html).not.toMatch(/01234567|verrou-illisible|Invalid Date/);
+    expect(foreignLockOf({ code: 'WORKSPACE_LOCKED', message: '' }, 'C:\\Espaces\\Bureau')).toBeNull();
   });
 });

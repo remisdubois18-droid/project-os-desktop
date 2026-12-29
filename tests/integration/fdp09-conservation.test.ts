@@ -434,8 +434,8 @@ describe('effacement empêché ou interrompu', () => {
 
   it('fichiers à retirer illisibles : l’espace s’ouvre quand même', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    db().run("INSERT INTO trash_pending_files (purge_id, erased_id, kind, path) VALUES ('arret', 'x', 'file', 'files/cards/absent')");
-    db().exec("CREATE TRIGGER essai_panne BEFORE DELETE ON trash_pending_files BEGIN SELECT RAISE(ABORT, 'panne simulée'); END");
+    // Table abîmée : un déclencheur ajouté serait retiré à l'ouverture (D-843).
+    db().exec('DROP TABLE trash_pending_files; CREATE TABLE trash_pending_files (abime TEXT)');
     await app.call('workspace.close');
     await app.call('workspace.open', { directory: dir });
     expect(log.mock.calls.some((c) => String(c[0]).startsWith('[trash]'))).toBe(true);
