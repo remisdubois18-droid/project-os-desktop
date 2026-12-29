@@ -1,0 +1,19 @@
+/* D-942 : tâches choisies dans le planning. La barre flotte en haut à droite du diagramme, pour ne pas le faire sauter entre deux clics. */
+@layer apparence {
+.plan-picked { position: absolute; top: 68px; right: 18px; z-index: 6; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; max-width: calc(100% - 36px); padding: 4px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow-pop); font-size: var(--size-small); }
+.plan-picked label { margin: 0; }
+.plan-picked input[type='text'] { width: 52px; min-height: 0; height: 28px; padding: 0 6px; text-align: right; }
+.pos-gantt .wx-bar:has(.pos-gantt-bar.is-picked) { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* Case devant le nom : montrée au survol, au clavier, et sur toutes les lignes dès qu'une tâche est choisie. */
+.plan-table-pick { flex: none; width: 16px; height: 16px; margin: 0; opacity: 0; }
+.plan-table tr:hover .plan-table-pick, .plan-table-pick:is(:focus-visible, :checked), .plan-table.has-picked .plan-table-pick { opacity: 1; }
+.plan-table tbody tr.is-picked { background: var(--primary-soft); }
+/* D-941 : colonnes choisies ; le tableau défile de côté, le nom de la tâche reste en vue. */
+.plan-table.is-chosen { overflow-x: auto; }
+.plan-table.is-chosen > table { margin-bottom: 8px; }
+.plan-table.is-chosen :is(tbody th, thead tr:last-child th:first-child) { position: sticky; left: 0; z-index: 1; background: var(--surface); }
+.plan-table.is-chosen tbody tr:is(:hover, .is-phase) th { background: var(--surface-2); }
+.plan-table.is-chosen tbody tr.is-picked th { background: var(--primary-soft); }
+.plan-table-corner td > .btn { min-height: 0; height: 24px; margin-left: 6px; padding: 0 4px; }
+@media (hover: none) { .plan-table-pick { opacity: 1; } }
+}

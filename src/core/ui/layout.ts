@@ -27,9 +27,12 @@ export const PROJECT_DASHBOARD_SCOPE_PATTERN = new RegExp(`^project-dashboard:($
 export const projectDashboardScope = (projectId: string): string => `project-dashboard:${projectId}`;
 /** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`. */
 export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
+/** Colonnes du planning d'un projet (D-941) : `plan:<identifiant du projet>`. */
+export const PLAN_SCOPE_PATTERN = new RegExp(`^plan:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
+export const planScope = (projectId: string): string => `plan:${projectId}`;
 /** Comment compter un retard (D-620). */
 export const LATE_SCOPE = 'late';
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PLAN_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -152,6 +155,15 @@ export const ListsLayoutSchema = z.strictObject({
 });
 export type ListsLayout = z.infer<typeof ListsLayoutSchema>;
 
+/** Colonnes montrées à côté des barres du planning (portée `plan:<projet>`, D-941), par vue de la méthode ; `null` : celles de départ, selon la largeur. */
+export const PlanLayoutSchema = z.strictObject({
+  format: z.literal('project-os/ui-plan'),
+  version: z.literal(1),
+  projectId: z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.'),
+  views: z.record(key, z.strictObject({ columns: keys.nullable() })),
+});
+export type PlanLayout = z.infer<typeof PlanLayoutSchema>;
+
 /**
  * Recherches enregistrées (D-600 ; portée `searches`) : ce que la personne a choisi de garder, jamais ce qu'elle a seulement tapé. `person` : un nom,
  * `me` (la personne qui utilise l'application, relue à chaque recherche) ou `none` (sans responsable).
@@ -185,7 +197,7 @@ export type SavedSearches = z.infer<typeof SavedSearchesSchema>;
 export const LateCountSchema = z.strictObject({ format: z.literal('project-os/ui-late'), version: z.literal(1), unit: z.enum(LATE_UNITS) });
 export type LateCount = z.infer<typeof LateCountSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema, LateCountSchema]);
+export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, PlanLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema, LateCountSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -201,6 +213,8 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === LATE_SCOPE) return doc.format === 'project-os/ui-late';
   const list = LISTS_SCOPE_PATTERN.exec(scope);
   if (list) return doc.format === 'project-os/ui-lists' && doc.projectId === list[1];
+  const plan = PLAN_SCOPE_PATTERN.exec(scope);
+  if (plan) return doc.format === 'project-os/ui-plan' && doc.projectId === plan[1];
   if (PROJECT_DASHBOARD_SCOPE_PATTERN.test(scope)) return doc.format === 'project-os/ui-dashboard';
   const m = DASHBOARD_SCOPE_PATTERN.exec(scope);
   return !!m && doc.format === 'project-os/ui-dashboard' && doc.methodKey === m[1];

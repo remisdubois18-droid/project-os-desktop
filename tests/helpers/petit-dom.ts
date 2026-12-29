@@ -283,7 +283,7 @@ export function gestures(doc: PetitDocument) {
     await settle();
   };
   return {
-    async key(key: string, more: { repeat?: boolean; shiftKey?: boolean } = {}) {
+    async key(key: string, more: { repeat?: boolean; shiftKey?: boolean; altKey?: boolean } = {}) {
       const kept = doc.activeElement.dispatchEvent(new PetitEvent('keydown', { key, keyCode: 0, charCode: 0, repeat: false, ...more }));
       await settle();
       if (!kept) return;

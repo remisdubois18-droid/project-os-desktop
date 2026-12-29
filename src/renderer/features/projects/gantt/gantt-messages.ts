@@ -155,8 +155,9 @@ export const announceLinkChanged = (succ: string, pred: string, type: Dependency
 /** « 3 éléments repoussés : R-13 (+ 2 j), R-15 (+ 1 j), R-16 (+ 1 j). » */
 export const shiftedSentence = (steps: readonly { ref: string; days: number }[]): string =>
   steps.length === 0 ? '' : `${plural(steps.length, 'élément repoussé', 'éléments repoussés')} : ${steps.map((x) => `${x.ref} (${lagShort(x.days)})`).join(', ')}.`;
-export type KeptWhy = 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
+export type KeptWhy = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'absent' | 'out_of_range' | 'constraint';
 const KEPT_WORDS: Record<KeptWhy, string> = {
+  moved: 'a bougé avec les autres (un de ses liens n’est plus tenu)',
   parent: 'suit ses sous-éléments (lien non tenu)',
   started: 'est déjà commencé',
   done: 'est terminé',
@@ -352,3 +353,28 @@ export const limitTitle = (day: string, missed: boolean): string => `Date limite
 export const LIMIT_LEGEND = 'Flèche vers le bas : date limite, rouge quand elle est dépassée.';
 export const brokenBy = (ref: string, what: string): string => `Attention : ${ref} ne tient plus sa contrainte (${what}).`;
 export const pastDeadline = (ref: string, day: string): string => `Attention : ${ref} dépasse sa date limite (${formatDateFr(day)}).`;
+
+/* D-940 : annuler et rétablir plusieurs gestes. */
+export const REDO = 'Rétablir';
+export const announceRedone = 'Changement rétabli.';
+export const redoRefused = (why: string) => `Impossible de rétablir : ${why}`;
+export const NOTHING_TO_UNDO = 'Aucun changement du planning à annuler.';
+export const NOTHING_TO_REDO = 'Aucun changement du planning à rétablir.';
+export const undoTitle = (text: string): string => `Annuler (Ctrl + Z) : ${text}`;
+export const redoTitle = (text: string): string => `Rétablir (Ctrl + Y) : ${text}`;
+
+/* D-942 : plusieurs barres. */
+export const GROUP_HINT = 'Ctrl + clic sur une barre, ou la case devant son nom, pour en choisir plusieurs ; Maj + clic pour toute une plage. Glisser l’une d’elles les déplace toutes.';
+export const GROUP_REGION = 'Tâches choisies';
+export const GROUP_NOTHING = 'Aucune des tâches choisies ne peut être déplacée.';
+export const GROUP_ZERO = 'Décalage : un nombre entier de jours de travail, sans zéro, de −365 à 365.';
+export const groupTooMany = (max: number): string => `Trop de tâches à déplacer d’un coup (plus de ${max}) : rien n’est écrit.`;
+export const groupCount = (n: number): string => plural(n, 'tâche choisie', 'tâches choisies');
+/** « 5 tâches déplacées de 3 jours de travail, plus tard. » */
+export const announceGroup = (count: number, n: number, worked: boolean): string =>
+  `${plural(count, 'tâche déplacée', 'tâches déplacées')} de ${days(Math.abs(n))}${worked ? ' de travail' : ' du calendrier'}, plus ${n > 0 ? 'tard' : 'tôt'}.`;
+export const GROUP_SHIFT_BY = 'Décaler de';
+export const GROUP_SHIFT_UNIT = 'jours de travail (négatif : plus tôt)';
+export const GROUP_SHIFT = 'Décaler';
+export const GROUP_CLEAR = 'Tout décocher';
+export const pickLabel = (ref: string): string => `Choisir ${ref} pour déplacer plusieurs tâches`;
