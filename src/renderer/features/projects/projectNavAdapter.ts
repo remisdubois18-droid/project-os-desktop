@@ -141,6 +141,18 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
 ];
 const MODULE_SPACE: ReadonlyMap<string, ProjectSpace> = new Map(MODULE_SPACES);
 
+/** Onglet qui montre chaque rubrique ajoutée à un projet (clés de `PROJECT_SPACES`, D-783) : il s'ouvre après l'ajout (D-887). */
+const ADDED_SPACE_TABS: Readonly<Record<string, string>> = {
+  budget: 'finance',
+  workload: 'timesheets',
+  payments: 'procurement',
+  receipts: 'procurement',
+  risks: 'raid',
+  problems: 'raid',
+  assumptions: 'raid',
+};
+export const tabOfAddedSpace = (space: string): string => ADDED_SPACE_TABS[space] ?? space;
+
 /** Espace d'un onglet de module inconnu du rangement (extension) : d'après son groupe déclaré. */
 function declaredGroupSpace(tab: ProjectTab): ProjectSpace {
   const group = tab.group ?? 'suivi';

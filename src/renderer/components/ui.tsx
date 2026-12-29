@@ -278,6 +278,7 @@ export function Modal({
   wide,
   ownQuestion = false,
   unsaved = false,
+  startOnWindow = false,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -289,10 +290,13 @@ export function Modal({
   ownQuestion?: boolean | (() => boolean);
   /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
   unsaved?: boolean;
+  /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur la fenêtre et non dans un champ, une touche ne change rien. */
+  startOnWindow?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
   // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
+  const startsOnWindow = useRef(startOnWindow);
   const latest = useRef({ onClose, ownQuestion, unsaved });
   latest.current = { onClose, ownQuestion, unsaved };
   const asking = useRef(false);
@@ -351,6 +355,7 @@ export function Modal({
     // croix, sinon le premier contrôle visible et disponible.
     const focusables = focusablesOf(el);
     const first =
+      (startsOnWindow.current ? el : undefined) ??
       focusables.find((x) => x.hasAttribute('data-autofocus')) ??
       focusables.find((x) => x.matches('input:not([readonly]):not([type="hidden"]), textarea:not([readonly]), select')) ??
       focusables.find((x) => x.tagName === 'BUTTON' && !x.classList.contains('modal-close')) ??
@@ -393,7 +398,8 @@ export function Modal({
         }
         const first = focusables[0]!;
         const last = focusables[focusables.length - 1]!;
-        if (!ref.current.contains(document.activeElement)) {
+        // Clavier sur la fenêtre elle-même : comme s'il en venait, sans jamais passer à la page derrière.
+        if (!ref.current.contains(document.activeElement) || document.activeElement === ref.current) {
           e.preventDefault();
           (e.shiftKey ? last : first).focus();
         } else if (e.shiftKey && document.activeElement === first) {

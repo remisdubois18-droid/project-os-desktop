@@ -8,6 +8,7 @@ import { refuseOpenConfirms } from './components/confirm-dialog';
 import { clearToasts, ToastProvider } from './components/toast';
 import { OpeningOverlay } from './shell/OpeningOverlay';
 import { Welcome } from './shell/Welcome';
+import { placeAfterClose } from './shell/menu/last-place';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style. Le cadre
 // de l'espace est lu dès le démarrage, en même temps que l'espace rouvert : il n'attend pas la réponse du backend.
 const WorkspaceLayout = lazyScreen(() => import('./shell/WorkspaceLayout'), 'WorkspaceLayout');
@@ -58,6 +59,7 @@ export function App() {
         if (!active || current) return;
         setWorkspace((w) => (w === undefined ? null : w));
         setStartupError(startup.reopenError);
+        placeAfterClose(startup.reopenError);
         // Espace verrouillé (FDP-04) : ouvert après le démarrage, il n'est connu que d'ici.
         setStartupDirectory(startup.lastWorkspace);
       });

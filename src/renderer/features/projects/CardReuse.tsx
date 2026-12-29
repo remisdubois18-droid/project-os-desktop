@@ -14,7 +14,6 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
-import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, FormField, Modal } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import { call, toApiError } from '../../api/client';
@@ -93,9 +92,8 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   };
   const openCopy = () => {
     if (!outcome?.copyId || !onOpenItem) return;
+    // La fiche d'origine est remplacée : la nouvelle prend le clavier sur sa fenêtre (D-886).
     onOpenItem(outcome.copyId);
-    // La fiche d'origine est remplacée : le focus va au titre de la nouvelle fiche, dès qu'il existe.
-    focusWhenReady(() => document.getElementById('item-title'), { firstMs: 50 });
   };
   return (
     <>

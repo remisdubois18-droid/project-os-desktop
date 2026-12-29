@@ -83,8 +83,8 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».')).toBeVisible();
   await expect(dialog.getByTestId('deleted-item-banner')).toHaveCount(0);
   await expect(dialog.getByRole('button', { name: 'Restaurer A-1' })).toHaveCount(0);
-  // Focus sur le titre de la fiche (jamais sur un bouton qui n'existe plus).
-  await expect(dialog.getByLabel('Titre')).toBeFocused();
+  // Focus sur la fenêtre de la fiche (D-886 ; jamais sur un bouton qui n'existe plus).
+  await expect(dialog).toBeFocused();
   await fermerFiche(dialog);
   await ongletProjet(page, 'Actions');
   await expect(page.locator('.view-list tr[data-item-ref="A-1"]')).toContainText('Première action');
@@ -98,7 +98,7 @@ test('supprimer A-1, ouvrir sa fiche depuis l’historique, « Restaurer A-1 » 
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('A-1 « Première action » est revenu dans le projet « Alpha ».').first()).toBeVisible();
-  await expect(dialog.getByLabel('Titre')).toBeFocused();
+  await expect(dialog).toBeFocused();
   await fermerFiche(dialog);
 
   // Projet clôturé : bouton désactivé avec sa raison.
