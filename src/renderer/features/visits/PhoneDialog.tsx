@@ -220,7 +220,17 @@ function Done({ done, onClose }: { done: FieldNotesImported; onClose: () => void
           </ul>
         </div>
       )}
-      {done.failed.length + done.unmatched.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
+      {done.changed.length > 0 && (
+        <div className="banner banner-warning" role="alert">
+          <strong>À reporter dans les fiches : ces réserves ont été corrigées sur le téléphone après leur import.</strong>
+          <ul>
+            {done.changed.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {done.failed.length + done.unmatched.length + done.changed.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
     </Modal>
   );
 }

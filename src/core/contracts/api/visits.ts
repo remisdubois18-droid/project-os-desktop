@@ -28,6 +28,8 @@ export interface FieldNotesImported {
   reserves: string[];
   /** Lieux et entreprises que le projet ne connaît pas : à choisir dans la fiche. */
   unmatched: string[];
+  /** Réserves déjà entrées, corrigées depuis sur le téléphone : à reporter dans la fiche. */
+  changed: string[];
   photos: number;
   /** Photos qui n'ont pas pu être jointes, dites en clair ; le même fichier, importé de nouveau, ne reprend qu'elles. */
   failed: string[];
