@@ -157,7 +157,8 @@ function TimelinePreview({ def, rows }: { def: MethodDefinition; rows: Item[] })
     const start = dateAt(item, startKeyOf(type)) ?? end;
     return start && end ? [{ item, start: dayNumber(start), end: Math.max(dayNumber(start), dayNumber(end)), text: start === end ? formatDate(end) : `${formatDate(start)} au ${formatDate(end)}` }] : [];
   });
-  if (bars.length === 0) return <p className="muted small">Aucune barre : choisissez la « Date de début » et l’« Échéance » du type, dans « Identité et usages ».</p>;
+  if (rows.length === 0) return null;
+  if (bars.length === 0) return <p className="muted small">Aucune barre : choisissez l’« Échéance » du type, dans « Identité et usages ».</p>;
   const from = Math.min(...bars.map((b) => b.start));
   const span = Math.max(...bars.map((b) => b.end)) - from + 1;
   return (

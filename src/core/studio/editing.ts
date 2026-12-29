@@ -24,7 +24,7 @@ import { DRAFT_RESERVED_FIELD_KEYS } from '../domain/method-validation';
 import { formatsFor } from '../domain/number-format';
 import { slugify, stripAccents } from '../domain/text';
 import { isModuleColumn } from '../domain/view-columns';
-import { withoutLostRollups } from '../domain/rollups';
+import { rollupColumn, withoutLostRollups } from '../domain/rollups';
 import { withoutLostStart } from '../domain/view-start';
 import { methodElementIds, newMethodElementId } from './ids';
 import { suggestPlural } from './plural';
@@ -293,13 +293,20 @@ export function duplicateType(def: MethodDefinition, typeKey: string): { def: Me
   const label = copyLabel(source.label, def.objectTypes.map((t) => t.label));
   const fresh = newObjectType(def, label, source.workflow);
   const type: ObjectTypeDef = { ...structuredClone(source), key: fresh.key, refPrefix: fresh.refPrefix, label, pluralLabel: copyLabel(source.pluralLabel, def.objectTypes.map((t) => t.pluralLabel)), traits: [] };
+  // Un total qui passe par une référence suit un champ qui désigne le type d'origine : il ne compterait rien pour la copie.
+  const lost = (source.rollups ?? []).filter((r) => typeof r.via === 'object').map((r) => rollupColumn(r.key));
+  if (lost.length > 0) {
+    const kept = source.rollups!.filter((r) => typeof r.via !== 'object');
+    if (kept.length > 0) type.rollups = structuredClone(kept);
+    else delete type.rollups;
+  }
   const objectTypes = [...def.objectTypes.slice(0, at + 1), type, ...def.objectTypes.slice(at + 1)];
   // Un changement de statut limité à certains types vaut aussi pour la copie, sinon elle n'aurait pas les mêmes passages.
   const workflows = def.workflows.map((w) => (w.key !== source.workflow || !w.transitions ? w : { ...w, transitions: w.transitions.map((t) => (t.typeKeys?.includes(typeKey) ? { ...t, typeKeys: [...t.typeKeys, type.key] } : t)) }));
   const shown = def.views.find((v) => v.kind === 'list' && v.typeKeys.length === 1 && v.typeKeys[0] === typeKey);
   const key = uniqueKey(type.pluralLabel, def.views.map((v) => v.key));
   const next = { ...def, workflows, objectTypes };
-  const view = shown ? withoutLostStart(next, { ...structuredClone(shown), key, label: type.pluralLabel, typeKeys: [type.key] }) : viewsOfNewType(def, type)[0]!;
+  const view = shown ? withoutLostStart(next, { ...structuredClone(shown), key, label: type.pluralLabel, typeKeys: [type.key], ...(shown.columns && { columns: shown.columns.filter((c) => !lost.includes(c)) }) }) : viewsOfNewType(def, type)[0]!;
   return { def: { ...next, views: [...def.views, view] }, index: at + 1 };
 }
 

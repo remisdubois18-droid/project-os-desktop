@@ -10,6 +10,7 @@ import { formSections } from '../../src/core/domain/method-model';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { toFormat2 } from '../../src/core/domain/method-convert';
 import { viewColumnKeys, viewRows } from '../../src/core/domain/view-table';
+import { rollupColumn } from '../../src/core/domain/rollups';
 import { startOptions, viewShows } from '../../src/core/domain/view-start';
 import { distanceTo, dropIndex, moveTo, zoneAt, type Box } from '../../src/core/ui/drag-order';
 import { addFieldToMethod } from '../../src/core/studio/add-field';
@@ -125,6 +126,23 @@ describe('D-913 et D-914 : renommer sur place, copier', () => {
       def.views.forEach((v, i) => check(v.label, duplicateView(def, i)));
     }
     expect(wrong).toEqual([]);
+  });
+  it('un type copié laisse les totaux par référence à l’original, avec leurs colonnes', () => {
+    const view = simpleMethod.views.find((v) => v.kind === 'list' && v.typeKeys.length === 1)!;
+    const owner = simpleMethod.objectTypes.find((t) => t.key === view.typeKeys[0])!;
+    const child: ObjectTypeDef = { key: 'enfant', label: 'Enfant', pluralLabel: 'Enfants', refPrefix: 'EN', traits: [], fields: [{ key: 'parent', label: 'Parent', type: 'reference', refType: owner.key }] };
+    const rollups = [
+      { key: 'par_reference', label: 'Enfants', typeKey: 'enfant', via: { reference: 'parent' }, op: 'count' as const },
+      { key: 'par_liens', label: 'Liés', typeKey: 'enfant', via: 'links' as const, op: 'count' as const },
+    ];
+    const columns = ['title', rollupColumn('par_reference'), rollupColumn('par_liens')];
+    const def: MethodDefinition = { ...simpleMethod, objectTypes: [...simpleMethod.objectTypes.map((t) => (t === owner ? { ...t, rollups } : t)), child], views: simpleMethod.views.map((v) => (v === view ? { ...v, columns } : v)) };
+    expect(validateMethodDefinition(def)).toMatchObject({ ok: true });
+    const copy = duplicateType(def, owner.key)!;
+    expect(validateMethodDefinition(copy.def)).toMatchObject({ ok: true });
+    expect(copy.def.objectTypes[copy.index]!.rollups!.map((r) => r.key)).toEqual(['par_liens']);
+    expect(copy.def.views.at(-1)!.columns).toEqual(['title', rollupColumn('par_liens')]);
+    expect(copy.def.objectTypes[copy.index - 1]!.rollups).toHaveLength(2);
   });
   it('document, réunion et validation se copient avec des identifiants neufs, et se renomment', () => {
     const def = toFormat2(METHOD_LIBRARY.map((e) => e.definition).filter((m) => (m.deliverables ?? []).length > 0 && (m.expectedMeetings ?? []).length > 0 && m.phases.some((p) => (p.points ?? []).length > 0)).at(-1)!);

@@ -158,8 +158,12 @@ function FieldCard({
   const names = useInlineName();
   return (
     <fieldset className={open ? 'studio-card studio-field open' : 'studio-card studio-field'} id={fid(...base)} data-field-open={open ? 'true' : 'false'} {...row}>
-      <legend title={RENAME_HINT} {...names.openers('name')}>
-        {names.editing ? <InlineNameInput value={field.label} label={`Nouveau nom du champ « ${field.label} »`} onRename={(label) => onChange({ ...field, label })} onDone={names.stop} /> : `Champ ${field.label || '(sans libellé)'}`}
+      <legend>
+        {names.editing ? <InlineNameInput value={field.label} label={`Nouveau nom du champ « ${field.label} »`} onRename={(label) => onChange({ ...field, label })} onDone={names.stop} /> : (
+          <button type="button" className="composer-name" title={RENAME_HINT} {...names.openers('name')} onClick={(e) => e.detail < 2 && onToggle()}>
+            Champ {field.label || '(sans libellé)'}
+          </button>
+        )}
       </legend>
       <div className="studio-card-actions">
         {grip}

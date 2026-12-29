@@ -75,6 +75,10 @@ test('D-910 à D-914 : fiche, champs, colonnes et cases composés à la souris',
   await glisser(page, fiche.locator('.composer-chip', { hasText: 'Nombre' }), champs.first(), { x: 0.1, y: 0.2 });
   await expect(champs).toHaveCount(avant + 1);
   await shot(page, 'd911-fiche');
+  // Son nom s'écrit aussitôt, sans aller le chercher.
+  await page.keyboard.type('Montant prévu');
+  await page.keyboard.press('Enter');
+  await expect(champs.first()).toContainText('Montant prévu');
   // Le premier champ passe en deuxième.
   const premier = await champs.nth(0).getAttribute('data-sort-item');
   await glisser(page, champs.nth(0), champs.nth(1), { x: 0.9, y: 0.9 });
@@ -99,6 +103,25 @@ test('D-910 à D-914 : fiche, champs, colonnes et cases composés à la souris',
   await expect.poll(() => nom(0)).toBe(deux);
   await expect.poll(() => nom(1)).toBe(un);
   await expect(cartes.nth(1).locator('.sort-grip')).toBeFocused();
+  // Flèche en haut de liste, puis frappe ailleurs : le curseur reste où l'on écrit.
+  await cartes.nth(0).locator('.sort-grip').focus();
+  await page.keyboard.press('ArrowUp');
+  const saisie = page.getByLabel('Libellé du nouveau champ');
+  await saisie.click();
+  await page.keyboard.type('Lieu');
+  await expect(saisie).toHaveValue('Lieu');
+  await saisie.fill('');
+  // F2 sur le nom, puis le nom reprend le curseur.
+  const titre = cartes.nth(1).locator('legend button');
+  await titre.focus();
+  await page.keyboard.press('F2');
+  await page.keyboard.type('Nom changé');
+  await page.keyboard.press('Enter');
+  await expect(titre).toBeFocused();
+  await expect(titre).toHaveText('Champ Nom changé');
+  await titre.press('F2');
+  await page.keyboard.type(un);
+  await page.keyboard.press('Enter');
   await cartes.nth(1).getByRole('button', { name: `Dupliquer le champ ${un}`, exact: true }).click();
   await expect.poll(() => nom(2)).toBe(`${un} (copie)`);
 

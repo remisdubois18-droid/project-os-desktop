@@ -946,6 +946,7 @@ export function DraftEditor({
                           onChange={(edited) => setDef(reconcileCriticality(withProjectForm({ ...def, projectFields: edited.fields }, edited)))}
                           onRemoveField={onRemoveField}
                           refusal={refusal?.text}
+                          noFile
                           onOpenField={(key) => navigate(`projectFields[${def.projectFields.findIndex((f) => f.key === key)}].label`)}
                         />
                       )}

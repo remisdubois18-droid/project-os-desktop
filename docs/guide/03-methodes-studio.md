@@ -416,7 +416,8 @@ Ouvrez l’onglet **Formulaire** du type : vous voyez la fiche, et vous la compo
 
 Vous pouvez aussi le faire sans glisser :
 
-1. Cliquez sur **Organiser en sections**. Une première section reçoit tous les champs.
+1. Cliquez sur **Organiser en sections**. Une première section reçoit tous les champs. Si la fiche a déjà des sections, dépliez
+   **Régler les sections sans glisser**.
 2. Écrivez l’**Intitulé de la nouvelle section**, choisissez son premier champ, puis cliquez sur **Ajouter la section**.
 3. Cliquez sur la ligne d’une section pour l’ouvrir.
 4. À côté de chaque champ, choisissez la section où il doit aller. L’aperçu montre la fiche.
