@@ -8,10 +8,16 @@ import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { editSheetXml, minimalWorkbook } from '../../../core/connectors/xlsx-sheet';
 import { csvVerbatim, toCsv } from '../../../core/domain/csv';
-import { DEFAULT_VIEW_TABLE_OPTIONS } from '../../../core/domain/view-table';
+import type { FieldValues } from '../../../core/contracts/entities';
+import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
+import { rowTints } from '../../../core/documents/tints';
+import { totalField, totalText } from '../../../core/domain/list-totals';
+import { totalReader, vatOf } from '../../../core/vat';
+import { DEFAULT_VIEW_TABLE_OPTIONS, type ViewTable } from '../../../core/domain/view-table';
 import { MAX_CELL_CHARS } from '../../../core/spreadsheets/ods';
 import { odsTablePackage } from '../../../core/spreadsheets/ods-write';
 import { printedBy, printHtml, viewPrintDocument } from '../../../core/documents/print-html';
+import { dressRows, type RowDress } from '../../../core/spreadsheets/dress-rows';
 import { charteredList } from '../../../core/spreadsheets/charter-list';
 import { cutAt, sheetNameOf } from '../../../core/documents/print-workbook';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
@@ -55,6 +61,19 @@ export function checkExportCells(rows: number, columns: number, max = MAX_EXPORT
 /** Nombre négatif, déjà en texte dans la table : sans l'apostrophe des formules, le tableur l'additionne avec les autres. */
 const NEGATIVE_NUMBER = /^-\d+(?:,\d+)?$/;
 
+/** Ligne des totaux, une case par colonne ; `null` : aucun total à écrire. Refaits ici, sur les lignes du fichier. */
+async function viewTotals(ctx: ModuleContext, p: ApiParams<'documents.exportView'>, projectFields: FieldValues, def: MethodDefinition, view: ViewDef, table: ViewTable): Promise<string[] | null> {
+  const wanted = table.columns.map((c) => (p.totals![c.key] && totalField(def, view, c.key) ? p.totals![c.key]! : null));
+  if (wanted.every((op) => op === null)) return null;
+  // Tout le projet : un avenant ou une ligne de commande reprend la TVA d'une fiche d'un autre type.
+  const items = await ctx.app.call('items.list', { projectId: p.projectId });
+  const byId = new Map(items.map((i) => [i.id, i]));
+  const kept = table.rows.flatMap((r) => byId.get(r.itemId) ?? []);
+  const read = totalReader(def, vatOf(projectFields), items);
+  const cells = table.columns.map((c, i) => totalText(wanted[i] ?? null, kept.map((item) => read(item, c.key))));
+  return cells.some((c) => c !== '') ? cells : null;
+}
+
 export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exportView'>): Promise<ApiResult<'documents.exportView'>> {
   const session = ctx.requireSession();
   // Destination : aide commune R-41 (jamais dans l'espace ; remplacement seulement s'il est confirmé ; dossier existant).
@@ -81,11 +100,22 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     );
   }
 
+  // Couleurs et totaux de l'écran (D-1168). Un `.csv` n'en a pas : il se relit ligne à ligne, et n'a pas de couleur.
+  const looks = p.format !== 'csv';
+  const tints = looks ? rowTints(table.rows.map((r) => r.itemId), p.colors) : null;
+  const foot = looks && p.totals ? await viewTotals(ctx, p, detail.project.fields, def, view, table) : null;
+  // Dans un classeur, sous le tableau et après une ligne vide : la première ligne reste l'en-tête, et un tri ne les prend pas.
+  const sheetRows = [...rows, ...(foot ? [[], foot] : []), ...(tints ? [[], ...tints.legend.map((l) => [l.text])] : [])];
+  const dress = new Map<number, RowDress>();
+  tints?.tints.forEach((tint, i) => tint && dress.set(i + 2, { tint }));
+  if (foot) dress.set(rows.length + 3, { bold: true });
+  tints?.legend.forEach((l, i) => dress.set(sheetRows.length - tints.legend.length + 2 + i, { tint: l.color }));
+
   // PDF (décision Q-23, demande L-17) : document imprimable de Project OS, imprimé par le port du processus principal ;
   // bornes du document (20 000 lignes, taille) contrôlées avant l'impression ; le résultat n'est jamais cru.
   let pdf: Buffer | null = null;
   if (p.format === 'pdf') {
-    const html = printHtml(viewPrintDocument(detail.project.name, view.label, header, rows, printedBy(new Date())));
+    const html = printHtml(viewPrintDocument(detail.project.name, view.label, header, rows, printedBy(new Date()), { tints, foot }));
     pdf = Buffer.from(await ctx.print.htmlToPdf(charterPrint(session, html, detail.project), { orientation: 'landscape', pageSize: 'A4' }));
     if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') throw new PosError('VALIDATION', 'Export de la vue en PDF : l’impression n’a pas produit un PDF ; rien n’a été écrit.');
   }
@@ -97,12 +127,12 @@ export async function exportView(ctx: ModuleContext, p: ApiParams<'documents.exp
     else if (p.format === 'csv') content = toCsv(header, rows.map((r) => r.map((c) => (NEGATIVE_NUMBER.test(c) ? csvVerbatim(c) : c))));
     else if (p.format === 'xlsx') {
       const parts = minimalWorkbook(sheetNameOf(view.label));
-      const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...rows], cleared: [] }, { dates: new Set(), date1904: false });
+      const sheet = editSheetXml(parts['xl/worksheets/sheet1.xml']!, { cells: [], appended: [header, ...sheetRows], cleared: [] }, { dates: new Set(), date1904: false });
       parts['xl/worksheets/sheet1.xml'] = sheet.xml;
       const look = charterOf(session)?.charter;
-      content = packageBytes(Object.entries(look ? charteredList(parts, look) : parts).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
+      content = packageBytes(Object.entries(dressRows(look ? charteredList(parts, look) : parts, dress, header.length)).map(([name, text]) => ({ name, data: Buffer.from(text, 'utf8') })), ['[Content_Types].xml']);
     } else {
-      const parts = odsTablePackage(sheetNameOf(view.label), header, rows);
+      const parts = odsTablePackage(sheetNameOf(view.label), header, sheetRows, dress);
       content = packageBytes(parts.map((x) => ({ name: x.name, data: Buffer.from(x.text, 'utf8') })), ODF_WRITE.first, ODF_WRITE.stored);
     }
     written = writeExportFile(target, content, 'Le fichier de la vue n’a pas pu être écrit à cet emplacement.');

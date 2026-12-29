@@ -19,6 +19,8 @@ import type { ListDisplay } from '../../../../core/ui/layout';
 import { referenceChoices, type ReferenceChoice } from '../../../../core/domain/reference-choices';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { exactCellText, isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { totalField } from '../../../../core/domain/list-totals';
+import { totalReader, vatOf } from '../../../../core/vat';
 import { itemNames } from '../../../../core/domain/fields';
 import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
@@ -99,9 +101,11 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const filter = useViewFilter(ctx, view, ownRows);
   const rows = filter.kept;
   // Ce que l'export de la Liste peut offrir (TL3B) : « tout » = `ownRows` (recherche et masquage de la Liste, sans le filtre), « affiché » = `rows`.
+  const { legend, byId } = filter.colors;
+  const chosenTotals = saved.current?.totals;
   const scope = useMemo<ViewExportScope>(
-    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived }),
-    [ownRows, rows, filter.narrowed, filter.byView, filter.archived],
+    () => ({ total: ownRows.length, shownIds: rows.map((i) => i.id), filterActive: filter.narrowed, byView: filter.byView, archived: filter.archived, colors: { legend, byId }, ...(copy ? {} : { totals: chosenTotals }) }),
+    [ownRows, rows, filter.narrowed, filter.byView, filter.archived, legend, byId, copy, chosenTotals],
   );
   // Retard : règle du noyau (R1), ou échéance passée d'une carte sans statuts (TL1) ; affiché à côté du statut (ou du titre sans colonne de statut).
   const late = useMemo(() => overdueIds(def, ctx.items), [def, ctx.items]);
@@ -117,7 +121,10 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const limit = slices.limitOf(sliceKey);
   // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
   const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed, ...(saved.current?.totals && { totals: saved.current.totals }) };
-  const totals = { def, view, columns, totals: display.totals ?? {} };
+  const totalColumns = useMemo(() => columns.map((key) => ({ key, total: totalField(def, view, key)?.label ?? null })), [def, view, columns]);
+  // Un montant se compte en HT ou en TTC, comme dans le budget du projet (D-1167).
+  const readTotal = useMemo(() => totalReader(def, vatOf(ctx.project.fields), ctx.items), [def, ctx.project.fields, ctx.items]);
+  const totals = { columns: totalColumns, totals: display.totals ?? {}, read: readTotal };
   const stored = { filter: storedFilterOf(filter.barProps.filter) };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
@@ -293,7 +300,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                       <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
                         <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.items.length}</span>
                       </button>
-                      <GroupTotals {...totals} items={g.items} />
+                      <GroupTotals {...totals} rows={g.items} />
                       {canAdd && g.preset && (
                         <Button size="sm" variant="ghost" aria-label={`Ajouter dans ${g.label}`} onClick={() => setAdding(g.key)}>
                           Ajouter
@@ -339,7 +346,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 </tr>
               </tbody>
             )}
-            {!copy && <ListTotals {...totals} items={rows} extra={showLabels ? 1 : 0} onChange={(next) => show({ ...display, totals: next })} />}
+            {!copy && <ListTotals {...totals} rows={rows} extra={showLabels ? 1 : 0} onChange={(next) => show({ ...display, totals: next })} />}
           </table>
         </div>
         {block.bar}

@@ -27,6 +27,8 @@ export interface MoneyPlan {
   parent?: string;
   /** Montant de cet autre élément : sa TVA exacte vaut alors aussi ici. */
   parentMain?: string;
+  /** Devise du budget ou des achats, pour un champ qui n'écrit pas la sienne. */
+  currency?: string;
   /** Facture : ses paiements suivent. */
   invoice?: ProcurementPieceTypeConfig;
 }
@@ -47,12 +49,15 @@ export function moneyPlans(def: MethodDefinition): ReadonlyMap<string, MoneyPlan
   const known = PLANS.get(def);
   if (known) return known;
   const plans = new Map<string, MoneyPlan>();
-  const add = (typeKey: string, plan: MoneyPlan) => {
+  let currency: string | undefined;
+  const add = (typeKey: string, own: MoneyPlan) => {
+    const plan = currency === undefined ? own : { ...own, currency };
     const before = plans.get(typeKey);
     plans.set(typeKey, before ? { ...before, ...plan, amounts: [...new Set([...before.amounts, ...plan.amounts])], prices: [...new Set([...before.prices, ...plan.prices])] } : plan);
   };
   const budget = resolveFinanceConfig(def).config?.budget;
   const T = BUDGET_LINE_TOOL_FIELDS;
+  currency = budget?.currency;
   for (const c of budget?.types ?? []) {
     add(c.typeKey, {
       amounts: keys(c.plannedField, c.committedField, c.actualField, c.quoteAmountField, c.forecastField, c.overrunCostField, T.cost, T.treated, T.committed),
@@ -62,6 +67,7 @@ export function moneyPlans(def: MethodDefinition): ReadonlyMap<string, MoneyPlan
   }
   if (budget?.transfers) add(budget.transfers.typeKey, { amounts: [budget.transfers.amountField], prices: [] });
   const buying = resolveProcurementConfig(def).config;
+  currency = buying?.currency;
   for (const c of buying?.contracts ?? []) add(c.typeKey, { amounts: keys(c.initialAmountField, c.ceilingField), prices: [] });
   for (const c of buying?.amendments ?? []) add(c.typeKey, { amounts: keys(c.amountField), prices: [], ...(c.contractField ? { parent: c.contractField } : {}) });
   for (const c of buying?.pieces ?? []) add(c.typeKey, piecePlan(c));
