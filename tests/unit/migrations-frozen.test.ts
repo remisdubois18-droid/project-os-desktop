@@ -578,6 +578,8 @@ const INTEGRATED: Record<string, string> = {
   'providers.0013_trace_des_propositions': 'ba0f71957e8362ab0406c8247d33ee7e92eff548338dabedc7fa0048b7addf25',
   // D-740 à D-743 : lecture par une application, sur la branche version-2.
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
+  // D-1010 à D-1012 : ce que l'IA peut recevoir d'un projet ; table neuve, aucune lecture.
+  'providers.0015_regles_ia_du_projet': 'f54aaf23b77ba066d00678e120b866b778b0810a027fab1d9446d89862f7ccc0',
 };
 
 /**

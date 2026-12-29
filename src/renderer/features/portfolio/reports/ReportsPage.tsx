@@ -38,6 +38,8 @@ import { useSaveQueue } from '../../../components/use-save-queue';
 import { KEEP_ENTRY } from '../../../components/work-templates/KeepTemplateDialog';
 import { templateHint, useWorkTemplates } from '../../../components/work-templates/use-work-templates';
 import { todayIso } from '../shared';
+import { PROPOSE_ENTRY, useHasAssistant } from '../../../components/ai-propose/use-proposal';
+import { ProposeReportDialog } from './ProposeReportDialog';
 import { KeepReportDialog } from './KeepReportDialog';
 import '../demand.css';
 import '../demand-frise.css';
@@ -67,6 +69,7 @@ export function ReportsPage() {
   const [chosenId, setChosenId] = useState<string | null>(remembered);
   const [editing, setEditing] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [describing, setDescribing] = useState(false);
   const all = (q.data ?? []).map(edits.shown);
   const active = all.filter((r) => r.archivedAt === null);
   const archived = all.filter((r) => r.archivedAt !== null);
@@ -90,6 +93,7 @@ export function ReportsPage() {
       const r = await call('portfolio.saveReport', { name: free, definition });
       choose(r.id);
       setCreating(false);
+      setDescribing(false);
       setEditing(edit);
     });
   const archive = (id: string, value: boolean) =>
@@ -98,7 +102,7 @@ export function ReportsPage() {
       await call('portfolio.archiveReport', { id, archived: value });
       setEditing(false);
     });
-  const starters = <Starters busy={actions.busy} onPick={create} />;
+  const starters = <Starters busy={actions.busy} onPick={create} onDescribe={() => { setCreating(false); setDescribing(true); }} />;
 
   return (
     <div className="page demands reports">
@@ -164,12 +168,22 @@ export function ReportsPage() {
           {starters}
         </Modal>
       )}
+      {describing && (
+        <ProposeReportDialog
+          pickLabel="Créer ce rapport"
+          room={REPORT_WIDGETS_MAX}
+          onClose={() => setDescribing(false)}
+          error={actions.error}
+          onPick={(title, widgets) => void create(title || 'Mon rapport', emptyReport('€', widgets), true)}
+        />
+      )}
     </div>
   );
 }
 
-function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, definition: ReportDefinition, edit: boolean) => Promise<unknown> }) {
+function Starters({ busy, onPick, onDescribe }: { busy: boolean; onDescribe: () => void; onPick: (name: string, definition: ReportDefinition, edit: boolean) => Promise<unknown> }) {
   const own = useWorkTemplates('report');
+  const hasAssistant = useHasAssistant();
   const { run, error } = useRunner({ once: true });
   /** D-715 : modèle gardé dans le Studio ; le rapport en est une copie. */
   const pickOwn = (id: string) =>
@@ -196,6 +210,12 @@ function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, defi
         <strong>Rapport vide</strong>
         <span>Choisissez vous-même chaque encart.</span>
       </button>
+      {hasAssistant && (
+        <button type="button" disabled={busy} onClick={onDescribe}>
+          <strong>{PROPOSE_ENTRY}</strong>
+          <span>Vous choisissez les encarts à garder.</span>
+        </button>
+      )}
     </div>
   );
 }
@@ -226,6 +246,8 @@ function ReportView({
   const [reading, setReading] = useState<ReportReading[]>([]);
   const [rows, setRows] = useState<RowsTarget | null>(null);
   const [keeping, setKeeping] = useState(false);
+  const [describing, setDescribing] = useState(false);
+  const hasAssistant = useHasAssistant();
   const [setting, setSetting] = useState<{ widget: ReportWidget; isNew: boolean } | null>(null);
   const run = useQuery(async () => ({ ...(await call('portfolio.runReport', { today, definition: def, reading })), of: def }), [today, JSON.stringify([{ ...def, widgets: def.widgets.map(({ size: _s, wide: _w, ...w }) => w) }, reading])]);
   // Chaque résultat garde le cadre qui l'a donné : pendant un nouveau calcul, l'ancien dessin garde ses propres réglages.
@@ -306,6 +328,7 @@ function ReportView({
               <Button size="sm" onClick={() => afterLeaveGuards(() => onEditing(false))}>
                 Terminer
               </Button>
+              {hasAssistant && def.widgets.length < REPORT_WIDGETS_MAX && <Button size="sm" onClick={() => setDescribing(true)}>{PROPOSE_ENTRY}</Button>}
               {def.widgets.length < REPORT_WIDGETS_MAX && (
                 <Button variant="primary" onClick={() => setSetting({ widget: newReportWidget(def), isNew: true })}>
                   Ajouter un encart
@@ -435,6 +458,18 @@ function ReportView({
         </OtherActions>
       )}
       {setting && <WidgetDialog widget={setting.widget} isNew={setting.isNew} scope={scope} onClose={() => setSetting(null)} onSave={saveWidget} />}
+      {describing && (
+        <ProposeReportDialog
+          pickLabel="Ajouter au rapport"
+          room={REPORT_WIDGETS_MAX - def.widgets.length}
+          onClose={() => setDescribing(false)}
+          onPick={(_title, widgets) => {
+            setDescribing(false);
+            // Un repère libre pour chacun : ceux de la proposition repartent de 1.
+            setDef({ widgets: widgets.reduce((all, w) => [...all, { ...w, id: newReportWidget({ ...def, widgets: all }).id }], def.widgets) });
+          }}
+        />
+      )}
       {keeping && <KeepReportDialog name={report.name} definition={def} onClose={() => setKeeping(false)} />}
       {rows && (
         <RowsDialog

@@ -781,6 +781,19 @@ redemande aussi.
 - Si plusieurs services sont branchés, choisissez celui qui répond dans **Connexion de l’assistant**.
 - Si la question sort du poste, des étiquettes remplacent les noms de personnes, les coordonnées et les montants reconnus.
   La réponse les remet. Voir « Noms et montants remplacés avant l’envoi », plus loin.
+- Sous chaque question partie en ligne, une ligne compte les valeurs masquées.
+
+### Protéger un projet sensible
+
+Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
+
+- **Interdire ce projet aux IA en ligne** : l’assistant, la transcription en ligne, Claude et ChatGPT n’en reçoivent plus rien.
+  Une IA installée sur ce poste reste possible. Ce qui est déjà parti n’est pas rappelé.
+- **Montrer ce qui part à chaque question** : l’aperçu revient avant chaque envoi, et plus seulement au début.
+- **Mots toujours masqués** : écrivez un nom de code, un client ou un lieu, puis cliquez sur **Ajouter**. Il part sous la forme
+  « Masqué 1 », depuis tous vos projets. Ajoutez aussi son pluriel ou ses autres écritures.
+
+Dans un projet d’équipe, seule la personne responsable du projet change ces choix. Les autres les voient.
 
 ### Accepter un changement proposé
 
@@ -798,6 +811,9 @@ Sous **Sources citées**, chaque réponse donne les éléments sur lesquels elle
 À côté d’une source vérifiée, **Voir** ouvre la fiche de l’élément. Si la source est un projet, le bouton est **Ouvrir le projet**.
 
 ![Assistant IA d’un projet : question, réponse et sources vérifiées](images/img-assistant.webp)
+
+Project OS compare aussi la réponse à vos éléments : état, retard, date et montant. Si elle dit autre chose, **1 écart** paraît en
+tête de la réponse, et l’explication sous la source. Sans écart signalé, relisez quand même : tout n’est pas comparé.
 
 Si aucune source n’est reconnue, l’assistant **refuse de répondre**. Le texte reçu reste lisible sous
 **Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande, l’écran le dit et rien n’est créé.
@@ -973,7 +989,7 @@ L’assistant « Administration » répond sur vos méthodes publiées : types, 
 
 ### Décrire son besoin et laisser l’IA proposer
 
-Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma ou une méthode, que vous relisez avant de créer.
+Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma, une méthode, un automatisme, un formulaire ou un rapport. Vous relisez avant de créer.
 
 Il faut un service d’IA branché, avec votre accord pour l’assistant « Administration ». Sans service, ces boutons ne paraissent pas.
 
@@ -982,6 +998,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 | Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles**, **Projet**, carte **Avec l’IA** |
 | Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
+| Un automatisme | Dans un projet, **Automatismes**, sous **Modèles prêts** |
+| Un formulaire | Dans un projet, **Formulaires** ; ou la page **Demandes** |
+| Un rapport | **Rapports**, **Nouveau rapport** ; ou **Modifier**, pour ajouter des encarts |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
 2. Cliquez sur **Voir ce qui part** et relisez le texte exact. Rien n’est encore parti.
@@ -990,6 +1009,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 5. Continuez, ou cliquez sur **Changer ma description** pour recommencer.
    - Un plan : **Créer le projet…** demande la date de début et qui tient chaque rôle. **Garder comme modèle** le range dans vos modèles.
    - Un schéma : **Partir de ce schéma**, puis **Créer le schéma**. Il se corrige dans l’éditeur.
+   - Un automatisme : **Régler et essayer…** ouvre sa fenêtre. Il s’enregistre éteint : cochez **Actif dès l’enregistrement** pour qu’il agisse.
+   - Un formulaire : **Relire dans l’éditeur…**, puis **Enregistrer le formulaire**.
+   - Un rapport : décochez les encarts inutiles, puis **Créer ce rapport**.
    - Une méthode : **Relire page par page…**. Elle devient un brouillon, à publier vous-même.
 
 **À savoir :**

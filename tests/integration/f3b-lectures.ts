@@ -16,6 +16,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'assistantFill.marks',
   'assistantFill.preview',
   'assistantSettings.dataClasses',
+  'assistantSettings.projectRules',
   'automation.list',
   'backup.auditExportCsv',
   'backup.auditFacets',

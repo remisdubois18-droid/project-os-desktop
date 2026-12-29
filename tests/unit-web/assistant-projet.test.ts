@@ -95,6 +95,8 @@ const preview = (over: Partial<AskPreview> = {}): AskPreview => ({
   request: { method: 'POST', url: 'http://127.0.0.1:1/v1/chat/completions', headers: {}, body: '{"corps":"exact <b>x</b>"}' },
   size: 1234,
   costs: 'inconnu',
+  masked: null,
+  mustShow: false,
   fingerprint: 'f'.repeat(64),
   ...over,
 });

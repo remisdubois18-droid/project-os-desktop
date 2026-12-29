@@ -40,6 +40,8 @@ const apercu = (p: Demande, classes: string[]): AskPreview =>
     request: { method: 'POST', url: 'http://127.0.0.1', headers: {}, body: JSON.stringify({ messages: [{ role: 'user', content: `${JSON.stringify(p.history ?? [])} ${p.question}` }] }) },
     size: 10,
     costs: 'inconnu',
+    masked: service.masques,
+    mustShow: service.toujours,
     fingerprint: `empreinte ${p.question}`,
   }) as unknown as AskPreview;
 const reponse = (runId: string, texte: string, over: Partial<AskResult> = {}): AskResult =>
@@ -51,6 +53,9 @@ const gardee = (id: string, over: Partial<ProviderAnswer> = {}): ProviderAnswer 
 /** Service d'essai : réglage des données, réponses gardées et réponse à la demande, changés par chaque essai. */
 const service = {
   classes: [] as string[],
+  masques: null as AskPreview['masked'],
+  toujours: false,
+  interdit: false,
   gardees: [] as ProviderAnswer[],
   propositions: [] as Proposal[],
   effacementRefuse: false,
@@ -68,6 +73,7 @@ const pont = new PontEssai((method, params) => {
   }
   if (method === 'providers.cancelAsk') return { cancelled: true };
   if (method === 'assistantSettings.dataClasses') return { classes: [], setAt: null, setBy: null, accords: [] };
+  if (method === 'assistantSettings.projectRules') return { projectId: 'p1', onlineForbidden: service.interdit, alwaysPreview: false, words: [], locked: null };
   if (method === 'projects.list') return [];
   if (method === 'proposals.list') return service.propositions;
   if (method === 'workspace.current') return { id: 'e1', directory: '/e1', name: 'E1' };
@@ -108,6 +114,9 @@ async function poser(e: Ecran, question: string): Promise<void> {
 
 beforeEach(() => {
   service.classes = [];
+  service.masques = null;
+  service.toujours = false;
+  service.interdit = false;
   service.gardees = [];
   service.propositions = [];
   service.effacementRefuse = false;
@@ -140,6 +149,22 @@ describe.each([
     // Le texte dit pourquoi l'aperçu revient ; ce n'est plus « la première question ».
     expect(e.texte(e.avec('data-pending-preview')[0]!)).toContain('a changé');
     expect(e.texte(e.avec('data-pending-preview')[0]!)).not.toContain('Avant la première question');
+  });
+
+  it('aperçu demandé à chaque question (D-1011) : la suivante attend aussi l’accord, et les valeurs masquées sont comptées', async () => {
+    service.toujours = true;
+    service.masques = [{ label: 'personnes', count: 2 }, { label: 'mot de votre liste', count: 1 }];
+    const e = await ouvrir(montrer());
+    await poser(e, 'Où en est-on ?');
+    expect(e.texte(e.avec('data-turn')[0]!)).toContain('3 valeurs masquées : 2 personnes, 1 mot de votre liste.');
+    await e.ecrire(CHAMP, 'Et ensuite ?');
+    await e.clic('Envoyer');
+    expect(apercuMontre(e)).toBe(true);
+    expect(pont.de('providers.ask')).toHaveLength(1);
+    const texte = e.texte(e.avec('data-pending-preview')[0]!);
+    expect(texte).toContain('Avant chaque question');
+    expect(texte).not.toContain('partiront directement');
+    expect(texte).not.toContain('a changé');
   });
 
   it('écran quitté pendant une réponse lente : au retour, l’échange et « Arrêter » sont là, puis la réponse et la réponse gardée', async () => {

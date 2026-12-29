@@ -8,7 +8,8 @@ import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contract
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
-import { announcedValues, civilityNames, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
+import { assertNoListedWord, assertOnlineAllowed, alwaysMasked } from './project-rules';
+import { announcedValues, civilityNames, maskCounts, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { readSigns } from '../../../core/providers/anonymize-signs';
 import { isPeopleText, moneyValues, namesOf, namesWritten } from '../../../core/providers/known-fields';
@@ -136,6 +137,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     amounts: [...amounts],
     wholeNames: [...met],
     said,
+    ...alwaysMasked(session),
     personOf: (name) => {
       const canonical = name.trim() ? resolver.canonical(name) : '';
       return canonical && inList.has(canonical) ? canonical : null;
@@ -149,6 +151,8 @@ export interface MaskedForSend {
   text: string;
   /** Mentions de l'aperçu (nombres seulement). */
   notices: string[];
+  /** Nombre de valeurs masquées par genre (D-1011). */
+  counts: { label: string; count: number }[];
   /** Ce qui a été masqué, tel qu'écrit : à garder en mémoire le temps de la conversation, jamais ailleurs (D-845). */
   said: SaidValue[];
   /** Retraduit la réponse brute de l'assistant (JSON ou texte simple), mention d'étiquette inconnue comprise. */
@@ -207,6 +211,8 @@ function recalledSpan(text: string): [number, number] | null {
 function saidBy(mask: TextMask): SaidValue[] {
   const out = new Map<string, SaidValue>();
   const keep = (kind: MaskKind, text: string) => {
+    // Un mot de la liste y est cherché à chaque demande : retiré de la liste, il ne l'est plus.
+    if (kind === 'word') return;
     if (kind !== 'person' || /^\p{Lu}/u.test(text)) out.set(`${kind}|${text}`, { kind, text });
   };
   for (const s of mask.spans) {
@@ -224,6 +230,7 @@ export function maskForSend(text: string, known: KnownData, protect: readonly st
     sources: (parts) => sourcePartsOf(mask, parts),
     text: mask.text,
     notices: maskNotices(mask),
+    counts: maskCounts(mask),
     said: saidBy(mask),
     restore: (reply) => unmaskReply(reply, mask),
     restoreText: (t) => unmaskText(t, mask).text,
@@ -244,7 +251,12 @@ export async function maskIfOutside(
   before: readonly SaidValue[] = [],
 ): Promise<MaskedForSend | null> {
   if (!target.sendsOutside) return null;
+  assertOnlineAllowed(session, target);
   const known = await knownData(session, call, target.projectId);
+  // La règle a pu être posée pendant la lecture.
+  assertOnlineAllowed(session, target);
+  // Un repère protégé part tel quel. Celui d'un élément (« [A-12] ») ne porte que la lettre de son type.
+  assertNoListedWord(session, true, protect.filter((p) => /^\[.*\]$/su.test(p) && !/^\[[\p{L}\p{N}]{1,41}-\d+\]$/u.test(p)));
   return maskForSend(text, before.length ? { ...known, said: [...(known.said ?? []), ...before] } : known, protect, scope);
 }
 

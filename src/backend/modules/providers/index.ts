@@ -28,6 +28,7 @@ import { DataClassStore } from './data-classes';
 import { FillService } from './fill';
 import { FormulaService } from './formula';
 import { ProposeService } from './propose';
+import { aiRulesState, setAiRules } from './project-rules';
 import { purgeProjectReading, ReadingService } from './reading/service';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
 
@@ -77,7 +78,10 @@ export const providersModule: BackendModule = {
   // les accords comme les traces disent ce qui part d'ici. Elles n'entrent donc jamais dans le fichier d'un projet.
   replication: {
     stationTables: ['provider_configs', 'provider_tests', 'provider_verifications', 'provider_runs', 'provider_answers', 'provider_data_settings', 'provider_data_consents', 'provider_fills', 'provider_formula_runs', 'provider_reading_access', 'provider_reading_log'],
+    // Les règles de l'IA d'un projet le suivent : l'interdiction vaut chez chaque membre de l'équipe (D-1010).
+    replicatedTables: ['provider_project_rules'],
   },
+  tableScopes: { provider_project_rules: { kind: 'project', project: { column: 'project_id' } } },
   // Onglet de projet « Assistants » seulement si un assistant est activé, ou si le projet a déjà des envois.
   hasProjectData: (session, projectId) => hasAssistantData(session, projectId),
   createHandlers: (ctx): Handlers<(keyof ProvidersApi | keyof AssistantSettingsApi | keyof AssistantFillApi | keyof AssistantProposeApi | keyof AssistantReadingApi) & string> => {
@@ -119,6 +123,8 @@ export const providersModule: BackendModule = {
         dataClasses().accept(svc().get(p.configId), p.classes);
         return dataClassesState();
       },
+      'assistantSettings.projectRules': (p) => aiRulesState(ctx.requireSession(), p.projectId),
+      'assistantSettings.setProjectRules': (p) => setAiRules(ctx.requireSession(), p),
       'assistantFill.formulaPreview': (p) => formulas().preview(p),
       'assistantFill.formula': (p) => formulas().propose(p),
       'assistantFill.formulaRuns': (p) => formulas().runs(p ?? {}),

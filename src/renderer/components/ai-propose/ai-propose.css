@@ -5,12 +5,18 @@
 .ai-propose textarea { width: 100%; }
 .ai-propose .providers-pre { max-height: 280px; margin: 6px 0; padding: 10px 12px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); border-radius: var(--radius); font-size: var(--size-small); }
 .ai-propose :is(.ai-propose-sends, .ai-propose-raw) > summary { cursor: pointer; }
-.ai-propose .rule { padding-left: 28px; }
+.ai-propose .rule, .ai-propose-notes { padding-left: 28px; }
 .ai-propose-runs { display: grid; gap: 4px; padding-left: 18px; }
 .ai-propose-steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .ai-propose-steps h4 { margin: 0 0 4px; }
 .ai-propose-steps ul { margin: 0; padding-left: 18px; }
 .ai-propose-steps li { overflow-wrap: anywhere; }
+.ai-propose-message { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ai-propose-questions { display: grid; gap: 10px; margin: 0; padding-left: 26px; }
+.ai-propose-questions li { overflow-wrap: anywhere; }
+.ai-propose-questions li > span { display: block; }
+.ai-propose-widgets { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ai-propose-widgets .muted { display: block; }
 .ai-propose-drawing { max-height: 52vh; overflow: auto; padding: 12px; background: var(--paper); border: 1px solid var(--border); border-radius: var(--radius); }
 .ai-propose-drawing img { display: block; max-width: 100%; margin: 0 auto; }
 }

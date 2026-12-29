@@ -14,7 +14,7 @@ import { Button, ErrorBanner, FormField, formatDateTime, Modal } from '../ui';
 import type { Proposal, ProposalSubject } from './use-proposal';
 import './ai-propose.css';
 
-const RUN_KINDS = { plan: 'Plan de projet', diagram: 'Schéma', method: 'Méthode' } as const;
+const RUN_KINDS = { plan: 'Plan de projet', diagram: 'Schéma', method: 'Méthode', flow: 'Automatisme', form: 'Formulaire', report: 'Rapport' } as const;
 const RUN_OUTCOMES = { proposed: 'Proposition rendue', unreadable: 'Réponse non reprise', failed: 'Échec' } as const;
 
 /** Envois faits depuis ce poste, sans contenu ; lus seulement quand la personne les demande. */

@@ -24,6 +24,7 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   resources_assignments: 'Affectation',
   resources_capacities: 'Capacité d’un membre',
   rule_settings: 'Règles automatiques',
+  provider_project_rules: 'Ce que l’IA peut recevoir',
   rule_runs: 'Règle automatique',
   rule_fired: 'Règle automatique',
   board_archived_cards: 'Carte rangée',

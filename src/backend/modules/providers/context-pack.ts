@@ -3,6 +3,7 @@
  * passés (référence, type, titre, état, étape, dates). Au-delà des bornes, un type entier est retiré, jamais une partie.
  * Le délimiteur change à chaque requête et les données sont neutralisées : un titre ne peut pas fermer le bloc.
  */
+import { cutBeforeMask } from '../../../core/providers/anonymize';
 import { randomBytes } from 'node:crypto';
 import { ASK_HISTORY_ANSWER_KEPT, ASK_HISTORY_CHARS, ASK_QUESTION_MAX } from '../../../core/providers/ask';
 import type { AskContext, ContextEntry } from './contexts/types';
@@ -79,7 +80,7 @@ export const flatten = (s: string) => s.replace(/[\u0000-\u001F\u007F\u0085\u202
  * aucune occurrence (le retrait peut en reformer une). La neutralisation vient en dernier : rien ne la suit.
  */
 export function neutralize(value: string, token: string, max: number): string {
-  let s = flatten(String(value).slice(0, max)).replace(/</g, '‹').replace(/>/g, '›').replace(/[\[\]]/g, '').replace(/\|/g, '/');
+  let s = flatten(cutBeforeMask(String(value), max)).replace(/</g, '‹').replace(/>/g, '›').replace(/[\[\]]/g, '').replace(/\|/g, '/');
   while (s.includes(token)) s = s.split(token).join('');
   return s.trim();
 }

@@ -296,6 +296,8 @@ export const WITHHELD_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = {
   connector_storage_accounts: new Set(['url']),
   // Mandat D-288, suites-cr (D-310 Q6) : adresse facultative d'un participant de réunion, donnée personnelle.
   meeting_participants: new Set(['email']),
+  // D-1012 : mots que la personne a demandé de toujours masquer.
+  provider_project_rules: new Set(['words']),
   // D-786 : de quoi joindre une personne chez un fournisseur.
   suppliers_cards: new Set(['phone', 'email', 'address', 'notes']),
 };
