@@ -52,7 +52,8 @@ async function ecrire(page: Page, cible: Locator, texte: string): Promise<void> 
  */
 async function choisirRadio(page: Page, groupe: Locator, cible: Locator): Promise<void> {
   const rang = await groupe.evaluateAll((els) => els.findIndex((e) => (e as unknown as { checked: boolean }).checked));
-  appuis += await tabUntilFocused(page, rang >= 0 ? groupe.nth(rang) : groupe.first(), MAX_TAB);
+  // Le coché est visé par son état, pas par son rang : un groupe de méthodes arrivé entre-temps au-dessus décale les rangs.
+  appuis += await tabUntilFocused(page, rang >= 0 ? groupe.and(page.locator(':checked')) : groupe.first(), MAX_TAB);
   for (let i = 0; i < 40; i++) {
     if (await cible.isChecked()) return;
     await page.keyboard.press('ArrowDown');
