@@ -702,7 +702,7 @@ export function ItemEditor({
   const isLong = isWideField;
   // D-1108 : à la création, un champ que remplira un autre geste attend sous « Plus de champs ». Un champ déjà rempli ou en erreur reste en vue.
   const laterKeys = target.mode === 'create' ? filledLater(method.definition, type) : null;
-  const isLater = (f: FieldDef) => laterKeys !== null && laterKeys.has(f.key) && !leadSet.has(f.key) && isEmpty(initialValues[f.key]) && !issues.has(`fields.${f.key}`);
+  const isLater = (f: FieldDef) => laterKeys !== null && laterKeys.has(f.key) && !f.required && !leadSet.has(f.key) && isEmpty(initialValues[f.key]) && !issues.has(`fields.${f.key}`);
   const later = shown.filter(isLater);
   const sections = formSections({ ...type, fields: shown.filter((f) => !isLater(f)) }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
   const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];

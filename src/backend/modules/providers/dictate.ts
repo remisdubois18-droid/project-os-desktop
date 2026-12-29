@@ -4,6 +4,7 @@
  */
 import { rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { DICTATION_MAX_MS, DICTATION_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
@@ -31,5 +32,7 @@ export async function dictate(wav: Uint8Array, privateDir: string): Promise<{ te
     throw new PosError('CONFLICT', e instanceof LocalSttError ? `La dictée n’a pas été lue : ${e.message}` : 'La dictée n’a pas été lue. Recommencez, ou écrivez la tâche.');
   } finally {
     rmSync(path, { force: true });
+    // Le moteur y note chaque passage au fur et à mesure : le texte dicté ne reste pas non plus.
+    rmSync(path + LOCAL_STT_PASSAGES_SUFFIX, { force: true });
   }
 }

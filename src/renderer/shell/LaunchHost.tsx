@@ -8,6 +8,9 @@ import { routeOfLink } from './open-link';
 
 const bridge = (globalThis as { projectOsLaunch?: { onRequest(listener: (message: unknown) => void): () => void } }).projectOsLaunch;
 
+/** Phrase commencée dans l'ajout rapide, ou dictée en cours : quitter l'écran les perdrait. */
+const addingTask = (): boolean => [...document.querySelectorAll<HTMLInputElement>('.quick-add input')].some((i) => i.value.trim() !== '') || document.querySelector('[data-dictation]:not([data-dictation="idle"])') !== null;
+
 export function LaunchHost({ onSearch }: { onSearch: () => void }) {
   const toast = useToast();
   const { navigate } = useNavigation();
@@ -17,7 +20,7 @@ export function LaunchHost({ onSearch }: { onSearch: () => void }) {
     // Une fenêtre ouverte ou une saisie en cours garde la main : la demande attend un clic au lieu de les fermer.
     const show = (route: Route, label: string) => {
       const go = () => latest.current.navigate(route);
-      if (otherDialogOpen() || hasUnsavedDraft()) latest.current.toast.info(`Finissez ce que vous écrivez, puis ouvrez ${label}.`, { actions: [{ label: 'Ouvrir', run: go }] });
+      if (otherDialogOpen() || hasUnsavedDraft() || addingTask()) latest.current.toast.info(`Finissez ce que vous écrivez, puis ouvrez ${label}.`, { actions: [{ label: 'Ouvrir', run: go }] });
       else go();
     };
     return bridge?.onRequest((raw) => {

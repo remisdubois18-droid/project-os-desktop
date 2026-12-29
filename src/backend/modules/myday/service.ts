@@ -192,8 +192,10 @@ export class MyDayService {
       if (!on) this.s.db.run('DELETE FROM myday_follows WHERE item_id = ?', itemId);
       else {
         if (!this.plannedItem(itemId, new Map())) throw new PosError('NOT_FOUND', 'Cet élément n’est pas dans un projet actif : il ne peut pas être suivi.');
-        const n = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM myday_follows WHERE item_id <> ?', itemId)!.n;
-        if (Number(n) >= FOLLOWS_MAX) throw new PosError('VALIDATION', `Vous suivez déjà ${FOLLOWS_MAX} fiches : arrêtez d’en suivre une d’abord.`);
+        // Une fiche à la corbeille ou d'un projet clôturé ne se montre pas : elle ne prend pas de place.
+        const projects = new Map<string, Home | null>();
+        const others = this.s.db.all<{ item_id: string }>('SELECT item_id FROM myday_follows WHERE item_id <> ?', itemId);
+        if (others.length >= FOLLOWS_MAX && others.filter((o) => this.plannedItem(o.item_id, projects)).length >= FOLLOWS_MAX) throw new PosError('VALIDATION', `Vous suivez déjà ${FOLLOWS_MAX} fiches : arrêtez d’en suivre une d’abord.`);
         this.s.db.run('INSERT INTO myday_follows (item_id, created_at, seen_seq) VALUES (?, ?, ?) ON CONFLICT (item_id) DO NOTHING', itemId, this.s.now(), this.lastSeq());
       }
       return { following: on };
@@ -228,12 +230,15 @@ export class MyDayService {
 
   /** Revenir sur « terminé » retire la suivante, sauf si la personne y a touché : elle reste alors, sans en créer une autre. */
   private takeNextBack(id: string): void {
-    const next = this.s.db.get<TaskRow & { day: string | null }>(
-      "SELECT n.*, p.day FROM myday_tasks t JOIN myday_tasks n ON n.id = t.next_id LEFT JOIN myday_plan p ON p.kind = 'own' AND p.ref_id = n.id WHERE t.id = ?",
+    const next = this.s.db.get<TaskRow & { day: string | null; minutes: number | null }>(
+      "SELECT n.*, p.day, p.minutes FROM myday_tasks t JOIN myday_tasks n ON n.id = t.next_id LEFT JOIN myday_plan p ON p.kind = 'own' AND p.ref_id = n.id WHERE t.id = ?",
       id,
     );
-    if (!next || next.done_at !== null || next.updated_at !== next.created_at || next.day !== null) return;
-    this.removeTask(next.id);
+    if (next) {
+      if (next.done_at !== null || next.updated_at !== next.created_at || next.day !== null || (next.minutes ?? null) !== this.ownTask(id).minutes) return;
+      this.removeTask(next.id);
+    }
+    // Suivante retirée ici, ou déjà supprimée par la personne : la tâche pourra de nouveau en créer une.
     this.s.db.run('UPDATE myday_tasks SET next_id = NULL WHERE id = ?', id);
   }
 

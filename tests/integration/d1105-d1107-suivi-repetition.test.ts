@@ -44,6 +44,17 @@ describe('D-1107 — tâche personnelle qui se répète', () => {
     await app.call('myday.setTaskDone', { id: t.id, done: true });
     expect((await open()).map((x) => x.id)).toEqual([next!.id]);
   });
+  it('suivante supprimée : la tâche recochée en crée une autre ; durée changée sur la suivante : elle reste', async () => {
+    const t = await add(app.requireSession().today());
+    await app.call('myday.setTaskDone', { id: t.id, done: true });
+    await app.call('myday.removeTask', { id: (await open())[0]!.id });
+    await app.call('myday.setTaskDone', { id: t.id, done: false });
+    await app.call('myday.setTaskDone', { id: t.id, done: true });
+    const [next] = await open();
+    await app.call('myday.setMinutes', { kind: 'own', id: next!.id, minutes: 90 });
+    await app.call('myday.setTaskDone', { id: t.id, done: false });
+    expect((await open()).map((x) => [x.id, x.minutes])).toContainEqual([next!.id, 90]);
+  });
   it('sans échéance ou mal formée, elle est refusée ; retirée, la tâche ne revient plus', async () => {
     await expect(add(null)).rejects.toThrow(/échéance/);
     await expect(add('2026-12-28', { ...week, anchorDay: 0 })).rejects.toThrow();

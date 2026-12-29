@@ -36,6 +36,8 @@ function EraseExampleDialog({ project, onClose }: { project: Project; onClose: (
   const shared = useSharedProject(project);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
+  // Un projet clôturé ne s'efface pas : l'exemple irait à la corbeille sans pouvoir en sortir pour de bon.
+  const active = project.status === 'active';
   const erase = async () => {
     setBusy(true);
     setError(null);
@@ -59,7 +61,7 @@ function EraseExampleDialog({ project, onClose }: { project: Project; onClose: (
           <Button data-autofocus onClick={onClose} disabled={busy}>
             Garder l’exemple
           </Button>
-          <Button variant="danger" disabled={busy || !shared.known || shared.reach !== null} onClick={() => void erase()}>
+          <Button variant="danger" disabled={busy || !active || !shared.known || shared.reach !== null} onClick={() => void erase()}>
             {busy ? 'Effacement…' : 'Effacer définitivement'}
           </Button>
         </>
@@ -67,6 +69,7 @@ function EraseExampleDialog({ project, onClose }: { project: Project; onClose: (
     >
       <p>« {project.name} » et tout ce qu’il contient, y compris ce que vous y avez ajouté, sera effacé sans retour possible.</p>
       {!shared.known && !shared.error && <Spinner />}
+      {!active && <p>Ce projet est clôturé ou archivé : rouvrez-le depuis sa « Fiche projet » avant de l’effacer.</p>}
       {shared.reach && <p>Ce projet est partagé avec une équipe : supprimez-le depuis sa « Fiche projet », qui dit qui est concerné.</p>}
       <TimerNotice scope={{ projectId: project.id }} />
       <ErrorBanner error={error ?? shared.error} />
