@@ -20,7 +20,7 @@ export const ganttLink = (succ: number, pred: number, more: Partial<Link> = {}):
   ({ id: `l${succ}-${pred}`, projectId: 'p', fromId: `i${succ}`, toId: `i${pred}`, kind: 'depends_on', createdAt: '', createdBy: '', ...more }) as unknown as Link;
 
 type Params = Record<string, unknown>;
-const WRITES = new Set(['items.create', 'items.update', 'items.setProgress', 'links.create', 'links.update', 'links.delete']);
+const WRITES = new Set(['items.create', 'items.delete', 'items.restore', 'items.update', 'items.setProgress', 'links.create', 'links.update', 'links.delete']);
 
 export async function ganttScreen() {
   const doc = installPetitDocument();
@@ -29,6 +29,8 @@ export async function ganttScreen() {
     person: gestures(doc),
     items: [] as Item[],
     links: [] as Link[],
+    /** Éléments mis à la corbeille. */
+    trash: [] as Item[],
     def: ganttDef,
     /** Écritures demandées, dans l'ordre. */
     written: [] as { method: string; params: Params }[],
@@ -46,6 +48,14 @@ export async function ganttScreen() {
       const change = (i: Item) => (method === 'items.update' ? { fields: { ...i.fields, ...(params.fields as object) } } : params);
       screen.items = screen.items.map((i) => (i.id === id ? ({ ...i, ...change(i), rev: i.rev + 1 } as Item) : i));
       return screen.items.find((i) => i.id === id);
+    }
+    if (method === 'items.delete' || method === 'items.restore') {
+      const deletedAt = method === 'items.delete' ? '2027-01-01T00:00:00.000Z' : null;
+      const at = [...screen.items, ...screen.trash].find((i) => i.id === id)!;
+      const next = { ...at, rev: at.rev + 1, deletedAt } as Item;
+      screen.items = [...screen.items.filter((i) => i.id !== id), ...(deletedAt ? [] : [next])];
+      screen.trash = [...screen.trash.filter((i) => i.id !== id), ...(deletedAt ? [next] : [])];
+      return next;
     }
     if (method === 'links.create') {
       const { fromId, toId, ...timing } = params as { fromId: string; toId: string };
@@ -94,7 +104,7 @@ export async function ganttScreen() {
     if (!root) {
       const host = doc.createElement('div');
       doc.body.appendChild(host);
-      root = createRoot(host as unknown as Element);
+      root = createRoot(host as unknown as Element, { onUncaughtError: (e) => console.log("ERR", e) });
     }
     const ctx = { project: { id: 'p', name: 'Atelier', status: 'active', fields: {} }, method: { definition: screen.def }, items: screen.items, moduleData: {}, openItem: () => undefined };
     root.render(createElement(GanttView, { view: { key: 'planning', kind: 'timeline', label: 'Planning', typeKeys: ['carte'] }, ctx } as never));
@@ -108,7 +118,7 @@ export async function ganttScreen() {
     part,
     /** Ouvre une vue neuve. */
     async open(items: Item[], links: Link[] = [], def: MethodDefinition = ganttDef) {
-      Object.assign(screen, { items, links, def, written: [], waiting: [] });
+      Object.assign(screen, { items, links, trash: [], def, written: [], waiting: [] });
       await draw();
     },
     /** L'écriture en attente finit (ou est refusée), et la vue est relue. */

@@ -11,8 +11,12 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FocusEvent
 import { LateWords } from '../../../components/overdue';
 import { Sign } from '../../../components/icons';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { pickLabel } from '../gantt/gantt-messages';
+import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, NAME_MIN, type PlanColumn } from './plan-columns';
 import { KanbanCardPerson } from './KanbanCardPerson';
 import './plan-table.css';
+
+export { columnsFor };
 
 export const PLAN_TABLE = 'Tableau du planning';
 export const PLAN_TABLE_WIDTH = 'Largeur du tableau du planning';
@@ -51,6 +55,8 @@ export interface PlanTableRow {
   blocked: string | null;
   late: boolean;
   alert: string | null;
+  /** Texte des colonnes choisies qui se lisent seulement (D-941). */
+  texts?: Readonly<Record<string, string>>;
 }
 
 export interface PlanTableProps {
@@ -63,6 +69,8 @@ export interface PlanTableProps {
   /** Change quand le diagramme est redessiné entièrement (thème). */
   chartKey: string;
   corner: ReactNode;
+  /** Colonnes proposées, et celles que la personne a choisies ; sans choix, celles de départ selon la largeur. */
+  columns?: { all: readonly PlanColumn[]; chosen: readonly string[] | null };
   onOpen: (id: string) => void;
   onFold: (id: string) => void;
   onStart: (id: string, iso: string) => void;
@@ -72,29 +80,9 @@ export interface PlanTableProps {
   onPerson: (id: string, name: string | null) => void;
   /** Valeur changée ailleurs pendant la saisie : elle reste, rien n'est écrit, et la vue le dit (coupures-14, même règle que la Liste). */
   onStale: (id: string) => void;
-}
-
-type Column = 'person' | 'start' | 'end' | 'days' | 'percent';
-/** Dans l'ordre où elles apparaissent quand on élargit ; la place que prend chacune. */
-const COLUMNS: { key: Column; label: string; title: string; px: number }[] = [
-  { key: 'person', label: '', title: 'Responsable', px: 40 },
-  { key: 'start', label: 'Début', title: 'Début', px: 94 },
-  { key: 'end', label: 'Fin', title: 'Fin', px: 94 },
-  { key: 'days', label: 'Durée', title: 'Durée en jours de travail', px: 62 },
-  { key: 'percent', label: '%', title: 'Pourcentage achevé', px: 54 },
-];
-const NAME_MIN = 150;
-
-/** Colonnes qui tiennent à côté du nom de la tâche. */
-export function columnsFor(width: number): Column[] {
-  const out: Column[] = [];
-  let left = width - NAME_MIN;
-  for (const c of COLUMNS) {
-    if (c.px > left) break;
-    left -= c.px;
-    out.push(c.key);
-  }
-  return out;
+  /** Tâches choisies pour un déplacement d'ensemble (D-942) ; `onPick` absent : planning en lecture, aucune case. */
+  picked?: ReadonlySet<string>;
+  onPick?: ((id: string, how: 'toggle' | 'range') => void) | undefined;
 }
 
 /** Case du tableau qui a le focus : sa ligne, sa colonne, et la place de la ligne, pour celle qui la prendra si elle s'en va. */
@@ -170,8 +158,10 @@ export function PlanTable(p: PlanTableProps) {
     };
   }, [chart, chartKey]);
 
-  const columns = columnsFor(p.width);
-  const shown = COLUMNS.filter((c) => columns.includes(c.key));
+  const chosen = p.columns?.chosen ?? null;
+  const shown: readonly PlanColumn[] = chosen && p.columns ? chosenPlanColumns(p.columns.all, chosen) : chosenPlanColumns(EDIT_COLUMNS, columnsFor(p.width));
+  // Colonnes choisies : elles gardent leur largeur et le tableau défile de côté ; sinon elles se partagent la largeur du tableau.
+  const least = chosen ? NAME_MIN + shown.reduce((n, c) => n + c.px, 0) : undefined;
   const first = Math.max(0, Math.floor(view.top / ROW_PX) - MARGIN_ROWS);
   const last = Math.min(p.rows.length, Math.ceil((view.top + view.height) / ROW_PX) + MARGIN_ROWS);
   const span = shown.length + 1;
@@ -197,8 +187,8 @@ export function PlanTable(p: PlanTableProps) {
 
   return (
     <>
-      <div className="plan-table" ref={pane} style={{ width: p.width }} onFocus={onFocus} onBlur={onBlur} data-testid="plan-table">
-        <table aria-label={PLAN_TABLE} aria-rowcount={p.rows.length + 1}>
+      <div className={`plan-table${p.picked?.size ? ' has-picked' : ''}${chosen ? ' is-chosen' : ''}`} ref={pane} style={{ width: p.width }} onFocus={onFocus} onBlur={onBlur} data-testid="plan-table">
+        <table style={{ minWidth: least }} aria-label={PLAN_TABLE} aria-rowcount={p.rows.length + 1}>
           <colgroup>
             <col />
             {shown.map((c) => (
@@ -212,7 +202,7 @@ export function PlanTable(p: PlanTableProps) {
             <tr>
               <th scope="col">Tâche</th>
               {shown.map((c) => (
-                <th key={c.key} scope="col" title={c.title} className={c.key === 'days' || c.key === 'percent' ? 'is-number' : undefined}>
+                <th key={c.key} scope="col" title={c.title} className={c.number ? 'is-number' : undefined}>
                   {c.label || <span className="sr-only">{c.title}</span>}
                 </th>
               ))}
@@ -225,9 +215,18 @@ export function PlanTable(p: PlanTableProps) {
               return (
                 <Fragment key={r.id}>
                   {gap > 0 && <Spacer rows={gap} span={span} />}
-                  <tr aria-rowindex={i + 2} data-plan-row={r.id} className={rowClass(r)}>
+                  <tr aria-rowindex={i + 2} data-plan-row={r.id} className={rowClass(r, p.picked?.has(r.id))}>
                     <th scope="row">
                       <div className="plan-table-name" style={{ paddingInlineStart: (r.level - 1) * 14 }}>
+                        {p.onPick && !r.phase && (
+                          <input
+                            type="checkbox"
+                            className="plan-table-pick"
+                            checked={p.picked?.has(r.id) ?? false}
+                            aria-label={pickLabel(r.ref)}
+                            onChange={(e) => p.onPick!(r.id, (e.nativeEvent as MouseEvent).shiftKey ? 'range' : 'toggle')}
+                          />
+                        )}
                         {r.expanded !== undefined && (
                           <button type="button" className="plan-table-fold" aria-expanded={r.expanded} aria-label={`${r.expanded ? 'Replier' : 'Déplier'} ${r.ref} dans le tableau`} onClick={() => p.onFold(r.id)}>
                             <Sign kind={r.expanded ? 'open' : 'closed'} />
@@ -244,7 +243,7 @@ export function PlanTable(p: PlanTableProps) {
                       </div>
                     </th>
                     {shown.map((c) => (
-                      <td key={c.key} className={c.key === 'days' || c.key === 'percent' ? 'is-number' : undefined}>
+                      <td key={c.key} className={c.number ? 'is-number' : undefined}>
                         {cell(c.key, r, p, keepFocus)}
                       </td>
                     ))}
@@ -267,8 +266,8 @@ const Spacer = ({ rows, span }: { rows: number; span: number }) => (
   </tr>
 );
 
-const rowClass = (r: PlanTableRow): string | undefined =>
-  [r.parent ? 'is-parent' : '', r.cancelled ? 'is-cancelled' : '', r.done ? 'is-done' : '', r.phase ? 'is-phase' : ''].filter(Boolean).join(' ') || undefined;
+const rowClass = (r: PlanTableRow, picked = false): string | undefined =>
+  [picked ? 'is-picked' : '', r.parent ? 'is-parent' : '', r.cancelled ? 'is-cancelled' : '', r.done ? 'is-done' : '', r.phase ? 'is-phase' : ''].filter(Boolean).join(' ') || undefined;
 
 /** Une seule marque par ligne, la plus grave : bloqué, puis en retard, puis date limite ou contrainte. */
 function Mark({ row: r }: { row: PlanTableRow }) {
@@ -295,7 +294,9 @@ function Mark({ row: r }: { row: PlanTableRow }) {
   return null;
 }
 
-function cell(key: Column, r: PlanTableRow, p: PlanTableProps, onClosed: () => void): ReactNode {
+function cell(key: string, r: PlanTableRow, p: PlanTableProps, onClosed: () => void): ReactNode {
+  const text = r.texts?.[key];
+  if (text !== undefined) return <span title={text}>{text}</span>;
   if (r.phase) return key === 'end' ? formatDateFr(r.end) : null;
   // Pendant une écriture, le bouton reste (il a peut-être le focus) : la vue répond qu'elle est occupée.
   if (key === 'person') return <KanbanCardPerson itemRef={r.ref} name={r.person} onChoose={r.personEditable ? (n) => p.onPerson(r.id, n) : undefined} />;
@@ -303,6 +304,7 @@ function cell(key: Column, r: PlanTableRow, p: PlanTableProps, onClosed: () => v
   if (key === 'start') return r.milestone ? null : <EditCell {...shared} label={planCell('Début', r.ref)} text={formatDateFr(r.start)} value={r.start} type="date" onCommit={(v) => p.onStart(r.id, v)} />;
   if (key === 'end') return <EditCell {...shared} label={planCell('Fin', r.ref)} text={formatDateFr(r.end)} value={r.end} type="date" onCommit={(v) => p.onEnd(r.id, v)} />;
   if (key === 'days') return r.milestone ? 'jalon' : r.days === null ? '—' : <EditCell {...shared} label={planCell('Durée', r.ref)} text={`${r.days} j`} value={String(r.days)} type="text" onCommit={(v) => p.onDuration(r.id, v)} />;
+  if (key !== 'percent') return null;
   return r.percent === null ? '—' : <EditCell {...shared} label={planCell('Avancement', r.ref)} text={`${r.percent} %`} value={String(r.percent)} type="text" onCommit={(v) => p.onPercent(r.id, v)} />;
 }
 

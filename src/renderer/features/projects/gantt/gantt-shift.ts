@@ -6,7 +6,7 @@
 import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { effectiveTiming, isMilestoneType, isValidLag, shifted, spanFrom, spanUntil, type DependencyType } from '../../../../core/domain/link-timing';
-import { planSuccessorShift, type ShiftLink } from '../../../../core/domain/successor-shift';
+import { planSuccessorShift, type MovedTask, type ShiftLink } from '../../../../core/domain/successor-shift';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { shiftTree } from '../../../../core/domain/parent-links';
 import { planningSpan } from '../../../../core/domain/workday-spans';
@@ -112,7 +112,7 @@ export function withLink(links: readonly ShiftLink[], pred: string, succ: string
  */
 export function successorWrites(
   ctx: ShiftContext,
-  moved: { id: string; start: string; end: string },
+  moved: MovedTask | readonly MovedTask[],
   links: readonly ShiftLink[] = ctx.model.cpmLinks,
   via?: { pred: string; succ: string },
 ): SuccessorWrites {

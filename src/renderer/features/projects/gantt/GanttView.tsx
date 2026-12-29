@@ -32,6 +32,7 @@ import type { ChangeNotice, Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { criticalPath, type ScheduledTask } from '../../../../core/domain/critical-path';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
+import { itemNames } from '../../../../core/domain/fields';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { shownSpans } from '../../../../core/domain/wbs-rollup';
 import { findType } from '../../../../core/domain/method-model';
@@ -59,12 +60,18 @@ import { dropDay, isoOf, localDate, stepper, svarEnd } from './gantt-dates';
 import * as M from './gantt-messages';
 import { columnHoldsToday, ganttScaleAvailable, ganttScalePlan, registerMondayWeek, shownRange, spanDays } from './gantt-scale';
 import { GANTT_DEFAULT, useDisplay, type GanttDisplay } from '../views/view-display-memory';
-import { TIMELINE_SCALES, type TimelineScale } from '../../../../core/domain/timeline-scale';
-import { SCALE_LABELS, SCALE_TOO_FINE } from '../views/timeline-messages';
+import type { TimelineScale } from '../../../../core/domain/timeline-scale';
+import { SCALE_LABELS } from '../views/timeline-messages';
+import { daysBetween, pickRows, planGroup, withDescendants, type PickHow } from './gantt-group';
 import { GanttFold } from './GanttFold';
+import { GanttNotes } from './GanttNotes';
+import { GanttReferenceForm } from './GanttReferenceForm';
+import { GanttScaleSelect } from './GanttScaleSelect';
 import { buildGanttModel, isPhaseRow, planResizeEnd, planResizeStart, type DatePlan, type GanttLinkView, type GanttRow } from './gantt-model';
-import { createItem, createLink, deleteLink, undoChange, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing, type UndoReport } from './gantt-write';
-import { proposeReschedule, sameProposal, type RescheduleMode, type RescheduleProposal } from './gantt-reschedule';
+import { createItem, createLink, deleteLink, revertGesture, updateLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall, type GanttUndo, type Outcome, type ShiftUndo, type Timing } from './gantt-write';
+import { proposeReschedule, sameProposal, type RescheduleMode } from './gantt-reschedule';
+import { GanttRecalcPanel, type GanttRecalc } from './GanttRecalcPanel';
+import { GanttBarText, PickedRows } from './GanttBar';
 import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
@@ -75,7 +82,14 @@ import { capturePlanReference, loadPlanReferences, loadReferenceSpans } from '..
 import { exportPlanToMsProject } from '../views/plan-ms-project';
 import { constraintBreach, schedulingOf } from '../../../../core/domain/task-constraint';
 import { constraintText, limitWarnings } from '../scheduling-text';
-import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, type PlanTableRow } from '../views/PlanTable';
+import { DEADLINE_MISSED, PlanQuickAdd, PlanTable, TABLE_DEFAULT, TABLE_MAX, type PlanTableRow } from '../views/PlanTable';
+import { PlanColumnsDialog, PLAN_COLUMNS_OPEN } from '../views/PlanColumnsDialog';
+import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS, widthOf } from '../views/plan-columns';
+import { planTexts } from '../views/plan-texts';
+import { usePlanColumns } from '../views/use-plan-columns';
+import { PlanPicked } from '../views/PlanPicked';
+import type { PlanStep } from '../views/plan-undo-stack';
+import { usePlanUndo, useUndoKeys, type UndoWay } from '../views/use-plan-undo';
 import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
 import { Spinner } from '../../../components/ui';
 import { canKeepNetwork } from '../network/can-keep';
@@ -191,16 +205,21 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   // Un parent ne compte pas (ses sous-éléments comptent déjà), mais sa ligne dit « oui » : la phrase le dit (plannv-4).
   const criticalParents = cpm.tasks.filter((t) => t.critical && model.parentIds.has(t.id) && !archived.has(t.id));
 
-  const [message, setMessage] = useState<{ text: string; undo: GanttUndo | null; quiet?: boolean }>({ text: '', undo: null });
+  const [message, setMessage] = useState<{ text: string; quiet?: boolean }>({ text: '' });
+  // Gestes à annuler et à rétablir (D-940), tant que ce planning reste ouvert.
+  const history = usePlanUndo(`${projectId}/${view.key}`);
+  const { record, saved: noteSaved, settle } = history;
+  const { undo: lastDone, redo: lastUndone } = history.last;
   /** Annuler un ajout met à la corbeille : la Suppression est demandée (D-535). */
-  const undoNote = message.undo?.kind === 'created' ? rightNote(message.undo.itemId, 'delete') : null;
+  const undoNoteOf = (step: PlanStep | null) => (step?.undo.kind === 'created' ? rightNote(step.undo.itemId, 'delete') : null);
+  const undoNote = undoNoteOf(lastDone);
   /** Une phrase qui n'est pas un changement réussi (refus, échec) : l'annulation précédente reste offerte (I1, relance 1). */
-  const say = useCallback((text: string) => setMessage((prev) => ({ text, undo: prev.undo })), []);
+  const say = useCallback((text: string) => setMessage({ text }), []);
   // Une phrase sans geste s'efface de l'écran après quelques secondes ; elle reste dans la page pour les lecteurs d'écran.
   const [faded, setFaded] = useState(false);
   useEffect(() => {
     setFaded(message.quiet === true);
-    if (!message.text || message.undo || message.quiet) return undefined;
+    if (!message.text || message.quiet) return undefined;
     const timer = setTimeout(() => setFaded(true), 6000);
     return () => clearTimeout(timer);
   }, [message]);
@@ -218,7 +237,8 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   const keep = useCallback((item: Item) => {
     const known = saved.current.get(item.id);
     if (!known || item.rev > known.rev) saved.current.set(item.id, item);
-  }, []);
+    noteSaved(item);
+  }, [noteSaved]);
   const currentItem = (id: string): Item | undefined => {
     const listed = itemById.get(id);
     const kept = saved.current.get(id);
@@ -232,13 +252,16 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       setBusy(true);
       try {
         const r = await work();
-        if (r.ok) setMessage(done(r.value));
-        else say(M.announceFailed(r.why));
+        if (r.ok) {
+          const { text, undo } = done(r.value);
+          setMessage({ text });
+          if (undo) record(undo, text);
+        } else say(M.announceFailed(r.why));
       } finally {
         release();
       }
     },
-    [say, release],
+    [say, release, record],
   );
   const gcall = call as unknown as GanttCall;
 
@@ -293,6 +316,40 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       }),
     );
   };
+  // Plusieurs barres (D-942) : choix de l'écran, rien d'enregistré. Ne comptent que les lignes montrées, et les sous-éléments d'un parent montré.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set());
+  const pickAnchor = useRef<string | null>(null);
+  const pick = (id: string, how: PickHow) => {
+    const from = pickAnchor.current;
+    setPicked((prev) => pickRows(shownRows, ctx.items, prev, id, how, from));
+    pickAnchor.current = id;
+  };
+  const clearPicked = useCallback(() => {
+    pickAnchor.current = null;
+    setPicked((prev) => (prev.size === 0 ? prev : new Set()));
+  }, []);
+  const targets = useMemo(() => {
+    if (picked.size === 0) return [];
+    const within = withDescendants(viewItems, shownRows.map((r) => r.id));
+    return viewItems.filter((i) => picked.has(i.id) && within.has(i.id) && !model.parentIds.has(i.id)).map((i) => i.id);
+  }, [picked, viewItems, shownRows, model.parentIds]);
+  const moveGroup = (n: number) => {
+    if (busyRef.current) return say(M.BUSY);
+    if (n === 0) return say(M.GROUP_NOTHING);
+    const plan = planGroup({ ...shiftCtx(), parentIds: model.parentIds }, targets, n, rightNote);
+    if (!plan.ok) return say(plan.why);
+    const { after } = plan;
+    const text = shiftText([M.announceGroup(plan.moved, n, calendar !== null), ...plan.warnings].join(' '), { ...after, kept: [...plan.left, ...after.kept] }, after.writes);
+    void run(
+      async () => {
+        const r = await writeShift(gcall, [...plan.writes, ...after.writes], keep, withBatch as unknown as Atomic<GanttCall>);
+        return r.failed ? { ok: false as const, why: `${refOf(r.failed.itemId)} : ${r.failed.why}. Rien n’a été écrit.` } : { ok: true as const, value: r.steps };
+      },
+      (steps) => ({ text, undo: { kind: 'shift', steps } }),
+    );
+  };
+  /** Une ligne choisie emmène les autres ; seule, elle garde ses gestes habituels. */
+  const inGroup = (id: string): boolean => picked.has(id) && targets.length > 1;
   const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : rightNote(row.id));
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
@@ -300,6 +357,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     if (busyRef.current) return say(M.BUSY);
     const refused = refusal(row);
     if (refused) return say(refused);
+    if (inGroup(row.id) && !resize) return moveGroup(n);
     // Arbre : la barre d'un parent suit ses sous-éléments (jamais déplacée ni allongée).
     if (row.hasChildren) return say(M.PARENT_FIXED);
     const item = currentItem(row.id);
@@ -330,7 +388,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   };
 
   // Recalcul du planning (D-323) : proposé d'abord, écrit en un seul lot sur « Appliquer », un seul « Annuler ».
-  const [recalc, setRecalc] = useState<{ mode: RescheduleMode; late: boolean; proposal: RescheduleProposal; changed?: boolean } | null>(null);
+  const [recalc, setRecalc] = useState<GanttRecalc | null>(null);
   const recalcTitle = useRef<HTMLHeadingElement>(null);
   const recalcOpen = useRef<HTMLButtonElement>(null);
   /** F1 (UX-R01) : aide du planning repliée par défaut. */
@@ -483,17 +541,19 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   const removeLink = (linkId: string, pred: string, succ: string, timing?: Timing) => {
     const denied = rightNote(pred) ?? rightNote(succ);
     if (denied) return say(denied);
-    void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo }));
+    void run(() => deleteLink(gcall, { projectId, linkId, pred, succ, ...(timing ? { timing } : {}) }), (undo) => ({ text: M.announceUnlinked(refOf(succ), refOf(pred)), undo: { ...undo, linkId } }));
   };
 
   // Gestes de SVAR interceptés : la vue écrit elle-même, puis les données relues redessinent le diagramme (rien n'est appliqué par SVAR).
   const busy0 = () => busyRef.current;
-  const live = useRef({ model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 });
-  live.current = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0 };
+  const handles = { model, canEdit, readOnlySentence, currentItem, calOf, applyPlan, say, refusal, addLink, removeLink, ctx, busy: busy0, inGroup, targets, moveGroup, pick, clearPicked };
+  const live = useRef(handles);
+  live.current = handles;
   // SVAR dessine le quadrillage d'après la couleur de bordure lue au montage : le remonter quand le thème change.
   const themeName = useThemeName();
   const levelRef = useRef<string | null>(null);
   const ganttApi = useRef<IApi | null>(null);
+  const dragFrom = useRef<{ id: string; left: number; width: number } | null>(null);
   const init = useCallback((api: IApi) => {
     api.intercept('update-task', (ev: { id: string | number; task: Partial<ITask>; diff?: number; inProgress?: boolean }) => {
       if (ev.inProgress) return false;
@@ -503,6 +563,14 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       const refused = L.refusal(row);
       if (refused) {
         L.say(refused);
+        return false;
+      }
+      if (L.inGroup(row.id) && (ev.task.start !== undefined) === (ev.task.end !== undefined)) {
+        // La barre tirée dit de combien de jours de travail tout le groupe se déplace ; celle d'un parent aussi.
+        const grabbed = L.calOf(row.id);
+        const to = dropDay(grabbed, row.start, ev.diff);
+        if (to === null) L.say(M.GROUP_NOTHING);
+        else L.moveGroup(daysBetween(grabbed, row.start, to));
         return false;
       }
       if (row.hasChildren) {
@@ -526,6 +594,27 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       if ((hasStart && hasEnd) || row.milestone) L.applyPlan(row, dropPlan(def, item, cal, diff), 'move');
       else if (hasEnd) L.applyPlan(row, planResizeEnd(def, item, span.end, (d) => dropDay(cal, d, diff)), 'resize');
       else if (hasStart) L.applyPlan(row, planResizeStart(def, item, span.start, span.end, (d) => dropDay(cal, d, diff)), 'resize');
+      return false;
+    });
+    // D-942 : pendant un glisser, les autres barres choisies suivent (dessin seulement, remis en place une fois le geste écrit ou refusé).
+    api.intercept('drag-task', (ev: { id: string | number; left?: number; width?: number; inProgress?: boolean }) => {
+      const L = live.current;
+      const id = String(ev.id);
+      if (!L.inGroup(id) || ev.left === undefined || !chartRef.current) return true;
+      const task = api.getTask(ev.id) as { $x?: number; $w?: number };
+      if (dragFrom.current?.id !== id) dragFrom.current = { id, left: task.$x ?? ev.left, width: task.$w ?? ev.width ?? 0 };
+      const { left, width } = dragFrom.current;
+      const moves = ev.inProgress === true && ev.width === width;
+      followDrag(chartRef.current, L.targets.filter((x) => x !== id), moves ? ev.left - left : 0);
+      return true;
+    });
+    api.intercept('select-task', (ev: { id: string | number; toggle?: boolean; range?: boolean }) => {
+      const L = live.current;
+      if (!L.canEdit || !(ev.toggle || ev.range)) {
+        L.clearPicked();
+        return true;
+      }
+      L.pick(String(ev.id), ev.range ? 'range' : 'toggle');
       return false;
     });
     api.intercept('add-link', (ev: { link: { source?: string | number; target?: string | number; type?: string } }) => {
@@ -559,23 +648,31 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     onceMeasured(api, () => scrollToToday(api, levelRef.current));
   }, []);
 
-  const undo = async () => {
-    const u = message.undo;
-    if (!u || busyRef.current) return;
+  const goBack = async (way: UndoWay) => {
+    const step = history.now(way);
+    if (busyRef.current) return say(M.BUSY);
+    if (!step) return say(way === 'undo' ? M.NOTHING_TO_UNDO : M.NOTHING_TO_REDO);
+    const denied = undoNoteOf(step);
+    if (denied) return say(denied);
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await undoChange(gcall, u, keep);
-      const report = r.ok ? (r.value as UndoReport | null) : null;
-      setMessage(
-        r.ok
-          ? { text: report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : M.announceUndone, undo: null }
-          : { text: M.undoRefused(r.why), undo: null },
-      );
+      const r = await revertGesture(gcall, step.undo, { onSaved: keep, redo: way === 'redo' });
+      settle(way, r);
+      const report = r.ok ? r.report : null;
+      const told = report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : M.announceUndone;
+      setMessage({ text: !r.ok ? (way === 'undo' ? M.undoRefused(r.why) : M.redoRefused(r.why)) : way === 'undo' ? told : told.replace(M.announceUndone, M.announceRedone) });
     } finally {
       release();
     }
   };
+  const undo = () => goBack('undo');
+  /** Au clavier, plusieurs appuis de suite se suivent : chacun attend la fin de l'écriture d'avant. */
+  const keyBack = (way: UndoWay): void => {
+    if (busyRef.current) waiting.current.push(() => keyBack(way));
+    else void goBack(way);
+  };
+  useUndoKeys(canEdit, keyBack);
   const undoLabel = busy ? M.WORKING : M.UNDO;
 
   // Données passées à SVAR (mémorisées : un changement d'identité réinitialise son magasin).
@@ -616,6 +713,41 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     () => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, { dayPx: scalePlan.dayWidth, today, blocked, late, limits }),
     [shownRows, model.cancelled, scheduled, refMap, progress, scalePlan.dayWidth, today, blocked, late, limits],
   );
+  // Geste fini (écrit et relu, ou refusé) : chaque barre qui suivait est rendue à sa place.
+  useEffect(() => {
+    if (busy) return;
+    dragFrom.current = null;
+    if (chartRef.current) followDrag(chartRef.current, [], 0);
+  }, [busy, tasks, message]);
+  const refCell = (r: GanttRow, side: 'start' | 'end'): string => {
+    const x = refMap?.get(r.id);
+    return r.phase || x === undefined ? '—' : x === 'absent' ? M.REF_ADDED : x === null ? '—' : formatDateFr(x[side]);
+  };
+  // Colonnes au choix (D-941) : le texte de celles qui se lisent n'est écrit que si elles sont montrées.
+  const [columns, setColumns] = usePlanColumns(projectId, view.key, say);
+  const [columnsOpen, setColumnsOpen] = useState(false);
+  const ownFields = useMemo(() => fieldColumns(def, view), [def, view]);
+  const allColumns = [...EDIT_COLUMNS, ...READ_COLUMNS, ...ownFields];
+  const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
+  const readTexts = (r: GanttRow, item: Item | undefined): Record<string, string> => {
+    const own = progress.get(r.id);
+    const ref = refMap && !r.phase && !model.cancelled.has(r.id) ? endGap(calOf(r.id), endForGap(r, own), refMap.get(r.id)) : undefined;
+    return planTexts(columns ?? [], {
+      def,
+      item,
+      phase: r.phase,
+      names,
+      scheduled: scheduled.get(r.id),
+      preds: writtenLinks.filter((l) => l.succ === r.id).map((l) => M.predText(refOf(l.pred), l.type ?? 'fs', l.lag ?? 0)),
+      actual: own,
+      reference: refMap ? { start: refCell(r, 'start'), end: refCell(r, 'end'), gap: ref === undefined ? '' : M.refGapText(ref) } : null,
+    });
+  };
+  const chooseColumns = (next: string[] | null) => {
+    setColumns(next);
+    // Le tableau prend la largeur de ses colonnes, sans dépasser sa plus grande ; il se redimensionne toujours à la main.
+    setDisplay({ ...display, table: next ? Math.min(TABLE_MAX, Math.max(TABLE_DEFAULT, widthOf(chosenPlanColumns(allColumns, next)))) : TABLE_DEFAULT });
+  };
   const tableRows: PlanTableRow[] = shownRows.map((r) => {
     const item = itemById.get(r.id);
     const { constraint, deadline } = schedulingOf(item ?? {});
@@ -643,6 +775,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       blocked: blocked.get(r.id) ?? null,
       late: late.has(r.id),
       alert,
+      ...(columns ? { texts: readTexts(r, item) } : {}),
     };
   });
   // Chaque flèche prend son vrai type (GANTT-LIENS) ; SVAR ne dessine pas le décalage : la liste et la phrase de l'annonce le disent en texte.
@@ -697,7 +830,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
    * Boutons pendant une écriture : `aria-disabled`, jamais `disabled`, car le navigateur retirerait le focus à celui qui l'a (planning-17). Un appui dit
    * alors qu'un changement est en cours ; les gestes qui écrivent le disent d'eux-mêmes (`run`), les autres passent par `whenFree`.
    */
-  const paused = { 'aria-disabled': busy || undefined };
+  const paused = { 'aria-disabled': busy || undefined } as const;
   const whenFree = (go: () => void) => () => (busyRef.current ? say(M.BUSY) : go());
   // « Changer… » d'un prédécesseur : le lien ouvert, ce qu'il était alors, et ses deux champs.
   const [editing, setEditing] = useState<{ linkId: string; from: Timing; type: DependencyType; lag: string } | null>(null);
@@ -752,10 +885,6 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     } finally {
       release();
     }
-  };
-  const refCell = (r: GanttRow, side: 'start' | 'end'): string => {
-    const x = refMap?.get(r.id);
-    return r.phase || x === undefined ? '—' : x === 'absent' ? M.REF_ADDED : x === null ? '—' : formatDateFr(x[side]);
   };
 
   const marginOf = (r: GanttRow, s: ScheduledTask | undefined, key: 'totalFloat' | 'freeFloat'): string =>
@@ -830,26 +959,15 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
 
   // D-440 : choix de l'échelle, sous la bascule « Frise | Gantt » (place libre) ; hors de la bascule (essais), au bout des outils.
   const scaleSelect = (
-    <label className="small gantt-scale-choice" title={M.SCALE_LABEL}>
-      <span className="sr-only">{M.SCALE_LABEL}</span>
-      <select
-        value={scaleChoice}
-        onChange={(e) => {
-          const next = e.target.value as TimelineScale;
-          setDisplay({ ...display, scale: next });
-          // Le changement se voit sur le diagramme : dit aux lecteurs d'écran seulement.
-          setMessage((prev) => ({ text: M.announceScale(SCALE_LABELS[next]), undo: prev.undo, quiet: !prev.undo }));
-        }}
-        data-testid="gantt-scale-select"
-      >
-        {TIMELINE_SCALES.map((sc) => (
-          <option key={sc} value={sc} disabled={!ganttScaleAvailable(sc, days)} title={ganttScaleAvailable(sc, days) ? undefined : SCALE_TOO_FINE}>
-            {SCALE_LABELS[sc]}
-            {ganttScaleAvailable(sc, days) ? '' : M.SCALE_TOO_FINE_SUFFIX}
-          </option>
-        ))}
-      </select>
-    </label>
+    <GanttScaleSelect
+      value={scaleChoice}
+      days={days}
+      onChange={(next) => {
+        setDisplay({ ...display, scale: next });
+        // Le changement se voit sur le diagramme : dit aux lecteurs d'écran seulement.
+        setMessage({ text: M.announceScale(SCALE_LABELS[next]), quiet: true });
+      }}
+    />
   );
 
   return (
@@ -924,32 +1042,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           {M.CALENDAR_UNREAD}
         </p>
       )}
-      {capture !== null && (
-        <form
-          className="gantt-ref-capture"
-          aria-label={M.REF_CAPTURE_TITLE}
-          onSubmit={(e) => {
-            e.preventDefault();
-            void submitCapture();
-          }}
-          data-testid="gantt-ref-capture-form"
-        >
-          <label className="small">
-            {M.REF_CAPTURE_NAME}{' '}
-            <input type="text" value={capture} maxLength={200} onChange={(e) => setCapture(e.target.value)} data-testid="gantt-ref-name" autoFocus />
-          </label>{' '}
-          <button type="submit" className="btn btn-primary btn-sm" disabled={!capture.trim()} {...paused} data-testid="gantt-ref-save">
-            {M.REF_CAPTURE_SUBMIT}
-          </button>{' '}
-          <button type="button" className="btn btn-link btn-sm" onClick={() => setCapture(null)}>
-            {M.REF_CAPTURE_CLOSE}
-          </button>
-          <p className="muted small">
-            {M.REF_CAPTURE_HINT}
-            {hasChangeType(ctx) && ` ${M.REF_CAPTURE_WHERE}`}
-          </p>
-        </form>
-      )}
+      {capture !== null && <GanttReferenceForm name={capture} paused={paused} hint={`${M.REF_CAPTURE_HINT}${hasChangeType(ctx) ? ` ${M.REF_CAPTURE_WHERE}` : ''}`} onName={setCapture} onSubmit={() => void submitCapture()} onClose={() => setCapture(null)} />}
       {refShown && !refSpans.loading && refSpans.data === null && (
         <p className="muted small" role="note" data-testid="gantt-ref-unread">
           {M.REF_UNREAD}
@@ -966,113 +1059,31 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       )}
 
       {canEdit && calendar !== null && recalc !== null && (
-        <div className="gantt-recalc" data-testid="gantt-recalc">
-          <section aria-labelledby={`gantt-recalc-title-${view.key}`} className="gantt-recalc-panel" data-testid="gantt-recalc-panel">
-            <h3 className="small" id={`gantt-recalc-title-${view.key}`} ref={recalcTitle} tabIndex={-1}>
-              {M.RESCHEDULE_TITLE}
-            </h3>
-            <p className="muted small">{M.RESCHEDULE_INTRO}</p>
-            <fieldset>
-              <legend className="small">{M.RESCHEDULE_MODE_LEGEND}</legend>
-              {(['push', 'asap'] as const).map((mode) => (
-                <label key={mode} className="small gantt-recalc-mode">
-                  <input type="radio" name={`gantt-recalc-mode-${view.key}`} value={mode} checked={recalc.mode === mode} {...paused} onChange={whenFree(() => openRecalc(mode))} data-testid={`gantt-recalc-${mode}`} />{' '}
-                  {mode === 'push' ? M.RESCHEDULE_MODE_PUSH : M.RESCHEDULE_MODE_ASAP}
-                </label>
-              ))}
-            </fieldset>
-            <p className="small">
-              <label>
-                <input type="checkbox" checked={recalc.late} {...paused} onChange={whenFree(() => openRecalc(recalc.mode, !recalc.late))} aria-describedby={`gantt-recalc-late-hint-${view.key}`} data-testid="gantt-recalc-late" />{' '}
-                {M.RESCHEDULE_LATE}
-              </label>{' '}
-              <span className="muted" id={`gantt-recalc-late-hint-${view.key}`}>
-                {M.RESCHEDULE_LATE_HINT}
-              </span>
-            </p>
-            <p className="muted small">{M.RESCHEDULE_FIXED_RULE}</p>
-            {recalc.changed && (
-              <p role="alert" data-testid="gantt-recalc-changed">
-                {M.RESCHEDULE_CHANGED}
-              </p>
-            )}
-            {!recalc.proposal.ok ? (
-              <p role="alert" data-testid="gantt-recalc-refused">
-                {recalc.proposal.why}
-              </p>
-            ) : (
-              <div data-testid="gantt-recalc-result">
-                <p data-testid="gantt-recalc-sentence">
-                  {recalc.proposal.lines.length === 0 ? M.RESCHEDULE_NOTHING : M.rescheduleCount(recalc.proposal.lines.length)} {M.rescheduleFinish(recalc.proposal.finishBefore, recalc.proposal.finishAfter)}
-                </p>
-                {recalc.proposal.lines.length > 0 && (
-                  <table className="table gantt-table" data-testid="gantt-recalc-table">
-                    <caption className="small">{M.RESCHEDULE_TITLE}</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">{M.RESCHEDULE_COL_TASK}</th>
-                        <th scope="col">{M.RESCHEDULE_COL_BEFORE}</th>
-                        <th scope="col">{M.RESCHEDULE_COL_AFTER}</th>
-                        <th scope="col">{M.RESCHEDULE_COL_SHIFT}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {recalc.proposal.lines.map((l) => (
-                        <tr key={l.id}>
-                          <th scope="row">{l.ref}</th>
-                          <td>{M.rescheduleSpan(l.before)}</td>
-                          <td>{M.rescheduleSpan(l.after)}</td>
-                          <td>
-                            {M.rescheduleShift(l.days)}
-                            {l.actual && !l.late && <span className="muted"> ({M.ACTUAL_MOVE})</span>}
-                            {l.late && <span className="muted"> ({M.LATE_MOVE})</span>}
-                            {l.constrained && <span className="muted"> ({M.CONSTRAINED_MOVE})</span>}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-                {recalc.proposal.kept.length > 0 && (
-                  <ul className="small" data-testid="gantt-recalc-kept">
-                    {recalc.proposal.kept.map((k) => (
-                      <li key={k.ref}>{M.rescheduleKept(k)}</li>
-                    ))}
-                  </ul>
-                )}
-                {(recalc.proposal.ignoredLinks > 0 || recalc.proposal.note) && (
-                  <p className="muted small">{[M.rescheduleIgnored(recalc.proposal.ignoredLinks), recalc.proposal.note ?? ''].filter((x) => x !== '').join(' ')}</p>
-                )}
-              </div>
-            )}
-            <div className="gantt-recalc-actions">
-              {recalc.proposal.ok && recalc.proposal.lines.length > 0 && (
-                <button type="button" className="btn btn-primary btn-sm" onClick={whenFree(applyRecalc)} title={recalcNote ?? undefined} disabled={recalcNote !== null} {...paused} data-testid="gantt-recalc-apply">
-                  {M.RESCHEDULE_APPLY}
-                </button>
-              )}{' '}
-              <button type="button" className="btn btn-link btn-sm" onClick={() => setRecalc(null)} data-testid="gantt-recalc-close">
-                {M.RESCHEDULE_CLOSE}
-              </button>
-            </div>
-          </section>
-        </div>
+        <GanttRecalcPanel viewKey={view.key} recalc={recalc} title={recalcTitle} note={recalcNote} paused={paused} whenFree={whenFree} onPropose={openRecalc} onApply={applyRecalc} onClose={() => setRecalc(null)} />
       )}
 
       {/* UI-R01 : l'annonce d'un geste flotte en bas du diagramme au lieu de réserver une ligne au-dessus (le diagramme ne saute pas). */}
       <div className={`gantt-stage${hasDrawing ? ' has-chart' : ''}`}>
-      <div className={`gantt-status${hasDrawing ? ' is-floating' : ''}${message.text || message.undo ? '' : ' is-empty'}${faded && !message.undo ? ' is-faded' : ''}`} data-testid="gantt-status">
-        <span role="status" aria-live="polite" aria-atomic="true" data-testid="gantt-announce">
+      <div className={`gantt-status${hasDrawing ? ' is-floating' : ''}${message.text || lastDone || lastUndone ? '' : ' is-empty'}${faded && !lastDone && !lastUndone ? ' is-faded' : ''}`} data-testid="gantt-status">
+        <span role="status" aria-live="polite" aria-atomic="true" className={faded ? 'sr-only' : undefined} data-testid="gantt-announce">
           {message.text}
         </span>
-        {message.undo && (
+        {lastDone && (
           <FocusBack>
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? undefined} disabled={undoNote !== null} {...paused} data-testid="gantt-undo">
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void undo()} title={undoNote ?? M.undoTitle(lastDone.text)} disabled={undoNote !== null} {...paused} data-testid="gantt-undo">
               {undoLabel}
             </button>
           </FocusBack>
         )}
+        {lastUndone && (
+          <FocusBack>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void goBack('redo')} title={M.redoTitle(lastUndone.text)} {...paused} data-testid="gantt-redo">
+              {M.REDO}
+            </button>
+          </FocusBack>
+        )}
       </div>
+      {canEdit && targets.length > 0 && <PlanPicked count={targets.length} busy={busy} onShift={(n) => (n === null ? say(M.GROUP_ZERO) : moveGroup(n))} onClear={clearPicked} />}
 
       {hasDrawing && (
         <button type="button" className="btn btn-secondary btn-sm gantt-skip" onClick={() => listRef.current?.focus()}>
@@ -1101,7 +1112,15 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           onWidth={(px) => setDisplay({ ...display, table: px })}
           chart={chartRef}
           chartKey={themeName}
-          corner={scaleSelect}
+          corner={
+            <>
+              {scaleSelect}
+              <button type="button" className="btn btn-link btn-sm" onClick={() => setColumnsOpen(true)} data-testid="plan-columns-open">
+                {PLAN_COLUMNS_OPEN}
+              </button>
+            </>
+          }
+          columns={{ all: allColumns, chosen: columns }}
           onOpen={ctx.openItem}
           onFold={toggleFold}
           onStart={(id, iso) => typeDates(id, 'move', (item, span, cal) => planStartAt(def, item, span, iso, cal))}
@@ -1109,28 +1128,42 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           onDuration={(id, text) => typeDates(id, 'resize', (item, span, cal) => planDuration(def, item, span, text, cal))}
           onPercent={typePercent}
           onPerson={typePerson}
+          picked={picked}
+          onPick={canEdit ? pick : undefined}
           onStale={(id) => say(`Rien n’a changé. ${skippedLine([{ ref: refOf(id), why: CHANGED_SINCE }])}`)}
         />
         <div className="pos-gantt" ref={chartRef} role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
-          <Gantt
-            key={themeName}
-            tasks={tasks}
-            links={svarLinks}
-            scales={scalePlan.scales}
-            columns={false}
-            displayMode="chart"
-            cellWidth={scalePlan.cellWidth}
-            cellHeight={36}
-            scaleHeight={30}
-            readonly={!canEdit}
-            highlightTime={highlightTime}
-            taskTemplate={GanttBarText}
-            init={init}
-          />
+          <PickedRows.Provider value={picked}>
+            <Gantt
+              key={themeName}
+              tasks={tasks}
+              links={svarLinks}
+              scales={scalePlan.scales}
+              columns={false}
+              displayMode="chart"
+              cellWidth={scalePlan.cellWidth}
+              cellHeight={36}
+              scaleHeight={30}
+              readonly={!canEdit}
+              highlightTime={highlightTime}
+              taskTemplate={GanttBarText}
+              init={init}
+            />
+          </PickedRows.Provider>
         </div>
         </div>
       )}
       </div>
+      {columnsOpen && (
+        <PlanColumnsDialog
+          plan={[...EDIT_COLUMNS, ...READ_COLUMNS]}
+          fields={ownFields}
+          shown={columns ?? columnsFor(display.table ?? TABLE_DEFAULT)}
+          onChange={chooseColumns}
+          onReset={() => chooseColumns(null)}
+          onClose={() => setColumnsOpen(false)}
+        />
+      )}
       {canEdit && addType && <PlanQuickAdd typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
 
       <section className="gantt-list" aria-labelledby={`gantt-caption-${view.key}`}>
@@ -1146,7 +1179,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           </p>
           {isTree && <p data-testid="gantt-tree-sentence">{M.TREE_SENTENCE}</p>}
           <p id={`gantt-hint-${view.key}`}>
-            {isNetwork ? `${N.NETWORK_HINT} ${canEdit ? N.NETWORK_LINK_HINT : readOnlySentence} ${N.NETWORK_KEYBOARD}` : <>{canEdit ? M.GANTT_CHART_HINT : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND} {M.LIMIT_LEGEND}</>}
+            {isNetwork ? `${N.NETWORK_HINT} ${canEdit ? N.NETWORK_LINK_HINT : readOnlySentence} ${N.NETWORK_KEYBOARD}` : <>{canEdit ? `${M.GANTT_CHART_HINT} ${M.GROUP_HINT}` : readOnlySentence} {M.REF_LEGEND} {M.PROGRESS_LEGEND} {M.LIMIT_LEGEND}</>}
           </p>
         </div>
         {/* Audit de simplicité (S3) : la phrase clavier repliée ; elle reste citée par la liste (aria-describedby). */}
@@ -1371,40 +1404,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           </p>
         )}
 
-        {model.external.length > 0 && (
-          <section data-testid="gantt-external">
-            <h3 className="small">{M.OTHER_PROJECT_TITLE}</h3>
-            <ul>
-              {model.external.map((x) => (
-                <li key={`${x.id}-${x.direction}`}>
-                  {x.direction === 'pred' ? M.externalPred(refOf(x.itemId), x) : M.externalSucc(refOf(x.itemId), x)}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {cpm.lateLinks.length > 0 && (
-          <section data-testid="gantt-late">
-            <h3 className="small">{M.LATE_TITLE}</h3>
-            <ul>
-              {cpm.lateLinks.map((l) => (
-                <li key={`${l.pred}-${l.succ}`}>{M.lateLine(refOf(l.succ), refOf(l.pred), l)}</li>
-              ))}
-            </ul>
-          </section>
-        )}
-        {cpm.excludedTasks.length > 0 && (
-          <section data-testid="gantt-excluded">
-            <h3 className="small">{M.EXCLUDED_TITLE}</h3>
-            <ul>
-              {cpm.excludedTasks.map((x) => (
-                <li key={x.id}>
-                  {refOf(x.id)} : {M.excludedReason(x.reason)}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <GanttNotes external={model.external} lateLinks={cpm.lateLinks} excluded={cpm.excludedTasks} refOf={refOf} />
         {model.unplanned.length > 0 && (
           <section className="unplanned">
             <h3>{M.UNPLANNED_TITLE(model.unplanned.length)}</h3>
@@ -1441,43 +1441,6 @@ function FocusBack({ children }: { children: ReactNode }) {
   return <span ref={box}>{children}</span>;
 }
 
-/** Contenu d'une barre : le texte, et « ! » devant un élément critique (marqué autrement que par la couleur) ; barre d'un parent : `is-parent`. */
-function GanttBarText({ data }: { data: ITask }) {
-  const cls = `pos-gantt-bar${data.posCritical ? ' is-critical' : ''}${data.posPhase ? ' is-step' : ''}${data.posCancelled ? ' is-cancelled' : ''}${data.posParent ? ' is-parent' : ''}${data.posBlocked ? ' is-blocked' : ''}${data.posFinished ? ' is-done' : ''}${data.posNarrow ? ' is-narrow' : ''}`;
-  const floatPx = typeof data.posFloatPx === 'number' ? data.posFloatPx : 0;
-  const percent = typeof data.posPercent === 'number' ? data.posPercent : 0;
-  const ref = data.posRef as { left: number; width: number } | undefined;
-  const limit = data.posLimit as { left: number; missed: boolean; day: string } | undefined;
-  const limitMark = limit && <span className={`pos-gantt-limit${limit.missed ? ' is-missed' : ''}`} style={{ left: `${limit.left}px` }} aria-hidden="true" title={M.limitTitle(limit.day, limit.missed)} data-testid="gantt-limit" />;
-  return (
-    <>
-      <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
-        {data.type === 'milestone' ? '' : String(data.text ?? '')}
-      </span>
-      {/* D-329 : marge totale après la barre, référence sous la barre ; décoratifs (la liste sous le diagramme dit les mêmes valeurs). Jalon (D-333) :
-          dessinés dans un repère remis droit au centre du losange (SVAR le tourne de 45°). */}
-      {data.type === 'milestone' ? (
-        (floatPx > 0 || ref || limit) && (
-          <span className="pos-gantt-ms" aria-hidden="true">
-            {floatPx > 0 && <span className="pos-gantt-ms-float" style={{ width: `${floatPx}px` }} data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
-            {ref && <span className="pos-gantt-ms-ref" style={{ left: `${ref.left}px` }} data-testid="gantt-ref-bar" />}
-            {limitMark}
-          </span>
-        )
-      ) : (
-        <>
-          {floatPx > 0 && <span className="pos-gantt-float" style={{ width: `${floatPx}px` }} aria-hidden="true" data-testid="gantt-float" title={M.floatTitle(Number(data.posFloatDays))} />}
-          {ref && <span className="pos-gantt-ref" style={{ left: `${ref.left}px`, width: `${ref.width}px` }} aria-hidden="true" data-testid="gantt-ref-bar" />}
-          {typeof data.posLatePx === 'number' && <span className={`pos-gantt-late${data.posBlocked ? ' is-blocked' : ''}`} style={{ width: `${data.posLatePx}px` }} aria-hidden="true" data-testid="gantt-late-tail" />}
-          {limitMark}
-        </>
-      )}
-      {/* D-333 : part achevée, trait sombre dans la barre (la colonne « % achevé » de la liste dit la même valeur). */}
-      {percent > 0 && data.type !== 'milestone' && <span className="pos-gantt-done" style={{ width: `${percent}%` }} aria-hidden="true" data-testid="gantt-done" />}
-    </>
-  );
-}
-
 /**
  * Attend que SVAR ait mesuré le diagramme. Avant, il ne borne pas le défilement : sur un planning qui commence plus tard, « aujourd'hui » le menait
  * loin à gauche du diagramme, qui restait alors sans dates ni flèches (vu sur une machine lente).
@@ -1485,6 +1448,15 @@ function GanttBarText({ data }: { data: ITask }) {
 function onceMeasured(api: IApi, go: () => void, tries = 600): void {
   if (((api.getState() as { _chartWidth?: number })._chartWidth ?? 0) > 0) go();
   else if (tries > 0) requestAnimationFrame(() => onceMeasured(api, go, tries - 1));
+}
+
+/** Barres qui suivent celle que la souris tire (D-942) : décalées de `dx` points ; les autres reviennent à leur place. */
+function followDrag(chart: HTMLElement, ids: readonly string[], dx: number): void {
+  const wanted = new Set(dx === 0 ? [] : ids);
+  for (const bar of chart.querySelectorAll<HTMLElement>('.wx-bar[data-id]')) {
+    const to = wanted.has(bar.dataset.id ?? '') ? `${dx}px 0` : '';
+    if (bar.style.translate !== to) bar.style.translate = to;
+  }
 }
 
 /** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10) ; par mois, jusqu'au début du mois, pour voir sa colonne entière. */
