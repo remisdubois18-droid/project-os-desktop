@@ -642,4 +642,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1160 | « Annuler » et « Rétablir » valent aussi dans les modèles Word, Excel et PowerPoint | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1160.md) |
 | D-1161 | Dans un modèle Word, la page, l’allure et l’en-tête se défont à leur rang parmi le texte | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1161.md) |
 | D-1162 | Un modèle de message se défait ligne par ligne | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1162.md) |
+| D-1170 | Objectifs, gains, périodes interdites et types comptés : communs aux administrateurs de l’équipe | Petits restes du 29/12 lancés par le propriétaire (reste 28), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1170.md) |
 | D-1180 | Une image du guide peut venir de l’essai qui prouve la fonction, et le total des images va jusqu’à 4 Mio | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1180.md) |
+||||||| a2338b172

@@ -19,7 +19,7 @@ La page **Équipe** se trouve dans la partie **Portefeuille**, groupe **Projets*
 |---|---|
 | Un projet que vous partagez, avec tout son contenu | Les personnes à qui vous l’ouvrez |
 | Les méthodes, les modèles de documents publiés, les jours de travail, le matériel et les salles | Toute l’équipe |
-| Les demandes et les arbitrages du portefeuille | Les administrateurs |
+| Les demandes, les arbitrages, les objectifs et les périodes interdites du portefeuille | Les administrateurs |
 | Un projet que vous ne partagez pas, vos notes et vos réglages | Personne |
 
 La liste complète est dans [Ce qui est commun, ce qui reste chez vous](#ce-qui-est-commun-ce-qui-reste-chez-vous).
@@ -317,7 +317,11 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 **Commun aux administrateurs seulement**, dans le portefeuille :
 
 - les programmes, les demandes et leurs décisions ;
-- les essais de choix et les arbitrages.
+- les essais de choix et les arbitrages ;
+- les objectifs, avec leurs mesures et leurs gains ;
+- les périodes sans mise en production, et les types comptés comme une mise en production.
+
+Quand une de ces lignes cite un projet que vous n’avez pas, l’écran dit qu’il est absent de cet ordinateur.
 
 **Reste sur chaque ordinateur :**
 
@@ -325,7 +329,7 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 - les méthodes et les modèles encore en brouillon ;
 - les modèles de message et de schéma que vous n’avez pas proposés à l’équipe ;
 - votre liste de taux ;
-- dans le portefeuille : les priorités, les objectifs et les rapports ;
+- dans le portefeuille : les priorités, le classement des projets et les rapports ;
 - les connexions, les messageries et l’assistant IA ;
 - les enregistrements d’une réunion et leurs transcriptions ;
 - vos notes privées, **Ma journée**, vos rappels et vos réglages d’écran ;

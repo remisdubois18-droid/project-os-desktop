@@ -22,7 +22,7 @@ import { sha256 } from '../../../util/hash';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { fieldIssues } from '../../core/items';
 import { teamHere } from '../rights/port';
-import { ADMINS, ADMIN_TABLES, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
+import { ADMINS, ADMIN_TABLES, PARENT_COLUMNS, erasedProjectRow, erasedProjects, isErasureToTell, projectOwners } from './admin-scope';
 import { Arranger, NO_METHOD, type FieldReader, type Place } from './arrange';
 import { arrive, isArriving, settleArrival } from './arrival';
 import { Capture, openAs, partsOf, type Captured } from './capture';
@@ -371,11 +371,11 @@ export class TeamChanges {
       // Les critères que ces notes citent, d'abord.
       this.writeAll(captured.filter((c) => c !== own));
       if (share(fresh)) return;
-      // Une demande part avec ses notes et ses décisions, un arbitrage avec ses projets.
+      // Une demande part avec ses notes et ses décisions, un arbitrage avec ses projets, un objectif avec ses mesures.
       const families = new Map<string, TeamRow[]>();
       for (const table of ADMIN_TABLES) {
         for (const r of fresh.filter((x) => x.table === table)) {
-          const parent = r.cells.find((c) => c.column === 'request_id' || c.column === 'arbitration_id');
+          const parent = r.cells.find((c) => PARENT_COLUMNS.has(c.column));
           const root = String(parent && 'value' in parent ? parent.value : r.key[0]);
           families.set(root, [...(families.get(root) ?? []), r]);
         }

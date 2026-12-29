@@ -25,7 +25,12 @@ async function remplir(projet: string): Promise<{ ids: string[]; ne: string }> {
   await ana.call('portfolio.classifyProject', { projectId: projet, programId: programme.id, direction: Z });
   const essai = await ana.call('portfolio.saveSelection', { name: Z, budget: 987_654, currency: '€', loadDays: null, note: Z, entries: [{ kind: 'project', id: projet, mode: 'in', cost: 987_654, loadDays: null }] });
   const arbitrage = await ana.call('portfolio.recordArbitration', { title: Z, decidedOn: JOUR, decision: Z, rationale: Z, projects: [{ projectId: projet, note: Z }, { projectId: ne, note: Z }], selection: { id: essai.id, today: JOUR } });
-  return { ids: [programme.id, d.id, essai.id, arbitrage.id], ne };
+  const but = await ana.call('portfolio.saveGoal', { programId: programme.id, title: Z, owner: Z, kind: 'number', unit: Z, start: 0, target: 80, startsOn: null, dueOn: null, gainPlanned: 987_654, gainUnit: Z, projectIds: [projet, ne] });
+  await ana.call('portfolio.measureGoal', { id: but.id, on: JOUR, value: 5, note: Z });
+  await ana.call('portfolio.recordGain', { id: but.id, on: JOUR, amount: 987_654, note: Z });
+  const periode = await ana.call('portfolio.saveFreeze', { title: Z, reason: Z, startsOn: JOUR, endsOn: JOUR, projectIds: [projet] });
+  await ana.call('portfolio.setReleaseTypes', { types: [{ key: 'action', counted: true }] });
+  return { ids: [programme.id, d.id, essai.id, arbitrage.id, but.id, periode.id], ne };
 }
 
 it('chez un membre du projet, rien dans aucune table, et rien à l’écran de l’équipe', async () => {
