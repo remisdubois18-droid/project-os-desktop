@@ -3,11 +3,13 @@
  */
 import { inView, lstatSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
+import type { ApiResult } from '../../../core/contracts/api';
 import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
 import { type LineageLink, NO_BASE, apartVersions, isStraight, lastCommon } from '../../../core/documents/lineage';
+import { citedInWord } from '../../../core/documents/citations';
 import { withoutSignature } from '../../../core/documents/missing-marker';
 import { excerptOfPhrase, searchFold } from '../../../core/domain/search-text';
 import { MAX_ONE_INPUT_BYTES } from '../../../core/documents/one';
@@ -17,6 +19,8 @@ import { writeFileAtomic } from '../../util/files';
 import { presentSync, writeRefusal } from '../../util/temp-files';
 import { sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
+import { rethrowSilence } from '../../util/temp-files';
+import { ZipReader } from '../../util/zip';
 import { adapterFor } from './adapters';
 import { noteGeneratedOrigin } from './origin-mark';
 import { folderSilence, missingRefusal } from './folder';
@@ -1165,6 +1169,47 @@ export abstract class DocumentVersions extends DocumentRendering {
   }
 
   /** Recherche d'une suite de mots, pliée comme la recherche générale (`searchFold` : accents, casse, œ, apostrophes, espaces). */
+  /** Fiches citées par un fichier, par empreinte : une version ne change plus. */
+  private readonly citedBy = new Map<string, ReadonlySet<string>>();
+
+  /**
+   * `documents.citing` (D-1081) : la référence de la fiche, écrite avec la citation, désigne les documents à ouvrir ; le renvoi du
+   * fichier fait foi. Aucun fichier n'est ouvert pour les autres documents.
+   */
+  citing(projectId: string, itemId: string): ApiResult<'documents.citing'> {
+    const item = this.s.items.get(itemId);
+    if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Cette fiche n’est pas dans ce projet.');
+    const found: ApiResult<'documents.citing'> = { documents: [], unread: 0 };
+    for (const { item: doc } of this.list(projectId)) {
+      const v = this.s.db.get<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND instr(content_text, ?) > 0 AND version = (SELECT MAX(version) FROM document_versions WHERE document_id = ?)', doc.id, item.ref, doc.id);
+      if (!v || extname(v.file_name).toLowerCase() !== '.docx') continue;
+      const cited = this.citedIn(v);
+      if (!cited) found.unread++;
+      else if (cited.has(itemId)) found.documents.push({ id: doc.id, ref: doc.ref, title: doc.title, version: Number(v.version) });
+    }
+    return found;
+  }
+
+  private citedIn(v: VersionRow): ReadonlySet<string> | null {
+    const known = this.citedBy.get(v.sha256);
+    if (known) return known;
+    const path = this.contentPath(v, 'document_versions');
+    let zip: ZipReader | undefined;
+    try {
+      zip = ZipReader.open(path);
+      const main = zip.find('word/document.xml');
+      const cited = citedInWord(main ? zip.read(main, { maxBytes: READ_TOOL_MAX_BYTES }).toString('utf8') : '');
+      this.citedBy.set(v.sha256, cited);
+      return cited;
+    } catch (e) {
+      // Un dossier partagé qui se tait n'est pas un fichier illisible.
+      rethrowSilence(e, path);
+      return null;
+    } finally {
+      zip?.close();
+    }
+  }
+
   search(projectId: string, query: string, includeArchived = false): SearchHit[] {
     const q = searchFold(query).trim();
     const docs = this.list(projectId, includeArchived);

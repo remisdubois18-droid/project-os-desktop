@@ -16,6 +16,7 @@ import type { ProjectContext } from '../types';
 import { concernsDocuments, DIVERGENCE_LABELS, versionOrigin, whileBusy } from './common';
 import { VersionGestures } from './VersionGestures';
 import { FolderChoice } from './DocumentsTree';
+import { DocumentCites } from './DocumentCites';
 import { RelatedDocuments } from './RelatedDocuments';
 import { GenerateDialog } from './GenerateDialog';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
@@ -714,7 +715,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
       {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
       {nativeShown && (
-        <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onDamaged={detail.reload} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
+        <DocumentCites ctx={ctx} documentId={documentId}>
+          <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onDamaged={detail.reload} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
+        </DocumentCites>
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);

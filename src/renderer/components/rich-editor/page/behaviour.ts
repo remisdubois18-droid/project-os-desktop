@@ -14,7 +14,7 @@ import {
   type LexicalEditor, type TextFormatType,
 } from 'lexical';
 import { NATIVE_LIMITS, type NativeBlock, type NativePicture, type NativePictures } from '../../../../core/contracts/api/documents';
-import { safeRichLink } from '../../../../core/domain/rich-text-links';
+import { pageAddress } from '../../../../core/documents/citations';
 import { RichLinkNode } from '../RichLinkNode';
 import { $crossSlot, $isSlotNode, $wholeSlots, SlotNode } from '../SlotNode';
 import { $nameSlots, FORMATS, $nodeOf, inkStyle, paintOfStyle, type NameOf, type Placed } from './convert';
@@ -194,7 +194,7 @@ function $cleanText(node: TextNode): void {
 /** Lien : adresse sûre, dans un paragraphe, jamais dans un autre lien ; sinon son texte reste, sans adresse. */
 function $cleanLink(link: RichLinkNode): void {
   const block = $pageNodeOf(link);
-  const fits = safeRichLink(link.getAddress()) && $isPageTextNode(block) && block.getShape().kind === 'text' && link.getParent()?.is(block);
+  const fits = pageAddress(link.getAddress()) && $isPageTextNode(block) && block.getShape().kind === 'text' && link.getParent()?.is(block);
   if (fits && !link.isEmpty()) return;
   for (const child of link.getChildren()) link.insertBefore(child);
   link.remove();

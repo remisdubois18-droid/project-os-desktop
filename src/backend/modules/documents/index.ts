@@ -532,6 +532,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
         return { version: version.version, fileName: version.fileName, paragraphs: read.paragraphs, one: read.one };
       })();
     },
+    'documents.citing': (p) => d().citing(p.projectId, p.itemId),
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.keepCurrentVersion': (p) => d().keepCurrentVersion(p),
