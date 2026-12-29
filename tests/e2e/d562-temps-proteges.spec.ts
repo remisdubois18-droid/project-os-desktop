@@ -198,6 +198,8 @@ test('une carte de tableau libre se coche et se décoche depuis le plan du jour'
   const project = await newProject(page, 'Idées', 'builtin.board');
   const a = await newItem(page, project.id, 'carte', 'Choisir un lieu');
   await appelPont(page, 'myday.plan', { day: isoToday(), targets: [{ kind: 'item', id: a.id }] });
+  // Le plan est écrit sans passer par l'écran : « Ma journée », peut-être déjà ouverte, se relit en y revenant.
+  await partie(page, 'Portefeuille');
   await partie(page, 'Ma journée');
   const plan = page.getByTestId('day-plan');
   const line = plan.locator(`[data-day-line="${a.ref}"]`);

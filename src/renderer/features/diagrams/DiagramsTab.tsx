@@ -3,7 +3,8 @@
  * création, ouverture dans l'éditeur. La liste passe par `call`.
  */
 import { useEffect, useRef, useState } from 'react';
-import { takeOpenRequest } from '../../components/diagram/open-request';
+import { useAskedOnce } from '../../components/asked-once';
+import { peekOpenRequest, takeOpenRequest } from '../../components/diagram/open-request';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { Button, EmptyState, ErrorBanner, formatDateTime, Spinner } from '../../components/ui';
@@ -19,7 +20,8 @@ const EMPTY_TEXT = 'Un schéma se dessine ici et se range parmi les documents du
 
 export function DiagramsTab({ ctx }: { ctx: ProjectContext }) {
   const projectId = ctx.project.id;
-  const [open, setOpen] = useState<string | null>(() => takeOpenRequest(projectId));
+  const requested = useAskedOnce(() => peekOpenRequest(projectId), () => takeOpenRequest(projectId));
+  const [open, setOpen] = useState<string | null>(requested);
   const [creating, setCreating] = useState(false);
   const list = useQuery(
     () => call('documents.listDiagrams', { projectId }).then((d) => d ?? []),

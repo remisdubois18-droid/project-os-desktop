@@ -108,8 +108,10 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       ouverture.push(
         await chrono(async () => {
           await modifier.click();
-          await expect(page.getByRole('heading', { name: new RegExp(`Volumineuse ${nom === '×1' ? 'x1' : 'x3'} v`) })).toBeVisible();
-          await expect(page.locator('.studio-ok, [aria-label="Problèmes de la méthode"]').first()).toBeVisible({ timeout: 60_000 });
+          // `waitFor` et non `expect(…).toBeVisible()` : quand son premier regard échoue, `expect` relève toute la page pour son message
+          // d'erreur, plus d'une seconde sur cet écran, et cette durée de l'outil serait comptée dans celle de l'application.
+          await page.getByRole('heading', { name: new RegExp(`Volumineuse ${nom === '×1' ? 'x1' : 'x3'} v`) }).waitFor({ timeout: 60_000 });
+          await page.locator('.studio-ok, [aria-label="Problèmes de la méthode"]').first().waitFor({ timeout: 60_000 });
         }),
       );
       // 3. Déplacement d'une étape (la frise annonce le déplacement).
@@ -123,7 +125,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       essai.push(
         await chrono(async () => {
           await page.getByRole('button', { name: 'Essayer ma méthode' }).first().click();
-          await expect(page.getByRole('dialog', { name: 'Essayer ma méthode' })).toBeVisible();
+          await page.getByRole('dialog', { name: 'Essayer ma méthode' }).waitFor({ timeout: 60_000 });
         }),
       );
       await fermerFenetre(page);
@@ -131,7 +133,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       publication.push(
         await chrono(async () => {
           await page.getByRole('button', { name: 'Publier…' }).first().click();
-          await expect(page.getByRole('dialog', { name: /^Publier « Volumineuse/ })).toBeVisible();
+          await page.getByRole('dialog', { name: /^Publier « Volumineuse/ }).waitFor({ timeout: 60_000 });
         }),
       );
       await fermerFenetre(page);

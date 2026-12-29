@@ -23,11 +23,16 @@ export function requestGuideSearch(query: string, now = Date.now()): void {
   ask({ guide: query.trim() }, now);
 }
 
+/** Ce qui est demandé depuis moins de 15 secondes, sans l'oublier (rendu, qui peut recommencer), sinon `null`. */
+export function peekHelpRequest(now = Date.now()): HelpRequest | null {
+  return pending && now - pending.at <= WAIT_MS ? pending.request : null;
+}
+
 /** Rend ce qui est demandé depuis moins de 15 secondes (et l'oublie), sinon `null`. */
 export function takeHelpRequest(now = Date.now()): HelpRequest | null {
-  const p = pending;
+  const asked = peekHelpRequest(now);
   pending = null;
-  return p && now - p.at <= WAIT_MS ? p.request : null;
+  return asked;
 }
 
 /** Aide affichée : reçoit les demandes faites pendant qu'elle est à l'écran. Rend la fonction de retrait. */
