@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react';
 import type { PortfolioProgram } from '../../../../core/contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { goalStatus, goalValue } from '../../../../core/portfolio/goals';
+import { goalStatus, goalValue, isFactValue } from '../../../../core/portfolio/goals';
 import { call } from '../../../api/client';
 import { Chart } from '../../../components/chart/Chart';
 import type { ChartModel } from '../../../components/chart/model';
@@ -90,6 +90,8 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
   const measured = !!goal?.measures.length;
   // Mesuré par un collègue pendant qu'un autre le passait au suivi de ses projets : revenir à un nombre retrouve ces mesures.
   const both = measured && goal?.source === 'projects';
+  // De même quand il le passait à « oui ou non ».
+  const counted = goal?.kind === 'fact' && goal.measures.some((m) => !isFactValue(m.value));
   const start = requiredNumber(v.start);
   const target = requiredNumber(v.target);
   const same = typed && !start.error && !target.error && start.value === target.value ? 'Elle doit différer de la valeur de départ.' : undefined;
@@ -140,7 +142,7 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
         <fieldset className="demand-part goal-kind" aria-describedby={measured ? 'gl-kind-why' : undefined}>
           <legend>Comment le mesurer ?</legend>
           <label>
-            <input type="radio" name="gl-kind" checked={typed} disabled={measured && !both} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'measures' }))} /> Par un nombre
+            <input type="radio" name="gl-kind" checked={typed} disabled={measured && !both && !counted} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'measures' }))} /> Par un nombre
           </label>
           <label>
             <input type="radio" name="gl-kind" checked={fact} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'fact', source: 'measures' }))} /> Par oui ou non

@@ -6,6 +6,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - « Annuler » et « Rétablir » valent aussi dans les modèles Word, Excel, PowerPoint et de message, avec Ctrl + Z et Ctrl + Y, même après un enregistrement.
 - En équipe, les administrateurs partagent les objectifs du portefeuille, leurs gains et les périodes sans mise en production.
+- « Toutes les tâches » a aussi ses couleurs selon une condition, dans la liste, le Kanban, le calendrier et le planning.
+- La liste de « Toutes les tâches » fait le total de ses colonnes de nombres, au pied et pour chaque groupe.
+- Quand la TVA est gérée, le total d’une colonne de montants compte en HT ou en TTC, comme le budget.
+- Un export en PDF, Excel ou LibreOffice garde vos couleurs et vos totaux. « Toutes les tâches » s’exporte avec les colonnes et l’ordre de votre liste.
 - Schémas : tracez les flèches à angle droit, toutes d’un geste ou une par une. Les exports et Visio gardent ce choix.
 - Schémas : une flèche à angle droit contourne une étape placée sur son chemin.
 - Les images du guide montrent les écrans d’aujourd’hui, et 26 fonctions nouvelles ont la leur.

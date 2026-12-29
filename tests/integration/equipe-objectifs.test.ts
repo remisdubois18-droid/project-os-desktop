@@ -3,7 +3,7 @@
  * vraies clés, vrai dossier partagé). Chaque essai dit qui reçoit, qui ne reçoit pas, et ce que devient une saisie faite en même temps.
  */
 import { describe, expect, it } from 'vitest';
-import { withProjectProgress } from '../../src/core/portfolio/goals';
+import { goalStatus, goalValue, withProjectProgress } from '../../src/core/portfolio/goals';
 import { admet, ana, equipeAssemblee, membre, ordinateur, profil, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -167,6 +167,22 @@ describe('saisies en même temps', () => {
     await ana.call('portfolio.measureGoal', { id: g.id, on: '2031-02-01', value: null });
     await tour(ana, bo);
     for (const o of [ana, bo]) expect(await objectif(o, g.id), o.nom).toMatchObject({ source: 'measures', measures: [] });
+  }, 120_000);
+
+  it('passé à « oui ou non » ici, mesuré là-bas : la mesure ne se lit pas « Oui », et le nombre se retrouve', async () => {
+    const bo = await deux();
+    const g = await ana.call('portfolio.saveGoal', but);
+    await tour(ana, bo);
+    await ana.call('portfolio.saveGoal', { ...but, id: g.id, rev: g.rev, kind: 'fact' });
+    await bo.call('portfolio.measureGoal', { id: g.id, on: '2031-02-01', value: 12 });
+    await tour(bo, ana, bo);
+    const fait = await objectif(ana, g.id);
+    expect(fait).toMatchObject({ kind: 'fact', measures: [{ value: 12 }] });
+    expect(goalStatus(fait, '2031-03-01')).toMatchObject({ last: null, progress: null });
+    expect(goalValue(fait, 12)).toBe('12');
+    await ana.call('portfolio.saveGoal', { ...but, id: g.id, rev: fait.rev });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) expect(await objectif(o, g.id), o.nom).toMatchObject({ kind: 'number', measures: [{ value: 12 }] });
   }, 120_000);
 
   it('chacun avait ses objectifs et ses types avant l’équipe : tout se réunit, le type déjà réglé par l’équipe l’emporte', async () => {

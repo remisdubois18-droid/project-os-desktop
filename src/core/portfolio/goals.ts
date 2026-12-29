@@ -30,9 +30,12 @@ export interface GoalStatus {
   lateDays: number;
 }
 
+/** Un oui ou non ne se constate que par 1 ou 0 : une autre valeur a été notée par un collègue pendant que l'objectif était un nombre (D-1170). */
+export const isFactValue = (value: number): boolean => value === 0 || value === 1;
+
 /** `count` : comment la personne compte un retard (D-620). */
 export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 'startsOn' | 'dueOn' | 'measures' | 'owner'>, today: string, count: LateCounter = calendarLate): GoalStatus {
-  const last = g.measures.filter((m) => m.on <= today).at(-1) ?? null;
+  const last = g.measures.filter((m) => m.on <= today && (g.kind === 'number' || isFactValue(m.value))).at(-1) ?? null;
   const [start, target] = g.kind === 'fact' ? [0, 1] : [g.start, g.target];
   // Atteint se juge sur les valeurs telles qu'elles s'écrivent : « 100 % sur 100 % » est atteint.
   const progress = last === null ? null : roundAmount(last.value) === roundAmount(target) ? 1 : Math.min(1, Math.max(0, (last.value - start) / (target - start)));
@@ -97,7 +100,7 @@ export function gainSentence(gain: GoalGainStatus, unit: string): string {
 
 /** « 62 % », « 4 200 dossiers », « Oui ». */
 export function goalValue(g: Pick<PortfolioGoal, 'kind' | 'unit'>, value: number): string {
-  if (g.kind === 'fact') return value >= 1 ? 'Oui' : 'Non';
+  if (g.kind === 'fact' && isFactValue(value)) return value === 1 ? 'Oui' : 'Non';
   return g.unit ? `${formatAmount(value)} ${g.unit}` : formatAmount(value);
 }
 
