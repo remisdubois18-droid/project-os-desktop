@@ -37,11 +37,11 @@ export const PARENT_COLUMNS: ReadonlySet<string> = new Set(['request_id', 'arbit
 
 export const erasedProjectRow = (projectId: string): TeamRow => ({ table: 'projects', key: [projectId], kind: 'purge', cells: [] });
 
-/** Ordinateurs dont une ligne des administrateurs cite ce projet. Un texte long est à part : la ligne ne dit pas ce qu'il cite. */
-const citingDevices = (db: Db, projectId: string): string[] =>
+/** Ordinateurs dont une ligne des administrateurs cite ce projet ; `removals` : aussi ceux qui n'ont fait que l'en retirer. Un texte long est à part : la ligne ne dit pas ce qu'il cite. */
+const citingDevices = (db: Db, projectId: string, { removals }: { removals: boolean }): string[] =>
   db
     .all<{ d: string }>(
-      `SELECT DISTINCT r.device_id AS d FROM team_rows r WHERE r.scope = 'admins' AND r.tbl <> 'projects' AND (instr(r.key, ?1) > 0 OR instr(r.cells, ?1) > 0
+      `SELECT DISTINCT r.device_id AS d FROM team_rows r WHERE r.scope = 'admins' AND r.tbl <> 'projects' ${removals ? '' : "AND r.kind <> 'delete' "}AND (instr(r.key, ?1) > 0 OR instr(r.cells, ?1) > 0
        OR EXISTS (SELECT 1 FROM json_each(r.cells) c JOIN team_texts t ON t.sha256 = json_extract(c.value, '$.large') WHERE instr(t.text, ?1) > 0))`,
       projectId,
     )
@@ -49,7 +49,7 @@ const citingDevices = (db: Db, projectId: string): string[] =>
 
 /** Vrai : l'effacement de ce projet reste à dire aux autres administrateurs. */
 export const isErasureToTell = (db: Db, projectId: string): boolean =>
-  db.get("SELECT 1 AS x FROM team_purged WHERE tbl = 'projects' AND scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId).length > 0;
+  db.get("SELECT 1 AS x FROM team_purged WHERE tbl = 'projects' AND scope = 'admins' AND id = ?", projectId) === undefined && citingDevices(db, projectId, { removals: true }).length > 0;
 
 /** Une personne admise de nouveau est la même sous ses deux identités. */
 export function projectOwners(ops: readonly TeamActOp[], state: TeamState | null): ProjectOwners {
@@ -75,7 +75,7 @@ export function projectOwners(ops: readonly TeamActOp[], state: TeamState | null
  */
 export function isWholeHere(db: Db, owners: ProjectOwners, projectId: string, me: string | null): boolean {
   const known = owners.ofProject(projectId);
-  const all = known.size > 0 ? [...known] : citingDevices(db, projectId).map((d) => owners.ofDevice(d));
+  const all = known.size > 0 ? [...known] : citingDevices(db, projectId, { removals: false }).map((d) => owners.ofDevice(d));
   return me !== null && all.every((m) => m === me);
 }
 

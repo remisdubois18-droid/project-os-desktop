@@ -362,7 +362,7 @@ describe('objectifs, gains, périodes interdites et types comptés (D-1170)', ()
       source: 'measures', gain_planned: null, gain_unit: '€', ...plus,
     });
   const periodeNeuve = (id: string, plus: Record<string, V> = {}): TeamRow =>
-    ligne('insert', 'portfolio_freezes', [id], { id, title: 'Glissée', reason: '', starts_on: JOUR, ends_on: JOUR, scope: 'all', created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao', ...plus });
+    ligne('insert', 'portfolio_freezes', [id], { id, title: 'Glissée', reason: '', starts_on: JOUR, ends_on: JOUR, scope: 'all', created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao', archived_at: null, ...plus });
   const ecrans = async (a: Poste, c: Poste): Promise<void> => {
     for (const p of [a, c]) {
       await p.app.call('portfolio.goals', undefined);
@@ -375,6 +375,7 @@ describe('objectifs, gains, périodes interdites et types comptés (D-1170)', ()
   it.each<[string, (x: Avec) => TeamRow[]]>([
     ['recrée l’objectif d’Ana sous le même identifiant', (x) => [objectifNeuf(x.objectif)]],
     ['efface un objectif', (x) => [ligne('delete', 'portfolio_goals', [x.objectif])]],
+    ['efface une période pour de bon', (x) => [ligne('delete', 'portfolio_freezes', [x.periode])]],
     ['change qui a écrit un objectif', (x) => [ligne('update', 'portfolio_goals', [x.objectif], { created_by: 'Cleo' })]],
     ['signe un objectif du nom de Cleo', (x) => [objectifNeuf(idDe(x.b), { created_by: 'Cleo' })]],
     ['recrée la période d’Ana sous le même identifiant', (x) => [periodeNeuve(x.periode)]],

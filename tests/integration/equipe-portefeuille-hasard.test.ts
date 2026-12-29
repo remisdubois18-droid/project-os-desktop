@@ -78,7 +78,7 @@ describe('trois administrateurs au hasard', () => {
       const buts = await p.app.call('portfolio.goals', undefined);
       expect(buts).toHaveLength(tel.portfolio_goals?.length ?? 0);
       expect(buts.flatMap((g) => g.gains)).toHaveLength(tel.portfolio_goal_gains?.length ?? 0);
-      expect(await p.app.call('portfolio.freezes', undefined)).toHaveLength(tel.portfolio_freezes?.length ?? 0);
+      expect(await p.app.call('portfolio.freezes', undefined)).toHaveLength(p.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_freezes WHERE archived_at IS NULL')!.n);
     }
     for (const nom of ['demander', 'décider', 'arbitrer', 'effacer un projet à soi', 'faire un projet d’une demande', 'poser un objectif', 'mesurer', 'noter un gain', 'interdire une période', 'compter un type']) expect(faits.get(nom) ?? 0, nom).toBeGreaterThan(0);
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify([...faits])}\n${JSON.stringify(Object.entries(tel).map(([t, l]) => [t, l.length]))}\n${JSON.stringify(a.s.db.all('SELECT tbl, reason, count(*) AS n FROM team_aside GROUP BY tbl, reason'))}\n`);

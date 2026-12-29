@@ -135,15 +135,38 @@ describe('saisies en même temps', () => {
     expect(etat(bo)).toEqual(etat(ana));
   }, 120_000);
 
-  it('période supprimée ici, modifiée là-bas : tous montrent la même chose, et rien ne reste en attente', async () => {
+  it('période supprimée ici, modifiée ou élargie là-bas : elle reste supprimée chez tous, et rien ne reste en attente', async () => {
     const bo = await deux();
-    const f = await ana.call('portfolio.saveFreeze', periode);
+    const [p, autre] = [await projet(ana, 'Portail'), await projet(bo, 'Site')];
+    const dates = await ana.call('portfolio.saveFreeze', { ...periode, projectIds: [p] });
+    const projets = await ana.call('portfolio.saveFreeze', { ...periode, title: 'Inventaire', projectIds: [p] });
     await tour(ana, bo);
-    await ana.call('portfolio.removeFreeze', { id: f.id, rev: f.rev });
-    await bo.call('portfolio.saveFreeze', { ...periode, id: f.id, rev: (await periodes(bo))[0]!.rev, startsOn: '2031-04-03', endsOn: '2031-04-20' });
+    const chezBo = new Map((await periodes(bo)).map((f) => [f.id, f.rev]));
+    for (const f of [dates, projets]) await ana.call('portfolio.removeFreeze', { id: f.id, rev: f.rev });
+    await bo.call('portfolio.saveFreeze', { ...periode, id: dates.id, rev: chezBo.get(dates.id)!, startsOn: '2031-04-03', endsOn: '2031-04-20', projectIds: [p] });
+    await bo.call('portfolio.saveFreeze', { ...periode, title: 'Inventaire', id: projets.id, rev: chezBo.get(projets.id)!, projectIds: [p, autre] });
     await tour(ana, bo, ana, bo);
     expect(etat(bo)).toEqual(etat(ana));
-    for (const o of [ana, bo]) expect(await o.call('team.exchange'), o.nom).toMatchObject({ waiting: 0, problem: null });
+    for (const o of [ana, bo]) {
+      expect(await periodes(o), o.nom).toEqual([]);
+      expect(await o.call('team.exchange'), o.nom).toMatchObject({ waiting: 0, problem: null });
+      expect(o.s.db.all('SELECT 1 FROM team_aside'), o.nom).toEqual([]);
+    }
+  }, 120_000);
+
+  it('passé au suivi de ses projets ici, mesuré là-bas : revenir à un nombre retrouve la mesure', async () => {
+    const bo = await deux();
+    const p = await projet(ana, 'Portail');
+    const g = await ana.call('portfolio.saveGoal', { ...but, projectIds: [p] });
+    await tour(ana, bo);
+    await ana.call('portfolio.saveGoal', { ...but, id: g.id, rev: g.rev, source: 'projects', projectIds: [p] });
+    await bo.call('portfolio.measureGoal', { id: g.id, on: '2031-02-01', value: 12 });
+    await tour(bo, ana, bo);
+    expect(await objectif(ana, g.id)).toMatchObject({ source: 'projects', measures: [{ value: 12 }] });
+    await ana.call('portfolio.saveGoal', { ...but, id: g.id, rev: (await objectif(ana, g.id)).rev, source: 'measures', projectIds: [p] });
+    await ana.call('portfolio.measureGoal', { id: g.id, on: '2031-02-01', value: null });
+    await tour(ana, bo);
+    for (const o of [ana, bo]) expect(await objectif(o, g.id), o.nom).toMatchObject({ source: 'measures', measures: [] });
   }, 120_000);
 
   it('chacun avait ses objectifs et ses types avant l’équipe : tout se réunit, le type déjà réglé par l’équipe l’emporte', async () => {
@@ -171,6 +194,22 @@ it('un projet effacé pour de bon quitte les objectifs et les périodes de tous,
   await tour(ana, bo, ana, bo);
   for (const o of [ana, bo]) {
     expect((await objectif(o, g.id)).projectIds, o.nom).toEqual([]);
+    expect((await periodes(o)).map((f) => f.projectIds), o.nom).toEqual([[]]);
+    expect(JSON.stringify(etat(o)).includes(secret), o.nom).toBe(false);
+  }
+}, 120_000);
+
+it('projet d’avant l’équipe, qu’un autre a seulement retiré d’un objectif : effacé pour de bon, il quitte les autres lignes de tous', async () => {
+  const secret = await projet(ana, 'Projet secret');
+  const bo = await deux();
+  const g = await ana.call('portfolio.saveGoal', { ...but, projectIds: [secret] });
+  await ana.call('portfolio.saveFreeze', { ...periode, projectIds: [secret] });
+  await tour(ana, bo, ana, bo);
+  await bo.call('portfolio.saveGoal', { ...but, id: g.id, rev: (await objectif(bo, g.id)).rev, projectIds: [] });
+  await tour(bo, ana, bo);
+  await effacer(ana, secret);
+  await tour(ana, bo, ana, bo);
+  for (const o of [ana, bo]) {
     expect((await periodes(o)).map((f) => f.projectIds), o.nom).toEqual([[]]);
     expect(JSON.stringify(etat(o)).includes(secret), o.nom).toBe(false);
   }

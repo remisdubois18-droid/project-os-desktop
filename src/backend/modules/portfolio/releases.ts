@@ -26,7 +26,7 @@ export function listFreezes(s: WorkspaceSession): PortfolioFreeze[] {
   const projects = new Map<string, string[]>();
   for (const r of s.db.all<{ freeze_id: string; project_id: string }>('SELECT freeze_id, project_id FROM portfolio_freeze_projects ORDER BY project_id')) projects.set(r.freeze_id, [...(projects.get(r.freeze_id) ?? []), r.project_id]);
   return s.db
-    .all<FreezeRow>('SELECT * FROM portfolio_freezes ORDER BY starts_on, ends_on, id')
+    .all<FreezeRow>('SELECT * FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY starts_on, ends_on, id')
     .map((r) => ({ id: r.id, title: r.title, reason: r.reason, startsOn: r.starts_on, endsOn: r.ends_on, projectIds: r.scope === 'all' ? null : (projects.get(r.id) ?? []), updatedAt: r.updated_at, updatedBy: r.updated_by, rev: Number(r.rev) }));
 }
 
@@ -50,7 +50,7 @@ export function saveFreeze(s: WorkspaceSession, p: ApiParams<'portfolio.saveFree
       s.db.run('UPDATE portfolio_freezes SET title = ?, reason = ?, starts_on = ?, ends_on = ?, scope = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', p.title, p.reason, p.startsOn, p.endsOn, scope, at, by, id);
       s.db.run('DELETE FROM portfolio_freeze_projects WHERE freeze_id = ?', id);
     } else {
-      if (s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_freezes')!.n >= FREEZES_MAX) throw new PosError('VALIDATION', `Au plus ${FREEZES_MAX} périodes : supprimez-en d’abord une ancienne.`);
+      if (s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_freezes WHERE archived_at IS NULL')!.n >= FREEZES_MAX) throw new PosError('VALIDATION', `Au plus ${FREEZES_MAX} périodes : supprimez-en d’abord une ancienne.`);
       s.db.run('INSERT INTO portfolio_freezes (id, title, reason, starts_on, ends_on, scope, created_at, created_by, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', id, p.title, p.reason, p.startsOn, p.endsOn, scope, at, by, at, by);
     }
     for (const projectId of p.projectIds ?? []) s.db.run('INSERT INTO portfolio_freeze_projects (freeze_id, project_id) VALUES (?, ?)', id, projectId);
@@ -69,12 +69,13 @@ export function saveFreeze(s: WorkspaceSession, p: ApiParams<'portfolio.saveFree
   });
 }
 
+/** La ligne reste, sans se montrer : dans une équipe, un collègue qui la changeait au même moment ne la fait pas revenir sans ses projets (D-1170). */
 export function removeFreeze(s: WorkspaceSession, p: ApiParams<'portfolio.removeFreeze'>): null {
   return s.tx(() => {
     const before = freezeOf(s, p.id);
     if (p.rev !== before.rev) throw new PosError('CONFLICT', 'Cette période a été modifiée entre-temps. Relisez-la puis recommencez.', { currentRev: before.rev, expectedRev: p.rev });
-    s.db.run('DELETE FROM portfolio_freeze_projects WHERE freeze_id = ?', p.id);
-    s.db.run('DELETE FROM portfolio_freezes WHERE id = ?', p.id);
+    const at = s.now();
+    s.db.run('UPDATE portfolio_freezes SET archived_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', at, at, s.actor.name, p.id);
     s.record({ projectId: null, entityKind: 'portfolio_freeze', entityId: p.id, action: 'portfolio.freeze_removed', data: { summary: `Période sans mise en production « ${before.title} » supprimée, ${periodText(before)}` } });
     return null;
   });
