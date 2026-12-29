@@ -211,6 +211,7 @@ L’annuaire garde une seule fiche par fournisseur : personne à joindre, télé
 - **Réunir avec une autre fiche…**, dans le menu **…** d’une ligne, corrige un doublon.
 - Dans une équipe, l’annuaire est commun. Une fiche écrite avant d’entrer dans l’équipe n’arrive chez les autres qu’une fois modifiée.
 - **Retirer de l’annuaire…** efface les coordonnées communes. Les projets gardent leur fournisseur.
+- **Journal…**, en haut de la page, dit qui a ajouté, changé ou retiré une fiche, et quand.
 
 ### Alertes
 
@@ -280,6 +281,7 @@ Les projets qui utilisent cette version de la méthode ont alors :
 - Modifier une réservation d’une série ne change que celle-là.
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
+- **Journal…**, en haut de la page **Matériel et salles**, dit qui a réservé, déplacé ou annulé, et quand.
 - Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.
 
 ## Demandes
