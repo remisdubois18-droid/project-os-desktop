@@ -48,6 +48,18 @@ describe('D-1078', () => {
     expect(r.failed[0]).toMatch(/20 photos au plus/);
   });
 
+  it('fiche changée entre-temps : relue une fois ; si elle refuse encore, les photos jointes sont dites, pas perdues', async () => {
+    let refusals = 1;
+    const stale = ((m: string, p: { id: string }) => (m === 'items.update' && refusals-- > 0 ? Promise.reject(new Error('changée ailleurs')) : app.call(m as never, p as never))) as unknown as typeof call;
+    const ok = await attachPhotos(stale, visite.id, 'photos', [photo('a.png')]);
+    expect(ok.unshown).toBeNull();
+    expect((await get(visite.id)).fields.photos).toEqual(ok.links);
+    refusals = 2;
+    const no = await attachPhotos(stale, visite.id, 'photos', [photo('b.png', 50)]);
+    expect(no).toMatchObject({ failed: [], unshown: 'changée ailleurs' });
+    expect((await app.call('cardfile.list', { itemId: visite.id })).files).toHaveLength(2);
+  });
+
   it('une photo nommée passe sur sa réserve ; les autres restent à la visite', async () => {
     const { links } = await attachPhotos(call, visite.id, 'photos', [photo('a.png', 40), photo('b.png', 50)]);
     const done: string[] = [];

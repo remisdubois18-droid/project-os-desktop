@@ -4,7 +4,7 @@
  */
 import { useId, useState } from 'react';
 import type { FieldValues, Item } from '../../../core/contracts/entities';
-import { countPoints, GRID_POINT_CHARS, GRID_POINTS_MAX, pastedPoints, POINT_STATES, POINT_WORDS, pointsWithoutReserve, pointText, readGrid, writeGrid, type GridPoint, type VisitLine } from '../../../core/visits';
+import { countPoints, GRID_POINT_CHARS, GRID_POINTS_MAX, pastedPoints, POINT_STATES, POINT_WORDS, pointsProblem, pointsWithoutReserve, readGrid, writeGrid, type GridPoint, type VisitLine } from '../../../core/visits';
 import { withBatch } from '../../api/client';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -26,17 +26,19 @@ export function GridDialog({ visit, item, notesField, models, reserve, onClose }
   const { run, error, busy } = useRunner({ once: true });
   const full = points.length >= GRID_POINTS_MAX;
   const missing = reserve ? pointsWithoutReserve(points, reserve.titles) : [];
-  const add = (text: string) => setPoints((now) => [...now, ...pastedPoints(text, now)].slice(0, GRID_POINTS_MAX));
+  const incoming = pastedPoints(adding, points);
+  const problem = pointsProblem(incoming, points);
+  const add = (text: string) => setPoints((now) => [...now, ...pastedPoints(text, now)]);
   const set = (n: number, patch: Partial<GridPoint>) => setPoints((now) => now.map((p, i) => (i === n ? { ...p, ...patch } : p)));
   const save = async () => {
     // Ce qui est écrit dans le champ d'ajout et pas encore ajouté compte aussi.
-    const all = [...points, ...pastedPoints(adding, points)].slice(0, GRID_POINTS_MAX);
+    const all = [...points, ...incoming];
     const create = reserve && withReserves ? pointsWithoutReserve(all, reserve.titles) : [];
     const saved = await run(
       () =>
         withBatch(async (call) => {
           await call('items.update', { id: item.id, rev: item.rev, fields: { [notesField]: writeGrid(notes, all) } });
-          for (const p of create) await call('items.create', { projectId: item.projectId, typeKey: reserve!.typeKey, title: pointText(p.text), fields: reserve!.fields });
+          for (const p of create) await call('items.create', { projectId: item.projectId, typeKey: reserve!.typeKey, title: p.text.slice(0, GRID_POINT_CHARS), fields: reserve!.fields });
           return true;
         }),
       `Points de ${visit.ref} enregistrés${create.length > 0 ? `, ${plural(create.length, 'réserve créée', 'réserves créées')}` : ''}.`,
@@ -52,7 +54,7 @@ export function GridDialog({ visit, item, notesField, models, reserve, onClose }
       footer={
         <>
           <Button onClick={() => onClose(false)}>Annuler</Button>
-          <Button variant="primary" disabled={busy || (points === first && !adding.trim())} onClick={() => void save()}>
+          <Button variant="primary" disabled={busy || problem !== null || (points === first && !adding.trim())} onClick={() => void save()}>
             Enregistrer
           </Button>
         </>
@@ -102,10 +104,10 @@ export function GridDialog({ visit, item, notesField, models, reserve, onClose }
           setAdding('');
         }}
       >
-        <FormField label="Ajouter des points" htmlFor={`${id}-add`} hint="Un par ligne. Une liste peut se coller ici.">
-          <textarea id={`${id}-add`} data-autofocus={points.length === 0 ? '' : undefined} rows={points.length === 0 ? 5 : 2} maxLength={GRID_POINT_CHARS * GRID_POINTS_MAX} disabled={busy || full} value={adding} onChange={(e) => setAdding(e.target.value)} />
+        <FormField label="Ajouter des points" htmlFor={`${id}-add`} hint="Un par ligne. Une liste peut se coller ici." error={problem ?? undefined}>
+          <textarea id={`${id}-add`} data-autofocus={points.length === 0 ? '' : undefined} rows={points.length === 0 ? 5 : 2} disabled={busy || full} value={adding} onChange={(e) => setAdding(e.target.value)} />
         </FormField>
-        <Button type="submit" size="sm" disabled={busy || full || !adding.trim()}>
+        <Button type="submit" size="sm" disabled={busy || full || problem !== null || !adding.trim()}>
           Ajouter
         </Button>
         {full && <p className="small muted">Une grille tient {GRID_POINTS_MAX} points au plus.</p>}

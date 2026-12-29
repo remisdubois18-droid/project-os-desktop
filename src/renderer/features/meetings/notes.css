@@ -36,3 +36,7 @@
 .briefing-page dd {
   margin: 0;
 }
+/* Signe dessiné, pas écrit : le nom du bouton est dans son étiquette. */
+.note-tools [data-sign]::before {
+  content: attr(data-sign);
+}

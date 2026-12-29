@@ -56,7 +56,7 @@ export function NoteArea({ id, value, rows, editable, what, onChange, onLeave, m
                 if (apply(toggleNoteMark(e, t.mark))) field.current!.focus();
               }}
             >
-              <span aria-hidden="true">{t.sign}</span>
+              <span aria-hidden="true" data-sign={t.sign} />
             </Button>
           ))}
         </div>

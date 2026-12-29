@@ -662,6 +662,8 @@ export interface SessionCaptureTiming {
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+/** Notes enregistrées pendant la frappe (D-1071) : l'espace ou la puce qu'on vient de taper reste ; seul un texte sans rien d'écrit devient vide. */
+const typed = (max: number) => z.string().max(max).transform((t) => (t.trim() ? t : ''));
 
 /**
  * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique d'un participant, même forme que celle exigée par l'envoi
@@ -729,9 +731,9 @@ export const meetingsParams = {
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
   /** `before` (D-1071) : texte que l'écran croyait enregistré ; s'il a changé, refus `CONFLICT` (`CHANGED_ELSEWHERE`) avec le texte actuel. */
-  'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000), before: z.string().max(100_000).optional() }),
+  'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: typed(100_000), before: typed(100_000).optional() }),
   /** D-1072 : texte de la page à lire avant la réunion. Suit l'ordre du jour : figé une fois la réunion tenue. */
-  'meetings.updateBriefing': z.strictObject({ meetingId: idSchema, briefing: text(BRIEFING_MAX), before: z.string().max(BRIEFING_MAX).optional() }),
+  'meetings.updateBriefing': z.strictObject({ meetingId: idSchema, briefing: typed(BRIEFING_MAX), before: typed(BRIEFING_MAX).optional() }),
   /** D-1072 : page à lire avant la réunion, écrite en PDF à l'emplacement choisi. */
   'meetings.exportBriefing': z.strictObject({ meetingId: idSchema, targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
   /**
@@ -780,9 +782,9 @@ export const meetingsParams = {
   'meetings.updateAgendaPoint': z.strictObject({
     id: idSchema,
     title: text(500).min(1).optional(),
-    notes: text(100_000).optional(),
+    notes: typed(100_000).optional(),
     /** D-1071 : notes que l'écran croyait enregistrées, comme `before` de `meetings.updateNotes`. */
-    notesBefore: z.string().max(100_000).optional(),
+    notesBefore: typed(100_000).optional(),
     uncertain: z.boolean().optional(),
     /** D-565 : `null` retire la valeur. `outcome` se pose en séance, comme les notes ; les trois autres suivent l'ordre du jour. */
     durationMin: agendaDuration.nullable().optional(),

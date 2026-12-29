@@ -17,7 +17,7 @@ import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
-import { useLockGuard } from '../../components/leave-guard';
+import { useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { appendToNote } from '../../../core/meetings/note-text';
 import { searchFold } from '../../../core/domain/search-text';
@@ -121,8 +121,8 @@ function Passages({ detail, recordingId, kept, segments, transcriptId, onChanged
   const modified = new Set([...Object.keys(edits), ...Object.keys(who)]).size;
   const dirty = modified > 0;
   const knownSpeakers = [...new Set([...detail.participants.map((p) => p.name), ...segments.flatMap((s) => (s.speaker ? [s.speaker] : []))])];
-  // Verrouillage de l'espace (FDP-04) : un passage corrigé puis refermé (« Terminer ») reste à enregistrer.
-  useLockGuard(dirty, 'copy');
+  // Un passage corrigé puis refermé (« Terminer ») reste à enregistrer : quitter l'écran, ou ouvrir un autre passage, pose la question.
+  useDirtyGuard(dirty, undefined, 'copy');
   const editable = detail.editable.content;
   const [query, setQuery] = useState('');
   const [speaker, setSpeaker] = useState('');

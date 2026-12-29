@@ -9,7 +9,7 @@ import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { reservesFromPhotos, type PhotoReserves } from './visit-photos';
 
-export function PhotosDialog({ visit, links, failed, reserves, onClose }: { visit: VisitLine; links: readonly string[]; failed: readonly string[]; /** `null` : la méthode ne garde pas de photo sur une réserve, ou elle ne se crée pas ici. */ reserves: PhotoReserves | null; onClose: (saved: boolean) => void }) {
+export function PhotosDialog({ visit, links, failed, unshown, reserves, onClose }: { visit: VisitLine; links: readonly string[]; failed: readonly string[]; unshown: string | null; /** `null` : la méthode ne garde pas de photo sur une réserve, ou elle ne se crée pas ici. */ reserves: PhotoReserves | null; onClose: (saved: boolean) => void }) {
   const [titles, setTitles] = useState<Record<string, string>>({});
   const [left, setLeft] = useState(links);
   const { run, error, busy } = useRunner({ once: true });
@@ -55,7 +55,12 @@ export function PhotosDialog({ visit, links, failed, reserves, onClose }: { visi
           </ul>
         </div>
       )}
-      {links.length > 0 && (
+      {unshown && (
+        <div className="banner banner-warning" role="alert">
+          <strong>Les photos sont jointes à {visit.ref}, mais sa fiche ne les montre pas encore.</strong> {unshown} Ne les ajoutez pas une seconde fois : elles sont dans les pièces jointes de la visite.
+        </div>
+      )}
+      {links.length > 0 && !unshown && (
         <p role="status">
           {plural(links.length, 'photo est ajoutée', 'photos sont ajoutées')} à la visite.{reserves && ' Donnez un titre à celles qui montrent un défaut : chacune devient une réserve.'}
         </p>
