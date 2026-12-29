@@ -84,7 +84,7 @@ const BY_SERVICE: Record<string, string[]> = {
   comment: ['comment.edit', 'comment.remove'],
   cardfile: ['cardfile.add', 'cardfile.remove'],
   rule: ['rule.update', 'rule.archive', 'rule.restore', 'rule.begin', 'rule.finish', 'rule.skip', 'rule.setCap', 'rule.claimFired'],
-  flow: ['flow.setEnabled', 'flow.remove', 'flow.restore', 'flow.takeOver'],
+  flow: ['flow.preview', 'flow.setEnabled', 'flow.remove', 'flow.restore', 'flow.takeOver'],
   automation: ['automation.archiveButton', 'automation.restoreButton', 'automation.setPaused', 'automation.beginRun', 'automation.finishRun', 'automation.markUndone', 'automation.setDueRepeat', 'automation.saveRepeat', 'automation.archiveRepeat', 'automation.restoreRepeat'],
 };
 

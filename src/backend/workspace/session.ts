@@ -349,6 +349,31 @@ export class WorkspaceSession {
     return result;
   }
 
+  /** Vrai pendant un essai : un service qui retient en mémoire ce qu'il vient de voir écrire ne retient rien. */
+  rehearsing = false;
+
+  /**
+   * Essai (D-980) : fait vraiment ce que fait `fn`, avec tous les contrôles, rend son résultat, puis annule toutes ses écritures et ses
+   * notifications. Rien n'est validé, même processus arrêté au milieu.
+   */
+  rehearse<T>(fn: () => T): T {
+    const undo = new Error('Essai terminé : tout est annulé.');
+    const before = this.rehearsing;
+    let done: { value: T } | null = null;
+    this.rehearsing = true;
+    try {
+      this.tx(() => {
+        done = { value: fn() };
+        throw undo;
+      });
+    } catch (e) {
+      if (e !== undo) throw e;
+    } finally {
+      this.rehearsing = before;
+    }
+    return done!.value;
+  }
+
   /**
    * Lot atomique (audit du 2026-12-11, DATA-01) : ouvre une transaction de premier niveau qui reste ouverte entre
    * plusieurs appels. Chaque `tx` faite ensuite est un SAVEPOINT de ce lot ; ses notifications attendent la validation
