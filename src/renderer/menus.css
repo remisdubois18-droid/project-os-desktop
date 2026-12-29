@@ -38,3 +38,8 @@
   .layout[data-menu-style='columns']:not(.nav-hidden) .sidebar-ws { grid-area: 7 / 2; align-self: end; }
   .layout[data-menu-style='columns']:not(.nav-hidden) .sidebar-footer { grid-area: 8 / 2; align-self: start; }
 }
+
+/* Fenêtre moins haute (celle de départ sous Windows, un portable) : les noms des projets laissent la place aux rubriques. */
+@media (min-width: 1200px) and (min-height: 700px) and (max-height: 819.98px) {
+  .layout[data-menu-style='columns']:not(.nav-hidden) [data-space-menu='portefeuille'] li:has(> .nav-sub) { display: none; }
+}

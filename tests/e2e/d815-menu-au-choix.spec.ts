@@ -101,7 +101,13 @@ test('menu : complet au départ, puis liste courte, groupes à ouvrir et deux co
     expect(bande.x + bande.width).toBeLessThanOrEqual(liste.x);
     const [rappels, projet] = [(await page.locator('.reminders-button').boundingBox())!, (await page.locator('.space-tab[data-space="projet"]').boundingBox())!];
     expect([rappels.x, rappels.width]).toEqual([projet.x, projet.width]);
-    await expect(entree(page, 'Réunions')).toBeInViewport({ ratio: 1 });
+    // Toutes les rubriques se voient sans défiler, de la plus petite hauteur admise à celle de départ ; les noms des projets quand la place y est.
+    for (const [hauteur, noms] of [[700, 0], [775, 0], [830, 3]] as const) {
+      await app.evaluate(({ BrowserWindow }, h) => BrowserWindow.getAllWindows()[0]!.setContentSize(1264, h), hauteur);
+      await expect.poll(() => page.evaluate('innerHeight')).toBe(hauteur);
+      await expect(menu(page).locator('.nav-sub:not(.nav-sub-more):visible')).toHaveCount(noms);
+      await expect(entree(page, 'Réunions')).toBeInViewport({ ratio: 1 });
+    }
     await lisibleClairEtSombre(page, 'Menu, deux colonnes');
     await shot(page, 'd815-05-deux-colonnes');
     await page.getByRole('button', { name: /^Rappels/ }).first().click();
