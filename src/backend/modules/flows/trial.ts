@@ -8,15 +8,18 @@
 import { FLOW_TRIAL_LEFT, FLOW_TRIAL_SHOWN, type FlowAction, type FlowSpec, type FlowTrial, type FlowTrialChange, type FlowTrialEntry } from '../../../core/contracts/api/flows';
 import type { Item, Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { displayValue } from '../../../core/domain/fields';
 import { actsOnce, dueActsOn, dueOf, FLOW_CAP } from '../../../core/domain/flows';
 import { nextTime } from '../../../core/domain/flow-times';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
+import { applyTransitionEffects, matchingTransitions, transitionAsks } from '../../../core/domain/workflow';
 import { assigneeOf } from '../../../core/reminders/work';
 import { localDay } from '../../../core/reminders/personal';
 import { boardMarks } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
+import { ownPersonName } from '../core/person-names';
 import { changedKeys, type Effect } from './undo';
 
 export type Heard = (kind: 'comment' | 'remind' | 'message', text: string) => void;
@@ -51,10 +54,12 @@ export function tryFlow(s: WorkspaceSession, project: Project, def: MethodDefini
   return s.rehearse(() => {
     if (actsOnce(spec)) {
       const entry = at(next, () => tryOn(s, def, spec, 'then', null, next?.slice(0, 10) ?? null, engine));
-      return { total: 1, then: 1, otherwise: 0, aside: 0, entries: [entry], left: [], next, overCap: false };
+      return { total: 1, then: 1, otherwise: 0, aside: 0, entries: [entry], left: [], asked: [], next, overCap: false };
     }
+    const asked = new Set<string>();
+    const me = ownPersonName(s);
     const judged = candidates(s, project, def, spec, engine, next, today).map((c) => {
-      const item = asIfHappened(s, spec, c.item);
+      const item = asIfHappened(s, def, spec, c.item, me, asked);
       return { ...c, item, part: at(c.at, () => engine.partOf(item)) };
     });
     const acting = judged.flatMap((c) => (c.part === null ? [] : [{ ...c, part: c.part }]));
@@ -68,6 +73,7 @@ export function tryFlow(s: WorkspaceSession, project: Project, def: MethodDefini
       aside: left.length,
       entries: acting.slice(0, FLOW_TRIAL_SHOWN).map((c) => at(c.at, () => tryOn(s, def, spec, c.part, c.item, timed ? (c.at?.slice(0, 10) ?? today) : null, engine))),
       left: left.slice(0, FLOW_TRIAL_LEFT).map((c) => named(c.item)),
+      asked: [...asked],
       next,
       overCap: Math.max(0, ...perDay.values()) > FLOW_CAP,
     };
@@ -99,12 +105,21 @@ function candidates(s: WorkspaceSession, project: Project, def: MethodDefinition
   return open.reverse().filter((i) => parents.has(i.id)).map((item) => ({ item, at: null }));
 }
 
-/** « Quand il passe à … » : l'élément y est déjà passé. Écrit tel quel, sans les contrôles du passage : c'est à la personne de le faire. */
-function asIfHappened(s: WorkspaceSession, spec: FlowSpec, item: Item): Item {
+/**
+ * « Quand il passe à … » : l'élément y est déjà passé, avec les champs que ce passage met à jour (D-596). Écrit tel quel, sans les contrôles du
+ * passage : c'est à la personne de le faire. `asked` reçoit les champs qu'il lui demandera : l'essai ne connaît pas la réponse.
+ */
+function asIfHappened(s: WorkspaceSession, def: MethodDefinition, spec: FlowSpec, item: Item, me: string, asked: Set<string>): Item {
   const { when } = spec;
-  if (when.kind !== 'state' || when.to === null || item.state === when.to) return item;
-  s.db.run('UPDATE items SET state = ? WHERE id = ?', when.to, item.id);
-  return { ...item, state: when.to };
+  const type = findType(def, item.typeKey);
+  const workflow = findWorkflow(def, item.typeKey);
+  if (when.kind !== 'state' || when.to === null || item.state === when.to || !type || !workflow) return item;
+  const passage = matchingTransitions(workflow, item.state, when.to, type.key)[0] ?? null;
+  for (const { field } of transitionAsks(passage, item, when.to, type.fields)) asked.add(type.fields.find((f) => f.key === field)?.label ?? field);
+  const written = applyTransitionEffects(type.fields, passage, item.fields, { today: s.today(), me });
+  const fields = written === item.fields ? written : applyFormulas(type.fields, written, item.title);
+  s.db.run('UPDATE items SET state = ?, fields = ? WHERE id = ?', when.to, JSON.stringify(fields), item.id);
+  return { ...item, state: when.to, fields };
 }
 
 /** Fait les gestes sur un élément, note ce qui a changé, puis annule : le suivant part de l'état d'aujourd'hui. */

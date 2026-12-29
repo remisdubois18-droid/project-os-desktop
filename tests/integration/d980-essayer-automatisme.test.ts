@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FLOW_TRIAL_SHOWN, type FlowSpec, type FlowTrialChange } from '../../src/core/contracts/api/flows';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { addDays, formatDateFr, toIsoDate } from '../../src/core/domain/dates';
+import { methodeIncident } from '../fixtures/champs-sous-condition';
 import { jourTravaille, monde, nettoyer } from '../helpers/automatismes';
 
 afterEach(() => {
@@ -44,7 +45,7 @@ describe('D-980 — essayer un automatisme', () => {
     });
     expect(photo(m.app)).toBe(avant);
     expect(avis).not.toHaveBeenCalled();
-    expect(r).toMatchObject({ total: 1, then: 1, otherwise: 0, aside: 0, left: [], next: null, overCap: false });
+    expect(r).toMatchObject({ total: 1, then: 1, otherwise: 0, aside: 0, left: [], asked: [], next: null, overCap: false });
     const [e] = r.entries;
     expect(e).toMatchObject({ item: { id: a.id, ref: a.ref, title: 'Devis' }, on: null, part: 'then', status: 'acts', why: '' });
     expect(champs(e!.changes)).toEqual(expect.arrayContaining([['Statut', 'En cours', 'Terminée'], ['Échéance', '', formatDateFr(jourTravaille(m.app, addDays(today, 5), 'Nadia Exemple'))]]));
@@ -158,5 +159,18 @@ describe('D-980 — essayer un automatisme', () => {
     await expect(essai(m, { when: { kind: 'created' }, then: [{ kind: 'comment', text: 'x' }] }, '01a00000-0000-7000-8000-000000000000')).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await m.app.call('projects.close', { id: m.p.id, rev: (await m.app.call('projects.get', { id: m.p.id })).project.rev, kind: 'approved', comment: 'Bilan fait.' });
     await expect(essai(m, { when: { kind: 'created' }, then: [{ kind: 'comment', text: 'x' }] })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  });
+
+  it('« quand il passe à » : les champs que le passage met à jour sont remplis, ceux qu’il demande sont nommés', async () => {
+    const m = await monde();
+    await m.app.call('methods.importDefinition', { definition: methodeIncident() });
+    const p = await m.app.call('projects.create', { name: 'Incidents', methodKey: 'essai.incidents' });
+    const i = await m.app.call('items.create', { projectId: p.id, typeKey: 'incident', title: 'Écran noir', fields: {} });
+    const spec = (field: string): FlowSpec => ({ typeKey: 'incident', when: { kind: 'state', to: 'resolu' }, only: [{ kind: 'filled', is: true, field }], then: [{ kind: 'comment', text: 'Clos' }] });
+    const r = await m.app.call('flow.preview', { projectId: p.id, spec: spec('cloture') });
+    expect(r).toMatchObject({ then: 1, aside: 0, asked: ['Solution', expect.any(String)] });
+    await m.app.call('flow.save', { projectId: p.id, name: 'Clos', spec: spec('cloture') });
+    await m.app.call('items.transition', { id: i.id, rev: i.rev, to: 'resolu', fields: { solution: 'Câble changé' } });
+    expect((await m.app.call('comment.list', { itemId: i.id })).comments.map((c) => c.text)).toEqual(['Clos']);
   });
 });
