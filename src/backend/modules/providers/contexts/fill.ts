@@ -83,6 +83,8 @@ export interface FillContextInput {
   token?: string;
 }
 
+/** Texte entre deux « | » de la ligne d'un élément : il ne peut pas en ajouter un. */
+const cell = (value: string, token: string, max: number): string => neutralize(value, token, max).replace(/\|/g, '/');
 function neutralize(value: string, token: string, max: number): string {
   let s = String(value)
     .slice(0, max)
@@ -197,7 +199,7 @@ export function buildFillContext(input: FillContextInput): FillContext {
   const data = [
     ...(options.length ? [FILL_OPTIONS_HEADING, ...options.map((o) => `- ${o}`)] : []),
     `<${delimiter}>`,
-    `[${ref}] ${neutralize(input.typeLabel, token, LABEL_MAX)} | ${neutralize(input.title, token, TITLE_MAX) || '(sans titre)'}${input.stateLabel ? ` | état : ${neutralize(input.stateLabel, token, LABEL_MAX)}` : ''}`,
+    `[${ref}] ${cell(input.typeLabel, token, LABEL_MAX)} | ${cell(input.title, token, TITLE_MAX) || '(sans titre)'}${input.stateLabel ? ` | état : ${cell(input.stateLabel, token, LABEL_MAX)}` : ''}`,
     `Valeur actuelle du champ : ${currentRef ? `[${currentRef}]` : current || '(vide)'}`,
     `Consigne de la personne : ${instruction || '(aucune)'}`,
     ...(listed.length ? [FILL_LIST_HEADING, ...listed.map((c) => `- [${c.ref}] ${c.title || '(sans titre)'}`)] : []),

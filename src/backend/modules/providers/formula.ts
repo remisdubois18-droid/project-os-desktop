@@ -22,6 +22,7 @@ import { buildFormulaRequest, FORMULA_SYSTEM, readFormulaReply, type FormulaStru
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
+import { REPLY_CUT } from './answer';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -120,7 +121,13 @@ export class FormulaService {
       );
     let text: string;
     try {
-      text = (await this.ledger.send(conn, built.spec)).text;
+      const reply = await this.ledger.send(conn, built.spec);
+      // Une formule coupée peut rester lisible et ne plus dire la même chose : jamais proposée (D-848).
+      if (reply.truncated) {
+        trace('unreadable', 'too_large');
+        return { expression: null, error: REPLY_CUT };
+      }
+      text = reply.text;
     } catch (e) {
       trace('failed', e instanceof AssistantError ? e.kind : 'network');
       return { expression: null, error: FORMULA_FAILED };

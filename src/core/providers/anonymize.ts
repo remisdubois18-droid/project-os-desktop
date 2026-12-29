@@ -46,6 +46,8 @@
  *   ordinaire n'en est pas une (relance 3) : pluriel, liste numérotée après un point, nombre décimal, « Montant : 1 200 ».
  */
 import { normalizeLabel } from '../domain/text';
+import { looksSecret, saidHits, shapeHits, type SaidValue } from './anonymize-shapes';
+import { GAP, readSigns } from './anonymize-signs';
 import { extractJsonObject } from './assistants';
 
 export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban', 'identifier', 'health', 'secret'] as const;
@@ -62,6 +64,8 @@ export interface KnownData {
    * une équipe (« Équipe technique »). Un nom d'un seul mot n'est reconnu qu'écrit avec une majuscule.
    */
   wholeNames?: readonly string[];
+  /** Valeurs déjà reconnues (secret, date de naissance, contact…) : masquées aussi là où plus rien ne les annonce (D-845). */
+  said?: readonly SaidValue[];
 }
 
 export const NO_KNOWN_DATA: KnownData = { people: [], amounts: [] };
@@ -75,6 +79,8 @@ export interface MaskOptions {
    * position restent respectées (les étiquettes neuves commencent après elles).
    */
   from?: number;
+  /** Portée des échanges rappelés (texte composé) : toute valeur de `said` y est masquée, même un mot ordinaire ou un montant (D-845). */
+  recalled?: readonly [number, number] | null;
 }
 
 /** Une étiquette posée, dans l'ordre du texte, avec l'écriture exacte qu'elle remplace (jamais gardée ni envoyée). */
@@ -287,7 +293,7 @@ const SECRET_HEAD = String.raw`(?<![\p{L}\p{N}])(?:${SECRET_INTRO})`;
 const SECRET_TAIL = String.raw`(?<quote>["«“'‘]${HS}*)?(?<value>\S+)`;
 const SECRET_SAID: readonly RegExp[] = [
   String.raw`${SECRET_HEAD}${SECRET_WORDS}\s*(?<assign>[:=])\s*${SECRET_TAIL}`,
-  String.raw`${SECRET_HEAD}${SECRET_WORDS}${HS}+(?:est|vaut)${HS}+${SECRET_TAIL}`,
+  String.raw`${SECRET_HEAD}${SECRET_WORDS}${HS}+(?:est|vaut|is)${HS}+${SECRET_TAIL}`,
   String.raw`${SECRET_HEAD}${HS}+${SECRET_TAIL}`,
 ].map((source) => new RegExp(source, 'giu'));
 /** Formes connues de clés et de jetons, reconnues même sans annonce (clés d'API courantes, jeton JWT, clé privée PEM). */
@@ -309,9 +315,12 @@ const SECRET_QUOTED_MAX = 200;
 /** Signes de ponctuation qui ferment une phrase ou une parenthèse après la valeur : pas dans le secret. */
 const SECRET_TRAIL = /[.,;:)\]»”"'’]+$/u;
 
-function healthAndSecretHits(text: string): Hit[] {
+function healthHits(text: string): Hit[] {
+  return [...text.matchAll(HEALTH)].map((m) => ({ start: m.index, end: m.index + m[0].length, kind: 'health', key: normalizeLabel(m[0]).replace(/(?:es?|s|x)$/u, '') }));
+}
+
+function secretHits(text: string): Hit[] {
   const hits: Hit[] = [];
-  for (const m of text.matchAll(HEALTH)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'health', key: normalizeLabel(m[0]).replace(/(?:es?|s|x)$/u, '') });
   // Les trois formes, dans l'ordre : une annonce déjà prise par une forme plus précise (« mot de passe Wi-Fi : … ») ne l'est
   // pas une seconde fois par la suivante (« Wi-Fi » n'est pas la valeur).
   const announced = new Set<number>();
@@ -330,7 +339,7 @@ function healthAndSecretHits(text: string): Hit[] {
     // pour juger si elle ressemble à un mot ordinaire (« mot de passe oublié ? » reste lisible).
     const core = value.replace(/[!?]+$/u, '');
     if (core.length < 3) continue;
-    if (!assigned && !(/[\p{N}]/u.test(core) || /[^\p{L}\p{N}'’-]/u.test(core) || /^.+\p{Lu}/u.test(core))) continue;
+    if (!assigned && !looksSecret(core)) continue;
     hits.push({ start, end: start + value.length, kind: 'secret', key: value });
     announced.add(m.index);
   }
@@ -418,6 +427,8 @@ const AMOUNT_WORDS = ['HT', 'TTC', 'TVA', 'DE', 'DU', 'DES', 'EN', 'ET', 'EST', 
 const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN|Identifiant|Santé|Secret)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
 const LABEL_LETTERED = new RegExp(String.raw`Montant[  ](?!(?:${AMOUNT_WORDS.join('|')})(?![\p{L}\p{N}]))([A-Z]{1,3})(?![\p{L}\p{N}])`, 'gu');
 const kindOfPrefix = (prefix: string): MaskKind => MASK_KINDS.find((k) => PREFIX[k] === prefix)!;
+/** Genre d'une étiquette posée (« Secret 2 » → `secret`). */
+export const maskKindOf = (label: string): MaskKind => kindOfPrefix(label.split(/[ \u00A0\u202F]/)[0]!);
 const labelOf = (kind: MaskKind, rank: number) => `${PREFIX[kind]} ${kind === 'amount' ? letters(rank) : rank}`;
 /** Rang suivant d'un genre ; pour un montant, saute les rangs dont les lettres sont un mot courant (« HT »). */
 function nextRank(kind: MaskKind, rank: number): number {
@@ -456,15 +467,15 @@ function keptLabels(text: string, patterns: readonly Hit[]): WrittenLabel[] {
   return writtenLabels(text).filter((l) => !straddled(l.start) && !straddled(l.end));
 }
 
-function protectedSpans(text: string, protect: readonly string[], labels: readonly WrittenLabel[]): [number, number][] {
+function protectedSpans(text: string, protect: readonly string[], labels: readonly WrittenLabel[], said: ReadonlySet<number>): [number, number][] {
   const spans: [number, number][] = [];
   for (const raw of protect) {
-    const literal = raw.normalize('NFC');
+    const literal = readSigns(raw.normalize('NFC')).text;
     if (!literal) continue;
     for (let at = text.indexOf(literal); at >= 0; at = text.indexOf(literal, at + literal.length)) spans.push([at, at + literal.length]);
   }
   // Une date reste protégée, sauf une date de naissance (SEC-N14, D-378), masquée comme identifiant.
-  for (const m of text.matchAll(DATE)) if (!isBirthDate(text, m.index)) spans.push([m.index, m.index + m[0].length]);
+  for (const m of text.matchAll(DATE)) if (!isBirthDate(text, m.index) && !said.has(m.index)) spans.push([m.index, m.index + m[0].length]);
   for (const l of labels) spans.push([l.start, l.end]);
   return merged(spans);
 }
@@ -733,6 +744,61 @@ function personHits(text: string, people: KnownData['people'], discoveredFrom = 
       break;
     }
   }
+  // Noms collés dans un mot (« CR_MiaDurand.docx ») ou écrits lettre à lettre (« D U R A N D ») : liste des personnes seulement (D-847).
+  const glued = new Map<string, Omit<Hit, 'start' | 'end'>>();
+  for (const word of surnames.get(1) ?? []) glued.set(word, { kind: 'person', key: `s:${word}` });
+  people.slice(0, discoveredFrom).forEach((group, index) => {
+    for (const name of group) {
+      const words = wordsOf(name);
+      if (!words || words.length < 2 || words.join('').length < SURNAME_MIN_LETTERS) continue;
+      const whole = { kind: 'person' as const, key: `p:${index}`, original: (group[0] ?? '').trim() || name.trim() };
+      for (const order of [words, [words.at(-1)!, ...words.slice(0, -1)], [...words.slice(1), words[0]!]]) if (!glued.has(order.join(''))) glued.set(order.join(''), whole);
+    }
+  });
+  hits.push(...gluedNames(text, tokens, glued));
+  return hits;
+}
+
+/** Morceaux d'un mot écrit avec des capitales au milieu (« CRMiaDurand » : CR, Mia, Durand). */
+const CAMEL_PARTS = /\p{Lu}?\p{Ll}+|\p{Lu}+(?!\p{Ll})|\p{N}+/gu;
+/** Un nom collé compte quatre morceaux au plus. */
+const GLUED_PARTS_MAX = 4;
+
+function gluedNames(text: string, tokens: readonly { start: number; end: number; folded: string }[], glued: ReadonlyMap<string, Omit<Hit, 'start' | 'end'>>): Hit[] {
+  if (glued.size === 0) return [];
+  const hits: Hit[] = [];
+  const lengths = [...new Set([...glued.keys()].map((k) => k.length))].sort((a, b) => b - a);
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i]!;
+    const written = text.slice(token.start, token.end);
+    if (/\p{Ll}\p{Lu}/u.test(written)) {
+      const parts = [...written.matchAll(CAMEL_PARTS)];
+      for (let k = 0; k < parts.length; k += 1) {
+        for (let size = Math.min(GLUED_PARTS_MAX, parts.length - k); size > 0; size -= 1) {
+          const last = parts[k + size - 1]!;
+          const end = last.index + last[0].length;
+          const found = glued.get(normalizeLabel(written.slice(parts[k]!.index, end)));
+          if (!found) continue;
+          hits.push({ ...found, start: token.start + parts[k]!.index, end: token.start + end });
+          k += size - 1;
+          break;
+        }
+      }
+      continue;
+    }
+    if (token.folded.length !== 1) continue;
+    // Suite de lettres seules séparées par des espaces.
+    let stop = i + 1;
+    while (stop < tokens.length && tokens[stop]!.folded.length === 1 && /^ {1,3}$/.test(text.slice(tokens[stop - 1]!.end, tokens[stop]!.start))) stop += 1;
+    const spelled = tokens.slice(i, stop).map((t) => t.folded).join('');
+    for (let k = 0; k < spelled.length; k += 1) {
+      const size = lengths.find((n) => glued.has(spelled.slice(k, k + n)) && k + n <= spelled.length);
+      if (size === undefined) continue;
+      hits.push({ ...glued.get(spelled.slice(k, k + size))!, start: tokens[i + k]!.start, end: tokens[i + k + size - 1]!.end });
+      k += size - 1;
+    }
+    i = stop - 1;
+  }
   return hits;
 }
 
@@ -759,6 +825,14 @@ function emailMatches(text: string): RegExpExecArray[] {
     from = m.index + m[0].length;
   }
   return out;
+}
+
+function birthHits(text: string): Hit[] {
+  const hits: Hit[] = [];
+  for (const re of [DATE, LONG_DATE, DOTTED_DATE]) {
+    for (const m of text.matchAll(re)) if (isBirthDate(text, m.index)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `naissance:${normalizeLabel(m[0])}` });
+  }
+  return hits;
 }
 
 function patternHits(text: string, known: KnownData): Hit[] {
@@ -859,29 +933,73 @@ function patternHits(text: string, known: KnownData): Hit[] {
     if (/(?<!\d)(?:19|20)\d{2}$/.test(m[0]) || /^[ \u00A0\u202F]*(?:[.,]\d|k?€|eur|euros?\b|HT\b|TTC\b)/iu.test(text.slice(m.index + m[0].length))) continue;
     hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `poste:${m[0].replace(/\D/g, '')}` });
   }
-  for (const re of [DATE, LONG_DATE, DOTTED_DATE]) {
-    for (const m of text.matchAll(re)) if (isBirthDate(text, m.index)) hits.push({ start: m.index, end: m.index + m[0].length, kind: 'identifier', key: `naissance:${normalizeLabel(m[0])}` });
-  }
-  hits.push(...healthAndSecretHits(text));
+  hits.push(...birthHits(text));
+  hits.push(...healthHits(text), ...secretHits(text), ...shapeHits(text));
   return hits;
 }
 
+/** Les écritures d'une valeur dans un texte envoyé : telle quelle, et une fois ses signes réservés remplacés (`neutralize`). */
+function writtenAs(text: string): string[] {
+  const sent = text.replace(/</g, '‹').replace(/>/g, '›').replace(/[[\]]/g, '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
+  return sent === text ? [text] : [text, sent];
+}
+
+/**
+ * Ce que ce texte annonce comme à masquer et que rien ne dirait sans l'annonce : mots de passe et clés, dates de naissance (D-845). Une valeur
+ * annoncée dans un élément est ainsi masquée dans les autres, et dans une réponse rappelée plus tard.
+ */
+export function announcedValues(raw: string): SaidValue[] {
+  const text = readSigns(raw.normalize('NFC')).text;
+  return [...secretHits(text), ...birthHits(text)].map((h) => ({ text: text.slice(h.start, h.end), kind: h.kind }));
+}
+
+/** Une réponse coupée peut finir au milieu d'une étiquette (« Personne 1 » pour « Personne 12 ») : elle désignerait une autre donnée. */
+const LAST_LABEL = /(?:Personne|Courriel|Téléphone|Adresse|IBAN|Montant|Identifiant|Santé|Secret) (?:\d{1,9}|[A-Z]{1,3})$/u;
+export const withoutCutLabel = (reply: string): string => reply.replace(LAST_LABEL, '');
+
 export function maskText(raw: string, known: KnownData, options: MaskOptions = {}): TextMask {
   // Forme composée d'abord (I2) : un texte en accents décomposés porterait sinon des noms et des étiquettes non reconnus.
-  const text = raw.normalize('NFC');
+  const composed = raw.normalize('NFC');
+  // La recherche se fait sur le texte lu (signes invisibles sautés, D-847) ; ce qui part et ce qui revient garde les signes d'origine.
+  const signs = readSigns(composed);
+  const text = signs.text;
   const patterns = patternHits(text, known);
+  // Signe sans largeur entre deux mots : seconde lecture, qui les sépare ; les portées trouvées sont ramenées au premier texte.
+  const apart = GAP.test(composed) ? readSigns(composed, true) : null;
+  const here = <H extends { start: number; end: number }>(h: H): H => ({ ...h, start: signs.read(apart!.start(h.start)), end: signs.read(apart!.end(h.end)) });
+  if (apart) patterns.push(...patternHits(apart.text, known).map(here).filter((h) => h.start < h.end));
+  // Une valeur annoncée ici ou plus tôt est masquée partout où elle est récrite (D-845) ; reconnue dans ce texte, elle garde son identité.
+  const keys = new Map<string, string>();
+  const values: SaidValue[] = [];
+  for (const h of patterns) {
+    if (h.kind !== 'secret' && h.kind !== 'identifier') continue;
+    const value = text.slice(h.start, h.end);
+    if (keys.has(`${h.kind}|${value}`)) continue;
+    keys.set(`${h.kind}|${value}`, h.key);
+    values.push({ text: value, kind: h.kind });
+  }
+  for (const v of known.said ?? []) for (const text of writtenAs(readSigns(v.text.normalize('NFC')).text.trim())) values.push({ kind: v.kind, text });
+  const recalled = options.recalled ? ([signs.read(options.recalled[0]), signs.read(options.recalled[1])] as const) : null;
+  const keyOf = (v: SaidValue) => keys.get(`${v.kind}|${v.text}`) ?? (v.kind === 'person' ? `s:${normalizeLabel(v.text)}` : `dit:${v.text}`);
+  const said: Hit[] = saidHits(text, values, recalled, keyOf);
+  if (apart) {
+    const span = options.recalled ? ([apart.read(options.recalled[0]), apart.read(options.recalled[1])] as const) : null;
+    said.push(...saidHits(apart.text, values, span, keyOf).map(here));
+  }
   const labelsKept = keptLabels(text, patterns);
   const literals = new Set(labelsKept.map((l) => l.label));
   const highest = zeroCounts();
   for (const l of labelsKept) if (Number.isSafeInteger(l.rank)) highest[l.kind] = Math.max(highest[l.kind], l.rank);
-  const guarded = protectedSpans(text, options.protect ?? [], labelsKept);
+  const guarded = protectedSpans(text, options.protect ?? [], labelsKept, new Set(said.filter((h) => h.kind === 'identifier').map((h) => h.start)));
   const guardEnds = guarded.map(([, e]) => e);
   // Le plus tôt d'abord ; au même départ, le plus long (un courriel l'emporte sur le nom qu'il contient).
-  const from = options.from ?? 0;
+  const from = signs.read(options.from ?? 0);
   // Noms annoncés par une civilité (D-344) : après la liste, pour qu'un nom de la liste garde l'étiquette de sa personne.
-  const people = [...known.people, ...civilityNames(text).map((name) => [name])];
-  const hits = [...patterns, ...personHits(text, people, known.people.length, known.wholeNames)]
-    .filter((h) => h.start >= from)
+  const people = [...known.people, ...new Set([...civilityNames(text), ...(apart ? civilityNames(apart.text) : [])])].map((p) => (typeof p === 'string' ? [p] : p));
+  const named = personHits(text, people, known.people.length, known.wholeNames);
+  if (apart) named.push(...personHits(apart.text, people, known.people.length, known.wholeNames).map(here));
+  const hits = [...patterns, ...named, ...said]
+    .filter((h) => h.start >= from && h.start < h.end)
     .flatMap((h) => outsideGuards(text, h, guarded, guardEnds))
     .sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -892,6 +1010,8 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const spans: MaskSpan[] = [];
   let out = '';
   let at = 0;
+  /** Fin, dans le texte composé, de ce qui est déjà écrit dans `out`. */
+  let sent = 0;
   for (let n = 0; n < hits.length; n += 1) {
     const found = hits[n]!;
     // Deux données qui se chevauchent (« Marie Paul » puis « Paul Durand ») : ce qui dépasse de la première est masqué aussi,
@@ -909,13 +1029,16 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
       rank[h.kind] = nextRank(h.kind, rank[h.kind]);
       label = labelOf(h.kind, rank[h.kind]);
       labels.set(id, label);
-      table.set(label, h.original ?? text.slice(h.start, h.end));
+      table.set(label, h.original ?? composed.slice(signs.start(h.start), signs.end(h.end)));
     }
-    spans.push({ label, original: text.slice(h.start, h.end), start: h.start, end: h.end });
-    out += text.slice(at, h.start) + label;
+    const start = signs.start(h.start);
+    const end = signs.end(h.end);
+    spans.push({ label, original: composed.slice(start, end), start, end });
+    out += composed.slice(sent, start) + label;
+    sent = end;
     at = h.end;
   }
-  return { text: out + text.slice(at), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts };
+  return { text: out + composed.slice(sent), table, literals, nearLiterals: new Set(nearLabels(text, straddles(patterns)).map((n) => n.key)), spans, counts };
 }
 
 /**
@@ -1169,7 +1292,7 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
-  'Sont reconnus les noms que ce poste connaît : liste des personnes, votre nom, champs « personne » du projet. Les noms annoncés par une civilité (« M. Dupont ») le sont aussi. ' +
+  'Sont reconnus les noms que ce poste connaît : liste des personnes, votre nom, contacts des fournisseurs, champs « personne » du projet. Les noms annoncés par une civilité (« M. Dupont ») le sont aussi. ' +
   'Ils sont remplacés, écrits en entier ou par un seul de leurs mots de quatre lettres et plus, prénom ou nom. Un mot courant égal à un nom peut donc être remplacé. ' +
   'Les participants et les intervenants des réunions sont remplacés par leur nom entier seulement. ' +
   'Sont aussi reconnus : adresses de courriel, téléphones, montants, IBAN et adresses postales de forme courante. ' +

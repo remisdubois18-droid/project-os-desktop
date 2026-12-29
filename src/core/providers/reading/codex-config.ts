@@ -8,14 +8,20 @@ const NAME = 'project_os';
 
 export type ConfigRefusal = 'marks' | 'taken' | 'inline';
 
+const isCode = (code: string): boolean => /^[A-Za-z0-9_-]{43}$/.test(code);
+function codeLine(code: string): string {
+  if (!isCode(code)) throw new Error('Code inattendu.');
+  return `http_headers = { "${KEY_HEADER}" = "${code}" }`;
+}
+
 /** Passage à écrire. L'adresse et le code ne contiennent que des signes sûrs, contrôlés ici. */
 export function codexBlock(port: number, code: string, eol = '\n'): string {
-  if (!Number.isInteger(port) || port < 1024 || port > 65535 || !/^[A-Za-z0-9_-]{43}$/.test(code)) throw new Error('Adresse ou code inattendu.');
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Adresse inattendue.');
   return [
     BLOCK_START,
     `[mcp_servers.${NAME}]`,
     `url = "http://127.0.0.1:${port}/mcp"`,
-    `http_headers = { "${KEY_HEADER}" = "${code}" }`,
+    codeLine(code),
     'startup_timeout_sec = 10',
     'tool_timeout_sec = 60',
     '',
@@ -60,6 +66,22 @@ export function withoutCodexBlock(text: string): { text: string; port: number | 
     return !under;
   });
   return { text: kept.join('\n'), port: Number(OWN_LINES[1]!.exec(plain(from + 2))![1]) };
+}
+
+/** Le fichier, où seul le code du passage de Project OS change ; `null` : le passage n'y est pas ou mène ailleurs. Un réglage ajouté dedans reste. */
+export function withNewCode(text: string, port: number, code: string): string | null {
+  const lines = text.split('\n');
+  const plain = (i: number) => lines[i]!.replace(/\r$/, '');
+  const starts = lines.flatMap((_, i) => (plain(i) === BLOCK_START ? [i] : []));
+  const title = starts[0]! + 1;
+  if (starts.length !== 1 || title >= lines.length || !OWN_LINES[0]!.test(plain(title))) return null;
+  let end = title + 1;
+  while (end < lines.length && !plain(end).trimStart().startsWith('[')) end += 1;
+  const at = (own: RegExp): number[] => lines.flatMap((_, i) => (i > title && i < end && own.test(plain(i)) ? [i] : []));
+  const [url, codes] = [at(OWN_LINES[1]!), at(OWN_LINES[2]!)];
+  if (url.length !== 1 || codes.length !== 1 || Number(OWN_LINES[1]!.exec(plain(url[0]!))![1]) !== port) return null;
+  lines[codes[0]!] = codeLine(code) + (lines[codes[0]!]!.endsWith('\r') ? '\r' : '');
+  return lines.join('\n');
 }
 
 export function withCodexBlock(text: string, port: number, code: string): { text: string } | { refusal: ConfigRefusal } {

@@ -7,6 +7,7 @@
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import { KEY_HEADER } from '../../../../core/providers/reading/codex-config';
 import { answered, answerWithoutData, headerRefusal, readMessage, RPC, rpcError, type ReadAnswer, type RpcReply } from '../../../../core/providers/reading/protocol';
 import { isReadTool, READER_APPS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
@@ -36,6 +37,8 @@ export class ReadingDoor {
   #server: Server | null = null;
   #port = 0;
   #waiting = 0;
+  /** Liaisons dont la demande en cours porte un code reconnu. */
+  readonly #serving = new WeakSet<Socket>();
   #queue: Promise<unknown> = Promise.resolve();
 
   constructor(
@@ -53,7 +56,18 @@ export class ReadingDoor {
     if (this.isOpen && this.#port === port) return true;
     this.close();
     const server = createServer({ headersTimeout: DOOR.headersMs, requestTimeout: DOOR.requestMs, keepAliveTimeout: DOOR.idleMs, connectionsCheckingInterval: 2_000 });
-    server.maxConnections = DOOR.connectionsMax;
+    // Places comptées ; une application reconnue garde la sienne (D-849).
+    const sockets = new Set<Socket>();
+    server.on('connection', (socket) => {
+      if (sockets.size >= DOOR.connectionsMax) {
+        const oldest = [...sockets].find((x) => !this.#serving.has(x));
+        (oldest ?? socket).destroy();
+        if (!oldest) return;
+        sockets.delete(oldest);
+      }
+      sockets.add(socket);
+      socket.once('close', () => sockets.delete(socket));
+    });
     this.#server = server;
     this.#port = port;
     server.on('request', (req, res) => void this.#serve(req, res));
@@ -88,6 +102,10 @@ export class ReadingDoor {
     } catch (e) {
       const refused = e instanceof Refused ? e : new Refused(500, rpcError(null, RPC.internal, 'La lecture n’a pas abouti.'));
       send(res, refused.status, refused.body);
+    } finally {
+      // Une réponse longue finit de partir après cet appel.
+      if (res.closed) this.#serving.delete(req.socket);
+      else res.once('close', () => this.#serving.delete(req.socket));
     }
   }
 
@@ -111,6 +129,7 @@ export class ReadingDoor {
     }
     const app = this.#appOf(header(KEY_HEADER.toLowerCase()) ?? /^Bearer ([A-Za-z0-9_-]+)$/.exec(header('authorization') ?? '')?.[1]);
     if (app === null) throw new Refused(401);
+    this.#serving.add(req.socket);
     const read = readMessage(await bodyOf(req));
     if ('refusal' in read) throw new Refused(400, read.refusal);
     const m = read.message;

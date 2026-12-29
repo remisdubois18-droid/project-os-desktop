@@ -27,6 +27,8 @@ export async function sendHttp(spec: HttpRequestSpec | UploadRequestSpec, timeou
     if (e.kind === 'cancelled') throw new AssistantError('cancelled', REQUEST_STOPPED);
     if (e.kind === 'timeout') throw new AssistantError('timeout', `Aucune réponse complète du fournisseur dans le délai de ${Math.round(timeoutMs / 1000)} s : rien n’a été créé. Réessayez, ou augmentez le délai dans le réglage.`);
     if (e.kind === 'too_large') throw new AssistantError('too_large', `Réponse du fournisseur trop volumineuse (plus de ${Math.round(maxBytes / 1024 / 1024)} Mo) : rien n’a été créé.`);
+    // Réponse qui n'est pas du HTTP : le code du lecteur ne dit rien à la personne.
+    if (e.code?.startsWith('HPE_')) throw new AssistantError('network', 'Réponse du fournisseur illisible : vérifiez l’adresse et la connexion réseau. Rien n’a été créé.');
     if (isLinkRefusal(e.code)) throw new AssistantError('network', `Fournisseur injoignable : ${linkCause(e.code)}.${linkAdvice(e.code)} Rien n’a été créé.`);
     throw new AssistantError('network', `Fournisseur injoignable${e.code ? ` (${e.code})` : ''} : vérifiez l’adresse et la connexion réseau. Rien n’a été créé.`);
   }

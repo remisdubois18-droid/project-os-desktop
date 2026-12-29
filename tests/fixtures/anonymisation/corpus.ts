@@ -395,7 +395,33 @@ const santeSecrets: CasCorpus[] = [
   { id: 'secret-5', texte: 'password=Soleil2026 dans le fichier de configuration.', connus: LISTE, attendus: [['secret', 'Soleil2026']] },
 ];
 
-export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres, ...identifiants, ...santeSecrets];
+/**
+ * Mêmes données, écrites comme elles arrivent d'un copier-coller (Word, page web, messagerie) : espaces fines, signes sans largeur, tirets
+ * d'imprimerie, chiffres pleine largeur (D-847). Puis les formes ajoutées par la même décision : carte bancaire, adresse qui donne accès,
+ * couple d'accès, nom collé à un fichier.
+ */
+const FINE = '\u2009';
+const SANS_LARGEUR = '\u200B';
+const COUPE = '\u00AD';
+const signes: CasCorpus[] = [
+  { id: 'signe-tel-1', texte: `Appeler le 06${FINE}12${FINE}34${FINE}56${FINE}78 avant midi.`, connus: LISTE, attendus: [['téléphone', `06${FINE}12${FINE}34${FINE}56${FINE}78`]] },
+  { id: 'signe-tel-2', texte: 'Appeler le 06\u201112\u201134\u201156\u201178, ou le 04–70–08–09–10.', connus: LISTE, attendus: [['téléphone', '06\u201112\u201134\u201156\u201178'], ['téléphone', '04–70–08–09–10']] },
+  { id: 'signe-tel-3', texte: 'Joindre l’accueil : 06/12/34/56/78.', connus: LISTE, attendus: [['téléphone', '06/12/34/56/78']] },
+  { id: 'signe-nom-1', texte: `Vu avec Sophie Ar${COUPE}naud et Ni${SANS_LARGEUR}colas.`, connus: { people: [['Sophie Arnaud'], ['Nicolas Morel']], amounts: [] }, attendus: [['personne', `Ar${COUPE}naud`], ['personne', `Ni${SANS_LARGEUR}colas`]] },
+  { id: 'signe-courriel-1', texte: `Écrire à sophie.arnaud${SANS_LARGEUR}@exemple.fr`, connus: AUCUN, attendus: [['courriel', 'exemple.fr']] },
+  { id: 'signe-montant-1', texte: `Devis de 12${FINE}500${FINE}€ reçu.`, connus: AUCUN, attendus: [['montant', `12${FINE}500${FINE}€`]] },
+  { id: 'signe-iban-1', texte: 'Virement FR76 3000 6000 0112 3456 7890 189'.replaceAll(' ', FINE), connus: AUCUN, attendus: [['IBAN', `3000${FINE}6000`]] },
+  { id: 'signe-secret-1', texte: `mot${COUPE} de passe : Soleil2026!`, connus: AUCUN, attendus: [['secret', 'Soleil2026']] },
+  { id: 'signe-sante-1', texte: `Absente : dia${COUPE}bète déclaré.`, connus: AUCUN, attendus: [['santé', `dia${COUPE}bète`]] },
+  { id: 'forme-carte-1', texte: 'Payé avec la carte 4111 1111 1111 1111 hier.', connus: AUCUN, attendus: [['identifiant', '4111 1111 1111 1111']] },
+  { id: 'forme-secret-1', texte: 'The password is Soleil2026! for now.', connus: AUCUN, attendus: [['secret', 'Soleil2026']] },
+  { id: 'forme-secret-2', texte: 'Accès au portail : login admin / Soleil2026!', connus: AUCUN, attendus: [['secret', 'Soleil2026']] },
+  { id: 'forme-secret-3', texte: 'Canal : https://discussion.example/hooks/abcdefghijklmnopqrst à publier.', connus: AUCUN, attendus: [['secret', 'abcdefghijklmnopqrst']] },
+  { id: 'forme-secret-4', texte: 'Dépôt : https://robot:Soleil2026@depot.example/projet', connus: AUCUN, attendus: [['secret', 'Soleil2026']] },
+  { id: 'forme-nom-1', texte: 'Fichier joint : CR_SophieArnaud_v2.docx', connus: { people: [['Sophie Arnaud']], amounts: [] }, attendus: [['personne', 'SophieArnaud']] },
+];
+
+export const CORPUS: readonly CasCorpus[] = [...noms, ...courriels, ...telephones, ...ibans, ...montants, ...adresses, ...civilites, ...reprises, ...comptesRendus, ...libres, ...identifiants, ...santeSecrets, ...signes];
 
 /** Hors de portée des motifs : mesuré et publié, sans seuil (un modèle de reconnaissance des noms le traiterait). */
 export const HORS_PORTEE: readonly CasCorpus[] = [
@@ -433,6 +459,9 @@ export const NEUTRES: readonly string[] = [
   'Mot de passe oublié ? La procédure de réinitialisation est dans le guide.',
   'Le secret professionnel s’applique aux échanges ; le jeton de présence est versé.',
   'Prévoir la maintenance des postes ; le plan de mobilité est validé.',
+  // D-847 : adresses ordinaires, longues références, barres et choix qui ne donnent accès à rien.
+  'Voir https://exemple.test/guide?page=2 et le dossier 1234 5678 9012 3456.',
+  'Accès lecture/écriture ; login obligatoire / facultatif selon le poste.',
   'Installer les enceintes de la salle du conseil ; dans l’enceinte de la maison.',
 ];
 

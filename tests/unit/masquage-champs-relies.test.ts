@@ -1,0 +1,104 @@
+/**
+ * D-846 : aucun champ d'une méthode fournie ne reste hors du masquage sans que quelqu'un l'ait décidé. Un nombre est une somme d'argent, ou il est
+ * dans la liste ci-dessous ; un texte court nomme des personnes, ou il n'en a pas l'air. Un champ nouveau fait échouer cet essai : rangez-le.
+ */
+import { expect, it } from 'vitest';
+import { BUILTIN_METHODS } from '../../src/core/methods/builtin';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
+import type { FieldDef, MethodDefinition } from '../../src/core/contracts/method';
+import { isMoneyField, isPeopleText, moneyValues } from '../../src/core/providers/known-fields';
+
+const definitions = (): MethodDefinition[] => [...BUILTIN_METHODS, ...METHOD_LIBRARY.map((m) => m.definition)];
+const champs = (): { m: MethodDefinition; type: string | null; f: FieldDef }[] =>
+  definitions().flatMap((m) => [...m.projectFields.map((f) => ({ m, type: null, f })), ...m.objectTypes.flatMap((t) => t.fields.map((f) => ({ m, type: t.key, f })))]);
+
+/** Nombres qui ne disent pas une somme d'argent. */
+const AUTRES_NOMBRES = [
+  'Charge (j)',
+  'Contrôle tous les (mois)',
+  'Criticité',
+  'Dont refusée',
+  'Durée (jours calendaires)',
+  'Durée de traversée (jours)',
+  'Durée d’un sprint (jours)',
+  'Durée d’une itération (jours)',
+  'Durée d’une période de développement (jours)',
+  'Délai si le risque arrive (jours)',
+  'Estimation (jours)',
+  'Estimation (points)',
+  'Impact sur le délai (jours)',
+  'Itérations par cycle de planification',
+  'Jours facturés',
+  'Limite de travail en cours (cartes)',
+  'Nombre d’équipes',
+  'Places',
+  'Places par session',
+  'Préavis (jours)',
+  'Prévenir avant la fin (jours)',
+  'Quantité',
+  'Quantité livrée',
+  'Tolérance de coût (%)',
+  'Tolérance de délai (jours)',
+  'À refaire après (mois)',
+];
+
+it('chaque nombre d’une méthode fournie est un montant, ou rangé ici', () => {
+  const autres = new Set(champs().filter(({ m, type, f }) => f.type === 'number' && !isMoneyField(m, type, f)).map(({ f }) => f.label));
+  expect([...autres].sort()).toEqual([...AUTRES_NOMBRES].sort());
+});
+
+/** Textes courts qui ne nomment personne. */
+const AUTRES_TEXTES = [
+  'Ancien matériel à reprendre',
+  'Ce qui est mis en production',
+  'Cible',
+  'Communication',
+  'Convention ou contrat',
+  'Créneau de bascule',
+  'Durée',
+  'Endroit sur le plan',
+  'Fenêtre de mise en production',
+  'Fournisseur',
+  'Horaire',
+  'Horaires',
+  'Indicateur',
+  'Lieu',
+  'Lieu des travaux',
+  'Lieu ou service',
+  'Mesure constatée',
+  'Motif du refus',
+  'Numéro',
+  'Numéro de facture',
+  'Numéro de facture ou de demande',
+  'Numéro de série',
+  'Numéro du bon de livraison',
+  'Objet',
+  'Origine',
+  'Public attendu',
+  'Raison du blocage',
+  'Reprise par l’exploitation',
+  'Résultat attendu',
+  'Signe avant-coureur',
+  'Version mise en production',
+  'Équipe',
+  'Équipe qui attend',
+  'Équipe qui fournit',
+  'Équipes concernées',
+];
+
+it('chaque texte court nomme quelqu’un, ou est rangé ici', () => {
+  const courts = champs().filter(({ f }) => f.type === 'text');
+  expect([...new Set(courts.filter(({ f }) => isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual(['Payeur', 'Personnes consultées', 'Pour qui', 'Remis à']);
+  expect([...new Set(courts.filter(({ f }) => !isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual([...AUTRES_TEXTES].sort());
+});
+
+it('une méthode d’équipe n’a rien à déclarer : le nom ou l’unité du champ suffit', () => {
+  const m = definitions()[0]!;
+  const f = (label: string, more: Partial<FieldDef> = {}) => ({ key: 'x', label, type: 'number', ...more }) as FieldDef;
+  expect(isMoneyField(m, null, f('Coût de la maquette'))).toBe(true);
+  expect(isMoneyField(m, null, f('Valeur', { unit: '€' }))).toBe(true);
+  expect(isMoneyField(m, null, f('Tolérance de coût (%)'))).toBe(false);
+  expect(isMoneyField(m, null, f('Jours facturés'))).toBe(false);
+  expect(moneyValues(m, null, [f('Prix')], { x: 48_513 })).toEqual([48_513]);
+  expect(moneyValues(m, null, [f('Prix')], { x: 5 })).toEqual([]);
+});
