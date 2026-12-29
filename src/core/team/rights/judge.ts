@@ -474,6 +474,11 @@ class ProjectJudge {
     if (row.table === 'automation_due_occurrences' && row.kind === 'insert' && !this.dueArchived.has(String(valueOf(row, 'card')))) {
       return this.ofTypes(row.table, ['card', 'next_card'].map((c) => this.lot.itemType(valueOf(row, c) ?? null)), 'delete');
     }
+    // La marque « échéance déjà traitée » ou « heure déjà passée » d'un automatisme (EQ-10, D-893) : elle vaut autant que de déclencher
+    // l'automatisme, puisque sa présence empêche l'action ou le rappel de se produire chez les autres. On la juge donc sur les droits de qui
+    // le déclenche légitimement (service `inCharge`) : la Modification de tout ce qu'il écrit, et le Pilotage s'il envoie un message. Sinon un
+    // membre sans la rubrique de l'automatisme ferait taire un rappel ou une action de cette rubrique chez toute l'équipe.
+    if ((row.table === 'flow_due' || row.table === 'flow_times') && !gone) return this.firesNeed(row, rule);
     const need = this.place(row, rule, this.wanted(row, rule));
     const work = this.workNeed(row);
     if ('code' in work) return work;
@@ -494,6 +499,21 @@ class ProjectJudge {
     // Remettre ce qui a été supprimé, c'est le faire revenir.
     if (row.kind === 'insert' && rule.remove === 'delete' && this.facts.known(row.table, row.key)) return 'delete';
     return row.kind === 'update' && row.cells.some((c) => rule.hides?.includes(c.column)) ? 'delete' : 'edit';
+  }
+
+  /**
+   * Droits de qui déclenche légitimement l'automatisme cité par la marque « déjà traitée » : la Modification de tout ce qu'il écrit, et le
+   * Pilotage s'il envoie un message. Illisible (automatisme inconnu ou mal formé) : refus, jamais un passage silencieux (D-893).
+   */
+  private firesNeed(row: TeamRow, rule: ProjectTableRule): Need | Refusal {
+    const flowId = this.lot.birth(row.table, rule.key, row.key, 'flow');
+    const seen = typeof flowId === 'string' ? this.facts.seen('flows', [flowId]) : null;
+    const spec = seen && seen !== 'gone' ? seen.spec : null;
+    const steps = typeof spec === 'string' ? workOf(spec, 'spec') : null;
+    if (!steps) return { code: 'unknown', table: row.table };
+    const base = this.ofTypes(row.table, steps.types, 'edit');
+    if ('code' in base) return base;
+    return steps.message ? base.map((all) => [...all, { rubric: 'pilotage', right: 'edit' }]) : base;
   }
 
   private place(row: TeamRow, rule: ProjectTableRule, right: TeamCellRight): Need | Refusal {
@@ -649,8 +669,8 @@ export function withoutPeople(text: TeamValue): string | null {
   }
 }
 
-/** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `null` : illisible. */
-export function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null } | null {
+/** Gestes d'un automatisme, d'une règle ou d'un bouton. `types` : ce que change ou crée un automatisme ; un rappel n'écrit rien. `message` : il envoie un message (D-706). `null` : illisible. */
+export function workOf(text: string, column: string): { types: string[]; archives: boolean; template: string | null; message: boolean } | null {
   try {
     const { typeKey, target, ...more } = JSON.parse(text) as { typeKey?: string; then?: unknown; otherwise?: unknown; steps?: unknown; target?: { template?: unknown } };
     const first = column === 'steps' ? more.steps : more.then;
@@ -661,7 +681,7 @@ export function workOf(text: string, column: string): { types: string[]; archive
     if (!acts.every((a) => typeof a.kind === 'string')) return null;
     const types = acts.flatMap((a) => (a.kind === 'remind' || a.kind === 'message' ? [] : [a.typeKey ?? typeKey ?? '']));
     if (!types.every((t) => typeof t === 'string')) return null;
-    return { types: [...new Set(types)], archives: acts.some((a) => a.kind === 'archive'), template: typeof target?.template === 'string' ? target.template : null };
+    return { types: [...new Set(types)], archives: acts.some((a) => a.kind === 'archive'), template: typeof target?.template === 'string' ? target.template : null, message: acts.some((a) => a.kind === 'message') };
   } catch {
     return null;
   }
