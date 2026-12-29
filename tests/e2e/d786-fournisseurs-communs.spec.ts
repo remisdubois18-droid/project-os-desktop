@@ -46,7 +46,7 @@ test('un fournisseur de deux projets, sa fiche commune, ses marchés et ses aler
   await rubrique(page, 'Fournisseurs et marchés');
   const marches = page.getByRole('table', { name: 'Marchés de tous les projets' });
   await expect(marches.getByRole('row')).toHaveCount(4);
-  await expect(page.locator('[data-figure="current"]')).toContainText(/4\s700,00 €/);
+  await expect(page.locator('[data-figure="current"]')).toContainText(/4\s700,00\s€/);
   await expect(page.locator('[data-figure="invoiced"]')).toContainText('750,00 €');
   await shot(page, 'd786-01-marches');
 

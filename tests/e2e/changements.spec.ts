@@ -38,7 +38,7 @@ test('impacts réglés dans le Studio, demande approuvée à la main, cumul et �
     // Studio : copie de la méthode par phases, réglage du bloc par l'emplacement du module.
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Méthodes');
-    await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
+    await page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
     await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Types d’éléments' }).click();

@@ -28,7 +28,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
 
   // Studio : condition « éléments liés » sur « Tout statut → Terminée ».
   await rubrique(nav, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).last().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode simple\s» v/ }).last().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();

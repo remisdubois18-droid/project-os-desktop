@@ -324,7 +324,7 @@ test('méthode à étapes : aucune case ; projet clôturé : le mot sans la case
   // La fiche d'une carte d'un projet clôturé : le mot sans la case.
   await card(page, 'C-1').locator('.kanban-card-open').click();
   await expect(page.getByRole('dialog').getByTestId('item-done-section')).toContainText('Terminée');
-  await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^Terminé :/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^Terminé\s:/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await app.close();
 });

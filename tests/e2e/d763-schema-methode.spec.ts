@@ -30,14 +30,14 @@ async function ouvrir() {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Schéma');
   await rubrique(page, 'Méthodes');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: /^Ajouter à l’Espace de travail « Étapes contrôlées/ }).last().click();
+  await page.getByRole('dialog').getByRole('button', { name: /^Ajouter à l’Espace de travail «\sÉtapes contrôlées/ }).last().click();
   await expect(page.getByRole('dialog')).toBeHidden();
   return { app, page };
 }
 async function copier(page: Page) {
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await ouvrirToutesLesVersions(page);
-  await page.getByRole('button', { name: /^Copier « Étapes contrôlées/ }).last().click();
+  await page.getByRole('button', { name: /^Copier «\sÉtapes contrôlées/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Projets de la direction');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
@@ -84,7 +84,7 @@ test('le schéma se lit, puis règle chaque élément d’un clic', async () => 
 
   // Statuts, règles et rôles : dans la même page.
   const partout = page.getByRole('region', { name: 'Dans toute la méthode' });
-  await partout.getByRole('button', { name: /^Statuts : Suivi des actions/ }).click();
+  await partout.getByRole('button', { name: /^Statuts\s: Suivi des actions/ }).click();
   await expect(page.getByLabel('Nom des statuts')).toHaveValue(/Suivi des actions/);
   await partout.getByRole('button', { name: /^Règles/ }).click();
   await expect(page.getByRole('button', { name: 'Ajouter une règle de la méthode' })).toBeVisible();

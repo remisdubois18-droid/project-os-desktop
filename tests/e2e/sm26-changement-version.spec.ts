@@ -81,7 +81,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   // E18 : comparer A (1.0.0) et B (1.1.0).
   await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });
+  await dialog.getByLabel(/Comparer «\sProjet A\s» avec/).selectOption({ label: 'Projet B' });
   await expect(dialog.locator('[data-compare-row="documents"]')).toBeVisible();
   await expect(dialog.locator('[data-compare-note]')).toContainText(`Ce qui change de la version 1.0.0 à la version ${draft.version}.`);
   await expect(dialog.locator('[data-compare-changes]')).toContainText('nouveaux documents');

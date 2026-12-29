@@ -39,7 +39,7 @@ test('modèle, détail d’un nombre, filtre, cadre ajouté ; relance', async ()
 
   await rubrique(page, 'Rapports');
   await page.getByRole('button', { name: /^Santé des projets/ }).click();
-  const late = page.getByRole('button', { name: /^Éléments en retard : 3/ });
+  const late = page.getByRole('button', { name: /^Éléments en retard\s: 3/ });
   await late.click();
   const rows = page.getByRole('dialog', { name: 'Éléments en retard' });
   await expect(rows.getByRole('row')).toHaveCount(4);
@@ -47,7 +47,7 @@ test('modèle, détail d’un nombre, filtre, cadre ajouté ; relance', async ()
   await expect(rows).toBeHidden();
 
   await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Téléphonie' });
-  await expect(page.getByRole('button', { name: /^Éléments en retard : 1/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Éléments en retard\s: 1/ })).toBeVisible();
   await page.getByRole('button', { name: 'Tout afficher' }).click();
   await expect(late).toBeVisible();
 

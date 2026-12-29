@@ -29,13 +29,13 @@ async function exporter(page: Page, nom: string): Promise<void> {
   await cartesCompletes(page);
   const c = carte(page, nom);
   await c.getByRole('button', { name: `Plus d’actions pour « ${nom} »` }).click();
-  await c.getByRole('button', { name: new RegExp(`^Exporter la version .* de « ${nom} »`) }).click();
+  await c.getByRole('button', { name: new RegExp(`^Exporter la version .* de «\\s${nom}\\s»`) }).click();
 }
 
 /** Publie le brouillon ouvert dans l'éditeur. */
 async function publier(page: Page): Promise<void> {
   await page.getByRole('button', { name: 'Publier…' }).first().click();
-  const fenetre = page.getByRole('dialog', { name: /^Publier « / });
+  const fenetre = page.getByRole('dialog', { name: /^Publier «\s/ });
   await expect(fenetre).toBeVisible();
   const reconnu = fenetre.getByRole('checkbox');
   if ((await reconnu.count()) > 0) await reconnu.first().check();

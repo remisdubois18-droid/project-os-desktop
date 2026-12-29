@@ -61,7 +61,7 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await expect(page.getByText(`Méthode : Méthode simple, version ${simpleMethod.version}`)).toBeVisible();
   await expect(page.getByText('Méthode Méthode')).toHaveCount(0);
   await ongletProjet(page, 'Tableau de bord');
-  await start.getByRole('button', { name: /ajouter un élément « Action »/ }).click();
+  await start.getByRole('button', { name: /ajouter un élément «\sAction\s»/ }).click();
   // Titre long : la marque « En retard » ne doit jamais être coupée (MC69-U-3).
   await dialog.getByLabel('Titre').fill('Relancer le fournisseur pour la livraison des postes de travail du service informatique');
   await dialog.getByLabel('Échéance').fill(addDays(today, -3));

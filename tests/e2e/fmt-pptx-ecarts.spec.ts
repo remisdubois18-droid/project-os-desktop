@@ -86,7 +86,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
   const row = doc.locator('tr[data-divergence="objectif"]');
   await expect(row).toContainText('Modifiée dans le document');
   await expect(row).toContainText('Moderniser et simplifier l’intranet');
-  await expect(row).toContainText(/Champ « Objectif » du projet .*Refonte intranet/);
+  await expect(row).toContainText(/Champ «\sObjectif\s» du projet .*Refonte intranet/);
   await expect(doc.locator('tr[data-divergence]')).toHaveCount(1);
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeVisible();

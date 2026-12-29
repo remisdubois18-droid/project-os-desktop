@@ -123,7 +123,7 @@ test('relève de Paul par Marie Martin : révision dépassée, « Annuler », re
   // 4. « Préparer le message… » : un message par projet ; « Copier » met le message de Ferry dans le presse-papiers ; rien n'est envoyé.
   await dialog.getByRole('button', { name: 'Préparer le message…' }).click();
   const ferryMessage = dialog.locator('[data-handover-message="École Ferry"]');
-  await expect(ferryMessage.locator('textarea')).toHaveValue(/Objet : Relève de Paul par Marie Martin — École Ferry/);
+  await expect(ferryMessage.locator('textarea')).toHaveValue(/Objet\s: Relève de Paul par Marie Martin — École Ferry/);
   await expect(ferryMessage.locator('textarea')).toHaveValue(/- A-3 Baies \(échéance/);
   await expect(dialog.locator('[data-handover-message="École Jaurès"] textarea')).toHaveValue(/- A-7 Fibre/);
   await ferryMessage.getByRole('button', { name: 'Copier le message pour « École Ferry »' }).click();

@@ -141,7 +141,7 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
 
   // Publication : texte en clair ; aucun rappel (la définition essayée est celle à publier), puis rappel après une modification.
   await page.getByRole('button', { name: 'Publier…' }).click();
-  const publish = page.getByRole('dialog', { name: /Publier « Essai travaux » version 1\.0\.0/ });
+  const publish = page.getByRole('dialog', { name: /Publier «\sEssai travaux\s» version 1\.0\.0/ });
   await expect(publish).toContainText('La publication est irréversible. Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer, vous créerez une nouvelle version. Vos projets actuels ne changent pas.');
   await expect(publish.getByTestId('trial-reminder')).toHaveCount(0);
   await publish.getByRole('button', { name: 'Annuler' }).click();
@@ -206,7 +206,7 @@ test('archivage : seulement après la confirmation (le catalogue, l’essai) ou 
   // Éditeur : la fenêtre d'archivage (motif facultatif) ; « Annuler » n'archive rien.
   await page.getByRole('button', { name: 'Modifier « À jeter 2 » v1.0.0' }).click();
   await archiverBrouillon(page);
-  const archive = page.getByRole('dialog', { name: /Archiver le brouillon « À jeter 2 » v1\.0\.0/ });
+  const archive = page.getByRole('dialog', { name: /Archiver le brouillon «\sÀ jeter 2\s» v1\.0\.0/ });
   await expect(archive).toContainText('rien n’est effacé');
   await archive.getByRole('button', { name: 'Annuler' }).click();
   await expect(page.getByRole('heading', { name: /À jeter 2 v1\.0\.0/ })).toBeVisible();

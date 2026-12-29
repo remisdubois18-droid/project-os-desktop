@@ -77,7 +77,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     await page.getByRole('button', { name: 'Détail de « Lots OpenProject »' }).click();
     await expect(page.getByRole('heading', { name: 'Connexion « Lots OpenProject »' })).toBeVisible();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-    await expect(page.getByText(new RegExp(`ligne rapprochée de ${badges.ref} \\(« Commander les badges ».*\\) par son titre`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`ligne rapprochée de ${badges.ref} \\(«\\sCommander les badges\\s».*\\) par son titre`))).toBeVisible();
     await expect(page.getByText(/2 objets repris d’un outil portent déjà ce titre \(A-\d, A-\d\)\s: aucun rapprochement proposé/)).toBeVisible();
     await shot(page, 'x-c-titre-01-premier-echange');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
@@ -96,7 +96,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     await ongletProjet(page, 'Actions');
     await page.locator(`.view-list tr[data-item-ref="${badges.ref}"]`).getByText('Commander les badges').click();
     const dialog = page.getByRole('dialog');
-    await expect(dialog.getByTestId('provenance-reprise')).toHaveText(/^Repris de Redmine : demandes le \d{2}\/\d{2}\/\d{4}.* · suivi aujourd’hui par OpenProject : lots de travaux, numéro 1001$/);
+    await expect(dialog.getByTestId('provenance-reprise')).toHaveText(/^Repris de Redmine\s: demandes le \d{2}\/\d{2}\/\d{4}.* · suivi aujourd’hui par OpenProject\s: lots de travaux, numéro 1001$/);
     await shot(page, 'x-c-titre-02-fiche-suivi');
   } finally {
     await app.close();

@@ -143,7 +143,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Facture de pièces' })).toContainText('Payée le 02/11/2026');
   await expect(card.locator('[data-procurement="pieces-marche"] tr', { hasText: 'Commande de pièces' })).not.toContainText('Payée');
   const alerts = page.locator('[data-procurement="alertes"]');
-  await expect(alerts).toContainText(/consommé 950,00\s€, soit 95 % du plafond \(seuil d’alerte : 90 %\)/);
+  await expect(alerts).toContainText(/consommé 950,00\s€, soit 95\s% du plafond \(seuil d’alerte\s: 90\s%\)/);
   await expect(alerts).not.toContainText('sans commande');
   await shot(page, 'bao10-01-onglet');
 
@@ -152,7 +152,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   const cockpit = page.locator('[data-cockpit="marches"]');
   await expect(cockpit).toContainText('Marchés et achats');
   await expect(cockpit.locator('[data-measure="marches-ouverts"]')).toHaveText('2');
-  await expect(cockpit).toContainText(/consommé 950,00\s€, soit 95 % du plafond/);
+  await expect(cockpit).toContainText(/consommé 950,00\s€, soit 95\s% du plafond/);
 
   // Rappels existants (rôle « échéance » = date de fin) : fin dans 2 jours = 2 jours de travail après aujourd'hui (D-863).
   const reminders = page.getByTestId('reminders-button');
@@ -188,7 +188,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await ongletProjet(page, 'Marchés et achats', { exact: true });
   await page.locator('[data-register-tabs="procurement"]').getByRole('tab', { name: 'Suivi des marchés' }).click();
   await expect(card.locator('[data-procurement="actuel"]')).toContainText(eur('1 100'));
-  await expect(page.getByRole('button', { name: /^Ajouter : / })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Ajouter\s: / })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^\+ / })).toHaveCount(0);
   await shot(page, 'bao10-02-projet-clos');
   await app.close();

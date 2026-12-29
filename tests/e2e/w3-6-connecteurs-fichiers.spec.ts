@@ -87,7 +87,7 @@ test('W3-6 tableur CSV : correspondances, première synchronisation, conflit, UT
   writeFileSync(csv, CSV_BOM + csvLines([['Référence', 'Titre', 'Statut', 'Échéance'], [recenser.ref, 'Recenser les besoins', 'Terminée', '01/10/2026'], [prestataire.ref, 'Choisir le prestataire', 'En cours', '20/10/2026']]));
   await page.getByRole('button', { name: 'Détail de « Suivi de l’équipe »' }).click();
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-  const conflit = page.getByRole('group', { name: /Conflit sur « Échéance »/ });
+  const conflit = page.getByRole('group', { name: /Conflit sur «\sÉchéance\s»/ });
   await expect(conflit).toBeVisible();
   await aucuneEntorse(page, 'conflit à trancher');
   await sansDefilementHorizontal(page, 'conflit à trancher');

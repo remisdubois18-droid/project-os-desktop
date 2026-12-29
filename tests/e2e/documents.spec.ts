@@ -341,7 +341,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await expect(dialog.locator('[data-content-review]')).toContainText('Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.');
   // Aide à la relecture (EC-33) : texte visible hors emplacements, par partie.
   const review = dialog.locator('[data-content-review-list]');
-  await expect(review.locator('summary')).toContainText(/Relire le contenu visible : \d+ paragraphes?, 0 image/);
+  await expect(review.locator('summary')).toContainText(/Relire le contenu visible\s: \d+ paragraphes?, 0 image/);
   await review.locator('summary').click();
   await expect(review.getByRole('region', { name: 'Corps du document' })).toContainText('Objectif : […]');
   await expect(review).toContainText('rien n’est détecté ni modifié');

@@ -83,7 +83,7 @@ test('analyses dessinées : Ishikawa en dessin, matrice en barres puis en grille
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
   await nouveauProjet(page);
-  await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
+  await page.getByRole('radio', { name: /Hybride\s: jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet dessiné');
   await page.getByRole('button', { name: 'Créer le projet' }).click();

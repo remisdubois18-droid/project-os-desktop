@@ -74,7 +74,7 @@ test('rappels : la revue en retard d’un risque est dans « À revoir dans vos 
   }
   const button = page.getByTestId('reminders-button');
   await expect(button).toBeVisible({ timeout: 20_000 });
-  await expect(button).toHaveAccessibleName(/Rappels du jour : 1/);
+  await expect(button).toHaveAccessibleName(/Rappels du jour\s: 1/);
   await button.click();
   const panel = page.getByTestId('reminders-panel');
   const group = panel.locator('[data-group="modules"]');
@@ -85,7 +85,7 @@ test('rappels : la revue en retard d’un risque est dans « À revoir dans vos 
   await expect(panel.locator('[data-group]')).toHaveCount(1);
   await shot(page, 'bao11-05-rappels-modules');
 
-  await group.getByRole('button', { name: /Revue du risque : Retard de livraison/ }).click();
+  await group.getByRole('button', { name: /Revue du risque\s: Retard de livraison/ }).click();
   await expect(page.getByRole('dialog').getByRole('heading', { name: /Retard de livraison/ })).toBeVisible();
   await app.close();
 });

@@ -292,7 +292,7 @@ test('images du guide : tableau de bord, références, fiche, historique, étape
     await terminerAccueil();
     await expect(etape.getByText(/^Non rempli/)).toHaveCount(0);
     await page.getByRole('button', { name: 'Décider le jalon…' }).click();
-    const jalon = page.getByRole('dialog', { name: /^Jalon « / });
+    const jalon = page.getByRole('dialog', { name: /^Jalon «\s/ });
     await jalon.getByRole('radio', { name: 'Validé avec réserves' }).check();
     await jalon.getByRole('textbox', { name: 'Réserves' }).fill('Remplacer le plan affiché à l’entrée.');
     await jalon.getByLabel('Commentaire').fill('Accord du Comité de suivi : l’accueil peut ouvrir.');

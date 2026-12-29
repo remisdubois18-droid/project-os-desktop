@@ -143,7 +143,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
 
     // 7. Brouillon : le texte repéré figure sous le point.
     await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
-    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé :\n\s+transcription locale corrigée à la main/);
+    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé\s:\n\s+transcription locale corrigée à la main/);
     await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/Texte parlé non classé/);
     await expect(mode).toContainText('Le brouillon actuel a été préparé à partir du texte parlé.');
     await shot(page, 'c1-03-brouillon-texte-parle');
@@ -231,7 +231,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     // Le brouillon n'a pas bougé sans le geste « Reprendre ».
     await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue('');
     await answer.getByRole('button', { name: 'Reprendre dans le compte rendu' }).click();
-    await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue(/Le budget est tenu\.[\s\S]*Assistant : Réunion — résumé ; modèle : modele-simule-a ; destination : .*; repris par Camille Test le /);
+    await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue(/Le budget est tenu\.[\s\S]*Assistant\s: Réunion — résumé\s; modèle\s: modele-simule-a\s; destination\s: .*; repris par Camille Test le /);
     await shot(page, 'c1-08-resume-repris');
 
     // Publication : le résumé repris figure dans la version figée ; rien n'a été gardé ailleurs (panneau Projet).

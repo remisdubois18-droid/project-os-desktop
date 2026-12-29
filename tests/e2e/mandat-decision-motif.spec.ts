@@ -70,7 +70,7 @@ test('decision-motif — clôture : étapes non passées, « Validé » non prop
     await expect(motif).toContainText('Toutes les étapes doivent d’abord avoir passé leur jalon (rubrique « Étapes et jalons »).');
     const groupe = fenetre.getByRole('group', { name: 'Décision' });
     await expect(groupe).toHaveAttribute('aria-describedby', 'decision-why');
-    await expect(groupe).toHaveAccessibleDescription(/Pourquoi « Validé » n’est pas proposé/);
+    await expect(groupe).toHaveAccessibleDescription(/Pourquoi «\sValidé\s» n’est pas proposé/);
     await fenetre.getByRole('button', { name: 'Annuler' }).click();
     await expect(fenetre).toBeHidden();
     expect(await instantane(page, projet.id)).toEqual(avant);

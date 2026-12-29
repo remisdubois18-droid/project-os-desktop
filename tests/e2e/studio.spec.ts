@@ -53,7 +53,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await ouvrirReglagesDetailles(page);
   await page.getByLabel('Nom de la méthode').fill('');
   const validation = page.getByRole('region', { name: 'Validation de la méthode' });
-  await expect(validation).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
+  await expect(validation).toContainText(/\d+ problèmes? détectés?\s: [1-9]\d* bloquants?/);
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
   await validation.getByRole('button', { name: 'Libellé obligatoire.' }).click();

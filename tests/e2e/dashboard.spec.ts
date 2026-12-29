@@ -56,7 +56,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await ajouterEncart(page, 'Liste de la vue « Actions »');
   await expect(grille.locator('[data-block]')).toHaveCount(13);
   await gesteEncart(page, 'Actions', 'Régler…');
-  const reglage = page.getByRole('dialog', { name: /^Régler « / });
+  const reglage = page.getByRole('dialog', { name: /^Régler «\s/ });
   await reglage.getByLabel('Titre de l’encart').fill('Actions en cours');
   await reglage.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
   // Nombre d'éléments hors limites : signalé, la valeur retenue ne change pas en silence (NOUVEAU-C-13).

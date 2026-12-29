@@ -133,7 +133,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await page.locator(`.documents-row[data-item-ref="${d.item.ref}"]`).click();
   const docView = page.locator(`.documents-document[data-document-ref="${d.item.ref}"]`);
   const row1 = docView.locator('tr[data-version="1"]');
-  await expect(row1.getByTestId('version-original')).toHaveText(/^Fichier d’origine gardé : « cadrage\.doc » \(/);
+  await expect(row1.getByTestId('version-original')).toHaveText(/^Fichier d’origine gardé\s: «\scadrage\.doc\s» \(/);
   await expect(row1).toContainText('Converti depuis « cadrage.doc »');
   // Première version : pas de relevé (rien à comparer).
   await expect((await menuVersion(docView, 1)).getByTestId('document-export-original')).toBeVisible();
@@ -158,7 +158,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   await expect(table.locator('tr[data-category="headersFooters"]')).toContainText('En-têtes et pieds de page');
   await expect(table.locator('tr[data-category="headersFooters"]')).toContainText('modifiée');
   // LibreOffice écrit un en-tête ; Word en écrit trois (pages paires, courant, première page).
-  await expect(table.locator('tr[data-category="headersFooters"]')).toContainText(/word\/header\d+\.xml : modifiée/);
+  await expect(table.locator('tr[data-category="headersFooters"]')).toContainText(/word\/header\d+\.xml\s: modifiée/);
   for (const c of ['text', 'styles', 'comments', 'media']) await expect(table.locator(`tr[data-category="${c}"]`)).toHaveAttribute('data-status', 'identical');
   await expect(modal.getByTestId('version-changes-original')).toContainText('« cadrage.doc »');
   await expect(modal).not.toContainText('Marie Martin');

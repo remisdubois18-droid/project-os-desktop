@@ -460,7 +460,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(r1b.getByRole('button', { name: 'Valider le compte rendu' })).toBeDisabled();
     await r1b.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
     await r1b.getByRole('button', { name: 'Confirmer la régénération' }).click();
-    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :\n\s+transcription locale simulée/);
+    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé\s:\n\s+transcription locale simulée/);
     await ecran(page, 'compte rendu : texte parlé');
     await shot(page, 'w3-3-09-texte-parle');
 
@@ -497,7 +497,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.getByRole('button', { name: 'Copier', exact: true }).click();
     await expect(page.getByText('Copié au format « Mail (objet + corps) »')).toBeVisible();
     const copie = await app.evaluate(({ clipboard }) => clipboard.readText());
-    expect(copie).toMatch(/^Objet : /);
+    expect(copie).toMatch(/^Objet\s: /);
     expect(copie).toContain('Rédiger le cahier des charges');
     expect(copie).not.toMatch(/à compléter/i);
 
