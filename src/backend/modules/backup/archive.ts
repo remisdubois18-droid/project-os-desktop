@@ -424,10 +424,10 @@ function* apart(start: () => ApartRun, input: Pick<CreateArchiveInput, 'isClosed
   }
 }
 
-/** Relevé des dossiers de projet de la sauvegarde en cours ; `retake` : le même, refait. */
+/** Relevé des dossiers de projet de la sauvegarde en cours, `null` si aucun projet n'a son dossier ; `retake` : le même, refait. */
 interface TakenFolders {
   now: FolderBackup | null;
-  retake: () => Promise<FolderBackup | null>;
+  retake: () => Promise<FolderBackup> | null;
 }
 
 /** Attente entre deux regards sur une opération en plusieurs étapes, qui tient la base. */
@@ -441,10 +441,14 @@ function* settled(input: CreateArchiveInput, folders: TakenFolders, ctl?: RunCon
   for (;;) {
     if (input.isClosed?.() || ctl?.signal?.aborted) throw cancelledError();
     if (input.db.inTransaction) yield new Promise((done) => setTimeout(done, BATCH_WAIT_MS));
-    else if (folders.now === null || folders.now.current()) return;
+    else if (folders.now?.current()) return;
     else {
-      folders.now.dispose();
-      yield unlessAborted(folders.retake(), ctl?.signal, input.isClosed ?? (() => false));
+      folders.now?.dispose();
+      // Un projet rangé dans son dossier pendant l'attente se relève aussi ; sans aucun dossier, il n'y a rien à attendre.
+      folders.now = null;
+      const again = folders.retake();
+      if (again === null) return;
+      yield unlessAborted(again, ctl?.signal, input.isClosed ?? (() => false));
     }
   }
 }
@@ -802,25 +806,20 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     });
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
-    if (access === null || collecting === null) {
-      const info = await delivered(await runLeavingLost(input, { now: null, retake: () => Promise.resolve(null) }, ctl));
-      await input.settled?.();
-      return info;
-    }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
-    const first = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
+    const first = collecting === null ? null : await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
     const folders: TakenFolders = {
       now: first,
-      retake: async () => {
-        collecting = access.backup() ?? Promise.resolve({ files: [], projects: [], current: () => true, dispose: () => undefined });
-        return (folders.now = await collecting);
+      retake: () => {
+        collecting = access?.backup() ?? null;
+        return collecting?.then((taken) => (folders.now = taken)) ?? null;
       },
     };
     const written = await runLeavingLost(input, folders, ctl);
-    const projects = folders.now?.projects ?? [];
-    const info = await delivered({ ...written, projectFolders: projects });
+    const projects = folders.now?.projects;
+    const info = await delivered(projects === undefined ? written : { ...written, projectFolders: projects });
     await input.settled?.();
-    access.backupDone(projects);
+    if (projects !== undefined) access?.backupDone(projects);
     return info;
   } finally {
     if (collecting === null) discard();

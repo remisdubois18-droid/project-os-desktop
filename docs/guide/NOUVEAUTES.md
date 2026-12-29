@@ -28,6 +28,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Au quotidien
 
 - Le plan du jour dit le temps libre qui reste, et « Faire le point sur la semaine » réunit ce qui est à replacer.
+- « Emporter ma journée » enregistre vos réunions et vos tâches dans une page à lire sur votre téléphone.
 - L’ajout rapide comprend « tous les lundis », et une tâche personnelle peut revenir toute seule.
 - « Dicter » écrit une tâche à votre place. Le son est lu sur votre ordinateur et n’est pas gardé.
 - « Suivre » montre ce que d’autres changent dans une fiche, et « Copier le lien » donne son adresse.
@@ -68,6 +69,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’application sépare les voix d’un enregistrement, sur votre ordinateur ; vous dites qui est qui. Une vidéo .mp4 se transcrit comme un son.
 - La recherche trouve ce qui s’est dit en réunion et ouvre le passage, que vous pouvez ajouter à vos notes.
 - En visite, notez vos réserves en cliquant sur le plan, contrôlez une liste de points et ajoutez vos photos en une fois.
+- « Noter avec un téléphone… » prépare une page à remplir pendant une visite, photos comprises, même sans réseau. Au retour, vous relisez vos notes et elles entrent dans le projet.
 
 ### Documents et schémas
 
