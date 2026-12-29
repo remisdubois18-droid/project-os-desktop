@@ -1,0 +1,25 @@
+@layer apparence {
+/* Glisser pour ranger (D-910) : la poignée, le trait où l'on se pose, le nom sous la souris. */
+.sort-grip { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: grab; touch-action: none; }
+.sort-grip:hover { background: var(--surface-2); color: var(--text); }
+.is-sorting, .is-sorting * { cursor: grabbing !important; user-select: none; }
+[data-sort-item] { position: relative; }
+[data-sort-held] { opacity: 0.45; }
+[data-sort-drop]::before { content: ''; position: absolute; z-index: 4; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+[data-sort-drop='before']::before { top: -4px; }
+[data-sort-drop='after']::before { bottom: -4px; }
+/* Une ligne de tableau ne porte pas de trait à elle : sa première case le tire sur toute la largeur. */
+tr[data-sort-item] { position: static; }
+tr[data-sort-drop]::before { content: none; }
+tr[data-sort-drop='before'] > td { box-shadow: inset 0 3px 0 var(--primary); }
+tr[data-sort-drop='after'] > td { box-shadow: inset 0 -3px 0 var(--primary); }
+/* Côte à côte (colonnes, champs sur deux colonnes) : le trait est debout. */
+[data-sort-zone][data-sort-side] > [data-sort-drop]:not([data-sort-wide])::before { top: 0; bottom: 0; height: auto; right: auto; width: 3px; }
+[data-sort-zone][data-sort-side] > [data-sort-drop='before']:not([data-sort-wide])::before { left: -5px; }
+[data-sort-zone][data-sort-side] > [data-sort-drop='after']:not([data-sort-wide])::before { left: auto; right: -5px; }
+.sort-ghost { position: fixed; z-index: 1000; max-width: 280px; padding: 6px 12px; overflow: hidden; border: 1px solid var(--primary); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-pop); color: var(--text); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.sort-ghost[data-lost] { border-color: var(--border-strong); opacity: 0.7; }
+
+/* Nom qui se change sur place (D-913). */
+.inline-name-input { width: 100%; min-width: 6em; font: inherit; }
+}

@@ -23,6 +23,7 @@ import { useRunner } from '../../components/use-runner';
 import { ErrorBoundary } from '../../components/error-boundary';
 import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
+import { ADD_FIELD_TITLE, AddFieldDialog } from './AddFieldDialog';
 import { ADD_SPACE_TITLE, AddSpaceDialog } from './AddSpaceDialog';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useLook } from '../../shell/looks';
@@ -172,6 +173,9 @@ export function ProjectPage({
   const [fromTemplate, setFromTemplate] = useState(false);
   /** `null` : fenêtre fermée ; sinon, les rubriques cochées d'emblée (celle que la recherche a proposée). */
   const [addingSpace, setAddingSpace] = useState<readonly string[] | null>(null);
+  /** Champ ajouté depuis une fiche (D-915) : la fiche quittée se rouvre ensuite, avec la méthode que le projet suit alors. */
+  const [addingField, setAddingField] = useState<{ typeKey: string | null; itemId: string | null } | null>(null);
+  const [reopen, setReopen] = useState<{ itemId: string; methodKey: string; methodVersion: string } | null>(null);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -355,6 +359,12 @@ export function ProjectPage({
     menuSlot?.closeNav();
     goTab(tab);
   };
+  const followed = ctx?.method;
+  useEffect(() => {
+    if (!reopen || followed?.key !== reopen.methodKey || followed.version !== reopen.methodVersion) return;
+    setReopen(null);
+    setEditor({ mode: 'edit', itemId: reopen.itemId });
+  }, [reopen, followed]);
   const canAddSpace = !!ctx && !isCopy(ctx.project) && projectWritable(ctx.project) && ownsProject(ctx.project);
   // Publier coûte une affectation : refait à chaque nouveau contexte ou menu, sans comparer.
   useEffect(() => {
@@ -522,7 +532,7 @@ export function ProjectPage({
         {active === 'elements' && <CopyItemsTable ctx={ctx} />}
         {active === 'sheet' && copy && <CopyProjectSheet project={project} method={ctx.method} />}
         {/* D-332 : « Fiche projet » et « Étapes et jalons » reçoivent aussi le paramètre d'ouverture (décision montrée depuis le registre). */}
-        {active === 'sheet' && !copy && <ProjectSheet key={project.id} project={project} method={ctx.method} ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
+        {active === 'sheet' && !copy && <ProjectSheet key={project.id} project={project} method={ctx.method} ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} onAddField={canAddSpace ? () => afterLeaveGuards(() => setAddingField({ typeKey: null, itemId: null })) : undefined} />}
         {active === 'phases' && <PhasesTab ctx={opening?.tab === active && openedCtx ? openedCtx : ctx} />}
         {active === 'baselines' && <BaselinesTab ctx={ctx} />}
         {active === 'history' && <ProjectHistory ctx={ctx} />}
@@ -555,6 +565,10 @@ export function ProjectPage({
             }}
             // Tranche suites-libelles, relance 1 (R4) : décision d'une réserve reliée → historique des décisions (« Étapes et jalons »),
             // ou « Fiche projet » pour une décision de clôture (panneau de clôture).
+            onAddField={canAddSpace ? (typeKey, itemId) => afterLeaveGuards(() => {
+              setEditor(null);
+              setAddingField({ typeKey, itemId });
+            }) : undefined}
             onShowDecisions={(closure) => {
               afterLeaveGuards(() => {
                 closeEditor();
@@ -566,6 +580,23 @@ export function ProjectPage({
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(null)}>{panel}</Modal>}>
         {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} />}
+      </ErrorBoundary>
+      <ErrorBoundary level="dialog" resetKey={addingField ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_FIELD_TITLE} onClose={() => setAddingField(null)}>{panel}</Modal>}>
+        {addingField && (
+          <AddFieldDialog
+            project={project}
+            def={def}
+            typeKey={addingField.typeKey}
+            onClose={() => {
+              setAddingField(null);
+              if (addingField.itemId) setEditor({ mode: 'edit', itemId: addingField.itemId });
+            }}
+            onAdded={(moved) => {
+              setAddingField(null);
+              if (addingField.itemId) setReopen({ itemId: addingField.itemId, methodKey: moved.methodKey, methodVersion: moved.methodVersion });
+            }}
+          />
+        )}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (

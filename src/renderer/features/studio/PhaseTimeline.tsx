@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
+import { InlineNameInput, RENAME_HINT, useInlineName } from '../../components/inline-name';
 import { Button } from '../../components/ui';
 import { FRISE } from './mots-methodes';
 
@@ -21,6 +22,8 @@ export interface PhaseTimelineProps {
   onMoveTo: (key: string, index: number) => void;
   onDuplicate: (key: string) => void;
   onRemove: (key: string) => void;
+  /** Nom changé sur la case (D-913) ; absent : le geste n'est pas offert. */
+  onRename?: (key: string, label: string) => void;
   /** Numéro du geste annoncé : deux annonces de même texte de suite sont relues (la région est vidée puis remplie). */
   announcementId?: number;
   /** Étape dont le bouton reçoit le focus après le rendu (déplacement, retrait) ou `ADD_STEP_FOCUS` (« Ajouter une étape ») ; `onFocused` l'acquitte. */
@@ -36,7 +39,8 @@ export interface PhaseTimelineProps {
 export const ADD_STEP_FOCUS = '@add';
 
 export function PhaseTimeline(props: PhaseTimelineProps) {
-  const { phases, selectedKey, announcement, announcementId = 0, onSelect, onAdd, onMove, onMoveTo, onDuplicate, onRemove, focusKey, onFocused, below, end } = props;
+  const { phases, selectedKey, announcement, announcementId = 0, onSelect, onAdd, onMove, onMoveTo, onDuplicate, onRemove, onRename, focusKey, onFocused, below, end } = props;
+  const names = useInlineName();
   const buttons = useRef(new Map<string, HTMLButtonElement>());
   const [dragging, setDragging] = useState<string | null>(null);
   // Déplacement au clavier : le nœud est déplacé par le rendu, qui peut lui retirer le focus ; l'étape le reprend.
@@ -79,6 +83,7 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
   }, [announcement, announcementId]);
 
   const onKeyDown = (e: React.KeyboardEvent, key: string) => {
+    if (e.key === 'F2' && onRename) names.start(key);
     if (!e.altKey) return;
     const delta = e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : 0;
     if (delta === 0) return;
@@ -149,8 +154,20 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
             }}
             onDragEnd={() => setDragging(null)}
           >
+            {names.editing === p.key ? (
+              <InlineNameInput
+                value={p.label}
+                label={`Nouveau nom de l’étape « ${p.label} »`}
+                onRename={(label) => onRename?.(p.key, label)}
+                onDone={(keyboard) => {
+                  if (keyboard) refocus.current = p.key;
+                  names.stop();
+                }}
+              />
+            ) : (
             <button
               type="button"
+              {...(onRename && { title: RENAME_HINT, onDoubleClick: () => names.start(p.key) })}
               ref={(el) => {
                 if (el) buttons.current.set(p.key, el);
                 else buttons.current.delete(p.key);
@@ -170,6 +187,7 @@ export function PhaseTimeline(props: PhaseTimelineProps) {
               {p.color && <span className="studio-swatch step-swatch" aria-hidden={true} style={{ background: p.color }} />}
               {i + 1}. {p.label}
             </button>
+            )}
             {below?.(i)}
           </li>
         ))}

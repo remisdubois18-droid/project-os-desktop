@@ -275,6 +275,7 @@ export function ItemEditor({
   onSaved,
   onOpenItem: openItem,
   onShowDecisions,
+  onAddField,
   readOnly = null,
   deleteNote = null,
   teamRights,
@@ -289,6 +290,8 @@ export function ItemEditor({
   onOpenItem?: (id: string) => void;
   /** Ouvre l'historique des décisions (« Étapes et jalons », ou « Fiche projet » pour une clôture) ; absent : décision nommée, sans lien. */
   onShowDecisions?: (closure: boolean) => void;
+  /** Ajoute un champ à cette fiche (D-915) ; absent : le geste n'est pas offert. La fiche est d'abord quittée. */
+  onAddField?: ((typeKey: string, itemId: string) => void) | undefined;
   /**
    * Audit du 2026-12-16, FUN-N28 : phrase dite en tête quand le projet est en lecture (clôturé, archivé, copie rendue) ; la fiche s'ouvre
    * alors en consultation : champs et gestes d'écriture inactifs, ni enregistrement, ni « Supprimer », ni changement de statut.
@@ -989,6 +992,13 @@ export function ItemEditor({
             </MoreHelp>
           )}
           <FormSections sections={restSections} hasError={(f) => issues.has(`fields.${f.key}`)} renderField={renderField} />
+          {item && onAddField && !readOnly && (
+            <p>
+              <button type="button" className="link-button" onClick={() => leaveOthers(() => onAddField(type.key, item.id))}>
+                Ajouter un champ à cette fiche…
+              </button>
+            </p>
+          )}
           </fieldset>
         </form>
         </FileOwnerContext>

@@ -9,6 +9,7 @@ import { CATEGORY_LABELS } from '../../../core/studio/method-words';
 import { ANY_STATE, PLACE_STEP, passageText, snapPlace, workflowEdges, type GraphEdge } from '../../../core/studio/workflow-graph';
 import type { layoutStates, StateArrow, StateBox, StateLayout } from '../../components/diagram/state-layout';
 import { Sign } from '../../components/icons';
+import { InlineNameInput, RENAME_HINT, useInlineName } from '../../components/inline-name';
 import './studio-parcours.css';
 
 export interface DrawingEdit {
@@ -17,6 +18,8 @@ export interface DrawingEdit {
   /** Place de toutes les cases montrées, une fois la case `moved` lâchée. */
   onPlace(places: ReadonlyMap<string, DrawingPlace>, moved: string): void;
   onLink(from: string, to: string): void;
+  /** Nom changé sur la case (D-913) ; absent : le geste n'est pas offert. */
+  onRename?(key: string, label: string): void;
 }
 
 export const ANY_LABEL = 'Tout statut';
@@ -180,6 +183,7 @@ export function WorkflowDrawing({ workflow: w, roles, picked, edit }: { workflow
   const still = layoutOf?.(boxes, arrows, 860) ?? null;
   const { canvas, drag, handlers, onKey, unlessDragged } = useDrawingGestures(still?.boxes ?? [], edit);
   const arrowId = useId();
+  const names = useInlineName();
   if (!layoutOf || !still) return null;
   const at =
     drag?.kind === 'move'
@@ -233,16 +237,26 @@ export function WorkflowDrawing({ workflow: w, roles, picked, edit }: { workflow
             style: { left: b.x, top: b.y, width: b.w, height: b.h },
             ...(s ? { 'data-category': s.blocked ? 'blocked' : s.category, 'data-state': s.key, title: s.description } : {}),
           };
+          if (edit?.onRename && s && names.editing === s.key)
+            return (
+              <div key={b.id} {...look}>
+                <InlineNameInput value={s.label} label={`Nouveau nom du statut « ${s.label} »`} onRename={(label) => edit.onRename!(s.key, label)} onDone={names.stop} />
+              </div>
+            );
           return edit ? (
             <button
               key={b.id}
               type="button"
               {...look}
+              {...(s && edit.onRename && { onDoubleClick: () => names.start(s.key), title: s.description || RENAME_HINT })}
               data-moving={(drag?.kind === 'move' && drag.id === b.id) || undefined}
               data-over={(drag?.kind === 'link' && drag.over === b.id) || undefined}
               aria-pressed={picked === b.id}
               {...handlers('move', b.id)}
-              onKeyDown={onKey(b.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'F2' && s && edit.onRename) names.start(s.key);
+                onKey(b.id)(e);
+              }}
               onClick={unlessDragged(() => edit.onPick(b.id))}
             >
               {body}

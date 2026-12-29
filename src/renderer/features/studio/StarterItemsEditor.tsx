@@ -7,13 +7,14 @@
  * Règle d'évolution du contrat : le bloc est modifié **sur place** — un élément illisible (version plus récente) et les
  * propriétés inconnues du bloc ou d'un élément sont conservés tels quels ; seul l'élément touché est réécrit.
  */
-import { useState, type FormEvent } from 'react';
+import { useState, type FormEvent, type ReactNode } from 'react';
 import type { FieldValue, FieldValues } from '../../../core/contracts/entities';
 import { STARTER_MODULE_ID, type MethodDefinition, type StarterItemDef } from '../../../core/contracts/method';
 import { resolveMeetingsConfig } from '../../../core/meetings/config';
 import { move, uniqueKey } from '../../../core/studio/editing';
 import { starterExampleFields, starterPublicationIssues, starterRows, unknownStarterProps, withStarterItems } from '../../../core/studio/starter-items';
 import { FieldInput } from '../../components/FieldInput';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { fid } from './paths';
@@ -27,7 +28,12 @@ function StarterItemCard({
   onChange,
   onMove,
   onRemove,
+  grip,
+  row,
 }: {
+  /** Poignée pour ranger l'élément à la souris (D-910), et ce que porte sa ligne pendant le geste. */
+  grip: ReactNode;
+  row: Record<string, unknown>;
   def: MethodDefinition;
   item: StarterItemDef;
   index: number;
@@ -49,7 +55,7 @@ function StarterItemCard({
     onChange(next);
   };
   return (
-    <li className="studio-card" id={fid('modules', STARTER_MODULE_ID, 'items', index)} data-starter-item={item.key} aria-label={`Élément de départ « ${item.title} »`}>
+    <li className="studio-card" id={fid('modules', STARTER_MODULE_ID, 'items', index)} data-starter-item={item.key} {...row} aria-label={`Élément de départ « ${item.title} »`}>
       <p className="muted small">
         {type?.label ?? item.typeKey} <code className="studio-key">{item.key}</code>
       </p>
@@ -138,6 +144,7 @@ function StarterItemCard({
         Proposé coché à la création d’un projet
       </label>
       <div className="studio-row">
+        {grip}
         <Button size="sm" atEdge={index === 0} aria-label={`Monter « ${item.title} »`} onClick={() => onMove(-1)}>
           ↑
         </Button>
@@ -163,6 +170,7 @@ export function StarterItemsEditor({
 }) {
   const { block, rows } = starterRows(def);
   const raws = rows.map((r) => r.raw);
+  const sort = useRowSort({ items: rows, keyOf: (_r, i) => String(i), labelOf: (r) => (r.ok ? r.item.title : 'Élément illisible'), onOrder: (next) => onChange(withStarterItems(def, block, next.map((r) => r.raw))) });
   const issues = starterPublicationIssues(def);
   // Un type qui exige une référence ne peut pas servir d'élément de départ (refusé par le contrôle) : non proposé.
   const types = def.objectTypes.filter((t) => !t.fields.some((f) => f.required && isLinkField(f) && !f.formula));
@@ -204,7 +212,7 @@ export function StarterItemsEditor({
       {raw !== undefined && block === null && (
         <p className="banner banner-warning">Bloc illisible : il est conservé tel quel. Ajouter un élément le remplace.</p>
       )}
-      <ul className="studio-list" aria-label="Éléments de départ de la méthode">
+      <ul className="studio-list" aria-label="Éléments de départ de la méthode" {...sort.listProps}>
         {rows.map((row, i) =>
           row.ok ? (
             <StarterItemCard
@@ -213,12 +221,14 @@ export function StarterItemsEditor({
               item={row.item}
               index={i}
               count={rows.length}
+              row={sort.rowProps(i)}
+              grip={sort.grip(i, `Ranger « ${row.item.title} »`)}
               onChange={(next) => onChange(withStarterItems(def, block, raws.map((x, j) => (j === i ? next : x))))}
               onMove={(delta) => onChange(withStarterItems(def, block, move(raws, i, delta)))}
               onRemove={() => onChange(withStarterItems(def, block, raws.filter((_, j) => j !== i)))}
             />
           ) : (
-            <li key={`illisible-${i}`} className="studio-card" data-starter-item-unreadable="">
+            <li key={`illisible-${i}`} className="studio-card" data-starter-item-unreadable="" {...sort.rowProps(i)}>
               <p className="banner banner-warning">
                 Élément de départ illisible par cette version du logiciel (créé par une version plus récente ?) : il est conservé tel quel, ignoré par cette version et jamais proposé à la création d’un projet.
               </p>
@@ -229,6 +239,7 @@ export function StarterItemsEditor({
           ),
         )}
       </ul>
+      {sort.layer}
       <form className="studio-add" onSubmit={add} aria-label="Ajouter un élément de départ">
         <div className="studio-label">
           <label htmlFor="studio-starter-new-type">Type du nouvel élément de départ</label>

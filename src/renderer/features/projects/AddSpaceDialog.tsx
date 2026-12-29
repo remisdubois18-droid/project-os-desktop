@@ -28,7 +28,7 @@ export function scopeWords(scope: SpaceScope, plan: Pick<ProjectSpacePlan, 'meth
 /** « Fournisseurs » au milieu d'une phrase : « fournisseurs ». */
 const lowerFirst = (label: string) => label.charAt(0).toLocaleLowerCase('fr') + label.slice(1);
 
-function Preview({ preview, scope, otherProjects }: { preview: ProjectSpacePlan; scope: SpaceScope; otherProjects: number }) {
+export function Preview({ preview, scope, otherProjects }: { preview: ProjectSpacePlan; scope: SpaceScope; otherProjects: number }) {
   const { plan, types, fields } = preview;
   return (
     <section aria-labelledby="add-space-changes" data-testid="add-space-preview">
