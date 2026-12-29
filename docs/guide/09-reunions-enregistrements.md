@@ -331,6 +331,7 @@ Une pièce jointe reste avec la réunion et peut être projetée.
 2. Cliquez sur **Joindre**.
 
 Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. **Ouvrir** l’affiche et **Retirer** l’enlève de la réunion.
+Il reste dans **Éléments supprimés**, sous le menu du projet, d’où vous pouvez le restaurer sur ce même ordinateur.
 
 **À savoir :** un fichier peut peser 100 Mo au plus. Si une pièce manque, l’écran le signale et propose, quand c’est possible, **Rétablir le
 fichier**.

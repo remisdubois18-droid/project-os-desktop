@@ -14,7 +14,7 @@ import { UncitedFilesLine } from './UncitedFilesLine';
 import { ProjectDossierExport } from './ProjectDossierExport';
 import { ProjectDossierOpenCard } from './ProjectDossierOpen';
 import { EncryptedExportOpenCard } from './EncryptedExportOpen';
-import { DamagedOriginals, FolderReport, HeldCopies } from './FolderReport';
+import { DamagedOriginals, FolderReport, HeldCopies, LeftOutPieces } from './FolderReport';
 import { DocumentsReplayCard } from './RestoreDiagnostic';
 import { FILE_PASSWORD_RULE, passwordBlocker, passwordOk } from './password';
 import { formatSize } from '../../../core/domain/text';
@@ -384,6 +384,7 @@ function ScheduleState({ data }: { data: ScheduleView }) {
           <dd>{data.nextSlotAt ? formatDateTime(data.nextSlotAt) : '—'}</dd>
         </dl>
       )}
+      <LeftOutPieces names={data.lastLeftOut ?? []} when="scheduled" />
       {data.lastFolders && (
         <>
           <p className="small">Dernière sauvegarde programmée, projet par projet :</p>
@@ -487,19 +488,20 @@ export function BackupResult({ result, onRestore }: { result: Result; onRestore:
     <section className="card backup-result" aria-labelledby="backup-result-title" role="status">
       {result.kind === 'created' && (
         <>
-          <h2 id="backup-result-title">Sauvegarde créée et vérifiée</h2>
+          <h2 id="backup-result-title">{result.info.leftOut ? 'Sauvegarde créée, incomplète' : 'Sauvegarde créée et vérifiée'}</h2>
           <p className="backup-path">{result.info.path}</p>
           <p>
             {formatSize(result.info.size)} · <SummaryLine summary={result.info.summary} />
             {result.info.encrypted ? ' · chiffrée' : ''}
           </p>
+          <LeftOutPieces names={result.info.leftOut ?? []} when="made" />
           <FolderReport folders={result.info.projectFolders ?? []} others={result.info.otherProjects ?? 0} />
           <DamagedOriginals names={result.info.damagedOriginals ?? []} />
         </>
       )}
       {result.kind === 'inspected' && (
         <>
-          <h2 id="backup-result-title">Sauvegarde valide</h2>
+          <h2 id="backup-result-title">{result.info.leftOut ? 'Sauvegarde valide, incomplète' : 'Sauvegarde valide'}</h2>
           <InspectionSummary info={result.info} />
           <Button size="sm" variant="primary" onClick={() => onRestore(result.info.path)}>
             Restaurer cette sauvegarde…

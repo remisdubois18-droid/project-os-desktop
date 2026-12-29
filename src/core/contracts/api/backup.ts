@@ -369,6 +369,8 @@ export interface BackupInfo {
   otherProjects?: number;
   /** Pièces jointes dont l'original gardé par l'application est abîmé : il n'est pas dans cette sauvegarde (D-500). */
   damagedOriginals?: string[];
+  /** Sauvegarde incomplète (D-1032) : noms des pièces conservées absentes ou modifiées au moment où elle a été faite. Absent : elle a tout. */
+  leftOut?: string[];
 }
 
 export interface BackupInspection extends BackupInfo {
@@ -636,13 +638,15 @@ export interface ScheduleView {
   erasedByKeep?: number[];
   /**
    * Sauvegardes gardées au-delà des N choisies, parce qu'elles sont les dernières à contenir des fichiers d'un projet (D-485) ; `files` :
-   * noms de ces fichiers, `null` : tous. Absent : aucune.
+   * noms de ces fichiers, `null` : tous ; `pieces` : pièces conservées que les suivantes n'ont pas, `null` : toutes (D-1032). Absent : aucune.
    */
-  heldCopies?: { fileName: string; createdAt: string; projects: { name: string; files: string[] | null }[] }[];
+  heldCopies?: { fileName: string; createdAt: string; projects: { name: string; files: string[] | null }[]; pieces?: string[] | null }[];
   /** Ce que la dernière sauvegarde programmée a pris de chaque dossier de projet ; absent : aucun projet n'a son dossier. */
   lastFolders?: ProjectFolderBackupReport[];
   /** Avec `lastFolders` : comme `otherProjects`. */
   lastOthers?: number;
+  /** Dernière sauvegarde programmée incomplète (D-1032) : comme `leftOut` de `BackupInfo`. */
+  lastLeftOut?: string[];
   /** Le minuteur interne tourne (application de bureau) ; sinon seul « Sauvegarder maintenant » exécute. */
   automatic: boolean;
   /** Le dossier est synchronisé par un service de nuage : à dire (jamais un refus). */

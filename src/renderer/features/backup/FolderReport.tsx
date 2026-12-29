@@ -64,7 +64,29 @@ export function DamagedOriginals({ names }: { names: readonly string[] }) {
   );
 }
 
-/** Sauvegardes programmées gardées en plus du nombre choisi : sans elles, des fichiers d'un projet n'auraient plus aucune copie. */
+/**
+ * Sauvegarde incomplète (D-1032) : ce qui n'y est pas, et quoi faire. `when` : elle vient d'être faite, c'est la dernière programmée, ou elle
+ * est relue avant une restauration.
+ */
+export function LeftOutPieces({ names, when }: { names: readonly string[]; when: 'made' | 'scheduled' | 'read' }) {
+  if (names.length === 0) return null;
+  const one = names.length === 1;
+  const what = when === 'scheduled' ? 'La dernière sauvegarde programmée est incomplète' : 'Cette sauvegarde est incomplète';
+  return (
+    <div className="banner banner-warning" data-testid="backup-left-out">
+      <p>
+        <strong>{what}.</strong> {one ? 'Il y manque une pièce, absente ou modifiée' : `Il y manque ${names.length} pièces, absentes ou modifiées`} sur le disque{when === 'read' ? ' quand elle a été faite' : ''} : {namesOf(names)}. Tout le reste y est.
+      </p>
+      <p className="small">
+        {when === 'read'
+          ? `Une sauvegarde plus ancienne ${one ? 'la contient' : 'les contient'} peut-être.`
+          : `Ouvrez « Fichiers à vérifier », en tête de l’Espace de travail, pour ${one ? 'la remettre' : 'les remettre'}, puis refaites une sauvegarde. Gardez vos sauvegardes plus anciennes jusque-là.`}
+      </p>
+    </div>
+  );
+}
+
+/** Sauvegardes programmées gardées en plus du nombre choisi : sans elles, des fichiers n'auraient plus aucune copie. */
 export function HeldCopies({ copies }: { copies: NonNullable<ScheduleView['heldCopies']> }) {
   return (
     <div className="banner banner-info backup-rotation-note" data-testid="backup-schedule-held">
@@ -75,6 +97,7 @@ export function HeldCopies({ copies }: { copies: NonNullable<ScheduleView['heldC
             {c.projects
               .map((p) => (p.files === null ? `C’est la dernière qui contient les fichiers du projet « ${p.name} ».` : `C’est la dernière qui contient, pour le projet « ${p.name} » : ${namesOf(p.files)}.`))
               .join(' ')}
+            {c.pieces === undefined ? '' : c.pieces === null ? ' C’est la dernière qui contient les pièces conservées.' : ` C’est la dernière qui contient : ${namesOf(c.pieces)}.`}
             <span className="muted small"> {c.fileName}</span>
           </li>
         ))}

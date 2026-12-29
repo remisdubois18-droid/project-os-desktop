@@ -10,14 +10,16 @@ import { describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({ read: true }));
 vi.mock('../../src/renderer/api/hooks', async (original) => ({
   ...(await original<object>()),
-  // Premier appel du bloc : le fil (élément et projet) ; second : le projet seul.
+  // Premier appel du bloc : le fil (élément et projet) ; puis le projet seul ; puis les commentaires gardés (D-1030), aucun ici.
   useQuery: (_fn: unknown, deps: unknown[]) => ({
-    data: !state.read ? undefined : deps.length === 2 ? { itemId: 'd1', count: 0, comments: [] } : { project: { status: 'active' }, method: { definition: { objectTypes: [{ key: 'livrable', traits: ['document'] }, { key: 'tache', traits: ['action'] }] } } },
+    data: !state.read ? undefined : deps[0] === 'comment' ? [] : deps.length === 2 ? { itemId: 'd1', count: 0, comments: [] } : { project: { status: 'active' }, method: { definition: { objectTypes: [{ key: 'livrable', traits: ['document'] }, { key: 'tache', traits: ['action'] }] } } },
     error: null,
     loading: false,
     reload: () => undefined,
   }),
 }));
+
+vi.mock('../../src/renderer/components/toast', async (original) => ({ ...(await original<object>()), useToast: () => ({}) }));
 
 const { CardComments, CommentsPanel } = await import('../../src/renderer/features/projects/CardComments');
 type Model = Parameters<typeof CommentsPanel>[0]['model'];

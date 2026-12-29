@@ -20,6 +20,7 @@ import { ProposalDialog } from './ProposalDialog';
 import { QuickObjectDialog } from './QuickObjectDialog';
 import { PrivateNoteField, usePrivateNotes } from './PrivateNotes';
 import type { MeetingPrivateNotes } from '../../../core/contracts/api/meetings';
+import { FILE_TO_TRASH } from '../projects/card-notes-text';
 import { keptInFolder, openReceivedFile, receivedOpenNotice } from '../../components/open-received';
 import { DecideInSession } from './DecideInSession';
 import { useRunner } from '../../components/use-runner';
@@ -166,7 +167,7 @@ function Attachments({ detail, onRefresh }: { detail: MeetingDetail; onRefresh?:
     const kept = keptInFolder(a, a.file.state);
     const ok = await askConfirm({
       title: 'Retirer cette pièce jointe ?',
-      message: `« ${a.fileName} » ne sera plus joint à la réunion.${kept || ' La copie faite pour la réunion est supprimée ; le fichier d’origine n’est pas touché.'}`,
+      message: `« ${a.fileName} » ne sera plus joint à la réunion.${a.file.restorable || a.file.state === 'available' ? ` ${FILE_TO_TRASH}` : ''}${kept || ' Le fichier d’origine n’est pas touché.'}`,
       confirmLabel: 'Retirer la pièce jointe',
       cancelLabel: 'Garder la pièce jointe',
     });

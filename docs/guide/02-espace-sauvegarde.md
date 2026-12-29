@@ -165,10 +165,13 @@ Vous pouvez continuer à travailler : seul le fichier signalé ne s’ouvre pas.
 **À savoir :**
 
 - Un fichier n’est accepté que s’il est identique à celui qui avait été enregistré. Le Journal note chaque remplacement.
-- Une pièce déclarée perdue ne s’ouvrira plus, mais la sauvegarde du reste redevient possible. Si une sauvegarde est programmée, elle se fait
+- Une pièce déclarée perdue ne s’ouvrira plus, et les sauvegardes ne la réclament plus. Si une sauvegarde est programmée, elle se fait
   aussitôt, sauf si un autre fichier la bloque.
 - Un fichier illisible est peut-être retenu par un autre programme, comme l’antivirus. Attendez un peu, puis vérifiez de nouveau.
-- Tant qu’un fichier est signalé, la sauvegarde est refusée, sauf pour les pièces jointes des cartes et des réunions.
+- Tant qu’un fichier est absent ou modifié, la sauvegarde se fait sans lui et se dit **incomplète** : elle nomme ce qui manque, aussi au moment
+  de la restaurer. Elle ne remplace jamais un fichier existant : choisissez un nom nouveau.
+- Les sauvegardes programmées gardent, en plus du nombre choisi, la dernière qui contient encore le fichier.
+- Un fichier illisible, ou remplacé par un lien, empêche la sauvegarde.
 - Si une sauvegarde nomme une pièce jointe abîmée, ajoutez de nouveau ce fichier au même endroit.
 - Le contenu des fichiers est relu en arrière-plan. Pour tout relire maintenant, ouvrez **Paramètres**, **Sauvegarde et restauration**, puis
   **Autres gestes**, et cliquez sur **Vérifier les fichiers**.
