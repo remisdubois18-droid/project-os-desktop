@@ -104,7 +104,7 @@ export async function ganttScreen() {
     if (!root) {
       const host = doc.createElement('div');
       doc.body.appendChild(host);
-      root = createRoot(host as unknown as Element, { onUncaughtError: (e) => console.log("ERR", e) });
+      root = createRoot(host as unknown as Element);
     }
     const ctx = { project: { id: 'p', name: 'Atelier', status: 'active', fields: {} }, method: { definition: screen.def }, items: screen.items, moduleData: {}, openItem: () => undefined };
     root.render(createElement(GanttView, { view: { key: 'planning', kind: 'timeline', label: 'Planning', typeKeys: ['carte'] }, ctx } as never));

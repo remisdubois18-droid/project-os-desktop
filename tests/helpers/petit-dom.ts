@@ -126,6 +126,10 @@ export class PetitElement extends PetitNode {
   get parentElement(): PetitElement | null {
     return this.parentNode;
   }
+  /** Rien n'est mis en page : aucun rectangle. */
+  getClientRects(): [] {
+    return [];
+  }
   get cells(): PetitElement[] {
     return this.children;
   }

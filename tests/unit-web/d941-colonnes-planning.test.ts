@@ -55,7 +55,7 @@ describe('texte des cases', () => {
       critical: '',
       preds: 'A-1, A-2 (début → début, + 2 j)',
       deadline: '05/02/2027',
-      constraint: 'Commencer au plus tôt le 01/02/2027',
+      constraint: 'Ne pas commencer avant le 01/02/2027',
       actualStart: '01/02/2027',
       actualEnd: '',
       refEnd: '',

@@ -44,7 +44,10 @@ export function pickRows(rows: readonly Pick<GanttRow, 'id' | 'phase'>[], items:
     return next;
   }
   const removed = next.has(id);
-  for (const x of withDescendants(items, [id])) removed ? next.delete(x) : next.add(x);
+  for (const x of withDescendants(items, [id])) {
+    if (removed) next.delete(x);
+    else next.add(x);
+  }
   return next;
 }
 

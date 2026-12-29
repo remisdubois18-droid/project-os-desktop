@@ -170,7 +170,8 @@ export function stylesAspect(styles: string): { titleFont: string; textFont: str
 const FITS_TABLES: ReadonlySet<string> = new Set(['Aptos', 'Arial', 'Calibri', 'Cambria', 'Garamond', 'Segoe UI', 'Tahoma', 'Times New Roman', 'Trebuchet MS']);
 const FALLBACK = '"Segoe UI", "Liberation Sans", Arial, sans-serif';
 /** Marges des pages qui portent un en-tête ou un pied, en millimètres. */
-const MARGIN = { side: 12, plain: 14, text: 20, logo: 27 } as const;
+/** Marges d'une page à la charte, en millimètres. */
+export const MARGIN = { side: 12, plain: 14, text: 20, logo: 27 } as const;
 
 /** Vrai si la charte écrit quelque chose en haut ou en bas de chaque page imprimée. */
 export const charterRuns = (c: Charter, logo: unknown): boolean => logo !== null || written(c.header) || written(c.footer);
