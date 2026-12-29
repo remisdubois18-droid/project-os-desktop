@@ -13,7 +13,8 @@ import { Button } from '../ui';
 import type { Shown } from './consent';
 import { InvitationFactsLine } from './invitation-when';
 
-export function ExactPreview(props: { preview: Shown; consent: boolean; busy: boolean; onConsent: (checked: boolean) => void; onSend: () => void }) {
+/** `others` : personnes qui reçoivent le même message, chacune le sien (D-1113). */
+export function ExactPreview(props: { preview: Shown; others?: readonly string[]; consent: boolean; busy: boolean; onConsent: (checked: boolean) => void; onSend: () => void }) {
   const data = props.preview.data;
   const piece = data.attachment ?? null;
   const readable = readableMessage(data.message);
@@ -26,6 +27,11 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
         Envoyé depuis {data.from} par {data.destination} — {plural(data.to.length, 'destinataire', 'destinataires')} : {data.to.join(', ')} — {data.size.toLocaleString('fr-FR')} octets
         {piece ? ', pièce jointe comprise' : ', sans pièce jointe'}
       </p>
+      {props.others && props.others.length > 0 && (
+        <p className="small" data-send-mail-others>
+          <strong>Le même message part aussi, séparément, à {plural(props.others.length, 'autre personne', 'autres personnes')}</strong> : {props.others.join(', ')}. Personne ne voit l’adresse des autres.
+        </p>
+      )}
       {piece && (
         <p className="small" data-send-mail-piece>
           <strong>Pièce jointe</strong> : {piece.fileName} — {MINUTES_FORMAT_NAMES[piece.format]}, version {piece.version} du compte rendu publié, {piece.size.toLocaleString('fr-FR')} octets, empreinte SHA-256 {piece.sha256}.
@@ -38,7 +44,7 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
             <strong>{/^METHOD:CANCEL$/m.test(calendar) ? 'Annulation lue' : 'Invitation lue'} dans le message exact</strong> — ce que l’agenda des invités recevra
           </p>
           {facts && <InvitationFactsLine facts={facts} />}
-          <pre className="small">{calendar}</pre>
+          <pre tabIndex={0} className="small">{calendar}</pre>
         </div>
       )}
       {readable.body !== null && (
@@ -46,18 +52,18 @@ export function ExactPreview(props: { preview: Shown; consent: boolean; busy: bo
           <p className="small">
             <strong>Texte lu dans le message exact</strong> — Objet : {readable.subject ?? '(illisible)'}
           </p>
-          <pre className="small">{readable.body}</pre>
+          <pre tabIndex={0} className="small">{readable.body}</pre>
         </div>
       )}
       <p className="small">
         <strong>Message exact, tel qu’il sera remis</strong>
       </p>
-      <pre className="small" data-send-mail-exact>
+      <pre tabIndex={0} className="small" data-send-mail-exact>
         {mimeForDisplay(data.message)}
       </pre>
       <label className="send-mail-check">
         <input type="checkbox" checked={props.consent} onChange={(e) => props.onConsent(e.target.checked)} />{' '}
-        {piece ? 'J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.' : 'J’accepte que ce message soit envoyé à ces destinataires.'}
+        {props.others && props.others.length > 0 ? `J’accepte que ce message soit envoyé à ces ${props.others.length + 1} personnes, une par une.` : piece ? 'J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.' : 'J’accepte que ce message soit envoyé à ces destinataires.'}
       </label>
       <Button variant="primary" disabled={props.busy || !props.consent} onClick={props.onSend}>
         Envoyer

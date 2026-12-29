@@ -11,6 +11,8 @@ import { COMPLIANCE_MODULE_ID } from '../compliance/config';
 import { withRecommendedCompliance } from '../compliance/recommended';
 import type { MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { withRecommendedDocuments } from '../documents/recommended';
+import { GUESTS_MODULE_ID } from '../guests/config';
+import { momentTypeOf, withRecommendedGuests } from '../guests/recommended';
 import { FINANCE_MODULE_ID } from '../finance/config';
 import { RECOMMENDED_LOAD_FIELD, recommendedFinanceBlock, withRecommendedFinance } from '../finance/recommended';
 import { FOLLOWUPS_MODULE_ID } from '../followups/config';
@@ -358,6 +360,14 @@ export const PROJECT_SPACES: readonly ProjectSpace[] = [
     purpose: 'Préparer les sessions, les inscriptions et les présences.',
     isPresent: (def) => def.modules?.[TRAINING_MODULE_ID] !== undefined,
     add: withRecommendedTraining,
+  },
+  {
+    id: GUESTS_MODULE_ID,
+    label: 'Invités et programme',
+    purpose: 'Voir le programme d’un événement par salle, inviter des personnes et suivre leurs réponses.',
+    isPresent: hasBlock(GUESTS_MODULE_ID),
+    add: withRecommendedGuests,
+    reuses: (def) => listOf(momentTypeOf(def)?.key),
   },
   {
     id: FOLLOWUPS_MODULE_ID,

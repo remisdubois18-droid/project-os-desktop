@@ -8,6 +8,7 @@ import {
   complianceFigures,
   complianceOverview,
   COVER_LABELS,
+  heldText,
   PROOF_STATUS_LABELS,
   proofPreset,
   renewalPreset,
@@ -41,7 +42,7 @@ import type { ProjectContext } from '../types';
 import { CheckDialog } from './CheckDialog';
 
 const PROOF_TONES: Record<ProofStatus, string> = { valid: 'success', soon: 'warning', expired: 'danger', awaited: 'info', later: 'info', replaced: 'neutral', dropped: 'neutral' };
-const COVER_TONES: Record<CoverStatus, string> = { covered: 'success', soon: 'warning', expired: 'danger', none: 'warning', dropped: 'neutral' };
+const COVER_TONES: Record<CoverStatus, string> = { covered: 'success', soon: 'warning', partial: 'warning', expired: 'danger', none: 'warning', dropped: 'neutral' };
 const CHECK_TONES: Record<CheckStatus, string> = { none: 'neutral', ok: 'success', soon: 'warning', late: 'danger' };
 
 const daysText = (n: number) => (n === 0 ? 'dernier jour' : `encore ${plural(n, 'jour', 'jours')}`);
@@ -96,6 +97,7 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
               </td>
               <td>
                 <Badge tone={COVER_TONES[r.cover]}>{COVER_LABELS[r.cover]}</Badge>
+                {heldText(r) && <span className="compliance-date">{heldText(r)}</span>}
                 {(r.cover === 'covered' || r.cover === 'soon') && <span className="compliance-date">{r.until ? `jusqu’au ${formatDate(r.until)}` : 'sans limite'}</span>}
                 {r.proofs.length > 0 && (
                   <ul className="compliance-proofs" aria-label={`Preuves de ${r.ref}`}>
@@ -129,7 +131,7 @@ function Requirements({ ctx, rows, config, items, onCheck }: { ctx: ProjectConte
                   {r.cover !== 'dropped' && (
                     <div className="compliance-gestures">
                       {provable.map((p) => (
-                        <Button key={p.typeKey} size="sm" aria-label={`Ajouter une preuve à ${r.ref}${provable.length > 1 ? ` : ${findType(def, p.typeKey)!.label}` : ''}`} onClick={() => ctx.createItem(p.typeKey, proofPreset(def, p, r.id, r.proofs) ?? {})}>
+                        <Button key={p.typeKey} size="sm" aria-label={`Ajouter une preuve à ${r.ref}${provable.length > 1 ? ` : ${findType(def, p.typeKey)!.label}` : ''}`} onClick={() => ctx.createItem(p.typeKey, proofPreset(def, p, r.id, r.proofs, r.needed) ?? {})}>
                           {provable.length > 1 ? `Ajouter : ${findType(def, p.typeKey)!.label}` : 'Ajouter une preuve'}
                         </Button>
                       ))}
@@ -306,6 +308,9 @@ export function ComplianceTab({ ctx }: { ctx: ProjectContext }) {
           Une assurance ou une habilitation se suit seule, sans exigence. « Renouveler… » prépare la preuve suivante : l’ancienne reste valable jusqu’à sa fin. Une preuve
           valable ne dit pas que l’exigence est respectée : cela reste à une personne de le vérifier.
         </p>
+        {config.requirements?.proofsNeededField && (
+          <p>Une exigence peut demander plusieurs preuves valables en même temps. Une preuve et celle qui la remplace comptent pour une seule.</p>
+        )}
       </MoreHelp>
       {total === 0 ? (
         <EmptyState title={req ? 'Aucune exigence ni preuve dans ce projet.' : 'Aucune preuve dans ce projet.'}>Notez ce que le projet doit respecter, et les certificats ou les assurances à tenir à jour.</EmptyState>

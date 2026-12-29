@@ -10,12 +10,14 @@ Ce chapitre vous aide à prouver que le projet respecte ses règles, à renouvel
 | Ne pas laisser passer la fin d’une assurance | « Renouveler une preuve » |
 | Refaire un contrôle tous les ans | « Noter un contrôle » |
 | Inscrire des personnes et suivre les places | « Formations » |
+| Convoquer les personnes inscrites | « Convoquer par courriel » |
 | Faire signer une feuille de présence | « Noter les présences » |
+| Inviter à un événement et suivre les réponses | « Invités et programme » |
 
-**Avant de commencer.** Ces deux rubriques paraissent seulement si la méthode du projet les suit. **Travaux et aménagement** suit les exigences. **Déploiement sur plusieurs sites** et **Accompagnement d’un changement** suivent les formations. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à la méthode :
+**Avant de commencer.** Ces trois rubriques paraissent seulement si la méthode du projet les suit. **Travaux et aménagement** suit les exigences. **Déploiement sur plusieurs sites** et **Accompagnement d’un changement** suivent les formations. **Événement** suit les invités et le programme. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à la méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
-2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Exigences et preuves** ou **Formations**.
+2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Exigences et preuves**, **Formations** ou **Invités et programme**.
 3. Cliquez sur **Partir de l’exemple recommandé**. Rien n’est remplacé dans votre méthode.
 4. Publiez la méthode. Un projet en cours prend la nouvelle version quand vous le décidez : voir le [chapitre 3](03-methodes-studio.md).
 
@@ -39,6 +41,7 @@ certificat, une attestation, un procès-verbal. Ouvrez le volet **Documents** du
 
 - Une preuve compte seulement une fois acceptée. Son dernier jour compte encore.
 - Sans date de fin, une preuve est valable sans limite.
+- Une exigence peut demander plusieurs preuves : remplissez **Nombre de preuves demandées** dans sa fiche. Elle devient « Couverte » quand toutes sont là.
 - Une assurance ou une habilitation se suit seule : laissez **Exigences couvertes** vide.
 - Pour être prévenu plus tôt, remplissez **Prévenir avant la fin (jours)** dans la fiche de la preuve.
 - « Couverte » ne veut pas dire « respectée ». Le logiciel compte les preuves, une personne vérifie.
@@ -64,7 +67,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. U
 
 1. Cliquez sur **Ajouter : formation**. Notez ses places par session et, si elle se refait, **À refaire après (mois)**.
 2. Cliquez sur **Nouvelle session** pour lui donner une date et un lieu.
-3. Cliquez sur **Inscrire…**. Choisissez les personnes, ou collez une liste avec un nom par ligne.
+3. Cliquez sur **Inscrire…**. Choisissez les personnes, ou collez une liste avec un nom par ligne, suivi si possible de son
+   adresse de courriel.
 
 **À savoir :**
 
@@ -73,6 +77,24 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. U
 - Personne n’est inscrit deux fois. La fenêtre dit qui ne change pas.
 - Un nom nouveau entre dans la [liste des personnes](06-risques-budget.md#liste-des-personnes).
 - L’onglet **Par personne** montre où en est chacun. Choisissez **Pas encore à jour** pour voir qui reste à former.
+
+### Convoquer par courriel
+
+Reliez d’abord une messagerie : voir le [chapitre 12](12-connecteurs-assistants.md).
+
+1. Dans **Formations**, sur la ligne de la session, cliquez sur **Convoquer…**.
+2. Vérifiez les personnes cochées, leur adresse et le texte du message.
+3. Demandez l’aperçu, relisez-le, donnez votre accord, puis envoyez.
+
+**À savoir :**
+
+- Chaque personne reçoit son propre message et ne voit pas les autres adresses.
+- Le jour d’envoi se note sur l’inscription. Une personne déjà convoquée n’est plus cochée d’avance.
+- Une session sans date ne se convoque pas.
+- Avec la messagerie du projet, le message porte un rendez-vous d’agenda si la session tient en un jour, avec une heure de début et une heure de
+  fin. Outlook envoie le message seul.
+- Si la session change, convoquez de nouveau : rien ne part tout seul.
+- Si le logiciel dit « Peut-être parti », le serveur n’a pas confirmé. Vérifiez dans votre messagerie avant de recommencer.
 
 ### Noter les présences
 
@@ -84,9 +106,32 @@ Une absence garde sa place dans la session. La personne revient dans **À placer
 
 Si une formation se refait et que sa date manque, la personne est notée **Date à noter**. Ouvrez son inscription et remplissez **Formation suivie le**.
 
+## Invités et programme
+
+Ouvrez le volet **Réunions et communication** du projet, puis **Invités et programme**. L’écran a trois onglets.
+
+| Onglet | Ce qu’il montre |
+|---|---|
+| **Programme** | Les moments de l’événement, jour par jour, une colonne par salle |
+| **Invités** | Chaque personne, son invitation et sa réponse |
+| **Accueil** | Les personnes attendues, à cocher quand elles arrivent |
+
+1. Ajoutez les moments, avec leur date, leur horaire (par exemple « 9 h à 10 h 30 ») et leur salle.
+2. Cliquez sur **Ajouter des invités…** et collez une liste : nom, organisation, courriel. Seul le nom est obligatoire.
+3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.
+4. À chaque réponse reçue, cliquez sur **Vient** ou **Ne vient pas**.
+
+**À savoir :**
+
+- Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
+- Le logiciel ne lit pas les réponses reçues par courriel : vous les notez.
+- Une personne peut être invitée à tout l’événement ou à certains moments seulement.
+- Le nom d’un invité n’entre pas dans la liste des personnes. N’écrivez que ce qui sert à l’accueillir.
+- Mettre un invité à la corbeille, puis l’effacer pour de bon, efface aussi la trace de ses envois.
+
 ## Être prévenu
 
-Le tableau de bord du projet a un encart pour chacune des deux rubriques. Les [Rappels](21-ma-journee-rappels.md) montrent aussi, sous **À revoir dans vos projets** :
+Le tableau de bord du projet a un encart pour chacune de ces rubriques. Les [Rappels](21-ma-journee-rappels.md) montrent aussi, sous **À revoir dans vos projets** :
 
 - une preuve échue ou proche de sa fin ;
 - un contrôle en retard ou à faire dans les 30 jours ;
@@ -95,5 +140,5 @@ Le tableau de bord du projet a un encart pour chacune des deux rubriques. Les [R
 
 ## Exporter
 
-**Exporter…** met chaque rubrique dans un fichier PDF ou Excel. Le fichier contient tout, même si l’écran est filtré. Celui des formations contient le nom
+**Exporter…** met chaque rubrique dans un fichier PDF ou Excel. Le fichier contient tout, même si l’écran est filtré. Ceux des formations et des invités contiennent le nom
 des personnes : gardez-le pour ceux qui en ont besoin.

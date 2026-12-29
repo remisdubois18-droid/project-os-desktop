@@ -15,7 +15,7 @@ const METHODES = [
   { key: 'pret.achat_materiel', nom: 'Achat de matériel', projet: 'Écrans pour les bureaux', rubriques: ['Marchés et achats', 'Suites du projet', 'Enseignements'] },
   { key: 'pret.deploiement', nom: 'Déploiement sur plusieurs sites', projet: 'Nouveau téléphone partout', rubriques: ['Déploiement', 'Marchés et achats', 'Formations', 'Déroulés'] },
   { key: 'pret.travaux', nom: 'Travaux et aménagement', projet: 'Accueil rénové', rubriques: ['Réserves et visites', 'Exigences et preuves', 'Marchés et achats', 'Suivi des changements'] },
-  { key: 'pret.evenement', nom: 'Événement', projet: 'Journée portes ouvertes', rubriques: ['Argent à recevoir', 'Déroulés', 'Matériel et salles', 'Parties prenantes'] },
+  { key: 'pret.evenement', nom: 'Événement', projet: 'Journée portes ouvertes', rubriques: ['Invités et programme', 'Argent à recevoir', 'Déroulés', 'Matériel et salles', 'Parties prenantes'] },
   { key: 'pret.accompagnement', nom: 'Accompagnement d’un changement', projet: 'Nouvel outil de congés', rubriques: ['Déploiement', 'Formations', 'Parties prenantes', 'Suites du projet'] },
 ] as const;
 

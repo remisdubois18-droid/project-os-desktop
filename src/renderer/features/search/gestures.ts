@@ -88,6 +88,7 @@ export const SPACE_NAMES = {
   bookings: 'Matériel et salles',
   compliance: 'Exigences et preuves',
   training: 'Formations',
+  guests: 'Invités et programme',
   followups: 'Suites du projet',
 } as const;
 
@@ -138,6 +139,7 @@ export const PROJECT_GESTURES: readonly ProjectGesture[] = [
   { label: 'Suivre un déploiement par vagues', words: 'deploiement deployer vague site poste service migration inventaire installation etape', tab: hasTab('tab:rollout'), space: 'rollout' },
   { label: 'Suivre une exigence, une preuve ou une assurance', words: 'exigence preuve conformite certificat attestation assurance habilitation validite echeance controle renouveler norme', tab: hasTab('tab:compliance'), space: 'compliance' },
   { label: 'Inscrire des personnes à une formation', words: 'formation former session inscription inscrire place presence emargement personne formee', tab: hasTab('tab:training'), space: 'training' },
+  { label: 'Préparer le programme et inviter des personnes', words: 'programme evenement salle horaire grille invite invitation inviter reponse accueil arrivee convier ceremonie inauguration', tab: hasTab('tab:guests'), space: 'guests' },
   { label: 'Noter ou lever une réserve', words: 'reserve lever levee defaut malfacon chantier travaux visite compte rendu photo plan entreprise', tab: hasTab('tab:visits'), space: 'visits' },
   { label: 'Suivre ce qui reste après la clôture', words: 'suite cloture garantie contrat preavis resultat mesurer apres', tab: hasTab('tab:followups'), space: 'followups' },
   { label: 'Préparer une mise en production', words: 'mise production bascule mep deploiement garantie', tab: (groups) => groups.flatMap((g) => g.tabs).find((t) => searchFold(t.label).includes('mise') && searchFold(t.label).includes('production'))?.key },

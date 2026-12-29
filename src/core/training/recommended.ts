@@ -73,6 +73,8 @@ const registrationType = (course: string, session: string): ObjectTypeDef => ({
     { key: 'personne', label: 'Personne', type: 'person', required: true },
     { key: 'formation', label: 'Formation', type: 'reference', refType: course, required: true },
     { key: 'session', label: 'Session', type: 'reference', refType: session },
+    { key: 'courriel', label: 'Courriel', type: 'text', format: 'email', description: 'Pour la convocation. Vide : l’adresse se saisit au moment de l’envoi.' },
+    { key: 'convoquee_le', label: 'Convocation envoyée le', type: 'date' },
     { key: 'formee_le', label: 'Formation suivie le', type: 'date' },
   ],
 });
@@ -86,8 +88,8 @@ export function withRecommendedTraining(def: MethodDefinition): MethodDefinition
   const registration = addExampleType(out, registrationType(course, session), REGISTRATION_FLOW);
   const block: TrainingConfig = {
     courses: { typeKey: course, validityMonthsField: 'validite_mois', seatsField: 'places' },
-    sessions: { typeKey: session, courseField: 'formation', dateField: 'date_session', endField: 'dernier_jour', seatsField: 'places', placeField: 'lieu', trainerField: 'formateur' },
-    registrations: { typeKey: registration, courseField: 'formation', sessionField: 'session', personField: 'personne', trainedOnField: 'formee_le', registeredState: 'inscrite', trainedState: 'suivie', absentState: 'absence' },
+    sessions: { typeKey: session, courseField: 'formation', dateField: 'date_session', endField: 'dernier_jour', seatsField: 'places', placeField: 'lieu', trainerField: 'formateur', hoursField: 'horaires' },
+    registrations: { typeKey: registration, courseField: 'formation', sessionField: 'session', personField: 'personne', trainedOnField: 'formee_le', emailField: 'courriel', calledField: 'convoquee_le', registeredState: 'inscrite', trainedState: 'suivie', absentState: 'absence' },
   };
   out.modules = { ...(out.modules ?? {}), [TRAINING_MODULE_ID]: block };
   return out;

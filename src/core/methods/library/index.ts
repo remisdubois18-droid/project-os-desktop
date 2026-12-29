@@ -79,6 +79,7 @@ import { achatMateriel_1_0_0 } from './achat-materiel-1.0.0';
 import { deploiement_1_0_0 } from './deploiement-1.0.0';
 import { travaux_1_0_0 } from './travaux-1.0.0';
 import { evenement_1_0_0 } from './evenement-1.0.0';
+import { evenement_1_1_0 } from './evenement-1.1.0';
 import { accompagnement_1_0_0 } from './accompagnement-1.0.0';
 import { cycleV_2_6_0 } from './cycle-v-2.6.0';
 import { iterationsCourtes_2_7_0 } from './iterations-courtes-2.7.0';
@@ -88,8 +89,11 @@ import { safe_1_6_0 } from './safe-1.6.0';
 import { services_2_6_0 } from './services-2.6.0';
 import { achatMateriel_1_1_0 } from './achat-materiel-1.1.0';
 import { deploiement_1_1_0 } from './deploiement-1.1.0';
+import { deploiement_1_2_0 } from './deploiement-1.2.0';
 import { travaux_1_1_0 } from './travaux-1.1.0';
+import { travaux_1_2_0 } from './travaux-1.2.0';
 import { accompagnement_1_1_0 } from './accompagnement-1.1.0';
+import { accompagnement_1_2_0 } from './accompagnement-1.2.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -199,6 +203,11 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: deploiement_1_1_0, projectType: true, idea: 'La même chose installée à plusieurs endroits : un site pilote, puis des vagues ; une grille montre chaque site et chaque étape.' },
   { definition: travaux_1_1_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
   { definition: accompagnement_1_1_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
+  // Chantier 21 (D-1110 à D-1116) : invités et programme, convocations, plusieurs preuves ; idée reprise de la source.
+  { definition: deploiement_1_2_0, projectType: true, idea: 'La même chose installée à plusieurs endroits : un site pilote, puis des vagues ; une grille montre chaque site et chaque étape.' },
+  { definition: travaux_1_2_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
+  { definition: evenement_1_1_0, projectType: true, idea: 'Une date qui ne bouge pas : temps forts, salles et matériel réservés, budget et recettes, déroulé du jour heure par heure.' },
+  { definition: accompagnement_1_2_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
 ];
 
 export {

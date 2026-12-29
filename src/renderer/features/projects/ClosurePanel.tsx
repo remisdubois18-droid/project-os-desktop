@@ -25,6 +25,7 @@ import { decisionWhy } from './decision-why';
 import { closureRemaining, closureRemainingLines, closureReminderLines } from '../../../core/domain/closure-remaining';
 import { toIsoDate } from '../../../core/domain/dates';
 import { useFollowupPicker } from '../../components/followup-picker';
+import { ClosureTodo, useBookingRelease } from './closure-todo';
 
 /** Genres de décision possibles pour clôturer : approuvé (avec ou sans réserves), sinon dérogation si elle est possible, sinon aucun. */
 export function closureKinds(o: Pick<ClosureOverview, 'canClose' | 'derogable'>): MilestoneDecisionKind[] {
@@ -94,6 +95,7 @@ export function ClosureDialog({
   const toast = useToast();
   const reminders = useQuery(() => call('reminder.list', {}), []);
   const followups = useFollowupPicker(project, ctx?.method?.definition, ctx?.items);
+  const bookings = useBookingRelease(project.id);
   const kept = (reminders.data ?? []).filter((r) => r.projectId === project.id && r.when.kind === 'at').length;
   return (
     <DecisionDialog
@@ -106,6 +108,7 @@ export function ClosureDialog({
         <>
           <TimerNotice scope={{ projectId: project.id }} once="le projet clôturé" />
           {followups.node}
+          {bookings.node}
         </>
       }
       commentLabel="Bilan de clôture"
@@ -114,15 +117,16 @@ export function ClosureDialog({
       onSubmit={async (kind, comment, reserves, received) => {
         if (kind === 'rejected') return;
         if (followups.unread) throw new Error(followups.unread);
-        // Les suites cochées et la clôture s'écrivent ensemble : une clôture refusée n'en laisse aucune.
+        // Les suites cochées, les réservations annulées et la clôture s'écrivent ensemble : une clôture refusée n'en laisse aucune.
         const close = { id: project.id, rev: project.rev, kind, comment, ...(reserves ? { reserves } : {}), ...(received ? { received } : {}) };
-        if (followups.count === 0) await call('projects.close', close);
+        if (followups.count === 0 && bookings.count === 0) await call('projects.close', close);
         else
           await withBatch(async (inBatch) => {
-            await followups.create(inBatch);
+            if (followups.count > 0) await followups.create(inBatch);
+            if (bookings.count > 0) await bookings.cancel(inBatch);
             await inBatch('projects.close', close);
           });
-        toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})${followups.count > 0 ? `. ${plural(followups.count, 'suite gardée', 'suites gardées')} dans « Suites du projet »` : ''}`);
+        toast.success(`Projet clôturé (${DECISION_LABELS[kind].toLowerCase()})${followups.count > 0 ? `. ${plural(followups.count, 'suite gardée', 'suites gardées')} dans « Suites du projet »` : ''}${bookings.count > 0 ? `. ${plural(bookings.count, 'réservation annulée', 'réservations annulées')}` : ''}`);
       }}
     />
   );
@@ -253,6 +257,7 @@ export function ClosurePanel({ ctx, project }: { ctx: ProjectContext; project: P
           <ExpectedDocuments ctx={ctx} phaseKey={null} />
           <ExpectedMeetings ctx={ctx} phaseKey={null} />
           <CheckList checks={o.checks} ctx={ctx} />
+          <ClosureTodo ctx={ctx} project={project} />
           <DecisionRequestButton decider={o.approval?.role ?? o.decider} label="Préparer la demande de décision de la clôture…" onOpen={() => setRequesting(++opened.current)} />
           <p>
             {/* S2 (audit de simplicité) : le bouton bleu de la fiche est « Enregistrer la fiche » ; clôturer est un geste rare. */}

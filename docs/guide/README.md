@@ -39,7 +39,7 @@ Le même guide se lit dans l’application : **Aide**, onglet **Guide complet**.
 |---|---|---|
 | 5 | [Étapes, jalons, changements et clôture](05-phases-jalons.md) | Passer une étape, traiter un changement, clôturer |
 | 6 | [Risques et budget](06-risques-budget.md) | Risques, décisions, budget, achats, temps passé |
-| 22 | [Exigences, preuves et formations](22-exigences-formations.md) | Certificats et assurances à renouveler, contrôles, inscriptions, présences |
+| 22 | [Exigences, preuves et formations](22-exigences-formations.md) | Certificats et assurances à renouveler, contrôles, inscriptions, convocations, invités et programme |
 | 23 | [Argent à recevoir](23-argent-a-recevoir.md) | Subventions, versements, factures aux clients, prix d’une journée, justificatifs |
 | 24 | [Réserves, visites et suites après la clôture](24-reserves-visites-suites.md) | Défauts à corriger, plan, compte rendu avec photos, garanties et contrats à suivre |
 | 7 | [Portefeuille](07-portefeuille.md) | Tous les projets ensemble : tâches, charge, demandes, rapports |

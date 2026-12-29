@@ -826,7 +826,9 @@ Clôturer enregistre la fin du projet et son bilan. Le projet reste consultable,
 
 1. Dans la **Fiche projet**, descendez au cadre **Clôture du projet**.
 2. Lisez les contrôles, par exemple « Aucune action ne reste ouverte. ». Terminez ou annulez ce qui bloque.
+   **Ce qui reste avant la clôture** donne la liste des éléments ouverts : cliquez sur l’un d’eux pour l’ouvrir.
 3. Cliquez sur **Clôturer le projet…**. La fenêtre rappelle ce qui est encore ouvert.
+   Si une salle ou du matériel est réservé plus tard, cochez la case pour annuler ces réservations avec la clôture.
 4. Choisissez la décision et écrivez le **Bilan de clôture**, obligatoire.
 5. Cliquez sur **Enregistrer la décision**. Elle reste lisible sous **Décisions de clôture**, avec le bilan.
 
