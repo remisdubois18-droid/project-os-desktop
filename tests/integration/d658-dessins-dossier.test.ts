@@ -1,4 +1,5 @@
 /** D-658 : le dessin de chaque schéma est écrit à côté de lui dans le dossier de son projet, et suit ses versions. */
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -41,6 +42,9 @@ const until = async (test: () => boolean) => {
   };
   await expect.poll(reached, { timeout: 15_000, interval: 25 }).toBe(true);
 };
+/** Attend que le dessin du dossier soit aussi noté dans la base : le fichier est écrit d'abord, sa ligne ensuite. */
+const noted = (name: string) =>
+  until(() => app.requireSession().db.get<{ sha256: string }>('SELECT sha256 FROM project_folder_drawings')?.sha256 === createHash('sha256').update(readFileSync(join(folder, 'Documents', name))).digest('hex'));
 /** Laisse passer une écriture qui ne devrait pas avoir lieu. */
 const settle = async () => {
   await app.call('projectfolder.state', { projectId });
@@ -158,13 +162,16 @@ it('dessin refait par un collègue, ou écrit sous un ancien titre : reconnu, sa
   const a = await create('Atelier');
   await until(() => drawings().length === 1);
   const name = drawings()[0]!;
+  await noted(name);
   const first = app.requireSession().db.get<{ sha256: string }>('SELECT sha256 FROM project_folder_drawings')!.sha256;
   await save(a.item.id, 1, 'Deuxième');
   await until(() => read(name).includes('Deuxième'));
+  await noted(name);
   // Ce poste n'a noté que la première version ; le fichier vient d'un autre.
   app.requireSession().db.run('UPDATE project_folder_drawings SET sha256 = ?', first);
   await save(a.item.id, 2, 'Troisième');
   await until(() => drawings().length === 1 && read(name).includes('Troisième'));
+  await noted(name);
   app.requireSession().db.run('DELETE FROM project_folder_drawings');
   app.requireSession().db.run("UPDATE items SET title = 'Atelier renommé' WHERE id = ?", a.item.id);
   await save(a.item.id, 3, 'Quatrième');
