@@ -110,7 +110,9 @@ describe('sprints et dates (D-868)', () => {
     const [a, b, c, d] = [sprint('A', 'en_cours', '2026-12-01', '2026-12-14'), sprint('B', 'en_cours', '2026-12-10', '2026-12-20'), sprint('C', 'planifie', '2026-12-18', '2026-12-30'), sprint('D', 'planifie', '2026-12-30', '2027-01-10')];
     const all = totals([a, b, c, d]);
     expect(sprintConflicts(all)).toEqual([`2 sprints sont en cours en même temps : ${a.ref}, ${b.ref}.`, `Des sprints ont des dates qui se croisent : ${b.ref} et ${c.ref}.`]);
-    expect(sprintConflictsOf(all.find((s) => s.id === c.id)!, all)).toEqual([`${a.ref}, ${b.ref} sont déjà en cours.`]);
+    expect(sprintConflictsOf(all.find((s) => s.id === c.id)!, all)).toEqual([`Ses dates croisent celles de ${b.ref}.`]);
+    expect(sprintConflictsOf(all.find((s) => s.id === a.id)!, all)).toEqual([`${b.ref} est aussi en cours.`]);
+    expect(sprintConflictsOf(all.find((s) => s.id === d.id)!, all)).toEqual([]);
     expect(sprintConflicts(totals([c, d]))).toEqual([]);
   });
   it('terminé, annulé ou sans dates : rien', () => {

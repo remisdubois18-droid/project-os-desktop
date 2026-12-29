@@ -115,14 +115,17 @@ function Frame({ state, children }: { state: string; children: React.ReactNode }
 }
 
 /** Ce qui donne le prévu : la référence, nommée et au choix, puis la phrase du serveur. */
-function ReferenceLine({ s, onReference }: { s: EarnedValueSummary; onReference?: (id: string | null) => void }) {
+function ReferenceLine({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
+  const read = s.reference?.id ?? '';
+  // Le choix se voit tout de suite, avant la réponse ; une référence retirée entre-temps laisse celle que le serveur a prise.
+  const value = choice === null ? '' : choice !== undefined && s.references.some((r) => r.id === choice) ? choice : read;
   const text = s.explanations.find((e) => e.key === REFERENCE_NOTE)?.text;
   return (
     <div className="finance-ev-reference" data-finance="valeur-acquise-reference">
       {s.references.length > 0 && (
         <label>
           Prévu calculé sur{' '}
-          <select value={s.reference?.id ?? ''} onChange={(e) => onReference?.(e.target.value || null)}>
+          <select value={value} aria-busy={value !== read || undefined} onChange={(e) => onReference?.(e.target.value || null)}>
             {s.references.map((r) => (
               <option key={r.id} value={r.id}>
                 Référence n° {r.number} « {r.label} »
@@ -139,7 +142,7 @@ function ReferenceLine({ s, onReference }: { s: EarnedValueSummary; onReference?
 
 const REFERENCE_NOTE = 'note.reference';
 
-function Figures({ s, onReference }: { s: EarnedValueSummary; onReference?: (id: string | null) => void }) {
+function Figures({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const explanation = (key: string) => s.explanations.find((e) => e.key === key)?.text;
   const isNote = (key: string) => key.startsWith('note.');
   const rule = s.explanations.filter((e) => !isNote(e.key) && !INDICES.some(([k]) => k === e.key));
@@ -149,7 +152,7 @@ function Figures({ s, onReference }: { s: EarnedValueSummary; onReference?: (id:
       <p className="small muted finance-ev-date" data-finance="valeur-acquise-date">
         Date d’état : {formatDateFr(s.asOf)}
       </p>
-      <ReferenceLine s={s} onReference={onReference} />
+      <ReferenceLine s={s} choice={choice} onReference={onReference} />
       {s.message && (
         <p className="finance-ev-message" data-finance="valeur-acquise-message">
           {s.message}
@@ -238,10 +241,10 @@ function Figures({ s, onReference }: { s: EarnedValueSummary; onReference?: (id:
 }
 
 /** Présentation sans lecture (essais, rendu serveur) : ce que la section montre pour un état de `useQuery` donné. */
-export function EarnedValueView({ projectId, state, onReference }: { projectId: string; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>; onReference?: (id: string | null) => void }) {
+export function EarnedValueView({ projectId, state, choice, onReference }: { projectId: string; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const shown = decide(state, projectId);
   if (shown.kind === 'none') return null;
-  if (shown.kind === 'figures') return <Figures s={shown.summary} onReference={onReference} />;
+  if (shown.kind === 'figures') return <Figures s={shown.summary} choice={choice} onReference={onReference} />;
   return (
     <Frame state={shown.kind === 'failed' ? 'failed' : shown.state}>
       <p className="finance-ev-message" data-finance="valeur-acquise-message">
@@ -256,5 +259,5 @@ export function EarnedValueSection({ projectId }: { projectId: string }) {
   const [choice, setChoice] = useState<{ projectId: string; id: string | null } | null>(null);
   const referenceId = choice?.projectId === projectId ? choice.id : undefined;
   const q = useQuery(() => loadEarnedValue(projectId, DEPS, referenceId), [projectId, referenceId]);
-  return <EarnedValueView projectId={projectId} state={q} onReference={(id) => setChoice({ projectId, id })} />;
+  return <EarnedValueView projectId={projectId} state={q} choice={referenceId} onReference={(id) => setChoice({ projectId, id })} />;
 }

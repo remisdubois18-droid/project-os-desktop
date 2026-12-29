@@ -442,7 +442,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     key: 'rules',
     label: 'Règles du calcul',
     value: null,
-    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Un avenant compte une fois signé, quand il a quitté son premier statut. Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
+    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Un avenant compte une fois signé, quand la méthode ne range plus son statut dans « À faire ». Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
   });
 
   const suppliers = live

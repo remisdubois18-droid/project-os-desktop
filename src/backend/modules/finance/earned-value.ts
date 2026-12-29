@@ -31,6 +31,7 @@
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
+import { baselineFields } from '../../../core/domain/baselines';
 import { isIsoDate } from '../../../core/domain/dates';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import {
@@ -89,7 +90,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     /* Référence du planning (D-865) : ses dates donnent le prévu, pour qu'une tâche repoussée garde son retard. La plus récente, sinon celle demandée. */
     const references = (await ctx.app.call('baselines.list', { projectId: p.projectId })).map(({ id, number, label, capturedAt }) => ({ id, number, label, capturedAt }));
     const reference = p.referenceId === null ? null : (references.find((r) => r.id === p.referenceId) ?? references[0] ?? null);
-    const before = new Map(reference ? session.baselines.itemsAt(p.projectId, reference.id).map((b) => [b.id, b]) : []);
+    const before = new Map(reference ? session.baselines.itemsAt(p.projectId, reference.id).map((b) => [b.id, { ...b, fields: baselineFields(def, b) }]) : []);
     let apart = 0;
 
     /* Tâches : les éléments du coût budgété (BAO-5), puis les autres éléments rendus — écartés, leur réalisé valorisé daté compté. */
@@ -153,8 +154,14 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           return { planned: l.planned, actual: l.actual, date: l.date ?? null, plannedDate, done: l.category === 'done', cancelled };
         })
       : [];
-    const counted = new Set([...dateKeys.keys(), ...(linesCounted ? config.budget.types.map((t) => t.typeKey) : [])]);
-    const removed = [...before.values()].filter((b) => counted.has(b.typeKey) && !byId.has(b.id)).length;
+    /* Supprimés depuis : seulement ce qui comptait dans la référence, et jamais une fiche seulement illisible. */
+    const amountKeys = new Map([...workload.types.map((t) => [t.typeKey, t.loadField] as const), ...(linesCounted ? config.budget.types.map((t) => [t.typeKey, t.plannedField] as const) : [])]);
+    const gone = [...before.values()].filter((b) => {
+      const key = amountKeys.get(b.typeKey);
+      return !byId.has(b.id) && !!key && Number(b.fields[key]) > 0 && stateCategory(def, b.typeKey, b.state) !== 'cancelled';
+    });
+    const unreadable = new Set(gone.length > 0 ? (await ctx.app.call('items.unreadable', { projectId: p.projectId })).map((u) => u.id) : []);
+    const removed = gone.filter((b) => !unreadable.has(b.id)).length;
 
     const result = computeEarnedValue({ asOf, periodKind: kind, calendar: days === null ? null : daysOf(null).calendar, tasks, lines });
 
@@ -172,7 +179,9 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       {
         key: 'note.lines',
         text: linesCounted
-          ? 'Une ligne du budget n’a qu’une date : son prévu et son payé sont comptés à cette date.'
+          ? reference
+            ? 'Une ligne du budget n’a qu’une date : son prévu est compté à celle de la référence, son payé à sa date actuelle.'
+            : 'Une ligne du budget n’a qu’une date : son prévu et son payé sont comptés à cette date.'
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
     ];
