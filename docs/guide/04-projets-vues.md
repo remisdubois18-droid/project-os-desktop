@@ -286,6 +286,28 @@ Avec deux lignes du même type, **Fusionner les deux…** en fait une seule (voi
 - Le changement de statut suit les règles de la méthode. Un motif peut vous être demandé.
 - Ces gestes demandent un projet que vous pouvez modifier.
 
+### Remplir la liste comme un tableur
+
+Vous pouvez choisir un bloc de cases, y coller un tableau copié d’Excel, ou recopier une valeur vers le bas.
+
+1. Appuyez sur une case et glissez jusqu’à la dernière. **Majuscule** + clic, ou **Majuscule** + flèches, étend le bloc.
+2. Une barre paraît sous la liste. Choisissez le geste :
+   - **Ctrl + V** colle le tableau copié d’Excel, à partir de la première case du bloc.
+   - **Recopier vers le bas** (Ctrl + D) met la première ligne du bloc dans les suivantes.
+   - **Copier** (Ctrl + C) prend le bloc pour un tableur.
+3. **Annuler**, dans le message, défait tout le geste.
+
+Pour coller sans choisir de bloc, cliquez la première case à remplir, puis **Ctrl + V**.
+
+**À savoir :**
+
+- Une personne, un choix et un statut se collent par leur nom. Une date s’écrit avec l’année entière, comme 31/12/2026.
+- Si une valeur ne se lit pas, une fenêtre le dit avant d’écrire. Vous pouvez changer le reste ou tout laisser.
+- Aucune ligne n’est créée. Le titre et la référence ne changent pas.
+- Une valeur seule remplit tout le bloc. Une case vide efface la valeur.
+- 500 lignes au plus à la fois. Un statut qui demande un motif se change seul.
+- **Échap** ou **Ne plus choisir** abandonne le bloc.
+
 ### Choisir l’affichage de la liste
 
 Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change ni la méthode ni le projet.

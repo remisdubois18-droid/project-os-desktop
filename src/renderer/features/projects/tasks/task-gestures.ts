@@ -51,7 +51,7 @@ async function attempt<T>(skipped: Skipped[], ref: string, write: () => Promise<
     return null;
   }
 }
-const NO_CHANGE = 'a déjà cette valeur';
+export const NO_CHANGE = 'a déjà cette valeur';
 export const CHANGED_SINCE = 'a changé depuis';
 const IN_BIN = 'est dans la corbeille';
 export const ERASED = 'est supprimé définitivement';
