@@ -459,6 +459,21 @@ describe('portée de l’équipe', () => {
   });
 });
 
+describe('une colonne qui nomme une personne ne porte pas le nom d’un autre (EQ-5, EQ-9)', () => {
+  const edits = author({ taches: 'edit' });
+  it('refuse « créé par » ou « modifié par » au nom d’un autre membre, accepte le sien, tolère le vide', () => {
+    expect(judge(edits, newItem('n', 'task', { created_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    expect(judge(edits, newItem('n', 'task', { created_by: 'Camille Martin' }))).toBeNull();
+    expect(judge(edits, newItem('n', 'task', { created_by: 'Camille Martin', updated_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    // Une mise à jour ordinaire, sans toucher au nom, reste permise ; le nom repris est le sien.
+    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x' }))).toBeNull();
+    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x', updated_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x', updated_by: 'Camille Martin' }))).toBeNull();
+    // Le responsable du projet peut porter le nom d'un autre (partage, reprise de fichier).
+    expect(judge(owner, newItem('n', 'task', { created_by: 'Alex Petit' }))).toBeNull();
+  });
+});
+
 describe('ligne de Journal relue comme une vérité : droit de la rubrique citée (EQ-2, D-856)', () => {
   const ligneJournal = (action: string, item: string) => row('insert', 'events', ['fe'], { id: 'fe', project_id: P, actor_id: ME, entity_kind: 'item', entity_id: item, action });
   it('demande la Modification sur la rubrique de l’élément cité pour un accord redonné ou un passage de statut', () => {
