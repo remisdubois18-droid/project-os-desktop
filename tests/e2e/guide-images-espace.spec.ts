@@ -158,6 +158,16 @@ test('images du guide : l’Espace de travail', async () => {
     await expect(contenu.getByRole('radio', { name: 'Très grande' })).toBeVisible();
     await menuEnHaut();
     await photo('img-parametres');
+    // Les quatre menus de gauche au choix, sous le titre qui les présente.
+    await expect(contenu.getByRole('radio', { name: 'Complet' })).toBeChecked();
+    await expect(contenu.getByRole('radio', { name: 'Deux colonnes' }).first()).toBeVisible();
+    await contenu.getByRole('heading', { name: 'Présentation des écrans' }).evaluate((el) => {
+      const titre = el as unknown as { style: { scrollMarginTop: string }; scrollIntoView(o: { block: 'start' }): void };
+      titre.style.scrollMarginTop = '24px';
+      titre.scrollIntoView({ block: 'start' });
+    });
+    await menuEnHaut();
+    await photo('img-menu-gauche');
 
     await rubrique(page, 'Mes jours de travail');
     await expect(contenu.getByLabel('Semaine : mercredi (rythme 1)')).toHaveValue('am');

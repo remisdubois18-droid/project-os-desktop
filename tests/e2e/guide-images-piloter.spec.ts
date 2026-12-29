@@ -202,7 +202,7 @@ test('piloter : livrables, changements, décisions, dépenses, temps, marché et
     await ongletProjet(page, 'Marchés et achats', { exact: true });
     const fiche = page.locator('[data-procurement="marche"]');
     await expect(fiche.locator('[data-procurement="pieces-marche"]')).toContainText('Dépannage urgent');
-    await photo(page, 'img-marches', page.locator('[data-procurement="onglet"]'));
+    await photo(page, 'img-marches', page.locator('[data-procurement="onglet"]'), 48);
 
     await ouvrirProjet(page, 'Outil de suivi');
     await ongletProjet(page, 'Temps', { exact: true });

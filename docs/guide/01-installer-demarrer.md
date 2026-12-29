@@ -229,7 +229,7 @@ Ces réglages sont dans **Paramètres**, rubrique **Apparence**. Ils s’appliqu
 - **Thème** : **Clair** (au départ), **Sombre** ou **Comme le système**, qui suit le réglage de Windows.
 - **Taille du texte** : **Normale**, **Grande** ou **Très grande**.
 
-![Paramètres, rubrique Apparence : le thème et la taille du texte](images/img-parametres.webp)
+![Paramètres, rubrique Apparence : le thème, la taille du texte, puis le menu de gauche](images/img-parametres.webp)
 
 Pour agrandir toute la fenêtre, utilisez **Ctrl** et **+**, ou **Ctrl** et **-**. **Ctrl + 0** revient à la taille réelle.
 
@@ -254,6 +254,8 @@ Pour le menu de gauche :
 - **Liste courte** retire les noms des projets du menu de **Portefeuille** : la liste est plus courte. Ils restent dans **Projets** et dans **Ma journée**.
 - **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois.
 - **Deux colonnes** met les parties de l’application à gauche, et leurs rubriques à côté. Dans une petite fenêtre, les parties reviennent en haut.
+
+![Les quatre menus de gauche au choix : « Complet » est celui de départ](images/img-menu-gauche.webp)
 
 Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’une, et vous choisissez l’affichage en haut de la page :
 
