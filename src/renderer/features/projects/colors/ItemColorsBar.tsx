@@ -10,7 +10,7 @@ import { useToast } from '../../../components/toast';
 import { plural } from '../../../components/text';
 import { Button, Modal } from '../../../components/ui';
 import { KanbanColorChoice } from '../views/KanbanColorChoice';
-import type { ItemColors } from './use-item-colors';
+import type { ItemColors } from './use-color-rules';
 import './item-colors.css';
 
 export function ItemColorsButton({ colors }: { colors: ItemColors }) {
@@ -84,7 +84,7 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
       }
     >
       <p className="small muted">
-        Vos couleurs valent pour vous, dans la liste, le Kanban, le Planning et le Calendrier de ce projet. Si plusieurs conditions sont remplies, la première donne sa couleur.
+        Vos couleurs valent pour vous, {colors.where ?? 'dans la liste, le Kanban, le Planning et le Calendrier de ce projet'}. Si plusieurs conditions sont remplies, la première donne sa couleur.
         {!colors.keeps && ' Elles ne seront pas gardées après la fermeture de l’application.'}
       </p>
       <div ref={list}>

@@ -45,7 +45,7 @@ interface Part {
 type Open = (projectId: string, itemId: string) => void;
 type Frame = Pick<PlanFrame, 'from' | 'plan'> & { todayLeft: number };
 
-export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen, back }: CommonViewProps) {
+export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen, colorOf, back }: CommonViewProps) {
   const [settings, setSettings] = useState(remembered);
   const change = useCallback((next: Partial<Settings>) => setSettings((remembered = { ...remembered, ...next })), []);
   const parts = useMemo(() => projects.map((owner): Part => ({ owner, plan: planProject(owner.def, owner.tasks, today, settings.done) })), [projects, today, settings.done]);
@@ -74,7 +74,7 @@ export function AllTasksTimeline({ projects, everyProject, today, tools, onOpen,
         <Chart frame={frame} today={today} leftDay={leftDay} team={days?.team.calendar ?? null} which={shown.map((p) => p.owner.project.id).join()} onRoom={setRoom}>
           {(drawn) =>
             shown.map(({ owner, plan }) => (
-              <ProjectPart key={owner.project.id} owner={owner} plan={plan} frame={drawn} folded={settings.folds[owner.project.id] ?? startFolded} back={back} onFold={fold} onOpen={open} />
+              <ProjectPart key={owner.project.id} owner={owner} plan={plan} frame={drawn} folded={settings.folds[owner.project.id] ?? startFolded} colorOf={colorOf} back={back} onFold={fold} onOpen={open} />
             ))
           }
         </Chart>
@@ -176,7 +176,7 @@ function Chart({ frame, today, leftDay, team, which, onRoom, children }: { frame
 }
 
 /** Un projet : son titre, qui le replie, puis ses éléments datés par tranches. Replié, une barre fine dit sa période. */
-const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, back, onFold, onOpen }: Part & { frame: Frame; folded: boolean; back: string | null; onFold: (projectId: string, folded: boolean) => void; onOpen: Open }) {
+const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, colorOf, back, onFold, onOpen }: Part & { frame: Frame; folded: boolean; colorOf: CommonViewProps['colorOf']; back: string | null; onFold: (projectId: string, folded: boolean) => void; onOpen: Open }) {
   const { project } = owner;
   const { rows, undated, period } = plan;
   const [limit, setLimit] = useState(() => sliceWith(rows.findIndex((r) => r.task.item.id === back), SLICE));
@@ -223,7 +223,7 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, back
       {open && (
         <ul className="all-tasks-rows">
           {rows.slice(0, limit).map((row) => (
-            <TaskRow key={row.task.item.id} row={row} owner={owner} frame={frame} onOpen={onOpen} />
+            <TaskRow key={row.task.item.id} row={row} owner={owner} frame={frame} color={colorOf(row.task.item.id)} onOpen={onOpen} />
           ))}
           {rows.length > limit && (
             <li className="timeline-row all-tasks-more">
@@ -237,7 +237,7 @@ const ProjectPart = memo(function ProjectPart({ owner, plan, frame, folded, back
 });
 
 /** Une ligne : le nom et la barre ouvrent la fiche. Un blocage passe avant un retard. */
-const TaskRow = memo(function TaskRow({ row, owner, frame, onOpen }: { row: PlanRow<Task>; owner: ProjectTasks; frame: Frame; onOpen: Open }) {
+const TaskRow = memo(function TaskRow({ row, owner, frame, color, onOpen }: { row: PlanRow<Task>; owner: ProjectTasks; frame: Frame; color: string | undefined; onOpen: Open }) {
   const { task, start, end } = row;
   const { item, blocked } = task;
   const late = task.late && blocked === null;
@@ -263,6 +263,7 @@ const TaskRow = memo(function TaskRow({ row, owner, frame, onOpen }: { row: Plan
         <button
           {...press}
           className={`timeline-bar cat-${task.column === 'done' || task.column === 'active' ? task.column : 'todo'}${late ? ' is-overdue' : ''}${blocked !== null ? ' is-blocked' : ''}${point ? ' is-milestone' : ''}`}
+          data-item-color={point || blocked !== null ? undefined : color}
           style={{ left, width: Math.max(width, 8) }}
         >
           {width > 60 && item.title}

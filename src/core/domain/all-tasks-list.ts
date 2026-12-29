@@ -5,12 +5,16 @@
  * Une autre information est commune quand elle porte le même nom et le même genre dans deux méthodes ; ses choix se comparent par leur libellé,
  * jamais par leur clé. Un champ qui désigne des éléments ou des fichiers n'a pas de sens d'un projet à l'autre : il n'est pas proposé.
  */
-import type { Item } from '../contracts/entities';
+import type { FieldValues, Item } from '../contracts/entities';
+import { totalReader, vatOf } from '../vat';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { COMMON_COLUMNS, COMMON_LABELS, type CommonColumn } from './all-tasks';
 import { fieldKind, fieldUnit } from './field-kind';
-import type { RuleField, RuleKind, RuleValue } from './filter-rules';
+import type { ReadyColor } from './color-rules';
+import { rulesHold, type RuleContext, type RuleField, type RuleKind, type RuleValue } from './filter-rules';
 import { itemFilterValue } from './item-filter-fields';
+import type { LabelColorKey } from './labels';
+import type { TotalRead } from './list-totals';
 import { findType, findWorkflow } from './method-model';
 import { projectPrefix, qualifiedRef } from './qualified-ref';
 import { searchFold } from './search-text';
@@ -193,4 +197,25 @@ export function groupTaskLines<O extends TasksOwner>(lines: readonly TaskLine<O>
 export function shownTaskColumns(chosen: readonly string[] | null | undefined, available: readonly string[]): string[] {
   const kept = [...new Set(chosen ?? START_COLUMNS)].filter((c) => available.includes(c));
   return kept.includes('title') ? kept : ['title', ...kept];
+}
+
+/** Couleur de chaque tâche colorée (D-1165) : la première règle remplie donne la sienne. */
+export function taskColors(owners: readonly TasksOwner[], ready: readonly ReadyColor[], fields: ReadonlyMap<string, RuleField>, reads: RuleContext): Map<string, LabelColorKey> {
+  const out = new Map<string, LabelColorKey>();
+  if (ready.length === 0) return out;
+  for (const owner of owners)
+    for (const task of owner.tasks) {
+      const hit = ready.find((r) => rulesHold(r.rules, fields, (key) => taskValue(owner, task, fields.get(key)!), reads));
+      if (hit) out.set(task.item.id, hit.color);
+    }
+  return out;
+}
+
+/** Nombre d'une colonne commune pour une tâche (D-1166) : chaque projet le lit dans son champ, avec sa devise et sa TVA. */
+export function taskTotals(owners: readonly (TasksOwner & { project: { fields?: FieldValues | undefined }; items: readonly Item[] })[]): (line: { owner: TasksOwner; task: TaskFacts }, column: string) => TotalRead | null {
+  const readers = new Map(owners.map((o) => [o.project.id, totalReader(o.def, vatOf(o.project.fields), o.items)]));
+  return ({ owner, task }, column) => {
+    const field = ownFields(owner.def, task.item.typeKey).get(column);
+    return field ? (readers.get(owner.project.id)?.(task.item, field.key) ?? null) : null;
+  };
 }

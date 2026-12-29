@@ -12,6 +12,7 @@
  *   inventée ; une divergence est présentée avec sa provenance, l'humain choisit ; aucune correction silencieuse ;
  * - une nouvelle version de document ne remplace jamais une version existante.
  */
+import { exportColorsSchema, exportTotalsSchema } from './export-looks';
 import { z } from 'zod';
 import type { Issue } from '../errors';
 import { KEY_PATTERN } from '../method';
@@ -288,6 +289,9 @@ export const documentsParams = {
       .min(1, 'Aucune ligne à exporter.')
       .max(EXPORT_IDS_MAX, `On n’exporte pas plus de ${EXPORT_IDS_MAX.toLocaleString('fr-FR')} lignes choisies à la fois : filtrez davantage ou exportez tout.`)
       .optional(),
+    /** Couleurs et totaux de l'écran (D-1168) : portés par le PDF et les classeurs, jamais par le `.csv`, qui se relit ligne à ligne. */
+    colors: exportColorsSchema.optional(),
+    totals: exportTotalsSchema.optional(),
   }),
   /**
    * Imprime un tableau en colonnes (T9c, UC-16 partiel) : PDF paysage, une colonne du tableau par colonne de la page, cinq colonnes au plus par

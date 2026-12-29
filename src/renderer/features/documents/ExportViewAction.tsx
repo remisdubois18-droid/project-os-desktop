@@ -13,6 +13,7 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ViewActionContext, ViewExportScope } from '../types';
 import { EXPORT_CHOICE_LEGEND, EXPORT_NO_CHOICE, effectiveChoice, exportChoiceOffered, exportFileText, exportSentences, itemIdsFor, restrictionPhrase, type ExportChoice } from './export-scope';
+import { exportColors } from '../../components/print/export-looks';
 import { useRunner } from '../../components/use-runner';
 
 const FORMAT_LABELS: Record<ViewExportFormat, string> = {
@@ -56,13 +57,18 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
   const sentences = snapshot ? exportSentences(snapshot, restriction, ctx.view.kind) : null;
   const applied = effectiveChoice(choice, snapshot);
 
+  const itemIds = itemIdsFor(choice, snapshot);
+  const colors = open ? exportColors(snapshot?.colors, itemIds) : undefined;
+  const totals = snapshot?.totals && Object.keys(snapshot.totals).length > 0 ? snapshot.totals : undefined;
+  const looks = [colors ? 'couleurs' : '', totals ? 'totaux' : ''].filter(Boolean).join(' et vos ');
+
   const exportTo = async () => {
     const target = await run(() =>
       call('shell.chooseSaveTarget', { title: `Exporter la vue « ${ctx.view.label} »`, defaultPath: fileNameOf(ctx.view.label, format), filters: [{ name: FORMAT_LABELS[format], extensions: [format] }] }),
     );
     if (!target) return;
     const done = await run(
-      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options, ...(itemIdsFor(choice, snapshot) ? { itemIds: itemIdsFor(choice, snapshot)! } : {}) }),
+      () => call('documents.exportView', { projectId: ctx.project.project.id, viewKey: ctx.view.key, format, targetPath: target.path, overwrite: target.replaceConfirmed, options: ctx.options, ...(itemIds ? { itemIds } : {}), ...(format !== 'csv' && colors ? { colors } : {}), ...(format !== 'csv' && totals ? { totals } : {}) }),
       (r) => `Vue exportée : ${plural(r.rows, 'ligne', 'lignes')}, ${plural(r.columns, 'colonne', 'colonnes')}${r.truncated ? ` ; ${plural(r.truncated, 'cellule raccourcie', 'cellules raccourcies')} à 32 767 caractères (${format === 'pdf' ? 'limite d’une cellule imprimée' : 'limite d’une cellule de classeur'})` : ''}${r.replaced ? ' ; fichier existant remplacé' : ''} — ${r.path}`,
     );
     if (done) setOpen(false);
@@ -144,6 +150,11 @@ export function ExportViewAction({ ctx }: { ctx: ViewActionContext }) {
               ))}
             </select>
           </FormField>
+          {looks && (
+            <p className="muted small" data-testid="view-export-looks">
+              {format === 'csv' ? `Ce format ne garde pas vos ${looks}.` : `Le fichier garde vos ${looks}${colors ? ', avec ce que chaque couleur veut dire' : ''}.`}
+            </p>
+          )}
           {snapshot?.drawing && (
             <div className="export-drawing">
               <p id="view-export-drawing-hint" className="muted small">

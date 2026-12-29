@@ -45,6 +45,12 @@ function presentationsOf(def: MethodDefinition): ReadonlyMap<string, Shown> {
   return out;
 }
 
+/** Devise d'un montant désigné par un bloc de la méthode (budget, marchés, risques, changements) ; `null` : ce champ n'en est pas un. */
+export function moneyUnit(def: MethodDefinition, typeKey: string, key: string): string | null {
+  const shown = presentationsOf(def).get(`${typeKey} ${key}`);
+  return shown?.format === 'amount' ? (shown.unit ?? DEFAULT_CURRENCY) : null;
+}
+
 /** Le champ tel qu'il se montre : un montant ou un délai de la méthode, sans présentation choisie, s'écrit avec sa devise ou en jours. */
 export function shownField(def: MethodDefinition, typeKey: string, field: FieldDef): FieldDef {
   if (field.type !== 'number' || isFormattedNumber(field)) return field;

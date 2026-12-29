@@ -34,6 +34,7 @@
  */
 import { dateToSerial, editSheetXml, minimalWorkbook } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
+import { dressRows, type RowDress } from '../spreadsheets/dress-rows';
 import { MAX_CELL_CHARS } from '../spreadsheets/ods';
 import { chartTable, checkChartModel } from './chart-svg';
 import { PRINT_HTML_LIMITS, type PrintDocument, type PrintTable } from './print-html';
@@ -132,11 +133,12 @@ function chartFigureTables(doc: PrintDocument): PrintTable[] {
 
 /**
  * Lignes de la feuille et, pour chaque ligne d'un tableau de `doc.tables`, son rang dans la feuille (`at[tableau][ligne]`,
- * à partir de 0). Disposition unique, partagée par le texte et l'option typée.
+ * à partir de 0) ; `dress` : lignes colorées ou en gras, comptées depuis 1 (D-1168). Disposition unique, partagée par le texte et l'option typée.
  */
-function layoutRows(doc: PrintDocument): { lines: string[][]; at: number[][] } {
+function layoutRows(doc: PrintDocument): { lines: string[][]; at: number[][]; dress: Map<number, RowDress> } {
   const lines: string[][] = [[doc.title]];
   const at: number[][] = [];
+  const dress = new Map<number, RowDress>();
   if (doc.subtitle) lines.push([doc.subtitle]);
   [...doc.tables, ...chartFigureTables(doc)].forEach((t, ti) => {
     const here: number[] = [];
@@ -149,12 +151,18 @@ function layoutRows(doc: PrintDocument): { lines: string[][]; at: number[][] } {
     }
     lines.push([...t.columns]);
     for (const r of t.rows) {
+      const tint = t.tints?.[here.length];
       here.push(lines.length);
       lines.push(t.columns.map((_, i) => r[i] ?? ''));
+      if (tint) dress.set(lines.length, { tint });
     }
+    // Une ligne vide avant les totaux : trier ou filtrer le tableau ne les prend pas.
+    if (t.foot) dress.set(lines.push([], t.columns.map((_, i) => t.foot![i] ?? '')), { bold: true });
   });
+  if (doc.legend?.length) lines.push([]);
+  for (const l of doc.legend ?? []) dress.set(lines.push([l.text]), { tint: l.color });
   lines.push([], [doc.footer]);
-  return { lines, at };
+  return { lines, at, dress };
 }
 
 /** Lignes de la feuille pour `doc` (fonction pure ; cellules non raccourcies). */
@@ -237,7 +245,8 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: Pr
   }
   const sheet = editSheetXml(start, { cells: [], appended: rows, cleared: [] }, { dates: typed ? new Set([TYPED_STYLE.date]) : new Set(), date1904: false });
   parts['xl/worksheets/sheet1.xml'] = sheet.xml;
-  const ordered = Object.entries(parts).map(([name, text]) => ({ name, text }));
+  const width = Math.max(1, ...doc.tables.map((t) => t.columns.length));
+  const ordered = Object.entries(dressRows(parts, layout.dress, width)).map(([name, text]) => ({ name, text }));
   ordered.sort((a, b) => (a.name === '[Content_Types].xml' ? -1 : b.name === '[Content_Types].xml' ? 1 : 0));
   return { parts: ordered, rows: rows.length, truncated, ignoredFigures: Array.isArray(doc.figures) ? doc.figures.length - charts.length : 0 };
 }

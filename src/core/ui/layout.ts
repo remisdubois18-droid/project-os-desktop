@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { blockSizeSchema } from '../contracts/block-size';
 import { LABEL_COLORS } from '../domain/labels';
+import { COLOR_RULES_MAX, ListTotalSchema, type ListTotal } from '../contracts/list-looks';
 import { FilterRulesSchema, StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
@@ -138,18 +139,14 @@ export const AnalysesViewSchema = z.strictObject({
 });
 export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
 
+export { COLOR_RULES_MAX, ListTotalSchema, type ListTotal };
 /** Nombre de vues enregistrées par liste, au plus. */
 export const SAVED_LISTS_MAX = 20;
-/** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
-/** Calcul au pied d'une colonne de nombres (D-1093). */
-export const ListTotalSchema = z.enum(['sum', 'avg', 'min', 'max']);
-export type ListTotal = z.infer<typeof ListTotalSchema>;
-
 /** Couleurs selon une condition (D-1092), dans l'ordre où elles s'essaient. */
-export const COLOR_RULES_MAX = 8;
 export const ColorRuleSchema = z.strictObject({ color: z.enum(LABEL_COLORS.map((c) => c.key)), rules: FilterRulesSchema });
 export type ColorRule = z.infer<typeof ColorRuleSchema>;
 
+/** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
 export const ListDisplaySchema = z.strictObject({
   columns: keys.nullable(),
   groupBy: key,
