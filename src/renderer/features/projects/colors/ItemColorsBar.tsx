@@ -1,5 +1,6 @@
 /** Bouton « Couleurs… », légende et fenêtre des couleurs selon une condition (D-1092). */
 import { useRef, useState } from 'react';
+import { filledRules } from '../../../../core/domain/filter-rules';
 import { LABEL_COLORS, labelColorName, type LabelColorKey } from '../../../../core/domain/labels';
 import { COLOR_RULES_MAX, type ColorRule } from '../../../../core/ui/layout';
 import { FilterRulesEditor } from '../../../components/FilterRulesEditor';
@@ -16,7 +17,7 @@ export function ItemColorsButton({ colors }: { colors: ItemColors }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button size="sm" aria-haspopup="dialog" data-testid="item-colors-open" onClick={() => setOpen(true)}>
+      <Button size="sm" aria-haspopup="dialog" data-testid="item-colors-open" disabled={!colors.ready} onClick={() => setOpen(true)}>
         Couleurs…
       </Button>
       {open && <ItemColorsDialog colors={colors} onClose={() => setOpen(false)} />}
@@ -51,8 +52,10 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
   const toast = useToast();
   const next = useRef(0);
   const list = useRef<HTMLDivElement>(null);
+  const changed = useRef(false);
   const [drafts, setDrafts] = useState<Draft[]>(() => colors.rules.map((r) => ({ ...r, id: next.current++ })));
   const change = (to: Draft[]) => {
+    changed.current = true;
     setDrafts(to);
     colors.show(rulesOf(to));
   };
@@ -66,7 +69,8 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
     requestAnimationFrame(() => list.current?.querySelector<HTMLElement>(`[data-color-rule="${id}"] [data-add-first]`)?.focus());
   };
   const close = () => {
-    colors.save(rulesOf(drafts)).catch((e: unknown) => toast.error('Les couleurs n’ont pas été gardées', [toApiError(e).message]));
+    // Fermer sans rien changer n'écrit rien : une autre fenêtre a pu régler ces couleurs entre-temps.
+    if (changed.current) colors.save(rulesOf(drafts)).catch((e: unknown) => toast.error('Les couleurs n’ont pas été gardées', [toApiError(e).message]));
     onClose();
   };
   return (
@@ -99,6 +103,7 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
               </div>
               <KanbanColorChoice name={`color-rule-${d.id}`} value={d.color} onChange={(color) => color && set(d.id, { color })} />
               <FilterRulesEditor legend="Quand" fields={colors.info.fields} value={d.rules} currentName={colors.info.currentName} onChange={(rules) => set(d.id, { rules })} />
+              {filledRules(d.rules) === null && <p className="small muted">Ajoutez une condition : sans elle, cette couleur ne sera pas gardée.</p>}
             </li>
           );
         })}
@@ -106,7 +111,7 @@ function ItemColorsDialog({ colors, onClose }: { colors: ItemColors; onClose: ()
       </div>
       {drafts.length < COLOR_RULES_MAX && <Button onClick={add}>Ajouter une couleur</Button>}
       <p className="small muted" role="status">
-        {drafts.length === 0 ? 'Aucune couleur pour l’instant.' : plural(colors.count, 'élément coloré dans cette vue.', 'éléments colorés dans cette vue.', 'Aucun élément coloré dans cette vue.')}
+        {drafts.length === 0 ? 'Aucune couleur pour l’instant.' : plural(colors.count, 'élément prend une couleur, filtre non compris.', 'éléments prennent une couleur, filtre non compris.', 'Aucun élément ne prend de couleur.')}
       </p>
       {sort.layer}
     </Modal>

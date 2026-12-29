@@ -21,7 +21,8 @@ export function totalField(def: MethodDefinition, view: Pick<ViewDef, 'typeKeys'
 /** Une somme de notes ou de pourcentages n'en est plus une : elle s'écrit comme un simple nombre. */
 function shownAs(field: FieldDef, op: ListTotal): FieldDef {
   if (op === 'sum' && (field.format === 'rating' || field.format === 'progress' || field.format === 'percent')) return { key: field.key, label: field.label, type: 'number' };
-  return field;
+  // Une moyenne garde deux décimales, même sous une colonne de nombres entiers.
+  return op === 'avg' && field.decimals !== undefined ? { ...field, decimals: Math.max(2, field.decimals) } : field;
 }
 
 export interface TotalCell {
@@ -39,9 +40,8 @@ export function listTotal(field: FieldDef, op: ListTotal, items: readonly Item[]
   if (values.length === 0) return null;
   const sum = () => values.reduce(addDecimal, 0);
   const value =
-    op === 'sum' ? sum()
+    op === 'sum' ? roundDecimal(sum(), 6)
     : op === 'avg' ? roundDecimal(sum() / values.length, Math.max(2, field.decimals ?? 0))
     : values.reduce((a, b) => (op === 'min' ? Math.min(a, b) : Math.max(a, b)));
-  // Les bornes d'un champ calculé gardent sa présentation ; une somme se lit sans les restes du calcul.
-  return { text: displayValue(shownAs(field, op), roundDecimal(value, 6)), used: values.length };
+  return { text: displayValue(shownAs(field, op), value), used: values.length };
 }

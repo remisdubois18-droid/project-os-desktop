@@ -55,6 +55,11 @@ describe('D-1093 : totaux au pied d’une liste', () => {
     expect(listTotal({ ...amount, format: 'percent' }, 'sum', rows)!.text).not.toContain('%');
     expect(listTotal({ ...amount, format: 'percent' }, 'avg', rows)!.text).toContain('%');
   });
+  it('la moyenne garde ses décimales, les bornes leur valeur exacte', () => {
+    const whole = [1, 2, 2, 2].map((cout, i) => item(`E-${i}`, { cout }));
+    expect(listTotal({ ...amount, format: undefined, decimals: 0 }, 'avg', whole)!.text).toBe('1,75');
+    expect(listTotal({ key: 'cout', label: 'Coût', type: 'number' }, 'min', [item('P', { cout: 0.000001 })])!.text).toBe('0,000001');
+  });
   it('seulement sous une colonne de nombres', () => {
     expect(totalField(def, { typeKeys: ['action'] }, 'priorite')).toBeNull();
     expect(totalField(def, { typeKeys: ['action'] }, 'title')).toBeNull();

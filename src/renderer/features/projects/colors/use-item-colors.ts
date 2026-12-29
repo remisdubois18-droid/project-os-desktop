@@ -19,7 +19,7 @@ const NONE: readonly ColorRule[] = [];
 export interface ItemColors {
   of: (itemId: string) => LabelColorKey | undefined;
   byId: ReadonlyMap<string, LabelColorKey>;
-  /** Éléments colorés de la vue, sans les cartes archivées. */
+  /** Éléments qui prennent une couleur, filtre non compris, sans les cartes archivées. */
   count: number;
   /** Règles qui jouent dans cette vue, dans l'ordre. */
   legend: readonly ReadyColor[];
@@ -27,6 +27,8 @@ export interface ItemColors {
   info: RulesInfo;
   /** Les choix se gardent d'une ouverture à l'autre. */
   keeps: boolean;
+  /** Les couleurs gardées sont lues : avant, les régler les effacerait. */
+  ready: boolean;
   /** Montre sans écrire. */
   show: (rules: readonly ColorRule[]) => void;
   save: (rules: readonly ColorRule[]) => Promise<void>;
@@ -64,6 +66,7 @@ export function useItemColors(a: { ctx: ProjectContext; info: RulesInfo; typeKey
     rules,
     info,
     keeps: prefs?.canSave === true,
+    ready: prefs === null || prefs.canSave || prefs.cannotSaveReason !== null,
     show,
     save: async (next) => {
       const kept = next.flatMap((r) => {

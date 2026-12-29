@@ -339,7 +339,7 @@ Une couleur fait ressortir ce qui compte pour vous, par exemple les actions de p
 
 - Vos couleurs sont à vous seul et valent pour ces quatre vues du projet. Une ligne au-dessus de la vue dit ce que chacune veut dire.
 - Si un élément remplit plusieurs conditions, la première donne sa couleur. Glissez une couleur par sa poignée pour changer l’ordre.
-- Dans le Planning, une tâche bloquée reste rouge. Un jalon et une tâche qui en regroupe d’autres gardent leur aspect.
+- Dans le Planning et le Calendrier, un élément bloqué garde son rouge. Un jalon et une tâche qui en regroupe d’autres gardent leur aspect.
 - Vous pouvez poser 8 couleurs par projet.
 
 ### Voir en galerie

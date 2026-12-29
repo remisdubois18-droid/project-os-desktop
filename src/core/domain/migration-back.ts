@@ -5,6 +5,7 @@
 import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { jsonEqual } from './canonical';
+import { dependentIssues } from './field-rules';
 import { isEmpty, normalizeFieldValue } from './fields';
 import { findType, findWorkflow } from './method-model';
 import { migrateFieldValues, type StateMappings } from './migration';
@@ -18,8 +19,12 @@ export interface GivenBack {
   phase?: string;
 }
 
+/** Informations (`fields.<clé>`, `state`, `phase`) écrites depuis le premier passage, d'après le Journal : jamais rendues. */
+export type Touched = ReadonlySet<string>;
+const UNTOUCHED: Touched = new Set();
+
 /** `kept` : valeurs d'avant le premier passage ; `now` : valeurs d'aujourd'hui, lues par la version que le projet quitte. */
-export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly FieldDef[], kept: FieldValues, now: FieldValues, title: string): FieldValues {
+export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly FieldDef[], kept: FieldValues, now: FieldValues, title: string, touched: Touched = UNTOUCHED): FieldValues {
   // Ce que le premier passage avait écrit : la même valeur aujourd'hui veut dire que personne n'y a touché.
   const written = migrateFieldValues([...leftDefs], [...nowDefs], kept, title).values;
   const out: FieldValues = {};
@@ -28,11 +33,24 @@ export function fieldsGivenBack(leftDefs: readonly FieldDef[], nowDefs: readonly
     if (def.formula || before === undefined || isEmpty(before)) continue;
     const today = now[def.key] ?? null;
     const computedNow = nowDefs.some((d) => d.key === def.key && d.formula);
+    if (!computedNow && touched.has(`fields.${def.key}`)) continue;
     if (jsonEqual(today, before) || (!computedNow && !jsonEqual(today, written[def.key] ?? null))) continue;
     const { value, issue } = normalizeFieldValue(def, before);
     if (!issue && value !== null) out[def.key] = value;
   }
-  return out;
+  return fitting(leftDefs, now, out);
+}
+
+/** Un choix rendu qui ne va plus avec celui d'aujourd'hui (la ville d'un autre pays) reste de côté, dans un sens comme dans l'autre. */
+function fitting(defs: readonly FieldDef[], now: FieldValues, given: FieldValues): FieldValues {
+  const out = { ...given };
+  for (;;) {
+    const linked = defs.filter((d) => d.optionsFrom && (d.key in out || d.optionsFrom in out));
+    const wrong = dependentIssues(defs, { ...now, ...out }, linked.map((d) => d.key)).map((i) => i.path!.replace('fields.', ''));
+    const drop = wrong.map((key) => (key in out ? key : defs.find((d) => d.key === key)!.optionsFrom!)).filter((key) => key in out);
+    if (drop.length === 0) return out;
+    for (const key of drop) delete out[key];
+  }
 }
 
 export function itemGivenBack(input: {
@@ -42,15 +60,16 @@ export function itemGivenBack(input: {
   kept: { fields: FieldValues; state: string | null; phase?: string | null };
   /** Statuts choisis au premier passage. */
   mappings: StateMappings;
+  touched?: Touched | undefined;
 }): GivenBack | null {
-  const { left, now, item, kept, mappings } = input;
+  const { left, now, item, kept, mappings, touched = UNTOUCHED } = input;
   const [before, today] = [findType(left, item.typeKey), findType(now, item.typeKey)];
   if (!before || !today) return null;
-  const fields = fieldsGivenBack([...before.fields, ...toolFields(left, item.typeKey)], [...today.fields, ...toolFields(now, item.typeKey)], kept.fields, item.fields, item.title);
+  const fields = fieldsGivenBack([...before.fields, ...toolFields(left, item.typeKey)], [...today.fields, ...toolFields(now, item.typeKey)], kept.fields, item.fields, item.title, touched);
   const has = (m: MethodDefinition, state: string | null) => findWorkflow(m, item.typeKey)?.states.some((s) => s.key === state) === true;
   const moved = findWorkflow(now, item.typeKey) ? (mappings[item.typeKey]?.[kept.state ?? ''] ?? null) : null;
-  const state = kept.state !== null && has(left, kept.state) && !has(now, kept.state) && item.state === moved ? kept.state : undefined;
-  const phase = kept.phase && !item.phase && left.phases.some((p) => p.key === kept.phase) && !now.phases.some((p) => p.key === kept.phase) ? kept.phase : undefined;
+  const state = !touched.has('state') && kept.state !== null && has(left, kept.state) && !has(now, kept.state) && item.state === moved ? kept.state : undefined;
+  const phase = !touched.has('phase') && kept.phase && !item.phase && left.phases.some((p) => p.key === kept.phase) && !now.phases.some((p) => p.key === kept.phase) ? kept.phase : undefined;
   if (Object.keys(fields).length === 0 && state === undefined && phase === undefined) return null;
   return { fields, ...(state !== undefined && { state }), ...(phase !== undefined && { phase }) };
 }
