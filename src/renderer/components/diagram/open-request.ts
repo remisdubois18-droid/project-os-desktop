@@ -8,10 +8,14 @@ export function requestOpenDiagram(projectId: string, documentId: string): void 
   pending = { projectId, documentId };
 }
 
+/** Demande en attente pour ce projet, sans l'oublier (rendu, qui peut recommencer). */
+export function peekOpenRequest(projectId: string): string | null {
+  return pending?.projectId === projectId ? pending.documentId : null;
+}
+
 /** Rend la demande en attente pour ce projet, une seule fois. */
 export function takeOpenRequest(projectId: string): string | null {
-  if (!pending || pending.projectId !== projectId) return null;
-  const { documentId } = pending;
-  pending = null;
-  return documentId;
+  const asked = peekOpenRequest(projectId);
+  if (asked !== null) pending = null;
+  return asked;
 }
