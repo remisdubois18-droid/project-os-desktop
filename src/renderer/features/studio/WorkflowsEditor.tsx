@@ -7,10 +7,11 @@ import { useState, type FormEvent } from 'react';
 import { STATE_CATEGORIES, type LinkedCondition, type MethodDefinition, type StateCategory, type TransitionDef, type WorkflowDef, type WorkflowStateDef } from '../../../core/contracts/method';
 import { declareAllTransitions, makeFree, move, removeState, removeWorkflow, uniqueKey } from '../../../core/studio/editing';
 import { BLANK_WORKFLOW_MODEL_ID, LINKED_REQUIRE_LABELS, WORKFLOW_MODELS, joinLinked, newLinkedCondition, splitLinked, withLinkedRequire, workflowFromModel, workflowModel } from '../../../core/studio/workflow-models';
-import { addPassage, chainPassages, duplicatePassage, duplicateWorkflow, placeStates, unplaceStates } from '../../../core/studio/workflow-graph';
+import { addPassage, chainPassages, duplicatePassage, duplicateWorkflow, passageText, placeStates, unplaceStates } from '../../../core/studio/workflow-graph';
 import { reservationWords } from '../../../core/domain/passage-who';
 import { linkChoices } from '../../../core/studio/link-choices';
 import { openPassage, reserveGaps } from '../../../core/domain/workflow';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { Button } from '../../components/ui';
 import { plural } from '../../components/text';
 import { ConditionsEditor } from './ConditionsEditor';
@@ -20,6 +21,7 @@ import { focusFirst } from './focus';
 import { StateAdviceEditor } from './StateAdviceEditor';
 import { WorkflowSchema } from './WorkflowSchema';
 import { CATEGORY_LABELS } from './labels';
+import { SideList } from './SideList';
 import { fid } from './paths';
 import { askConfirm } from '../../components/confirm-dialog';
 import { isLinkField } from '../../../core/domain/link-fields';
@@ -435,6 +437,8 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
   const transitions = workflow.transitions;
   const users = def.objectTypes.filter((t) => t.workflow === workflow.key);
   const base = ['workflows', wi] as const;
+  const stateSort = useRowSort({ items: workflow.states, keyOf: (s) => s.key, labelOf: (s) => s.label, onOrder: (states) => setWf({ ...workflow, states }) });
+  const passageSort = useRowSort({ items: transitions ?? [], keyOf: (_t, i) => String(i), labelOf: (t) => passageText(workflow, t, def.projectRoles ?? []), onOrder: (next) => setWf({ ...workflow, transitions: next }) });
 
   const addState = (e: FormEvent) => {
     e.preventDefault();
@@ -492,10 +496,11 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
             </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody {...stateSort.listProps}>
           {workflow.states.map((s, i) => (
-            <tr key={s.key} id={fid(...base, 'states', i)}>
-              <td>
+            <tr key={s.key} id={fid(...base, 'states', i)} {...stateSort.rowProps(i)}>
+              <td className="studio-table-grip">
+                {stateSort.grip(i, `Ranger le statut « ${s.label} »`)}
                 <input
                   id={fid(...base, 'states', i, 'label')}
                   aria-label={`Libellé du statut ${i + 1}`}
@@ -568,6 +573,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           ))}
         </tbody>
       </table>
+      {stateSort.layer}
       <form className="studio-add" onSubmit={addState} aria-label="Ajouter un statut">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'new-state-label')}>
@@ -607,6 +613,7 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
           },
           onAdd: (from, to) => setWf(addPassage(workflow, from, to)),
           onPlace: (places) => setWf(placeStates(workflow, places)),
+          onRename: (key, label) => setWf({ ...workflow, states: workflow.states.map((s) => (s.key === key ? { ...s, label } : s)) }),
           onArrange: () => setWf(unplaceStates(workflow)),
           onDraw: () => setWf(chainPassages(workflow)),
         }}
@@ -628,8 +635,11 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
       {transitions && (
         <>
           {transitions.length === 0 && <p className="muted">Aucun passage : les éléments resteront dans leur statut initial.</p>}
+          <div {...passageSort.listProps}>
           {transitions.map((t, ti) => (
-            <Fold key={ti} {...transitionLine(t, workflow, def.projectRoles)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
+            <div key={ti} className="studio-sort-row" {...passageSort.rowProps(ti)}>
+            {passageSort.grip(ti, `Ranger le passage ${passageText(workflow, t, def.projectRoles ?? [])}`)}
+            <Fold {...transitionLine(t, workflow, def.projectRoles)} open={folds.isOpen(ti)} onToggle={(open) => folds.toggle(ti, open)}>
             <TransitionCard
               t={t}
               ti={ti}
@@ -645,7 +655,10 @@ function WorkflowEditor({ def, wi, onChange }: { def: MethodDefinition; wi: numb
               onMove={(delta) => setWf({ ...workflow, transitions: move(transitions, ti, delta) })}
             />
             </Fold>
+            </div>
           ))}
+          {passageSort.layer}
+          </div>
           <form className="studio-add" onSubmit={addTransition} aria-label="Ajouter un passage">
             <div className="studio-label">
               <label htmlFor={fid(...base, 'new-from')}>
@@ -708,15 +721,18 @@ export function WorkflowsEditor({
   return (
     <div className="studio-split">
       <nav className="studio-side" aria-label="Statuts">
-        <ul className="studio-side-list">
-          {def.workflows.map((w, i) => (
-            <li key={w.key}>
-              <button type="button" id={fid('workflows', i)} className={i === index ? 'studio-side-item active' : 'studio-side-item'} aria-current={i === index ? 'true' : undefined} onClick={() => onSelect(i)}>
-                {w.label}
-              </button>
-            </li>
-          ))}
-        </ul>
+        <SideList
+          items={def.workflows}
+          selected={index}
+          onSelect={onSelect}
+          onOrder={(workflows) => {
+            onSelect(workflows.indexOf(def.workflows[index]!));
+            onChange({ ...def, workflows });
+          }}
+          onRename={(i, name) => onChange({ ...def, workflows: def.workflows.map((w, j) => (j === i ? { ...w, label: name } : w)) })}
+          what="des statuts"
+          idOf={(i) => fid('workflows', i)}
+        />
         <form onSubmit={add} className="studio-side-add">
           <div className="studio-label">
             <label htmlFor="studio-new-workflow">

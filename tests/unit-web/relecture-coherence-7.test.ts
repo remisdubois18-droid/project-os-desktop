@@ -20,7 +20,7 @@ vi.mock('../../src/renderer/features/projects/views/use-plan-days', async (orig)
 vi.mock('../../src/renderer/features/projects/views/use-board-state', async (orig) => ({ ...(await orig<object>()), useBoardState: () => ({ board: null, ready: true }) }));
 vi.mock('../../src/renderer/features/projects/views/use-archive-state', async (orig) => ({ ...(await orig<object>()), useArchiveState: () => ({ archivedColumns: new Set(), hidden: new Set(), intakeId: null, ready: true, failed: false }) }));
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
-  useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: () => false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {} }),
+  useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => ({ kept: items, hidden: 0, archived: 0, active: false, allowed: items, viewEmpties: () => false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {}, colors: { of: () => undefined, byId: new Map(), legend: [] } }),
 }));
 vi.mock('../../src/renderer/features/projects/views/view-display-memory', async (orig) => ({ ...(await orig<object>()), useDisplay: () => [{ scale: 'day', groupBy: 'column' }, () => undefined] }));
 

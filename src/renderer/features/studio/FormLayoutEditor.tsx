@@ -1,12 +1,11 @@
 /**
  * Mise en page du formulaire d'un type (UC-08) : sections (ajouter, renommer, décrire, replier, réordonner,
- * retirer), placement des champs, champs non placés visibles, aperçu fidèle à la fiche (`formSections` du noyau,
- * mêmes classes que l'éditeur d'élément). Réordonnancement par boutons, utilisable au clavier.
+ * retirer), placement des champs, champs non placés visibles. La fiche se compose d'abord à la souris (D-911, `SheetComposer`) ; les
+ * mêmes réglages suivent section par section, avec des listes et des boutons.
  */
-import { Fragment, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import type { Issue } from '../../../core/contracts/errors';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
-import { formSections } from '../../../core/domain/method-model';
 import {
   addSection,
   disableForm,
@@ -19,54 +18,13 @@ import {
   updateSection,
 } from '../../../core/studio/form-layout';
 import { plural } from '../../../core/domain/text';
-import { FieldInput } from '../../components/FieldInput';
-import { Button, FormField } from '../../components/ui';
+import { Button } from '../../components/ui';
 import { Fold } from './Fold';
 import { fid } from './paths';
 import { MOTS } from './mots-methodes';
-import { isWideField } from '../../../core/domain/fields';
+import { SheetComposer, type SheetComposerProps } from './SheetComposer';
 
 const UNPLACED = '';
-
-/** Aperçu de la fiche : même découpage et mêmes éléments que l'éditeur d'élément, en lecture seule. */
-function FormPreview({ type }: { type: ObjectTypeDef }) {
-  return (
-    <section className="studio-preview studio-form-preview" aria-label={`Aperçu du formulaire ${type.label}`}>
-      <div className="studio-subtitle">Aperçu de la fiche « {type.label} »</div>
-      <FormField label={type.titleLabel || 'Titre'} htmlFor={`studio-preview-${type.key}-title`} required>
-        <input id={`studio-preview-${type.key}-title`} disabled value="" />
-      </FormField>
-      {formSections(type).map((section) => {
-        const grid = (
-          <div className="form-grid">
-            {section.fields.map((f) => (
-              <div key={f.key} className={isWideField(f) ? 'span-2' : ''}>
-                <FormField label={f.label} htmlFor={`studio-preview-${type.key}-${f.key}`} required={f.required} hint={f.formula ? 'Calculé' : f.description}>
-                  <FieldInput def={f} id={`studio-preview-${type.key}-${f.key}`} value={undefined} onChange={() => undefined} disabled />
-                </FormField>
-              </div>
-            ))}
-          </div>
-        );
-        if (section.label === null) return <Fragment key={section.key}>{grid}</Fragment>;
-        const description = section.description && <p className="small muted">{section.description}</p>;
-        return section.collapsed ? (
-          <details key={section.key} className="form-section" data-section={section.key}>
-            <summary>{section.label}</summary>
-            {description}
-            {grid}
-          </details>
-        ) : (
-          <fieldset key={section.key} className="form-section" data-section={section.key}>
-            <legend>{section.label}</legend>
-            {description}
-            {grid}
-          </fieldset>
-        );
-      })}
-    </section>
-  );
-}
 
 export function FormLayoutEditor({
   type,
@@ -74,6 +32,10 @@ export function FormLayoutEditor({
   issues = [],
   onChange,
   idBase,
+  onRemoveField,
+  refusal,
+  onOpenField,
+  noFile,
 }: {
   type: ObjectTypeDef;
   ti: number;
@@ -82,7 +44,7 @@ export function FormLayoutEditor({
   onChange: (type: ObjectTypeDef) => void;
   /** Chemin des identifiants (erreurs cliquables) ; par défaut le formulaire du type `ti` (`projectForm` : fiche projet, EC-10). */
   idBase?: readonly (string | number)[];
-}) {
+} & Pick<SheetComposerProps, 'onRemoveField' | 'refusal' | 'onOpenField' | 'noFile'>) {
   const base = idBase ?? (['objectTypes', ti, 'form'] as const);
   const unplaced = unplacedFields(type);
   const [label, setLabel] = useState('');
@@ -91,10 +53,12 @@ export function FormLayoutEditor({
   // Une ligne par section, un clic l'ouvre (ERG-01 : une fiche tient en peu d'écrans) ; une section neuve s'ouvre d'elle-même.
   // Suivies par leur clé : déplacer un champ change deux sections à la fois, aucune ne doit se refermer.
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
+  const [byHand, setByHand] = useState(false);
   const toggle = (key: string, open: boolean) => setOpened((now) => (now.has(key) === open ? now : new Set(open ? [...now, key] : [...now].filter((k) => k !== key))));
   /** Applique le changement et ouvre la section qu'il ajoute. */
   const changeAndOpen = (next: ObjectTypeDef) => {
     onChange(next);
+    setByHand(true);
     for (const s of next.form?.sections ?? []) if (!sections.some((x) => x.key === s.key)) toggle(s.key, true);
   };
   const fieldLabel = (key: string) => type.fields.find((f) => f.key === key)?.label ?? key;
@@ -123,10 +87,12 @@ export function FormLayoutEditor({
     </select>
   );
 
-  if (type.fields.length === 0) return <p className="muted" id={fid(...base)}>Ajoutez des champs pour composer le formulaire.</p>;
+  const composer = <SheetComposer type={type} onChange={onChange} onRemoveField={onRemoveField} refusal={refusal} onOpenField={onOpenField} noFile={noFile} />;
+  if (type.fields.length === 0) return <div id={fid(...base)}>{composer}</div>;
 
   return (
     <div className="studio-form-layout" id={fid(...base)}>
+      {composer}
       {!type.form ? (
         <div className="studio-row">
           <span className="muted">Aucune section : la fiche présente les champs dans leur ordre.</span>
@@ -135,7 +101,7 @@ export function FormLayoutEditor({
           </Button>
         </div>
       ) : (
-        <>
+        <Fold title="Régler les sections sans glisser" detail={plural(sections.length, 'section', 'sections')} alerts={issues.filter((i) => `${(i.path ?? '').replace(/\[(\d+)\]/g, '.$1')}.`.startsWith(`${base.join('.')}.`)).length} open={byHand} onToggle={setByHand}>
           <p className="muted small">
             Une section regroupe des champs sous un intitulé. Les champs non placés restent affichés dans « Autres informations » : la mise en page ne
             masque rien. Une section repliée s’ouvre d’elle-même si l’un de ses champs est en erreur.
@@ -255,9 +221,8 @@ export function FormLayoutEditor({
           <Button size="sm" variant="danger" onClick={() => onChange(disableForm(type))}>
             Retirer la mise en page
           </Button>
-        </>
+        </Fold>
       )}
-      <FormPreview type={type} />
     </div>
   );
 }

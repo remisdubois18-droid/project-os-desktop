@@ -215,13 +215,20 @@ export function rulesWords(rules: FilterRules, fields: ReadonlyMap<string, RuleF
   return groups.map((g) => (groups.length > 1 && g.many ? `(${g.text})` : g.text)).join(link(rules.match));
 }
 
+/** Réécrit les noms de personnes de conditions (`null` : le nom part). Rend le même objet si rien ne change. */
+export function mapRulesPeople(rules: FilterRules, change: (name: string) => string | null): FilterRules {
+  const names = (list: readonly string[]): string[] => [...new Set(list.map(change).filter((n): n is string => n !== null))];
+  const next: FilterRules = { ...rules, groups: rules.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.people ? { ...r, people: names(r.people) } : r)) })) };
+  return JSON.stringify(next) === JSON.stringify(rules) ? rules : next;
+}
+
 /** Réécrit les noms de personnes d'un filtre gardé (`null` : le nom part). Rend le même objet si rien ne change. */
 export function mapFilterPeople(filter: StoredFilter, change: (name: string) => string | null): StoredFilter {
   const names = (list: readonly string[]): string[] => [...new Set(list.map(change).filter((n): n is string => n !== null))];
   const next: StoredFilter = {
     ...filter,
     people: names(filter.people),
-    ...(filter.rules ? { rules: { ...filter.rules, groups: filter.rules.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.people ? { ...r, people: names(r.people) } : r)) })) } } : {}),
+    ...(filter.rules ? { rules: mapRulesPeople(filter.rules, change) } : {}),
   };
   return JSON.stringify(next) === JSON.stringify(filter) ? filter : next;
 }

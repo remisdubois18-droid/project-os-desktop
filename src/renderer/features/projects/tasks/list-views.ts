@@ -2,7 +2,7 @@
  * Vues enregistrées d'une liste (D-561), dans les préférences de la personne (`lists:<projet>`). Chaque écriture relit les préférences juste
  * avant et passe par une file unique : un geste, ou un « Annuler » cliqué après d'autres gestes, ne remet jamais une liste ancienne.
  */
-import { SAVED_LISTS_MAX, type ListDisplay, type ListsLayout, type UiDocument } from '../../../../core/ui/layout';
+import { SAVED_LISTS_MAX, type ColorRule, type ListDisplay, type ListsLayout, type UiDocument } from '../../../../core/ui/layout';
 import { call } from '../../../api/client';
 import { sameStoredFilter } from '../views/kanban-view-config';
 
@@ -16,7 +16,8 @@ const placeOf = (saved: SavedViews, name: string) => saved.findIndex((s) => name
 const sameFilterOf = (a: ListDisplay, b: ListDisplay) => a.project === b.project && (a.filter === undefined) === (b.filter === undefined) && sameStoredFilter(a.filter ?? null, b.filter ?? null);
 /** L'affichage seul : le filtre en cours ne se garde que sous un nom (D-84, D-921). */
 export const withoutFilter = ({ filter: _filter, project: _project, ...display }: ListDisplay): ListDisplay => display;
-const same = (a: ListDisplay, b: ListDisplay) => sameFilterOf(a, b) && JSON.stringify([a.columns, a.groupBy, a.sort.key, a.sort.dir, a.hideClosed]) === JSON.stringify([b.columns, b.groupBy, b.sort.key, b.sort.dir, b.hideClosed]);
+const totalsKey = (d: ListDisplay) => Object.entries(d.totals ?? {}).sort(([x], [y]) => (x < y ? -1 : 1));
+const same = (a: ListDisplay, b: ListDisplay) => sameFilterOf(a, b) && JSON.stringify([a.columns, a.groupBy, a.sort.key, a.sort.dir, a.hideClosed, totalsKey(a)]) === JSON.stringify([b.columns, b.groupBy, b.sort.key, b.sort.dir, b.hideClosed, totalsKey(b)]);
 /** L'écran montre exactement cette vue ; une vue d'avant D-921 n'a pas d'avis sur le filtre. */
 export const isShownView = (view: ListDisplay, shown: ListDisplay): boolean => same(view, view.filter === undefined ? withoutFilter(shown) : shown);
 
@@ -53,13 +54,25 @@ export interface ListStore {
 let tail: Promise<unknown> = Promise.resolve();
 /** Relit, change, écrit. `next` reçoit `null` si rien n'est gardé pour ce projet ; il rend `null` quand il n'y a rien à écrire. */
 export function changeList(store: ListStore, next: (entry: ListEntry | null) => ListEntry | null): Promise<void> {
-  const { projectId, viewKey, save } = store;
+  return changeDocument(store, (doc) => {
+    const entry = next(doc ? (doc.lists[store.viewKey] ?? NOTHING) : null);
+    return entry && { ...doc, lists: { ...doc?.lists, [store.viewKey]: entry } };
+  });
+}
+
+/** Garde les couleurs du projet (D-1092). */
+export const changeColors = (store: Omit<ListStore, 'viewKey'>, colors: readonly ColorRule[]): Promise<void> =>
+  changeDocument(store, (doc) => {
+    const { colors: _old, ...rest } = doc ?? { lists: {} };
+    return colors.length > 0 ? { ...rest, colors: [...colors] } : doc?.colors ? rest : null;
+  });
+
+function changeDocument({ projectId, save }: Omit<ListStore, 'viewKey'>, next: (doc: ListsLayout | undefined) => Pick<ListsLayout, 'lists' | 'colors'> | null): Promise<void> {
   const scope = `lists:${projectId}`;
   const run = async () => {
     const prefs = await call('ui.getPreferences', undefined);
-    const doc = prefs.entries.find((e) => e.scope === scope)?.data as ListsLayout | undefined;
-    const entry = next(doc ? (doc.lists[viewKey] ?? NOTHING) : null);
-    if (entry) await save(scope, { format: 'project-os/ui-lists', version: 1, projectId, lists: { ...doc?.lists, [viewKey]: entry } });
+    const doc = next(prefs.entries.find((e) => e.scope === scope)?.data as ListsLayout | undefined);
+    if (doc) await save(scope, { ...doc, format: 'project-os/ui-lists', version: 1, projectId });
   };
   const done = tail.then(run, run);
   tail = done.catch(() => undefined);

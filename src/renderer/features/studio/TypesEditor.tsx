@@ -17,7 +17,8 @@ import {
   type WorkflowStateDef,
 } from '../../../core/contracts/method';
 import { TRAIT_LABELS } from '../../../core/domain/method-model';
-import { newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, viewsOfNewType, withoutUnavailableCards } from '../../../core/studio/editing';
+import { duplicateType, newObjectType, newWorkflow, removeObjectType, removeTypeField, uniqueKey, viewsOfNewType, withoutUnavailableCards } from '../../../core/studio/editing';
+import { duplicateField } from '../../../core/studio/form-layout';
 import { ConditionsEditor } from './ConditionsEditor';
 import { Button, Tabs } from '../../components/ui';
 import { FieldsEditor } from './FieldsEditor';
@@ -27,6 +28,7 @@ import { ROLE_FIELD_TYPES, ROLE_LABELS } from './labels';
 import { Fold, useFolds } from './Fold';
 import { plural } from '../../components/text';
 import { fid, type TypeSection } from './paths';
+import { SideList } from './SideList';
 import { MOTS } from './mots-methodes';
 import { askConfirm } from '../../components/confirm-dialog';
 
@@ -139,7 +141,10 @@ function TypeEditor({
   section,
   onSection,
   reveal,
+  onNavigate,
 }: {
+  /** Mène à un réglage de la méthode par son chemin. */
+  onNavigate?: ((path: string) => void) | undefined;
   def: MethodDefinition;
   issues?: readonly Issue[] | undefined;
   ti: number;
@@ -295,6 +300,11 @@ function TypeEditor({
             scopeLabel={type.label}
             onChange={(fields) => setType({ ...type, fields })}
             onRemove={(key) => onChange(removeTypeField(def, type.key, key))}
+            onDuplicate={(key) => {
+              const copy = duplicateField(type, key);
+              if (copy) setType(copy.type);
+              return copy?.fieldKey;
+            }}
             reveal={reveal}
           />
         </>
@@ -302,7 +312,14 @@ function TypeEditor({
       {section === 'form' && (
         <>
           <h3>Formulaire</h3>
-          <FormLayoutEditor type={type} ti={ti} issues={issues} onChange={setType} />
+          <FormLayoutEditor
+            type={type}
+            ti={ti}
+            issues={issues}
+            onChange={setType}
+            onRemoveField={(key) => onChange(removeTypeField(def, type.key, key))}
+            onOpenField={onNavigate && ((key) => onNavigate(`objectTypes[${ti}].fields[${type.fields.findIndex((f) => f.key === key)}].label`))}
+          />
         </>
       )}
       {section === 'rules' && (
@@ -330,7 +347,9 @@ export function TypesEditor({
   section,
   onSection,
   reveal,
+  onNavigate,
 }: {
+  onNavigate?: ((path: string) => void) | undefined;
   def: MethodDefinition;
   /** Problèmes de la méthode, comptés sur les lignes repliées du volet « Formulaire ». */
   issues?: readonly Issue[] | undefined;
@@ -361,15 +380,19 @@ export function TypesEditor({
   return (
     <div className="studio-split">
       <nav className="studio-side" aria-label={MOTS.elementTypes}>
-        <ul className="studio-side-list">
-          {def.objectTypes.map((t, i) => (
-            <li key={t.key}>
-              <button type="button" id={fid('objectTypes', i)} className={i === index ? 'studio-side-item active' : 'studio-side-item'} aria-current={i === index ? 'true' : undefined} onClick={() => onSelect(i)}>
-                {t.label} <span className="muted small">{t.refPrefix}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <SideList
+          items={def.objectTypes}
+          selected={index}
+          onSelect={onSelect}
+          onOrder={(objectTypes) => {
+            onSelect(objectTypes.indexOf(def.objectTypes[index]!));
+            onChange({ ...def, objectTypes });
+          }}
+          onRename={(i, name) => onChange({ ...def, objectTypes: def.objectTypes.map((t, j) => (j === i ? { ...t, label: name } : t)) })}
+          what="du type"
+          idOf={(i) => fid('objectTypes', i)}
+          after={(t) => <span className="muted small"> {t.refPrefix}</span>}
+        />
         <form onSubmit={add} className="studio-side-add">
           <div className="studio-label">
             <label htmlFor="studio-new-type">
@@ -388,6 +411,20 @@ export function TypesEditor({
         {index >= 0 && (
           <Button
             size="sm"
+            onClick={() => {
+              const copy = duplicateType(def, def.objectTypes[index]!.key);
+              if (!copy) return;
+              onChange(copy.def);
+              onSelect(copy.index);
+              (onSection ?? setOwnSection)('identity');
+            }}
+          >
+            Dupliquer ce type
+          </Button>
+        )}
+        {index >= 0 && (
+          <Button
+            size="sm"
             variant="danger"
             onClick={() => {
               const t = def.objectTypes[index]!;
@@ -403,7 +440,7 @@ export function TypesEditor({
         )}
       </nav>
       {index >= 0 ? (
-        <TypeEditor key={def.objectTypes[index]!.key} def={def} issues={issues} ti={index} onChange={onChange} section={onSection ? (section ?? 'fields') : ownSection} onSection={onSection ?? setOwnSection} reveal={reveal} />
+        <TypeEditor key={def.objectTypes[index]!.key} def={def} issues={issues} ti={index} onChange={onChange} section={onSection ? (section ?? 'fields') : ownSection} onSection={onSection ?? setOwnSection} reveal={reveal} onNavigate={onNavigate} />
       ) : (
         <p className="muted">Aucun type d’élément : ajoutez-en un.</p>
       )}

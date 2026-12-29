@@ -28,7 +28,7 @@ let hidden: string[] = [];
 vi.mock('../../src/renderer/features/projects/views/use-shared-filter', () => ({
   useViewFilter: (_ctx: unknown, _view: unknown, items: Item[]) => {
     const kept = items.filter((i) => !hidden.includes(i.ref));
-    return { kept, hidden: hidden.length, archived: 0, active: hidden.length > 0, allowed: items, viewEmpties: () => false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {} };
+    return { kept, hidden: hidden.length, archived: 0, active: hidden.length > 0, allowed: items, viewEmpties: () => false, frameProps: {}, labels: { limited: true, ready: true, state: null, labelsOf: () => [] }, barProps: {}, colors: { of: () => undefined, byId: new Map(), legend: [] } };
   },
 }));
 vi.mock('../../src/renderer/features/projects/views/view-display-memory', async (orig) => ({

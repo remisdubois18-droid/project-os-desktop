@@ -23,6 +23,8 @@ export interface BarMarks {
   blocked: ReadonlyMap<string, string>;
   late: ReadonlySet<string>;
   limits: ReadonlyMap<string, string>;
+  /** Couleurs selon une condition (D-1092). */
+  colors?: ReadonlyMap<string, string>;
 }
 
 /** Barre trop courte pour son texte : le nom est dans le tableau, à gauche. */
@@ -34,7 +36,7 @@ function markOf(r: GanttModel['rows'][number], m: BarMarks, cancelled: boolean):
   const limit = m.limits.get(r.id);
   const blocked = m.blocked.has(r.id);
   return {
-    ...(blocked ? { posBlocked: true } : {}),
+    ...(blocked ? { posBlocked: true } : m.colors?.has(r.id) && !r.milestone && !r.hasChildren ? { posColor: m.colors.get(r.id) } : {}),
     ...(!r.hasChildren && r.category === 'done' ? { posFinished: true } : {}),
     ...(!r.milestone && (blocked || m.late.has(r.id)) && m.today > r.end ? { posLatePx: px(r.end, m.today) } : {}),
     ...(!r.milestone && px(r.start, r.end) + m.dayPx < NARROW_PX ? { posNarrow: true } : {}),

@@ -351,6 +351,8 @@ export interface MigrationPlan {
   ruleViolations: { itemId: Id; ref: string; messages: string[] }[];
   /** Valeurs qui seraient perdues (conservées dans l'instantané et l'historique) ; `shown` : la valeur telle qu'elle se lit à l'écran. */
   dataLoss: { itemId: Id | null; ref: string; field: string; value: unknown; shown?: string }[];
+  /** D-1091 : retour à la version d'avant ; valeurs, statuts et étapes que l'élément retrouve. Absent : passage ordinaire. */
+  givenBack?: { ref: string; label: string; shown: string }[];
   /** Motifs empêchant la migration. */
   blocking: string[];
   /**
@@ -430,6 +432,8 @@ export interface MigrationRecord {
   revertedBy: string | null;
   /** Vrai si aucune modification n'a eu lieu depuis : le retour arrière est possible. */
   revertible: boolean;
+  /** D-1091 : le projet a changé depuis, mais il peut revenir à cette version en gardant son travail (`back` de `projects.migrate`). */
+  back?: { key: string; version: string };
   /** Personnes retirées de la liste depuis, que le retour arrière y remettrait avec leurs valeurs ; absent : aucune. */
   peopleBack?: string[];
 }

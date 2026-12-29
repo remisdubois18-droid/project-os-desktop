@@ -47,6 +47,7 @@ import type { CellEdit } from '../tasks/ListCellEditor';
 import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
 import { ListViewsRow } from '../tasks/ListViewsRow';
 import { ListRow } from '../tasks/ListRow';
+import { GroupTotals, ListTotals } from '../tasks/ListTotals';
 import { cellPatch, selectionAfter } from '../tasks/list-edit';
 import { useCellBlock } from '../tasks/use-cell-block';
 import { moveInTable, useCellEditing } from '../tasks/use-cell-editing';
@@ -115,7 +116,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
   const sliceKey = `${ctx.project.id} ${view.key}`;
   const limit = slices.limitOf(sliceKey);
   // Affichage de la personne : colonnes et regroupement se gardent ; tri et masquage restent ceux de la session (UI-10).
-  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed };
+  const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed, ...(saved.current?.totals && { totals: saved.current.totals }) };
+  const totals = { def, view, columns, totals: display.totals ?? {} };
   const stored = { filter: storedFilterOf(filter.barProps.filter) };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
@@ -212,6 +214,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       {/* F1 (UI-R01) : recherche, case et « Exporter… » sur la ligne du bouton « Filtrer » (une seule barre d'outils). */}
       <KanbanFilterBar
         {...filter.barProps}
+        colors={filter.colors}
         inline={
           <span className="view-toolbar view-toolbar-inline">
             <label className="sr-only" htmlFor={`search-${view.key}`}>
@@ -290,6 +293,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                       <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
                         <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.items.length}</span>
                       </button>
+                      <GroupTotals {...totals} items={g.items} />
                       {canAdd && g.preset && (
                         <Button size="sm" variant="ghost" aria-label={`Ajouter dans ${g.label}`} onClick={() => setAdding(g.key)}>
                           Ajouter
@@ -311,6 +315,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     lateColumn={late.has(i.id) || filter.datePassed.has(i.id) ? lateColumn : null}
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable && itemWritable(ctx.project, def, i.typeKey)}
+                    color={filter.colors.of(i.id)}
                     selected={picked.has(i.id)}
                     block={block.rowBlock(`${g.key} ${i.id}`)}
                     editing={editing?.row === `${g.key} ${i.id}` ? editing.column : null}
@@ -334,6 +339,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                 </tr>
               </tbody>
             )}
+            {!copy && <ListTotals {...totals} items={rows} extra={showLabels ? 1 : 0} onChange={(next) => show({ ...display, totals: next })} />}
           </table>
         </div>
         {block.bar}

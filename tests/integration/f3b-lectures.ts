@@ -254,6 +254,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'profile.nameStatus',
   'projects.closureOverview',
   'projects.columnValues',
+  'projects.fieldPlan',
   'projects.get',
   'projects.list',
   'projects.migrationPlan',

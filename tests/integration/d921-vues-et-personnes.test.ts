@@ -5,6 +5,7 @@ import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { StoredFilter } from '../../src/core/contracts/filter-rules';
 import { normalizeDisplay } from '../../src/core/domain/board-display';
 import type { ListDisplay, ListsLayout } from '../../src/core/ui/layout';
+import { peopleFiches } from '../../src/backend/modules/people/fiches';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -41,6 +42,21 @@ describe('personne renommée', () => {
     const look = await app.call('board.getLook', { projectId, viewKey: view.key });
     expect(JSON.stringify(look.views)).toContain('Zoé Omega');
     expect(JSON.stringify(look.views)).not.toContain('Zoé Lambda');
+  });
+});
+
+describe('couleurs selon une condition (D-1092)', () => {
+  const rules = (...people: string[]) => cites(...people).rules!;
+  const colors = async () => ((await app.call('ui.getPreferences')).entries.find((e) => e.scope === `lists:${projectId}`)!.data as ListsLayout).colors;
+  it('suivent un renommage ; une couleur au nom d’une fiche effacée part avec elle', async () => {
+    const data: ListsLayout = { format: 'project-os/ui-lists', version: 1, projectId, lists: {}, colors: [{ color: 'rouge', rules: rules('Zoé Lambda') }, { color: 'vert', rules: rules('Noa Persan') }] };
+    await app.call('ui.setPreferences', { scope: `lists:${projectId}`, data });
+    await app.call('people.rename', { id: await idOf('Zoé Lambda'), name: 'Zoé Omega' });
+    expect(await colors()).toEqual([{ color: 'rouge', rules: rules('Zoé Omega') }, { color: 'vert', rules: rules('Noa Persan') }]);
+    const s = app.requireSession();
+    const id = await idOf('Noa Persan');
+    s.tx(() => peopleFiches(s).erase(new Set([id]), 'essai'));
+    expect(await colors()).toEqual([{ color: 'rouge', rules: rules('Zoé Omega') }]);
   });
 });
 

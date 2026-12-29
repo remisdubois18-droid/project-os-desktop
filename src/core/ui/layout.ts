@@ -5,7 +5,8 @@
  */
 import { z } from 'zod';
 import { blockSizeSchema } from '../contracts/block-size';
-import { StoredFilterSchema } from '../contracts/filter-rules';
+import { LABEL_COLORS } from '../domain/labels';
+import { FilterRulesSchema, StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
 import { UUID_PATTERN } from '../domain/ids';
@@ -130,11 +131,22 @@ export type AnalysesView = z.infer<typeof AnalysesViewSchema>;
 /** Nombre de vues enregistrées par liste, au plus. */
 export const SAVED_LISTS_MAX = 20;
 /** Comment une personne regarde une liste : colonnes (`null` : celles de la méthode), regroupement, tri, éléments terminés masqués. */
+/** Calcul au pied d'une colonne de nombres (D-1093). */
+export const ListTotalSchema = z.enum(['sum', 'avg', 'min', 'max']);
+export type ListTotal = z.infer<typeof ListTotalSchema>;
+
+/** Couleurs selon une condition (D-1092), dans l'ordre où elles s'essaient. */
+export const COLOR_RULES_MAX = 8;
+export const ColorRuleSchema = z.strictObject({ color: z.enum(LABEL_COLORS.map((c) => c.key)), rules: FilterRulesSchema });
+export type ColorRule = z.infer<typeof ColorRuleSchema>;
+
 export const ListDisplaySchema = z.strictObject({
   columns: keys.nullable(),
   groupBy: key,
   sort: z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) }),
   hideClosed: z.boolean(),
+  /** Total de chaque colonne qui en porte un. */
+  totals: z.record(key, ListTotalSchema).optional(),
   /** Filtre d'une vue enregistrée (D-921) : `null` = aucun ; absent (vues d'avant) = le filtre en cours reste. Jamais dans l'affichage en cours. */
   filter: StoredFilterSchema.nullable().optional(),
   /** « Toutes les tâches » : le projet choisi avec cette vue. */
@@ -149,6 +161,8 @@ export const ListsLayoutSchema = z.strictObject({
   format: z.literal('project-os/ui-lists'),
   version: z.literal(1),
   projectId: z.union([z.literal(ALL_TASKS_LISTS), z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.')]),
+  /** Couleurs du projet, les mêmes dans toutes ses vues. */
+  colors: z.array(ColorRuleSchema).max(COLOR_RULES_MAX).optional(),
   lists: z.record(
     key,
     z.strictObject({

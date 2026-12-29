@@ -142,6 +142,7 @@ test('ERG-01 : les réglages avancés s’ouvrent d’un clic et chaque fiche ti
   await volets.getByRole('tab', { name: 'Formulaire' }).click();
   const section = (nom: string) => page.locator('.studio-form-layout').getByRole('group', { name: `Section ${nom}`, exact: true });
   await expect(section('La décision')).toBeHidden();
+  await page.getByText('Régler les sections sans glisser').click();
   await page.getByLabel('Intitulé de la nouvelle section').fill('Suivi');
   await page.getByRole('button', { name: 'Ajouter la section' }).click();
   await expect(section('Suivi')).toBeVisible();

@@ -4,7 +4,7 @@ import type { PeopleFichesPort } from '../../../core/people/port';
 import type { PurgedEventData } from '../../../core/trash';
 import { NO_RESOURCES_PEOPLE, RESOURCES_PEOPLE_SERVICE, type ResourcesPeoplePort } from '../../../core/resources';
 import { readDocument } from '../../../core/ui/layout';
-import { changeSavedLists } from '../../workspace/saved-lists';
+import { changeListColors, changeSavedLists } from '../../workspace/saved-lists';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 import { cellTexts, scanPages, scanTables } from './scan';
@@ -31,6 +31,7 @@ function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
     if (searches.length === doc.searches.length) continue;
     s.db.run("UPDATE ui_preferences SET data = ?, rev = rev + 1, updated_at = ? WHERE account_key = ? AND scope = 'searches'", JSON.stringify({ ...doc, searches }), s.now(), row.account_key);
   }
+  changeListColors(s, (rule) => (cellTexts(JSON.stringify(rule)).some((t) => matcher.test(t.text)) ? null : rule));
   changeSavedLists(s, (view) => (cellTexts(JSON.stringify(view)).some((t) => matcher.test(t.text)) ? null : view));
 }
 
