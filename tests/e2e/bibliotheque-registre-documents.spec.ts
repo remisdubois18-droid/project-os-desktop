@@ -103,9 +103,10 @@ test('Registre des documents : 82 entrées de bibliothèque, projets neufs et pr
   await ouvrirProjet(page, 'Étapes neuf');
   await verifierRegistre(page, 'Note de cadrage étapes');
 
-  // Projet resté en 2.0.0 : deux onglets « Documents » (vue et module), aucun « Registre des documents ».
+  // Projet resté en 2.0.0 : « Documents » (module) et « Documents (liste) » (vue, D-877), aucun « Registre des documents ».
   await ouvrirProjet(page, 'Étapes ancien');
-  await expect.poll(async () => combien(await tousLesOnglets(page), 'Documents')).toBe(2);
+  await expect.poll(async () => combien(await tousLesOnglets(page), 'Documents (liste)')).toBe(1);
+  expect(combien(await tousLesOnglets(page), 'Documents')).toBe(1);
   expect(combien(await tousLesOnglets(page), 'Registre des documents')).toBe(0);
 
   // Migration choisie : version 2.1.0 déjà importée, puis `projects.migrate`.
