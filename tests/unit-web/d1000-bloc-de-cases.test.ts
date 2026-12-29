@@ -30,6 +30,9 @@ describe('tableau d’un tableur', () => {
     expect([0, 1, 2, 3].map((r) => two.at(r, 0))).toEqual(['a', 'b', 'a', 'b']);
     expect(spread([['a'], ['b']], { rows: 3, cols: 1 }, room)).toMatchObject({ rows: 2 });
     expect(spread([['a', 'b'], ['c', 'd'], ['e', 'f']], { rows: 1, cols: 1 }, { rows: 2, cols: 1 })).toMatchObject({ rows: 2, cols: 1, lostRows: 1, lostCols: 1 });
+    // Une ligne plus courte ne vide pas les cases d'à côté ; un très long tableau se mesure sans erreur.
+    expect(spread([['a', 'b'], ['c']], { rows: 1, cols: 1 }, room).at(1, 1)).toBeUndefined();
+    expect(spread(Array.from({ length: 300_000 }, () => ['x']), { rows: 1, cols: 1 }, { rows: 1_000_000, cols: 1 }).rows).toBe(300_000);
   });
 });
 
@@ -62,6 +65,14 @@ describe('coller sur des lignes existantes', () => {
     expect(paste(A, { responsable: '' }).rows[0]!.fields).toEqual({ responsable: null });
     const all = Object.fromEntries(['ref', 'title', 'state', 'responsable', 'priorite', 'echeance', 'charge', 'description'].map((c) => [c, ctx.textOf(A, c)]));
     expect(paste(A, all)).toEqual({ rows: [], cells: 0, problems: [] });
+  });
+  it('listes liées en chaîne, dans tous les ordres de colonnes ; une personne d’avant se recolle', () => {
+    const chain = structuredClone(def);
+    const list = (key: string, from?: string) => ({ key, label: key, type: 'enum' as const, ...(from ? { optionsFrom: from } : {}), options: ['x', 'y'].map((o) => ({ key: `${key}${o}`, label: `${key}${o}`, ...(from ? { parents: [`${from}${o}`] } : {}) })) });
+    chain.objectTypes.find((t) => t.key === 'action')!.fields.push(list('a'), list('b', 'a'), list('c', 'b'));
+    const own = { ...ctx, def: chain, textOf: (i: Item, c: string) => exactCellText(chain, i, c, null, itemNames([])) };
+    expect(paste(B, { c: 'cy', b: 'by', a: 'ay' }, own)).toMatchObject({ cells: 3, problems: [] });
+    expect(paste(item(3, { responsable: 'Ancien' }), { responsable: 'Ancien' })).toMatchObject({ cells: 0, problems: [] });
   });
   it('un autre titre avertit du décalage ; une ligne sans droit n’est pas écrite', () => {
     expect(paste(B, { title: 'Tâche 1' }).problems[0]!.why).toBe('le titre collé n’est pas celui de la ligne');

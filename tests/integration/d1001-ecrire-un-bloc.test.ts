@@ -3,6 +3,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item } from '../../src/core/contracts/entities';
+import { itemNames } from '../../src/core/domain/fields';
+import { exactCellText } from '../../src/core/domain/view-table';
 import { MethodDefinitionSchema, type MethodDefinition } from '../../src/core/contracts/method';
 import type { Atomic, CallFn } from '../../src/renderer/api/atomic';
 import { planBlock, type BlockPlan } from '../../src/renderer/features/projects/tasks/block-edit';
@@ -19,7 +21,7 @@ let projectId: string;
 const create = (fields: Record<string, string | number | boolean> = {}) => app.call('items.create', { projectId, typeKey: 'incident', title: 'Écran noir', fields });
 const get = (i: Item) => app.call('items.get', { id: i.id });
 const plan = (...lines: [Item, Record<string, string>][]): BlockPlan =>
-  planBlock({ def, items: [], people: null, textOf: () => '', canWrite: () => true }, lines.flatMap(([item, values]) => Object.entries(values).map(([column, text]) => ({ item, column, text }))));
+  planBlock({ def, items: [], people: null, textOf: (i, c) => exactCellText(def, i, c, null, itemNames([])), canWrite: () => true }, lines.flatMap(([item, values]) => Object.entries(values).map(([column, text]) => ({ item, column, text }))));
 
 beforeEach(async () => {
   env = testEnv();
@@ -41,6 +43,18 @@ describe('écrire un bloc', () => {
     // Sans l'urgence, le motif n'est pas demandé ; une cause d'un autre domaine n'est pas prise.
     const b = await create({ domaine: 'logiciel' });
     expect(plan([b, { cause: 'Panne', motif_urgence: 'x' }]).problems.map((x) => x.column)).toEqual(['cause', 'motif_urgence']);
+  });
+
+  it('un choix qui ne va plus avec le nouveau est dit avant d’être vidé, et « Annuler » le remet', async () => {
+    const a = await create({ domaine: 'materiel', cause: 'panne' });
+    for (const cause of ['Panne', 'zzz']) {
+      expect(plan([a, { domaine: 'Logiciel', cause }])).toMatchObject({ cells: 1, problems: [{ column: 'cause', why: '« Panne » ne va plus avec le nouveau choix', emptied: true }] });
+    }
+    expect(plan([a, { domaine: 'Logiciel', cause: 'Bogue' }])).toMatchObject({ cells: 2, problems: [] });
+    const r = await changeBlock(atomic, def, plan([a, { domaine: 'Logiciel' }]).rows);
+    expect((await get(a)).fields).toEqual({ domaine: 'logiciel' });
+    await undoGestures(atomic, r.undo);
+    expect((await get(a)).fields).toEqual({ domaine: 'materiel', cause: 'panne' });
   });
 
   it('informations et statut : un seul « Annuler » remet tout ; un statut qui demande une réponse est laissé de côté', async () => {

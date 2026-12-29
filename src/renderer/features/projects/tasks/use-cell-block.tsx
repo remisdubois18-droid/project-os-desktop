@@ -11,7 +11,7 @@ import { usePeople } from '../../../components/people-context';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
 import { Button, Modal } from '../../../components/ui';
-import { fillsColumn, planBlock, type BlockCell, type BlockPlan } from './block-edit';
+import { fillsColumn, planBlock, type BlockCell, type BlockPlan, type BlockProblem } from './block-edit';
 import type { TaskGestures } from './use-task-gestures';
 
 export interface BlockListRow {
@@ -78,6 +78,8 @@ export function useCellBlock(o: CellBlockOptions) {
   /** Case où la souris s'est enfoncée. */
   const start = useRef<Place | null>(null);
   const quiet = useRef(false);
+  /** Vrai dès que la souris a quitté sa case, avant même que l'écran soit redessiné. */
+  const moved = useRef(false);
 
   const rowRank = useMemo(() => rank(o.rows.map((r) => r.key)), [o.rows]);
   const colRank = useMemo(() => rank(o.columns), [o.columns]);
@@ -85,6 +87,12 @@ export function useCellBlock(o: CellBlockOptions) {
   const left = chosen ? runAt(colRank, chosen.cols) : -1;
   const block = chosen && top >= 0 && left >= 0 ? { ...chosen, top, left, bottom: top + chosen.rows.length - 1, right: left + chosen.cols.length - 1 } : null;
   const size = block ? chosen!.rows.length * chosen!.cols.length : 0;
+
+  // Tri, filtre ou groupe ont séparé ses lignes : le bloc est abandonné, il ne revient pas avec elles.
+  const lostBlock = chosen !== null && block === null;
+  useEffect(() => {
+    if (lostBlock) setChosen(null);
+  }, [lostBlock]);
 
   const extend = (anchor: Place, head: Place) => {
     const [t, b] = [Math.min(anchor.row, head.row), Math.max(anchor.row, head.row)];
@@ -118,13 +126,15 @@ export function useCellBlock(o: CellBlockOptions) {
   // Le bouton peut être relâché hors de la liste.
   const release = useRef<() => void>(() => undefined);
   release.current = () => {
+    const from = start.current;
     start.current = null;
-    if (!dragging) return;
+    // Le clic qui suit n'ouvre pas la case ; relâché ailleurs, il n'y en a pas, et le suivant compte.
+    if (moved.current) quiet.current = true;
+    if (quiet.current) setTimeout(() => (quiet.current = false), 0);
+    if (!moved.current) return;
+    moved.current = false;
     setDragging(false);
-    // Le clic qui suit n'ouvre pas la case.
-    quiet.current = true;
-    setTimeout(() => (quiet.current = false), 0);
-    if (block) focusOn(cornerOf('anchor'));
+    if (from) focusOn(from);
   };
   useEffect(() => {
     const up = () => release.current();
@@ -152,8 +162,9 @@ export function useCellBlock(o: CellBlockOptions) {
     const from = start.current;
     if (!from || e.buttons !== 1) return;
     const place = placeOf(e.target as Element);
-    if (!place || (!dragging && place.row === from.row && place.col === from.col)) return;
+    if (!place || (!moved.current && place.row === from.row && place.col === from.col)) return;
     document.getSelection()?.removeAllRanges();
+    moved.current = true;
     setDragging(true);
     extend(from, place);
   };
@@ -164,8 +175,13 @@ export function useCellBlock(o: CellBlockOptions) {
     e.stopPropagation();
   };
 
-  const cellsOf = (rows: number, cols: number, from: Place, text: (r: number, c: number) => string): BlockCell[] =>
-    o.rows.slice(from.row, from.row + rows).flatMap(({ item }, r) => o.columns.slice(from.col, from.col + cols).map((column, c) => ({ item, column, text: text(r, c) })));
+  const cellsOf = (rows: number, cols: number, from: Place, text: (r: number, c: number) => string | undefined): BlockCell[] =>
+    o.rows.slice(from.row, from.row + rows).flatMap(({ item }, r) =>
+      o.columns.slice(from.col, from.col + cols).flatMap((column, c) => {
+        const value = text(r, c);
+        return value === undefined ? [] : [{ item, column, text: value }];
+      }),
+    );
   const plan = (cells: readonly BlockCell[]) => planBlock({ def: o.def, items: o.items, people, textOf: o.textOf, canWrite: o.canWrite }, cells);
   const write = (p: BlockPlan) => void o.gestures.cells(p.rows, p.cells);
   /** Tout se lit : écrit tout de suite, « Annuler » suffit. Sinon la personne voit d'abord ce qui ne sera pas pris. */
@@ -255,9 +271,13 @@ export function useCellBlock(o: CellBlockOptions) {
   const close = () => setAsked(null);
   const bar: ReactNode = (
     <>
+      {/* Toujours là : une zone qui apparaît déjà remplie n'est pas lue. */}
+      <span className="sr-only" role="status">
+        {block && !dragging && size > 1 ? `${plural(size, 'case choisie', 'cases choisies')}, de ${o.rows[block.top]!.item.ref} à ${o.rows[block.bottom]!.item.ref}` : ''}
+      </span>
       {block && !dragging && size > 1 && (
         <div className="list-block-bar" role="region" aria-label="Cases choisies" data-testid="list-block">
-          <strong role="status">{plural(size, 'case choisie', 'cases choisies')}</strong>
+          <strong>{plural(size, 'case choisie', 'cases choisies')}</strong>
           <Button size="sm" onClick={copy}>
             Copier
           </Button>
@@ -272,13 +292,14 @@ export function useCellBlock(o: CellBlockOptions) {
           </Button>
         </div>
       )}
-      {asked && <AskPaste {...asked} labelOf={o.labelOf} onClose={close} onWrite={() => (close(), write(asked.plan))} />}
     </>
   );
   return {
     rowBlock,
     dragging,
     bar,
+    /** À poser hors du cadre : ses touches ne sont pas celles de la liste. */
+    dialog: asked && <AskPaste {...asked} labelOf={o.labelOf} onClose={close} onWrite={() => (close(), write(asked.plan))} />,
     /** À poser sur le cadre qui contient le tableau et la barre. */
     frame: { ref: frame, tabIndex: -1, onMouseDown, onMouseOver, onClickCapture, onKeyDown, onPaste },
   };
@@ -288,10 +309,12 @@ const SHOWN = 8;
 
 /** Ce qui ne sera pas pris, avant d'écrire le reste. */
 function AskPaste({ plan, lost, labelOf, onClose, onWrite }: { plan: BlockPlan; lost: string; labelOf: (column: string) => string; onClose: () => void; onWrite: () => void }) {
-  const { problems, cells } = plan;
+  const { cells } = plan;
+  const emptied = plan.problems.filter((p) => p.emptied);
+  const kept = plan.problems.filter((p) => !p.emptied);
   return (
     <Modal
-      title={cells > 0 ? 'Une partie ne peut pas être prise' : 'Rien ne peut être changé'}
+      title={cells === 0 ? 'Rien ne peut être changé' : kept.length > 0 || lost ? 'Une partie ne peut pas être prise' : 'Des cases perdront leur choix'}
       onClose={onClose}
       footer={
         cells > 0 ? (
@@ -309,19 +332,25 @@ function AskPaste({ plan, lost, labelOf, onClose, onWrite }: { plan: BlockPlan; 
       }
     >
       {lost && <p>Sans place dans la liste : {lost}. Aucune ligne n’est créée.</p>}
-      {problems.length > 0 && (
-        <>
-          <p>{plural(problems.length, 'case restera comme elle est', 'cases resteront comme elles sont')} :</p>
-          <ul>
-            {problems.slice(0, SHOWN).map((p, i) => (
-              <li key={i}>
-                {p.ref}, {labelOf(p.column)} : {p.why}.
-              </li>
-            ))}
-            {problems.length > SHOWN && <li>et {plural(problems.length - SHOWN, 'autre', 'autres')}.</li>}
-          </ul>
-        </>
-      )}
+      <Cells list={kept} labelOf={labelOf} title={`${plural(kept.length, 'case restera comme elle est', 'cases resteront comme elles sont')} :`} />
+      <Cells list={emptied} labelOf={labelOf} title={`${plural(emptied.length, 'case perdra son choix', 'cases perdront leur choix')} :`} />
     </Modal>
+  );
+}
+
+function Cells({ list, title, labelOf }: { list: readonly BlockProblem[]; title: string; labelOf: (column: string) => string }) {
+  if (list.length === 0) return null;
+  return (
+    <>
+      <p>{title}</p>
+      <ul>
+        {list.slice(0, SHOWN).map((p, i) => (
+          <li key={i}>
+            {p.ref}, {labelOf(p.column)} : {p.why}.
+          </li>
+        ))}
+        {list.length > SHOWN && <li>et {plural(list.length - SHOWN, 'autre', 'autres')}.</li>}
+      </ul>
+    </>
   );
 }

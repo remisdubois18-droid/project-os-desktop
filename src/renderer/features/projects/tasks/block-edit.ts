@@ -4,7 +4,8 @@
  */
 import type { FieldValue, Item } from '../../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../../core/contracts/method';
-import { isShown, withOfferedOptions } from '../../../../core/domain/field-rules';
+import { clearDependents, isShown, withOfferedOptions } from '../../../../core/domain/field-rules';
+import { isEmpty } from '../../../../core/domain/empty';
 import { isPersonField, splitNames } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { sameName } from '../../../../core/domain/workcal-resolve';
@@ -27,6 +28,8 @@ export interface BlockProblem {
   ref: string;
   column: string;
   why: string;
+  /** La case perd un choix : il ne va plus avec celui dont il dépend. */
+  emptied?: true;
 }
 
 /** Ce qui change sur un élément. `state` : clé du statut. */
@@ -62,6 +65,7 @@ const fills = (f: FieldDef): boolean => editsInPlace(f) || (!f.formula && (f.typ
 
 function readField(ctx: BlockContext, item: Item, field: FieldDef, values: Item['fields'], cell: BlockCell): Read {
   const text = cell.text.trim();
+  if (!cell.source && plain(text) === plain(ctx.textOf(item, field.key))) return 'same';
   let value: FieldValue;
   if (cell.source?.typeKey === item.typeKey) value = cell.source.fields[field.key] ?? null;
   else {
@@ -125,8 +129,11 @@ export function planBlock(ctx: BlockContext, cells: readonly BlockCell[]): Block
     const seen = new Map<string, string>();
     let writes = 0;
     // Une liste qui dépend d'une autre se lit après elle : elles sont peut-être collées ensemble.
-    const late = (c: BlockCell) => Number(!!fields.find((f) => f.key === c.column)?.optionsFrom);
-    for (const c of [...mine].sort((a, b) => late(a) - late(b))) {
+    const depth = (key: string, seen: readonly string[] = []): number => {
+      const from = fields.find((f) => f.key === key)?.optionsFrom;
+      return from && !seen.includes(from) ? 1 + depth(from, [...seen, key]) : 0;
+    };
+    for (const c of [...mine].sort((a, b) => depth(a.column) - depth(b.column))) {
       const refuse = (why: string) => void problems.push({ ref: item.ref, column: c.column, why });
       // Un élément à deux étiquettes est dans deux groupes : une seule valeur par information.
       const before = seen.get(c.column);
@@ -147,12 +154,27 @@ export function planBlock(ctx: BlockContext, cells: readonly BlockCell[]): Block
       writes += 1;
     }
     // Une information que la situation ne demande pas (D-595) ne se remplit pas, une fois tout le reste collé.
-    for (const key of Object.keys(row.fields)) {
-      const field = fields.find((f) => f.key === key)!;
-      if (isShown(field, fields, { ...values, [key]: item.fields[key] ?? null }, { title: item.title, state: row.state ?? item.state })) continue;
-      delete row.fields[key];
-      writes -= 1;
-      problems.push({ ref: item.ref, column: key, why: 'cette information n’est pas demandée pour cette ligne' });
+    // Une information écartée peut en écarter une autre : on recommence tant qu'il en part.
+    for (let gone = true; gone; ) {
+      gone = false;
+      for (const key of Object.keys(row.fields)) {
+        const field = fields.find((f) => f.key === key)!;
+        const before = item.fields[key] ?? null;
+        if (isShown(field, fields, { ...values, [key]: before }, { title: item.title, state: row.state ?? item.state })) continue;
+        delete row.fields[key];
+        values[key] = before;
+        gone = true;
+        writes -= 1;
+        problems.push({ ref: item.ref, column: key, why: 'cette information n’est pas demandée pour cette ligne' });
+      }
+    }
+    // Un choix qui ne va plus avec celui dont il dépend est vidé à l'enregistrement : la personne le sait avant.
+    const kept = clearDependents(fields, item.fields, values, new Set(Object.keys(row.fields)));
+    for (const { key } of fields) {
+      if (key in row.fields || isEmpty(item.fields[key]) || same(kept[key], item.fields[key])) continue;
+      const at = problems.findIndex((p) => p.ref === item.ref && p.column === key);
+      if (at >= 0) problems.splice(at, 1);
+      problems.push({ ref: item.ref, column: key, why: `« ${ctx.textOf(item, key)} » ne va plus avec le nouveau choix`, emptied: true });
     }
     count += writes;
     if (writes > 0) rows.push(row);

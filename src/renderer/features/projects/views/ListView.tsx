@@ -238,6 +238,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
       {computed.error && <ErrorBanner error={computed.error} />}
       {writable && chosenRows.length > 0 && <ListBulkBar def={def} items={chosenRows} all={ctx.items} labels={labelList ?? []} gestures={tasks} canDelete={chosenRows.every((i) => itemWritable(ctx.project, def, i.typeKey, 'delete'))} onClear={() => setPicked(new Set())} />}
       {tasks.dialog}
+      {block.dialog}
       {dialog && <ListDisplayDialog choices={listChoices(def, view, (labelList ?? []).length > 0)} columns={columns} display={display} stored={stored} state={saved} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         filter.viewEmpties() ? (
