@@ -27,6 +27,7 @@ import { isWeatherLevel, weatherText } from '../reports/weather';
 import { runsheetFacts, runsheetTables } from '../runsheets/print';
 import { toSheet, toStep, type SheetRow, type StepRow } from '../runsheets/rows';
 import { SURVEY_MODE_LABELS, SURVEY_STATE_LABELS, type SurveyMode, type SurveyQuestion, type SurveyState } from '../surveys/model';
+import { conditionText } from '../surveys/conditions';
 import { surveyMinutesText } from '../surveys/minutes-text';
 import { answersByQuestion, summarize, SurveySummarySchema } from '../surveys/results';
 import type { DossierRow, DossierTable } from './dossier-elements';
@@ -143,7 +144,7 @@ function surveyEntry(row: DossierRow, input: DossierTrackingInput): DossierEntry
   const facts = [SURVEY_MODE_LABELS[mode] ?? '', SURVEY_STATE_LABELS[state] ?? '', row.closed_at ? `clos le ${day(row.closed_at)}` : ''].filter((f) => f !== '');
   return readable({ heading, facts }, () => {
     const questions = JSON.parse(str(row.questions)) as SurveyQuestion[];
-    const asked = list('Questions', questions.map((q) => q.field.label));
+    const asked = list('Questions', questions.map((q) => [q.field.label, conditionText(questions, q)].filter(Boolean).join(', posée ')));
     const intro = str(row.intro).trim() ? [str(row.intro)] : [];
     const head = { title: heading, closedOn: row.closed_at ? str(row.closed_at).slice(0, 10) : null, asOf: input.day };
     if (state === 'draft') return { texts: intro, tables: asked };

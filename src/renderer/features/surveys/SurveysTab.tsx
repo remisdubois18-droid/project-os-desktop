@@ -14,6 +14,7 @@ import {
   SURVEY_MODES,
   SURVEY_STATE_LABELS,
   SURVEY_TEMPLATES,
+  askedQuestions,
   checkAnswers,
   effectiveThreshold,
   fromTemplate,
@@ -35,7 +36,7 @@ import { templateHint, useWorkTemplates } from '../../components/work-templates/
 import { NavigationContext } from '../../shell/navigation';
 import type { ProjectContext } from '../types';
 import { AnonymityNotice } from './AnonymityNotice';
-import { AnswerForm, hasAnswers, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerForm, hasAnswers, issuesByPath, type Answers } from '../../components/forms/AnswerForm';
 import { AnswerFileDialog, FilePanel } from './FileResponses';
 import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import {
@@ -350,6 +351,7 @@ export function EntryForm({
 /** Une réponse nominative, question par question : mêmes colonnes et mêmes mots que l'export « une ligne par réponse ». */
 function ResponseAnswers({ survey, response }: { survey: Survey; response: SurveyResponse }) {
   const { header, rows } = responsesTable(survey.questions, [response]);
+  const asked = askedQuestions(survey.questions, response.answers);
   return (
     <details>
       <summary>
@@ -359,7 +361,7 @@ function ResponseAnswers({ survey, response }: { survey: Survey; response: Surve
         {survey.questions.map((q, i) => (
           <Fragment key={q.field.key}>
             <dt>{header[i + 1]}</dt>
-            <dd>{rows[0]![i + 1] || 'Sans réponse'}</dd>
+            <dd>{rows[0]![i + 1] || (asked.includes(q) ? 'Sans réponse' : 'Question non posée')}</dd>
           </Fragment>
         ))}
       </dl>

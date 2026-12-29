@@ -71,7 +71,8 @@ const hintOf = (r: SheetRow): string => {
   const fr = (n: number) => String(n).replace('.', ',');
   const own =
     r.kind === 'date' ? 'Date, par exemple 15/03/2027.' : r.kind === 'none' ? 'Répondez « Oui » en face de chaque choix retenu.' : r.kind === 'list' && !r.sub ? 'Choisissez dans la liste.' : r.kind === 'number' && r.min !== undefined && r.max !== undefined ? `Nombre entre ${fr(r.min)} et ${fr(r.max)}.` : '';
-  return [r.required ? 'Obligatoire.' : '', own, r.help].filter(Boolean).join(' ');
+  const need = r.when ? `À remplir seulement ${r.when}.${r.required ? ' Obligatoire dans ce cas.' : ''}` : r.required ? 'Obligatoire.' : '';
+  return [need, own, r.help].filter(Boolean).join(' ');
 };
 
 export function formWorkbook({ formKey, questionnaire: q }: FormSheet): Buffer {
