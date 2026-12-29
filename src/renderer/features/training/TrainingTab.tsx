@@ -63,8 +63,8 @@ function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext;
               </Button>
             )}
             {may.session && (
-              <Button size="sm" variant="ghost" aria-label={`Nouvelle session de ${course.title}`} onClick={() => ctx.createItem(may.session!, sessionPreset(ctx, course))}>
-                Nouvelle session
+              <Button size="sm" variant="ghost" aria-label={`+ Session de ${course.title}`} onClick={() => ctx.createItem(may.session!, sessionPreset(ctx, course))}>
+                + Session
               </Button>
             )}
           </div>

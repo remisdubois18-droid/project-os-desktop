@@ -457,33 +457,32 @@ export function ProjectPage({
       {!copy && <StatusRepeatWatcher defOf={(id) => (id === project.id ? ctx.method.definition : null)} />}
       {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
       <header className="page-header project-header">
-        <div className="project-title">
-          {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. */}
-          <div className="project-heading">
-            <h1 ref={heading} tabIndex={-1}>
-              {project.name}
-              {project.code && <span className="muted"> · {project.code}</span>}
-            </h1>
-            {activeLabel && (
-              <h2 className="project-tab-title" data-testid="project-tab-title">
-                {activeLabel}
-              </h2>
-            )}
-          </div>
-          <div className="project-meta">
-            <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
-            {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
-            {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
-            {phases.data && (
-              <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
-                <PhaseStepper overview={phases.data} phases={def.phases} />
-              </SmallWindowGroup>
-            )}
-          </div>
+        {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. UXI-07 : ses gestes restent
+            sur la ligne du titre ; la méthode et les étapes passent dessous, sur toute la largeur. */}
+        <div className="project-heading">
+          <h1 ref={heading} tabIndex={-1}>
+            {project.name}
+            {project.code && <span className="muted"> · {project.code}</span>}
+          </h1>
+          {activeLabel && (
+            <h2 className="project-tab-title" data-testid="project-tab-title">
+              {activeLabel}
+            </h2>
+          )}
         </div>
         <div className="page-actions" ref={setActionsSlot} />
         {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
+        <div className="project-meta">
+          <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
+          {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
+          {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
+          <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
+          {phases.data && (
+            <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
+              <PhaseStepper overview={phases.data} phases={def.phases} />
+            </SmallWindowGroup>
+          )}
+        </div>
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}

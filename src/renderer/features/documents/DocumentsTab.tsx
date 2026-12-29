@@ -14,7 +14,7 @@ import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { Badge, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useAskedOnce } from '../../components/asked-once';
 import { peekRequestedDocument, takeRequestedDocument } from '../../shell/menu/document-request';
@@ -233,38 +233,25 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
 
-  // Un seul geste principal, dans l'en-tête : sans modèle, « Générer un document » reste dans la page.
-  const generateButton = (
-    <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
-      Générer un document
-    </Button>
-  );
+  // UXI-13 (D-902) : un seul bouton « Ajouter », dans l'en-tête ; la liste propose d'abord le chemin qui aboutit (NOV-01) : un livrable
+  // tant qu'aucun modèle n'est prêt, « Générer un document » ensuite.
+  const generateEntry = { key: 'generate', label: 'Générer un document', onSelect: () => setGenerating(true) };
+  const deliverableEntry = { key: 'deliverable', label: MOTS.creerLivrable, onSelect: () => setDeliverable({ step: 'choose' }) };
+  const addEntries = !canAdd
+    ? [generateEntry]
+    : [
+        ...(noTemplate ? [deliverableEntry, generateEntry] : [generateEntry, deliverableEntry]),
+        { key: 'page', label: 'Écrire une page', onSelect: () => setWriting(true) },
+        { key: 'file', label: 'Ajouter un document…', onSelect: () => setAdding(true) },
+      ];
   return (
     <div className="documents">
       <div className="documents-bar">
         <div className="documents-bar-create">
-          {noTemplate && (
+          {writable && (
             <PageActions>
-              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-                {MOTS.creerLivrable}
-              </Button>
+              <MenuButton primary={!current} floating shortcut="new" label="Ajouter" ariaLabel="Ajouter : un document, une page ou un livrable" testId="documents-add" entries={addEntries} />
             </PageActions>
-          )}
-          {writable && (noTemplate ? generateButton : <PageActions>{generateButton}</PageActions>)}
-          {canAdd && (
-            <Button onClick={() => setWriting(true)} data-documents-page>
-              Écrire une page
-            </Button>
-          )}
-          {canAdd && !noTemplate && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-              {MOTS.creerLivrable}
-            </Button>
-          )}
-          {canAdd && (
-            <Button onClick={() => setAdding(true)}>
-              Ajouter un document…
-            </Button>
           )}
           {writable && (
             <MenuButton

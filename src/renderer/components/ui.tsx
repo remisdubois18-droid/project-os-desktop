@@ -632,22 +632,25 @@ export function TabGroups<K extends string>({
       <div className="tabs tab-groups" role="tablist" aria-label={label} onKeyDown={nav.onKeyDown} ref={nav.listRef}>
         {groups
           .filter((g) => g.tabs.length > 0)
-          .flatMap((g, i) => [
-            <span key={`label:${g.key}`} className={i === 0 ? 'tab-group-label' : 'tab-group-label tab-group-next'} data-group={g.key} aria-hidden="true">
-              {g.label}
-            </span>,
-            ...g.tabs.map((t) => (
-              <button
-                key={t.key}
-                {...nav.tabProps(t.key)}
-                aria-controls={children !== undefined ? `${base}-panel` : undefined}
-                className={t.key === active ? 'tab active' : 'tab'}
-                onClick={() => onChange(t.key)}
-              >
-                {t.label}
-              </button>
-            )),
-          ])}
+          .map((g, i) => (
+            // Un groupe passe à la ligne d'un seul tenant, jamais un onglet seul (UXI-20).
+            <span key={g.key} role="presentation" className={i === 0 ? 'tab-group' : 'tab-group tab-group-next'}>
+              <span className="tab-group-label" data-group={g.key} aria-hidden="true">
+                {g.label}
+              </span>
+              {g.tabs.map((t) => (
+                <button
+                  key={t.key}
+                  {...nav.tabProps(t.key)}
+                  aria-controls={children !== undefined ? `${base}-panel` : undefined}
+                  className={t.key === active ? 'tab active' : 'tab'}
+                  onClick={() => onChange(t.key)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </span>
+          ))}
       </div>
       {children !== undefined && (
         <TabPanel base={base} labelledBy={labelledBy} className={panelClassName}>

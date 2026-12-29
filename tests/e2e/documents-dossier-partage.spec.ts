@@ -16,6 +16,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { contenusGardes } from './helpers/magasin';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
+import { ajouterDocument } from './helpers/documents';
 
 async function stubChoose(app: ElectronApplication, path: string): Promise<void> {
   await app.evaluate(({ dialog }, dir) => {
@@ -113,7 +114,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await ajouterDocument(page, 'Générer un document');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     const doc = page.locator('.documents-document[data-document-ref="DOC-1"]');
@@ -135,7 +136,7 @@ test('dossier des documents : réglage, document dans le partage, partage coupé
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await ajouterDocument(page, 'Générer un document');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog.getByRole('alert')).toContainText(/Le dossier des documents « .* » est injoignable/);
     await expect(page.locator('.documents-row[data-item-ref="DOC-1"]')).toHaveCount(1);

@@ -80,10 +80,16 @@ export interface NavGroup {
   tabs: NavTab[];
 }
 
+/** Type des enseignements dans les méthodes fournies : ils se relisent avec l'historique du projet, pas avec le travail à faire. */
+const LESSON_TYPE = 'enseignement';
+/** Mises en production des méthodes fournies : leur description, figée une fois livrée, les annonce dans « Documents », avec la recette. */
+const GO_LIVE_TYPE = 'mise_en_production';
+
 /**
  * Espace d'une vue de la méthode, d'après les traits de **tous** ses types déclarés et sa forme : réunions → Réunions ; documents →
- * Documents ; décisions, risques ou changements → Risques et décisions ; lignes de coût ou marchés → Budget ; jalons livrés (mises en
- * production) → Documents ; frise → Planning ; tout le reste (actions, livrables, kanban, calendrier) → Tâches.
+ * Documents ; décisions, risques ou changements → Risques et décisions ; lignes de coût ou marchés → Budget ; frise et jalons (programme) →
+ * Planning ; mises en production → Documents, avec la recette ; enseignements → Fiche projet, près de l'historique ; tout le reste (actions, livrables, kanban,
+ * calendrier) → Tâches (D-900).
  */
 export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   const types = view.typeKeys.flatMap((k) => {
@@ -97,7 +103,8 @@ export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   if (all('document')) return 'documents';
   if (all('decision') || all('risk') || all('change')) return 'risques';
   if (all('cost') || registerHolderOf(def, view) === 'procurement') return 'budget';
-  if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return 'documents';
+  if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return types.every((t) => t.key === GO_LIVE_TYPE) ? 'documents' : 'planning';
+  if (types.length > 0 && types.every((t) => t.key === LESSON_TYPE)) return 'fiche';
   return 'taches';
 }
 
@@ -106,8 +113,9 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['reports', 'tableau'],
   ['analyses', 'tableau'],
   ['agile', 'taches'],
-  ['rollout', 'taches'],
+  ['visits', 'taches'],
   ['timesheets', 'taches'],
+  ['rollout', 'planning'],
   ['dependencies', 'planning'],
   ['workload', 'planning'],
   ['resources', 'planning'],
@@ -117,6 +125,7 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['raid', 'risques'],
   ['decisions', 'risques'],
   ['changes', 'risques'],
+  ['compliance', 'risques'],
   ['meetings', 'reunions'],
   ['stakeholders', 'reunions'],
   ['communications', 'reunions'],
@@ -130,8 +139,6 @@ const MODULE_SPACES: readonly (readonly [string, ProjectSpace])[] = [
   ['deliverables', 'documents'],
   ['diagrams', 'documents'],
   ['quality', 'documents'],
-  ['visits', 'documents'],
-  ['compliance', 'documents'],
   ['imports', 'documents'],
   ['followups', 'fiche'],
   ['assistants', 'fiche'],
@@ -220,8 +227,8 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
     const key = `tab:${twin.module}`;
     return [{ module: module.key, list, tab: { key, label: twin.label, aliases: module.label, views: [{ key, label: twin.first }, { key: `view:${list.key}`, label: 'Liste complète' }] } }];
   });
-  const pushViews = (space: ProjectSpace) => {
-    for (const v of views) if (viewSpace(def, v) === space) push(space, twins.find((t) => t.list === v)?.tab ?? { key: `view:${v.key}`, label: v.label });
+  const pushViews = (space: ProjectSpace, only: (v: ViewDef) => boolean = () => true) => {
+    for (const v of views) if (viewSpace(def, v) === space && only(v)) push(space, twins.find((t) => t.list === v)?.tab ?? { key: `view:${v.key}`, label: v.label });
   };
   const pushModules = (space: ProjectSpace) => {
     for (const [k, s] of MODULE_SPACES) {
@@ -241,9 +248,10 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   pushViews('taches');
   pushModules('taches');
 
-  // Planning : frise et Gantt, étapes et jalons, références, dépendances, charge et ressources.
-  pushViews('planning');
+  // Planning : frise et Gantt, étapes et jalons, listes de jalons, références, dépendances, charge et ressources.
+  pushViews('planning', (v) => v.kind === 'timeline');
   if (!copy && def.phases.length > 0) push('planning', { key: 'phases', label: 'Étapes et jalons' });
+  pushViews('planning', (v) => v.kind !== 'timeline');
   if (!copy && input.baselines) push('planning', { key: 'baselines', label: 'Références du planning' });
   pushModules('planning');
 
@@ -256,6 +264,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   // Fiche projet : la fiche (aussi pour une copie : lecture seule, côté écran), l'historique, puis les outils du projet.
   push('fiche', { key: 'sheet', label: 'Fiche projet' });
   push('fiche', { key: 'history', label: 'Historique' });
+  pushViews('fiche');
   pushModules('fiche');
 
   // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), dans l'espace de leur groupe déclaré.

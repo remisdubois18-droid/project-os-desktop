@@ -486,14 +486,18 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             <span className="sr-only"> : changer de partie</span> <Sign kind="open" />
           </button>
           <ul className="spaces-list" id="spaces-list">
-            {SPACES.map((s) => (
-              <li key={s.key}>
-                <button type="button" className={s.key === space ? 'space-tab active' : 'space-tab'} aria-current={s.key === space ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
-                  <MenuIcon entryKey={`partie:${s.key}`} />
-                  {s.label}
-                </button>
-              </li>
-            ))}
+            {SPACES.map((s) => {
+              // UXI-20 : dans l'Aide, seule « Aide » est marquée ; la partie d'où l'on vient garde son menu.
+              const marked = s.key === space && route.kind !== 'help';
+              return (
+                <li key={s.key}>
+                  <button type="button" className={marked ? 'space-tab active' : 'space-tab'} aria-current={marked ? 'true' : undefined} data-space={s.key} onClick={() => openSpace(s.key)}>
+                    <MenuIcon entryKey={`partie:${s.key}`} />
+                    {s.label}
+                  </button>
+                </li>
+              );
+            })}
           </ul>
           {/* S8 (D-444) : une seule entrée, toujours au même endroit, pour chercher, aller à un geste ou demander à l'assistant. */}
           <SearchButton onOpen={() => setSearchOpen(true)} />

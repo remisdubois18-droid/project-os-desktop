@@ -20,6 +20,7 @@ import { nouveauProjet, rubrique } from './helpers/espaces';
 import { BOUTON_LIVRABLE } from './helpers/livrable';
 import { ongletProjet } from './helpers/onglets-projet';
 import { carte, cartesCompletes, nouvelleMethode } from './helpers/studio-galerie';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -66,9 +67,12 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await expect(page.getByRole('heading', { level: 1, name: /Portail des demandes/ })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
 
-  // Un seul bouton bleu, celui qui aboutit ; « Générer un document » reste, en bouton ordinaire.
-  await expect(page.locator(BLEUS)).toHaveText([BOUTON_LIVRABLE]);
-  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  // Un seul bouton bleu, « Ajouter » (D-902) ; en tête de sa liste, le chemin qui aboutit.
+  await expect(page.locator(BLEUS)).toHaveText(['Ajouter']);
+  await page.getByTestId('documents-add').click();
+  await expect(page.getByRole('menuitem')).toHaveText([BOUTON_LIVRABLE, 'Générer un document', 'Écrire une page', 'Ajouter un document…']);
+  await page.keyboard.press('Escape');
+  await ajouterDocument(page, 'Générer un document');
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(gen.locator('[data-generate-none]')).toContainText('Ce projet n’a pas encore de modèle de document prêt.');
   await expect(gen.getByRole('button', { name: 'Générer', exact: true })).toHaveCount(0);
@@ -115,9 +119,12 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   });
 
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  // Le modèle est prêt : « Générer un document » redevient le bouton bleu.
-  await expect(page.locator(BLEUS)).toHaveText(['Générer un document']);
-  await page.getByRole('button', { name: BOUTON_LIVRABLE }).click();
+  // Le modèle est prêt : « Générer un document » passe en tête de la liste.
+  await expect(page.locator(BLEUS)).toHaveText(['Ajouter']);
+  await page.getByTestId('documents-add').click();
+  await expect(page.getByRole('menuitem').first()).toHaveText('Générer un document');
+  await page.keyboard.press('Escape');
+  await ajouterDocument(page, BOUTON_LIVRABLE);
   const choix = page.getByRole('dialog', { name: 'Créer un livrable', exact: true });
   await expect(choix.locator('.btn-primary')).toHaveCount(1);
   await choix.getByRole('button', { name: 'Créer ce livrable : Note de cadrage' }).click();
@@ -131,7 +138,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
 
   // Point 4, modèle déjà prêt : fiche complète, la fenêtre « Générer un document » ne dit rien ; une rubrique vidée, elle la nomme,
   // avec un lien vers la section de la fiche, et le document produit la marque « À compléter : contexte ».
-  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await ajouterDocument(page, 'Générer un document');
   await expect(gen.getByRole('button', { name: 'Générer', exact: true })).toBeEnabled();
   await expect(gen.locator('[data-generate-sheet-gaps]')).toHaveCount(0);
   await gen.getByRole('button', { name: 'Annuler' }).click();
@@ -139,7 +146,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   const rev = (await api<{ project: { rev: number } }>(page, 'projects.get', { id: p.id })).project.rev;
   await api(page, 'projects.update', { id: p.id, rev, fields: { contexte: null } });
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await ajouterDocument(page, 'Générer un document');
   await expect(gen.locator('[data-generate-sheet-gaps]')).toContainText('Une rubrique de la fiche projet reprise par ce modèle est vide : Contexte.');
   await shot(page, 'nov01-generer-rubrique-vide');
   // Une saisie commencée n'est pas perdue sans question.
@@ -153,7 +160,7 @@ test('NOV-01 : la note de cadrage par le bouton évident, fiche remplie depuis l
   await expect(gen).toBeHidden();
   await expect(page.getByLabel('Contexte', { exact: true })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await ajouterDocument(page, 'Générer un document');
   await gen.getByLabel('Titre du document').fill('Note à compléter');
   await gen.getByRole('button', { name: 'Générer', exact: true }).click();
   await expect(gen).toBeHidden();

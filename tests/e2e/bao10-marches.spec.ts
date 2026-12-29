@@ -99,7 +99,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card).toContainText('Fournisseur : Fournisseur Exemple');
 
   // Avenant créé depuis le marché : la fiche existante s'ouvre, référence au marché préremplie.
-  await card.getByRole('button', { name: 'Ajouter : Avenant' }).click();
+  await card.getByRole('button', { name: '+ Avenant' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);
   await dialog.getByLabel('Objet de l’avenant').fill('Avenant de révision');
   await dialog.getByLabel('Montant').fill('100');
@@ -113,7 +113,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await api(page, 'items.transition', { id: av.id, rev: av.rev, to: 'en_cours' });
 
   // Commande puis facture liées au marché (et la facture à la commande).
-  await card.getByRole('button', { name: 'Ajouter : Commande' }).click();
+  await card.getByRole('button', { name: '+ Commande' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);
   await dialog.getByLabel('Titre').fill('Commande de pièces');
   await dialog.getByLabel('Montant').fill('950');
@@ -123,7 +123,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await expect(card.locator('[data-procurement="en-attente"]')).toContainText(eur('950'));
   const bc = (await api<{ id: string; typeKey: string }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.typeKey === 'commande')!;
   await passerCommande((m, q) => api(page, m, q), bc.id);
-  await card.getByRole('button', { name: 'Ajouter : Facture' }).click();
+  await card.getByRole('button', { name: '+ Facture' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);
   await dialog.getByLabel('Titre').fill('Facture de pièces');
   await dialog.getByLabel('Commande facturée').selectOption({ index: 1 });

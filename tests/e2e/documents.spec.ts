@@ -16,6 +16,7 @@ import { fermerFiche } from './helpers/fiche';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { gesteDocuments, gesteVersion } from './helpers/documents';
+import { ajouterDocument } from './helpers/documents';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -133,7 +134,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await ajouterDocument(page, 'Générer un document');
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Note de lancement');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
