@@ -192,8 +192,10 @@ interface ChainProgress {
  * relevé (`forgetChainCheck`), puisqu'elle remplace des contenus déjà vérifiés.
  */
 const progressOf = new WeakMap<Db, ChainProgress>();
+const forgotten = new WeakMap<Db, number>();
 export function forgetChainCheck(db: Db): void {
   progressOf.delete(db);
+  forgotten.set(db, (forgotten.get(db) ?? 0) + 1);
 }
 
 /**
@@ -201,6 +203,34 @@ export function forgetChainCheck(db: Db): void {
  * fois ; le calcul continue depuis le maillon enregistré (une seule ligne réécrite ne fait pas compter toutes les suivantes).
  */
 export function verifyEventChain(db: Db): ChainCheck {
+  const steps = chainSteps(db);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+const CHAIN_TRIES = 3;
+/**
+ * Même contrôle, qui rend la main entre deux lots (`pause`, D-1121). Des lignes ajoutées entre-temps sont lues à leur tour ; un effacement ou
+ * une annulation change des lignes peut-être déjà lues : le contrôle repart, puis se fait d'une traite si cela se répète.
+ */
+export async function verifyEventChainApart(db: Db, pause: () => Promise<void>): Promise<ChainCheck> {
+  const state = () => `${forgotten.get(db) ?? 0}:${db.generation}`;
+  for (let attempt = 0; attempt < CHAIN_TRIES; attempt++) {
+    const before = state();
+    const steps = chainSteps(db);
+    for (;;) {
+      const step = steps.next();
+      if (step.done) return step.value;
+      await pause();
+      if (state() !== before) break;
+    }
+  }
+  return verifyEventChain(db);
+}
+
+function* chainSteps(db: Db): Generator<void, ChainCheck> {
   const p: ChainProgress = { ...(progressOf.get(db) ?? { after: 0, previous: '', chained: 0, purged: 0, altered: 0, firstAlteredSeq: null, unchained: 0 }) };
   let purgeIds: Set<string> | null = null;
   const knownPurge = (id: string): boolean => {
@@ -243,6 +273,7 @@ export function verifyEventChain(db: Db): ChainCheck {
       p.previous = r.chain_sha256;
     }
     if (rows.length < BATCH) break;
+    yield;
   }
   progressOf.set(db, p);
   const orphans = db.get<{ n: number }>('SELECT count(*) AS n FROM event_chain c WHERE NOT EXISTS (SELECT 1 FROM events e WHERE e.seq = c.seq)');

@@ -9,6 +9,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { markReviewedFields, residualText, suggestNextReview, type RiskReviewRow, type RiskReviews } from '../../../core/raid';
 import type { LateUnit } from '../../../core/domain/late-days';
 import { useLateUnit } from '../../components/late-days';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -63,6 +64,7 @@ export function ReviewForm({ row, item, today, onDone }: { row: RiskReviewRow; i
 export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectContext; reviews: RiskReviews; today: string; writable: boolean }) {
   const [open, setOpen] = useState<string | null>(null);
   const unit = useLateUnit();
+  const rows = useSliced()(reviews.rows);
   const residual = reviews.rows.some((r) => r.residual.status !== 'not-configured');
   return (
     <div className="raid-reviews" data-raid="revues">
@@ -89,8 +91,8 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
               </tr>
             </thead>
             <tbody>
-              {reviews.rows.map((r) => {
-                const item = ctx.items.find((i) => i.id === r.id);
+              {rows.shown.map((r) => {
+                const item = open === r.id ? ctx.items.find((i) => i.id === r.id) : undefined;
                 const cal = calendarText(r, unit);
                 return (
                   <tr key={r.id} data-review-ref={r.ref} data-review-status={r.status}>
@@ -122,6 +124,7 @@ export function RaidReviews({ ctx, reviews, today, writable }: { ctx: ProjectCon
                   </tr>
                 );
               })}
+              <MoreRow slice={rows} what="risques" span={6 + (residual ? 1 : 0) + (writable ? 1 : 0)} />
             </tbody>
           </table>
         </div>

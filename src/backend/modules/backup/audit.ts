@@ -5,7 +5,7 @@
  * V1 sans comptes ni droits (audit du 2026-12-11, D-312) : le Journal rend tous les événements de l'espace, sans filtrage
  * par compte ; les filtres de projet, de genre, d'auteur, de dates et de texte s'appliquent en SQL.
  */
-import { chainAt, hasEventChain, verifyEventChain } from '../../workspace/event-chain';
+import { chainAt, hasEventChain, verifyEventChainApart } from '../../workspace/event-chain';
 import type { AuditChainCompare, AuditEvent, AuditFacets, AuditIntegrity, AuditPage } from '../../../core/contracts/api/backup';
 import type { Change } from '../../../core/contracts/entities';
 import { CSV_BOM, csvLines } from '../../../core/domain/csv';
@@ -474,13 +474,22 @@ export class AuditService {
     return { projects, actors, elementTypes, hasWorkspaceEvents };
   }
 
+  /** Rend la main au reste de l'application ; l'espace a pu être fermé entre-temps. */
+  private async pause(): Promise<void> {
+    await awayFromQueue(yieldToLoop);
+    if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant le contrôle du Journal. Rouvrez-le pour recommencer.');
+  }
+
   /**
    * `modules` (migrations installées) : fournis, chaque déclencheur du journal est vérifié **au corps
    * près** — catalogue `trigger:<nom>` dérivé des migrations déclarées appliquées (CH-80, constat D-2 :
    * un déclencheur attendu au texte modifié est une protection absente, jamais « active ») ; absents,
    * la présence seule est relevée (appels internes sans catalogue).
    */
-  integrity(modules?: readonly MigrationsModule[], compareAt?: AuditChainCompare): AuditIntegrity {
+  async integrity(modules?: readonly MigrationsModule[], compareAt?: AuditChainCompare): Promise<AuditIntegrity> {
+    // D-397 (DATA-N12) : contenu des lignes recalculé par la chaîne d'empreintes, d'abord : il dure, et rend la main ; le reste se lit
+    // ensuite d'une traite. Base d'avant `core.0022_event_chain` : rien à recalculer (la mise à jour de l'espace chaîne les lignes d'avant).
+    const chain = hasEventChain(this.db) ? await verifyEventChainApart(this.db, () => this.pause()) : null;
     const triggers = new Map(
       this.db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'events'`).map((t) => [t.name, t.sql]),
     );
@@ -518,9 +527,6 @@ export class AuditService {
         ? `Numérotation continue : ${plural(n, 'événement', 'événements')}, sans lacune.`
         : `Attention : ${missing > 1 ? `${missing} numéros d’événement manquants` : '1 numéro d’événement manquant'}.`,
     );
-    // D-397 (DATA-N12) : contenu des lignes recalculé par la chaîne d'empreintes. Base d'avant `core.0022_event_chain` : rien à
-    // recalculer (la mise à jour de l'espace chaîne les lignes d'avant).
-    const chain = hasEventChain(this.db) ? verifyEventChain(this.db) : null;
     if (chain) {
       if (chain.altered === 0 && chain.unchained === 0) {
         messages.push(

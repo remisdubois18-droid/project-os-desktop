@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import type { AuditIntegrity } from '../../../src/core/contracts/api/backup';
 import { pilotageSimpleMethod } from '../../fixtures/example-methods';
+import { completer } from './mise-a-jour-complements';
 import { appelPont } from './pont';
 
 export const empreinte = (octets: Buffer | string): string => createHash('sha256').update(octets).digest('hex');
@@ -221,6 +222,9 @@ export async function peupler(page: Page, fichiers: string): Promise<Reperes> {
   await api('resources.setRate', { personId: lea, amount: 350, currency: 'EUR', unit: 'jours' });
   await api('mailsend.setProjectPhrase', { projectId: portail, body: 'Bonjour, voici le compte rendu.', rev: 0 });
   await api('workcal.setTeam', { rhythm: null, closed: [{ from: '2026-12-28', to: '2026-12-31', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
+
+  const methodes = await api<{ key: string; version: string; name: string }[]>('methods.list', {});
+  await completer(api, fichiers, { portail, suivi, tache: hebergeur.id, former: former.id, colonne: relire, reunion: meeting.id, document: item.id, demande: demande.id, programme: programme.id, lea, methodes });
 
   // Réglages de la personne : favori, rappel du matin, thème.
   await api('ui.setPreferences', { scope: 'projects', data: { format: 'project-os/ui-projects', version: 1, favorites: [demenagement], recent: [] } });

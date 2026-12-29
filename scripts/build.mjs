@@ -99,6 +99,8 @@ net.checkMetafile((await build({ ...sealed, format: 'iife', entryPoints: ['src/r
 net.checkMetafile((await build({ ...sealed, format: 'esm', external: ['./worker.mjs'], entryPoints: ['src/renderer/sealed/xlsb-page.ts'], outfile: 'dist/sealed/xlsb.js' })).metafile);
 // Programme des dossiers partagés (D-490) : dans l'archive de l'application, comme la partie locale qui le lance.
 net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/shared/program.ts'], outfile: 'dist/main/shared-program.js' })).metafile);
+// Programme des travaux longs sur une base (D-1120), à côté de la partie locale lui aussi.
+net.checkMetafile((await build({ ...common, entryPoints: ['src/backend/db/apart-program.ts'], outfile: 'dist/main/db-program.js' })).metafile);
 // Programme joint au fichier à ajouter dans Claude (D-742) : un seul fichier, sans composant externe, lancé par le Node.js de l'application Claude.
 net.checkMetafile((await build({ ...common, target: 'node18', sourcemap: false, external: [], entryPoints: ['src/backend/modules/providers/reading/claude-bridge.ts'], outfile: 'dist/main/claude-bridge.js' })).metafile);
 // Amorce des processus séparés lancés par `utilityProcess` (SEC-02) : arrête le processus quand son module a fini.
