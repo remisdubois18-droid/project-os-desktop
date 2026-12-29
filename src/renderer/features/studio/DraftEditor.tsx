@@ -188,10 +188,13 @@ export function DraftEditor({
       root.style.removeProperty('--studio-bar');
       return;
     }
-    const publish = () => root.style.setProperty('--studio-bar', `${Math.ceil(bar.getBoundingClientRect().height)}px`);
+    // Le relevé arrive après la première mise en page, avant l'affichage : mesurer ici la ferait faire deux fois sur une grosse méthode.
+    const publish = () => {
+      const height = `${Math.ceil(bar.getBoundingClientRect().height)}px`;
+      if (root.style.getPropertyValue('--studio-bar') !== height) root.style.setProperty('--studio-bar', height);
+    };
     barObserver.current = new ResizeObserver(publish);
     barObserver.current.observe(bar);
-    publish();
   }, []);
 
   // Ctrl+Z annule la dernière modification, Ctrl+Y (ou Ctrl+Maj+Z) la rétablit. Dans un champ de saisie, le raccourci reste celui du champ (il défait la
