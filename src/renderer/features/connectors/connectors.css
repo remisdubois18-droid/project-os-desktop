@@ -30,6 +30,11 @@
 .connectors-resolution legend { font-size: var(--size-small); padding: 0 4px; }
 .connectors-resolution label { display: inline-flex; gap: 6px; align-items: center; }
 .connectors-messages { margin: 4px 0 0; padding-left: 16px; display: grid; gap: 2px; }
+.connectors-health { margin: 14px 0; }
+.connectors-health > summary { cursor: pointer; font-weight: var(--weight-strong); }
+.connectors-health td { vertical-align: top; }
+.connectors-health-end { display: inline-flex; gap: 6px; align-items: center; }
+.connectors-health-end input { width: auto; }
 .connectors-error { color: var(--danger); }
 .connectors-warning { color: var(--warning); }
 .connectors-row-error { background: var(--row-danger); }

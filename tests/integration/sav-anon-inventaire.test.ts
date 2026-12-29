@@ -69,6 +69,8 @@ const TABLES_FIGEES = [
   'connector_writeback', 'connector_writeback_sends',
   // D-586 : clés du coffre de ce poste encore à retirer après un effacement.
   'connector_secrets_to_forget',
+  // D-1020 : dernière lecture, dernière erreur et surveillance des connexions, propres au poste.
+  'connector_checks',
   // ATQ-02 (audit du 21/12/2026) : marque « venu d'Internet » d'une version de modèle, propre au poste.
   'template_origin_marks',
   // Corbeille commune (D-326) : trace minimale des suppressions définitives.
@@ -155,6 +157,7 @@ const HORS_EXPORT: Record<string, string> = {
   project_files_aside: 'fichiers de cette suite restés sur ce poste (D-485)',
   project_takes_begun: 'reprises de dossier commencées sur ce poste et pas finies (D-485)',
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
+  connector_checks: 'dernière lecture, dernière erreur et empreintes des connexions de ce poste (D-1020)',
   connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
   team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',

@@ -126,6 +126,8 @@ export interface MailLoginSummary {
   state: MailLoginState;
   pending: PendingLogin | null;
   lastError: string | null;
+  /** Fin annoncée de la connexion ; `null` ou absente : inconnue. */
+  endsAt?: string | null;
 }
 
 export interface MailFile {

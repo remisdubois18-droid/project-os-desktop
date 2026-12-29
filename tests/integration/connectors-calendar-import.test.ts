@@ -236,6 +236,23 @@ describe('agenda ICS entrant local, manuel', () => {
     expect(readFileSync(file, 'utf8')).toBe(content);
   });
 
+  it('un événement illisible n’arrête pas les autres (D-1021) : il est nommé, et le sien n’est pas dit disparu', async () => {
+    writeFileSync(file, calendar(event('a@example.invalid', '', 'Premier'), event('b@example.invalid', '', 'Second')));
+    const c = await connect(); await apply(c.id, await analyse(c.id));
+    const before = await items();
+    // « Second » devient une série, que cette lecture ne reprend pas ; « Premier » change de titre ; un troisième n'a pas d'identifiant.
+    const nameless = event('c@example.invalid', '', 'Sans identifiant').replace('UID:c@example.invalid\r\n', '');
+    writeFileSync(file, calendar(event('a@example.invalid', '', 'Premier, modifié'), event('b@example.invalid', 'RRULE:FREQ=WEEKLY', 'Second'), nameless));
+    const a = await analyse(c.id);
+    expect(a.problems).toEqual([]);
+    for (const said of ['2 événements laissés de côté, les autres sont lus.', '« Second » du 20/10/2026', '« Sans identifiant » du 20/10/2026']) expect(a.warnings.join(' ')).toContain(said);
+    expect(a.counts).toMatchObject({ toProject: 1, errors: 0 });
+    expect(a.rows.find((r) => r.kind === 'missing_in_file')!.warnings).toEqual([expect.stringContaining('est toujours dans l’agenda, mais il ne se lit pas')]);
+    await apply(c.id, a);
+    expect((await items()).map((i) => i.title).sort()).toEqual(['Premier, modifié', 'Second']);
+    expect(await items()).toHaveLength(before.length);
+  });
+
   it('fichier disparu, non UTF-8, binaire et borne dépassée sont refusés', async () => {
     const c = await connect(); unlinkSync(file);
     let a = await analyse(c.id); expect(a.problems.join(' ')).toContain('introuvable'); await expect(apply(c.id, a)).rejects.toMatchObject({ code: 'VALIDATION' });

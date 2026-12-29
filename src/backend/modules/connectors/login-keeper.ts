@@ -62,6 +62,15 @@ export abstract class LoginKeeper<T extends { id: string }> {
     }
   }
 
+  /** Fin annoncée de la connexion ; `null` : inconnue, ou coffre fermé. */
+  endOf(t: T): string | null {
+    try {
+      return this.read(t)?.endsAt ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   /** Secrets à masquer dans un message. */
   secretsOf(id: string): string[] {
     try {
@@ -132,8 +141,10 @@ export abstract class LoginKeeper<T extends { id: string }> {
     }
   }
 
-  private store(t: T, tokens: OAuthTokens): OAuthRecord {
-    const record: OAuthRecord = { v: 2, kind: 'oauth2', ...this.binding(t), account: this.accountName(t), refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, scopes: tokens.scopes };
+  /** `before` : jetons renouvelés ; une fin déjà annoncée reste vraie quand le renouvellement ne la redit pas. */
+  private store(t: T, tokens: OAuthTokens, before?: OAuthRecord): OAuthRecord {
+    const endsAt = tokens.endsAt ?? before?.endsAt;
+    const record: OAuthRecord = { v: 2, kind: 'oauth2', ...this.binding(t), account: this.accountName(t), refreshToken: tokens.refreshToken, accessToken: tokens.accessToken, expiresAt: tokens.expiresAt, ...(endsAt ? { endsAt } : {}), scopes: tokens.scopes };
     writeOAuthRecord(this.secrets, this.tokenKey(t.id), record);
     return record;
   }
@@ -197,7 +208,7 @@ export abstract class LoginKeeper<T extends { id: string }> {
       throw new PosError('CONFLICT', `${errorMessages(e).join(' ')} Rien n’a été lu ni envoyé.`);
     }
     if (!current()) throw new PosError('VALIDATION', this.notConnected);
-    return this.store(t, tokens);
+    return this.store(t, tokens, record);
   }
 
   dispose(): void {
