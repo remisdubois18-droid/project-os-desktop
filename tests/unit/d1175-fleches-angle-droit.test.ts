@@ -1,8 +1,7 @@
 /** Flèches à angle droit (D-1175) : tracé, format enregistré, exports SVG et Visio. */
 import { describe, expect, it } from 'vitest';
 import { layoutDiagram } from '../../src/renderer/components/diagram/layout';
-import { writeFileSync } from 'node:fs';
-import { asDiagramTemplate, checkDiagram, diagramSvg, diagramVersionOf, diagramVsdxParts, drawingBounds, encodeDiagram, laneBands, linkDetours, linkPoints, nodeBox, parseDiagramBytes, routeLabel, type DiagramModel } from '../../src/core/diagrams';
+import { asDiagramTemplate, checkDiagram, diagramSvg, diagramVersionOf, diagramVsdxParts, drawingBounds, encodeDiagram, labelSides, laneBands, linkDetours, linkPoints, nodeBox, parseDiagramBytes, routeLabel, type DiagramModel } from '../../src/core/diagrams';
 
 const box = (x: number, y: number, w = 100, h = 40) => ({ x, y, w, h });
 const below = { side: 'after' as const, by: 24 };
@@ -101,7 +100,6 @@ describe('D-1175 : le détour', () => {
     const start = performance.now();
     linkDetours({ schemaVersion: 3, kind: 'procedure', nodes, edges });
     const ms = performance.now() - start;
-    process.env['D1175_MS'] && writeFileSync(process.env['D1175_MS'], String(ms));
     expect(ms).toBeLessThan(5_000);
   });
 });
@@ -149,6 +147,20 @@ describe('D-1175 : les exports', () => {
     expect(path.match(/L/g)).toHaveLength(3);
     for (const [, y] of path.matchAll(/,([\d.]+)/g)) expect(Number(y)).toBeLessThan(height);
     expect(drawingBounds(back, laneBands(back)).h).toBeGreaterThanOrEqual(84);
+  });
+  it('« Oui » et « Non » d’une décision : chaque texte du côté libre, et posé après tous les traits', () => {
+    const m = checkDiagram({
+      schemaVersion: 3,
+      kind: 'procedure',
+      nodes: [{ id: 'd', label: 'Complet ?', shape: 'decision', x: 0, y: 100 }, { id: 'o', label: 'Répondre', x: 260, y: 100 }, { id: 'n', label: 'Demander', x: 260, y: -20 }],
+      edges: [{ from: 'd', to: 'o', label: 'Oui', route: 'elbow' }, { from: 'd', to: 'n', label: 'Non', route: 'elbow' }],
+    }) as DiagramModel;
+    expect(labelSides(m)).toEqual(['down', 'up']);
+    const { svg } = diagramSvg(m);
+    expect(svg.lastIndexOf('<path')).toBeLessThan(svg.indexOf('>Oui<'));
+    const [d, o] = m.nodes.map((n) => nodeBox(m, n));
+    const points = linkPoints(d!, o!, { aDiamond: true, bDiamond: false, elbow: true });
+    expect(routeLabel('Oui', points, d!, o!, 'down').box.y).toBeGreaterThan(Math.max(...points.map((p) => p.y)));
   });
   it('un schéma sans flèche à angle droit s’exporte comme avant', () => {
     expect(diagramSvg(row([{ from: 'a', to: 'b' }])).svg).toContain('<line ');

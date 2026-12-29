@@ -88,6 +88,28 @@ export function linkPoints(a: Box, b: Box, shape: LinkShape): RoutePoint[] {
 
 const pair = (from: string, to: string) => `${from}\u0000${to}`;
 
+export type LabelSide = 'up' | 'down';
+/**
+ * Côté du texte d'un petit coude : à l'opposé des autres flèches à angle droit qui partent de la même forme, pour ne pas être barré par
+ * elles (« Oui » et « Non » d'une décision). `undefined` : aucune préférence.
+ */
+export function labelSides(model: DiagramModel): (LabelSide | undefined)[] {
+  const height = new Map(model.nodes.map((n) => [n.id, middle(nodeBox(model, n)).y]));
+  const range = new Map<string, { top: number; bottom: number }>();
+  for (const e of model.edges) {
+    const y = height.get(e.to);
+    if (e.route !== 'elbow' || y === undefined) continue;
+    const seen = range.get(e.from);
+    range.set(e.from, seen ? { top: Math.min(seen.top, y), bottom: Math.max(seen.bottom, y) } : { top: y, bottom: y });
+  }
+  return model.edges.map((e) => {
+    const [y, all] = [height.get(e.to), range.get(e.from)];
+    if (e.route !== 'elbow' || y === undefined || !all) return undefined;
+    const [above, below] = [all.top < y, all.bottom > y];
+    return above === below ? undefined : above ? 'down' : 'up';
+  });
+}
+
 /** Ce qu'un détour évite : une forme, ou le long trait d'un autre détour (`run`). `top` est toujours du côté des formes reliées. */
 interface Obstacle {
   lo: number;
