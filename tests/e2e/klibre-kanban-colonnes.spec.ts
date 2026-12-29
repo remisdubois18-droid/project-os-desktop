@@ -120,7 +120,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(page.getByLabel('Nom de la nouvelle colonne')).toBeFocused(); // le champ reste ouvert pour la suivante
   await page.getByRole('button', { name: 'Annuler' }).click();
   await dragCardToColumn(page, 'A-2', { name: 'Bloquée' }); // « Bloquée » devient une colonne non vide
-  await expect(live(page)).toHaveText(/A-2 est maintenant en position 1 sur 1 dans « Bloquée »\./);
+  await expect(live(page)).toHaveText(/A-2 est maintenant en position 1 sur 1 dans «\sBloquée\s»\./);
   await openPanel(page);
   await rowOf(page, 'En cours').getByRole('button', { name: /^Renommer/ }).click();
   await panel(page).getByLabel('Nom de la colonne').fill('Je m’en occupe');
@@ -174,7 +174,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
 
   // 4. Dans l'autre sens : changer l'étape dans le volet « Statut » ne déplace pas la carte, qui garde sa colonne et sa place.
   await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect.poll(() => cardsIn(page, 'Terminée')).toEqual(['A-1']);

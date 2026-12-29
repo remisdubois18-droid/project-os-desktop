@@ -162,7 +162,7 @@ test('visa par délégation : pannes dites, relance, absence corrigée, visa cha
   await fenetre.getByLabel('Au').fill(au);
   await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(fenetre).toBeHidden();
-  await expect(ligneRole(page, 'resp_budget').locator('[data-absence-state="current"]')).toHaveText(new RegExp(`^En vigueur : ${esc(`absence de Marie Martin ${period(du, au)} — délégataire prévu : Luc Petit (« Suppléant »)`)}`));
+  await expect(ligneRole(page, 'resp_budget').locator('[data-absence-state="current"]')).toHaveText(new RegExp(`^En vigueur\\s: ${esc(`absence de Marie Martin ${period(du, au)} — délégataire prévu : Luc Petit (« Suppléant »)`)}`));
 
   // Claire change le visa reçu de Luc (nouvelle source) : nouveau relevé, pris pendant l'absence.
   ({ fiche, visas } = await ouvrirFiche(page));

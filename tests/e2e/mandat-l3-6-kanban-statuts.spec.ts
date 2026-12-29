@@ -104,7 +104,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
 
   await dragCardToColumn(page, 'T-1', { name: 'En cours' });
   await expect.poll(() => stateOf(page, t1.id)).toBe('en_cours');
-  await expect(live(page)).toHaveText(/T-1 passe à « En cours » ; position 1 sur 1 dans « En cours »\./);
+  await expect(live(page)).toHaveText(/T-1 passe à «\sEn cours\s»\s; position 1 sur 1 dans «\sEn cours\s»\./);
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-1']);
   await expect(page.locator('.kanban-card[data-item-ref="T-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
   // Liste des éléments (même lecture que la vue Liste) et point d'avancement : le statut et sa catégorie au jour du point.
@@ -157,7 +157,7 @@ test('« Oui » : glisser et clavier changent le statut comme la fiche ; refus, 
   await page.keyboard.press('Alt+ArrowRight');
   // Une seule attente sur les deux cartes : si la touche partait de T-4, le message le dirait (« en_cours » pour T-4).
   await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
-  await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
+  await expect(live(page)).toHaveText(/T-2 passe à «\sEn cours\s»/);
   await expect(page.locator('.kanban-card[data-item-ref="T-2"] .kanban-card-open')).toBeFocused();
   // Refus au clavier (« Terminée » → « Annulée » n'est pas prévu) : la carte reste et garde le focus ; « Fermer » rend le focus à la carte.
   await page.locator('.kanban-card[data-item-ref="T-1"] .kanban-card-open').focus();

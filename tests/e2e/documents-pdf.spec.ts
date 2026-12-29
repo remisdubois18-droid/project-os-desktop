@@ -110,7 +110,7 @@ test('version d’un document : « Exporter en PDF… » avec un convertisseur s
     await stubSaveDialog(second.app, refused);
     const doc2 = second.page.locator('.documents-document[data-document-ref="N-1"]');
     await gesteVersion(doc2, 1, 'Exporter en PDF…');
-    await expect(doc2.getByText(/Export PDF : à faire sur ce poste, faute de convertisseur pour les textes/)).toBeVisible();
+    await expect(doc2.getByText(/Export PDF\s: à faire sur ce poste, faute de convertisseur pour les textes/)).toBeVisible();
     expect(existsSync(refused)).toBe(false);
     await rubrique(second.page, 'Types de fichiers lus');
     await expect(second.page.locator('[data-converter-state="absent"]')).toContainText('aucun');

@@ -306,7 +306,7 @@ test('point 5 — vue simple : ni clé de méthode, ni message de validation ave
   await expect(page.locator('.studio-validation.has-errors')).toBeVisible();
   await ouvrirVueSimple(page);
   const zone = page.getByRole('region', { name: 'Validation de la méthode' });
-  await expect(zone).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
+  await expect(zone).toContainText(/\d+ problèmes? détectés?\s: [1-9]\d* bloquants?/);
   expect(await zone.innerText()).not.toMatch(/\([a-zA-Z][\w.[\]]*\)/);
   await expect(page.locator('code')).toHaveCount(0);
   await app.close();

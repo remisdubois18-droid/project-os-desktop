@@ -98,7 +98,7 @@ test('de la visite à la clôture : réserve placée, levée, compte rendu, suit
     await dialog.getByRole('button', { name: 'Enregistrer l’endroit' }).click();
     await expect(dialog).toBeHidden();
     await expect(row).toContainText('Sur le plan, page 1');
-    expect((await get(joint.id)).fields.endroit_plan).toMatch(/^Page 1, 40(,\d)? % depuis la gauche, (19,9|20|20,1) % depuis le haut \([A-Z]+-1, version 1\)$/);
+    expect((await get(joint.id)).fields.endroit_plan).toMatch(/^Page 1, 40(,\d)?\s% depuis la gauche, (19,9|20|20,1)\s% depuis le haut \([A-Z]+-1, version 1\)$/);
     await row.getByRole('button', { name: `Voir sur le plan : ${joint.ref}` }).click();
     await expect(dialog.locator('[data-place]')).toHaveCount(1);
     await shot(page, 'd792-02-voir');

@@ -9,11 +9,12 @@
  * Rend `true` si la fenêtre « Générer un document » a été montrée.
  */
 import { expect, type Locator, type Page } from '@playwright/test';
+import { ajouterDocument } from './documents';
 
 export const BOUTON_LIVRABLE = 'Créer un livrable (note de cadrage…)';
 
 export async function ouvrirLivrables(page: Page): Promise<Locator> {
-  await page.getByRole('button', { name: BOUTON_LIVRABLE }).click();
+  await ajouterDocument(page, BOUTON_LIVRABLE);
   const choix = page.getByRole('dialog', { name: 'Créer un livrable', exact: true });
   await expect(choix).toBeVisible();
   return choix;

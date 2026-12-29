@@ -803,7 +803,8 @@ Le son apparaît alors sous **Enregistrements de la réunion**. **Abandonner** a
 **À savoir :**
 
 - **Démarrer l’enregistrement** reste inactif tant que la notice n’est pas enregistrée et la case d’information cochée.
-- Restez sur l’écran de la réunion : le quitter coupe le micro. Changer d’onglet dans la réunion ne coupe rien.
+- Vous pouvez quitter l’écran de la réunion : l’enregistrement continue, et un bandeau le rappelle en haut de l’application. Fermer
+  l’application ou changer d’Espace de travail l’arrête, après une question.
 - L’enregistrement s’arrête à 4 h ou à 500 Mo.
 - Si le micro s’arrête en route, le panneau le dit. **Arrêter et conserver** garde la partie déjà enregistrée.
 - Si le micro manque ou est refusé, vérifiez qu’il est branché et autorisé dans les réglages de confidentialité du poste.

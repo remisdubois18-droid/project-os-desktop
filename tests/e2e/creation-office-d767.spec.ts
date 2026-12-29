@@ -52,7 +52,7 @@ test('une méthode crée d’office ses documents et ses réunions dans le proje
   await panneau.getByRole('button', { name: 'Ajouter une réunion' }).click();
   await panneau.getByLabel('Nom de la réunion « Réunion 1 »').fill('Réunion de lancement');
   await panneau.getByLabel('Création de la réunion « Réunion de lancement » dans le projet').selectOption({ label: 'D’office, au début de l’étape' });
-  const delai = panneau.getByLabel(/^Date proposée de la réunion « Réunion de lancement »/);
+  const delai = panneau.getByLabel(/^Date proposée de la réunion «\sRéunion de lancement\s»/);
   await expect(delai).toHaveValue('5');
   await delai.fill('');
   await delai.fill('3');
@@ -84,7 +84,7 @@ test('une méthode crée d’office ses documents et ses réunions dans le proje
   await expect(page.locator('[data-expected-documents]')).toContainText('Note de cadrage');
   await expect(page.locator('[data-expected-documents]').getByRole('button', { name: 'Créer ce document' })).toHaveCount(0);
   const reunions = page.locator('[data-expected-meetings]');
-  await expect(reunions.locator('[data-proposed-date]')).toHaveText(/date proposée par la méthode : \d{2}\/\d{2}\/\d{4}, à vérifier/);
+  await expect(reunions.locator('[data-proposed-date]')).toHaveText(/date proposée par la méthode\s: \d{2}\/\d{2}\/\d{4}, à vérifier/);
   await expect(page.locator('[data-expected-missing]')).toHaveCount(0);
   await reunions.scrollIntoViewIfNeeded();
   await page.screenshot({ path: test.info().outputPath('projet.png') });

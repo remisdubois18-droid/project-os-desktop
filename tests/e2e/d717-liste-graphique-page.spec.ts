@@ -8,6 +8,7 @@ import { mkdirSync } from 'node:fs';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +41,7 @@ test('une liste et un graphique du projet restent à jour dans une page', async 
   await page.reload();
   await page.getByRole('link', { name: /Nouveau site/ }).or(page.getByRole('button', { name: /Nouveau site/ })).first().click();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   const create = page.getByRole('dialog', { name: 'Écrire une page' });
   await create.getByLabel('Titre de la page').fill('Point du projet');
   await create.getByRole('button', { name: 'Créer la page' }).click();

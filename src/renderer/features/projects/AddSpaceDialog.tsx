@@ -53,7 +53,7 @@ function Preview({ preview, scope, otherProjects }: { preview: ProjectSpacePlan;
   );
 }
 
-export function AddSpaceDialog({ project, initial = [], onClose }: { project: Project; /** Rubriques cochées d'emblée. */ initial?: readonly string[]; onClose: () => void }) {
+export function AddSpaceDialog({ project, initial = [], onClose, onAdded }: { project: Project; /** Rubriques cochées d'emblée. */ initial?: readonly string[]; onClose: () => void; /** Ajout fait : la première des rubriques, dans l'ordre de la liste, et la révision du projet qui la porte. */ onAdded?: (space: string, rev: number) => void }) {
   const toast = useToast();
   const prefs = usePrefs();
   const overview = useQuery(() => call('projects.spaces', { id: project.id }), [project.id, project.rev]);
@@ -79,7 +79,9 @@ export function AddSpaceDialog({ project, initial = [], onClose }: { project: Pr
     try {
       const { project: moved } = await call('projects.addSpaces', { id: project.id, rev: project.rev, spaces: [...chosen], scope });
       const labels = (preview.data?.spaces ?? []).map((l) => `« ${l} »`).join(', ');
+      const first = overview.data?.spaces.find((s) => chosen.includes(s.id));
       onClose();
+      if (first) onAdded?.(first.id, moved.rev);
       toast.success(`${chosen.length > 1 ? 'Rubriques ajoutées' : 'Rubrique ajoutée'} au projet : ${labels}`);
       const layout = moved.methodKey === project.methodKey ? null : dashboardToCarry(prefs, project.methodKey, moved.methodKey);
       if (layout && prefs) await carryDashboard(prefs, layout, moved.methodKey).catch((e: Error) => toast.error(CARRY_FAILED.title, [CARRY_FAILED.detail, e.message]));

@@ -13,8 +13,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
   it.each([
     ['finance/BudgetTab.tsx', '+ {t.label}', 2],
     ['meetings/MeetingsTab.tsx', 'Planifier une réunion', 1],
-    ['documents/DocumentsTab.tsx', 'Générer un document', 1],
-    ['decisions/DecisionsTab.tsx', 'Nouvelle décision', 1],
+    ['decisions/DecisionsTab.tsx', '+ {t.label}', 1],
     ['surveys/SurveysTab.tsx', 'Nouveau sondage', 1],
     ['flows/FlowsTab.tsx', 'Nouvel automatisme', 1],
     ['communications/CommunicationPlan.tsx', '+ {type.label}', 1],
@@ -36,8 +35,12 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
     for (const b of found) expect(b).toMatch(/data-shortcut=("new"|\{[^}]*'new'[^}]*\})/);
   });
 
+  it('documents : Ctrl + N ouvre la liste du bouton « Ajouter »', () => {
+    expect(SOURCES['../../src/renderer/features/documents/DocumentsTab.tsx']).toMatch(/<MenuButton[^>]*shortcut="new" label="Ajouter"/);
+  });
+
   it('achats : le premier type à créer, jamais les autres', () => {
-    expect(buttons('procurement/ProcurementTab.tsx', '+ {t.label}').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([true, false]);
+    expect(buttons('procurement/ProcurementTab.tsx', '+ {t.label}').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([false, false, true, false]);
   });
 
   it('fenêtre d’un automatisme : un seul « Enregistrer », servi par Ctrl + S', () => {

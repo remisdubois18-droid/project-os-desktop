@@ -542,7 +542,8 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
     retards: () => (
       <DashboardCard title="En retard" count={cockpit.overdue.length} tone={cockpit.overdue.length ? 'warning' : undefined} testId="retards">
         <div className="frise-board">
-          <FriseAxis w={span} today={today} />
+          {/* UXI-20 : l'échelle de dates seulement s'il y a une ligne à y lire, ici ou dans « À venir », juste dessous. */}
+          {(lateRows.length > 0 || (!composed && !overlay && aheadRows.length > 0)) && <FriseAxis w={span} today={today} />}
           <FriseList rows={lateRows} what="éléments en retard" w={span} today={today} ctx={ctx} empty={lateElsewhere > 0 ? 'Aucun autre élément en retard.' : 'Aucun élément en retard.'} />
         </div>
         {lateElsewhere > 0 && <p className="small muted cockpit-late-elsewhere">{plural(lateElsewhere, 'autre élément en retard est bloqué : il est', 'autres éléments en retard sont bloqués : ils sont')} dans « Blocages ».</p>}

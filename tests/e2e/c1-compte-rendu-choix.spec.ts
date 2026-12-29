@@ -136,14 +136,14 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await spoken.getByRole('button', { name: 'Corriger' }).click();
     await spoken.getByLabel('Texte du passage 1').fill('transcription locale corrigée à la main');
     await spoken.getByRole('button', { name: 'Enregistrer la correction' }).click();
-    await expect(page.getByText(/Correction enregistrée : une nouvelle version du texte a été créée/)).toBeVisible();
+    await expect(page.getByText(/Correction enregistrée\s: une nouvelle version du texte a été créée/)).toBeVisible();
     await expect(spoken).toContainText('corrigé à la main');
     await expect(spoken).toContainText('transcription locale corrigée à la main');
     await shot(page, 'c1-02-texte-parle-repere-correction');
 
     // 7. Brouillon : le texte repéré figure sous le point.
     await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
-    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé :\n\s+transcription locale corrigée à la main/);
+    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/1\. Budget\n\s+Texte parlé\s:\n\s+transcription locale corrigée à la main/);
     await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/Texte parlé non classé/);
     await expect(mode).toContainText('Le brouillon actuel a été préparé à partir du texte parlé.');
     await shot(page, 'c1-03-brouillon-texte-parle');
@@ -163,7 +163,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await expect(version).toContainText('transcription locale corrigée à la main');
     await version.getByLabel('Format').selectOption('docx');
     await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-    await expect(page.getByText(/Copie rangée dans la réunion : .*\.docx/)).toBeVisible();
+    await expect(page.getByText(/Copie rangée dans la réunion\s: .*\.docx/)).toBeVisible();
 
     await app.close();
   } finally {
@@ -231,7 +231,7 @@ test('résumé par une IA (assistant simulé) : accord par assistant, aperçu ex
     // Le brouillon n'a pas bougé sans le geste « Reprendre ».
     await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue('');
     await answer.getByRole('button', { name: 'Reprendre dans le compte rendu' }).click();
-    await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue(/Le budget est tenu\.[\s\S]*Assistant : Réunion — résumé ; modèle : modele-simule-a ; destination : .*; repris par Camille Test le /);
+    await expect(r1.getByLabel('Résumé proposé par une IA', { exact: true })).toHaveValue(/Le budget est tenu\.[\s\S]*Assistant\s: Réunion — résumé\s; modèle\s: modele-simule-a\s; destination\s: .*; repris par Camille Test le /);
     await shot(page, 'c1-08-resume-repris');
 
     // Publication : le résumé repris figure dans la version figée ; rien n'a été gardé ailleurs (panneau Projet).

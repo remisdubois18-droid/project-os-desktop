@@ -152,8 +152,8 @@ test('rejouer le diagnostic des pièces : partage injoignable, rétabli incomple
     await expect(diag).toContainText('2 pièces manquantes ou différentes');
     const list = diag.getByRole('list', { name: 'Pièces manquantes ou différentes' });
     await expect(list.getByRole('listitem')).toHaveCount(2);
-    await expect(list).toContainText(/École des Tilleuls — PV de recette \(N-\d+\), version 1 : introuvable/);
-    await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1 : autre contenu que la version enregistrée/);
+    await expect(list).toContainText(/École des Tilleuls — PV de recette \(N-\d+\), version 1\s: introuvable/);
+    await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1\s: autre contenu que la version enregistrée/);
     await expect(card.getByTestId('restore-diagnostic-request-from')).toContainText(
       /^Demandez à votre service informatique une restauration du dossier partagé depuis une sauvegarde faite après le \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/,
     );

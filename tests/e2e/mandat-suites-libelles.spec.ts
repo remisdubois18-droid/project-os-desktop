@@ -73,7 +73,7 @@ test('(a) fiche de l’action : la réserve reliée et la décision d’origine,
   await expect(related.getByRole('heading', { name: 'Éléments reliés' })).toBeVisible();
   await expect(related).toContainText('Réserve : RS-1 « Former les agents » (Ouverte)');
   await expect(related).not.toContainText('RS-2');
-  await expect(related).toContainText(/Décision : « Validé avec réserves » du \d\d\/\d\d\/\d{4} \(Claire Martin\), point « Go MEP » de l’étape « Exigences »/);
+  await expect(related).toContainText(/Décision\s: «\sValidé avec réserves\s» du \d\d\/\d\d\/\d{4} \(Claire Martin\), point «\sGo MEP\s» de l’étape «\sExigences\s»/);
   await related.scrollIntoViewIfNeeded();
   await shot(page, 'mandat-suites-libelles-elements-relies');
   await related.getByRole('button', { name: 'RS-1 « Former les agents »' }).click();
@@ -82,7 +82,7 @@ test('(a) fiche de l’action : la réserve reliée et la décision d’origine,
   await expect(back).toContainText(`Action : ${action.ref} « Lever la réserve : Former les agents »`);
   await expect(back).toContainText('Décision : « Validé avec réserves »');
   // Relance 1 (R4) : la décision est un lien vers l'historique des décisions (« Étapes et jalons »).
-  await back.getByRole('button', { name: /^« Validé avec réserves » du / }).click();
+  await back.getByRole('button', { name: /^«\sValidé avec réserves\s» du / }).click();
   await expect(sheet).toBeHidden();
   await expect(page.locator('.decision-history')).toBeVisible();
   await expect(page.locator('.decision-history')).toContainText('Réserves suivies : RS-1');

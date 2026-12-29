@@ -26,7 +26,7 @@ test('choisir « jours de travail » au Studio : la date proposée compte les jo
   const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 
   await rubrique(nav, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);

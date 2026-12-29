@@ -68,7 +68,7 @@ test('ATQ-03 — types qui lancent un programme refusés, script jamais ouvert a
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet pièces');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle(/Méthode du projet : Méthode simple,/)).toBeVisible();
+  await expect(page.getByTitle(/Méthode du projet\s: Méthode simple,/)).toBeVisible();
   const projectId = (await api<{ id: string; name: string }[]>(page, 'projects.list', {})).find((p) => p.name === 'Projet pièces')!.id;
   await api(page, 'items.create', { projectId, typeKey: 'action', title: 'Carte reçue' });
   await ongletProjet(page, 'Kanban');

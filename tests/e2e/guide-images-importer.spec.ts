@@ -145,10 +145,10 @@ test('images du guide : import d’un tableau, extension installée, permissions
       return;
     }
     const accord = demande.getByRole('region', { name: 'Accord des permissions' });
-    await accord.getByLabel(/Accorder « Lire des données »/).check();
+    await accord.getByLabel(/Accorder «\sLire des données\s»/).check();
     await accord.getByLabel('Portée').selectOption({ label: 'Un projet (fiche et éléments)' });
     await accord.getByLabel('Projet').selectOption({ label: 'Refonte du site' });
-    await accord.getByLabel(/Accorder « Planification »/).check();
+    await accord.getByLabel(/Accorder «\sPlanification\s»/).check();
     await accord.getByLabel(/Intervalle des exécutions/).fill('60');
     await expect(demande.getByRole('button', { name: 'Installer l’extension' })).toBeEnabled();
     await cadrer(demande.getByText('Cette extension exécute du code'));

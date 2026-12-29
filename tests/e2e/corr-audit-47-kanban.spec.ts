@@ -218,7 +218,7 @@ test('filtre « En retard » : déplacer une carte au clavier ne la fait pas sor
     await expect(open).toBeFocused();
   }
   await expect.poll(() => shown(page)).toEqual(['A-1']);
-  await expect(live(page)).toHaveText(/A-1 est maintenant en position 1 sur 1 dans « Terminée »\./);
+  await expect(live(page)).toHaveText(/A-1 est maintenant en position 1 sur 1 dans «\sTerminée\s»\./);
   await expect(live(page)).not.toContainText('plus affichée');
   await expect(page.locator('.kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « À faire »');
   await shot(page, 'corr-audit-47-sortie-du-filtre');

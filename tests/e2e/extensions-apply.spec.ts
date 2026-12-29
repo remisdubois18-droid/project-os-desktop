@@ -106,10 +106,10 @@ test('mise à jour non signée vers une version qui relaie une IA : « Reconduir
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   const reconfirm = dialog.getByLabel('Accords à reconduire');
-  const apply = reconfirm.getByRole('checkbox', { name: /Reconduire « Appliquer sans confirmation »/ });
+  const apply = reconfirm.getByRole('checkbox', { name: /Reconduire «\sAppliquer sans confirmation\s»/ });
   await expect(apply).toBeDisabled();
   await expect(reconfirm).toContainText('sera retiré (sortie d’IA relayée)');
-  await expect(reconfirm.getByRole('checkbox', { name: /Reconduire « Proposer des écritures »/ })).toBeEnabled();
+  await expect(reconfirm.getByRole('checkbox', { name: /Reconduire «\sProposer des écritures\s»/ })).toBeEnabled();
   await shot(page, 'extensions-apply-02-reconduction');
   await app.close();
 });

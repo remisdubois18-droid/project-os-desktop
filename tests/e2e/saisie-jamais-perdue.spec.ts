@@ -445,7 +445,7 @@ const taperLaFin = async (page: Page, ref: string, jour: string): Promise<void> 
   await ongletProjet(page, 'Planning', { exact: true });
   await page.getByTestId('planning-switch').getByText('Gantt', { exact: true }).click();
   const tableau = page.getByTestId('plan-table');
-  await tableau.getByRole('button', { name: new RegExp(`^Fin de ${ref} :`) }).click();
+  await tableau.getByRole('button', { name: new RegExp(`^Fin de ${ref}\\s:`) }).click();
   await tableau.getByLabel(`Fin de ${ref}`, { exact: true }).fill(jour);
 };
 

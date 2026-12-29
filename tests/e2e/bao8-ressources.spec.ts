@@ -101,7 +101,7 @@ test('budget : coût des ressources en totaux (sans taux, avec taux, compte sans
   // 4b : l'alerte du budget complet, dans la section seulement ; l'explication nouvelle (coûts finaux estimés).
   await expect(alerts.locator('li')).toHaveCount(1);
   await expect(alerts).toContainText(ALERT);
-  await expect(section.locator('[data-finance="cout-ressources-budget_complete"]')).toContainText(/Somme des coûts finaux estimés des lignes \+ coût prévu des ressources : 2\s000,00\s€ \+ 4\s800,00\s€ = 6\s800,00\s€\./);
+  await expect(section.locator('[data-finance="cout-ressources-budget_complete"]')).toContainText(/Somme des coûts finaux estimés des lignes \+ coût prévu des ressources\s: 2\s000,00\s€ \+ 4\s800,00\s€ = 6\s800,00\s€\./);
   await expect(page.locator('[data-finance="alertes"]')).not.toContainText('Budget complet');
   await expect(page.locator('[data-finance="prevision-alertes"]')).not.toContainText('Budget complet');
   // Les chiffres des lignes et la prévision ne changent pas : coût final estimé = prévu des lignes (rien de commandé).

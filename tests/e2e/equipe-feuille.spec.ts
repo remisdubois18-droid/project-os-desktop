@@ -452,7 +452,7 @@ test('les administrateurs voient un retour ; à départager, la feuille désigne
   const { app, page } = await simuler({ 'team.overview': { data: equipe({ conflicts, returns: [{ deviceId: ID.invitation, waiting: true, memberName: 'Nadia Leroy', deviceLabel: 'Ordinateur de Nadia', at, here: false }, { deviceId: ID.demande, waiting: false, memberName: 'Inès Petit', deviceLabel: 'Poste', at, here: false }] }) } });
   try {
     const retours = page.getByTestId('team-returns');
-    await expect(retours).toContainText(/Un ordinateur de Nadia Leroy est entré avec sa feuille de secours, le 24\/12\/2026 \d\d:05 \(« Ordinateur de Nadia »\)\./);
+    await expect(retours).toContainText(/Un ordinateur de Nadia Leroy est entré avec sa feuille de secours, le 24\/12\/2026 \d\d:05 \(«\sOrdinateur de Nadia\s»\)\./);
     await expect(retours).toContainText('Un ordinateur d’Inès Petit est entré');
     await expect(retours).toContainText('Si la personne n’y est pour rien, retirez tout de suite cet ordinateur');
     await expect(page.locator('[data-conflict]')).toContainText('Quelqu’un s’est servi de « Feuille de secours DD8R-7J », déjà annulée.');

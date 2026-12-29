@@ -58,6 +58,7 @@ describe('L2bis-D1, D7 : une seule table des touches de la séance', () => {
     expect(consoleKeyCommand(ev({ key: 'b' }))).toBe('noir');
     for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT', 'textarea']) expect(consoleKeyCommand(ev({ target: { tagName } })), tagName).toBeNull();
     expect(consoleKeyCommand(ev({ target: { tagName: 'DIV', isContentEditable: true } }))).toBeNull();
+    expect(consoleKeyCommand(ev({ key: 'b', target: { tagName: 'DIV', closest: () => ({}) } }))).toBeNull();
     expect(consoleKeyCommand(ev({ ctrlKey: true }))).toBeNull();
     expect(consoleKeyCommand(ev({ altKey: true }))).toBeNull();
     expect(consoleKeyCommand(ev({ metaKey: true }))).toBeNull();

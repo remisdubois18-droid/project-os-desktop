@@ -161,7 +161,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   })()`);
   await dialog.getByRole('button', { name: 'Restaurer A-1' }).click();
   await expect.poll(() => page.evaluate<string[]>('window.__notesA5b')).toEqual(expect.arrayContaining([expect.stringContaining('A-1 « Première action » est revenu dans le projet « Alpha ».')]));
-  await expect(dialog.getByLabel('Titre')).toBeFocused();
+  await expect(dialog).toBeFocused();
   await fermerFiche(dialog);
   await expect(dialog).toBeHidden();
   // la ligne restaurée a disparu de l'onglet (liste relue) ; le focus est sur une ligne visible de l'onglet
@@ -171,7 +171,7 @@ test('trois chemins : Historique, onglet « Éléments supprimés », lien direc
   // dernière ligne : après sa restauration, le focus va au titre de l'onglet
   await panel.getByRole('button', { name: 'Ouvrir A-2' }).click();
   await dialog.getByRole('button', { name: 'Restaurer A-2' }).click();
-  await expect(dialog.getByLabel('Titre')).toBeFocused();
+  await expect(dialog).toBeFocused();
   await fermerFiche(dialog);
   await expect(panel.locator('tr[data-item-id]')).toHaveCount(0);
   await expect(panel.getByRole('heading', { name: 'Éléments supprimés' })).toBeFocused();

@@ -241,7 +241,7 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 
 | Écran | Présentations (la première est celle de départ) |
 | --- | --- |
-| Menu de gauche | **Complet**, **Liste courte**, **Groupes à ouvrir** ou **Deux colonnes** |
+| Menu de gauche | **Groupes à ouvrir**, **Complet**, **Liste courte** ou **Deux colonnes** |
 | Cases du réseau des tâches | **Carte**, **Compacte** ou **Détaillée, avec les marges** |
 | Page « Modèles » du Studio | **Créer en haut, liste dessous**, **Rangée par sorte** ou **Vitrine** |
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
@@ -250,12 +250,12 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 
 Pour le menu de gauche :
 
+- **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois : cliquez sur un nom de groupe pour l’ouvrir.
 - **Complet** montre toutes les rubriques et les noms des projets en cours.
 - **Liste courte** retire les noms des projets du menu de **Portefeuille** : la liste est plus courte. Ils restent dans **Projets** et dans **Ma journée**.
-- **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois.
 - **Deux colonnes** met les parties de l’application à gauche, et leurs rubriques à côté. Dans une petite fenêtre, les parties reviennent en haut.
 
-![Les quatre menus de gauche au choix : « Complet » est celui de départ](images/img-menu-gauche.webp)
+![Les quatre menus de gauche au choix](images/img-menu-gauche.webp)
 
 Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’une, et vous choisissez l’affichage en haut de la page :
 
@@ -267,7 +267,7 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Ce guide décrit le menu **Complet**.
+Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 
@@ -391,10 +391,11 @@ Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre
 
 **À savoir :**
 
-- **Méthodes par type de projet**, sous ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
+- **Méthodes par type de projet**, au-dessus de ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
   accompagnement d’un changement. Leurs rubriques sont déjà en place.
 - **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
   continuer**, et l’écran peut demander quelques informations de plus.
+- **Copies faites pour un projet**, replié, garde à part les méthodes copiées en ajoutant une rubrique à un seul projet.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.

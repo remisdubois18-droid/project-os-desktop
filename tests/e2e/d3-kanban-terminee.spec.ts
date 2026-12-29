@@ -239,7 +239,8 @@ test('repère du tableau, rien d’autre : le tableau de bord, la page des proje
   const projectsPage = async () => {
     await rubrique(page, 'Projets');
     await expect(page.locator('.project-card').first()).toBeVisible();
-    return page.locator('.project-card').allInnerTexts();
+    // L'heure du dernier changement avance d'une minute quand l'essai la franchit : elle ne dit rien du repère.
+    return (await page.locator('.project-card').allInnerTexts()).map((t) => t.replace(/ \d{2}:\d{2}$/m, ''));
   };
   // Centre de rappels : le nombre du bouton et le panneau ouvert (les retards y restent, cartes cochées ou non).
   const reminders = async () => {
@@ -324,7 +325,7 @@ test('méthode à étapes : aucune case ; projet clôturé : le mot sans la case
   // La fiche d'une carte d'un projet clôturé : le mot sans la case.
   await card(page, 'C-1').locator('.kanban-card-open').click();
   await expect(page.getByRole('dialog').getByTestId('item-done-section')).toContainText('Terminée');
-  await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^Terminé :/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: /^Terminé\s:/ })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await app.close();
 });

@@ -41,7 +41,7 @@ test('aperçu d’un fichier refusé (octets nuls) : seul le refus est affiché'
   await expect(summary).toContainText('aucune ligne lue (voir le problème signalé)');
   await expect(summary).not.toContainText(/\d+ lignes? de données/);
   await expect(page.getByText(IMPORT_FICHIER_ILLISIBLE, { exact: true })).toBeVisible();
-  await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
+  await expect(page.getByText(/^Détecté\s:/)).toHaveCount(0);
   await expect(page.getByText('Associez une colonne au titre', { exact: false })).toHaveCount(0);
   await expect(page.getByText('Le fichier est vide', { exact: false })).toHaveCount(0);
   // Sélecteurs laissés au choix de la personne, sans valeur donnée comme détectée.
@@ -72,6 +72,6 @@ test('MC18-R-9 : CSV de plus de 5 000 lignes refusé, sans « Détecté : … »
 
   await expect(page.getByText(/plus de 5 000 lignes/).first()).toBeVisible();
   await expect(page.locator('.imports-source')).toContainText('aucune ligne lue (voir le problème signalé)');
-  await expect(page.getByText(/^Détecté :/)).toHaveCount(0);
+  await expect(page.getByText(/^Détecté\s:/)).toHaveCount(0);
   await app.close();
 });
