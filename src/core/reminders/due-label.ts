@@ -20,7 +20,7 @@ export function dueLabel(days: number | null): string {
 /**
  * Échéance en toutes lettres **en jours de travail** (CAL-e, D-132 (1), Q4 (a)) : « en retard » (aucun jour travaillé depuis l'échéance : aucun
  * nombre), « en retard de 3 jours de travail », « aujourd’hui », « demain » (le lendemain civil, s'il est travaillé), « au prochain jour de travail »,
- * « tombe un jour non travaillé », « dans 3 jours de travail » (jours de travail d'aujourd'hui à l'échéance, les deux compris). Une ligne sans compte
+ * « tombe un jour non travaillé », « dans 3 jours de travail » (jours de travail après aujourd'hui, jusqu'à l'échéance comprise : D-863, comme un retard, qui ne compte pas son premier jour). Une ligne sans compte
  * (jours de travail non lus) garde les jours du calendrier. La date n'est jamais déplacée : elle est dite à côté. `late` : comment la personne
  * compte un retard (D-620) ; les jours qui restent se comptent toujours en jours de travail.
  */
@@ -31,5 +31,5 @@ export function lineDueLabel(line: Pick<ReminderLine, 'days' | 'work'>, late: La
   if (line.days === 0) return 'aujourd’hui';
   if (w.off) return 'tombe un jour non travaillé';
   if (w.next) return w.tomorrow ? 'demain' : 'au prochain jour de travail';
-  return `dans ${plural(w.count, 'jour de travail', 'jours de travail')}`;
+  return `dans ${plural(w.after, 'jour de travail', 'jours de travail')}`;
 }

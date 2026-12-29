@@ -306,6 +306,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'runsheet.list',
   'runsheet.upcoming',
   'runsheet.takeMoved',
+  'rollout.takeMoved',
   'form.list',
   'form.readResponse',
   'reminder.list',

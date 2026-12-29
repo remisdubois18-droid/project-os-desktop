@@ -10,10 +10,10 @@ import { simpleMethod } from '../../src/core/methods/builtin';
 const def = simpleMethod as MethodDefinition;
 const item = (id: string, fields: FieldValues = {}, p: Partial<Item> = {}): Item =>
   ({ id, projectId: 'p', typeKey: 'action', ref: id.toUpperCase(), title: 'T', state: null, fields, phase: null, createdAt: `2027-01-0${id.charCodeAt(0) - 96}T00:00:00Z`, rev: 1, deletedAt: null, ...p }) as Item;
-const side = (i: Item, p: Partial<MergeSide> = {}): MergeSide => ({ item: i, labelIds: [], lists: [], comments: [], files: [], parts: [], hasTime: false, ...p });
+const side = (i: Item, p: Partial<MergeSide> = {}): MergeSide => ({ item: i, labelIds: [], lists: [], comments: [], files: [], parts: [], hasTime: false, runsheetIds: [], bookings: [], ...p });
 const link = (fromId: string, toId: string, p: Partial<Link> = {}): Link => ({ id: `${fromId}${toId}`, projectId: 'p', fromId, toId, kind: 'depends_on', createdAt: '', createdBy: '', ...p });
 const plan = (a: MergeSide, b: MergeSide, p: { items?: Item[]; links?: Link[]; picks?: Record<string, 'keep' | 'drop' | 'both'>; method?: MethodDefinition } = {}) => {
-  const r = planMerge({ def: p.method ?? def, items: [a.item, b.item, ...(p.items ?? [])], links: p.links ?? [], keep: a, drop: b, picks: p.picks ?? {}, dayOf: (at) => at.slice(0, 10) });
+  const r = planMerge({ def: p.method ?? def, items: [a.item, b.item, ...(p.items ?? [])], links: p.links ?? [], keep: a, drop: b, picks: p.picks ?? {}, canPilot: true, dayOf: (at) => at.slice(0, 10) });
   if (!r.ok) throw new Error(r.message);
   return r.plan;
 };

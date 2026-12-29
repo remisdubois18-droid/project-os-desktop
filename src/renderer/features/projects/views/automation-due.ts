@@ -14,6 +14,7 @@
  */
 import type { AutomationState, RunRecord, StartedRun } from '../../../../core/contracts/api/automations';
 import type { Item } from '../../../../core/contracts/entities';
+import { asNew } from '../../../../core/domain/happened-fields';
 import { advanceDates, advanceScheduling, advanceWorkdayDates, dueKeyOf, startKeyOf, type RepeatRule } from '../../../../core/domain/automation-dates';
 import { templateAssigneeOf } from '../../../../core/domain/automation-repeat';
 import { DUE_DAYS_UNREAD, serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
@@ -161,7 +162,7 @@ export async function runDueRepeat(call: DueCall, a: DueArgs): Promise<DueRunRes
   if (run.returned) result.reused = true;
   const copy: CopyResult = run.returned
     ? { item: (await call('items.get', { id: run.returned })) as Item, placed: true, labelsTotal: 0, labelsDone: 0, entriesTotal: 0, entriesDone: 0, failures: [] }
-    : await runCardCopy(call, { ...item, fields }, type, placement, { scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
+    : await runCardCopy(call, asNew(ctx.def, { ...item, fields }), type, placement, { scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;
   const complete = copy.item !== null && copy.failures.every((f) => f.stage === 'place');

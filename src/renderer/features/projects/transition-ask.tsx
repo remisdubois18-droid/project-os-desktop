@@ -23,6 +23,8 @@ export interface TransitionAnswers {
   incomplete: boolean;
   /** Élément qui change de statut : un fichier demandé lui est joint (D-731). */
   itemId: string | null;
+  /** À savoir avant de confirmer (D-864). */
+  warning?: string | undefined;
   /** Réponses à envoyer : les champs demandés qui ont changé ; `undefined` s'il n'y en a aucun. */
   fields: FieldValues | undefined;
 }
@@ -36,6 +38,7 @@ export function useTransitionAnswers(workflow: WorkflowDef | undefined, type: Ob
   const asks = !option ? [] : workflow && type && item ? asksWithAnswers(workflow, type, item, option, typed) : (option.ask ?? []);
   const changed = asks.filter((a) => JSON.stringify(values[a.field] ?? null) !== JSON.stringify(base[a.field] ?? null));
   return {
+    warning: option?.warning,
     itemId: item?.id ?? null,
     values,
     asks,
@@ -61,6 +64,7 @@ export function TransitionAskFields({
 }) {
   return (
     <FileOwnerContext value={answers.itemId === null ? null : { itemId: answers.itemId }}>
+      {answers.warning && <p data-testid="transition-warning">{answers.warning}</p>}
       {answers.asks.map((a) => {
         const f = type.fields.find((x) => x.key === a.field);
         if (!f) return null;

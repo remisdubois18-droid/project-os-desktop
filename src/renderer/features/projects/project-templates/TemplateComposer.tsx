@@ -8,7 +8,7 @@ import { findType } from '../../../../core/domain/method-model';
 import { plural } from '../../../../core/domain/text';
 import {
   addRole, canMove, dayLabel, heldBy, inOrder, moveItem, PROJECT_TEMPLATE_ITEMS_MAX, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX,
-  removeItem, removeRole, renameRole, setMethodRole, setSheetRole, shownSpans, type ProjectTemplateContent,
+  removeItem, removeRole, removeRunsheet, renameRole, setMethodRole, setSheetRole, shownSpans, type ProjectTemplateContent,
 } from '../../../../core/project-templates';
 import { Button, EmptyState, FormField } from '../../../components/ui';
 import { TemplateItemDialog } from './TemplateItemDialog';
@@ -139,6 +139,21 @@ export function TemplateComposer({ content, def, single = false, onChange: setCo
           </div>
         )}
       </section>
+
+      {content.runsheets && (
+        <section aria-labelledby="pte-runsheets">
+          <h2 id="pte-runsheets">Déroulés</h2>
+          <p className="small muted">{single ? 'Créés avec la tâche' : 'Créés avec le projet'}, avec toutes leurs étapes. Ils se modifient ensuite dans le projet.</p>
+          <ul className="project-template-after">
+            {content.runsheets.map((r, n) => (
+              <li key={n}>
+                {r.title} <span className="small muted">{[`${dayLabel(r.day)} à ${r.time}`, plural(r.steps.length, 'étape', 'étapes'), r.item !== undefined && `pour ${titleOf.get(r.item)}`].filter(Boolean).join(', ')}</span>
+                <Button size="sm" variant="ghost" aria-label={`Retirer le déroulé ${r.title}`} onClick={() => setContent(removeRunsheet(content, n))}>Retirer</Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {editing && (
         <TemplateItemDialog
           key={`${editing.key}-${editing.turn}`}

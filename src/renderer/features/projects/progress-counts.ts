@@ -23,10 +23,14 @@ export function lateCounts(rows: readonly Pick<PortfolioProjectRow, 'projectId' 
   return new Map(rows.flatMap((r) => (r.status === 'active' && r.overdue.applicable ? [[r.projectId, r.overdue.value.length] as const] : [])));
 }
 
-/** Nombres écrits sur la carte, et leur phrase au survol. */
-export function workCountsLine(p: Pick<ProjectSummary, 'counts' | 'work'>): { text: string; title: string } {
+/**
+ * Nombres écrits sur la carte, et leur phrase au survol. `late` : retards dits à côté ; plus nombreux que le travail ouvert, ils viennent d'éléments
+ * hors de l'avancement (réserve, facture…), alors comptés eux aussi.
+ */
+export function workCountsLine(p: Pick<ProjectSummary, 'counts' | 'work'>, late = 0): { text: string; title: string } {
   const { total, none } = p.counts;
   if (total > 0 && none === total) return { text: plural(total, 'élément', 'éléments'), title: NO_STATUS_TITLE };
   const { open, done } = cardWorkCounts(p);
-  return { text: `${open} en cours ou à faire · ${plural(done, 'terminé', 'terminés')}`, title: WORK_COUNTS_TITLE };
+  const others = late > open ? p.counts.todo + p.counts.active - open : 0;
+  return { text: `${open} en cours ou à faire · ${plural(done, 'terminé', 'terminés')}${others > 0 ? ` · ${plural(others, 'autre élément ouvert', 'autres éléments ouverts')}` : ''}`, title: WORK_COUNTS_TITLE };
 }

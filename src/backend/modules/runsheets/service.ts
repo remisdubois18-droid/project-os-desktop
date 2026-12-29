@@ -9,11 +9,12 @@ import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { CASE_ASSIGNEE_MAX } from '../../../core/domain/checklist-cases';
 import { formatDateFr } from '../../../core/domain/dates';
+import { stateCategory } from '../../../core/domain/method-model';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { rejectsText } from '../../../core/domain/text';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
-import { movedStart, waveMove, type MovedRunsheet } from '../../../core/runsheets/follow';
+import { itemMove, movedStart, type MovedRunsheet } from '../../../core/runsheets/follow';
 import { durationText, launchProblem, runsheetTiming } from '../../../core/runsheets/forecast';
 import { localDay } from '../../../core/reminders/personal';
 import {
@@ -35,8 +36,10 @@ import { toSheet, toStep, type SheetRow, type StepRow } from '../../../core/runs
 import { upcomingSteps, type UpcomingStep } from '../../../core/runsheets/upcoming';
 import type { WorkspaceSession } from '../../workspace/session';
 
-const SHEETS = 'SELECT r.*, i.ref AS item_ref, i.title AS item_title FROM runsheets r LEFT JOIN items i ON i.id = r.item_id AND i.project_id = r.project_id AND i.deleted_at IS NULL';
+const SHEETS = 'SELECT r.*, i.ref AS item_ref, i.title AS item_title, i.type_key AS item_type, i.state AS item_state FROM runsheets r LEFT JOIN items i ON i.id = r.item_id AND i.project_id = r.project_id AND i.deleted_at IS NULL';
 const STALE = 'Une autre personne vient de changer ce déroulé : relisez-le avant de recommencer.';
+
+const GATE_IN_BACK = 'Un point de décision se place dans le déroulé, pas dans le retour en arrière.';
 
 const refuse = (message: string, path?: string): never => {
   throw new PosError('VALIDATION', message, path ? [{ path, message }] : undefined);
@@ -55,7 +58,12 @@ export class RunsheetsService {
     const rows = this.s.db.all<SheetRow>(`${SHEETS} WHERE r.project_id = ?${itemId === undefined ? '' : ' AND r.item_id = ?'} ORDER BY r.start_at DESC, r.id`, projectId, ...(itemId === undefined ? [] : [itemId]));
     const steps = new Map<string, RunsheetStep[]>(rows.map((r) => [r.id, []]));
     for (const s of this.s.db.all<StepRow>('SELECT * FROM runsheet_steps WHERE project_id = ?', projectId)) steps.get(s.runsheet_id)?.push(toStep(s));
-    return rows.map((r) => toSheet(r, steps.get(r.id)!));
+    return rows.map((r) => this.sheet(r, steps.get(r.id)!));
+  }
+
+  private sheet(r: SheetRow, steps: readonly RunsheetStep[]): Runsheet {
+    const cancelled = !!r.item_state && !!r.item_type && stateCategory(this.s.projects.methodOf(this.s.projects.get(r.project_id)), r.item_type, r.item_state) === 'cancelled';
+    return toSheet(r, steps, cancelled);
   }
 
   /** D-819 : projets actifs seulement ; une copie, ou un projet rendu, ne réclame rien ici. */
@@ -73,7 +81,7 @@ export class RunsheetsService {
   private get(id: string): Runsheet {
     const row = this.s.db.get<SheetRow>(`${SHEETS} WHERE r.id = ?`, id);
     if (!row) throw new PosError('NOT_FOUND', 'Ce déroulé n’existe plus.');
-    return toSheet(row, this.s.db.all<StepRow>('SELECT * FROM runsheet_steps WHERE runsheet_id = ?', id).map(toStep));
+    return this.sheet(row, this.s.db.all<StepRow>('SELECT * FROM runsheet_steps WHERE runsheet_id = ?', id).map(toStep));
   }
 
   /* ------------------------------------------------------------------ Outils */
@@ -146,7 +154,8 @@ export class RunsheetsService {
       this.s.tx(() => {
         const r = { ...this.insert(p.projectId, p.title, p.startAt, p.itemId, p.notes ?? '') };
         const steps = p.steps ?? [];
-        for (const s of steps) this.insertStep(r, { ...s, track: 'main', kind: 'step', title: this.title(s.title, 'à l’étape'), details: this.text(s.details ?? '', 'details'), assignee: this.person(s.assignee, null) });
+        if (steps.some((s) => s.track === 'back' && s.kind === 'gate')) refuse(GATE_IN_BACK);
+        for (const s of steps) this.insertStep(r, { ...s, track: s.track ?? 'main', kind: s.kind ?? 'step', title: this.title(s.title, 'à l’étape'), details: this.text(s.details ?? '', 'details'), assignee: this.person(s.assignee, null) });
         this.note(r, 'created', steps.length === 0 ? 'Déroulé créé' : `Déroulé créé avec ${steps.length} étape${steps.length > 1 ? 's' : ''}`);
         return this.get(r.id);
       }),
@@ -219,7 +228,7 @@ export class RunsheetsService {
     return this.act(p.id, (r) => {
       this.open(r);
       if (p.track === 'main' && r.backAt !== null) refuse('Le retour en arrière est décidé : ajoutez l’étape au retour en arrière.');
-      if (p.track === 'back' && p.kind === 'gate') refuse('Un point de décision se place dans le déroulé, pas dans le retour en arrière.');
+      if (p.track === 'back' && p.kind === 'gate') refuse(GATE_IN_BACK);
       if (r.steps.length >= RUNSHEET_STEPS_MAX) refuse(`Un déroulé porte au plus ${RUNSHEET_STEPS_MAX} étapes.`);
       const title = this.title(p.title, 'à l’étape');
       this.insertStep(r, { ...p, title, details: this.text(p.details ?? '', 'details'), assignee: this.person(p.assignee, null) });
@@ -270,35 +279,35 @@ export class RunsheetsService {
     });
   }
 
-  /* ------------------------------------------------------------------ Suivre la vague (D-833) */
+  /* ------------------------------------------------------------------ Suivre la vague (D-833) ou l'élément préparé (D-862) */
 
   /** Déroulés déplacés ici et pas encore dits à l'écran, avec le début reçu. */
   private moved = new Map<string, string>();
 
   /**
-   * La vague change de date : ses déroulés pas encore lancés se décalent d'autant de jours, à la même heure. Dans la transaction de son écriture.
-   * Un droit de modifier la vague sans celui du pilotage laisse les déroulés à leur date.
+   * L'élément change de date : ses déroulés pas encore lancés se décalent d'autant de jours, à la même heure. Dans la transaction de son écriture.
+   * Un droit de modifier l'élément sans celui du pilotage laisse les déroulés à leur date.
    */
-  followWave(item: Item, before: Item, undo: boolean): void {
+  followItem(item: Item, before: Item, undo: boolean): void {
     const rows = this.s.db.all<Pick<SheetRow, 'id' | 'project_id' | 'title' | 'start_at'>>(
       'SELECT id, project_id, title, start_at FROM runsheets WHERE item_id = ? AND project_id = ? AND started_at IS NULL AND ended_at IS NULL ORDER BY start_at, id',
       item.id, item.projectId,
     );
     if (rows.length === 0) return;
-    const move = waveMove(this.s.projects.methodOf(this.s.projects.get(item.projectId)), before, item);
+    const move = itemMove(this.s.projects.methodOf(this.s.projects.get(item.projectId)), before, item);
     if (!move || !hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, item.projectId) ?? undefined }, 'pilotage')) return;
     for (const row of rows) {
       const startAt = movedStart(row.start_at, move);
       // « Annuler » ne ramène que ce que le déplacement avait emmené.
       if (startAt === null || (undo && !this.cameFrom(row.id, move.to, move.from))) continue;
       this.write('runsheets', row.id, { start_at: startAt });
-      this.note({ id: row.id, projectId: row.project_id, title: row.title }, 'moved', `Déroulé déplacé avec sa vague, au ${formatDateFr(localDay(new Date(startAt)))}`, move);
+      this.note({ id: row.id, projectId: row.project_id, title: row.title }, 'moved', `Déroulé déplacé avec ce qu’il prépare, au ${formatDateFr(localDay(new Date(startAt)))}`, move);
       if (undo) this.moved.delete(row.id);
       else this.moved.set(row.id, startAt);
     }
   }
 
-  /** Ce déroulé est-il allé de `from` à `to` avec sa vague, en une ou plusieurs fois ? Une annulation peut en défaire plusieurs d'un coup. */
+  /** Ce déroulé est-il allé de `from` à `to` avec son élément, en une ou plusieurs fois ? Une annulation peut en défaire plusieurs d'un coup. */
   private cameFrom(id: string, from: string, to: string): boolean {
     const moves = this.s.db.all<{ a: string; b: string }>("SELECT json_extract(data, '$.from') AS a, json_extract(data, '$.to') AS b FROM events WHERE entity_id = ? AND action = 'runsheet.moved' ORDER BY seq DESC", id);
     let day = to;

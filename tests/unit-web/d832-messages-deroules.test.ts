@@ -13,6 +13,6 @@ it('étape qui approche : l’heure et le nom, ou le nombre', () => {
 
 it('déroulé déplacé : son nom et sa nouvelle date, ou le nombre', () => {
   const r = { id: 'r', projectId: 'p', title: 'Bascule', startAt: localInstant('2031-03-17', '20:00')! };
-  expect(movedText([r])).toBe('Déroulé déplacé avec sa vague : « Bascule », le 17/03/2031 à 20:00.');
-  expect(movedText([r, r])).toBe('2 déroulés déplacés avec leur vague.');
+  expect(movedText([r])).toBe('Déroulé déplacé lui aussi : « Bascule », le 17/03/2031 à 20:00.');
+  expect(movedText([r, r])).toBe('2 déroulés déplacés eux aussi.');
 });

@@ -7,7 +7,7 @@
  * ni un férié n'y changent rien, et l'attendu est écrit d'après ce calendrier. Paul : équipe fermée à J+1 et J+2 ; Claire (sans compte) absente à J+3 ; sa carte, confiée à
  * Claire, est due à J+5. Marie : sept jours sur sept, aucune fermeture, aucun jour noté pour elle-même.
  *
- * Avec les jours portés par le prêt, J, J+4 et J+5 comptent : « dans 3 jours de travail », 2 jours de travail après aujourd'hui, donc proche (`SOON_DAYS` = 3). Avec les seuls
+ * Avec les jours portés par le prêt, J, J+4 et J+5 comptent : « dans 2 jours de travail », 2 jours de travail après aujourd'hui, donc proche (`SOON_DAYS` = 3). Avec les seuls
  * jours de Marie : 6 jours, dont 5 après aujourd'hui, pas proche. Écran de 1280×813, clavier seul pour « Voir ce qui voyage », le bandeau et sa liste de dates.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
@@ -160,12 +160,12 @@ test('un projet prêté se compte avec les jours portés par le prêt : dates mo
     for (const d of [j1, j2, j3]) await expect(carried).toContainText(frDay(d));
     await expect(carried.locator('input, textarea, select, button')).toHaveCount(0); // lecture seule
 
-    // Rappels : J, J+4 et J+5 comptent (J+1, J+2 fermés chez Paul, J+3 Claire absente) → « dans 3 jours de travail » ; la carte est « proche » (2 jours de travail après aujourd'hui).
+    // Rappels : J, J+4 et J+5 comptent (J+1, J+2 fermés chez Paul, J+3 Claire absente) → « dans 2 jours de travail » ; la carte est « proche » (2 jours de travail après aujourd'hui).
     const button = m.getByTestId('reminders-button');
     await tabUntilFocused(m, button);
     await m.keyboard.press('Enter');
     const panel = m.getByTestId('reminders-panel');
-    await expect(panel.locator('[data-group="soon"]').getByRole('button', { name: /Commander les licences/ })).toContainText('dans 3 jours de travail');
+    await expect(panel.locator('[data-group="soon"]').getByRole('button', { name: /Commander les licences/ })).toContainText('dans 2 jours de travail');
     await expect(panel).toContainText('compté avec les jours de travail portés par le prêt');
   } finally {
     await marie.app.close();

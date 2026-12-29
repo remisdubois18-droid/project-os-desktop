@@ -13,7 +13,8 @@ import { applyFormulas } from '../../../core/domain/expressions';
 import { applyFieldPatch, missingRequired } from '../../../core/domain/fields';
 import { dependentIssues } from '../../../core/domain/field-rules';
 import { evaluateRules } from '../../../core/domain/rules';
-import { findType, findWorkflow } from '../../../core/domain/method-model';
+import { findType, findWorkflow, stateCategory } from '../../../core/domain/method-model';
+import { waveWarning } from '../../../core/rollout/waves';
 import { linkedResolver, type LinkedResolver } from '../../../core/domain/conditions';
 import { fileLinkId, fileLinkName, linkedIds, mapLinked } from '../../../core/domain/link-fields';
 import { transitionOptions } from '../../../core/domain/workflow';
@@ -531,7 +532,10 @@ export class ItemService {
     const { def, type } = this.context(item.projectId, item.typeKey);
     const workflow = findWorkflow(def, type.key);
     if (!workflow || item.deletedAt) return [];
-    return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
+    const options = transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
+    // Une vague se termine quand même avec des lignes ouvertes ; la personne le sait avant (D-864).
+    const warning = waveWarning(def, item, () => this.listReadable({ projectId: item.projectId }));
+    return warning === null ? options : options.map((o) => (stateCategory(def, type.key, o.to) === 'done' ? { ...o, warning } : o));
   }
 
   /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
@@ -661,6 +665,8 @@ export class ItemService {
         data: { ref: current.ref, comment: 'Déplacement annulé', undo: true },
         correlationId: params.correlationId ?? null,
       });
+      // Une date que le passage avait changée revient : ce qui l'avait suivie revient aussi, comme pour une saisie annulée (D-862).
+      if (!jsonEqual(current.fields, fields)) for (const hook of this.s.itemHooks.updated) hook(this.s, { item: this.get(current.id), before: current, undo: true });
       return this.get(current.id);
     });
   }

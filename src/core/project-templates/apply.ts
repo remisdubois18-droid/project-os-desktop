@@ -15,17 +15,19 @@ import { initialFieldValues, isEmpty, isPersonField, normalizeFieldValue, splitN
 import { sameName } from '../domain/workcal-resolve';
 import { decideCreation } from '../domain/item-decisions';
 import { interpretMethod } from '../domain/method-reader';
+import { happenedFields } from '../domain/happened-fields';
 import { findWorkflow } from '../domain/method-model';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { planProjectCopy, type ProjectCopyPlan, type SourceItem } from '../domain/project-copy';
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { DetailedCopyList } from '../domain/card-copy';
 import type { WorkCalendar } from '../domain/workdays';
+import { localInstant } from '../reminders/personal';
 import { isLinkField } from '../domain/link-fields';
 import { WBS_DEPTH_MESSAGE, WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { closeNames } from '../people';
 import { dateOf, isProjectStart, onWorkday } from './days';
-import { heldBy, levels } from './edit';
+import { heldBy, levels, mapRunsheets } from './edit';
 import type { ProjectTemplateContent, ProjectTemplateItem } from './model';
 
 /* ------------------------------------------------------------------------------------------- Le modèle et sa méthode */
@@ -111,7 +113,9 @@ export function fitTemplate(content: ProjectTemplateContent, def: MethodDefiniti
   const projectRoles = new Set((def.projectRoles ?? []).map((r) => r.key));
   const methodRoles = Object.fromEntries(Object.entries(content.methodRoles).filter(([k]) => projectRoles.has(k)));
   lost.roles = Object.keys(content.methodRoles).length - Object.keys(methodRoles).length;
-  return { content: { ...content, items, links, phases: ends, projectFields: sheet.fields, projectDays: sheet.days, projectPeople: sheet.people, methodRoles }, lost };
+  // Un déroulé dont l'élément n'a plus de place reste, sans élément.
+  const sheets = mapRunsheets(content, ({ item, ...r }) => (item === undefined || !keys.has(item) ? r : { ...r, item }));
+  return { content: { ...content, ...sheets, items, links, phases: ends, projectFields: sheet.fields, projectDays: sheet.days, projectPeople: sheet.people, methodRoles }, lost };
 }
 
 /** Versions publiées à essayer, la meilleure d'abord : la plus récente, puis celle du modèle. */
@@ -238,6 +242,8 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     projectValues: sheet,
     types: def.objectTypes,
     initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
+    // Un modèle gardé avant D-860 peut encore dire un accord ou une étape faite : le projet neuf ne les reprend pas.
+    factsOf: (typeKey) => happenedFields(def, typeKey),
     phases: content.phases.map((p) => ({ key: p.phaseKey, plannedEnd: on(p.day) })),
     items,
     archivedItemIds: new Set(),
@@ -245,6 +251,13 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     assignments: content.items.flatMap((i) => i.labels.map((l) => ({ itemId: i.key, labelId: labelId.get(l)! }))),
     listsOf,
     links: content.links.map((l) => ({ fromId: l.from, toId: l.to, kind: 'depends_on', dependencyType: l.type, lagDays: l.lag })),
+    runsheets: (content.runsheets ?? []).map((r) => ({
+      title: r.title,
+      notes: r.notes,
+      startAt: localInstant(on(r.day), r.time) ?? `${on(r.day)}T${r.time}:00.000Z`,
+      itemId: r.item ?? null,
+      steps: r.steps.map(({ role, ...s }) => ({ ...s, assignee: (role && people.get(role)?.trim()) || null })),
+    })),
     typeKeys: [...new Set(content.items.map((i) => i.typeKey))],
     dates: { mode: 'keep' },
   });

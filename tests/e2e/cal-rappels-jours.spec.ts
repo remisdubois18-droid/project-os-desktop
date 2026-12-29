@@ -77,7 +77,7 @@ test('rappels et cartes du tableau en jours de travail : fermeture de l’équip
   await expect(line('overdue', 'Retard fermé')).toContainText('en retard de 2 jours de travail');
   // J+1 et J+2 fermés : J+3 est le prochain jour de travail ; J+4 est à 3 jours de travail (aujourd'hui, J+3, J+4), proche alors que 4 jours du calendrier ne le seraient pas.
   await expect(line('soon', 'Équipe J3')).toContainText('au prochain jour de travail');
-  await expect(line('soon', 'Équipe J4')).toContainText('dans 3 jours de travail');
+  await expect(line('soon', 'Équipe J4')).toContainText('dans 2 jours de travail');
   // Paul est absent J+3 et J+4 : son échéance J+4 tombe un jour non travaillé pour lui ; la date n'est jamais déplacée.
   await expect(line('soon', 'Paul J4')).toContainText('tombe un jour non travaillé');
   await expect(line('soon', 'Paul J4')).toContainText(new Date(`${p4}T12:00:00`).toLocaleDateString('fr-FR'));

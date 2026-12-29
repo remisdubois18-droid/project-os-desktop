@@ -15,6 +15,7 @@ import type { BoardSavedView } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { LabelState } from '../../../../core/contracts/api/labels';
 import type { ViewDef } from '../../../../core/contracts/method';
+import { asNew } from '../../../../core/domain/happened-fields';
 import { BOARD_MAX_COLUMNS, boardMode, compareFreeColumns } from '../../../../core/domain/board';
 import { cardHasDoneBox, countedCards, doneAnnouncement } from '../../../../core/domain/board-done';
 import { addWouldExceed, limitAnnouncement, limitState, reachedByAdding } from '../../../../core/domain/board-limits';
@@ -683,7 +684,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     const plan = planCopyPlacements(placement, [item.id]);
     if (plan.overLimit.length > 0 && !(await guard.ask(copyLimit(plan.overLimit.map((o) => ({ column: o.label, count: o.count, limit: o.limit })))))) return;
     try {
-      const [result] = await copyCards([{ item, type: findType(def, item.typeKey)! }], plan);
+      const [result] = await copyCards([{ item: asNew(def, item), type: findType(def, item.typeKey)! }], plan);
       if (!result) return;
       const { ok, text } = copyOutcome(result, { placementWanted: true, hidden: result.item !== null && hiddenByFilter(result.item) });
       if (ok) toast.success(text);

@@ -3,7 +3,7 @@
  * étape, rangées par vague, par lieu ou par nature. Entrée : `ctx.items`, déjà lus par la page du projet ; aucune lecture ici.
  * Une vague ou une ligne dont tout est fait se propose à terminer : rien ne se termine sans la personne.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
@@ -13,19 +13,21 @@ import {
 } from '../../../core/rollout/compute';
 import { resolveRolloutConfig, type RolloutConfig, type RolloutGrid } from '../../../core/rollout/config';
 import { equipmentByRow } from '../../../core/rollout/equipment';
+import { outsideWave, shiftedDates, waveSpan, type WaveSpan } from '../../../core/rollout/waves';
 import { nearDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { KeyFigures } from '../../components/KeyFigures';
 import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { ProgressBar } from '../../components/progress-bar';
+import { ROLLOUT_CELLS, useRovingCards } from '../../components/roving-cards';
 import { MoreButton, useSlices } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { RolloutCurve } from './RolloutCurve';
-import { AddRowsDialog, BlockDialog, StepDialog, WaveDialog } from './RolloutDialogs';
+import { AddRowsDialog, BlockDialog, ShiftDialog, StepDialog, WaveDialog } from './RolloutDialogs';
 import { useRollout } from './use-rollout';
 import './rollout.css';
 
@@ -37,7 +39,11 @@ const LOOSE: Record<RolloutGrouping, string> = { wave: 'Sans vague', place: 'Lie
 const EQUIPMENT_SHOWN = 3;
 
 /** Ce que dit une case, en mots : la couleur et le signe ne font que le répéter. */
-export function cellWords(c: RolloutCell, day: (iso: string | null) => string = formatDateFr): string {
+export function cellWords(c: RolloutCell, day: (iso: string | null) => string = formatDateFr, outside: 'before' | 'after' | null = null): string {
+  return `${stateWords(c, day)}${outside === null ? '' : outside === 'before' ? ', avant la vague' : ', après la vague'}`;
+}
+
+function stateWords(c: RolloutCell, day: (iso: string | null) => string): string {
   switch (c.state) {
     case 'done':
       return `faite le ${day(c.done)}`;
@@ -56,7 +62,7 @@ export function cellWords(c: RolloutCell, day: (iso: string | null) => string = 
   }
 }
 
-function Cell({ cell, row, today, onPick }: { cell: RolloutCell; row: RolloutRow; today: string; onPick: (() => void) | null }) {
+function Cell({ cell, row, wave, today, onPick }: { cell: RolloutCell; wave: WaveSpan | undefined; row: RolloutRow; today: string; onPick: (() => void) | null }) {
   const sign = { done: 'yes', blocked: 'blocked', late: 'late' }[cell.state as string] as 'yes' | 'blocked' | 'late' | undefined;
   const date = cell.state === 'done' ? cell.done : cell.state === 'closed' ? null : cell.planned;
   const shown = (
@@ -65,17 +71,20 @@ function Cell({ cell, row, today, onPick }: { cell: RolloutCell; row: RolloutRow
       <span>{cell.state === 'skipped' ? 'Sans objet' : date ? nearDay(date, today) : cell.state === 'blocked' ? 'Bloquée' : '—'}</span>
     </>
   );
+  const outside = outsideWave(cell, wave);
+  const said = cellWords(cell, formatDateFr, outside);
+  const look = `rollout-cell is-${cell.state}${outside ? ' is-outside' : ''}`;
   // Le nom lu contient la date telle qu'elle est écrite dans la case (WCAG 2.5.3).
-  const words = `${cell.step.label}, ${row.item.title} : ${cellWords(cell, (iso) => (iso ? nearDay(iso, today) : ''))}`;
+  const words = `${cell.step.label}, ${row.item.title} : ${cellWords(cell, (iso) => (iso ? nearDay(iso, today) : ''), outside)}`;
   return (
-    <td data-step={cell.step.key} data-cell={cell.state}>
+    <td data-step={cell.step.key} data-cell={cell.state} data-outside={outside ?? undefined} data-open={onPick ? '' : undefined}>
       {onPick ? (
-        <button type="button" className={`rollout-cell is-${cell.state}`} aria-label={words} title={cellWords(cell)} onClick={onPick}>
+        <button type="button" className={look} aria-label={words} title={said} onClick={onPick}>
           {shown}
         </button>
       ) : (
-        <span className={`rollout-cell is-${cell.state}`} title={cellWords(cell)}>
-          <span className="sr-only">{cellWords(cell)}</span>
+        <span className={look} title={said}>
+          <span className="sr-only">{said}</span>
           <span aria-hidden="true">{shown}</span>
         </span>
       )}
@@ -92,7 +101,7 @@ export function RolloutTab({ ctx }: { ctx: ProjectContext }) {
   return <GridScreen key={grid.typeKey} ctx={ctx} config={state.config} grid={grid} onGrid={setChosen} />;
 }
 
-type Open = { kind: 'step'; items: Item[]; stepKey?: string } | { kind: 'block'; items: Item[] } | { kind: 'wave'; items: Item[] } | { kind: 'add' };
+type Open = { kind: 'step'; items: Item[]; stepKey?: string } | { kind: 'block'; items: Item[] } | { kind: 'wave'; items: Item[] } | { kind: 'shift'; items: Item[] } | { kind: 'add' };
 
 function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config: RolloutConfig; grid: RolloutGrid; onGrid: (typeKey: string) => void }) {
   const def = ctx.method.definition;
@@ -101,6 +110,8 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const flow = findWorkflow(def, grid.typeKey);
   const gestures = useRollout(ctx, grid);
   const slices = useSlices();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useRovingCards(rootRef, ROLLOUT_CELLS); // UXI-16
   const ways = groupings(config, grid);
   const [by, setBy] = useState<RolloutGrouping>(ways[0]!);
   const [show, setShow] = useState<RolloutShow>('all');
@@ -116,6 +127,8 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   // L'avancement d'un groupe est celui de toutes ses lignes : un filtre ne le change pas.
   const whole = useMemo(() => new Map(rolloutGroups(def, config, grid, by, rows, ctx.items).map((g) => [g.key, g])), [def, config, grid, by, rows, ctx.items]);
   const waves = useMemo(() => wavesOf(def, config, ctx.items), [def, config, ctx.items]);
+  const spans = useMemo(() => new Map(waves.map((w) => [w.id, waveSpan(def, w)])), [def, waves]);
+  const spanOf = (r: RolloutRow) => spans.get(String(r.item.fields[grid.waveField ?? ''] ?? ''));
   const totals = useMemo(() => rolloutTotals(rows), [rows]);
   const equipment = useMemo(() => equipmentByRow(def, grid, ctx.items), [def, grid, ctx.items]);
 
@@ -174,13 +187,13 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
         <StateBadge workflow={flow} state={r.item.state} />
       </td>
       {r.cells.map((c) => (
-        <Cell key={c.step.key} cell={c} row={r} today={today} onPick={writable && !r.cancelled ? () => launch({ kind: 'step', items: [r.item], stepKey: c.step.key }) : null} />
+        <Cell key={c.step.key} cell={c} row={r} wave={spanOf(r)} today={today} onPick={writable && !r.cancelled ? () => launch({ kind: 'step', items: [r.item], stepKey: c.step.key }) : null} />
       ))}
     </tr>
   );
 
   return (
-    <div className="rollout" data-rollout="onglet">
+    <div className="rollout" data-rollout="onglet" ref={rootRef}>
       <PageActions>
         {writable && (
           <Button onClick={() => launch({ kind: 'add' })}>Ajouter plusieurs lignes…</Button>
@@ -264,6 +277,11 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                   Changer de vague…
                 </Button>
               )}
+              {selection.some((r) => shiftedDates(def, grid, r.item, 1, null) !== null) && (
+                <Button size="sm" onClick={() => launch({ kind: 'shift', items: selection.map((r) => r.item) })}>
+                  Décaler les dates…
+                </Button>
+              )}
               {canBlock && (
                 <Button size="sm" onClick={() => launch({ kind: 'block', items: selection.map((r) => r.item) })}>
                   Signaler un blocage…
@@ -286,7 +304,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
           ) : (
             <div className="table-wrap">
               <table className="table rollout-grid" data-rollout="table">
-                <caption className="sr-only">{type.pluralLabel} : une ligne chacun, une colonne par étape.</caption>
+                <caption className="sr-only">{type.pluralLabel} : une ligne chacun, une colonne par étape.{writable && ' Les flèches passent d’une case à l’autre.'}</caption>
                 <thead>
                   <tr>
                     <th scope="col">
@@ -325,6 +343,8 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                         <GroupHead
                           group={whole.get(g.key) ?? g}
                           shown={g.rows}
+                          outside={(whole.get(g.key) ?? g).rows.reduce((n, r) => n + r.cells.filter((c) => outsideWave(c, spanOf(r)) !== null).length, 0)}
+                          status={g.wave && <StateBadge workflow={findWorkflow(def, g.wave.item.typeKey)} state={g.wave.item.state} />}
                           title={g.label ?? LOOSE[by]}
                           columns={columns}
                           open={isOpen}
@@ -356,12 +376,13 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
       {open?.kind === 'step' && <StepDialog {...dialog} items={open.items} stepKey={open.stepKey} />}
       {open?.kind === 'block' && <BlockDialog {...dialog} items={open.items} />}
       {open?.kind === 'wave' && <WaveDialog {...dialog} items={open.items} waves={waves} />}
+      {open?.kind === 'shift' && <ShiftDialog {...dialog} items={open.items} />}
       {open?.kind === 'add' && <AddRowsDialog {...dialog} waves={waves.filter((w) => !['done', 'cancelled'].includes(findWorkflow(def, w.typeKey)?.states.find((s) => s.key === w.state)?.category ?? ''))} />}
     </div>
   );
 }
 
-function GroupHead({ group, shown, title, columns, open, picked, busy, onToggle, onPick, onOpen, onFinish }: { group: RolloutGroup; shown: readonly RolloutRow[]; title: string; columns: number; open: boolean; picked: ReadonlySet<string>; busy: boolean; onToggle: () => void; onPick: ((ids: readonly string[], on: boolean) => void) | null; onOpen: (() => void) | null; onFinish: (() => void) | null }) {
+function GroupHead({ group, shown, outside, status, title, columns, open, picked, busy, onToggle, onPick, onOpen, onFinish }: { group: RolloutGroup; shown: readonly RolloutRow[]; /** Dates prévues hors de leur vague. */ outside: number; status: ReactNode; title: string; columns: number; open: boolean; picked: ReadonlySet<string>; busy: boolean; onToggle: () => void; onPick: ((ids: readonly string[], on: boolean) => void) | null; onOpen: (() => void) | null; onFinish: (() => void) | null }) {
   const { totals, wave } = group;
   const ids = shown.map((r) => r.item.id);
   const some = ids.filter((id) => picked.has(id)).length;
@@ -391,6 +412,7 @@ function GroupHead({ group, shown, title, columns, open, picked, busy, onToggle,
           ) : (
             <span className="rollout-group-name">{title}</span>
           )}
+          {status}
           {dates && <span className="rollout-group-fact">{dates}</span>}
           <span className="rollout-group-fact" data-rollout="avancement">
             {totals.total === 0 ? 'Aucune ligne' : `${plural(totals.finished, 'ligne finie', 'lignes finies')} sur ${totals.total}`}
@@ -400,6 +422,11 @@ function GroupHead({ group, shown, title, columns, open, picked, busy, onToggle,
           {totals.blocked > 0 && (
             <span className="rollout-blocked-count">
               <Sign kind="blocked" /> {plural(totals.blocked, 'bloquée', 'bloquées')}
+            </span>
+          )}
+          {outside > 0 && (
+            <span className="rollout-group-fact" data-rollout="hors-vague">
+              {plural(outside, 'date', 'dates')} hors de la vague
             </span>
           )}
           {group.elsewhere > 0 && <span className="rollout-group-fact">{plural(group.elsewhere, 'ligne à finir', 'lignes à finir')} dans une autre grille</span>}

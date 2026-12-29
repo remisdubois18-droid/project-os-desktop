@@ -39,6 +39,7 @@ import { usePlanDays } from './use-plan-days';
 import { useViewFilter } from './use-shared-filter';
 import { TIMELINE_DEFAULT, useDisplay, type TimelineDisplay } from './view-display-memory';
 import { assigneeOf } from '../../../../core/reminders/compute';
+import { dueOr } from '../../../../core/domain/work-due';
 
 /** Largeur de la colonne des noms, en pixels (DSA-22) ; la feuille la lit dans `--timeline-names`. */
 const NAMES_WIDTH = 320;
@@ -196,7 +197,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
         <div className="timeline-label-col">
           {/* Marque avant le titre : jamais coupée par l'ellipse (MC69-U-3). */}
           {stop !== undefined && <BlockedTag label={stop} />}
-          {late.has(item.id) && (stop === undefined ? <OverdueTag compact short due={end} who={assigneeOf(def, item)} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
+          {late.has(item.id) && (stop === undefined ? <OverdueTag compact short due={dueOr(def, item, end) ?? undefined} who={assigneeOf(def, item)} /> : <span className="sr-only" data-overdue="true">En retard</span>)}
           {offDay && <MilestoneOffWord />}
           <button type="button" className="link-button" onClick={() => ctx.openItem(item.id)}>
             <span className="ref">{item.ref}</span> {item.title}

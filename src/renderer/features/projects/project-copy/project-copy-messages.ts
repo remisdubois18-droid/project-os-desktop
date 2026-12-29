@@ -39,18 +39,22 @@ export const PROJECT_COPY_COPIED: readonly string[] = [
   'La même méthode, dans la même version ; la fiche du projet et sa description (sans le code).',
   'Les éléments des types cochés : titre, informations saisies, étape, étiquettes et couleur de couverture.',
   'Les listes à cocher : cases décochées, avec leur responsable et leur échéance.',
-  'Les lignes de budget et les documents sont des éléments : leur fiche se duplique si leur type est coché, avec les montants saisis.',
+  'Les lignes de budget et les documents sont des éléments : leur fiche se duplique si leur type est coché, avec le montant prévu.',
   'Les étiquettes posées sur un élément dupliqué ; les autres étiquettes du projet ne sont pas recréées.',
   'Les contraintes de date et les dates limites des éléments. « Le plus tard possible » est gardé, même si vous videz les dates.',
   'Le rangement des éléments (parent) et les dépendances entre eux, avec leur type et leur décalage.',
   'Les fins prévues des étapes.',
+  'Les déroulés heure par heure, avec leurs étapes, leurs responsables et leurs horaires prévus. Un déroulé garde toujours une date.',
 ];
 
 /** Ce qui n'est jamais copié, dit avant le clic. */
 export const PROJECT_COPY_NEVER: readonly string[] = [
   'Les statuts et l’avancement réel : chaque élément part au statut de départ.',
+  'Ce qui est arrivé : accords donnés, paiements, montants engagés et payés, étapes de déploiement faites, numéros de série et remises de matériel, réserves levées, formations suivies.',
+  'Les livraisons reçues et leurs lignes.',
   'L’historique, les commentaires, les pièces jointes et les couvertures tirées d’une image.',
   'Les fichiers des documents, leurs versions, leurs dossiers et leurs visas.',
+  'Les réservations de matériel et de salles, les heures réelles et les décisions des déroulés.',
   'Les réunions, les décisions de jalon, les références (lignes de base), les points d’avancement et les sondages.',
   'Les temps passés, les affectations de personnes et les personnes qui tiennent les rôles du projet.',
   'Les automatismes, les règles, les boutons, les répétitions et les rappels.',
@@ -70,6 +74,7 @@ export const PROJECT_COPY_STEP: Record<ProjectCopyStage, string> = {
   items: 'Duplication en cours : éléments',
   refs: 'Duplication en cours : informations qui renvoient à un autre élément',
   links: 'Duplication en cours : dépendances',
+  runsheets: 'Duplication en cours : déroulés',
 };
 export const projectCopyProgress = (done: number, total: number): string => `Duplication en cours : ${done} éléments sur ${total}`;
 
@@ -82,6 +87,9 @@ export function skippedSentences(s: PlanSkipped): string[] {
   if (s.refsCleared > 0) out.push(`${plural(s.refsCleared, 'information qui renvoyait', 'informations qui renvoyaient')} à un élément non dupliqué ${s.refsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
   if (s.projectRefsCleared > 0) out.push(`${plural(s.projectRefsCleared, 'information de la fiche qui renvoyait', 'informations de la fiche qui renvoyaient')} à un élément du projet d’origine ${s.projectRefsCleared > 1 ? 'sont vidées' : 'est vidée'}.`);
   if (s.requiredDatesKept > 0) out.push(`${plural(s.requiredDatesKept, 'date obligatoire est gardée', 'dates obligatoires sont gardées')} : elle${s.requiredDatesKept > 1 ? 's' : ''} ne se vide${s.requiredDatesKept > 1 ? 'nt' : ''} pas.`);
+  if (s.factsCleared > 0) out.push(`${plural(s.factsCleared, 'information qui disait ce qui est arrivé (accord, paiement, étape faite…) est laissée vide', 'informations qui disaient ce qui est arrivé (accord, paiement, étape faite…) sont laissées vides')}.`);
+  if (s.factsKept > 0) out.push(`${plural(s.factsKept, 'information obligatoire est gardée alors qu’elle dit ce qui est arrivé : vérifiez-la', 'informations obligatoires sont gardées alors qu’elles disent ce qui est arrivé : vérifiez-les')}.`);
+  if (s.runsheetsLeft > 0) out.push(`${plural(s.runsheetsLeft, 'déroulé d’un élément non dupliqué n’est', 'déroulés d’éléments non dupliqués ne sont')} pas repris.`);
   if (s.linksOutside > 0) out.push(`${plural(s.linksOutside, 'dépendance vers un autre projet ou un élément non dupliqué n’est', 'dépendances vers un autre projet ou un élément non dupliqué ne sont')} pas reprise${s.linksOutside > 1 ? 's' : ''}.`);
   if (s.labelsUnused > 0) out.push(`${plural(s.labelsUnused, 'étiquette posée sur aucun élément dupliqué n’est', 'étiquettes posées sur aucun élément dupliqué ne sont')} pas recréée${s.labelsUnused > 1 ? 's' : ''}.`);
   if (s.linksOtherKind > 0) out.push(`${plural(s.linksOtherKind, 'lien d’un autre genre qu’une dépendance n’est', 'liens d’un autre genre qu’une dépendance ne sont')} pas repris.`);
@@ -99,6 +107,9 @@ export function leftOutSentences(people: ProjectCopyResult['peopleLeftOut']): st
   ];
 }
 
+/** Vers un projet partagé où la personne n'écrit pas les déroulés ; vide : rien à dire. */
+export const runsheetsRefusedText = (n: number): string => (n > 0 ? `${plural(n, 'déroulé n’a pas suivi', 'déroulés n’ont pas suivi')} : dans l’autre projet, vous ne pouvez pas écrire les déroulés.` : '');
+
 /** Phrase finale : dit exactement ce qui est fait et ce qui ne l'est pas. */
 export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const shown = cutName(r.project?.name ?? name, 60);
@@ -108,7 +119,7 @@ export function projectCopyOutcome(r: ProjectCopyResult, name: string): string {
   const tail = skipped.length > 0 ? ` ${skipped.join(' ')}` : '';
   if (r.complete) {
     const imposed = r.schedulingDone > 0 ? ` (dont ${r.schedulingDone} avec une contrainte de date ou une date limite)` : '';
-    const parts = [`${plural(r.itemsDone, 'élément', 'éléments')}${imposed}`, plural(r.linksDone, 'dépendance', 'dépendances'), plural(r.phasesDone, 'fin d’étape prévue', 'fins d’étape prévues')];
+    const parts = [`${plural(r.itemsDone, 'élément', 'éléments')}${imposed}`, plural(r.linksDone, 'dépendance', 'dépendances'), plural(r.phasesDone, 'fin d’étape prévue', 'fins d’étape prévues'), ...(r.runsheetsDone > 0 ? [plural(r.runsheetsDone, 'déroulé', 'déroulés')] : [])];
     return `Le projet « ${shown} » est créé : ${parts.join(', ')}.${tail}`;
   }
   const why = r.failure ? ` ${r.failure.message}` : '';

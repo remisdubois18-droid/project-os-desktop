@@ -18,6 +18,7 @@ import { focusWhenReady } from '../../components/focus-when-ready';
 import { Button, FormField, Modal } from '../../components/ui';
 import { MoreHelp } from '../../components/MoreHelp';
 import { call, toApiError } from '../../api/client';
+import { asNew } from '../../../core/domain/happened-fields';
 import { cleanLine } from '../../../core/domain/board-paste';
 import { TEMPLATE_TITLE_MAX } from '../../../core/domain/board-templates';
 import { copyRecipe } from '../../../core/domain/card-copy';
@@ -70,7 +71,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
     try {
       const plan = board.input ? planCopyPlacements(board.input, [item.id]) : null;
       if (plan && plan.overLimit.length > 0 && !(await guard.ask(copyLimit(plan.overLimit.map((o) => ({ column: o.label, count: o.count, limit: o.limit })))))) return;
-      const [result] = await copyCards([{ item, type }], plan);
+      const [result] = await copyCards([{ item: asNew(def, item), type }], plan);
       if (!result) return;
       const text = copyOutcome(result, { placementWanted: plan !== null, hidden: false }).text;
       setOutcome({ text, copyId: result.item?.id ?? null, ref: result.item?.ref ?? '' });
@@ -85,7 +86,7 @@ export function CardReuse({ item, def, projectId, items, dirty, onOpenItem }: { 
   /** Enregistre le modèle : la recette de la carte (la même que la copie). Rend la phrase de résultat. */
   const saveTemplate = async (name: string): Promise<string> => {
     const source = await readCopySource(call as unknown as CopyCall, item, type);
-    const recipe = copyRecipe(item, type, source.labels.map((l) => l.name), source.entries);
+    const recipe = copyRecipe(asNew(def, item), type, source.labels.map((l) => l.name), source.entries);
     const labelNames = [...new Set(recipe.labelNames.map(cleanLine).filter((n) => n !== ''))];
     const entries = recipe.entries.map(cleanLine).filter((t) => t !== '');
     await call('board.saveTemplate', { projectId, typeKey: recipe.typeKey, title: name, fields: recipe.fields as never, labelNames, entries });

@@ -1,5 +1,6 @@
 /** Gestes sur une carte archivée ou sur toute une colonne du tableau : archiver, restaurer, déplacer, trier, copier, choisir la colonne d'accueil. */
 import type { Item } from '../../../../core/contracts/entities';
+import { asNew } from '../../../../core/domain/happened-fields';
 import { ranksToAppend } from '../../../../core/domain/board-archive';
 import { rankAfterSource } from '../../../../core/domain/board-arrange';
 import { planRestore, planSort, SORT_EMPTY_MESSAGE, type SortKind } from '../../../../core/domain/board-sort';
@@ -229,7 +230,7 @@ export function columnGestures(scope: BoardScope, { open, show, work, setWork, s
     try {
       const rank = rankAfterSource(board.board?.columns ?? [], col.key);
       if (!rank.ok) throw new Error(rank.message);
-      const cards = choice.withCards ? col.cards.map((item) => ({ item, type: def.objectTypes.find((t) => t.key === item.typeKey)!, rank: item.rank })) : [];
+      const cards = choice.withCards ? col.cards.map((item) => ({ item: asNew(def, item), type: def.objectTypes.find((t) => t.key === item.typeKey)!, rank: item.rank })) : [];
       const base: CopyCall = (m, p) => (call as (m: string, p: unknown) => Promise<unknown>)(m, p);
       const result = await copyColumn(base, withBatch as unknown as Atomic<CopyCall>, { projectId: projectId, viewKey: view.key, sourceId: col.key, label: choice.name, rank: rank.rank, cards });
       newId = result.id;
