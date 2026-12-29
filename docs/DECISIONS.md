@@ -468,3 +468,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-847 | Une donnée est reconnue quels que soient les signes avec lesquels elle est écrite | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-847.md) |
 | D-848 | Une réponse d’assistant douteuse est signalée, ou n’est pas reprise | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-848.md) |
 | D-849 | Le code de ChatGPT ne vaut que pour une ouverture de Project OS | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-849.md) |
+| D-850 | D-850 | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-850.md) |
+| D-851 | D-851 | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-851.md) |
+| D-852 | D-852 | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-852.md) |
+| D-853 | D-853 | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-853.md) |
+| D-854 | D-854 | Choix du propriétaire (« tout corriger », audit du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-854.md) |
