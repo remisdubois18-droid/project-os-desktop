@@ -6,6 +6,8 @@
 import type { PeopleState } from '../../../../core/contracts/api/people';
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { FieldDef } from '../../../../core/contracts/method';
+import type { PlanRunsheet } from '../../../../core/domain/project-copy';
+import type { Runsheet } from '../../../../core/runsheets/model';
 import { isPersonField, namesIn } from '../../../../core/domain/fields';
 import { directoryOf } from '../../../../core/people';
 import { settlePersonValues } from '../../../../core/people/fields';
@@ -49,5 +51,26 @@ export async function writeCaseDetails(call: CopyCall, id: string, detail: { ass
     if (detail.assignee === null || !isRefusalOn('assignee', e)) throw e;
     if (detail.dueOn !== null) await call('checklist.setDetails', { id, assignee: null, dueOn: detail.dueOn });
     leftOut.push({ name: detail.assignee, on });
+  }
+}
+
+/** Un déroulé et ses étapes ; un responsable refusé pour un nom voisin est laissé vide, et compté. */
+export async function createRunsheet(call: CopyCall, p: Omit<PlanRunsheet, 'itemSourceId'> & { projectId: string; itemId: string | null }, leftOut: PersonLeftOut[]): Promise<Runsheet> {
+  try {
+    return (await call('runsheet.create', p)) as Runsheet;
+  } catch (e) {
+    if (!isRefusalOn('assignee', e)) throw e;
+    const dir = directoryOf((await call('people.list', undefined)) as PeopleState);
+    const def: FieldDef = { key: 'assignee', label: 'Responsable de l’étape', type: 'person' };
+    const dropped: PersonLeftOut[] = [];
+    const steps = p.steps.map((s) => {
+      if (s.assignee === null || settlePersonValues([def], {}, { assignee: s.assignee }, dir).ok) return s;
+      dropped.push({ name: s.assignee, on: p.title });
+      return { ...s, assignee: null };
+    });
+    if (dropped.length === 0) throw e;
+    const made = (await call('runsheet.create', { ...p, steps })) as Runsheet;
+    leftOut.push(...dropped);
+    return made;
   }
 }

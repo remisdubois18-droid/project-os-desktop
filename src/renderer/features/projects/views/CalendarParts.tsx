@@ -12,6 +12,7 @@ import { MeetingTime } from '../../../components/MeetingTime';
 import { BlockedTag, OverdueTag } from '../../../components/overdue';
 import { keyDelta } from '../calendar-move/calendar-move-plan';
 import { ADD_FIELD, ADD_TYPE, LIST_EMPTY, absentText } from './calendar-messages';
+import { dueOr } from '../../../../core/domain/work-due';
 
 export interface CalendarEntry {
   item: Item;
@@ -143,7 +144,7 @@ export function CalendarList({ days, later, defOf, colorOf, before, late, blocke
             {i.title} <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span>
           </span>
           {period !== null && <span className="muted">{period}</span>}
-          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={end} who={person} projectId={i.projectId} /> : <span className="muted">{state?.label}</span>}
+          {blocked.has(i.id) ? <BlockedTag label={blocked.get(i.id)!} /> : late.has(i.id) ? <OverdueTag due={dueOr(defOf(i), i, end) ?? undefined} who={person} projectId={i.projectId} /> : <span className="muted">{state?.label}</span>}
         </button>
       </li>
     );

@@ -325,7 +325,7 @@ export function ProjectsPage() {
           // (les éléments d'une copie ne portent pas d'état) ni de date invalide ; badge de réception conservé.
           const copy = isCopy(p);
           // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
-          const counts = workCountsLine(p);
+          const counts = workCountsLine(p, signals.late.get(p.id) ?? 0);
           const modified = lastChange.has(p.id) ? neutralDateTime(lastChange.get(p.id) ?? p.updatedAt) : null;
           return (
             <li key={p.id} className="project-item">

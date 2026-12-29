@@ -20,6 +20,8 @@ export interface SheetRow {
   /** Lus de l'élément cité ; absents d'une archive. */
   item_ref?: string | null;
   item_title?: string | null;
+  item_type?: string | null;
+  item_state?: string | null;
 }
 export interface StepRow {
   id: string;
@@ -67,11 +69,13 @@ export const toStep = (r: StepRow): RunsheetStep => ({
 const backAtOf = (r: SheetRow, steps: readonly RunsheetStep[]): string | null =>
   steps.reduce<string | null>((at, s) => (s.decision === 'back' && s.endedAt !== null && (at === null || s.endedAt < at) ? s.endedAt : at), r.back_at);
 
-export const toSheet = (r: SheetRow, steps: readonly RunsheetStep[]): Runsheet => ({
+/** `cancelled` : l'élément lu avec la ligne est dans un état « annulé » de sa méthode. */
+export const toSheet = (r: SheetRow, steps: readonly RunsheetStep[], cancelled = false): Runsheet => ({
   id: r.id,
   projectId: r.project_id,
   itemId: r.item_id,
   itemLabel: !r.item_ref ? null : `${r.item_ref} — ${r.item_title}`,
+  itemStopped: r.item_id === null || r.item_ref === undefined ? null : r.item_ref === null ? 'deleted' : cancelled ? 'cancelled' : null,
   title: r.title,
   notes: r.notes,
   startAt: r.start_at,

@@ -81,6 +81,7 @@ import { isWideField } from '../../../core/domain/fields';
 import './item-editor-lead.css';
 import './item-sheet.css';
 import { assigneeOf } from '../../../core/reminders/compute';
+import { stepDues } from '../../../core/domain/work-due';
 
 /* ------------------------------------------------------------------ Éléments reliés (tranche suites-libelles) */
 
@@ -568,7 +569,7 @@ export function ItemEditor({
 
   const doTransition = async (opt: TransitionOption, answer?: { comment: string; fields: FieldValues | undefined }, derogation = false) => {
     if (!engine) return;
-    if ((opt.commentRequired || derogation || opt.ask?.length) && !answer) {
+    if ((opt.commentRequired || derogation || opt.ask?.length || opt.warning) && !answer) {
       setPendingTransition({ option: opt, derogation });
       return;
     }
@@ -703,6 +704,7 @@ export function ItemEditor({
     .map((section) => (section.label === null ? { ...section, fields: section.fields.filter(isLong) } : section))
     .filter((section) => section.fields.length > 0);
   const late = !!item && !item.deletedAt && overdueIds(method.definition, [item]).has(item.id);
+  const lateKey = (item && stepDues(method.definition, item)?.[0]?.key) ?? type.roles?.due;
   const renderField = (f: FieldDef, _at?: number, all?: readonly FieldDef[]) => {
     const tile = all === tileFields;
     const person = tile && f.type === 'person' && f.key === type.roles?.assignee && typeof currentValues[f.key] === 'string' ? String(currentValues[f.key]) : '';
@@ -731,7 +733,7 @@ export function ItemEditor({
         )}
       </FormField>
       {person && <Avatar name={person} />}
-      {tile && late && f.key === type.roles?.due && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
+      {late && f.key === lateKey && (tile || lateKey !== type.roles?.due) && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
       {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
     </div>

@@ -3,6 +3,7 @@
  *
  * Un déroulé lancé montre toutes ses étapes ouvertes jusqu'à `until`, à l'heure attendue : une étape en retard reste due. Un déroulé pas
  * encore lancé ne montre que celles prévues entre `from` et `until` : hier, il n'a pas eu lieu, il ne réclame rien.
+ * Lié à un élément annulé ou à la corbeille, il ne réclame rien non plus (D-862).
  */
 import { plural } from '../domain/text';
 import { runsheetTiming } from './forecast';
@@ -37,6 +38,7 @@ export function upcomingSteps(sources: readonly UpcomingSource[], now: number, f
   for (const { project, sheet } of sources) {
     if (sheet.endedAt !== null) continue;
     const live = sheet.startedAt !== null;
+    if (!live && sheet.itemStopped !== null) continue;
     const { main, back } = runsheetTiming(sheet, now);
     for (const { step, state, start, plannedStart } of [...main, ...back]) {
       if ((state !== 'todo' && state !== 'running') || start === null || start >= until || (!live && start < from)) continue;

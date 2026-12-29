@@ -63,6 +63,8 @@ export interface Runsheet {
   itemId: string | null;
   /** « MEP-3 — Bascule de la messagerie » ; `null` sans élément, ou s'il est à la corbeille. */
   itemLabel: string | null;
+  /** L'élément lié ne se fera pas (D-862) : tant que le déroulé n'est pas lancé, ses étapes ne réclament rien. */
+  itemStopped: 'deleted' | 'cancelled' | null;
   title: string;
   notes: string;
   /** Début prévu (instant). */

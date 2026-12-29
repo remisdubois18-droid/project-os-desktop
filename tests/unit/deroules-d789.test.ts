@@ -12,7 +12,7 @@ const step = (offsetMin: number, durationMin: number, more: Partial<RunsheetStep
   skipped: false, decision: null, decidedBy: null, note: '', createdAt: at(-1000), rev: 1, ...more,
 });
 const sheet = (steps: RunsheetStep[], more: Partial<Runsheet> = {}): Runsheet => ({
-  id: 'r', projectId: 'p', itemId: null, itemLabel: null, title: 'Bascule', notes: '', startAt: at(0), startedAt: at(0), backAt: null, endedAt: null, steps,
+  id: 'r', projectId: 'p', itemId: null, itemLabel: null, itemStopped: null, title: 'Bascule', notes: '', startAt: at(0), startedAt: at(0), backAt: null, endedAt: null, steps,
   createdAt: at(-1000), createdBy: 'A', updatedAt: at(-1000), updatedBy: 'A', rev: 1, ...more,
 });
 const minutes = (v: number | null) => (v === null ? null : (v - START) / 60_000);

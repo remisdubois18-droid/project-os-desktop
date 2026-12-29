@@ -265,7 +265,7 @@ export function useStatusDrop(opts: {
       opts.say(statusFailed(req.item.ref, option.reasons.join(' '), req.fromColumnLabel));
       return false;
     }
-    if (option.commentRequired || option.ask?.length) {
+    if (option.commentRequired || option.ask?.length || option.warning) {
       setPending({ req, kind: 'comment', option, reasons: [] });
       return false;
     }
@@ -274,7 +274,7 @@ export function useStatusDrop(opts: {
 
   const askOf = ({ req: { item }, option }: Pending): KanbanTransitionDialogProps['ask'] => {
     const type = findType(opts.def, item.typeKey);
-    if (!type || !option?.ask?.length) return undefined;
+    if (!type || (!option?.ask?.length && !option?.warning)) return undefined;
     return { workflow: findWorkflow(opts.def, item.typeKey), item, type, option, referenceOptions: (refType) => referenceChoices(opts.items, refType, item.id) };
   };
   const dialog: KanbanTransitionDialogProps | null = pending
