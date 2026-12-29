@@ -3,11 +3,13 @@
  * son API à l'essai, chaque écriture attend que l'essai la finisse. Lundi 1er février 2027, équipe du lundi au vendredi.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GanttUndo } from '../../src/renderer/features/projects/gantt/gantt-write';
+import { revertGesture, type GanttCall, type GanttUndo } from '../../src/renderer/features/projects/gantt/gantt-write';
 import { afterRevert, afterSave, EMPTY_HISTORY, PLAN_UNDO_MAX, pushStep } from '../../src/renderer/features/projects/views/plan-undo-stack';
+import { planGroup } from '../../src/renderer/features/projects/gantt/gantt-group';
 import { undoKey } from '../../src/renderer/features/projects/views/use-plan-undo';
 import { parseShift } from '../../src/renderer/features/projects/views/PlanPicked';
-import { ganttItem, ganttLink, ganttScreen } from './vue-gantt';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
+import { ganttDef, ganttItem, ganttLink, ganttScreen } from './vue-gantt';
 
 type Handler = (ev: Record<string, unknown>) => unknown;
 const svar = vi.hoisted(() => ({ on: new Map<string, Handler>(), started: false }));
@@ -167,6 +169,38 @@ describe('D-940 : la suite, sans écran', () => {
     expect(afterRevert(h, 'undo', { ok: false, why: 'parti', again: false })).toMatchObject({ future: [] });
     expect(afterRevert(h, 'undo', { ok: false, why: 'parti', again: false }).past).toHaveLength(PLAN_UNDO_MAX - 1);
   });
+  /** Service factice : `refuse` dit par quel code une écriture d'un élément est refusée. */
+  const service = (items: Record<string, Record<string, unknown>>, refuse: Record<string, string> = {}) =>
+    (async (method: string, params: { id: string; fields?: object }) => {
+      const code = method === 'items.get' ? undefined : refuse[params.id];
+      if (code) throw Object.assign(new Error(code), { code });
+      if (method === 'items.update') Object.assign(items[params.id]!.fields as object, params.fields);
+      return { rev: 1, deletedAt: null, ...items[params.id] };
+    }) as unknown as GanttCall;
+  const moved = (itemId: string) => ({ kind: 'dates' as const, itemId, written: { d: '2' }, before: { d: '1' } });
+  it('un refus de règle est définitif, une panne du disque ne l’est pas', async () => {
+    const items = () => ({ a: { fields: { d: '2' } } });
+    for (const code of ['VALIDATION', 'IMMUTABLE', 'CONFLICT', 'FORBIDDEN']) expect(await revertGesture(service(items(), { a: code }), moved('a'))).toMatchObject({ ok: false, again: false });
+    expect(await revertGesture(service(items(), { a: 'STORAGE' }), moved('a'))).toMatchObject({ ok: false, again: true });
+  });
+  it('geste composé arrêté par une panne sur une tâche : ce qui reste à remettre reste dans la suite', async () => {
+    const items = { a: { fields: { d: '2' } }, b: { fields: { d: '2' } }, c: { fields: { d: '2' } } };
+    const refuse: Record<string, string> = { b: 'STORAGE' };
+    const undo: GanttUndo = { kind: 'shift', steps: ['a', 'b', 'c'].map(moved) };
+    const h = pushStep(EMPTY_HISTORY, { undo, text: 'groupe' });
+    const first = await revertGesture(service(items, refuse), undo);
+    const then = afterRevert(h, 'undo', first);
+    expect(then.past).toEqual([{ undo: { kind: 'shift', steps: [moved('b')] }, text: 'groupe' }]);
+    delete refuse.b;
+    const end = afterRevert(then, 'undo', await revertGesture(service(items, refuse), then.past[0]!.undo));
+    expect([end.past.length, end.future.length, items.b.fields.d]).toEqual([0, 2, '1']);
+  });
+  it('un ajout dont quelqu’un a noté l’avancement ou posé une date limite ne part pas à la corbeille', async () => {
+    const undo: GanttUndo = { kind: 'created', itemId: 'a', rev: 1 };
+    expect(await revertGesture(service({ a: { fields: {}, percentComplete: 50, actualStart: '2027-02-01' } }), undo)).toMatchObject({ ok: false, again: false });
+    expect(await revertGesture(service({ a: { fields: {}, deadline: '2027-02-01' } }), undo)).toMatchObject({ ok: false, again: false });
+    expect(await revertGesture(service({ a: { fields: {} } }), undo)).toMatchObject({ ok: true });
+  });
   it('un ajout suit nos propres écritures, pas celles d’une autre personne', () => {
     const h = pushStep(EMPTY_HISTORY, { undo: { kind: 'created', itemId: 'a', rev: 1 }, text: '' });
     expect(afterSave(h, { id: 'a', rev: 2 }).past[0]!.undo).toMatchObject({ rev: 2 });
@@ -235,6 +269,16 @@ describe('D-942 : plusieurs barres d’un coup', () => {
     svar.on.get('select-task')!({ id: 'i1' });
     await screen.calm();
     expect(part('plan-picked')).toBeNull();
+  });
+
+  it('une tâche choisie que l’on ne peut pas modifier n’est pas repoussée par les autres, et n’est nommée qu’une fois', () => {
+    const items = new Map([1, 2].map((n) => [`i${n}`, ganttItem(n, 'x', `2027-02-0${n}`, `2027-02-0${n}`)]));
+    const planTasks = [...items.values()].map((i) => ({ id: i.id, start: String(i.fields.debut), end: String(i.fields.echeance), milestone: false, category: 'todo' as const, started: false }));
+    const team = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
+    const ctx = { def: ganttDef, model: { planTasks, cpmLinks: [{ pred: 'i1', succ: 'i2' }] }, rowDays: new Map(), team, projectItemIds: new Set(items.keys()), currentItem: (id: string) => items.get(id), refOf: (id: string) => items.get(id)!.ref, parentIds: new Set() };
+    const plan = planGroup(ctx as never, ['i1', 'i2'], 2, (id) => (id === 'i2' ? 'droit absent' : null));
+    if (!plan.ok) throw new Error(plan.why);
+    expect([plan.writes.map((w) => w.item.id), plan.after.writes, plan.after.kept, plan.left]).toEqual([['i1'], [], [], [{ ref: 'A-2', why: { text: 'droit absent' } }]]);
   });
 
   it('rien à déplacer, nombre refusé', async () => {

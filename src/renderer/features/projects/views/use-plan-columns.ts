@@ -5,14 +5,15 @@
 import { useState } from 'react';
 import { planScope, type PlanLayout } from '../../../../core/ui/layout';
 import { call, toApiError } from '../../../api/client';
-import { usePrefs } from '../../../shell/menu/usePreferences';
+import { usePrefs, type Preferences } from '../../../shell/menu/usePreferences';
 
 let tail: Promise<unknown> = Promise.resolve();
-function keepColumns(projectId: string, viewKey: string, columns: string[] | null): Promise<void> {
+function keepColumns(save: Preferences['save'], projectId: string, viewKey: string, columns: string[] | null): Promise<void> {
   const scope = planScope(projectId);
   const run = async () => {
     const doc = (await call('ui.getPreferences', undefined)).entries.find((e) => e.scope === scope)?.data as PlanLayout | undefined;
-    await call('ui.setPreferences', { scope, data: { format: 'project-os/ui-plan', version: 1, projectId, views: { ...doc?.views, [viewKey]: { columns } } } });
+    // Par les préférences partagées, qui se relisent : l'écran rouvert retrouve ce choix.
+    await save(scope, { format: 'project-os/ui-plan', version: 1, projectId, views: { ...doc?.views, [viewKey]: { columns } } });
   };
   const done = tail.then(run, run);
   tail = done.catch(() => undefined);
@@ -29,7 +30,7 @@ export function usePlanColumns(projectId: string, viewKey: string, onFailed: (te
   const columns = place in local ? local[place]! : stored;
   const choose = (next: string[] | null) => {
     setLocal((all) => ({ ...all, [place]: next }));
-    if (prefs && !prefs.cannotSaveReason) void keepColumns(projectId, viewKey, next).catch((e: unknown) => onFailed(`Les colonnes du planning n’ont pas été gardées : ${toApiError(e).message}`));
+    if (prefs && !prefs.cannotSaveReason) void keepColumns(prefs.save, projectId, viewKey, next).catch((e: unknown) => onFailed(`Les colonnes du planning n’ont pas été gardées : ${toApiError(e).message}`));
   };
   return [columns, choose];
 }

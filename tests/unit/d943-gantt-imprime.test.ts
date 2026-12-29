@@ -21,6 +21,10 @@ describe('pages', () => {
     expect(count(html, /height="2.9"/g)).toBe(2);
     expect(html).toContain(`Page ${pages} / ${pages}`);
   });
+  it('par jour, un mois garde ses jours ; une date hors de 2000 à 2999 est refusée en nommant l’élément', () => {
+    expect(ganttPrintHtml(input({ level: 'day', fit: 'pages', rows: [row('a', '2027-02-01', '2027-02-26')] })).html).toContain('>3/2<');
+    expect(() => ganttPrintHtml(input({ rows: [row('a', '2027-02-01', '9999-12-31')] }))).toThrow('A a une date hors de 2000 à 2999');
+  });
   it('des lignes en trop passent à la page suivante ; trop de pages : refus qui dit quoi faire', () => {
     const many = Array.from({ length: 60 }, (_, i) => row(`t${i}`, '2027-01-04', '2027-01-08'));
     expect(ganttPrintHtml(input({ rows: many })).pages).toBe(3);

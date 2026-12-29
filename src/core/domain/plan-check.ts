@@ -2,8 +2,8 @@
  * « Vérifier le planning » (D-944, UC-16, UC-21) : relève ce qui fragilise un planning, comme les contrôles usuels d'un planning de projet. Noyau pur :
  * il lit le calcul déjà fait par le Gantt (`criticalPath`) et les règles uniques des dates ; il ne corrige rien et n'écrit rien.
  *
- * Seul le travail qui reste compte : terminé et annulé sont écartés. Un parent n'est jamais relevé pour ses dates, ses dépendances ou son avancement, qui
- * viennent de ses sous-éléments ; sa date limite compte. Un lien posé sur un parent vaut pour ses sous-éléments.
+ * Seul le travail qui reste compte : terminé (au statut ou au réel) et annulé sont écartés. Un parent n'est jamais relevé pour ses dates ou son
+ * avancement, qui viennent de ses sous-éléments ; sa date limite et les liens posés sur lui comptent. Un élément est relié si l'un de ses parents l'est.
  *
  * Deux seuils, repris de l'usage (contrôles dits « à 14 points ») : 44 jours de travail, environ deux mois, pour une durée ou une marge à regarder.
  */
@@ -47,9 +47,8 @@ export interface PlanCheckInput {
   /** Période montrée de chaque élément (celle des sous-éléments pour un parent). */
   tasks: readonly { id: string; start: string | null; end: string | null; milestone?: boolean }[];
   parentIds: ReadonlySet<string>;
-  /** Liens écrits, et les mêmes étendus aux sous-éléments des parents reliés. */
+  /** Liens écrits. */
   links: readonly CriticalPathLink[];
-  treeLinks: readonly CriticalPathLink[];
   cpm: CriticalPathResult;
   calendarOf: (id: string) => WorkCalendar | null;
   refOf: (id: string) => string;
@@ -66,15 +65,26 @@ export function checkPlan(a: PlanCheckInput): PlanFinding[] {
     const lines = found.get(key) ?? [];
     if (!lines.some((l) => l.id === id && l.detail === detail)) found.set(key, [...lines, { id, detail }]);
   };
-  const open = new Map(a.items.flatMap((i) => (['done', 'cancelled'].includes(stateCategory(a.def, i.typeKey, i.state) ?? '') ? [] : [[i.id, i] as const])));
+  const open = new Map(a.items.flatMap((i) => (['done', 'cancelled'].includes(stateCategory(a.def, i.typeKey, i.state) ?? '') || progressOf(i).actualEnd !== null ? [] : [[i.id, i] as const])));
   const spans = new Map(a.tasks.flatMap((t) => (t.start && t.end ? [[t.id, { start: t.milestone ? t.end : t.start, end: t.end }] as const] : [])));
   const scheduled = new Map(a.cpm.tasks.map((t) => [t.id, t]));
-  const waits = new Set(a.treeLinks.map((l) => l.succ));
-  const awaited = new Set(a.treeLinks.map((l) => l.pred));
+  const parentOf = new Map(a.items.map((i) => [i.id, i.parentId ?? null]));
+  const withParents = (ends: ReadonlySet<string>) => ({
+    has: (id: string): boolean => {
+      const seen = new Set<string>();
+      for (let x: string | null = id; x !== null && !seen.has(x); x = parentOf.get(x) ?? null) {
+        if (ends.has(x)) return true;
+        seen.add(x);
+      }
+      return false;
+    },
+  });
+  const waits = withParents(new Set(a.links.map((l) => l.succ)));
+  const awaited = withParents(new Set(a.links.map((l) => l.pred)));
   const first = [...spans.values()].reduce<string | null>((m, s) => (m === null || s.start < m ? s.start : m), null);
 
   for (const x of a.cpm.excludedTasks) if (x.reason === 'cycle' && open.has(x.id)) add('cycle', x.id);
-  for (const l of a.cpm.lateLinks) if (open.has(l.succ) && !a.parentIds.has(l.succ)) add('broken_link', l.succ, `${days(l.days)} trop tôt après ${a.refOf(l.pred)}`);
+  for (const l of a.cpm.lateLinks) if (open.has(l.succ)) add('broken_link', l.succ, `${days(l.days)} trop tôt après ${a.refOf(l.pred)}`);
   for (const l of a.links) if ((l.lag ?? 0) < 0 && open.has(l.succ)) add('negative_lag', l.succ, `${days(l.lag!)} après ${a.refOf(l.pred)}`);
 
   for (const [id, item] of open) {

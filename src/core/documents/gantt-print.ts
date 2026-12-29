@@ -12,6 +12,7 @@
 import { PosError } from '../contracts/errors';
 import { dayNumber, fromDayNumber } from '../domain/dates';
 import type { DependencyType } from '../domain/link-timing';
+import { MAX_DATE, MIN_DATE } from '../domain/workdays';
 import { PRINT_CSP } from './print-html';
 import { shortDate, unitHeader, unitOf, unitStart, type TimelinePrintLevel } from './timeline-print';
 import { escapeXml } from './xml';
@@ -181,6 +182,9 @@ function legendOf(a: GanttPrintInput): string {
 /** Les pages du Gantt : HTML autonome à donner au port d'impression (A4 paysage), et leur nombre. */
 export function ganttPrintHtml(a: GanttPrintInput): { html: string; pages: number } {
   if (a.rows.length === 0) throw new PosError('VALIDATION', 'Aucun élément daté à imprimer.');
+  // Bornes du calcul du planning : au-delà, une seule date (« 31/12/9999 ») écraserait tout le dessin.
+  const outside = a.rows.find((r) => r.start < MIN_DATE || r.end > MAX_DATE);
+  if (outside) throw new PosError('VALIDATION', `${outside.ref} a une date hors de 2000 à 2999. Corrigez-la, ou filtrez le planning pour ne pas l’imprimer.`);
   const height = a.height ?? GANTT_PRINT_HEIGHT;
   const all = a.rows.flatMap((r) => [r, ...(r.reference ? [r.reference] : [])]);
   const firstDay = Math.min(...all.map((r) => dayNumber(r.start)));
@@ -191,7 +195,7 @@ export function ganttPrintHtml(a: GanttPrintInput): { html: string; pages: numbe
   let level = a.level;
   const whole = a.fit === 'page' || fits(level) >= DAY[level];
   // Toute la période sur une page : l'échelle s'élargit tant que ses dates ne se lisent pas.
-  if (whole) while (level !== 'month' && fits(level) * DAYS_IN[level] < LABEL[level]) level = level === 'day' ? 'week' : 'month';
+  if (a.fit === 'page') while (level !== 'month' && fits(level) * DAYS_IN[level] < LABEL[level]) level = level === 'day' ? 'week' : 'month';
   const perDay = whole ? Math.min(8, fits(level)) : DAY[level];
   const step = Math.max(1, Math.ceil(LABEL[level] / (perDay * DAYS_IN[level]) - 0.01));
   const origin = unitStart(level, unitOf(level, firstDay));

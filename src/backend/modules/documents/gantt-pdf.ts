@@ -14,6 +14,7 @@ import { effectiveTiming, isPointMilestone } from '../../../core/domain/link-tim
 import { stateCategory } from '../../../core/domain/method-model';
 import { referenceSpans } from '../../../core/domain/reference-spans';
 import { shownSpans } from '../../../core/domain/wbs-rollup';
+import { MAX_DATE, MIN_DATE } from '../../../core/domain/workdays';
 import { MARGIN } from '../../../core/documents/charter';
 import { GANTT_PRINT_HEIGHT, ganttPrintHtml, type GanttPrintRow } from '../../../core/documents/gantt-print';
 import { printedBy } from '../../../core/documents/print-html';
@@ -84,7 +85,7 @@ export async function exportGantt(ctx: ModuleContext, p: ApiParams<'documents.ex
         // Un élément annulé est hors du calcul, même si l'écran l'envoyait.
         critical: critical.has(id) && stateCategory(def, item.typeKey, item.state) !== 'cancelled',
         percent: parent ? 0 : shownPercent(def, item),
-        reference: was && was !== 'absent' ? was : null,
+        reference: was && was !== 'absent' && was.start >= MIN_DATE && was.end <= MAX_DATE ? was : null,
       },
     ];
   });

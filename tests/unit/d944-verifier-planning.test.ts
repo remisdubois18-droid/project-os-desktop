@@ -17,7 +17,7 @@ function check(tasks: T[], links: CriticalPathLink[] = [], more: Partial<PlanChe
   const items = tasks.map(({ span: _span, ...t }) => ({ typeKey: 'carte', state: 'todo', fields: {}, ...t }) as unknown as Item);
   const rows = tasks.map((t) => ({ id: t.id, start: t.span?.[0] ?? null, end: t.span?.[1] ?? null, deadline: t.deadline ?? null }));
   const cpm = criticalPath({ tasks: rows.filter((r) => tasks.find((t) => t.id === r.id)?.state !== 'non'), links, calendar });
-  const found = checkPlan({ def, items, tasks: rows, parentIds: new Set(), links, treeLinks: links, cpm, calendarOf: () => calendar, refOf: (id) => id.toUpperCase(), today: '2027-01-01', ...more });
+  const found = checkPlan({ def, items, tasks: rows, parentIds: new Set(), links, cpm, calendarOf: () => calendar, refOf: (id) => id.toUpperCase(), today: '2027-01-01', ...more });
   return Object.fromEntries(found.map((f) => [f.key, f.lines.map((l) => (l.detail ? `${l.id} : ${l.detail}` : l.id))]));
 }
 const link = (pred: string, succ: string, lag = 0): CriticalPathLink => ({ pred, succ, lag });
@@ -74,6 +74,20 @@ describe('vérifier le planning', () => {
     const r = check(tasks, [link('finie', 'retard'), link('retard', 'pas'), link('retard', 'encours')], { today: '2027-02-10' });
     expect(r.not_updated).toEqual(['retard : devait finir le 05/02/2027', 'pas : devait commencer le 08/02/2027']);
     expect(JSON.stringify(r)).not.toMatch(/finie|"non/);
+  });
+  it('liens posés sur un parent : non tenus, ils sont dits sur lui ; ses sous-tâches sont reliées', () => {
+    const tasks: T[] = [
+      { id: 'a', span: ['2027-02-01', '2027-02-26'] },
+      { id: 'p', span: ['2027-02-08', '2027-02-26'] },
+      { id: 'c', span: ['2027-02-08', '2027-02-26'], parentId: 'p' },
+    ];
+    const parentIds = new Set(['p']);
+    expect(check(tasks, [link('a', 'p')], { parentIds }).broken_link).toEqual(['p : 15 jours de travail trop tôt après A']);
+    expect(check(tasks, [{ pred: 'a', succ: 'p', type: 'ss' }], { parentIds })).toEqual({});
+  });
+  it('finie au réel, statut oublié : plus rien à lui reprocher', () => {
+    const r = check([{ id: 'a', span: ['2027-02-01', '2027-02-05'], percentComplete: 100, actualStart: '2027-02-01', actualEnd: '2027-02-05' }, { id: 'b', span: ['2027-02-08', '2027-02-12'] }], [link('a', 'b')], { today: '2027-02-08' });
+    expect(r).toEqual({});
   });
   it('boucle : dite, sans autre reproche', () => {
     expect(check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-08', '2027-02-12'] }], [link('a', 'b'), link('b', 'a')])).toEqual({ cycle: ['a', 'b'] });
