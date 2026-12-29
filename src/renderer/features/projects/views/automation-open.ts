@@ -157,6 +157,9 @@ export function planOpenings(ctx: ButtonContext, repeats: readonly CardRepeatRec
   return out.sort((a, b) => (a.repeat.id < b.repeat.id ? -1 : a.repeat.id > b.repeat.id ? 1 : 0));
 }
 
+/** Refus d'un droit de l'équipe (`team/changes/engine.ts`). */
+const TEAM_RIGHT = 'team_right';
+
 /** Crée la carte d'UNE date d'une répétition. Rend `null` si rien n'est créé (clé déjà prise, refus : l'appelant lit `fail`). */
 async function createOccurrence(
   call: OpenCall,
@@ -277,10 +280,17 @@ export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResul
       out.over += 1;
       continue;
     }
+    let denied = false;
     const made = await createOccurrence(call, a.ctx, p, p.due!, a, (message, reason) => {
+      // Sans le droit de créer cette carte, rien n'est pris : elle se crée chez le premier collègue qui l'a (D-1040).
+      if (reason === TEAM_RIGHT) {
+        denied = true;
+        return;
+      }
       out.failures.push({ title: p.title, message, reason });
       if (reason === LENT_REASON) out.stopped = true;
     });
+    if (denied) continue;
     if (made) out.created.push(made);
     // Les dates manquées ne se proposent que si la carte de la date la plus récente a bien été créée ou était déjà faite.
     if (p.missed.length > 0 || p.older > 0) out.missed.push({ repeatId: p.repeat.id, title: p.title, dates: p.missed, older: p.older });

@@ -325,6 +325,7 @@ const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
+  rule_runs: ['status'],
   timesheets_visas: ['state'],
   flows: ['spec', 'enabled'],
   automation_rules: ['spec', 'enabled'],
