@@ -2,7 +2,6 @@
  * Charge des personnes sous le Gantt (D-1052, UC-18) : une ligne par personne, chaque période sous les barres qu'elle couvre, la surcharge en rouge. Les chiffres
  * sont ceux de l'onglet « Charge » ; dans une variante, les éléments déplacés sont comptés à leurs dates essayées. Rien n'est écrit.
  */
-import type { IApi } from '@svar-ui/react-gantt';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { formatAmount } from '../../../../core/finance/format';
 import { resolveFinanceConfig } from '../../../../core/finance/config';
@@ -13,6 +12,7 @@ import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { loadCalendarsFor } from '../../../api/workcal';
 import type { ProjectContext } from '../../types';
+import type { ChartApi } from '../gantt/gantt-chart';
 import { planRefresh } from './plan-refresh';
 import './plan-load.css';
 
@@ -32,7 +32,7 @@ const localDay = (iso: string): Date => new Date(Number(iso.slice(0, 4)), Number
 
 export interface PlanLoadProps {
   ctx: ProjectContext;
-  api: RefObject<IApi | null>;
+  api: RefObject<ChartApi | null>;
   chart: RefObject<HTMLDivElement | null>;
   /** Échelle du diagramme ; un objet neuf dit qu'elle a changé. */
   scale: { cellWidth: number };
@@ -50,7 +50,7 @@ export function PlanLoad({ ctx, api, chart, scale, chartKey, changed }: PlanLoad
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
   const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace'));
-  const calendars = useQuery(() => (changed ? loadCalendarsFor(projectId).catch(() => null) : Promise.resolve(null)), [projectId, !!changed], planRefresh(projectId));
+  const calendars = useQuery(() => (changed ? loadCalendarsFor(projectId) : Promise.resolve(null)), [projectId, !!changed], planRefresh(projectId));
   const host = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [scales, setScales] = useState<Scales | null>(null);
@@ -117,6 +117,7 @@ export function PlanLoad({ ctx, api, chart, scale, chartKey, changed }: PlanLoad
   return (
     <div className="plan-load" ref={host} role="region" aria-label="Charge des personnes" data-testid="plan-load">
       {workload.error && <p className="muted small">La charge n’a pas pu être lue. {workload.error.message}</p>}
+      {calendars.error && <p className="muted small">Les jours de travail n’ont pas pu être lus : la charge reste celle du projet, sans les dates de la variante.</p>}
       {w && !w.configured && <p className="muted small">La méthode de ce projet ne suit pas la charge : ajoutez une charge à ses tâches dans le Studio.</p>}
       {w?.configured && rows.length === 0 && <p className="muted small">Aucune charge datée : donnez une charge et des dates aux tâches.</p>}
       {rows.length > 0 && place && scales && (

@@ -2,6 +2,9 @@
 /* BAO-24, étape 2b — section « Valeur acquise » de l’onglet Budget. Couleurs par variables seulement. */
 .finance-ev-kpi h3 { font-size: var(--size-body); margin: 0 0 4px; color: var(--text-2); }
 .finance-ev-date { margin: 0 0 8px; }
+/* Date d'état au choix (D-1053). */
+.finance-ev-asof { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px; }
+.finance-ev-asof input { width: auto; }
 .finance-ev-reference { margin: 0 0 12px; }
 .finance-ev-reference p { margin: 4px 0 0; }
 .finance-ev-message { margin: 0 0 8px; }

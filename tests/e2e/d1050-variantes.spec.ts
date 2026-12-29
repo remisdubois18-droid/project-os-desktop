@@ -96,6 +96,7 @@ test('variante : essayer, comparer, reprendre, annuler ; chance de tenir la date
   await expect(page.getByTestId('chance-answer')).toContainText('de chances de finir au plus tard le 14/11/2031');
   await expect(page.getByTestId('chance-weights').locator('tbody tr')).toHaveCount(3);
   const normal = await page.getByTestId('chance-dates').innerText();
+  await expect(page.locator('[data-chart="chance-fins"]')).toHaveAttribute('data-chart-status', 'ready');
   await shot(page, 'd1051-chance');
   await page.getByTestId('chance-spread').selectOption('high');
   await expect(page.getByTestId('chance-dates')).not.toHaveText(normal);

@@ -264,14 +264,16 @@ export class TimesheetsService {
         else perItem.set(e.itemId, [e]);
       }
       const byItem = new Map<string, readonly ValuedItemActual[]>();
+      const spent = new Map<string, number>();
       for (const [itemId, list] of perItem) {
+        const valued = valueActuals(list, input, daily);
+        spent.set(itemId, valued.total.quantity);
         // Jour porté par un temps qui a un taux : sa quantité comptée dépasse sa quantité sans taux.
-        const days = valueActuals(list, input, daily)
-          .periods.filter((p) => p.quantity > p.unratedQuantity)
+        const days = valued.periods.filter((p) => p.quantity > p.unratedQuantity)
           .map((p): ValuedItemActual => ({ date: p.key, amount: p.cost }));
         if (days.length > 0) byItem.set(itemId, days);
       }
-      return { currency: context.currency, unit: context.unit, byItem, unratedQuantity: all.total.unratedQuantity, otherUnitEntries: all.otherUnitEntries };
+      return { currency: context.currency, unit: context.unit, byItem, spent, unratedQuantity: all.total.unratedQuantity, otherUnitEntries: all.otherUnitEntries };
     } catch {
       return null;
     }

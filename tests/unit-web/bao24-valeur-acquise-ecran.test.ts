@@ -77,13 +77,12 @@ describe('2b — lecture directe', () => {
     expect(view(out)).toBe('');
   });
 
-  it('source : un seul fichier de section ; aucun appel épinglé ; aucune date d’état', () => {
+  it('source : un seul fichier de section ; aucun appel épinglé', () => {
     const dir = 'src/renderer/features/finance/';
     const files = fs.readdirSync(dir).filter((f) => /^EarnedValue.*\.tsx$/.test(f));
     expect(files).toEqual(['EarnedValueSection.tsx']);
     const src = fs.readFileSync(dir + files[0], 'utf8');
     expect(src).not.toMatch(/\bcallFor\b|permissionFor|callIfAllowed/);
-    expect(src).not.toMatch(/asOf\s*:/);
   });
 });
 
@@ -285,7 +284,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(plain(render())).toMatch(/Valeur planifiée 5 000,00 €/);
     expect(queryArgs).toHaveLength(1);
     expect(queryArgs[0]).toHaveLength(2);
-    expect(queryArgs[0]![1]).toEqual(['p', undefined]);
+    expect(queryArgs[0]![1]).toEqual(['p', undefined, undefined]);
     query = { data: load(null), error: null };
     expect(render()).toBe('');
     query = { data: load(shown()), error: { code: 'INTERNAL', message: 'x' } };
@@ -333,7 +332,8 @@ describe('2b — mots de l’outil, montage et styles', () => {
       '3,9 jours sur 4',
       'réestimé à 0 : 100 %',
       'réestim',
-      'C’est toujours la date du jour.',
+      // D-1053 : la date d'état se choisit.
+      'C’est la date du jour au départ. Choisissez un jour passé, ou cliquez **Fin du mois dernier**',
       'moins de 1 : plus cher que prévu',
       // Application locale (D-313) : les phrases de lecture partielle et de droit manquant ne sont plus au guide.
       EARNED_VALUE_TEXT.notConfigured,
@@ -341,8 +341,6 @@ describe('2b — mots de l’outil, montage et styles', () => {
       EARNED_VALUE_FAILED,
     ])
       expect(text, needle).toContain(needle);
-    // Décision C8 : aucun champ de choix de la date d'état en 2b ; le guide ne décrit pas un geste que l'écran n'offre pas.
-    expect(text).not.toMatch(/choisi(r|ssez) (une|la) date d’état|saisi(r|ssez) (une|la) date d’état/i);
   });
 
   it('onglet Budget : un import et une ligne, juste après le coût des ressources ; le motif de BAO-8 reste intact', () => {

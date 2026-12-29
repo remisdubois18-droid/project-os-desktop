@@ -1,7 +1,7 @@
 /**
  * BAO-24, étape 2b (D-274 ; UC-18) — section « Valeur acquise » de l'onglet Budget : les chiffres de `finance.earnedValue`
- * à la date du jour (celle que le serveur lit ; aucun champ de date), tels que le serveur les rend. Rien n'est écrit. Seul choix, gardé
- * le temps de l'écran : la référence du planning qui donne le prévu (D-865).
+ * à la date d'état, tels que le serveur les rend. Rien n'est écrit. Deux choix, gardés le temps de l'écran : la référence du planning qui donne
+ * le prévu (D-865), et la date d'état (D-1053), le jour du serveur par défaut.
  *
  * - Les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
  *   `not_configured`, `unavailable` et `restricted` : la phrase de `message`, seule ; tout autre contenu : rien ;
@@ -17,12 +17,13 @@ import { useState } from 'react';
 import { HowComputed } from '../../components/MoreHelp';
 import './earned-value.css';
 import type { EarnedValueSummary } from '../../../core/contracts/api/finance';
-import { formatDateFr } from '../../../core/domain/dates';
+import { addDays, formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { formatIndex } from '../../../core/finance/earned-value';
 import { useQuery, type QueryState } from '../../api/hooks';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 import { call } from '../../api/client';
+import { Button } from '../../components/ui';
 import { OutlookAmount } from './BudgetOutlookSection';
 
 const METHOD = 'finance.earnedValue';
@@ -37,7 +38,7 @@ export interface EarnedValueLoad {
 }
 
 export interface EarnedValueDeps {
-  read: (method: typeof METHOD, params: { projectId: string; referenceId?: string | null }) => Promise<EarnedValueSummary>;
+  read: (method: typeof METHOD, params: { projectId: string; referenceId?: string | null; asOf?: string }) => Promise<EarnedValueSummary>;
 }
 
 const DEPS: EarnedValueDeps = { read: (method, params) => call(method, params) };
@@ -45,9 +46,14 @@ const DEPS: EarnedValueDeps = { read: (method, params) => call(method, params) }
 /** Référence demandée : absente, la plus récente (choix du serveur) ; `null`, les dates actuelles. */
 export type ReferenceChoice = string | null | undefined;
 
-/** Lecture de la section, sans date d'état (celle du jour). */
-export async function loadEarnedValue(projectId: string, deps: EarnedValueDeps = DEPS, referenceId?: ReferenceChoice): Promise<EarnedValueLoad> {
-  return { projectId, summary: await deps.read(METHOD, referenceId === undefined ? { projectId } : { projectId, referenceId }) };
+/** Lecture de la section ; sans date d'état, celle du jour. */
+export async function loadEarnedValue(projectId: string, deps: EarnedValueDeps = DEPS, referenceId?: ReferenceChoice, asOf?: string): Promise<EarnedValueLoad> {
+  return { projectId, summary: await deps.read(METHOD, { projectId, ...(referenceId === undefined ? {} : { referenceId }), ...(asOf ? { asOf } : {}) }) };
+}
+
+export interface DateChoice {
+  asOf: string | undefined;
+  set: (asOf: string | undefined) => void;
 }
 
 type Shown = { kind: 'none' } | { kind: 'failed' } | { kind: 'message'; state: string; message: string } | { kind: 'figures'; summary: EarnedValueSummary };
@@ -114,6 +120,33 @@ function Frame({ state, children }: { state: string; children: React.ReactNode }
   );
 }
 
+const DATE_MIN = '2000-01-01';
+
+/** Date d'état au choix (D-1053) : un jour passé, la fin du mois dernier d'un clic, ou aujourd'hui. */
+function DateLine({ shown, date }: { shown: string; date: DateChoice }) {
+  const today = toIsoDate(new Date());
+  // Une date en cours de frappe (année incomplète) n'est pas demandée.
+  const pick = (v: string) => {
+    if (isIsoDate(v) && v >= DATE_MIN && v <= today) date.set(v === today ? undefined : v);
+  };
+  const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
+  return (
+    <div className="finance-ev-asof" data-finance="valeur-acquise-choix-date">
+      <label>
+        Date d’état <input key={shown} type="date" defaultValue={shown} min={DATE_MIN} max={today} onChange={(e) => pick(e.target.value)} aria-label="Date d’état" data-testid="ev-date" />
+      </label>
+      <Button size="sm" aria-pressed={date.asOf === lastMonth} onClick={() => date.set(lastMonth)}>
+        Fin du mois dernier
+      </Button>
+      {date.asOf !== undefined && (
+        <Button size="sm" onClick={() => date.set(undefined)}>
+          Aujourd’hui
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** Ce qui donne le prévu : la référence, nommée et au choix, puis la phrase du serveur. */
 function ReferenceLine({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const read = s.reference?.id ?? '';
@@ -142,7 +175,7 @@ function ReferenceLine({ s, choice, onReference }: { s: EarnedValueSummary; choi
 
 const REFERENCE_NOTE = 'note.reference';
 
-function Figures({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
+function Figures({ s, date, choice, onReference }: { s: EarnedValueSummary; date?: DateChoice | undefined; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const explanation = (key: string) => s.explanations.find((e) => e.key === key)?.text;
   const isNote = (key: string) => key.startsWith('note.');
   const rule = s.explanations.filter((e) => !isNote(e.key) && !INDICES.some(([k]) => k === e.key));
@@ -152,6 +185,7 @@ function Figures({ s, choice, onReference }: { s: EarnedValueSummary; choice?: R
       <p className="small muted finance-ev-date" data-finance="valeur-acquise-date">
         Date d’état : {formatDateFr(s.asOf)}
       </p>
+      {date && <DateLine shown={date.asOf ?? s.asOf} date={date} />}
       <ReferenceLine s={s} choice={choice} onReference={onReference} />
       {s.message && (
         <p className="finance-ev-message" data-finance="valeur-acquise-message">
@@ -241,12 +275,13 @@ function Figures({ s, choice, onReference }: { s: EarnedValueSummary; choice?: R
 }
 
 /** Présentation sans lecture (essais, rendu serveur) : ce que la section montre pour un état de `useQuery` donné. */
-export function EarnedValueView({ projectId, state, choice, onReference }: { projectId: string; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
+export function EarnedValueView({ projectId, state, date, choice, onReference }: { projectId: string; date?: DateChoice | undefined; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const shown = decide(state, projectId);
   if (shown.kind === 'none') return null;
-  if (shown.kind === 'figures') return <Figures s={shown.summary} choice={choice} onReference={onReference} />;
+  if (shown.kind === 'figures') return <Figures s={shown.summary} date={date} choice={choice} onReference={onReference} />;
   return (
     <Frame state={shown.kind === 'failed' ? 'failed' : shown.state}>
+      {date?.asOf && <DateLine shown={date.asOf} date={date} />}
       <p className="finance-ev-message" data-finance="valeur-acquise-message">
         {shown.kind === 'failed' ? EARNED_VALUE_FAILED : shown.message}
       </p>
@@ -258,6 +293,8 @@ export function EarnedValueSection({ projectId }: { projectId: string }) {
   // Aucun filtre d'avis : toute écriture validée relit la valeur.
   const [choice, setChoice] = useState<{ projectId: string; id: string | null } | null>(null);
   const referenceId = choice?.projectId === projectId ? choice.id : undefined;
-  const q = useQuery(() => loadEarnedValue(projectId, DEPS, referenceId), [projectId, referenceId]);
-  return <EarnedValueView projectId={projectId} state={q} choice={referenceId} onReference={(id) => setChoice({ projectId, id })} />;
+  const [day, setDay] = useState<{ projectId: string; asOf: string | undefined } | null>(null);
+  const asOf = day?.projectId === projectId ? day.asOf : undefined;
+  const q = useQuery(() => loadEarnedValue(projectId, DEPS, referenceId, asOf), [projectId, referenceId, asOf]);
+  return <EarnedValueView projectId={projectId} state={q} date={{ asOf, set: (v) => setDay({ projectId, asOf: v }) }} choice={referenceId} onReference={(id) => setChoice({ projectId, id })} />;
 }

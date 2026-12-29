@@ -1,6 +1,8 @@
 /** Gestes sur le diagramme lui-même : attendre sa mesure, faire suivre des barres, aller à aujourd'hui. Aucune donnée, aucune écriture. */
 import type { IApi } from '@svar-ui/react-gantt';
 
+export type ChartApi = IApi;
+
 /**
  * Attend que SVAR ait mesuré le diagramme. Avant, il ne borne pas le défilement : sur un planning qui commence plus tard, « aujourd'hui » le menait
  * loin à gauche du diagramme, qui restait alors sans dates ni flèches (vu sur une machine lente).

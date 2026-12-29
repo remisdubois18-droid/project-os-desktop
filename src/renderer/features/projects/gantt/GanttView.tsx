@@ -93,6 +93,7 @@ import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
 import { PLAN_CHANCE_OPEN } from '../views/PlanChanceDialog';
+import { PLAN_TREND_OPEN } from '../views/PlanTrendDialog';
 import { PlanLoad } from '../views/PlanLoad';
 import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
@@ -1042,6 +1043,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
                 { key: 'check', label: PLAN_CHECK_OPEN, testId: 'gantt-check', onSelect: () => setTool('check') },
                 ...(!isNetwork && !copy ? [{ key: 'load', label: display.load ? 'Masquer la charge' : 'Montrer la charge', testId: 'gantt-load', onSelect: () => setDisplay({ ...display, load: !display.load }) }] : []),
                 { key: 'chance', label: PLAN_CHANCE_OPEN, testId: 'gantt-chance', onSelect: () => setTool('chance') },
+                ...(desk ? [] : [{ key: 'trend', label: PLAN_TREND_OPEN, testId: 'gantt-trend', onSelect: () => setTool('trend') }]),
                 ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setTool('print') }] : []),
                 ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
                 ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
