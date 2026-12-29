@@ -45,6 +45,7 @@
 .view-preview-scroll { overflow-x: auto; }
 .view-preview-table { margin: 0 0 8px; font-size: var(--size-small); }
 .view-preview-table :is(th, td) { padding: 4px 8px; white-space: nowrap; }
+@media (max-width: 900px) { .view-preview-table :is(th, td) { padding: 4px; white-space: normal; } }
 .view-preview-table td { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .view-preview-table thead th { cursor: grab; user-select: none; }
 .view-preview-head { display: inline-flex; align-items: center; gap: 2px; }
