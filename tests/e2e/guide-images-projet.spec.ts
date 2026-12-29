@@ -131,6 +131,45 @@ test('images du guide : la liste, la fiche, les gestes en lot, l’arbre, les po
     await photoGuide(page, 'img-actions-lot');
     await gestes.getByRole('button', { name: 'Ne plus choisir' }).click();
 
+    // Un bloc de cases choisi à la souris, puis les conditions d'un filtre et une couleur selon la priorité.
+    const caseDe = (titre: string, champ: string) => ligne(titre).locator(`[data-cell$=" ${champ}"]`);
+    await caseDe('Dessiner les maquettes', 'responsable').hover();
+    await page.mouse.down();
+    await caseDe('Écrire la page d’accueil', 'priorite').hover();
+    await page.mouse.up();
+    await expect(page.getByTestId('list-block')).toContainText('cases choisies');
+    await page.mouse.move(0, 0);
+    await photoGuide(page, 'img-bloc-cases');
+    await page.keyboard.press('Escape');
+    const reglage = page.getByRole('dialog');
+    const fermerReglage = () => reglage.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+    await page.getByTestId('kanban-filter-open').click();
+    await reglage.getByRole('button', { name: 'Ajouter une condition' }).click();
+    await reglage.getByLabel('Condition 1 : information').selectOption({ label: 'Titre' });
+    await reglage.getByLabel('Condition 1 : valeur').fill('page');
+    await reglage.getByRole('button', { name: 'Ajouter une condition' }).click();
+    await reglage.getByLabel('Condition 2 : information').selectOption({ label: 'Priorité' });
+    await reglage.getByRole('checkbox', { name: 'Haute', exact: true }).check();
+    await reglage.getByLabel('Garder ce qui remplit').selectOption('any');
+    await cadrer(reglage.getByText('Conditions sur les autres informations'));
+    await reposer(page);
+    await photoGuide(page, 'img-conditions');
+    await fermerReglage();
+    await page.getByTestId('kanban-filter-clear').click();
+    await page.getByTestId('item-colors-open').click();
+    await reglage.getByRole('button', { name: 'Ajouter une couleur' }).click();
+    await reglage.getByRole('radio', { name: 'Rouge' }).check({ force: true });
+    await reglage.getByRole('button', { name: 'Ajouter une condition' }).click();
+    await reglage.getByLabel('Condition 1 : information').selectOption({ label: 'Priorité' });
+    await reglage.getByRole('checkbox', { name: 'Haute', exact: true }).check();
+    await fermerReglage();
+    await expect(page.getByTestId('item-colors-legend')).toContainText('Priorité est Haute');
+    await reposer(page);
+    await photoGuide(page, 'img-couleurs');
+    await page.getByTestId('item-colors-open').click();
+    await reglage.getByRole('button', { name: 'Retirer la couleur Rouge' }).click();
+    await fermerReglage();
+
     // La fiche d'une action : le haut, puis ses sous-éléments et ce qu'elle attend, plus bas. L'étiquette vient après les photos de la liste.
     const { labels } = await appelPont<LabelState>(page, 'label.create', { projectId: site.id, name: 'Textes', color: 'vert' });
     await appelPont(page, 'label.attach', { itemId: contenus, labelId: labels[0]!.id });
@@ -168,9 +207,18 @@ test('images du guide : la liste, la fiche, les gestes en lot, l’arbre, les po
     // Les automatismes : deux modèles prêts ajoutés, et leur effet.
     await ongletProjet(page, 'Automatismes', { exact: true });
     const automatismes = page.getByTestId('flows');
+    await appelPont(page, 'items.create', { projectId: site.id, typeKey: 'action', title: 'Choisir les photos', fields: { responsable: NADIA } });
     for (const modele of ['Donner une échéance de 7 jours à ce qui n’en a pas', 'Me prévenir 3 jours avant une échéance']) {
       await automatismes.getByRole('button', { name: modele }).click();
       const fenetre = page.getByRole('dialog', { name: 'Nouvel automatisme' });
+      if (modele.startsWith('Donner')) {
+        // Une action sans échéance : l'essai dit ce qu'il ferait, rien n'est changé.
+        await fenetre.getByRole('button', { name: 'Essayer sans rien changer' }).click();
+        await expect(fenetre.getByTestId('flow-trial')).toContainText('Il agirait sur 1 élément');
+        await cadrer(fenetre.getByTestId('flow-trial'));
+        await reposer(page);
+        await photoGuide(page, 'img-essai-automatisme', { plis: false });
+      }
       await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
       await expect(fenetre).toHaveCount(0);
     }

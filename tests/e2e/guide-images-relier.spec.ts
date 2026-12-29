@@ -124,6 +124,12 @@ test('images du guide : connecteurs, services d’IA, assistant, plan de communi
 
     // Les connecteurs : ce que l'on peut relier, ce qui l'est déjà, et le début d'un nouvel agenda.
     await rubrique(page, 'Connecteurs');
+    const etat = page.getByTestId('connections-health');
+    if (!(await etat.evaluate((e) => (e as unknown as { open: boolean }).open))) await etat.locator('summary').click();
+    await expect(etat.getByRole('row').filter({ hasText: 'Tickets GitHub' })).toBeVisible();
+    await reposer(page);
+    await photoGuide(page, 'img-etat-connexions', { plis: false, chemins: adresses });
+    await etat.locator('summary').click();
     await nouvelleConnexion(page, 'agenda');
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte du site' });
     await expect(page.locator('tr[data-connection="Tickets GitHub"]')).toContainText('Appliquée');

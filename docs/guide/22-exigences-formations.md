@@ -121,6 +121,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 3. Cliquez sur **Inviter…**. L’envoi se passe comme pour une convocation : un message par personne, un aperçu, votre accord.
 4. À chaque réponse reçue, cliquez sur **Vient** ou **Ne vient pas**.
 
+![Le programme d’une journée, salle par salle, avec un croisement signalé](images/d1110-01-programme.webp)
+
 **À savoir :**
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.

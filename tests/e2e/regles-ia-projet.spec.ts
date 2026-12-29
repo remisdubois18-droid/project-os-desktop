@@ -55,14 +55,14 @@ test('Fiche projet : mots masqués, aperçu à chaque question, écart signalé,
   const s = sandbox();
   const { app, page } = await launch(s);
   try {
-    await page.getByLabel('Nom de l’Espace de travail').fill('Espace IA');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace IA'));
-    await page.getByLabel('Votre nom').fill('Camille Test');
+    await page.getByLabel('Votre nom').fill('Camille Martin');
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Espace IA');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mes projets');
     const project = await api<{ id: string }>(page, 'projects.create', { name: 'Refonte intranet', methodKey: 'builtin.simple' });
     await api(page, 'items.create', { projectId: project.id, typeKey: 'action', title: 'Relancer Hélianthe' });
     await api(page, 'vault.create', { password: 'mot-de-passe-coffre-assistant-ia' });

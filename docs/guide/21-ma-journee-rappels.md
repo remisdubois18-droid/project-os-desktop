@@ -79,6 +79,8 @@ Sous votre plan du jour, **Emporter ma journée** enregistre une page à lire su
 vos retards, pour aujourd’hui ou les sept prochains jours. Copiez le fichier sur le téléphone, puis touchez-le. La page ne se met pas à jour, et
 toute personne qui a le fichier peut la lire.
 
+![Choisir ce que la page emportée contient](images/d1130-emporter.webp)
+
 ### Suivre une fiche et donner son lien
 
 Dans une fiche, **Suivre** montre dans **Fiches suivies** ce que d’autres y changent. **Copier le lien** donne une adresse à coller dans un

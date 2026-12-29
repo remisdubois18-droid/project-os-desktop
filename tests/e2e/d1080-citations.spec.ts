@@ -18,7 +18,7 @@ test('citer une tâche par « @ », l’ouvrir depuis la page, et retrouver la p
   test.setTimeout(120_000);
   const s = sandbox();
   const { app, page } = await launch(s);
-  await page.getByLabel('Nom de l’Espace de travail').fill('Espace seul');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Espace seul'));
   await page.getByLabel('Votre nom').fill('Camille');
   await page.locator('#ws-password').fill('essai-chiffrement');
