@@ -29,6 +29,7 @@ import { normalizeRichText } from '../../../core/domain/rich-text';
 import { safeRichLink } from '../../../core/domain/rich-text-links';
 import { $insertMarks, $readSelectionMarks, RICH_FORMATS, RICH_HEADING_TAG } from './marks-lexical';
 import { splitBlankEdges, underlineFits } from './marks-text';
+import { takesDroppedFiles } from '../drop/zone-of';
 import { $isRichLinkNode, RichLinkNode } from './RichLinkNode';
 
 const allowed = (format: TextFormatType): boolean => RICH_FORMATS.some(([f]) => f === format);
@@ -209,8 +210,9 @@ export function registerRichGuards(editor: LexicalEditor): () => void {
       $insertMarks(plainTextOf(event));
       return true;
     }, COMMAND_PRIORITY_CRITICAL),
-    // Dépôt : comme le collage, au point du dépôt. Un fichier déposé n'apporte rien.
+    // Dépôt : comme le collage, au point du dépôt. Un fichier déposé n'apporte rien au texte ; la fiche autour peut le prendre (D-930).
     editor.registerCommand(DROP_COMMAND, (event) => {
+      if (takesDroppedFiles(event)) return true;
       event.preventDefault();
       const text = plainTextOf(event);
       if (!text) return true;

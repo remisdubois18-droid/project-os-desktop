@@ -73,6 +73,9 @@ import { ConfirmDialog } from '../../components/confirm-dialog';
 import { itemFieldMarks } from '../registry';
 import { heldMessages, issuePlace, messagesByPlace, missingLeadText } from './item-issues';
 import { MoreHelp } from '../../components/MoreHelp';
+import { DropZone } from '../../components/drop/DropZone';
+import type { DropTarget } from '../../components/drop/DropDialog';
+import { publishCardCreated } from './views/rules-events';
 import { NavigationContext } from '../../shell/navigation';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
@@ -757,6 +760,22 @@ export function ItemEditor({
       .filter((m) => m.placement === placement)
       .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
 
+  // D-930 : fichiers et courriels déposés sur la fiche, joints ici ou repris en tâche reliée.
+  const dropTarget: DropTarget | null =
+    item && hasFiles && !readOnly && !item.deletedAt
+      ? {
+          projectId,
+          def: method.definition,
+          project: { teamRights },
+          items,
+          cue: `pour joindre à ${item.ref} ou créer une tâche reliée`,
+          here: { kind: 'item', itemId: item.id, ref: item.ref },
+          source: { id: item.id, typeKey: item.typeKey, ref: item.ref, link: CHAIN_LINK_KIND },
+          onOpenItem,
+          onTaskCreated: (id) => publishCardCreated(projectId, id),
+        }
+      : null;
+
   const heading = target.mode === 'create' ? `${type.label} — création` : item ? (
       // Le titre est écrit en grand juste dessous : ici, la référence seule se voit ; le nom lu de la fenêtre reste entier.
       <>
@@ -858,7 +877,7 @@ export function ItemEditor({
       )}
       {item && <DeletedItemBanner item={item} project={deletedProject} busy={restoring.busyId === item.id} barred={deletedProject?.status === 'active' && !hasItemRight(deletedProject, method.definition, item.typeKey, 'delete')} onRestore={() => void restoreHere()} />}
       {restoring.error && <ErrorBanner error={restoring.error} />}
-      <div className="editor">
+      <DropZone className="editor" target={dropTarget}>
         <div className="editor-main">
           {item && <SheetJumps sheet={sheet} files={hasFiles} />}
           {/* D-373 : à la création, focus initial dans le titre (data-autofocus) ; une fiche existante s'ouvre sur sa fenêtre (D-886). Hors du formulaire, qu'il précède avec le statut : `form` l'y rattache. */}
@@ -1105,7 +1124,7 @@ export function ItemEditor({
             )}
           </aside>
         )}
-      </div>
+      </DropZone>
     </Modal>
     {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
