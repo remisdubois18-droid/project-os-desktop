@@ -81,4 +81,16 @@ describe('D-817, facture', () => {
     await write(id, { montant: 5000 });
     expect(await invoice()).toBeNull();
   });
+
+  it('une contestation annulée ne vaut pas un nouvel accord ; un montant effacé ne s’accorde pas', async () => {
+    const { id } = await create('facture', { montant: 1000 });
+    await go(id, 'bon_a_payer');
+    await write(id, { montant: 5000 });
+    await go(id, 'contestee', { comment: 'Montant faux' });
+    await app.call('items.undoTransition', { id, rev: (await app.call('items.get', { id })).rev });
+    expect((await app.call('items.get', { id })).state).toBe('bon_a_payer');
+    expect(await invoice()).toMatchObject({ agreed: 1000, now: 5000 });
+    await write(id, { montant: null });
+    await expect(confirm(id, null)).rejects.toMatchObject({ code: 'VALIDATION' });
+  });
 });

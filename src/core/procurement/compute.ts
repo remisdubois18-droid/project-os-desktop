@@ -30,7 +30,7 @@ import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { invoiceAmounts, num, orderPending } from './amounts';
-import { installmentsOf } from './payments';
+import { installmentsOf, lastPaymentOf } from './payments';
 import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
 
 function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
@@ -213,6 +213,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         date: isIsoDate(d) ? d : null,
         paidDate: isIsoDate(paid) ? paid : null,
         installments: cfg.kind === 'invoice' ? installmentsOf(i.fields) : [],
+        lastPaid: cfg.kind === 'invoice' ? lastPaymentOf(i.fields, isIsoDate(paid) ? paid : null) : null,
         contractId: contract.id,
         budgetLineId: line.id,
         supplier: supplierOf(ctx, type, cfg.supplierField, i.fields, supplierTypes),

@@ -26,7 +26,7 @@ export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: 
   const part = divisible && error === undefined && amount < left;
   const send = async () => {
     const done = await runner.run(
-      () => withBatch((c) => (part ? payPart(c, item, left, { date, amount }) : payInvoice(c, ctx.method.definition, cfg, item, date))),
+      () => withBatch((c) => (part ? payPart(c, cfg, item, left, { date, amount }) : payInvoice(c, ctx.method.definition, cfg, item, left, date))),
       part ? `Paiement de ${formatMoney(amount)} ${currency} écrit. Reste ${formatMoney(roundAmount(left - amount))} ${currency}.` : `${piece.ref} est payée.`,
     );
     if (done) onClose(true);

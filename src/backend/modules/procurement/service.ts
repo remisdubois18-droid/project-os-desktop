@@ -7,7 +7,7 @@ import type { Change, Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
-import { agreedOn, agreementChange, agreementHolds, AMOUNT_AGREED, computeProcurement, resolveProcurementConfig, signingOf, type AgreementEvent } from '../../../core/procurement';
+import { agreedOn, AGREED_SEEN, agreementChange, agreementHolds, AMOUNT_AGREED, amountsSeen, computeProcurement, resolveProcurementConfig, signingOf, type AgreementEvent } from '../../../core/procurement';
 import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -48,11 +48,18 @@ export class ProcurementService {
   /** Par heure du geste, puis ordre d'arrivée : le même calcul sur chaque ordinateur d'une équipe. */
   private eventsOf(itemId: string): AgreementEvent[] {
     return this.s.db
-      .all<{ at: string; action: string; actor: string; changes: string }>(
-        `SELECT at, action, actor_name AS actor, changes FROM events WHERE entity_kind = 'item' AND entity_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY at, seq`,
+      .all<{ at: string; action: string; actor: string; changes: string; data: string }>(
+        `SELECT at, action, actor_name AS actor, changes, data FROM events WHERE entity_kind = 'item' AND entity_id = ? AND ${liveEvent(this.s.db, 'events')} ORDER BY at, seq`,
         itemId,
       )
-      .map((e) => ({ ...e, changes: parseJson<Change[]>(e.changes, []) }));
+      .map((e) => ({ ...e, changes: parseJson<Change[]>(e.changes, []), data: parseJson<unknown>(e.data, null) }));
+  }
+
+  /** Montants sous les yeux de la personne qui change le statut d'une commande ou d'une facture : l'accord vaut pour eux, et eux seuls. */
+  transitionFacts(item: Item): Record<string, unknown> | null {
+    const { def } = this.methodOf(item.projectId);
+    const cfg = resolveProcurementConfig(def).config?.pieces?.find((c) => c.typeKey === item.typeKey);
+    return cfg && signingOf(def, cfg) ? { [AGREED_SEEN]: amountsSeen(cfg, item.fields) } : null;
   }
 
   /** L'accord redonné, au nom de la personne d'ici, avec les mêmes droits que le passage qui l'a donné la première fois. */
@@ -66,13 +73,14 @@ export class ProcurementService {
       const change = signing && !item.deletedAt && agreementHolds(def, signing, item, cfg.kind) ? agreementChange(cfg, signing, item, this.eventsOf(item.id)) : null;
       if (!cfg || !signing || !change) throw new PosError('VALIDATION', 'Cet accord n’est pas à redonner : le montant n’a pas changé depuis.');
       if (item.rev !== rev || agreedOn(cfg, item.fields) !== amount) throw new PosError('CONFLICT', 'Cet élément vient de changer. Relisez son montant avant de donner l’accord.');
+      if (amount === null) throw new PosError('VALIDATION', 'Écrivez d’abord le montant : un accord porte sur une somme.');
       const { otherPerson, ...reservedTo } = signing.transition;
       const reserves = [passageWhoOf(this.s, def, project.id, () => ({ name: change.changedBy ?? item.createdBy, created: false }))(reservedTo)];
-      if (otherPerson && change.changedBy !== null && isMeIn(this.s, project.id)(change.changedBy)) reserves.push({ text: 'Cet accord revient à une autre personne : vous avez changé le montant.', blocks: !!this.s.teamRightsOf?.(this.s, project.id) });
+      if (otherPerson && change.changers.some(isMeIn(this.s, project.id))) reserves.push({ text: 'Cet accord revient à une autre personne : vous avez changé le montant.', blocks: !!this.s.teamRightsOf?.(this.s, project.id) });
       const held = reserves.filter((r) => r !== null);
       const reserve = held.length > 0 ? held.map((r) => r.text).join(' ') : null;
       if (held.some((r) => r.blocks)) throw new PosError('FORBIDDEN', reserve!);
-      this.s.record({ projectId: project.id, entityKind: 'item', entityId: item.id, action: AMOUNT_AGREED, data: { agreed: change.agreed, amount, ...(reserve ? { reserve } : {}) } });
+      this.s.record({ projectId: project.id, entityKind: 'item', entityId: item.id, action: AMOUNT_AGREED, data: { agreed: change.agreed, amount, [AGREED_SEEN]: amountsSeen(cfg, item.fields), ...(reserve ? { reserve } : {}) } });
       // La fiche porte le nom et la date du dernier accord ; inchangés, ils n'écrivent rien.
       return { item: this.s.items.update({ id: item.id, rev, fields: { [signing.person]: ownPersonName(this.s), ...(signing.date ? { [signing.date]: toIsoDate(new Date(this.s.now())) } : {}) } }), reserve };
     });
