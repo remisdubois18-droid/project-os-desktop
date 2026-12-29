@@ -20,10 +20,12 @@ export async function enroll(call: TrainingCall, config: TrainingConfig, items: 
   const rc = config.registrations;
   for (const p of plan.place) {
     const item = revOf(items, p.registrationId);
-    await call('items.update', { id: item.id, rev: item.rev, fields: { [rc.sessionField]: sessionId } });
+    const email = plan.emails?.get(p.person);
+    // Une convocation déjà partie disait une autre session.
+    await call('items.update', { id: item.id, rev: item.rev, fields: { [rc.sessionField]: sessionId, ...(email && rc.emailField ? { [rc.emailField]: email } : {}), ...(rc.calledField && item.fields[rc.calledField] ? { [rc.calledField]: null } : {}) } });
   }
   for (const p of plan.create) {
-    await call('items.create', { projectId, typeKey: rc.typeKey, title: registrationTitle(course.title), fields: registrationFields(config, course.id, p.placed ? sessionId : null, p.person) });
+    await call('items.create', { projectId, typeKey: rc.typeKey, title: registrationTitle(course.title), fields: registrationFields(config, course.id, p.placed ? sessionId : null, p.person, plan.emails?.get(p.person)) });
   }
   const placed = plan.create.filter((p) => p.placed).length;
   return { registered: plan.place.length + placed, waiting: plan.create.length - placed };

@@ -75,7 +75,8 @@ describe('D-870 à D-873 — versions nouvelles', () => {
   it.each(PAIRES)('%s %s → %s : valable, la plus récente, et rien d’autre que ce qui est annoncé', (key, avant, apres, attendu) => {
     const [a, b] = [find(key, avant), find(key, apres)];
     expect(validateMethodDefinition(b).issues).toEqual([]);
-    expect(LATEST).toContain(b);
+    // D-1110 à D-1116 ont ouvert une version de plus pour trois d'entre elles.
+    if (!['pret.deploiement', 'pret.travaux', 'pret.accompagnement'].includes(key)) expect(LATEST).toContain(b);
     expect(changeLines(diffMethods(a, b))).toEqual(attendu);
     const changed = Object.keys({ ...a.modules, ...b.modules }).filter((k) => JSON.stringify(a.modules?.[k]) !== JSON.stringify(b.modules?.[k]));
     expect(changed).toEqual(({ 'pret.cycle_v': ['quality'], 'builtin.phases': ['quality'], 'pret.achat_materiel': ['deliverables'], 'pret.travaux': ['deliverables'] } as Record<string, string[]>)[key] ?? []);

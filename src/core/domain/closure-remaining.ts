@@ -9,8 +9,9 @@
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { followupType } from '../followups/config';
+import { assigneeOf } from '../reminders/work';
 import { computeCockpit } from './cockpit';
-import { findState, findWorkflow } from './method-model';
+import { findState, findWorkflow, roleDate } from './method-model';
 import { plural } from './text';
 import { isClosedItem } from './work-due';
 
@@ -33,6 +34,12 @@ export interface ClosureRemaining {
   followups: number;
 }
 
+/** Encore « à faire » ou « en cours », ou dans un statut que la méthode ne connaît plus. */
+const isOpen = (workflow: NonNullable<ReturnType<typeof findWorkflow>>, item: Item): boolean => {
+  const c = findState(workflow, item.state)?.category ?? null;
+  return c === 'todo' || c === 'active' || c === null;
+};
+
 export function closureRemaining(def: MethodDefinition, items: readonly Item[], today: string): ClosureRemaining {
   const kept = followupType(def);
   const present = items.filter((i) => !i.deletedAt && i.copy !== true);
@@ -41,16 +48,44 @@ export function closureRemaining(def: MethodDefinition, items: readonly Item[], 
   for (const t of def.objectTypes) {
     const workflow = findWorkflow(def, t.key);
     if (!workflow) continue;
-    const open = live.filter((i) => {
-      if (i.typeKey !== t.key) return false;
-      const c = findState(workflow, i.state)?.category ?? null;
-      return c === 'todo' || c === 'active' || c === null;
-    }).length;
+    const open = live.filter((i) => i.typeKey === t.key && isOpen(workflow, i)).length;
     if (open > 0) byType.push({ typeKey: t.key, label: `${t.pluralLabel} (${open})`, open });
   }
   const overdue = computeCockpit(def, [...live], today).overdue;
   const followups = present.filter((i) => i.typeKey === kept && !isClosedItem(def, i, false)).length;
   return { byType, followups, open: byType.reduce((n, t) => n + t.open, 0), overdue: overdue.length, overdueRefs: overdue.slice(0, 10).map((e) => e.ref) };
+}
+
+/** Une ligne de « Ce qui reste avant la clôture » (D-1115). */
+export interface ClosureTodoRow {
+  id: string;
+  ref: string;
+  title: string;
+  stateLabel: string | null;
+  owner: string | null;
+  due: string | null;
+  late: boolean;
+}
+export interface ClosureTodoGroup {
+  typeKey: string;
+  label: string;
+  rows: ClosureTodoRow[];
+}
+
+/** Les mêmes éléments que `closureRemaining`, un par un : par type, les retards d'abord, puis par échéance ; sans date à la fin. */
+export function closureTodo(def: MethodDefinition, items: readonly Item[], today: string): ClosureTodoGroup[] {
+  const kept = followupType(def);
+  const live = items.filter((i) => !i.deletedAt && i.copy !== true && i.typeKey !== kept);
+  const late = new Set(computeCockpit(def, live, today).overdue.map((e) => e.id));
+  return def.objectTypes.flatMap((t) => {
+    const workflow = findWorkflow(def, t.key);
+    if (!workflow) return [];
+    const rows = live
+      .filter((i) => i.typeKey === t.key && isOpen(workflow, i))
+      .map((i): ClosureTodoRow => ({ id: i.id, ref: i.ref, title: i.title, stateLabel: findState(workflow, i.state)?.label ?? null, owner: assigneeOf(def, i), due: roleDate(t, i.fields, 'due'), late: late.has(i.id) }))
+      .sort((a, b) => Number(b.late) - Number(a.late) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
+    return rows.length > 0 ? [{ typeKey: t.key, label: t.pluralLabel, rows }] : [];
+  });
 }
 
 /** Phrases de la fenêtre de clôture ; vide quand rien ne reste ouvert. */

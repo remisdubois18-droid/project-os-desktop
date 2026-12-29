@@ -6,6 +6,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { AskInput } from '../../src/core/contracts/api/providers';
 import { messageOf, startIaStation, type IaStation } from '../helpers/ia-en-ligne';
@@ -89,6 +90,18 @@ describe('participants et intervenants : remplacés avant un envoi en ligne', ()
     }
     await app.call('projects.delete', { id: projectId, rev: await rev() });
     masked(await ask());
+  });
+
+  it('un invité (D-1112) est masqué même en un seul mot, ou quand son nom ressemble à celui d’une organisation', async () => {
+    const def = METHOD_LIBRARY.filter((e) => e.definition.key === 'pret.evenement').at(-1)!.definition;
+    await app.call('methods.importDefinition', { definition: def });
+    const pid = (await app.call('projects.create', { name: 'Portes ouvertes', methodKey: def.key })).id;
+    for (const nom of ['zébulon', 'Marie Ville']) await app.call('items.create', { projectId: pid, typeKey: 'invite', title: 'Invitation', fields: { nom } });
+    await app.call('items.create', { projectId: pid, typeKey: 'action', title: 'Placer zébulon et Marie Ville', fields: {} });
+    const ask: AskInput = { configId: await connect(['project']), assistant: 'project', task: 'project.question', projectId: pid, perimeter: { typeKeys: ['action', 'invite'] }, question: 'Où placer zébulon ?' };
+    const text = messageOf((await app.call('providers.askPreview', ask)).request.body);
+    expect(text).toMatch(/Placer Personne \d et Personne \d/);
+    for (const nom of ['zébulon', 'Marie Ville']) expect(text).not.toContain(nom);
   });
 
   it('« Remplir un champ »', async () => {

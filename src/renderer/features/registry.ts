@@ -63,6 +63,7 @@ import { complianceFeature } from './compliance';
 import { visitsFeature } from './visits';
 import { followupsFeature } from './followups';
 import { trainingFeature } from './training';
+import { guestsFeature } from './guests';
 import { incomeFeature } from './income';
 // Mode équipe (D-536).
 import { teamFeature } from './team';
@@ -132,6 +133,7 @@ export const FEATURES: FeatureModule[] = [
   visitsFeature,
   followupsFeature,
   trainingFeature,
+  guestsFeature,
   incomeFeature,
   teamFeature,
   remindersFeature,

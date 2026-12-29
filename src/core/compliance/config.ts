@@ -22,6 +22,8 @@ export const RequirementsConfigSchema = z.strictObject({
   lastCheckField: keySchema.optional(),
   /** Nombre de mois entre deux contrôles. */
   everyMonthsField: keySchema.optional(),
+  /** Nombre de preuves valables en même temps qu'il faut ; vide sur une exigence : une seule (D-1116). */
+  proofsNeededField: keySchema.optional(),
 });
 
 export const ProofTypeConfigSchema = z.strictObject({
@@ -64,6 +66,7 @@ function crossCheck(config: ComplianceConfig, def: MethodDefinition): Issue[] {
     c.field('requirements.nextCheckField', reqType, req.nextCheckField, 'Prochain contrôle', ['date'], true);
     c.field('requirements.lastCheckField', reqType, req.lastCheckField, 'Dernier contrôle', ['date'], true);
     c.field('requirements.everyMonthsField', reqType, req.everyMonthsField, 'Contrôle tous les N mois', ['number']);
+    c.field('requirements.proofsNeededField', reqType, req.proofsNeededField, 'Nombre de preuves demandées', ['number']);
   }
   config.proofs.forEach((p, i) => {
     const at = `proofs.${i}`;

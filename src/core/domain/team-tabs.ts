@@ -9,6 +9,7 @@ import { followupType } from '../followups/config';
 import { resolveStakeholdersConfig } from '../stakeholders/config';
 import type { TeamRubric } from '../team/profiles';
 import { ELEMENT_RUBRICS } from '../team/rights/rubrics';
+import { resolveGuestsConfig } from '../guests/config';
 import { resolveTrainingConfig } from '../training/config';
 import { resolveIncomeConfig } from '../income/config';
 import { resolveVisitsConfig } from '../visits/config';
@@ -46,6 +47,10 @@ function tabTypes(def: MethodDefinition, tab: string | null): string[] | null {
   if (tab === 'tab:training') {
     const config = resolveTrainingConfig(def).config;
     return config ? [config.registrations.typeKey, config.sessions.typeKey, config.courses.typeKey] : [];
+  }
+  if (tab === 'tab:guests') {
+    const config = resolveGuestsConfig(def).config;
+    return [config?.guests?.typeKey, config?.programme?.typeKey].filter((k) => k !== undefined);
   }
   if (tab === 'tab:income') {
     const config = resolveIncomeConfig(def).config;

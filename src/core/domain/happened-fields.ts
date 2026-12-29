@@ -13,6 +13,7 @@ import { resolveIncomeConfig } from '../income/config';
 import { resolveProcurementConfig } from '../procurement/config';
 import { resolveRaidConfig } from '../raid/config';
 import { resolveRolloutConfig } from '../rollout/config';
+import { resolveGuestsConfig } from '../guests/config';
 import { resolveTrainingConfig } from '../training/config';
 import { resolveVisitsConfig } from '../visits/config';
 import { isRequiredNow } from './field-rules';
@@ -58,7 +59,9 @@ function read(def: MethodDefinition) {
   for (const b of resolveFinanceConfig(def).config?.budget?.types ?? []) if (b.plannedField !== undefined) add(b.typeKey, b.committedField, b.actualField);
 
   const registrations = resolveTrainingConfig(def).config?.registrations;
-  add(registrations?.typeKey, registrations?.trainedOnField);
+  add(registrations?.typeKey, registrations?.trainedOnField, registrations?.calledField);
+  const guests = resolveGuestsConfig(def).config?.guests;
+  add(guests?.typeKey, guests?.invitedOnField, guests?.presentField);
   const reserves = resolveVisitsConfig(def).config?.reserves;
   add(reserves?.typeKey, reserves?.liftedField);
   const requirements = resolveComplianceConfig(def).config?.requirements;

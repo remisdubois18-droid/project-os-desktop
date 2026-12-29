@@ -1,6 +1,6 @@
 /** « Inscrire des personnes » (D-802) : choisies dans la liste ou collées, dans une session ou en attente d'une place. Rien n'est écrit avant « Inscrire ». */
 import { useMemo, useState } from 'react';
-import { enroll, namesFrom, planRegistrations, type CourseRow, type TrainingConfig, type TrainingOverview } from '../../../core/training';
+import { enroll, namesFrom, peopleFrom, planRegistrations, type CourseRow, type TrainingConfig, type TrainingOverview } from '../../../core/training';
 import { withBatch } from '../../api/client';
 import { formatDate } from '../../components/dates';
 import { PeopleInput } from '../../components/PeopleInput';
@@ -21,15 +21,18 @@ export function EnrollDialog({ ctx, config, overview, course, session, onClose }
   const { run, error, busy } = useRunner({ once: true });
   // Les noms de ce projet d'abord : c'est à eux que l'inscription se rattache.
   const known = useMemo(() => [...overview.people.map((p) => p.person), ...(choices ?? []).map((c) => c.name)], [overview, choices]);
-  const names = useMemo(() => namesFrom([...chosen, pasted].join('\n'), known), [chosen, pasted, known]);
+  const read = useMemo(() => peopleFrom(pasted, [...chosen, ...known]), [pasted, chosen, known]);
+  const names = useMemo(() => namesFrom([...chosen, ...read.names].join('\n'), known), [chosen, read, known]);
+  const keepsMail = config.registrations.emailField !== undefined;
   const target = course.sessions.find((s) => s.id === sessionId);
-  const plan = planRegistrations(overview, course.id, sessionId || null, names);
+  const plan = { ...planRegistrations(overview, course.id, sessionId || null, names), emails: read.emails };
   const registered = plan.place.length + plan.create.filter((p) => p.placed).length;
   const waiting = plan.create.filter((p) => !p.placed).length;
   const tooMany = names.length > ENROLL_MAX;
   const say = [
     ...(registered > 0 ? [`${plural(registered, 'personne inscrite', 'personnes inscrites')} à la session`] : []),
     ...(waiting > 0 ? [`${plural(waiting, 'personne à placer', 'personnes à placer')}${target ? ', faute de place' : ''}`] : []),
+    ...(read.unnamed.length > 0 ? [`adresse sans nom, laissée de côté : ${read.unnamed.join(', ')}`] : []),
     ...(plan.skipped.length > 0 ? [`sans changement : ${plan.skipped.join(', ')}`] : []),
   ].join(' ; ');
   const send = async () => {
@@ -68,7 +71,7 @@ export function EnrollDialog({ ctx, config, overview, course, session, onClose }
       <FormField label="Personnes" htmlFor="training-people">
         <PeopleInput id="training-people" label="Personnes" labelledBy={undefined} describedBy={undefined} invalid={undefined} disabled={busy} required={false} value={chosen} onChange={setChosen} choices={choices} />
       </FormField>
-      <FormField label="Ou collez une liste" htmlFor="training-paste" hint="Un nom par ligne. Un nom nouveau entre dans la liste des personnes." error={tooMany ? `On n’inscrit pas plus de ${ENROLL_MAX} personnes à la fois.` : undefined}>
+      <FormField label="Ou collez une liste" htmlFor="training-paste" hint={`Un nom par ligne${keepsMail ? ', suivi si possible de son adresse de courriel' : ''}. Un nom nouveau entre dans la liste des personnes.`} error={tooMany ? `On n’inscrit pas plus de ${ENROLL_MAX} personnes à la fois.` : undefined}>
         <textarea id="training-paste" rows={4} value={pasted} onChange={(e) => setPasted(e.target.value)} />
       </FormField>
       <p className="small" role="status" data-training-plan="">

@@ -21,6 +21,7 @@ import { decisionReviewDeadlines } from '../decisions/follow-up';
 import { deliverableAcceptDeadlines } from '../deliverables/to-accept';
 import { procurementNoticeDeadlines } from '../procurement/reminders';
 import { complianceDeadlines } from '../compliance/reminders';
+import { guestsDeadlines } from '../guests/reminders';
 import { trainingDeadlines } from '../training/reminders';
 import { incomeDeadlines } from '../income/reminders';
 import { followupDeadlines } from '../followups/reminders';
@@ -117,7 +118,7 @@ export interface Reminders {
 }
 
 /** Aides « échéances des modules », dans l'ordre d'appel. Un module ajoute ici une ligne, rien d'autre. */
-export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines, deliverableAcceptDeadlines, complianceDeadlines, trainingDeadlines, incomeDeadlines, followupDeadlines];
+export const MODULE_DEADLINES: readonly ModuleDeadlineHelper[] = [riskReviewDeadlines, procurementNoticeDeadlines, decisionReviewDeadlines, deliverableAcceptDeadlines, complianceDeadlines, trainingDeadlines, guestsDeadlines, incomeDeadlines, followupDeadlines];
 
 const REF_ORDER = new Intl.Collator('fr', { numeric: true });
 

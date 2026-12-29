@@ -30,9 +30,11 @@ const AUTRES_NOMBRES = [
   'Itérations par cycle de planification',
   'Jours facturés',
   'Limite de travail en cours (cartes)',
+  'Nombre d’accompagnants',
   'Nombre d’équipes',
   'Places',
   'Places par session',
+  'Preuves demandées',
   'Préavis (jours)',
   'Prévenir avant la fin (jours)',
   'Quantité',
@@ -54,6 +56,7 @@ const AUTRES_TEXTES = [
   'Cible',
   'Communication',
   'Convention ou contrat',
+  'Courriel', // masqué par sa forme
   'Créneau de bascule',
   'Durée',
   'Endroit sur le plan',
@@ -73,6 +76,7 @@ const AUTRES_TEXTES = [
   'Numéro de série',
   'Numéro du bon de livraison',
   'Objet',
+  'Organisation',
   'Origine',
   'Public attendu',
   'Raison du blocage',
@@ -88,7 +92,7 @@ const AUTRES_TEXTES = [
 
 it('chaque texte court nomme quelqu’un, ou est rangé ici', () => {
   const courts = champs().filter(({ f }) => f.type === 'text');
-  expect([...new Set(courts.filter(({ f }) => isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual(['Payeur', 'Personnes consultées', 'Pour qui', 'Remis à']);
+  expect([...new Set(courts.filter(({ f }) => isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual(['Nom', 'Payeur', 'Personnes consultées', 'Pour qui', 'Remis à']);
   expect([...new Set(courts.filter(({ f }) => !isPeopleText(f)).map(({ f }) => f.label))].sort()).toEqual([...AUTRES_TEXTES].sort());
 });
 
