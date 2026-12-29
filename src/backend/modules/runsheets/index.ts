@@ -14,6 +14,7 @@ function createRunsheetHandlers(ctx: ModuleContext): Handlers<keyof RunsheetsApi
   const r = () => ctx.requireSession().service('runsheets', (s) => new RunsheetsService(s));
   return {
     'runsheet.list': (p) => r().list(p.projectId, p.itemId),
+    'runsheet.upcoming': (p) => r().upcoming(p.from, p.until),
     'runsheet.create': (p) => r().create(p),
     'runsheet.update': (p) => r().update(p),
     'runsheet.remove': (p) => r().remove(p.id),

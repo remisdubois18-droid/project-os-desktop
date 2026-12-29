@@ -58,6 +58,30 @@ export class DocumentService extends DocumentReuse {
     return { name: t.name, version: Number(tv.version), slots: parseJson<TemplateSlot[]>(tv.slots, []), bindings: parseJson<Binding[]>(tv.bindings, []) };
   }
 
+  /**
+   * D-816 : documents créés d'office par la méthode, encore sans aucune version, avec le modèle rattaché à ce document attendu : celui de la
+   * méthode du projet, sinon celui de sa plus proche méthode d'origine. Une fiche créée à la main n'y est jamais.
+   */
+  expectedWithoutFile(projectId: string, elements: readonly string[]): { documentId: string; title: string; templateId: string }[] {
+    const { methodKey } = this.s.projects.get(projectId);
+    const keys = [methodKey, ...this.s.methods.ancestorsOf(methodKey)];
+    return [...new Set(elements)].flatMap((element) => {
+      const links = this.s.db.all<{ method_key: string; template_id: string }>('SELECT method_key, template_id FROM document_template_links WHERE deliverable_id = ?', element);
+      const templateId = keys.map((k) => links.find((l) => l.method_key === k)?.template_id).find((id) => id !== undefined);
+      if (templateId === undefined) return [];
+      return this.s.db
+        .all<{ id: string; title: string }>(
+          `SELECT i.id, i.title FROM items i
+            WHERE i.project_id = ? AND i.method_element = ? AND i.deleted_at IS NULL
+              AND EXISTS (SELECT 1 FROM events e WHERE e.entity_kind = 'item' AND e.entity_id = i.id AND e.action = 'expected_created')
+              AND NOT EXISTS (SELECT 1 FROM document_versions v WHERE v.document_id = i.id)`,
+          projectId,
+          element,
+        )
+        .map((i) => ({ documentId: i.id, title: i.title, templateId }));
+    });
+  }
+
   generate(p: {
     projectId: string;
     templateId: string;

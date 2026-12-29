@@ -28,7 +28,7 @@ import { fieldIssues } from './items';
 import { isProjectTrashed, PROJECT_TRASHED_PHRASE } from '../../../core/domain/project-trash';
 import { plural } from '../../../core/domain/text';
 // BAO-8, relance 1 de 4a (D-271, CH-215) : données de l'outil d'une ligne budgétaire.
-import { budgetToolFields } from '../../../core/finance/budget-outlook';
+import { toolFields } from '../../../core/domain/tool-fields';
 
 interface MigrationRow {
   id: string;
@@ -354,7 +354,7 @@ export class ProjectMigrationService {
       for (const item of items) {
         const fromType = findType(from, item.typeKey)!;
         const toType = findType(to, item.typeKey)!;
-        const { values: moved, dropped } = migrateFieldValues([...fromType.fields, ...budgetToolFields(from, item.typeKey)], [...toType.fields, ...budgetToolFields(to, item.typeKey)], item.fields, item.title);
+        const { values: moved, dropped } = migrateFieldValues([...fromType.fields, ...toolFields(from, item.typeKey)], [...toType.fields, ...toolFields(to, item.typeKey)], item.fields, item.title);
         const values = settleMigratedPersons(this.s, fromType.fields, toType.fields, moved);
         const { state } = migrateState(from, to, item, mappings);
         const phase = item.phase && to.phases.some((p) => p.key === item.phase) ? item.phase : null;

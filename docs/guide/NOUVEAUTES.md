@@ -13,6 +13,20 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.
 - Dans les trois derniers, « Enregistrements » s’ouvre depuis « Réunions ». Dans un projet, « Changements » et « Suivi des changements » n’en font plus qu’une, avec deux affichages. « Livrables » aussi.
 
+### Méthodes
+
+- Un document créé d’office par la méthode arrive avec son fichier, quand un modèle lui est rattaché.
+
+### Achats
+
+- Le montant d’une commande ou d’une facture a changé après l’accord : l’application le signale, et « Redonner l’accord… » le règle.
+- Une facture se paie en plusieurs fois : écrivez la somme payée, l’application montre ce qui reste.
+
+### Déroulés heure par heure
+
+- « Ma journée » montre les étapes de déroulé du jour. Vos étapes d’aujourd’hui et de demain sont aussi dans « Rappels ».
+- La fiche d’une vague de déploiement propose « Préparer un déroulé », avec une étape par ligne à faire.
+
 ## 0.10.5
 
 ### Trouver plus vite

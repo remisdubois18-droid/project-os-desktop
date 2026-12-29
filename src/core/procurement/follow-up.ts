@@ -10,6 +10,7 @@
 import type { FieldValues, Item } from '../contracts/entities';
 import type {
   DeliveryStatus,
+  ProcurementAgreementChange,
   ProcurementAlert,
   ProcurementConfig,
   ProcurementEquipmentRow,
@@ -23,8 +24,11 @@ import type { MethodDefinition } from '../contracts/method';
 import { dayNumber, formatDateFr, isIsoDate } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { plural } from '../domain/text';
-import { roundAmount } from '../finance/format';
+import { formatMoney, roundAmount } from '../finance/format';
+import { withUnit } from '../domain/spacing';
+import { agreementChange, agreementHolds, signingOf, type AgreementEvent } from './agreement';
 import { invoiceAmounts, num } from './amounts';
+import { installmentsTotal } from './payments';
 
 export interface FollowUp {
   orders: ProcurementOrderFollowUp[];
@@ -35,6 +39,10 @@ export interface FollowUp {
   alerts: ProcurementAlert[];
 }
 
+/** Historique des éléments accordés, du plus ancien au plus récent (D-817) ; sans lui, aucun accord n'est comparé. */
+export type AgreementHistory = ReadonlyMap<string, readonly AgreementEvent[]>;
+const NO_HISTORY: AgreementHistory = new Map();
+
 export const EMPTY_FOLLOW_UP: FollowUp = { orders: [], invoices: [], orderLines: [], receipts: [], equipment: [], alerts: [] };
 
 const byRef = (a: { ref: string }, b: { ref: string }) => a.ref.localeCompare(b.ref, 'fr', { numeric: true });
@@ -44,7 +52,7 @@ const total = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
 export const quantityText = (n: number): string => String(n).replace('.', ',');
 
-export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig, live: readonly Item[], pieces: readonly ProcurementPieceRow[], today: string): FollowUp {
+export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig, live: readonly Item[], pieces: readonly ProcurementPieceRow[], today: string, currency: string, history: AgreementHistory = NO_HISTORY): FollowUp {
   const alerts: ProcurementAlert[] = [];
   const byId = new Map(live.map((i) => [i.id, i]));
   const stateOf = (i: Item) => findState(findWorkflow(def, i.typeKey), i.state);
@@ -84,6 +92,19 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
     alerts.push({ level, kind, itemId: i.id, message: `${i.ref} « ${i.title} » : ${message}` });
 
   const pieceOf = new Map(pieces.map((p) => [p.id, p]));
+  const pieceCfgOf = new Map((config.pieces ?? []).map((c) => [c.typeKey, c]));
+  const money = (n: number | null) => (n === null ? 'aucun montant' : withUnit(formatMoney(n), currency));
+  /** Accord à redemander (D-817), avec son alerte. */
+  const agreement = (p: ProcurementPieceRow): ProcurementAgreementChange | null => {
+    const events = history.get(p.id);
+    const cfg = pieceCfgOf.get(p.typeKey);
+    const signing = events && cfg ? signingOf(def, cfg) : null;
+    const item = byId.get(p.id);
+    if (!events || !cfg || !signing || !item || !agreementHolds(def, signing, item, p.kind)) return null;
+    const change = agreementChange(cfg, signing, item, events);
+    if (change) push(p, 'warning', 'agreement_changed', `montant changé depuis l’accord (${money(change.agreed)} accordé, ${money(change.now)} maintenant) : l’accord est à redemander.`);
+    return change;
+  };
   const orderCfgs = (config.pieces ?? []).filter((c) => c.kind === 'order');
 
   /* Réceptions, puis ce qui est arrivé par ligne de commande. */
@@ -187,11 +208,11 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const receivedShare = linesTotal !== null && linesTotal > 0 ? total(lines.map((l) => Math.min(l.accepted, l.quantity!) * l.unitPrice!)) / linesTotal : null;
       const dates = open.flatMap((l) => (l.expected ? [l.expected] : [])).sort();
       // Une facture d'acompte précède la livraison : la comparaison commence à la première réception, sur ce qui part au paiement.
-      const paying = p.amount !== null && p.amount > 0 ? roundAmount(total(invoices.filter(payable).map((f) => f.net ?? 0))) / p.amount : null;
+      const paying = p.amount !== null && p.amount > 0 ? roundAmount(total(invoices.map((f) => (payable(f) ? (f.net ?? 0) : installmentsTotal(f.installments))))) / p.amount : null;
       if (!p.excluded && started && paying !== null && receivedShare !== null && Math.round(paying * 100) > Math.round(receivedShare * 100)) {
         push(p, 'warning', 'invoiced_over_received', `${Math.round(paying * 100)} % à payer ou payé pour ${Math.round(receivedShare * 100)} % reçu : à vérifier par une personne.`);
       }
-      return { id: p.id, delivery, lineCount: lines.length, linesTotal, receivedShare, invoicedShare, nextExpected: dates[0] ?? null, lateDays: Math.max(0, ...lines.map((l) => l.lateDays)) };
+      return { id: p.id, delivery, lineCount: lines.length, linesTotal, receivedShare, invoicedShare, nextExpected: dates[0] ?? null, lateDays: Math.max(0, ...lines.map((l) => l.lateDays)), agreementChange: agreement(p) };
     });
 
   /* Factures. */
@@ -204,6 +225,8 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const st = stateOf(item);
       const amounts = invoiceAmounts(cfg, item.fields);
       const due = date(item.fields, cfg.dueField);
+      const partPaid = installmentsTotal(p.installments);
+      const left = amounts.toPay === null ? null : roundAmount(amounts.toPay - partPaid);
       // Date de paiement désignée : elle seule dit la facture payée, comme dans le budget (« facturé » ne vaut jamais « payé »).
       const paid = p.paidDate !== null || (!cfg.paymentDateField && st?.category === 'done');
       const approved = cfg.approvedStates ? p.state !== null && cfg.approvedStates.includes(p.state) : null;
@@ -215,10 +238,11 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
         }
-        if (approved === false && p.paidDate !== null) push(p, 'warning', 'paid_without_approval', 'date de paiement écrite sans « bon à payer » : à vérifier par une personne.');
+        if (partPaid > 0 && left !== null && left < 0) push(p, 'warning', 'paid_over_due', `${money(partPaid)} déjà payés pour ${money(amounts.toPay)} à payer : à vérifier par une personne.`);
+        if (approved === false && (p.paidDate !== null || partPaid > 0)) push(p, 'warning', 'paid_without_approval', `${p.paidDate !== null ? 'date de paiement écrite' : 'paiement partiel écrit'} sans « bon à payer » : à vérifier par une personne.`);
         if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
       }
-      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay };
+      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: agreement(p) };
     });
 
   /* Matériel remis. */
