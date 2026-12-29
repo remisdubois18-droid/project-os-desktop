@@ -10,7 +10,6 @@ import { isPersonField, splitNames } from '../../../../core/domain/fields';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { sameName } from '../../../../core/domain/workcal-resolve';
 import { autoMatch, convertCell } from '../../../../core/imports/convert';
-import type { PersonChoice } from '../../../components/people-context';
 import { editsInPlace } from './list-edit';
 
 export interface BlockContext {
@@ -18,7 +17,7 @@ export interface BlockContext {
   /** Tous les éléments du projet : un lien se colle par la référence de l'élément. */
   items: readonly Item[];
   /** Personnes connues ; `null` : la liste n'est pas lue, le nom est pris tel quel. */
-  people: readonly PersonChoice[] | null;
+  people: ReadonlyArray<{ name: string; aliases?: readonly string[] }> | null;
   /** Texte montré d'une case, tel qu'il se copie. */
   textOf(item: Item, column: string): string;
   canWrite(item: Item): boolean;
