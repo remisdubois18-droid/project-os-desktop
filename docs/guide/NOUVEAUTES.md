@@ -2,7 +2,9 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.8 — en préparation
+## 0.10.9 — en préparation
+
+## 0.10.8
 
 ### Écrans et rubriques
 
