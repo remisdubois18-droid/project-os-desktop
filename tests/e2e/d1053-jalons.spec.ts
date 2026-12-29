@@ -23,7 +23,7 @@ test('jalons qui glissent : une courbe et un tableau, des références à aujour
   const s = sandbox();
   const { app, page } = await launch(s);
   await applyHostedDisplay(app);
-  await page.getByLabel('Nom de l’Espace de travail').fill('Essais');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Essais'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');

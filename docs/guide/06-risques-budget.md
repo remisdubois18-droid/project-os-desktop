@@ -563,6 +563,8 @@ Par défaut, le logiciel additionne vos montants tels qu’écrits. Il peut auss
 
 La devise dit alors la base : **€ HT** ou **€ TTC**.
 
+![Le réglage de la TVA, avec les totaux avant et après](images/d1150-01-reglage.webp)
+
 Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de cette fiche…** Vous y dites si ses montants sont HT ou TTC, et son taux. Pour une facture à plusieurs taux, écrivez le montant exact de la TVA.
 
 **À savoir :**

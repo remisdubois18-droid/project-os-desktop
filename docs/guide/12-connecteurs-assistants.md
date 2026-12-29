@@ -20,7 +20,7 @@ voulez-vous relier ? ».
 
 Un fichier et un outil sont décrits ci-dessous, les autres plus loin dans ce chapitre.
 
-![Page Connecteurs : les sept choix et deux connexions déjà reliées](images/img-connecteurs.webp)
+![Page Connecteurs : ce qu’on peut relier, et le début d’un nouvel agenda](images/img-connecteurs.webp)
 
 Une fois un projet relié à un fichier, à un outil ou à un agenda, ouvrez son volet **Fiche projet**, rubrique **Connecteurs**. Vous y
 lancez un échange et y lisez son historique.
@@ -107,6 +107,8 @@ Une connexion reste sur le poste où vous la créez. Les autres personnes du pro
 
 En haut de **Connecteurs**, **État des connexions** dit pour chacune la dernière réussite, la dernière erreur et ce qu’il y a à faire.
 Le tableau s’ouvre seul quand une connexion demande un geste.
+
+![État des connexions : pour chacune, la dernière réussite, la dernière erreur et les gestes](images/img-etat-connexions.webp)
 
 - **Vérifier** relit la connexion, sans rien changer dans le projet ni dans l’outil.
 - **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
@@ -812,6 +814,8 @@ Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaqu
 
 Dans un projet d’équipe, seule la personne responsable du projet change ces choix. Les autres les voient.
 
+![La carte « Ce que l’IA peut recevoir » dans la fiche d’un projet](images/d1010-fiche-regles-ia.webp)
+
 ### Accepter un changement proposé
 
 Sur un projet, demandez par exemple « Crée une action pour relancer Camille Martin ». L’assistant peut proposer de créer une action,
@@ -911,6 +915,8 @@ Votre projet ne change pas.
 1. Ouvrez le projet, puis **Propositions**. **Lecture par une IA** montre aussi les projets où une proposition vous attend.
 2. Relisez : ce qui change, et pourquoi selon l’application.
 3. Acceptez, corrigez puis acceptez, ou refusez.
+
+![Deux propositions à relire : une action à créer, un titre à changer](images/d1140-03-relire.webp)
 
 - Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
 - Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.

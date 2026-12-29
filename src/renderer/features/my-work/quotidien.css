@@ -7,7 +7,7 @@
 /* Temps libre du jour (D-1100) et point de la semaine (D-1101). */
 .day-load { margin: -4px 0 10px; }
 .day-load-over { color: var(--danger); font-weight: var(--weight-medium); }
-.day-plan-review { margin-top: 10px; }
+.day-plan-review { margin: 10px 16px 0 0; }
 .week-review > section { margin-bottom: 20px; }
 .week-review h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; }
 .week-review-line { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; align-items: center; gap: 2px 10px; min-height: 40px; padding: 4px 0; }

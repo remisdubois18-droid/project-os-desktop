@@ -662,6 +662,8 @@ Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau d
 8. En cas d’échec, cliquez sur **En échec…**. L’anomalie est déjà remplie : relisez-la, choisissez sa gravité,
    puis cliquez sur **Noter l’échec et suivant**.
 
+![Un test en échec, avec son anomalie déjà remplie](images/d950-2-echec.webp)
+
 Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
 Il compte aussi les anomalies et les réserves ouvertes.
 

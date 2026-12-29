@@ -67,6 +67,8 @@ Inscrivez la réunion dans le projet : vous pourrez ensuite la préparer, la ten
 4. Au besoin, remplissez les champs facultatifs décrits ci-dessous.
 5. Cliquez sur **Planifier**. La réunion reçoit une référence, par exemple R-1, et s’ouvre.
 
+![La fenêtre de planification, avec une salle libre choisie](images/d1070-salle.webp)
+
 | Champ facultatif | À quoi il sert |
 | --- | --- |
 | **Heure de début** et **Heure de fin** | Donnez les deux, ou aucune. Sans heure, la réunion dure la journée entière. |
@@ -1426,6 +1428,8 @@ Le nom de la personne s’ajoute au texte de la fiche.
 
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
 - Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
+
+![Une question posée seulement si la réponse d’avant est « Oui »](images/d970-01-condition.webp)
 - Dupliquer un projet ne copie pas ses formulaires.
 - Avec un service d’IA, vous pouvez décrire le formulaire en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).

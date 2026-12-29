@@ -219,13 +219,13 @@ test('images du guide : les réglages du Studio', async () => {
     await caler(apercu, 4, 'end');
     await photo('img-studio-calcul');
 
-    // 3. Le formulaire d'un document : ses deux sections, dont une ouverte, où chaque champ choisit sa place.
+    // 3. Le formulaire d'un document, composé à la souris : les genres de champ, la fiche et les réglages du champ choisi.
     await page.getByRole('button', { name: /^Document/ }).click();
     await onglet('Formulaire').click();
-    await page.locator('summary').filter({ hasText: 'Régler les sections sans glisser' }).click();
-    await page.locator('summary').filter({ hasText: 'Section Suivi' }).click();
-    await expect(page.getByLabel('Section du champ Échéance')).toHaveValue('suivi');
-    await caler(page.getByRole('form', { name: 'Ajouter une section — Document' }), 24, 'end');
+    const fiche = page.getByRole('region', { name: 'Aperçu du formulaire Document' });
+    await fiche.getByRole('button', { name: 'Échéance', exact: true }).click();
+    await expect(page.getByRole('complementary', { name: 'Réglages de la case choisie' })).toContainText('Échéance');
+    await caler(page.getByRole('group', { name: 'Champs à ajouter' }), 24);
     await photo('img-studio-formulaire');
 
     // 4. Les statuts d'un document. À la taille de départ de la fenêtre, le tableau dépasse : le menu de gauche se masque par son bouton.
