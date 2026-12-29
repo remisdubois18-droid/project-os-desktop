@@ -2,7 +2,14 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.6 — en préparation
+## 0.10.7 — en préparation
+
+### Déroulés heure par heure
+
+- Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
+- Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
+
+## 0.10.6
 
 ### Recherche
 

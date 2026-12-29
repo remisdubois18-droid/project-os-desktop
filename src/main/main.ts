@@ -973,6 +973,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       const now = new Date();
       // Rappel posé par la personne (D-602), arrivé pendant que l'Espace de travail est verrouillé.
       desktopReminders.invitePersonal({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
+      // Étape de déroulé qui approche, de même (D-832).
+      desktopReminders.inviteStep({ workspaceOpen: b.currentInfo !== null, opening: b.isOpening, now });
       // Rappel du jour et cartes du tableau que Windows a refusé de montrer.
       desktopReminders.retryRefused();
       boardReminders.retryRefused();

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { AppSettingsStore } from '../../src/backend/app/settings';
 import { REMINDER_COUNT_MAX, shellParams } from '../../src/core/contracts/api/shell';
-import { DesktopReminders, reminderText, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
+import { DesktopReminders, PERSONAL_INVITE, reminderText, STEP_INVITE, type NotificationPort, type ReminderCounts, type ReminderSettings } from '../../src/main/desktop-reminders';
 import { createShellHandlers } from '../../src/main/shell-handlers';
 import { SecretClipboard } from '../../src/main/secret-clipboard';
 
@@ -267,5 +267,28 @@ describe('nouveautés pour vous, dans une équipe (D-540)', () => {
     const off = service({ enabled: false });
     expect(off.r.notifyForYou(1).shown).toBe(false);
     expect(off.f.shown).toHaveLength(0);
+  });
+});
+
+describe('étape de déroulé qui approche (D-832)', () => {
+  it('dit un nombre seulement, et rien si les rappels sont arrêtés', () => {
+    const on = service();
+    expect(on.r.notifySteps(1).shown).toBe(true);
+    expect(on.r.notifySteps(2).shown).toBe(true);
+    expect(on.f.shown.map((n) => n.body)).toEqual(['1 étape de déroulé à faire bientôt', '2 étapes de déroulé à faire bientôt']);
+    expect(service({ enabled: false }).r.notifySteps(1)).toEqual({ shown: false, reason: 'disabled' });
+  });
+
+  it('Espace de travail verrouillé : une invitation à part de celle du rappel posé, l’une n’efface pas l’autre', () => {
+    const { r, f } = service();
+    const locked = { workspaceOpen: false, opening: false, now: new Date('2026-10-28T14:00:30.000Z') };
+    r.expectPersonal('2026-10-28T14:00:00.000Z');
+    r.expectStep('2026-10-28T14:00:10.000Z');
+    expect(r.inviteStep({ ...locked, workspaceOpen: true })).toBe(false);
+    expect([r.invitePersonal(locked), r.inviteStep(locked), r.invitePersonal(locked), r.inviteStep(locked)]).toEqual([true, true, false, false]);
+    expect(f.shown.map((n) => n.body)).toEqual([PERSONAL_INVITE, STEP_INVITE]);
+    r.expectStep('2026-10-28T14:00:20.000Z');
+    r.expectStep(null);
+    expect(r.inviteStep(locked)).toBe(false);
   });
 });
