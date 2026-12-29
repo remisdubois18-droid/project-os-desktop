@@ -24,13 +24,13 @@ interface Kit {
 }
 type Scenario = { fields?: Fields; steps: ((k: Kit) => Promise<void>)[]; close?: (k: Kit) => Promise<void> };
 
-async function walk(key: string, scenario: Scenario): Promise<void> {
+async function walk(key: string, scenario: Scenario, version?: string): Promise<void> {
   env = testEnv();
   const app = env.makeApp({ settingsDir: join(env.root, 'reglages') });
   // Les appels sont faits par leur nom, sur des types connus seulement à l'exécution.
   const call = (method: string, params: object): Promise<any> => app.call(method as never, params as never) as Promise<any>;
   await call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'ws' });
-  const def: MethodDefinition = METHOD_LIBRARY.find((e) => e.definition.key === key)!.definition;
+  const def: MethodDefinition = METHOD_LIBRARY.filter((e) => e.definition.key === key && (!version || e.definition.version === version)).at(-1)!.definition;
   await call('methods.importDefinition', { definition: def });
   const projectId = (await call('projects.create', { name: 'Essai', methodKey: key, methodVersion: def.version, fields: { date_debut: '2027-01-04', ...scenario.fields } })).id as string;
   const rev = async () => (await call('projects.get', { id: projectId })).project.rev as number;
@@ -76,10 +76,12 @@ async function walk(key: string, scenario: Scenario): Promise<void> {
   expect((await call('projects.get', { id: projectId })).project.status).toBe('closed');
 }
 
+/** La première version et la plus récente : un projet déjà ouvert avec la première doit encore aller au bout. */
+const VERSIONS = ['1.0.0', '1.1.0'] as const;
 const nothing = async () => {};
 
 describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
-  it('Achat de matériel', async () => {
+  it.each(VERSIONS)('Achat de matériel (%s)', async (version) => {
     let demande = '';
     let commande = '';
     await walk('pret.achat_materiel', {
@@ -97,14 +99,15 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
           await k.add('reception', ['controlee'], { commande, date_reception: '2027-03-01' });
         },
         async (k) => {
-          await k.go(demande, ['servie']);
+          // Depuis la 1.1.0, la remise se confirme (D-873) ; passer droit à « Servie » reste permis.
+          await k.go(demande, version === '1.0.0' ? ['servie'] : ['remise', 'servie']);
         },
       ],
       close: (k) => k.go(commande, ['close']),
-    });
+    }, version);
   }, 60_000);
 
-  it('Déploiement sur plusieurs sites', async () => {
+  it.each(VERSIONS)('Déploiement sur plusieurs sites (%s)', async (version) => {
     let sites: string[] = [];
     let probleme = '';
     await walk('pret.deploiement', {
@@ -123,10 +126,10 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
           await k.go(probleme, ['resolu']);
         },
       ],
-    });
+    }, version);
   }, 60_000);
 
-  it('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape', async () => {
+  it.each(VERSIONS)('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape (%s)', async (version) => {
     let lot = '';
     await walk('pret.travaux', {
       steps: [
@@ -146,7 +149,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
           await k.add('reserve', ['levee']);
         },
       ],
-    });
+    }, version);
   }, 60_000);
 
   it('Événement', async () => {
@@ -169,7 +172,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
     });
   }, 60_000);
 
-  it('Accompagnement d’un changement : un groupe passé reste suivi, le résultat se mesure après la clôture', async () => {
+  it.each(VERSIONS)('Accompagnement d’un changement : un groupe passé reste suivi, le résultat se mesure après la clôture (%s)', async (version) => {
     let groupe = '';
     await walk('pret.accompagnement', {
       steps: [
@@ -188,6 +191,6 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
         },
       ],
       close: (k) => k.go(groupe, ['termine']),
-    });
+    }, version);
   }, 60_000);
 });

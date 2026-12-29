@@ -103,6 +103,17 @@ const FROZEN: Record<string, string> = {
   'pret.travaux@1.0.0': 'e9ddd7f6f95d72af759f08bc650553d05dabb54158b470bb0410852c46635498',
   'pret.evenement@1.0.0': '0e120b344e578889213b4fcf9c6b4867c2a2092c0eec600f0cba2c5792f63827',
   'pret.accompagnement@1.0.0': 'd06f6f2540b07527f15fc24b36fa1242a5b717b1f9ea03787a0889ff20ee5bd6',
+  // D-870 à D-873 : recette du Cycle en V, encart « En retard », noms de rubriques, suivi des livrables. Les soixante-douze ci-dessus restent intactes.
+  'pret.cycle_v@2.6.0': 'b79b18373db352988d3c598f27f6bcbdfa3ca62876a2bee5edcd3637516b1016',
+  'pret.agile@1.7.0': '61fa2ce300711432e0aa5eb5bd063e8ae78e16e600ce4b1d702a29d9e7a2389c',
+  'pret.iterations_courtes@2.7.0': 'a429feaed1dc154c9cb226b319151ef7dcc245d803ed568e6a542339fd21b089',
+  'pret.agilepm@1.6.0': 'ebd256d7a093f5a1b5011aecfeb8bef2bdcacb90c6b82e99eb976c65e4483a15',
+  'pret.services@2.6.0': 'c92773c724e6efc9b6b2a040c82382dd8363c0ee5d0e7fffca51122aaf3b5d09',
+  'pret.safe@1.6.0': '18d0bd306bde57ad48a1bf79fa91af0ba744b8406ec4f40d3c2b27aca2ddf18b',
+  'pret.achat_materiel@1.1.0': 'ee3bcc4811739ee575b661f2cd0ae69e2c984194e672fc1ce5d0e4fcd87ee5d6',
+  'pret.travaux@1.1.0': '67d790423bed5fde914ac5dce7a3252824361ecc58ea723b1412d079b9feabd7',
+  'pret.deploiement@1.1.0': 'ecb020514bc51a9895a8df412c95418bfdf8fa8dabfc449fafe26271dd3aa722',
+  'pret.accompagnement@1.1.0': '17874f4d929ad6307ab0d5ff4c3789ac48abbc77edbe046ae666e94b8b063cdb',
 };
 
 const EX = 'Valeurs d’exemple, modifiables dans Méthodes';
@@ -111,9 +122,9 @@ const all = METHOD_LIBRARY.map((e) => e.definition);
 const typeWith = (def: MethodDefinition, trait: Trait) => def.objectTypes.find((t) => t.traits.includes(trait));
 
 describe('stu-T3a : bibliothèque des méthodes prêtes à l’emploi', () => {
-  it('soixante-douze versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271, les dix versions « Réserve » de D-294, les dix de la suite de STU-08, les trois de D-709, les trois de D-803 et les dix de D-809 et D-811), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
+  it('quatre-vingt-deux versions (huit 1.0.0 de stu-T3a et stu-T3b, six 2.0.0 de SM-31 et SM-32, AgilePM et SAFe de SM-36, les dix versions « Registre des documents » de D-265, les dix versions « mots du budget » de D-271, les dix versions « Réserve » de D-294, les dix de la suite de STU-08, les trois de D-709, les trois de D-803, les dix de D-809 et D-811 et les dix de D-870 à D-873), clés réservées `pret.`, jamais parmi les méthodes installées d’office (Q-STU-6)', () => {
     expect(all.map((d) => `${d.key}@${d.version}`)).toEqual(expect.arrayContaining(Object.keys(FROZEN)));
-    expect(Object.keys(FROZEN)).toHaveLength(72);
+    expect(Object.keys(FROZEN)).toHaveLength(82);
     for (const d of all) expect(d.key.startsWith(METHOD_LIBRARY_PREFIX) && isLibraryKey(d.key)).toBe(true);
     expect(BUILTIN_METHODS.some((m) => isLibraryKey(m.key))).toBe(false);
     const ids = all.map((d) => `${d.key}@${d.version}`);

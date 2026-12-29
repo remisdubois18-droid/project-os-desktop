@@ -636,7 +636,8 @@ Ce que la rubrique contient dépend de la méthode :
 
 | Méthode | Recette |
 | --- | --- |
-| **Méthode par phases** | Complète : cas de test, campagnes, exécutions, anomalies et réserves |
+| **Méthode par phases** | Complète : exigences, cas de test, campagnes, exécutions, anomalies et réserves |
+| **Cycle en V** | Exigences, cas de test, anomalies et réserves, sans campagnes |
 | Autres méthodes prêtes à l’emploi | Les réserves seulement |
 | Méthode simple, Méthode vierge, Tableau libre | Pas de rubrique **Recette** |
 
@@ -715,13 +716,18 @@ Pour changer un réglage déjà en place, choisissez de nouveau tous les rôles 
 ### Lire la matrice de traçabilité
 
 Une exigence est ce que le projet doit respecter. La **Matrice de traçabilité** montre si chaque exigence est vérifiée.
-Elle paraît dans **Recette** quand la méthode règle à la fois des exigences et des cas de test.
+Elle paraît dans **Recette** dès que vous créez une exigence. Le **Cycle en V** et la **Méthode par phases** sont déjà réglés.
+
+1. Dans **Recette**, cliquez sur **+ Exigence** et écrivez ce que le résultat doit faire ou respecter.
+2. Dans la fiche d’un cas de test, choisissez l’exigence qu’il vérifie.
 
 Pour chaque exigence, vous y lisez les cas de test, le dernier résultat, les anomalies, les actions et les réserves.
 Elle signale aussi les exigences sans cas de test et les cas de test sans exigence.
 
 **À savoir :**
 
+- Un cas de test jamais exécuté reste **À exécuter**. Dans le **Cycle en V**, qui n’a pas d’exécutions, son propre statut donne le résultat.
+- Une exigence abandonnée ne paraît plus. Un cas de test abandonné ne compte pas.
 - Le dernier résultat vient de la campagne la plus récente, d’après sa date de fin, sinon sa date de début.
 - Votre méthode peut relier les anomalies au cas de test, et non à l’exécution. Une anomalie compte alors dans chaque campagne qui a ce cas.
   La colonne le dit : « Anomalies ouvertes sur ses cas de test (toutes campagnes) ».
@@ -796,7 +802,13 @@ Voir [Documents et modèles](08-documents-modeles.md).
 
 ### Dans une autre méthode
 
-La **Méthode par phases** est déjà réglée. Dans une autre méthode, le livrable peut porter un autre nom : Produit, Exigence, Fonctionnalité…
+Trois méthodes sont déjà réglées :
+
+- **Méthode par phases** : les livrables, comme ci-dessus.
+- **Achat de matériel** : une demande retenue se remet, puis la personne qui a demandé le matériel confirme.
+- **Travaux et aménagement** : un lot fini se réceptionne. **Qui réceptionne** et **À vérifier à la réception** sont sur la fiche du lot.
+
+Dans une autre méthode, le livrable peut porter un autre nom : Produit, Exigence, Fonctionnalité…
 La liste paraît, mais sans les boutons pour remettre et valider. Pour les avoir, réglez votre propre méthode dans le Studio :
 
 1. Dans le brouillon, ouvrez **Réglages avancés**, onglet **Types d’éléments**.

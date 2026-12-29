@@ -9,6 +9,16 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
 - Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
+### Méthodes
+
+- Cycle en V et Méthode par phases : la rubrique « Recette » montre chaque exigence, ses essais et leurs résultats dans la matrice de traçabilité.
+- Achat de matériel : remettez le matériel demandé, et la personne qui l’a demandé confirme. Travaux : choisissez qui réceptionne chaque lot, et ce qui est à vérifier.
+- Le tableau de bord montre les éléments en retard dans les cinq méthodes où il manquait : Agile itératif, Scrum, Agile à échéance fixe, Services et changements, Équipes d’équipes agiles.
+- Équipes d’équipes agiles : « Dépendances entre équipes » et « Dépendances » ne se confondent plus.
+- Achat de matériel, Travaux, Déploiement et Accompagnement d’un changement : la fin d’une vague, d’une session, d’une preuve ou d’un marché ne peut plus précéder son début.
+- Dans le calendrier, une session de plusieurs jours se déplace avec son dernier jour.
+- Un projet déjà ouvert garde sa méthode. Pour en profiter : dans le Studio, ajoutez la nouvelle version avec « Méthodes prêtes à l’emploi… », puis ouvrez la Fiche projet, « Version de la méthode ». Pour la Méthode par phases, la Fiche projet suffit.
+
 ## 0.10.6
 
 ### Recherche
