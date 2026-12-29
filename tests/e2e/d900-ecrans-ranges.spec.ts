@@ -82,8 +82,9 @@ test('« Nouveau projet » : types de projet d’abord, bon nombre d’étapes, 
   await rubrique(page, 'Projets');
   await nouveauProjet(page);
   const dialog = page.getByRole('dialog');
-  const types = dialog.getByTestId('wizard-project-types');
-  await expect(types.getByRole('radio')).toHaveCount(5);
+  const types = dialog.getByTestId('wizard-types');
+  await expect(types.getByRole('radio')).toHaveCount(8);
+  await expect(types.getByRole('radio', { name: /^Autre projet/ })).toBeChecked();
   await expect(types.getByRole('radio').first()).toBeVisible();
   await expect(types.locator('.method-choice').filter({ hasText: 'pas encore dans' })).toHaveCount(0);
   await expect(dialog.getByRole('radio', { name: /^Méthode simple/ }).first()).toBeChecked();
@@ -95,7 +96,7 @@ test('« Nouveau projet » : types de projet d’abord, bon nombre d’étapes, 
   await copies.locator('summary').first().click();
   await copies.getByRole('radio', { name: /Méthode simple \(Rénover le hall\)/ }).check();
   await expect(copies.getByRole('radio')).toBeVisible();
-  await types.getByRole('radio', { name: /Travaux et aménagement/ }).check();
+  await types.getByRole('radio', { name: /^Travaux/ }).check();
   await expect(dialog.getByTestId('wizard-step')).toHaveText('Étape 1 sur 3');
   await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
   await expect(dialog.getByTestId('wizard-step')).toHaveText('Étape 2 sur 3');

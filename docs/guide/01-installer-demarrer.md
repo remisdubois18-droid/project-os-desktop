@@ -372,30 +372,35 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 
 1. Dans **Portefeuille**, ouvrez **Projets**, puis cliquez **Nouveau projet**. Pour le tout premier, **Mon travail** propose aussi
    **Créer mon premier projet**.
-2. Choisissez une méthode. **Méthode simple** est déjà choisie, et **Voir le détail** montre ce qu’elle contient.
-3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec les quatre méthodes ci-dessous, lui seul est obligatoire.
+2. Sous **Quel est votre projet ?**, choisissez ce qui lui ressemble. **Autre projet** est déjà choisi.
+3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec **Autre projet**, lui seul est obligatoire.
 4. Si la méthode les propose, indiquez le responsable et la date de fin.
 5. Cliquez **Créer le projet**.
 
 Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre **Commencez par** propose trois gestes : ajouter un
 élément, planifier une réunion, compléter la fiche du projet.
 
-| Méthode | Pour quoi faire |
-|---|---|
-| **Méthode simple** | Suivre des actions, des décisions et des réunions, sans étape imposée |
-| **Méthode par phases** | Avancer par étapes, du cadrage à la réalisation puis à la clôture, avec des livrables et des jalons |
-| **Méthode vierge** | Partir d’une base sans étape imposée, à compléter vous-même |
-| **Tableau libre** | Créer vous-même les colonnes d’un tableau Kanban |
+Le type choisi donne la méthode : étapes, rubriques et documents déjà en place. Son nom est écrit sous les choix, et **Voir le détail**
+montre ce qu’elle contient.
 
-![Nouveau projet : quatre méthodes proposées, « Méthode simple » déjà choisie](images/img-nouveau-projet.webp)
+| Type de projet | Méthode utilisée |
+|---|---|
+| **Achat de matériel** | Achat de matériel |
+| **Déploiement** | Déploiement |
+| **Travaux** | Travaux |
+| **Événement** | Événement |
+| **Nouvel outil ou nouvelle organisation** | Accompagnement d’un changement |
+| **Logiciel ou application** | Agile itératif |
+| **Service à mettre en place** | Services |
+| **Autre projet** | Méthode simple, sans étape imposée |
+
+![Nouveau projet : le type de projet se choisit avant la méthode](images/img-nouveau-projet.webp)
 
 **À savoir :**
 
-- **Méthodes par type de projet**, au-dessus de ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
-  accompagnement d’un changement. Leurs rubriques sont déjà en place.
-- **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
-  continuer**, et l’écran peut demander quelques informations de plus.
-- **Copies faites pour un projet**, replié, garde à part les méthodes copiées en ajoutant une rubrique à un seul projet.
+- Vos [modèles de projet](04-projets-vues.md#partir-dun-modèle-de-projet) paraissent sous leur type : choisissez-en un pour partir de ses tâches.
+- **Choisir une autre méthode**, replié, montre toutes les méthodes : par phases, vierge, tableau libre, celles prêtes à l’emploi et
+  vos copies. Le bouton devient **Ajouter la méthode et continuer** quand elle n’est pas encore dans l’Espace de travail.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.

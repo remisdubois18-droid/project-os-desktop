@@ -175,8 +175,9 @@ export async function ouvrirProjet(page: Page, nom: string, options: { exact?: b
  * S1 (D-431) : ouvre la fenêtre de création d'un projet d'où que l'on soit. « Mon travail » porte « Nouveau projet » dans « Mes projets » (D-814) ;
  * espace vide, son seul bouton « Créer mon premier projet » (ou « Créer un projet » s'il ne reste que des projets clôturés) ;
  * page qui porte « Nouveau projet » (Projets) : ce bouton ; sinon (« Mon travail » avec des projets) : Portefeuille › Projets.
+ * La première question est le type du projet (D-990) : `methodes` déplie la liste des méthodes, où la plupart des essais prennent la leur.
  */
-export async function nouveauProjet(page: Page): Promise<void> {
+export async function nouveauProjet(page: Page, options: { methodes?: boolean } = {}): Promise<void> {
   const bouton = page
     .getByRole('button', { name: 'Nouveau projet' })
     .or(page.getByRole('button', { name: 'Créer mon premier projet', exact: true }))
@@ -185,4 +186,10 @@ export async function nouveauProjet(page: Page): Promise<void> {
   await bouton.or(page.locator('.my-work-grid, [data-testid="my-work-all-clear"]')).first().waitFor();
   if ((await bouton.count()) === 0) await rubrique(page, 'Projets');
   await bouton.first().click();
+  if (options.methodes !== false) await listeDesMethodes(page);
+}
+
+/** « Nouveau projet » ouvert : déplie « Choisir une autre méthode ». */
+export async function listeDesMethodes(page: Page): Promise<void> {
+  await page.getByTestId('wizard-methods').locator('> summary').click();
 }

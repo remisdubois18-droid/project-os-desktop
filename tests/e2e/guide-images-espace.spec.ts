@@ -141,7 +141,7 @@ test('images du guide : l’Espace de travail', async () => {
     await rubrique(page, 'Projets');
     await contenu.getByRole('button', { name: 'Nouveau projet' }).click();
     const nouveau = page.getByRole('dialog');
-    await expect(nouveau.getByRole('radio', { name: /^Méthode simple/ })).toBeChecked();
+    await expect(nouveau.getByRole('radio', { name: /^Autre projet/ })).toBeChecked();
     await photo('img-nouveau-projet');
     await nouveau.getByRole('button', { name: 'Annuler' }).click();
 
