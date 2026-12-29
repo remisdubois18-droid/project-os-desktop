@@ -525,6 +525,9 @@ jour** pour le laisser.
 
 Au clavier, les flèches passent d’une case à l’autre. **Entrée** ouvre la case.
 
+Sur un long projet, seules les premières vagues sont ouvertes. Les suivantes et les vagues terminées sont repliées : cliquez sur leur
+nom pour les ouvrir. La recherche et **Choisir toutes les lignes montrées** portent aussi sur les lignes repliées.
+
 ### Décaler les dates
 
 Une vague change de date ? Ses lignes gardent les leurs, et un message propose de les décaler d’autant. Sinon, cochez les lignes, puis **Décaler les dates…**.
