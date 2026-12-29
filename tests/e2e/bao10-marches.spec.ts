@@ -16,7 +16,7 @@ import { withRecommendedFinance } from '../../src/core/finance/recommended';
 import { withRecommendedProcurement } from '../../src/core/procurement/recommended';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
-import { rubrique, nouveauProjet } from './helpers/espaces';
+import { rubrique, nouveauProjet, plusDeChamps } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
 import { passerCommande } from '../helpers/achats';
 
@@ -129,6 +129,7 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await dialog.getByLabel('Commande facturée').selectOption({ index: 1 });
   await dialog.getByLabel('Montant').fill('500');
   // Étape 4 : date de paiement saisie (D-270) ; la facture compte toujours dans le facturé du marché.
+  await plusDeChamps(dialog);
   await dialog.getByLabel('Date de paiement').fill('2026-11-02');
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();

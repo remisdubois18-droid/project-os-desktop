@@ -17,7 +17,7 @@ import { buildPack, serializePack } from '../../src/core/studio/pack';
 import { launch, sandbox, type Sandbox, choisirFichier, optionsCreation } from './app';
 import { tabUntilFocused } from './helpers/keyboard';
 import { carte, cartesCompletes, nouvelleMethode, ouvrirToutesLesVersions, rubrique } from './helpers/studio-galerie';
-import { rubrique as ouvrirRubrique, nouveauProjet } from './helpers/espaces';
+import { rubrique as ouvrirRubrique, nouveauProjet, listeDesMethodes } from './helpers/espaces';
 
 const RESTORE_NOTE = 'La version redevient proposée pour les nouveaux projets ; son contenu ne change pas.';
 const ADD_NOTE = 'L’ajout est définitif (une version ajoutée peut ensuite être archivée).';
@@ -261,6 +261,7 @@ test('(iii) carte : utiliser, ouvrir, copier, plus (nouvelle version, exporter, 
   await expect(dialog).toContainText('Méthode : Méthode Atelier.');
   await expect(dialog.locator('#np-version')).toHaveValue('1.0.0');
   await dialog.getByRole('button', { name: 'Retour' }).click();
+  await listeDesMethodes(page);
   await expect(dialog.getByRole('radio', { name: /Méthode Atelier/ })).toBeChecked();
   await dialog.getByRole('button', { name: 'Continuer' }).click();
   await dialog.getByRole('button', { name: /Paramètres avancés/ }).click();

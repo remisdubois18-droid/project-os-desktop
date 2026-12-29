@@ -193,3 +193,8 @@ export async function nouveauProjet(page: Page, options: { methodes?: boolean } 
 export async function listeDesMethodes(page: Page): Promise<void> {
   await page.getByTestId('wizard-methods').locator('> summary').click();
 }
+
+/** Fiche neuve : ouvre « Plus de champs », où attendent ceux que remplira un autre geste, une date de paiement par exemple (D-1108). */
+export async function plusDeChamps(fiche: Locator): Promise<void> {
+  await fiche.locator('summary').filter({ hasText: 'Plus de champs' }).click();
+}

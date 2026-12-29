@@ -51,11 +51,8 @@ export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
   if (done === steps.length) return null;
   return (
     <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
-      <div className="cockpit-start-head">
-        <h2 id="cockpit-start-h">Commencez par</h2>
-        {done > 0 && <span className="small muted">{`${done} sur ${steps.length}`}</span>}
-        {prefs?.canSave && <HideSteps prefs={prefs} projectId={ctx.project.id} />}
-      </div>
+      <h2 id="cockpit-start-h">Commencez par</h2>
+      {done > 0 && <span className="small muted">{`${done} sur ${steps.length}`}</span>}
       <ul>
         {steps.map((s) => (
           <li key={s.key} className={s.done ? 'is-done' : undefined}>
@@ -72,6 +69,7 @@ export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
           </li>
         ))}
       </ul>
+      {prefs?.canSave && <HideSteps prefs={prefs} projectId={ctx.project.id} />}
     </section>
   );
 }

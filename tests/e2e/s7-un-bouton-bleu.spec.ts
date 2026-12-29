@@ -81,7 +81,7 @@ test('C1 : au plus un bouton bleu sur chaque page ; NOV-22 : phrases courtes, sa
       await partie(page, p);
       await page.locator('[data-space-menu]').getByRole('button', { name: nom, exact: true }).first().click({ timeout: 5000 });
       await mesurer(page, `${p} / ${nom}`);
-      const garde = page.getByRole('dialog', { name: /sans enregistrer/ });
+      const garde = page.getByRole('dialog', { name: /sans enregistrer|^Mes favoris/ });
       if (await garde.count()) await page.keyboard.press('Escape');
     }
   }

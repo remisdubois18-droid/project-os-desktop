@@ -57,7 +57,7 @@ test('renvoyer vers Jira : activer, vérifier, trancher, envoyer (UC-39)', async
     jira.records[1]!.title = 'Serveur B';
 
     await rubrique(page, 'Connecteurs');
-    await page.getByText('Tickets Jira').first().click();
+    await page.getByRole('button', { name: 'Détail de « Tickets Jira »', exact: true }).click();
     await page.getByRole('button', { name: /^(Synchroniser|Lire)/ }).first().click();
     await expect(page.getByRole('button', { name: 'Renvoyer vers Jira…' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Activer le renvoi vers Jira…' }).click();

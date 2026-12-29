@@ -1,8 +1,16 @@
 @layer apparence {
 /* Premiers pas (D-1108) et projet d'exemple (D-1102). */
-.cockpit-start-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
-.cockpit-start-head h2 { margin: 0; }
-.cockpit-start-head .link-button { margin-left: auto; }
+/* Une seule ligne quand la largeur le permet : le contenu du tableau de bord reste en vue. */
+.cockpit-start { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; padding: 10px 18px; }
+.cockpit-start h2 { margin: 0; }
+.cockpit-start ul { display: flex; flex-wrap: wrap; gap: 2px 16px; padding: 0; list-style: none; }
+.cockpit-start li { margin: 0; }
+.cockpit-start > .link-button { margin-left: auto; }
 .cockpit-start li.is-done .link-button { color: var(--text-2); text-decoration: none; }
+/* Fenêtre basse ou grand zoom : seulement ce qui reste à faire. */
+@media (max-height: 500px) {
+  .cockpit-start { margin-bottom: 0; padding: 8px 14px; gap: 2px 12px; }
+  .cockpit-start :is(.is-done, .muted) { display: none; }
+}
 .example-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 }
