@@ -112,6 +112,44 @@ export interface FlowRun {
   at: Timestamp;
 }
 
+/** Ce qu'un automatisme changerait, prêt à lire (D-980). `child` : rangé sous l'élément de départ. */
+export type FlowTrialChange =
+  | { kind: 'field'; label: string; before: string; after: string }
+  | { kind: 'comment' | 'remind' | 'message'; text: string }
+  | { kind: 'create'; type: string; title: string; person: string; due: string | null; child: boolean };
+
+/** `same` : l'élément est déjà ainsi, rien ne changerait. `refused` : il n'y arriverait pas, `why` dit pourquoi. */
+export interface FlowTrialEntry {
+  /** `null` : une fois pour tout le projet. */
+  item: { id: string; ref: string; title: string } | null;
+  /** Jour (AAAA-MM-JJ) où il agirait, pour une échéance ou une heure fixe ; `null` : quand le geste arrivera. */
+  on: string | null;
+  part: 'then' | 'otherwise';
+  status: 'acts' | 'same' | 'refused';
+  changes: FlowTrialChange[];
+  why: string;
+}
+
+export interface FlowTrial {
+  /** Éléments examinés : ceux que ce départ peut concerner aujourd'hui. */
+  total: number;
+  /** Combien suivraient « Alors », « Sinon », ou seraient laissés de côté. */
+  then: number;
+  otherwise: number;
+  aside: number;
+  /** Les premiers, essayés un par un. */
+  entries: FlowTrialEntry[];
+  /** Quelques-uns des éléments laissés de côté. */
+  left: { id: string; ref: string; title: string }[];
+  /** À heure fixe : prochain moment, à l'heure du poste. */
+  next: string | null;
+  /** Il agirait plus de fois le même jour que la limite d'une heure : le reste attendrait. */
+  overCap: boolean;
+}
+/** Éléments essayés un par un, et éléments laissés de côté nommés. */
+export const FLOW_TRIAL_SHOWN = 20;
+export const FLOW_TRIAL_LEFT = 10;
+
 export interface FlowsState {
   projectId: string;
   /** Pause du projet, commune aux boutons et aux règles du Kanban (`automation.setPaused`). */
@@ -133,6 +171,8 @@ export const flowsParams = {
   'flow.restore': z.strictObject({ projectId: id, id }),
   /** Projet partagé : cet ordinateur se charge désormais des échéances de cet automatisme. */
   'flow.takeOver': z.strictObject({ projectId: id, id, rev: revSchema }),
+  /** Essai (D-980) : ce que ferait cet automatisme, enregistré ou non. Rien n'est gardé. `id` : celui qu'on modifie ou qu'on relance. */
+  'flow.preview': z.strictObject({ projectId: id, id: id.optional(), spec: FlowSpecSchema }),
   /** Automatismes d'échéance et à heure fixe de tous les projets en cours, à l'heure du poste : une fois par échéance ou par moment. */
   'flow.runDue': z.strictObject({}).default({}),
 };
@@ -144,6 +184,7 @@ export interface FlowsResults {
   'flow.remove': FlowsState;
   'flow.restore': FlowsState;
   'flow.takeOver': FlowsState;
+  'flow.preview': FlowTrial;
   /** `waiting` : des échéances attendent un échange avec l'équipe. `next` : prochain moment programmé, à l'heure du poste ; absent sans automatisme à heure fixe. */
   'flow.runDue': { done: number; failed: number; waiting: boolean; next?: string };
 }

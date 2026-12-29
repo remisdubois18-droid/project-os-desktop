@@ -26,6 +26,14 @@
 .flows-runs > li:not([data-flow-run="done"]) > .icon { color: var(--warning); }
 .flow-run-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .flow-run-why { display: block; color: var(--warning-text); }
+.flow-run-part { display: block; }
+.flow-trial-box { padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius); }
+.flow-trial { display: grid; gap: var(--space-3); overflow-wrap: anywhere; }
+.flow-trial p { margin: 0; }
+.flow-trial > ul { display: grid; list-style: none; margin: 0; padding: 0; }
+.flow-trial > ul > li { display: grid; gap: var(--space-1); padding: var(--space-2) 0; border-top: 1px solid var(--border); }
+.flow-trial-changes { margin: 0; padding-left: var(--space-5); color: var(--text-2); }
+.flow-trial-why { color: var(--warning-text); }
 .flow-editor { display: grid; gap: var(--space-4); }
 .flow-step { display: grid; gap: var(--space-2); justify-items: start; }
 .flow-step h3 { margin: 0; font-size: var(--size-body); font-weight: var(--weight-strong); }
