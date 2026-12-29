@@ -557,6 +557,7 @@ export const connectorsMigrations: Migration[] = [
           watch INTEGER NOT NULL DEFAULT 0 CHECK (watch IN (0, 1)),
           looked_at TEXT,
           seen TEXT,
+          seen_to TEXT,
           fresh TEXT,
           changed_at TEXT,
           changed_count INTEGER,

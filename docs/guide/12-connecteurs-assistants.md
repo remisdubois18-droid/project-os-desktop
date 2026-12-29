@@ -110,7 +110,7 @@ Le tableau s’ouvre seul quand une connexion demande un geste.
 
 - **Vérifier** relit la connexion, sans rien changer dans le projet ni dans l’outil.
 - **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
-- **Me prévenir d’un changement** relit la connexion environ toutes les trente minutes, tant que Project OS est ouvert et le coffre
+- **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
   déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
 
 Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.

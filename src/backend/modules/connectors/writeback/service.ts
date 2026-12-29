@@ -274,8 +274,8 @@ export class WritebackService extends WritebackSettingsService {
         const needed = missing.filter((m) => !(m.unlessStatus && changes.some((c) => c.kind === 'status')));
         if (!changes.some((c) => c.target === 'title')) Object.assign(line, { status: 'error', note: 'Le titre doit faire partie des champs renvoyés pour créer un enregistrement.' });
         else if (needed.length) Object.assign(line, { status: 'error', note: `Réglages du renvoi : choisissez d’abord ${needed.map((m) => `« ${m.label} »`).join(' et ')}.` });
-        else if (choice === 'ask' && (twins.length || before))
-          Object.assign(line, { status: 'waiting', note: before ? 'Une création précédente a une issue inconnue : vérifiez dans l’outil avant de créer de nouveau.' : 'Un enregistrement de même titre existe déjà dans l’outil.' });
+        else if (choice === 'ask' && (twins.length || before || reading.source.unread.length))
+          Object.assign(line, { status: 'waiting', note: before ? 'Une création précédente a une issue inconnue : vérifiez dans l’outil avant de créer de nouveau.' : twins.length ? 'Un enregistrement de même titre existe déjà dans l’outil.' : 'Des enregistrements de l’outil ne se lisent pas : celui-ci y est peut-être déjà. Vérifiez dans l’outil avant de créer.' });
       }
       lines.push({ line, itemRev: item.rev, toolId: line.toolId, changes: line.status === 'ready' ? changes : [] });
     }

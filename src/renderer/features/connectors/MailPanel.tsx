@@ -376,7 +376,7 @@ function AccountCard({ a, onChanged }: { a: MailAccount; onChanged: () => void }
           )}
           {choosingFolder && a.imap && a.hasSecret && <FolderChoice account={a} onChanged={onChanged} onClose={() => setChoosingFolder(false)} />}
           {test && <TestResult test={test} mark="mail" />}
-          {sendable && sends.data?.length === 0 && !notice && <p className="muted small">Rien n’est encore parti de cette messagerie. Envoyez-vous un courriel de test pour vérifier l’envoi.</p>}
+          {sendable && sends.data && !sends.data.some((x) => x.outcome === 'sent') && !notice && <p className="muted small">Rien n’est encore parti de cette messagerie. Envoyez-vous un courriel de test pour vérifier l’envoi.</p>}
           {notice && (
             <p role="status" className="small">
               {notice}

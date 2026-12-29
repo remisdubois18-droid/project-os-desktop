@@ -11,7 +11,7 @@ export const HEALTH_LABELS: Readonly<Record<HealthState, string>> = {
   ok: 'En ordre',
   never: 'Jamais lue',
   soon: 'Fin proche',
-  failed: 'Dernière lecture en échec',
+  failed: 'En échec',
   blocked: 'À reconnecter',
   locked: 'Coffre verrouillé',
 };
@@ -34,6 +34,10 @@ export interface HealthInput {
 
 /** Les serveurs de messagerie et certains services disent le refus sans code HTTP. */
 const ACCESS_REFUSED = /identification|identifiant|mot de passe|accès refusé|a refusé/i;
+
+/** L'erreur dit-elle que le service ne répond pas ou refuse l'accès ? Sinon, elle parle du geste (accord à redonner, envoi déjà parti…). */
+export const speaksOfConnection = (message: string): boolean =>
+  ['connection', 'rights'].includes(failureCause(message).kind) || /injoignable|pas répondu|refusé par le serveur|accès refusé|a refusé|reconnexion nécessaire|certificat du serveur|réponse (inattendue|\d{3})|ne propose (pas|ni)/i.test(message);
 
 function failureTodo(message: string): string {
   const cause = failureCause(message);
@@ -67,6 +71,9 @@ export function newMarks(current: readonly string[], seen: readonly string[] | n
   const known = new Set(seen);
   return { seen: current.filter((x) => known.has(x)), fresh: current.filter((x) => !known.has(x)) };
 }
+
+/** Nouveautés entrées seulement parce que la période lue avance d'un jour : elles étaient déjà dans l'agenda. */
+export const enteredWindow = (rows: readonly AgendaRow[], knownTo: string | null): AgendaRow[] => (knownTo === null ? [] : rows.filter((r) => r.kind === 'new_in_agenda' && !!r.day && r.day >= knownTo));
 
 /**
  * Marques d'une comparaison d'agenda : ce que l'agenda a changé, une marque par événement. Un changement du projet n'en donne aucune.
