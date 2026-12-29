@@ -22,6 +22,8 @@ vi.mock('react', async (orig) => {
 vi.mock('../../src/renderer/api/client', async () => ({ call: async () => Promise.reject(new Error('non lu')), onAppEvent: () => () => undefined, toApiError: (e: unknown) => e }));
 vi.mock('../../src/renderer/shell/navigation', async (orig) => ({ ...(await orig<object>()), useNavigation: () => ({ navigate: () => undefined }) }));
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({}) }));
+// Les étapes de déroulé du jour (D-819) ont leurs propres essais.
+vi.mock('../../src/renderer/components/runsheet-steps', async (orig) => ({ ...(await orig<object>()), useRunsheetSteps: () => ({ mine: [], all: [], today: '2026-12-24', failed: false }) }));
 vi.mock('../../src/renderer/features/reminders/data', async (orig) => ({ ...(await orig<object>()), loadRemindersShared: () => world.projects() }));
 vi.mock('../../src/renderer/features/reminders/PersonalSection', async (orig) => ({ ...(await orig<object>()), useDueReminders: () => world.personal }));
 
