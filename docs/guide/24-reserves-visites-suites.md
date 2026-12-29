@@ -43,6 +43,31 @@ Une réserve sans personne ni échéance prend celles de l’action qui la lève
 
 Un repère vaut pour la version du plan où il a été posé. Si le plan change, la fenêtre dit combien de repères sont à placer de nouveau.
 
+### Noter plusieurs réserves sur le plan
+
+1. Cliquez sur **Noter sur le plan…**, en haut de la page ou sur la ligne d’une visite, et choisissez le plan.
+2. Cliquez à l’endroit du défaut, écrivez son titre, puis faites **Entrée**.
+3. Recommencez pour le défaut suivant. À la fin, cliquez sur **Terminer**.
+
+**Remplir toute la fiche…** ouvre la fiche complète, avec l’endroit déjà placé. Depuis une visite, chaque réserve lui est reliée.
+
+### Contrôler une liste de points
+
+1. Dans **Visites**, cliquez sur **Points à contrôler…** sur la ligne de la visite.
+2. Écrivez ou collez les points, un par ligne, ou reprenez ceux d’une autre visite.
+3. Pour chacun, choisissez **Conforme**, **Non conforme**, **Sans objet** ou **À contrôler**.
+4. Laissez cochée la case qui note une réserve pour chaque point non conforme, puis cliquez sur **Enregistrer**.
+
+Les points s’écrivent dans les constats de la visite. Le compte rendu les montre en tableau, les non conformes d’abord.
+
+### Ajouter les photos d’une visite
+
+1. Sur la ligne de la visite, cliquez sur **Ajouter des photos…** et choisissez-en plusieurs à la fois.
+2. Sous une photo qui montre un défaut, écrivez un titre : elle devient une réserve, avec sa photo.
+3. Cliquez sur le bouton qui crée les réserves, ou sur **Garder comme photos de la visite**.
+
+**À savoir :** 20 photos au plus par visite, en JPEG, PNG, WebP ou GIF. Une photo au format HEIC d’un iPhone est à convertir d’abord.
+
 ### Lever une réserve
 
 1. Sur sa ligne, cliquez sur **Lever…**.
