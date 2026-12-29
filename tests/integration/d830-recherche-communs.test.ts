@@ -33,6 +33,8 @@ describe('D-830, ce qui est trouvé', () => {
     for (const q of ['nord energie', 'services', 'camille', '23 45', 'contact@nord', 'tilleuls', 'dépannage', 'fournisseur nord']) expect(await noms(q), q).toEqual(['supplier:Nord Énergie']);
     expect((await cherche('nord')).hits).toMatchObject([{ kind: 'supplier', id: f.id, projectId: null, projectName: null, itemId: null, typeLabel: 'Camille Petit · 01 23 45 67 89 · contact@nord.exemple.fr', state: null, snippet: '' }]);
     expect((await cherche('dépannage')).hits[0]).toMatchObject({ snippet: 'Dépannage le week-end', snippetField: 'note' });
+    // Nommer la famille ne cache pas l'extrait.
+    expect((await cherche('fournisseur dépannage')).hits[0]).toMatchObject({ snippet: 'Dépannage le week-end', snippetField: 'note' });
   });
 
   it('une salle, un matériel ; retiré de la liste, seulement avec les éléments archivés', async () => {

@@ -93,7 +93,10 @@ export function SuppliersPage() {
           { key: 'alerts', label: alerts > 0 ? `Alertes (${alerts})` : 'Alertes' },
         ]}
         active={shown.tab}
-        onChange={(tab) => change({ tab })}
+        onChange={(tab) => {
+          setWanted(null);
+          change({ tab });
+        }}
         panelClassName="tab-panel"
       >
         {!ready ? (

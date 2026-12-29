@@ -98,8 +98,9 @@ export function scoreOf(fields: readonly FieldHits[], wordCount: number): { scor
       if (c > best[h.word]!) best[h.word] = c;
       if (c > fieldBest) fieldBest = c;
     }
-    // Extrait : champ le plus lourd parmi ceux fournis ; à poids égal, le premier de la liste (ordre fourni par la ligne).
-    if (f.hits.length > 0 && fieldBest > snippetWeight) {
+    // Extrait : champ le plus lourd parmi ceux qui ont un texte à montrer (sinon, le plus lourd) ; à poids égal, le premier de la liste (ordre fourni par la ligne).
+    const shows = f.snippet !== '';
+    if (f.hits.length > 0 && (shows === (snippet !== '') ? fieldBest > snippetWeight : shows)) {
       snippetWeight = fieldBest;
       snippetField = f.field;
       snippet = f.snippet;
