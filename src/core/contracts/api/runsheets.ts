@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 import { RUNSHEET_DECISIONS, RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, RUNSHEET_STEPS_MAX, RUNSHEET_TEXT_MAX, RUNSHEET_TITLE_MAX, RUNSHEET_TRACKS, type Runsheet } from '../../runsheets/model';
+import type { MovedRunsheet } from '../../runsheets/follow';
 import type { UpcomingStep } from '../../runsheets/upcoming';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
@@ -31,6 +32,8 @@ export const runsheetParams = {
   'runsheet.list': z.strictObject({ projectId: idSchema, itemId: idSchema.optional() }),
   /** Étapes ouvertes des projets actifs jusqu'à `until`, tous responsables réunis (D-819) ; `from` : début du jour de la personne. */
   'runsheet.upcoming': z.strictObject({ from: instant, until: instant }),
+  /** Déroulés que ce poste vient de déplacer avec leur vague (D-833), rendus une seule fois : l'écran les dit. */
+  'runsheet.takeMoved': z.strictObject({}),
   /** `steps` : étapes déjà préparées, écrites avec le déroulé ou pas du tout (D-819). */
   'runsheet.create': z.strictObject({ projectId: idSchema, title, startAt: instant, itemId: idSchema.nullable().optional(), notes: text.optional(), steps: z.array(z.strictObject(stepFields)).max(RUNSHEET_STEPS_MAX).optional() }),
   /** Une fois le déroulé lancé, son heure de début ne change plus. */
@@ -58,6 +61,6 @@ export const runsheetParams = {
   'runsheet.reopen': sheet,
 } as const;
 
-type Changes = Exclude<keyof typeof runsheetParams, 'runsheet.list' | 'runsheet.upcoming' | 'runsheet.remove'>;
-export type RunsheetsResults = Record<Changes, Runsheet> & { 'runsheet.list': Runsheet[]; 'runsheet.upcoming': UpcomingStep[]; 'runsheet.remove': { removed: true } };
+type Changes = Exclude<keyof typeof runsheetParams, 'runsheet.list' | 'runsheet.upcoming' | 'runsheet.takeMoved' | 'runsheet.remove'>;
+export type RunsheetsResults = Record<Changes, Runsheet> & { 'runsheet.list': Runsheet[]; 'runsheet.upcoming': UpcomingStep[]; 'runsheet.takeMoved': MovedRunsheet[]; 'runsheet.remove': { removed: true } };
 export type RunsheetsApi = ModuleApi<typeof runsheetParams, RunsheetsResults>;
