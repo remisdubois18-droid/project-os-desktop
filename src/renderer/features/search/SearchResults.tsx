@@ -8,7 +8,7 @@ import { Avatar } from '../../components/Avatar';
 import { formatDate } from '../../components/dates';
 import { BlockedTag, OverdueTag } from '../../components/overdue';
 import type { Gesture } from './gestures';
-import { CLOSE_GESTURES_HEAD, GESTURES_HEAD, KIND_LABEL, KIND_ORDER, PROJECT_STATE_LABEL, STATE_LABEL } from './search-messages';
+import { CLOSE_GESTURES_HEAD, GESTURES_HEAD, KIND_LABEL, KIND_ORDER, PROJECT_STATE_LABEL, RETIRED_LABEL, STATE_LABEL } from './search-messages';
 
 /** À droite d'un élément : ce qui bloque, puis le retard (les deux s'il y a lieu), sinon le statut ; la date ; le responsable. */
 function Facts({ facts, projectId }: { facts: NonNullable<SearchHit['facts']>; projectId: string }) {
@@ -110,13 +110,13 @@ export function SearchResults({
                 <span className="search-option-line">
                 <span className="search-option-main">
                   {h.kind !== 'project' && h.ref && <span className="ref">{lineRef(h, h.ref)}</span>} <strong>{h.kind === 'comment' || h.kind === 'case' ? h.snippet || h.title : h.title}</strong>
-                  {h.state && <span className="badge search-state">{STATE_LABEL[h.state]}</span>}
+                  {h.state && <span className="badge search-state">{h.kind === 'thing' ? RETIRED_LABEL : STATE_LABEL[h.state]}</span>}
                   {h.projectState && <span className="badge search-state">{PROJECT_STATE_LABEL[h.projectState]}</span>}
                 </span>
-                {h.facts && <Facts facts={h.facts} projectId={h.projectId} />}
+                {h.facts && h.projectId !== null && <Facts facts={h.facts} projectId={h.projectId} />}
                 </span>
                 <span className="small muted search-option-meta">
-                  {[h.kind === 'card' || h.kind === 'meeting' || h.kind === 'document' || h.kind === 'file' ? h.typeLabel : '', h.kind === 'comment' || h.kind === 'case' ? `sur l’élément « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
+                  {[h.kind === 'project' || h.kind === 'comment' || h.kind === 'case' ? '' : h.typeLabel, h.kind === 'comment' || h.kind === 'case' ? `sur l’élément « ${h.title} »` : '', h.kind === 'project' ? '' : h.projectName ?? '']
                     .filter((x) => x !== '')
                     .join(' · ')}
                 </span>

@@ -18,6 +18,8 @@
 .bookings-plan .table td.is-today { background: var(--primary-soft); }
 /* La colonne des noms reste devant au défilement ; la ligne dont le menu est ouvert passe devant les autres. */
 .table-wrap .table tbody th:first-child:has(.bookings-thing [aria-expanded='true']) { z-index: 4; }
+/* Trouvée par la recherche : le trait se voit sans la couleur du fond. */
+.bookings-plan .table tr.is-found > th { box-shadow: inset 4px 0 0 var(--primary); }
 .bookings-thing { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
 .bookings-thing > span { min-width: 0; overflow-wrap: anywhere; }
 .bookings-thing small { display: block; color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }

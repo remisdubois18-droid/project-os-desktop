@@ -7,7 +7,8 @@ import { SupplierDirectory } from '../../../core/suppliers';
 import { supplierLines } from '../../../core/suppliers/markets';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
-import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
+import { useAsked } from '../../components/use-asked';
+import { readSupplierAnchor, sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { AlertsList } from './AlertsList';
 import { useAllMarkets, useSuppliers } from './data';
 import { NO_FILTER, type MarketFilters } from './MarketFilterBar';
@@ -39,6 +40,16 @@ export function SuppliersPage() {
 
   // Au retour d'une fiche, sa ligne reprend le focus.
   const [back, setBack] = useState(() => sectionAnchorOf(route, 'suppliers'));
+  // Fournisseur trouvé par la recherche (D-831), page déjà ouverte ou non : `route` est un objet neuf à chaque geste.
+  const asked = useMemo(() => {
+    const id = readSupplierAnchor(sectionAnchorOf(route, 'suppliers'));
+    return id === null ? null : { id };
+  }, [route]);
+  const [wanted, setWanted] = useState<{ id: string } | null>(null);
+  useAsked(asked, true, (a) => {
+    change({ tab: 'suppliers' });
+    setWanted(a);
+  });
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (!ready || back === null) return;
@@ -92,7 +103,7 @@ export function SuppliersPage() {
         ) : shown.tab === 'alerts' ? (
           <AlertsList {...shared} />
         ) : (
-          <SuppliersList cards={cards!} lines={lines} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
+          <SuppliersList cards={cards!} lines={lines} wanted={wanted} onShown={() => setWanted(null)} onMarkets={(supplier) => change({ tab: 'markets', filters: { ...NO_FILTER, supplier } })} />
         )}
       </Tabs>
       {adding && <SupplierDialog card={null} onClose={() => setAdding(false)} />}
