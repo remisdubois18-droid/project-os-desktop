@@ -60,6 +60,8 @@ it('refus clairs : nom pris, ancien nom d’un autre, geste réservé ; le même
   await nommer(ana, lui, 'Bo');
   await expect(nommer(ana, lui, 'ana')).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('porte déjà ce nom') as string });
   await expect(nommer(ana, lui, '\u200b')).rejects.toMatchObject({ code: 'VALIDATION' });
+  // EQ-12 : un nom qui mêle des alphabets sosies (« Аna », А cyrillique) est refusé ; écrit dans un seul alphabet il passe.
+  await expect(nommer(ana, lui, '\u0410na')).rejects.toMatchObject({ code: 'VALIDATION' });
   expect(lots()).toBe(avant);
   await nommer(ana, lui, 'Max');
   await expect(nommer(ana, moi, 'Bo')).rejects.toMatchObject({ code: 'CONFLICT', message: expect.stringContaining('a porté ce nom') as string });

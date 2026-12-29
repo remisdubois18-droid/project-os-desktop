@@ -8,6 +8,8 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
+import { TRANSITION_ACTION } from '../../changes/actual-ends';
+import { AMOUNT_AGREED } from '../../procurement/agreement';
 import { UUID_PATTERN } from '../../domain/ids';
 import { addedBoardId } from '../../domain/project-boards';
 import { memberNameKey } from '../names';
@@ -669,7 +671,10 @@ export const contributes = (author: LotAuthor): boolean => [...author.projects.v
  * le passage de statut. Une telle ligne `events` n'est pas déposable par un lecteur : elle demande le droit de la rubrique de l'élément qu'elle
  * cite, comme le changement qu'elle raconte. Sinon une personne en Lecture écrirait un faux accord qui efface l'alerte de montant changé.
  */
-const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set(['transitioned', 'amount_agreed']);
+// Actions du Journal relues ailleurs comme des vérités (accord sur un montant, passage de statut) : on reprend les constantes d'origine pour
+// qu'un changement de libellé côté application n'ouvre pas ce garde en silence (D-856). Les décisions de jalon et les clôtures, elles, ne se lisent
+// pas d'une ligne de Journal mais de leur table signée : une fausse ligne n'y change rien.
+const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set([TRANSITION_ACTION, AMOUNT_AGREED]);
 
 /** Accès aux achats : la Modification sur le Budget d'un projet partagé (les marchés et achats y vivent), responsable, ou administrateur. */
 export const handlesProcurement = (author: LotAuthor): boolean =>
