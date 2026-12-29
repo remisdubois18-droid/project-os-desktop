@@ -13,7 +13,7 @@ on:
         required: false
         default: toutes
         type: choice
-        options: [toutes, ecritures, coupures, produit, abandon, application, parcours, equipe]
+        options: [toutes, ecritures, coupures, produit, abandon, application, parcours, equipe, deux-ordinateurs, deux-ordinateurs-a-vide]
 
 permissions:
   contents: read
@@ -23,7 +23,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Deux Windows 11 complets et séparés (jamais compris dans « toutes ») ; « à vide » : sans l'application, pour la mise au point.
+  deux-ordinateurs:
+    if: startsWith(inputs.partie, 'deux-ordinateurs')
+    uses: ./.github/workflows/equipe-deux-ordinateurs.yml
+    with:
+      sans_application: ${{ inputs.partie == 'deux-ordinateurs-a-vide' }}
+
   partage:
+    if: ${{ !startsWith(inputs.partie, 'deux-ordinateurs') }}
     name: ${{ matrix.systeme.nom }}, ${{ matrix.partie }}
     strategy:
       fail-fast: false
