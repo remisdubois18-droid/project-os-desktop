@@ -10,7 +10,7 @@ const file = (name: string, content: Buffer | string = 'x', over: object = {}) =
   const b = new Uint8Array(Buffer.from(content));
   return { name, size: b.length, folder: false, arrayBuffer: () => Promise.resolve(b.buffer), ...over };
 };
-const reading = ((_m: string, p: { fileName: string; bytes: Uint8Array }) => Promise.resolve(readDropped(p.fileName, p.bytes))) as unknown as DropCall;
+const reading = ((_m: string, p: { name: string; bytes: Uint8Array }) => Promise.resolve(readDropped(p.name, p.bytes))) as unknown as DropCall;
 const mail = (over: Partial<DroppedMail> = {}): DroppedMail => ({ subject: 'Devis', from: 'Camille', to: '', sentAt: null, text: 'Bonjour', cut: false, pieces: [], more: 0, ...over });
 
 describe('lecture d’un dépôt', () => {
@@ -53,9 +53,9 @@ describe('tâche', () => {
     const files = await readDrop([file('a.txt'), file('b.txt'), file('c.txt')], reading);
     const sent: string[] = [];
     let broken = true;
-    const place = ((_m: string, p: { fileName: string }) => {
-      sent.push(p.fileName);
-      return p.fileName === 'b.txt' && broken ? Promise.reject(new Error('refus')) : Promise.resolve({ fileName: p.fileName, document: null });
+    const place = ((_m: string, p: { name: string }) => {
+      sent.push(p.name);
+      return p.name === 'b.txt' && broken ? Promise.reject(new Error('refus')) : Promise.resolve({ fileName: p.name, document: null });
     }) as unknown as DropCall;
     const done = new Map<string, string | null>();
     const go = () => placeParts(files, partsOf(files), () => ({ kind: 'item', itemId: 'i' }), done, place, (e) => (e as Error).message);
