@@ -50,7 +50,7 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
   return p;
 }
 
-/** « Nouveau projet » : méthode (par son nom et sa version), nom, réponses aux questions de la méthode (par leur libellé). */
+/** « Nouveau projet » : méthode (par son nom et sa version), nom, réponses aux questions de la méthode (par leur libellé, suivi de « * » si la réponse est obligatoire). */
 async function creerProjet(page: Page, version: string, nom: string, reponses: Record<string, string>) {
   await ouvrirProjets(page);
   await nouveauProjet(page);
@@ -60,7 +60,7 @@ async function creerProjet(page: Page, version: string, nom: string, reponses: R
   await dialog.getByLabel('Nom du projet').fill(nom);
   await dialog.getByRole('button', { name: 'Paramètres avancés' }).click();
   await dialog.getByLabel('Version de la méthode').selectOption(version);
-  for (const [question, valeur] of Object.entries(reponses)) await dialog.getByLabel(question, { exact: true }).selectOption({ label: valeur });
+  for (const [question, valeur] of Object.entries(reponses)) await dialog.getByLabel(new RegExp(`^${question}( \\*)?$`)).selectOption({ label: valeur });
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
 }
 

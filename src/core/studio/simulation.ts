@@ -30,6 +30,7 @@
  * La simulation ne remplace pas la validation (`validateMethodDefinition`) : elle suppose une
  * définition structurellement valide et signale des *alertes* à confirmer, non des erreurs.
  */
+import { foldText } from '../domain/text';
 import type { Condition, FieldDef, MethodDefinition, ObjectTypeDef, TransitionDef, WorkflowDef } from '../contracts/method';
 import { boardMode } from '../domain/board';
 import { interpretMethod, type PointModel } from '../domain/method-reader';
@@ -464,6 +465,18 @@ export function simulateMethod(def: MethodDefinition): SimulationReport {
   // Hors prérequis (`…checks[j]`), ce que `milestoneProblems` rend est un « à vérifier » de la méthode (SM-24, SM-29 Demande DA) : règle propre.
   goneValueFindings(def, findings);
   for (const p of milestoneProblems(def)) findings.push({ rule: /\.checks\[\d+\]/.test(p.path) ? 'impossible_condition' : 'method_check', severity: 'warning', path: p.path, message: p.message });
+
+  // Deux champs de même nom (D-877) : rien ne les distingue sur la fiche, dans les colonnes ni dans le choix des données.
+  const sameNamed = (fields: readonly FieldDef[], base: string, owner: string) => {
+    const seen = new Set<string>();
+    fields.forEach((f, j) => {
+      const name = foldText(f.label.trim());
+      if (name !== '' && seen.has(name)) findings.push({ rule: 'method_check', severity: 'warning', path: `${base}[${j}].label`, message: `Deux champs portent le même nom, « ${f.label.trim()} » (${owner}) : rien ne les distingue à l’écran.` });
+      seen.add(name);
+    });
+  };
+  sameNamed(def.projectFields, 'projectFields', 'fiche du projet');
+  def.objectTypes.forEach((t, i) => sameNamed(t.fields, `objectTypes[${i}].fields`, `type « ${t.label} »`));
 
   // Deux étapes de même nom (STU-07) : « à vérifier », sur la seconde et les suivantes, qui renvoient à la première.
   for (const idx of duplicateStepLabels(def).values()) {

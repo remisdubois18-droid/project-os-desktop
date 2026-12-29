@@ -50,7 +50,7 @@ describe('SM-22 (1) — une règle se lit en phrase, sans syntaxe', () => {
   });
   it('les quatre effets en toutes lettres ; un point : « est ajouté » ou « est retiré »', () => {
     const d = ok(updateRule(DEF, 'regle_dp', { then: [{ do: 'make_optional', target: { kind: 'deliverable', id: 'doc_dp' } }, { do: 'include', target: { kind: 'meeting', id: 'reu_bilan' } }, { do: 'exclude', target: { kind: 'point', id: 'pt_suivi' } }] })).def;
-    expect(ruleSentence(d, regle(d, 'regle_dp')).then).toEqual(['« Analyse des données personnelles » devient facultatif', '« Réunion de bilan » est ajouté', '« Point de suivi » est retiré']);
+    expect(ruleSentence(d, regle(d, 'regle_dp')).then).toEqual(['« Analyse des données personnelles » devient facultatif', '« Réunion de bilan » est ajoutée', '« Point de suivi » est retiré']);
   });
 });
 
