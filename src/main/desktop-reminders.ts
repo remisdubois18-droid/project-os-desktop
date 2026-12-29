@@ -10,6 +10,7 @@ import { logTech } from '../backend/app/tech-log';
 import type { DesktopReminderSkip, ReminderCounts, ReminderSettings } from '../core/contracts/api/shell';
 import { plural } from '../core/domain/text';
 import { remindersNow } from '../core/reminders/personal';
+import { stepsSoonText } from '../core/runsheets/upcoming';
 import { LOCKED_REMINDER_TEXT, lockedReminderDue, lockedReminderSettled, type LockedReminderState } from './background';
 
 export type { ReminderCounts, ReminderSettings };
@@ -87,6 +88,7 @@ export interface DesktopRemindersDeps {
 }
 
 export const PERSONAL_INVITE = 'Un rappel que vous avez demandé est arrivé. Ouvrez l’Espace de travail pour le voir.';
+export const STEP_INVITE = 'Une étape de déroulé approche. Ouvrez l’Espace de travail pour la voir.';
 /** Une invitation ou un rappel du jour refusé par le système est refait, une fois par minute, sans insister au-delà. */
 export const INVITE_TRIES = 3;
 
@@ -111,10 +113,17 @@ export class RefusedReminder<C> {
   }
 }
 
+interface LockedNow {
+  workspaceOpen: boolean;
+  opening: boolean;
+  now: Date;
+}
+
 export class DesktopReminders {
   private readonly refusedToday = new RefusedReminder<ReminderCounts>();
-  private personalAt: string | null = null;
-  private inviteTries = 0;
+  /** Heures attendues Espace de travail verrouillé : rappel posé par la personne, étape de déroulé. */
+  private readonly personal = { at: null as string | null, tries: 0, body: PERSONAL_INVITE };
+  private readonly step = { at: null as string | null, tries: 0, body: STEP_INVITE };
   /** Jour de la dernière invitation de 9 h (D-316), ou jour où elle n'a plus lieu d'être ; en mémoire du processus. */
   private lockedDay: string | null = null;
   private lockedTries = { day: '', count: 0 };
@@ -183,10 +192,20 @@ export class DesktopReminders {
     return this.show(plural(count, 'nouveauté pour vous', 'nouveautés pour vous'));
   }
 
+  /** Étapes de déroulé de la personne sur le point de commencer (D-832) : un nombre, jamais leur titre. */
+  notifySteps(count: number): { shown: boolean; reason?: DesktopReminderSkip } {
+    return this.show(stepsSoonText(count));
+  }
+
   /** Heure du prochain rappel posé, donnée par l'écran tant que l'Espace de travail est ouvert (D-602). En mémoire seulement. */
   expectPersonal(at: string | null): { at: string | null } {
-    this.personalAt = at;
-    this.inviteTries = 0;
+    Object.assign(this.personal, { at, tries: 0 });
+    return { at };
+  }
+
+  /** Heure où la prochaine étape de déroulé s'annoncera (D-832), comme `expectPersonal`. */
+  expectStep(at: string | null): { at: string | null } {
+    Object.assign(this.step, { at, tries: 0 });
     return { at };
   }
 
@@ -194,11 +213,20 @@ export class DesktopReminders {
    * L'heure est venue et l'Espace de travail est fermé (verrouillé) : une seule invitation, sans nombre ni titre. L'ouverture montrera le
    * rappel. Refusée par le système, elle est refaite au tour suivant (`INVITE_TRIES`) : c'est le seul signal.
    */
-  invitePersonal(s: { workspaceOpen: boolean; opening: boolean; now: Date }): boolean {
-    const at = this.personalAt;
+  invitePersonal(s: LockedNow): boolean {
+    return this.inviteAt(this.personal, s);
+  }
+
+  /** De même pour une étape de déroulé qui approche (D-832). */
+  inviteStep(s: LockedNow): boolean {
+    return this.inviteAt(this.step, s);
+  }
+
+  private inviteAt(slot: { at: string | null; tries: number; body: string }, s: LockedNow): boolean {
+    const { at } = slot;
     if (at === null || s.workspaceOpen || s.opening || Date.parse(at) > s.now.getTime()) return false;
-    this.personalAt = null;
-    return this.invite(PERSONAL_INVITE, ++this.inviteTries, () => (this.personalAt ??= at));
+    slot.at = null;
+    return this.invite(slot.body, ++slot.tries, () => (slot.at ??= at));
   }
 
   /** La personne a eu son Espace de travail ouvert à l'heure du rappel ou après : pas d'invitation de 9 h ce jour-là. */

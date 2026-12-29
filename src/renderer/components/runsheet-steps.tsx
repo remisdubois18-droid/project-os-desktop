@@ -21,6 +21,8 @@ export interface RunsheetSteps {
   all: UpcomingStep[];
   today: string;
   failed: boolean;
+  /** Lues au moins une fois. */
+  known: boolean;
 }
 
 /** `days` : 1, le jour même ; 2, demain aussi. Relu chaque minute tant qu'une étape est là : l'heure attendue avance avec un retard. */
@@ -44,7 +46,7 @@ export function useRunsheetSteps(days: number): RunsheetSteps {
   const { data } = q;
   const any = (data?.steps.length ?? 0) > 0;
   useEffect(() => setSome(any), [any]);
-  return useMemo(() => ({ mine: data ? data.steps.filter((s) => isMe(data.me, s.assignee)) : [], all: data?.steps ?? [], today, failed: q.failed }), [data, today, q.failed]);
+  return useMemo(() => ({ mine: data ? data.steps.filter((s) => isMe(data.me, s.assignee)) : [], all: data?.steps ?? [], today, failed: q.failed, known: data !== undefined }), [data, today, q.failed]);
 }
 
 export const stepRoute = (s: UpcomingStep): Route => ({ kind: 'project', projectId: s.projectId, tab: 'tab:runsheets', anchor: s.sheetId });

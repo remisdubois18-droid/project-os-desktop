@@ -4,6 +4,7 @@
  * Un déroulé lancé montre toutes ses étapes ouvertes jusqu'à `until`, à l'heure attendue : une étape en retard reste due. Un déroulé pas
  * encore lancé ne montre que celles prévues entre `from` et `until` : hier, il n'a pas eu lieu, il ne réclame rien.
  */
+import { plural } from '../domain/text';
 import { runsheetTiming } from './forecast';
 import type { Runsheet, RunsheetStepKind } from './model';
 
@@ -19,6 +20,8 @@ export interface UpcomingStep {
   assignee: string | null;
   /** Heure réelle du début si l'étape est en cours, sinon heure attendue. */
   at: string;
+  /** Heure prévue : elle ne glisse pas avec un retard. */
+  planned: string;
   running: boolean;
   /** Le déroulé est lancé. */
   live: boolean;
@@ -35,13 +38,34 @@ export function upcomingSteps(sources: readonly UpcomingSource[], now: number, f
     if (sheet.endedAt !== null) continue;
     const live = sheet.startedAt !== null;
     const { main, back } = runsheetTiming(sheet, now);
-    for (const { step, state, start } of [...main, ...back]) {
+    for (const { step, state, start, plannedStart } of [...main, ...back]) {
       if ((state !== 'todo' && state !== 'running') || start === null || start >= until || (!live && start < from)) continue;
       out.push({
         projectId: project.id, projectName: project.name, projectCode: project.code, sheetId: sheet.id, sheetTitle: sheet.title,
-        stepId: step.id, title: step.title, kind: step.kind, assignee: step.assignee, at: new Date(start).toISOString(), running: state === 'running', live,
+        stepId: step.id, title: step.title, kind: step.kind, assignee: step.assignee, at: new Date(start).toISOString(), planned: new Date(plannedStart ?? start).toISOString(), running: state === 'running', live,
       });
     }
   }
   return out.sort((a, b) => a.at.localeCompare(b.at) || a.sheetId.localeCompare(b.sheetId) || a.stepId.localeCompare(b.stepId));
 }
+
+/* ------------------------------------------------------------------ Prévenir (D-832) */
+
+/** Une étape s'annonce dix minutes avant son heure attendue, et encore dix minutes après : au-delà, elle ne se signale plus d'elle-même. */
+export const STEP_NOTICE_MIN = 10;
+const NOTICE_MS = STEP_NOTICE_MIN * 60_000;
+
+/** À annoncer une seule fois ; une étape décalée s'annonce de nouveau à sa nouvelle heure. */
+export const stepNoticeKey = (s: Pick<UpcomingStep, 'stepId' | 'planned'>): string => `${s.stepId}@${s.planned}`;
+
+/** Étapes à annoncer maintenant. Une étape déjà commencée n'a plus besoin de l'être. */
+export const stepsToTell = (steps: readonly UpcomingStep[], now: number): UpcomingStep[] => steps.filter((s) => !s.running && Math.abs(Date.parse(s.at) - now) <= NOTICE_MS);
+
+/** Prochaine heure où une étape s'annoncera ; `null` si aucune. */
+export function nextStepNotice(steps: readonly UpcomingStep[], now: number): string | null {
+  const next = Math.min(...steps.filter((s) => !s.running).map((s) => Date.parse(s.at) - NOTICE_MS).filter((t) => t > now));
+  return Number.isFinite(next) ? new Date(next).toISOString() : null;
+}
+
+/** Notification du poste : un nombre, jamais un titre. */
+export const stepsSoonText = (n: number): string => `${plural(n, 'étape de déroulé', 'étapes de déroulé')} à faire bientôt`;
