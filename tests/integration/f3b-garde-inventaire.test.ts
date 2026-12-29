@@ -413,6 +413,10 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'bookings.conflicts',
   'bookings.takeMoved',
   'bookings.takeReleased',
+  // EQ-6, EQ-8 : avis d'annulation et réservations dans une salle hors service, à l'espace comme le reste des réservations (les autres lisent ; chacun n'écarte que les siens).
+  'bookings.cancelledForMe',
+  'bookings.dismissCancelNotice',
+  'bookings.inRetired',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',
