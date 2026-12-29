@@ -52,7 +52,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 - Vos éléments et leur historique sont gardés.
 - Si la méthode vient de Project OS, ou si d’autres projets la suivent, ce projet reçoit sa propre copie. Les prochaines versions de la méthode d’origine ne lui sont plus proposées.
 - Si la méthode est à vous et que d’autres projets la suivent, choisissez : pour ce projet seulement, ou pour la méthode.
-- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. C’est possible tant que rien d’autre n’a été fait dans le projet.
+- Pour revenir en arrière, ouvrez la **Fiche projet**, cadre **Version de la méthode**, puis **Annuler le changement de version**. Si vous avez travaillé depuis, le bouton **Revenir à la version … en gardant le travail…** le remplace.
 - Une rubrique ne peut pas être ajoutée si la méthode a déjà un type du même nom, réglé autrement. La fenêtre le dit.
 - Dans un projet partagé, seule la personne responsable du projet peut ajouter une rubrique.
 
@@ -316,6 +316,31 @@ cliquez-le pour la retrouver. **Supprimer**, dans la fenêtre **Affichage…**, 
 - Vos colonnes et votre regroupement restent d’une ouverture à l’autre. Pour garder aussi le tri et les éléments masqués, enregistrez la vue.
 - La colonne **Étiquettes** paraît dès qu’un élément en porte une. Elle ne va pas dans l’export.
 - Vous pouvez garder 20 affichages par liste.
+
+### Faire un total au pied de la liste
+
+Sous chaque colonne de nombres, le menu **Calculer…** propose **Somme**, **Moyenne**, **Plus petit** et **Plus grand**.
+
+- Le calcul porte sur toutes les lignes que le filtre laisse, même celles qui ne sont pas encore à l’écran.
+- Si la liste est regroupée, chaque groupe montre aussi son résultat.
+- Une ligne sans nombre ne compte pas.
+- Le choix est gardé avec l’affichage de la liste, et dans une vue enregistrée.
+
+### Colorer selon une condition
+
+Une couleur fait ressortir ce qui compte pour vous, par exemple les actions de priorité haute.
+
+1. Cliquez **Couleurs…**, au-dessus de la liste, du Kanban, du Planning ou du Calendrier.
+2. Cliquez **Ajouter une couleur** et choisissez-la.
+3. Sous **Quand**, ajoutez une ou plusieurs conditions. La vue change tout de suite.
+4. Cliquez **Fermer**.
+
+**À savoir :**
+
+- Vos couleurs sont à vous seul et valent pour ces quatre vues du projet. Une ligne au-dessus de la vue dit ce que chacune veut dire.
+- Si un élément remplit plusieurs conditions, la première donne sa couleur. Glissez une couleur par sa poignée pour changer l’ordre.
+- Dans le Planning, une tâche bloquée reste rouge. Un jalon et une tâche qui en regroupe d’autres gardent leur aspect.
+- Vous pouvez poser 8 couleurs par projet.
 
 ### Voir en galerie
 

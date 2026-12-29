@@ -207,6 +207,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           {tail > 0 && <span className={`timeline-late-tail${stop !== undefined ? ' is-blocked' : ''}`} aria-hidden="true" style={{ left: left + w, width: tail }} />}
           <button
             type="button"
+            data-item-color={point || stop !== undefined ? undefined : filter.colors.of(item.id)}
             className={`timeline-bar cat-${cat}${late.has(item.id) ? ' is-overdue' : ''}${stop !== undefined ? ' is-blocked' : ''}${point ? ' is-milestone' : ''}`}
             style={{ left, width: Math.max(w, 8) }}
             title={title}
@@ -253,6 +254,7 @@ export function TimelineView({ view, ctx }: { view: ViewDef; ctx: ProjectContext
           dit comment faire paraître un élément. */}
       <KanbanFilterBar
         {...filter.barProps}
+        colors={filter.colors}
         inline={
           nothingDated ? null : (
             <TimelineControls

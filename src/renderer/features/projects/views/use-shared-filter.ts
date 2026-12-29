@@ -23,6 +23,7 @@ import { EMPTY_FILTER, applyToItems, followPeople, hiddenCount, isFilterActive, 
 import { KEYS_NOTHING, keysCleared, type FilterNoun } from './kanban-filter-messages';
 import type { KanbanFilterBarProps } from './KanbanFilterBar';
 import { useCurrentPerson } from './use-current-person';
+import { useItemColors, type ItemColors } from '../colors/use-item-colors';
 import { useFilterFields } from './use-filter-fields';
 import { useViewCondition } from './use-view-condition';
 import { useDoneState } from './use-done-state';
@@ -224,6 +225,8 @@ export interface ViewFilter {
   frameProps: ReturnType<typeof useFilterKeys>['frameProps'];
   /** Étiquettes que le filtre lit déjà (T8) : la Liste les montre sans relire les étiquettes. Lecture seule, aucune lecture de plus. */
   labels: LabelsUiState;
+  /** Couleurs selon une condition (D-1092) ; la vue qui les montre les passe aussi à sa barre. */
+  colors: ItemColors;
 }
 
 /**
@@ -259,6 +262,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     doneReady: done.ready,
     currentName: shared.currentName,
   });
+  const colors = useItemColors({ ctx, info: rules.info, typeKeys, assignments: labels.state?.assignments, archived: archive.hidden, today });
   const { frameProps, keys } = useFilterKeys(shared.active, 'éléments');
   if (condition.onlyIf) env.onlyIf = condition.onlyIf;
   env.holds = rules.holds;
@@ -280,6 +284,7 @@ export function useViewFilter(ctx: ProjectContext, view: ViewDef, items: readonl
     viewEmpties: (shown = () => true) => !allowed.some(shown) && unarchived.some(shown),
     frameProps,
     labels,
+    colors,
     barProps: {
       keys,
       shared: true,

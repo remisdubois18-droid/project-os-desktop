@@ -92,6 +92,7 @@ import { useBoardMenus } from './use-board-menus';
 import { startDisplay } from '../../../../core/domain/view-start';
 import { useViewCondition, viewStartFields } from './use-view-condition';
 import { computeFilterContext, useFilterKeys, useSharedFilter } from './use-shared-filter';
+import { useItemColors } from '../colors/use-item-colors';
 import { useFilterFields } from './use-filter-fields';
 import { intakeColumnId, withoutArchived } from '../../../../core/domain/board-archive';
 import { ArchiveUndoBar } from './KanbanArchivePanel';
@@ -173,6 +174,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
   const { accountKey } = useCurrentPerson();
   const { filter, setFilter, removedLabelIds, me, currentName } = useSharedFilter(ctx.project.id, known ? known.map((l) => l.id) : null);
   const filterRules = useFilterFields({ ctx, typeKeys: view.typeKeys, labels: known, filter, today: toIsoDate(new Date()), currentName });
+  const colors = useItemColors({ ctx, info: filterRules.info, typeKeys: view.typeKeys, assignments: labels.state?.assignments, archived: archive.hidden, today: toIsoDate(new Date()) });
   // D-550 à D-553 : présentation du tableau, affichage en cours, statuts passés des cartes.
   const { look, ready: lookReady } = useBoardLook(ctx.project.id, view.key, copy || info.mode === 'mixed');
   const start = startDisplay(def, view);
@@ -727,6 +729,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     return { since: showsDays || late ? days : undefined, advised: late ? state!.maxDays : undefined };
   };
   const factsOf = (i: Item): CardFacts => ({
+    color: colors.of(i.id),
     ...(ctx.project.teamRights ? rightsOf(i.typeKey) : {}),
     overdue: late.has(i.id),
     blocked: blockedStates.has(i.state ?? '') ? { label: blockedStates.get(i.state ?? '')!, days: blockedSince.get(i.id) ?? null } : undefined,
@@ -844,7 +847,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
         />
       )}
       {/* F1 (UI-R01) : la ligne du tableau (colonnes, « Pourquoi ? », menu, suivi du statut) rejoint celle du bouton « Filtrer ». */}
-      <KanbanFilterBar condition={condition.info} rules={filterRules.info} shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={known} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 ? { done: doneIds.size, total: boxCards } : null}
+      <KanbanFilterBar colors={colors} condition={condition.info} rules={filterRules.info} shared what="cartes" me={me} keys={filterKeys.keys} filter={filter} onChange={setFilter} labels={known} people={peopleIn(items, filterEnv.personOf)} hidden={hiddenCards} doneInfo={boxCards > 0 ? { done: doneIds.size, total: boxCards } : null}
         inline={
           <>
           {!copy && (
