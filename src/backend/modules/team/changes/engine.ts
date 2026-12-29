@@ -778,7 +778,7 @@ export class TeamChanges {
     const lot = { scope: descriptor, refs, deviceId: writer.deviceId, memberId: writer.memberId, seen, teamSeen, stamp: first, rows: [...rows], acts: [...acts] };
     const refusal = this.requireLaw().judge(lot);
     if (refusal !== null) {
-      if (!as.refused) throw new PosError('FORBIDDEN', refusal);
+      if (!as.refused) throw new PosError('FORBIDDEN', refusal, { reason: 'team_right' });
       for (const r of refs) this.register.setVerdict(scope, r, 'refused', `rights:${refusal}`);
       as.refused.push(...rows.map((r) => ({ scope, table: r.table, key: keyText(r.key) })));
       // Ce que l'effacement d'ici avait emporté ou vidé n'est pas nommé dans le geste : cela revient aussi.
