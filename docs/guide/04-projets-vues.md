@@ -350,6 +350,7 @@ Sous chaque colonne de nombres, le menu **Calculer…** propose **Somme**, **Moy
 - Le calcul porte sur toutes les lignes que le filtre laisse, même celles qui ne sont pas encore à l’écran.
 - Si la liste est regroupée, chaque groupe montre aussi son résultat.
 - Une ligne sans nombre ne compte pas.
+- Quand le projet gère la TVA, un total de montants compte en HT ou en TTC, comme le budget, et il le dit.
 - Le choix est gardé avec l’affichage de la liste, et dans une vue enregistrée.
 
 ### Colorer selon une condition
@@ -422,6 +423,8 @@ La question de l’étape 2 paraît si un filtre ou la condition de la vue est a
 **À savoir :**
 
 - L’export ne change rien dans le projet. Les valeurs sont écrites en texte, sans formule.
+- Vos couleurs, leur sens et les totaux du pied de la liste sont dans le fichier, sauf en `.csv`. Les totaux de chaque groupe n’y sont pas.
+  Un PDF qui dessine le Kanban ou le planning n’a pas les couleurs.
 - Un fichier existant n’est remplacé qu’après votre confirmation.
 - Les nombres de lignes sont ceux du moment où vous ouvrez la fenêtre.
 
