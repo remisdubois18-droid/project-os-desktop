@@ -20,6 +20,7 @@ import { actionChoices, checkSpec, conditionChoices, newAction, newCondition, ne
 import { FlowMessage } from './FlowMessage';
 import { FlowTrialView } from './FlowTrial';
 import { FlowSchedule } from './FlowSchedule';
+import { ProposalNotes } from '../../components/ai-propose/ProposalNotes';
 import { Pick } from './Pick';
 
 const MARKS = (type: ObjectTypeDef | null, of: string) => (type ? `${hasDue(type) ? '{titre}, {référence} et {échéance}' : '{titre} et {référence}'} sont remplacés par ceux de ${of}, {date} par le jour même.` : '{date} est remplacé par le jour même.');
@@ -195,13 +196,13 @@ export interface FlowDraft {
 }
 
 /** `onSave` rend la raison d'un refus, ou `null`. */
-export function FlowEditor({ def, start, isNew, forMethod = false, onTry, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; /** Proposé par une méthode (D-634) : aucune personne nommée. */ forMethod?: boolean; /** Essai sans rien changer (D-980) ; absent, il n'est pas proposé. */ onTry?: ((spec: FlowSpec) => Promise<FlowTrial>) | undefined; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
+export function FlowEditor({ def, start, isNew, forMethod = false, proposed, onTry, onSave, onClose }: { def: MethodDefinition; start: FlowDraft; isNew: boolean; /** Proposé par une méthode (D-634) : aucune personne nommée. */ forMethod?: boolean; /** Proposé par une IA (D-1014) : ce qui n'a pas été repris. Quitter se confirme, et il s'enregistre sans agir tant que la personne ne le dit pas. */ proposed?: readonly string[] | undefined; /** Essai sans rien changer (D-980) ; absent, il n'est pas proposé. */ onTry?: ((spec: FlowSpec) => Promise<FlowTrial>) | undefined; onSave(d: FlowDraft): Promise<string | null>; onClose(): void }) {
   const id = useId();
   const [name, setName] = useState(start.name);
   const [spec, setSpec] = useState(start.spec);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [active, setActive] = useState(true);
+  const [active, setActive] = useState(!proposed);
   const [trial, setTrial] = useState<FlowTrial | null>(null);
   const [trying, setTrying] = useState(false);
   const latest = useRef(spec);
@@ -210,7 +211,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onTry, onSave
   const [leaving, setLeaving] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const type = findType(def, spec.typeKey);
-  const changed = name !== start.name || JSON.stringify(spec) !== JSON.stringify(start.spec);
+  const changed = proposed !== undefined || name !== start.name || JSON.stringify(spec) !== JSON.stringify(start.spec);
   const close = () => (changed ? setLeaving(true) : onClose());
   // Une ligne ajoutée reçoit le focus ; une ligne retirée le rend à la précédente, sinon au bouton d'ajout de sa partie.
   const [moved, setMoved] = useState<{ part: Part; line: number } | null>(null);
@@ -301,6 +302,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onTry, onSave
       }
     >
       <div className="flow-editor" ref={body}>
+        <ProposalNotes notes={proposed} />
         <section className="flow-step" aria-labelledby={`${id}-when`}>
           <h3 id={`${id}-when`}>Quand</h3>
           <div className="flow-line-fields">

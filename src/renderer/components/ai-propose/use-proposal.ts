@@ -1,5 +1,5 @@
 /**
- * « Décrire, et laisser l'IA proposer » (D-719) : la suite commune au plan de projet, au schéma et à la méthode. Écrire son besoin, voir ce qui
+ * « Décrire, et laisser l'IA proposer » (D-719) : la suite commune à tout ce que l'IA propose. Écrire son besoin, voir ce qui
  * part, envoyer, relire. L'état vit chez l'écran appelant : il survit au passage par une autre fenêtre.
  */
 import { useEffect, useRef, useState } from 'react';
