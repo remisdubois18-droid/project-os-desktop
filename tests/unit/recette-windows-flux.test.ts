@@ -539,7 +539,7 @@ describe('tâches : composant OneNote, parts, LibreOffice', () => {
 
   it('LibreOffice : installé par le script épinglé sur les trois tâches Windows, plafonné ; verdict d’échec sur les parcours', () => {
     for (const id of ['e2e-sources', 'installateur']) expect(etape(id, 'Optional LibreOffice converter'), id).toContain('run: ./scripts/windows/installer-libreoffice.ps1');
-    for (const id of ['tests', 'e2e-sources', 'installateur']) expect(etape(id, 'Optional LibreOffice converter'), id).toMatch(/timeout-minutes: 15/);
+    for (const id of ['tests', 'e2e-sources', 'installateur']) expect(etape(id, 'Optional LibreOffice converter'), id).toMatch(/timeout-minutes: 45/);
     expect(etape('tests', 'Optional LibreOffice converter')).toContain('if: ${{ always() }}');
     // D-228 : sur la tâche « tests », LibreOffice installé et contrôlé = exigé pour la suite de la part (Vitest et rejeu
     // Electron) ; la variable n'est écrite qu'après le script, qui s'arrête à la première exception, et seulement ici (les
