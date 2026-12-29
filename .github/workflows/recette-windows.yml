@@ -352,7 +352,7 @@ jobs:
         # les essais tournent quand même (if: always()) et ceux de LibreOffice s'ignorent alors avec motif (variable non
         # posée), la part restant rouge par cette étape. D-228 : réussite = PROJECT_OS_REQUIRE_LIBREOFFICE=1 pour la suite de
         # la part (tests/helpers/exigence-composants.mts) : un essai LibreOffice qui ne le trouverait pas échoue, jamais ignoré.
-        timeout-minutes: 15
+        timeout-minutes: 45
         shell: pwsh
         run: |
           ./scripts/windows/installer-libreoffice.ps1
@@ -654,7 +654,7 @@ jobs:
         # tâche à la fin.
         if: ${{ !cancelled() && matrix.part == 1 && needs.demande.outputs.e2e_files == '' && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 45
         shell: pwsh
         run: ./scripts/windows/installer-libreoffice.ps1
       - name: End-to-end journeys with LibreOffice on the sources (second pass; journeys that need its absence excluded with their reason)
@@ -1054,7 +1054,7 @@ jobs:
         # tâche à la fin.
         if: ${{ !cancelled() && matrix.part == 1 && needs.demande.outputs.e2e_files == '' && (steps.parcours.outcome == 'success' || steps.parcours.outcome == 'failure') }}
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 45
         shell: pwsh
         run: ./scripts/windows/installer-libreoffice.ps1
       - name: End-to-end journeys with LibreOffice on the installed application (second pass; journeys that need its absence excluded with their reason)
