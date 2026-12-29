@@ -1,6 +1,6 @@
 /** Point de départ d'une procédure (D-963) : un tableau d'étapes collé d'un tableur. */
 import { useRef, useState } from 'react';
-import { procedureFromTable, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_LIMITS, procedureFromTable, type DiagramModel } from '../../../core/diagrams';
 import { plural } from '../../../core/domain/text';
 import { toApiError } from '../../api/client';
 import { Button, FormField } from '../../components/ui';
@@ -25,6 +25,9 @@ export function ProcedureStart({ taken, onChange }: { taken: DiagramModel | null
           table.unknown.length > 0 ? `Suites introuvables, à relier sur le dessin : ${some(table.unknown)}.` : '',
           table.doubled.length > 0 ? `Numéros écrits deux fois, la première ligne compte : ${some(table.doubled)}.` : '',
           table.shapes.length > 0 ? `Formes inconnues, choisies d’après l’étape : ${some(table.shapes)}.` : '',
+          table.ignored.length > 0 ? `Colonnes non reprises : ${some(table.ignored)}.` : '',
+          table.nameless > 0 ? `${plural(table.nameless, 'ligne sans texte d’étape, laissée', 'lignes sans texte d’étape, laissées')} de côté.` : '',
+          table.cut.length > 0 ? `Textes trop longs, coupés à ${DIAGRAM_LIMITS.labelChars} signes : ${some(table.cut)}.` : '',
         ]
           .filter(Boolean)
           .join(' '),

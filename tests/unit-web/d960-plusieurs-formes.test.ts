@@ -51,6 +51,17 @@ describe('D-960 — plusieurs formes', () => {
     expect(at(again.model, again.selection![0]!).x).toBe(48);
   });
 
+  it('couper puis coller chez soi garde la tâche, une seule fois ; ailleurs, la perte est dite', () => {
+    const src = proc();
+    src.nodes[0] = { ...src.nodes[0]!, itemId: 't1' } as (typeof src.nodes)[number];
+    const clip = readClip(JSON.stringify(clipOf(src, ['a'], 'doc', true)))!;
+    const once = ok(pasteClip(ok(removeMany(src, ['a'])).model, clip, 'doc', []));
+    expect(at(once.model, once.selection![0]!).itemId).toBe('t1');
+    const twice = ok(pasteClip(once.model, clip, 'doc', []));
+    expect(at(twice.model, twice.selection![0]!).itemId).toBeUndefined();
+    expect(ok(pasteClip(proc(), clip, 'autre', [])).message).toContain('sans sa tâche');
+  });
+
   it('couloir retrouvé par son nom, sinon hors couloir et dit', () => {
     const src = { ...proc(), lanes: [{ id: 'l1', label: 'Accueil' }] } as DiagramModel;
     src.nodes[0] = { ...src.nodes[0]!, lane: 'l1' };
@@ -82,6 +93,14 @@ describe('D-961 — suite, palette, de haut en bas', () => {
     expect(p.x !== q.x || p.y !== q.y).toBe(true);
     expect(at(ok(addNext(map(), 'x', 'right', 'I')).model, 'n1').parent).toBe('x');
     expect(at(ok(addNext(map(), 'x', 'bottom', 'I')).model, 'n1').parent).toBe('r');
+  });
+
+  it('la suite reste chez le même acteur quand deux couloirs se chevauchent', () => {
+    const m = { schemaVersion: 1, kind: 'procedure', lanes: [{ id: 'l1', label: 'Un' }, { id: 'l2', label: 'Deux' }], nodes: [step('a', 0, 0, { lane: 'l1' }), step('b', 0, 300, { lane: 'l1' }), step('c', 400, 200, { lane: 'l2' })], edges: [] } as DiagramModel;
+    for (const side of ['right', 'bottom'] as const) {
+      const r = ok(addNext(m, side === 'right' ? 'c' : 'a', side, 'S'));
+      expect(at(r.model, r.selected!).lane).toBe(side === 'right' ? 'l2' : 'l1');
+    }
   });
 
   it('palette : lâchée, sans lien et centrée ; cliquée, reliée à la forme choisie', () => {

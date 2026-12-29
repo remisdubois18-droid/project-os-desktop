@@ -6,14 +6,20 @@ import { foldText } from '../domain/text';
 import { PosError } from '../contracts/errors';
 import { checkDiagram, diagramVersionOf, PROCEDURE_SHAPES, type DiagramModel, type DiagramNode, type DiagramShape } from './model';
 import { DIAGRAM_LIMITS } from './model-rules';
-import { cleanCell, columnOf, tableRows } from './pasted-table';
+import { cleanCell, isCut, tableRows } from './pasted-table';
 import { SHAPE_NAMES } from './shapes';
 
-const NUMBER_WORDS = ['n°', 'no', 'n', 'numero', 'num', '#', 'id', 'identifiant', 'ordre', 'rang', 'numero d’etape', "numero d'etape", 'n° etape', 'n° d’etape', "n° d'etape"];
-const STEP_WORDS = ['etape', 'etapes', 'action', 'activite', 'tache', 'libelle', 'description', 'intitule', 'nom', 'operation', 'step', 'quoi'];
-const SHAPE_WORDS = ['forme', 'type', 'nature', 'type d’etape', "type d'etape"];
-const ACTOR_WORDS = ['acteur', 'acteurs', 'qui', 'responsable', 'couloir', 'service', 'role', 'fonction'];
-const NEXT_WORDS = ['suite', 'suivant', 'suivante', 'suivants', 'suivantes', 'etape suivante', 'etapes suivantes', 'ensuite', 'vers', 'next'];
+type Role = 'number' | 'label' | 'shape' | 'actor' | 'next';
+/** Titres de colonnes : mots entiers, puis débuts (« Acteur principal », « Libellé de l'étape »). Le premier rôle qui convient l'emporte. */
+const HEADS: readonly (readonly [role: Role, words: readonly string[], starts: readonly string[]])[] = [
+  ['next', ['next', 'vers'], ['suite', 'suivant', 'ensuite', 'etape suivante', 'etapes suivantes', 'prochaine etape']],
+  ['number', ['n°', 'no', 'n', 'num', '#', 'id', 'identifiant', 'ordre', 'rang'], ['n° ', 'numero']],
+  ['shape', ['nature'], ['forme', 'type']],
+  ['actor', ['qui', 'couloir', 'fonction'], ['acteur', 'responsable', 'service', 'role']],
+  ['label', ['step', 'quoi', 'nom'], ['etape', 'action', 'activite', 'tache', 'libelle', 'description', 'intitule', 'nom de', 'operation']],
+];
+/** Au-delà, la lecture figerait l'écran ; une procédure de 2 000 étapes tient largement. */
+const MAX_CHARS = 500_000;
 const END_WORDS = ['fin', 'aucune', 'aucun', 'stop', '-', '–', '—'];
 
 /** Mots d'une colonne « Forme » : les noms des formes à l'écran, et leurs synonymes courants. */
@@ -32,6 +38,12 @@ export interface ProcedureTable {
   doubled: string[];
   /** Mots de la colonne « Forme » qui ne disent aucune forme connue. */
   shapes: string[];
+  /** Colonnes remplies dont rien n'est repris. */
+  ignored: string[];
+  /** Lignes remplies mais sans texte d'étape, laissées de côté. */
+  nameless: number;
+  /** Textes d'étape ou d'acteur trop longs, coupés. */
+  cut: string[];
 }
 
 interface Row {
@@ -47,11 +59,12 @@ interface Link {
   label: string;
 }
 
-const isNumber = (text: string) => /^\d{1,6}[.)]?$/.test(text.trim());
+/** « 3 », « 3. », « 3) », « 1.2 ». */
+const isNumber = (text: string) => /^\d{1,6}(\.\d{1,4}){0,4}[.)]?$/.test(text.trim());
 /** « 03. » et « 3 » désignent la même étape. */
 const numberKey = (text: string) => {
   const t = foldText(cleanCell(text));
-  return isNumber(t) ? String(Number.parseInt(t, 10)) : t;
+  return isNumber(t) ? t.replace(/[.)]$/, '').split('.').map(Number).join('.') : t;
 };
 
 /** Suites d'une case : « 5 », « 5 ; 7 », « Oui : 5 ; Non : 3 », « Oui → 5 », « 5 (Oui) ». `null` : la suite ne désigne aucune étape. */
@@ -92,8 +105,36 @@ function linksOf(cell: string, find: (ref: string) => string | undefined): { lin
       else for (const p of part.split(mark)) take(p, more.filter((m) => m !== mark));
     }
   };
-  take(cell.slice(0, 4_000), ['\n', ';', '|', ',']);
+  take(cell, ['\n', ';', '|', ',']);
   return { links, unknown, ends };
+}
+
+interface Columns extends Readonly<Record<Role, number>> {
+  titled: boolean;
+}
+
+/** Colonnes dites par la première ligne ; `null` : ce n'est pas une ligne de titres. */
+function titledColumns(rows: readonly string[][]): Columns | null {
+  const body = rows.slice(1);
+  let exact = false;
+  const roles = (rows[0] ?? []).map((cell): Role | null => {
+    const head = foldText(cleanCell(cell)).replaceAll('’', "'").replaceAll('(s)', 's').replace(/ ?[:.]$/, '');
+    const found = HEADS.find(([, words, starts]) => words.includes(head) || starts.some((w) => head.startsWith(w)));
+    if (found && (found[1].includes(head) || found[2].some((w) => head === w || head === `${w}s`))) exact = true;
+    return found?.[0] ?? null;
+  });
+  const known = new Set(roles.filter((r) => r !== null));
+  // Un seul mot reconnu, dans un tableau de plusieurs colonnes ou au début d'une phrase, peut être une vraie étape.
+  if (!exact || (known.size < 2 && !(roles.length === 1 && known.has('label')))) return null;
+  const at = (role: Role) => roles.indexOf(role);
+  const numbered = (c: number) => body.length > 0 && body.every((r) => isNumber(r[c] ?? ''));
+  // « Étape | Action » avec des numéros sous « Étape » : le numéro, puis le texte. Sans titre connu, la première colonne inconnue porte le texte.
+  const named = [...roles.keys()].filter((c) => roles[c] === 'label');
+  const texts = [...named, ...[...roles.keys()].filter((c) => roles[c] === null && cleanCell(rows[0]![c]!) !== '')];
+  const label = texts.find((c) => !numbered(c)) ?? texts[0];
+  if (label === undefined) return null;
+  const number = at('number') >= 0 ? at('number') : (named.find((c) => c !== label && numbered(c)) ?? -1);
+  return { titled: true, number, label, shape: at('shape'), actor: at('actor'), next: at('next') };
 }
 
 /**
@@ -101,23 +142,34 @@ function linksOf(cell: string, find: (ref: string) => string | undefined): { lin
  * Une suite vide mène à la ligne d'en dessous, sauf pour une fin ; « Fin » dans la suite arrête le parcours.
  */
 export function procedureFromTable(text: string): ProcedureTable {
-  const rows = tableRows(text);
-  const column = (words: readonly string[]) => columnOf(rows[0], words);
-  const titled = column(STEP_WORDS) >= 0;
-  const body = titled ? rows.slice(1) : rows;
-  const first = !titled && body.length > 0 && body.every((r) => isNumber(r[0] ?? '')) ? 1 : 0;
-  const at = titled
-    ? { number: column(NUMBER_WORDS), label: column(STEP_WORDS), shape: column(SHAPE_WORDS), actor: column(ACTOR_WORDS), next: column(NEXT_WORDS) }
-    : { number: first - 1, label: first, shape: -1, actor: first + 1, next: first + 2 };
+  if (text.length > MAX_CHARS) throw new PosError('VALIDATION', `Ce tableau dépasse ${MAX_CHARS.toLocaleString('fr-FR')} signes. Collez-en une partie.`);
+  // Sans tabulation, une virgule fait partie du texte, sauf si la première ligne donne des titres de colonnes.
+  const split = text.includes('\t') ? null : tableRows(text);
+  const rows = split && split[0] && split[0].length > 1 && titledColumns(split) ? split : tableRows(text, '\t');
+  const heads = titledColumns(rows);
+  const body = heads ? rows.slice(1) : rows;
+  const first = !heads && body.length > 0 && body.every((r) => isNumber(r[0] ?? '') && r.length > 1) ? 1 : 0;
+  const at: Columns = heads ?? { titled: false, number: first - 1, label: first, shape: -1, actor: first + 1, next: first + 2 };
+  const read = new Set([at.number, at.label, at.shape, at.actor, at.next]);
+  const wide = Math.max(0, ...rows.map((r) => r.length));
+  const ignored = Array.from({ length: wide }, (_, c) => c)
+    .filter((c) => !read.has(c) && body.some((r) => cleanCell(r[c] ?? '') !== ''))
+    .map((c) => (heads && cleanCell(rows[0]![c] ?? '')) || `colonne ${c + 1}`);
 
   const steps: Row[] = [];
   const shapes = new Set<string>();
   const doubled = new Set<string>();
+  const cut: string[] = [];
+  let nameless = 0;
   const byNumber = new Map<string, string>();
   const byName = new Map<string, string>();
   for (const [k, row] of body.entries()) {
     const label = cleanCell(row[at.label] ?? '');
-    if (label === '') continue;
+    if (label === '') {
+      nameless += 1;
+      continue;
+    }
+    for (const cell of [row[at.label], row[at.actor]]) if (cell && isCut(cell)) cut.push(`${cleanCell(cell).slice(0, 40)}…`);
     const told = cleanCell(row[at.shape] ?? '');
     const shape = SHAPES.get(foldText(told));
     if (told !== '' && shape === undefined) shapes.add(told);
@@ -172,5 +224,5 @@ export function procedureFromTable(text: string): ProcedureTable {
   });
   if (edges.length > DIAGRAM_LIMITS.edges) throw new PosError('VALIDATION', `Ce tableau donne plus de ${DIAGRAM_LIMITS.edges.toLocaleString('fr-FR')} liens. Collez-en une partie.`);
   const bare = { kind: 'procedure' as const, nodes, edges, ...(lanes.length > 0 ? { lanes } : {}) };
-  return { model: checkDiagram({ schemaVersion: diagramVersionOf(bare), ...bare }) as DiagramModel, unknown, doubled: [...doubled], shapes: [...shapes] };
+  return { model: checkDiagram({ schemaVersion: diagramVersionOf(bare), ...bare }) as DiagramModel, unknown, doubled: [...doubled], shapes: [...shapes], ignored, nameless, cut };
 }
