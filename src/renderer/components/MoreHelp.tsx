@@ -9,6 +9,7 @@ import { useId, useState, type ReactNode } from 'react';
 export function MoreHelp({
   lead,
   label = 'En savoir plus',
+  about,
   children,
   testId,
 }: {
@@ -16,6 +17,8 @@ export function MoreHelp({
   lead?: ReactNode;
   /** Texte du bouton. */
   label?: string;
+  /** Sujet, ajouté au nom lu quand la page a plusieurs aides de même texte. */
+  about?: string;
   /** Explication repliée. */
   children: ReactNode;
   testId?: string;
@@ -29,6 +32,7 @@ export function MoreHelp({
         {lead ? ' ' : null}
         <button type="button" className="link-button more-help-toggle" aria-expanded={open} aria-controls={id} onClick={() => setOpen((v) => !v)}>
           {label}
+          {about && <span className="sr-only"> : {about}</span>}
         </button>
       </p>
       <div id={id} className="more-help-body" hidden={!open}>

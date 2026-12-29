@@ -86,7 +86,7 @@ test('planning MPX trop long importé comme pièce : coupure annoncée en tête 
   await gesteVersion(doc, 1, 'Aperçu du texte');
   const dialog = page.getByRole('dialog');
   // Annonce visible au-dessus du texte, avant les 20 000 lignes montrées.
-  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(Tâches : 20\s000 premières lignes sur 20\s001\)\.$/);
+  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(Tâches\s: 20\s000 premières lignes sur 20\s001\)\.$/);
   await expect(dialog.locator('.documents-preview p').nth(1)).toHaveText('Projet : Planning long');
   await expect(dialog.locator('.documents-preview p').last()).toHaveText(/^Aperçu tronqué/);
   await app.close();
@@ -117,7 +117,7 @@ test('planning coupé par la lecture partagée de R : coupure annoncée dans le 
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
   await gesteVersion(doc, 1, 'Aperçu du texte');
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(lecture : Ligne 5 : valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);
+  await expect(dialog.getByRole('status')).toHaveText(/^Aperçu tronqué \(lecture\s: Ligne 5\s: valeur de 100\D?001 caractères.*coupée à la lecture\)\.$/u);
   await expect(dialog.locator('.documents-preview p').nth(2)).toHaveText('Tâches (2 lues)');
   await app.close();
 });

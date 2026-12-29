@@ -124,10 +124,11 @@ test('cinq parties, menu de chaque partie, menu du projet, reprise du dernier é
   await partie(page, 'Studio');
   await expect(page.getByRole('heading', { name: 'Modèles de documents', exact: true })).toBeVisible();
 
-  // « Aide » ne change pas de partie.
+  // « Aide » se marque seule (UXI-20, audit du 29/12) : la partie quittée n'est plus marquée, son menu reste.
   await rubrique(page, 'Aide');
   await expect(page.getByRole('heading', { name: 'Aide', exact: true })).toBeVisible();
-  await expect(partieOuverte(page)).toHaveText('Studio');
+  await expect(partieOuverte(page)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Modèles', exact: true })).toBeVisible();
 
   // « Changer de projet » : le choix d'un projet, qui liste le projet actif.
   await partie(page, 'Projet');

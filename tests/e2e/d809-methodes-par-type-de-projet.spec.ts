@@ -48,9 +48,10 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
       await rubrique(page, 'Projets');
       await nouveauProjet(page);
       const groupe = dialog.getByTestId('wizard-project-types');
-      await expect(groupe.locator('summary').first()).toHaveText(`Méthodes par type de projet : achat, déploiement, travaux… (${METHODES.length - i})`);
+      await expect(groupe.locator('summary').first()).toHaveText(`Méthodes par type de projet (${METHODES.length - i})`);
       await expect(dialog.getByTestId('wizard-library').locator('summary').first()).toHaveText('Plus de méthodes prêtes à l’emploi (10)');
-      await groupe.locator('summary').first().click();
+      // UXI-11 : ce groupe est ouvert d'emblée, en tête.
+      await expect(dialog.locator(`[data-library-choice="${m.key}"]`)).toBeVisible();
       await dialog.locator(`[data-library-choice="${m.key}"]`).scrollIntoViewIfNeeded();
       if (i === 0) {
         await shot(page, 'd809-nouveau-projet');

@@ -115,7 +115,7 @@ test('formes, données des tâches, organigramme et fichier Visio', async () => 
   await people.getByLabel('Responsable de Noa Girard').selectOption('Alix Morel');
   await shot(page, 'd724-organigramme-creation');
   await dialog.getByRole('button', { name: 'Créer le schéma' }).click();
-  await expect(plan.getByRole('option')).toHaveText([/Alix Morel, Cheffe de projet/, /Niveau 2 : Sacha Petit, Études/, /Niveau 2 : Noa Girard/]);
+  await expect(plan.getByRole('option')).toHaveText([/Alix Morel, Cheffe de projet/, /Niveau 2\s: Sacha Petit, Études/, /Niveau 2\s: Noa Girard/]);
   await plan.getByRole('option').nth(1).click();
   await page.locator('#diagrams-people-add').selectOption('Lou Fabre');
   await page.getByTestId('diagram-people-add').click();

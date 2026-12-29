@@ -90,7 +90,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await expect(section).toHaveAttribute('data-finance-ev', 'counted');
   const [y, m, d] = isoToday().split('-');
   // Date d'état : jour UTC lu par le serveur ; autour de minuit, il peut être la veille ou le lendemain du jour local.
-  await expect(section.locator('[data-finance="valeur-acquise-date"]')).toHaveText(/^Date d’état : \d{2}\/\d{2}\/\d{4}$/);
+  await expect(section.locator('[data-finance="valeur-acquise-date"]')).toHaveText(/^Date d’état\s: \d{2}\/\d{2}\/\d{4}$/);
   if (new Date().getUTCHours() >= 3 && new Date().getUTCHours() < 21) await expect(section.locator('[data-finance="valeur-acquise-date"]')).toHaveText(`Date d’état : ${d}/${m}/${y}`);
   await expect(kpi('plannedValue')).toHaveText(/^2\s000,00\s€$/);
   await expect(kpi('earnedValue')).toHaveText(/^1\s800,00\s€$/);
@@ -99,7 +99,7 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   await expect(kpi('cpi')).toHaveText('0,90');
   await expect(kpi('spi')).toHaveText('0,90');
   await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText('au plus 90 % ; quand le temps passé dépasse le prévu, au plus prévu ÷ passé');
-  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText(/Projection par la valeur acquise : 2\s222,22/);
+  await expect(section.locator('[data-finance="valeur-acquise-regle"]')).toContainText(/Projection par la valeur acquise\s: 2\s222,22/);
   await expect(section.locator('[data-finance="valeur-acquise-notes"]')).toContainText('ceux d’aujourd’hui');
   await expect(section.locator('[data-finance="valeur-acquise-ecartes"]')).toContainText('hors de la valeur acquise');
   await expect(section.locator('[data-finance="valeur-acquise-periodes"] tbody tr').first()).toBeVisible();

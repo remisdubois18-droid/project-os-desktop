@@ -273,7 +273,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(consultation.getByRole('status')).toHaveText('Type « Réunion » ajouté au brouillon (usage « Réunion »).');
     await expect(consultation.getByRole('alert')).toHaveCount(0);
     await expect(consultation.getByRole('button', { name: 'Ajouter le type « Réunion »', exact: true })).toHaveCount(0);
-    await consultation.getByLabel(/^Nom de la réunion « Réunion \d+ »$/).fill('Réunion publique');
+    await consultation.getByLabel(/^Nom de la réunion «\sRéunion \d+\s»$/).fill('Réunion publique');
     await expect(consultation.getByLabel('Obligation de la réunion « Réunion publique »')).toHaveValue('optional');
 
     // Les rôles de projet sont une fiche de la partie « Étapes » des réglages avancés.
@@ -326,7 +326,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
   test('3d — la « Délibération budgétaire » demandée pour ce point, preuve « Visas nominatifs » ; panne : visas sans rôle, bloquant, publication impossible, correction', async () => {
     const cadrage = page.getByRole('region', { name: 'Étape Cadrage' });
     await cadrage.getByRole('button', { name: 'Ajouter un document' }).first().click();
-    await cadrage.getByLabel(/^Nom du document « Document \d+ »$/).fill('Délibération budgétaire');
+    await cadrage.getByLabel(/^Nom du document «\sDocument \d+\s»$/).fill('Délibération budgétaire');
     const de = 'pour le document « Délibération budgétaire »';
     await cadrage.getByLabel('Obligation du document « Délibération budgétaire »').selectOption('required');
     await cadrage.getByLabel('Point de validation qui demande le document « Délibération budgétaire »').selectOption({ label: 'Arbitrage budgétaire' });
@@ -586,7 +586,7 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await expect(motif).toContainText('Documents obligatoires fournis');
     await expect(motif).toContainText('Manquant : « Délibération budgétaire » (visa de Marie Martin (« Responsable du budget ») manquant sur la version 1)');
     await expect(decision.getByRole('group', { name: 'Décision' })).toHaveAttribute('aria-describedby', 'decision-why');
-    await expect(decision.getByRole('group', { name: 'Décision' })).toHaveAccessibleDescription(/Pourquoi « Validé » n’est pas proposé/);
+    await expect(decision.getByRole('group', { name: 'Décision' })).toHaveAccessibleDescription(/Pourquoi «\sValidé\s» n’est pas proposé/);
     await decision.getByRole('button', { name: 'Annuler' }).click();
     await expect(decision).toBeHidden();
     // Même bloc pour le jalon : le point obligatoire non décidé, dit comme sous « Jalon ».

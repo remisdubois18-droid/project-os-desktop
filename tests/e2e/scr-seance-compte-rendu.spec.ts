@@ -200,10 +200,10 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   const version = r1.locator('details[data-version="1"]');
   const format = version.getByLabel('Format');
   await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-  await expect(page.getByText(/Copie rangée dans la réunion : .*\.html/)).toBeVisible();
+  await expect(page.getByText(/Copie rangée dans la réunion\s: .*\.html/)).toBeVisible();
   await format.selectOption('docx');
   await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-  await expect(page.getByText(/Copie rangée dans la réunion : .*\.docx/)).toBeVisible();
+  await expect(page.getByText(/Copie rangée dans la réunion\s: .*\.docx/)).toBeVisible();
 
   const chooseTarget = async (name: string) => {
     const filePath = join(outside, name);
@@ -215,7 +215,7 @@ test('séance : réserve saisie en séance, console, clôture, brouillon, public
   const htmlOut = await chooseTarget('CR-R-1-v1.html');
   await format.selectOption('html');
   await version.getByRole('button', { name: 'Enregistrer sous…' }).click();
-  await expect(page.getByText(/Compte rendu enregistré : /)).toBeVisible();
+  await expect(page.getByText(/Compte rendu enregistré\s: /)).toBeVisible();
   const docxOut = await chooseTarget('CR-R-1-v1.docx');
   await format.selectOption('docx');
   await version.getByRole('button', { name: 'Enregistrer sous…' }).click();

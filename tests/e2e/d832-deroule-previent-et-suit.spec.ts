@@ -31,7 +31,7 @@ test('étape annoncée, déroulé qui suit sa vague', async () => {
     const me = (await appelPont<{ name: string }>(page, 'profile.get', undefined)).name;
     const etape = (title: string, assignee: string | null) => ({ title, assignee, offsetMin: 0, durationMin: 10 });
     await appelPont(page, 'runsheet.create', { projectId, title: 'Coupure', startAt: new Date(Date.now() + 5 * 60_000).toISOString(), steps: [etape('Couper les accès', me), etape('Prévenir', null)] });
-    await expect(page.getByText(/Étape de déroulé bientôt : .*« Couper les accès »/)).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByText(/Étape de déroulé bientôt\s: .*«\sCouper les accès\s»/)).toBeVisible({ timeout: 30_000 });
     await expect.poll(() => textes().filter((t) => t.includes('déroulé'))).toEqual(['1 étape de déroulé à faire bientôt']);
     await shot(page, 'd832-etape-annoncee', { hideNotifications: false });
 

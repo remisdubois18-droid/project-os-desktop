@@ -68,7 +68,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await expect(table.locator('tr[data-decision-source="milestone"]')).toContainText('Urgence réglementaire');
 
   // Créer une décision depuis le registre ; elle y apparaît, non datée, en tête.
-  await page.getByRole('button', { name: 'Nouvelle décision' }).click();
+  await page.getByRole('button', { name: '+ Décision' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Titre').fill('Héberger l’intranet en interne');
   await dialog.getByRole('textbox', { name: 'Description' }).fill('Données sensibles : pas de sous-traitance.');
@@ -99,7 +99,7 @@ test('registre des décisions : une seule liste pour les décisions, les jalons 
   await pickPerson(dialog.getByLabel('Décideur'), 'Camille Test');
   await dialog.getByLabel('Date de décision').fill('2026-12-01');
   await dialog.getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : Prise \(D-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: Prise \(D-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(table.locator('tr[data-item-ref="D-1"]')).toContainText('Prise');

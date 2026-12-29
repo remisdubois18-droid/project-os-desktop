@@ -794,7 +794,7 @@ Si votre méthode n’a pas de type Réserve, chaque ligne crée une action à l
 
 ### Relier un livrable à son document
 
-Dans **Documents**, **Créer un livrable (note de cadrage…)** crée le document et le relie au livrable du même nom.
+Dans **Documents**, **Ajouter** puis **Créer un livrable (note de cadrage…)** crée le document et le relie au livrable du même nom.
 Si ce livrable n’existe pas, il est créé.
 
 Quand tous les documents reliés sont terminés, le livrable passe seul à « Validé », même s’il n’a pas été remis.

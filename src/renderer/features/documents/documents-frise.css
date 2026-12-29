@@ -3,7 +3,7 @@
  * largeur ; un document ouvert prend la place à droite de la liste.
  */
 @layer apparence {
-.documents-bar { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.documents-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 .documents-bar-create, .documents-bar-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .documents-bar-tools { gap: var(--space-2) var(--space-4); }
 .documents-bar-tools > .checkbox { margin: 0; }

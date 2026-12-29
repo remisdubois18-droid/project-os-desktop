@@ -107,7 +107,7 @@ test('Studio : la page d’une méthode dit ce que les modèles de documents fou
     await rubrique(page, 'Méthodes');
     await page.getByRole('button', { name: 'Ouvrir la version 1.18.0 de « Méthode simple »' }).click();
     const panneau = page.locator('details[data-deliverable-gaps]');
-    await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis : \d+ modèles attendent une information que la méthode ne fournit pas$/);
+    await expect(panneau.locator('summary')).toHaveText(/^Modèles de documents fournis\s: \d+ modèles attendent une information que la méthode ne fournit pas$/);
     await panneau.locator('summary').click();
     await expect(panneau.locator('[data-deliverable-gap="generique.note_cadrage"]')).toHaveText('Note de cadrage : toutes ses rubriques sont remplies par la méthode.');
     await expect(panneau.locator('[data-deliverable-gap="generique.pv_mep"]')).toContainText('À rédiger à la main : ');

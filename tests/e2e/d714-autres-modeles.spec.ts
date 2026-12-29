@@ -11,6 +11,7 @@ import { geste } from './helpers/modeles';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { appelPont } from './helpers/pont';
+import { ajouterDocument } from './helpers/documents';
 
 interface Item {
   id: string;
@@ -144,7 +145,7 @@ test('D-714 à D-716 : garder ce qui est fait, le reprendre dans un autre projet
 
   // La page et le sondage.
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   await fenetre('Écrire une page').getByLabel('Titre de la page').fill('Consignes');
   await fenetre('Écrire une page').getByRole('radio', { name: /^Mode d’emploi Votre modèle/ }).check();
   await shot(page, 'd715-05-ecrire-page');

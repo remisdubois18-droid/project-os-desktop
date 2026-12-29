@@ -66,7 +66,7 @@ test('Studio : un classeur avec calculs, couleurs et graphique', async () => {
   await page.getByTestId('template-cell-settings').getByLabel('Écriture').selectOption({ label: 'Montant en euros' });
   // Une faute se dit sous la grille, sans bloquer.
   await cellule('C5').fill('=RECHERCHEV(A1;B1:C2;2)');
-  await expect(editeur.getByText(/^Case C5 : Ce calcul restera du texte/)).toBeVisible();
+  await expect(editeur.getByText(/^Case C5\s: Ce calcul restera du texte/)).toBeVisible();
   await cellule('C5').fill('=SOMME(C2:C4)');
   await expect(editeur.getByText(/^Case C5/)).toHaveCount(0);
 

@@ -7,6 +7,7 @@ import { makeGif, makePng } from '../fixtures/visionneuse/image-builder';
 import { launch, sandbox, shot } from './app';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ajouterDocument } from './helpers/documents';
 
 test('images, alignement et couleurs dans une page', async () => {
   test.setTimeout(180_000);
@@ -29,7 +30,7 @@ test('images, alignement et couleurs dans une page', async () => {
   await page.getByRole('button', { name: 'Créer le projet' }).click();
   await expect(page.getByRole('heading', { name: /Portail/ })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   await page.getByRole('dialog').getByLabel('Titre de la page').fill('Visite du hall');
   await page.getByRole('button', { name: 'Créer la page' }).click();
   const input = page.getByTestId('page-input');

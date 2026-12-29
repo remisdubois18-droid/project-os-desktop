@@ -24,14 +24,14 @@ test('durée indicative au Studio, date suggérée retenue sur action puis modif
 
   // Studio : copie de la méthode par phases, durée indicative de 20 jours pour le cadrage.
   await rubrique(page, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
+  await page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Étapes' }).click();
   await expect(page.locator('#studio-phases')).toContainText('sert seulement à suggérer la date d’un jalon');
   await page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)').fill('0');
-  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/\d+ problèmes? détectés? : [1-9]\d* bloquants?/);
+  await expect(page.getByRole('region', { name: 'Validation de la méthode' })).toContainText(/\d+ problèmes? détectés?\s: [1-9]\d* bloquants?/);
   await page.getByLabel('Durée indicative de l’étape 1 (jours, facultatif)').fill('20');
   await expect(page.getByText('Validation : aucune erreur bloquante.')).toBeVisible();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();

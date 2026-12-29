@@ -59,7 +59,7 @@ test('planning : tableau modifiable à côté des barres, date imposée puis rec
   await test.step('lisible en clair et en sombre', () => lisibleClairEtSombre(page, 'planning et son tableau'));
 
   await test.step('changer la fin repousse la suivante ; un seul « Annuler »', async () => {
-    await tableau.getByRole('button', { name: new RegExp(`^Fin de ${a.ref} :`) }).click();
+    await tableau.getByRole('button', { name: new RegExp(`^Fin de ${a.ref}\\s:`) }).click();
     await tableau.getByLabel(`Fin de ${a.ref}`, { exact: true }).fill('2029-03-13');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await lire(b.id)).fields.debut).toBe('2029-03-14');
@@ -71,14 +71,14 @@ test('planning : tableau modifiable à côté des barres, date imposée puis rec
     await page.getByRole('separator', { name: 'Largeur du tableau du planning' }).focus();
     await page.keyboard.press('End');
     await expect(page.locator('.pos-gantt .wx-bar').first()).toBeVisible();
-    await tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref} : 5 j`) }).click();
+    await tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref}\\s: 5 j`) }).click();
     await page.keyboard.type('3');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await lire(a.id)).fields.echeance).toBe('2029-03-07');
-    await tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref} : 3 j`) }).click();
+    await tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref}\\s: 3 j`) }).click();
     await page.keyboard.type('9');
     await page.keyboard.press('Escape');
-    await expect(tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref} : 3 j`) })).toBeFocused();
+    await expect(tableau.getByRole('button', { name: new RegExp(`^Durée de ${a.ref}\\s: 3 j`) })).toBeFocused();
     await tableau.getByRole('button', { name: `Choisir le responsable de ${a.ref}`, exact: true }).click();
     await page.getByRole('menuitem', { name: 'Moi (Camille Martin)' }).click();
     await expect.poll(async () => (await lire(a.id)).fields.responsable).toBe('Camille Martin');

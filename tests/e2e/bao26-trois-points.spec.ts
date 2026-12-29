@@ -57,7 +57,7 @@ test('estimation à trois points : aide du Studio, publication, saisie 2-4-12 �
   await insert.locator('summary').click();
   await insert.getByLabel('Type qui reçoit l’estimation').selectOption({ label: 'Action' });
   await expect(insert).toContainText('Un champ de charge calculé ne se saisit plus à la main');
-  const asLoad = insert.getByRole('checkbox', { name: /Prendre « Charge estimée » comme champ de charge/ });
+  const asLoad = insert.getByRole('checkbox', { name: /Prendre «\sCharge estimée\s» comme champ de charge/ });
   await expect(asLoad).not.toBeChecked();
   await asLoad.check();
   await shot(page, 'bao26-01-trois-points-studio');

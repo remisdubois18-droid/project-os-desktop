@@ -274,7 +274,7 @@ export function ComplianceTab({ ctx }: { ctx: ProjectContext }) {
   const none = shown === 'requirements' ? 'Aucune exigence dans ce cas.' : 'Aucune preuve dans ce cas.';
   const count = shown === 'requirements' ? requirements.length : proofs.length;
   const total = o.requirements.length + o.proofs.length;
-  const word = (typeKey: string) => findType(def, typeKey)!.label.toLowerCase();
+  const name = (typeKey: string) => findType(def, typeKey)!.label;
   const body =
     count === 0 ? (
       <p className="muted">{none}</p>
@@ -291,12 +291,12 @@ export function ComplianceTab({ ctx }: { ctx: ProjectContext }) {
       <PageActions>
         {newReq && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(req.typeKey)}>
-            Ajouter : {word(req.typeKey)}
+            + {name(req.typeKey)}
           </Button>
         )}
         {newProofs.map((p, i) => (
           <Button key={p.typeKey} variant={!newReq && i === 0 ? 'primary' : 'secondary'} data-shortcut={!newReq && i === 0 ? 'new' : undefined} onClick={() => ctx.createItem(p.typeKey)}>
-            Ajouter : {word(p.typeKey)}
+            + {name(p.typeKey)}
           </Button>
         ))}
         {total > 0 && <RegisterExportButton register="compliance" project={ctx.project} />}

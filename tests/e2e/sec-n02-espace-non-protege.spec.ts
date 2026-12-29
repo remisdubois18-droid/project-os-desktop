@@ -45,7 +45,7 @@ test('base en clair refusée sur le poste qui connaît l’espace ; ancien espac
   // Même poste : la réouverture du démarrage est refusée, la restauration est proposée.
   ({ app, page } = await launch(s));
   await expect(page.getByText('Le dernier Espace de travail utilisé n’a pas pu être rouvert.')).toBeVisible();
-  await expect(page.getByText(/sa base de données ne l’est pas : elle a pu être remplacée/)).toBeVisible();
+  await expect(page.getByText(/sa base de données ne l’est pas\s: elle a pu être remplacée/)).toBeVisible();
   await expect(page.locator('[data-workspace-protect-prompt]')).toHaveCount(0);
   await shot(page, 'sec-n02-base-remplacee-refusee');
   await page.getByPlaceholder('Chemin d’un Espace de travail existant').fill(dir);

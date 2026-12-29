@@ -64,7 +64,7 @@ async function expectPvVise(page: Page, ref: string) {
   const sheet = page.getByRole('dialog');
   const visas = sheet.getByTestId('visa-panel');
   await expect(visas).toContainText('Circuit ouvert — 1 visa sur 1 · version 2');
-  await expect(visas).toContainText(/Visa de Marie Martin : Favorable, inscrit sur ce poste par Claire .*, source : courriel du 3 décembre/);
+  await expect(visas).toContainText(/Visa de Marie Martin\s: Favorable, inscrit sur ce poste par Claire .*, source\s: courriel du 3 décembre/);
   await page.keyboard.press('Escape');
   await expect(sheet).toBeHidden();
 }
@@ -169,7 +169,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
       await expect(diag).toContainText('1 pièce manquante ou différente');
       const list = diag.getByRole('list', { name: 'Pièces manquantes ou différentes' });
       await expect(list.getByRole('listitem')).toHaveCount(1);
-      await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1 : introuvable/);
+      await expect(list).toContainText(/École des Tilleuls — Plan de câblage \(N-\d+\), version 1\s: introuvable/);
       await expect(diag).toContainText('Demandez au responsable du dossier partagé');
       await list.focus();
       await expect(list).toBeFocused();
@@ -203,7 +203,7 @@ test('PV visé rouvert après restauration : diagnostic des pièces, PV et visa 
         await expect(page.locator('.badge', { hasText: 'dossier injoignable' })).toBeVisible();
         const doc = await openPv(page, pvRef);
         await doc.getByRole('button', { name: 'Ouvrir pour modifier' }).click();
-        await expect(doc.getByRole('alert')).toContainText(/Le dossier des documents « .* » est injoignable.* Le fichier de la version 2 ne peut pas être lu/);
+        await expect(doc.getByRole('alert')).toContainText(/Le dossier des documents «\s.*\s» est injoignable.* Le fichier de la version 2 ne peut pas être lu/);
         await page.keyboard.press('Escape');
       } finally {
         renameSync(cut, share);

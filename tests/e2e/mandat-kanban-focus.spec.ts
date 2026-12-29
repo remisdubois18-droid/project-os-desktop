@@ -115,7 +115,7 @@ test('le geste : Alt + ↑ sur T-4, puis Alt + → sur T-2 fait passer T-2 et lu
   await card(page, 'T-2').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
-  await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
+  await expect(live(page)).toHaveText(/T-2 passe à «\sEn cours\s»/);
   await expect(card(page, 'T-2')).toBeFocused();
   await app.close();
 });
@@ -133,7 +133,7 @@ test('la cause : un rendu pendant le focus en attente de T-4 ne reprend pas le f
   await expect(card(page, 'T-2')).toBeFocused();
   await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(() => stateOf(page, t2.id)).toBe('en_cours');
-  await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
+  await expect(live(page)).toHaveText(/T-2 passe à «\sEn cours\s»/);
   await expect(card(page, 'T-2')).toBeFocused();
   expect(await stateOf(page, t4.id)).toBe('a_faire');
   // T-2 passe à « Bloquée » (passage prévu : « Bloquer »), une fois la liste rechargée (sinon la touche part de l'ancien ordre et le verrou l'écarte).
@@ -177,7 +177,7 @@ test('changement de colonne : Claire choisit une autre carte avant le retour de 
   expect(await stateAfterBatch).toBe('en_cours');
   await expect.poll(() => stateOf(page, t4.id)).toBe('en_cours');
   await expect.poll(() => cardsIn(page, 'En cours')).toEqual(['T-4']);
-  await expect(live(page)).toHaveText(/T-4 passe à « En cours »/);
+  await expect(live(page)).toHaveText(/T-4 passe à «\sEn cours\s»/);
   await rerender(page, t3, 'Ancienne bannière (à retirer)');
   // Avant la correction : le retour de l'écriture reposait le focus en attente sur T-4, et le rendu suivant le lui rendait.
   expect(await focusedRef(page)).toBe('T-2');
@@ -208,7 +208,7 @@ test('touche pendant le rechargement : elle est annoncée, la carte ne bouge pas
   await card(page, 'T-2').focus();
   await page.keyboard.press('Alt+ArrowRight');
   await expect.poll(async () => [await stateOf(page, t2.id), await stateOf(page, t4.id)]).toEqual(['en_cours', 'a_faire']);
-  await expect(live(page)).toHaveText(/T-2 passe à « En cours »/);
+  await expect(live(page)).toHaveText(/T-2 passe à «\sEn cours\s»/);
   await app.close();
 });
 

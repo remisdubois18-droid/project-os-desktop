@@ -1,12 +1,12 @@
 /**
  * Présentations au choix (D-757) : quand un écran a plusieurs présentations, la personne choisit la sienne dans Paramètres, rubrique
- * « Apparence ». La première de chaque liste est celle de départ. Gardé **par poste**, comme le thème (`theme.ts`) : jamais dans
+ * « Apparence ». La première de chaque liste est celle de départ (« Groupes à ouvrir » pour le menu, D-885). Gardé **par poste**, comme le thème (`theme.ts`) : jamais dans
  * l'espace de travail, donc sans effet sur les autres membres d'une équipe.
  */
 import { useSyncExternalStore } from 'react';
 
 export const LOOKS = {
-  menu: ['full', 'short', 'groups', 'columns'],
+  menu: ['groups', 'full', 'short', 'columns'],
   network: ['card', 'compact', 'detail'],
   templates: ['cards', 'kinds', 'gallery'],
   editor: ['zones', 'ribbon', 'page'],

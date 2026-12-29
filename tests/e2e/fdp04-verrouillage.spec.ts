@@ -7,6 +7,7 @@
  * - saisie qu'on ne sait pas mettre à l'abri : l'espace reste ouvert et l'écran le dit ;
  * - espace ouvert ensuite par une autre personne sur son poste : elle sait qu'un texte attend, et confirme pour le lire ou l'effacer (V-08) ;
  * - saisie retrouvée : elle nomme sa fiche et « Ouvrir la page » y mène ; supprimée depuis, elle est dite supprimée (V-13) ;
+ * - page retrouvée après le mot de passe, et bouton « Verrouiller » (D-888) ;
  * - cas trouvés à la relecture : question ouverte par-dessus l'écran, deux notes de la feuille de temps, listes d'une analyse.
  * Le verrouillage de l'ordinateur, la veille et l'inactivité sont simulés par `powerMonitor` : aucun poste réel n'est verrouillé.
  */
@@ -114,6 +115,44 @@ test('ordinateur verrouillé pendant une saisie : espace fermé, texte retrouvé
     await expect(page.locator('[data-workspace-locked]')).toContainText('à la mise en veille');
     await reopen(page, 'Verrou');
     await expect(copy).toHaveCount(0);
+  } finally {
+    await app.close();
+  }
+});
+
+test('bouton « Verrouiller » : saisie gardée, page retrouvée après le mot de passe ; fermeture voulue, écran habituel (D-888)', async () => {
+  test.setTimeout(180_000);
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  try {
+    await createWorkspace(page, s, 'Retour');
+    await createProject(page, 'Salle des fêtes');
+    await ongletProjet(page, 'RAID');
+    const lock = page.getByRole('button', { name: /^Verrouiller/ });
+    await shot(page, 'd888-01-verrouiller');
+    await lock.click();
+    await expect(page.locator('[data-workspace-locked]')).toContainText('à votre demande');
+    await reopen(page, 'Retour');
+    await expect(page.getByRole('heading', { level: 1, name: 'Salle des fêtes' })).toBeVisible();
+    await expect(page.getByTestId('project-tab-title')).toHaveText('RAID');
+
+    // Même retour après un verrouillage de l'ordinateur, sur une rubrique de l'application ; la saisie en cours est proposée.
+    await rubrique(page, 'Réunions');
+    await power(app, 'lock-screen');
+    await expect(page.locator('[data-workspace-locked]')).toBeVisible();
+    await reopen(page, 'Retour');
+    await expect(page.getByRole('heading', { level: 1, name: 'Réunions' })).toBeVisible();
+
+    // Travail en cours : l'espace reste ouvert, l'écran dit pourquoi, et rien ne se verrouille plus tard dans le dos de la personne.
+    await app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows()[0]!.webContents.send('pos:workspace-lock-refused', 'later'));
+    await expect(page.locator('[data-lock-failed]')).toContainText('cliquez de nouveau sur le cadenas');
+    await page.getByRole('button', { name: 'J’ai compris' }).click();
+
+    // Espace quitté par la personne : l'ouverture suivante reprend l'écran habituel.
+    await page.getByRole('button', { name: /^Changer d’Espace/ }).click();
+    await page.getByRole('button', { name: /Retour/ }).first().click();
+    await reopen(page, 'Retour');
+    await expect(page.getByRole('heading', { level: 1, name: 'Mon travail' })).toBeVisible();
   } finally {
     await app.close();
   }

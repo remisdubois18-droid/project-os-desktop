@@ -126,7 +126,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await page.getByRole('button', { name: 'Modifier mon nom' }).click();
     await page.getByLabel('Nom affiché dans l’historique').fill('Paul');
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
-    await expect(page.getByText(/Vous êtes : Paul(?! D)/)).toBeVisible();
+    await expect(page.getByText(/Vous êtes\s: Paul(?! D)/)).toBeVisible();
 
     // La rubrique est sous « Plus » : « Aucun dossier partagé n'est choisi », on le choisit par la rubrique existante.
     await rubrique(page, 'Partage de projets');
@@ -168,7 +168,7 @@ test('Paul enregistre un projet dans le dossier partagé, Marie l’ouvre depuis
     await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(page.getByRole('alert').filter({ hasText: 'Pour changer votre nom, ouvrez la rubrique Partage de projets' }).first()).toBeVisible();
     await page.getByRole('button', { name: 'Annuler' }).click();
-    await expect(page.getByText(/Vous êtes : Paul(?! D)/)).toBeVisible();
+    await expect(page.getByText(/Vous êtes\s: Paul(?! D)/)).toBeVisible();
     expect((await invoke(page, 'profile.nameStatus')).changesLeft).toBe(1);
 
     // Deuxième enregistrement, au clavier seul : « déjà enregistré tel quel, rien n'a été écrit ».

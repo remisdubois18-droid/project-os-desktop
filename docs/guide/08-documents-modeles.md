@@ -5,15 +5,15 @@
 Le volet **Documents** d’un projet garde ses notes, ses livrables et ses fichiers, avec toutes leurs versions.
 Un **modèle** est un document à trous que Project OS remplit avec les données du projet.
 
-Tout part de la rubrique **Documents** du projet :
+Dans la rubrique **Documents** du projet, tout part du bouton **Ajouter**, en haut à droite. Il ouvre une liste :
 
-| Vous voulez… | Cliquez sur |
+| Vous voulez… | Dans la liste, choisissez |
 |---|---|
 | Écrire un texte dans l’application | **Écrire une page** |
 | Ranger un fichier que vous avez déjà | **Ajouter un document…** |
 | Faire une note de cadrage ou un autre livrable courant | **Créer un livrable (note de cadrage…)** |
 | Remplir un de vos modèles | **Générer un document** |
-| Faire un document par ligne d’une liste | Le menu « … » au-dessus de la liste, puis **Générer depuis une liste…** |
+| Faire un document par ligne d’une liste | Pas dans cette liste : le menu « … » au-dessus des documents, puis **Générer depuis une liste…** |
 
 Vos modèles se créent et se rangent dans la partie **Studio** du menu, rubrique **Modèles** :
 voir [Tous vos modèles au même endroit](#tous-vos-modèles-au-même-endroit).
@@ -26,7 +26,7 @@ Changez alors la version de sa méthode : voir [Méthodes et Studio](03-methodes
 
 Vous écrivez une note, un mode d’emploi ou une liste de contrôle sans quitter Project OS.
 
-1. Cliquez sur **Écrire une page** et donnez le **Titre de la page**.
+1. Cliquez sur **Ajouter**, puis sur **Écrire une page**, et donnez le **Titre de la page**.
 2. Choisissez un **Point de départ** : page vide, note, mode d’emploi, comparaison ou liste de contrôle.
    Vos propres modèles de page suivent.
 3. Cliquez sur **Créer la page**. Elle s’ouvre, prête à écrire.
@@ -172,7 +172,7 @@ Pour enregistrer une page dans l’un de ces formats, voir « Formats ouverts »
 
 Vous rangez dans le projet un fichier que vous avez déjà : PDF, image, Word, Excel, PowerPoint, texte…
 
-1. Cliquez sur **Ajouter un document…**, puis choisissez le fichier avec **Parcourir…**.
+1. Cliquez sur **Ajouter**, puis sur **Ajouter un document…**. Choisissez le fichier avec **Parcourir…**.
 2. Corrigez le **Titre du document** si besoin. Il est proposé d’après le nom du fichier.
 3. Choisissez le **Type de document**, si la méthode en a plusieurs.
 4. Cliquez sur **Ajouter**.
@@ -206,7 +206,7 @@ Le fichier d’origine est gardé avec la version. Dans la page du document, le 
 
 Project OS prépare un modèle fourni, le remplit avec les données du projet et ouvre le document à compléter.
 
-1. Cliquez sur **Créer un livrable (note de cadrage…)**.
+1. Cliquez sur **Ajouter**, puis sur **Créer un livrable (note de cadrage…)**.
 2. Choisissez le livrable, puis cliquez sur **Créer ce livrable**.
 3. La fenêtre nomme parfois des parties vides de la fiche projet. **Générer quand même** les laisse à compléter dans le document.
    **Remplir la fiche projet** ouvre la fiche.
@@ -222,7 +222,7 @@ Project OS prépare un modèle fourni, le remplit avec les données du projet et
 
 **À savoir :**
 
-- Après avoir rempli la fiche projet, revenez dans **Documents** et cliquez de nouveau sur **Créer un livrable (note de cadrage…)**.
+- Après avoir rempli la fiche projet, revenez dans **Documents** et choisissez de nouveau **Ajouter**, **Créer un livrable (note de cadrage…)**.
 - « À compléter » signale une donnée du projet restée vide. Dans une liste, la case reste vide et le compte rendu la nomme. « À rédiger » signale une partie que vous écrivez vous-même.
 - Une donnée absente n’est jamais inventée. Dans un procès-verbal, la décision, sa date et les signataires sont toujours écrits par
   une personne.
@@ -260,7 +260,7 @@ La date ne peut pas être dans le futur. Les visas sont expliqués plus loin dan
 
 Vous remplissez un modèle publié avec les données du projet.
 
-1. Cliquez sur **Générer un document** et choisissez le **Modèle**.
+1. Cliquez sur **Ajouter**, puis sur **Générer un document**, et choisissez le **Modèle**.
 2. Vérifiez le **Titre du document**.
 3. Remplissez les champs demandés. Une étoile marque ceux qui sont obligatoires.
 4. Cliquez sur **Générer**.
@@ -749,7 +749,7 @@ Un nom, une date ou un montant écrit dans un texte y reste. Relisez avant de ga
 
 ### S’en servir
 
-- **Page** : **Écrire une page**, puis choisissez votre modèle comme point de départ.
+- **Page** : **Ajouter**, **Écrire une page**, puis choisissez votre modèle comme point de départ.
 - **Rapport** : **Nouveau rapport**, puis cliquez sur votre modèle.
 - **Sondage** : **Nouveau sondage**, puis choisissez votre modèle.
 - **Tâche** : **Autre élément…**, puis **Depuis un modèle…**. Donnez la **Date de début** et qui tient chaque rôle.
@@ -1117,7 +1117,7 @@ Rien n’est corrigé sans vous.
 
 Pour ne pas tout ressaisir, vous reprenez les valeurs d’un document existant au moment d’en générer un.
 
-1. Ouvrez **Générer un document**, ou **Régénérer depuis le modèle** sur un document existant.
+1. Ouvrez **Ajouter**, **Générer un document**, ou **Régénérer depuis le modèle** sur un document existant.
 2. Dans **Reprendre les valeurs d’un autre document (facultatif)**, choisissez d’où reprendre.
 3. Relisez les valeurs proposées, ligne par ligne. Cochez celles que vous voulez, décochez les autres.
 4. Générez le document.

@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
-import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optionsCreation } from './app';
+import { cheminsChoisisEnv, isoToday, launch, menuComplet, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
@@ -62,6 +62,7 @@ async function lancer(s: Sandbox, wav: string): Promise<{ app: ElectronApplicati
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...cheminsChoisisEnv() },
   });
   const page = await app.firstWindow();
+  await menuComplet(page);
   page.on('pageerror', (e) => console.error('[erreur de l’interface]', e));
   await page.waitForLoadState('domcontentloaded');
   await page.setViewportSize({ width: 1366, height: 768 });
@@ -459,7 +460,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await expect(r1b.getByRole('button', { name: 'Valider le compte rendu' })).toBeDisabled();
     await r1b.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
     await r1b.getByRole('button', { name: 'Confirmer la régénération' }).click();
-    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :\n\s+transcription locale simulée/);
+    await expect(r1b.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé\s:\n\s+transcription locale simulée/);
     await ecran(page, 'compte rendu : texte parlé');
     await shot(page, 'w3-3-09-texte-parle');
 
@@ -496,7 +497,7 @@ test('réunion assistée : préparer, tenir, enregistrer, transcrire, rédiger, 
     await page.getByRole('button', { name: 'Copier', exact: true }).click();
     await expect(page.getByText('Copié au format « Mail (objet + corps) »')).toBeVisible();
     const copie = await app.evaluate(({ clipboard }) => clipboard.readText());
-    expect(copie).toMatch(/^Objet : /);
+    expect(copie).toMatch(/^Objet\s: /);
     expect(copie).toContain('Rédiger le cahier des charges');
     expect(copie).not.toMatch(/à compléter/i);
 

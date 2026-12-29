@@ -278,6 +278,7 @@ export function Modal({
   wide,
   ownQuestion = false,
   unsaved = false,
+  startOnWindow = false,
 }: {
   title: ReactNode;
   onClose: () => void;
@@ -289,9 +290,12 @@ export function Modal({
   ownQuestion?: boolean | (() => boolean);
   /** Saisie faite par des boutons ou des listes, qu'aucune frappe ne montre : à demander aussi. */
   unsaved?: boolean;
+  /** Fiche qui s'enregistre toute seule (D-886) : à l'ouverture, le clavier est sur la fenêtre et non dans un champ, une touche ne change rien. */
+  startOnWindow?: boolean;
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
+  const startsOnWindow = useRef(startOnWindow);
   // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
   const latest = useRef({ onClose, ownQuestion, unsaved });
   latest.current = { onClose, ownQuestion, unsaved };
@@ -351,6 +355,7 @@ export function Modal({
     // croix, sinon le premier contrôle visible et disponible.
     const focusables = focusablesOf(el);
     const first =
+      (startsOnWindow.current ? el : undefined) ??
       focusables.find((x) => x.hasAttribute('data-autofocus')) ??
       focusables.find((x) => x.matches('input:not([readonly]):not([type="hidden"]), textarea:not([readonly]), select')) ??
       focusables.find((x) => x.tagName === 'BUTTON' && !x.classList.contains('modal-close')) ??
@@ -393,7 +398,8 @@ export function Modal({
         }
         const first = focusables[0]!;
         const last = focusables[focusables.length - 1]!;
-        if (!ref.current.contains(document.activeElement)) {
+        // Clavier sur la fenêtre elle-même : comme s'il en venait, sans jamais passer à la page derrière.
+        if (!ref.current.contains(document.activeElement) || document.activeElement === ref.current) {
           e.preventDefault();
           (e.shiftKey ? last : first).focus();
         } else if (e.shiftKey && document.activeElement === first) {
@@ -626,22 +632,25 @@ export function TabGroups<K extends string>({
       <div className="tabs tab-groups" role="tablist" aria-label={label} onKeyDown={nav.onKeyDown} ref={nav.listRef}>
         {groups
           .filter((g) => g.tabs.length > 0)
-          .flatMap((g, i) => [
-            <span key={`label:${g.key}`} className={i === 0 ? 'tab-group-label' : 'tab-group-label tab-group-next'} data-group={g.key} aria-hidden="true">
-              {g.label}
-            </span>,
-            ...g.tabs.map((t) => (
-              <button
-                key={t.key}
-                {...nav.tabProps(t.key)}
-                aria-controls={children !== undefined ? `${base}-panel` : undefined}
-                className={t.key === active ? 'tab active' : 'tab'}
-                onClick={() => onChange(t.key)}
-              >
-                {t.label}
-              </button>
-            )),
-          ])}
+          .map((g, i) => (
+            // Un groupe passe à la ligne d'un seul tenant, jamais un onglet seul (UXI-20).
+            <span key={g.key} role="presentation" className={i === 0 ? 'tab-group' : 'tab-group tab-group-next'}>
+              <span className="tab-group-label" data-group={g.key} aria-hidden="true">
+                {g.label}
+              </span>
+              {g.tabs.map((t) => (
+                <button
+                  key={t.key}
+                  {...nav.tabProps(t.key)}
+                  aria-controls={children !== undefined ? `${base}-panel` : undefined}
+                  className={t.key === active ? 'tab active' : 'tab'}
+                  onClick={() => onChange(t.key)}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </span>
+          ))}
       </div>
       {children !== undefined && (
         <TabPanel base={base} labelledBy={labelledBy} className={panelClassName}>

@@ -55,7 +55,7 @@ test('D-595, D-596 : du Studio à la fiche', async () => {
   // « Coût », en euros, affiché et obligatoire seulement pour le matériel.
   const cout = await ajouterChamp(page, 'Coût', 'Nombre');
   await cout.getByLabel('Présentation').selectOption({ label: 'Montant' });
-  await expect(cout.locator('[data-format-sample]')).toHaveText(/Exemple : 1\s250,50\s€/u);
+  await expect(cout.locator('[data-format-sample]')).toHaveText(/Exemple\s: 1\s250,50\s€/u);
   for (const texte of ['Afficher seulement dans certains cas', 'Obligatoire seulement dans certains cas']) await cout.getByLabel(texte).check();
   for (const bloc of await cout.getByRole('group', { name: 'Conditions', exact: true }).all()) {
     await bloc.getByLabel('Champ de la condition 1').selectOption({ label: 'Domaine' });

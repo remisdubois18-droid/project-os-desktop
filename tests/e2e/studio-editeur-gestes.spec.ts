@@ -25,7 +25,7 @@ async function ouvrirBrouillon(nom: string) {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Gestes');
   await rubrique(page, 'Méthodes');
   await ouvrirToutesLesVersions(page);
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill(nom);
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();

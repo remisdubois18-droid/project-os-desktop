@@ -338,7 +338,7 @@ test('analyses selon la méthode : absent sur la méthode simple, présent sur l
   await api(page, 'methods.importDefinition', { definition: hybride_1_0_0 });
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
+  await page.getByRole('radio', { name: /Hybride\s: jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Projet hybride');
   await page.getByRole('button', { name: 'Créer le projet' }).click();

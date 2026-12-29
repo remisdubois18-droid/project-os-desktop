@@ -29,7 +29,7 @@ test('arrêt brutal : le brouillon de méthode se retrouve, se reprend et s’en
   await expect(first.page.locator('.sidebar-ws-name')).toHaveText('Coupure');
   await rubrique(first.page, 'Méthodes');
   await ouvrirToutesLesVersions(first.page);
-  await first.page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click();
+  await first.page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click();
   await first.page.getByRole('dialog').getByLabel('Nom de la méthode').fill('Méthode coupée');
   await first.page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
   await first.page.getByRole('region', { name: 'Frise des étapes' }).getByRole('button', { name: /^1\. / }).click();

@@ -116,7 +116,7 @@ test('absence du titulaire : déclarée (panne « début après fin »), gardée
   await fenetre.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(fenetre).toBeHidden();
   const texte = `absence de Marie Martin ${period(from, to)} — délégataire prévu : Luc Petit (« Suppléant »)`;
-  await expect(ligne(page, 'resp_budget').locator('[data-absence-state="current"]')).toHaveText(new RegExp(`^En vigueur : ${escapeRegExp(texte)}`));
+  await expect(ligne(page, 'resp_budget').locator('[data-absence-state="current"]')).toHaveText(new RegExp(`^En vigueur\\s: ${escapeRegExp(texte)}`));
   await expect(page.locator('[data-approval="holder-absence"]')).toHaveText(`Absence de Marie Martin ${period(from, to)} : Luc Petit peut décider à sa place.`);
   await ongletProjet(page, 'Historique');
   await expect(page.locator('.project-history')).toContainText(`Rôle « Responsable du budget » : absence de Marie Martin ${period(from, to)}`);

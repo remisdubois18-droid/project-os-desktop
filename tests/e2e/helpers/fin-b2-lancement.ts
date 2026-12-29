@@ -5,7 +5,7 @@
  */
 import { _electron as electron, type ElectronApplication, type Page } from '@playwright/test';
 import { resolve } from 'node:path';
-import { cheminsChoisisEnv, type Sandbox } from '../app';
+import { cheminsChoisisEnv, menuComplet, type Sandbox } from '../app';
 
 /** Même dépliage que `app.ts` (rubriques rangées sous « Plus »), recopié : ce lanceur n'importe rien de privé d'`app.ts`. */
 const DEPLIER = `(() => {
@@ -28,6 +28,7 @@ export async function launchIsolated(s: Sandbox): Promise<{ app: ElectronApplica
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...cheminsChoisisEnv() },
   });
   const page = await app.firstWindow();
+  await menuComplet(page);
   await page.context().addInitScript(DEPLIER);
   await page.evaluate(DEPLIER);
   page.on('pageerror', (e) => console.error('[renderer error]', e));

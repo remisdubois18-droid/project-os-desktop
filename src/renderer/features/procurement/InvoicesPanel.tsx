@@ -2,6 +2,7 @@
  * Onglet « Factures » (D-774, D-775) : échéance, bon à payer, montant à payer, retenue de garantie. Payer écrit la date de paiement et passe
  * la facture au statut terminé, en un seul lot ; une partie s'ajoute aux paiements partiels (D-818) ; rien n'est payé par l'application.
  */
+import { findType } from '../../../core/domain/method-model';
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -72,7 +73,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
       <PageActions>
         {type && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(type.typeKey)}>
-            Nouvelle facture
+            + {findType(def, type.typeKey)?.label ?? 'Facture'}
           </Button>
         )}
         {rows.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}

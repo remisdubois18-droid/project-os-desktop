@@ -81,7 +81,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await page.getByLabel('Projet', { exact: true }).selectOption({ label: 'Refonte intranet' });
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     const card = page.locator('[data-recording="comite.wav"]');
-    await expect(card.locator('[data-retention-due="audio"]')).toContainText(/Son : durée de conservation atteinte le \d\d\/\d\d\/\d{4} \(2 jours\) : effacement quand la règle sera appliquée/);
+    await expect(card.locator('[data-retention-due="audio"]')).toContainText(/Son\s: durée de conservation atteinte le \d\d\/\d\d\/\d{4} \(2 jours\)\s: effacement quand la règle sera appliquée/);
     await card.scrollIntoViewIfNeeded();
     await shot(page, 'd421-02-date-effacement');
 
@@ -94,7 +94,7 @@ test('conservation : 12 mois proposés, choix validé, date d’effacement, sauv
     await expect(rule).toContainText('1 élément supprimé.');
     const copies = rule.locator('[data-erased-copies]');
     await expect(copies).toContainText('Et les sauvegardes ?');
-    await expect(copies).toContainText(/Les sauvegardes faites avant le \d\d\/\d\d\/\d{4} à \d\d:\d\d contiennent encore ce qui a été effacé : Project OS ne les modifie pas\./);
+    await expect(copies).toContainText(/Les sauvegardes faites avant le \d\d\/\d\d\/\d{4} à \d\d:\d\d contiennent encore ce qui a été effacé\s: Project OS ne les modifie pas\./);
     await expect(copies).toContainText('Aucune sauvegarde programmée n’est réglée pour cet Espace de travail sur ce poste.');
     await expect(copies).toContainText('Les copies faites à la main restent telles quelles');
     await shot(page, 'd421-03-sauvegardes');

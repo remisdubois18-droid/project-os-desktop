@@ -77,7 +77,7 @@ test('publier avec une note, nouvelle version, archiver et restaurer une version
   await page.getByRole('button', { name: 'Ajouter le type' }).click();
   await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
   await page.getByRole('button', { name: 'Publier…' }).click();
-  const publish = page.getByRole('dialog', { name: /Publier « Méthode Chantiers » version 1\.0\.0/ });
+  const publish = page.getByRole('dialog', { name: /Publier «\sMéthode Chantiers\s» version 1\.0\.0/ });
   await expect(publish).toContainText('Une fois publiée, cette version ne peut plus être modifiée ; pour la faire évoluer');
   await expect(publish).not.toContainText('supprimée');
   // Constat 21 : la fenêtre s'ouvre sur la note (premier champ, règle de focus de Modal).

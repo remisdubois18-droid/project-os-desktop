@@ -204,7 +204,7 @@ test('envoi par Outlook : communication de compte rendu, sans pièce puis avec l
     await box.getByLabel('Destinataires').fill('alice@exemple.test, bruno@exemple.test');
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const withPiece = box.getByLabel('Message exact');
-    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
+    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe\s: CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(withPiece.locator('[data-send-mail-exact]')).toContainText('[contenu de la pièce jointe, encodé en base64 : non affiché ici]');
     await expect(withPiece.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
     await shot(page, 'bao9-02-apercu-outlook-piece-jointe', { hideNotifications: true });

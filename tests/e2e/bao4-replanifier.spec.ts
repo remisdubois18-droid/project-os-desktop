@@ -80,7 +80,7 @@ test('« À replanifier » : alerte, propositions, « Appliquer cette date », �
 
   // « Appliquer cette date » : la fin proposée au rythme prévu est écrite par la modification ordinaire de l'élément.
   await ongletProjet(page, 'Temps', { exact: true });
-  const apply = li(migration.ref).locator('[data-proposition="rythme"]').getByRole('button', { name: /Appliquer le .* comme fin de/ });
+  const apply = li(migration.ref).locator('[data-proposition="rythme"]').getByRole('button', { name: /Appliquer cette date .* à / });
   const label = (await apply.textContent())!;
   const proposed = isoOf(/\((\d{2}\/\d{2}\/\d{4})\)/.exec(label)![1]!);
   await apply.click();

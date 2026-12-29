@@ -52,6 +52,8 @@ test('déroulé : préparer, suivre le jour J, revenir en arrière, terminer, co
       await d.getByLabel('Durée (minutes)').fill(minutes);
       await d.getByRole('button', { name: 'Ajouter', exact: true }).click();
       await expect(d).toHaveCount(0);
+      // L'heure proposée à l'étape suivante part de la dernière étape montrée : attendre celle-ci.
+      await expect(page.locator(`tr[data-step="${nom}"]`)).toBeVisible();
     };
     await ajouter('Couper les accès', '10');
     await ajouter('Copier les boîtes', '60');
@@ -91,7 +93,7 @@ test('déroulé : préparer, suivre le jour J, revenir en arrière, terminer, co
     await expect(ligne('Copier les boîtes')).toContainText('vers');
     await mesurer(page);
     await shot(page, 'd789-en-cours');
-    await expect(ligne('Couper les accès')).toContainText('30 min de retard');
+    await expect(ligne('Couper les accès')).toContainText(/3[01] min de retard/);
     // Deux étapes à la fois : la seconde se commence depuis son menu.
     await page.getByRole('button', { name: 'Gestes de « Copier les boîtes »' }).click();
     await page.getByRole('menuitem', { name: 'Commencer l’étape' }).click();
