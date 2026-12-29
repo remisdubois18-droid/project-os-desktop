@@ -555,9 +555,22 @@ Ce qui était à l’ancien endroit est repris. Si l’écran dit **Tout n’a p
 **À savoir :**
 
 - Ne changez jamais le contenu du dossier de l’équipe à la main, même ce qui paraît ancien.
-- La **taille du dossier** s’affiche au même endroit. Il grandit avec les échanges. Au-delà de 1 Go, vérifiez qu’il reste assez de place sur le
-  serveur. Rien n’est bloqué.
+- La **taille du dossier** s’affiche au même endroit. Au-delà de 1 Go, vérifiez qu’il reste assez de place sur le serveur. Rien n’est bloqué.
+- Une ancienne version de document que chacun a reçue quitte le dossier après 30 jours. Elle reste sur vos ordinateurs, et revient dans le
+  dossier si un collègue en a besoin.
 - Si cet ordinateur ne sait pas où l’équipe échange, la page affiche **Indiquer l’endroit…** à la place. Le geste est le même.
+
+### Surveiller l’état du dossier
+
+Un administrateur déplie **État du dossier partagé**, en bas de la page **Équipe**. Cette partie s’ouvre seule s’il y a quelque chose à regarder.
+
+| Ce qui est écrit | À faire |
+|---|---|
+| Un envoi est abîmé | Demandez à la personne nommée d’ouvrir Project OS sur cet ordinateur |
+| Un ordinateur ne donne plus signe | S’il ne sert plus, retirez-le dans **Membres** |
+| Des fichiers sont attendus | Demandez à la personne qui les a ajoutés d’ouvrir Project OS |
+
+La liste dit aussi la place que prend chaque ordinateur. **Mesurer maintenant** refait le calcul.
 
 ### Si le dossier partagé est perdu ou vidé
 
