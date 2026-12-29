@@ -365,6 +365,8 @@ export interface BackendModule {
   teamRightsOf?(session: WorkspaceSession, projectId: string): ProjectTeamRights | null;
   /** L'équipe dont cet Espace de travail fait partie ; `null` : aucune. Fourni par `team`. */
   teamIdOf?(session: WorkspaceSession): string | null;
+  /** Identité stable de la personne de cet ordinateur dans l'équipe (identifiant de membre, le même sur tous les ordinateurs) ; `null` hors équipe. Fourni par `team`. */
+  teamMemberIdOf?(session: WorkspaceSession): string | null;
   /** Qui est qui dans un projet partagé, comme les droits le jugent (D-535) ; `null` : projet non partagé. Fourni par `team`. */
   teamNamesOf?(session: WorkspaceSession, projectId: string): ProjectTeamNames | null;
   /**

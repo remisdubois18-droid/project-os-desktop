@@ -48,6 +48,13 @@ export const teamModule: BackendModule = {
     const isIn = here?.state.listDevices().some((d) => d.device.id === here.deviceId && !d.removed);
     return isIn ? (session.db.get<{ id: string }>("SELECT team_id AS id FROM team_self WHERE status = 'active'")?.id ?? null) : null;
   },
+  // Identité stable de la personne de cet ordinateur : son identifiant de membre, le même sur tous les ordinateurs de l'équipe. Sert à savoir à
+  // qui est une réservation sans se fier au nom affiché, que deux personnes homonymes peuvent partager (D-855).
+  teamMemberIdOf: (session) => {
+    const here = teamHere(session);
+    const device = here?.state.listDevices().find((d) => d.device.id === here.deviceId && !d.removed);
+    return device ? device.device.memberId : null;
+  },
   purgeItemData: (session, { projectId, itemIds }) => {
     for (const table of ['sealed_notes', 'team_shown_notes']) for (const id of itemIds) session.db.run(`DELETE FROM ${table} WHERE project_id = ? AND item_id = ?`, projectId, id);
     return owned();

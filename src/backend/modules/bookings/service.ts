@@ -40,6 +40,7 @@ interface SlotRow {
   quantity: number;
   label: string;
   created_by: string;
+  created_by_member: string | null;
   rev: number;
   thing_name: string;
   thing_kind: ThingKind;
@@ -58,7 +59,7 @@ const FROM = `FROM bookings_slots b
   LEFT JOIN projects p ON p.id = b.project_id
   LEFT JOIN items i ON i.id = b.item_id AND i.project_id = b.project_id AND i.deleted_at IS NULL
   WHERE 1 = 1`;
-const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.series_id, b.rev, t.name AS thing_name, t.kind AS thing_kind,
+const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.created_by_member, b.series_id, b.rev, t.name AS thing_name, t.kind AS thing_kind,
   p.id AS known_project, p.name AS project_name, p.code AS project_code, i.id AS known_item, i.ref AS item_ref, i.title AS item_title ${FROM}`;
 
 const spanOf = (r: { start_at: string; end_at: string }): Span => ({ startAt: r.start_at, endAt: r.end_at });
@@ -160,7 +161,7 @@ export class BookingsService {
       this.assertItem(p, before);
       const { others, free } = this.takenAt(thing, p, p.id);
       if (free < p.quantity && !p.anyway && !p.restoring) return { saved: null, clashes: this.told(others), free };
-      const id = before?.id ?? this.insert(p, (p.restoring && p.seriesId) || null, p.restoring && p.cancelledId ? this.cancelled.get(p.cancelledId) : undefined);
+      const id = before?.id ?? this.insert(p, (p.restoring && p.seriesId) || null, (p.restoring && p.cancelledId && this.cancelled.get(p.cancelledId)) || undefined);
       if (before) this.s.db.run('UPDATE bookings_slots SET thing_id = ?, project_id = ?, item_id = ?, start_at = ?, end_at = ?, quantity = ?, label = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', thing.id, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, this.s.now(), this.s.actor.name, id);
       const after = this.slotRow(id);
       this.recordSlot(after, before ? 'updated' : 'created', before ? 'Réservation changée' : 'Réservé');
@@ -207,13 +208,13 @@ export class BookingsService {
   }
 
   /** Qui avait réservé ce qui vient d'être annulé ici : remise par « Annuler », la réservation reste à cette personne, qu'un conflit prévient (D-822). */
-  private readonly cancelled = new Map<string, string>();
+  private readonly cancelled = new Map<string, { name: string; member: string | null }>();
 
   private cancelRow(row: SlotRow, more?: Record<string, string>): Booking {
     const told = this.told([row])[0]!;
     if (told.may !== 'cancel') this.assertChangeable(row);
     this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', row.id);
-    this.cancelled.set(row.id, row.created_by);
+    this.cancelled.set(row.id, { name: row.created_by, member: row.created_by_member });
     this.recordSlot(row, 'cancelled', more ? 'Réservation annulée avec sa réunion' : 'Réservation annulée', more);
     return told;
   }
@@ -300,7 +301,7 @@ export class BookingsService {
     const clashing = this.list({ from: now }).filter((b) => b.clash);
     const alone = (this.s.teamIdOf?.(this.s) ?? null) === null;
     return clashing
-      .filter((b) => alone || b.createdBy === this.s.actor.name)
+      .filter((b) => alone || b.mine)
       .map((booking) => ({ booking, others: clashing.filter((o) => o.id !== booking.id && o.thingId === booking.thingId && overlaps(o, booking)) }));
   }
 
@@ -333,15 +334,28 @@ export class BookingsService {
     const others = this.during(span, except).filter((r) => r.thing_id === thing.id);
     return { others, free: Math.max(0, thing.count - mostTaken(others.map(takenOf), span)) };
   }
-  private insert(p: Pick<SaveInput, 'thingId' | 'projectId' | 'itemId' | 'startAt' | 'endAt' | 'quantity' | 'label'>, seriesId: string | null, madeBy: string = this.s.actor.name): string {
+  private insert(
+    p: Pick<SaveInput, 'thingId' | 'projectId' | 'itemId' | 'startAt' | 'endAt' | 'quantity' | 'label'>,
+    seriesId: string | null,
+    made: { name: string; member: string | null } = { name: this.s.actor.name, member: this.creatorId() },
+  ): string {
     const id = this.s.newEntityId();
     const now = this.s.now();
     const by = this.s.actor.name;
     this.s.db.run(
-      'INSERT INTO bookings_slots (id, thing_id, project_id, item_id, start_at, end_at, quantity, label, series_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      ...[id, p.thingId, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, seriesId, now, madeBy, now, by],
+      'INSERT INTO bookings_slots (id, thing_id, project_id, item_id, start_at, end_at, quantity, label, series_id, created_at, created_by, created_by_member, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ...[id, p.thingId, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, seriesId, now, made.name, made.member, now, by],
     );
     return id;
+  }
+
+  /** Identité stable de la personne de cet ordinateur : son identifiant de membre dans l'équipe, sinon celui de son profil (hors équipe, local). */
+  private creatorId(): string {
+    return this.s.teamMemberIdOf?.(this.s) ?? this.s.actor.id;
+  }
+  /** Cette réservation est-elle à la personne d'ici ? Par l'identité stable ; à défaut (réservation d'avant, ou hors équipe) par le nom. */
+  private isMine(r: Pick<SlotRow, 'created_by' | 'created_by_member'>): boolean {
+    return r.created_by_member !== null ? r.created_by_member === this.creatorId() : r.created_by === this.s.actor.name;
   }
 
   private countOf = (p: { kind: ThingKind; count: number }): number => (p.kind === 'room' ? 1 : p.count);
@@ -399,6 +413,7 @@ export class BookingsService {
       item: r.known_item === null ? null : { id: r.known_item, ref: r.item_ref, title: r.item_title },
       itemId: r.item_id,
       createdBy: r.created_by,
+      mine: this.isMine(r),
       seriesId: r.series_id,
       may: mayOf(r),
       clash: clashing.has(r.id),
@@ -420,7 +435,7 @@ export class BookingsService {
    * libèrent alors la salle.
    */
   private mayRelease(r: SlotRow): boolean {
-    return r.created_by === this.s.actor.name || this.s.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => () => 'none')() === 'admins';
+    return this.isMine(r) || this.s.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, () => () => 'none')() === 'admins';
   }
   /**
    * Projet à la corbeille ou clôturé : sa réservation ne se change plus, mais elle s'annule. Sans cette issue, un projet effacé garderait

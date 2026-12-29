@@ -107,6 +107,8 @@ export type Refusal =
   | { code: 'admin' }
   /** Ajouter une méthode ou un modèle à l'équipe, ou régler lequel sert : administrateur, ou qui modifie un projet partagé. */
   | { code: 'adds' }
+  /** Tenir l'annuaire des fournisseurs : qui a accès aux achats (le Budget) d'un projet partagé. */
+  | { code: 'procurement' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
   /** Fiche ou capacité d'un autre membre. */
@@ -423,6 +425,11 @@ class ProjectJudge {
   private need(row: TeamRow): Need | Refusal {
     const rule = PROJECT_TABLE_RULES[row.table]!;
     const gone = isGone(row);
+    // Une ligne de Journal que l'application relit comme une vérité se juge sur la rubrique de l'élément cité, jamais comme une trace de lecteur.
+    if (row.table === 'events' && !gone && JOURNAL_RULED_ACTIONS.has(String(valueOf(row, 'action') ?? ''))) {
+      const cited = valueOf(row, 'entity_id');
+      return this.ofTypes('events', [this.lot.itemType(typeof cited === 'string' ? cited : null)], 'edit');
+    }
     if (rule.place.at === 'owner' && !(this.purging && gone)) return { code: 'owner' };
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
@@ -652,6 +659,17 @@ export const keepsPeople = (author: LotAuthor): boolean =>
 /** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
 export const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
 
+/**
+ * Actions du Journal que l'application relit comme une vérité, et non comme une simple trace (D-855) : l'accord redonné sur un montant (D-817) et
+ * le passage de statut. Une telle ligne `events` n'est pas déposable par un lecteur : elle demande le droit de la rubrique de l'élément qu'elle
+ * cite, comme le changement qu'elle raconte. Sinon une personne en Lecture écrirait un faux accord qui efface l'alerte de montant changé.
+ */
+const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set(['transitioned', 'amount_agreed']);
+
+/** Accès aux achats : la Modification sur le Budget d'un projet partagé (les marchés et achats y vivent), responsable, ou administrateur. */
+export const handlesProcurement = (author: LotAuthor): boolean =>
+  author.admin || [...author.projects.values()].some((p) => p.owner || teamProfileRight(p.cells, 'budget') !== 'read');
+
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
@@ -681,6 +699,8 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
       return contributes(author) ? null : { code: 'adds' };
     case 'choice':
       return contributes(author) ? null : { code: 'adds' };
+    case 'procurement':
+      return handlesProcurement(author) ? null : { code: 'procurement' };
     case 'people': {
       const own = rule.ownName !== undefined && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName)))) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
       if (own) return null;
@@ -773,6 +793,8 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
       return 'Ce geste est réservé aux administrateurs de l’équipe.';
     case 'adds':
       return 'Ce geste vaut pour toute l’équipe : il faut pouvoir modifier un projet partagé, ou être administrateur.';
+    case 'procurement':
+      return 'L’annuaire des fournisseurs se change par qui a accès aux achats : il faut la Modification sur le Budget d’un projet partagé, ou être administrateur.';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'card':

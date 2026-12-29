@@ -4,6 +4,11 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.7 — en préparation
 
+### Équipe
+
+- Dans une équipe, l’annuaire des fournisseurs ne se modifie que par les personnes qui ont accès aux achats (la Modification sur le Budget d’un projet partagé). La fiche indique désormais qui l’a changée en dernier et quand.
+- Une réservation de salle ou de matériel reste à la personne qui l’a faite, reconnue par son identité et non par son nom affiché : deux personnes qui portent le même nom ne peuvent plus annuler la réservation l’une de l’autre, et vous gardez vos alertes de conflit même après avoir changé votre nom.
+
 ### Déroulés heure par heure
 
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.

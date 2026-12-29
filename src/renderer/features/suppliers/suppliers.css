@@ -2,6 +2,7 @@
 @layer apparence {
 .suppliers-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 var(--space-3); }
 .suppliers-under { display: block; color: var(--muted); font-size: var(--size-small); }
+.suppliers-author { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--size-small); }
 .suppliers-amount { display: block; white-space: nowrap; }
 .suppliers-page .finance-num { white-space: nowrap; }
 .suppliers-table tbody th { background: inherit; color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); }

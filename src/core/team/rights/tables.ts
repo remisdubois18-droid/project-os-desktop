@@ -220,6 +220,8 @@ export type TeamTableWho =
   | 'add'
   /** Réglage d'une méthode de l'équipe, sans contenu : qui peut ajouter le pose, le change et le retire. */
   | 'choice'
+  /** Annuaire des fournisseurs : qui a accès aux achats, c'est-à-dire la Modification sur le Budget d'un projet partagé (ou responsable, ou administrateur). */
+  | 'procurement'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
   /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
@@ -253,8 +255,9 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
-  // Qui travaille dans un projet partagé tient l'annuaire avec les autres (D-788).
-  suppliers_cards: { key: byId, who: 'choice' },
+  // L'annuaire des fournisseurs ne se change que par qui a accès aux achats d'un projet partagé (D-788, D-855) : sinon une personne sans le Budget
+  // changerait un téléphone ou une adresse de paiement sans y avoir droit.
+  suppliers_cards: { key: byId, who: 'procurement' },
   // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
   bookings_things: { key: byId, who: 'choice' },
   bookings_slots: { key: byId, who: 'choice' },
@@ -310,7 +313,7 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
 
 /** Colonnes qui changent, et que `judge.ts` lit pourtant. */
 const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  events: ['entity_kind', 'entity_id'],
+  events: ['entity_kind', 'entity_id', 'action'],
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
