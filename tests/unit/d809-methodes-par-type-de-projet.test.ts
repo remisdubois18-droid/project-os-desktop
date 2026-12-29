@@ -12,6 +12,7 @@ import { validateMethodDefinition } from '../../src/core/domain/method-validatio
 import { validateDeliverablesBlock } from '../../src/core/deliverables/config';
 import { validateFinanceBlock } from '../../src/core/finance/config';
 import { validateFollowupsBlock } from '../../src/core/followups/config';
+import { validateGuestsConfig } from '../../src/core/guests/config';
 import { validateIncomeBlock } from '../../src/core/income/config';
 import { validateMeetingsConfig } from '../../src/core/meetings/config';
 import { METHOD_LIBRARY } from '../../src/core/methods/library';
@@ -53,6 +54,7 @@ const CHECKS: Record<string, (block: unknown, def: MethodDefinition) => unknown[
   procurement: validateProcurementBlock,
   rollout: validateRolloutBlock,
   training: validateTrainingBlock,
+  guests: (b, d) => validateGuestsConfig(b, d).issues,
   compliance: validateComplianceBlock,
   visits: validateVisitsBlock,
   income: validateIncomeBlock,

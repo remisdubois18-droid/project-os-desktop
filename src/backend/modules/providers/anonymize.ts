@@ -16,6 +16,7 @@ import type { ApiResult } from '../../../core/contracts/api';
 import type { WorkspaceSession } from '../../workspace/session';
 import { classValuesOf } from './contexts/classes';
 import { isPersonField, namesIn } from '../../../core/domain/fields';
+import { guestNameKey } from '../../../core/guests/config';
 
 /** Appel imbriqué par le dispatcher. */
 export type AnonymizeCall = (method: string, params: unknown) => Promise<unknown>;
@@ -105,11 +106,15 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
       for (const type of method.objectTypes) {
         // Tous les éléments du projet, pas seulement ceux qui partent : un nom écrit ailleurs doit aussi être reconnu.
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
-        const named = type.fields.filter(isPeopleText);
+        const guestKey = guestNameKey(method, type.key);
+        const named = type.fields.filter((f) => isPeopleText(f) && f.key !== guestKey);
         for (const it of items) {
           add(it.createdBy);
           add(it.updatedBy);
           for (const f of named) addWritten(it.fields[f.key]);
+          const guest = guestKey ? it.fields[guestKey] : null;
+          // Désigné comme un nom par la méthode : masqué même en un seul mot, ou s'il ressemble à une organisation.
+          if (typeof guest === 'string' && guest.trim()) add(guest);
           if (sending.has(pid)) {
             for (const n of moneyValues(method, type.key, type.fields, it.fields)) amounts.add(n);
             // Annoncé dans un élément (« mot de passe : », « né le », « Mme »), masqué dans tout ce qui part (D-845).

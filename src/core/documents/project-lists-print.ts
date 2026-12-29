@@ -2,11 +2,13 @@
  * Listes d'un projet en document imprimable (D-636) : temps passés, parties prenantes, plan de communication, marchés et achats, recette, points
  * d'avancement. Mêmes calculs et mêmes mots que les écrans. Un montant ou un temps reste un nombre dans le classeur. Fonctions pures.
  */
-import { CHECK_LABELS, COVER_LABELS, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
+import { CHECK_LABELS, COVER_LABELS, heldText, PROOF_STATUS_LABELS, type ComplianceOverview } from '../compliance/compute';
 import { FUNDING_STATUS_LABELS, PAYMENT_STATUS_LABELS, PROOF_STATUS_LABELS as SENT_STATUS_LABELS, type IncomeOverview } from '../income/compute';
 import { FOLLOWUP_STATUS_LABELS, type FollowupsOverview } from '../followups/compute';
 import { RESERVE_STATUS_WORDS, type VisitsOverview } from '../visits/compute';
 import { planSpotText } from '../visits/place';
+import { GUEST_STATUS_LABELS, type GuestsOverview } from '../guests/guests';
+import { clashText, inOrder, NO_ROOM, type ProgrammeOverview } from '../guests/programme';
 import { PERSON_STATUS_LABELS, type SessionRow, type TrainingOverview } from '../training/compute';
 import type { ProcurementSummary } from '../contracts/api/procurement';
 import type { ProgressReportSummary } from '../contracts/api/reports';
@@ -342,7 +344,7 @@ export function complianceList(o: ComplianceOverview): ProjectList {
         r.title,
         or(r.stateLabel),
         or(r.owner),
-        COVER_LABELS[r.cover],
+        heldText(r) ? `${COVER_LABELS[r.cover]} (${heldText(r)})` : COVER_LABELS[r.cover],
         r.until ? day(r.until) : r.cover === 'covered' ? 'Sans limite' : NO_VALUE,
         some(r.proofs.map((p) => p.ref)),
         day(r.lastCheck),
@@ -405,6 +407,37 @@ export function attendanceSheet(course: string, s: SessionRow): ProjectList {
     },
     ...filled({ heading: 'Présences', columns: ['Nom', 'Signature'], rows: s.registrations.map((r) => [r.person, '']) }),
   ]);
+}
+
+const momentTitles = (p: ProgrammeOverview | null) => new Map((p?.moments ?? []).map((m) => [m.id, m.title]));
+
+/** Programme par jour, heure et salle, puis les invités et leur réponse (D-1110, D-1112). */
+export function guestsList(programme: ProgrammeOverview | null, guests: GuestsOverview | null): ProjectList {
+  const titles = momentTitles(programme);
+  return build([
+    ...filled({
+      heading: 'Programme',
+      columns: ['Date', 'Horaire', 'Salle ou lieu', 'Réf.', 'Temps fort', 'Animé par', 'Statut', 'À revoir'],
+      rows: (programme ? inOrder(programme) : []).map((m) => [day(m.date), or(m.hours), m.room ?? NO_ROOM, m.ref, m.title, or(m.speaker), or(m.stateLabel), or(clashText(m) ?? (m.date && m.span ? null : 'Date ou heure à fixer'))]),
+    }),
+    ...filled({
+      heading: 'Invités',
+      columns: ['Réf.', 'Nom', 'Organisation', 'Courriel', 'Réponse', 'Accompagnants', 'Invité à', 'Invitation envoyée le', 'Arrivée'],
+      rows: (guests?.guests ?? []).map((g) => [g.ref, g.name, or(g.organisation), or(g.email), GUEST_STATUS_LABELS[g.status], num(g.companions), g.momentIds.flatMap((id) => titles.get(id) ?? []).join(', ') || 'Tout l’événement', day(g.invitedOn), g.present ? 'Oui' : 'Non']),
+    }),
+  ]);
+}
+
+/** Liste d'accueil du jour (D-1112) : les personnes attendues, sans leur adresse, avec une case à cocher. */
+export function arrivalsList(guests: GuestsOverview, programme: ProgrammeOverview | null): ProjectList {
+  const titles = momentTitles(programme);
+  return build(
+    filled({
+      heading: 'Personnes attendues',
+      columns: ['Nom', 'Organisation', 'Accompagnants', 'Invité à', 'Arrivée'],
+      rows: guests.guests.filter((g) => g.status === 'coming').map((g) => [g.name, or(g.organisation), num(g.companions), g.momentIds.flatMap((id) => titles.get(id) ?? []).join(', ') || 'Tout l’événement', '']),
+    }),
+  );
 }
 
 /** « Réserves et visites » (D-791) : toutes les réserves, puis les visites. */

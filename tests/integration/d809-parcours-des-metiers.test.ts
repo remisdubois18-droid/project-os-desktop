@@ -78,6 +78,7 @@ async function walk(key: string, scenario: Scenario, version?: string): Promise<
 
 /** La première version et la plus récente : un projet déjà ouvert avec la première doit encore aller au bout. */
 const VERSIONS = ['1.0.0', '1.1.0'] as const;
+const VERSIONS_D1110 = [...VERSIONS, '1.2.0'] as const;
 const nothing = async () => {};
 
 describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
@@ -107,7 +108,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
     }, version);
   }, 60_000);
 
-  it.each(VERSIONS)('Déploiement sur plusieurs sites (%s)', async (version) => {
+  it.each(VERSIONS_D1110)('Déploiement sur plusieurs sites (%s)', async (version) => {
     let sites: string[] = [];
     let probleme = '';
     await walk('pret.deploiement', {
@@ -129,7 +130,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
     }, version);
   }, 60_000);
 
-  it.each(VERSIONS)('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape (%s)', async (version) => {
+  it.each(VERSIONS_D1110)('Travaux et aménagement : un lot décrit, puis attribué, fini, et réceptionné à la dernière étape (%s)', async (version) => {
     let lot = '';
     await walk('pret.travaux', {
       steps: [
@@ -152,7 +153,7 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
     }, version);
   }, 60_000);
 
-  it('Événement', async () => {
+  it.each(VERSIONS)('Événement (%s)', async (version) => {
     let temps = '';
     await walk('pret.evenement', {
       steps: [
@@ -161,6 +162,8 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
         },
         async (k) => {
           temps = await k.add('temps_fort', [], { date_temps: '2027-05-20' });
+          // Un invité qui n'a jamais répondu ne retient pas la clôture : il est seulement montré.
+          if (version !== '1.0.0') await k.add('invite', [], { nom: 'Personne invitée' });
           await k.go(temps, ['confirme']);
         },
         async (k) => {
@@ -169,10 +172,10 @@ describe('D-809 — un projet ordinaire va jusqu’à la clôture', () => {
         nothing,
       ],
       fields: { date_fin: '2027-05-20' },
-    });
+    }, version);
   }, 60_000);
 
-  it.each(VERSIONS)('Accompagnement d’un changement : un groupe passé reste suivi, le résultat se mesure après la clôture (%s)', async (version) => {
+  it.each(VERSIONS_D1110)('Accompagnement d’un changement : un groupe passé reste suivi, le résultat se mesure après la clôture (%s)', async (version) => {
     let groupe = '';
     await walk('pret.accompagnement', {
       steps: [

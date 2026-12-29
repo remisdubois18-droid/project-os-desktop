@@ -12,6 +12,7 @@ export const REQUIREMENT_FIELDS: readonly BlockField[] = [
   { key: 'nextCheckField', label: 'Prochain contrôle', kinds: ['date'], optional: true, written: true },
   { key: 'lastCheckField', label: 'Dernier contrôle', kinds: ['date'], optional: true, written: true },
   { key: 'everyMonthsField', label: 'Contrôle tous les (mois)', kinds: ['number'], optional: true },
+  { key: 'proofsNeededField', label: 'Nombre de preuves demandées', kinds: ['number'], optional: true },
 ];
 export const PROOF_FIELDS: readonly BlockField[] = [
   { key: 'endField', label: 'Fin de validité', kinds: ['date'] },

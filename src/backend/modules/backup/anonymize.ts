@@ -142,12 +142,13 @@
 import { UUID_PATTERN } from '../../../core/domain/ids';
 import { maskText, NO_KNOWN_DATA } from '../../../core/providers/anonymize';
 import type { FieldValue, HistoryEvent, Item, Link, MethodVersionRecord, Project, Proposal } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
 import { quoteIdent } from '../../db/sqlite';
 import type { WorkspaceSession } from '../../workspace/session';
 import { type TableDumpLike, PERSON_NAME_COLUMNS, PERSON_NAME_TABLE_COLUMNS, PERSON_NAME_JSON_COLUMNS, jsonPathValues, eventPersonNames, speakerLabel, PERSON_ID_COLUMN, PERSON_ID_TABLE_COLUMNS, ADDRESS_COLUMNS, ADDRESS_LIST_COLUMNS, JSON_IDENTIFIER_COLUMNS, LABEL_COLUMNS, WITHHELD_COLUMNS, fictitiousAddress, pseudonym, numberOf, ID_NAME_BINDINGS, NON_PERSON_LABELS, norm, isIdentityId, tableExists, personFieldValues } from './anonymize-columns';
 import { addressShaped, addressKey, escapeRegExp, columnOnlyWord, NUMERIC, NAME_AFTER, PROTECTED_AFTER, NAME_BEFORE, PROTECTED_BEFORE, AFTER_ESCAPE, multiWord, gapped, foldKey, CASE_UNSAFE, loweredForNames, wordIn, portAt, partOfDateOrAmount, jsonStrings, jsonSegments, SENDER_EXCERPT, namedAddress, NAME_BEFORE_ADDRESS, LOCAL_CHAR, HOST_CHAR, parseStored, eachText, type Span } from './anonymize-text';
 import { isPersonField, NAME_SEPARATOR } from '../../../core/domain/fields';
+import { guestNameKey } from '../../../core/guests/config';
 
 export interface ExportAnonymizer {
   /** Nombre de numéros attribués (autres comptes, noms orphelins, identifiants de connexion, libellés, adresses sans personne connue). */
@@ -399,12 +400,14 @@ export function buildExportAnonymizer(
   // ... et dans les sections structurées : champs `person` des méthodes et positions d'attribution.
   const definitionOf = new Map<string, MethodVersionRecord>();
   for (const m of data.methods) definitionOf.set(`${m.key}@${m.version}`, m);
+  // Un invité n'entre pas dans la liste des personnes : son nom est un texte, désigné par la méthode (D-1112).
+  const namesIn = (def: MethodDefinition, typeKey: string | null, fields: readonly FieldDef[]) => new Set(fields.filter((f) => isPersonField(f) || f.key === guestNameKey(def, typeKey)).map((f) => f.key));
   const personKeysOf = (projectId: string, typeKey: string | null): Set<string> => {
     const project = data.projects.find((p) => p.id === projectId);
     const def = project ? definitionOf.get(`${project.methodKey}@${project.methodVersion}`)?.definition : undefined;
     if (!def) return new Set();
     const fields = typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []);
-    return new Set(fields.filter(isPersonField).map((f) => f.key));
+    return namesIn(def, typeKey, fields);
   };
   for (const p of data.projects) {
     for (const k of personKeysOf(p.id, null)) for (const v of personFieldValues(p.fields[k])) orphan(v);
@@ -485,7 +488,7 @@ export function buildExportAnonymizer(
   };
   const fieldsOf = (def: MethodDefinition, typeKey: string | null) => (typeKey === null ? def.projectFields : (def.objectTypes.find((t) => t.key === typeKey)?.fields ?? []));
   const personKeysIn = (def: MethodDefinition | undefined, projectId: string, typeKey: string | null): Set<string> =>
-    def ? new Set(fieldsOf(def, typeKey).filter(isPersonField).map((f) => f.key)) : personKeysOf(projectId, typeKey);
+    def ? namesIn(def, typeKey, fieldsOf(def, typeKey)) : personKeysOf(projectId, typeKey);
   for (const e of data.events) {
     if (!e.changes?.some((c) => c.field.startsWith('fields.'))) continue;
     const item = e.entityKind === 'item' ? itemById.get(e.entityId) : undefined;
