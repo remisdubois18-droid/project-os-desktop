@@ -112,6 +112,39 @@ describe('D-821, la réservation suit sa réunion', () => {
     expect(apres.fields.date_reunion).toBe(mardis[1]);
     expect(await jours('Seule')).toEqual([mardis[1]]);
   });
+  it('une réunion annulée libère ses salles à venir, une seule fois dites ; « Garder » les remet', async () => {
+    const r = await reunion(mardis[0]!);
+    await seule('2020-01-07', '09:00', '10:00', r.id);
+    await seule(mardis[0]!, '09:00', '10:00', r.id);
+    await seule(mardis[1]!);
+    const tache = await app.call('items.create', { projectId: projet, typeKey: 'action', title: 'Atelier' });
+    await seule(mardis[2]!, '09:00', '10:00', tache.id);
+    const item = await app.call('items.get', { id: r.id });
+    await app.call('items.transition', { id: r.id, rev: item.rev, to: 'annulee', comment: 'Report' });
+    expect(await jours('Seule')).toEqual(['2020-01-07', mardis[1], mardis[2]]);
+    const [b, ...reste] = await app.call('bookings.takeReleased', {});
+    expect([b!.startAt, reste]).toEqual([`${mardis[0]}T09:00`, []]);
+    expect(await app.call('bookings.takeReleased', {})).toEqual([]);
+    await app.call('bookings.save', { thingId: salle, startAt: b!.startAt, endAt: b!.endAt, quantity: 1, label: b!.label, projectId: projet, itemId: r.id, restoring: true, cancelledId: b!.id });
+    expect(await jours('Seule')).toEqual(['2020-01-07', ...mardis.slice(0, 3)]);
+  });
+  it('une annulation de réunion défaite en entier ne se dit pas, ni seule ni avec la suivante', async () => {
+    const defaite = async (date: string) => {
+      const r = await reunion(date);
+      const { saved } = await seule(date, '09:00', '10:00', r.id);
+      const { rev } = await app.call('items.get', { id: r.id });
+      const { id: lot } = await app.call('batch.begin', {});
+      expect((await app.invoke('items.transition', { id: r.id, rev, to: 'annulee', comment: 'Report' }, { batch: lot })).ok).toBe(true);
+      await app.invoke('batch.abort', { id: lot }, { batch: lot });
+      return { r, rev, id: saved!.id };
+    };
+    const une = await defaite(mardis[0]!);
+    const deux = await defaite(mardis[1]!);
+    expect(await jours('Seule')).toEqual(mardis.slice(0, 2));
+    await app.call('bookings.cancel', { id: une.id });
+    await app.call('items.transition', { id: deux.r.id, rev: deux.rev, to: 'annulee', comment: 'Report' });
+    expect((await app.call('bookings.takeReleased', {})).map((b) => b.id)).toEqual([deux.id]);
+  });
   it('une tâche, une autre date, une réservation d’un autre jour ne bougent pas', async () => {
     const r = await reunion(mardis[0]!);
     await seule('2031-01-06', '18:00', '19:00', r.id);

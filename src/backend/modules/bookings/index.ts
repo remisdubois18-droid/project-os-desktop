@@ -30,6 +30,7 @@ function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi 
     'bookings.cancelSeries': (p) => svc().cancelSeries(p.id),
     'bookings.conflicts': () => svc().conflicts(),
     'bookings.takeMoved': () => svc().takeMoved(),
+    'bookings.takeReleased': () => svc().takeReleased(),
   };
 }
 
@@ -42,7 +43,10 @@ export const bookingsModule: BackendModule = {
   validateMethodBlock: (block) => validateBookingsBlock(block),
   afterItemUpdate: (session, { item, before, undo }) => serviceOf(session).followDate(item, before, undo === true),
   // Un changement de statut peut demander la nouvelle date, ou la poser (D-596).
-  afterItemTransition: (session, { item, before }) => serviceOf(session).followDate(item, before, false),
+  afterItemTransition: (session, { item, before }) => {
+    serviceOf(session).followDate(item, before, false);
+    serviceOf(session).releaseCancelled(item, before);
+  },
   afterMeetingHours: (session, { meeting, before, after }) => serviceOf(session).followHours(meeting, before, after),
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM bookings_slots WHERE project_id = ? LIMIT 1', projectId),
   /**

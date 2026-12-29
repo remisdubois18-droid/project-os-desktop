@@ -13,7 +13,7 @@ import type { MeetingHours } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { isIsoDate } from '../../../core/domain/dates';
-import { findType } from '../../../core/domain/method-model';
+import { findType, stateCategory } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import { hasTeamRight } from '../../../core/domain/project-writable';
@@ -209,12 +209,12 @@ export class BookingsService {
   /** Qui avait réservé ce qui vient d'être annulé ici : remise par « Annuler », la réservation reste à cette personne, qu'un conflit prévient (D-822). */
   private readonly cancelled = new Map<string, string>();
 
-  private cancelRow(row: SlotRow): Booking {
+  private cancelRow(row: SlotRow, more?: Record<string, string>): Booking {
     const told = this.told([row])[0]!;
     if (told.may !== 'cancel') this.assertChangeable(row);
     this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', row.id);
     this.cancelled.set(row.id, row.created_by);
-    this.recordSlot(row, 'cancelled', 'Réservation annulée');
+    this.recordSlot(row, 'cancelled', more ? 'Réservation annulée avec sa réunion' : 'Réservation annulée', more);
     return told;
   }
 
@@ -271,6 +271,26 @@ export class BookingsService {
     // Un geste annulé en entier, ou une réservation changée depuis : il n'y a plus rien à dire.
     const rows = [...moved].flatMap(([id, span]) => this.s.db.all<SlotRow>(`${SLOT} AND b.id = ? AND b.start_at = ? AND b.end_at = ?`, id, span.startAt, span.endAt));
     return this.told(rows.sort((a, b) => (a.start_at < b.start_at ? -1 : 1)));
+  }
+
+  /** Réservations annulées ici avec leur réunion, et pas encore dites à l'écran. */
+  private released = new Map<string, Booking>();
+
+  /** La réunion vient d'être annulée : ses réservations pas encore finies s'annulent avec elle, et la salle est de nouveau libre pour les autres. */
+  releaseCancelled(item: Item, before: Item): void {
+    const rows = this.s.db.all<SlotRow>(`${SLOT} AND b.item_id = ? AND b.project_id = ? AND b.end_at > ? ORDER BY b.start_at, b.id`, item.id, item.projectId, this.localNow());
+    if (rows.length === 0) return;
+    const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
+    const cancelled = (i: Item): boolean => stateCategory(def, i.typeKey, i.state) === 'cancelled';
+    if (!findType(def, item.typeKey)?.traits.includes('meeting') || !cancelled(item) || cancelled(before)) return;
+    for (const row of rows) this.released.set(row.id, this.cancelRow(row, { cause: 'meeting' }));
+  }
+
+  takeReleased(): Booking[] {
+    const released = this.released;
+    this.released = new Map();
+    // Le geste a pu être défait en entier ensuite : seul le Journal, défait avec lui, dit ce qui a vraiment été annulé avec la réunion.
+    return [...released.values()].filter((b) => this.s.db.get(`SELECT 1 AS x FROM events WHERE entity_id = ? AND action = 'booking.cancelled' AND json_extract(data, '$.cause') = 'meeting'`, b.id));
   }
 
   /* ------------------------------------------------------------------ Conflits (D-822) */

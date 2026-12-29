@@ -98,6 +98,14 @@ test('réserver chaque semaine, suivre la réunion, prévenir d’un conflit', a
     expect(await liste()).toHaveLength(6);
     await annonce.getByRole('button', { name: 'Annuler' }).last().click();
     await expect.poll(async () => (await liste()).length).toBe(10);
+
+    // La réunion annulée libère sa salle ; « Garder la réservation » la remet.
+    const seance = await appelPont<{ id: string; rev: number }>(page, 'items.get', { id: reunion.id });
+    await appelPont(page, 'items.transition', { id: seance.id, rev: seance.rev, to: 'annulee', comment: 'Reportée' });
+    await expect(annonce).toContainText('Réunion annulée, réservation annulée aussi : Salle Horizon, le 04/12/2031');
+    expect(await liste()).toHaveLength(9);
+    await annonce.getByRole('button', { name: 'Garder la réservation' }).click();
+    await expect.poll(async () => (await liste()).length).toBe(10);
   } finally {
     await app.close();
   }
