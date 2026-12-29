@@ -2,6 +2,7 @@
  * « Commencez par » (R11, prolongé par D-1108) : les premiers pas d'un projet, avec les types de sa méthode. Chaque pas fait est coché ; le cadre
  * reste jusqu'au dernier, se ferme d'un clic, et ne se montre plus dans un projet déjà bien rempli.
  */
+import { isEmpty } from '../../../core/domain/empty';
 import { START_SCOPE } from '../../../core/ui/layout';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { toApiError } from '../../api/client';
@@ -23,6 +24,9 @@ export interface FirstStep {
 
 const tabAvailable = (ctx: ProjectContext, key: string): boolean => projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
 
+/** Fiche décrite : une description, ou un long texte de la méthode (objectif, contexte…). Une date ou un nom ne suffit pas. */
+const described = ({ project, method }: ProjectContext): boolean => !!project.description?.trim() || method.definition.projectFields.some((f) => f.type === 'longtext' && !isEmpty(project.fields?.[f.key]));
+
 export function firstSteps(ctx: ProjectContext): FirstStep[] {
   const types = ctx.method.definition.objectTypes;
   const action = types.find((t) => t.traits.includes('action')) ?? types.find((t) => !t.traits.includes('meeting'));
@@ -32,7 +36,7 @@ export function firstSteps(ctx: ProjectContext): FirstStep[] {
   const steps: FirstStep[] = [];
   if (action) steps.push({ key: 'action', label: `ajouter un élément « ${action.label} »`, done: has((k) => !isMeeting(k)), run: () => ctx.createItem(action.key) });
   if (meeting) steps.push({ key: 'meeting', label: 'planifier une réunion', done: has(isMeeting), run: () => (tabAvailable(ctx, 'meetings') ? ctx.showTab('meetings') : ctx.createItem(meeting.key)) });
-  steps.push({ key: 'sheet', label: 'compléter la fiche du projet', done: !!ctx.project.description?.trim(), run: () => ctx.showTab('sheet') });
+  steps.push({ key: 'sheet', label: 'compléter la fiche du projet', done: described(ctx), run: () => ctx.showTab('sheet') });
   return steps;
 }
 

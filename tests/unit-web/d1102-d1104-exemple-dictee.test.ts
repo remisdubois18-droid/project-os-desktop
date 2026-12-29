@@ -49,7 +49,7 @@ describe('dictée', () => {
     vi.stubEnv('POS_STT_ENGINE_DIR', dir);
     vi.stubEnv('POS_STT_WORKER', resolve('tests/helpers/stt-worker-stub.cjs'));
   };
-  const left = () => readdirSync(keptContentsOf(app.requireSession().db)!.privateDir()).filter((f) => f.endsWith('.wav'));
+  const left = () => readdirSync(keptContentsOf(app.requireSession().db)!.privateDir()).filter((f) => f.includes('.wav'));
   const events = () => app.requireSession().db.get<{ n: number }>('SELECT COUNT(*) AS n FROM events')!.n;
 
   it('le micro s’ouvre une minute au plus, une dictée à la fois, et se rend à l’arrêt', async () => {
@@ -65,6 +65,7 @@ describe('dictée', () => {
   });
   it('le texte lu revient, le fichier de travail est effacé, même quand le moteur échoue', async () => {
     engine();
+    vi.stubEnv('POS_STUB_PASSAGE', '1');
     const before = events();
     expect((await app.call('providers.dictate', { wav: wav() })).text).not.toBe('');
     expect(left()).toEqual([]);
