@@ -72,7 +72,7 @@ export function toWhiteboardFlowNodes(model: WhiteboardModel, chosen: Whiteboard
   return model.nodes.map((n) => {
     const box = whiteboardNodeBox(n);
     const task = n.itemId === undefined ? null : taskLabelOf(n.itemId);
-    const lines = n.shape === 'note' ? n.label.split('\n') : [displayLabel(n.label)];
+    const lines = n.shape === 'note' || n.label.includes('\n') ? n.label.split('\n') : [displayLabel(n.label)];
     return {
       id: n.id,
       type: 'whiteboard',

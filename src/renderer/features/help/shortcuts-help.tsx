@@ -124,7 +124,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
       { keys: 'Ctrl + A', does: 'Choisir tous les éléments.' },
       { keys: 'Maj + flèches', does: 'Dans le plan : choisir plusieurs éléments à la suite.' },
       { keys: 'Ctrl + flèches, puis Ctrl + Espace', does: 'Dans le plan : choisir des éléments séparés.' },
-      { keys: 'Ctrl + Entrée', does: 'Garder le texte d’une note, où Entrée passe à la ligne.' },
+      { keys: 'Ctrl + Entrée', does: 'Garder le texte d’un élément du tableau blanc, où Entrée passe à la ligne.' },
       { keys: 'Ctrl + V', does: 'Coller une image PNG ou JPEG.' },
     ],
   },
