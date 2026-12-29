@@ -1,6 +1,7 @@
 /** Mots d'un programme et d'un objectif, communs aux cartes, à la fiche et aux fenêtres (D-578). */
 import type { PortfolioProgram } from '../../../../core/contracts/api/portfolio-demand';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { parseNumber } from '../../../../core/domain/values';
 import { formatMoney } from '../../../../core/finance/format';
 
 export const money = (value: number | null, currency: string): string => (value === null ? '—' : `${formatMoney(value)} ${currency}`);
@@ -13,6 +14,13 @@ export function periodText(p: Pick<PortfolioProgram, 'startsOn' | 'endsOn'>): st
 }
 
 export const typedNumber = (n: number | null | undefined): string => (n === null || n === undefined ? '' : String(n).replace('.', ','));
+
+/** Un nombre obligatoire, négatif permis (une température, un solde). */
+export function requiredNumber(text: string): { value: number; error?: string } {
+  if (!text.trim()) return { value: 0, error: 'Un nombre est attendu.' };
+  const p = parseNumber(text);
+  return p.ok ? { value: p.value } : { value: 0, error: p.error };
+}
 
 export interface TimelineBar {
   /** Début et longueur, en pour cent de la période dessinée. */

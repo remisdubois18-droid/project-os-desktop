@@ -7,7 +7,7 @@ import { goalStatus, goalValue, programFigures, sortGoals } from '../../src/core
 
 const TODAY = '2031-07-02';
 const goal = (over: Partial<PortfolioGoal> = {}): PortfolioGoal => ({
-  id: 'g', programId: 'p', title: 'Dossiers en ligne', owner: '', kind: 'number', unit: '%', start: 20, target: 80, startsOn: '2031-01-01', dueOn: '2031-12-31', projectIds: [], measures: [], archivedAt: null, updatedAt: '', updatedBy: '', rev: 1, ...over,
+  id: 'g', programId: 'p', title: 'Dossiers en ligne', owner: '', kind: 'number', unit: '%', start: 20, target: 80, startsOn: '2031-01-01', dueOn: '2031-12-31', projectIds: [], measures: [], source: 'measures', gainPlanned: null, gainUnit: '€', gains: [], archivedAt: null, updatedAt: '', updatedBy: '', rev: 1, ...over,
 });
 const m = (on: string, value: number) => ({ on, value, note: '' });
 
@@ -45,7 +45,7 @@ describe('état d’un objectif', () => {
   it('le plus pressant en tête ; refus en français', () => {
     const list = [goal({ id: 'ok', measures: [m('2031-06-01', 80)] }), goal({ id: 'late', dueOn: '2031-01-31' }), goal({ id: 'low', measures: [m('2031-06-01', 21)] })];
     expect(sortGoals(list, TODAY).map((g) => g.id)).toEqual(['late', 'low', 'ok']);
-    const { id: _i, measures: _m, archivedAt: _a, updatedAt: _u, updatedBy: _b, rev: _r, programId: _p, ...fields } = goal({ start: 5, target: 5, dueOn: '2030-01-01' });
+    const { id: _i, measures: _m, archivedAt: _a, updatedAt: _u, updatedBy: _b, rev: _r, programId: _p, gains: _g, ...fields } = goal({ start: 5, target: 5, dueOn: '2030-01-01' });
     expect(portfolioGoalParams['portfolio.saveGoal'].safeParse({ ...fields, programId: null }).error!.issues.map((x) => x.message)).toEqual(['La valeur à atteindre doit différer de la valeur de départ.', 'L’échéance vient avant le début.']);
   });
 });

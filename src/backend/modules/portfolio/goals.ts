@@ -1,8 +1,8 @@
 /** Objectifs du portefeuille (D-578) : enregistrement seul. L'état d'un objectif se calcule à la lecture (`core/portfolio/goals.ts`). */
-import { GOAL_MEASURES_MAX, GOALS_MAX, type GoalFields, type GoalMeasure, type PortfolioGoal } from '../../../core/contracts/api/portfolio-goals';
+import { GOAL_MEASURES_MAX, GOALS_MAX, type GoalFields, type GoalGain, type GoalMeasure, type PortfolioGoal } from '../../../core/contracts/api/portfolio-goals';
 import { PosError } from '../../../core/contracts/errors';
 import { isIsoDate, formatDateFr } from '../../../core/domain/dates';
-import { goalValue } from '../../../core/portfolio/goals';
+import { gainText, goalValue } from '../../../core/portfolio/goals';
 import type { WorkspaceSession } from '../../workspace/session';
 import { assertProgram } from './demand';
 
@@ -12,7 +12,10 @@ interface GoalRow {
   title: string;
   owner: string;
   kind: 'number' | 'fact';
+  source: 'measures' | 'projects';
   unit: string;
+  gain_planned: number | null;
+  gain_unit: string;
   start_value: number;
   target_value: number;
   starts_on: string | null;
@@ -29,12 +32,13 @@ function goalRow(s: WorkspaceSession, id: string): GoalRow {
   return row;
 }
 
-const toGoal = (r: GoalRow, projectIds: string[], measures: GoalMeasure[]): PortfolioGoal => ({
+const toGoal = (r: GoalRow, projectIds: string[], measures: GoalMeasure[], gains: GoalGain[]): PortfolioGoal => ({
   id: r.id,
   programId: r.program_id,
   title: r.title,
   owner: r.owner,
   kind: r.kind,
+  source: r.source,
   unit: r.unit,
   start: r.start_value,
   target: r.target_value,
@@ -42,6 +46,9 @@ const toGoal = (r: GoalRow, projectIds: string[], measures: GoalMeasure[]): Port
   dueOn: r.due_on,
   projectIds,
   measures,
+  gainPlanned: r.gain_planned,
+  gainUnit: r.gain_unit,
+  gains,
   archivedAt: r.archived_at,
   updatedAt: r.updated_at,
   updatedBy: r.updated_by,
@@ -50,7 +57,8 @@ const toGoal = (r: GoalRow, projectIds: string[], measures: GoalMeasure[]): Port
 
 const projectsOf = (s: WorkspaceSession, id: string) => s.db.all<{ project_id: string }>('SELECT project_id FROM portfolio_goal_projects WHERE goal_id = ? ORDER BY project_id', id).map((x) => x.project_id);
 const measuresOf = (s: WorkspaceSession, id: string) => s.db.all<GoalMeasure>('SELECT measured_on AS "on", value, note FROM portfolio_goal_measures WHERE goal_id = ? ORDER BY measured_on', id);
-const goalOf = (s: WorkspaceSession, id: string) => toGoal(goalRow(s, id), projectsOf(s, id), measuresOf(s, id));
+const gainsOf = (s: WorkspaceSession, id: string) => s.db.all<GoalGain>('SELECT gained_on AS "on", amount, note FROM portfolio_goal_gains WHERE goal_id = ? ORDER BY gained_on', id);
+const goalOf = (s: WorkspaceSession, id: string) => toGoal(goalRow(s, id), projectsOf(s, id), measuresOf(s, id), gainsOf(s, id));
 
 export function listGoals(s: WorkspaceSession): PortfolioGoal[] {
   const by = <T extends { goal_id: string }>(rows: T[]) => {
@@ -60,10 +68,13 @@ export function listGoals(s: WorkspaceSession): PortfolioGoal[] {
   };
   const projects = by(s.db.all<{ goal_id: string; project_id: string }>('SELECT goal_id, project_id FROM portfolio_goal_projects ORDER BY project_id'));
   const measures = by(s.db.all<GoalMeasure & { goal_id: string }>('SELECT goal_id, measured_on AS "on", value, note FROM portfolio_goal_measures ORDER BY measured_on'));
+  const gains = by(s.db.all<GoalGain & { goal_id: string }>('SELECT goal_id, gained_on AS "on", amount, note FROM portfolio_goal_gains ORDER BY gained_on'));
   return s.db
     .all<GoalRow>('SELECT * FROM portfolio_goals ORDER BY created_at, id')
-    .map((r) => toGoal(r, (projects.get(r.id) ?? []).map((x) => x.project_id), (measures.get(r.id) ?? []).map(({ on, value, note }) => ({ on, value, note }))));
+    .map((r) => toGoal(r, (projects.get(r.id) ?? []).map((x) => x.project_id), (measures.get(r.id) ?? []).map(({ on, value, note }) => ({ on, value, note })), (gains.get(r.id) ?? []).map(({ on, amount, note }) => ({ on, amount, note }))));
 }
+
+const SOURCE_WORDS = { measures: 'Mesures saisies', projects: 'Avancement des projets' } as const;
 
 const checkDate = (label: string, value: string | null) => {
   if (value !== null && !isIsoDate(value)) throw new PosError('VALIDATION', `${label} : cette date n’existe pas.`);
@@ -86,19 +97,25 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
       if (before?.projectIds.includes(id)) continue;
       if (s.projects.get(id).deletedAt) throw new PosError('VALIDATION', 'Ce projet est dans la corbeille : restaurez-le pour le citer.');
     }
-    // Un fait se constate : ni unité, ni valeurs à régler.
-    const [unit, start, target] = p.kind === 'fact' ? ['', 0, 1] : [p.unit, p.start, p.target];
-    if (before && before.kind !== p.kind && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
+    const asked = p.source ?? before?.source ?? 'measures';
+    // La part faite des projets va de 0 à 100 % ; un fait se constate : ni unité, ni valeurs à régler.
+    const source = p.kind === 'fact' ? 'measures' : asked;
+    const [unit, start, target] = source === 'projects' ? ['%', 0, 100] : p.kind === 'fact' ? ['', 0, 1] : [p.unit, p.start, p.target];
+    if (source === 'projects' && p.projectIds.length === 0) throw new PosError('VALIDATION', 'Choisissez au moins un projet : c’est lui qui fait avancer l’objectif.');
+    const gainUnit = p.gainUnit ?? before?.gainUnit ?? '€';
+    const gainPlanned = p.gainPlanned === undefined ? (before?.gainPlanned ?? null) : p.gainPlanned;
+    if (before && before.gains.length > 0 && gainUnit !== before.gainUnit) throw new PosError('VALIDATION', 'Des gains sont déjà notés dans cette unité : retirez-les avant de la changer.');
+    if (before && (before.kind !== p.kind || before.source !== source) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
     const at = s.now();
     const by = s.actor.name;
-    const values = [p.programId, p.title, p.owner, p.kind, unit, start, target, p.startsOn, p.dueOn];
+    const values = [p.programId, p.title, p.owner, p.kind, source, unit, start, target, p.startsOn, p.dueOn, gainPlanned, gainUnit];
     if (!before) {
       const n = s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM portfolio_goals WHERE archived_at IS NULL')!.n;
       if (n >= GOALS_MAX) throw new PosError('VALIDATION', `Au plus ${GOALS_MAX} objectifs : mettez-en d’abord un de côté.`);
       const id = s.newEntityId();
       s.db.run(
-        `INSERT INTO portfolio_goals (id, program_id, title, owner, kind, unit, start_value, target_value, starts_on, due_on, archived_at, created_at, created_by, updated_at, updated_by, rev)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 1)`,
+        `INSERT INTO portfolio_goals (id, program_id, title, owner, kind, source, unit, start_value, target_value, starts_on, due_on, gain_planned, gain_unit, archived_at, created_at, created_by, updated_at, updated_by, rev)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, 1)`,
         id, ...values, at, by, at, by,
       );
       setProjects(s, id, p.projectIds);
@@ -106,7 +123,7 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
       return goalOf(s, id);
     }
     s.db.run(
-      `UPDATE portfolio_goals SET program_id = ?, title = ?, owner = ?, kind = ?, unit = ?, start_value = ?, target_value = ?, starts_on = ?, due_on = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,
+      `UPDATE portfolio_goals SET program_id = ?, title = ?, owner = ?, kind = ?, source = ?, unit = ?, start_value = ?, target_value = ?, starts_on = ?, due_on = ?, gain_planned = ?, gain_unit = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?`,
       ...values, at, by, before.id,
     );
     setProjects(s, before.id, p.projectIds);
@@ -119,6 +136,8 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
       { field: 'owner', before: before.owner, after: p.owner },
       { field: 'startsOn', before: before.startsOn, after: p.startsOn },
       { field: 'start', before: goalValue(before, before.start), after: goalValue({ kind: p.kind, unit }, start) },
+      { field: 'goalSource', before: SOURCE_WORDS[before.source], after: SOURCE_WORDS[source] },
+      { field: 'gainPlanned', before: before.gainPlanned === null ? null : gainText(before.gainPlanned, before.gainUnit), after: gainPlanned === null ? null : gainText(gainPlanned, gainUnit) },
       { field: 'program', before: programName(before.programId), after: programName(p.programId) },
       { field: 'projects', before: projectNames(before.projectIds), after: projectNames(p.projectIds) },
     ].filter((c) => c.before !== c.after);
@@ -132,6 +151,7 @@ export function measureGoal(s: WorkspaceSession, p: { id: string; on: string; va
     checkDate('Date de la mesure', p.on);
     const before = goalOf(s, p.id);
     if (before.archivedAt !== null) throw new PosError('FORBIDDEN', 'Cet objectif est mis de côté : remettez-le pour le mesurer.');
+    if (before.source === 'projects') throw new PosError('VALIDATION', 'Cet objectif avance avec ses projets : il ne se mesure pas à la main.');
     if (before.kind === 'fact' && p.value !== null && p.value !== 0 && p.value !== 1) throw new PosError('VALIDATION', 'Cet objectif se constate par oui ou non.');
     const old = before.measures.find((m) => m.on === p.on);
     if (p.value === null && !old) return before;
@@ -151,6 +171,35 @@ export function measureGoal(s: WorkspaceSession, p: { id: string; on: string; va
       action: 'portfolio.goal_measured',
       changes: [{ field: 'value', before: old ? goalValue(before, old.value) : null, after: p.value === null ? null : goalValue(before, p.value) }],
       data: { summary: `Objectif « ${before.title} » : mesure du ${formatDateFr(p.on)} ${p.value === null ? 'retirée' : 'saisie'}` },
+    });
+    return goalOf(s, p.id);
+  });
+}
+
+/** D-1061 : gain constaté à une date. Une seule ligne par jour, comme pour une mesure : la noter de nouveau la corrige. */
+export function recordGain(s: WorkspaceSession, p: { id: string; on: string; amount: number | null; note?: string | undefined }): PortfolioGoal {
+  return s.tx(() => {
+    checkDate('Date du gain', p.on);
+    const before = goalOf(s, p.id);
+    if (before.archivedAt !== null) throw new PosError('FORBIDDEN', 'Cet objectif est mis de côté : remettez-le pour noter un gain.');
+    const old = before.gains.find((g) => g.on === p.on);
+    if (p.amount === null && !old) return before;
+    if (!old && before.gains.length >= GOAL_MEASURES_MAX) throw new PosError('VALIDATION', `Au plus ${GOAL_MEASURES_MAX} gains pour un objectif.`);
+    if (p.amount === null) s.db.run('DELETE FROM portfolio_goal_gains WHERE goal_id = ? AND gained_on = ?', p.id, p.on);
+    else
+      s.db.run(
+        `INSERT INTO portfolio_goal_gains (goal_id, gained_on, amount, note) VALUES (?, ?, ?, ?)
+         ON CONFLICT (goal_id, gained_on) DO UPDATE SET amount = excluded.amount, note = excluded.note`,
+        p.id, p.on, p.amount, p.note ?? old?.note ?? '',
+      );
+    s.db.run('UPDATE portfolio_goals SET updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', s.now(), s.actor.name, p.id);
+    s.record({
+      projectId: null,
+      entityKind: 'portfolio_goal',
+      entityId: p.id,
+      action: 'portfolio.goal_gain',
+      changes: [{ field: 'gain', before: old ? gainText(old.amount, before.gainUnit) : null, after: p.amount === null ? null : gainText(p.amount, before.gainUnit) }],
+      data: { summary: `Objectif « ${before.title} » : gain du ${formatDateFr(p.on)} ${p.amount === null ? 'retiré' : 'noté'}` },
     });
     return goalOf(s, p.id);
   });

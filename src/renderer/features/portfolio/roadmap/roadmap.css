@@ -18,6 +18,10 @@
 button.roadmap-conflicts:hover { color: var(--primary); }
 .roadmap-track { position: relative; align-self: stretch; min-height: 40px; cursor: pointer; }
 .roadmap-bar { position: absolute; top: 50%; height: 14px; min-width: 14px; margin-top: -7px; border-radius: 7px; background: var(--bar-planned); }
+/* Période sans mise en production : des hachures sous la barre, qui se distinguent sans la couleur. */
+.roadmap-freeze { position: absolute; top: -6px; bottom: -7px; }
+.roadmap-freeze, .roadmap-legend-freeze { background: repeating-linear-gradient(135deg, var(--warning-border) 0 2px, transparent 2px 7px); }
+.roadmap-legend-freeze { display: inline-block; width: 22px; height: 12px; border: 1px solid var(--warning-border); }
 .roadmap-none { position: absolute; left: 0; top: 50%; transform: translateY(-50%); font-size: var(--size-small); color: var(--muted); }
 /* Un jalon sur la barre, une fin d'étape dessous : deux formes, jamais la seule couleur. */
 .roadmap-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: var(--size-lead); line-height: 1; font-weight: var(--weight-strong); }

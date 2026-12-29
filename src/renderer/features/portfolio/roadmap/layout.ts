@@ -8,6 +8,7 @@ import { dayNumber, formatDateFr } from '../../../../core/domain/dates';
 import { monthSegments } from '../../../../core/domain/timeline-scale';
 import { ROADMAP_PHASES_NOT_READ } from '../../../../core/portfolio/roadmap';
 import { plural } from '../../../components/text';
+import { freezeWhen } from '../releases/release-text';
 
 export interface RoadmapScale {
   from: number;
@@ -27,6 +28,13 @@ export const barOf = (scale: RoadmapScale, span: { start: string; end: string })
   left: leftOf(scale, span.start),
   width: ((dayNumber(span.end) - dayNumber(span.start) + 1) / scale.days) * 100,
 });
+
+/** Bande d'une période, coupée aux bords de l'échelle. */
+export const bandOf = (scale: RoadmapScale, f: { startsOn: string; endsOn: string }): { left: number; width: number } => {
+  const left = Math.max(0, leftOf(scale, f.startsOn));
+  const right = Math.min(100, leftOf(scale, f.endsOn) + 100 / scale.days);
+  return { left, width: Math.max(0, right - left) };
+};
 
 /** Repère d'un jour : milieu de la case du jour. */
 export const markOf = (scale: RoadmapScale, iso: string): number => leftOf(scale, iso) + 50 / scale.days;
@@ -52,7 +60,7 @@ export const monthsOf = (scale: RoadmapScale): { full: string; short: string; mo
   }));
 
 /** Phrase lue au lecteur d'écran : dit ce que la ligne dessine. */
-export function rowSentence(row: PortfolioRoadmapRow): string {
+export function rowSentence(row: PortfolioRoadmapRow, freezes: readonly { title: string; startsOn: string; endsOn: string }[] = []): string {
   const parts: string[] = [];
   parts.push(row.span ? `Du ${formatDateFr(row.span.start)} au ${formatDateFr(row.span.end)} (${plural(row.datedItems, 'élément daté', 'éléments datés')})` : 'Aucune date');
   if (!row.phases.applicable) {
@@ -67,5 +75,6 @@ export function rowSentence(row: PortfolioRoadmapRow): string {
   else parts.push(`${plural(row.milestones.length, 'jalon', 'jalons')} : ${row.milestones.map((m) => `${qualifiedRef(row, m.ref)} ${m.title} le ${formatDateFr(m.date)}`).join(' ; ')}`);
   // Un projet clos n'alerte plus : ses conflits se lisent dans « Dépendances », sans être niés ici.
   if (row.status === 'active') parts.push(row.dependencyConflicts === 0 ? 'Aucune dépendance en conflit' : plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit'));
+  for (const f of freezes) parts.push(`Aucune mise en production ${freezeWhen(f)} : ${f.title}`);
   return `${parts.join('. ')}.`;
 }
