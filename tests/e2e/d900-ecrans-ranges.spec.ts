@@ -27,9 +27,10 @@ test('le bouton principal ne change pas de ligne d’une rubrique à l’autre',
   await appelPont(page, 'projects.create', { name: 'Nouveau téléphone pour tous les bureaux du site', methodKey: 'pret.deploiement' });
   await page.reload();
   await ouvrirProjet(page, 'Nouveau téléphone pour tous les bureaux du site');
-  const rangement = Object.fromEntries((await ongletsProjet(page)).map((f) => [f.famille, f.onglets]));
-  expect(rangement.Planning).toContain('Déploiement');
-  expect(rangement['Tâches']).not.toContain('Déploiement');
+  const rangement = async () => Object.fromEntries((await ongletsProjet(page)).map((f) => [f.famille, f.onglets]));
+  // Le menu du projet se remplit après l'ouverture : attendre la rubrique, pas une lecture unique.
+  await expect.poll(async () => (await rangement()).Planning ?? []).toContain('Déploiement');
+  expect((await rangement())['Tâches']).not.toContain('Déploiement');
   for (const nom of ['Actions', 'Déploiement', 'Documents', 'Formations', 'Budget']) {
     await ongletProjet(page, nom, { exact: true });
     await expect(page.locator('.project-header .btn-primary').first()).toBeVisible();
