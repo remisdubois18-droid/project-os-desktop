@@ -67,7 +67,8 @@ test('gains rapides U1 : retard visible, décision, réunion tenue, menu, tablea
   await dialog.getByLabel('Échéance').fill(addDays(today, -3));
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
-  await expect(start).toBeHidden();
+  // D-1108 : le cadre reste, avec ce qui est fait ; la réunion manque encore.
+  await expect(start).toContainText('2 sur 3');
   await page.getByRole('button', { name: '+ Action' }).click();
   await dialog.getByLabel('Titre').fill('Préparer la recette');
   await dialog.getByLabel('Échéance').fill(addDays(today, 5));

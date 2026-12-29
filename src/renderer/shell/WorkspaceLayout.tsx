@@ -563,8 +563,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 </li>
               )}
               <li className="sidebar-group">
-                <button type="button" className="sidebar-link small" title="Choisir mes favoris" onClick={() => setChoosingFavorites(true)}>
-                  <span className="rail-word">Choisir mes </span>favoris
+                <button type="button" className="sidebar-link favorites-choose" onClick={() => setChoosingFavorites(true)}>
+                  Choisir mes favoris
                 </button>
               </li>
             </SpaceMenu>

@@ -228,7 +228,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     }
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
+      if (link) openGesture(found[0]!);
+      else if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
       else controller.submit();
       return true;
     }

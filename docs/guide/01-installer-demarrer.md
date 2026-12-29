@@ -377,8 +377,11 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 4. Si la méthode les propose, indiquez le responsable et la date de fin.
 5. Cliquez **Créer le projet**.
 
-Le projet s’ouvre sur son **Tableau de bord**. Tant qu’il est vide, un cadre **Commencez par** propose trois gestes : ajouter un
-élément, planifier une réunion, compléter la fiche du projet.
+Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** propose trois gestes : ajouter un
+élément, planifier une réunion, compléter la fiche du projet. Chaque geste fait est coché. **Masquer** ferme le cadre.
+
+Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
+**Effacer l’exemple…**, en haut de ce projet, le retire pour de bon.
 
 | Méthode | Pour quoi faire |
 |---|---|

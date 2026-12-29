@@ -6,6 +6,7 @@ import type { FieldValues } from '../contracts/entities';
 import { addDays } from './dates';
 
 export const EXAMPLE_NAME = 'Projet d’exemple : aménager une salle';
+export const EXAMPLE_CODE = 'EXEMPLE';
 export const EXAMPLE_METHOD = 'builtin.simple';
 
 export interface ExampleItem {
