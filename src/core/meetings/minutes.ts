@@ -258,6 +258,13 @@ export function decidedHereLine(method: MethodDefinition, i: Item): string {
   return `- ${i.ref} [${findType(method, i.typeKey)?.label ?? i.typeKey}] ${i.title}${keyFacts(method, i.typeKey, i.fields)} — prise en séance${stateLabel ? ` (${stateLabel})` : ''}`;
 }
 
+/** Décision retenue en séance que le registre ne dit pas encore prise (D-869) : le compte rendu donne son statut, sans le changer. */
+function registerState(method: MethodDefinition, i: Item | undefined): string {
+  if (!i || !findType(method, i.typeKey)?.traits?.includes('decision')) return '';
+  const state = findState(findWorkflow(method, i.typeKey), i.state);
+  return state && state.category !== 'done' ? ` — statut au registre : ${state.label}` : '';
+}
+
 const hasSection = (input: MinutesInput, kind: MinutesSectionConfig['kind']): boolean => input.meetingType.sections.some((x) => x.kind === kind);
 
 /**
@@ -323,7 +330,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
             const item = p.resultItemId ? input.resultItems.get(p.resultItemId) : undefined;
             const title = item?.title ?? p.payload.title;
             const facts = keyFacts(method, p.targetTypeKey, item?.fields ?? p.payload.fields);
-            return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
+            return `- ${item ? `${item.ref} ` : ''}[${typeLabel(p.targetTypeKey)}] ${title}${facts} — validation : ${p.decidedBy ?? '?'}${registerState(method, item)}${byAssistant(p) ? ` — ${ASSISTANT_MENTION}` : ''}`;
           }),
         // FUN-N20 (D-422) : décision inscrite avant la séance et enregistrée « prise en séance ».
         ...[...(input.decidedHere ?? [])].sort(byRef).map((i) => decidedHereLine(method, i)),

@@ -5,7 +5,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import type { AgileConfig } from '../../../core/agile/config';
 import { arrangeBacklog, carrierOf, nextSprint, openSprints, priorityLabel, sprintOf, unfinishedIn, type PlanSort } from '../../../core/agile/plan';
-import { pointsOf, type AgileSummary } from '../../../core/agile/sprints';
+import { pointsOf, sprintConflictsOf, type AgileSummary } from '../../../core/agile/sprints';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
@@ -22,6 +22,7 @@ import { cellEditable, cellPatch } from '../projects/tasks/list-edit';
 import { useTaskGestures, type TaskGestures } from '../projects/tasks/use-task-gestures';
 import type { ProjectContext } from '../types';
 import { loadSentence, pointsText, sprintName } from './agile-texts';
+import { SprintConflicts } from './SprintConflicts';
 import { moveToSprint } from './sprint-run';
 
 const DRAG = 'application/x-project-os-sprint-item';
@@ -244,6 +245,7 @@ export function SprintPlanner({ ctx, config, summary, onBack }: { ctx: ProjectCo
               })}
             </ul>
           )}
+          <SprintConflicts list={sprintConflictsOf(sprint, summary.sprints)} />
           {sprint.category === 'todo' && startState && sprintItem && canCreate && (
             <p>
               <Button disabled={tasks.busy} onClick={() => void tasks.status([sprintItem], startState.label)}>

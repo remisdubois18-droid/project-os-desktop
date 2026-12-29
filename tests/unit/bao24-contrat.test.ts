@@ -37,6 +37,8 @@ describe('BAO-24 étape 2a — états sans chiffre', () => {
       excluded: [],
       explanations: [],
       message,
+      reference: null,
+      references: [],
     });
   });
 });

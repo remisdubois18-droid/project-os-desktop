@@ -367,6 +367,7 @@ La demande passe alors à « Devenue projet ». **Ouvrir le projet** y mène.
 - Chaque décision reste dans la fiche, avec sa date et son auteur.
 - **Reprendre en qualification** rouvre une demande acceptée, refusée ou traitée sans projet.
 - Le projet créé reçoit le programme et la direction de la demande.
+- Le coût prévu de la demande remplit l’enveloppe du budget, si la méthode en suit une dans la même monnaie. Dans une équipe, il n’est pas repris.
 
 ## Priorités et score
 

@@ -4,7 +4,7 @@
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { resolveQualityConfig } from '../quality/config';
-import { addExampleType } from '../studio/example-type';
+import { addExampleType, endAfterStart } from '../studio/example-type';
 import { uniqueFieldKey } from '../studio/editing';
 import { COMPLIANCE_MODULE_ID, type ComplianceConfig } from './config';
 
@@ -72,6 +72,7 @@ const proofType = (requirementType: string): ObjectTypeDef => ({
     { key: 'remarques', label: 'Remarques', type: 'longtext' },
   ],
   roles: { due: 'attendue_le', assignee: 'responsable', description: 'remarques' },
+  rules: [endAfterStart('valable_du', 'valable_au', 'La fin de validité ne peut pas précéder son début.')],
 });
 
 /** Ajoute l'exemple à une copie de la définition ; un bloc existant est gardé tel quel. */

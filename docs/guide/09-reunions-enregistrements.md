@@ -525,7 +525,7 @@ Les sections dépendent du **Type de réunion**, affiché en haut de l’écran.
 | « Participants » | Les personnes et leur présence |
 | « Ordre du jour » | Les points prévus, avec leur durée, leur but et leur intervenant |
 | « Points examinés » ou « Faits et échanges » | Vos notes, sous le titre de chaque point de l’ordre du jour |
-| « Décisions et actions validées » | Les propositions acceptées et les décisions prises en séance |
+| « Décisions et actions validées » | Les propositions acceptées et les décisions prises en séance. Une décision que le registre ne dit pas encore prise porte son statut, par exemple « À instruire » |
 | « Propositions en attente » | Les propositions qui restent à examiner |
 | « Points à confirmer » ou « Points incertains » | Les points que vous avez cochés **Point incertain (à confirmer)** |
 
