@@ -126,6 +126,7 @@ export const ACTION_LABELS: Record<string, string> = {
   recovery_key_replaced: 'Clé de secours refaite',
   recovery_key_removed: 'Clé de secours retirée',
   recovery_key_used: 'Espace de travail ouvert avec la clé de secours',
+  schema_rules_removed: 'Règles inconnues de la base retirées',
   recovery_key_restored: 'Clé de secours du fichier de clé refusée et remise',
   // Fournisseurs et connecteurs (demande M-1).
   tested: 'Test de connexion',

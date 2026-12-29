@@ -105,6 +105,23 @@ export const keptContentsOf = (db: Db): KeptContents | null => stores.get(db) ??
  */
 export const removeUnusedContent = (db: Db, sha256: string): 'removed' | 'left' | 'none' => (SHA256_HEX.test(sha256) && contentUse(db, sha256) === 'free' ? (keptContentsOf(db)?.remove(sha256) ?? 'none') : 'none');
 
+/**
+ * Pièce refusée après la copie de son contenu (disque plein, projet changé entre-temps) : la copie, que rien ne cite, est retirée tout de suite
+ * (DON-17) au lieu d'occuper la place. L'erreur d'origine est relancée. `added` : elle n'était pas là avant ce geste ; sinon elle reste.
+ */
+export async function dropRefused<T>(db: Db, content: { sha256: string; added: boolean }, act: () => Promise<T>): Promise<T> {
+  try {
+    return await act();
+  } catch (e) {
+    try {
+      if (content.added) removeUnusedContent(db, content.sha256);
+    } catch {
+      /* Espace de travail fermé entre-temps : retirée avec les fichiers que rien ne cite */
+    }
+    throw e;
+  }
+}
+
 /** Le contenu gardé de cet Espace de travail que désigne `path` (`KeptContents.pathOf`), ou `null` : un fichier ordinaire. */
 function contentAt(db: Db, path: string): { contents: KeptContents; sha256: string; fileName: string } | null {
   const contents = keptContentsOf(db), place = keptAt(path), fileName = basename(path);

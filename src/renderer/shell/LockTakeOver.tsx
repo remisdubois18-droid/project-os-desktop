@@ -21,15 +21,17 @@ export interface ForeignLock {
   sameHost: boolean;
   /** Une reprise vient d'être refusée : le verrou a changé depuis son affichage. Le message du refus reste à montrer. */
   changed: boolean;
+  /** D-840 : verrou illisible (coupure de courant) ; ni le poste, ni le compte, ni la date ne sont connus. */
+  damaged: boolean;
 }
 
 /** Verrou d'un autre poste décrit par une erreur d'ouverture, sinon `null`. */
 export function foreignLockOf(error: ApiError | PosErrorData | null, directory: string | null): ForeignLock | null {
   if (!error || !directory || error.code !== 'WORKSPACE_LOCKED') return null;
-  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; account?: unknown; otherHost?: unknown; canTakeOver?: unknown; changed?: unknown } | undefined;
+  const d = error.details as { host?: unknown; since?: unknown; user?: unknown; account?: unknown; otherHost?: unknown; canTakeOver?: unknown; changed?: unknown; damaged?: unknown } | undefined;
   if (!d || typeof d.host !== 'string' || typeof d.since !== 'string') return null;
   if (d.otherHost !== true && !(d.otherHost === false && d.canTakeOver === true)) return null;
-  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, account: d.account === true, sameHost: d.otherHost !== true, changed: d.changed === true };
+  return { directory, host: d.host, since: d.since, user: typeof d.user === 'string' ? d.user : null, account: d.account === true, sameHost: d.otherHost !== true, changed: d.changed === true, damaged: d.damaged === true };
 }
 
 /** « par le compte « X » » (compte du système), « par « X » » (verrou d'une version antérieure : nom du profil), ou rien. */
@@ -37,6 +39,30 @@ const heldBy = (lock: ForeignLock) => (lock.user ? (lock.account ? ` par le comp
 
 export function LockTakeOverPanel({ lock, busy, onTakeOver }: { lock: ForeignLock; busy: boolean; onTakeOver: (lock: ForeignLock) => void }) {
   const [confirmed, setConfirmed] = useState(false);
+  if (lock.damaged) {
+    return (
+      <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="damaged">
+        <h2 id="lock-takeover-title">Espace de travail peut-être encore ouvert</h2>
+        <p>
+          L’application ne peut pas lire qui utilise l’Espace de travail <span className="mono">{lock.directory}</span>. C’est souvent la trace
+          d’une coupure de courant.
+        </p>
+        <p>
+          Vérifiez qu’aucune autre fenêtre du logiciel ne l’utilise, sur ce poste ou sur un autre : deux fenêtres sur le même Espace de travail
+          pourraient perdre ou contredire des modifications. La reprise est inscrite dans l’historique de l’Espace de travail.
+        </p>
+        <label className="checkbox">
+          <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} /> Je confirme que personne n’utilise cet
+          Espace de travail
+        </label>
+        <p>
+          <Button variant="danger" disabled={busy || !confirmed} onClick={() => onTakeOver(lock)}>
+            Reprendre l’Espace de travail
+          </Button>
+        </p>
+      </section>
+    );
+  }
   if (lock.sameHost) {
     return (
       <section className="card lock-takeover" role="alert" aria-labelledby="lock-takeover-title" data-lock-takeover="same-host">
