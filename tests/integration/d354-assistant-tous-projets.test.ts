@@ -91,8 +91,8 @@ describe('assistant « Tous les projets »', () => {
     const { intranet } = await seed();
     const c = await connect();
     await app.call('suppliers.add', { name: 'Maquette Zircon', otherNames: [], contact: 'Zoé Zircon', phone: '01 99 88 77 66', email: '', address: '', notes: '' });
-    await app.call('bookings.addThing', { name: 'Salle Zircon', kind: 'room', place: '', count: 1, notes: '' });
-    await app.call('runsheet.create', { projectId: intranet, title: 'Bascule Zircon', startAt: '2027-01-12T20:00:00.000Z' });
+    await app.call('bookings.addThing', { name: 'Salle maquette Zircon', kind: 'room', place: '', count: 1, notes: '' });
+    await app.call('runsheet.create', { projectId: intranet, title: 'Bascule de la maquette Zircon', startAt: '2027-01-12T20:00:00.000Z' });
     expect((await app.call('search.run', { query: 'zircon' })).total).toBe(3);
     const preview = await app.call('providers.askPreview', input(c.id, 'Où en est la maquette ?'));
     expect(bodyOf(preview)).toContain('maquette');

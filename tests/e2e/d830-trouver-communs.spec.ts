@@ -29,7 +29,7 @@ test('fournisseur, salle et déroulé trouvés puis ouverts', async () => {
     const dialogue = page.getByRole('dialog', { name: 'Rechercher ou demander' });
     const chercher = async (texte: string) => {
       await page.keyboard.press('Control+k');
-      await dialogue.getByRole('combobox').fill(texte);
+      await dialogue.getByRole('combobox', { name: 'Rechercher ou demander' }).fill(texte);
     };
     const groupe = (nom: string) => dialogue.getByRole('group', { name: nom, exact: true });
 
@@ -67,7 +67,6 @@ test('fournisseur, salle et déroulé trouvés puis ouverts', async () => {
     await rubrique(page, 'Matériel et salles');
     await page.getByRole('searchbox', { name: 'Rechercher' }).fill('bureau 1');
     await chercher('salle zénith');
-    await dialogue.getByText('Plus de critères').click();
     await dialogue.getByLabel('Chercher aussi dans les éléments archivés et les projets clôturés').check();
     await expect(groupe('Salles et matériel').getByRole('option')).toContainText('Retiré de la liste');
     await groupe('Salles et matériel').getByRole('option').click();
