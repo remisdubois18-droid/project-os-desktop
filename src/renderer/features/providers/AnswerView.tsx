@@ -60,7 +60,7 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
   const known = new Set(knownItemIds);
   const isVerified = (s: AskSourceRef) => (onOpenSource ? s.verified : effectivelyVerified(s, known));
   const noVerified = !sources.some(isVerified);
-  const gaps = sources.flatMap((s) => (isVerified(s) ? (s.gaps ?? []) : []));
+  const gaps = sources.filter(isVerified).flatMap((s) => s.gaps ?? []);
   // Le nombre d'écarts est déjà en tête de la réponse.
   const shownWarnings = gaps.length > 0 ? warnings.filter((w) => w !== CLAIMS_WARNING(gaps.length)) : warnings;
   const body = (
