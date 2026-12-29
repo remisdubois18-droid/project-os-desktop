@@ -24,6 +24,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
 import { exporterVersionLue, gesteVersion } from './helpers/documents';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -47,7 +48,7 @@ const sha = (path: string) => createHash('sha256').update(readFileSync(path)).di
 type Detail = { item: { id: string; ref: string }; versions: { id: string; version: number; absolutePath: string; sha256: string }[] };
 
 async function addDocument(page: Page, projectId: string, path: string, title: string): Promise<Detail> {
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
   await dialog.getByLabel('Fichier').fill(path);
   await dialog.getByLabel('Titre du document').fill(title);

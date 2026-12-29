@@ -1,6 +1,6 @@
 /**
  * A2-METHODES-DOCUMENT, étape 4 : état vide de l'onglet « Documents » — rendu statique (`react-dom/server`) : la phrase qui dit
- * à quoi il sert, les deux gestes, aucun mot interne, aucun « (s) ». Les données (carte, liste) se prouvent à l'e2e.
+ * à quoi il sert, le bouton « Ajouter », aucun mot interne, aucun « (s) ». Les données (carte, liste) se prouvent à l'e2e.
  */
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -22,12 +22,12 @@ const render = (status = 'active') => renderToStaticMarkup(createElement(ToastPr
 const plain = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/&#x27;/g, '’').replace(/\s+/g, ' ');
 
 describe('état vide', () => {
-  it('titre conservé (documents.spec.ts le cherche), phrase exacte, les deux gestes', () => {
+  it('titre conservé (documents.spec.ts le cherche), phrase exacte, un seul bouton pour ajouter', () => {
     const html = render();
     expect(html).toContain('Aucun document pour l’instant');
     expect(plain(html)).toContain(BODY);
-    expect(html).toContain('Générer un document');
-    expect(html).toContain('Ajouter un document…');
+    // D-902 : un seul bouton, « Ajouter », dont la liste s'ouvre au clic.
+    expect(html.match(/data-testid="documents-add"/g)).toHaveLength(1);
   });
   it('aucun mot interne, aucun « (s) »', () => {
     expect(plain(render())).not.toMatch(INTERNAL);
@@ -35,7 +35,6 @@ describe('état vide', () => {
   });
   it('projet non actif : ni génération ni ajout', () => {
     const html = render('closed');
-    expect(html).not.toContain('Ajouter un document…');
-    expect(html).not.toContain('Générer un document');
+    expect(html).not.toContain('documents-add');
   });
 });

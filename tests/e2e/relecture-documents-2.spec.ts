@@ -10,6 +10,7 @@ import type { AnyDiagramModel } from '../../src/core/diagrams';
 import { launch, sandbox, shot, type Sandbox } from './app';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -149,7 +150,7 @@ test('page Word : « Modifier dans Project OS » écrit tout de suite, puis la v
   const s = sandbox();
   const { app, page } = await projet(s);
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   const dialog = page.getByRole('dialog', { name: 'Écrire une page' });
   await dialog.getByLabel('Titre de la page').fill('Choix du portail');
   await dialog.getByRole('button', { name: 'Créer la page' }).click();

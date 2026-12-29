@@ -84,7 +84,7 @@ test('facture payée saisie dans « Marchés et achats », relue dans l’onglet
   const dialog = page.getByRole('dialog');
   await ongletProjet(page, 'Marchés et achats', { exact: true });
   const card = page.locator(`[data-procurement="marche"][data-item-ref="${mc.ref}"]`);
-  await card.getByRole('button', { name: 'Ajouter : Facture' }).click();
+  await card.getByRole('button', { name: '+ Facture' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);
   await dialog.getByLabel('Titre').fill('Facture payée');
   await dialog.getByLabel('Montant').fill('2000');

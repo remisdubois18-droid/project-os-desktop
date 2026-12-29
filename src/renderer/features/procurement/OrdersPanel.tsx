@@ -2,6 +2,7 @@
  * Onglet « Commandes et réceptions » (D-773, D-776) : accord demandé puis donné, articles commandés, livraisons reçues en plusieurs fois,
  * reste à livrer et retards. Lecture de `procurement.summary` ; statuts par les transitions ordinaires.
  */
+import { findType } from '../../../core/domain/method-model';
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementOrderFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
 import { formatDateFr } from '../../../core/domain/dates';

@@ -23,7 +23,7 @@ Ce chapitre vous aide à suivre l’argent que le projet attend : une subvention
 Un **financement** est une subvention, une participation ou un contrat avec un client. Ses **sommes à recevoir** sont ses versements ou ses factures.
 Ouvrez le volet **Budget et achats** du projet, puis **Argent à recevoir**.
 
-1. Cliquez sur **Ajouter : financement**. Donnez son nom, le payeur et le montant.
+1. Cliquez sur **+ Financement**. Donnez son nom, le payeur et le montant.
 2. Quand l’accord est écrit, passez-le au statut **Accordé**.
 3. Sur sa ligne, cliquez sur **Ajouter une somme** pour chaque versement prévu. Notez la date dans **Attendue le**.
 4. Quand vous demandez le versement, cliquez sur **Demander ou facturer…**.

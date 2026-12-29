@@ -33,7 +33,7 @@ import { Button, ConfirmClose, ErrorBanner, FormField, Modal, Spinner } from '..
 import { fieldDiffers, focusField, issueTargetId, useDirtyGuard } from '../../components/leave-guard';
 import { useExtensionOrigins } from './extension-origins';
 import { ClosedLessons } from './ClosedLessons';
-import { latestPublishedMethods } from './method-choices';
+import { latestPublishedMethods, projectCopyKeys } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
 import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
@@ -44,7 +44,10 @@ export const WIZARD_LIBRARY_NOTE =
   'Choisie ici, une méthode est ajoutée à l’Espace de travail quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** D-810 : méthodes écrites pour un type de projet, dans leur propre groupe, avant les façons de gérer. */
-export const PROJECT_TYPES_TITLE = 'Méthodes par type de projet : achat, déploiement, travaux…';
+export const PROJECT_TYPES_TITLE = 'Méthodes par type de projet';
+
+/** UXI-12 : copies de méthode faites en ajoutant une rubrique à un seul projet, rangées à part. */
+export const PROJECT_COPIES_TITLE = 'Copies faites pour un projet';
 export const PROJECT_TYPES_NOTE =
   'Chacune arrive avec les rubriques utiles à ce type de projet, par exemple les achats et les réceptions. Choisie ici, elle est ajoutée à l’Espace de travail quand vous continuez. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
@@ -430,6 +433,8 @@ export function NewProjectWizard({
   const [busy, setBusy] = useState(false);
 
   const choices = useMemo(() => latestPublishedMethods(methods.data ?? []), [methods.data]);
+  const copyKeys = useMemo(() => projectCopyKeys(methods.data ?? []), [methods.data]);
+  const copies = choices.filter((m) => copyKeys.has(m.key));
   /**
    * D-356 : méthodes prêtes à l'emploi pas encore dans l'espace, proposées dans un groupe replié ; choisie, l'une d'elles est
    * ajoutée à l'espace (`methods.importDefinition`, même ajout que « Méthodes prêtes à l’emploi… » du Studio) au moment de
@@ -440,7 +445,7 @@ export function NewProjectWizard({
   const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data], exceptProjectContent);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set(['wizard-project-types']));
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
   const [libraryError, setLibraryError] = useState<ApiError | null>(null);
   const [adding, setAdding] = useState(false);
@@ -492,7 +497,9 @@ export function NewProjectWizard({
   const [flowsOf, setFlowsOf] = useState<string | null>(null);
   const flowsKey = `${selectedKey}@${selectedVersion}`;
   const withFlows = flowsOf === flowsKey;
-  const totalSteps = starters.length > 0 ? 3 : 2;
+  // UXI-11 : à l'étape du choix, le nombre d'étapes est celui de la méthode cochée ; rien n'est annoncé tant qu'elle n'est pas lue.
+  const stepsOf = picked && step === 1 ? starterItems(picked.definition) : starters;
+  const totalSteps = !chosen && !(picked && step === 1) ? null : stepsOf.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
   const canSave = step === 2 && chosen !== undefined && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
@@ -620,10 +627,7 @@ export function NewProjectWizard({
               <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
                 <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
                 <span className="method-choice-body">
-                  <span className="method-choice-title">
-                    {e.definition.name}
-                    <span className="muted"> · prête à l’emploi, pas encore dans l’Espace de travail</span>
-                  </span>
+                  <span className="method-choice-title">{e.definition.name}</span>
                   <span className="muted">{firstSentence(e.idea).head}</span>
                 </span>
               </label>
@@ -633,6 +637,33 @@ export function NewProjectWizard({
         </fieldset>
       </details>
     );
+
+  /** Une méthode de l'Espace de travail, à cocher. */
+  const methodChoice = (m: (typeof choices)[number]) => (
+    <Fragment key={m.key}>
+      <label className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
+        <input
+          type="radio"
+          name="method"
+          value={m.key}
+          checked={m.key === selectedKey && !libraryPick}
+          disabled={adding}
+          onChange={() => chooseMethod(m.key)}
+        />
+        <span className="method-choice-body">
+          <span className="method-choice-title">
+            {m.name}
+            {choiceOrigin(m, choices) && <span className="muted" data-method-origin> · {choiceOrigin(m, choices)}</span>}
+            {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
+          </span>
+          {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}
+          <span className="muted">{methodWords(m).head}</span>
+        </span>
+      </label>
+      {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
+      {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
+    </Fragment>
+  );
 
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
@@ -719,7 +750,7 @@ export function NewProjectWizard({
     >
       {/* UI-07 : étape annoncée à l'écran (« Étape 1 sur 2 », « Étape 2 sur 2 »). */}
       <p className="muted small" data-testid="wizard-step">
-        Étape {step} sur {totalSteps}
+        {totalSteps ? `Étape ${step} sur ${totalSteps}` : `Étape ${step}`}
       </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />
@@ -728,38 +759,31 @@ export function NewProjectWizard({
           Vous avez déjà des modèles de projet. <Button size="sm" onClick={onTemplate}>{FROM_TEMPLATE_ENTRY}</Button>
         </p>
       )}
+      {step === 1 && libraryGroup('wizard-project-types', PROJECT_TYPES_TITLE, PROJECT_TYPES_NOTE, library.filter((e) => e.projectType))}
       {step === 1 && (
         <fieldset className="method-choices">
           <legend>Méthode du projet</legend>
-          {choices.map((m) => (
-            <Fragment key={m.key}>
-              <label className={m.key === selectedKey ? 'method-choice selected' : 'method-choice'}>
-                <input
-                  type="radio"
-                  name="method"
-                  value={m.key}
-                  checked={m.key === selectedKey && !libraryPick}
-                  disabled={adding}
-                  onChange={() => chooseMethod(m.key)}
-                />
-                <span className="method-choice-body">
-                  <span className="method-choice-title">
-                    {m.name}
-                    {choiceOrigin(m, choices) && <span className="muted" data-method-origin> · {choiceOrigin(m, choices)}</span>}
-                    {origins.method(m.key, m.version) && <span className="muted" data-origin="extension"> · {origins.method(m.key, m.version)}</span>}
-                  </span>
-                  {/* NOV-09 : une phrase par méthode ; la suite sous « Voir le détail » de la méthode choisie. Version : dans « Paramètres avancés ». */}
-                  <span className="muted">{methodWords(m).head}</span>
-                </span>
-              </label>
-              {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
-              {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
-            </Fragment>
-          ))}
+          {choices.filter((m) => !copyKeys.has(m.key)).map(methodChoice)}
         </fieldset>
       )}
+      {step === 1 && copies.length > 0 && (
+        <details
+          className="method-library"
+          data-testid="wizard-project-copies"
+          open={openGroups.has('wizard-project-copies') || (!libraryPick && copies.some((m) => m.key === selectedKey))}
+          onToggle={(ev) => rememberGroup('wizard-project-copies', ev.currentTarget.open)}
+        >
+          <summary>
+            {PROJECT_COPIES_TITLE} ({copies.length})
+          </summary>
+          <p className="muted small">Une rubrique ajoutée à un seul projet crée une copie de sa méthode. Choisissez-en une pour repartir des mêmes rubriques.</p>
+          <fieldset className="method-choices">
+            <legend className="sr-only">{PROJECT_COPIES_TITLE}</legend>
+            {copies.map(methodChoice)}
+          </fieldset>
+        </details>
+      )}
       {step === 1 && libraryError && <ErrorBanner error={libraryError} />}
-      {step === 1 && libraryGroup('wizard-project-types', PROJECT_TYPES_TITLE, PROJECT_TYPES_NOTE, library.filter((e) => e.projectType))}
       {step === 1 && libraryGroup('wizard-library', 'Plus de méthodes prêtes à l’emploi', WIZARD_LIBRARY_NOTE, library.filter((e) => !e.projectType))}
       {step === 1 && selectedKey && !libraryPick && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (

@@ -1342,7 +1342,7 @@ Un fichier du même nom n’est jamais remplacé. L’historique du projet garde
 
 1. Dans **Voir mes documents**, cliquez sur **Reprendre sur ce poste…** à côté du fichier.
 2. Choisissez où l’enregistrer, hors de l’Espace de travail.
-3. Pour l’ajouter à un projet, ouvrez la rubrique **Documents** de ce projet, puis cliquez sur **Ajouter un document…**.
+3. Pour l’ajouter à un projet, ouvrez la rubrique **Documents** de ce projet, puis cliquez sur **Ajouter** et **Ajouter un document…**.
 
 Pour un document Google, le bouton dit le format : « Reprendre en Word… », par exemple. Excel, PowerPoint et PDF existent aussi.
 
