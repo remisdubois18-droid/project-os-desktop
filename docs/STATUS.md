@@ -261,3 +261,7 @@ Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les é
 pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.
 
 Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, trois passages avant et trois après) : 94 ms, puis 41 ms.
+
+Audit de vitesse du 29/12/2026 (D-895 à D-897), sous Linux, avant puis après : export du Journal de 110 000 éléments, 97 s puis 6 s, sans bloquer
+l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 000 éléments, 27 s puis 7 s ; « Temps » d'un projet de 1 500 tâches, 5,2 s
+puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.

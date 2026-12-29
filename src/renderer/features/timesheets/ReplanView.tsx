@@ -6,6 +6,7 @@
 import type { ApiError } from '../../api/client';
 import { formatDateFr } from '../../../core/domain/dates';
 import { formatAmount } from '../../../core/finance/format';
+import { MoreButton, useSlices } from '../../components/slices';
 import { Button, ErrorBanner } from '../../components/ui';
 import type { ReplanEntry } from './replan';
 
@@ -25,6 +26,8 @@ export interface ReplanViewProps {
 }
 
 export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, errors, onApply, onDismiss, onOpen }: ReplanViewProps) {
+  const slices = useSlices();
+  const shown = slices.limitOf('replan');
   return (
     <section className="timesheets-block timesheets-replan" aria-labelledby={`${ids}-replan`} data-timesheets="a-replanifier">
       <h2 id={`${ids}-replan`}>À replanifier</h2>
@@ -37,7 +40,7 @@ export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, err
         accord.
       </p>
       <ul className="timesheets-replan-list">
-        {entries.map((e) => {
+        {entries.slice(0, shown).map((e) => {
           const err = errors.get(e.itemId) ?? null;
           return (
             <li key={e.itemId} data-item={e.ref}>
@@ -68,6 +71,11 @@ export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, err
             </li>
           );
         })}
+        {entries.length > shown && (
+          <li>
+            <MoreButton what="éléments à replanifier" rest={entries.length - shown} onMore={() => slices.more('replan')} />
+          </li>
+        )}
       </ul>
       {!canApply && (
         <p className="muted small" role="note" data-timesheets="a-replanifier-lecture">
