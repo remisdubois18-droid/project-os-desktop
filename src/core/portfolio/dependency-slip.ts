@@ -249,7 +249,7 @@ export function simulateDependencySlip(input: SlipInput): SlipResult {
   };
   const write = (r: Read, t: TimedTask) => {
     const copy = copies.get(r.input.project.id)?.find((i) => i.id === r.item.id);
-    if (copy) writeSpan({ project: r.input.project, def: r.input.def, items: [] }, copy, t.start, t.end);
+    if (copy) writeSpan({ def: r.input.def }, copy, t.start, t.end);
   };
 
   const startMove: SlipMove = {

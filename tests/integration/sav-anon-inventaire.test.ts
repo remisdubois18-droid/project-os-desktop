@@ -57,6 +57,7 @@ const TABLES_FIGEES = [
   'suppliers_cards', // D-786
   // Vagues D-258 et D-259 (intégration D-260).
   'flows', 'flow_runs', 'flow_due', 'flow_times', // D-603, D-705
+  'plan_studies', // D-1050 : études du planning.
   'runsheets', 'runsheet_steps', // D-789 : déroulés heure par heure.
   'form_defs', 'form_receipts', // D-702 : formulaires à remplir sans Project OS.
   'personal_reminders', // D-602 : rappels posés par la personne ; note retirée de l'export.
@@ -508,6 +509,17 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     undone_at: DATE,
   },
   // D-603 : automatismes (`spec` : personnes citées, constante de l'aide ; textes repris par le remplacement général).
+  // D-1050 : études du planning ; leur contenu n'a que des dates, des liens et des identifiants.
+  plan_studies: {
+    id: ID,
+    project_id: ID,
+    kind: ETAT,
+    name: libre('nom de l’étude, saisi'),
+    content: technique('dates essayées, liens et identifiants (`variantContentSchema`, `chanceContentSchema`) ; aucun texte saisi'),
+    rev: REV,
+    created_at: DATE,
+    updated_at: DATE,
+  },
   // D-789 : déroulés (`assignee` et `decided_by` : personnes, constantes de l'aide).
   runsheets: {
     id: ID,

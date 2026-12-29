@@ -186,8 +186,8 @@ describe('écran : bouton plier / déplier, barre de parent jamais déplacée', 
     expect(viewSource).toContain('if (row.hasChildren) return say(M.PARENT_FIXED);');
     expect(viewSource).toMatch(/if \(row\.hasChildren\) \{\n\s+L\.say\(M\.PARENT_FIXED\);\n\s+return false;/);
     expect(viewSource).toContain('<GanttFold refText={r.ref} expanded={r.expanded} onToggle={() => toggleFold(r.id)} />');
-    // Aucun raccourci nouveau : les seules touches lues restent Alt + flèches (et Maj pour allonger).
+    // Les seules touches lues : Alt + flèches (et Maj pour allonger), dont haut et bas pour ranger la ligne (D-945).
     expect(viewSource.match(/onKeyDown=/g)?.length).toBe(1);
-    expect(viewSource.match(/e\.key [!=]==/g)?.length).toBe(3);
+    expect(viewSource.match(/e\.key [!=]==/g)?.length).toBe(4);
   });
 });

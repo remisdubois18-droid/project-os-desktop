@@ -1,0 +1,22 @@
+@layer ecrans {
+/* Chance de tenir la date (D-1051). */
+.plan-chance-answer {
+  font-size: var(--size-title, 20px);
+}
+.plan-chance-settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3);
+  margin: var(--space-3) 0;
+}
+.plan-chance-settings label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+.plan-chance-settings .plan-chance-risks {
+  flex-direction: row;
+  align-items: center;
+}
+}

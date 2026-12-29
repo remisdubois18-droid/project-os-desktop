@@ -222,6 +222,7 @@ retention_reports copy_name
 retention_rule station_token blocked_message
 rule_fired rule card
 rule_runs rule card reason
+plan_studies name content
 runsheet_steps track title details decision note
 runsheets title notes
 survey_ballot_answers question value

@@ -96,6 +96,7 @@ export const KIND_LABELS: Record<string, string> = {
   // SONDAGES (D9), BAO-22 (D4), BAO-4 (D7), BAO-5 (genres propres au poste).
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
+  plan_study: 'Étude du planning',
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',

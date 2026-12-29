@@ -138,6 +138,9 @@ BY_SERVICE.report = ['report.create', 'report.update', 'report.remove'];
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// D-1050 (ajout seul) : études du planning — chaque écriture de `whatif/service.ts` passe par `assertWritable`.
+MODULE_DIR.study = 'src/backend/modules/whatif';
+BY_SERVICE.study = ['study.create', 'study.update', 'study.remove'];
 // D-789 (ajout seul) : déroulés heure par heure — chaque écriture de `runsheets/service.ts` passe par `assertWritable` (`act`, `insert`, `remove`).
 MODULE_DIR.runsheet = 'src/backend/modules/runsheets';
 BY_SERVICE.runsheet = [

@@ -40,6 +40,7 @@ import { everyTypeWritable, hasItemRight, hasTeamRight, itemRightNote, typesWrit
 import { workParts, type WorkCalendar } from '../../../../core/domain/workdays';
 import { call, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import type { PlanDesk } from '../views/variant-calls';
 import { useThemeName } from '../../../shell/use-theme-name';
 import type { ProjectContext } from '../../types';
 import { hasChangeType } from '../BaselinesTab';
@@ -91,6 +92,8 @@ import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
 import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
+import { PLAN_CHANCE_OPEN } from '../views/PlanChanceDialog';
+import { PlanLoad } from '../views/PlanLoad';
 import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
 import type { PlanStep } from '../views/plan-undo-stack';
@@ -108,8 +111,8 @@ registerMondayWeek();
 
 const PlanNetwork = lazy(() => import('../network/PlanNetwork'));
 
-/** `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
-export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network' }) {
+/** `desk` (D-1050) : les gestes vont dans une variante, pas dans le projet. `drawing` : les barres, ou le réseau des tâches (D-744) à leur place ; outils, calcul, écritures et liste sont les mêmes. */
+export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef; ctx: ProjectContext; drawing?: 'bars' | 'network'; desk?: PlanDesk | undefined }) {
   const isNetwork = drawing === 'network';
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
@@ -119,7 +122,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   const filter = useViewFilter(ctx, view, viewItems);
 
   const concerns = (n: ChangeNotice[]) => n.some((x) => x.projectId === projectId) || workspaceChanged(n);
-  const links = useQuery(() => call('links.list', { projectId, kind: 'depends_on', includeIncoming: true }), [projectId], concerns);
+  const links = useQuery(() => (desk ? desk.links() : call('links.list', { projectId, kind: 'depends_on', includeIncoming: true })), [projectId, desk?.epoch], concerns);
   const hasPhases = def.phases.length > 0;
   const phases = useQuery(
     () => (hasPhases && !copy ? call('phases.overview', { projectId }) : Promise.resolve(null)),
@@ -268,7 +271,8 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     },
     [say, release, record],
   );
-  const gcall = call as unknown as GanttCall;
+  const gcall = desk?.call ?? (call as unknown as GanttCall);
+  const atomic = desk?.atomic ?? (withBatch as unknown as Atomic<GanttCall>);
 
   // Repoussement des successeurs (GANTT-LIENS) : entrée du plan, lue au moment du geste.
   const projectItemIds = useMemo(() => new Set(ctx.items.map((i) => i.id)), [ctx.items]);
@@ -283,7 +287,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     w: Extract<ReturnType<typeof successorWrites>, { ok: true }>,
   ): Promise<{ undo: ShiftUndo; written: { ref: string; days: number }[]; stopped: string | null; failedWhy: string | null }> => {
     const writes = [...(first ? [{ item: first.item, fields: first.fields, before: first.before }] : []), ...w.writes];
-    const r = await writeShift(gcall, writes, keep, withBatch as unknown as Atomic<GanttCall>);
+    const r = await writeShift(gcall, writes, keep, atomic);
     const offset = first ? 1 : 0;
     const written = w.writes.slice(0, Math.max(0, r.steps.length - offset)).map((x) => ({ ref: x.ref, days: x.days }));
     let stopped: string | null = null;
@@ -347,7 +351,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     const text = shiftText([M.announceGroup(plan.moved, n, calendar !== null), ...plan.warnings].join(' '), { ...after, kept: [...plan.left, ...after.kept] }, after.writes);
     void run(
       async () => {
-        const r = await writeShift(gcall, [...plan.writes, ...after.writes], keep, withBatch as unknown as Atomic<GanttCall>);
+        const r = await writeShift(gcall, [...plan.writes, ...after.writes], keep, atomic);
         return r.failed ? { ok: false as const, why: `${refOf(r.failed.itemId)} : ${r.failed.why}. Rien n’a été écrit.` } : { ok: true as const, value: r.steps };
       },
       (steps) => ({ text, undo: { kind: 'shift', steps } }),
@@ -360,7 +364,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   const lines = usePlanRows({
     ...{ viewItems, picked, refOf, say, rows: shownRows, projectItems: ctx.items },
     refusal: (id) => (canEdit ? rightNote(id) : readOnlySentence),
-    write: (work, text) => void run(() => work(gcall, withBatch as unknown as Atomic<GanttCall>), (undo) => ({ text, undo })),
+    write: (work, text) => void run(() => work(gcall, atomic), (undo) => ({ text, undo })),
   });
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
@@ -438,7 +442,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     if (p.writes.length === 0) return say(M.RESCHEDULE_NOTHING);
     void run(
       async () => {
-        const r = await writeShift(gcall, p.writes, keep, withBatch as unknown as Atomic<GanttCall>);
+        const r = await writeShift(gcall, p.writes, keep, atomic);
         if (r.failed) return { ok: false as const, why: `${refOf(r.failed.itemId)} : ${r.failed.why}. Rien n’a été écrit.` };
         return { ok: true as const, value: r.steps };
       },
@@ -535,7 +539,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   };
   /** Type créé par la ligne d'ajout : le premier du planning qui a un début, sinon le premier qui a une date. */
   const addable = view.typeKeys.map((k) => findType(def, k)).filter((t) => t !== undefined && hasItemRight(ctx.project, def, t.key) && firstDates(def, t.key, '2027-01-04', null) !== null);
-  const addType = addable.find((t) => t!.roles?.start) ?? addable[0];
+  const addType = desk ? undefined : (addable.find((t) => t!.roles?.start) ?? addable[0]);
   const addItem = async (title: string): Promise<boolean> => {
     if (!addType) return false;
     while (busyRef.current) await new Promise<void>((go) => waiting.current.push(go));
@@ -669,7 +673,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await revertGesture(gcall, step.undo, { onSaved: keep, onPlaced: lines.placed, atomic: withBatch as unknown as Atomic<GanttCall>, redo: way === 'redo' });
+      const r = await revertGesture(gcall, step.undo, { onSaved: keep, onPlaced: lines.placed, atomic, redo: way === 'redo' });
       settle(way, r);
       const report = r.ok ? r.report : null;
       const told = report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : M.announceUndone;
@@ -1031,14 +1035,16 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
               ariaLabel={M.MORE_ACTIONS}
               testId="gantt-more"
               entries={[
-                ...(canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null
+                ...(!desk && canEdit && hasTeamRight(ctx.project, 'pilotage') && references.data !== null && capture === null
                   ? [{ key: 'reference', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date())))) }]
                   : []),
-                ...(isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
+                ...(!desk && isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
                 { key: 'check', label: PLAN_CHECK_OPEN, testId: 'gantt-check', onSelect: () => setTool('check') },
+                ...(!isNetwork && !copy ? [{ key: 'load', label: display.load ? 'Masquer la charge' : 'Montrer la charge', testId: 'gantt-load', onSelect: () => setDisplay({ ...display, load: !display.load }) }] : []),
+                { key: 'chance', label: PLAN_CHANCE_OPEN, testId: 'gantt-chance', onSelect: () => setTool('chance') },
                 ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setTool('print') }] : []),
-                { key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) },
-                ...(!copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
+                ...(desk ? [] : [{ key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) }]),
+                ...(!desk && !copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
               ]}
             />
             {!isNetwork && shownRows.length === 0 && scaleSelect}
@@ -1169,6 +1175,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
         </div>
         </div>
       )}
+      {display.load && !isNetwork && !copy && shownRows.length > 0 && <PlanLoad ctx={ctx} api={ganttApi} chart={chartRef} scale={scalePlan} chartKey={themeName} changed={desk?.changed} />}
       </div>
       {columnsOpen && (
         <PlanColumnsDialog
@@ -1182,7 +1189,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
       )}
       {tool && (
         <PlanTools
-          {...{ tool, ctx, view, model, cpm, refOf, today }}
+          {...{ tool, ctx, view, model, cpm, refOf, today, calendar }}
           items={viewItems}
           rows={shownRows}
           level={scalePlan.level}

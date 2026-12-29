@@ -55,6 +55,7 @@ import { formsModule } from './forms';
 import { networkModule } from './network';
 import { remindersModule } from './reminders';
 import { runsheetsModule } from './runsheets';
+import { whatifModule } from './whatif';
 import { analysesModule } from './analyses';
 import { docReviewsModule } from './docreviews';
 import { techLogModule } from '../app/tech-log';
@@ -151,6 +152,7 @@ export const BACKEND_MODULES: BackendModule[] = [
   remindersModule,
   // Avant les automatismes, comme les réservations : l'un d'eux peut changer encore la date que le déroulé suit (D-833).
   runsheetsModule,
+  whatifModule,
   flowsModule,
   formsModule,
   teamModule,

@@ -245,6 +245,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'portfolio.runReport',
   'portfolio.selections',
   'portfolio.roadmap',
+  'portfolio.tryShift',
   'portfolio.sharing',
   'portfolio.targets',
   'portfolio.workload',
@@ -306,6 +307,8 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'rule.list',
   'rule.listFired',
   'flow.list',
+  // D-1050 : études du planning, lues sans rien écrire.
+  'study.list',
   'runsheet.list',
   'runsheet.upcoming',
   'runsheet.takeMoved',

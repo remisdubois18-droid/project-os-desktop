@@ -15,7 +15,8 @@ import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { ProjectName, Rules, useOpenProject } from '../shared';
-import { barOf, markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
+import { markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
+import { TryBar, TryPanel, tryRange, useRoadmapTry, type RoadmapTry } from './RoadmapTry';
 import { Sign } from '../../../components/icons';
 import './roadmap.css';
 import './roadmap-mois.css';
@@ -26,7 +27,7 @@ export type RoadmapState = { kind: 'loading' } | { kind: 'error'; error: ApiErro
 const spanText = (span: { start: string; end: string }) => (span.start === span.end ? formatDateFr(span.start) : `${formatDateFr(span.start)} → ${formatDateFr(span.end)}`);
 const STATUS_WORD: Record<string, string> = { closed: 'clôturé', archived: 'archivé' };
 
-function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmapRow; scale: RoadmapScale; today: string; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: (() => void) | undefined }) {
+function Row({ row, scale, today, trial, onOpen, onConflicts }: { trial?: RoadmapTry | undefined; row: PortfolioRoadmapRow; scale: RoadmapScale; today: string; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: (() => void) | undefined }) {
   const id = useId();
   const status = STATUS_WORD[row.status];
   return (
@@ -56,7 +57,7 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
       <div className="roadmap-track" aria-hidden="true" onClick={() => onOpen(row)}>
         <span className="roadmap-today" style={{ left: `${markOf(scale, today)}%` }} />
         {row.span ? (
-          <div className="roadmap-bar" data-roadmap-bar="" style={{ left: `${barOf(scale, row.span).left}%`, width: `${barOf(scale, row.span).width}%` }} title={spanText(row.span)} />
+          <TryBar row={{ projectId: row.projectId, span: row.span }} scale={scale} title={spanText(row.span)} trial={row.status === 'active' ? trial : undefined} />
         ) : (
           <span className="roadmap-none">Aucune date</span>
         )}
@@ -85,17 +86,18 @@ function Row({ row, scale, today, onOpen, onConflicts }: { row: PortfolioRoadmap
 }
 
 /** Contenu de l'onglet selon l'état du chargement (rendu pur, essayé seul). */
-export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapState; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: () => void }) {
+export function RoadmapBody({ state, trial, onOpen, onConflicts }: { state: RoadmapState; trial?: RoadmapTry | undefined; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: () => void }) {
   if (state.kind === 'loading') return <Spinner />;
   if (state.kind === 'error') return <ErrorBanner error={state.error} />;
   const d = state.data;
-  const scale = scaleOf(d.range);
+  const scale = scaleOf(tryRange(d, trial));
   return (
     <div className="portfolio-panel roadmap" data-roadmap="feuille">
       <p className="portfolio-summary muted">
         {plural(d.rows.length, 'projet', 'projets')}. Lecture seule : la feuille de route ne change rien aux projets.
         {d.excluded.count > 0 ? ` ${plural(d.excluded.count, 'projet clôturé ou archivé masqué', 'projets clôturés ou archivés masqués')}.` : ''}
       </p>
+      {trial && <TryPanel rows={d.rows} trial={trial} />}
       {d.rows.length === 0 ? (
         <p className="muted" data-roadmap="vide">
           Aucun projet à montrer. Créez un projet, ou cochez « Inclure les projets clôturés et archivés ».
@@ -123,7 +125,7 @@ export function RoadmapBody({ state, onOpen, onConflicts }: { state: RoadmapStat
           </div>
           <ol className="cockpit-list roadmap-rows" aria-label={`Feuille de route, du ${formatDateFr(d.range.start)} au ${formatDateFr(d.range.end)} ; aujourd’hui : ${formatDateFr(d.today)}`}>
             {d.rows.map((r) => (
-              <Row key={r.projectId} row={r} scale={scale} today={d.today} onOpen={onOpen} onConflicts={onConflicts} />
+              <Row key={r.projectId} row={r} scale={scale} today={d.today} trial={trial} onOpen={onOpen} onConflicts={onConflicts} />
             ))}
           </ol>
         </>
@@ -139,6 +141,7 @@ export const loadRoadmap = (today: string, includeClosed: boolean) => call('port
 export function RoadmapPanel({ today, includeClosed, onShowDependencies }: { today: string; includeClosed: boolean; onShowDependencies?: () => void }) {
   const open = useOpenProject();
   const q = useQuery(() => loadRoadmap(today, includeClosed), [today, includeClosed]);
+  const trial = useRoadmapTry(today, includeClosed);
   const state: RoadmapState = q.error ? { kind: 'error', error: q.error } : q.data === undefined ? { kind: 'loading' } : { kind: 'data', data: q.data };
-  return <RoadmapBody state={state} onOpen={(r) => open(r.projectId, r.phases.applicable ? 'phases' : 'cockpit')} {...(onShowDependencies ? { onConflicts: onShowDependencies } : {})} />;
+  return <RoadmapBody state={state} trial={trial} onOpen={(r) => open(r.projectId, r.phases.applicable ? 'phases' : 'cockpit')} {...(onShowDependencies ? { onConflicts: onShowDependencies } : {})} />;
 }

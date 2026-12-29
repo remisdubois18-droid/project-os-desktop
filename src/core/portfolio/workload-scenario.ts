@@ -555,7 +555,7 @@ function itemSpan(input: WorkloadProjectInput, item: Item): { start: string | nu
 }
 
 /** Écrit, dans la copie, une période du planning (rôles début, échéance, date unique), seulement dans les champs déjà datés. */
-export function writeSpan(input: WorkloadProjectInput, item: Item, start: string, end: string): void {
+export function writeSpan(input: Pick<WorkloadProjectInput, 'def'>, item: Item, start: string, end: string): void {
   const roles = findType(input.def, item.typeKey)?.roles;
   if (!roles) return;
   if (roles.start && isIsoDate(item.fields[roles.start])) item.fields[roles.start] = start;
