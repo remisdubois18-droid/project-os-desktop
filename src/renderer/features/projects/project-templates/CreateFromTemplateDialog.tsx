@@ -221,7 +221,7 @@ export function CreateFromTemplateDialog({ templateId, proposed, onClose, onMade
                   <label className="checkbox">
                     <input type="checkbox" checked={withFlows} aria-describedby="pft-flows" onChange={(e) => setWithFlows(e.target.checked)} /> {method.content.flows.length > 1 ? `Ajouter les ${method.content.flows.length} automatismes du modèle` : 'Ajouter l’automatisme du modèle'}
                   </label>
-                  <p className="small muted" id="pft-flows">{method.content.flows.map((f) => `${f.name || 'Sans nom'}${f.off ? ' (arrêté)' : ''}`).join(' ; ')}. Ils se règlent ensuite dans « Automatismes ».</p>
+                  <p className="small muted" id="pft-flows">{method.content.flows.map((f) => `${f.name || 'Sans nom'}${f.off ? ' (arrêté)' : ''}`).join(' ; ')}. À régler ensuite dans « Automatismes ».</p>
                 </fieldset>
               )}
               {planned && !planned.ok && <p className="rule rule-warning" role="alert">{planned.message}</p>}

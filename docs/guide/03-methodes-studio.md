@@ -203,12 +203,12 @@ Trois façons d’ajouter une méthode prête à l’emploi :
 - **Depuis la galerie** : les six premières de ce second tableau ont une carte. **Ajouter à l’Espace de travail** prend la version la plus récente.
 - **Depuis la liste complète** : cliquez sur **Méthodes prêtes à l’emploi…**, en bas de la galerie. Prenez le numéro de version le
   plus élevé.
-- **À la création d’un projet** : regardez **Méthodes par type de projet**, ou dépliez **Plus de méthodes prêtes à l’emploi**. Choisissez-en
-  une, puis cliquez sur **Ajouter la méthode et continuer**.
+- **À la création d’un projet** : choisissez le type de votre projet, la méthode suit. Pour une autre, dépliez **Choisir une autre méthode**,
+  choisissez-la, puis cliquez sur **Ajouter la méthode et continuer**.
 
 **À savoir :**
 
-- Aucune n’est imposée : **Méthode simple** reste proposée par défaut à chaque nouveau projet.
+- Aucune n’est imposée : **Autre projet**, avec la **Méthode simple**, reste proposé par défaut à chaque nouveau projet.
 - L’ajout est définitif, mais une version ajoutée peut être archivée.
 - Si une version plus récente existe ensuite, ajoutez-la par **Méthodes prêtes à l’emploi…**. Vos projets gardent la leur.
 - Les valeurs sont des exemples. Pour les changer, copiez la méthode.

@@ -163,6 +163,18 @@ export function addItem(content: ProjectTemplateContent, type: ObjectTypeDef, ti
   return { key, content: { ...content, items: [...content.items, hasDates(type) ? withSpan(type, bare, { start: 0, end: 0 }) : bare] } };
 }
 
+/**
+ * Ajoute un élément depuis la ligne de saisie du planning (D-992), rangé dans `parent` s'il y en a un. `chained` : il commence après le dernier
+ * élément du même rangement qui a des jours.
+ */
+export function addNext(content: ProjectTemplateContent, def: MethodDefinition, type: ObjectTypeDef, title: string, { phase, parent, chained }: { phase: string | null; parent: string | null; chained: boolean }): { content: ProjectTemplateContent; key: string } {
+  const spans = shownSpans(content, def);
+  const before = content.items.filter((i) => (i.parent ?? null) === parent && spans.has(i.key)).at(-1);
+  const added = addItem(content, type, title, phase);
+  const placed = parent === null ? added.content : setParent(added.content, def, added.key, parent);
+  return { key: added.key, content: chained && before && hasDates(type) ? addLink(placed, def, added.key, before.key) : placed };
+}
+
 /* ------------------------------------------------------------------------------------------------- Rangement et ordre (D-736) */
 
 /** Éléments comme on les lit : chacun suivi de ce qui est rangé dedans, dans l'ordre du modèle. */
@@ -291,6 +303,9 @@ export const setMeeting = (content: ProjectTemplateContent, at: number, meeting:
     const { repeat, ...rest } = meeting;
     return repeat === undefined || meeting.day === undefined ? rest : meeting;
   }) });
+/** Jour d'une réunion ou d'un déroulé, glissé sur le planning. */
+export const setMeetingDay = (content: ProjectTemplateContent, at: number, day: number): ProjectTemplateContent => withExtras(content, { meetings: content.meetings?.map((m, n) => (n === at ? { ...m, day: inRange(day) } : m)) });
+export const setRunsheetDay = (content: ProjectTemplateContent, at: number, day: number): ProjectTemplateContent => (content.runsheets ? { ...content, runsheets: content.runsheets.map((r, n) => (n === at ? { ...r, day: inRange(day) } : r)) } : content);
 export const removeMeeting = (content: ProjectTemplateContent, at: number): ProjectTemplateContent => withExtras(content, { meetings: content.meetings?.filter((_, n) => n !== at) });
 /** Automatisme mis en marche dès la création du projet, ou créé arrêté. */
 export const setFlowOn = (content: ProjectTemplateContent, at: number, isOn: boolean): ProjectTemplateContent =>

@@ -34,8 +34,14 @@ const clock = (time: string): string => time.replace(':', ' h ');
 const meetingWords = (m: ProjectTemplateMeeting): string =>
   [m.day === undefined ? 'date à choisir' : dayLabel(m.day), m.hours && `de ${clock(m.hours.start)} à ${clock(m.hours.end)}`, m.repeat && `${rhythmWords(m.repeat).toLocaleLowerCase('fr')}, ${m.repeat.count} fois`, m.participants.length > 0 && plural(m.participants.length, 'participant', 'participants')].filter(Boolean).join(', ');
 
-export function TemplateExtras({ content, def, onChange }: { content: ProjectTemplateContent; def: MethodDefinition; onChange: (next: ProjectTemplateContent) => void }) {
-  const [editing, setEditing] = useState<number | 'new' | null>(null);
+export function TemplateExtras({ content, def, editing, setEditing, onChange }: {
+  content: ProjectTemplateContent;
+  def: MethodDefinition;
+  /** Réunion ouverte : son rang, ou une nouvelle. Le planning en ouvre aussi. */
+  editing: number | 'new' | null;
+  setEditing: (at: number | 'new' | null) => void;
+  onChange: (next: ProjectTemplateContent) => void;
+}) {
   const meetings = content.meetings ?? [];
   const flows = content.flows ?? [];
   const canMeet = typesWithTrait(def, 'meeting').length > 0;
@@ -78,7 +84,7 @@ export function TemplateExtras({ content, def, onChange }: { content: ProjectTem
             <ul className="project-template-extras">
               {flows.map((f, n) => (
                 <li key={n} data-template-flow={f.name}>
-                  <span>{f.name || 'Sans nom'} <span className="small muted">{flowText(mapFlowNames(f.spec, (r) => `« ${roleLabel.get(r) ?? r} »`), def)}</span></span>
+                  <span>{f.name || 'Sans nom'} <span className="small muted">{flowText(mapFlowNames(f.spec, (r) => roleLabel.get(r) ?? r), def)}</span></span>
                   <label className="checkbox small"><input type="checkbox" checked={f.off !== true} onChange={(e) => onChange(setFlowOn(content, n, e.target.checked))} /> En marche</label>
                   <Button size="sm" variant="ghost" aria-label={`Retirer l’automatisme ${f.name || n + 1}`} onClick={() => onChange(removeFlow(content, n))}>Retirer</Button>
                 </li>
