@@ -314,6 +314,15 @@ Ouvrez **Rappels**, puis cliquez **Réglages**, en haut du panneau : il descend 
 - S’il n’y a rien à signaler, aucune notification ne s’affiche. Aucun courriel n’est envoyé.
 - Ces réglages valent pour cet ordinateur.
 
+### Vos étapes de déroulé
+
+Une étape dont vous êtes responsable s’annonce dix minutes avant son heure. Un message donne son nom dans l’application.
+La notification de l’ordinateur donne seulement un nombre, comme « 1 étape de déroulé à faire bientôt ».
+
+- Si l’opération a du retard, l’étape s’annonce à sa nouvelle heure attendue.
+- Chaque étape s’annonce une seule fois. Si vous changez son heure prévue, elle s’annonce de nouveau.
+- La case **Notification de bureau** vaut aussi pour ces étapes.
+
 ### Être prévenu même fenêtre fermée
 
 Quand la case de la zone de notification est cochée :

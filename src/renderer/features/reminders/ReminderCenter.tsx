@@ -12,6 +12,7 @@ import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminder
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
+import { useMovedRunsheets, useStepNotices } from './runsheet-notices';
 import { stepHour, stepMeta, stepRoute, useRunsheetSteps } from '../../components/runsheet-steps';
 import type { UpcomingStep } from '../../../core/runsheets/upcoming';
 import { MeetingTime } from '../../components/MeetingTime';
@@ -573,6 +574,8 @@ export function ReminderCenter() {
   const clashes = useBookingClashes((route) => navigate(route));
   const clashCount = clashes.data?.length ?? 0;
   const steps = useRunsheetSteps(2);
+  useStepNotices(steps, (route) => navigate(route));
+  useMovedRunsheets((route) => navigate(route));
   const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
