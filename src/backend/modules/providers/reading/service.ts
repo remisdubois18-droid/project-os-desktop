@@ -419,7 +419,7 @@ export class ReadingService {
     const data = await knownData(this.s, this.call, projectIds);
     // Mêmes signes que dans le texte où ils sont cherchés.
     const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
-    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []) };
+    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []), words: plain(data.words ?? []) };
     this.#known = { stamp, key, data: full };
     return full;
   }

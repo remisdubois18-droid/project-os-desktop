@@ -5,7 +5,7 @@
  * identifiant, santé, mot de passe) est toujours masqué.
  */
 import { normalizeLabel } from '../../domain/text';
-import { maskText, type KnownData, type MaskKind } from '../anonymize';
+import { listedWordIn, maskText, type KnownData, type MaskKind } from '../anonymize';
 import { GAP } from '../anonymize-signs';
 
 export interface Shown {
@@ -14,7 +14,7 @@ export interface Shown {
 }
 
 /** Mots des étiquettes, tels que `maskText` les pose. */
-const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel: 'email', Téléphone: 'phone', Montant: 'amount', Adresse: 'address', IBAN: 'iban', Identifiant: 'identifier', Santé: 'health', Secret: 'secret' };
+const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel: 'email', Téléphone: 'phone', Montant: 'amount', Adresse: 'address', IBAN: 'iban', Identifiant: 'identifier', Santé: 'health', Secret: 'secret', Masqué: 'word' };
 /**
  * Une seule écriture par signe avant de chercher ce qui est à masquer : espaces, tirets et chiffres particuliers (Word, PDF) ramenés à l'ordinaire, signes
  * invisibles retirés. Un numéro ou un nom coupé par un signe invisible passerait sinon en clair. Vaut aussi pour les noms connus.
@@ -69,7 +69,8 @@ export class StableMask {
         const kind = WORDS[span.label.split(' ')[0]!];
         const from = Math.max(span.start, start);
         const to = Math.min(span.end, end);
-        const clear = (kind === 'person' && shown.people) || (kind === 'amount' && shown.amounts);
+        // Un mot toujours masqué le reste à l'intérieur d'un nom que la personne laisse lire (D-1012).
+        const clear = ((kind === 'person' && shown.people) || (kind === 'amount' && shown.amounts)) && (!known.words?.length || listedWordIn(text.slice(from, to), known.words) === null);
         done += text.slice(at, from) + (clear ? text.slice(from, to) : this.#label(span.label.split(' ')[0]!, mask.table.get(span.label) ?? span.original));
         at = to;
         // Une donnée à cheval sur deux valeurs est masquée dans les deux.

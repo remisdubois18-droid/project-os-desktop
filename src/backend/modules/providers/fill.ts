@@ -49,6 +49,7 @@ import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
+import { assertNoListedWord, assertOnlineAllowed } from './project-rules';
 import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL_LIST_MAX, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentListLines, sentOptions } from './contexts/fill';
@@ -177,6 +178,7 @@ export class FillService {
     if (moment === 'run') checkConsent(conn.consent, CONSENT);
     else checkPreviewConsent(conn.consent, CONSENT);
     const item = (await this.call('items.get', { id: p.itemId })) as Item;
+    assertOnlineAllowed(this.session, { sendsOutside: conn.sendsOutside, projectId: item.projectId });
     const detail = (await this.call('projects.get', { id: item.projectId })) as ProjectDetail;
     const method = detail.method.definition;
     const type = findType(method, item.typeKey);
@@ -212,6 +214,7 @@ export class FillService {
     // Liste d'un champ « référence » : masquée dans le même appel (même table) ; son titre fixe et chaque « [référence] »
     // sont des zones protégées (une référence qui porte un nombre égal à un montant connu reste comparable).
     const protect = [`[${context.ref}]`, FILL_OPTIONS_HEADING, ...(listed ? [FILL_LIST_HEADING, ...context.candidates.map((r) => `[${r}]`)] : [])];
+    assertNoListedWord(this.session, conn.sendsOutside, [field.label]);
     const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: item.projectId }, context.data, protect);
     // Titres masqués entiers, puis lignes de la liste coupées sur le texte masqué (jamais avant : un fragment partirait).
     const data = listed ? cutListLines(masked ? masked.text : context.data) : masked ? masked.text : context.data;

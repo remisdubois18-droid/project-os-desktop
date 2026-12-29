@@ -20,6 +20,7 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { AnswerView } from './AnswerView';
 import { ConversationCard } from './ConversationCard';
+import { AI_RULES_TITLE } from './ProjectAiRulesCard';
 import { useConversation, type Turn } from './conversation-store';
 
 /** Questions proposées pour démarrer (la première fait le point). */
@@ -66,6 +67,7 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
     [projectId],
     (n) => n.some((x) => x.projectId === projectId),
   );
+  const rules = useQuery(() => call('assistantSettings.projectRules', { projectId }), [projectId], (n) => n.some((x) => x.entityKind === 'provider'));
   const proposalsOf = (t: Turn): Proposal[] => {
     const made = t.result?.proposals ?? [];
     return (t.proposalIds ?? made.map((p) => p.id)).flatMap((id) => aiProposals.data?.find((x) => x.id === id) ?? made.find((x) => x.id === id) ?? []);
@@ -109,6 +111,13 @@ export function AssistantConversation({ projectId, typeKeys, items, project, met
             </ul>
           </section>
         )
+      }
+      note={
+        rules.data?.onlineForbidden && conversation.chosen?.sendsOutside ? (
+          <p className="banner banner-warning" role="status" data-online-forbidden>
+            Ce projet est interdit aux IA en ligne : cette connexion ne recevra rien. Choisissez une IA installée sur ce poste, ou changez la règle dans la Fiche projet, « {AI_RULES_TITLE} ».
+          </p>
+        ) : null
       }
       kept={kept}
       answers={kept.data ?? []}

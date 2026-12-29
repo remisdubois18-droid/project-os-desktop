@@ -557,6 +557,7 @@ export interface RedeemedSend extends TranscriptionRequest {
   /** Chemin à lire par `util/fs.ts`, jamais par `node:fs` : le son est chiffré (D-500). Lecture par le module `providers` seulement. */
   audioPath: string;
   sha256: string;
+  projectId: string | null;
 }
 
 /** Avancement d'une transcription du poste (C2) : `percent` de 0 à 100, jamais en arrière. */

@@ -1,0 +1,12 @@
+@layer apparence {
+/* Carte « Ce que l'IA peut recevoir » de la Fiche projet (D-1010) et écarts relevés dans une réponse (D-1013). */
+.project-ai-rules { display: grid; gap: 10px; }
+.project-ai-rules .checkbox-row { display: flex; gap: 8px; align-items: flex-start; }
+.project-ai-rules .checkbox-row > input { flex: none; margin-top: 4px; }
+.project-ai-rules-hint { display: block; }
+.project-ai-words { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.project-ai-words > li { display: flex; gap: 8px; align-items: center; padding: 4px 4px 4px 10px; border: 1px solid var(--border); border-radius: var(--radius); overflow-wrap: anywhere; }
+.project-ai-add { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.project-ai-add .form-field { flex: 1 1 260px; max-width: 440px; margin: 0; }
+.providers-gaps { margin: 2px 0 4px; }
+}

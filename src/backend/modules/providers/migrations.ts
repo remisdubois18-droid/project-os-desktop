@@ -388,4 +388,21 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0015_regles_ia_du_projet',
+    description: 'Règles de l’IA d’un projet (D-1010 à D-1012) : interdit aux IA en ligne, aperçu à chaque question, mots toujours masqués',
+    up(db) {
+      // Une ligne par projet, créée au premier réglage ; elle voyage avec le projet. `words` : liste de mots (JSON).
+      db.exec(`
+        CREATE TABLE provider_project_rules (
+          project_id TEXT PRIMARY KEY REFERENCES projects (id),
+          online_forbidden INTEGER NOT NULL DEFAULT 0,
+          always_preview INTEGER NOT NULL DEFAULT 0,
+          words TEXT NOT NULL DEFAULT '[]',
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL
+        );
+      `);
+    },
+  },
 ];

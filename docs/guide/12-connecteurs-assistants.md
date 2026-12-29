@@ -781,6 +781,19 @@ redemande aussi.
 - Si plusieurs services sont branchés, choisissez celui qui répond dans **Connexion de l’assistant**.
 - Si la question sort du poste, des étiquettes remplacent les noms de personnes, les coordonnées et les montants reconnus.
   La réponse les remet. Voir « Noms et montants remplacés avant l’envoi », plus loin.
+- Sous chaque question partie en ligne, une ligne compte les valeurs masquées.
+
+### Protéger un projet sensible
+
+Ouvrez la **Fiche projet**, puis la carte **Ce que l’IA peut recevoir**. Chaque choix est enregistré aussitôt.
+
+- **Interdire ce projet aux IA en ligne** : l’assistant, la transcription en ligne, Claude et ChatGPT n’en reçoivent plus rien.
+  Une IA installée sur ce poste reste possible. Ce qui est déjà parti n’est pas rappelé.
+- **Montrer ce qui part à chaque question** : l’aperçu revient avant chaque envoi, et plus seulement au début.
+- **Mots toujours masqués** : écrivez un nom de code, un client ou un lieu, puis cliquez sur **Ajouter**. Il part sous la forme
+  « Masqué 1 », depuis tous vos projets. Ajoutez aussi son pluriel ou ses autres écritures.
+
+Dans un projet d’équipe, seule la personne responsable du projet change ces choix. Les autres les voient.
 
 ### Accepter un changement proposé
 
@@ -798,6 +811,9 @@ Sous **Sources citées**, chaque réponse donne les éléments sur lesquels elle
 À côté d’une source vérifiée, **Voir** ouvre la fiche de l’élément. Si la source est un projet, le bouton est **Ouvrir le projet**.
 
 ![Assistant IA d’un projet : question, réponse et sources vérifiées](images/img-assistant.webp)
+
+Project OS compare aussi la réponse à vos éléments : état, retard, date et montant. Si elle dit autre chose, **1 écart** paraît en
+tête de la réponse, et l’explication sous la source. Sans écart signalé, relisez quand même : tout n’est pas comparé.
 
 Si aucune source n’est reconnue, l’assistant **refuse de répondre**. Le texte reçu reste lisible sous
 **Voir quand même la réponse non sourcée**. Si l’IA refuse elle-même une demande, l’écran le dit et rien n’est créé.

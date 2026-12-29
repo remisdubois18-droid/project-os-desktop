@@ -21,9 +21,11 @@ import { isClosedItem } from '../../../../core/domain/work-due';
 import type { KnownData } from '../../../../core/providers/anonymize';
 import { classNouns, DATA_CLASS_KEYS, type DataClassKey } from '../../../../core/providers/data-classes';
 import { plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
+import { READING_FORBIDDEN } from '../../../../core/providers/project-rules';
 import { FOUND_MAX, PAGE_MAX, PAGE_SIZE, QUERY_MAX, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import { boardMarks } from '../../../workspace/board-marks';
 import type { WorkspaceSession } from '../../../workspace/session';
+import { isOnlineForbidden } from '../project-rules';
 import { classValuesOf } from '../contexts/classes';
 import { datedMethod, itemDates, LATE_LABEL, limitOf } from '../contexts/item-dates';
 
@@ -71,6 +73,7 @@ export function openingRefusal(s: WorkspaceSession, p: Project): string | null {
   if (p.deletedAt) return 'Ce projet est à la corbeille.';
   if (p.status === 'archived') return 'Ce projet est archivé.';
   if (p.copy) return 'Ce projet est une copie partielle.';
+  if (isOnlineForbidden(s, p.id)) return READING_FORBIDDEN;
   const team = s.teamRightsOf?.(s, p.id);
   if (team?.closed) return 'Ce projet de l’équipe ne vous est plus ouvert.';
   if (team && !team.owner) return 'Projet partagé : seule la personne responsable du projet peut l’ouvrir.';
