@@ -1,10 +1,9 @@
 /**
  * SCHEMAS T1 — écrivains purs : SVG (seul chemin d'un schéma vers une image), plan textuel (équivalent lisible, rangé comme
- * texte de recherche), conversion vers l'écrivain `.vsdx` existant, inchangé.
+ * texte de recherche), export Visio (`.vsdx`).
  */
 import { describe, expect, it } from 'vitest';
-import { borderPoint, checkDiagram, diagramBounds, diagramOutline, diagramSvg, diagramToVsdxGraph, laneBands, nodeBox, outlineEntries, procedureOrder, wrapLabel, type DiagramModel } from '../../src/core/diagrams';
-import { vsdxParts } from '../../src/core/formats/vsdx-writer';
+import { borderPoint, checkDiagram, diagramBounds, diagramOutline, diagramSvg, diagramVsdxParts, laneBands, nodeBox, outlineEntries, placeLabel, procedureOrder, shapeDrawing, wrapLabel, type DiagramModel } from '../../src/core/diagrams';
 import { hasXml10ForbiddenChar } from '../../src/core/documents/xml';
 import { deepMindmap, HOSTILE_LABELS, hostileMindmap, sampleMindmap, sampleProcedure } from '../fixtures/schemas/models';
 
@@ -201,38 +200,94 @@ describe('SCHEMAS T1 — plan textuel', () => {
   });
 });
 
-describe('SCHEMAS T1 — conversion vers l’écrivain .vsdx (inchangé)', () => {
-  it('procédure : nœuds et liens gardés ; forme et couloir écrits dans le libellé (l’écrivain ne dessine que des rectangles)', () => {
-    const graph = diagramToVsdxGraph(sampleProcedure(), 'Instruction');
-    expect(graph.title).toBe('Instruction');
-    expect(graph.nodes).toEqual([
-      { id: 's1', label: 'Début : Réception de la demande [Accueil]' },
-      { id: 's2', label: 'Vérifier le dossier [Accueil]' },
-      { id: 's3', label: 'Décision : Dossier complet ? [Service instructeur]' },
-      { id: 's4', label: 'Fin : Clôture [Service instructeur]' },
-    ]);
-    expect(graph.edges).toEqual([{ from: 's1', to: 's2' }, { from: 's2', to: 's3' }, { from: 's3', to: 's4', label: 'Oui' }, { from: 's3', to: 's2', label: 'Non' }]);
-    const parts = vsdxParts(graph);
+describe('SCHEMAS T1 — export Visio (D-884)', () => {
+  const pageOf = (model: DiagramModel, title = 'Essai') => diagramVsdxParts(model, title).find((p) => p.name === 'visio/pages/page1.xml')!.data;
+  const shapesOf = (page: string) => (page.match(/<Shape .*?<\/Shape>/gs) ?? []);
+  const cellOf = (shape: string, name: string) => /V="([^"]*)"/.exec(new RegExp(`<Cell N="${name}"[^>]*>`).exec(shape)?.[0] ?? '')?.[1];
+
+  it('procédure : vraies formes, couloirs, places, traits accrochés ; rien n’est réécrit dans les libellés', () => {
+    const parts = diagramVsdxParts(sampleProcedure(), 'Instruction');
     expect(parts[0]!.name).toBe('[Content_Types].xml');
-    const page = parts.find((p) => p.name === 'visio/pages/page1.xml')!.data;
-    expect(page).toContain('Décision : Dossier complet ? [Service instructeur]');
-    expect((page.match(/<Shape /g) ?? []).length).toBe(4 + 4);
+    const page = pageOf(sampleProcedure());
+    const shapes = shapesOf(page);
+    expect(shapes.map((s) => /NameU="([^."]*)/.exec(s)![1])).toEqual(['Swimlane', 'Swimlane', ...Array<string>(4).fill('Dynamic connector'), 'Start event', 'Process', 'Decision', 'End event']);
+    expect(page).toContain('<Text>Dossier complet ?</Text>');
+    expect(page).not.toContain('[');
+    // Début et étape sur la même ligne du dessin : l'étape est à 220 pixels plus à droite, à 96 pixels par pouce.
+    const [start, step] = [shapes[6]!, shapes[7]!];
+    const left = (s: string) => Number(cellOf(s, 'PinX')) - Number(cellOf(s, 'Width')) / 2;
+    expect((left(step) - left(start)) * 96).toBeCloseTo(220, 1);
+    // Quatre liens, deux bouts chacun, accrochés à des formes qui existent.
+    const glued = [...page.matchAll(/<Connect FromSheet="(\d+)" FromCell="(\w+)"[^>]* ToSheet="(\d+)"/g)].map((m) => [Number(m[1]), m[2], Number(m[3])]);
+    expect(glued).toHaveLength(8);
+    expect(glued[0]).toEqual([3, 'BeginX', 7]);
+    expect(glued[1]).toEqual([3, 'EndX', 8]);
+    const ids = new Set(shapes.map((s) => Number(/ID="(\d+)"/.exec(s)![1])));
+    expect(ids.size).toBe(shapes.length);
+    for (const [, , to] of glued) expect(ids.has(to as number)).toBe(true);
   });
 
-  it('carte d’idées : l’arbre devient des liens du parent vers l’enfant ; ni identifiant ni titre de tâche', () => {
-    const graph = diagramToVsdxGraph(sampleMindmap(), '  ');
-    expect(graph.title).toBe('Schéma');
-    expect(graph.edges).toEqual([{ from: 'n1', to: 'n2' }, { from: 'n1', to: 'n3' }, { from: 'n3', to: 'n4' }, { from: 'n2', to: 'n4', label: 'dépend de' }]);
-    expect(JSON.stringify(vsdxParts(graph))).not.toContain('tache-secrete-0001');
+  it('carte d’idées : traits de l’arbre sans pointe, lien libre fléché, couleurs ; ni identifiant ni titre de tâche', () => {
+    const page = pageOf(sampleMindmap(), '  ');
+    const shapes = shapesOf(page);
+    expect(shapes.slice(0, 4).map((s) => cellOf(s, 'EndArrow'))).toEqual(['0', '0', '0', '4']);
+    expect(shapes[3]).toContain('<Text>dépend de</Text>');
+    expect(cellOf(shapes[5]!, 'FillForegnd')).toBe('#dbeafe');
+    expect(diagramVsdxParts(sampleMindmap(), '  ').find((p) => p.name === 'visio/pages/pages.xml')!.data).toContain('Name="Schéma"');
+    expect(JSON.stringify(diagramVsdxParts(sampleMindmap(), 'Carte'))).not.toContain('tache-secrete-0001');
   });
 
-  it('libellés hostiles : échappés par l’écrivain existant ; schéma aux bornes accepté', () => {
-    const xml = vsdxParts(diagramToVsdxGraph(hostileMindmap(), 'Essai')).map((p) => p.data).join('');
+  it('organigramme : le nom, puis la fonction ; traits à angles droits', () => {
+    const page = pageOf({ schemaVersion: 2, kind: 'orgchart', nodes: [{ id: 'a', label: 'Alix Morel', detail: 'Direction', shape: 'person', x: 200, y: 0 }, { id: 'b', label: 'Sam Petit', shape: 'person', x: 0, y: 160, parent: 'a' }], edges: [] });
+    expect(page).toContain('<Text>Alix Morel\nDirection</Text>');
+    expect(shapesOf(page)[0]!.match(/<Row T="LineTo"/g)).toHaveLength(3);
+  });
+
+  it('libellés hostiles échappés ; schéma aux bornes accepté ; aucun nombre invalide', () => {
+    const xml = diagramVsdxParts(hostileMindmap(), 'Essai').map((p) => p.data).join('');
     expect(xml).not.toMatch(/<script/i);
     expect(xml).toContain('&lt;script&gt;');
-    const big = checkDiagram({ schemaVersion: 1, kind: 'procedure', nodes: Array.from({ length: 2000 }, (_, k) => ({ id: `n${k}`, label: 'x'.repeat(300), x: 0, y: 0 })), edges: [] });
+    const big = checkDiagram({ schemaVersion: 1, kind: 'procedure', nodes: Array.from({ length: 2000 }, (_, k) => ({ id: `n${k}`, label: 'x'.repeat(300), x: 0, y: 0 })), edges: [{ from: 'n0', to: 'n1', label: 'même place' }] });
     // TABLEAU-BLANC TB-3 : `checkDiagram` rend toute sorte de schéma ; le `.vsdx` ne vaut que pour la carte et la procédure.
     if (big.kind === 'whiteboard') throw new Error('Procédure attendue.');
-    expect(vsdxParts(diagramToVsdxGraph(big, 'Grand')).length).toBeGreaterThan(3);
+    const page = pageOf(big);
+    expect(shapesOf(page)).toHaveLength(2001);
+    expect(page).not.toMatch(/NaN|Infinity|undefined/);
+  });
+});
+
+describe('SD-15 — étiquette d’un lien', () => {
+  const at = (x: number, y: number) => ({ x, y });
+  it('au milieu d’un trait assez long, au-dessus d’un trait court, au-dessus des formes si la place manque', () => {
+    expect(placeLabel('Oui', at(0, 50), at(200, 50), 20).box).toMatchObject({ y: 40, h: 20 });
+    const near = placeLabel('Oui', at(0, 50), at(50, 50), 20).box;
+    expect(near.y + near.h).toBeLessThan(50);
+    const tight = placeLabel('Oui, avec réserve', at(0, 50), at(50, 50), 20).box;
+    expect(tight.y + tight.h).toBeLessThanOrEqual(20);
+  });
+  it('à droite d’un trait vertical court', () => {
+    const box = placeLabel('Oui', at(100, 0), at(100, 30), 0).box;
+    expect(box.x).toBeGreaterThan(100);
+  });
+  it.each([[50, 20], [20, 45], [35, 30], [55, 5], [-50, 20]])('trait court oblique (%i, %i) : jamais recouvert', (dx, dy) => {
+    const box = placeLabel('Oui', at(0, 0), at(dx, dy), -200).box;
+    for (let t = 0; t <= 1; t += 0.02) {
+      const [x, y] = [dx * t, dy * t];
+      expect(x > box.x && x < box.x + box.w && y > box.y && y < box.y + box.h).toBe(false);
+    }
+  });
+  it('une étiquette passée au-dessus des formes reste dans la feuille', () => {
+    const model: DiagramModel = { schemaVersion: 1, kind: 'procedure', nodes: [{ id: 'a', label: 'A', x: 0, y: 0 }, { id: 'b', label: 'B', x: 200, y: 0 }], edges: [{ from: 'a', to: 'b', label: 'Dossier complet et reçu avant la date limite' }] };
+    const { svg } = diagramSvg(model);
+    for (const [, x, y] of svg.matchAll(/<rect x="([-\d.]+)" y="([-\d.]+)"/g)) expect(Math.min(Number(x), Number(y))).toBeGreaterThanOrEqual(0);
+  });
+  it('cylindre : un texte long reste sous le trait du haut', () => {
+    const model: DiagramModel = { schemaVersion: 2, kind: 'procedure', nodes: [{ id: 'a', label: 'Registre des demandes reçues par le service instructeur et des réponses envoyées', shape: 'database', x: 0, y: 0 }], edges: [] };
+    const { svg } = diagramSvg(model);
+    const box = nodeBox(model, model.nodes[0]!);
+    const top = Number(/<text[^>]*?y="([\d.]+)"/.exec(svg)?.[1] ?? /<tspan[^>]*?y="([\d.]+)"/.exec(svg)![1]);
+    const drawn = shapeDrawing('database', box.w, box.h)!;
+    // `y` est la ligne de base : la première ligne commence sous l'ellipse du haut.
+    expect(top - 24 - 11).toBeGreaterThanOrEqual(drawn.textTop!);
   });
 });

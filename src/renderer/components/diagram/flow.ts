@@ -80,6 +80,7 @@ export function toFlowNodes(model: DiagramModel, selectedId: string | null, task
 
 export function toFlowEdges(model: DiagramModel): Edge[] {
   const ids = new Set(model.nodes.map((n) => n.id));
+  const heights = new Map(model.nodes.map((n) => [n.id, nodeBox(model, n).h]));
   const out: Edge[] = [];
   // Arbre (carte d'idées, organigramme) : traits sans pointe, du parent à l'enfant.
   for (const n of model.nodes) {
@@ -93,10 +94,11 @@ export function toFlowEdges(model: DiagramModel): Edge[] {
       id: `e:${e.from}>${e.to}`,
       source: e.from,
       target: e.to,
-      type: 'straight',
+      type: 'link',
       selectable: false,
       focusable: false,
       className: 'diagram-edge diagram-edge--link',
+      data: { sourceHeight: heights.get(e.from), targetHeight: heights.get(e.to) },
       markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
       ...(label ? { label } : {}),
     });

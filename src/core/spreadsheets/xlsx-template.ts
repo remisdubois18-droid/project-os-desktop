@@ -38,16 +38,18 @@ import {
   scalarTag,
   type PartInspection,
   type ReadControl,
+  type RenderCell,
   type RenderModel,
   type RenderReport,
 } from '../documents/wordml';
-import { readValue, sheetMissingMarker } from '../documents/missing-marker';
+import { emptyText, readValue, sheetMissingMarker } from '../documents/missing-marker';
 import { columnLetters, editSheetXml, type XlsxCellEdit, type XlsxSheetEdits } from '../connectors/xlsx-sheet';
 import { PosError } from '../contracts/errors';
 import { readSheet } from '../imports/xlsx';
 import { MAX_CELL_CHARS } from './ods';
 import { copiedDown, fileText, readFileCalc, type CalcNode } from './calc';
 import { withResults } from './calc-results';
+import { fitToWidth, withPrintTitles } from './print-setup';
 import { cellNumber, type CellStyles, type TypedCell } from './typed-cells';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import type { CsvParseResult } from '../imports/csv';
@@ -388,6 +390,8 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
   const out = new Map<string, string>();
   const shown: XlsxRenderResult['shown'] = new Map();
   const grown: XlsxRenderResult['grown'] = new Map();
+  /** Ligne de titres de la liste d'une feuille, à répéter en haut de chaque page imprimée (D-883). */
+  const titles = new Map<string, number>();
   const filled = (slot: string) => {
     if (!report.filled.includes(slot)) report.filled.push(slot);
   };
@@ -436,11 +440,11 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
               filled(p.slot);
               return EMPTY_LIST_TEXT;
             }
-            const v = list.row.cells[p.column] ?? { text: null, label: `${list.label} — ${p.column}` };
+            const v: RenderCell = list.row.cells[p.column] ?? { text: null, label: `${list.label} — ${p.column}` };
             tag = cellTag(p.slot, list.row.key, p.column);
             if (v.text === null) {
               report.missing.push({ slot: p.slot, rowKey: list.row.key, column: p.column, label: v.label });
-              text = sheetMissingMarker(v.label);
+              text = emptyText(v.label, v.empty ?? 'mark', true);
             } else {
               filled(p.slot);
               text = v.text;
@@ -463,7 +467,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
             text = sheetMissingMarker(p.slot);
           } else if (v.text === null) {
             report.missing.push({ slot: p.slot, rowKey: null, column: null, label: v.label });
-            text = sheetMissingMarker(v.label);
+            text = emptyText(v.label, v.empty ?? 'mark', true);
           } else {
             filled(p.slot);
             text = v.text;
@@ -515,7 +519,12 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     if (result.blocked.length) {
       throw new Error(`cellules calculées visées par un emplacement (${result.blocked.join(', ')}) dans la feuille « ${sheet.name} »`);
     }
-    out.set(sheet.path, calcs.size ? withLineCalcs(result.xml, calcs, copies, budget) : result.xml);
+    const xml = calcs.size ? withLineCalcs(result.xml, calcs, copies, budget) : result.xml;
+    // Une seule liste : avec deux, les titres de l'une passeraient au-dessus des lignes de l'autre.
+    const only = listLines.size === 1 ? [...listLines.keys()][0]! : null;
+    const above = only === null ? undefined : parsed.records.find((r) => r.line === only - 1)?.cells;
+    if (above?.some((t) => t.trim() !== '')) titles.set(sheet.name, only! - 1);
+    out.set(sheet.path, only === null ? xml : fitToWidth(xml));
   }
   // Calculs tapés dans le modèle : leur résultat est écrit, avec les nombres de ce document.
   if (styles) {
@@ -532,7 +541,7 @@ export function renderXlsxTemplate(sheets: TemplateSheet[], ctx: SheetContext, w
     void sheet;
     for (const r of parsed.records) for (const c of r.cells) for (const m of c.matchAll(PLACEHOLDER_RE)) if (!report.leftover.includes(m[0])) report.leftover.push(m[0]);
   }
-  return { sheets: out, workbookXml: withDefinedNames(workbookXml, names), report, shown, grown };
+  return { sheets: out, workbookXml: withPrintTitles(withDefinedNames(workbookXml, names), titles), report, shown, grown };
 }
 
 /** Une donnée seule dans sa cellule : elle seule devient un nombre ou une date. */

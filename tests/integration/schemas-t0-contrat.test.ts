@@ -248,7 +248,9 @@ describe('SCHEMAS T0 — lecture d’un fichier hostile', () => {
   it('copie de travail remplacée par autre chose que du JSON, ou par un fichier géant : refus sans analyse', async () => {
     const d = await create(sampleMindmap());
     writeFileSync(d.workingPath!, '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
-    await app.call('documents.syncExternal', { documentId: d.item.id });
+    // D-880 : le relevé refuse d'en faire la version en cours ; gardé quand même sur demande, il ne se lit pas.
+    expect((await refusal(app.call('documents.syncExternal', { documentId: d.item.id }))).code).toBe('CONFLICT');
+    await app.call('documents.syncExternal', { documentId: d.item.id, keepDamaged: true });
     expect((await refusal(app.call('documents.readDiagram', { documentId: d.item.id }))).text).toMatch(/n’est pas un schéma lisible/);
     // Géant : des crochets imbriqués qui épuiseraient l'analyseur s'il était appelé.
     writeFileSync(d.workingPath!, Buffer.alloc(DIAGRAM_LIMITS.maxBytes + 1, '['));

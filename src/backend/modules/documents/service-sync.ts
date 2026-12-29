@@ -19,6 +19,9 @@ export const FOLDER_REST_MS = 15 * 60_000;
 /** Dossier tenu à plusieurs : attente de la version qu'un collègue avait enregistrée dans le fichier que la personne a ouvert. */
 const SEEN_WAIT_MS = 10 * 60_000;
 
+const DAMAGED_NOTE = 'Fichier abîmé, gardé tel quel';
+const keepsDamaged = (p: ExternalSyncParams): boolean => 'documentId' in p && p.keepDamaged === true;
+
 /** Couche du relevé des copies du service des documents (voir `service.ts`). */
 export abstract class DocumentSync extends DocumentVersions {
   /**
@@ -98,8 +101,9 @@ export abstract class DocumentSync extends DocumentVersions {
       if (isOne && staged.size <= MAX_ONE_INPUT_BYTES) throw oneRefusal();
       // Texte lu sur les octets copiés, jamais sur la copie (un lien posé pendant la copie, D229-COPIES-SANS-LIEN (D)).
       const text = isOne ? '' : this.textOf(staged.path, workingPath);
-      const note = isOne ? ONE_TOO_LARGE_NOTE : capacityNote(workingPath, staged.size);
-      return { documentId, staged, text, note };
+      const damaged = this.isDamagedCopy(details, latest, staged.path);
+      const note = isOne ? ONE_TOO_LARGE_NOTE : damaged ? DAMAGED_NOTE : capacityNote(workingPath, staged.size);
+      return { documentId, staged, text, note, damaged };
     } catch (e) {
       removeTemp(temp);
       throw e;
@@ -117,11 +121,16 @@ export abstract class DocumentSync extends DocumentVersions {
    * (D-SD-5) : la copie est copiée en flux (`copyToNewFile`), jamais chargée en mémoire. Une version conservée par copie, une
    * seule transaction.
    */
-  protected syncOne(documentId: string, mode: SyncMode): ExternalChange | null {
+  protected syncOne(documentId: string, mode: SyncMode, keepDamaged = false): ExternalChange | null {
     const prep = this.prepareReleve(documentId, mode);
     if (!prep) return null;
     const written: string[] = [];
     try {
+      // D-880 : la version d'avant reste en cours, et le fichier abîmé reste où il est tant que la personne n'a pas choisi.
+      if (prep.damaged && !keepDamaged) {
+        if (mode === 'automatic') return null;
+        throw this.damagedRefusal(documentId);
+      }
       return this.inOneInstant(() => {
         const c = this.docContext(documentId);
         // Un document archivé, supprimé ou d'un projet clôturé n'accepte pas de nouvelle version : signalé tel quel.
@@ -167,7 +176,13 @@ export abstract class DocumentSync extends DocumentVersions {
     this.followCommonCopy(details, mode === 'automatic');
     const different = this.checkCopy(details, latest, mode === 'automatic') === 'different';
     if (!different && this.isLockToCheck(documentId)) this.isOpenInProgram(documentId);
-    return different && !this.isSettledTogether(details, mode);
+    return different && !this.isSettledTogether(details, mode) && !(mode === 'automatic' && this.isDamagedCopy(details, latest));
+  }
+
+  /** D-880 : ce qui est arrivé au fichier, et par où en sortir. */
+  protected damagedRefusal(documentId: string): PosError {
+    const version = Number(this.versionRows(documentId).at(-1)?.version);
+    return new PosError('CONFLICT', `Le fichier de ce document est abîmé : il ne se lit plus. La version ${version} reste la version en cours et rien n’a été enregistré. Rétablissez le fichier depuis la page du document, puis recommencez : un texte en cours de saisie est gardé.`, { damagedCopy: true, documentId });
   }
 
   /**
@@ -253,7 +268,7 @@ export abstract class DocumentSync extends DocumentVersions {
     const refused: ExternalSyncRefusal[] = [];
     for (const id of ids) {
       try {
-        const r = this.syncOne(id, mode);
+        const r = this.syncOne(id, mode, keepsDamaged(p));
         if (r) recorded.push(r);
       } catch (e) {
         if (!PosError.is(e)) throw e;
@@ -265,7 +280,7 @@ export abstract class DocumentSync extends DocumentVersions {
 
   /** Relevé d'un document ordinaire dans un relevé qui compte des copies OneNote (gestionnaire) : règle de `syncExternal`. */
   syncExternalDocument(documentId: string, p: ExternalSyncParams): ExternalChange | null {
-    return this.syncOne(documentId, syncModeOf(p));
+    return this.syncOne(documentId, syncModeOf(p), keepsDamaged(p));
   }
 
   /**

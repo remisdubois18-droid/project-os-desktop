@@ -35,7 +35,7 @@ import { DocumentService } from '../../src/backend/modules/documents/service';
 import { sha256 } from '../../src/backend/util/hash';
 import { ZipWriter } from '../../src/backend/util/zip';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
-import { writeDocx } from '../fixtures/documents/docx-builder';
+import { bigDocx, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { ecrireAuMilieu } from '../helpers/lire-fichier';
@@ -442,7 +442,9 @@ describe('(5) fichier plus gros que la capacité de chaque outil : document acce
 
   it('relevé d’une copie de travail plus grosse que l’outil : version enregistrée, aperçu indisponible', async () => {
     const doc = await importFile(writeDocx(join(env.root, 'Note.docx')), 'Note');
-    const sha = writeLarge(doc.workingPath!, TROP, 10);
+    const big = bigDocx(TROP, 10);
+    writeFileSync(doc.workingPath!, big);
+    const sha = sha256(big);
     expect(await app.call('documents.syncExternal', { documentId: doc.item.id })).toEqual([{ documentId: doc.item.id, ref: doc.item.ref, version: 2 }]);
     const v2 = (await app.call('documents.get', { documentId: doc.item.id })).versions[1]!;
     expect([v2.source, v2.size, v2.sha256]).toEqual(['external', TROP, sha]);

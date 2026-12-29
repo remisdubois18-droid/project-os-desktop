@@ -110,6 +110,15 @@ describe('fichier produit', () => {
     expect((await app.call('documents.divergences', { documentId })).divergences).toEqual([]);
   });
 
+  it('SD-14 : une frise étroite montre moins de repères et ne coupe aucune date', async () => {
+    const { bindings, row } = liste([], '@etapes', ['Étape', 'Fin prévue']);
+    const { slide } = await produit(presentation([{ kind: 'timeline', ...at(80, 250, 300, 300), label: row[0]!, date: row[1]! }]), bindings);
+    const shown = slide.match(/name="Élément de la frise"/g)!.length;
+    expect(shown).toBeLessThan(5);
+    expect(textes(slide).some((t) => /^et \d+ autres$/.test(t))).toBe(true);
+    expect(slide).toContain('lIns="25400"');
+  });
+
   it('une longue frise s’arrête à douze repères et dit combien il en reste', async () => {
     await risques(15);
     const { bindings, row } = liste([], 'risque', ['Titre', 'Statut']);

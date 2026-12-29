@@ -179,6 +179,8 @@ export interface PrintDiagramFigure {
   kind?: undefined;
   heading?: string;
   model: AnyDiagramModel;
+  /** `false` : le dessin seul, sans le plan écrit qui le suit. */
+  plan?: boolean;
 }
 export interface PrintChartFigure {
   kind: 'chart';
@@ -321,6 +323,8 @@ export function printHtml(doc: PrintDocument): string {
     if (doc.figures.length > PRINT_MAX_FIGURES) {
       throw new PosError('VALIDATION', `Impression impossible : plus de ${PRINT_MAX_FIGURES} figures. Réduisez le contenu, puis recommencez.`, { maxFigures: PRINT_MAX_FIGURES });
     }
+    // Hauteur au plus : le dessin tient sur la première page, sous le titre (SD-16).
+    const figureHeight = doc.orientation === 'portrait' ? 215 : 130;
     for (const figure of doc.figures) {
       // BAO-16 (E5, ajout) : figure « graphique » — modèle revalidé ici, SVG du noyau en ligne, puis tableau équivalent.
       if (typeof figure === 'object' && figure !== null && figure.kind === 'chart') {
@@ -334,14 +338,15 @@ export function printHtml(doc: PrintDocument): string {
         pushTable(equivalent.columns, equivalent.rows);
         continue;
       }
-      const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model') : [''];
+      const unknown = typeof figure === 'object' && figure !== null ? Object.keys(figure).filter((k) => k !== 'heading' && k !== 'model' && k !== 'plan') : [''];
       if (unknown.length > 0) throw new PosError('VALIDATION', `Figure : champ inconnu « ${unknown.join(' », « ')} » (une figure est un modèle de schéma, jamais une image fournie).`);
       // Le modèle est revalidé ici, quel que soit l'appelant ; le SVG vient du noyau et de lui seul.
       const model = checkDiagram(figure.model);
       if (model.kind === 'whiteboard' && (model.images?.length ?? 0) > 0) figureWithImage = true;
       if (figure.heading !== undefined) push(`<h2>${cell(String(figure.heading))}</h2>`);
       const drawn = diagramSvg(model, figure.heading !== undefined ? { title: String(figure.heading) } : {});
-      push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" ')}</div>`);
+      push(`<div style="break-inside: avoid; margin: 2mm 0 4mm; text-align: center;">${drawn.svg.replace('<svg ', `<svg style="max-width: 100%; max-height: ${figureHeight}mm; height: auto;" `)}</div>`);
+      if (figure.plan === false) continue;
       for (const entry of outlineEntries(model)) {
         push(`<p style="margin: 0 0 1mm ${Math.min(entry.depth, 40) * 5}mm;">${cell(entry.text)}</p>`);
       }

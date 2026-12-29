@@ -11,8 +11,8 @@
  * à la brique sont coupés (`disableKeyboardA11y`) pour qu'une touche n'ait jamais deux effets.
  */
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { applyNodeChanges, Background, Controls, Handle, Position, ReactFlow, type AriaLabelConfig, type ColorMode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { shapeDrawing, type DiagramModel } from '../../../core/diagrams';
+import { applyNodeChanges, Background, BaseEdge, Controls, getStraightPath, Handle, Position, ReactFlow, type AriaLabelConfig, type ColorMode, type EdgeProps, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { placeLabel, shapeDrawing, type DiagramModel } from '../../../core/diagrams';
 import { toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
 import type { TaskFact } from './task-fact';
 import './diagram.css';
@@ -59,7 +59,7 @@ const DiagramNodeView = memo(function DiagramNodeView({ id, data, selected }: No
       ) : (
         <span className="diagram-node__shape" aria-hidden="true" />
       )}
-      <span className="diagram-node__text" style={drawn ? { maxWidth: data.w * drawn.textWidth } : undefined}>
+      <span className="diagram-node__text" style={drawn ? { maxWidth: data.w * drawn.textWidth, ...(drawn.textTop ? { marginTop: drawn.textTop, maxHeight: data.h - drawn.textTop - 6 } : {}) } : undefined}>
         <span className="diagram-node__label">{data.label}</span>
         {data.detail !== null && <span className="diagram-node__detail">{data.detail}</span>}
         {data.task !== null && (
@@ -92,7 +92,17 @@ const LaneNodeView = memo(function LaneNodeView({ data }: NodeProps & { data: La
   );
 });
 
+/** Lien libre : son étiquette laisse voir le trait et sa pointe, à la même place que dans l'export. */
+const LinkEdgeView = memo(function LinkEdgeView({ sourceX, sourceY, targetX, targetY, label, markerEnd, data }: EdgeProps) {
+  const [path] = getStraightPath({ sourceX, sourceY, targetX, targetY });
+  const { sourceHeight = 0, targetHeight = 0 } = (data ?? {}) as { sourceHeight?: number; targetHeight?: number };
+  if (typeof label !== 'string') return <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} />;
+  const { box } = placeLabel(label, { x: sourceX, y: sourceY }, { x: targetX, y: targetY }, Math.min(sourceY - sourceHeight / 2, targetY - targetHeight / 2));
+  return <BaseEdge path={path} label={label} labelX={box.x + box.w / 2} labelY={box.y + box.h / 2} {...(markerEnd ? { markerEnd } : {})} />;
+});
+
 const NODE_TYPES = { diagram: DiagramNodeView, lane: LaneNodeView };
+const EDGE_TYPES = { link: LinkEdgeView };
 
 export interface DiagramCanvasProps {
   model: DiagramModel;
@@ -143,6 +153,7 @@ export default function DiagramCanvas({ model, selectedId, readOnly, label, task
         nodes={nodes}
         edges={edges}
         nodeTypes={NODE_TYPES}
+        edgeTypes={EDGE_TYPES}
         colorMode={colorMode}
         onInit={(instance) => {
           flow.current = instance;

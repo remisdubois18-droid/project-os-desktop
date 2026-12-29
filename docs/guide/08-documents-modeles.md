@@ -223,7 +223,7 @@ Project OS prépare un modèle fourni, le remplit avec les données du projet et
 **À savoir :**
 
 - Après avoir rempli la fiche projet, revenez dans **Documents** et cliquez de nouveau sur **Créer un livrable (note de cadrage…)**.
-- « À compléter » signale une donnée du projet restée vide. « À rédiger » signale une partie que vous écrivez vous-même.
+- « À compléter » signale une donnée du projet restée vide. Dans une liste, la case reste vide et le compte rendu la nomme. « À rédiger » signale une partie que vous écrivez vous-même.
 - Une donnée absente n’est jamais inventée. Dans un procès-verbal, la décision, sa date et les signataires sont toujours écrits par
   une personne.
 - Le procès-verbal et le dossier d’exploitation vous demandent d’abord quelques informations.
@@ -384,6 +384,7 @@ Pour une liste du projet, comme les risques, ouvrez-la à gauche, cochez ses col
 - Une donnée s’affiche par son nom, entre « ‹ » et « › ». Dans le document produit, sa valeur la remplace.
 - L’aperçu a besoin de LibreOffice ou d’Office pour montrer les pages. Sans eux, il montre le texte rempli.
 - Une longue liste continue sur les diapositives suivantes, avec son en-tête. Chaque diapositive porte son numéro.
+- Dans Word et Excel, les titres d’un long tableau reviennent en haut de chaque page imprimée. Un classeur tient dans la largeur de la page.
 - Un modèle Word, Excel ou PowerPoint importé se modifie aussi ici : son texte et ses cases, pas toute sa mise en page.
 
 ### Ajouter un logo, un en-tête ou des images
@@ -440,7 +441,7 @@ Le graphique et la frise se remplissent avec le projet, à chaque création du d
 
 **À savoir :**
 
-- Une diapositive compte 40 blocs au plus, et une frise 12 étapes. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
+- Une diapositive compte 40 blocs au plus, et une frise 12 étapes, moins si son bloc est étroit. Au-delà, la frise dit combien d’étapes ne sont pas montrées.
 - Dans PowerPoint, l’aspect du graphique se change, mais pas ses chiffres : ils viennent du projet.
 - Gardez de la place sous un tableau du projet : il grandit avec la liste. Au-delà, il continue sur une autre diapositive.
 - Un schéma placé est une image. S’il change ensuite, placez-le de nouveau.
@@ -628,6 +629,16 @@ Ouvrez le modèle : **Champs à remplir** montre chaque champ avec la donnée qu
 4. Cliquez sur **Enregistrer les liens**.
 
 ![Chaque champ du modèle et la donnée qui le remplit](images/img-modele-champs.webp)
+
+Une donnée peut être vide dans certains projets. **Si elle est vide, écrire** dit alors ce que montre le document :
+
+| Choix | Effet |
+|---|---|
+| « À compléter » | Une mention surlignée, avec le nom de la donnée |
+| Rien | La place reste vide |
+| Un tiret | Un « — » |
+
+Sans choix de votre part, une case de liste reste vide, et un en-tête ou un pied de page aussi. Ailleurs, le document dit « À compléter ».
 
 Si aucune donnée ne convient, trois choix sont possibles :
 
@@ -1028,6 +1039,25 @@ Le commentaire est aussi dans **Commentaires**, avec le reste de l’échange. *
 - L’endroit ne change plus après la publication. Pour le changer, supprimez le commentaire et refaites-le.
 - Le fichier n’est pas modifié : une copie donnée à quelqu’un ne porte pas les repères.
 - Un fichier Word, Excel ou PowerPoint ne se commente pas ainsi : ses pages changent d’un ordinateur à l’autre. Exportez-le d’abord en PDF.
+
+## Revenir à une ancienne version
+
+1. Ouvrez le document, puis la liste de ses versions.
+2. Dans le menu **…** de la version voulue, cliquez sur **Reprendre cette version**.
+
+Son contenu devient une version nouvelle, la version en cours. Les autres versions restent dans la liste.
+
+### Si le fichier est abîmé
+
+Une copie interrompue ou un disque plein peut laisser un fichier Word, Excel, PowerPoint ou PDF qui ne s’ouvre plus. Project OS le voit et garde
+la dernière version saine en cours. Un message rouge l’explique dans la page du document.
+
+| Vous voulez | Cliquez sur |
+|---|---|
+| Retrouver le dernier fichier enregistré | **Rétablir depuis la version…** |
+| Garder le fichier tel qu’il est | **Enregistrer quand même** |
+
+Si le fichier est encore en cours de copie, attendez la fin : le message disparaît seul.
 
 ## Donner une copie à quelqu’un
 

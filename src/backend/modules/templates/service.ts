@@ -7,7 +7,7 @@ import type { EntityKind } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { readStoredTemplate, readTemplateFile, TEMPLATE_FILE_EXTENSION, TEMPLATE_FILE_MAX_BYTES, templateOutline, writeTemplateFile, type AnyTemplate, type TemplateFamily } from '../../../core/templates';
 import { WORK_TEMPLATE_LABELS } from '../../../core/work-templates/model';
-import { readBoundedFile } from '../../util/bounded-file';
+import { LINK_REFUSAL, readBoundedFile } from '../../util/bounded-file';
 import { prepareExportTarget, writeExportFile } from '../../util/export-target';
 import type { WorkspaceSession } from '../../workspace/session';
 
@@ -71,7 +71,14 @@ export class TemplateService {
   }
 
   readFile(filePath: string): ApiResult<'template.readFile'> {
-    const bytes = readBoundedFile(filePath, TEMPLATE_FILE_MAX_BYTES, 'Le fichier choisi', { noFollow: true });
+    let bytes: Buffer;
+    try {
+      bytes = readBoundedFile(filePath, TEMPLATE_FILE_MAX_BYTES, 'Le fichier choisi', { noFollow: true });
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      if ((e as NodeJS.ErrnoException).code === 'ELOOP') throw new PosError('VALIDATION', LINK_REFUSAL(filePath));
+      throw new PosError('NOT_FOUND', 'Ce fichier est introuvable ou ne peut pas être lu. Vérifiez son emplacement, puis recommencez.');
+    }
     const { title, template } = readTemplateFile(new TextDecoder('utf-8').decode(bytes));
     return { title, template, outline: templateOutline(template) };
   }

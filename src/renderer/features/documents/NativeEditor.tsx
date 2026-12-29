@@ -131,6 +131,8 @@ export interface NativeEditorProps {
   /** Faux : lecture seule (projet clos, document archivé, version ancienne consultée). */
   writable: boolean;
   onClose: () => void;
+  /** D-880 : l'enregistrement a trouvé le fichier du document abîmé ; la page le relit pour proposer de le rétablir. */
+  onDamaged: () => void;
   /** Ouverture volontaire dans l'éditeur du poste (toujours proposée). */
   onOpenExternal: () => void;
   /** Page qui vient d'être créée (D-590) : ouverte en écriture, curseur dans la page. */
@@ -151,7 +153,7 @@ const EXTERNAL_HELP = 'Ouverture volontaire dans Word ou LibreOffice (copie de t
 /** D-715 : le modèle se prend sur la page enregistrée, telle qu'elle se lit. */
 const KEEP_AFTER_SAVE = 'Enregistrez la page, puis cliquez « Terminer ».';
 
-export function NativeEditor({ documentId, versionId, projectId, definition, title, writable, onClose, onOpenExternal, startInEdit, write, resume, onWriting }: NativeEditorProps) {
+export function NativeEditor({ documentId, versionId, projectId, definition, title, writable, onClose, onDamaged, onOpenExternal, startInEdit, write, resume, onWriting }: NativeEditorProps) {
   const resumed = useMemo(() => (resume ? resumedText(resume) : null), [resume]);
   const [shown, setShown] = useState<string | undefined>(resumed?.sourceVersionId ?? versionId);
   const doc = useQuery(() => call('documents.readNative', { documentId, ...(shown ? { versionId: shown } : {}) }), [documentId, shown], concernsDocuments(projectId));
@@ -170,13 +172,13 @@ export function NativeEditor({ documentId, versionId, projectId, definition, tit
     <>
       {/* Une relecture en échec se dit au-dessus : l'éditeur ouvert garde ce qui y est écrit. */}
       <ErrorBanner error={doc.error} />
-      <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} onKeep={() => setKeeping(true)} />
+      <NativeEditorBody key={d.versionId} doc={d} projectId={projectId} definition={definition} title={title} writable={writable} onClose={onClose} onDamaged={onDamaged} onOpenExternal={onOpenExternal} onShowVersion={setShown} cameFromSave={first.current !== d.versionId} startInEdit={(!!startInEdit && d.version === 1 && d.latestVersion === 1) || (!!write && first.current === d.versionId)} resumed={resumed?.sourceVersionId === d.versionId ? resumed : null} onWriting={onWriting} onKeep={() => setKeeping(true)} />
       {keeping && <KeepPageDialog blocks={d.blocks} pictures={d.pictures ?? {}} title={title} projectId={projectId} onClose={() => setKeeping(false)} />}
     </>
   );
 }
 
-function NativeEditorBody({ doc, projectId, definition, title, writable, onClose, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting, onKeep }: { projectId: string; definition: MethodDefinition; onKeep: () => void; onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
+function NativeEditorBody({ doc, projectId, definition, title, writable, onClose, onDamaged, onOpenExternal, onShowVersion, startInEdit, cameFromSave, resumed, onWriting, onKeep }: { projectId: string; definition: MethodDefinition; onKeep: () => void; onWriting: ((writing: boolean) => void) | undefined; resumed: Resumed | null; startInEdit: boolean; cameFromSave: boolean; doc: NativeDocument; title: string; writable: boolean; onClose: () => void; onDamaged: () => void; onOpenExternal: () => void; onShowVersion: (versionId: string | undefined) => void }) {
   const runner = useRunner();
   const { run, busy, error, setError } = runner;
   const [draft, setDraft] = useState<DraftBlock[]>(() => resumed?.draft ?? initialDraft(doc));
@@ -318,6 +320,7 @@ function NativeEditorBody({ doc, projectId, definition, title, writable, onClose
       (e: ApiError) => {
         const arrived = arrivedVersion(e);
         if (arrived) setConflict({ message: e.message, latest: arrived });
+        if ((e.details as { damagedCopy?: unknown } | undefined)?.damagedCopy === true) onDamaged();
       },
     );
     setSaving(false);

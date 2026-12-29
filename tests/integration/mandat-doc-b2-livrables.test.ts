@@ -58,7 +58,8 @@ describe('Doc-B2 — « Créer ce livrable » : relevé de décisions de bout en
     const v1 = await text(documentId);
     expect(v1).toContain('Responsable : Camille Exemple');
     expect(v1).toContain('Alex Exemple');
-    expect(v1).toContain('À compléter : décideur');
+    // D-882 : une donnée absente d'une liste laisse sa case vide ; le compte rendu la dit.
+    expect(v1).not.toContain('À compléter');
     expect(g.report.missing.map((m) => `${m.slot}[${m.rowKey}].${m.column}`)).toEqual(['decisions[D-2].decideur', 'decisions[D-2].date_decision']);
 
     // Éditeur natif : la personne complète le décideur absent et enregistre la version 2.
@@ -74,8 +75,6 @@ describe('Doc-B2 — « Créer ce livrable » : relevé de décisions de bout en
     expect(saved.currentVersion).toBe(2);
     const v2 = await text(documentId);
     expect(v2).toContain('Dominique Exemple');
-    expect(v2).not.toContain('À compléter : décideur');
-    expect(v2).toContain('À compléter : date de décision');
 
     // Second geste : la copie prête est réutilisée, rien n'est écrit.
     const templates = count('document_templates');

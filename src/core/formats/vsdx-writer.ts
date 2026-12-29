@@ -60,6 +60,12 @@ function clipLabel(text: string): string {
 }
 
 const num = (v: number) => String(Math.round(v * 10_000) / 10_000);
+export const vsdxCell = (n: string, v: number | string, f?: string) => `<Cell N="${n}" V="${typeof v === 'number' ? num(v) : v}"${f ? ` F="${f}"` : ''}/>`;
+
+/** Pixels du dessin pour un pouce, dans la page d'un schéma de Project OS. */
+export const VSDX_PX_PER_INCH = 96;
+/** Réglage de page qui reconnaît un schéma écrit ici : il se relit à sa taille. */
+export const VSDX_OWN_MARK = 'ProjectOS';
 
 /** Colonne de chaque nœud : plus long chemin depuis une source ; nœuds d'un cycle : une colonne de plus. */
 export function layerOf(nodes: readonly VsdxNode[], edges: readonly VsdxEdge[]): Map<string, number> {
@@ -122,7 +128,7 @@ export function vsdxParts(graph: VsdxGraph): VsdxPart[] {
   const pageH = 2 * MARGIN + laneTop + (rows - 1) * STEP_Y + BOX_H;
   const center = (p: { x: number; y: number }) => ({ cx: MARGIN + BOX_W / 2 + p.x * STEP_X, cy: pageH - MARGIN - laneTop - BOX_H / 2 - p.y * STEP_Y });
 
-  const cell = (n: string, v: number | string, f?: string) => `<Cell N="${n}" V="${typeof v === 'number' ? num(v) : v}"${f ? ` F="${f}"` : ''}/>`;
+  const cell = vsdxCell;
   const text = (t: string) => (t ? `<Text>${escapeXml(clipLabel(t))}</Text>` : '');
   const shapes: string[] = [];
   for (const n of graph.nodes) {
@@ -178,11 +184,27 @@ export function vsdxParts(graph: VsdxGraph): VsdxPart[] {
     connects.push(`<Connect FromSheet="${id}" FromCell="EndX" FromPart="12" ToSheet="${pos.get(e.to)!.shape}" ToCell="PinX" ToPart="3"/>`);
   });
 
+  return vsdxPackage({ title: graph.title, width: pageW, height: pageH, shapes, connects });
+}
+
+export interface VsdxPage {
+  title: string;
+  /** Pouces. */
+  width: number;
+  height: number;
+  shapes: readonly string[];
+  connects: readonly string[];
+  /** Schéma de Project OS, dessiné tel quel. */
+  drawn?: boolean;
+}
+
+/** Parties d'un paquet Visio d'une page, dont les formes sont déjà écrites. */
+export function vsdxPackage(page: VsdxPage): VsdxPart[] {
   const rels = (items: [string, string][]) =>
     `${XML_HEAD}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${items
       .map(([type, target], k) => `<Relationship Id="rId${k + 1}" Type="${REL}/${type}" Target="${target}"/>`)
       .join('')}</Relationships>`;
-  const title = escapeXml(clipLabel(graph.title) || 'Page-1');
+  const title = escapeXml(clipLabel(page.title) || 'Page-1');
   return [
     {
       name: '[Content_Types].xml',
@@ -200,12 +222,12 @@ export function vsdxParts(graph: VsdxGraph): VsdxPart[] {
     { name: MAIN_PART.replace('visio/', 'visio/_rels/') + '.rels', data: rels([['pages', 'pages/pages.xml']]) },
     {
       name: 'visio/pages/pages.xml',
-      data: `${XML_HEAD}<Pages xmlns="${NS}" xmlns:r="${R_NS}"><Page ID="0" NameU="${title}" Name="${title}"><PageSheet>${cell('PageWidth', pageW)}${cell('PageHeight', pageH)}</PageSheet><Rel r:id="rId1"/></Page></Pages>`,
+      data: `${XML_HEAD}<Pages xmlns="${NS}" xmlns:r="${R_NS}"><Page ID="0" NameU="${title}" Name="${title}"><PageSheet>${vsdxCell('PageWidth', page.width)}${vsdxCell('PageHeight', page.height)}${page.drawn ? `<Section N="User"><Row N="${VSDX_OWN_MARK}">${vsdxCell('Value', 1)}</Row></Section>` : ''}</PageSheet><Rel r:id="rId1"/></Page></Pages>`,
     },
     { name: 'visio/pages/_rels/pages.xml.rels', data: rels([['page', 'page1.xml']]) },
     {
       name: 'visio/pages/page1.xml',
-      data: `${XML_HEAD}<PageContents xmlns="${NS}" xmlns:r="${R_NS}" xml:space="preserve"><Shapes>${shapes.join('')}</Shapes>${connects.length ? `<Connects>${connects.join('')}</Connects>` : ''}</PageContents>`,
+      data: `${XML_HEAD}<PageContents xmlns="${NS}" xmlns:r="${R_NS}" xml:space="preserve"><Shapes>${page.shapes.join('')}</Shapes>${page.connects.length ? `<Connects>${page.connects.join('')}</Connects>` : ''}</PageContents>`,
     },
   ];
 }
