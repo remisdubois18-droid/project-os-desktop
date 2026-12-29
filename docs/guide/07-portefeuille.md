@@ -517,6 +517,8 @@ Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe para�
 2. Quand un gain est constaté, ouvrez l’objectif et cliquez **Noter un gain**.
 3. Donnez la date et le montant qui s’ajoute, puis **Enregistrer le gain**.
 
+![Un objectif qui suit ses projets, avec un premier gain noté](images/img-gain-objectif.webp)
+
 Les gains s’additionnent. La fiche du programme donne le total de ses objectifs, dans la devise du programme.
 
 ### Classer les projets
@@ -599,6 +601,8 @@ Cette vue réunit les mises en production à venir de tous vos projets actifs, d
 
 La colonne **À regarder** signale deux gênes : une autre mise en production au même moment dans un autre projet, ou une période interdite.
 La fiche de l’élément le dit aussi. Rien n’est bloqué : vous gardez la date ou vous la changez.
+
+![Deux mises en production le même jour, une autre pendant une période interdite](images/img-mises-en-production.webp)
 
 Pour noter une période où rien ne doit être mis en production :
 

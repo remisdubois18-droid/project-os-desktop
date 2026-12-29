@@ -24,13 +24,13 @@ test('permettre, déposer, relire, accepter et refuser', async () => {
   };
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.getByLabel('Nom de l’Espace de travail').fill('Lecture');
+    await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
     await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Lecture'));
     await page.locator('#ws-password').fill('essai-chiffrement');
     await page.locator('#ws-password2').fill('essai-chiffrement');
     await page.locator('#ws-remember').check();
     await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-    await expect(page.locator('.sidebar-ws-name')).toHaveText('Lecture');
+    await expect(page.locator('.sidebar-ws-name')).toHaveText('Mes projets');
     const [methode] = await appelPont<{ key: string; version: string }[]>(page, 'methods.list', {});
     const projet = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Nouvelle paie', code: 'PAIE', methodKey: methode!.key, methodVersion: methode!.version });
     await appelPont(page, 'items.create', { projectId: projet.id, typeKey: 'action', title: 'Relire le contrat', fields: {} });

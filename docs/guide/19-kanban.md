@@ -588,6 +588,8 @@ Dans la fenêtre du filtre, **Ajouter une condition** porte sur n’importe quel
 2. Ajoutez une autre condition si besoin.
 3. Dans **Garder ce qui remplit**, choisissez **toutes ces conditions** ou **au moins une de ces conditions**.
 
+![Deux conditions, dont une seule suffit : le titre contient « page », ou la priorité est haute](images/img-conditions.webp)
+
 **Ajouter un groupe de conditions** mêle les deux. Par exemple : priorité haute et sans responsable, ou bien coût de plus de 1 000 €.
 
 - Une condition incomplète ne cache rien.
