@@ -72,7 +72,10 @@ test('un collègue confie, modifie la même fiche, est mentionné ; la présence
     await expect.poll(() => dernierAppel(app, 'team.here')).toEqual({ active: true, opened: { projectId: projet, itemId: tache.id, editing: false } });
 
     // Un texte commencé, pas encore enregistré : la fiche est dite « en modification ».
-    await fiche.getByLabel('Description', { exact: true }).pressSequentially('Un accueil');
+    // Champ prêt d'abord : pendant le chargement de son éditeur, rien n'y prend le clavier (les lettres allaient avant au titre, D-886).
+    const description = fiche.getByRole('textbox', { name: 'Description', exact: true });
+    await description.pressSequentially('Un accueil');
+    await expect(description).toContainText('Un accueil');
     await expect.poll(() => dernierAppel(app, 'team.here')).toMatchObject({ opened: { itemId: tache.id, editing: true } });
 
     // Mention d'une personne qui n'a pas le projet : dit avant de publier.

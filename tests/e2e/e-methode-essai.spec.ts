@@ -131,8 +131,8 @@ test('essai : deux cartes, un passage, un refus expliqué, les compteurs ; aucun
 
   // Rien n'est sorti de la fenêtre : aucun appel hors lectures de l'éditeur, aucun projet, aucun événement, brouillon intact.
   const made = await calls(app);
-  // Le raccourci d'ajout se lit au démarrage, parfois un peu tard.
-  const reads = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut']);
+  // Le raccourci d'ajout, l'état de la sauvegarde et l'équipe se lisent au démarrage, parfois un peu tard.
+  const reads = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut', 'backup.progress', 'team.overview', 'team.review', 'team.notices']);
   expect(made.filter((m) => !reads.has(m)), `appels pendant l’essai : ${made.join(', ')}`).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projectsBefore);
   expect(((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0)).toBe(eventsBefore);

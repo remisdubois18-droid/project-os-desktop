@@ -168,8 +168,8 @@ test('l’essai d’une méthode : la raison du moteur dit « élément », aucu
   await expect(dialog).toBeHidden();
 
   const faits = await calls(app);
-  // Lectures seules : le centre de rappels lit aussi le profil, la liste des personnes et la marque « vu » de « Pour vous » (BAO-21, D-259) ; le menu lit « À vérifier » de l'équipe (D-537) ; « Pour vous » relit les saisies en attente, et les rappels les suites des projets clos (D-794), selon le moment.
-  const lectures = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut', 'projects.list', 'workcal.get', 'profile.get', 'people.list', 'activity.seen', 'team.review', 'ui.waitingDrafts']);
+  // Lectures seules : le centre de rappels lit aussi le profil, la liste des personnes et la marque « vu » de « Pour vous » (BAO-21, D-259) ; le menu lit « À vérifier » de l'équipe (D-537) ; l’état de la sauvegarde se lit au démarrage ; « Pour vous » relit les saisies en attente, et les rappels les suites des projets clos (D-794), selon le moment.
+  const lectures = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut', 'projects.list', 'workcal.get', 'profile.get', 'people.list', 'activity.seen', 'team.review', 'ui.waitingDrafts', 'backup.progress']);
   expect(faits.filter((f) => !lectures.has(f)), `appels pendant l’essai : ${faits.join(', ')}`).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projetsAvant);
   await app.close();
