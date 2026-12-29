@@ -27,7 +27,7 @@ export async function adoptChanges(atomic: Atomic<GanttCall>, projectId: string,
           continue;
         }
         const pair = `${refOf(c.pred)} → ${refOf(c.succ)}`;
-        if (c.kind === 'link-removed') done.push(or(pair, await deleteLink(call, { projectId, linkId: c.linkId, pred: c.pred, succ: c.succ, timing: c.from })));
+        if (c.kind === 'link-removed') done.push({ ...or(pair, await deleteLink(call, { projectId, linkId: c.linkId, pred: c.pred, succ: c.succ, timing: c.from })), linkId: c.linkId });
         else if (c.kind === 'link-changed') done.push(or(pair, await updateLink(call, { projectId, linkId: c.linkId, before: c.from, after: c.to })));
         else done.push(or(pair, await createLink(call, { projectId, pred: c.pred, succ: c.succ, existing: [], timing: c.to })));
       }
@@ -39,17 +39,19 @@ export async function adoptChanges(atomic: Atomic<GanttCall>, projectId: string,
   }
 }
 
-/** Remet le projet comme avant la reprise, en entier ou pas du tout ; rend la raison d'un refus. */
-export async function undoAdopted(atomic: Atomic<GanttCall>, undos: readonly GanttUndo[], refOf: (id: string) => string): Promise<string | null> {
+/** Remet le projet comme avant la reprise, en entier ou pas du tout. `relinked` : un lien remis a un nouvel identifiant. */
+export async function undoAdopted(atomic: Atomic<GanttCall>, undos: readonly GanttUndo[], refOf: (id: string) => string): Promise<{ ok: true; relinked: Map<string, string> } | { ok: false; why: string }> {
+  const relinked = new Map<string, string>();
   try {
     await atomic(async (call) => {
       for (const u of [...undos].reverse()) {
         const r = await revertGesture(call, u);
+        if (r.ok && r.relinked) relinked.set(r.relinked.from, r.relinked.to);
         if (!r.ok) throw new Stopped(`${'itemId' in u ? `${refOf(u.itemId)} : ` : ''}${r.why}`);
       }
     });
-    return null;
+    return { ok: true, relinked };
   } catch (e) {
-    return text(e);
+    return { ok: false, why: text(e) };
   }
 }

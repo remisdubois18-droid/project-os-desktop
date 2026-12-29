@@ -39,7 +39,10 @@ export function trendRows(def: MethodDefinition, comparisons: readonly Pick<Base
     if (!first) return [];
     return [{ key, label, dates, slips: dates.map((d) => (d === null ? null : dayNumber(d) - dayNumber(first))), ...(itemId ? { itemId } : {}) }];
   };
-  const ends = columns.map((at) => counted.reduce<string | null>((m, i) => ((at(i.id) ?? '') > (m ?? '') ? at(i.id) : m), null));
+  // Comme `planEnd` : un parent suit ses sous-éléments, sa propre date ne compte pas.
+  const parents = new Set(items.flatMap((i) => (i.parentId ? [i.parentId] : [])));
+  const leaves = counted.filter((i) => !parents.has(i.id));
+  const ends = columns.map((at) => leaves.reduce<string | null>((m, i) => ((at(i.id) ?? '') > (m ?? '') ? at(i.id) : m), null));
   const phases = new Map<string, { label: string; current: string | null }>();
   for (const cmp of comparisons) for (const m of cmp.milestones) phases.set(m.phaseKey, { label: m.label, current: m.current });
   const last = (r: TrendRow): number => Math.abs(r.slips.findLast((s) => s !== null) ?? 0);

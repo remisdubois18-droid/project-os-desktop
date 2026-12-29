@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { Item, Link } from '../../src/core/contracts/entities';
 import { DEFAULT_CHANCE, EMPTY_VARIANT, type VariantStudy } from '../../src/core/whatif/model';
-import { overlayItem, planEnd, variantChanges, withoutChanges } from '../../src/core/whatif/variant';
+import { isPlanDate, overlayItem, planEnd, setDates, variantChanges, withChanges, withoutChanges } from '../../src/core/whatif/variant';
+import { trendRows } from '../../src/core/whatif/trend';
 import { createLink, writeDates, writeProgress, writeShift, type Atomic, type GanttCall } from '../../src/renderer/features/projects/gantt/gantt-write';
 import { ONLY_DATES, variantCalls, type VariantDeskStore } from '../../src/renderer/features/projects/views/variant-calls';
 import { adoptChanges, undoAdopted } from '../../src/renderer/features/projects/views/variant-adopt';
@@ -31,10 +32,12 @@ const defOf = async () => (await app.call('projects.get', { id: projectId })).me
 
 async function open(study: VariantStudy) {
   const real = new Map((await items()).map((i) => [i.id, i]));
+  const def = await defOf();
   let rev = study.rev;
   let n = 0;
   const store: VariantDeskStore = {
     content: study.content,
+    isDate: (i, key) => isPlanDate(def, i, key),
     realItem: (id) => real.get(id),
     realLinks: links,
     bump: () => undefined,
@@ -80,7 +83,8 @@ describe('variantes du planning', () => {
     expect((await app.call('items.get', { id: a.id })).fields.echeance).toBe('2031-10-17');
     expect(await links()).toHaveLength(1);
     expect(variantChanges(def, await items(), await links(), withoutChanges(kept.content, chosen)).map((x) => x.key)).toEqual([`d:${a.id}`]);
-    expect(await undoAdopted(lot, r.undos, ref)).toBeNull();
+    expect(await undoAdopted(lot, r.undos, ref)).toMatchObject({ ok: true });
+    expect(variantChanges(def, await items(), await links(), withChanges(withoutChanges(kept.content, chosen), chosen, new Map()))).toEqual(changes);
     expect((await app.call('items.get', { id: b.id })).fields.echeance).toBe('2031-10-24');
     expect(await links()).toHaveLength(0);
   });
@@ -96,6 +100,43 @@ describe('variantes du planning', () => {
     await app.call('items.update', { id: b.id, rev: b.rev, fields: { echeance: '2031-10-28' } });
     expect((await adoptChanges(lot, projectId, seen, (id) => id)).ok).toBe(false);
     expect((await app.call('items.get', { id: a.id })).fields.echeance).toBe('2031-10-22');
+  });
+
+  it('refuse un champ qui n’est pas une date, même vidé', async () => {
+    const a = await add('A', '2031-10-13', '2031-10-17');
+    const { call, store } = await open(await variant());
+    for (const fields of [{ responsable: null }, { responsable: '2031-10-17' }]) await expect(call('items.update', { id: a.id, rev: a.rev, fields })).rejects.toThrow(ONLY_DATES);
+    expect(store.content).toEqual(EMPTY_VARIANT);
+    await call('items.update', { id: a.id, rev: a.rev, fields: { echeance: null } });
+    expect(store.content.items[a.id]!.dates).toEqual({ echeance: null });
+  });
+
+  it('reprise annulée : le lien remis reste retiré dans la variante, et les gestes faits entre-temps restent', async () => {
+    const [a, b] = [await add('A', '2031-10-13', '2031-10-17'), await add('B', '2031-10-20', '2031-10-24')];
+    await app.call('links.create', { projectId, fromId: b.id, toId: a.id, kind: 'depends_on' });
+    const { call, store } = await open(await variant());
+    await call('links.delete', { id: (await links())[0]!.id });
+    await call('items.update', { id: b.id, rev: b.rev, fields: { echeance: '2031-10-29' } });
+    const def = await defOf();
+    const chosen = variantChanges(def, await items(), await links(), store.content);
+    const r = await adoptChanges(lot, projectId, chosen, (id) => id);
+    if (!r.ok) throw new Error(r.why);
+    // Entre la reprise et son annulation, un autre geste dans la variante.
+    const between = setDates(withoutChanges(store.content, chosen), a, { echeance: '2031-10-16' });
+    const undone = await undoAdopted(lot, r.undos, (id) => id);
+    if (!undone.ok) throw new Error(undone.why);
+    const back = withChanges(between, chosen, undone.relinked);
+    const seen = variantChanges(def, await items(), await links(), back);
+    expect(seen.map((x) => x.kind).sort()).toEqual(['dates', 'dates', 'link-removed']);
+    expect(seen.some((x) => x.kind === 'dates' && x.stale)).toBe(false);
+  });
+
+  it('fin du planning : la date propre d’un parent ne compte pas, ni ici ni dans les jalons qui glissent', async () => {
+    const parent = await add('Lot', '2031-10-13', '2031-12-19');
+    await app.call('items.create', { projectId, typeKey: 'carte', title: 'Pose', parentId: parent.id, fields: { debut: '2031-10-13', echeance: '2031-10-17' } });
+    const def = await defOf();
+    expect(planEnd(def, await items())).toBe('2031-10-17');
+    expect(trendRows(def, [], await items()).find((x) => x.key === 'end')!.dates).toEqual(['2031-10-17']);
   });
 
   it('un retour à la date du projet n’est plus un changement', async () => {

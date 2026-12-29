@@ -12,6 +12,8 @@ import { spanFrom } from '../domain/link-timing';
 import { stateCategory } from '../domain/method-model';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { timedTaskOf } from './dependencies';
+import { resolveFinanceConfig } from '../finance/config';
+import { usableDate, workloadDateKeys } from '../finance/workload';
 import { writeSpan } from './workload-scenario';
 
 export interface ShiftedProject {
@@ -29,6 +31,8 @@ export interface ShiftedProject {
 /** Éléments du projet `days` jours civils plus tard (plus tôt si négatif) ; un jour chômé passe au premier jour de travail suivant. */
 export function shiftProjectItems(def: MethodDefinition, items: readonly Item[], days: number, today: string, calendarOf: (item: Item) => WorkCalendar | null): ShiftedProject {
   const out: ShiftedProject = { items: [], moved: 0, held: 0, past: 0, unread: 0 };
+  const config = resolveFinanceConfig(def).config?.workload;
+  const loadKeys = config ? workloadDateKeys(def, config) : null;
   for (const item of items) {
     const span = timedTaskOf(item, def);
     const category = stateCategory(def, item.typeKey, item.state);
@@ -56,6 +60,13 @@ export function shiftProjectItems(def: MethodDefinition, items: readonly Item[],
     }
     const copy: Item = { ...item, fields: { ...item.fields } };
     writeSpan({ def }, copy, to.start, to.end);
+    // Une méthode peut répartir la charge sur d'autres dates que celles du planning : elles suivent.
+    const keys = loadKeys?.get(item.typeKey);
+    for (const key of new Set([keys?.start, keys?.end])) {
+      const was = key && copy.fields[key] === item.fields[key] ? usableDate(item.fields[key]) : null;
+      const then = was && spanFrom(cal!, addDays(was, days), 1, true);
+      if (key && then) copy.fields[key] = then.start;
+    }
     out.moved += 1;
     if (to.start < today) out.past += 1;
     out.items.push(copy);

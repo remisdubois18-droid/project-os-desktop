@@ -85,6 +85,15 @@ describe('chance de tenir la date', () => {
     expect(run([])).toMatchObject({ draws: 0, ends: [] });
   });
 
+  it('commencée et en retard : le travail qui reste part d’aujourd’hui', () => {
+    // 10 jours, 10 % faits, fin prévue le 17 : 9 jours à partir du 20.
+    const late = run([task('a', '2031-10-06', '2031-10-17', { state: 'started', progress: 0.1 })], { today: '2031-10-20' });
+    expect(new Set(late.ends)).toEqual(new Set(['2031-10-30']));
+    expect(late.weights).toEqual([{ id: 'a', decides: 1, days: 9 }]);
+    // Encore dans ses dates : sa fin prévue tient.
+    expect(run([task('a', '2031-10-06', '2031-10-17', { state: 'started', progress: 0.1 })], { today: '2031-10-16' }).ends[0]).toBe('2031-10-17');
+  });
+
   it('un planning de 1 500 tâches se calcule en moins de deux secondes', () => {
     const many = Array.from({ length: 1500 }, (_, i) => task(`t${i}`, fromDayNumber(dayNumber('2031-01-06') + (i % 300)), fromDayNumber(dayNumber('2031-01-10') + (i % 300)), { spread: 'normal' }));
     const links = many.slice(10).map((t, i) => ({ pred: `t${i}`, succ: t.id }));

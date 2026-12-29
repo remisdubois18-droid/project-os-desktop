@@ -534,7 +534,7 @@ Une variante est une copie du planning où vous essayez d’autres dates et d’
 
 1. Dans le Gantt, ouvrez **Variantes**, puis cliquez **Nouvelle variante…** et donnez-lui un nom.
 2. Déplacez les barres et changez les dépendances comme d’habitude. Un bandeau rappelle que vous êtes dans une variante.
-3. Cliquez **Comparer au projet** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
+3. Cliquez **Comparer et reprendre…** : la fenêtre donne la fin du planning des deux côtés et la liste des changements.
 4. Cochez ce que vous voulez garder, puis cliquez **Reprendre … changements dans le projet**. Un seul **Annuler** défait tout.
 
 **À savoir :**

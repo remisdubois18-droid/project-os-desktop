@@ -4,7 +4,7 @@
  */
 import type { DependencyType, Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { stateCategory } from '../domain/method-model';
+import { findType, stateCategory } from '../domain/method-model';
 import { effectiveTiming } from '../domain/link-timing';
 import { planningSpan } from '../domain/workday-spans';
 import type { VariantContent } from './model';
@@ -16,6 +16,12 @@ const dateOf = (item: Item, key: string): string | null => {
   const v = item.fields[key];
   return typeof v === 'string' ? v : null;
 };
+
+/** Champ qui porte une date du planning, d'après la méthode. */
+export function isPlanDate(def: MethodDefinition, item: Item, key: string): boolean {
+  const roles = findType(def, item.typeKey)?.roles;
+  return key === roles?.start || key === roles?.due || key === roles?.date;
+}
 
 /** L'élément avec les dates de la variante ; le même objet s'il n'y est pas changé. */
 export function overlayItem(item: Item, content: VariantContent): Item {
@@ -139,6 +145,25 @@ export function withoutChanges(content: VariantContent, taken: readonly VariantC
     else links.add(t.key.slice(2));
   }
   return { items, changed, added: content.added.filter((a) => !links.has(a.id)), removed: content.removed.filter((id) => !links.has(id)) };
+}
+
+/**
+ * Reprise annulée : la variante porte de nouveau ces changements. Ce qu'elle a reçu entre-temps l'emporte. `relinked` : nouvel identifiant d'un lien du projet
+ * retiré puis remis.
+ */
+export function withChanges(content: VariantContent, back: readonly VariantChange[], relinked: ReadonlyMap<string, string>): VariantContent {
+  const items = { ...content.items };
+  const changed = { ...content.changed };
+  const added = [...content.added];
+  const removed = new Set(content.removed);
+  for (const t of back) {
+    if (t.kind === 'dates') items[t.itemId] = { dates: { ...t.fields, ...items[t.itemId]?.dates }, was: { ...items[t.itemId]?.was, ...t.now } };
+    else if (t.kind === 'link-removed') removed.add(relinked.get(t.linkId) ?? t.linkId);
+    else if (t.kind === 'link-changed') {
+      if (!removed.has(t.linkId)) changed[t.linkId] ??= { dependencyType: t.to.type, lagDays: t.to.lag };
+    } else if (!added.some((a) => a.fromId === t.succ && a.toId === t.pred)) added.push({ id: t.key.slice(2), fromId: t.succ, toId: t.pred, dependencyType: t.to.type, lagDays: t.to.lag });
+  }
+  return { items, changed, added, removed: [...removed] };
 }
 
 /** Dernier jour du planning : la fin la plus tardive des éléments sans sous-élément, annulés exclus. */
