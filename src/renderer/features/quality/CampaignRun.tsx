@@ -152,16 +152,18 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
 
   const write = async (outcome: 'passed' | 'failed' | 'todo' | null, anomaly: { title: string; fields: FieldValues } | null) => {
     if (!current || !execution || !type) return;
+    // « Rejouer » n'écrit pas la saisie ; un passage d'avant le résultat (« En cours »), si : la méthode peut l'exiger.
+    const replay = outcome === 'todo' && current.outcome !== 'todo';
     const saved = await run(async () => {
       const to = outcome ? options[outcome]?.to : null;
       if (to === undefined) throw refused([RESULT_CHANGED]);
-      if (outcome !== 'todo' && conflicts.length > 0) throw refused(['Choisissez d’abord la valeur à garder.']);
+      if (!replay && conflicts.length > 0) throw refused(['Choisissez d’abord la valeur à garder.']);
       const reasons = to ? verdictRefusals(def, execution, to, values, comment, toIsoDate(new Date())) : [];
       if (reasons.length > 0) throw refused(reasons);
       return withBatch((inBatch) =>
         writeVerdict(inBatch as QualityCall, {
           execution,
-          changed: outcome === 'todo' ? {} : differences(type.fields, execution.fields, values),
+          changed: replay ? {} : differences(type.fields, execution.fields, values),
           to,
           comment,
           anomaly: anomaly ? { typeKey: anomalyKey!, ...anomaly } : null,
@@ -326,7 +328,7 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
                   </p>
                 )}
                 {known.length > 0 && <KnownAnomalies items={known} openItem={ctx.openItem} />}
-                {(options.passed || options.failed) && resultPart}
+                {(options.passed || options.failed || (toRedo && current.outcome === 'todo')) && resultPart}
                 {!options.passed && !options.failed && (current.outcome === 'todo' || !toRedo) && (
                   <p className="muted">{toRedo ? `La méthode demande d’abord « ${toRedo.label} ».` : 'Le résultat de ce test ne se change pas ici. Ouvrez sa fiche.'}</p>
                 )}
