@@ -96,6 +96,11 @@ export interface LaunchOptions {
    * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
    */
   depliages?: boolean;
+  /**
+   * D-885 : le menu de départ est « Groupes à ouvrir ». Les parcours cliquent les rubriques du menu complet : le harnais le choisit
+   * quand rien n'est choisi, comme la personne le ferait. `true` : le menu de départ du produit (`d815-menu-au-choix.spec.ts`).
+   */
+  menuDeDepart?: boolean;
   /** Profil laissé par une version d'avant : la reprise de ses préférences ouvre une page avant la fenêtre. */
   profilDAvant?: boolean;
   /** Arguments de lancement ajoutés (EP-14 : `--background`, lancement à l'ouverture de session). */
@@ -134,6 +139,16 @@ const DEPLIER_LES_REPLIABLES = `(() => {
   };
   if (document.documentElement) demarrer();
   else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
+})();`;
+
+/** D-885 : menu complet quand rien n'est choisi ; l'événement prévient la page déjà affichée. */
+const CHOISIR_MENU_COMPLET = `(() => {
+  const cle = 'projectos.ui.look.menu';
+  try {
+    if (localStorage.getItem(cle) !== null) return;
+    localStorage.setItem(cle, 'full');
+    dispatchEvent(new Event('storage'));
+  } catch {}
 })();`;
 
 /**
@@ -312,6 +327,10 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
   if (opts.depliages !== false) {
     await page.context().addInitScript(DEPLIER_LES_REPLIABLES);
     await page.evaluate(DEPLIER_LES_REPLIABLES);
+  }
+  if (!opts.menuDeDepart) {
+    await page.context().addInitScript(CHOISIR_MENU_COMPLET);
+    await page.evaluate(CHOISIR_MENU_COMPLET);
   }
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   page.on('console', (m) => {

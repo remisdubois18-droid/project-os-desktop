@@ -84,7 +84,9 @@
   .layout:not(.nav-hidden) .sidebar-ws-name { overflow: hidden; font-size: var(--size-body); line-height: 24px; color: var(--sidebar-text); text-overflow: ellipsis; white-space: nowrap; }
   .layout:not(.nav-hidden) .sidebar-footer { grid-area: 12 / 1; margin: 0 12px 8px; padding: 0 9px; border: 0; gap: 0; position: relative; }
   .layout:not(.nav-hidden) .sidebar-footer > .muted { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 24px; }
-  .layout:not(.nav-hidden) .sidebar-footer > .btn { position: absolute; right: 9px; bottom: 100%; min-height: 24px; padding: 0; }
+  .layout:not(.nav-hidden) .sidebar-ws-acts { position: absolute; right: 9px; bottom: 100%; display: flex; gap: 10px; }
+  .layout:not(.nav-hidden) .sidebar-ws-acts > .btn { min-height: 24px; padding: 0; }
+  .layout:not(.nav-hidden) .sidebar:has(.sidebar-ws-acts > .btn + .btn) .sidebar-ws { padding-right: 160px; }
 
   /* Projet ouvert : son nom et « Changer » sur une ligne. */
   .layout:not(.nav-hidden) .project-menu-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; padding: 0 2px 0 9px; }

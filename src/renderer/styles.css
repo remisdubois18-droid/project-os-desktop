@@ -169,6 +169,7 @@ body:has(.modal-backdrop, .opening-overlay) .toasts .toast-close, body:has(.moda
 .nav-item .nav-new { flex-basis: 100%; padding-left: 22px; }
 .sidebar-sub { margin-left: 24px; }
 .sidebar-footer { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--sidebar-border); display: grid; gap: 6px; }
+.sidebar-ws-acts { display: grid; justify-items: start; gap: 6px; }
 .sidebar-footer .muted { color: var(--sidebar-muted); }
 .sidebar-link { background: none; border: none; padding: 0; color: var(--sidebar-link); font: inherit; cursor: pointer; text-decoration: underline; }
 .sidebar-footer .btn-ghost { color: var(--sidebar-link); justify-content: flex-start; padding-left: 0; }

@@ -55,14 +55,15 @@ ipcRenderer.on(FLUSH_REQUEST_CHANNEL, () => {
 const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
+const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
 const shelterListeners = new Set<(id: number) => void>();
-const refusedListeners = new Set<(why: 'busy' | 'failed') => void>();
+const refusedListeners = new Set<(why: 'busy' | 'failed' | 'later') => void>();
 ipcRenderer.on(SHELTER_REQUEST_CHANNEL, (_event, id: number) => {
   // Aucun écran d'espace affiché (pas encore dessiné, ou tombé en erreur) : aucune saisie à mettre à l'abri.
   if (shelterListeners.size === 0) ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, 'ok');
   shelterListeners.forEach((l) => l(id));
 });
-ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed') => {
+ipcRenderer.on(LOCK_REFUSED_CHANNEL, (_event, why: 'busy' | 'failed' | 'later') => {
   refusedListeners.forEach((l) => l(why));
 });
 contextBridge.exposeInMainWorld('projectOsLock', {
@@ -73,8 +74,12 @@ contextBridge.exposeInMainWorld('projectOsLock', {
   answer(id: number, word: 'ok' | 'busy' | 'failed'): void {
     ipcRenderer.send(SHELTER_ANSWER_CHANNEL, id, word);
   },
+  /** La personne demande le verrouillage (D-888) ; la suite arrive par les deux écoutes. */
+  now(): void {
+    ipcRenderer.send(LOCK_NOW_CHANNEL);
+  },
   /** L'espace reste ouvert après la demande : l'écran rend la main, ou le dit. */
-  onRefused(listener: (why: 'busy' | 'failed') => void): () => void {
+  onRefused(listener: (why: 'busy' | 'failed' | 'later') => void): () => void {
     refusedListeners.add(listener);
     return () => void refusedListeners.delete(listener);
   },
