@@ -273,3 +273,9 @@ describe('matériel reçu (D-782)', () => {
     expect(equipmentToFollow(full, g, items.map((i) => (i === row ? { ...row, deletedAt: '2026-03-05T00:00:00.000Z' } : i))).map((e) => e.name)).toEqual(['Bras', 'Clavier, SN-9']);
   });
 });
+
+it('filtre « Bloquées » : seulement les lignes bloquées (VIT-10)', () => {
+  const rows = rolloutRows(def, grid, [target('a_faire', {}, 'Libre'), target('a_faire', {}, 'Bloquée')], TODAY).map((r) => ({ ...r, blocked: r.item.title === 'Bloquée' }));
+  expect(filterRows(def, rows, 'blocked', '', grid).map((r) => r.item.title)).toEqual(['Bloquée']);
+  expect(filterRows(def, rows, 'all', '', grid)).toHaveLength(2);
+});

@@ -201,3 +201,5 @@ describe('graphiques (D-713)', () => {
     expect(workbookDesignSchema.safeParse(book({ ...s, rules: Array.from({ length: 21 }, () => newRule(s, 1, 1)) })).success).toBe(false);
   });
 });
+
+it.each(['=ARRONDI(B2)', '=ARRONDI(B2;1;2)', '=NB.SI(B2:B4)', '=NB.SI(B2:B4;"a";"b")', '=SI(B2)', '=SOMME.SI(A2:A4)'])('« %s » : le mauvais nombre de valeurs est refusé (VIT-10)', (t) => expect(readCalc(t)).toBeNull());

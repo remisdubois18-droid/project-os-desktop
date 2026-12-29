@@ -19,6 +19,7 @@ import { atelierE09 } from '../helpers/sm24-methodes';
 import { launch, sandbox, optionsCreation } from './app';
 import { rubrique } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur } from './helpers/studio-reglages';
+import { estUneLecture } from './helpers/lectures-de-fond';
 
 type Json = Record<string, any>;
 
@@ -209,8 +210,7 @@ test.describe('Tests B à E — sur l’Atelier, sans ouvrir « Plus d’options
     await essai.getByRole('button', { name: 'Ajouter la carte' }).click();
     await expect(essai.locator('[data-card]').filter({ hasText: 'Carte d’essai' })).toHaveCount(1);
     await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
-    const lectures = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut']);
-    expect((await appels(app)).filter((m) => !lectures.has(m))).toEqual([]);
+    expect((await appels(app)).filter((m) => !estUneLecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projets);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenements);
   });

@@ -34,6 +34,7 @@ import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesDetailles, ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
+import { estUneLecture } from './helpers/lectures-de-fond';
 
 type Json = Record<string, any>;
 
@@ -429,10 +430,9 @@ test.describe('Mandat D-288, s05 — un jalon budgétaire et une consultation aj
     await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`, `team.review` et `team.notices`) : seule une écriture compterait (comme `mandat-l3-2-migration.spec.ts`).
-    const lecture = (m: string) => /\.(get|list|status|progress|myPermissions|validate|overview|counts|review|notices)$/.test(m);
     const vus = await appels(etat.app!);
     expect(vus).toContain('projects.list'); // la lecture témoin : l'espion est bien branché sur le canal
-    expect(vus.filter((m) => !lecture(m))).toEqual([]);
+    expect(vus.filter((m) => !estUneLecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenementsAvant);
   });

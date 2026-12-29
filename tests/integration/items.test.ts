@@ -86,6 +86,13 @@ describe('actions dans plusieurs vues (UC-16)', () => {
 });
 
 describe('workflow configurable (UC-10)', () => {
+  it('les statuts possibles de plusieurs éléments en une lecture : les mêmes qu’un par un, un élément introuvable est absent', async () => {
+    const d = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir' });
+    const a = await app.call('items.create', { projectId, typeKey: 'action', title: 'Faire' });
+    const alone = await Promise.all([d.id, a.id].map(async (id) => ({ id, options: await app.call('items.availableTransitions', { id }) })));
+    expect(await app.call('items.listTransitions', { ids: [d.id, 'ailleurs', a.id, d.id] })).toEqual(alone);
+  });
+
   it('bloque une transition dont les conditions échouent et explique pourquoi', async () => {
     const d = await app.call('items.create', { projectId, typeKey: 'decision', title: 'Choisir l’hébergeur' });
     const options = await app.call('items.availableTransitions', { id: d.id });

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import type { MethodDefinition } from '../../src/core/contracts/method';
+import { PROJECT_TRASHED_PHRASE } from '../../src/core/domain/project-trash';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -126,4 +127,14 @@ describe('D-783 : ajouter une rubrique à un projet en cours', () => {
       expect((await app.call('projects.spaces', { id: project.id })).spaces.filter((s) => ids.includes(s.id) && !s.present)).toEqual([]);
     }
   });
+});
+
+it('projet à la corbeille : aucune rubrique ne s’ajoute, aucune méthode ne reste (VIT-10)', async () => {
+  const app = await workspace();
+  const project = await app.call('projects.create', { name: 'Jeté', methodKey: 'builtin.simple' });
+  await app.call('projects.delete', { id: project.id, rev: project.rev });
+  const { rev } = await projectOf(app, project.id);
+  const before = await methodsOf(app);
+  await expect(app.call('projects.addSpaces', { id: project.id, rev, spaces: ['procurement'], scope: 'project' })).rejects.toMatchObject({ code: 'FORBIDDEN', message: PROJECT_TRASHED_PHRASE });
+  expect(await methodsOf(app)).toEqual(before);
 });
