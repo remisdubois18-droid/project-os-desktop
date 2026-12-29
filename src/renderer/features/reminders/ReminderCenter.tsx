@@ -12,6 +12,8 @@ import { computeBoardCardReminders, computeCaseReminders, type BoardCardReminder
 import type { Reminders } from '../../../core/reminders/compute';
 import { call, onAppEvent, toApiError, type ApiError } from '../../api/client';
 import { MenuIcon } from '../../components/icons';
+import { stepHour, stepMeta, stepRoute, useRunsheetSteps } from '../../components/runsheet-steps';
+import type { UpcomingStep } from '../../../core/runsheets/upcoming';
 import { MeetingTime } from '../../components/MeetingTime';
 import { BlockedTag } from '../../components/overdue';
 import { Button, ErrorBanner } from '../../components/ui';
@@ -126,6 +128,7 @@ export function ReminderPanel({
   personalDue = 0,
   personalUnread = false,
   visas = [],
+  steps = [],
   bookings,
   bookingClashes = 0,
   others,
@@ -165,6 +168,8 @@ export function ReminderPanel({
   personalUnread?: boolean;
   /** Visas attendus de la personne (D-535) : comptés dans le nombre du bouton. */
   visas?: readonly VisaToGive[];
+  /** Ses étapes de déroulé d'aujourd'hui et de demain (D-819) : comptées aussi. */
+  steps?: readonly UpcomingStep[];
   /** Réservations en conflit de la personne (D-822), et leur nombre, compté dans celui du bouton. */
   bookings?: ReactNode;
   bookingClashes?: number;
@@ -194,7 +199,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, bookingClashes);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes);
   const name = useId();
   const off = !settings.available;
   return (
@@ -234,6 +239,21 @@ export function ReminderPanel({
         </div>
       ))}
       {!breakdown && !personalUnread && missing.length === 0 && boardTotal === 0 && <p role="status">{others && others.total > 0 ? REMINDERS_EMPTY_MINE : REMINDERS_EMPTY}</p>}
+      {steps.length > 0 && (
+        <section className="reminders-group" aria-label="Vos étapes de déroulé" data-testid="reminders-steps">
+          <h3>Vos étapes de déroulé ({steps.length})</h3>
+          <ul className="reminders-list">
+            {steps.map((s) => (
+              <li key={s.stepId}>
+                <button type="button" className="reminders-line" onClick={() => onOpen(stepRoute(s))}>
+                  <strong>{stepHour(s, today)}</strong> {s.title}
+                  <span className="reminders-meta">{stepMeta(s, false)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {visas.length > 0 && (
         <section className="reminders-group" aria-label="Visas attendus de vous" data-testid="reminders-visas">
           <h3>Visas attendus de vous ({visas.length})</h3>
@@ -552,7 +572,8 @@ export function ReminderCenter() {
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
   const clashes = useBookingClashes((route) => navigate(route));
   const clashCount = clashes.data?.length ?? 0;
-  const total = (clashes.data !== undefined || clashes.failed) && totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, clashCount) : null;
+  const steps = useRunsheetSteps(2);
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
@@ -607,6 +628,7 @@ export function ReminderCenter() {
       {open && (
         <div id={panelId} role="region" aria-label="Rappels du jour">
           {error && <ErrorBanner error={error} />}
+          {steps.failed && <p className="muted small" role="status">Vos étapes de déroulé n’ont pas pu être lues.</p>}
           {shown ? (
             <ReminderPanel
               reminders={shown.reminders}
@@ -616,6 +638,7 @@ export function ReminderCenter() {
               settings={settings}
               skipped={shown.skipped}
               visas={shown.visas}
+              steps={steps.mine}
               bookings={<BookingClashes read={clashes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
               bookingClashes={clashCount}
               board={board}

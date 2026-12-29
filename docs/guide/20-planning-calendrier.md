@@ -622,6 +622,10 @@ Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin att
 4. Pour un moment où il faut trancher, cochez **Point de décision**.
 5. Cliquez **Ajouter une étape de retour** pour écrire ce qu’il faudra faire si l’on revient en arrière.
 
+La fiche d’une vague de déploiement a le même bouton. Laissez cochée **Une étape par ligne de la vague** : chaque ligne à faire devient une étape de 30 minutes, que vous ajustez.
+
+Les étapes du jour sont dans **Mon travail**. Celles dont vous êtes responsable, aujourd’hui et demain, sont aussi dans **Rappels**.
+
 Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
 Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d’office. Pour une autre, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
 
