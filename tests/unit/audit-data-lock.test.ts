@@ -109,7 +109,7 @@ describe('ARCH-003 : publication et libération par génération', () => {
       const read = fs.readFileSync;
       fs.readFileSync = (p, ...args) => {
         const data = read(p, ...args);
-        if (p === process.argv[2]) {
+        if (typeof p === "number") { // le verrou se lit par son fichier ouvert
           console.log('READ');
           while (!fs.existsSync(process.argv[3])) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
         }
