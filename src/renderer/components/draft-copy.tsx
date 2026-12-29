@@ -1,5 +1,5 @@
 /**
- * Brouillon d'un document (page Word, présentation, classeur, tableau blanc, schéma) ou d'une méthode du Studio, gardé pendant l'écriture :
+ * Brouillon d'un document (page Word, présentation, classeur, tableau blanc, schéma), d'une méthode du Studio ou d'un commentaire, gardé pendant l'écriture :
  * un arrêt brutal ne perd que les dernières secondes (`backend/modules/ui/drafts.ts`). Rien n'est repris d'office : `WaitingDrafts` le
  * propose à la personne à la réouverture du document.
  *
@@ -24,7 +24,7 @@ export type DraftCopy = ApiResult<'ui.readDraft'>;
 
 export interface DraftSubject {
   kind: DraftKind;
-  /** Élément du document, ou « clé@version » d'une méthode. */
+  /** Élément du document ou du fil de commentaires, ou « clé@version » d'une méthode. */
   subjectId: string;
 }
 
@@ -73,6 +73,12 @@ export class DraftKeeper {
     this.timer = null;
   }
 
+  /** Écrit tout de suite, avant un verrouillage ; `false` : la copie a été refusée. */
+  async keepNow(): Promise<boolean> {
+    if (!this.source.dirty) return true;
+    return (await this.write(true)) === true;
+  }
+
   private write(open: boolean): Promise<unknown> {
     this.stopTimer();
     const { kind, subjectId, baseVersion, read } = this.source;
@@ -84,9 +90,11 @@ export class DraftKeeper {
         this.id = kept.id;
         if (open) held.add(kept.id);
         if (this.live) this.onFailed(false);
+        return true;
       } catch (e) {
         // Espace fermé pendant l'écriture : il n'y a plus d'écran à prévenir.
         if (this.live && toApiError(e).code !== 'WORKSPACE_NOT_OPEN') this.onFailed(true);
+        return false;
       }
     });
   }
@@ -155,6 +163,7 @@ export interface DraftCopyState {
   failed: boolean;
   drop: () => void;
   adopt: (id: string) => void;
+  keepNow: () => Promise<boolean>;
 }
 
 /** `stamp` change à chaque modification ; `adopted` : copie reprise dès l'ouverture. */
@@ -174,7 +183,7 @@ export function useDraftCopy({ stamp, adopted, ...source }: DraftSource & { stam
       keeper.leave();
     };
   }, [keeper]);
-  return { failed, drop: () => keeper.drop(), adopt: (id) => keeper.adopt(id) };
+  return { failed, drop: () => keeper.drop(), adopt: (id) => keeper.adopt(id), keepNow: () => keeper.keepNow() };
 }
 
 /** Dit que le texte en cours n'est pas protégé d'un arrêt ; rien sinon. */
@@ -195,7 +204,7 @@ export function useWaitingDrafts(of?: DraftSubject): { drafts: WaitingDraft[]; r
 }
 
 export const confirmDropDraft = (d: Pick<WaitingDraft, 'at' | 'kind'>): Promise<boolean> =>
-  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. ${d.kind === 'diagram' ? 'Le modèle enregistré reste.' : 'Les versions enregistrées restent.'}`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
+  askConfirm({ title: 'Supprimer ce brouillon ?', message: `Le texte écrit le ${formatDateTime(d.at)} sera effacé pour de bon. ${d.kind === 'diagram' ? 'Le modèle enregistré reste.' : d.kind === 'comment' ? 'Les commentaires publiés restent.' : 'Les versions enregistrées restent.'}`, confirmLabel: 'Supprimer', cancelLabel: 'Garder' });
 
 /** Schéma ou tableau blanc : deux dessins ne se fusionnent pas. Si une version est arrivée depuis, la personne l'accepte avant de reprendre. */
 export const confirmOlderDraft = async (draft: Pick<DraftCopy, 'baseVersion'>, latest: number): Promise<boolean> =>
@@ -215,6 +224,7 @@ export async function dropWaitingDraft(id: string): Promise<void> {
 
 /** Un modèle de schéma n'a pas de versions (D-687) : son numéro interne ne se dit pas. */
 function waitingSince(kind: DraftSubject['kind'], base: number, latest: number | undefined): string {
+  if (kind === 'comment') return 'Il n’est pas publié.';
   const isOlder = latest !== undefined && latest > base;
   if (kind === 'diagram') return isOlder ? 'Le modèle a changé depuis.' : 'Il n’est pas dans le modèle.';
   return isOlder ? `Il part de la version ${base} ; la version ${latest} est arrivée depuis.` : 'Il n’est dans aucune version.';
@@ -239,7 +249,7 @@ export function WaitingDrafts({ kind, subjectId, latestVersion, resumeLabel = 'R
       {drafts.map((d) => (
         <section key={d.id} className="banner banner-info" aria-label={`Brouillon du ${formatDateTime(d.at)}`} data-waiting-draft={d.id}>
           <p>
-            <strong>Un texte non enregistré du {formatDateTime(d.at)} vous attend.</strong>{' '}
+            <strong>Un {kind === 'comment' ? 'commentaire commencé' : 'texte non enregistré'} du {formatDateTime(d.at)} vous attend.</strong>{' '}
             {closed ? `${closed} Il reste gardé jusque-là.` : waitingSince(kind, d.baseVersion, latestVersion)}
           </p>
           <div className="documents-actions">

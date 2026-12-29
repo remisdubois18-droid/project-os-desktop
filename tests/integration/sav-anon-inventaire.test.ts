@@ -86,7 +86,7 @@ const TABLES_FIGEES = [
   // Ma journée (D-562, D-563), propre au poste.
   'myday_follows', 'myday_plan', 'myday_tasks', 'myday_timer',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
-  'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
+  'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_files', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
   'project_folders',
   'project_folder_asides', 'project_folder_drawings', 'project_folder_files', 'project_folder_minutes', 'project_folder_move_files', 'project_folder_moves', 'project_folder_removals', 'project_folder_traces',
@@ -159,6 +159,7 @@ const HORS_EXPORT: Record<string, string> = {
   project_folder_traces: 'nom du dossier qu’avait le projet sur ce poste, laissé par une sauvegarde (D-485)',
   connector_checks: 'dernière lecture, dernière erreur et empreintes des connexions de ce poste (D-1020)',
   connector_secrets_to_forget: 'noms techniques de clés du coffre de ce poste, à retirer après un effacement, sans aucun secret (D-586)',
+  trash_files: 'pièces retirées, gardées dans la corbeille de cet ordinateur (D-1031) ; la sauvegarde complète les garde',
   trash_pending_files: 'fichiers d’un effacement interrompu, encore à retirer de ce poste (FDP-09)',
   team_scopes: 'projets que ce poste échange avec l’équipe (D-532)',
   team_writer: 'identité sous laquelle ce poste écrit dans l’équipe (D-532)',

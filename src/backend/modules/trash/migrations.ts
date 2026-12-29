@@ -1,5 +1,6 @@
 /** Schéma du module « trash » (D-326). Ne jamais modifier une migration livrée : en ajouter une nouvelle. */
 import type { Migration } from '../../db/migrations';
+import { citationTriggers } from '../../workspace/stored-contents';
 
 export const trashMigrations: Migration[] = [
   {
@@ -42,6 +43,32 @@ export const trashMigrations: Migration[] = [
           PRIMARY KEY (purge_id, kind, path)
         );
       `);
+    },
+  },
+  {
+    id: 'trash.0003_files',
+    description: 'Pièces jointes retirées : gardées dans la corbeille de ce poste, avec leur contenu, jusqu’à leur suppression définitive (D-1031)',
+    up(db) {
+      db.exec(`
+        -- Propre au poste. id : identifiant de la pièce retirée, cité par le Journal ; remise, la pièce en reçoit un nouveau.
+        -- Sans clé étrangère : un élément effacé par l'équipe ne doit pas être retenu ; ses lignes partent par purgeItemData.
+        CREATE TABLE trash_files (
+          id TEXT PRIMARY KEY,
+          source TEXT NOT NULL CHECK (source IN ('card_files', 'meeting_attachments')),
+          project_id TEXT NOT NULL,
+          item_id TEXT NOT NULL,
+          file_name TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          sha256 TEXT NOT NULL,
+          added_at TEXT NOT NULL,
+          added_by TEXT NOT NULL,
+          deleted_at TEXT NOT NULL,
+          deleted_by TEXT NOT NULL
+        );
+        CREATE INDEX trash_files_project ON trash_files (project_id, deleted_at);
+        CREATE INDEX trash_files_item ON trash_files (item_id);
+      `);
+      db.exec(citationTriggers('trash_files', 'removed_file'));
     },
   },
 ];

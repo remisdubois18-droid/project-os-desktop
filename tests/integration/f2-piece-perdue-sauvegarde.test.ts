@@ -2,11 +2,11 @@
  * F2 (audit du 17/12/2026, DATA-R01) — une pièce perdue dont il n'existe aucune copie ne bloque plus toute sauvegarde.
  *
  * Critères d'acceptation essayés sur le backend réel (preuve p5 de l'audit reprise) : avec une pièce absente et aucune
- * sauvegarde, le refus nomme la pièce et « Fichiers à vérifier » ; « Je n'ai aucune copie » la déclare perdue (Journal) ;
+ * sauvegarde, celle qui se fait est incomplète et nomme la pièce (D-1032) ; « Je n'ai aucune copie » la déclare perdue (Journal) ;
  * la sauvegarde de tout le reste passe ensuite, sans effacer le document ni passer par la corbeille ; cette sauvegarde se
  * contrôle et se restaure sans réclamer la pièce ; une pièce illisible ou remplacée par un lien n'est pas déclarable.
  */
-import { appendFileSync, chmodSync, copyFileSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { appendFileSync, chmodSync, copyFileSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
@@ -47,8 +47,10 @@ async function workspaceWithLostPiece(problem: 'missing' | 'altered' = 'missing'
 }
 
 describe('F2 : pièce perdue sans copie', () => {
-  it('le refus nomme la pièce et « Fichiers à vérifier » ; « Je n’ai aucune copie » rend la sauvegarde possible sans corbeille', async () => {
+  it('remplacer un fichier est refusé, la pièce et « Fichiers à vérifier » nommés ; après « Je n’ai aucune copie », la sauvegarde se fait, sans corbeille', async () => {
     const { app, directory, doc, intact, action, path } = await workspaceWithLostPiece();
+    // Une sauvegarde peut-être entière porte ce nom : une incomplète ne la remplace pas (D-1032).
+    writeFileSync(join(env.root, 'a.posbackup'), 'sauvegarde plus ancienne');
     const refused = await app.invoke('backup.create', { destination: join(env.root, 'a.posbackup'), password: PASSWORD } as never);
     expect(refused.ok).toBe(false);
     const message = (refused as { error: { message: string } }).error.message;
@@ -57,7 +59,9 @@ describe('F2 : pièce perdue sans copie', () => {
     expect(message).toContain('projet « Documents »');
     expect(message).toContain('« Fichiers à vérifier »');
     expect(message).toContain('« Je n’ai aucune copie »');
+    expect(message).toContain('un nom de fichier nouveau');
     expect(message).not.toContain('Faites une copie du dossier');
+    expect(readFileSync(join(env.root, 'a.posbackup'), 'utf8')).toBe('sauvegarde plus ancienne');
 
     const list = await app.call('backup.filesToCheck');
     expect(list).toEqual([expect.objectContaining({ path, problem: 'missing', title: 'Compte rendu', declarable: true })]);
@@ -105,17 +109,19 @@ describe('F2 : pièce perdue sans copie', () => {
     await expect(app.call('documents.viewVersion', { documentId: doc.item.id })).rejects.toBeTruthy();
   });
 
-  it('sauvegarde programmée : refus nommé dans son état, puis faite après la déclaration', async () => {
+  it('sauvegarde programmée : faite, dite incomplète, puis entière après la déclaration', async () => {
     const { app, path } = await workspaceWithLostPiece('missing', true);
     const destination = join(env.root, 'programmees');
     mkdirSync(destination);
     await app.call('backup.scheduleSet', { destination, rhythm: { kind: 'daily', time: '12:00' }, keep: null, password: PASSWORD } as never);
-    const failed = await app.call('backup.scheduleRunNow');
-    expect(failed.lastError?.message).toContain('« Fichiers à vérifier »');
+    const incomplete = await app.call('backup.scheduleRunNow');
+    expect(incomplete.lastError).toBeNull();
+    expect(incomplete.lastLeftOut).toEqual([expect.stringContaining('« Compte rendu »')]);
     await app.call('backup.declareFileLost', { path });
     const ok = await app.call('backup.scheduleRunNow');
     expect(ok.lastError).toBeNull();
     expect(ok.lastSuccessAt).not.toBeNull();
+    expect(ok.lastLeftOut).toBeUndefined();
   });
 
   it('pièce remplacée par un lien : non déclarable, refus qui dit quoi faire', async () => {

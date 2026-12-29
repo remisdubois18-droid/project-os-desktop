@@ -331,6 +331,7 @@ Une pièce jointe reste avec la réunion et peut être projetée.
 2. Cliquez sur **Joindre**.
 
 Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. **Ouvrir** l’affiche et **Retirer** l’enlève de la réunion.
+Il reste dans **Éléments supprimés**, sous le menu du projet, d’où vous pouvez le restaurer sur ce même ordinateur.
 
 Vous pouvez aussi glisser des fichiers ou un courriel sur la réunion, et en faire une tâche : voir
 [Glisser des fichiers ou un courriel](08-documents-modeles.md#glisser-des-fichiers-ou-un-courriel).

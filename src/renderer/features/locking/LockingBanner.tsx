@@ -331,7 +331,7 @@ function OldNotes() {
 
 /**
  * Documents dont l'écriture a été coupée par un arrêt de l'application : dits à la réouverture. La reprise elle-même se fait dans le
- * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio.
+ * document, où la personne voit ce qu'elle reprend. Un brouillon de méthode se retrouve en ouvrant la méthode dans le Studio, un commentaire dans la fiche.
  */
 function InterruptedDrafts() {
   const nav = useContext(NavigationContext);
@@ -356,6 +356,10 @@ function InterruptedDrafts() {
         nav?.navigate({ kind: 'section', key: 'studio', anchor: d.subjectId });
         return;
       }
+      if (d.kind === 'comment') {
+        nav?.navigate({ kind: 'project', projectId: d.projectId, itemId: d.subjectId });
+        return;
+      }
       requestDocument(d.projectId, d.subjectId, '');
       nav?.navigate({ kind: 'project', projectId: d.projectId, tab: 'tab:documents', anchor: `brouillon-${++openings}` });
     });
@@ -368,12 +372,12 @@ function InterruptedDrafts() {
       {shown.map((d) => (
         <section key={d.id} className="banner banner-info unsaved-copy" aria-label={`Brouillon de ${d.ref} ${d.title}`} data-interrupted-draft={d.subjectId}>
           <p>
-            <strong>L’application s’est arrêtée pendant que vous écriviez « {d.ref} {d.title} ».</strong> Votre texte du {formatDateTime(d.at)} est gardé.
+            <strong>{d.kind === 'comment' ? `Vous étiez en train d’écrire un commentaire sur « ${d.ref} ${d.title} ».` : `L’application s’est arrêtée pendant que vous écriviez « ${d.ref} ${d.title} ».`}</strong> Votre texte du {formatDateTime(d.at)} est gardé{d.kind === 'comment' && ', il n’est pas publié'}.
           </p>
           <p className="unsaved-copy-actions">
             {nav && (
               <Button size="sm" onClick={() => open(d)}>
-                {d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' || d.kind === 'message' || d.kind === 'diagram' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
+                {d.kind === 'comment' ? 'Ouvrir la fiche' : d.kind === 'method' ? 'Ouvrir la méthode' : d.kind === 'template' || d.kind === 'message' || d.kind === 'diagram' ? 'Ouvrir le modèle' : 'Ouvrir le document'}
               </Button>
             )}
             <Button

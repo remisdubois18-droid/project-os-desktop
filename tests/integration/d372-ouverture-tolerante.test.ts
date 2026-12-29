@@ -157,9 +157,13 @@ describe('D-372 : ouverture tolérante', () => {
     const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
     rmSync(damagedFile, { force: true });
+    // Sa copie de travail aussi : identique, elle serait dans la sauvegarde et rendrait la pièce.
+    rmSync(join(directory, damagedPath, '..', '..'), { recursive: true, force: true });
     await app.call('workspace.open', { directory });
-    // Sauvegarde faite pendant que la pièce manque : refusée (on ne garde jamais une pièce perdue comme bonne).
-    await expect(app.call('backup.create', { destination: join(env.root, 'sans.posbackup'), password: PASSWORD })).rejects.toMatchObject({ code: 'WORKSPACE_INVALID' });
+    // Sauvegarde faite pendant que la pièce manque : incomplète et dite telle (D-1032), elle ne la rend pas.
+    const without = await app.call('backup.create', { destination: join(env.root, 'sans.posbackup'), password: PASSWORD });
+    expect(without.leftOut).toHaveLength(1);
+    await expect(app.call('backup.replaceDamagedFile', { path: damagedPath, from: 'backup', source: without.path, password: PASSWORD })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Sauvegarde d'un autre espace : la pièce n'y est pas.
     const other = env.makeApp({ settingsDir: env.settingsDir });
     const otherDir = join(env.workspacesDir, 'autre');

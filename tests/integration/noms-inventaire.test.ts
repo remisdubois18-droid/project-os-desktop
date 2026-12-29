@@ -236,6 +236,7 @@ suppliers_cards name other_names phone email address notes
 team_invitations code nonce offer request answer placed
 timesheets_entries note
 timesheets_visas period_start period_end reason covered
+trash_files source file_name
 trash_purges counts
 ui_unsaved_copies place route fields
 workcal_people rhythm account

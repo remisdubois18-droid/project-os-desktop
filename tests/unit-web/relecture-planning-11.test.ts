@@ -77,7 +77,7 @@ const { ItemSchedulingSection } = await import('../../src/renderer/features/proj
 const { CommentsPanel, useCardComments } = await import('../../src/renderer/features/projects/CardComments');
 const { ItemEditor } = await import('../../src/renderer/features/projects/ItemEditor');
 const { ConfirmClose } = await import('../../src/renderer/components/ui');
-const { dirtyGuards, registerDirtyGuard } = await import('../../src/renderer/components/leave-guard');
+const { dirtyGuards, guardsForLock, registerDirtyGuard } = await import('../../src/renderer/components/leave-guard');
 const { nextRank } = await import('../../src/renderer/components/typing-ledger');
 
 type El = { type: unknown; props: Record<string, any> };
@@ -143,6 +143,7 @@ beforeEach(() => {
     'projects.get': () => ({ project: { id: 'p', name: 'Paie', status: 'active' }, method }),
     'items.availableTransitions': () => [],
     'history.list': () => [],
+    'comment.edit': () => ({ count: 1, comments: [] }),
     'comment.add': () => ({ count: 2, comments: [] }),
   };
 });
@@ -263,6 +264,67 @@ describe('planning-11 : le commentaire commencé déclare sa saisie', () => {
     c.act().cancelEdit();
     c.draw();
     expect(dirtyGuards()).toHaveLength(0);
+  });
+});
+
+describe('D-1030 : le commentaire commencé est gardé en cas d’arrêt', () => {
+  const PLACE = { versionId: 'v2', page: 3, x: 10, y: 20 };
+  const kept = (content: object) => ({ id: 'k1', kind: 'comment' as const, subjectId: 'i5', baseVersion: 0, content: JSON.stringify(content) });
+  const drafts = () => fake.calls.filter((c) => c.method === 'ui.keepDraft').map((c) => JSON.parse((c.params as { content: string }).content));
+  beforeEach(() => {
+    fake.handlers['ui.keepDraft'] = () => ({ id: 'k1', at: '' });
+    fake.handlers['ui.discardDraft'] = () => null;
+  });
+  const ready = async () => {
+    const c = comments();
+    await settle();
+    c.draw();
+    return c;
+  };
+
+  it('verrouillage : la copie est écrite tout de suite et remplace celle des champs ; refusée, celle des champs reste', async () => {
+    const c = await ready();
+    c.act().setDraft('Prévoir deux salles');
+    c.draw();
+    const lock = guardsForLock().find((g) => g.onLock === 'save')!;
+    expect(await lock.save!()).toBe(true);
+    expect(drafts()).toEqual([{ text: 'Prévoir deux salles', topic: null, place: null, edit: null }]);
+    expect(dirtyGuards()).toEqual([]);
+    fake.handlers['ui.keepDraft'] = () => Promise.reject(new Error('disque plein'));
+    c.act().setDraft('Prévoir trois salles');
+    c.draw();
+    expect(await lock.save!()).toBe(true);
+    expect(dirtyGuards()).toHaveLength(1);
+  });
+
+  it('repris : l’endroit et la mention suivent le texte, rien n’est publié d’office ; publié, la copie part', async () => {
+    const c = await ready();
+    c.act().resume!(kept({ text: 'Prise à déplacer', topic: 'À propos de la version 2', place: PLACE, edit: null }));
+    c.draw();
+    expect(fake.calls.some((x) => x.method === 'comment.add')).toBe(false);
+    expect(byTestId(c.draw(), 'comments-block')).toBeTruthy();
+    c.act().publish();
+    await settle();
+    c.draw();
+    await settle();
+    expect(fake.calls.find((x) => x.method === 'comment.add')!.params).toEqual({ itemId: 'i5', text: 'À propos de la version 2 : Prise à déplacer', place: PLACE });
+    expect(fake.calls.filter((x) => x.method === 'ui.discardDraft').map((x) => x.params)).toEqual([{ id: 'k1' }]);
+  });
+
+  it('commentaire repris pour le corriger : sa correction revient ; supprimé entre-temps, elle devient un texte à publier', async () => {
+    const edit = (id: string) => kept({ text: '', topic: null, place: null, edit: { id, text: 'À revoir lundi' } });
+    const c = await ready();
+    c.act().resume!(edit('c1'));
+    c.draw();
+    c.act().saveEdit();
+    await settle();
+    expect(fake.calls.find((x) => x.method === 'comment.edit')!.params).toEqual({ id: 'c1', text: 'À revoir lundi' });
+    const gone = await ready();
+    gone.act().resume!(edit('parti'));
+    gone.draw();
+    gone.act().publish();
+    await settle();
+    expect(fake.calls.find((x) => x.method === 'comment.add')!.params).toEqual({ itemId: 'i5', text: 'À revoir lundi' });
   });
 });
 

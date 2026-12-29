@@ -30,7 +30,8 @@ import { DIAGNOSTIC_PHASE, diagnoseSharedDocuments } from '../../workspace/share
 import { attachBackupControl, detachProjectFolders, projectFoldersOf, type FolderBackup } from '../../workspace/project-folders';
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENT_USES, documentContents, keptDocument, STATION_USES, stationContents, type DocumentContent } from '../../workspace/document-contents';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
+import { labelOf, pieceLabel } from './piece-labels';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, lostKey, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, fileInventoryProblems, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -53,7 +54,7 @@ import {
   type BackupReason,
   type BackupSummary,
 } from '../../../core/backup/format';
-import type { BackupInfo, RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
+import { TRASHED_PIECE, type BackupInfo, type RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -305,9 +306,10 @@ type KeptDocumentFile = DocumentContent & { original?: boolean };
  * soient rangés. Relus d'abord en entier. Un fichier d'origine abîmé reste à sa place, dans `damaged` ; un autre fichier abîmé
  * arrête la sauvegarde s'il est exigé (`required`), comme un fichier en clair.
  */
-function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[] }> {
+function* keptDocuments(contents: KeptContents, documents: readonly KeptDocumentFile[], required: readonly RequiredFile[], whole: ReadonlySet<string>): Generator<void, { files: ArchivedFile[]; damaged: string[]; altered: FileProblem[] }> {
   const files: ArchivedFile[] = [];
   const damaged: string[] = [];
+  const altered: FileProblem[] = [];
   // Un même contenu sert souvent à plusieurs versions : relu une fois.
   const read = new Set(whole);
   for (const { rel, sha256, original } of documents) {
@@ -317,14 +319,14 @@ function* keptDocuments(contents: KeptContents, documents: readonly KeptDocument
       const found = contents.find(sha256);
       if (found !== null) files.push(fromKept(contents, rel, sha256, found));
     } catch (e) {
-      const file = required.find((f) => f.path === rel);
-      if (isAltered(e) && file !== undefined) throw fileProblemError({ ...file, problem: 'altered' });
-      if (isAltered(e) && original) damaged.push(sha256);
+      const exacted = isAltered(e) ? required.filter((f) => f.path === rel) : [];
+      if (exacted.length > 0) altered.push(...exacted.map((f): FileProblem => ({ ...f, problem: 'altered' })));
+      else if (isAltered(e) && original) damaged.push(sha256);
       // Déclaré perdu, ou absent : `requireFileInventory` le dira s'il est exigé.
       else if (!isAltered(e) && (!PosError.is(e) || e.code !== 'NOT_FOUND')) throw e;
     }
   }
-  return { files, damaged };
+  return { files, damaged, altered };
 }
 
 /* ------------------------------------------------------------------ Création */
@@ -342,6 +344,8 @@ export interface CreateArchiveInput {
    * seulement, ils sont notés comme déclarés perdus : la sauvegarde se restaure sans eux, et ils reviennent seuls si leur fichier est remis.
    */
   leftOut?: readonly FileProblem[];
+  /** Une pièce exigée absente ou modifiée est laissée de côté comme `leftOut`, et nommée, au lieu d'arrêter la sauvegarde (D-1032). */
+  withoutLost?: boolean;
   /** Empreinte du fichier de la base au moment de la copie (V-11), écrite dans le manifeste. */
   sourceDatabase?: string | undefined;
   now?: Date;
@@ -378,8 +382,8 @@ export interface CreateArchiveInput {
   settled?: () => Promise<void>;
   /** L'instantané de la base vient d'être pris, dans le même pas synchrone. */
   onSnapshot?: () => void;
-  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, de ce qui a été pris dans un dossier de projet ; originaux abîmés, laissés. */
-  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string>; damaged: readonly string[] }) => void;
+  /** Sauvegarde publiée : chemins de tout ce qu'elle contient, de ce qui a été pris dans un dossier de projet ; originaux abîmés, laissés ; pièces exigées laissées de côté. */
+  onWritten?: (paths: { all: ReadonlySet<string>; fromFolders: ReadonlySet<string>; damaged: readonly string[]; leftOut: readonly FileProblem[] }) => void;
 }
 
 /** Message de sauvegarde : documents du dossier partagé de l'entreprise, absents de l'archive (P4B). */
@@ -456,6 +460,9 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     let summary: BackupSummary;
     let required: RequiredFile[];
     let sheet: BackupSheet | null;
+    let leftOutNames: string[];
+    let leftOut = input.leftOut ?? [];
+    let trashed: { name: string; sha256: string }[];
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
@@ -466,7 +473,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
-      writeDeclaredLost(marking, ...(input.leftOut ?? []).map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString() })));
+      if (input.withoutLost) {
+        // Effacée pour de bon entre deux reprises, une pièce n'est plus exigée : ni son nom ni son chemin ne partent dans la sauvegarde.
+        const still = new Set(requiredFiles(marking).map(lostKey));
+        leftOut = leftOut.filter((p) => still.has(lostKey(p)));
+      }
+      writeDeclaredLost(marking, ...leftOut.map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString(), by: 'backup' as const })));
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
       if (outside.length > 0) {
@@ -488,6 +500,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       summary = summarize(snap, others.length);
       // Clé de secours notée dans la base que l'on sauvegarde, jamais celle du fichier de clé (D-489).
       sheet = sheetOfDatabase(snap, meta.id);
+      leftOutNames = [...new Set(leftOut.map((p) => pieceLabel(labelOf(snap, p), p)))];
+      trashed = tableExists(snap, 'trash_files') ? snap.all('SELECT file_name AS name, sha256 FROM trash_files ORDER BY file_name') : [];
     } finally {
       snap.close();
     }
@@ -508,10 +522,16 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     progress('Contrôle des fichiers gardés par l’application', 0, 0, null);
     const whole = new Set(folders?.files.flatMap((f) => f.kept ?? []));
     const kept = contents === null ? { files: [], damaged: [] } : yield* keptFiles(contents, cited, whole);
-    const versions = contents === null ? { files: [], damaged: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
+    const versions = contents === null ? { files: [], damaged: [], altered: [] } : yield* keptDocuments(contents, documents, required, new Set([...whole, ...kept.files.map((f) => f.sha256!)]));
     const damaged = [...new Set([...kept.damaged, ...versions.damaged])];
     const files: ArchivedFile[] = [...kept.files, ...versions.files, ...others];
     summary = { ...summary, files: files.length };
+    // Dit avant d'écrire quoi que ce soit : ce qui manque se voit déjà.
+    const there = new Set(files.map((f) => f.rel));
+    const lost = [...versions.altered, ...required.filter((f) => !there.has(f.path) && !versions.altered.some((a) => a.path === f.path)).map((f): FileProblem => ({ ...f, problem: 'missing' }))];
+    if (lost.length > 0) throw lostPiecesError(lost);
+    // Pièce de la corbeille (D-1031) dont le contenu n'est plus bon : rien ne l'exige, la sauvegarde le dit seulement.
+    leftOutNames.push(...new Set(trashed.filter((t) => !there.has(keptName(t.sha256))).map((t) => `${TRASHED_PIECE} « ${t.name} »`)));
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
@@ -561,7 +581,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         // L'autre a été modifié depuis la comparaison : celui-ci est écrit à part.
         else yield* add(f.rel, f.source, f.mtime);
       }
-      requireFileInventory(required, new Map(entries.map((entry) => [entry.path, entry])));
+      const changed = fileInventoryProblems(required, new Map(entries.map((entry) => [entry.path, entry])));
+      if (changed.length > 0) throw lostPiecesError(changed);
       const manifest: BackupManifest = {
         format: BACKUP_FORMAT,
         formatVersion: entries.some((e) => e.sameAs !== undefined) ? BACKUP_FORMAT_VERSION : BACKUP_BASE_FORMAT_VERSION,
@@ -578,6 +599,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         migrations,
         pendingMigrations: input.pendingMigrations ?? [],
         summary,
+        ...(leftOutNames.length > 0 ? { leftOut: leftOutNames } : {}),
         ...(input.sourceDatabase !== undefined ? { sourceDatabase: input.sourceDatabase } : {}),
         entries,
       };
@@ -616,7 +638,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged, leftOut });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
@@ -627,6 +649,31 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
   } finally {
     // Retrait refusé : la sauvegarde publiée n'est pas déclarée échouée.
     finishTemp(tmp);
+  }
+}
+
+/** Pièces exigées absentes ou modifiées, toutes à la fois ; l'erreur dite est celle de la première. */
+const lostPieces = new WeakMap<object, readonly FileProblem[]>();
+function lostPiecesError(problems: readonly FileProblem[]): PosError {
+  const e = fileProblemError(problems[0]!);
+  lostPieces.set(e, problems);
+  return e;
+}
+
+/** Un fichier modifié à sa place ne se voit qu'une fois lu : une reprise peut en trouver d'autres, chaque fois de nouveaux. */
+const LEAVING_TRIES = 4;
+
+/** `withoutLost` (D-1032) : la sauvegarde est reprise sans les pièces qui l'ont arrêtée. Rien n'a encore été publié sous son nom. */
+async function runLeavingLost(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Promise<BackupInfo> {
+  let leftOut = input.leftOut ?? [];
+  for (let n = 1; ; n++) {
+    try {
+      return await runAsync(createSteps({ ...input, leftOut }, folders, ctl), ctl);
+    } catch (e) {
+      const lost = typeof e === 'object' && e !== null ? lostPieces.get(e) : undefined;
+      if (!input.withoutLost || lost === undefined || n === LEAVING_TRIES || ctl?.signal?.aborted || input.isClosed?.()) throw e;
+      leftOut = [...leftOut, ...lost];
+    }
   }
 }
 
@@ -653,13 +700,13 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
     if (access === null || collecting === null) {
-      const info = await delivered(await runAsync(createSteps(input, null, ctl), ctl));
+      const info = await delivered(await runLeavingLost(input, null, ctl));
       await input.settled?.();
       return info;
     }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
     const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
+    const info = await delivered({ ...(await runLeavingLost(input, folders, ctl)), projectFolders: folders.projects });
     await input.settled?.();
     access.backupDone(folders.projects);
     return info;
@@ -702,6 +749,7 @@ export function toInfo(path: string, m: BackupManifest, encrypted = false): Back
     migrations: m.migrations.map((x) => x.id),
     pendingMigrations: m.pendingMigrations,
     summary: m.summary,
+    ...(m.leftOut !== undefined && m.leftOut.length > 0 ? { leftOut: m.leftOut } : {}),
   };
 }
 

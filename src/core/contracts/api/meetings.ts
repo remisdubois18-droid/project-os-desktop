@@ -832,7 +832,8 @@ export const meetingsParams = {
     fileRef: fileRefSchema.optional(),
     projectId: idSchema.optional(),
   }),
-  'meetings.removeAttachment': z.strictObject({ id: idSchema }),
+  /** `unwanted` : pièce jointe à l'instant par l'application et refusée ; elle ne passe pas par la corbeille (D-1031). */
+  'meetings.removeAttachment': z.strictObject({ id: idSchema, unwanted: z.literal(true).optional() }),
   /**
    * Répare le fichier d'une pièce jointe dont la ligne est connue mais le fichier absent (REP-20261009-2130) :
    * repose le contenu du magasin de ce poste au chemin déclaré. Réparation propre au poste : aucune ligne

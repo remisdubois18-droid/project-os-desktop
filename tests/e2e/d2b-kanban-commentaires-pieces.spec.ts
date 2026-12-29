@@ -251,7 +251,7 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   // Retirer : confirmation sur place, « Annuler » garde, confirmer retire ; l'original n'est pas touché.
   await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
   const confirm = dialog.getByTestId('file-remove-confirm');
-  await expect(confirm).toContainText('Retirer « plan.pdf » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.');
+  await expect(confirm).toContainText('Retirer « plan.pdf » de l’élément ? Vous pourrez la restaurer depuis « Éléments supprimés » du projet, sur cet ordinateur. L’original n’est pas touché.');
   await shot(page, 'd2b-06-retrait-pieces');
   await confirm.getByRole('button', { name: 'Annuler' }).click();
   await expect(block.getByTestId('files-counter')).toHaveText('1 pièce jointe');
@@ -260,6 +260,23 @@ test('pièces jointes : ajouter, ouvrir, retirer sur place, refus d’un program
   await expect(block.getByTestId('files-counter')).toHaveText('0 pièce jointe');
   await expect(filesCounter(page, 'A-1')).toHaveCount(0);
   await expect(dialog.locator('.history-list')).toContainText('Pièce jointe retirée de A-1 : plan.pdf');
+
+  // D-1031 : elle attend dans la corbeille du projet, se restaure, et revient dans sa fiche.
+  await fermerFiche(dialog);
+  await ongletProjet(page, 'Éléments supprimés');
+  const trash = page.getByTestId('trash');
+  await expect(trash).toContainText('plan.pdf');
+  await expect(trash).toContainText('Pièce jointe de A-1');
+  await shot(page, 'd1031-piece-corbeille', { hideNotifications: true });
+  await trash.getByRole('button', { name: 'Restaurer plan.pdf' }).click();
+  await expect(page.getByText('« plan.pdf » restauré')).toBeVisible();
+  await expect(trash).not.toContainText('Pièce jointe de A-1');
+  await ongletProjet(page, 'Kanban');
+  await card(page, 'A-1').locator('.kanban-card-open').click();
+  await expect(block.locator('[data-file-name="plan.pdf"]')).toBeVisible();
+  await block.getByRole('button', { name: 'Retirer plan.pdf' }).click();
+  await dialog.getByTestId('file-remove-confirm').getByRole('button', { name: 'Retirer la pièce jointe' }).click();
+  await expect(block.locator('[data-file-name="plan.pdf"]')).toHaveCount(0);
 
   // Fichier modifié sur ce poste depuis son ajout : la phrase le dit.
   await stubChooser(app, plan);

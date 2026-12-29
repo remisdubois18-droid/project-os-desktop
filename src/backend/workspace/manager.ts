@@ -21,7 +21,7 @@ import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, Ver
 import { keepKnownRules, KNOWN_SCHEMA_FILE } from './known-schema';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
-import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, inspectSteps, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
+import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, requireLeftOutAgain, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, inspectSteps, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
 import { isNetworkDirectory } from './network';
 import { attachAcceptedFolders, type AcceptedFolders } from './project-folders';
 import { attachKeptContents, keptContentsOf, type KeptContents } from './kept-contents';
@@ -735,6 +735,9 @@ export class WorkspaceManager {
       // nature et taille seulement) ; leurs empreintes sont relues ensuite en arrière-plan, sauf celles que ce poste a déjà
       // vérifiées sans changement depuis. Avec une mise à jour en attente, tout est relu avant (sauvegarde de sécurité).
       this.verified.load();
+      // Avec une mise à jour en attente, elles l'arrêteraient : reprises à l'ouverture suivante.
+      const opened = db;
+      if (pending.length === 0 && opened.transaction(() => requireLeftOutAgain(opened))) databaseTouched = true;
       const inspected = pending.length > 0
         ? { ...(await this.inspectBeforeUpdate(db, directory, documentsFolder !== null, opts)), toHash: [] }
         : quickInspect(db, directory, manifest.id, this.verified, { skipDocuments: documentsFolder !== null, withAttachments: true });
