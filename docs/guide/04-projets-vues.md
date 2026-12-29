@@ -701,6 +701,7 @@ Les modèles prêts couvrent les besoins courants :
 - « Me prévenir » pose un rappel dans la partie **Rappels** (voir le [chapitre 21](21-ma-journee-rappels.md)).
 - Dans un texte, `{titre}`, `{référence}` et `{échéance}` sont remplacés par ceux de l’élément. `{date}` donne le jour même.
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
+- Une échéance fixée « dans 3 jours » qui tombe un jour non travaillé passe au jour de travail suivant.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
 
 ### Agir à heure fixe

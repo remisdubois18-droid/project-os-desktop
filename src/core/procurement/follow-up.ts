@@ -233,6 +233,8 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const retentionDue = date(item.fields, cfg.retentionDueField);
       const retentionReleased = date(item.fields, cfg.retentionReleasedField);
       const lateDays = paid || p.excluded ? 0 : late(due);
+      const change = agreement(p);
+      const doneLabel = findWorkflow(def, p.typeKey)?.states.find((x) => x.category === 'done')?.label;
       if (!p.excluded) {
         if (lateDays > 0) push(p, st?.blocked ? 'warning' : 'danger', 'payment_late', `échéance de paiement passée depuis le ${formatDateFr(due!)}${st?.blocked ? ` (${st.label.toLowerCase()})` : ''}.`);
         else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
@@ -241,9 +243,11 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         const given = roundAmount(partPaid + (p.lastPaid ?? 0));
         if (given > 0 && amounts.toPay !== null && given > amounts.toPay) push(p, 'warning', 'paid_over_due', `${money(given)} déjà payés pour ${money(amounts.toPay)} à payer : à vérifier par une personne.`);
         if (approved === false && (p.paidDate !== null || partPaid > 0)) push(p, 'warning', 'paid_without_approval', `${p.paidDate !== null ? 'date de paiement écrite' : 'paiement partiel écrit'} sans « bon à payer » : à vérifier par une personne.`);
+        // La clôture attend la date et le statut (D-778) : une date écrite seule sur la fiche laissait la facture à moitié payée.
+        else if (p.paidDate !== null && st && st.category !== 'done' && doneLabel && !change) push(p, 'warning', 'paid_not_closed', `date de paiement écrite, mais le statut est encore « ${st.label} ». Passez-la à « ${doneLabel} ».`);
         if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
       }
-      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: agreement(p) };
+      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: change };
     });
 
   /* Matériel remis. */

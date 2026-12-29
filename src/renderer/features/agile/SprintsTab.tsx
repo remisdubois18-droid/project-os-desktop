@@ -7,7 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import { resolveAgileConfig, type AgileConfig } from '../../../core/agile/config';
-import { computeSprints, pointsOf, type SprintTotals } from '../../../core/agile/sprints';
+import { computeSprints, pointsOf, sprintConflicts, type SprintTotals } from '../../../core/agile/sprints';
 import { CATEGORY_LABELS } from '../../../core/domain/conditions';
 import { unfinishedIn } from '../../../core/agile/plan';
 import { itemWritable } from '../../../core/domain/project-writable';
@@ -24,6 +24,7 @@ import type { ProjectContext } from '../types';
 import { Burndown } from './Burndown';
 import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, sprintName, velocitySentence } from './agile-texts';
 import { CloseSprintDialog } from './CloseSprintDialog';
+import { SprintConflicts } from './SprintConflicts';
 import { SprintPlanner } from './SprintPlanner';
 import { VersionsSection } from './VersionsSection';
 import { useCarried } from './use-carried';
@@ -130,6 +131,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
       ) : (
         <section aria-labelledby="agile-totaux-titre" data-agile="totaux">
           <h3 id="agile-totaux-titre">Totaux par sprint ({unit})</h3>
+          <SprintConflicts list={sprintConflicts(summary.sprints)} />
           <div className="table-wrap">
             <table className="table agile-table">
               <caption className="sr-only">{sprintLabel} : points engagés, faits et restants ({unit}).</caption>

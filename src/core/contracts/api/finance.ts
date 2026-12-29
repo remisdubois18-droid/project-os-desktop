@@ -626,6 +626,17 @@ export interface EarnedValueSummary {
   excluded: EarnedValueExcludedSummary[];
   explanations: { key: string; text: string }[];
   message: string | null;
+  /** D-865 : référence du planning dont les dates donnent le prévu ; `null` : dates actuelles (aucune référence, ou choix de la personne). */
+  reference: EarnedValueReference | null;
+  /** Références du projet, la plus récente d'abord. */
+  references: EarnedValueReference[];
+}
+
+export interface EarnedValueReference {
+  id: string;
+  number: number;
+  label: string;
+  capturedAt: string;
 }
 
 /* ------------------------------------------------------------------ Méthodes */
@@ -644,7 +655,12 @@ export const financeParams = {
   /** Charge par ressource et par période, avec capacités et surcharges. */
   'finance.workload': z.strictObject({ projectId: idSchema }),
   /** BAO-24 : valeur acquise du projet à la date d'état (par défaut, la date du jour lue par le serveur). Lecture seule. */
-  'finance.earnedValue': z.strictObject({ projectId: idSchema, asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional() }),
+  'finance.earnedValue': z.strictObject({
+    projectId: idSchema,
+    asOf: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.').optional(),
+    /** D-865 : référence du planning qui donne le prévu ; absente : la plus récente ; `null` : les dates actuelles. */
+    referenceId: idSchema.nullable().optional(),
+  }),
   /**
    * Exporte le budget en PDF (A4 paysage) ou en classeur, à l’emplacement choisi (R-41), depuis ce que le serveur relit.
    * `risks` : registres des risques ajoutés. `overrunHistory` : dépassements passés relus dans l’historique de chaque ligne ;

@@ -53,6 +53,34 @@ export interface AgileSummary {
   };
 }
 
+/** Un jour commun au plus (fin de l'un, début du suivant) n'est pas un chevauchement. */
+const overlap = (a: SprintTotals, b: SprintTotals): boolean => !!a.start && !!a.end && !!b.start && !!b.end && a.start < b.end && b.start < a.end;
+const live = (s: SprintTotals): boolean => s.category === 'todo' || s.category === 'active';
+const refsOf = (list: readonly SprintTotals[]): string => list.map((s) => s.ref).join(', ');
+
+/** Sprints ouverts qui se gênent (D-868) : plusieurs en cours, dates qui se croisent. Un avertissement, jamais un refus : des équipes peuvent avancer en parallèle. */
+export function sprintConflicts(sprints: readonly SprintTotals[]): string[] {
+  const open = sprints.filter(live);
+  const active = open.filter((s) => s.category === 'active');
+  const crossed = open.flatMap((a, i) => open.slice(i + 1).filter((b) => !(a.category === 'active' && b.category === 'active') && overlap(a, b)).map((b) => `${a.ref} et ${b.ref}`));
+  return [
+    ...(active.length > 1 ? [`${active.length} sprints sont en cours en même temps : ${refsOf(active)}.`] : []),
+    ...(crossed.length > 0 ? [`Des sprints ont des dates qui se croisent : ${crossed.join(' ; ')}.`] : []),
+  ];
+}
+
+/** Les mêmes, vus du sprint montré. Préparer le suivant pendant qu'un sprint avance est l'usage : seules les dates croisées sont alors dites. */
+export function sprintConflictsOf(sprint: SprintTotals, sprints: readonly SprintTotals[]): string[] {
+  const others = sprints.filter((s) => s.id !== sprint.id && live(s));
+  const active = others.filter((s) => s.category === 'active');
+  const together = sprint.category === 'active' && active.length > 0;
+  const crossed = others.filter((s) => !(together && s.category === 'active') && overlap(sprint, s));
+  return [
+    ...(together ? [`${refsOf(active)} ${active.length > 1 ? 'sont aussi en cours' : 'est aussi en cours'}.`] : []),
+    ...(crossed.length > 0 ? [`Ses dates croisent celles de ${refsOf(crossed)}.`] : []),
+  ];
+}
+
 /** Points numériques d'un élément, ou `null`. */
 export function pointsOf(item: Item, field: string): number | null {
   const v = item.fields[field];

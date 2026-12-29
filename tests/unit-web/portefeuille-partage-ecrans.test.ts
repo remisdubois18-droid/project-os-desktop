@@ -125,13 +125,21 @@ describe('projet créé depuis une demande', () => {
   const contexte = (team: unknown): unknown => {
     lu['team.overview'] = team;
     rendre(createElement(RequestProjectWizard, { request: demande({ status: 'accepted' }), onClose: () => undefined, onCreated: () => undefined }));
-    return assistant?.fromRequest.fields(phasesMethod.projectFields).contexte ?? null;
+    return assistant?.fromRequest.fields(phasesMethod).contexte ?? null;
   };
   it('sans équipe, la fiche du projet dit d’où il vient', () => {
     expect(contexte({ kind: 'none' })).toContain('DEM-001');
   });
   it('dans une équipe, ou si rien ne dit qu’il n’y en a pas, elle tait la demande', () => {
     for (const team of [{ kind: 'active' }, { kind: 'removed' }, { kind: 'joining' }, ECHEC]) expect(contexte(team), JSON.stringify(team)).toBeNull();
+  });
+  it('le coût prévu remplit l’enveloppe du budget (D-867), sauf dans une équipe', () => {
+    const enveloppe = (team: unknown) => {
+      lu['team.overview'] = team;
+      rendre(createElement(RequestProjectWizard, { request: demande({ status: 'accepted', cost: 12500, currency: '€' }), onClose: () => undefined, onCreated: () => undefined }));
+      return assistant?.fromRequest.fields(phasesMethod).enveloppe_budgetaire ?? null;
+    };
+    expect([enveloppe({ kind: 'none' }), enveloppe({ kind: 'active' })]).toEqual([12500, null]);
   });
   it('l’assistant attend de le savoir', () => {
     expect(contexte(undefined)).toBeNull();

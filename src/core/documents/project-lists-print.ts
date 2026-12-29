@@ -157,7 +157,7 @@ export function procurementList(s: ProcurementSummary): ProjectList {
       columns: ['Réf.', 'Marché', 'Numéro', 'Fournisseur', 'Statut', 'Début', 'Fin', 'Préavis avant le', 'Montant initial', 'Avenants', 'Montant actuel', 'Commandé', 'Facturé', 'Reste'],
       rows: s.contracts.map((c) => [c.ref, c.title, or(c.number), or(c.supplier?.label), status(c), day(c.start), day(c.end), day(c.noticeDeadline), money(c.initial), money(c.amendmentsTotal), money(c.current), money(c.ordered), money(c.invoiced), money(c.remaining)]),
     }),
-    ...filled({ heading: 'Avenants', columns: ['Réf.', 'Avenant', 'Marché', 'Statut', 'Date', 'Montant'], rows: s.amendments.map((a) => [a.ref, a.title, or(contract.get(a.contractId ?? '')), status(a), day(a.date), money(a.amount)]) }),
+    ...filled({ heading: 'Avenants', columns: ['Réf.', 'Avenant', 'Marché', 'Statut', 'Date', 'Montant'], rows: s.amendments.map((a) => [a.ref, a.title, or(contract.get(a.contractId ?? '')), a.pending ? `${or(a.stateLabel)} (pas encore signé, non compté)` : status(a), day(a.date), money(a.amount)]) }),
     ...filled({
       heading: 'Devis, commandes et factures',
       columns: ['Réf.', 'Pièce', 'Type', 'Marché', 'Fournisseur', 'Statut', 'Date', 'Payée le', 'Montant'],

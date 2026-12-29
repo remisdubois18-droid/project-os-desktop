@@ -1,6 +1,6 @@
 /** Exemple modifiable de l'espace « Formations » (D-801) : types neutres, aucune règle d'une organisation. */
 import type { MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
-import { addExampleType } from '../studio/example-type';
+import { addExampleType, endAfterStart } from '../studio/example-type';
 import { TRAINING_MODULE_ID, type TrainingConfig } from './config';
 
 const SESSION_FLOW: WorkflowDef = {
@@ -60,6 +60,7 @@ const sessionType = (course: string): ObjectTypeDef => ({
     { key: 'formateur', label: 'Qui forme', type: 'person' },
   ],
   roles: { date: 'date_session', assignee: 'formateur' },
+  rules: [endAfterStart('date_session', 'dernier_jour', 'Le dernier jour de la session ne peut pas précéder sa date.')],
 });
 const registrationType = (course: string, session: string): ObjectTypeDef => ({
   key: 'inscription',

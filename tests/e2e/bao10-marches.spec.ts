@@ -106,6 +106,12 @@ test('marché, avenant, commande et facture ; alerte de plafond ; encart ; rappe
   await dialog.getByRole('button', { name: 'Créer' }).click();
   await expect(dialog).toBeHidden();
 
+  // D-866 : pas encore signé, l'avenant est montré à part ; signé, il entre dans le montant du marché.
+  await expect(card.locator('[data-procurement="avenants-en-attente"]')).toContainText(eur('100'));
+  await expect(card.locator('[data-procurement="actuel"]')).toContainText(eur('1 000'));
+  const av = (await api<{ id: string; rev: number; typeKey: string }[]>(page, 'items.list', { projectId: project.id })).find((i) => i.typeKey === 'avenant')!;
+  await api(page, 'items.transition', { id: av.id, rev: av.rev, to: 'en_cours' });
+
   // Commande puis facture liées au marché (et la facture à la commande).
   await card.getByRole('button', { name: 'Ajouter : Commande' }).click();
   await expect(dialog.getByLabel('Marché ou contrat')).toHaveValue(mc.id);

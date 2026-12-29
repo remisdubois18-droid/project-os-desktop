@@ -1,6 +1,7 @@
 /**
  * BAO-24, étape 2b (D-274 ; UC-18) — section « Valeur acquise » de l'onglet Budget : les chiffres de `finance.earnedValue`
- * à la date du jour (celle que le serveur lit ; aucun champ de choix), tels que le serveur les rend. Rien n'est écrit.
+ * à la date du jour (celle que le serveur lit ; aucun champ de date), tels que le serveur les rend. Rien n'est écrit. Seul choix, gardé
+ * le temps de l'écran : la référence du planning qui donne le prévu (D-865).
  *
  * - Les chiffres ne sont rendus que si `status === 'shown'` et que `peopleReason` vaut `counted`, `no_rate` ou `no_load` ;
  *   `not_configured`, `unavailable` et `restricted` : la phrase de `message`, seule ; tout autre contenu : rien ;
@@ -12,6 +13,7 @@
  * `formatDateFr`, phrases, explications et notes du serveur montrées telles quelles, graphique par l'enveloppe commune
  * (`Chart`, forme `line` du modèle commun de BAO-19 : courbe en S, étape 3, FINITIONS-D280 F1).
  */
+import { useState } from 'react';
 import { HowComputed } from '../../components/MoreHelp';
 import './earned-value.css';
 import type { EarnedValueSummary } from '../../../core/contracts/api/finance';
@@ -35,14 +37,17 @@ export interface EarnedValueLoad {
 }
 
 export interface EarnedValueDeps {
-  read: (method: typeof METHOD, params: { projectId: string }) => Promise<EarnedValueSummary>;
+  read: (method: typeof METHOD, params: { projectId: string; referenceId?: string | null }) => Promise<EarnedValueSummary>;
 }
 
 const DEPS: EarnedValueDeps = { read: (method, params) => call(method, params) };
 
+/** Référence demandée : absente, la plus récente (choix du serveur) ; `null`, les dates actuelles. */
+export type ReferenceChoice = string | null | undefined;
+
 /** Lecture de la section, sans date d'état (celle du jour). */
-export async function loadEarnedValue(projectId: string, deps: EarnedValueDeps = DEPS): Promise<EarnedValueLoad> {
-  return { projectId, summary: await deps.read(METHOD, { projectId }) };
+export async function loadEarnedValue(projectId: string, deps: EarnedValueDeps = DEPS, referenceId?: ReferenceChoice): Promise<EarnedValueLoad> {
+  return { projectId, summary: await deps.read(METHOD, referenceId === undefined ? { projectId } : { projectId, referenceId }) };
 }
 
 type Shown = { kind: 'none' } | { kind: 'failed' } | { kind: 'message'; state: string; message: string } | { kind: 'figures'; summary: EarnedValueSummary };
@@ -109,16 +114,45 @@ function Frame({ state, children }: { state: string; children: React.ReactNode }
   );
 }
 
-function Figures({ s }: { s: EarnedValueSummary }) {
+/** Ce qui donne le prévu : la référence, nommée et au choix, puis la phrase du serveur. */
+function ReferenceLine({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
+  const read = s.reference?.id ?? '';
+  // Le choix se voit tout de suite, avant la réponse ; une référence retirée entre-temps laisse celle que le serveur a prise.
+  const value = choice === null ? '' : choice !== undefined && s.references.some((r) => r.id === choice) ? choice : read;
+  const text = s.explanations.find((e) => e.key === REFERENCE_NOTE)?.text;
+  return (
+    <div className="finance-ev-reference" data-finance="valeur-acquise-reference">
+      {s.references.length > 0 && (
+        <label>
+          Prévu calculé sur{' '}
+          <select value={value} aria-busy={value !== read || undefined} onChange={(e) => onReference?.(e.target.value || null)}>
+            {s.references.map((r) => (
+              <option key={r.id} value={r.id}>
+                Référence n° {r.number} « {r.label} »
+              </option>
+            ))}
+            <option value="">Dates actuelles du planning</option>
+          </select>
+        </label>
+      )}
+      {text && <p className="small muted">{text}</p>}
+    </div>
+  );
+}
+
+const REFERENCE_NOTE = 'note.reference';
+
+function Figures({ s, choice, onReference }: { s: EarnedValueSummary; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const explanation = (key: string) => s.explanations.find((e) => e.key === key)?.text;
   const isNote = (key: string) => key.startsWith('note.');
   const rule = s.explanations.filter((e) => !isNote(e.key) && !INDICES.some(([k]) => k === e.key));
-  const notes = s.explanations.filter((e) => isNote(e.key));
+  const notes = s.explanations.filter((e) => isNote(e.key) && e.key !== REFERENCE_NOTE);
   return (
     <Frame state={String(s.peopleReason)}>
       <p className="small muted finance-ev-date" data-finance="valeur-acquise-date">
         Date d’état : {formatDateFr(s.asOf)}
       </p>
+      <ReferenceLine s={s} choice={choice} onReference={onReference} />
       {s.message && (
         <p className="finance-ev-message" data-finance="valeur-acquise-message">
           {s.message}
@@ -207,10 +241,10 @@ function Figures({ s }: { s: EarnedValueSummary }) {
 }
 
 /** Présentation sans lecture (essais, rendu serveur) : ce que la section montre pour un état de `useQuery` donné. */
-export function EarnedValueView({ projectId, state }: { projectId: string; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'> }) {
+export function EarnedValueView({ projectId, state, choice, onReference }: { projectId: string; state: Pick<QueryState<EarnedValueLoad>, 'data' | 'error'>; choice?: ReferenceChoice; onReference?: (id: string | null) => void }) {
   const shown = decide(state, projectId);
   if (shown.kind === 'none') return null;
-  if (shown.kind === 'figures') return <Figures s={shown.summary} />;
+  if (shown.kind === 'figures') return <Figures s={shown.summary} choice={choice} onReference={onReference} />;
   return (
     <Frame state={shown.kind === 'failed' ? 'failed' : shown.state}>
       <p className="finance-ev-message" data-finance="valeur-acquise-message">
@@ -222,6 +256,8 @@ export function EarnedValueView({ projectId, state }: { projectId: string; state
 
 export function EarnedValueSection({ projectId }: { projectId: string }) {
   // Aucun filtre d'avis : toute écriture validée relit la valeur.
-  const q = useQuery(() => loadEarnedValue(projectId), [projectId]);
-  return <EarnedValueView projectId={projectId} state={q} />;
+  const [choice, setChoice] = useState<{ projectId: string; id: string | null } | null>(null);
+  const referenceId = choice?.projectId === projectId ? choice.id : undefined;
+  const q = useQuery(() => loadEarnedValue(projectId, DEPS, referenceId), [projectId, referenceId]);
+  return <EarnedValueView projectId={projectId} state={q} choice={referenceId} onReference={(id) => setChoice({ projectId, id })} />;
 }
