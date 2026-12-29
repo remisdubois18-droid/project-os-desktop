@@ -7,6 +7,7 @@ import { z } from 'zod';
 import type { Timestamp } from '../entities';
 import { isIsoDate } from '../../domain/dates';
 import { REPEAT_UNITS, validateRule, type RepeatRule } from '../../domain/automation-dates';
+import { isCleanText } from '../../domain/project-file';
 import { MINUTES_MAX, TOO_LONG } from '../../domain/quick-add';
 import { idSchema, noParams, type ModuleApi } from './common';
 
@@ -95,6 +96,30 @@ const repeat = z
   });
 const target = z.strictObject({ kind, id: idSchema });
 
+/** Page « Ma journée à emporter » (D-1130) : ce que l'écran montre, en textes bornés. Le HTML est écrit, et échappé, par la partie locale. */
+const words = (max: number) => z.string().max(max).refine(isCleanText, 'Texte illisible.');
+const pageTask = z.strictObject({ title: words(OWN_TASK_TITLE_MAX), ref: words(100).nullable(), notes: words(1000), late: z.boolean() });
+const pageMeeting = z.strictObject({
+  title: words(OWN_TASK_TITLE_MAX),
+  ref: words(100).nullable(),
+  hours: words(100),
+  place: words(500),
+  project: words(500),
+  /** Adresse de la réunion à distance ; `https` seulement. */
+  link: z.string().max(2000).refine((u) => URL.canParse(u) && new URL(u).protocol === 'https:', 'Adresse https attendue.').nullable(),
+  agenda: z.array(words(500)).max(50),
+});
+export const dayPageSchema = z.strictObject({
+  today: day,
+  days: z.array(z.strictObject({ date: day, off: z.boolean(), meetings: z.array(pageMeeting).max(DAY_ENTRIES_MAX), tasks: z.array(pageTask).max(DAY_ENTRIES_MAX) })).min(1).max(8),
+  late: z.array(pageTask).max(DAY_ENTRIES_MAX),
+  /** Ce que la page ne montre pas, faute de place. */
+  left: z.number().int().min(0),
+});
+export type DayPage = z.infer<typeof dayPageSchema>;
+export type DayPageTask = z.infer<typeof pageTask>;
+export type DayPageMeeting = z.infer<typeof pageMeeting>;
+
 export const mydayParams = {
   'myday.get': noParams,
   /** `day` : jour où la tâche est aussi placée dans le plan. */
@@ -114,6 +139,7 @@ export const mydayParams = {
   'myday.follow': z.strictObject({ itemId: idSchema, on: z.boolean() }),
   /** La fiche vient d'être ouverte : ce que d'autres y ont fait est vu. Sans effet si elle n'est pas suivie. */
   'myday.seen': z.strictObject({ itemId: idSchema }),
+  'myday.exportPage': z.strictObject({ page: dayPageSchema, targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
 };
 
 export interface MyDayResults {
@@ -130,6 +156,7 @@ export interface MyDayResults {
   'myday.clearTimer': { cleared: boolean };
   'myday.follow': { following: boolean };
   'myday.seen': { seen: boolean };
+  'myday.exportPage': { path: string; replaced: boolean };
 }
 
 export type MyDayApi = ModuleApi<typeof mydayParams, MyDayResults>;

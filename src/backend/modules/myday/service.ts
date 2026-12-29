@@ -2,6 +2,7 @@
  * Service de « Ma journée » (D-562, D-563) : plan du jour, tâches personnelles, minuteur. Propre au poste et sans Journal, comme les notes
  * privées : ce qu'une personne prévoit pour elle-même n'est l'historique d'aucun projet. Rien ici ne modifie un élément.
  */
+import type { ApiParsedParams } from '../../../core/contracts/api';
 import { FOLLOWS_MAX, type DayEntry, type DayKind, type FollowedItem, type MyDay, type OwnTask, type PlannedItem, type RunningTimer } from '../../../core/contracts/api/myday';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
@@ -10,6 +11,8 @@ import { advanceDates, readRule, type RepeatRule } from '../../../core/domain/au
 import { newId } from '../../../core/domain/ids';
 import { dueDate, isClosedItem, isSetAside, type BoardMarks } from '../../../core/domain/work-due';
 import { boardMarks } from '../../workspace/board-marks';
+import { prepareExportTarget, writeExportFile } from '../../util/export-target';
+import { dayPage } from '../../util/phone-pages/day-page';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
 import { idMark } from '../team/changes/register';
@@ -200,6 +203,13 @@ export class MyDayService {
       }
       return { following: on };
     });
+  }
+
+  /** Page à emporter (D-1130). L'écran donne les textes ; le HTML est écrit ici. */
+  exportPage(p: ApiParsedParams<'myday.exportPage'>): { path: string; replaced: boolean } {
+    const target = prepareExportTarget(p.targetPath, { workspaceDir: this.s.info.directory, overwrite: p.overwrite, what: 'La page', example: 'C:\\Users\\vous\\Documents\\ma-journee.html', extension: '.html' });
+    const { path, replaced } = writeExportFile(target, dayPage(p.page), 'La page n’a pas pu être écrite à cet emplacement.');
+    return { path, replaced };
   }
 
   seen(itemId: string): { seen: boolean } {

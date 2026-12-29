@@ -1,10 +1,10 @@
-/** Apparence de la page à remplir (D-703). Les couleurs sont celles de `jetons.css`, recopiées : la page voyage seule. */
+/** Apparence de la page à remplir (D-703), et socle des autres pages faites pour un téléphone (D-1130, D-1131). Les couleurs sont celles de `jetons.css`, recopiées : la page voyage seule. */
 import type { FormPageLook } from '../../../core/contracts/api/forms';
 
-const COLORS = `:root{color-scheme:light dark;--bg:#f3f2f0;--surface:#fff;--soft:#f4f3f1;--border:#e6e3df;--strong:#7f7b74;--text:#1b1a18;--text-2:#4d4a45;--muted:#625f5a;--primary:#3a4bd8;--primary-2:#2c3bbd;--primary-soft:#eef0fe;--on-primary:#fff;--danger:#bf3217;--danger-soft:#fdf0ec}
+export const COLORS = `:root{color-scheme:light dark;--bg:#f3f2f0;--surface:#fff;--soft:#f4f3f1;--border:#e6e3df;--strong:#7f7b74;--text:#1b1a18;--text-2:#4d4a45;--muted:#625f5a;--primary:#3a4bd8;--primary-2:#2c3bbd;--primary-soft:#eef0fe;--on-primary:#fff;--danger:#bf3217;--danger-soft:#fdf0ec}
 @media (prefers-color-scheme:dark){:root{--bg:#16161a;--surface:#1f1f25;--soft:#292930;--border:#3a3a43;--strong:#8f8e99;--text:#f1f0ee;--text-2:#cfcdc9;--muted:#b0aea9;--primary:#a9b3ff;--primary-2:#c3caff;--primary-soft:#2a2d4d;--on-primary:#14152b;--danger:#ff9d86;--danger-soft:#3b211b}}`;
 
-const BASE = `*{box-sizing:border-box}
+export const BASE = `*{box-sizing:border-box}
 [hidden]{display:none!important}
 .ready .blocked{display:none}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}

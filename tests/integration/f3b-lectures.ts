@@ -6,6 +6,10 @@
 export const READ_METHODS: ReadonlySet<string> = new Set([
   'activity.seen',
   'myday.get',
+  // D-1130, D-1131 : une page écrite dans un fichier choisi, un fichier de notes relu ; rien n'est changé dans l'Espace de travail.
+  'myday.exportPage',
+  'visits.exportSheet',
+  'visits.readNotes',
   'analysis.exportPdf',
   'analysis.get',
   'analysis.list',
