@@ -111,18 +111,27 @@ export async function shelterTyping(s: ShelterSteps): Promise<Sheltered> {
 interface LockBridge {
   onShelter(listener: (id: number) => void): () => void;
   answer(id: number, word: ShelterAnswer): void;
-  onRefused(listener: (why: 'busy' | 'failed') => void): () => void;
+  onRefused(listener: (why: 'busy' | 'failed' | 'later') => void): () => void;
+  now(): void;
 }
+const lockBridge = (): LockBridge | undefined => (globalThis as { projectOsLock?: LockBridge }).projectOsLock;
 
-/** L'espace n'a pas pu se verrouiller : écran où la saisie est restée, jusqu'à ce que la personne ferme le message. */
-let notice: string | null = null;
+/** Bouton « Verrouiller » (D-888) : même chemin que le verrouillage automatique, saisie mise à l'abri d'abord. */
+export const lockWorkspaceNow = (): void => lockBridge()?.now();
+
+/**
+ * L'espace n'a pas pu se verrouiller, jusqu'à ce que la personne ferme le message : écran où la saisie est restée (`at`), ou travail en
+ * cours alors qu'elle demandait elle-même le verrouillage (`later`).
+ */
+export type LockNotice = { why: 'failed'; at: string } | { why: 'later' };
+let notice: LockNotice | null = null;
 const noticeListeners = new Set<() => void>();
-function setNotice(next: string | null): void {
+function setNotice(next: LockNotice | null): void {
   notice = next;
   noticeListeners.forEach((l) => l());
 }
 export const lockNotice = {
-  get: (): string | null => notice,
+  get: (): LockNotice | null => notice,
   close: (): void => setNotice(null),
   subscribe(listener: () => void): () => void {
     noticeListeners.add(listener);
@@ -352,11 +361,11 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
     unveil();
     // Trop long ou écran occupé : à refaire ; le processus principal renonce après quelques essais et le fait dire.
     if (!done || done.answer === 'busy') return 'busy';
-    setNotice(at.name);
+    setNotice({ why: 'failed', at: at.name });
     return 'failed';
   };
 
-  const bridge = (globalThis as { projectOsLock?: LockBridge }).projectOsLock;
+  const bridge = lockBridge();
   if (bridge) {
     off.push(bridge.onShelter((id) => void run().then((answer) => bridge.answer(id, answer))));
     off.push(
@@ -364,7 +373,8 @@ export function installTypingShelter(place: () => TypingPlace): () => void {
         unveil();
         if (last) release(last);
         last = null;
-        if (why === 'failed') setNotice(notice ?? place().name);
+        if (why === 'failed') setNotice(notice?.why === 'failed' ? notice : { why, at: place().name });
+        if (why === 'later') setNotice({ why });
       }),
     );
   }

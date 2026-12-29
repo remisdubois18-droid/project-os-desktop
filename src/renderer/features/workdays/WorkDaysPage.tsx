@@ -103,13 +103,13 @@ export function WorkDaysView(p: WorkDaysViewProps) {
           {TEAM_DEFAULT_NOTE}
         </p>
       )}
-      <MoreHelp>
+      <MoreHelp about="jours de l’équipe">
         <p>{TEAM_COPY_NOTE}</p>
       </MoreHelp>
 
       <section className="workdays-block" aria-labelledby="workdays-team-week-h" data-testid="workdays-team-week">
         <h3 id="workdays-team-week-h" aria-level={2}>{TEAM_WEEK_TITLE}</h3>
-        <MoreHelp>
+        <MoreHelp about={TEAM_WEEK_TITLE}>
           <p>{TEAM_WEEK_HINT}</p>
         </MoreHelp>
         {draft.weekdays === null && <p className="muted">{TEAM_COMPLEX_NOTE}</p>}
@@ -133,7 +133,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-closed-h" data-testid="workdays-team-closed">
         <h3 id="workdays-team-closed-h" aria-level={2}>{TEAM_CLOSED_TITLE}</h3>
-        <MoreHelp>
+        <MoreHelp about={TEAM_CLOSED_TITLE}>
           <p>{TEAM_CLOSED_HINT}</p>
         </MoreHelp>
         {draft.closed.length === 0 && <p className="muted">{TEAM_NONE}</p>}
@@ -171,7 +171,7 @@ export function WorkDaysView(p: WorkDaysViewProps) {
 
       <section className="workdays-block" aria-labelledby="workdays-team-holidays-h" data-testid="workdays-team-holidays">
         <h3 id="workdays-team-holidays-h" aria-level={2}>{TEAM_HOLIDAYS_TITLE}</h3>
-        <MoreHelp lead="Les fériés légaux de métropole sont comptés comme non travaillés.">
+        <MoreHelp lead="Les fériés légaux de métropole sont comptés comme non travaillés." about={TEAM_HOLIDAYS_TITLE}>
           <p>{TEAM_HOLIDAYS_HINT}</p>
         </MoreHelp>
         <div className="workdays-pick">
@@ -240,7 +240,7 @@ function TeamRhythms({ view, draft, today, disabled, onDraft }: { view: WorkcalV
   return (
     <section className="workdays-block" aria-labelledby="workdays-team-dated-h" data-testid={RHYTHM_SECTION_ID}>
       <h3 id="workdays-team-dated-h" aria-level={2}>{RHYTHM_TITLE}</h3>
-      <MoreHelp>
+      <MoreHelp about={RHYTHM_TITLE}>
         <p>{RHYTHM_HINT}</p>
       </MoreHelp>
       <label>

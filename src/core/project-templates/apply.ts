@@ -7,6 +7,8 @@
  * - `planFromTemplate` pose les dates (jours de travail de l'équipe) et les noms, puis demande au noyau si chaque élément pourrait être créé
  *   (`decideCreation`, la règle même de la création) : un refus se dit avant le premier clic.
  */
+import type { FlowSpec } from '../contracts/api/flows';
+import type { AgendaPurpose } from '../contracts/api/meetings';
 import type { FieldValues } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { isRequiredNow } from '../domain/field-rules';
@@ -16,7 +18,9 @@ import { sameName } from '../domain/workcal-resolve';
 import { decideCreation } from '../domain/item-decisions';
 import { interpretMethod } from '../domain/method-reader';
 import { happenedFields } from '../domain/happened-fields';
-import { findWorkflow } from '../domain/method-model';
+import { findWorkflow, typesWithTrait } from '../domain/method-model';
+import { flowProblem } from '../domain/flows';
+import { meetingTypeOf, resolveMeetingsConfig } from '../meetings/config';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { planProjectCopy, type ProjectCopyPlan, type SourceItem } from '../domain/project-copy';
 import type { TaskScheduling } from '../domain/task-constraint';
@@ -27,8 +31,8 @@ import { isLinkField } from '../domain/link-fields';
 import { WBS_DEPTH_MESSAGE, WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { closeNames } from '../people';
 import { dateOf, isProjectStart, onWorkday } from './days';
-import { heldBy, levels, mapRunsheets } from './edit';
-import type { ProjectTemplateContent, ProjectTemplateItem } from './model';
+import { heldBy, levels, mapRunsheets, withExtras, type TemplateExtras } from './edit';
+import { flowRoles, mapFlowNames, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateMeeting } from './model';
 
 /* ------------------------------------------------------------------------------------------- Le modèle et sa méthode */
 
@@ -44,9 +48,13 @@ export interface TemplateLosses {
   links: number;
   /** Rôles de projet de la méthode qui n'existent plus. */
   roles: number;
+  /** Réunions : la méthode n'en a plus. */
+  meetings: string[];
+  /** Automatismes qui citent un statut, un champ ou un type disparu. */
+  flows: string[];
 }
 
-export const lossCount = (l: TemplateLosses): number => l.items.length + l.values + l.phases + l.links + l.roles;
+export const lossCount = (l: TemplateLosses): number => l.items.length + l.values + l.phases + l.links + l.roles + l.meetings.length + l.flows.length;
 
 type Kept = Pick<ProjectTemplateItem, 'fields' | 'days' | 'people' | 'refs'>;
 
@@ -86,7 +94,7 @@ function fitValues(defs: readonly FieldDef[], from: Kept, targets: ReadonlySet<s
 
 /** Le modèle à la forme de cette version de la méthode, et ce qui n'y a plus de place. Le modèle reçu n'est jamais changé. */
 export function fitTemplate(content: ProjectTemplateContent, def: MethodDefinition): { content: ProjectTemplateContent; lost: TemplateLosses } {
-  const lost: TemplateLosses = { items: [], values: 0, phases: 0, links: 0, roles: 0 };
+  const lost: TemplateLosses = { items: [], values: 0, phases: 0, links: 0, roles: 0, meetings: [], flows: [] };
   const types = new Map(def.objectTypes.filter((t) => !t.traits.includes('meeting')).map((t) => [t.key, t]));
   const phases = new Set(def.phases.map((p) => p.key));
   const expected = new Map(interpretMethod(def).deliverables.map((d) => [d.id, d.typeKey]));
@@ -115,7 +123,35 @@ export function fitTemplate(content: ProjectTemplateContent, def: MethodDefiniti
   lost.roles = Object.keys(content.methodRoles).length - Object.keys(methodRoles).length;
   // Un déroulé dont l'élément n'a plus de place reste, sans élément.
   const sheets = mapRunsheets(content, ({ item, ...r }) => (item === undefined || !keys.has(item) ? r : { ...r, item }));
-  return { content: { ...content, ...sheets, items, links, phases: ends, projectFields: sheet.fields, projectDays: sheet.days, projectPeople: sheet.people, methodRoles }, lost };
+  return { content: { ...withExtras(content, fitExtras(content, def, lost)), ...sheets, items, links, phases: ends, projectFields: sheet.fields, projectDays: sheet.days, projectPeople: sheet.people, methodRoles }, lost };
+}
+
+/** Réunions et automatismes que la méthode sait encore recevoir. */
+function fitExtras(content: ProjectTemplateContent, def: MethodDefinition, lost: TemplateLosses): TemplateExtras {
+  const types = typesWithTrait(def, 'meeting');
+  const phases = new Set(def.phases.map((p) => p.key));
+  const kinds = new Set(resolveMeetingsConfig(def).config.meetingTypes.map((t) => t.key));
+  const expected = new Set(interpretMethod(def).expectedMeetings.map((m) => m.id));
+  const meetings = content.meetings?.flatMap(({ methodElement, ...m }): ProjectTemplateMeeting[] => {
+    const type = types.find((t) => t.key === m.typeKey) ?? types[0];
+    if (!type) {
+      lost.meetings.push(m.title);
+      return [];
+    }
+    const { fields, people } = fitValues(type.fields, { fields: m.fields, people: m.people, days: {}, refs: {} }, new Set(), lost);
+    const phase = m.phase !== null && !phases.has(m.phase) ? (def.phases[0]?.key ?? null) : m.phase;
+    if (phase !== m.phase) lost.phases += 1;
+    const isKnown = kinds.has(m.meetingType);
+    const hasElement = methodElement !== undefined && expected.has(methodElement);
+    lost.values += (isKnown ? 0 : 1) + (methodElement !== undefined && !hasElement ? 1 : 0);
+    return [{ ...m, typeKey: type.key, fields, people, phase, meetingType: isKnown ? m.meetingType : meetingTypeOf(resolveMeetingsConfig(def).config, null).key, ...(hasElement ? { methodElement } : {}) }];
+  });
+  const flows = content.flows?.filter((f) => {
+    const isFit = flowProblem(f.spec, def) === null;
+    if (!isFit) lost.flows.push(f.name || 'Sans nom');
+    return isFit;
+  });
+  return { meetings, flows };
 }
 
 /** Versions publiées à essayer, la meilleure d'abord : la plus récente, puis celle du modèle. */
@@ -166,10 +202,26 @@ export type FromTemplateResult =
       /** Dernière date du planning ; `null` : le modèle n'a pas de date. */
       finish: string | null;
       obstacles: TemplateObstacle[];
+      /** Réunions à créer après les éléments, puis automatismes : ils n'agissent pas sur ce que la création écrit. */
+      meetings: PlannedMeeting[];
+      flows: PlannedFlow[];
       /** Champs de la fiche du projet qui restent à remplir : la méthode les exige. */
       missing: FieldDef[];
     }
   | { ok: false; message: string };
+
+export interface PlannedMeeting extends Pick<ProjectTemplateMeeting, 'typeKey' | 'title' | 'meetingType' | 'phase' | 'methodElement' | 'hours' | 'modality' | 'repeat'> {
+  /** Date et personnes comprises. */
+  fields: FieldValues;
+  participants: { name: string; role: string | null }[];
+  agenda: { title: string; durationMin: number | null; purpose: AgendaPurpose | null; presenter: string | null }[];
+}
+
+export interface PlannedFlow {
+  name: string;
+  spec: FlowSpec;
+  enabled: boolean;
+}
 
 export const START_UNUSABLE = 'Choisissez une date de début entre 2000 et 2999.';
 export const DAY_OUT_OF_RANGE = 'Avec ce début, une date du modèle sort des années 2000 à 2999. Choisissez une autre date de début.';
@@ -261,6 +313,23 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
     typeKeys: [...new Set(content.items.map((i) => i.typeKey))],
     dates: { mode: 'keep' },
   });
+  const nameOf = (role: string | undefined): string | null => (role !== undefined && people.get(role)?.trim()) || null;
+  const meetings = (content.meetings ?? []).map((m): PlannedMeeting => {
+    const type = typeOf.get(m.typeKey)!;
+    const dateKey = type.roles?.date;
+    const participants: PlannedMeeting['participants'] = [];
+    for (const p of m.participants) {
+      const name = nameOf(p.role);
+      // Deux rôles tenus par la même personne : un seul participant.
+      if (name !== null && !participants.some((x) => sameName(x.name, name))) participants.push({ name, role: p.function ?? null });
+    }
+    return {
+      typeKey: m.typeKey, title: m.title, meetingType: m.meetingType, phase: m.phase, methodElement: m.methodElement, hours: m.hours, modality: m.modality, repeat: m.repeat,
+      fields: values(type.fields, { fields: m.fields, people: m.people, days: dateKey !== undefined && m.day !== undefined ? { [dateKey]: m.day } : {} }),
+      participants,
+      agenda: m.agenda.map((p) => ({ title: p.title, durationMin: p.durationMin ?? null, purpose: p.purpose ?? null, presenter: nameOf(p.role) })),
+    };
+  });
   if (isOut) return { ok: false, message: DAY_OUT_OF_RANGE };
   if (!planned.ok) return planned;
   const { plan } = planned;
@@ -280,6 +349,17 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
       obstacles.push({ title: i.title, message: issue.message, roles: told.people[issue.path?.replace(/^fields\./, '') ?? ''] ?? [] });
     }
   }
+  for (const [n, m] of meetings.entries()) {
+    const type = typeOf.get(m.typeKey)!;
+    for (const issue of decideCreation({ type, workflow: findWorkflow(def, type.key), title: m.title, fields: m.fields, references: () => [], phaseIssues: [] }).issues) {
+      obstacles.push({ title: m.title, message: issue.message, roles: content.meetings![n]!.people[issue.path?.replace(/^fields\./, '') ?? ''] ?? [] });
+    }
+  }
+  const flows = (content.flows ?? []).map((f): PlannedFlow => {
+    // Un automatisme ne peut pas nommer personne : chaque rôle qu'il cite est à pourvoir.
+    for (const r of flowRoles(f.spec)) if (nameOf(r) === null) obstacles.push({ title: f.name || 'Automatisme sans nom', message: 'Cet automatisme nomme une personne.', roles: [r] });
+    return { name: f.name, spec: mapFlowNames(f.spec, (r) => nameOf(r) ?? r), enabled: f.off !== true };
+  });
   for (const p of plan.phases) if (finish === null || p.plannedEnd > finish) finish = p.plannedEnd;
   const methodRoles = Object.entries(content.methodRoles).flatMap(([roleKey, r]) => {
     const person = people.get(r)?.trim();
@@ -287,7 +367,7 @@ export function planFromTemplate(a: FromTemplateInput): FromTemplateResult {
   });
   const told = applyFormulas(def.projectFields, initialFieldValues(def.projectFields, plan.projectFields).values, '');
   const missing = def.projectFields.filter((f) => isEmpty(told[f.key]) && isRequiredNow(f, def.projectFields, told));
-  return { ok: true, plan, methodRoles, start, finish, obstacles, missing };
+  return { ok: true, plan, methodRoles, start, finish, obstacles, meetings, flows, missing };
 }
 
 /**

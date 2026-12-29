@@ -53,7 +53,7 @@ export function DecisionsTab({ ctx }: { ctx: ProjectContext }) {
                   {/* S2 (audit de simplicité) : un seul bouton plein, le premier type ; les autres en boutons ordinaires. */}
                   {types.map((t, i) => (
                   <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} data-shortcut={i === 0 ? 'new' : undefined} aria-keyshortcuts={i === 0 ? 'Control+N' : undefined} onClick={() => ctx.createItem(t.key)}>
-                    {types.length === 1 ? 'Nouvelle décision' : `Nouveau : ${t.label}`}
+                    + {t.label}
                   </Button>
                   ))}
                 </PageActions>

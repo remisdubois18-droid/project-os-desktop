@@ -19,6 +19,7 @@ import { ouvrirProjet, nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 import { versionLue } from './helpers/magasin';
 import { gesteDocuments } from './helpers/documents';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -78,7 +79,7 @@ test('ouvrir avec l’éditeur : copie de travail ouverte, retour modifié → v
 
   // Ajouter le fichier existant comme document géré.
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Ajouter un document…' }).first().click();
+  await ajouterDocument(page, 'Ajouter un document…');
   await dialog.getByLabel('Fichier').fill(source);
   await dialog.getByLabel('Titre du document').fill('Compte rendu de comité');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();

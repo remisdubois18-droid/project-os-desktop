@@ -84,7 +84,7 @@ test('dette de charge : 1 j disponible sur le plan ET 2 j à replanifier ; lien 
   await shot(page, 'mandat-l4-1-01-dette-visible', { hideNotifications: true });
 
   // Le lien de la ligne en retard ouvre l'onglet « Temps » du projet, où la section « À replanifier » liste l'élément.
-  await late.getByRole('button', { name: /Ancien : 2 j en retard — ouvrir « À replanifier »/ }).click();
+  await late.getByRole('button', { name: /Ancien\s: 2 j en retard — ouvrir «\sÀ replanifier\s»/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Alpha' })).toBeVisible();
   await expect(rubriqueProjet(page, 'Temps', { exact: true })).toHaveAttribute('aria-current', 'page');
   const replan = page.locator('[data-timesheets="a-replanifier"]');

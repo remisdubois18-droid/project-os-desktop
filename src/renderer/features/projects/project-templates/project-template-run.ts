@@ -4,14 +4,16 @@
  * lot : en entier ou pas du tout.
  */
 import type { PeopleState } from '../../../../core/contracts/api/people';
+import type { FlowSpec } from '../../../../core/contracts/api/flows';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
 import type { MethodVersionRecord, MethodVersionSummary, PhaseOverview, ProjectRoleView } from '../../../../core/contracts/entities';
 import { compareSemver } from '../../../../core/domain/semver';
 import { sourceRefusal, SOURCE_DELETED, SOURCE_FREE_BOARD, SOURCE_HANDED_BACK, SOURCE_LENT_HERE, SOURCE_PARTIAL_COPY } from '../../../../core/domain/project-copy';
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
-import { pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type TemplateLosses } from '../../../../core/project-templates';
+import { pickVersion, versionsToTry, type FromTemplateResult, type ProjectTemplateContent, type SourceMeeting, type TemplateLosses } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
+import { readExtras, writeFlows, writeMeetings } from './template-extras-run';
 import { copyInOneGo, readLentHere, readProjectSource, runProjectCopy, withExpected, type CopyCall, type ProjectCopyOptions, type ProjectCopyResult, type SourceRead } from '../project-copy/project-copy-run';
 
 /** Jours de travail de l'équipe : ceux qui comptent les jours d'un modèle. */
@@ -34,6 +36,8 @@ export interface TemplateSource {
   /** Profils à pourvoir de la liste des personnes. */
   profiles: { name: string; aliases: string[] }[];
   calendar: WorkCalendar;
+  meetings: SourceMeeting[];
+  flows: { name: string; spec: FlowSpec; enabled: boolean }[];
 }
 
 /** Profils à pourvoir de la liste des personnes. */
@@ -62,7 +66,7 @@ export async function readTemplateSource(call: CopyCall, projectId: string): Pro
   if (refusal) return { refusal: REFUSALS[refusal] ?? refusal, read: null };
   const hasRoles = (method.definition.projectRoles?.length ?? 0) > 0;
   const overview = hasRoles ? ((await call('phases.overview', { projectId })) as PhaseOverview) : null;
-  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call) } };
+  return { refusal: null, read: { profiles: await readOpenProfiles(call), source: input, method: { key: project.methodKey, version: project.methodVersion, name: method.name }, methodRoles: overview?.roles ?? [], calendar: await readTeamCalendar(call), ...(await readExtras(call, projectId, method.definition)) } };
 }
 
 export interface TemplateMethod {
@@ -106,7 +110,9 @@ export async function createFromTemplate(call: CopyCall, a: CreateFromTemplate, 
         const err = e as { message?: string; code?: string };
         return { ...r, complete: false, failure: { stage: 'project', message: err.message ?? 'Un rôle du projet n’a pas pu être attribué.', code: err.code ?? null } };
       }
-      return withExpected(c, definition, Promise.resolve(r));
+      // Les réunions que la méthode prévoit, si le modèle les a, passent avant sa création d'office ; les automatismes en dernier : rien de neuf ne les déclenche.
+      const met = await writeMeetings(c, r, a.planned.meetings, definition, options);
+      return writeFlows(c, await withExpected(c, definition, Promise.resolve(met)), a.planned.flows, options);
     },
     atomic,
   );

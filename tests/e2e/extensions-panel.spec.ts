@@ -126,7 +126,7 @@ test('panneau d’extension dans l’accueil : cadre de l’application, rien av
   const isolation = await api<{ available: boolean }>(page, 'extensions.isolation', {});
   if (!isolation.available) {
     // Cloud (root, --no-sandbox) : échec explicite, rien d'autre que l'issue.
-    await expect(panel).toContainText(/Rien n’est affiché : exécution .*Exécution impossible/);
+    await expect(panel).toContainText(/Rien n’est affiché\s: exécution .*Exécution impossible/);
     await expect(panel).not.toContainText('Suivi');
   } else {
     // Bac à sable actif : description publiée par le processus isolé, rendue par l'application.

@@ -10,6 +10,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
+import { METHOD_LIBRARY } from '../../src/core/methods/library';
 import type { MethodDefinition, ObjectTypeDef } from '../../src/core/contracts/method';
 import { blankMethod } from '../../src/core/methods/builtin/blank';
 import { phasesMethod } from '../../src/core/methods/builtin/phases';
@@ -70,14 +71,14 @@ describe('S6 — huit espaces distincts', () => {
   it('méthode simple : chaque rubrique dans l’espace de son sujet', () => {
     const groups = groupsOf(simpleMethod, { moduleTabs: [MEETINGS, DEPENDENCIES, IMPORTS, RAID, FINANCE, DOCUMENTS, TRASH] });
     expect(groups.map((g) => g.label)).toEqual(['Tableau de bord', 'Tâches', 'Planning', 'Risques et décisions', 'Réunions et communication', 'Budget et achats', 'Documents', 'Fiche projet']);
-    expect(keys(space(groups, 'taches'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier', 'view:enseignements']);
+    expect(keys(space(groups, 'taches'))).toEqual(['view:actions', 'view:kanban', 'view:calendrier']);
     expect(keys(space(groups, 'planning'))).toEqual(['view:planning', 'tab:dependencies']);
     expect(keys(space(groups, 'risques'))).toEqual(['tab:raid', 'view:decisions']);
     // D-363 : « Registre des réunions » est un onglet interne de « Réunions », plus une rubrique.
     expect(keys(space(groups, 'reunions'))).toEqual(['tab:meetings']);
     expect(keys(space(groups, 'budget'))).toEqual(['tab:finance']);
     expect(keys(space(groups, 'documents'))).toEqual(['tab:documents', 'tab:imports', 'view:mises_en_production']);
-    expect(keys(space(groups, 'fiche'))).toEqual(['sheet', 'history', 'tab:trash']);
+    expect(keys(space(groups, 'fiche'))).toEqual(['sheet', 'history', 'view:enseignements', 'tab:trash']);
     // Liens existants conservés : les clés ne changent pas, seul l'espace.
     expect(spaceOfTab(groups, 'tab:meetings')).toBe('reunions');
     expect(spaceOfTab(groups, 'view:reunions')).toBeUndefined();
@@ -125,6 +126,17 @@ describe('S6 — huit espaces distincts', () => {
     expect(g2.tabs[0]!.label).toBe('Vue mystère');
   });
 
+  it('rubriques rangées là où on les cherche (D-900) : programme et déploiement au Planning, réserves aux Tâches, exigences aux Risques', () => {
+    const evenement = METHOD_LIBRARY.find((e) => e.definition.key === 'pret.evenement')!.definition;
+    const groups = groupsOf(evenement, { moduleTabs: ['rollout', 'visits', 'compliance'].map((k) => moduleTab(k, k)), baselines: true });
+    expect(keys(space(groups, 'planning')).slice(0, 2)).toEqual(['view:planning', 'phases']);
+    expect(spaceOfTab(groups, 'view:programme')).toBe('planning');
+    expect(spaceOfTab(groups, 'tab:rollout')).toBe('planning');
+    expect(spaceOfTab(groups, 'tab:visits')).toBe('taches');
+    expect(spaceOfTab(groups, 'tab:compliance')).toBe('risques');
+    expect(spaceOfTab(groups, 'view:enseignements')).toBe('fiche');
+  });
+
   it('module inconnu du rangement : dans l’espace de son groupe déclaré, jamais un neuvième espace', () => {
     const pilote = moduleTab('pilote-x', 'Pilote X', 'pilotage');
     const vue = moduleTab('vue-x', 'Vue X', 'vues');
@@ -169,9 +181,9 @@ describe('S6 — huit espaces distincts', () => {
     });
     const covered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('reunion')] });
     expect(covered.map((g) => g.key)).toEqual(['taches', 'planning', 'risques', 'reunions', 'documents', 'fiche']);
-    expect(keys(space(covered, 'taches'))).toEqual(['view:actions', 'view:calendrier', 'view:enseignements']);
+    expect(keys(space(covered, 'taches'))).toEqual(['view:actions', 'view:calendrier']);
     expect(keys(space(covered, 'planning'))).toEqual(['view:planning']);
-    expect(keys(space(covered, 'fiche'))).toEqual(['sheet', 'history']);
+    expect(keys(space(covered, 'fiche'))).toEqual(['sheet', 'history', 'view:enseignements']);
     // Un élément d'un type sans vue retenue fait apparaître « Éléments » en tête de Tâches.
     const uncovered = groupsOf(simpleMethod, { copy: true, items: [item('action'), item('fantome')] });
     expect(keys(space(uncovered, 'taches'))[0]).toBe('elements');

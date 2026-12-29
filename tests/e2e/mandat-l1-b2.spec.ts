@@ -173,7 +173,7 @@ test('assistant quitté sur un échec : la réunion de lancement est planifiée 
   expect(await etat(page, 'Portail fictif')).toEqual({ reunions: [['Réunion de lancement', 'realisation']], planifiees: 1 });
   await planifier.getByRole('button', { name: 'Planifier' }).click();
   await expect(planifier).toBeHidden();
-  await expect(page.getByText(/« Réunion de lancement » existe déjà \(R-\d+\) : rien n’a été recréé\./)).toBeVisible();
+  await expect(page.getByText(/«\sRéunion de lancement\s» existe déjà \(R-\d+\)\s: rien n’a été recréé\./)).toBeVisible();
   // Un seul envoi de la création (celui dont la réponse est perdue) ; la liste relue avant chaque essai (l'onglet la relit aussi).
   const vus = await appels(app);
   expect(vus.filter((m) => m === 'meetings.schedule')).toEqual(['meetings.schedule']);

@@ -99,7 +99,7 @@ Dans une fenêtre étroite, le plan passe sous le dessin.
 
 **Supprimer le nœud** ou **Supprimer l’élément**, à droite, retire ce que vous avez choisi. La touche Suppr fait de même.
 
-**Annuler** revient en arrière, geste après geste. Sur un tableau blanc, **Rétablir** refait ce que vous venez d’annuler.
+**Annuler** revient en arrière, geste après geste. **Rétablir** refait ce que vous venez d’annuler.
 Une courte phrase, au-dessus du dessin, dit ce qui vient de changer.
 
 ## Dessiner une carte d’idées
@@ -357,7 +357,7 @@ Allez dans le plan avec la touche Tab, puis :
 | Déplacer d’un grand pas | Alt + Maj + flèches | Alt + Maj + flèches |
 | Supprimer | Suppr | Suppr |
 | Annuler | Ctrl + Z | Ctrl + Z |
-| Rétablir | — | Ctrl + Y |
+| Rétablir | Ctrl + Y | Ctrl + Y |
 | Choisir des éléments qui se suivent | — | Maj + flèches haut et bas |
 | Choisir des éléments séparés | — | Ctrl + flèches, puis Ctrl + barre d’espacement |
 | Tout choisir | — | Ctrl + A |

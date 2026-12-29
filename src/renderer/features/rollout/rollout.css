@@ -6,6 +6,9 @@
 .rollout-tool { display: inline-flex; align-items: center; gap: 8px; }
 .rollout-tool > select { width: auto; max-width: 100%; }
 .rollout-offer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; }
+/* Zone d'au moins 24 pixels autour de la case (WCAG 2.5.8). */
+.rollout-pick { display: inline-flex; align-items: center; justify-content: center; min-width: 28px; min-height: 28px; flex: none; cursor: pointer; }
+.rollout-pick > input { width: 16px; height: 16px; cursor: pointer; }
 .rollout-grid th[scope='row'] { vertical-align: middle; min-width: 220px; font-size: inherit; font-weight: var(--weight-medium); letter-spacing: normal; color: var(--text); background: inherit; }
 .rollout-grid td { vertical-align: middle; white-space: nowrap; }
 .rollout-grid td[data-step] { padding: 6px; }

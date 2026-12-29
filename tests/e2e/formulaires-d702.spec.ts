@@ -96,7 +96,7 @@ test('un élément puis une demande naissent d’un formulaire rempli sans Proje
   const row = contenu.locator('[data-form="Signaler un risque"]');
   await expect(row).toContainText('pas encore envoyé');
   await row.getByRole('button', { name: /^Envoyer/ }).click();
-  await expect(dialog.getByLabel(/prêt à copier/)).toHaveValue(/« Signaler un risque »/);
+  await expect(dialog.getByLabel(/prêt à copier/)).toHaveValue(/«\sSignaler un risque\s»/);
   await shot(page, 'formulaires-03-envoyer');
   const formPath = join(dir, 'risque.html');
   await choisir(app, null, formPath);

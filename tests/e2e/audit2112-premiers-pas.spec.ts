@@ -55,9 +55,9 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(dialog.getByLabel('Chercher aussi dans la corbeille')).toBeHidden();
     await expect(dialog.getByText('Plus de critères')).toBeVisible();
     await champ.fill('aide');
-    await expect(dialog.getByRole('option', { name: /Ouvrir « Aide »/ })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: /Ouvrir «\sAide\s»/ })).toBeVisible();
     await champ.fill('ajouter une tâche');
-    const fiche = dialog.getByRole('option', { name: /Aide : Ajouter une tâche \(une action\)/ });
+    const fiche = dialog.getByRole('option', { name: /Aide\s: Ajouter une tâche \(une action\)/ });
     await expect(fiche).toBeVisible();
     await fiche.click();
 
@@ -89,11 +89,11 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     // 4) « Nouveau projet ».
     await partie(page, 'Ma journée');
     await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
-    const wizard = page.getByRole('dialog', { name: /Nouveau projet — choisir une méthode/ });
+    const wizard = page.getByRole('dialog', { name: /Nouveau projet — type de projet/ });
     await expect(wizard).toBeVisible();
     await expect(wizard).not.toContainText(/\bv\d+\.\d+\.\d+/);
     await expect(wizard.getByText('Voir le détail')).toBeVisible();
-    await expect(wizard.getByText(/Contenu :/)).toBeHidden();
+    await expect(wizard.getByText(/Contenu\s:/)).toBeHidden();
     await expect(wizard.getByTestId('closed-lessons')).toHaveCount(0);
     await wizard.getByRole('button', { name: 'Continuer' }).click();
     const infos = page.getByRole('dialog', { name: /Nouveau projet — informations/ });

@@ -117,7 +117,7 @@ test('S07-c, S07-d : site fermé, jalon glissé ; même date au planning, au Gan
     // Feuille de route du portefeuille : le même jalon, la même date.
     await rubrique(page, 'Vue d’ensemble');
     await vuePortefeuille(page, 'Feuille de route');
-    await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', /^Équipement des écol…\s·\sJ-1 Livraison du fournisseur : 03\/03\/2027$/);
+    await expect(page.locator('[data-roadmap-row="Équipement des écoles"] [data-roadmap-milestone="J-1"]')).toHaveAttribute('title', /^Équipement des écol…\s·\sJ-1 Livraison du fournisseur\s: 03\/03\/2027$/);
 
     // Écart : « +1 jour de travail » (mercredi fermé non compté), aux Références puis au rapport du point.
     await ecartsLus(page, '+1 jour de travail');
@@ -168,7 +168,7 @@ test('S07-c : jalon proche posé sur le jour fermé : « Mon travail » et la fr
     const ligne = page.locator('.timeline-row[data-item-ref="J-1"]');
     const point = ligne.locator('.timeline-bar.is-milestone');
     await expect(point).toHaveAttribute('aria-label', /^J-1 Livraison du fournisseur, jalon le [^,]+, jour non travaillé$/);
-    await expect(point).toHaveAttribute('title', /^J-1 — Livraison du fournisseur : jalon le [^,]+, jour non travaillé$/);
+    await expect(point).toHaveAttribute('title', /^J-1 — Livraison du fournisseur\s: jalon le [^,]+, jour non travaillé$/);
     await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toHaveText('Jour non travaillé');
     await expect(ligne.locator('.timeline-label-col [data-milestone-off]')).toBeVisible();
     await shot(page, 'mandat-jalon-ferme-frise');

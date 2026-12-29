@@ -401,7 +401,7 @@ export function LockingBanner() {
   const routeRef = useRef(route);
   routeRef.current = route;
   useEffect(() => installTypingShelter(() => placeOf(routeRef.current)), []);
-  const failedAt = useSyncExternalStore(lockNotice.subscribe, lockNotice.get, lockNotice.get);
+  const notice = useSyncExternalStore(lockNotice.subscribe, lockNotice.get, lockNotice.get);
   const copies = useQuery(() => call('ui.unsaved'), [], () => false);
   const waiting = useQuery(() => call('ui.unsavedWaiting'), [], () => false);
   const reloadAll = () => {
@@ -413,10 +413,12 @@ export function LockingBanner() {
   useEffect(() => onCopyLeft(() => reload.current()), []);
   return (
     <>
-      {failedAt !== null && (
+      {notice !== null && (
         <div className="banner banner-warning" role="alert" data-lock-failed>
-          <strong>L’Espace de travail ne s’est pas verrouillé.</strong> Une saisie en cours (« {failedAt} ») n’a pas pu être mise à l’abri : l’Espace de travail est resté ouvert pour ne pas la perdre. Enregistrez-la ou
-          fermez-la ; l’Espace de travail se verrouillera la prochaine fois.{' '}
+          <strong>L’Espace de travail ne s’est pas verrouillé.</strong>{' '}
+          {notice.why === 'later'
+            ? 'Un enregistrement, une projection, une sauvegarde ou un autre travail est en cours. Attendez sa fin ou arrêtez-le, puis cliquez de nouveau sur le cadenas.'
+            : `Une saisie en cours (« ${notice.at} ») n’a pas pu être mise à l’abri : l’Espace de travail est resté ouvert pour ne pas la perdre. Enregistrez-la ou fermez-la ; l’Espace de travail se verrouillera la prochaine fois.`}{' '}
           <Button size="sm" variant="ghost" onClick={lockNotice.close}>
             J’ai compris
           </Button>

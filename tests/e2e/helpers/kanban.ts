@@ -474,8 +474,9 @@ async function dragTo(page: Page, ref: string, column: ColumnRef, pos: Position 
       if (to) {
         if (pos) {
           // Une main ne s'arrête jamais net : quelques petits mouvements sur place font arriver `dragover` à la position finale
-          // (le dernier pas d'un déplacement synthétique n'en produit pas toujours un avant le lâcher).
-          for (const dy of [1, 0, 1, 0]) {
+          // (le dernier pas d'un déplacement synthétique n'en produit pas toujours un avant le lâcher). La fin reste sur place :
+          // à la limite de deux zones de la carte, chaque pixel ferait un `dragenter` sans jamais de `dragover`.
+          for (const dy of [1, 0, 0, 0]) {
             await page.mouse.move(to.x, to.y + dy);
             await page.waitForTimeout(60); // attente voulue : rythme des petits mouvements avant le lâcher
           }

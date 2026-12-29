@@ -111,7 +111,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
     return;
   }
   const consent = dialog.getByLabel('Accord des permissions');
-  await consent.getByLabel(/Accorder « Lire des données »/).check();
+  await consent.getByLabel(/Accorder «\sLire des données\s»/).check();
   // Aucune portée par défaut : l'installation attend un choix explicite (modèle de portée de K).
   await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
   await consent.getByLabel('Portée').selectOption({ label: 'Un type d’élément' });
@@ -166,7 +166,7 @@ test('extension à code : signature affichée, accord explicite, échec explicit
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   const reconfirm = dialog.getByLabel('Accords à reconduire');
   await expect(reconfirm).toContainText('aucune identité commune avec la version installée');
-  await reconfirm.getByLabel(/Reconduire « Lire des données » — le projet « Projet de démonstration »/).check();
+  await reconfirm.getByLabel(/Reconduire «\sLire des données\s» — le projet «\sProjet de démonstration\s»/).check();
   await dialog.getByLabel(/J’accepte d’installer cette extension non signée/).check();
   await dialog.getByRole('button', { name: 'Installer l’extension' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);

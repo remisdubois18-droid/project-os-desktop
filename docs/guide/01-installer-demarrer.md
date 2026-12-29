@@ -241,7 +241,7 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 
 | Écran | Présentations (la première est celle de départ) |
 | --- | --- |
-| Menu de gauche | **Complet**, **Liste courte**, **Groupes à ouvrir** ou **Deux colonnes** |
+| Menu de gauche | **Groupes à ouvrir**, **Complet**, **Liste courte** ou **Deux colonnes** |
 | Cases du réseau des tâches | **Carte**, **Compacte** ou **Détaillée, avec les marges** |
 | Page « Modèles » du Studio | **Créer en haut, liste dessous**, **Rangée par sorte** ou **Vitrine** |
 | Éditeur de modèles | **Blocs, page, réglages**, **Outils en haut** ou **Page seule** |
@@ -250,12 +250,12 @@ Certains écrans ont plusieurs présentations. Choisissez la vôtre dans **Param
 
 Pour le menu de gauche :
 
+- **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois : cliquez sur un nom de groupe pour l’ouvrir.
 - **Complet** montre toutes les rubriques et les noms des projets en cours.
 - **Liste courte** retire les noms des projets du menu de **Portefeuille** : la liste est plus courte. Ils restent dans **Projets** et dans **Ma journée**.
-- **Groupes à ouvrir** range les rubriques par groupes. Un seul est ouvert à la fois.
 - **Deux colonnes** met les parties de l’application à gauche, et leurs rubriques à côté. Dans une petite fenêtre, les parties reviennent en haut.
 
-![Les quatre menus de gauche au choix : « Complet » est celui de départ](images/img-menu-gauche.webp)
+![Les quatre menus de gauche au choix](images/img-menu-gauche.webp)
 
 Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’une, et vous choisissez l’affichage en haut de la page :
 
@@ -267,7 +267,7 @@ Sauf dans **Complet**, des rubriques qui se ressemblent n’en font plus qu’un
 
 Dans un projet, cela vaut quand sa méthode a une liste nommée **Changements** ou **Livrables** qui montre tout. Une liste d’un autre nom, comme **Carnet de produit**, garde sa rubrique.
 
-Ce guide décrit le menu **Complet**.
+Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**, une rubrique que vous ne voyez pas est dans un groupe fermé. **Rechercher ou demander** l’ouvre aussi.
 
 **À savoir :** votre choix reste sur ce poste. Un éditeur déjà ouvert et un formulaire déjà enregistré gardent leur présentation.
 
@@ -372,8 +372,8 @@ Quatre **Recherches prêtes** sont déjà là : **Ce qui est bloqué**, **Mes é
 
 1. Dans **Portefeuille**, ouvrez **Projets**, puis cliquez **Nouveau projet**. Pour le tout premier, **Mon travail** propose aussi
    **Créer mon premier projet**.
-2. Choisissez une méthode. **Méthode simple** est déjà choisie, et **Voir le détail** montre ce qu’elle contient.
-3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec les quatre méthodes ci-dessous, lui seul est obligatoire.
+2. Sous **Quel est votre projet ?**, choisissez ce qui lui ressemble. **Autre projet** est déjà choisi.
+3. Cliquez **Continuer**, puis écrivez le **Nom du projet**. Avec **Autre projet**, lui seul est obligatoire.
 4. Si la méthode les propose, indiquez le responsable et la date de fin.
 5. Cliquez **Créer le projet**.
 
@@ -383,21 +383,27 @@ Le projet s’ouvre sur son **Tableau de bord**. Un cadre **Commencez par** prop
 Pour regarder avant de commencer, cliquez **Ouvrir un projet d’exemple** dans **Mon travail**, tant que vous n’avez aucun projet.
 **Effacer l’exemple…**, en haut de ce projet, le retire pour de bon.
 
-| Méthode | Pour quoi faire |
-|---|---|
-| **Méthode simple** | Suivre des actions, des décisions et des réunions, sans étape imposée |
-| **Méthode par phases** | Avancer par étapes, du cadrage à la réalisation puis à la clôture, avec des livrables et des jalons |
-| **Méthode vierge** | Partir d’une base sans étape imposée, à compléter vous-même |
-| **Tableau libre** | Créer vous-même les colonnes d’un tableau Kanban |
+Le type choisi donne la méthode : étapes, rubriques et documents déjà en place. Son nom est écrit sous les choix, et **Voir le détail**
+montre ce qu’elle contient.
 
-![Nouveau projet : quatre méthodes proposées, « Méthode simple » déjà choisie](images/img-nouveau-projet.webp)
+| Type de projet | Méthode utilisée |
+|---|---|
+| **Achat de matériel** | Achat de matériel |
+| **Déploiement** | Déploiement |
+| **Travaux** | Travaux |
+| **Événement** | Événement |
+| **Nouvel outil ou nouvelle organisation** | Accompagnement d’un changement |
+| **Logiciel ou application** | Agile itératif |
+| **Service à mettre en place** | Services |
+| **Autre projet** | Méthode simple, sans étape imposée |
+
+![Nouveau projet : le type de projet se choisit avant la méthode](images/img-nouveau-projet.webp)
 
 **À savoir :**
 
-- **Méthodes par type de projet**, sous ces quatre choix, en propose cinq : achat de matériel, déploiement, travaux, événement et
-  accompagnement d’un changement. Leurs rubriques sont déjà en place.
-- **Plus de méthodes prêtes à l’emploi** propose dix façons de gérer un projet. Dans les deux cas, le bouton devient alors **Ajouter la méthode et
-  continuer**, et l’écran peut demander quelques informations de plus.
+- Vos [modèles de projet](04-projets-vues.md#partir-dun-modèle-de-projet) paraissent sous leur type : choisissez-en un pour partir de ses tâches.
+- **Choisir une autre méthode**, replié, montre toutes les méthodes : par phases, vierge, tableau libre, celles prêtes à l’emploi et
+  vos copies. Le bouton devient **Ajouter la méthode et continuer** quand elle n’est pas encore dans l’Espace de travail.
 - Vous pouvez aussi copier et adapter une méthode ([chapitre 3](03-methodes-studio.md)).
 - **Compléter le cadrage maintenant (facultatif)** contient la **Description**, l’objectif et le contexte. Vous pouvez les remplir plus tard
   dans la **Fiche projet**.

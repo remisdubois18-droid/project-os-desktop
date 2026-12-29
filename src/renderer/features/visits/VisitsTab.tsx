@@ -261,7 +261,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
   const grouping = groupings.some(([key]) => key === by) ? by : groupings[0]![0];
   const rows = o.reserves.filter((x) => (show === 'all' ? true : show === 'late' ? x.late : isPending(x)));
   const total = o.reserves.length + o.visits.length;
-  const word = (typeKey: string) => findType(def, typeKey)!.label.toLowerCase();
+  const name = (typeKey: string) => findType(def, typeKey)!.label;
   const close = (saved: boolean) => {
     setAsked(null);
     if (saved) asked?.end(true);
@@ -299,12 +299,12 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
       <PageActions>
         {newReserve && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(r.typeKey)}>
-            Ajouter : {word(r.typeKey)}
+            + {name(r.typeKey)}
           </Button>
         )}
         {newVisit && (
           <Button variant={newReserve ? 'secondary' : 'primary'} onClick={() => ctx.createItem(v.typeKey)}>
-            Ajouter : {word(v.typeKey)}
+            + {name(v.typeKey)}
           </Button>
         )}
         {total > 0 && <RegisterExportButton register="visits" project={ctx.project} />}

@@ -174,7 +174,7 @@ test('champ qui prend le focus dans une fenêtre déjà ouverte : Échap rend le
     const cases = fenetre.getByTestId('checklist-block');
     await cases.getByLabel('Nouvelle case').fill('Écrire le scénario');
     await cases.getByRole('button', { name: 'Ajouter', exact: true }).click();
-    const renommer = cases.getByRole('button', { name: /^Renommer la case « Écrire le scénario »/ });
+    const renommer = cases.getByRole('button', { name: /^Renommer la case «\sÉcrire le scénario\s»/ });
     await renommer.focus();
     await page.keyboard.press('Enter');
     // Le champ prend le focus à son apparition (autoFocus), dans la fenêtre déjà ouverte.

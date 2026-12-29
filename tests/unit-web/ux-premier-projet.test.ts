@@ -18,9 +18,9 @@ function recordOf(projectFields: MethodVersionRecord['definition']['projectField
 }
 
 describe('UI-07 — étapes de l’assistant annoncées', () => {
-  it('l’étape 1 est annoncée « Étape 1 sur 2 » avec le choix de méthode', () => {
+  it('l’étape 1 est annoncée avec le choix de méthode, sans total tant que la méthode n’est pas lue (UXI-11)', () => {
     const html = renderToStaticMarkup(createElement(NewProjectWizard, { onClose: () => {}, onCreated: () => {} }));
-    expect(html).toContain('Étape 1 sur 2');
+    expect(html).toContain('>Étape 1</p>');
     expect(html).toContain('data-testid="wizard-step"');
     expect(html).toContain('Méthode du projet');
   });

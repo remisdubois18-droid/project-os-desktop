@@ -73,7 +73,7 @@ test('Mon travail « À venir », rappels détaillés, réunion « À clore », 
 
   // UX-N11 — le nombre du bouton « Rappels » est décomposé.
   await page.getByTestId('reminders-button').click();
-  await expect(page.getByTestId('reminders-breakdown')).toContainText(/^Le nombre \d+ du bouton additionne : .*1 en retard/);
+  await expect(page.getByTestId('reminders-breakdown')).toContainText(/^Le nombre \d+ du bouton additionne\s: .*1 en retard/);
   await page.getByTestId('reminders-button').click();
 
   // UX-N12 — réunion d'hier encore planifiée : « À clore » et deux gestes directs.

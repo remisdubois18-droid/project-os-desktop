@@ -74,7 +74,7 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   const type = page.getByLabel('Type de la tâche');
   if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
   await page.getByTestId('diagram-task-create').click();
-  await expect(announce).toHaveText(/^Tâche [A-Z]+-\d+ créée et reliée à la branche ; version 2 du schéma enregistrée\.$/);
+  await expect(announce).toHaveText(/^Tâche [A-Z]+-\d+ créée et reliée à la branche\s; version 2 du schéma enregistrée\.$/);
   await expect(editor).toHaveAttribute('data-dirty', 'false');
   await expect(page.getByTestId('diagram-version')).toContainText('version 2');
 
@@ -98,7 +98,7 @@ test('créer une tâche depuis une branche : tâche créée et branche reliée ;
   if ((await type.count()) > 0) await type.selectOption({ label: 'Action' });
   await page.getByTestId('diagram-task-create').click();
   // Un seul lot (D-351) : l'enregistrement refusé annule aussi la création de la tâche ; le schéma rangé (version 3) n'a pas changé.
-  await expect(announce).toHaveText(/^Rien n’a été écrit : le schéma n’a pas pu être enregistré avec le lien de la tâche \(Ce schéma a déjà une version 3, plus récente que la version 2 que vous modifiez : .*\)\. La tâche n’a pas été créée ; le schéma n’a pas changé\.$/);
+  await expect(announce).toHaveText(/^Rien n’a été écrit\s: le schéma n’a pas pu être enregistré avec le lien de la tâche \(Ce schéma a déjà une version 3, plus récente que la version 2 que vous modifiez\s: .*\)\. La tâche n’a pas été créée\s; le schéma n’a pas changé\.$/);
   expect((await tasks()).map((t) => t.title)).toEqual(['Préparer le budget']);
   const latest = await api<{ version: number; content: Model }>(page, 'documents.readDiagram', { documentId: doc.item.id });
   expect(latest.version).toBe(3);

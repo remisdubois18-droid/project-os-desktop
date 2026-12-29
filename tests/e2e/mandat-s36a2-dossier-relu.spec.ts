@@ -206,7 +206,7 @@ test('dossier relu sur un second poste : raccourci de la fiche, pièce jointe, s
       await dialog.getByRole('button', { name: 'Ouvrir et vérifier…' }).click();
       const result = dialog.getByTestId('dossier-open-result');
       await expect(result).toContainText('2 pièces conformes, 1 altérée, 0 manquante');
-      await expect(dialog.getByTestId('dossier-open-problems')).toContainText(/Version 1 de « [^»]*Cahier des charges\.docx » : altérée/);
+      await expect(dialog.getByTestId('dossier-open-problems')).toContainText(/Version 1 de «\s[^»]*Cahier des charges\.docx\s»\s: altérée/);
       await page.keyboard.press('Escape');
       await expect(dialog).toBeHidden();
     } finally {

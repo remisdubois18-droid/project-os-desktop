@@ -93,7 +93,7 @@ test('un problème est un bouton : l’élément prend le focus ; publier malgr�
   await expect.poll(() => focusedId(page)).toMatch(/^studio-views-\d+-columns$/);
 
   await page.getByRole('button', { name: 'Publier…' }).click();
-  const dialog = page.getByRole('dialog', { name: /Publier « Méthode Atelier » version 1\.0\.0/ });
+  const dialog = page.getByRole('dialog', { name: /Publier «\sMéthode Atelier\s» version 1\.0\.0/ });
   await expect(dialog.getByLabel('J’ai pris connaissance de ces alertes et je confirme la publication')).toHaveCount(0);
   await expect(dialog.getByRole('checkbox')).toHaveCount(0);
   const publish = dialog.getByRole('button', { name: 'Publier définitivement la version 1.0.0 malgré 1 point à vérifier', exact: true });

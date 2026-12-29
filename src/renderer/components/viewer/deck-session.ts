@@ -58,9 +58,12 @@ export function isTypingTarget(target: unknown): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
 }
 
-/** Touche du clavier de la console à traiter comme commande de séance (ni modificateur, ni répétition, ni saisie). */
+/** Fenêtre ouverte par-dessus la séance (la fiche d'une décision, D-886) : ses touches sont pour elle. */
+const inWindow = (target: unknown): boolean => !!(target as { closest?: (s: string) => unknown } | null)?.closest?.('[role="dialog"][aria-modal="true"]');
+
+/** Touche du clavier de la console à traiter comme commande de séance (ni modificateur, ni répétition, ni saisie, ni fenêtre ouverte). */
 export function consoleKeyCommand(e: { key: string; ctrlKey: boolean; altKey: boolean; metaKey: boolean; repeat: boolean; defaultPrevented: boolean; target: unknown }): SlideCommand | null {
-  if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTypingTarget(e.target)) return null;
+  if (e.defaultPrevented || e.repeat || e.ctrlKey || e.altKey || e.metaKey || isTypingTarget(e.target) || inWindow(e.target)) return null;
   return slideKeyCommand(e.key);
 }
 

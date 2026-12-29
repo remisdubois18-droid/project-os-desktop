@@ -107,7 +107,7 @@ test('S33-a — au clavier seul depuis « Mon travail » : décisions, objet blo
   const boutonBudget = decisions.getByRole('button', { name: /^Accueil numérique\s·\sD-\d+ Valider le budget$/ });
   const boutonPrestataire = decisions.getByRole('button', { name: /^Accueil numérique\s·\sD-\d+ Choisir le prestataire$/ });
   const boutonJalon = jalons.getByRole('button', { name: /^Accueil numérique\s·\sJ-\d+ Ouverture au public$/ });
-  const boutonBloquant = jalons.getByRole('button', { name: /^Prédécesseur en retard : Accueil numérique\s·\sA-\d+ Livrer le câblage$/ });
+  const boutonBloquant = jalons.getByRole('button', { name: /^Prédécesseur en retard\s: Accueil numérique\s·\sA-\d+ Livrer le câblage$/ });
   const boutonAction = retard.getByRole('button', { name: /^Accueil numérique\s·\sA-\d+ Livrer le câblage$/ });
   await expect(decisions).toContainText('décideur : Léa Martin');
   await expect(jalons.getByRole('list', { name: /Prédécesseurs en retard de (Accueil numérique\s·\s)?J-\d+ Ouverture au public/ })).toBeVisible();

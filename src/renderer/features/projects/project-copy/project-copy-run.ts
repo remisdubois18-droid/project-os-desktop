@@ -42,7 +42,7 @@ import { hasTeamRight } from '../../../../core/domain/project-writable';
 
 export type CopyCall = (method: string, params?: unknown) => Promise<unknown>;
 
-export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links' | 'runsheets';
+export type ProjectCopyStage = 'project' | 'phases' | 'labels' | 'items' | 'refs' | 'links' | 'runsheets' | 'meetings' | 'flows';
 
 export interface ProjectCopyFailure {
   stage: ProjectCopyStage;
@@ -79,6 +79,9 @@ export interface ProjectCopyResult {
   runsheetsTotal: number;
   /** Déroulés laissés : la personne n'a pas le droit d'en écrire dans le projet d'arrivée. */
   runsheetsRefused: number;
+  /** Projet tiré d'un modèle (D-994, D-995) : réunions, une série comptant pour toutes les siennes, et automatismes créés. */
+  meetingsDone?: number;
+  flowsDone?: number;
   /** Ce qui n'est pas copié par choix ou par règle (dit avant le clic et au bilan). */
   skipped: PlanSkipped;
   complete: boolean;

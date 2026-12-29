@@ -84,13 +84,13 @@ test('relier un agenda, comparer, trancher, appliquer', async () => {
     await expect(review.locator('[data-agenda-summary]')).toHaveText('Tout est à jour.');
     // Gestes rares de l'agenda : dans son menu « … » (réglages, historique, détacher après confirmation).
     const agenda = page.locator('[data-agenda]');
-    const others = agenda.getByRole('button', { name: /^Autres gestes pour « / });
+    const others = agenda.getByRole('button', { name: /^Autres gestes pour «\s/ });
     await others.click();
     await agenda.getByRole('menuitem', { name: 'Historique' }).click();
     await expect(agenda.getByRole('list', { name: 'Mises à jour de l’agenda' }).getByRole('listitem').first()).toContainText('2 changements faits');
     await others.click();
     await agenda.getByRole('menuitem', { name: 'Détacher…' }).click();
-    const confirmation = page.getByRole('dialog', { name: /^Détacher l’agenda « / });
+    const confirmation = page.getByRole('dialog', { name: /^Détacher l’agenda «\s/ });
     await expect(confirmation).toContainText('Plus rien ne sera échangé.');
     await confirmation.getByRole('button', { name: 'Annuler' }).click();
     await expect(agenda).toHaveCount(1);
@@ -247,7 +247,7 @@ test('envoi long : le compteur avance, l’arrêt garde ce qui est parti, et la 
     await expect(review.locator('[data-agenda-count]')).toHaveText(/^[2-7] sur 8$/);
     await review.getByRole('button', { name: 'Arrêter' }).click();
     await expect(review.locator('[data-agenda-progress]')).toContainText('Arrêt demandé');
-    await expect(review.locator('[data-agenda-summary]')).toContainText(/Prêt : [1-6] changements? vers l’agenda/);
+    await expect(review.locator('[data-agenda-summary]')).toContainText(/Prêt\s: [1-6] changements? vers l’agenda/);
     // Le bilan de l'envoi suivi se lit aussi, à côté de ce qui reste.
     await expect(review.locator('[data-agenda-result]')).toContainText(/arrêté avant/);
     const sent = dav.resources.size;

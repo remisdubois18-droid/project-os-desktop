@@ -95,7 +95,7 @@ test('demande qualifiée, acceptée puis devenue projet ; programme, direction e
 
   // Création du projet, préremplie, rattachée à la demande.
   await card.getByRole('button', { name: 'Créer le projet' }).click();
-  const wizard = page.getByRole('dialog', { name: 'Projet pour la demande DEM-001 — choisir une méthode' });
+  const wizard = page.getByRole('dialog', { name: 'Projet pour la demande DEM-001 — type de projet' });
   await wizard.getByRole('button', { name: 'Continuer' }).click();
   const info = page.getByRole('dialog', { name: 'Projet pour la demande DEM-001 — informations' });
   await expect(info.locator('#np-name')).toHaveValue('Rendez-vous en ligne');

@@ -237,7 +237,7 @@ test('Paul donne un projet à Marie, Marie le reprend, le modifie et le rend, Pa
     await recognizeOnScreen(p);
     await expect(p.getByText('Ce fichier met à jour le projet qui est déjà sur ce poste')).toBeVisible();
     await expect(p.getByRole('heading', { name: 'Pendant votre absence' })).toBeVisible();
-    await expect(p.getByText(/Marie : \d+ modifications?/)).toBeVisible();
+    await expect(p.getByText(/Marie\s: \d+ modifications?/)).toBeVisible();
     await expect(p.getByText(/\(Marie\)/)).toHaveCount(0); // aucun texte saisi dans la synthèse
     await expect(p.getByLabel(/Pourquoi reprenez-vous ce projet/)).toHaveCount(0);
     const update = p.getByRole('button', { name: 'Reprendre', exact: true });

@@ -22,9 +22,9 @@ Ce chapitre vous aide à prouver que le projet respecte ses règles, à renouvel
 ## Exigences et preuves
 
 Une **exigence** est ce que le projet doit respecter : une loi, une norme, un contrat, une règle interne. Une **preuve** montre qu’elle l’est : un
-certificat, une attestation, un procès-verbal. Ouvrez le volet **Documents** du projet, puis **Exigences et preuves**.
+certificat, une attestation, un procès-verbal. Ouvrez le volet **Risques et décisions** du projet, puis **Exigences et preuves**.
 
-1. Cliquez sur **Ajouter : exigence** et écrivez-la.
+1. Cliquez sur **+ Exigence** et écrivez-la.
 2. Sur sa ligne, cliquez sur **Ajouter une preuve**. Joignez le fichier et notez **Valable jusqu’au**.
 3. Quand la preuve est bonne, ouvrez **Toutes les preuves** et cliquez sur **Accepter**.
 
@@ -62,8 +62,8 @@ Le prochain contrôle est proposé si **Contrôle tous les (mois)** est rempli d
 
 Ouvrez le volet **Réunions et communication** du projet, puis **Formations**. Une formation a des **sessions** : une date, un lieu, un nombre de places.
 
-1. Cliquez sur **Ajouter : formation**. Notez ses places par session et, si elle se refait, **À refaire après (mois)**.
-2. Cliquez sur **Nouvelle session** pour lui donner une date et un lieu.
+1. Cliquez sur **+ Formation**. Notez ses places par session et, si elle se refait, **À refaire après (mois)**.
+2. Cliquez sur **+ Session** pour lui donner une date et un lieu.
 3. Cliquez sur **Inscrire…**. Choisissez les personnes, ou collez une liste avec un nom par ligne.
 
 **À savoir :**

@@ -147,13 +147,13 @@ test('Test A : 5 étapes, 2 validations, 3 documents — créés, essayés, publ
   expect((def.deliverables ?? []).filter((d) => d.point !== undefined)).toHaveLength(2);
   // Intégration g38 : depuis SM-24, le Test A porte des « à vérifier » (critère 6 de SM-24) ; aucun bloquant. (L'essai est ouvert devant :
   // la région est lue dans le document, sans passer par l'arbre d'accessibilité que la fenêtre masque.)
-  await expect(page.locator('[aria-label="Problèmes de la méthode"]')).toContainText(/détectés? : 0 bloquant,/);
+  await expect(page.locator('[aria-label="Problèmes de la méthode"]')).toContainText(/détectés?\s: 0 bloquant,/);
   await shot(page, 'sm25-05-brouillon');
 
   // Essai (déjà ouvert) puis publication.
   actions += 1; // 6 [Publier…]
   await trial.getByRole('button', { name: 'Publier…' }).click();
-  const publish = page.getByRole('dialog', { name: /Publier « Méthode Atelier » version 1\.0\.0/ });
+  const publish = page.getByRole('dialog', { name: /Publier «\sMéthode Atelier\s» version 1\.0\.0/ });
   await expect(publish).toBeVisible();
   // Les points « à vérifier » sont nommés ; la case qui les reconnaît n'est pas une action principale (cocher).
   const confirm = publish.getByRole('checkbox');
