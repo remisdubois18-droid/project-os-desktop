@@ -27,11 +27,13 @@ function nodeSvg(model: DiagramModel, node: DiagramNode, at: (b: Box) => Box): s
   const paint = { fill: colors.fill, stroke: colors.stroke, 'stroke-width': 1.5 };
   let outline: string;
   let textWidth = b.w - 16;
+  let top = 0;
   const drawn = shapeDrawing(shape, b.w, b.h);
   if (drawn) {
     const at0 = { transform: `translate(${num(b.x)} ${num(b.y)})` };
     outline = el('g', at0, el('path', { d: drawn.outline, ...paint }) + (drawn.lines ? el('path', { d: drawn.lines, ...paint, fill: 'none' }) : ''));
     textWidth = b.w * drawn.textWidth;
+    top = drawn.textTop ?? 0;
   } else if (shape === 'decision') {
     const cx = b.x + b.w / 2;
     const cy = b.y + b.h / 2;
@@ -47,13 +49,13 @@ function nodeSvg(model: DiagramModel, node: DiagramNode, at: (b: Box) => Box): s
     // Personne : le nom en gras, puis sa fonction.
     const name = wrapLabel(displayLabel(node.label), textWidth / CHAR_W, 1);
     const job = wrapLabel(detail, textWidth / CHAR_W, Math.max(1, (b.h - 8) / LINE_HEIGHT - 1));
-    const top = b.y + b.h / 2 - ((name.length + job.length) * LINE_HEIGHT) / 2;
-    return el('g', {}, outline + textBlock(name, b.x + b.w / 2, top + (name.length * LINE_HEIGHT) / 2, { 'font-weight': 600 }) + textBlock(job, b.x + b.w / 2, top + name.length * LINE_HEIGHT + (job.length * LINE_HEIGHT) / 2, { 'font-size': 12 }));
+    const first = b.y + b.h / 2 - ((name.length + job.length) * LINE_HEIGHT) / 2;
+    return el('g', {}, outline + textBlock(name, b.x + b.w / 2, first + (name.length * LINE_HEIGHT) / 2, { 'font-weight': 600 }) + textBlock(job, b.x + b.w / 2, first + name.length * LINE_HEIGHT + (job.length * LINE_HEIGHT) / 2, { 'font-size': 12 }));
   }
-  const lines = wrapLabel(displayLabel(node.label), textWidth / CHAR_W, Math.max(1, (b.h - 8) / LINE_HEIGHT));
+  const lines = wrapLabel(displayLabel(node.label), textWidth / CHAR_W, Math.max(1, (b.h - top - 8) / LINE_HEIGHT));
   // Branche reliée à une tâche : une pastille, sans identifiant ni titre.
   const linked = node.itemId !== undefined ? el('circle', { cx: b.x + b.w - 8, cy: b.y + 8, r: 4, fill: colors.stroke }) : '';
-  return el('g', {}, outline + textBlock(lines, b.x + b.w / 2, b.y + b.h / 2) + linked);
+  return el('g', {}, outline + textBlock(lines, b.x + b.w / 2, b.y + (top + b.h) / 2) + linked);
 }
 
 function arrowHead(from: { x: number; y: number }, to: { x: number; y: number }): string {
@@ -71,19 +73,60 @@ function arrowHead(from: { x: number; y: number }, to: { x: number; y: number })
   return el('polygon', { points: `${num(to.x)},${num(to.y)} ${num(bx + px)},${num(by + py)} ${num(bx - px)},${num(by - py)}`, fill: LINE });
 }
 
+/** Bouts d'un trait droit, au bord des deux formes. */
+export const linkEnds = (a: Box, b: Box, aDiamond: boolean, bDiamond: boolean) => ({ from: borderPoint(a, b.x + b.w / 2, b.y + b.h / 2, aDiamond), to: borderPoint(b, a.x + a.w / 2, a.y + a.h / 2, bDiamond) });
+
+/** Trait qui doit se voir de chaque côté de son étiquette : de quoi reconnaître la ligne et sa pointe. */
+const SHOWN = 16;
+
+/**
+ * Étiquette d'un lien : au milieu du trait quand il se voit encore de chaque côté, sinon au-dessus ou à droite (SD-15). Entre deux formes trop
+ * proches pour elle, elle passe au-dessus des deux (`top` : le haut de la plus haute).
+ */
+export function placeLabel(text: string, from: { x: number; y: number }, to: { x: number; y: number }, top: number): { lines: string[]; box: Box } {
+  const lines = wrapLabel(text, 28, 2);
+  const w = Math.max(...lines.map((l) => signs(l))) * CHAR_W + 10;
+  const h = lines.length * LINE_HEIGHT + 4;
+  const [dx, dy] = [Math.abs(to.x - from.x), Math.abs(to.y - from.y)];
+  let cx = (from.x + to.x) / 2;
+  let cy = (from.y + to.y) / 2;
+  const hidden = dx >= dy ? w * Math.hypot(1, dx ? dy / dx : 0) : h * Math.hypot(1, dy ? dx / dy : 0);
+  if (Math.hypot(dx, dy) < hidden + 2 * SHOWN) {
+    if (dx < dy) cx += w / 2 + 6 + (h / 2) * (dx / dy);
+    else if (dx >= w) cy -= h / 2 + 4 + (w / 2) * (dy / dx);
+    else cy = top - h / 2 - 2;
+  }
+  return { lines, box: { x: cx - w / 2, y: cy - h / 2, w, h } };
+}
+
+/** Cadre du dessin : celui des formes, agrandi au besoin pour qu'une étiquette passée au-dessus ou à côté ne sorte pas de la feuille. */
+export function drawingBounds(model: DiagramModel, bands: ReturnType<typeof laneBands>): Box {
+  const bounds = diagramBounds(model, bands);
+  let [left, top, right, bottom] = [bounds.x, bounds.y, bounds.x + bounds.w, bounds.y + bounds.h];
+  const byId = new Map(model.nodes.map((n) => [n.id, n]));
+  const inside = MARGIN - 4;
+  for (const e of model.edges) {
+    const [from, to, text] = [byId.get(e.from), byId.get(e.to), e.label?.trim()];
+    if (!from || !to || !text) continue;
+    const [a, b] = [nodeBox(model, from), nodeBox(model, to)];
+    const ends = linkEnds(a, b, shapeOf(model, from) === 'decision', shapeOf(model, to) === 'decision');
+    const { box } = placeLabel(text, ends.from, ends.to, Math.min(a.y, b.y));
+    left = Math.min(left, box.x + inside);
+    top = Math.min(top, box.y + inside);
+    right = Math.max(right, box.x + box.w - inside);
+    bottom = Math.max(bottom, box.y + box.h - inside);
+  }
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
 function linkSvg(a: Box, b: Box, opts: { arrow: boolean; aDiamond: boolean; bDiamond: boolean; label?: string | undefined }): string {
-  const from = borderPoint(a, b.x + b.w / 2, b.y + b.h / 2, opts.aDiamond);
-  const to = borderPoint(b, a.x + a.w / 2, a.y + a.h / 2, opts.bDiamond);
+  const { from, to } = linkEnds(a, b, opts.aDiamond, opts.bDiamond);
   let out = el('line', { x1: from.x, y1: from.y, x2: to.x, y2: to.y, stroke: LINE, 'stroke-width': 1.5 });
   if (opts.arrow) out += arrowHead(from, to);
   const text = opts.label?.trim();
   if (text) {
-    const lines = wrapLabel(text, 28, 2);
-    const w = Math.max(...lines.map((l) => signs(l))) * CHAR_W + 10;
-    const h = lines.length * LINE_HEIGHT + 4;
-    const cx = (from.x + to.x) / 2;
-    const cy = (from.y + to.y) / 2;
-    out += el('rect', { x: cx - w / 2, y: cy - h / 2, width: w, height: h, fill: '#ffffff', stroke: 'none' }) + textBlock(lines, cx, cy, { 'font-size': 12 });
+    const { lines, box } = placeLabel(text, from, to, Math.min(a.y, b.y));
+    out += el('rect', { x: box.x, y: box.y, width: box.w, height: box.h, fill: '#ffffff', stroke: 'none' }) + textBlock(lines, box.x + box.w / 2, box.y + box.h / 2, { 'font-size': 12 });
   }
   return out;
 }
@@ -115,7 +158,7 @@ export interface DiagramSvgOptions {
 export function diagramSvg(model: AnyDiagramModel, options: DiagramSvgOptions = {}): DiagramSvg {
   if (model.kind === 'whiteboard') return whiteboardSvg(model, options);
   const bands = laneBands(model);
-  const bounds = diagramBounds(model, bands);
+  const bounds = drawingBounds(model, bands);
   const width = Math.ceil(bounds.w + 2 * MARGIN);
   const height = Math.ceil(bounds.h + 2 * MARGIN);
   const ox = MARGIN - bounds.x;

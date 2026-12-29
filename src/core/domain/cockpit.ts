@@ -18,7 +18,7 @@ import { formatAmount, roundAmount } from '../finance/format';
 import { otherUnitEstimatesText, otherUnitText, timesheetMeasures, unknownRemainingText, type TimesheetMeasuresInput } from '../timesheets';
 import { computeWbsRollups, WBS_NO_LOAD_TEXT } from './wbs-rollup';
 import { buildWbsTree } from './wbs-tree';
-import type { BoardMarks } from './work-due';
+import { dueOr, type BoardMarks } from './work-due';
 
 export interface CockpitEntry {
   id: string;
@@ -104,7 +104,7 @@ export function cockpitEntry(def: MethodDefinition, item: Item, date: string | n
 export function openDue(def: MethodDefinition, items: readonly Item[]): (CockpitEntry & { date: string })[] {
   return items
     .filter((i) => !i.deletedAt && OPEN.includes(findState(findWorkflow(def, i.typeKey), i.state)?.category ?? null))
-    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .map((i) => cockpitEntry(def, i, dueOr(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due'))))
     .filter((e): e is CockpitEntry & { date: string } => e.date !== null)
     .sort(byDateThenRef);
 }
@@ -141,7 +141,7 @@ export function viewCardEntries(
       if (!wanted) return OPEN.includes(category);
       return category === null ? wanted.some((c) => OPEN_STATE_CATEGORIES.includes(c)) : wanted.includes(category);
     })
-    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start')))
+    .map((i) => cockpitEntry(def, i, dueOr(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due', 'date', 'start'))))
     .sort(byDateThenRef);
   return { total: matches.length, entries: matches.slice(0, opts.limit) };
 }
@@ -299,13 +299,13 @@ export function computeCockpit(def: MethodDefinition, items: Item[], today: stri
 
   const blocked = live
     .filter((i) => findState(findWorkflow(def, i.typeKey), i.state)?.blocked === true)
-    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .map((i) => cockpitEntry(def, i, dueOr(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due'))))
     .sort(byDateThenRef);
   const blockedIds = new Set(blocked.map((e) => e.id));
 
   const openActions = live
     .filter((i) => hasTrait(i, 'action') && isOpen(i) && findState(findWorkflow(def, i.typeKey), i.state)?.blocked !== true)
-    .map((i) => cockpitEntry(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due')))
+    .map((i) => cockpitEntry(def, i, dueOr(def, i, roleDate(findType(def, i.typeKey), i.fields, 'due'))))
     .sort(byDateThenRef);
 
   // À prendre : la date limite (rôle « échéance ») dit quand décider ; la date de décision, saisie d'avance, ne la masque pas.

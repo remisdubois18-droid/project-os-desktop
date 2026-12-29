@@ -80,6 +80,16 @@ import { deploiement_1_0_0 } from './deploiement-1.0.0';
 import { travaux_1_0_0 } from './travaux-1.0.0';
 import { evenement_1_0_0 } from './evenement-1.0.0';
 import { accompagnement_1_0_0 } from './accompagnement-1.0.0';
+import { cycleV_2_6_0 } from './cycle-v-2.6.0';
+import { iterationsCourtes_2_7_0 } from './iterations-courtes-2.7.0';
+import { agile_1_7_0 } from './agile-1.7.0';
+import { agilepm_1_6_0 } from './agilepm-1.6.0';
+import { safe_1_6_0 } from './safe-1.6.0';
+import { services_2_6_0 } from './services-2.6.0';
+import { achatMateriel_1_1_0 } from './achat-materiel-1.1.0';
+import { deploiement_1_1_0 } from './deploiement-1.1.0';
+import { travaux_1_1_0 } from './travaux-1.1.0';
+import { accompagnement_1_1_0 } from './accompagnement-1.1.0';
 
 /** Préfixe réservé des clés de la bibliothèque. */
 export const METHOD_LIBRARY_PREFIX = 'pret.' as const;
@@ -178,6 +188,17 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: travaux_1_0_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
   { definition: evenement_1_0_0, projectType: true, idea: 'Une date qui ne bouge pas : temps forts, salles et matériel réservés, budget et recettes, déroulé du jour heure par heure.' },
   { definition: accompagnement_1_0_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
+  // Audit du 2026-12-29 (D-870 à D-873) : recette du Cycle en V, carte « En retard », remise du matériel et des lots, dates cohérentes ; idée reprise de la source.
+  { definition: cycleV_2_6_0, idea: 'Exigences, conception et réalisation, puis vérification en miroir ; documents et revues attendus à chaque fin d’étape, jusqu’à la recette.' },
+  { definition: iterationsCourtes_2_7_0, idea: 'Produit construit par sprints courts : carnet de produit, objectif de sprint, revue et rétrospective attendues ; Guide Scrum 2020 cité.' },
+  { definition: agile_1_7_0, idea: 'Vision partagée, carnet ordonné par la valeur, itérations courtes terminées par une démonstration, versions livrées régulièrement.' },
+  { definition: agilepm_1_6_0, idea: 'Date et budget tenus, contenu ajusté : exigences classées par importance, périodes de durée fixe, revue avec le métier, six étapes de l’idée au bilan.' },
+  { definition: safe_1_6_0, idea: 'Plusieurs équipes qui livrent ensemble : cycle de planification commun, dépendances suivies, démonstration commune ; niveau projet et équipes d’équipes seulement.' },
+  { definition: services_2_6_0, idea: 'Mise en service et vie d’un service : changements arbitrés, mise en œuvre planifiée, démarrage suivi ; documents et revues attendus.' },
+  { definition: achatMateriel_1_1_0, projectType: true, idea: 'Du besoin à la remise du matériel : offres comparées, commande, livraisons contrôlées, matériel remis à chacun, factures payées.' },
+  { definition: deploiement_1_1_0, projectType: true, idea: 'La même chose installée à plusieurs endroits : un site pilote, puis des vagues ; une grille montre chaque site et chaque étape.' },
+  { definition: travaux_1_1_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
+  { definition: accompagnement_1_1_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
 ];
 
 export {
@@ -253,4 +274,14 @@ export {
   travaux_1_0_0,
   evenement_1_0_0,
   accompagnement_1_0_0,
+  cycleV_2_6_0,
+  iterationsCourtes_2_7_0,
+  agile_1_7_0,
+  agilepm_1_6_0,
+  safe_1_6_0,
+  services_2_6_0,
+  achatMateriel_1_1_0,
+  deploiement_1_1_0,
+  travaux_1_1_0,
+  accompagnement_1_1_0,
 };

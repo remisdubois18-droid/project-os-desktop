@@ -233,9 +233,12 @@ export interface ProcurementContractRow {
   /** Jours du calendrier d'aujourd'hui à la date limite de préavis (négatif : passée). */
   noticeDaysLeft: number | null;
   initial: number | null;
-  /** Somme des avenants non annulés liés. */
+  /** Somme des avenants signés liés : ni annulés, ni encore au statut « à faire » (D-866). */
   amendmentsTotal: number;
   amendmentsCount: number;
+  /** Avenants liés pas encore signés : hors du montant actuel (D-866). */
+  amendmentsPending: number;
+  amendmentsPendingCount: number;
   /** Montant initial + avenants ; null sans montant initial ni avenant. */
   current: number | null;
   /** Part des avenants en % du montant initial ; null si le montant initial est vide ou nul. */
@@ -309,6 +312,8 @@ export interface ProcurementAmendmentRow {
   state: string | null;
   stateLabel: string | null;
   excluded: boolean;
+  /** Pas encore signé : statut « à faire » (D-866). Un type sans statuts compte tout de suite. */
+  pending: boolean;
   amount: number | null;
   date: string | null;
   contractId: string | null;
@@ -446,12 +451,14 @@ export type ProcurementAlertKind =
   | 'notice'
   | 'threshold'
   | 'amendments'
+  | 'contract_not_signed'
   | 'negative'
   | 'without_order'
   | 'pending_over_cap'
   | 'payment_late'
   | 'payment_soon'
   | 'paid_without_approval'
+  | 'paid_not_closed'
   | 'agreement_changed'
   | 'paid_over_due'
   | 'retention_due'

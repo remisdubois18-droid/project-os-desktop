@@ -125,7 +125,13 @@ describe('j2b (a) — Studio : réglage gardé au niveau « visas » seulement ;
       const { quality, visits: _visits, ...others } = modules ?? {}; // « Réserves et visites » (D-791) a son propre rôle « reserves »
       expect(JSON.stringify({ ...rest, modules: others }), e.definition.key).not.toContain('"reserves":');
       // Tranche atelier-exigence (2026-12-10) : Cycle en V 2.3.0 et AgilePM 1.3.0 déclarent aussi le rôle « Exigences » ; leurs suivantes le gardent.
-      const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0', 'pret.cycle_v@2.4.0', 'pret.agilepm@1.4.0', 'pret.cycle_v@2.5.0', 'pret.agilepm@1.5.0'].includes(`${e.definition.key}@${e.definition.version}`);
+      if (`${e.definition.key}@${e.definition.version}` === 'pret.cycle_v@2.6.0') {
+        // D-870 : essais et anomalies, déjà dans la méthode, sont enfin déclarés à la recette.
+        expect(Object.keys(quality as object)).toEqual(['requirements', 'tests', 'anomalies', 'reserves']);
+        expect((quality as { reserves: unknown }).reserves).toEqual({ typeKey: 'reserve' });
+        continue;
+      }
+      const exigences = ['pret.cycle_v@2.3.0', 'pret.agilepm@1.3.0', 'pret.cycle_v@2.4.0', 'pret.agilepm@1.4.0', 'pret.cycle_v@2.5.0', 'pret.agilepm@1.5.0', 'pret.agilepm@1.6.0'].includes(`${e.definition.key}@${e.definition.version}`);
       if (quality !== undefined) expect(quality, e.definition.key).toEqual(exigences ? { requirements: { typeKey: 'exigence' }, reserves: { typeKey: 'reserve' } } : { reserves: { typeKey: 'reserve' } });
     }
   });

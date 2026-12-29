@@ -113,7 +113,7 @@ test('notification au lancement (nombres seulement), centre « Rappels », une l
   await expect(panel.locator('[data-group="overdue"]')).toContainText('Projet rappels');
   await expect(panel.locator('[data-group="overdue"]')).toContainText('en retard de 3 jours de travail');
   await expect(panel.locator('[data-group="soon"]')).toContainText('Écrire la note');
-  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 3 jours de travail');
+  await expect(panel.locator('[data-group="soon"]')).toContainText('dans 2 jours de travail');
   await shot(page, 'a4-rappels-01-centre', { hideNotifications: true });
 
   // Échap ferme et rend le focus au bouton.

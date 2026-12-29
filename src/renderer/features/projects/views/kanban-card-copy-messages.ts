@@ -9,7 +9,7 @@ import type { CopyFailure, CopyResult } from './card-copy-run';
 export const REUSE_TITLE = 'Réutiliser cet élément';
 export const COPY_BUTTON = 'Copier l’élément';
 export const COPY_HELP =
-  'La copie reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases décochées, sans responsable ni échéance. Les commentaires, les pièces jointes, la couverture et la marque « Terminé » ne suivent pas. L’élément d’origine ne change pas.';
+  'La copie reprend le titre, les champs saisis, les étiquettes, la contrainte de date et la date limite. Les listes à cocher suivent avec leur titre, cases décochées, sans responsable ni échéance. Les commentaires, les pièces jointes, la couverture et la marque « Terminé » ne suivent pas. Ce qui dit ce qui est arrivé (accord, paiement, remise, étape faite) part vide. L’élément d’origine ne change pas.';
 /** Bouton qui déplie l'explication de la section « Réutiliser cet élément » (reste de UX-N08 : aides de la fiche repliées). */
 export const REUSE_HELP_TOGGLE = 'Qu’est-ce qui est repris ?';
 export const COPY_DATES = 'Les dates sont reprises : changez-les si besoin.';

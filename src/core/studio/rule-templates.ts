@@ -34,15 +34,15 @@ function yesCondition(f: FieldDef): MethodRuleCondition | null {
   return yes ? { op: 'eq', field: f.key, value: yes.key } : null;
 }
 
-/** Règle de la méthode tirée du modèle, avec les questions de la méthode quand elles existent ; `null` : rien dans la méthode ne correspond. */
-export function ruleFromTemplate(def: MethodDefinition, templateKey: string, id: string): ConditionalRule | null {
+/** Règle de la méthode tirée du modèle (`level` : rang du niveau de criticité qui la déclenche, le deuxième par défaut), avec les questions de la méthode quand elles existent ; `null` : rien dans la méthode ne correspond. */
+export function ruleFromTemplate(def: MethodDefinition, templateKey: string, id: string, level = 1): ConditionalRule | null {
   const rule = (label: string, when: MethodRuleCondition): ConditionalRule => ({ id, label, when, then: [] });
   switch (templateKey) {
     case 'criticite': {
       const named = def.projectCriticality ? def.projectFields.find((f) => f.key === def.projectCriticality!.field) : undefined;
       const f = named && named.type === 'enum' && (named.options ?? []).length > 1 ? named : choices(def, /critic|urgence|priorit/i)[0];
-      const level = f?.options?.[1];
-      return f && level ? rule(`Criticité ${lower(level.label)}`, { op: 'at_least', field: f.key, value: level.key }) : null;
+      const from = f?.options?.[level];
+      return f && from ? rule(`Criticité ${lower(from.label)}`, { op: 'at_least', field: f.key, value: from.key }) : null;
     }
     case 'type': {
       const f = choices(def, /type/i)[0];

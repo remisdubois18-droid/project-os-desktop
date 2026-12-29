@@ -17,7 +17,7 @@
  * (`sameName`, comme un alias — aucune autre règle de comparaison) : un nom renommé ou fusionné sous un autre nom peut être proposé de nouveau.
  */
 import { normalizeLabel } from '../domain/text';
-import { normalizeName, sameName } from '../domain/workcal-resolve';
+import { mixesConfusableScripts, normalizeName, sameName } from '../domain/workcal-resolve';
 
 /** Longueur maximale d'un nom de personne (celle d’un nom de ressource). */
 export const PERSON_NAME_MAX = 200;
@@ -259,6 +259,8 @@ export type NameCheck = { ok: true; name: string } | { ok: false; message: strin
 export function validatePersonName(raw: string, dir: PeopleDirectory, selfId?: string): NameCheck {
   const name = normalizeName(raw);
   if (name === '') return { ok: false, message: 'Le nom de la personne est obligatoire.' };
+  if (/\p{Surrogate}/u.test(name)) return { ok: false, message: 'Ce nom contient un signe qui ne se lit pas : donnez un autre nom.' };
+  if (mixesConfusableScripts(name)) return { ok: false, message: 'Ce nom mêle plusieurs alphabets qui se ressemblent (latin, cyrillique, grec) : écrivez-le dans un seul.' };
   if (name.length > PERSON_NAME_MAX) return { ok: false, message: `Le nom d’une personne tient en ${PERSON_NAME_MAX} signes au plus.` };
   for (const p of dir.people) {
     if (p.id === selfId) continue;

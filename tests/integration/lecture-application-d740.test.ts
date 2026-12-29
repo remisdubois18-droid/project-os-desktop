@@ -5,6 +5,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { createServer, request, type Server } from 'node:http';
+import { connect, type Socket } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { build } from 'esbuild';
@@ -12,6 +13,7 @@ import { unzipSync } from 'fflate';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { setBridgeFileForTests } from '../../src/backend/modules/providers/reading/claude-file';
+import { DOOR } from '../../src/backend/modules/providers/reading/door';
 import type { DataClassKey } from '../../src/core/providers/data-classes';
 import { BLOCK_START, KEY_HEADER } from '../../src/core/providers/reading/codex-config';
 import type { ReaderApp } from '../../src/core/providers/reading/tools';
@@ -452,6 +454,24 @@ describe('fichier pour Claude', () => {
   });
 });
 
+describe('accès très demandé (D-849)', () => {
+  it('une application reconnue lit même quand beaucoup de liaisons sont ouvertes', async () => {
+    const code = await ouvrir();
+    const muettes: Socket[] = [];
+    try {
+      for (let i = 0; i < DOOR.connectionsMax + 8; i += 1) {
+        const s = connect(portOf(), '127.0.0.1');
+        s.on('error', () => undefined);
+        muettes.push(s);
+        await new Promise((r) => s.once('connect', r));
+      }
+      expect((await lire(code, 'projets')).isError).toBe(false);
+    } finally {
+      for (const s of muettes) s.destroy();
+    }
+  });
+});
+
 describe('réglages de ChatGPT', () => {
   const fichier = () => join(codex, 'config.toml');
   it('ajoute son seul passage, le remplace, puis le retire ; le reste ne bouge pas', async () => {
@@ -471,6 +491,51 @@ describe('réglages de ChatGPT', () => {
     expect(deux).not.toContain(code);
     expect((await app.call('assistantReading.close', { app: 'chatgpt' })).leftInChatGpt).toBe(false);
     expect(readFileSync(fichier(), 'utf8').trimEnd()).toBe(avant.trimEnd());
+  });
+
+  const codeEcrit = () => /"([A-Za-z0-9_-]{43})"/.exec(readFileSync(fichier(), 'utf8'))![1]!;
+  const statut = async (code: string) => (await poster(demande('projets'), { headers: { [KEY_HEADER]: code } })).status;
+  async function rouvrir(): Promise<void> {
+    const { directory } = app.currentSession!.info;
+    await app.call('workspace.close');
+    await app.call('workspace.open', { directory });
+    await expect.poll(async () => (await app.call('assistantReading.state')).door).not.toBe('blocked');
+    await expect.poll(async () => (await app.call('assistantReading.state')).access[1]!.at).not.toBeNull();
+  }
+
+  it('le code ne vaut que pour une ouverture : il change seul dans les réglages de ChatGPT (D-849)', async () => {
+    mkdirSync(codex);
+    writeFileSync(fichier(), 'model = "x"\n');
+    await app.call('assistantReading.open', { app: 'chatgpt', projectIds: [paie], classes: [], consent: true });
+    await app.call('assistantReading.connectChatGpt');
+    const ancien = codeEcrit();
+    expect(await statut(ancien)).toBe(200);
+    await rouvrir();
+    await expect.poll(codeEcrit).not.toBe(ancien);
+    expect(await statut(ancien)).toBe(401);
+    expect(await statut(codeEcrit())).toBe(200);
+    expect(readFileSync(fichier(), 'utf8')).toMatch(/^model = "x"\n/);
+  });
+
+  it('passage retiré par la personne : aucun code ne vaut, rien n’est remis, l’écran le demande (D-849)', async () => {
+    mkdirSync(codex);
+    await app.call('assistantReading.open', { app: 'chatgpt', projectIds: [paie], classes: [], consent: true });
+    await app.call('assistantReading.connectChatGpt');
+    writeFileSync(fichier(), 'model = "x"\n');
+    await rouvrir();
+    await expect.poll(async () => (await app.call('assistantReading.state')).access[1]!.hasCode).toBe(false);
+    expect((await app.call('assistantReading.state')).door).toBe('off');
+    expect(readFileSync(fichier(), 'utf8')).toBe('model = "x"\n');
+  });
+
+  it('adresse tenue par un autre programme : aucun code n’est écrit (D-849)', async () => {
+    mkdirSync(codex);
+    await app.call('assistantReading.open', { app: 'chatgpt', projectIds: [paie], classes: [], consent: true });
+    const autre = createServer();
+    ecoutes.push(autre);
+    await new Promise<void>((r) => autre.listen(portOf(), '127.0.0.1', () => r()));
+    await expect(app.call('assistantReading.connectChatGpt')).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(existsSync(fichier())).toBe(false);
   });
 
   it.each([

@@ -386,7 +386,10 @@ function movable(from: string, to: string, limit: number): boolean {
 export function setAsideOrphans(db: Db, directory: string, now: Date, minAgeMs = ORPHAN_MIN_AGE_MS, rename: (from: string, to: string) => void = renameSync): SetAsideResult {
   const found = findOrphanFiles(db, directory);
   const limit = now.getTime() - minAgeMs;
-  const eligible = found.filter((o) => o.youngestMs <= limit);
+  // Fichier déjà effacé pour la personne, que son retrait attend encore (D-841) : le mettre de côté le garderait pour toujours.
+  const erased = hasColumns(db, 'trash_pending_files', ['path']) ? db.all<{ path: string }>('SELECT path FROM trash_pending_files').map((r) => keyOf(r.path)) : [];
+  const waits = new Set(found.filter((o) => erased.some((p) => keyOf(o.rel) === p || keyOf(o.rel).startsWith(`${p}/`))).map((o) => o.group));
+  const eligible = found.filter((o) => o.youngestMs <= limit && !waits.has(o.group));
   if (eligible.length === 0) return { moved: 0, left: 0, folder: null };
   const base = join(directory, SET_ASIDE_DIR);
   const folder = newSetAsideFolder(directory, now);

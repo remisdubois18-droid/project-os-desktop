@@ -976,6 +976,8 @@ export class ProviderService {
     const runId = newId();
     // Une réponse par partie ; tout ou rien : un échec d'une partie n'écrit que sa trace.
     const responses: string[] = [];
+    /** Parties dont la réponse a été coupée par le service. */
+    const cutParts: number[] = [];
     let usage: AssistantUsage | null = null;
     let failure: AssistantError | null = null;
     // Texte d'une transcription : l'accord d'enregistrement est relu avant chaque partie et avant de conserver quoi que
@@ -1011,6 +1013,7 @@ export class ProviderService {
         const res = await this.#send(preview.config.id, request, prepared.timeoutMs);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
+        if (answer.truncated) cutParts.push(i + 1);
         usage = addUsage(usage, answer.usage);
       }
     } catch (e) {
@@ -1072,6 +1075,9 @@ export class ProviderService {
       const partsNote: CodedWarning = { code: 'parties', count: responses.length };
       parsed.warnings.unshift(codedWarningText(partsNote));
       parsed.coded = [partsNote, ...(parsed.coded ?? parsed.warnings.slice(1).map(() => GENERIC_WARNING))];
+    }
+    if (!parsed && cutParts.length > 0) {
+      return fail(new AssistantError('too_large', 'La réponse de l’assistant a été coupée par la limite de longueur : aucune proposition créée. Augmentez le nombre maximal de jetons de la connexion, ou envoyez un texte plus court.'));
     }
     if (!parsed) {
       return fail(new AssistantError('invalid_response', 'La réponse de l’assistant n’est pas exploitable (propositions par point au format JSON attendu, natures action, décision, réserve ou question) : aucune proposition créée.'));
@@ -1402,7 +1408,7 @@ export class ProviderService {
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
         const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
-        return { text: answer.text, model: answer.model, usage: answer.usage };
+        return answer;
       },
       unchanged: (conn) => {
         const now = this.s.db.get<ConfigRow>('SELECT * FROM provider_configs WHERE id = ?', conn.configId);

@@ -97,6 +97,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   // D-537 : ce qui est à vérifier, lu du registre de ce poste.
   'team.review',
   'trash.list',
+  'trash.filesLeft',
   'docReview.list',
   'docReview.pending',
   'documents.checkFolder',
@@ -192,6 +193,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'items.availableTransitions',
   'items.get',
   'items.list',
+  'items.listTransitions',
   'items.unreadable',
   'label.get',
   'links.list',
@@ -306,6 +308,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'runsheet.list',
   'runsheet.upcoming',
   'runsheet.takeMoved',
+  'rollout.takeMoved',
   'form.list',
   'form.readResponse',
   'reminder.list',

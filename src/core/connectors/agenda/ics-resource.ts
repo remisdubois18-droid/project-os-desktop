@@ -4,9 +4,10 @@
  * Règles : RFC 5545 (journée entière à fin exclusive, SEQUENCE qui monte), RFC 4791 § 4.1 (une ressource = un UID).
  */
 import { addDays } from '../../domain/dates';
-import { escapeText, foldLine, icsDate, icsTimestamp, icsZonedProperty, isKnownTimeZone, parseIcs, vtimezoneLines } from '../ics';
-import { civilOf, isDay, zonedInstant } from './moments';
-import type { AgendaDraft, AgendaEvent, AgendaMoment } from './port';
+import { escapeText, foldLine, icsDate, icsTimestamp, icsZonedProperty, isKnownTimeZone, parseIcs, unescapeText, vtimezoneLines } from '../ics';
+import { fileZones, type ZoneOffset } from './file-zones';
+import { civilOf, instantWith, isDay, zonedInstant } from './moments';
+import type { AgendaDraft, AgendaEvent, AgendaMoment, AgendaUnread } from './port';
 
 export const OWN_SUFFIX = '@project-os';
 
@@ -104,6 +105,12 @@ const valueOf = (b: Block, name: string): string | null => {
   return l.slice(quoted.indexOf(':') + 1).trim();
 };
 
+/** Paramètre `TZID` d'une propriété de date. */
+const tzidOf = (b: Block, name: string): string | null => {
+  const m = /;TZID=(?:"([^"]*)"|([^:;"]*))/i.exec(b.own.find((x) => nameOf(x.text) === name)?.text ?? '');
+  return m?.[1] ?? m?.[2] ?? null;
+};
+
 export const isRecurring = (text: string): boolean => blocksOf(text).blocks.some((b) => b.own.some((l) => ['RRULE', 'RDATE', 'RECURRENCE-ID'].includes(nameOf(l.text))));
 
 /** Durée iCalendar (`P1D`, `PT1H30M`, `P2W`) en jours et minutes ; `null` : illisible. */
@@ -116,43 +123,68 @@ export function duration(v: string): { days: number; minutes: number } | null {
 export class IcsUnreadable extends Error {}
 
 /**
- * Événements d'une ressource. `id` : adresse de la ressource, suivie de `#<occurrence>` pour une série. Heure sans fuseau :
- * celle du poste. Un événement illisible lève `IcsUnreadable` : une lecture est complète, ou refusée.
+ * Moment d'une heure écrite dans un fuseau que seul le fichier décrit : le même instant dans le fuseau du poste, ou en temps
+ * universel pour l'heure d'automne que le poste vit deux fois et ne saurait pas redire.
  */
-export function readResource(p: { text: string; id: string; etag: string | null; stationZone: string }): AgendaEvent[] {
+function movedMoment(date: string, time: string, offset: ZoneOffset, stationZone: string): { dateTime: string; timeZone: string } {
+  const instant = instantWith(date, time, offset);
+  const at = (zone: string) => {
+    const c = civilOf(instant, zone);
+    return { dateTime: `${c.date}T${c.time}`, timeZone: zone };
+  };
+  const here = at(stationZone);
+  return zonedInstant(here.dateTime.slice(0, 10), here.dateTime.slice(11, 16), stationZone) === instant ? here : at('UTC');
+}
+
+/** Fuseau décrit par le fichier, seulement quand le poste ne connaît pas ce nom. */
+const describedZone = (tz: string | null, zones: ReadonlyMap<string, ZoneOffset>): ZoneOffset | null => (tz === null || ianaZone(tz) ? null : (zones.get(unescapeText(tz)) ?? null));
+
+/**
+ * Événements d'une ressource. `id` : adresse de la ressource, suivie de `#<occurrence>` pour une série (`occurrences` : dates déjà
+ * développées par le serveur, même quand il a retiré la règle). Heure sans fuseau : celle du poste. Un événement illisible est
+ * remis à `unread` et les autres sont rendus ; sans `unread`, il lève `IcsUnreadable`.
+ */
+export function readResource(p: { text: string; id: string; etag: string | null; stationZone: string; occurrences?: boolean; unread?: ((e: AgendaUnread) => void) | undefined }): AgendaEvent[] {
   const { lines, blocks } = blocksOf(p.text);
-  const series = isRecurring(p.text);
-  return blocks.map((b) => {
+  const written = isRecurring(p.text);
+  const series = written || p.occurrences === true;
+  const zones = fileZones(p.text);
+  const readBlock = (b: Block): AgendaEvent => {
     const body = lines.slice(b.from, b.to + 1).filter((l) => !/^DURATION/i.test(l));
     const e = parseIcs(['BEGIN:VCALENDAR', ...body, 'END:VCALENDAR'].join('\r\n')).events[0];
-    if (!e) throw new IcsUnreadable('Un événement de l’agenda est illisible (identifiant ou date de début absents).');
+    if (!e) throw new IcsUnreadable('Cet événement est illisible (identifiant ou date de début absents).');
     const zoneOf = (tz: string | null): string => {
       if (tz === null) return p.stationZone;
       const z = ianaZone(tz);
-      if (!z) throw new IcsUnreadable(`Un événement du ${e.date} utilise un fuseau horaire inconnu (« ${tz.slice(0, 60)} »).`);
+      if (!z) throw new IcsUnreadable(`Cet événement utilise un fuseau horaire inconnu (« ${tz.slice(0, 60)} »).`);
       return z;
     };
-    const moment = (date: string, time: string | null, tz: string | null): AgendaMoment => (time === null ? { date } : { dateTime: `${date}T${time.slice(0, 5)}`, timeZone: zoneOf(tz) });
+    const moment = (date: string, time: string | null, tz: string | null): AgendaMoment => {
+      if (time === null) return { date };
+      const described = describedZone(tz, zones);
+      return described ? movedMoment(date, time.slice(0, 5), described, p.stationZone) : { dateTime: `${date}T${time.slice(0, 5)}`, timeZone: zoneOf(tz) };
+    };
     const start = moment(e.date, e.time ?? null, e.timeZone ?? null);
     let end: AgendaMoment;
     const lasts = valueOf(b, 'DURATION');
     if (e.endDate) end = moment(e.endDate, e.endTime ?? null, e.endTimeZone ?? null);
     else {
       const d = lasts === null ? { days: 0, minutes: 0 } : duration(lasts);
-      if (!d) throw new IcsUnreadable(`Un événement du ${e.date} a une durée illisible.`);
+      if (!d) throw new IcsUnreadable(`Cet événement a une durée illisible.`);
       if (isDay(start)) end = { date: addDays(start.date, Math.max(1, d.days)) };
       else {
-        const c = civilOf(zonedInstant(addDays(e.date, d.days), start.dateTime.slice(11, 16), start.timeZone) + d.minutes * 60_000, start.timeZone);
+        const c = civilOf(zonedInstant(addDays(start.dateTime.slice(0, 10), d.days), start.dateTime.slice(11, 16), start.timeZone) + d.minutes * 60_000, start.timeZone);
         end = { dateTime: `${c.date}T${c.time}`, timeZone: start.timeZone };
       }
     }
     // Forme fautive tolérée : journée entière dont la fin n'est pas après le début.
     if (isDay(start) && isDay(end) && end.date <= start.date) end = { date: addDays(start.date, 1) };
-    if (isDay(start) !== isDay(end)) throw new IcsUnreadable(`Un événement du ${e.date} mêle un jour et une heure.`);
-    const cls = valueOf(b, 'CLASS')?.toUpperCase() ?? 'PUBLIC';
-    const hidden = cls !== 'PUBLIC';
+    if (isDay(start) !== isDay(end)) throw new IcsUnreadable(`Cet événement mêle un jour et une heure.`);
+    const hidden = isHidden(b);
+    // Repère d'une occurrence : la date telle que l'agenda l'écrit, dans son propre fuseau.
+    const at = e.recurrenceId ?? `${icsDate(e.date)}${e.time === null || e.time === undefined ? '' : `T${e.time.slice(0, 5).replace(':', '')}00${!written && !isDay(start) && start.timeZone === 'UTC' && !describedZone(e.timeZone ?? null, zones) ? 'Z' : ''}`}`;
     return {
-      id: series ? `${p.id}#${e.recurrenceId ?? icsStart(start)}` : p.id,
+      id: series ? `${p.id}#${at}` : p.id,
       uid: e.uid,
       etag: p.etag,
       ownKey: e.uid.endsWith(OWN_SUFFIX) ? e.uid : null,
@@ -165,10 +197,29 @@ export function readResource(p: { text: string; id: string; etag: string | null;
       private: hidden,
       recurring: series,
     };
+  };
+  return blocks.flatMap((b) => {
+    try {
+      return [readBlock(b)];
+    } catch (err) {
+      if (!(err instanceof IcsUnreadable) || !p.unread) throw err;
+      const uid = valueOf(b, 'UID');
+      const hidden = isHidden(b);
+      const day = /^(\d{4})(\d{2})(\d{2})(?:T|$)/.exec(valueOf(b, 'DTSTART') ?? '');
+      p.unread({
+        id: p.id,
+        ownKey: uid?.endsWith(OWN_SUFFIX) ? uid : null,
+        title: hidden ? '' : unescapeText(valueOf(b, 'SUMMARY') ?? ''),
+        private: hidden,
+        date: day ? `${day[1]}-${day[2]}-${day[3]}` : null,
+        reason: err.message,
+      });
+      return [];
+    }
   });
 }
 
-const icsStart = (m: AgendaMoment): string => (isDay(m) ? icsDate(m.date) : `${icsDate(m.dateTime)}T${m.dateTime.slice(11, 16).replace(':', '')}00`);
+const isHidden = (b: Block): boolean => (valueOf(b, 'CLASS')?.toUpperCase() ?? 'PUBLIC') !== 'PUBLIC';
 
 function momentLine(name: 'DTSTART' | 'DTEND', m: AgendaMoment): string {
   return isDay(m) ? `${name};VALUE=DATE:${icsDate(m.date)}` : icsZonedProperty(name, m.dateTime.slice(0, 10), m.dateTime.slice(11, 16), m.timeZone);
@@ -254,7 +305,10 @@ export function occurrenceOf(text: string, id: string, events: readonly AgendaEv
   }
   if (m[4] === undefined) return null;
   const zone = m[6] ? 'UTC' : master.start.timeZone;
-  const from = zonedInstant(date, `${m[4]}:${m[5]}`, zone);
+  // Date écrite dans un fuseau que seul le fichier décrit : lue avec ses règles, puis rendue dans celui de l'événement principal.
+  const tz = m[6] ? null : (tzidOf(blocks[i]!, 'DTSTART') ?? null);
+  const described = describedZone(tz, fileZones(text));
+  const from = described ? instantWith(date, `${m[4]}:${m[5]}`, described) : zonedInstant(date, `${m[4]}:${m[5]}`, zone);
   const lasts = zonedInstant(master.end.dateTime.slice(0, 10), master.end.dateTime.slice(11, 16), master.end.timeZone) - zonedInstant(master.start.dateTime.slice(0, 10), master.start.dateTime.slice(11, 16), master.start.timeZone);
   const [a, z] = [civilOf(from, zone), civilOf(from + lasts, zone)];
   return { ...master, id, start: { dateTime: `${a.date}T${a.time}`, timeZone: zone }, end: { dateTime: `${z.date}T${z.time}`, timeZone: zone } };

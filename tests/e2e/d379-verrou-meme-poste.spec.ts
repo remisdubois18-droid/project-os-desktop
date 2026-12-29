@@ -2,6 +2,7 @@
  * DATA-N02 (D-379) dans l'application assemblée : verrou resté sur ce poste avec le numéro d'un programme vivant (cas d'un
  * numéro réattribué après un arrêt brutal), sans repère qui prouve qu'il est périmé : panneau « Espace peut-être encore
  * ouvert sur ce poste », reprise après confirmation, tracée au Journal.
+ * Seconde partie (D-840) : marque illisible après une coupure.
  */
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
@@ -49,5 +50,19 @@ test('verrou resté sur ce poste avec un numéro vivant : reprise confirmée et 
   await expect(row).toHaveCount(1);
   await row.getByRole('button', { name: 'Détail' }).click();
   await expect(journal).toContainText('il semblait encore ouvert sur ce poste par « Camille »');
+
+  // D-840 : marque vidée par une coupure de courant, on ne sait plus qui l'avait posée : même reprise, avec ses propres mots.
+  await page.getByRole('button', { name: 'Changer d’Espace de travail' }).click();
+  await expect.poll(() => existsSync(join(wsDir, '.project-os.lock')), { timeout: 15_000 }).toBe(false);
+  mkdirSync(join(wsDir, '.project-os.lock'));
+  writeFileSync(join(wsDir, '.project-os.lock', `${randomUUID()}.json`), '');
+  await page.locator('.recent-open', { hasText: 'Espace du bureau' }).click();
+  const damaged = page.locator('[data-lock-takeover="damaged"]');
+  await expect(damaged).toContainText('Espace de travail peut-être encore ouvert');
+  await expect(damaged.getByRole('button', { name: 'Reprendre l’Espace de travail' })).toBeDisabled();
+  await damaged.getByLabel('Je confirme que personne n’utilise cet Espace de travail').check();
+  if (process.env.CAPTURE_D840) await page.screenshot({ path: process.env.CAPTURE_D840 });
+  await damaged.getByRole('button', { name: 'Reprendre l’Espace de travail' }).click();
+  await expect(page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' })).toContainText('Espace du bureau');
   await app.close();
 });

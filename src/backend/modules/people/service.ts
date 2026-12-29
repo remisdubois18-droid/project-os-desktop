@@ -306,7 +306,9 @@ export class PeopleService implements PeopleFollow {
       if (known) throw new PosError('VALIDATION', `« ${known.name} » est déjà une personne de la liste. Donnez un autre nom à ce profil.`);
       if (sameName(this.s.actor.name, rawName)) throw new PosError('VALIDATION', 'C’est votre nom : il ne peut pas devenir un profil à pourvoir.');
       const { people } = this.add(rawName);
-      this.s.db.run('UPDATE people SET profile = 1 WHERE id = ?', people.find((p) => sameName(p.name, rawName))!.id);
+      const added = people.find((p) => sameName(p.name, rawName));
+      if (!added) throw new PosError('VALIDATION', 'Ce nom ne se retrouve pas une fois inscrit : donnez un autre nom.');
+      this.s.db.run('UPDATE people SET profile = 1 WHERE id = ?', added.id);
       return this.list();
     });
   }

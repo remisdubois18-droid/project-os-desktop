@@ -4,7 +4,7 @@
  */
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { resolveQualityConfig } from '../quality/config';
-import { addExampleType } from '../studio/example-type';
+import { addExampleType, endAfterStart } from '../studio/example-type';
 import { uniqueFieldKey } from '../studio/editing';
 import { COMPLIANCE_MODULE_ID, type ComplianceConfig } from './config';
 
@@ -72,6 +72,7 @@ const proofType = (requirementType: string): ObjectTypeDef => ({
     { key: 'remarques', label: 'Remarques', type: 'longtext' },
   ],
   roles: { due: 'attendue_le', assignee: 'responsable', description: 'remarques' },
+  rules: [endAfterStart('valable_du', 'valable_au', 'La fin de validité ne peut pas précéder son début.')],
 });
 
 /** Ajoute l'exemple à une copie de la définition ; un bloc existant est gardé tel quel. */
@@ -88,6 +89,12 @@ export function withRecommendedCompliance(def: MethodDefinition): MethodDefiniti
       checks.set(f.key, key);
       reused.fields.push({ ...structuredClone(f), key });
     }
+  }
+  // Un contrôle à refaire a besoin d'une personne : l'exigence reprise reçoit un responsable si elle n'en a pas (D-870).
+  if (reused && !reused.roles?.assignee) {
+    const key = uniqueFieldKey('Responsable', reused.fields);
+    reused.fields.push({ key, label: 'Responsable', type: 'person' });
+    reused.roles = { ...reused.roles, assignee: key };
   }
   const reqKey = reused?.key ?? addExampleType(out, requirementType(), REQUIREMENT_FLOW);
   const proofKey = addExampleType(out, proofType(reqKey), PROOF_FLOW);

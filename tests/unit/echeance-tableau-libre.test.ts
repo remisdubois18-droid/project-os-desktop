@@ -93,7 +93,7 @@ describe('automatismes', () => {
 describe('assistant et passation', () => {
   it('l’assistant peut proposer une échéance pour une carte', () => {
     expect(proposalInstructions(board, ['carte']).join('\n')).toContain('Types qui ont une échéance : Carte.');
-    const read = readAskProposals(JSON.stringify({ reponse: 'Voici.', changements: [{ nature: 'creer', type: 'Carte', titre: 'Appeler', echeance: '2027-01-05', pourquoi: 'Demandé.' }] }), { method: board, entries: [] });
+    const read = readAskProposals(JSON.stringify({ reponse: 'Voici.', changements: [{ nature: 'creer', type: 'Carte', titre: 'Appeler', echeance: '2027-01-05', pourquoi: 'Demandé.' }] }), { method: board, today: '2026-12-29', entries: [] });
     expect(read).toMatchObject({ drafts: [{ kind: 'create', fields: { echeance: '2027-01-05' } }], dropped: 0 });
   });
   it('les actions tirées d’un texte gardent leur échéance dans une carte', () => {

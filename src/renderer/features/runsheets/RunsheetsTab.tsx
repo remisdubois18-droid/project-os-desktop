@@ -9,7 +9,7 @@ import { PageActions } from '../../components/page-actions';
 import { ReadFailed } from '../../components/query-state';
 import { Badge, Button, EmptyState, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
-import { dayText, hourOf, STATE_TONES, useRunsheets } from './data';
+import { dayText, hourOf, STATE_TONES, stoppedWord, useRunsheets } from './data';
 import { SheetDialog } from './dialogs';
 import { RunsheetView } from './RunsheetView';
 import { defaultStart } from './start';
@@ -66,6 +66,7 @@ export function RunsheetsTab({ ctx }: { ctx: ProjectContext }) {
                   <button type="button" className="runsheets-item" onClick={() => setShown(r.id)}>
                     <strong>{r.title}</strong>
                     <Badge tone={STATE_TONES[state]}>{RUNSHEET_STATE_LABELS[state]}</Badge>
+                    {stoppedWord(r) && <Badge tone="warning">{stoppedWord(r)}</Badge>}
                     <span className="muted">
                       {dayText(r.startAt)} à {hourOf(r.startAt)}, {plural(r.steps.filter((s) => s.track === 'main').length, 'étape', 'étapes')}
                       {r.itemLabel && `, ${r.itemLabel}`}

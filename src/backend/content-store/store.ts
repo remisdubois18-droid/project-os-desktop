@@ -642,8 +642,9 @@ export class WorkspaceContentStore implements FilesPort, KeptContents, KeptSourc
     return settled;
   }
 
-  async stage(absolutePath: string, opts: { maxBytes?: number } = {}): Promise<FileRef> {
-    const { sha256, size } = await this.take(absolutePath, opts);
+  async stage(absolutePath: string, opts: { maxBytes?: number; onAdded?: () => void } = {}): Promise<FileRef> {
+    const { sha256, size, added } = await this.take(absolutePath, opts);
+    if (added) opts.onAdded?.();
     return { sha256, size, fileName: displayName(basename(absolutePath)) };
   }
 

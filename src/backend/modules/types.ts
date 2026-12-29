@@ -210,8 +210,9 @@ export interface FilesPort {
   /**
    * Copie le fichier `absolutePath` dans le magasin et rend sa référence ; sans effet si le contenu y est déjà.
    * `VALIDATION` au-delà de `maxBytes` (rien n'est copié) ; `NOT_FOUND` si le fichier, l'espace ou le magasin manque.
+   * `onAdded` : le contenu n'y était pas (l'appelant refusé ensuite le retire, `dropRefused`).
    */
-  stage(absolutePath: string, opts?: { maxBytes?: number }): Promise<FileRef>;
+  stage(absolutePath: string, opts?: { maxBytes?: number; onAdded?: () => void }): Promise<FileRef>;
   /**
    * Vrai si le contenu de `ref` est présent (empreinte et taille) ; faux si l'espace ou le magasin est absent.
    * `VALIDATION` si le magasin est refusé (lien ou fichier à sa place) ; `WORKSPACE_NOT_OPEN` sans espace ouvert.
@@ -365,6 +366,8 @@ export interface BackendModule {
   teamRightsOf?(session: WorkspaceSession, projectId: string): ProjectTeamRights | null;
   /** L'équipe dont cet Espace de travail fait partie ; `null` : aucune. Fourni par `team`. */
   teamIdOf?(session: WorkspaceSession): string | null;
+  /** Identité stable de la personne de cet ordinateur dans l'équipe (identifiant de membre, le même sur tous les ordinateurs) ; `null` hors équipe. Fourni par `team`. */
+  teamMemberIdOf?(session: WorkspaceSession): string | null;
   /** Qui est qui dans un projet partagé, comme les droits le jugent (D-535) ; `null` : projet non partagé. Fourni par `team`. */
   teamNamesOf?(session: WorkspaceSession, projectId: string): ProjectTeamNames | null;
   /**

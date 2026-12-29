@@ -150,7 +150,7 @@ configuré dans le Studio ne demande aucune migration de schéma.
 - Un projet peut avoir son propre dossier, hors de l'espace (D-485, contrat et états seulement pour l'instant) : module `projectfolder`,
   fiche d'identité et règles : `docs/formats/FICHE_DOSSIER_PROJET.md`. Clé de chaque dossier et copie chiffrée du projet (format prêt, rien
   n'est encore déposé) : module `projectcopy`, `docs/formats/CLE_ET_COPIE_DU_PROJET.md`.
-- `journal_mode = DELETE` et `synchronous = FULL` : durabilité maximale et fonctionnement sur lecteur réseau
+- `journal_mode = TRUNCATE` et `synchronous = FULL` (D-842) : un geste confirmé est attendu sur le disque, fonctionnement sur lecteur réseau
   (le mode WAL y est déconseillé) ; `foreign_keys = ON` ; `quick_check` à chaque ouverture.
 - **Migrations par module**, identifiants `module.NNNN_nom`, jamais modifiées après livraison. Un espace contenant une
   migration inconnue est refusé (`WORKSPACE_TOO_NEW`) sans être modifié. Avant toute migration d'un espace existant,

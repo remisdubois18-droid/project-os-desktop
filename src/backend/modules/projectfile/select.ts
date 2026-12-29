@@ -434,6 +434,9 @@ export function planProject(db: Db, modules: readonly BackendModule[], projectId
       const notes = db.get<{ n: number }>('SELECT count(*) AS n FROM meeting_private_notes n JOIN items i ON i.id = n.meeting_id WHERE i.project_id = ?', projectId)!.n;
       if (notes > 0) notCarried['station:meeting_private_notes'] = notes;
       if (db.get('SELECT 1 FROM portfolio_project_class WHERE project_id = ?', projectId)) notCarried['workspace:portfolio_project_class'] = 1;
+      // Matériel et salles, communs à tous les projets (D-806) : la réservation reste ici, la personne le sait (D-854).
+      const bookings = db.get<{ n: number }>('SELECT count(*) AS n FROM bookings_slots WHERE project_id = ? OR item_id IN (SELECT id FROM items WHERE project_id = ?)', projectId, projectId)!.n;
+      if (bookings > 0) notCarried['workspace:bookings_slots'] = bookings;
       return notCarried;
     },
     values({ name, columns }, r) {

@@ -37,6 +37,7 @@ export function documentReviewSignal(d: Pick<DocumentSummary, 'awaitingReview' |
   if (d.awaitingReview) {
     return { text: `Version ${d.currentVersion} à examiner`, detail: `version ${d.currentVersion} postérieure à la version au statut « ${d.stateLabel} »` };
   }
+  if (d.workingCopy === 'damaged') return { text: 'Fichier abîmé', detail: `fichier abîmé ; la version ${d.currentVersion} reste la version en cours` };
   if (d.workingCopy === 'modified') return { text: 'Modifié hors application', detail: 'fichier modifié hors application, à enregistrer' };
   return null;
 }

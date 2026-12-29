@@ -21,6 +21,9 @@ export const KANBAN_CARDS: RovingOptions = { card: '.kanban-card', group: '.kanb
 /** Galerie des méthodes : un arrêt par section. */
 export const GALLERY_CARDS: RovingOptions = { card: '.studio-gallery-card', group: '.studio-gallery-cards', layout: 'grid' };
 
+/** Grille d'un déploiement : un seul arrêt pour toutes ses cases (UXI-16). */
+export const ROLLOUT_CELLS: RovingOptions = { card: 'td[data-open]', group: 'table[data-rollout="table"]', layout: 'grid' };
+
 export interface CardBox {
   left: number;
   top: number;

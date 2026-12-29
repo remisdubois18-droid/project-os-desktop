@@ -1,5 +1,5 @@
 /** Agenda entrant via l’API réelle, fichiers fictifs et SQLite ; aucun parseur/convertisseur simulé. */
-import { chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fstatSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -27,6 +27,8 @@ beforeEach(async () => {
   file = join(env.root, 'agenda.ics'); writeFileSync(file, FIXTURE);
 });
 afterEach(() => { if (existsSync(file)) chmodSync(file, 0o600); env.cleanup(); });
+/** Contenu et date du fichier, lus sur le même fichier ouvert. */
+const fileState = () => { const fd = openSync(file, 'r'); try { return { mtime: fstatSync(fd).mtimeMs, bytes: readFileSync(fd) }; } finally { closeSync(fd); } };
 const connect = (calendar = CONFIG) => app.call('connectors.create', { projectId, kind: 'calendar', label: 'Agenda entrant', filePath: file, calendar });
 const analyse = (id: string, choices?: SyncChoices) => app.call('connectors.analyse', { id, ...(choices ? { choices } : {}) });
 const apply = (id: string, a: ConnectorAnalysis, choices?: SyncChoices, confirmDecisionsTaken?: boolean) => app.call('connectors.apply', {
@@ -41,7 +43,7 @@ const calendar = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...
 describe('agenda ICS entrant local, manuel', () => {
   it('inspection sans écriture ; import structuré, source en lecture seule, idempotence et persistance (formats:ics:import)', async () => {
     chmodSync(file, 0o444);
-    const before = { bytes: readFileSync(file), mtime: statSync(file).mtimeMs };
+    const before = fileState();
     const inspected = await app.call('connectors.inspect', { projectId, typeKey: 'action', sourceKind: 'calendar', filePath: file });
     expect(inspected).toMatchObject({ problems: [], file: { format: 'ics', dataRows: 2, headers: expect.arrayContaining(['UID', 'Fuseau', 'Heure']) }, suggestion: { idColumn: 'UID' } });
     expect(await items()).toEqual([]);
@@ -59,7 +61,7 @@ describe('agenda ICS entrant local, manuel', () => {
     expect((await items())[0]!.origin).toMatchObject({ connectionId: c.id, syncId: sync.id });
     expect((await analyse(c.id))).toMatchObject({ nothingToDo: true, counts: { toProject: 0, toFile: 0, unchanged: 2 } });
     expect(existsSync(join(ws, 'files', 'connectors', c.id))).toBe(false);
-    expect(readFileSync(file)).toEqual(before.bytes); expect(statSync(file).mtimeMs).toBe(before.mtime);
+    expect(fileState()).toEqual(before);
     app.dispose(); app = env.makeApp(); await app.call('workspace.open', { directory: ws });
     expect(await analyse(c.id)).toMatchObject({ nothingToDo: true, counts: { toProject: 0, toFile: 0, unchanged: 2 } });
     expect((await app.call('connectors.get', { id: c.id })).linked).toBe(2);
@@ -266,4 +268,33 @@ describe('agenda ICS entrant local, manuel', () => {
     const closed = await analyse(c.id); expect(closed.problems.join(' ')).toContain('clôturé');
     await expect(apply(c.id, closed)).rejects.toMatchObject({ code: 'VALIDATION' });
   });
+});
+
+it('réglages abîmés (D-854) : jamais remplacés d’office, réglables de nouveau, sans changer de sens ni de type', async () => {
+  const c = await connect();
+  await apply(c.id, await analyse(c.id));
+  const db = ctx.requireSession().db;
+  const stored = () => db.get<{ config: string; rev: number }>('SELECT config, rev FROM connector_connections WHERE id = ?', c.id)!;
+  for (const broken of [{ calendar: { ...CONFIG, fields: [] } }, { calendar: { direction: 'incoming', fields: CONFIG.fields } }]) {
+    db.run('UPDATE connector_connections SET config = ? WHERE id = ?', JSON.stringify(broken), c.id);
+    await expect(analyse(c.id)).rejects.toMatchObject({ code: 'VALIDATION', message: expect.stringContaining('abîmés') });
+    await expect(app.call('connectors.update', { id: c.id, rev: stored().rev, label: 'Autre nom' })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(JSON.parse(stored().config)).toEqual(broken);
+    expect((await app.call('connectors.get', { id: c.id })).calendar).toMatchObject({ direction: 'incoming' });
+    await expect(app.call('connectors.update', { id: c.id, rev: stored().rev, calendar: { calendarName: 'A', include: { actions: true, milestones: true, meetings: true } } })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await app.call('connectors.update', { id: c.id, rev: stored().rev, calendar: CONFIG });
+    expect(await analyse(c.id)).toMatchObject({ problems: [], nothingToDo: true });
+  }
+});
+
+it('titre gardé avec un signe invisible par une version d’avant (D-851) : un seul côté changé reste une mise à jour', async () => {
+  writeFileSync(file, calendar(event('a@example.invalid', '', 'Comité')));
+  const c = await connect();
+  await apply(c.id, await analyse(c.id));
+  const db = ctx.requireSession().db;
+  db.run("UPDATE items SET title = ? WHERE title = 'Comité'", 'Com\u200bité');
+  db.run("UPDATE connector_links SET base = replace(base, 'Comité', ?)", 'Com\u200bité');
+  expect(await analyse(c.id)).toMatchObject({ counts: { toProject: 0, conflicts: 0 } });
+  writeFileSync(file, calendar(event('a@example.invalid', '', 'Comité élargi')));
+  expect(await analyse(c.id)).toMatchObject({ counts: { toProject: 1, conflicts: 0 } });
 });

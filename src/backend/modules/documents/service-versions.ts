@@ -89,7 +89,8 @@ export abstract class DocumentVersions extends DocumentRendering {
     if (check === 'unreadable' && this.projectPlace(details.working_path) !== null) return 'unreachable';
     // Même règle pour le dossier des documents : quand il ne répond plus, aucun fichier n'est dit supprimé.
     if ((check === 'missing' || check === 'unreadable') && this.projectPlace(details.working_path) === null && folderSilence(this.s.db) !== null) return 'unreachable';
-    return check === 'same' ? 'unchanged' : check === 'different' ? 'modified' : 'missing';
+    if (check === 'different') return this.isDamagedCopy(details, latest) ? 'damaged' : 'modified';
+    return check === 'same' ? 'unchanged' : 'missing';
   }
 
   protected toVersion(r: VersionRow): DocumentVersion {
@@ -207,7 +208,7 @@ export abstract class DocumentVersions extends DocumentRendering {
    */
   protected staleBase(documentId: string, status: WorkingCopyStatus, rows: VersionRow[]): { workingCopyBase: { version: number; latestVersion: number } } | Record<string, never> {
     const latest = rows[rows.length - 1];
-    const base = status === 'modified' && latest ? this.baseOf(documentId) : null;
+    const base = (status === 'modified' || status === 'damaged') && latest ? this.baseOf(documentId) : null;
     const from = base ? rows.find((r) => r.id === base.versionId) : undefined;
     return from && latest && Number(from.version) < Number(latest.version) ? { workingCopyBase: { version: Number(from.version), latestVersion: Number(latest.version) } } : {};
   }
@@ -718,15 +719,17 @@ export abstract class DocumentVersions extends DocumentRendering {
     return { versions, common: Number(common.version), ids: [older.id, newer.id, common.id] };
   }
 
-  /** D-288 (doc-h2) : champ `merged` d'une version (affichage) : provenance lue dans l'événement qui l'a créée, sinon rien. */
-  protected mergeField(documentId: string, versionId: string): { merged?: VersionMerge } {
+  /** D-288 (doc-h2), D-881 : champ `merged` ou `resumedFrom` d'une version : provenance lue dans l'événement qui l'a créée, sinon rien. */
+  protected mergeField(documentId: string, versionId: string): { merged?: VersionMerge; resumedFrom?: string } {
     const rows = this.s.db.all<{ data: string | null }>(
       `SELECT data FROM events WHERE entity_id = ? AND action = 'documents.version_imported' AND data LIKE ? ORDER BY seq`,
       documentId,
       `%"versionId":"${versionId}"%`,
     );
     for (const r of rows) {
-      const m = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown; ids?: unknown } } | null>(r.data, null)?.merge;
+      const data = parseJson<{ merge?: { versionId?: unknown; versions?: unknown; common?: unknown; ids?: unknown }; resumed?: { versionId?: unknown; from?: unknown } } | null>(r.data, null);
+      if (data?.resumed?.versionId === versionId && typeof data.resumed.from === 'string') return { resumedFrom: data.resumed.from };
+      const m = data?.merge;
       if (!m || m.versionId !== versionId) continue;
       const ok = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 1;
       if (!Array.isArray(m.versions) || m.versions.length !== 2 || !m.versions.every(ok) || !ok(m.common)) return {};

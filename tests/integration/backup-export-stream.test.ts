@@ -238,4 +238,86 @@ describe('export CSV du journal en flux (CH-100)', () => {
     expect(res.rows).toBe(expected.trim().split('\r\n').length - 1);
     expect(text.length).toBeGreaterThan(100 * 1024);
   });
+
+  /** Lignes du Journal posées directement, chacune à son projet. */
+  function bulkEvents(app: ReturnType<TestEnv['makeApp']>, n: number, projectId: string): void {
+    const db = app.requireSession().db;
+    db.transaction(() => {
+      for (let i = 0; i < n; i++)
+        db.run(
+          `INSERT INTO events (id, at, actor_id, actor_name, project_id, entity_kind, entity_id, action, data) VALUES (?, '2026-10-09T12:00:00Z', NULL, ?, ?, 'item', ?, 'created', '{}')`,
+          `ev-lot-${i}`,
+          i % 3 ? 'Point' : 'Autre',
+          i % 2 ? projectId : null,
+          `objet-${i}`,
+        );
+    });
+  }
+
+  it('D-895 : filtré ou non, chaque ligne une seule fois et dans l’ordre, au-delà d’un lot', async () => {
+    const { app, p1, sorties } = await populate();
+    bulkEvents(app, 1700, p1.id);
+    const db = app.requireSession().db;
+    const seqs = (where: string, ...params: unknown[]) => db.all<{ seq: number }>(`SELECT seq FROM events ${where} ORDER BY seq DESC`, ...params).map((r) => String(r.seq));
+    const exported = async (name: string, filters: object) => {
+      const dest = join(sorties, name);
+      const { rows } = await app.call('backup.auditExportCsv', { ...filters, destination: dest, password: PW });
+      const lines = (await decryptedText(dest)).trim().split('\r\n').slice(1);
+      expect(rows).toBe(lines.length);
+      return lines.map((l) => l.split(';')[0]!.replace(/"/g, ''));
+    };
+    expect(await exported('tout.csv', {})).toEqual(seqs(''));
+    expect(await exported('projet.csv', { projectId: p1.id })).toEqual(seqs('WHERE project_id = ?', p1.id));
+    expect(await exported('sans-projet.csv', { projectId: null })).toEqual(seqs('WHERE project_id IS NULL'));
+  });
+
+  it('D-895 : l’application répond pendant l’export, et l’annulation ne laisse rien', async () => {
+    const { app, p1, sorties } = await populate();
+    bulkEvents(app, 4000, p1.id);
+    const dest = join(sorties, 'journal-annule.csv');
+    let done = false;
+    const running = app.call('backup.auditExportCsv', { destination: dest, password: PW }).finally(() => (done = true));
+    running.catch(() => undefined);
+    let tries = 0;
+    while (!(await app.call('backup.progress')) && tries++ < 200) await new Promise((r) => setImmediate(r));
+    expect(done).toBe(false);
+    expect(await app.call('backup.cancel')).toEqual({ cancelled: true });
+    await expect(running).rejects.toMatchObject({ code: 'CANCELLED' });
+    expect(existsSync(dest)).toBe(false);
+    expect(readdirSync(sorties).filter((n) => n.includes('project-os-tmp'))).toEqual([]);
+  });
+
+  it('D-895 : une opération en plusieurs étapes passe pendant l’export, et l’annulation arrive encore', async () => {
+    const { app, p1, sorties } = await populate();
+    bulkEvents(app, 20_000, p1.id);
+    let done = false;
+    const running = app.call('backup.auditExportCsv', { destination: join(sorties, 'journal-lot.csv'), password: PW }).finally(() => (done = true));
+    running.catch(() => undefined);
+    const { id } = await app.call('batch.begin');
+    expect(done).toBe(false);
+    await app.call('batch.commit', { id });
+    expect(await app.call('backup.cancel')).toEqual({ cancelled: true });
+    await expect(running).rejects.toMatchObject({ code: 'CANCELLED' });
+  });
+
+  it('D-895 : une ligne écrite pendant l’export n’y entre pas ; espace fermé, l’erreur le dit et rien n’est gardé', async () => {
+    const { app, p1, sorties } = await populate();
+    bulkEvents(app, 4000, p1.id);
+    const before = Number(app.requireSession().db.get<{ n: number }>('SELECT count(*) AS n FROM events')!.n);
+    const running = app.call('backup.auditExportCsv', { destination: join(sorties, 'journal-ecriture.csv'), password: PW });
+    let tries = 0;
+    while (!(await app.call('backup.progress')) && tries++ < 200) await new Promise((r) => setImmediate(r));
+    await new Promise((r) => setImmediate(r));
+    await app.call('items.create', { projectId: p1.id, typeKey: 'action', title: 'Pendant l’export' });
+    expect((await running).rows).toBe(before);
+
+    const dest = join(sorties, 'journal-ferme.csv');
+    const closed = app.call('backup.auditExportCsv', { destination: dest, password: PW });
+    closed.catch(() => undefined);
+    tries = 0;
+    while (!(await app.call('backup.progress')) && tries++ < 200) await new Promise((r) => setImmediate(r));
+    await app.call('workspace.close');
+    await expect(closed).rejects.toMatchObject({ code: 'WORKSPACE_NOT_OPEN' });
+    expect(existsSync(dest)).toBe(false);
+  });
 });

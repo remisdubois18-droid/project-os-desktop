@@ -126,6 +126,9 @@ BY_SERVICE.documents!.push('documents.createShelf', 'documents.updateShelf', 'do
 // D-538 (ajout seul) : garder la version en cours devant une version faite en même temps — `service-versions.ts` passe par `assertDocWritable`.
 BY_SERVICE.documents!.push('documents.keepCurrentVersion');
 
+// D-881 (ajout seul) : reprendre une version gardée — `documents/service.ts` passe par `assertDocWritable`.
+BY_SERVICE.documents!.push('documents.resumeVersion');
+
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
 MODULE_DIR.report = 'src/backend/modules/reports';
@@ -413,6 +416,10 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'bookings.conflicts',
   'bookings.takeMoved',
   'bookings.takeReleased',
+  // EQ-6, EQ-8 : avis d'annulation et réservations dans une salle hors service, à l'espace comme le reste des réservations (les autres lisent ; chacun n'écarte que les siens).
+  'bookings.cancelledForMe',
+  'bookings.dismissCancelNotice',
+  'bookings.inRetired',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',

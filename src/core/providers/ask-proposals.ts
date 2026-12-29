@@ -18,7 +18,7 @@
 import type { FieldValues, Proposal } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, Trait } from '../contracts/method';
 import { PERSON_NAME_MAX } from '../people';
-import { isIsoDate } from '../domain/dates';
+import { addDays, isIsoDate } from '../domain/dates';
 import { findType, findWorkflow, roleField } from '../domain/method-model';
 import { dueField as dueFieldOf } from '../domain/work-due';
 import { foldText } from '../domain/text';
@@ -162,6 +162,8 @@ export type AskProposalDraft =
 
 export interface ReadAskProposalsOptions {
   method: MethodDefinition;
+  /** Jour du poste (AAAA-MM-JJ) : une échéance trop loin de lui est une erreur d'année, jamais reprise. */
+  today: string;
   /** Éléments envoyés : seule une de ces références peut être visée. */
   entries: readonly { ref: string; itemId: string | null; typeKey?: string | undefined }[];
   /** Fiches nommées dans les consignes (D-332) : seul un de ces noms peut devenir responsable ; absentes, aucun responsable n'est repris. */
@@ -174,6 +176,36 @@ export interface ReadAskProposals {
   warnings: string[];
   /** Nombre de changements écartés (forme gardée dans la trace, sans contenu). */
   dropped: number;
+}
+
+/** Échéances reprises : de cinq ans avant à dix ans après le jour du poste. */
+const DUE_YEARS = { before: 5, after: 10 };
+const likelyDue = (due: string, today: string): boolean => due >= addDays(today, -366 * DUE_YEARS.before) && due <= addDays(today, 366 * DUE_YEARS.after);
+
+/** Ce qu'un changement règle, et la valeur qu'il lui donne : deux valeurs pour la même chose se contredisent. */
+function aimOf(d: AskProposalDraft): { what: string; value: string; about: string } {
+  if (d.kind === 'create') return { what: JSON.stringify(['create', d.typeKey, foldText(d.title), d.fields]), value: '', about: '' };
+  if (d.kind === 'transition') return { what: JSON.stringify([d.itemId, 'état']), value: d.to, about: `[${d.ref}] : deux états différents proposés` };
+  const [field, value] = Object.entries(d.fields)[0] ?? ['', null];
+  return { what: JSON.stringify([d.itemId, field]), value: JSON.stringify(value), about: `[${d.ref}] : deux ${typeof value === 'string' && isIsoDate(value) ? 'échéances différentes proposées' : 'responsables différents proposés'}` };
+}
+
+/** Un même changement écrit deux fois compte une fois ; ceux qui se contredisent sont tous écartés : la personne n'a pas à deviner lequel est bon. */
+function withoutContradictions(all: readonly AskProposalDraft[], drop: (why: string) => void): AskProposalDraft[] {
+  const values = new Map<string, Set<string>>();
+  for (const d of all) {
+    const { what, value } = aimOf(d);
+    values.set(what, (values.get(what) ?? new Set<string>()).add(value));
+  }
+  const seen = new Set<string>();
+  return all.filter((d) => {
+    const { what, about } = aimOf(d);
+    const first = !seen.has(what);
+    seen.add(what);
+    const against = values.get(what)!.size > 1;
+    if (against && first) drop(`${about}, changement écarté.`);
+    return first && !against;
+  });
 }
 
 const text = (v: unknown, max: number): string | null => {
@@ -243,6 +275,7 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
       const dueField = dueFieldOf(method, type.key);
       if (due) {
         if (!isIsoDate(due)) warnings.push(`« ${title} » : échéance « ${due} » illisible, non reprise.`);
+        else if (!likelyDue(due, options.today)) warnings.push(`« ${title} » : échéance « ${due} » trop éloignée, non reprise.`);
         else if (dueField) fields[dueField.key] = due;
       }
       const who = oneLine(e.responsable, PERSON_NAME_MAX);
@@ -295,11 +328,16 @@ export function readAskProposals(raw: string, options: ReadAskProposalsOptions):
           drop(`Changement n° ${n} : échéance « ${due ?? '—'} » illisible pour [${ref}], écarté.`);
           continue;
         }
+        if (!likelyDue(due, options.today)) {
+          drop(`Changement n° ${n} : échéance « ${due} » trop éloignée pour [${ref}], écarté.`);
+          continue;
+        }
         drafts.push({ kind: 'update', ref, itemId: target.itemId, typeKey: target.typeKey, fields: { [dueField.key]: due }, reason });
       }
       continue;
     }
     drop(`Changement n° ${n} : nature « ${nature ?? '—'} » inconnue, écarté.`);
   }
-  return { drafts, warnings, dropped };
+  const kept = withoutContradictions(drafts, drop);
+  return { drafts: kept, warnings, dropped };
 }

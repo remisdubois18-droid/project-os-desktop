@@ -624,8 +624,11 @@ Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin att
 
 La fiche d’une vague de déploiement a le même bouton. Laissez cochée **Une étape par ligne de la vague** : chaque ligne à faire devient une étape de 30 minutes, que vous ajustez.
 
-La vague change de date ? Son déroulé se décale d’autant de jours, à la même heure, et un message vous le dit.
-Un déroulé déjà lancé ne bouge pas. Une répétition prévue avant la vague non plus.
+La mise en production, le jalon ou la vague change de date ? Le déroulé se décale d’autant de jours, à la même heure, et un message vous le dit.
+Un déroulé déjà lancé ne bouge pas. Une répétition prévue avant l’opération non plus.
+
+L’opération est annulée ou mise à la corbeille ? Son déroulé reste, avec la mention **Élément annulé** ou **Élément à la corbeille**, et ses étapes ne sont plus rappelées.
+Reprenez l’opération : les rappels reviennent.
 
 Les étapes du jour sont dans **Mon travail**. Celles dont vous êtes responsable, aujourd’hui et demain, sont aussi dans **Rappels**.
 Dix minutes avant votre étape, un message et une notification vous préviennent.
@@ -673,7 +676,7 @@ Le travail à faire est à gauche, le sprint à droite. Chaque élément porte d
 2. Cliquez **Ajouter** sur un élément, ou glissez-le dans le sprint. Pour en ranger plusieurs, cochez-les puis cliquez **Ajouter au sprint**.
 3. Cliquez les points d’un élément pour les écrire ou les corriger.
 4. Lisez le total : il est comparé à ce que vos derniers sprints ont fini. L’écran prévient quand il y en a plus que d’habitude.
-5. Cliquez **Démarrer ce sprint** quand il est prêt.
+5. Cliquez **Démarrer ce sprint** quand il est prêt. L’écran prévient si deux sprints sont en cours ou si leurs dates se croisent, sans l’interdire.
 
 **À savoir :**
 

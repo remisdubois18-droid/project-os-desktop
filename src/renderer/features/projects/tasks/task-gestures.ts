@@ -99,7 +99,7 @@ export async function changeValues(atomic: Atomic<CallFn>, items: readonly Item[
 /** Un statut demande un motif, ou des champs (D-596) : rien n'est écrit, l'écran les demande puis recommence avec les réponses. */
 export interface NeedsAnswers {
   waiting: string[];
-  /** Un seul élément, et des champs demandés : ce qu'il faut pour les saisir. À plusieurs, chacun a ses réponses : la fiche les demande. */
+  /** Un seul élément, et des champs demandés ou quelque chose à savoir avant : ce qu'il faut pour les saisir. À plusieurs, chacun a ses réponses : la fiche les demande. */
   one: { item: Item; option: TransitionOption } | null;
 }
 
@@ -145,12 +145,12 @@ export async function changeStatus(atomic: Atomic<CallFn>, def: MethodDefinition
           continue;
         }
         const asks = option.ask ?? [];
-        if (asks.length > 0 && items.length === 1 && !answers) {
+        if ((asks.length > 0 || option.warning) && items.length === 1 && !answers) {
           one = { item, option };
           waiting.push(item.ref);
           continue;
         }
-        const alone = items.length > 1 ? asksInSheet(def, item, asks) : null;
+        const alone = items.length > 1 ? (asksInSheet(def, item, asks) ?? (option.warning ? `${option.warning.replace(/\.$/, '')} : changez-le seul` : null)) : null;
         if (alone) {
           skipped.push({ ref: item.ref, why: alone });
           continue;

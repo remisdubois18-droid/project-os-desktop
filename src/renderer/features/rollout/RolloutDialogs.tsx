@@ -165,6 +165,23 @@ export function WaveDialog({ grid, gestures, items, waves, onClose, onDone }: Di
   );
 }
 
+/** Au-delà d'un an, une date se règle dans la fiche. */
+const SHIFT_MAX = 366;
+
+export function ShiftDialog({ gestures, items, onClose, onDone }: DialogProps) {
+  const [typed, setTyped] = useState('');
+  const days = Number(typed);
+  const good = typed.trim() !== '' && Number.isInteger(days) && days !== 0 && Math.abs(days) <= SHIFT_MAX;
+  return (
+    <Frame title={`Décaler les dates prévues : ${nameOf(items)}`} label="Décaler" ready={good} gestures={gestures} onClose={onClose} onRun={() => void gestures.shift(items, days).then((ok) => ok && onDone())}>
+      <FormField label="Nombre de jours" htmlFor="rollout-shift" required hint="Plus tard : 7. Plus tôt : -7." error={typed.trim() !== '' && !good ? `Écrivez un nombre entier de jours, ${SHIFT_MAX} au plus, autre que zéro.` : undefined}>
+        <input id="rollout-shift" type="number" step={1} min={-SHIFT_MAX} max={SHIFT_MAX} data-autofocus value={typed} onChange={(e) => setTyped(e.target.value)} />
+      </FormField>
+      <p className="muted small">Seules les étapes encore à faire bougent. Une étape prévue un jour de travail reste sur un jour de travail.</p>
+    </Frame>
+  );
+}
+
 function WaveChoice({ id, waves, value, onChange }: { id: string; waves: readonly Item[]; value: string; onChange: (id: string) => void }) {
   return (
     <FormField label="Vague" htmlFor={id}>

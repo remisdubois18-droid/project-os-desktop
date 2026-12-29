@@ -36,4 +36,8 @@ export function hourOf(at: number | string, day?: string): string {
 export const dayOf = (at: number | string): string => clockIn(new Date(at)).date;
 export const dayText = (at: number | string): string => formatDateFr(dayOf(at));
 
+/** Pourquoi un déroulé pas encore lancé ne réclame plus rien (D-862) ; `null` s'il suit son cours. */
+export const stoppedWord = (r: Runsheet): string | null =>
+  r.startedAt !== null || r.endedAt !== null || r.itemStopped === null ? null : r.itemStopped === 'deleted' ? 'Élément à la corbeille' : 'Élément annulé';
+
 export const STATE_TONES: Record<RunsheetState, string | undefined> = { preparation: undefined, running: 'info', back: 'warning', done: 'success', rolled_back: 'warning' };

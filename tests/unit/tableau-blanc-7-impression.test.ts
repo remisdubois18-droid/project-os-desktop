@@ -27,7 +27,8 @@ describe('TB-7 — document sans image : à l’octet près comme avant', () => 
     ['tableau blanc sans image en figure', { title: 'T', tables: [], footer: 'F', figures: [{ model: sampleWhiteboard(), heading: 'Atelier' }] } satisfies PrintDocument, '2862d19669680971ddac70f8b07170972e23a28cad1ed507a8134f7b8e54b7b4'],
   ])('%s', (_name, doc, expected) => {
     const html = printHtml(doc);
-    expect(sha(html)).toBe(expected);
+    // SD-16 : seule la hauteur au plus du dessin s'ajoute ; sans elle, l'empreinte d'avant.
+    expect(sha(html.replace('max-height: 130mm; ', ''))).toBe(expected);
     expect(cspOf(html)).toBe(PRINT_CSP);
     expect(html).not.toMatch(/img-src data:/);
   });

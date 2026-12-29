@@ -121,7 +121,8 @@ function neutralize(value: string, token: string, max: number): string {
     .replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ')
     .replace(/</g, '‹')
     .replace(/>/g, '›')
-    .replace(/[\[\]]/g, '');
+    .replace(/[\[\]]/g, '')
+    .replace(/\|/g, '/');
   while (s.includes(token)) s = s.split(token).join('');
   return s.trim();
 }

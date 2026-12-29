@@ -521,7 +521,9 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
               ) : (
                 <span className="muted"> — date non planifiée</span>
               )}
-              {' '}: {plural(phases.data.checks.filter((c) => c.ok).length, 'prérequis rempli', 'prérequis remplis')} sur {phases.data.checks.length}.
+              {phases.data.checks.length === 0
+                ? '.'
+                : ` : ${plural(phases.data.checks.filter((c) => c.ok).length, 'prérequis rempli', 'prérequis remplis')} sur ${phases.data.checks.length}.`}
             </p>
           ) : (
             <p className="muted small">Toutes les étapes sont passées : le projet peut être clôturé.</p>

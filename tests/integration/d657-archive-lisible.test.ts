@@ -77,3 +77,14 @@ it('chaque version d’un schéma a son dessin, relu et contrôlé ; un projet s
   expect(readFileSync(join(dir, ...entries[1]!.split('/')), 'utf8')).toContain('Nouveau centre');
   for (const id of ['analyses', 'avancement', 'communications', 'sondages']) expect(index).not.toContain(`id="${id}"`);
 });
+
+it('réservations de salles et de matériel : l’archive dit qu’elles restent dans l’application', async () => {
+  const item = await app.call('items.create', { projectId, typeKey: 'action', title: 'Préparer la salle' });
+  const room = await app.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+  const book = (day: string, link: { projectId: string | null; itemId: string | null }) => app.call('bookings.save', { thingId: room.id, startAt: `${day}T09:00`, endAt: `${day}T10:00`, quantity: 1, label: '', ...link });
+  await book('2027-01-12', { projectId, itemId: item.id });
+  await book('2027-01-13', { projectId, itemId: null });
+  await book('2027-01-14', { projectId: null, itemId: null });
+  const { index } = await archive();
+  expect(index).toContain('2 réservations de salles ou de matériel ne sont pas reprises.');
+});

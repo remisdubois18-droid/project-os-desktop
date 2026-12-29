@@ -7,7 +7,7 @@ import { useState } from 'react';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import type { ConditionalRule, ObligationEffect, ObligationEffectKind } from '../../../core/contracts/method-v2';
 import {
-  EFFECT_LABELS,
+  effectLabel,
   POINT_STATE_LABELS,
   comparisonChoices,
   comparisonLabel,
@@ -245,7 +245,7 @@ export function RuleSentence({ def, rule, onChange, onDuplicate, onRemove }: Rul
               >
                 {(current?.effects ?? (['require', 'make_optional', 'include', 'exclude'] as ObligationEffectKind[])).map((k) => (
                   <option key={k} value={k}>
-                    {EFFECT_LABELS[k]}
+                    {effectLabel(k, e.target.kind)}
                   </option>
                 ))}
               </select>

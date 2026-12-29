@@ -100,6 +100,8 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   // Retour d'un prêt : ce que ce poste garde d'un élément supprimé pour de bon par l'autre personne part par les crochets de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge-project.ts', names: ['dropItemData'] },
+  // D-841 : les anciens fichiers mis de côté partent par la même liste, reprise à l'ouverture suivante.
+  { from: 'backend/modules/projectfolder/access.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles', 'removePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectfile/take.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectcopy/versions.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },
@@ -115,6 +117,8 @@ const DECLARED_EXCEPTIONS = [
   // CAL-l (D-136 Q1, D-158, D-183 (1), D-184 QL-1, D-185) : une carte qui se répète « tous les N jours de travail » est contrôlée à l'origine avec le calendrier que le
   // serveur résout lui-même par le lecteur unique (`readCalendarOf`) ; jamais un calendrier de l'écran. Le changement de la façon de compter ne lit aucun calendrier.
   { from: 'backend/modules/automations/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
+  // D-868 : l'échéance écrite par un automatisme attend un jour de travail, compté avec le calendrier que le serveur lit lui-même.
+  { from: 'backend/modules/flows/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendarOf'] },
   // CAL-g (D-132 (2), D-136 Q1, D-170) : la charge du projet, la charge partagée et leur recalcul en lecture partielle comptent avec les jours de travail que le
   // serveur lit lui-même, par le lecteur unique ; jamais ceux de l'écran. Les trois lisent les mêmes calendriers. Passage accordé le 2026-11-08 par ORCH (P-6).
   { from: 'backend/modules/finance/service.ts', to: 'backend/modules/workcal/read.ts', names: ['readCalendars'] },

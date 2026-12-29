@@ -19,6 +19,8 @@ import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
+import type { SaidValue } from '../../../core/providers/anonymize-shapes';
+import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { REQUEST_STOPPED } from './http';
 import { PreviewMemory } from './preview-memory';
 import { retentionNotice } from '../../../core/providers/retention';
@@ -37,9 +39,12 @@ const READ_LOST = 'Une donnée de la demande n’a pas pu être relue après l�
 const RECORDING_CONSENT_LOST = 'L’accord d’enregistrement a été retiré, ou la transcription supprimée, pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const NOT_KEPT = 'aucune réponse gardée';
 const RUNS_MAX = 200;
+/** Valeurs masquées gardées en mémoire par portée. */
+const MASKED_KEPT_MAX = 20_000;
 
 /** Consigne système fixe de chaque assistant. */
 const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM, 'meeting-summary': MEETING_SUMMARY_SYSTEM, portfolio: PORTFOLIO_SYSTEM };
+const maskScope = (p: AskInput): string => projectIdOf(p) ?? 'espace';
 /** Projet de la demande ; `null` pour l'Administration et « Tous les projets » (l'espace). */
 const projectIdOf = (p: AskInput): string | null => ('projectId' in p ? p.projectId : null);
 /**
@@ -129,6 +134,11 @@ export class AskService {
   readonly answers: AnswerStore;
   /** Réglage des données envoyées à l'IA et accords par classe (T15) : lus ici, jamais écrits. */
   readonly dataClasses: DataClassStore;
+  /**
+   * Ce qui a été masqué pour chaque portée (un projet, ou l'Espace de travail), en mémoire seulement : les échanges rappelés dans une demande
+   * suivante portent les vraies valeurs, sans les mots qui les annonçaient (D-845). Oublié à la fermeture de l'espace.
+   */
+  readonly #masked = new Map<string, Map<string, SaidValue>>();
   /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique, D-344). */
   readonly #previews = new PreviewMemory<string>();
 
@@ -159,7 +169,7 @@ export class AskService {
     // **et la question libre de la personne** : seule la question est masquée (relance 2 ; le paquet de méthode est de la
     // structure, comme pour la formule et le remplissage), sans projet (noms de la liste des personnes et des comptes,
     // courriels, téléphones, adresses, IBAN, montants avec devise).
-    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, [...context.entries.map((e) => `[${e.ref}]`), ...(context.protect ?? [])], { questionOnly: p.assistant === 'administration' });
+    const masked = await maskIfOutside(this.session, this.call as unknown as ContextCall, { sendsOutside: conn.sendsOutside, projectId: context.projectIds ?? projectIdOf(p) }, context.text, [...context.entries.map((e) => `[${e.ref}]`), ...(context.protect ?? [])], { questionOnly: p.assistant === 'administration' }, 'history' in p && p.history?.length ? [...(this.#masked.get(maskScope(p))?.values() ?? [])] : []);
     const built = this.ledger.chatRequest(conn, { system: SYSTEMS[p.assistant], messages: [{ role: 'user', content: masked ? masked.text : context.text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const definition = ASK_ASSISTANTS.find((a) => a.kind === p.assistant)!;
@@ -212,6 +222,22 @@ export class AskService {
   /** Fermeture de l'espace : aucune demande (ni programme Claude Code) ne lui survit. */
   dispose(): void {
     for (const stop of this.#inFlight.values()) stop.abort();
+    this.#masked.clear();
+  }
+
+  #remember(scope: string, said: readonly SaidValue[]): void {
+    const kept = this.#masked.get(scope) ?? new Map<string, SaidValue>();
+    for (const v of said) {
+      const key = `${v.kind}|${v.text}`;
+      // Le plus récent en dernier : au-delà de la borne, les plus anciens sont oubliés.
+      kept.delete(key);
+      kept.set(key, v);
+    }
+    for (const key of kept.keys()) {
+      if (kept.size <= MASKED_KEPT_MAX) break;
+      kept.delete(key);
+    }
+    this.#masked.set(scope, kept);
   }
 
   async #send(p: AskSendInput, signal: AbortSignal): Promise<AskResult> {
@@ -262,6 +288,7 @@ export class AskService {
     // Arrêt demandé pendant la préparation : rien ne part, aucune trace d'envoi.
     if (signal.aborted) throw new PosError('CANCELLED', 'Demande arrêtée : rien n’a été envoyé.');
 
+    if (masked) this.#remember(maskScope(p), masked.said);
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {
       reply = await this.ledger.send(conn, built.spec, signal);
@@ -311,13 +338,13 @@ export class AskService {
 
     const summary = p.assistant === 'meeting-summary';
     // Réponse retraduite sur le poste avant toute lecture (IA-ANON) : la réponse rendue et la réponse gardée portent les vraies valeurs.
-    const restored = masked ? masked.restore(reply.text) : reply.text;
-    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}) });
+    const restored = masked ? masked.restore(reply.truncated ? withoutCutLabel(reply.text) : reply.text) : reply.text;
+    const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}), ...(reply.truncated ? { truncated: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
     // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
     const changes = context.proposable && context.projectId
-      ? readAskProposals(restored, { method: context.proposable.method, entries: context.entries, people: context.proposable.people })
+      ? readAskProposals(restored, { method: context.proposable.method, today: this.session.today(), entries: context.entries, people: context.proposable.people })
       : { drafts: [], warnings: [], dropped: 0 };
     // Réponse gardée après l'envoi réussi : si l'écriture échoue, la réponse est rendue avec
     // l'avertissement « non gardée » (jamais perdue en silence) et la trace d'envoi est conservée, sans le message d'erreur.

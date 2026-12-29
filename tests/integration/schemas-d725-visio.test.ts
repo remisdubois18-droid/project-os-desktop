@@ -3,11 +3,19 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { checkDiagram, DIAGRAM_LIMITS, diagramToVsdxGraph } from '../../src/core/diagrams';
+import { checkDiagram, DIAGRAM_LIMITS, SHAPE_NAMES, type DiagramModel } from '../../src/core/diagrams';
 import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
 import { sampleProcedure } from '../fixtures/schemas/models';
 import { cell, CIRCUIT, connector, glue, pageXml, shape, writeVisio, type VisioFile } from '../fixtures/schemas/visio';
 import { testEnv, type TestEnv } from '../helpers/backend';
+
+/** Chaque forme d'une procédure, sans couloir, avec une couleur de temps en temps. */
+const EVERY_SHAPE: DiagramModel = {
+  schemaVersion: 2,
+  kind: 'procedure',
+  nodes: (Object.keys(SHAPE_NAMES) as (keyof typeof SHAPE_NAMES)[]).filter((s) => s !== 'topic' && s !== 'person').map((shape, k) => ({ id: `f${k}`, label: `Forme ${k}`, shape, x: (k % 4) * 240, y: Math.floor(k / 4) * 170, ...(k % 3 === 1 ? { color: 'green' as const } : {}) })),
+  edges: Array.from({ length: 11 }, (_, k) => ({ from: `f${k}`, to: `f${k + 1}`, ...(k % 2 ? { label: 'Oui' } : {}) })),
+};
 
 let env: TestEnv;
 let app: BackendApp;
@@ -47,11 +55,35 @@ describe('D-725 — ce qui est repris', () => {
 
   it('nos propres exports reviennent avec leurs formes et leurs liens', async () => {
     const file = join(env.root, 'export.vsdx');
-    writeGraphVsdx(file, diagramToVsdxGraph(sampleProcedure(), 'Dossier'));
+    // Forme des exports d'avant la D-884 : des rectangles rangés en colonnes, la forme et le couloir écrits dans le libellé.
+    const old = ['Début : Réception de la demande [Accueil]', 'Vérifier le dossier [Accueil]', 'Décision : Dossier complet ? [Service instructeur]', 'Fin : Clôture [Service instructeur]'];
+    writeGraphVsdx(file, { title: 'Dossier', nodes: old.map((label, k) => ({ id: `s${k + 1}`, label })), edges: [{ from: 's1', to: 's2' }, { from: 's2', to: 's3' }, { from: 's3', to: 's4', label: 'Oui' }, { from: 's3', to: 's2', label: 'Non' }] });
     const { content } = await app.call('documents.readVisioFile', { sourcePath: file });
     expect(content.nodes.map((n) => n.shape)).toEqual(['start', 'step', 'decision', 'end']);
     expect(content.nodes[2]!.label).toBe('Dossier complet ? [Service instructeur]');
     expect(content.edges).toHaveLength(4);
+  });
+
+  it.each([['procédure', sampleProcedure()], ['toutes les formes', EVERY_SHAPE], ['petites formes', { ...EVERY_SHAPE, nodes: EVERY_SHAPE.nodes.map((n) => ({ ...n, w: 60, h: 30 })) }]] as const)('notre export revient à l’identique : %s', async (name, model) => {
+    const id = (await app.call('projects.create', { name: 'P', methodKey: 'builtin.simple' })).id;
+    const documentId = (await app.call('documents.createDiagram', { projectId: id, typeKey: 'document', title: 'Dossier', content: model })).item.id;
+    const file = join(env.root, 'aller-retour.vsdx');
+    await app.call('documents.exportDiagram', { documentId, format: 'vsdx', targetPath: file });
+    const { content, losses } = await app.call('documents.readVisioFile', { sourcePath: file });
+    expect(losses).toEqual([]);
+    const lanes = (m: DiagramModel) => new Map((m.lanes ?? []).map((l) => [l.id, l.label]));
+    const seen = (m: DiagramModel) => m.nodes.map((n) => [n.label, n.shape, n.color, n.lane && lanes(m).get(n.lane)]);
+    expect(seen(content)).toEqual(seen(model));
+    const names = (m: DiagramModel) => new Map(m.nodes.map((n) => [n.id, n.label]));
+    const links = (m: DiagramModel) => m.edges.map((e) => [names(m).get(e.from), names(m).get(e.to), e.label]);
+    expect(links(content)).toEqual(links(model));
+    if (name === 'petites formes') expect(content.nodes.map((n) => [n.w, n.h])).toEqual(model.nodes.map((n) => [n.w, n.h]));
+    // Les places aussi : mêmes écarts entre les formes, au pixel près.
+    const [a, b] = [content.nodes[0]!, model.nodes[0]!];
+    content.nodes.forEach((n, k) => {
+      expect(Math.abs(n.x - a.x - (model.nodes[k]!.x - b.x))).toBeLessThanOrEqual(1.5);
+      if (!model.lanes) expect(Math.abs(n.y - a.y - (model.nodes[k]!.y - b.y))).toBeLessThanOrEqual(1.5);
+    });
   });
 
   it('un trait posé contre deux formes les relie ; sa flèche dit le sens ; un trait libre est dit perdu', async () => {

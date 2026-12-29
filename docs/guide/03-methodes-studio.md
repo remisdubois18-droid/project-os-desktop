@@ -789,6 +789,8 @@ Dans **Réglages avancés**, ouvrez l’onglet **Règles de la méthode** :
 | Une question | « devient obligatoire », « devient facultatif » |
 | Un point de validation | « est ajouté », « est retiré » |
 
+Un élément « ajouté » par une règle n’est pas demandé au départ du projet. Sa fiche le dit, à la ligne **Dans le projet**.
+
 **Ajouter une condition** relie plusieurs conditions par « et » ou « ou ». La comparaison dépend de la question :
 
 | Question | Comparaisons |
@@ -1173,6 +1175,7 @@ L’écran décrit ce qui sera ajouté avant que vous confirmiez.
 ## Passer un projet à une nouvelle version
 
 Un projet garde sa version de méthode tant que vous ne la changez pas.
+Pour une méthode prête à l’emploi, ajoutez d’abord la version la plus récente : dans le Studio, **Méthodes prêtes à l’emploi…**.
 
 1. Dans le projet, ouvrez la rubrique **Fiche projet**, section **Version de la méthode**.
 2. Cliquez sur **Examiner le passage à la version 1.1.0**. Rien ne change encore.

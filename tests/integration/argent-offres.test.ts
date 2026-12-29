@@ -46,7 +46,7 @@ it('un financement accordé, une facture au temps passé, un versement en deux f
   expect([first.settled, (await row()).status, (await row()).remaining]).toEqual([false, 'partial', 1799.5]);
   const second = await receiveMoney(call, def, config, first.item, await row(), { amount: 1799.5, date: TODAY, last: false });
   expect([second.settled, second.item.state]).toEqual([true, 'recue']);
-  expect((await overview()).totals).toEqual({ granted: 4000, wanted: 0, received: 3000, remaining: 1000, late: 0 });
+  expect((await overview()).totals).toEqual({ granted: 4000, wanted: 0, toAsk: 0, received: 3000, remaining: 1000, late: 0 });
 
   const out = await app.call('documents.exportRegister', { projectId, register: 'income', today: TODAY, format: 'xlsx', targetPath: join(env.root, 'argent.xlsx') });
   const xml = zipEntries(out.path).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8');

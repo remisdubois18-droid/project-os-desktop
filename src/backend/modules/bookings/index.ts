@@ -31,6 +31,9 @@ function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi 
     'bookings.conflicts': () => svc().conflicts(),
     'bookings.takeMoved': () => svc().takeMoved(),
     'bookings.takeReleased': () => svc().takeReleased(),
+    'bookings.cancelledForMe': () => svc().cancelledForMe(),
+    'bookings.dismissCancelNotice': (p) => svc().dismissCancelNotice(p.id),
+    'bookings.inRetired': () => svc().inRetired(),
   };
 }
 
@@ -59,5 +62,5 @@ export const bookingsModule: BackendModule = {
   },
   purgeProjectData: (session, projectId) => (inTeam(session) ? 0 : Number(session.db.run('DELETE FROM bookings_slots WHERE project_id = ?', projectId).changes)),
   // De l'espace, pas du poste : l'effacement d'un projet viderait sinon lui-même une table du poste qui a une colonne `project_id`.
-  tableScopes: { bookings_things: { kind: 'workspace' }, bookings_slots: { kind: 'workspace' } },
+  tableScopes: { bookings_things: { kind: 'workspace' }, bookings_slots: { kind: 'workspace' }, booking_cancel_notices: { kind: 'workspace' } },
 };

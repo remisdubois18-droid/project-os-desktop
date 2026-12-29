@@ -509,5 +509,14 @@
       "~ Description de la méthode : modification",
       "~ Réglages des modules : modification"
     ]
+  },
+  "builtin.phases@1.16.0→1.17.0": {
+    "synthese": "+ 1 nouveau type d’élément, + 1 nouveau champ, + 1 nouveau réglage, ~ 1 réglage modifié",
+    "detail": [
+      "+ Type d’élément « Exigence » ajouté",
+      "+ Champ « Exigence vérifiée » ajouté (type d’élément « Cas de test »)",
+      "+ Statuts de « Suivi des exigences » : ajout",
+      "~ Réglages des modules : modification"
+    ]
   }
 }

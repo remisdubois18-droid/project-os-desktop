@@ -23,7 +23,7 @@ export const TASK_GONE = 'Cette tâche n’est plus dans le projet : rien à gar
 export type FromTaskResult = (Extract<FromProjectResult, { ok: true }> & { below: number }) | Extract<FromProjectResult, { ok: false }>;
 
 export function taskTemplateFrom({ source, method, calendar, profiles = [], rootId }: FromTaskInput): FromTaskResult {
-  const usable = new Set(copyableTypes(source.types).map((t) => t.key));
+  const usable = new Set(copyableTypes(source.types, source.factTypes).map((t) => t.key));
   // Sous un élément écarté, rien n'est repris : ses sous-éléments n'auraient plus leur place.
   const skipped = new Set(source.items.filter((i) => source.archivedItemIds.has(i.id) || !usable.has(i.typeKey)).map((i) => i.id));
   if (skipped.has(rootId)) return { ok: false, message: TASK_GONE };
@@ -31,7 +31,7 @@ export function taskTemplateFrom({ source, method, calendar, profiles = [], root
   if (!ids.has(rootId)) return { ok: false, message: TASK_GONE };
   const items = source.items.filter((i) => ids.has(i.id)).map((i) => ({ ...i, phase: null, methodElement: undefined, parentId: i.id === rootId ? undefined : i.parentId }));
   const made = templateFromProject({
-    source: { ...source, description: '', projectFields: [], projectValues: {}, phases: [], items, links: source.links.filter((l) => ids.has(l.fromId) || ids.has(l.toId)) },
+    source: { ...source, description: '', projectFields: [], projectValues: {}, phases: [], items, runsheets: source.runsheets?.filter((r) => r.itemId !== null && ids.has(r.itemId)), links: source.links.filter((l) => ids.has(l.fromId) || ids.has(l.toId)) },
     method,
     methodRoles: [],
     profiles,

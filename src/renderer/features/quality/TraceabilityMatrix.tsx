@@ -23,7 +23,9 @@ export function matrixSummary(m: TraceMatrix): string {
   const untested = m.rows.filter((r) => r.untested).length;
   const n = m.hiddenRequirementTests.length;
   const hidden = n > 0 ? ` ; ${plural(n, 'cas de test dont l’exigence n’est pas visible', 'cas de test dont l’exigence n’est pas visible', '')}` : '';
-  return `${plural(m.rows.length, 'exigence', 'exigences', 'Aucune exigence')} ; ${plural(untested, 'exigence sans cas de test', 'exigences sans cas de test', 'toutes ont un cas de test')} ; ${plural(m.orphanTests.length, 'cas de test sans exigence', 'cas de test sans exigence', 'aucun cas de test sans exigence')}${hidden}.`;
+  // « toutes ont un cas de test » n'a pas de sens sans exigence.
+  const tested = m.rows.length === 0 ? '' : `${plural(untested, 'exigence sans cas de test', 'exigences sans cas de test', 'toutes ont un cas de test')} ; `;
+  return `${plural(m.rows.length, 'exigence', 'exigences', 'Aucune exigence')} ; ${tested}${plural(m.orphanTests.length, 'cas de test sans exigence', 'cas de test sans exigence', 'aucun cas de test sans exigence')}${hidden}.`;
 }
 
 function Ref({ ctx, item, id }: { ctx: Pick<ProjectContext, 'openItem'>; item: Item | undefined; id: string }) {

@@ -2,6 +2,7 @@
  * Construction du corps WordprocessingML des modèles de la bibliothèque générique — logique pure.
  * Mise en forme directe (gras, taille) : aucune feuille de styles ni thème requis, aucune métadonnée.
  */
+import { isDashMarker } from './missing-marker';
 import { escapeXml, xmlLineText } from './xml';
 // D-288 (Doc-A, ajout) : le texte à marques de l'éditeur riche est lu par la règle unique du noyau.
 import { parseRichText, type RichSpan } from '../domain/rich-text';
@@ -48,7 +49,7 @@ function tableXml(columnCount: number, rows: readonly (readonly string[])[]): st
   return (
     `<w:tbl><w:tblPr><w:tblW w:w="${width * columnCount}" w:type="dxa"/>${borders}</w:tblPr>` +
     `<w:tblGrid>${Array.from({ length: columnCount }, () => `<w:gridCol w:w="${width}"/>`).join('')}</w:tblGrid>` +
-    rows.map((r) => `<w:tr>${r.map((content) => cell(content, width)).join('')}</w:tr>`).join('') +
+    rows.map((r, i) => `<w:tr><w:trPr><w:cantSplit/>${i === 0 ? '<w:tblHeader/>' : ''}</w:trPr>${r.map((content) => cell(content, width)).join('')}</w:tr>`).join('') +
     `</w:tbl>` +
     para('')
   );
@@ -180,7 +181,7 @@ export function nativeSegmentsXml(segments: readonly NativeSegment[], rPr: strin
   return segments
     .map((s) => {
       if (s.tag === null) return s.text ? textRuns(s.text, rPr + l) : '';
-      const props = (s.marker ? withHighlight(rPr) : rPr) + l;
+      const props = (s.marker && !isDashMarker(s.text) ? withHighlight(rPr) : rPr) + l;
       const ctl = rPr + (s.controlLang ?? '');
       const sdtPr = `${ctl ? `<w:rPr>${ctl}</w:rPr>` : ''}${s.alias !== null ? `<w:alias w:val="${escapeXml(s.alias.slice(0, 250))}"/>` : ''}<w:tag w:val="${escapeXml(s.tag)}"/>${s.id !== undefined ? `<w:id w:val="${escapeXml(s.id)}"/>` : ''}`;
       return `<w:sdt><w:sdtPr>${sdtPr}</w:sdtPr><w:sdtContent>${textRuns(s.text, props)}</w:sdtContent></w:sdt>`;

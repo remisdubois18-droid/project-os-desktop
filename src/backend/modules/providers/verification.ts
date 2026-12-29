@@ -25,6 +25,7 @@ import type { ProviderVerification } from '../../../core/contracts/api/providers
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
 import { foldText, plural } from '../../../core/domain/text';
+import { toIsoDate } from '../../../core/domain/dates';
 import { simpleMethod } from '../../../core/methods/builtin/simple';
 import { AssistantError, meetingActionsRequest, natureTypes, parseMeetingActions, type AssistantRequest, type RealAccountVerification } from '../../../core/providers';
 import { proposalInstructions, readAskProposals } from '../../../core/providers/ask-proposals';
@@ -125,7 +126,7 @@ export function checkSourcedAnswer(raw: string, entries: readonly { ref: string;
 export function checkProposedChange(raw: string, entries: readonly { ref: string; itemId: string | null; typeKey?: string | undefined }[]): VerificationCheck[] {
   const read = readAnswer(raw, { entries, assistant: 'project' });
   const formatOk = read.ok && !read.answer.warnings.includes(WARNING_OFF_FORMAT);
-  const proposals = readAskProposals(raw, { method: METHOD, entries });
+  const proposals = readAskProposals(raw, { method: METHOD, today: toIsoDate(new Date()), entries });
   const found = proposals.drafts.some((d) => d.kind === 'transition' && d.ref === 'A-1' && d.to === 'terminee');
   return [
     { label: 'Changement proposé : format', ok: formatOk, detail: formatOk ? 'Réponse au format attendu.' : 'Réponse hors du format attendu : aucun changement ne serait proposé.' },

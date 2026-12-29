@@ -51,9 +51,9 @@ export const runsheetsModule: BackendModule = {
   },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM runsheets WHERE project_id = ? LIMIT 1', projectId),
   validateMethodBlock: (block) => validateRunsheetsBlock(block),
-  // Un changement de statut peut poser la date de la vague (D-596).
-  afterItemUpdate: (session, { item, before, undo }) => serviceOf(session).followWave(item, before, undo === true),
-  afterItemTransition: (session, { item, before, undo }) => serviceOf(session).followWave(item, before, undo === true),
+  // Un changement de statut peut poser la date de l’élément (D-596).
+  afterItemUpdate: (session, { item, before, undo }) => serviceOf(session).followItem(item, before, undo === true),
+  afterItemTransition: (session, { item, before, undo }) => serviceOf(session).followItem(item, before, undo === true),
   /** Suppression définitive (D-326) : le déroulé reste, il ne cite plus l'élément effacé. */
   purgeItemData: (session, { itemIds }) => {
     clearColumnWhere(session.db, 'runsheets', 'item_id', itemIds);

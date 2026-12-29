@@ -3,7 +3,7 @@
  * qu'un brouillon existe. Aucune règle de blocage n'est proposée : elle reste à la main de la personne.
  */
 import { METHOD_APPLIES_TO_MAX } from '../../contracts/api/core';
-import { plural } from '../../domain/text';
+import { foldText, plural } from '../../domain/text';
 import { emptyWizardAnswers, validateWizard, WIZARD_FOLLOWS, type WizardAnswers, type WizardFollow, type WizardItem } from '../../studio/wizard-model';
 import { isJson, listOf, plain, PROPOSE_SYSTEM_COMMON, proposeText, replyObject, said, sizeFor, textsOf } from './common';
 
@@ -44,8 +44,12 @@ export function readMethodReply(raw: string): ProposedMethod | null {
   let left = 0;
   const items = (value: unknown, step: number, before: number): WizardItem[] => {
     const all = Array.isArray(value) ? value : [];
+    // L'assistant refuse deux fois le même nom dans une étape (D-877) : le premier est gardé.
+    const names = new Set<string>();
     const kept = all.slice(0, Math.min(PER_STEP, ITEMS_MAX - before)).flatMap((v): WizardItem[] => {
       const label = said(isJson(v) ? v['nom'] : v, LABEL_MAX);
+      if (names.has(foldText(label))) return [];
+      names.add(foldText(label));
       return label ? [{ label, step, required: isJson(v) && v['obligatoire'] === true }] : [];
     });
     left += all.length - kept.length;

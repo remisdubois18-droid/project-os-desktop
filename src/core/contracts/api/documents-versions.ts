@@ -98,6 +98,8 @@ export interface DocumentVersion {
    * leur version commune. Absent pour toute autre version (une fusion depuis un brouillon refusé ne le porte pas : sa note le dit).
    */
   merged?: VersionMerge;
+  /** D-881 : version reprise d'une plus ancienne : l'identifiant de celle-ci, dont elle a le contenu. */
+  resumedFrom?: string;
 }
 
 /** Version faite par quelqu'un qui n'avait pas encore reçu une autre version (D-538) : gardée, mais absente de la version en cours. */
@@ -123,8 +125,8 @@ export interface VersionOriginal {
   size: number;
 }
 
-/** État de la copie de travail (fichier ouvert dans l'éditeur du poste). `unreachable` : dans le dossier du projet, qui ne répond pas, ou tenue par un autre logiciel. */
-export type WorkingCopyStatus = 'unchanged' | 'modified' | 'missing' | 'unreachable';
+/** État de la copie de travail (fichier ouvert dans l'éditeur du poste). `unreachable` : dans le dossier du projet, qui ne répond pas, ou tenue par un autre logiciel. `damaged` (D-880) : modifiée, mais elle ne se lit plus, alors que la version d'avant se lisait. */
+export type WorkingCopyStatus = 'unchanged' | 'modified' | 'damaged' | 'missing' | 'unreachable';
 
 export interface DocumentSummary {
   item: Item;

@@ -16,6 +16,7 @@ import { buildDiagramRequest, buildMethodRequest, buildPlanRequest, PLAN_NO_TYPE
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
+import { REPLY_CUT } from './answer';
 import { checkedWithoutMask, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -150,7 +151,9 @@ export class ProposeService {
     };
     let text: string;
     try {
-      text = (await this.ledger.send(conn, built.spec, signal)).text;
+      const reply = await this.ledger.send(conn, built.spec, signal);
+      if (reply.truncated && !signal.aborted) return done('unreadable', 'too_large', { proposed: null, error: REPLY_CUT });
+      text = reply.text;
     } catch (e) {
       const kind = e instanceof AssistantError ? e.kind : 'network';
       return done('failed', kind, { proposed: null, error: kind === 'cancelled' ? PROPOSE_STOPPED : PROPOSE_FAILED });

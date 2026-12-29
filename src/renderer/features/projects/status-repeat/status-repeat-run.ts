@@ -13,6 +13,7 @@ import type { AutomationState, RunRecord, StartedRun } from '../../../../core/co
 import type { BoardState } from '../../../../core/contracts/api/boards';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { asNew } from '../../../../core/domain/happened-fields';
 import { advanceScheduling, type RepeatRule } from '../../../../core/domain/automation-dates';
 import { serializeEffects, type RunEffects } from '../../../../core/domain/automation-steps';
 import { layoutFromBoard, stateOfColumn, statusColumnOf, type StatusLayout } from '../../../../core/domain/board-status';
@@ -121,7 +122,7 @@ export async function runStatusRepeat(call: StatusCall, a: StatusRepeatArgs): Pr
     result.failures.push({ stage: 'place', message: f.message, reason: f.reason });
   }
   // L'élément parent de l'action terminée est repris (BAO-18-D4) ; s'il est refusé, l'action suivante est créée à la racine et le résultat le dit.
-  const copy = await runCardCopy(call, { ...item, fields: nextActionFields(item.fields, plan) }, type, placement, { keepParent: true, scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
+  const copy = await runCardCopy(call, asNew(ctx.def, { ...item, fields: nextActionFields(item.fields, plan) }), type, placement, { keepParent: true, scheduling: advanceScheduling(schedulingOf(item), oldDue, plan.due) });
   result.parentDropped = copy.parentDropped === true;
   for (const f of copy.failures) result.failures.push({ stage: f.stage === 'create' ? 'create' : f.stage === 'place' ? 'place' : 'copy', message: f.message, reason: f.reason });
   result.next = copy.item;

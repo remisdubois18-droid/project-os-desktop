@@ -288,3 +288,15 @@ describe('ce que l’écran en dit', () => {
     news.stop();
   });
 });
+
+describe('jour de travail (VIT-10)', () => {
+  const lancement = async (jour: string) => {
+    maintenant = `${jour}T08:00:00.000Z`;
+    const id = await projet(methode((d) => (d.expectedMeetings.find((x: Json) => x.id === 'reu_etude').autoCreate = { when: 'start', after: 0 })));
+    await fournir(id, 'doc_demande');
+    await passer(id, 'demande');
+    return (await vue(id)).auto.proposedDates.map((p: Json) => p.date);
+  };
+  it('une réunion créée le jour même garde ce jour s’il est travaillé', async () => expect(await lancement('2026-11-10')).toEqual(['2026-11-10']));
+  it('un jour férié, elle passe au jour de travail suivant', async () => expect(await lancement('2026-11-11')).toEqual(['2026-11-12']));
+});

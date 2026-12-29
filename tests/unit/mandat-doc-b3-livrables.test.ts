@@ -80,7 +80,7 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
     ];
     // Des éléments existent (dont un « reserve_suivie » qui n'est pas un type de la méthode) : aucune ligne n'est inventée.
     const built = buildRenderModel(bindings, ctxOf(services_2_2_0, [item('i1', 'decision', 'D-1', 'Lancer le projet'), item('i2', '@a_remplir', 'X-1', 'Ligne inventée')]));
-    expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger dans le document' });
+    expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger dans le document', empty: 'mark' });
     expect(Object.keys(built.values)).toEqual(['nom']);
     expect(built.missing).toEqual([{ slot: 'contexte', rowKey: null, column: null, label: 'À rédiger dans le document', reason: 'À rédiger dans le document' }]);
     expect(built.model.lists.reserves_suivies).toEqual({ label: 'Tableau à remplir dans le document', rows: [] });
@@ -115,7 +115,7 @@ describe('Doc-B3 — source « À rédiger dans le document » et tableau à rem
 
 describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => {
   it('chaque méthode fournie, chaque type Document : note de cadrage, relevé et PV de mise en production sans reste, publiables sans erreur', () => {
-    expect(ALL.length).toBe(72); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M) + dix de la suite de STU-08 + trois de D-709 + trois de D-803 + dix de D-809 et D-811
+    expect(ALL.length).toBe(82); // 36 + dix versions « Réserve » (D-294, tranche CH-RD-M) + dix de la suite de STU-08 + trois de D-709 + trois de D-803 + dix de D-809 et D-811 + dix de D-870 à D-873
     let checked = 0;
     for (const def of ALL) {
       for (const dt of def.objectTypes.filter((t) => t.traits.includes('document'))) {
@@ -207,7 +207,7 @@ describe('Doc-B3 — trois livrables aboutis sur les méthodes fournies', () => 
     expect(redactionLabel('jalons')).toBe('À rédiger — jalons');
     // Le marqueur du document et le compte rendu reprennent ce libellé ; une donnée vraiment absente reste une valeur absente.
     const built = buildRenderModel([...redaction, { slot: 'description', kind: 'scalar', source: 'project.description', label: 'Projet — Description' }], ctxOf());
-    expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger — contexte' });
+    expect(built.model.scalars.contexte).toEqual({ text: null, label: 'À rédiger — contexte', empty: 'mark' });
     expect(built.missing.filter(isRedactionMissing).map((m) => m.label)).toEqual(redaction.map((b) => b.label));
     expect(built.missing.filter((m) => !isRedactionMissing(m)).map((m) => m.slot)).toEqual(['description']);
   });

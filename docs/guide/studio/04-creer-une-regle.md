@@ -51,6 +51,7 @@ Pour une deuxième condition, cliquez sur **Ajouter une condition**. Choisissez 
 - **Choisir un modèle…** prépare la condition d’une règle courante, comme la criticité ou le fournisseur. Ajoutez vous-même l’effet.
 - Si deux règles se contredisent, « obligatoire » l’emporte sur « facultatif », et « ajouté » sur « retiré ». L’écran le dit.
 - Tant que le projet n’a pas répondu à un nombre ou à une date, la comparaison reste sans effet.
+- « Est ajouté » retire l’élément du départ : le projet ne le demande que quand la règle joue. Sur la fiche de l’élément, **Dans le projet** affiche alors « Seulement si une règle l’ajoute ».
 - Une règle ne change jamais l’étape du projet, ni une décision déjà prise.
 - **Dupliquer** copie une règle. **Retirer** l’enlève.
 

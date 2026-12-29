@@ -8,7 +8,7 @@
  */
 import Database from 'better-sqlite3-multiple-ciphers';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -248,7 +248,8 @@ describe('SEC-01 : base de l’espace chiffrée au repos (D-315)', () => {
     await p2.call('workspace.open', { directory: dir, protectWithPassword: PW });
     expect(readFileSync(join(dir, DB_FILE)).includes(Buffer.from(MARQUE))).toBe(false);
     expect(readKeyFile(dir)!.password).not.toBeNull();
-    expect(readdirSync(dir).filter((n) => n.startsWith(DB_FILE) && n !== DB_FILE)).toEqual([]);
+    // Espace ouvert : seul le journal de la base, vide entre deux gestes (D-842), est à côté d'elle.
+    expect(readdirSync(dir).filter((n) => n.startsWith(DB_FILE) && n !== DB_FILE && !(n === `${DB_FILE}-journal` && statSync(join(dir, n)).size === 0))).toEqual([]);
     expect(readdirSync(dir).filter((n) => n.startsWith(KEY_FILE) && n !== KEY_FILE)).toEqual([]);
     // Écriture interrompue annulée (journal rejoué avant la copie), puis base chiffrée.
     expect((await p2.call('projects.list', {})).map((p) => p.name)).toContain(MARQUE);

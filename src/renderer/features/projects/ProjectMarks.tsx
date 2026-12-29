@@ -95,7 +95,7 @@ export function MarksReason({ reason }: { reason: string | null }) {
 function MarkEntry({ project, blocked, late, onOpen, homonym }: { project: ProjectSummary; blocked: number; late: number; onOpen: () => void; homonym: boolean }) {
   const copy = isCopy(project);
   // D-422 (FUN-N23) : même compte que l'avancement (types de travail).
-  const counts = workCountsLine(project);
+  const counts = workCountsLine(project, copy ? 0 : late);
   return (
     <button type="button" className="mark-card" onClick={onOpen}>
       <span className="project-card-title">

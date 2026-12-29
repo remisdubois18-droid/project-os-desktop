@@ -170,7 +170,7 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
 
   it('les dix de la bibliothèque se suivent, dans l’ordre, juste avant les dix de la suite de STU-08, avec l’idée de leur source ; jamais installées d’office (Q-STU-6)', () => {
     const dix = ONZE.filter(([k]) => k.startsWith('pret.'));
-    expect(METHOD_LIBRARY.slice(-36, -26).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY.slice(-46, -36).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
     for (const [k, , , vSrc, vNouv] of dix) {
       const s = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vSrc}`)!;
       const n = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vNouv}`)!;
@@ -179,10 +179,10 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
     expect(BUILTIN_METHODS.some((m) => m.key.startsWith('pret.'))).toBe(false);
   });
 
-  it('`builtin.phases` : la 1.4.0 reste fournie (la 1.16.0 est la version courante), la 1.3.0 reste fournie et intacte', () => {
-    expect(builtin.phasesMethod.version).toBe('1.16.0');
+  it('`builtin.phases` : la 1.4.0 reste fournie (la 1.17.0 est la version courante), la 1.3.0 reste fournie et intacte', () => {
+    expect(builtin.phasesMethod.version).toBe('1.17.0');
     const phases = BUILTIN_METHODS.filter((m) => m.key === 'builtin.phases').map((m) => m.version).sort();
-    expect(phases).toEqual(['1.0.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0']); // tri du texte : « 1.10.0 » après « 1.0.0 »
+    expect(phases).toEqual(['1.0.0', '1.10.0', '1.11.0', '1.12.0', '1.13.0', '1.14.0', '1.15.0', '1.16.0', '1.17.0', '1.3.0', '1.4.0', '1.5.0', '1.6.0', '1.7.0', '1.8.0', '1.9.0']); // tri du texte : « 1.10.0 » après « 1.0.0 »
     expect(empreinte(builtin.phasesMethod_1_3_0)).toBe('dc820aa5d818b2bdbcb9298cc185b23f4347221a517ed643b0e8aa44e9c3c251');
   });
 
@@ -195,9 +195,9 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
   });
 
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
-    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.15.0 et 1.16.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08, mots-finaux) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot. De même les vingt-six dernières de la bibliothèque (suite de STU-08, D-709, D-803, D-809 et D-811), neuves ou recopiées de versions qui l’ont déjà.
-    const suivantes = new Set(METHOD_LIBRARY.slice(-26).map((e) => id(e.definition)));
-    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && !suivantes.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0' && id(d) !== 'builtin.phases@1.13.0' && id(d) !== 'builtin.phases@1.14.0' && id(d) !== 'builtin.phases@1.15.0' && id(d) !== 'builtin.phases@1.16.0');
+    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.15.0, 1.16.0 et 1.17.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08, mots-finaux, D-870) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot. De même les trente-six dernières de la bibliothèque (suite de STU-08, D-709, D-803, D-809, D-811 et D-870 à D-873), neuves ou recopiées de versions qui l’ont déjà.
+    const suivantes = new Set(METHOD_LIBRARY.slice(-36).map((e) => id(e.definition)));
+    const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && !suivantes.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0' && id(d) !== 'builtin.phases@1.13.0' && id(d) !== 'builtin.phases@1.14.0' && id(d) !== 'builtin.phases@1.15.0' && id(d) !== 'builtin.phases@1.16.0' && id(d) !== 'builtin.phases@1.17.0');
     expect(anciennes.length).toBeGreaterThan(40);
     for (const d of anciennes) {
       const t = followTypes(d);

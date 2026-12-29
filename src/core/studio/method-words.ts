@@ -54,7 +54,7 @@ export const VIEW_KIND_LABELS: Record<ViewKind, string> = {
 };
 
 /** Colonnes fixes disponibles dans une vue liste. */
-export const BUILTIN_COLUMNS: Record<string, string> = { ref: 'Référence', title: 'Titre', state: 'Statut' };
+export const BUILTIN_COLUMNS: Record<string, string> = { ref: 'Référence', title: 'Titre', state: 'Statut', phase: 'Étape' };
 
 export const EFFECT_LABELS: Record<TransitionEffect['to'], string> = {
   value: 'prend la valeur',

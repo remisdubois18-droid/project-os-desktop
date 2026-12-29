@@ -886,3 +886,27 @@ describe('R-9 b : règle d’usage d’une source REST (entrée d’essai activa
     await expectRefusedEverywhere(g, id, NOT_TESTED);
   });
 });
+
+/* ------------------------------------------------------------------ D-852, D-854 */
+describe('enregistrement rendu deux fois, réglages abîmés', () => {
+  it('même enregistrement sur deux pages : une seule ligne ; deux versions différentes : refusées', async () => {
+    const [a, b] = genericIssues(2);
+    rest().issues.push(a!, b!, b!);
+    const id = await createSource();
+    const read = await analyse(id);
+    expect(read.rows.map((r) => [r.kind, r.errors])).toEqual([['new_in_file', []], ['new_in_file', []]]);
+    rest().issues.splice(2, 1, { ...b!, title: 'Autre titre' });
+    expect((await analyse(id)).rows.filter((r) => r.status === 'error')).toHaveLength(2);
+  });
+
+  it('réglages d’un autre type, illisibles ou incomplets : refus clair, la liste s’ouvre', async () => {
+    rest().issues.push(...genericIssues(1));
+    const id = await createSource();
+    const db = g.context.requireSession().db;
+    for (const config of ['{"calendar":{"calendarName":"A"}}', 'null', '{"spreadsheet":{"direction":"incoming"}}']) {
+      db.run('UPDATE connector_connections SET config = ? WHERE id = ?', config, id);
+      await expect(analyse(id)).rejects.toMatchObject({ code: 'VALIDATION' });
+      expect((await g.app.call('connectors.list', { projectId: g.projectId })).map((c) => c.id)).toContain(id);
+    }
+  });
+});

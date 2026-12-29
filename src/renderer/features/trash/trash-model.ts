@@ -89,6 +89,14 @@ export function trashEmptyText(scope: TrashScope): string {
   return scope === 'project' ? 'Aucun élément supprimé dans ce projet.' : 'Aucun élément supprimé dans vos projets.';
 }
 
+/** Fichiers d'éléments effacés, encore sur le disque (D-841) ; `null` : rien à dire. */
+export function filesLeftText(count: number): string | null {
+  if (count <= 0) return null;
+  return count > 1
+    ? `${count} fichiers d’éléments supprimés définitivement n’ont pas encore pu être retirés : un autre logiciel les utilise peut-être. Fermez-le ; ils seront retirés à la prochaine ouverture de l’Espace de travail.`
+    : '1 fichier d’un élément supprimé définitivement n’a pas encore pu être retiré : un autre logiciel l’utilise peut-être. Fermez-le ; il sera retiré à la prochaine ouverture de l’Espace de travail.';
+}
+
 /** Projet partagé (D-535) : pourquoi la corbeille ne se vide ou ne se restaure pas. */
 export const TRASH_RIGHT_NOTE = 'Restaurer demande la Suppression dans ce projet. Demandez-la à la personne responsable.';
 export const PURGE_RIGHT_NOTE = 'Effacer pour de bon demande la Suppression sur tous les éléments. Demandez-la à la personne responsable.';

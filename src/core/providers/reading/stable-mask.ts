@@ -6,6 +6,7 @@
  */
 import { normalizeLabel } from '../../domain/text';
 import { maskText, type KnownData, type MaskKind } from '../anonymize';
+import { GAP } from '../anonymize-signs';
 
 export interface Shown {
   people: boolean;
@@ -19,13 +20,21 @@ const WORDS: Readonly<Record<string, MaskKind>> = { Personne: 'person', Courriel
  * invisibles retirés. Un numéro ou un nom coupé par un signe invisible passerait sinon en clair. Vaut aussi pour les noms connus.
  */
 export function plainText(v: string): string {
+  return cleaned(v, /[\p{Cf}\u115F\u1160\u3164]|\u034F|[\uFE00-\uFE0F]/gu);
+}
+/** Garde les signes sans largeur qui peuvent séparer deux mots : `maskText` les lit des deux façons. */
+const toMask = (v: string): string => cleaned(v, /(?![\u200B\u2060\uFEFF])[\p{Cf}\u115F\u1160\u3164]|\u034F|[\uFE00-\uFE0F]/gu);
+const GAPS = new RegExp(GAP.source, 'g');
+const withoutGaps = (v: string): string => (GAP.test(v) ? v.replace(GAPS, '').normalize('NFC') : v);
+
+function cleaned(v: string, invisible: RegExp): string {
   return v
     // Une puissance ou une fraction garde son sens : « 10² » n'est pas « 102 ».
     .replace(/[\u00B2\u00B3\u00B9\u2070\u2074-\u2079]+/g, '^$&')
     .replace(/[\u00BC-\u00BE\u2150-\u215E]/g, (f) => ` ${f.normalize('NFKC').replace('\u2044', '/')}`)
     .normalize('NFKC')
     .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-    .replace(/[\p{Cf}\u115F\u1160\u3164]|\u034F|[\uFE00-\uFE0F]/gu, '')
+    .replace(invisible, '')
     .replace(/\p{Zs}+/gu, ' ')
     .replace(/[\u2010-\u2015\u2212]/g, '-')
     .replace(/(?<!\d)0[1-9](?:\/\d{2}){4}(?!\d)/g, (n) => n.replaceAll('/', ' '))
@@ -42,7 +51,7 @@ export class StableMask {
 
   /** Les mêmes valeurs, masquées, dans le même ordre. Un saut de ligne dans une valeur devient une espace. */
   apply(values: readonly string[], known: KnownData, shown: Shown): string[] {
-    const clean = values.map(plainText);
+    const clean = values.map(toMask);
     const text = clean.join(BREAK);
     // `maskText` compte ses positions dans la forme composée : ailleurs, elles tomberaient à côté.
     if (text !== text.normalize('NFC')) throw new Error('Texte non composé.');
@@ -66,13 +75,14 @@ export class StableMask {
         // Une donnée à cheval sur deux valeurs est masquée dans les deux.
         if (span.end > end) break;
       }
-      out.push(done + text.slice(at, end));
+      out.push(withoutGaps(done + text.slice(at, end)));
       start = end + BREAK.length;
     }
     return out;
   }
 
-  #label(word: string, original: string): string {
+  #label(word: string, written: string): string {
+    const original = withoutGaps(written);
     const key = `${word}|${normalizeLabel(original) || original}`;
     let label = this.#labels.get(key);
     if (!label) {

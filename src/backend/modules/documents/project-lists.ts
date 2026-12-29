@@ -25,7 +25,7 @@ import { plural } from '../../../core/domain/text';
 import { formatAmount, formatMoney } from '../../../core/finance/format';
 import { qualityOverview } from '../../../core/quality/campaigns';
 import { resolveQualityConfig } from '../../../core/quality/config';
-import { traceabilityMatrix } from '../../../core/quality/traceability';
+import { matrixShown, traceabilityMatrix } from '../../../core/quality/traceability';
 import { resolveRolloutConfig, rolloutRows, rolloutTotals } from '../../../core/rollout';
 import { computeCommunicationPlan, computeRaciMatrix, computeStakeholderRegister, resolveStakeholdersConfig } from '../../../core/stakeholders';
 import type { ModuleContext } from '../types';
@@ -109,7 +109,7 @@ export async function readProjectList(ctx: ModuleContext, key: ProjectListKey, p
     if (!config) throw unset('la recette');
     const links = session.links.list({ projectId });
     const overview = qualityOverview(def, config, items, links);
-    const trace = config.requirements && config.tests ? traceabilityMatrix(def, config, items, links) : null;
+    const trace = matrixShown(config, items) ? traceabilityMatrix(def, config, items, links) : null;
     const list = qualityList(def, config, items, overview, trace);
     const rows = list.tables.reduce((n, t) => n + t.rows.length, 0);
     return content(rows, `${plural(overview.campaigns.length, 'campagne', 'campagnes')}, ${plural(overview.anomalies.open, 'anomalie ouverte', 'anomalies ouvertes')}, ${plural(overview.reserveCounts.open + overview.reserveCounts.blocked, 'réserve ouverte', 'réserves ouvertes')}.`, list);

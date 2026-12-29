@@ -26,14 +26,17 @@ import { newId } from '../../../core/domain/ids';
 import { findType, findWorkflow, roleField, stateCategory } from '../../../core/domain/method-model';
 import { hasItemRight, hasTeamRight, itemRightNote, teamRightNote, writesSomething } from '../../../core/domain/project-writable';
 import { cutText } from '../../../core/domain/text';
-import { dueField, isClosedItem, isSetAside } from '../../../core/domain/work-due';
+import { dueField, isClosedItem, isSetAside, dueOr } from '../../../core/domain/work-due';
 import { sameName } from '../../../core/domain/workcal-resolve';
+import { workdayFrom } from '../../../core/domain/workdays';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
 import { NO_TEAM_PLACES, placeInCharge, TEAM_PLACES_SERVICE, type TeamPlace, type TeamPlaces, type TeamPlacesOf } from '../../../core/team/places';
 import { localDay } from '../../../core/reminders/personal';
+import { assigneeOf } from '../../../core/reminders/work';
 import { boardMarks, isMarkedDone } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { UndoTarget } from '../types';
+import { readCalendarOf } from '../workcal/read';
 import { changedKeys, FlowMemory, pickFields, revert, STATE_KEY, type Effect, type Fired } from './undo';
 
 interface FlowRow {
@@ -542,7 +545,7 @@ export class FlowService {
   }
 
   private isLate(item: Item, def: MethodDefinition): boolean {
-    const due = dueOf(findType(def, item.typeKey), item);
+    const due = dueOr(def, item, dueOf(findType(def, item.typeKey), item));
     return due !== null && isDate(due) && due < this.s.today() && !isClosedItem(def, item, isMarkedDone(this.s, item.id));
   }
 
@@ -594,7 +597,7 @@ export class FlowService {
           projectId,
           typeKey: a.typeKey,
           title: cutText(said(a.title), TITLE_MAX),
-          fields: { ...(a.samePerson && to && typeof person === 'string' ? { [to.key]: person } : {}), ...(a.days !== null && dueKey ? { [dueKey]: addDays(today, a.days) } : {}) },
+          fields: { ...(a.samePerson && to && typeof person === 'string' ? { [to.key]: person } : {}), ...(a.days !== null && dueKey ? { [dueKey]: this.dueIn(projectId, today, a.days, a.samePerson ? person : undefined) } : {}) },
           ...(a.child && item ? { parentId: item.id } : {}),
           correlationId: f.row.id,
         });
@@ -617,9 +620,21 @@ export class FlowService {
       case 'person':
         return set(a.field, a.name);
       case 'date':
-        return set(a.field, addDays(today, a.days));
+        // Seule l'échéance attend un jour de travail (D-868) : une autre date, comme une fin de garantie, tombe où elle tombe.
+        return set(a.field, a.field === dueField(def, item.typeKey)?.key ? this.dueIn(projectId, today, a.days, assigneeOf(def, item)) : addDays(today, a.days));
       case 'comment':
         return make(a.kind, { text: cutText(said(a.text), COMMENT_TEXT_MAX) });
+    }
+  }
+
+  /** Échéance « dans n jours » : le jour même, ou le premier jour de travail qui suit (D-868). « Aujourd'hui » reste aujourd'hui. */
+  private dueIn(projectId: string, today: string, days: number, person: unknown): string {
+    const day = addDays(today, days);
+    if (days <= 0) return day;
+    try {
+      return workdayFrom(readCalendarOf(this.s.db, typeof person === 'string' ? person : null, { projectId }).calendar, day);
+    } catch {
+      return day; // jours de travail illisibles, ou plus aucun jour de travail
     }
   }
 

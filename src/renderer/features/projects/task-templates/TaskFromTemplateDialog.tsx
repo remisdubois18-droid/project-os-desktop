@@ -18,7 +18,7 @@ import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../.
 import { useRunner } from '../../../components/use-runner';
 import { useWorkTemplates } from '../../../components/work-templates/use-work-templates';
 import type { CopyCall } from '../project-copy/project-copy-run';
-import { leftOutSentences } from '../project-copy/project-copy-messages';
+import { leftOutSentences, runsheetsRefusedText } from '../project-copy/project-copy-messages';
 import { contentCounts, lossSentences } from '../project-templates/template-texts';
 import '../../../components/work-templates/work-templates.css';
 import '../project-templates/project-templates.css';
@@ -68,7 +68,7 @@ export function TaskFromTemplateDialog({ projectId, onClose, onCreated }: { proj
     if (filled.profiles.length > 0) notifyPeopleChanged();
     const title = rootOf(base.content).title;
     const said = base.content.items.length > 1 ? `« ${title} » et ce qui est rangé dessous : créés.` : `« ${title} » : créé.`;
-    if (made.peopleLeftOut.length > 0) toast.info([said, ...leftOutSentences(made.peopleLeftOut)].join(' '));
+    if (made.peopleLeftOut.length > 0 || made.runsheetsRefused > 0) toast.info([said, runsheetsRefusedText(made.runsheetsRefused), ...leftOutSentences(made.peopleLeftOut)].filter(Boolean).join(' '));
     else toast.success(said);
     onCreated(made.rootId);
   };
