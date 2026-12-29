@@ -26,7 +26,7 @@
  */
 import { CONNECTOR_MAX_ROWS } from '../../../../core/contracts/api/connectors';
 import { PosError } from '../../../../core/contracts/errors';
-import { descriptorHeaders, pointerGet, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor } from '../../../../core/connectors/descriptor';
+import { descriptorHeaders, pointerGet, recordsOfPage, resourceUrl, sourceTable, type RestSourceDescriptor, type SourceUnread } from '../../../../core/connectors/descriptor';
 import { acceptsPartialContent, firstPageUrl, nextPage, pagingState } from '../../../../core/connectors/paging';
 import { quotaOf, rateDecision } from '../../../../core/connectors/rate-limit';
 import { countText } from '../../../../core/connectors/spreadsheet';
@@ -143,11 +143,14 @@ async function readPages(ctx: SourceReadContext, access: Record<string, string>)
       url = step.url;
     }
   };
+  const unread: SourceUnread[] = [];
   const takeRecords = (body: unknown) => {
-    const page = recordsOfPage(d, body, ctx.linked);
+    const before = unread.length;
+    const page = recordsOfPage(d, body, ctx.linked, (u) => unread.push(u));
     rows.push(...page.rows);
     cut += page.cut;
-    return page.rows.length + page.skipped;
+    // Les illisibles comptent dans la page : la pagination suit ce que l'outil a rendu, pas ce qui a été lu.
+    return page.rows.length + page.skipped + (unread.length - before);
   };
   const first = resourceUrl(ctx.remote.url, d, ctx.values);
   const linked = d.resource.linkedIds;
@@ -157,7 +160,8 @@ async function readPages(ctx: SourceReadContext, access: Record<string, string>)
     const ids = new Set<string>();
     await walk(linkedIdsUrl(ctx), (body) => {
       const found = linkedIdsOf(linked, body);
-      for (const id of found) ids.add(id);
+      for (const id of found) if (id !== null) ids.add(id);
+      else unread.push({ title: '' });
       return found.length;
     });
     const all = [...ids];
@@ -167,25 +171,26 @@ async function readPages(ctx: SourceReadContext, access: Record<string, string>)
       await walk(url.toString(), takeRecords);
     }
   }
+  // Aucun enregistrement lisible : l'outil ne répond pas comme prévu, rien n'en est conclu.
+  if (rows.length === 0 && unread.length > 0) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucun enregistrement n’a d’identifiant lisible ; ${NOTHING}`);
   // Un enregistrement glisse d'une page à l'autre quand l'outil en reçoit un pendant la lecture : rendu deux fois à l'identique,
   // il ne compte qu'une fois (D-852). Deux versions différentes restent un doublon, que l'analyse refuse.
   const once = [...new Map(rows.map((r) => [JSON.stringify(r), r])).values()];
   const { table, canonical } = sourceTable(descriptorHeaders(d), once, ctx.linked);
   const bytes = new TextEncoder().encode(canonical);
-  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages, records: once.length, quotaRemaining, cut };
+  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages, records: once.length, quotaRemaining, cut, unread };
 }
 
 /** Adresse de la liste des liens d'une lecture en deux temps. */
 const linkedIdsUrl = (ctx: SourceReadContext) => resourceUrl(ctx.remote.url, { resource: { path: ctx.descriptor.resource.linkedIds!.path, params: ctx.descriptor.resource.params, query: {} } }, ctx.values);
 
-/** Numéros liés d'une page ; un lien sans numéro entier est un refus (rien ne passe dans le filtre de l'outil). */
-function linkedIdsOf(linked: NonNullable<RestSourceDescriptor['resource']['linkedIds']>, body: unknown): string[] {
+/** Numéros liés d'une page ; `null` : un lien sans numéro entier, laissé de côté (rien ne passe dans le filtre de l'outil). */
+function linkedIdsOf(linked: NonNullable<RestSourceDescriptor['resource']['linkedIds']>, body: unknown): (string | null)[] {
   const list = pointerGet(body, linked.at);
   if (!Array.isArray(list)) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucune liste de liens ; ${NOTHING}`);
   return list.map((x) => {
     const id = pointerGet(x, linked.id);
-    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) throw new PosError('VALIDATION', `Réponse de la source inattendue : un lien sans numéro ; ${NOTHING}`);
-    return String(id);
+    return typeof id === 'number' && Number.isSafeInteger(id) && id >= 0 ? String(id) : null;
   });
 }
 
@@ -228,9 +233,13 @@ async function probeFirstPage(ctx: SourceReadContext, host: string, access: Reco
   }
   try {
     const body = jsonOf(res, host);
-    const count = linked ? linkedIdsOf(linked, body).length : recordsOfPage(ctx.descriptor, body, ctx.linked).rows.length;
+    const unread: SourceUnread[] = [];
+    const ids = linked ? linkedIdsOf(linked, body) : null;
+    const count = ids ? ids.filter((x) => x !== null).length : recordsOfPage(ctx.descriptor, body, ctx.linked, (u) => unread.push(u)).rows.length;
+    const aside = ids ? ids.length - count : unread.length;
+    if (count === 0 && aside > 0) throw new PosError('VALIDATION', `Réponse de la source inattendue : aucun enregistrement n’a d’identifiant lisible ; ${NOTHING}`);
     const left = quota.remaining === null ? 'quota restant inconnu' : `quota restant annoncé : ${quota.remaining}`;
-    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${plural(count, 'enregistrement', 'enregistrements')} sur la première page (${left}).` });
+    steps.push({ label: 'Source', ok: true, detail: `Accès accordé, lecture seule : ${plural(count, 'enregistrement', 'enregistrements')} sur la première page (${left}).${aside ? ` ${plural(aside, 'enregistrement illisible, laissé de côté', 'enregistrements illisibles, laissés de côté')}.` : ''}` });
   } catch (e) {
     steps.push({ label: 'Source', ok: false, detail: e instanceof Error ? e.message : String(e) });
   }

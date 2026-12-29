@@ -473,6 +473,18 @@ describe('Outlook par Microsoft Graph', () => {
     expect(c.scopes).toContain('Calendars.ReadWrite');
   });
 
+  it('un événement sans date n’arrête pas les autres (D-1021) ; celui qui est relié n’est pas dit supprimé', async () => {
+    await action('Relire', '2026-11-12');
+    const c = await linkOutlook();
+    await apply(await analyse(c));
+    const id = [...g.events.keys()][0]!;
+    g.add({ subject: 'Comité', start: '2026-11-18T10:00', end: '2026-11-18T11:00' });
+    g.change(id, { end: null });
+    const a = await analyse(c);
+    expect(a.unread).toEqual([{ title: 'Relire', date: '2026-11-12', reason: 'Ses dates ne se lisent pas.' }]);
+    expect(a.rows.map((r) => [r.kind, r.title])).toEqual([['new_in_agenda', 'Comité']]);
+  });
+
   it('le compte nomme l’agenda qui s’en sert ; un autre compte de la même boîte le reprend, liens gardés', async () => {
     await action('Relire', '2026-11-12');
     const c = await linkOutlook();

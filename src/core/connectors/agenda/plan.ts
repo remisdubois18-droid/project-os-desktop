@@ -125,6 +125,8 @@ export interface AgendaRow {
   ref: string | null;
   title: string;
   when: string;
+  /** Premier jour d'un événement nouveau dans l'agenda. */
+  day?: string;
   place: string;
   changes: AgendaChange[];
   /** Décision proposée, et décisions permises. */
@@ -407,6 +409,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
           objectKind: 'meeting',
           title: createdTitle(e),
           when: whenLabel(createdWhen(e, p.stationZone), p.stationZone),
+          day: firstDay(e),
           place: e.private ? '' : clean(e.location),
           notes: [
             ...(e.private ? ['Événement privé : son titre et son lieu ne sont pas montrés.'] : []),

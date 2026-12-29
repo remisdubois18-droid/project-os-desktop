@@ -13,6 +13,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner, formatDateTime } from '../../components/ui';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { ConnectionAccess } from './ConnectionAccess';
+import { HealthPanel } from './HealthPanel';
 import { ConnectionForm } from './ConnectionForm';
 import { SYNC_FAILURE_LABELS, connectionFacts } from './labels';
 import { MailPanel } from './MailPanel';
@@ -260,7 +261,7 @@ export function ConnectorsPage() {
               (Project OS maître).
             </p>
           )}
-          {selected.calendar?.direction === 'incoming' && <p>Agenda entrant local : confirmation manuelle, fichier conservé à l’identique. Récurrences refusées ; annulations et disparitions signalées sans supprimer les objets.</p>}
+          {selected.calendar?.direction === 'incoming' && <p>Agenda entrant local : confirmation manuelle, fichier conservé à l’identique. Événements en série laissés de côté ; annulations et disparitions signalées sans supprimer les objets.</p>}
           {!selected.archivedAt && selected.calendar?.direction !== 'incoming' && <ConnectionAccess key={`${selected.id}-${selected.rev}`} connection={selected} onChanged={() => list.reload()} />}
           <h3>Historique des synchronisations</h3>
           <SyncHistory connectionId={selected.id} fromTool={facts.isSource} />
@@ -297,6 +298,7 @@ export function ConnectorsPage() {
       {isNewMode(mode.kind) && <NewConnectionGenre mode={mode.kind} onChange={(kind) => setMode({ kind })} />}
       {(mode.kind === 'new' || mode.kind === 'new-tool') && <ConnectionForm key={mode.kind} tool={mode.kind === 'new-tool'} onDone={(c) => setModeState({ kind: 'detail', id: c.id })} onCancel={() => setModeState({ kind: 'none' })} />}
 
+      {mode.kind === 'none' && <HealthPanel />}
       {[...REGIONS.filter((r) => r.mode === mode.kind).map(region), <Fragment key="connections">{connections}</Fragment>, ...REGIONS.filter((r) => r.mode !== mode.kind).map(region)]}
       {/* Réglage rare (S4) : la phrase d'envoi du compte rendu, repliée. */}
       <OtherActions label="Texte d’envoi des comptes rendus">

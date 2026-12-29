@@ -547,6 +547,24 @@ export class MailService {
     return { ok: !failed, at, steps, error: failed ? failed.detail : null };
   }
 
+  /**
+   * Courriel de test (D-1022), par le même chemin qu'un envoi ordinaire, trace comprise. Le geste de la personne est l'accord : le
+   * destinataire est l'adresse d'expédition du compte, jamais une adresse reçue de l'écran, et le texte est fixe.
+   */
+  async testSend(id: string): Promise<MailSendTrace> {
+    const r = this.active(id);
+    const smtp = this.smtpOf(r);
+    if (!smtp) throw new PosError('VALIDATION', 'Cette messagerie ne sait que lire : aucun serveur d’envoi n’est réglé. Rien n’a été envoyé.');
+    const ask = {
+      id,
+      to: [smtp.from],
+      subject: 'Courriel de test de Project OS',
+      body: 'Ce courriel vient de Project OS. Si vous le lisez, l’envoi fonctionne avec cette messagerie.\n\nVous n’avez rien à faire.',
+    };
+    const { fingerprint } = await this.previewSend(ask);
+    return this.send({ ...ask, fingerprint, consent: true });
+  }
+
   async messages(p: { id: string; limit?: number | undefined }): Promise<MailListing> {
     const r = this.active(p.id);
     const { imap, listed } = await this.reading(p.id, async (box) => ({ imap: box.imap, listed: await imapList(box.imap, box.auth, box.imap.mailbox, p.limit ?? 30) }));

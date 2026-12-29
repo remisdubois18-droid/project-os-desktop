@@ -10,7 +10,7 @@
  * Documentation lue le 2026-12-24 : https://developers.google.com/workspace/calendar/api/v3/reference/events/insert et
  * https://developers.google.com/workspace/calendar/api/v3/reference/events/list.
  */
-import type { AgendaCalendar, AgendaDraft, AgendaEvent, AgendaMoment } from '../agenda/port';
+import { UNREAD_DATES, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaUnread } from '../agenda/port';
 import { civilIn, isTimeZone } from '../agenda/civil-time';
 import type { GraphEvent } from '../microsoft/events';
 
@@ -80,6 +80,16 @@ export function readGoogleEvent(raw: unknown, fallbackZone: string): GoogleEvent
     end: end.seconds,
     updated: Number.isNaN(Date.parse(updated)) ? null : updated,
   };
+}
+
+/** Événement présent mais illisible (`readGoogleEvent` a rendu `null`) ; `null` : pas même un identifiant. */
+export function googleUnread(raw: unknown): AgendaUnread | null {
+  const o = obj(raw);
+  const id = whole(o.id, 1024);
+  if (!id) return null;
+  const hidden = o.visibility === 'private' || o.visibility === 'confidential';
+  const day = /^\d{4}-\d{2}-\d{2}/.exec(text(obj(o.start).date, 10) || text(obj(o.start).dateTime, 40))?.[0] ?? null;
+  return { id, ownKey: whole(obj(obj(o.extendedProperties).private)[GOOGLE_KEY_PROPERTY], 1024), title: hidden ? '' : text(o.summary, 500), private: hidden, date: day, reason: UNREAD_DATES };
 }
 
 /** Texte inchangé : rendu tel que Google le garde, même s'il dépasse ce que Project OS lit. */

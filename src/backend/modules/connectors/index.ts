@@ -19,8 +19,10 @@ import { M365_STATION_EVENT_KINDS, microsoftHandlers, ports } from './microsoft/
 import { GOOGLE_STATION_EVENT_KINDS, googleHandlers } from './google/handlers';
 import { connectorCatalog } from './service-support';
 import { ConnectorService } from './service';
+import { withHealth } from './health/handlers';
 import { agendaHandlers } from './agenda/handlers';
 import { writebackHandlers } from './writeback/handlers';
+import { startWatch } from './health/watch';
 import { keepForgettingSecrets, purgeConnectorItems, purgeConnectorProject } from './purge';
 
 const service = (s: WorkspaceSession, secrets: SecretStore) => s.service('connectors', (x) => new ConnectorService(x, secrets));
@@ -30,7 +32,10 @@ export const connectorsModule: BackendModule = {
   /** Suppression définitive d'éléments (D-326), puis d'un projet entier (D-379) : `purge.ts`. */
   purgeItemData: (session, { itemIds }) => purgeConnectorItems(session, itemIds),
   purgeProjectData: purgeConnectorProject,
-  onWorkspaceReady: (session, ctx) => keepForgettingSecrets(session, ctx.secrets),
+  onWorkspaceReady: (session, ctx) => {
+    keepForgettingSecrets(session, ctx.secrets);
+    startWatch(session, ctx);
+  },
   // Onglet de projet « Connecteurs » affiché seulement pour un projet qui a une connexion (écart EC-21).
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM connector_connections WHERE project_id = ? UNION ALL SELECT 1 FROM connector_agenda_connections WHERE project_id = ? LIMIT 1', projectId, projectId),
   migrations: connectorsMigrations,
@@ -40,7 +45,7 @@ export const connectorsModule: BackendModule = {
   replication: {
     // Canaux de discussion (D-588) : propres au poste, comme leur adresse, gardée au coffre du poste.
     // CONN-M365 (passage borné, 2026-11-18) : comptes Microsoft 365 et traces de leurs envois, propres au poste (jetons au coffre du poste).
-    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts', 'connector_channels', 'connector_channel_sends', 'connector_writeback', 'connector_writeback_sends', 'connector_secrets_to_forget'],
+    stationTables: ['connector_connections', 'connector_links', 'connector_syncs', 'connector_m365_accounts', 'connector_m365_sends', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_google_accounts', 'connector_storage_accounts', 'connector_channels', 'connector_channel_sends', 'connector_writeback', 'connector_writeback_sends', 'connector_secrets_to_forget', 'connector_checks'],
     stationFileDirs: ['connectors'],
     // CONN-M365, relance 1 (I3) : la vie du compte Microsoft 365 (genre `m365_account`) ne quitte pas le poste.
     stationEventKinds: [...M365_STATION_EVENT_KINDS, ...GOOGLE_STATION_EVENT_KINDS],
@@ -63,7 +68,8 @@ export const connectorsModule: BackendModule = {
         return then(service(s, ctx.secrets), found);
       });
     };
-    return {
+    // Chaque lecture et chaque test laissent leur date et leur erreur au tableau de santé (D-1020).
+    return withHealth(ctx, {
       'connectors.list': (p) => svc().list(p ?? {}),
       'connectors.get': (p) => svc().get(p.id),
       'connectors.inspect': (p) => svc().inspect(p),
@@ -92,6 +98,7 @@ export const connectorsModule: BackendModule = {
       'connectors.mailArchive': (p) => mailService(ctx).archive(p),
       'connectors.mailSetSecret': (p) => mailService(ctx).setSecret(p),
       'connectors.mailTest': (p) => mailService(ctx).test(p.id),
+      'connectors.mailTestSend': (p) => mailService(ctx).testSend(p.id),
       'connectors.mailMessages': (p) => mailService(ctx).messages(p),
       'connectors.mailPropose': (p) => mailService(ctx).propose(p),
       'connectors.mailPreviewSend': (p) => mailService(ctx).previewSend(p),
@@ -109,6 +116,6 @@ export const connectorsModule: BackendModule = {
       ...mailHandlers(ctx),
       // Renvoi vers l'outil (D-589).
       ...writebackHandlers(ctx),
-    };
+    });
   },
 };

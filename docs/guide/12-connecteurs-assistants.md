@@ -103,6 +103,18 @@ La fiche d’un élément repris indique d’où il vient, et quand. Chaque éch
 
 Une connexion reste sur le poste où vous la créez. Les autres personnes du projet ne la reçoivent pas.
 
+### Voir si vos connexions marchent
+
+En haut de **Connecteurs**, **État des connexions** dit pour chacune la dernière réussite, la dernière erreur et ce qu’il y a à faire.
+Le tableau s’ouvre seul quand une connexion demande un geste.
+
+- **Vérifier** relit la connexion, sans rien changer dans le projet ni dans l’outil.
+- **Fin du jeton** garde la date de fin du jeton ou du mot de passe : Project OS vous prévient quatorze jours avant.
+- **Me prévenir d’un changement** relit la connexion à l’ouverture de Project OS, puis environ toutes les trente minutes, coffre
+  déverrouillé. Si elle a changé, un avis s’affiche dans **Rappels**. Rien n’est appliqué : c’est vous qui comparez, ou cliquez **J’ai vu**.
+
+Quand un élément ne peut pas être lu, il est nommé avec la raison et les autres sont lus quand même.
+
 ### Appliquer sans confirmer chaque ligne
 
 Pour un tableur ou un agenda publié, vous pouvez accepter d’avance certains changements.
@@ -515,6 +527,11 @@ sauf dans l’action proposée. **Changer de dossier…** et **Pièces jointes**
 - L’aperçu sert pendant dix minutes, tant que Project OS reste ouvert, et pour un seul envoi. Si vous changez quoi que ce soit, il faut le refaire.
 - Cette règle vaut aussi pour une invitation et pour un dépôt dans Microsoft 365.
 - Le dépliant **Envois** de la carte garde la date, l’auteur, les destinataires et l’objet, jamais le texte.
+
+### Vérifier l’envoi
+
+**M’envoyer un courriel de test** envoie un court message à votre propre adresse d’envoi, et à personne d’autre. Vérifiez ensuite qu’il
+arrive dans votre boîte.
 
 ### Envoyer sans boîte à lire
 

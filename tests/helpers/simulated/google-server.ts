@@ -37,6 +37,8 @@ export interface SimulatedGoogle {
   files: SimulatedDriveFile[];
   drives: { id: string; name: string; readOnly?: boolean }[];
   /** Taille des pages rendues. */
+  /** Durée annoncée de la connexion entière, en secondes ; `null` : non dite. */
+  refreshExpiresIn: number | null;
   pageSize: number;
   /** Portées décochées par la personne sur la page de consentement. */
   declined: string[];
@@ -82,6 +84,7 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
     sim.valid.add(token);
     sim.issued.push(token);
     const body: Json = { access_token: token, token_type: 'Bearer', expires_in: 3600, scope };
+    if (sim.refreshExpiresIn) body.refresh_token_expires_in = sim.refreshExpiresIn;
     if (withRefresh) {
       const r = secret('1//');
       refresh.set(r, scope);
@@ -243,6 +246,7 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
     events: new Map(),
     files: [],
     drives: [],
+    refreshExpiresIn: null,
     pageSize: 100,
     declined: [],
     refreshFails: null,
@@ -270,7 +274,7 @@ export async function startSimulatedGoogle(): Promise<SimulatedGoogle> {
       sim.valid.clear();
       sim.events.clear();
       const root: SimulatedDriveFile = { id: 'racine-1', name: 'My Drive', mimeType: FOLDER, parents: [] };
-      Object.assign(sim, { issued: [], log: [], calendars: [], files: [root], drives: [], pageSize: 100, declined: [], refreshFails: null, revokeFails: false, fail: null, uploadLocation: null });
+      Object.assign(sim, { issued: [], log: [], calendars: [], files: [root], drives: [], refreshExpiresIn: null, pageSize: 100, declined: [], refreshFails: null, revokeFails: false, fail: null, uploadLocation: null });
     },
     close: () =>
       new Promise<void>((resolve) => {
