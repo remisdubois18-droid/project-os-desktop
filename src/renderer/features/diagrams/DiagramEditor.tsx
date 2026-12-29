@@ -20,7 +20,7 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
-import { CheckPanel, LinkPanel, SeveralPanel, ShapePalette } from './EditorParts';
+import { CheckPanel, LinkPanel, RouteSelect, SeveralPanel, ShapePalette } from './EditorParts';
 import { addBranch, addFree, allElbow, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { addNext, addShape, CLIP_TYPE, clipOf, clipText, duplicateMany, hasNext, moveMany, pasteClip, readClip, removeMany, withBranches } from './several-ops';
 import { plainLines } from './whiteboard-ops';
@@ -366,6 +366,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setPlanAt(null);
     setLink({ from, to });
     if (write) setRenameAsk((n) => n + 1);
+  };
+  /** Tracé d'une flèche ; un texte en cours est validé d'abord. La forme choisie, s'il y en a une, le reste. */
+  const routeLink = (e: { from: string; to: string }, elbow: boolean) => {
+    const base = flushLabel();
+    const op = base && setLinkRoute(base, e.from, e.to, elbow);
+    if (op) apply(op.ok ? { ...op, selection } : op, base);
   };
   const removeLink = () => {
     if (!model || !chosenLink || readOnly) return;
@@ -759,11 +765,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
               to={labelOfNode(chosenLink.to)}
               text={linkText(chosenLink)}
               elbow={chosenLink.route === 'elbow'}
-              onRoute={(elbow) => {
-                // Un texte en cours sur la flèche est validé d'abord : il ne se perd pas.
-                const base = flushLabel();
-                if (base) apply(setLinkRoute(base, chosenLink.from, chosenLink.to, elbow), base);
-              }}
+              onRoute={(elbow) => routeLink(chosenLink, elbow)}
               readOnly={readOnly}
               input={linkInput}
               onText={(text) => setLinkDraft({ from: chosenLink.from, to: chosenLink.to, text })}
@@ -906,6 +908,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                             }
                           }}
                         />
+                        <RouteSelect aria-label={`Tracé du lien vers ${labelOfNode(e.to)}`} elbow={e.route === 'elbow'} readOnly={readOnly} onRoute={(elbow) => routeLink(e, elbow)} />
                         {!readOnly && (
                           <Button size="sm" onClick={() => apply(unlinkNodes(model, e.from, e.to))} aria-label={`Retirer le lien vers ${labelOfNode(e.to)}`}>
                             Retirer

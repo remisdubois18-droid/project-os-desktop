@@ -108,9 +108,10 @@ export function routeLabel(text: string, points: readonly RoutePoint[], a: Box, 
   const { w, h } = box;
   const [cx, cy] = [(p.x + q.x) / 2, (p.y + q.y) / 2];
   const upright = Math.abs(p.x - q.x) < Math.abs(p.y - q.y);
-  // Sur le trait du milieu quand il se voit encore de chaque côté ; sinon au-dessus du coude, ou à sa droite.
+  // Sur le trait du milieu quand il se voit encore de chaque côté ; sinon du côté où va le petit coude (la
+  // réponse contraire part de l'autre), ou à sa droite.
   const shown = Math.abs(p.x - q.x) + Math.abs(p.y - q.y) >= (upright ? h : w) + 2 * SHOWN;
-  const at = shown ? { x: cx - w / 2, y: cy - h / 2 } : upright ? { x: cx - w / 2, y: Math.min(p.y, q.y) - h - 4 } : { x: Math.max(p.x, q.x) + 6, y: cy - h / 2 };
+  const at = shown ? { x: cx - w / 2, y: cy - h / 2 } : upright ? { x: cx - w / 2, y: q.y > p.y ? q.y + 4 : q.y - h - 4 } : { x: Math.max(p.x, q.x) + 6, y: cy - h / 2 };
   const near = { ...at, w, h };
   if (!touches(near, a) && !touches(near, b)) return { lines, box: near };
   // Pas la place entre les formes : au-dessus des deux, ou à leur droite.
