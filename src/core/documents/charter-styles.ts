@@ -7,6 +7,5 @@ export const CHARTER_STYLES = [
 ] as const;
 
 const PREFIX = CHARTER_STYLES[0].id;
-export const isCharterStyle = (id: string): boolean => CHARTER_STYLES.some((s) => s.id === id);
 /** Style d'un titre (`level` absent) ou d'un intertitre. */
 export const charterStyleOf = (level?: number): string => `${PREFIX}${level ?? ''}`;

@@ -35,7 +35,7 @@ import type {
   WorkspaceInfo,
   WorkspaceOpening,
 } from '../entities';
-import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES } from '../entities';
+import { MILESTONE_DECISIONS, PROJECT_STATUSES, PROPOSAL_STATUSES, TRANSITIONS_MAX } from '../entities';
 import type { Issue, PosErrorData } from '../errors';
 import { METHOD_KEY_PATTERN, MODULE_COLUMN_PATTERN, SEMVER_PATTERN } from '../method';
 import { MethodElementIdSchema } from '../method-v2';
@@ -703,6 +703,8 @@ export const coreParams = {
   /** Fiches enregistrées que l'application ne sait plus lire : dites à l'écran, jamais tues. */
   'items.unreadable': z.strictObject({ projectId: idSchema }),
   'items.availableTransitions': z.strictObject({ id: idSchema }),
+  /** La même lecture pour les lignes d'un tableau ; un élément introuvable est absent de la réponse. */
+  'items.listTransitions': z.strictObject({ ids: z.array(idSchema).min(1).max(TRANSITIONS_MAX) }),
   'items.transition': z.strictObject({
     id: idSchema,
     rev: revSchema,
@@ -927,6 +929,7 @@ export interface CoreResults {
   'items.update': Item;
   'items.unreadable': UnreadableItem[];
   'items.availableTransitions': TransitionOption[];
+  'items.listTransitions': { id: string; options: TransitionOption[] }[];
   'items.transition': Item;
   'items.undoTransition': Item;
   'items.reorder': Item;

@@ -7,7 +7,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../../contracts/
 import { dueKeyOf, startKeyOf } from '../../domain/automation-dates';
 import { decideCreation } from '../../domain/item-decisions';
 import { isMilestoneType } from '../../domain/link-timing';
-import { findType, findWorkflow, roleField, TRAIT_LABELS } from '../../domain/method-model';
+import { findWorkflow, roleField, TRAIT_LABELS } from '../../domain/method-model';
 import { plural } from '../../domain/text';
 import { addItem, addLink, addRole, checkProjectTemplate, emptyProjectTemplate, hasDuration, PROJECT_TEMPLATE_DAY_MAX, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, PROJECT_TEMPLATE_TITLE_MAX, setItem, setSpan, shownSpans, type ProjectTemplateContent } from '../../project-templates';
 import { listOf, oneLine, plain, PROPOSE_SYSTEM_COMMON, proposeText, replyObject, said, saidLong, sizeFor, textsOf, type Json } from './common';
@@ -174,6 +174,3 @@ export function readPlanReply(raw: string, method: MethodDefinition): ProposedPl
   if (rolesLeft > 0) warnings.push('Il y a trop de rôles : les derniers ne sont pas repris.');
   return { title: said(reply['titre'], PROJECT_TEMPLATE_TITLE_MAX), content: checkProjectTemplate(content), warnings };
 }
-
-/** Type d'un élément du plan, pour l'aperçu. */
-export const planTypeLabel = (method: MethodDefinition, typeKey: string): string => findType(method, typeKey)?.label ?? typeKey;

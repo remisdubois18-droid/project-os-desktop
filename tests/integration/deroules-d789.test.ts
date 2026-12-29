@@ -223,3 +223,34 @@ describe('avec le reste du projet', () => {
     expect(existsSync(targetPath) && readFileSync(targetPath).length > 1000).toBe(true);
   });
 });
+
+describe('règles gardées (VIT-10)', () => {
+  it('une étape commencée ne se commence pas deux fois, et garde son heure prévue', async () => {
+    const r = await bascule();
+    await app.call('runsheet.start', { id: r.id });
+    const id = named(r, 'Couper les accès').id;
+    const began = named(await app.call('runsheet.startStep', { id: r.id, stepId: id }), 'Couper les accès');
+    await refused(app.call('runsheet.startStep', { id: r.id, stepId: id }), 'déjà commencée');
+    const change = { id: r.id, stepId: id, rev: began.rev, title: 'Couper tous les accès', durationMin: 10 };
+    await refused(app.call('runsheet.updateStep', { ...change, offsetMin: 5 }), 'son heure prévue ne change plus');
+    expect(named(await app.call('runsheet.updateStep', { ...change, offsetMin: 0 }), 'Couper tous les accès')).toMatchObject({ offsetMin: 0, startedAt: began.startedAt });
+  });
+
+  it('changer l’heure prévue d’une étape pas commencée : gardé, et écrit à l’historique', async () => {
+    const r = await bascule();
+    const s = named(r, 'Copier les boîtes');
+    expect(named(await app.call('runsheet.updateStep', { id: r.id, stepId: s.id, rev: s.rev, title: s.title, offsetMin: 20, durationMin: s.durationMin }), s.title)).toMatchObject({ offsetMin: 20 });
+    expect(JSON.stringify(await app.call('history.list', { projectId, kinds: ['runsheet'] }))).toContain('heure prévue');
+  });
+
+  it('une personne remplacée par une autre : ses étapes la suivent, celles des autres non', async () => {
+    const r = await bascule();
+    const s = named(r, 'Copier les boîtes');
+    await app.call('people.add', { name: 'Alix Martin' });
+    await app.call('runsheet.updateStep', { id: r.id, stepId: s.id, rev: s.rev, title: s.title, offsetMin: s.offsetMin, durationMin: s.durationMin, assignee: 'A. Martin' });
+    await app.call('people.merge', { keep: 'Alix Martin', absorb: 'A. Martin', confirmed: true });
+    const [after] = await app.call('runsheet.list', { projectId });
+    expect(named(after!, 'Copier les boîtes').assignee).toBe('Alix Martin');
+    expect(named(after!, 'Couper les accès').assignee).toBe('Camille Roy');
+  });
+});

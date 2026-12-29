@@ -208,3 +208,27 @@ describe('copier et refuser', () => {
     expect(await live(there)).toEqual([]);
   });
 });
+
+describe('champ obligatoire là-bas (VIT-10)', () => {
+  it('vide, l’envoi est refusé et rien ne bouge ; avec une valeur par défaut, il passe', async () => {
+    const latest = (await app.call('methods.list', {})).filter((m) => m.key === 'builtin.simple').at(-1)!;
+    const base = await app.call('methods.get', { key: latest.key, version: latest.version });
+    const strict = async (key: string, more: object) => {
+      const definition = structuredClone(base.definition);
+      definition.key = key;
+      definition.version = '1.0.0';
+      definition.objectTypes.find((t) => t.key === 'action')!.fields.push({ key: 'lieu_essai', label: 'Lieu', type: 'text', required: true, ...more } as never);
+      await app.call('methods.importDefinition', { definition });
+      return (await app.call('projects.create', { name: key, methodKey: key })).id;
+    };
+    const a = await app.call('items.create', { projectId: here, typeKey: 'action', title: 'Câbler' });
+    const to = (project: string) => performTransfer(call, atomic, here, project, { mode: 'move', itemIds: [a.id], types: { action: 'action' } });
+    const without = await strict('essai.sans_defaut', {});
+    await expect(to(without)).rejects.toMatchObject({ message: expect.stringContaining('Lieu') });
+    expect(await live(without)).toEqual([]);
+    expect((await get(a)).deletedAt).toBeNull();
+    const filled = await strict('essai.avec_defaut', { defaultValue: 'Atelier' });
+    await to(filled);
+    expect((await live(filled)).map((i) => [i.title, i.fields.lieu_essai])).toEqual([['Câbler', 'Atelier']]);
+  });
+});

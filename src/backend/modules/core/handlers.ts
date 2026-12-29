@@ -167,6 +167,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.create': (p) => s().items.create(p),
     'items.update': (p) => s().items.update(p),
     'items.availableTransitions': (p) => s().items.availableTransitions(p.id),
+    'items.listTransitions': (p) => s().items.listTransitions(p.ids),
     'items.transition': (p) => s().items.transition(p),
     'items.undoTransition': (p) => s().items.undoTransition(p),
     'items.reorder': (p) => s().items.reorder(p),
