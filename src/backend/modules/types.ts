@@ -3,6 +3,7 @@
  * `<module>.`) et ses gestionnaires d'API (méthodes préfixées par son identifiant).
  */
 import type { ApiMethod, ApiParsedParams, ApiResult } from '../../core/contracts/api';
+import type { MeetingHours } from '../../core/contracts/api/meetings';
 import type { FileRef } from '../../core/contracts/capture';
 import type { FieldValues, Item, ModuleCell, Project, ProjectTeamRights, WorkspaceOpening } from '../../core/contracts/entities';
 import type { Issue } from '../../core/contracts/errors';
@@ -320,6 +321,8 @@ export interface BackendModule {
   /** Crochets après `items.create` et `items.update` (D-603), dans la transaction de l'écriture ; mêmes règles que `afterItemTransition`. */
   afterItemCreate?(session: WorkspaceSession, e: { item: Item }): void;
   afterItemUpdate?(session: WorkspaceSession, e: { item: Item; before: Item; undo?: boolean }): void;
+  /** Crochet après un changement des heures d'une réunion (D-821), dans sa transaction ; `null` : sans heures. Un simple changement de fuseau n'appelle pas. */
+  afterMeetingHours?(session: WorkspaceSession, e: { meeting: Item; before: MeetingHours | null; after: MeetingHours | null }): void;
   /** Crochet après la case « Terminé » d'une carte sans statuts (D-66), cochée ou décochée ; mêmes règles. */
   afterItemMarked?(session: WorkspaceSession, e: { item: Item; done: boolean }): void;
   /**
@@ -403,6 +406,7 @@ export type ItemTransitionHooks = ReadonlyMap<string, NonNullable<BackendModule[
 export interface ItemHooks {
   created: readonly NonNullable<BackendModule['afterItemCreate']>[];
   updated: readonly NonNullable<BackendModule['afterItemUpdate']>[];
+  hours: readonly NonNullable<BackendModule['afterMeetingHours']>[];
   marked: readonly NonNullable<BackendModule['afterItemMarked']>[];
   undoing: readonly NonNullable<BackendModule['beforeItemUndo']>[];
   gestures: ReadonlyMap<string, ItemGesture>;

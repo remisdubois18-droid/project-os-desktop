@@ -303,6 +303,7 @@ export class WorkspaceManager {
       itemHooks: {
         created: this.opts.modules.flatMap((m) => (m.afterItemCreate ? [m.afterItemCreate.bind(m)] : [])),
         updated: this.opts.modules.flatMap((m) => (m.afterItemUpdate ? [m.afterItemUpdate.bind(m)] : [])),
+        hours: this.opts.modules.flatMap((m) => (m.afterMeetingHours ? [m.afterMeetingHours.bind(m)] : [])),
         marked: this.opts.modules.flatMap((m) => (m.afterItemMarked ? [m.afterItemMarked.bind(m)] : [])),
         undoing: this.opts.modules.flatMap((m) => (m.beforeItemUndo ? [m.beforeItemUndo.bind(m)] : [])),
         gestures: new Map(this.opts.modules.flatMap((m) => Object.entries(m.itemGestures ?? {}))),

@@ -242,7 +242,21 @@ Les trois points d’une ligne ouvrent ses gestes : **Réserver…**, **Modifier
 Si la salle est déjà prise, rien n’est enregistré : l’écran dit par qui et quand. Changez l’heure, ou cliquez **Réserver quand même** après
 vous être mis d’accord. Les deux réservations sont alors marquées en rouge.
 
+Pour réserver plusieurs dates en une fois :
+
+1. Dans **Répétition**, choisissez **Chaque semaine**, **Toutes les 2 semaines** ou **Chaque mois, le même jour de la semaine**.
+2. Donnez la dernière date dans **Jusqu’au**. La fenêtre dit combien de dates seront réservées.
+3. Si certaines sont déjà prises, choisissez de réserver les dates libres seulement, ou toutes quand même.
+
+Pour une réunion qui se répète, cochez **Réserver aussi pour les réunions suivantes de la série** : chacune est réservée à ses heures.
+
 Cliquez une réservation pour la changer ou l’annuler. **Annuler** défait votre dernier geste.
+Si elle fait partie d’une série, **Annuler aussi les suivantes** libère toute la suite.
+
+### Être prévenu d’un conflit
+
+**Rappels** montre vos réservations à venir qui sont en conflit, avec celles qui les gênent. Il suffit que l’une des deux change pour que la
+ligne disparaisse.
 
 ### Dans un projet
 
@@ -260,8 +274,10 @@ Les projets qui utilisent cette version de la méthode ont alors :
 
 **À savoir :**
 
-- Une réservation ne se répète pas : réservez chaque séance.
-- Si vous déplacez une réunion, changez aussi sa réservation.
+- Si vous déplacez une réunion, sa réservation suit. Un message vous le dit, et prévient si la salle est déjà prise ce jour-là.
+- Si vous annulez une réunion, sa réservation à venir s’annule aussi. Le message propose de la garder.
+- Une réunion supprimée garde sa salle : annulez aussi la réservation. Celle d’une tâche ne bouge pas quand la tâche change de date.
+- Modifier une réservation d’une série ne change que celle-là.
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.
 - Ce que vous aviez réservé avant d’entrer dans l’équipe reste sur votre ordinateur. Réservez-le de nouveau pour que les autres le voient.

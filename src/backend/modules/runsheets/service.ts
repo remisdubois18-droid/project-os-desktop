@@ -27,6 +27,7 @@ import {
   type RunsheetTrack,
 } from '../../../core/runsheets/model';
 import { toSheet, toStep, type SheetRow, type StepRow } from '../../../core/runsheets/rows';
+import { upcomingSteps, type UpcomingStep } from '../../../core/runsheets/upcoming';
 import type { WorkspaceSession } from '../../workspace/session';
 
 const SHEETS = 'SELECT r.*, i.ref AS item_ref, i.title AS item_title FROM runsheets r LEFT JOIN items i ON i.id = r.item_id AND i.project_id = r.project_id AND i.deleted_at IS NULL';
@@ -50,6 +51,18 @@ export class RunsheetsService {
     const steps = new Map<string, RunsheetStep[]>(rows.map((r) => [r.id, []]));
     for (const s of this.s.db.all<StepRow>('SELECT * FROM runsheet_steps WHERE project_id = ?', projectId)) steps.get(s.runsheet_id)?.push(toStep(s));
     return rows.map((r) => toSheet(r, steps.get(r.id)!));
+  }
+
+  /** D-819 : projets actifs seulement ; une copie, ou un projet rendu, ne réclame rien ici. */
+  upcoming(from: string, until: string): UpcomingStep[] {
+    const open = this.s.db.all<{ id: string }>(
+      "SELECT DISTINCT p.id FROM projects p JOIN runsheets r ON r.project_id = p.id WHERE p.status = 'active' AND p.deleted_at IS NULL AND r.ended_at IS NULL",
+    );
+    const sources = open.flatMap(({ id }) => {
+      const project = this.s.projects.get(id);
+      return project.copy || this.s.handedBack(id) ? [] : this.list(id).map((sheet) => ({ project, sheet }));
+    });
+    return upcomingSteps(sources, Date.parse(this.s.clockNow()), Date.parse(from), Date.parse(until));
   }
 
   private get(id: string): Runsheet {
@@ -127,7 +140,9 @@ export class RunsheetsService {
     return this.s.atInstant(this.s.now(), () =>
       this.s.tx(() => {
         const r = { ...this.insert(p.projectId, p.title, p.startAt, p.itemId, p.notes ?? '') };
-        this.note(r, 'created', 'Déroulé créé');
+        const steps = p.steps ?? [];
+        for (const s of steps) this.insertStep(r, { ...s, track: 'main', kind: 'step', title: this.title(s.title, 'à l’étape'), details: this.text(s.details ?? '', 'details'), assignee: this.person(s.assignee, null) });
+        this.note(r, 'created', steps.length === 0 ? 'Déroulé créé' : `Déroulé créé avec ${steps.length} étape${steps.length > 1 ? 's' : ''}`);
         return this.get(r.id);
       }),
     );

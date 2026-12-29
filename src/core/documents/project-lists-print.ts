@@ -165,10 +165,10 @@ export function procurementList(s: ProcurementSummary): ProjectList {
     }),
     ...filled({
       heading: 'Paiement des factures',
-      columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer'],
+      columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer', 'Déjà payé en partie'],
       rows: s.invoices.flatMap((f) => {
         const p = pieceOf.get(f.id)!;
-        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), money(f.retention), day(f.retentionDue), day(f.retentionReleased), money(f.toPay)]];
+        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0 && f.partPaid === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), money(f.retention), day(f.retentionDue), day(f.retentionReleased), money(f.toPay), f.partPaid === 0 ? '' : money(f.partPaid)]];
       }),
     }),
     ...filled({

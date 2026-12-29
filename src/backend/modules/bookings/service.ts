@@ -4,10 +4,17 @@
  * salle libre sur un ordinateur et prise sur un autre serait réservée deux fois.
  */
 import type { ApiParsedParams, ApiResult } from '../../../core/contracts/api';
-import type { Booking, SharedThing, ThingFree } from '../../../core/contracts/api/bookings';
+import type { Booking, BookingClash, SharedThing, TakenSlot, ThingFree } from '../../../core/contracts/api/bookings';
 import { PosError } from '../../../core/contracts/errors';
-import { mostTaken, overbooked, spanProblem, type Span, type ThingKind } from '../../../core/bookings';
+import { mostTaken, overbooked, overlaps, spanProblem, type Span, type ThingKind } from '../../../core/bookings';
+import { movedToDay, movedToHours, seriesProblem } from '../../../core/bookings/series';
 import { spanText, thingText } from '../../../core/bookings/words';
+import type { MeetingHours } from '../../../core/contracts/api/meetings';
+import type { Item } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { isIsoDate } from '../../../core/domain/dates';
+import { findType, stateCategory } from '../../../core/domain/method-model';
+import { meetingDate } from '../../../core/meetings/preparation';
 import { PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import type { SqlValue } from '../../db/sqlite';
@@ -43,6 +50,7 @@ interface SlotRow {
   item_ref: string;
   item_title: string;
   item_id: string | null;
+  series_id: string | null;
 }
 
 const FROM = `FROM bookings_slots b
@@ -50,7 +58,7 @@ const FROM = `FROM bookings_slots b
   LEFT JOIN projects p ON p.id = b.project_id
   LEFT JOIN items i ON i.id = b.item_id AND i.project_id = b.project_id AND i.deleted_at IS NULL
   WHERE 1 = 1`;
-const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.rev, t.name AS thing_name, t.kind AS thing_kind,
+const SLOT = `SELECT b.id, b.thing_id, b.project_id, b.item_id, b.start_at, b.end_at, b.quantity, b.label, b.created_by, b.series_id, b.rev, t.name AS thing_name, t.kind AS thing_kind,
   p.id AS known_project, p.name AS project_name, p.code AS project_code, i.id AS known_item, i.ref AS item_ref, i.title AS item_title ${FROM}`;
 
 const spanOf = (r: { start_at: string; end_at: string }): Span => ({ startAt: r.start_at, endAt: r.end_at });
@@ -123,18 +131,20 @@ export class BookingsService {
 
   /* ------------------------------------------------------------------ Réservations */
 
-  list(p: { from?: string | undefined; to?: string | undefined; projectId?: string | undefined; itemId?: string | undefined }): Booking[] {
-    const asked: [string, SqlValue | undefined][] = [['b.end_at > ?', p.from], ['b.start_at < ?', p.to], ['b.project_id = ?', p.projectId], ['b.item_id = ?', p.itemId]];
+  list(p: { from?: string | undefined; to?: string | undefined; projectId?: string | undefined; itemId?: string | undefined; seriesId?: string | undefined }): Booking[] {
+    const asked: [string, SqlValue | undefined][] = [['b.end_at > ?', p.from], ['b.start_at < ?', p.to], ['b.project_id = ?', p.projectId], ['b.item_id = ?', p.itemId], ['b.series_id = ?', p.seriesId]];
     const kept = asked.filter((a): a is [string, SqlValue] => a[1] !== undefined);
     return this.told(this.s.db.all<SlotRow>(`${SLOT}${kept.map(([where]) => ` AND ${where}`).join('')} ORDER BY b.start_at, t.name, b.id`, ...kept.map(([, value]) => value)));
   }
 
-  free(span: Span, except?: string): ThingFree[] {
-    const problem = spanProblem(span);
+  /** `also` : autres dates réservées en une fois ; le nombre rendu est alors le plus petit de toutes. */
+  free(first: Span, except?: string, also: readonly Span[] = []): ThingFree[] {
+    const spans = [first, ...also];
+    const problem = spans.map(spanProblem).find((p) => p !== null);
     if (problem) throw new PosError('VALIDATION', problem);
     const things = this.s.db.all<{ id: string; count: number }>('SELECT id, count FROM bookings_things WHERE retired_at IS NULL');
-    const byThing = perThing(this.during(span, except));
-    return things.map((t) => ({ thingId: t.id, free: Math.max(0, t.count - mostTaken((byThing.get(t.id) ?? []).map(takenOf), span)) }));
+    const taken = spans.map((span) => ({ span, byThing: perThing(this.during(span, except)) }));
+    return things.map((t) => ({ thingId: t.id, free: Math.max(0, t.count - Math.max(...taken.map(({ span, byThing }) => mostTaken((byThing.get(t.id) ?? []).map(takenOf), span)))) }));
   }
 
   save(p: SaveInput): ApiResult<'bookings.save'> {
@@ -146,30 +156,12 @@ export class BookingsService {
         this.assertChangeable(before);
         if (before.rev !== p.rev) throw new PosError('CONFLICT', `Cette réservation ${OUTDATED}`, { currentRev: before.rev });
       }
-      const thing = this.thingRow(p.thingId);
-      // Remise après « Annuler », elle retrouve sa place, même si la fiche a changé depuis.
-      if (!p.restoring && thing.retired_at !== null && before?.thing_id !== thing.id) throw new PosError('VALIDATION', `« ${thing.name} » n’est plus dans la liste : il ne se réserve plus.`);
-      if (!p.restoring && p.quantity > thing.count) throw new PosError('VALIDATION', `« ${thing.name} » : ${thing.count === 1 ? 'il n’y en a qu’un exemplaire' : `il n’y en a que ${thing.count}`}.`);
-      if (p.itemId !== null && p.projectId === null) throw new PosError('VALIDATION', 'Une tâche se choisit avec son projet.');
-      if (p.projectId !== null) {
-        const refused = this.writeRefusal(p.projectId);
-        if (refused) throw refused;
-        // Le lien déjà là se garde : son élément est peut-être à la corbeille.
-        if (p.itemId !== null && !p.restoring && !(before?.item_id === p.itemId && before.project_id === p.projectId) && !this.s.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', p.itemId, p.projectId)) throw new PosError('NOT_FOUND', 'Cet élément n’est plus dans le projet.');
-      }
-      const others = this.during(p, p.id).filter((r) => r.thing_id === thing.id);
-      const free = Math.max(0, thing.count - mostTaken(others.map(takenOf), p));
+      const thing = this.bookable(p, before);
+      this.assertItem(p, before);
+      const { others, free } = this.takenAt(thing, p, p.id);
       if (free < p.quantity && !p.anyway && !p.restoring) return { saved: null, clashes: this.told(others), free };
-      const id = before?.id ?? this.s.newEntityId();
-      const now = this.s.now();
-      const by = this.s.actor.name;
-      if (before) this.s.db.run('UPDATE bookings_slots SET thing_id = ?, project_id = ?, item_id = ?, start_at = ?, end_at = ?, quantity = ?, label = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', thing.id, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, now, by, id);
-      else {
-        this.s.db.run(
-          'INSERT INTO bookings_slots (id, thing_id, project_id, item_id, start_at, end_at, quantity, label, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          ...[id, thing.id, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, now, by, now, by],
-        );
-      }
+      const id = before?.id ?? this.insert(p, (p.restoring && p.seriesId) || null, p.restoring && p.cancelledId ? this.cancelled.get(p.cancelledId) : undefined);
+      if (before) this.s.db.run('UPDATE bookings_slots SET thing_id = ?, project_id = ?, item_id = ?, start_at = ?, end_at = ?, quantity = ?, label = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', thing.id, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, this.s.now(), this.s.actor.name, id);
       const after = this.slotRow(id);
       this.recordSlot(after, before ? 'updated' : 'created', before ? 'Réservation changée' : 'Réservé');
       // Passée d'un projet à un autre : le premier le dit aussi.
@@ -178,15 +170,138 @@ export class BookingsService {
     });
   }
 
-  cancel(id: string): Booking {
+  saveSeries(p: ApiParsedParams<'bookings.saveSeries'>): ApiResult<'bookings.saveSeries'> {
+    const problem = seriesProblem(p.slots);
+    if (problem) throw new PosError('VALIDATION', problem);
     return this.s.tx(() => {
-      const row = this.slotRow(id);
-      const told = this.told([row])[0]!;
-      if (told.may !== 'cancel') this.assertChangeable(row);
-      this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', id);
-      this.recordSlot(row, 'cancelled', 'Réservation annulée');
-      return told;
+      const thing = this.bookable(p, null);
+      const kept: typeof p.slots = [];
+      const taken: TakenSlot[] = [];
+      for (const slot of p.slots) {
+        this.assertItem({ projectId: p.projectId, itemId: slot.itemId }, null);
+        const { others, free } = this.takenAt(thing, slot);
+        if (free >= p.quantity) kept.push(slot);
+        else taken.push({ startAt: slot.startAt, endAt: slot.endAt, free, clashes: this.told(others) });
+      }
+      if (taken.length > 0 && (p.ifTaken === 'ask' || (p.ifTaken === 'skip' && kept.length === 0))) return { saved: null, taken };
+      const slots = p.ifTaken === 'anyway' ? p.slots : kept;
+      const seriesId = slots.length > 1 ? this.s.newEntityId() : null;
+      const ids = slots.map((slot) => this.insert({ thingId: p.thingId, quantity: p.quantity, label: p.label, projectId: p.projectId, ...slot }, seriesId));
+      const rows = ids.map((id) => this.slotRow(id));
+      for (const r of rows) this.recordSlot(r, 'created', 'Réservé');
+      return { saved: this.told(rows), taken: p.ifTaken === 'skip' ? taken : [] };
     });
+  }
+
+  cancel(id: string): Booking {
+    return this.s.tx(() => this.cancelRow(this.slotRow(id)));
+  }
+
+  /** Tout, ou rien : une seule réservation qui ne s'annule pas arrête le geste. */
+  cancelSeries(id: string): Booking[] {
+    return this.s.tx(() => {
+      const from = this.slotRow(id);
+      const rows = from.series_id === null ? [from] : this.s.db.all<SlotRow>(`${SLOT} AND b.series_id = ? AND (b.id = ? OR b.start_at > ?) ORDER BY b.start_at, b.id`, from.series_id, id, from.start_at);
+      return rows.map((r) => this.cancelRow(r));
+    });
+  }
+
+  /** Qui avait réservé ce qui vient d'être annulé ici : remise par « Annuler », la réservation reste à cette personne, qu'un conflit prévient (D-822). */
+  private readonly cancelled = new Map<string, string>();
+
+  private cancelRow(row: SlotRow, more?: Record<string, string>): Booking {
+    const told = this.told([row])[0]!;
+    if (told.may !== 'cancel') this.assertChangeable(row);
+    this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', row.id);
+    this.cancelled.set(row.id, row.created_by);
+    this.recordSlot(row, 'cancelled', more ? 'Réservation annulée avec sa réunion' : 'Réservation annulée', more);
+    return told;
+  }
+
+  /* ------------------------------------------------------------------ Réunion déplacée (D-821) */
+
+  /** Réservations déplacées ici et pas encore dites à l'écran, avec la place qu'elles ont reçue. */
+  private moved = new Map<string, Span>();
+
+  /** La réunion a changé de jour. Dans la transaction de son écriture : la réservation suit, même si la salle est prise ce jour-là ; le conflit se dit. */
+  followDate(item: Item, before: Item, undo: boolean): void {
+    this.follow(item, undo, (def, row) => {
+      const from = meetingDate(def, before);
+      const to = meetingDate(def, item);
+      if (!isIsoDate(from) || !isIsoDate(to)) return null;
+      const span = movedToDay(spanOf(row), from, to);
+      // « Annuler » ne ramène que ce que le déplacement avait emmené : une salle prise ce jour-là pour préparer la réunion y reste.
+      return span && (!undo || this.cameFrom(row.id, to, from)) ? { span, days: { from, to } } : null;
+    });
+  }
+
+  followHours(meeting: Item, before: MeetingHours | null, after: MeetingHours | null): void {
+    if (!before || !after) return;
+    this.follow(meeting, false, (def, row) => {
+      const day = meetingDate(def, meeting);
+      const span = isIsoDate(day) ? movedToHours(spanOf(row), day, before, after) : null;
+      return span && { span };
+    });
+  }
+
+  /** Cette réservation a-t-elle suivi sa réunion d'un jour à l'autre ? */
+  private cameFrom(id: string, from: string, to: string): boolean {
+    return !!this.s.db.get(`SELECT 1 AS x FROM events WHERE entity_id = ? AND action = 'booking.moved' AND json_extract(data, '$.from') = ? AND json_extract(data, '$.to') = ? LIMIT 1`, id, from, to);
+  }
+
+  private follow(item: Item, undo: boolean, next: (def: MethodDefinition, row: SlotRow) => { span: Span; days?: { from: string; to: string } } | null): void {
+    const rows = this.s.db.all<SlotRow>(`${SLOT} AND b.item_id = ? AND b.project_id = ? ORDER BY b.start_at, b.id`, item.id, item.projectId);
+    if (rows.length === 0) return;
+    const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
+    if (!findType(def, item.typeKey)?.traits.includes('meeting')) return;
+    for (const row of rows) {
+      const move = next(def, row);
+      if (!move) continue;
+      const { span, days } = move;
+      this.s.db.run('UPDATE bookings_slots SET start_at = ?, end_at = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', span.startAt, span.endAt, this.s.now(), this.s.actor.name, row.id);
+      this.recordSlot(this.slotRow(row.id), 'moved', 'Réservation déplacée avec sa réunion', days);
+      if (undo) this.moved.delete(row.id);
+      else this.moved.set(row.id, span);
+    }
+  }
+
+  takeMoved(): Booking[] {
+    const moved = this.moved;
+    this.moved = new Map();
+    // Un geste annulé en entier, ou une réservation changée depuis : il n'y a plus rien à dire.
+    const rows = [...moved].flatMap(([id, span]) => this.s.db.all<SlotRow>(`${SLOT} AND b.id = ? AND b.start_at = ? AND b.end_at = ?`, id, span.startAt, span.endAt));
+    return this.told(rows.sort((a, b) => (a.start_at < b.start_at ? -1 : 1)));
+  }
+
+  /** Réservations annulées ici avec leur réunion, et pas encore dites à l'écran. */
+  private released = new Map<string, Booking>();
+
+  /** La réunion vient d'être annulée : ses réservations pas encore finies s'annulent avec elle, et la salle est de nouveau libre pour les autres. */
+  releaseCancelled(item: Item, before: Item): void {
+    const rows = this.s.db.all<SlotRow>(`${SLOT} AND b.item_id = ? AND b.project_id = ? AND b.end_at > ? ORDER BY b.start_at, b.id`, item.id, item.projectId, this.localNow());
+    if (rows.length === 0) return;
+    const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
+    const cancelled = (i: Item): boolean => stateCategory(def, i.typeKey, i.state) === 'cancelled';
+    if (!findType(def, item.typeKey)?.traits.includes('meeting') || !cancelled(item) || cancelled(before)) return;
+    for (const row of rows) this.released.set(row.id, this.cancelRow(row, { cause: 'meeting' }));
+  }
+
+  takeReleased(): Booking[] {
+    const released = this.released;
+    this.released = new Map();
+    // Le geste a pu être défait en entier ensuite : seul le Journal, défait avec lui, dit ce qui a vraiment été annulé avec la réunion.
+    return [...released.values()].filter((b) => this.s.db.get(`SELECT 1 AS x FROM events WHERE entity_id = ? AND action = 'booking.cancelled' AND json_extract(data, '$.cause') = 'meeting'`, b.id));
+  }
+
+  /* ------------------------------------------------------------------ Conflits (D-822) */
+
+  conflicts(): BookingClash[] {
+    const now = this.localNow();
+    const clashing = this.list({ from: now }).filter((b) => b.clash);
+    const alone = (this.s.teamIdOf?.(this.s) ?? null) === null;
+    return clashing
+      .filter((b) => alone || b.createdBy === this.s.actor.name)
+      .map((booking) => ({ booking, others: clashing.filter((o) => o.id !== booking.id && o.thingId === booking.thingId && overlaps(o, booking)) }));
   }
 
   /* ------------------------------------------------------------------ Lectures */
@@ -195,6 +310,38 @@ export class BookingsService {
   private localNow(): string {
     const now = new Date(this.s.now());
     return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+  }
+
+  /** La chose demandée, si elle se réserve. */
+  private bookable(p: Pick<SaveInput, 'thingId' | 'quantity' | 'projectId' | 'restoring'>, before: SlotRow | null): ThingRow {
+    const thing = this.thingRow(p.thingId);
+    // Remise après « Annuler », elle retrouve sa place, même si la fiche a changé depuis.
+    if (!p.restoring && thing.retired_at !== null && before?.thing_id !== thing.id) throw new PosError('VALIDATION', `« ${thing.name} » n’est plus dans la liste : il ne se réserve plus.`);
+    if (!p.restoring && p.quantity > thing.count) throw new PosError('VALIDATION', `« ${thing.name} » : ${thing.count === 1 ? 'il n’y en a qu’un exemplaire' : `il n’y en a que ${thing.count}`}.`);
+    const refused = p.projectId === null ? null : this.writeRefusal(p.projectId);
+    if (refused) throw refused;
+    return thing;
+  }
+  private assertItem(p: Pick<SaveInput, 'projectId' | 'itemId' | 'restoring'>, before: SlotRow | null): void {
+    if (p.itemId === null) return;
+    if (p.projectId === null) throw new PosError('VALIDATION', 'Une tâche se choisit avec son projet.');
+    // Le lien déjà là se garde : son élément est peut-être à la corbeille.
+    if (p.restoring || (before?.item_id === p.itemId && before.project_id === p.projectId)) return;
+    if (!this.s.db.get('SELECT 1 AS x FROM items WHERE id = ? AND project_id = ? AND deleted_at IS NULL', p.itemId, p.projectId)) throw new PosError('NOT_FOUND', 'Cet élément n’est plus dans le projet.');
+  }
+  private takenAt(thing: ThingRow, span: Span, except?: string): { others: SlotRow[]; free: number } {
+    const others = this.during(span, except).filter((r) => r.thing_id === thing.id);
+    return { others, free: Math.max(0, thing.count - mostTaken(others.map(takenOf), span)) };
+  }
+  private insert(p: Pick<SaveInput, 'thingId' | 'projectId' | 'itemId' | 'startAt' | 'endAt' | 'quantity' | 'label'>, seriesId: string | null, madeBy: string = this.s.actor.name): string {
+    const id = this.s.newEntityId();
+    const now = this.s.now();
+    const by = this.s.actor.name;
+    this.s.db.run(
+      'INSERT INTO bookings_slots (id, thing_id, project_id, item_id, start_at, end_at, quantity, label, series_id, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      ...[id, p.thingId, p.projectId, p.itemId, p.startAt, p.endAt, p.quantity, p.label, seriesId, now, madeBy, now, by],
+    );
+    return id;
   }
 
   private countOf = (p: { kind: ThingKind; count: number }): number => (p.kind === 'room' ? 1 : p.count);
@@ -252,6 +399,7 @@ export class BookingsService {
       item: r.known_item === null ? null : { id: r.known_item, ref: r.item_ref, title: r.item_title },
       itemId: r.item_id,
       createdBy: r.created_by,
+      seriesId: r.series_id,
       may: mayOf(r),
       clash: clashing.has(r.id),
       rev: r.rev,
@@ -303,10 +451,10 @@ export class BookingsService {
   private recordThing(id: string, name: string, action: string, said: string, changes: { field: string; before: unknown; after: unknown }[] = []): void {
     this.s.record({ projectId: null, entityKind: 'shared_thing', entityId: id, action: `shared_thing.${action}`, ...(changes.length ? { changes } : {}), data: { title: name, summary: `« ${name} » ${said}` } });
   }
-  private recordSlot(r: SlotRow, action: string, said: string): void {
+  private recordSlot(r: SlotRow, action: string, said: string, more: Record<string, string> = {}): void {
     const title = thingText(r.thing_name, r.quantity);
     // Le Journal d'un projet fermé ou supprimé ne reçoit plus rien : l'annulation s'écrit alors dans celui de l'espace.
     const project = r.known_project !== null && this.writeRefusal(r.known_project) === null ? r.known_project : null;
-    this.s.record({ projectId: project, entityKind: 'booking', entityId: r.id, action: `booking.${action}`, data: { title, summary: `${said} : ${title}, ${spanText(spanOf(r))}` } });
+    this.s.record({ projectId: project, entityKind: 'booking', entityId: r.id, action: `booking.${action}`, data: { title, summary: `${said} : ${title}, ${spanText(spanOf(r))}`, ...more } });
   }
 }

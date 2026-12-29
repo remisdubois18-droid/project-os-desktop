@@ -10,6 +10,7 @@ import type { Timestamp } from '../contracts/entities';
 import type { Issue } from '../contracts/errors';
 import type { MethodDefinition } from '../contracts/method';
 import { findType } from '../domain/method-model';
+import { waveTypeOf } from '../rollout/config';
 import { setModuleBlock } from '../studio/module-blocks';
 
 export const RUNSHEETS_MODULE_ID = 'runsheets';
@@ -78,6 +79,9 @@ export interface Runsheet {
   rev: number;
 }
 
+/** Étape préparée avant la création, tirée d'une liste du projet (D-819). */
+export type PreparedStep = Pick<RunsheetStep, 'title' | 'assignee' | 'offsetMin' | 'durationMin'>;
+
 export type RunsheetState = 'preparation' | 'running' | 'back' | 'done' | 'rolled_back';
 export const RUNSHEET_STATE_LABELS: Record<RunsheetState, string> = {
   preparation: 'En préparation',
@@ -116,7 +120,7 @@ export const withRunsheets = (def: MethodDefinition, on: boolean): MethodDefinit
 /** L'espace « Déroulés » est là si la méthode le demande, ou si le projet a déjà un déroulé. */
 export const runsheetsAvailable = (modules: Record<string, unknown> | undefined, hasData: boolean): boolean => modules?.[RUNSHEETS_MODULE_ID] !== undefined || hasData;
 
-/** Éléments dont la fiche propose un déroulé : ceux qui tiennent lieu de jalon (mise en production, évènement…). */
+/** Éléments dont la fiche propose un déroulé : ceux qui tiennent lieu de jalon (mise en production, évènement…), et les vagues d'un déploiement (D-819). */
 export function offersRunsheet(def: MethodDefinition, typeKey: string): boolean {
-  return findType(def, typeKey)?.traits.includes('milestone') === true;
+  return findType(def, typeKey)?.traits.includes('milestone') === true || (typeKey !== '' && typeKey === waveTypeOf(def));
 }

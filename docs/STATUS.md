@@ -133,11 +133,12 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Ajouter une rubrique à un projet en cours (branche `version-2`) : aperçu, copie ou nouvelle version de la méthode, retour en arrière | D-783 à D-785 ; `d783-ajouter-un-espace.spec.ts` |
 | — | Fournisseurs communs à tous les projets (branche `version-2`) : annuaire avec téléphone et courriel, retrouvé par le nom ; marchés, montants et alertes de tous les projets, export PDF et Excel | D-786 à D-788 |
 | — | Argent à recevoir et offres (branche `version-2`) : financements, versements, factures aux clients, prix d’une journée, justificatifs ; devis comparés, offre retenue avec son motif | D-795 à D-798 |
-| — | Déroulés heure par heure (branche `version-2`) : étapes, points de décision, retour en arrière, heures réelles, copie, PDF et Excel | D-789, D-790 |
+| — | Déroulés heure par heure (branche `version-2`) : étapes, points de décision, retour en arrière, heures réelles, copie, PDF et Excel ; étapes dans « Ma journée » et les rappels, déroulé préparé depuis une vague | D-789, D-790, D-819 |
 | — | Réserves, visites et suites (branche `version-2`) : entreprise, lieu, photos, endroit sur un plan, compte rendu de visite ; à la clôture, garanties, contrats et réserves gardés, modifiables et rappelés | D-791 à D-794 |
 | — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
-| — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe | D-806 à D-808 ; `d806-materiel-salles.spec.ts` |
+| — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe ; plusieurs dates en une fois, réservation qui suit sa réunion, conflit rappelé | D-806 à D-808, D-820 à D-822 ; `d806-materiel-salles.spec.ts`, `d820-reservations-series.spec.ts` |
+| — | Recherche des fournisseurs, salles, matériel et déroulés (branche `version-2`) : trois familles de plus dans « Rechercher ou demander », ouvertes à leur place ; rien de plus ne part vers une IA | D-830, D-831 ; `d830-trouver-communs.spec.ts` |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

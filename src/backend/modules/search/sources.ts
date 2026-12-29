@@ -42,6 +42,11 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   // Audit FUN-09 (D-322) : pièces jointes des cartes et des réunions (nom, chemin dérivé vérifié, empreinte pour la lecture du texte).
   { table: 'card_files', owner: 'cardfiles', columns: ['id', 'item_id', 'project_id', 'file_name', 'relative_path', 'sha256', 'added_at'] },
   { table: 'meeting_attachments', owner: 'meetings', columns: ['id', 'meeting_id', 'file_name', 'relative_path', 'sha256', 'added_at'] },
+  // D-830 : annuaire des fournisseurs, salles et matériel (à l'Espace de travail, sans projet), déroulés d'un projet et leurs étapes.
+  { table: 'suppliers_cards', owner: 'suppliers', columns: ['id', 'name', 'other_names', 'contact', 'phone', 'email', 'address', 'notes', 'updated_at'] },
+  { table: 'bookings_things', owner: 'bookings', columns: ['id', 'name', 'kind', 'place', 'count', 'notes', 'retired_at', 'updated_at'] },
+  { table: 'runsheets', owner: 'runsheets', columns: ['id', 'project_id', 'item_id', 'title', 'notes', 'start_at', 'started_at', 'back_at', 'ended_at', 'updated_at'] },
+  { table: 'runsheet_steps', owner: 'runsheets', columns: ['id', 'runsheet_id', 'project_id', 'title', 'details', 'assignee', 'note', 'ended_at', 'decision'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -110,6 +115,12 @@ export const SQL = {
     'SELECT a.id AS id, a.meeting_id AS item_id, a.file_name AS file_name, a.relative_path AS relative_path, a.sha256 AS sha256, a.added_at AS added_at, ' +
     'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
     'FROM meeting_attachments a JOIN items i ON i.id = a.meeting_id WHERE i.project_id = ? AND a.id > ? ORDER BY a.id LIMIT ?',
+  /** Annuaire, salles et matériel (D-830) : à l'Espace de travail, lus une fois par recherche. */
+  suppliers: 'SELECT id, name, other_names, contact, phone, email, address, notes, updated_at FROM suppliers_cards ORDER BY id',
+  things: 'SELECT id, name, kind, place, count, notes, retired_at, updated_at FROM bookings_things ORDER BY id',
+  /** Déroulés d'un projet (D-830), et leurs étapes (jointes sur le même projet : une étape d'un autre projet est ignorée). */
+  runsheets: 'SELECT * FROM runsheets WHERE project_id = ? ORDER BY id',
+  runsheetSteps: 'SELECT s.* FROM runsheet_steps s JOIN runsheets r ON r.id = s.runsheet_id AND r.project_id = s.project_id WHERE s.runsheet_id = ? ORDER BY s.track, s.offset_min, s.id',
 } as const;
 
 /**
@@ -123,4 +134,7 @@ export const SQL_CANDIDATES = {
   cardFilesPage: SQL.cardFilesPage.replace('AND f.id > ? ORDER BY', 'AND f.id > ? AND f.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   meetingFilesPage: SQL.meetingFilesPage.replace('AND a.id > ? ORDER BY', 'AND a.id > ? AND a.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   documentVersionsPage: SQL.documentVersionsPage.replace('ORDER BY v.document_id', 'AND v.id IN (SELECT value FROM json_each(?5)) ORDER BY v.document_id'),
+  suppliers: SQL.suppliers.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  things: SQL.things.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
+  runsheets: SQL.runsheets.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),
 } as const;

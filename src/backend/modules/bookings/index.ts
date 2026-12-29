@@ -13,17 +13,24 @@ import { clearColumnWhere, owned } from '../../util/purge-rows';
 import { bookingsMigrations } from './migrations';
 import { BookingsService } from './service';
 
+const serviceOf = (session: WorkspaceSession): BookingsService => session.service('bookings', (s) => new BookingsService(s));
+
 function createBookingsHandlers(ctx: ModuleContext): Handlers<keyof BookingsApi & string> {
-  const svc = () => ctx.requireSession().service('bookings', (s) => new BookingsService(s));
+  const svc = () => serviceOf(ctx.requireSession());
   return {
     'bookings.things': (p) => svc().things(p.includeRetired),
     'bookings.addThing': (p) => svc().addThing(p),
     'bookings.updateThing': (p) => svc().updateThing(p),
     'bookings.retireThing': (p) => svc().retireThing(p.id, p.retired),
     'bookings.list': (p) => svc().list(p),
-    'bookings.free': (p) => svc().free(p, p.except),
+    'bookings.free': (p) => svc().free(p, p.except, p.also),
     'bookings.save': (p) => svc().save(p),
+    'bookings.saveSeries': (p) => svc().saveSeries(p),
     'bookings.cancel': (p) => svc().cancel(p.id),
+    'bookings.cancelSeries': (p) => svc().cancelSeries(p.id),
+    'bookings.conflicts': () => svc().conflicts(),
+    'bookings.takeMoved': () => svc().takeMoved(),
+    'bookings.takeReleased': () => svc().takeReleased(),
   };
 }
 
@@ -34,6 +41,13 @@ export const bookingsModule: BackendModule = {
   migrations: bookingsMigrations,
   createHandlers: createBookingsHandlers,
   validateMethodBlock: (block) => validateBookingsBlock(block),
+  afterItemUpdate: (session, { item, before, undo }) => serviceOf(session).followDate(item, before, undo === true),
+  // Un changement de statut peut demander la nouvelle date, ou la poser (D-596).
+  afterItemTransition: (session, { item, before }) => {
+    serviceOf(session).followDate(item, before, false);
+    serviceOf(session).releaseCancelled(item, before);
+  },
+  afterMeetingHours: (session, { meeting, before, after }) => serviceOf(session).followHours(meeting, before, after),
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM bookings_slots WHERE project_id = ? LIMIT 1', projectId),
   /**
    * La salle reste réservée pour le projet : seul le lien vers l'élément effacé part. Dans une équipe, rien ne part d'ici : le projet vit peut-être

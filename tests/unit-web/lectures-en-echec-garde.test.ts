@@ -16,6 +16,7 @@ const ROOT = join(__dirname, '../../src/renderer');
 
 /** Échec avalé par la fonction de lecture, mais dit par l'écran (ou qui n'est pas un échec). Clé : fichier#fonction de lecture, ou #variable. */
 const SWALLOWED: Readonly<Record<string, string>> = {
+  'api/me.ts#currentPerson': 'personne non lue : « Mon travail » s’affiche alors en entier, étapes de déroulé comprises ; les rappels suivent leur règle commune (D-643)',
   'features/all-risks/data.ts#useQuery': 'projets non lus nommés et comptés en haut de la page',
   'features/all-tasks/data.ts#q': 'projets non lus nommés et comptés en haut de la page',
   'features/suppliers/data.ts#useQuery': 'projets non lus nommés et comptés en haut de la page',

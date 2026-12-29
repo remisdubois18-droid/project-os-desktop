@@ -4,14 +4,17 @@
  */
 import { useId, useState, type FormEvent } from 'react';
 import { BOOKING_LABEL_MAX, dayOf, isWholeDays, lastDayOf, spanProblem, THING_KIND_LABELS, THING_KINDS, timeOf, wholeDays, type Span } from '../../../core/bookings';
-import { bookingFor, bookingLine, spanText, thingText } from '../../../core/bookings/words';
-import type { Booking } from '../../../core/contracts/api/bookings';
-import { addDays, isIsoDate, toIsoDate } from '../../../core/domain/dates';
+import { BOOKING_RHYTHMS, BOOKING_SERIES_MAX, repeatedSpans, seriesProblem, spansForMeetings, type BookingRhythm, type MeetingPlace } from '../../../core/bookings/series';
+import { bookingFor, bookingLine, datesText, spanText, thingText } from '../../../core/bookings/words';
+import type { Booking, TakenSlot } from '../../../core/contracts/api/bookings';
+import { addDays, formatDateFr, isIsoDate, toIsoDate } from '../../../core/domain/dates';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { plural } from '../../../core/domain/text';
+import { calendarFor } from '../../../core/domain/workcal-resolve';
 import { call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { refusalText } from '../../api/refusal';
+import { loadCalendarsFor } from '../../api/workcal';
 import { askConfirm } from '../../components/confirm-dialog';
 import { ReadFailed } from '../../components/query-state';
 import { Button, FormField, Modal, Spinner } from '../../components/ui';
@@ -26,6 +29,8 @@ export interface BookingStart {
   /** Projet connu : il ne se choisit plus. */
   projectId?: string;
   item?: { id: string; ref: string; title: string };
+  /** Pour une réunion : ses date et heures, et les réunions suivantes de sa série. La répétition est alors celle de la série. */
+  meeting?: { here: Omit<MeetingPlace, 'id'> | null; next: MeetingPlace[] };
 }
 
 function draftOf(b: Booking | null, start: BookingStart) {
@@ -44,6 +49,10 @@ function draftOf(b: Booking | null, start: BookingStart) {
     projectId: project && project !== 'unknown' ? project.id : (start.projectId ?? ''),
     itemId: b?.itemId ?? start.item?.id ?? null,
     item: b?.item ?? start.item ?? null,
+    rhythm: '' as '' | BookingRhythm,
+    until: '',
+    skipOff: true,
+    withNext: false,
   };
 }
 type Draft = ReturnType<typeof draftOf>;
@@ -62,6 +71,18 @@ export function BookingDialog({ booking = null, start = {}, onClose, onOpen }: {
   }
   if (booking && booking.may !== 'change') return <ReadOnlyBooking booking={booking} onClose={onClose} />;
   return <BookingForm booking={booking} start={start} projects={projects.data} things={things.data} onClose={onClose} onOpen={onOpen} />;
+}
+
+/** La fenêtre défile : l'avertissement, tout en bas, se montre dès qu'il arrive. */
+const intoView = (el: HTMLElement | null): void => el?.scrollIntoView?.({ block: 'nearest' });
+
+type Slot = Span & { itemId: string | null };
+/** Toutes les dates à réserver en une fois, la première comprise ; vide : une seule réservation. */
+function slotsOf(d: Draft, span: Span, start: BookingStart, calendar: Parameters<typeof repeatedSpans>[3]): Slot[] {
+  const first = { ...span, itemId: d.itemId };
+  if (start.meeting) return d.withNext && start.meeting.here ? [first, ...spansForMeetings(span, start.meeting.here, start.meeting.next)] : [];
+  if (d.rhythm === '' || !isIsoDate(d.until)) return [];
+  return repeatedSpans(span, d.rhythm, d.until, d.skipOff ? calendar : null).map((s) => ({ ...s, itemId: d.itemId }));
 }
 
 function ReadOnlyBooking({ booking: b, onClose }: { booking: Booking; onClose(): void }) {
@@ -105,12 +126,22 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
   const [first] = useState(() => draftOf(booking, start));
   const [draft, setDraft] = useState(first);
   const [clash, setClash] = useState<{ others: Booking[]; free: number } | null>(null);
-  const [error, setError] = useState<{ field: 'thing' | 'when' | 'quantity' | 'save'; text: string } | null>(null);
+  const [taken, setTaken] = useState<{ dates: TakenSlot[]; total: number } | null>(null);
+  const [error, setError] = useState<{ field: 'thing' | 'when' | 'repeat' | 'quantity' | 'save'; text: string } | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const span = spanOf(draft);
   const problem = spanProblem(span);
-  const free = useQuery(() => (problem ? Promise.resolve([]) : call('bookings.free', { ...span, ...(booking ? { except: booking.id } : {}) })), [span.startAt, span.endAt]);
+  // Les jours de travail ne servent qu'à une répétition ; non lus, aucune date n'est sautée et la fenêtre le dit.
+  const repeats = draft.rhythm !== '';
+  const workdays = useQuery(async () => (repeats ? calendarFor(null, await loadCalendarsFor(draft.projectId || undefined)).calendar : null), [repeats, draft.projectId]);
+  const calendar = workdays.data ?? null;
+  const slots = problem || booking ? [] : slotsOf(draft, span, start, calendar);
+  const skipped = repeats && draft.skipOff && slots.length > 0 && calendar ? repeatedSpans(span, draft.rhythm as BookingRhythm, dayOf(slots.at(-1)!.startAt), null).length - slots.length : 0;
+  const badSlots = slots.length > 1 ? seriesProblem(slots) : null;
+  const following = useQuery(async () => (booking?.seriesId ? (await call('bookings.list', { seriesId: booking.seriesId, from: booking.startAt })).filter((b) => b.startAt > booking.startAt) : []), [booking?.id]);
+  const also = slots.slice(1).map((s) => ({ startAt: s.startAt, endAt: s.endAt }));
+  const free = useQuery(() => (problem || badSlots ? Promise.resolve([]) : call('bookings.free', { ...span, ...(booking ? { except: booking.id } : {}), ...(also.length ? { also } : {}) })), [span.startAt, span.endAt, JSON.stringify(also)]);
   const freeOf = new Map((free.data ?? []).map((f) => [f.thingId, f.free]));
   const thing = things.find((t) => t.id === draft.thingId);
   // Retirée depuis, une salle reste à sa réservation ; elle ne se choisit plus pour une autre.
@@ -122,6 +153,7 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
       return (next.day !== undefined && d.endDay === d.day) || after.endDay < after.day ? { ...after, endDay: after.day } : after;
     });
     setClash(null);
+    setTaken(null);
     setError(null);
   };
   const saying = (t: (typeof things)[number]): string => {
@@ -130,15 +162,29 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
     if (n === undefined) return `${t.name}${place}`;
     return `${t.name}${place} (${t.count === 1 ? (n > 0 ? 'libre' : 'pas libre') : `${plural(n, 'libre', 'libres')} sur ${t.count}`})`;
   };
-  const send = async (anyway: boolean) => {
+  const send = async (ifTaken: 'ask' | 'skip' | 'anyway') => {
     if (busy) return;
     if (!thing) return setError({ field: 'thing', text: 'Choisissez une salle ou un matériel.' });
     if (problem) return setError({ field: 'when', text: problem });
     const quantity = thing.count === 1 ? 1 : Number(draft.quantity);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > thing.count) return setError({ field: 'quantity', text: `Un nombre entier, de 1 à ${thing.count}.` });
+    if (repeats && slots.length < 2) return setError({ field: 'repeat', text: isIsoDate(draft.until) ? 'Aucune autre date avant ce jour : choisissez une fin plus lointaine.' : 'Dites jusqu’à quand répéter.' });
+    if (repeats && draft.skipOff && workdays.loading) return;
+    if (badSlots) return setError({ field: 'repeat', text: badSlots });
     setBusy(true);
     try {
-      const r = await call('bookings.save', { ...(booking ? { id: booking.id, rev: booking.rev } : {}), ...span, thingId: thing.id, quantity, label: draft.label, projectId: draft.projectId || null, itemId: draft.itemId, ...(anyway ? { anyway } : {}) });
+      if (slots.length > 1) {
+        const many = await call('bookings.saveSeries', { thingId: thing.id, quantity, label: draft.label, projectId: draft.projectId || null, slots, ifTaken });
+        if (many.saved) {
+          gestures.toldSeries(many.saved, many.taken.length);
+          onClose();
+          return;
+        }
+        setTaken({ dates: many.taken, total: slots.length });
+        setBusy(false);
+        return;
+      }
+      const r = await call('bookings.save', { ...(booking ? { id: booking.id, rev: booking.rev } : {}), ...span, thingId: thing.id, quantity, label: draft.label, projectId: draft.projectId || null, itemId: draft.itemId, ...(ifTaken === 'anyway' ? { anyway: true } : {}) });
       if (r.saved) {
         gestures.told(r.saved, booking);
         onClose();
@@ -152,16 +198,18 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
   };
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    void send(clash !== null);
+    void send(clash !== null ? 'anyway' : taken === null ? 'ask' : taken.dates.length < taken.total ? 'skip' : 'anyway');
   };
-  const cancel = async () => {
+  const cancel = async (series = false) => {
     if (!booking || busy) return;
     setBusy(true);
-    const refused = await gestures.cancel(booking);
+    const refused = await (series ? gestures.cancelSeries(booking) : gestures.cancel(booking));
     if (refused === null) return onClose();
     setError({ field: 'save', text: refused });
     setBusy(false);
   };
+  const later = following.data?.length ?? 0;
+  const leftFree = taken ? taken.total - taken.dates.length : 0;
   return (
     <Modal
       title={booking ? 'Modifier la réservation' : 'Réserver'}
@@ -174,9 +222,19 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
               Annuler la réservation
             </Button>
           )}
+          {later > 0 && (
+            <Button variant="ghost" disabled={busy} onClick={() => void cancel(true)}>
+              {later === 1 ? 'Annuler aussi la suivante' : `Annuler aussi les ${later} suivantes`}
+            </Button>
+          )}
           <Button onClick={onClose}>Fermer</Button>
+          {taken && taken.dates.length < taken.total && (
+            <Button disabled={busy} onClick={() => void send('anyway')}>
+              Réserver les {taken.total} quand même
+            </Button>
+          )}
           <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy}>
-            {clash ? (booking ? 'Enregistrer quand même' : 'Réserver quand même') : booking ? 'Enregistrer' : 'Réserver'}
+            {clash ? (booking ? 'Enregistrer quand même' : 'Réserver quand même') : taken ? (leftFree > 0 ? `Réserver ${leftFree === 1 ? 'la date libre' : `les ${leftFree} dates libres`}` : 'Réserver quand même') : booking ? 'Enregistrer' : 'Réserver'}
           </Button>
         </>
       }
@@ -216,6 +274,44 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
           )}
         </div>
         {error?.field === 'when' && <p role="alert">{error.text}</p>}
+        {!booking && start.meeting && start.meeting.here && start.meeting.next.length > 0 && (
+          <label className="check">
+            <input type="checkbox" checked={draft.withNext} onChange={(e) => set({ withNext: e.target.checked })} />{' '}
+            {start.meeting.next.length === 1 ? 'Réserver aussi pour la réunion suivante de la série' : `Réserver aussi pour les ${start.meeting.next.length} réunions suivantes de la série`}, {start.meeting.next.length === 1 ? 'le' : 'jusqu’au'} {formatDateFr(start.meeting.next.at(-1)!.date)}
+          </label>
+        )}
+        {!booking && !start.meeting && (
+          <div className="bookings-pair">
+            <FormField label="Répétition" htmlFor={`${id}-rhythm`}>
+              <select id={`${id}-rhythm`} value={draft.rhythm} onChange={(e) => set({ rhythm: e.target.value as Draft['rhythm'], ...(draft.until === '' && isIsoDate(draft.day) ? { until: addDays(draft.day, 91) } : {}) })}>
+                <option value="">Ne se répète pas</option>
+                {BOOKING_RHYTHMS.map((r) => (
+                  <option key={r.key} value={r.key}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+            {repeats && (
+              <FormField label="Jusqu’au" htmlFor={`${id}-until`}>
+                <input id={`${id}-until`} type="date" min={draft.day} value={draft.until} onChange={(e) => set({ until: e.target.value })} />
+              </FormField>
+            )}
+          </div>
+        )}
+        {repeats && (
+          <label className="check">
+            <input type="checkbox" checked={draft.skipOff} onChange={(e) => set({ skipOff: e.target.checked })} /> Sauter les jours non travaillés
+          </label>
+        )}
+        {slots.length > 1 && !badSlots && (
+          <p className="muted small" data-testid="booking-dates">
+            {datesText(slots)}.{skipped > 0 ? ` ${plural(skipped, 'jour non travaillé sauté', 'jours non travaillés sautés')}.` : ''}
+            {repeats && slots.length === BOOKING_SERIES_MAX ? ` ${BOOKING_SERIES_MAX} dates au plus en une fois.` : ''}
+          </p>
+        )}
+        {repeats && draft.skipOff && workdays.failed && <p className="muted small">Jours de travail non lus : aucune date n’est sautée.</p>}
+        {error?.field === 'repeat' && <p role="alert">{error.text}</p>}
         <div className="bookings-pair">
           <FormField label="Salle ou matériel" htmlFor={`${id}-thing`} required error={error?.field === 'thing' ? error.text : undefined}>
             <select id={`${id}-thing`} value={draft.thingId} onChange={(e) => set({ thingId: e.target.value })}>
@@ -264,7 +360,7 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
           <input id={`${id}-label`} type="text" maxLength={BOOKING_LABEL_MAX} value={draft.label} onChange={(e) => set({ label: e.target.value })} />
         </FormField>
         {clash && thing && (
-          <div className="bookings-clash" role="alert" data-testid="booking-clash">
+          <div className="bookings-clash" role="alert" data-testid="booking-clash" ref={intoView}>
             <p>
               <strong>{thing.count === 1 ? `« ${thing.name} » n’est pas libre à ce moment.` : `« ${thing.name} » : ${clash.free === 0 ? 'aucun n’est libre' : `${plural(clash.free, 'seul est libre', 'seulement sont libres')}`} à ce moment.`}</strong> Rien n’est enregistré.
             </p>
@@ -273,6 +369,23 @@ function BookingForm({ booking, start, projects, things: { things, inTeam }, onC
                 <li key={o.id}>
                   {o.quantity > 1 ? `${o.quantity} exemplaires, ` : ''}
                   {bookingLine(o)}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {taken && thing && (
+          <div className="bookings-clash" role="alert" data-testid="booking-clash" ref={intoView}>
+            <p>
+              <strong>
+                « {thing.name} » {thing.count === 1 ? 'n’est pas libre' : 'n’a pas assez d’exemplaires libres'} {taken.dates.length === taken.total ? `aux ${taken.total} dates` : `à ${plural(taken.dates.length, 'date', 'dates')} sur ${taken.total}`}.
+              </strong>{' '}
+              Rien n’est enregistré.
+            </p>
+            <ul>
+              {taken.dates.map((t) => (
+                <li key={t.startAt}>
+                  {formatDateFr(dayOf(t.startAt))} : {t.clashes.map(bookingLine).join(' ; ')}
                 </li>
               ))}
             </ul>

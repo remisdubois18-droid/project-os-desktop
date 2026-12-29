@@ -7,9 +7,10 @@ import type { SupplierLine } from '../../../core/suppliers/markets';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
-import { MoreButton, SLICE } from '../../components/slices';
+import { MoreButton, SLICE, sliceWith } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState } from '../../components/ui';
+import { useAsked } from '../../components/use-asked';
 import { useSupplierGestures } from './data';
 import { Totals } from './MarketsList';
 import { SameSupplierDialog, type SameSupplier } from './SameSupplierDialog';
@@ -17,11 +18,21 @@ import { SupplierDialog } from './SupplierDialog';
 
 const projectsOf = (l: SupplierLine) => (l.projects.length === 0 ? <span className="muted">Aucun</span> : <span title={l.projects.map((p) => p.name).join(', ')}>{l.projects.length === 1 ? l.projects[0]!.name : `${l.projects.length} projets`}</span>);
 
-export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly SupplierCard[]; lines: readonly SupplierLine[]; onMarkets(supplier: string): void }) {
+interface SuppliersListProps {
+  cards: readonly SupplierCard[];
+  lines: readonly SupplierLine[];
+  /** Fiche demandée par la recherche : elle s'ouvre, et sa ligne garde le focus à la fermeture. */
+  wanted: { id: string } | null;
+  onShown(): void;
+  onMarkets(supplier: string): void;
+}
+
+export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: SuppliersListProps) {
   const gestures = useSupplierGestures();
   const [text, setText] = useState('');
   const [limit, setLimit] = useState(SLICE);
   const [outsideLimit, setOutsideLimit] = useState(SLICE);
+  const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [editing, setEditing] = useState<SupplierCard | null>(null);
   const [same, setSame] = useState<SameSupplier | null>(null);
   const words = searchFold(text).split(/\s+/).filter(Boolean);
@@ -30,6 +41,21 @@ export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly Sup
   const shown = listed.filter(({ card: c, projects }) => {
     const all = searchFold([c!.name, ...c!.otherNames, c!.contact, c!.phone, c!.email, c!.address, c!.notes, ...projects.map((p) => p.name)].join(' '));
     return words.every((w) => all.includes(w));
+  });
+  useAsked(wanted, true, ({ id }) => {
+    onShown();
+    const at = listed.findIndex((l) => l.card!.id === id);
+    if (at < 0) return;
+    setText('');
+    setLimit((n) => Math.max(n, sliceWith(at, SLICE)));
+    setFocus({ id });
+  });
+  // Une fois sa ligne dessinée.
+  useAsked(focus, true, ({ id }) => {
+    const line = document.querySelector<HTMLElement>(`.suppliers-table [data-card="${CSS.escape(id)}"] .link-button`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.focus({ preventScroll: true });
+    setEditing(cards.find((c) => c.id === id) ?? null);
   });
   const remove = async (card: SupplierCard, projects: number) => {
     const message = projects > 0 ? `${plural(projects, 'projet garde ce fournisseur', 'projets gardent ce fournisseur')}, sans ses coordonnées communes.` : 'Ses coordonnées seront effacées.';
@@ -111,7 +137,7 @@ export function SuppliersList({ cards, lines, onMarkets }: { cards: readonly Sup
                 </thead>
                 <tbody>
                   {shown.slice(0, limit).map((l) => (
-                    <tr key={l.key} data-supplier={l.name}>
+                    <tr key={l.key} data-supplier={l.name} data-card={l.card!.id}>
                       <th scope="row">
                         <div className="suppliers-name">
                           <span>

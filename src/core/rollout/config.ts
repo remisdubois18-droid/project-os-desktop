@@ -147,3 +147,6 @@ export function resolveRolloutConfig(def: MethodDefinition): RolloutConfigState 
   const { config, issues } = validateRolloutConfig(block, def);
   return { config, source: 'method', issues };
 }
+
+/** Type des vagues de la méthode ; `null` sans suivi de déploiement par vagues. */
+export const waveTypeOf = (def: MethodDefinition): string | null => resolveRolloutConfig(def).config?.waveType ?? null;

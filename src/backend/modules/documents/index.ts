@@ -19,6 +19,7 @@ import { exportPlanningPdf, exportProjectPlanXml, exportProjectXml } from './pla
 import { exportOfficeFile, exportVersionCopy, identicalVersionCopy } from './office-export';
 import { documentsMergeHandlers } from './merge-list';
 import { documentsShelvesHandlers } from './shelves';
+import type { DocumentsResults } from '../../../core/contracts/api/documents';
 import type { DocumentsFoldersApi } from '../../../core/contracts/api/documents-folders';
 import type { DocumentsMergeApi } from '../../../core/contracts/api/documents-merge';
 import { DocumentService } from './service';
@@ -372,6 +373,19 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.list': (p) => d().list(p.projectId, p.includeArchived),
     'documents.get': (p) => d().get(p.documentId),
     'documents.generate': (p) => d().generate(p),
+    'documents.fillExpected': async ({ projectId, elements }) => {
+      const documents = d();
+      const out: DocumentsResults['documents.fillExpected'] = { made: [], failed: [] };
+      for (const { templateId, ...doc } of await documents.expectedWithoutFile(projectId, elements)) {
+        try {
+          await documents.generate({ projectId, templateId, documentId: doc.documentId });
+          out.made.push(doc);
+        } catch (e) {
+          out.failed.push({ ...doc, why: PosError.is(e) ? e.message : 'Le fichier n’a pas pu être écrit.' });
+        }
+      }
+      return out;
+    },
     // D-345 (US-052) : génération par lots depuis une liste, contrat propre (`documents-merge.ts`).
     ...documentsMergeHandlers(d),
     // D-591 : classement en dossiers, contrat propre (`documents-folders.ts`).

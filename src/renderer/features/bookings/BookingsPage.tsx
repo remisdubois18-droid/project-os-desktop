@@ -1,5 +1,5 @@
 /** Rubrique « Matériel et salles » du Portefeuille (D-806, D-807 ; UC-16, UC-18) : ce qui se partage entre tous les projets, et qui l'a réservé. */
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { dayOf, type ThingKind } from '../../../core/bookings';
 import type { Booking, SharedThing } from '../../../core/contracts/api/bookings';
 import { shiftWeeks, weekOf, weekTitle } from '../../../core/domain/calendar-weeks';
@@ -10,7 +10,8 @@ import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
-import { useNavigation } from '../../shell/navigation';
+import { useAsked } from '../../components/use-asked';
+import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { BookingDialog, morningOf, type BookingStart } from './BookingDialog';
 import { BookingsPlan, weekSpan } from './BookingsPlan';
 import { nowMoment, useBookingGestures, useThings } from './data';
@@ -20,7 +21,7 @@ import { ThingDialog } from './ThingDialog';
 let remembered: { monday: string | null; kind: '' | ThingKind; text: string; retired: boolean } = { monday: null, kind: '', text: '', retired: false };
 
 export function BookingsPage() {
-  const { navigate } = useNavigation();
+  const { navigate, route } = useNavigation();
   const gestures = useBookingGestures();
   const [shown, setShown] = useState(remembered);
   const change = (next: Partial<typeof remembered>) => {
@@ -38,6 +39,24 @@ export function BookingsPage() {
   const ahead = useQuery(async () => (await call('bookings.list', { from: nowMoment() })).filter((b) => b.clash), []);
 
   const bookings = week.data?.monday === monday ? week.data.bookings : [];
+  // Salle ou matériel trouvé par la recherche (D-831) : ses filtres s'effacent, sa ligne vient à l'écran et se voit.
+  const asked = useMemo(() => {
+    const id = sectionAnchorOf(route, 'bookings');
+    return id === null ? null : { id };
+  }, [route]);
+  const [found, setFound] = useState<{ id: string } | null>(null);
+  useAsked(asked, q.data !== undefined, (a) => {
+    const thing = q.data?.things.find((t) => t.id === a.id);
+    if (!thing) return;
+    change({ kind: '', text: '', retired: shown.retired || thing.retired });
+    setFound(a);
+  });
+  useAsked(found, true, ({ id }) => {
+    const line = document.querySelector<HTMLElement>(`.bookings-plan [data-thing-id="${CSS.escape(id)}"]`);
+    line?.scrollIntoView({ block: 'center' });
+    line?.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
+  });
+
   const booked = new Set(bookings.map((b) => b.thingId));
   const all = q.data?.things ?? [];
   const words = searchFold(shown.text).split(/\s+/).filter(Boolean);
@@ -125,6 +144,7 @@ export function BookingsPage() {
           ) : (
             <BookingsPlan
               things={things}
+              found={found?.id ?? null}
               bookings={bookings}
               days={days}
               today={today}
