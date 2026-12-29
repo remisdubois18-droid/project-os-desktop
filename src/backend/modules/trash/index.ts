@@ -9,11 +9,10 @@
 import type { TrashApi } from '../../../core/contracts/api/trash';
 import { TRASH_PORT, type TrashPort } from '../../../core/trash/port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
-import { deleteRowsWhere, owned } from '../../util/purge-rows';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
 import { liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
-import { removedFilesSource, restoreRemovedFile } from './files';
+import { purgeRemovedFilesOf, removedFilesSource, restoreRemovedFile } from './files';
 import { countPendingFiles, removePendingFiles } from './pending-files';
 import { dropReceived, eraseClosedProject, eraseProjectRows, PROJECT_COPY_ASIDE_SUMMARY, PROJECT_COPY_PURGE_SUMMARY, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
 
@@ -55,7 +54,7 @@ export const trashModule: BackendModule = {
   migrations: trashMigrations,
   trashSources: [removedFilesSource],
   /** Élément effacé pour de bon : ses pièces déjà retirées partent avec lui, et leur contenu. */
-  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'trash_files', 'item_id', itemIds, { sha256Columns: ['sha256'] })),
+  purgeItemData: purgeRemovedFilesOf,
   createHandlers: createTrashHandlers,
   /** Effacement d'un projet ou d'éléments interrompu avant le retrait de ses fichiers : repris ici (D-469). */
   onSessionOpen: (session) => {

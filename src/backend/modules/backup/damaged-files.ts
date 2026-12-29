@@ -19,7 +19,7 @@ import { makeWritable, removeQuietly, requireConfinedPath, TEMP_SUFFIX } from '.
 import { presentSync } from '../../util/temp-files';
 import { STORED_TABLES } from '../../workspace/document-contents';
 import { keptContentsOf } from '../../workspace/kept-contents';
-import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, keptFile, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
+import { checkFileOnDisk, damagedFilesOf, DOCUMENTS_FILES_PREFIX, documentsFolderOf, lostKey, keptFile, setDamagedFiles, requiredFiles, writeDeclaredLost, type FileProblem, type FileProblemKind } from '../../workspace/integrity';
 import type { WorkspaceSession } from '../../workspace/session';
 import { openArchiveSource, readManifestEntry } from './archive';
 import { KIND_OF_TABLE, labelOf, pieceLabel } from './piece-labels';
@@ -304,7 +304,9 @@ export function explainBackupRefusal(db: Db, e: unknown, replacing = false): unk
 /** Pièces absentes ou modifiées qu'une sauvegarde vient de laisser de côté (D-1032) : elles rejoignent « Fichiers à vérifier ». */
 export function noteLeftOut(db: Db, problems: readonly FileProblem[]): void {
   const known = new Set(damagedFilesOf(db).map((p) => `${p.table}\n${p.path}`));
-  const added = problems.filter((p) => !known.has(`${p.table}\n${p.path}`));
+  // Effacée pour de bon pendant l'écriture : elle n'est plus à vérifier.
+  const still = new Set(requiredFiles(db).map(lostKey));
+  const added = problems.filter((p) => !known.has(`${p.table}\n${p.path}`) && still.has(lostKey(p)));
   if (added.length > 0) setDamagedFiles(db, [...damagedFilesOf(db), ...added]);
 }
 

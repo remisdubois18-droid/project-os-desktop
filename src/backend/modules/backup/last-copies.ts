@@ -13,6 +13,8 @@ import type { ScheduleView } from '../../../core/contracts/api/backup';
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import type { Db } from '../../db/sqlite';
 import { declaredLostFiles, documentsFolderOf, lostKey, requiredFiles, type FileProblem, type RequiredFile } from '../../workspace/integrity';
+import { TRASHED_PIECE } from '../../../core/contracts/api/backup';
+import { keptName } from '../../workspace/kept-contents';
 import { labelOf, pieceLabel } from './piece-labels';
 import type { AbsentFiles, ScheduleEntry, ScheduleWrittenFile } from './schedule-store';
 import type { TrackedProject } from './last-holders';
@@ -61,11 +63,23 @@ export function trackedProjects(db: Db): TrackedProject[] {
  */
 export const KEPT_PIECES = 'pieces-conservees';
 const pieceKey = (f: RequiredFile): string => createHash('sha256').update(lostKey(f)).digest('hex').slice(0, 16);
+const CREATED: Readonly<Record<string, string>> = {
+  document_versions: 'SELECT relative_path AS path, MIN(created_at) AS at FROM document_versions GROUP BY relative_path',
+  document_template_versions: 'SELECT relative_path AS path, MIN(created_at) AS at FROM document_template_versions GROUP BY relative_path',
+  recordings: 'SELECT file_path AS path, MIN(created_at) AS at FROM recordings GROUP BY file_path',
+  import_batches: 'SELECT stored_path AS path, MIN(created_at) AS at FROM import_batches GROUP BY stored_path',
+  extension_versions: "SELECT 'files/' || stored_path AS path, MIN(installed_at) AS at FROM extension_versions GROUP BY stored_path",
+};
 function trackedPieces(db: Db): TrackedProject {
-  // Sans date sûre commune à toutes : une sauvegarde est réputée avoir la pièce, et reste.
-  const files = new Map(requiredFiles(db).map((f) => [pieceKey(f), { key: pieceKey(f), rel: f.path, name: f.path.split('/').at(-1)!.replace(/^v\d+-/, ''), since: '' }]));
-  return { projectId: KEPT_PIECES, name: '', place: 'workspace', files: [...files.values()] };
+  const dates = new Map(Object.entries(CREATED).flatMap(([table, sql]) => db.all<{ path: string; at: string | null }>(sql).map((r) => [`${table}\n${r.path}`, r.at ?? ''] as const)));
+  const files = new Map(requiredFiles(db).map((f) => [pieceKey(f), { key: pieceKey(f), rel: f.path, name: f.path.split('/').at(-1)!.replace(/^v\d+-/, ''), since: dates.get(`${f.table}\n${f.path}`) ?? '' }]));
+  return { projectId: KEPT_PIECES, name: '', place: 'workspace', files: [...files.values(), ...trackedTrash(db)] };
 }
+/** Pièces jointes retirées (D-1031), par leur contenu dans le magasin ; une sauvegarde d'avant le retrait les a sur leur élément. */
+const trackedTrash = (db: Db): TrackedProject['files'] =>
+  db
+    .all<{ id: string; name: string; sha256: string; since: string }>('SELECT id, file_name AS name, sha256, added_at AS since FROM trash_files')
+    .map((r) => ({ key: createHash('sha256').update(r.id).digest('hex').slice(0, 16), rel: keptName(r.sha256), name: `${r.name} (à la corbeille)`, since: r.since }));
 /** Tout ce que la rotation ne doit pas perdre. */
 export const trackedFiles = (db: Db): TrackedProject[] => [...trackedProjects(db), trackedPieces(db)];
 
@@ -89,7 +103,7 @@ export interface WrittenPaths {
  * suivis au moment de l'instantané de la base, pour qu'un fichier renommé ou ajouté depuis ne soit pas dit absent. `all` est réservé au
  * dossier injoignable : ailleurs, un fichier ajouté ensuite au suivi pourrait y être.
  */
-function absentFrom(tracked: readonly TrackedProject[], reports: readonly ProjectFolderBackupReport[], written: WrittenPaths): AbsentFiles[] | undefined {
+function absentFrom(tracked: readonly TrackedProject[], trashed: readonly string[], reports: readonly ProjectFolderBackupReport[], written: WrittenPaths): AbsentFiles[] | undefined {
   const out = reports.filter((p) => !p.taken).map((p): AbsentFiles => ({ projectId: p.projectId, files: 'all', ...(p.message ? { why: p.message.slice(0, 500) } : {}) }));
   for (const { projectId, place, files } of tracked) {
     if (out.some((a) => a.projectId === projectId)) continue;
@@ -98,7 +112,7 @@ function absentFrom(tracked: readonly TrackedProject[], reports: readonly Projec
     const missing = files.filter((f) => !has.has(f.rel));
     if (missing.length > 0) out.push({ projectId, files: missing.map((f) => f.key), why: WHY_MISSING[place] });
   }
-  const keys = [...new Set((written.leftOut ?? []).map(pieceKey))];
+  const keys = [...new Set([...(written.leftOut ?? []).map(pieceKey), ...trashed])];
   if (keys.length > 0) out.push({ projectId: KEPT_PIECES, files: keys });
   return out.length === 0 ? undefined : out;
 }
@@ -106,12 +120,19 @@ function absentFrom(tracked: readonly TrackedProject[], reports: readonly Projec
 /** À brancher sur une sauvegarde (`createArchive`) pour savoir, une fois publiée, ce qui lui manque. */
 export function watchBackup(db: Db) {
   let tracked: TrackedProject[] = [];
+  let trash: TrackedProject['files'] = [];
   let written: WrittenPaths = { all: new Set(), fromFolders: new Set() };
+  const lostTrash = () => trash.filter((f) => !written.all.has(f.rel)).map((f) => f.key);
   return {
-    hooks: { onSnapshot: () => void (tracked = trackedProjects(db)), onWritten: (paths: WrittenPaths) => void (written = paths) },
-    absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, reports ?? [], written),
+    hooks: { onSnapshot: () => {
+      tracked = trackedProjects(db);
+      trash = trackedTrash(db);
+    }, onWritten: (paths: WrittenPaths) => void (written = paths) },
+    absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, lostTrash(), reports ?? [], written),
     /** Pièces exigées, absentes ou modifiées, que la sauvegarde n'a pas. */
     leftOut: () => written.leftOut ?? [],
+    /** Avec les pièces de la corbeille dont le contenu n'est plus bon. */
+    leftOutCount: () => (written.leftOut?.length ?? 0) + lostTrash().length,
     /** Nombre d'originaux abîmés, laissés hors de la sauvegarde. Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement. */
     damagedCount: () => written.damaged?.length ?? 0,
     /** Noms des pièces jointes et des documents importés dont l'original est abîmé. */
@@ -164,7 +185,10 @@ export function folderReport(db: Db, absent: readonly AbsentFiles[] | undefined,
 /** L'état du poste ne garde que des empreintes : une pièce effacée, ou déclarée perdue depuis, n'a plus de nom à montrer. */
 function namesOfPieces(db: Db, keys: readonly string[]): string[] {
   const wanted = new Set(keys);
-  return [...new Set(requiredFiles(db).filter((f) => wanted.has(pieceKey(f))).map((f) => pieceLabel(labelOf(db, { ...f, problem: 'missing' }), f)))];
+  return [...new Set([
+    ...requiredFiles(db).filter((f) => wanted.has(pieceKey(f))).map((f) => pieceLabel(labelOf(db, { ...f, problem: 'missing' }), f)),
+    ...trackedTrash(db).filter((f) => wanted.has(f.key)).map((f) => `${TRASHED_PIECE} « ${f.name.replace(/ \(à la corbeille\)$/, '')} »`),
+  ])];
 }
 
 /** Compte rendu de la dernière sauvegarde programmée ; vide si aucun projet n'a son dossier et si rien ne manque. */

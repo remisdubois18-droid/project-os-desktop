@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { SCHEDULE_DIR, SCHEDULE_FILE } from '../../src/backend/modules/backup/schedule-store';
 import { PASSWORD, twoProjects, type TwoProjects } from '../helpers/ensemble';
-import { versionSurDisque } from '../helpers/magasin';
+import { createArchive } from '../../src/backend/modules/backup/archive';
+import { fichierGarde, versionSurDisque } from '../helpers/magasin';
 
 let t: TwoProjects;
 beforeEach(async () => {
@@ -88,6 +89,67 @@ describe('sauvegarde incomplète', () => {
     expect(after.heldCopies).toBeUndefined();
     expect(t.copies()).toHaveLength(1);
     expect(t.copies()).not.toContain(whole);
+  });
+
+  it('incomplète puis restaurée : la pièce est de nouveau réclamée, et la dernière qui l’a reste', { timeout: 60_000 }, async () => {
+    await t.schedule(1);
+    await t.nextDay();
+    const [whole] = t.copies();
+    const lost = lose();
+    await t.nextDay();
+    const incomplete = t.copies().find((f) => f !== whole)!;
+    const directory = join(t.env.workspacesDir, 'restauré');
+    await t.app.call('backup.restore', { path: join(t.dest, incomplete), directory, password: PASSWORD });
+    await t.app.call('workspace.open', { directory, password: PASSWORD, rememberOnStation: true });
+    expect(await t.app.call('backup.filesToCheck')).toMatchObject([{ path: lost.path, problem: 'missing' }]);
+    await t.schedule(1);
+    const view = await t.nextDay();
+    expect(view.lastError).toBeNull();
+    expect(view.lastLeftOut).toHaveLength(1);
+    expect(t.copies()).toContain(whole);
+  });
+
+  it('document effacé pour de bon pendant l’écriture : la sauvegarde ne le nomme pas', { timeout: 60_000 }, async () => {
+    const lost = lose();
+    const db = t.app.requireSession().db;
+    await t.app.call('items.delete', { id: lost.id, rev: db.get<{ rev: number }>('SELECT rev FROM items WHERE id = ?', lost.id)!.rev });
+    let purged: Promise<unknown> | null = null;
+    const made = createArchive(
+      { db, directory: t.app.requireSession().info.directory, destination: join(t.env.root, 'course.posbackup'), appVersion: '0', createdBy: null, reason: 'manual', withoutLost: true, encryption: { password: PASSWORD } },
+      { onProgress: (p) => { if (p.phase.startsWith('Contrôle des fichiers')) purged ??= t.app.call('trash.purge', { projectId: t.gym.id, targets: [{ kind: 'item', id: lost.id }] }); } },
+    );
+    expect((await made).leftOut).toBeUndefined();
+    await purged;
+  });
+
+  it('pièce perdue avant toute sauvegarde : aucune sauvegarde plus ancienne n’est retenue pour elle', { timeout: 60_000 }, async () => {
+    await t.schedule(1);
+    await t.nextDay();
+    t.clock.t += 6 * 3_600_000;
+    await t.app.call('documents.importFile', { projectId: t.gym.id, typeKey: 'note', title: 'Neuve', sourcePath: t.source('neuve.txt', 'Neuve') });
+    const { path } = t.app.requireSession().db.get<{ path: string }>("SELECT v.relative_path AS path FROM document_versions v JOIN items i ON i.id = v.document_id WHERE i.title = 'Neuve'")!;
+    rmSync(versionSurDisque(t.app, path));
+    const view = await t.nextDay();
+    expect(view.lastLeftOut).toHaveLength(1);
+    expect(view.heldCopies).toBeUndefined();
+    expect(t.copies()).toHaveLength(1);
+  });
+
+  it('pièce de la corbeille au contenu perdu : dite, et la dernière sauvegarde qui l’a reste', { timeout: 60_000 }, async () => {
+    const [plan] = (await t.app.call('cardfile.list', { itemId: t.gym.task })).files;
+    await t.app.call('cardfile.remove', { id: plan!.id });
+    await t.schedule(1);
+    await t.nextDay();
+    const [whole] = t.copies();
+    const { sha256 } = t.app.requireSession().db.get<{ sha256: string }>('SELECT sha256 FROM trash_files')!;
+    rmSync(fichierGarde(t.app.requireSession(), sha256));
+    const view = await t.nextDay();
+    expect(view.lastLeftOut).toEqual(['pièce jointe dans la corbeille « plan.txt »']);
+    expect(view.heldCopies).toMatchObject([{ fileName: whole, pieces: ['plan.txt (à la corbeille)'] }]);
+    expect((await t.app.call('backup.create', { destination: join(t.env.root, 'c.posbackup'), password: PASSWORD })).leftOut).toEqual(view.lastLeftOut);
+    await t.app.call('trash.empty', { projectId: t.gym.id });
+    expect((await t.nextDay()).lastLeftOut).toBeUndefined();
+    expect(t.copies()).toHaveLength(1);
   });
 
   it('déclarée perdue : elle ne retient plus aucune sauvegarde', { timeout: 60_000 }, async () => {

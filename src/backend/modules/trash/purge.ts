@@ -30,7 +30,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { teamOfProject } from '../../workspace/shared-projects';
 import type { BackendModule, PurgeOwned, TrashSource } from '../types';
 import { OBJECT_FILE_DIRS, removeEmptyDirs } from './disk';
-import { leftOnDisk } from './files';
+import { formerIds, leftOnDisk } from './files';
 import { notePendingFiles, removePendingFiles } from './pending-files';
 
 export const TRASH_IN_BATCH_MESSAGE = 'Une opération en plusieurs étapes est en cours : la suppression définitive se fait en dehors, rien n’a été effacé.';
@@ -160,6 +160,7 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
       const owned: PurgeOwned[] = [];
       const itemIds = byKind.get('item') ?? [];
       for (const { id, path } of leftOnDisk(s, byKind.get('file') ?? [])) notePendingFiles(s, purgeId, id, [{ kind: 'file', path }]);
+      const former = formerIds(s, byKind.get('file') ?? []);
       if (itemIds.length > 0) for (const m of modules) if (m.purgeItemData) owned.push(m.purgeItemData(s, { projectId, itemIds }));
       for (const kind of TRASH_KINDS) {
         const ids = byKind.get(kind);
@@ -181,7 +182,7 @@ export function purgeTrash(s: WorkspaceSession, modules: readonly BackendModule[
       notePendingFiles(s, purgeId, purgeId, [...contents].filter((sha) => SHA256_HEX.test(sha)).map((path) => ({ kind: 'content', path })));
       // Projet partagé, des pièces retirées seulement : elles ne sont que sur ce poste. Le Journal de l'équipe ne s'efface pas pour elles.
       if (teamOfProject(s.db, projectId) !== null && counts.every((c) => c.kind === 'file')) return 0;
-      const n = eraseEvents(s.db, purgeId, projectId, [...entityIds], targetIds);
+      const n = eraseEvents(s.db, purgeId, projectId, [...entityIds], [...targetIds, ...former]);
       forgetChainCheck(s.db); // contenus déjà vérifiés remplacés par le jeton (D-397)
       s.db.run('INSERT INTO trash_purges (id, project_id, at, by, counts, events) VALUES (?, ?, ?, ?, ?, ?)', purgeId, projectId, s.now(), s.actor.name, JSON.stringify(counts), n);
       s.record({

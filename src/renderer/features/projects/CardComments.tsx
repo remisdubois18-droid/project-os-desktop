@@ -252,6 +252,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         if (!draft.trim()) return;
         const chosen = topic !== null && topics.includes(topic) ? topic : null;
         void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft), ...(place ? { place } : {}) }), COMMENT_PUBLISHED, () => {
+          // Tout de suite : l'écran a pu être quitté pendant l'envoi, et la copie proposerait de publier deux fois.
+          if (!reworded) copy.drop();
           setDraft('');
           setHeldPlace(null);
           options.onPublished?.();
@@ -268,6 +270,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
         if (!editing || !editing.text.trim()) return;
         const { id, text } = editing;
         void run(() => call('comment.edit', { id, text }), COMMENT_EDITED, () => {
+          if (draft.trim() === '') copy.drop();
           setEditing(null);
           setFocusAfter({ kind: 'edit-button', id });
         });

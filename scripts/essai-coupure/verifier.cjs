@@ -26,11 +26,14 @@ const numberIn = (text) => Number(/(\d+)\D*$/.exec(text ?? '')?.[1] ?? -1);
   const drafts = new Map();
   const files = [];
   const documents = [];
+  const removed = [];
   for (const line of readFileSync(journal, 'utf8').trim().split('\n')) {
     const g = JSON.parse(line);
     if (g.geste === 'tâche') tasks.set(g.id, g.n);
     if (g.geste === 'commentaire') drafts.set(g.id, g.n);
     if (g.geste === 'pièce') files.push(g.sha256);
+    if (g.geste === 'ouvert') removed.length = 0;
+    if (g.geste === 'pièce retirée') removed.push(g.id);
     if (g.geste === 'document') documents.push(g);
     if (g.geste === 'ERREUR') wrong.push(g.message);
   }
@@ -43,6 +46,8 @@ const numberIn = (text) => Number(/(\d+)\D*$/.exec(text ?? '')?.[1] ?? -1);
   // Chaque pièce ajoutée est sur sa carte ou dans la corbeille ; remise, son contenu est relu avec les autres.
   const project = (await app.call('projects.list', {}))[0].id;
   const trashed = (await app.call('trash.list', { projectId: project })).filter((e) => e.kind === 'file');
+  // Restaurées aux tours d'avant, les pièces ont changé d'identifiant : le journal ne porte que sur ce tour.
+  for (const id of removed) if (db.get('SELECT 1 AS x FROM card_files WHERE id = ?', id) || !trashed.some((t) => t.id === id)) wrong.push(`retrait de la pièce ${id.slice(0, 8)} perdu`);
   for (const { id } of trashed) await app.call('trash.restore', { kind: 'file', id });
   for (const sha256 of files) if (!db.get('SELECT 1 AS x FROM card_files WHERE sha256 = ?', sha256)) wrong.push(`pièce ${sha256.slice(0, 8)} perdue`);
   for (const d of documents) if (!db.get('SELECT 1 AS x FROM document_versions WHERE document_id = ? AND sha256 = ?', d.id, d.sha256)) wrong.push(`document ${d.sha256.slice(0, 8)} perdu`);

@@ -52,8 +52,9 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
     // D-1031 : la pièce retirée est dans la corbeille, jamais nulle part.
     async () => {
       if (pieces.length === 0) return;
-      await app.call('cardfile.remove', { id: pieces.splice(Math.floor(Math.random() * pieces.length), 1)[0] });
-      confirmed({ geste: 'pièce retirée' });
+      const [id] = pieces.splice(Math.floor(Math.random() * pieces.length), 1);
+      await app.call('cardfile.remove', { id });
+      confirmed({ geste: 'pièce retirée', id });
     },
     async () => {
       const { source, sha256 } = file(20_000);

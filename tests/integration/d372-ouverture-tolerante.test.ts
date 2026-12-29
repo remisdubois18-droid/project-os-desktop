@@ -157,6 +157,8 @@ describe('D-372 : ouverture tolérante', () => {
     const { app, directory, damagedPath, damagedFile } = await workspaceWithDocuments();
     await app.call('workspace.close');
     rmSync(damagedFile, { force: true });
+    // Sa copie de travail aussi : identique, elle serait dans la sauvegarde et rendrait la pièce.
+    rmSync(join(directory, damagedPath, '..', '..'), { recursive: true, force: true });
     await app.call('workspace.open', { directory });
     // Sauvegarde faite pendant que la pièce manque : incomplète et dite telle (D-1032), elle ne la rend pas.
     const without = await app.call('backup.create', { destination: join(env.root, 'sans.posbackup'), password: PASSWORD });

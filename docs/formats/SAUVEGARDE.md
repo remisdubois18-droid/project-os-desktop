@@ -39,8 +39,8 @@ Une pièce que la base exige (version de document ou de modèle, enregistrement,
 avoir son empreinte. La sauvegarde se fait alors sans elle et porte `leftOut` dans son manifeste : les noms lisibles des pièces qui n'y sont pas.
 Le champ est facultatif et ne change pas la version : une application plus ancienne l'ignore et restaure la sauvegarde.
 
-La base archivée note ces pièces comme déclarées perdues (`pieces_declarees_perdues`) : la restauration ne les réclame pas, et une pièce dont le
-fichier revient à sa place est de nouveau exigée. Un instantané interne, sans mot de passe, reste entier ou refusé.
+La base archivée note ces pièces dans `pieces_declarees_perdues`, avec `by: "backup"` : la restauration réussit sans elles, puis l'ouverture de
+l'Espace de travail restauré retire ces notes et les réclame dans « Fichiers à vérifier ». Un instantané interne, sans mot de passe, reste entier ou refusé.
 
 ## Restaurer avec la clé de secours (D-501)
 

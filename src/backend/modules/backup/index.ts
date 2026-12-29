@@ -455,7 +455,7 @@ export const backupModule: BackendModule = {
             );
           });
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
-          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}), ...(watch.leftOut().length > 0 ? { leftOut: watch.leftOut().length } : {}) });
+          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}), ...(watch.leftOutCount() > 0 ? { leftOut: watch.leftOutCount() } : {}) });
           if (s.isClosed) return info;
           noteLeftOut(s.db, watch.leftOut());
           const { folders, others } = folderReport(s.db, watch.absent(info.projectFolders), info.createdAt);

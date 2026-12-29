@@ -28,7 +28,8 @@ const isCiting = (table: string): table is 'document_versions' | 'document_templ
  * voyage avec les sauvegardes : une sauvegarde faite sans la pièce se restaure sans la réclamer.
  */
 export const LOST_FILES_META = 'pieces_declarees_perdues';
-export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string }
+/** `by: 'backup'` : absente d'une sauvegarde incomplète (D-1032), jamais déclarée par une personne ; de nouveau exigée à l'ouverture de l'espace restauré. */
+export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string; by?: 'backup' }
 export const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
 /** Pièces déclarées perdues de la base `db` ; liste illisible ou absente : aucune (la pièce redevient exigée, jamais l'inverse). */
 export function declaredLostFiles(db: Db): LostFile[] {
@@ -71,6 +72,19 @@ export function reinstateRecoveredFiles(db: Db, directory: string): LostFile[] {
   if (keep.length === 0) db.run('DELETE FROM workspace_meta WHERE key = ?', LOST_FILES_META);
   else db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', JSON.stringify(keep), LOST_FILES_META);
   return back;
+}
+
+/**
+ * Pièces qu'une sauvegarde incomplète n'avait pas (D-1032) : exigées de nouveau, donc montrées dans « Fichiers à vérifier », dites par les
+ * sauvegardes suivantes, et leur dernière bonne copie retenue. Rend `true` si la liste a changé. À appeler dans une transaction.
+ */
+export function requireLeftOutAgain(db: Db): boolean {
+  const lost = declaredLostFiles(db);
+  const keep = lost.filter((f) => f.by !== 'backup');
+  if (keep.length === lost.length) return false;
+  if (keep.length === 0) db.run('DELETE FROM workspace_meta WHERE key = ?', LOST_FILES_META);
+  else db.run('UPDATE workspace_meta SET value = ? WHERE key = ?', JSON.stringify(keep), LOST_FILES_META);
+  return true;
 }
 
 /** Ajoute des pièces à la liste des pièces déclarées perdues (sans doublon). À appeler dans une transaction. */

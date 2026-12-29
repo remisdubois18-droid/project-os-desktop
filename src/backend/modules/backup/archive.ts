@@ -31,7 +31,7 @@ import { attachBackupControl, detachProjectFolders, projectFoldersOf, type Folde
 import { orphanPaths } from '../../workspace/orphan-files';
 import { DOCUMENT_USES, documentContents, keptDocument, STATION_USES, stationContents, type DocumentContent } from '../../workspace/document-contents';
 import { labelOf, pieceLabel } from './piece-labels';
-import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, fileInventoryProblems, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
+import { DOCUMENTS_FILES_PREFIX, EXCLUDED_DOCUMENTS_META, documentsFolderOf, lostKey, fileProblemError, requireDataIntegrity, requiredFiles, requireFileInventory, fileInventoryProblems, writeDeclaredLost, type FileProblem, type RequiredFile } from '../../workspace/integrity';
 import {
   BACKUP_BASE_FORMAT_VERSION,
   BACKUP_FORMAT,
@@ -54,7 +54,7 @@ import {
   type BackupReason,
   type BackupSummary,
 } from '../../../core/backup/format';
-import type { BackupInfo, RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
+import { TRASHED_PIECE, type BackupInfo, type RestoredDocumentsDiagnostic } from '../../../core/contracts/api/backup';
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
@@ -461,6 +461,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     let required: RequiredFile[];
     let sheet: BackupSheet | null;
     let leftOutNames: string[];
+    let leftOut = input.leftOut ?? [];
+    let trashed: { name: string; sha256: string }[];
     // Documents rangés dans le dossier partagé de l'entreprise (P4B) : sauvegardés par l'entreprise, non inclus ici.
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
@@ -471,7 +473,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
       detachProjectFolders(marking, folders?.projects ?? [], now.toISOString());
-      writeDeclaredLost(marking, ...(input.leftOut ?? []).map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString() })));
+      if (input.withoutLost) {
+        // Effacée pour de bon entre deux reprises, une pièce n'est plus exigée : ni son nom ni son chemin ne partent dans la sauvegarde.
+        const still = new Set(requiredFiles(marking).map(lostKey));
+        leftOut = leftOut.filter((p) => still.has(lostKey(p)));
+      }
+      writeDeclaredLost(marking, ...leftOut.map(({ table, path, sha256, size }) => ({ table, path, sha256, size, declaredAt: now.toISOString(), by: 'backup' as const })));
       // Sans dossier réglé, une note héritée d'une restauration ne doit pas survivre : tout est dans l'archive.
       if (sharedFolder !== null) outside = [...new Set(requiredFiles(marking).filter((f) => f.path.startsWith(DOCUMENTS_FILES_PREFIX) && f.table.startsWith('document_') && !throughStore.has(f.path)).map((f) => f.path))].sort();
       if (outside.length > 0) {
@@ -493,7 +500,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
       summary = summarize(snap, others.length);
       // Clé de secours notée dans la base que l'on sauvegarde, jamais celle du fichier de clé (D-489).
       sheet = sheetOfDatabase(snap, meta.id);
-      leftOutNames = [...new Set((input.leftOut ?? []).map((p) => pieceLabel(labelOf(snap, p), p)))];
+      leftOutNames = [...new Set(leftOut.map((p) => pieceLabel(labelOf(snap, p), p)))];
+      trashed = tableExists(snap, 'trash_files') ? snap.all('SELECT file_name AS name, sha256 FROM trash_files ORDER BY file_name') : [];
     } finally {
       snap.close();
     }
@@ -522,6 +530,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const there = new Set(files.map((f) => f.rel));
     const lost = [...versions.altered, ...required.filter((f) => !there.has(f.path) && !versions.altered.some((a) => a.path === f.path)).map((f): FileProblem => ({ ...f, problem: 'missing' }))];
     if (lost.length > 0) throw lostPiecesError(lost);
+    // Pièce de la corbeille (D-1031) dont le contenu n'est plus bon : rien ne l'exige, la sauvegarde le dit seulement.
+    leftOutNames.push(...new Set(trashed.filter((t) => !there.has(keptName(t.sha256))).map((t) => `${TRASHED_PIECE} « ${t.name} »`)));
 
     // 2. Archive en flux : manifeste de l'espace, base, fichiers, puis manifeste de sauvegarde.
     const dbSize = statSync(snapshot).size;
@@ -628,7 +638,7 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
         reread.close();
       }
       const published = input.publish ? input.publish(zipPath, destination) : (renameWithRetrySync(zipPath, destination), destination);
-      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged, leftOut: input.leftOut ?? [] });
+      input.onWritten?.({ all: new Set(manifest.entries.map((e) => e.path)), fromFolders: inFolders, damaged, leftOut });
       return toInfo(published, manifest, enc !== null);
     } finally {
       writer.close();
