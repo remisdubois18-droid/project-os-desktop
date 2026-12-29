@@ -232,6 +232,8 @@ export function AgendaEditor({ detail, ctx, carry }: { detail: MeetingDetail; ct
     await adds.add({ text: title, duration, minutes });
   };
   const drop = (e: DragEvent, target: string) => {
+    // Pas un point de l'ordre du jour : un fichier, pris par la réunion (D-930).
+    if (!dragged) return;
     e.preventDefault();
     const moved = dragged;
     setDragged(null);

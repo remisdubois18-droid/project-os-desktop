@@ -37,6 +37,8 @@ import { PreparationPanel } from './PreparationPanel';
 import { pendingCount, ReviewPanel, useAssistantProposals } from './ReviewPanel';
 import { SessionPanel } from './SessionPanel';
 import { useRunner } from '../../components/use-runner';
+import { DropZone } from '../../components/drop/DropZone';
+import { publishCardCreated } from '../projects/views/rules-events';
 
 type Step = 'preparation' | 'session' | 'review' | 'minutes';
 
@@ -206,6 +208,24 @@ export function MeetingContent({
   };
 
   return (
+    // D-930 : fichiers et courriels déposés sur la réunion, joints ici ou repris en tâche.
+    <DropZone
+      target={
+        d.editable.content
+          ? {
+              projectId: ctx.project.id,
+              def: ctx.method.definition,
+              project: ctx.project,
+              items: ctx.items,
+              cue: 'pour joindre à la réunion ou créer une tâche',
+              here: { kind: 'meeting', meetingId },
+              source: { id: meetingId, typeKey: m.typeKey, ref: m.ref, link: 'produced_by' },
+              onOpenItem: ctx.openItem,
+              onTaskCreated: (id) => publishCardCreated(ctx.project.id, id),
+            }
+          : null
+      }
+    >
     <article className="meetings-meeting" data-meeting-ref={m.ref} {...typingRecord('meeting', meetingId)}>
       <header className="meetings-meeting-header">
         <div>
@@ -318,6 +338,7 @@ export function MeetingContent({
       </MeetingTools>
       <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
     </article>
+    </DropZone>
   );
 }
 
