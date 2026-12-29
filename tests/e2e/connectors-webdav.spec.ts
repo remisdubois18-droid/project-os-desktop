@@ -97,7 +97,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     await page.locator('tr[data-connection="Suivi sur le serveur"]').getByRole('button', { name: /Détail/ }).click();
     await page.getByLabel('Appliquer selon une politique').check();
     await page.getByRole('button', { name: 'Enregistrer la politique' }).click();
-    await expect(page.getByText(/En vigueur : configurée par Camille Test/)).toBeVisible();
+    await expect(page.getByText(/En vigueur\s: configurée par Camille Test/)).toBeVisible();
     dav.put(PATH, CSV_BOM + csvLines([['Référence', 'Titre', 'Statut', 'Échéance'], [a1.ref, 'Recenser les besoins', 'Terminée', '15/10/2026'], [a2.ref, 'Choisir le prestataire', 'À faire', '20/10/2026']]));
     await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
     await expect(page.getByText('Synchronisation appliquée selon la politique')).toBeVisible();
@@ -107,7 +107,7 @@ test('fichier sur un serveur WebDAV : test, première synchronisation, conflit t
     dav.put(PATH, CSV_BOM + csvLines([...sheet(), ['', 'Nouvelle ligne du serveur', 'À faire', '']]));
     await page.getByRole('button', { name: 'Appliquer selon la politique' }).click();
     await expect(page.getByText('Rien n’a été appliqué par la politique :')).toBeVisible();
-    await expect(page.getByText(/création d’objet : la politique ne l’autorise pas/)).toBeVisible();
+    await expect(page.getByText(/création d’objet\s: la politique ne l’autorise pas/)).toBeVisible();
     const titles = (await api<{ title: string }[]>(page, 'items.list', { projectId: project.id })).map((i) => i.title);
     expect(titles).not.toContain('Nouvelle ligne du serveur');
     await shot(page, 'm05-webdav-politique');

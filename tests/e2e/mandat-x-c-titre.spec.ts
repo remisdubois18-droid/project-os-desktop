@@ -78,7 +78,7 @@ test('outil connecté remplacé : rapprochement par le titre montré puis appliq
     await expect(page.getByRole('heading', { name: 'Connexion « Lots OpenProject »' })).toBeVisible();
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
     await expect(page.getByText(new RegExp(`ligne rapprochée de ${badges.ref} \\(« Commander les badges ».*\\) par son titre`))).toBeVisible();
-    await expect(page.getByText(/2 objets repris d’un outil portent déjà ce titre \(A-\d, A-\d\) : aucun rapprochement proposé/)).toBeVisible();
+    await expect(page.getByText(/2 objets repris d’un outil portent déjà ce titre \(A-\d, A-\d\)\s: aucun rapprochement proposé/)).toBeVisible();
     await shot(page, 'x-c-titre-01-premier-echange');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
     await expect(page.getByRole('status').filter({ hasText: 'appliquée' })).toBeVisible();

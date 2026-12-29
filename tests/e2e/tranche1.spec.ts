@@ -38,7 +38,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   // 3. Choix explicite de la méthode simple puis création du projet.
   await nouveauProjet(page);
   await page.getByRole('radio', { name: /Méthode simple/ }).check();
-  await expect(page.getByText(/Contenu :.*Actions, Décisions, Réunions/)).toBeVisible();
+  await expect(page.getByText(/Contenu\s:.*Actions, Décisions, Réunions/)).toBeVisible();
   await shot(page, '02-choix-methode');
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Refonte intranet');
@@ -82,7 +82,7 @@ test('parcours complet de la tranche 1 avec redémarrage réel', async () => {
   await ongletProjet(page, 'Kanban');
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   await dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: En cours \(A-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await expect(page.locator('.kanban-col[aria-label="Colonne En cours"] .kanban-card[data-item-ref="A-1"] [data-testid="kanban-card-step"]')).toHaveText('Statut « En cours »');
@@ -283,7 +283,7 @@ test('Kanban : changer l’étape d’une carte au clavier seul par la fiche, sa
   const toDone = dialog.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Fait', exact: true });
   await tabUntilFocused(page, toDone);
   await page.keyboard.press('Enter');
-  await expect(page.getByRole('status').filter({ hasText: /» : Fait \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: Fait \(A-1\)/ })).toBeVisible();
   await expect(dialog.locator('[data-state="fait"]')).toBeVisible();
 
   // 3. Échap ferme la fiche : la carte a changé d'étape (le texte sur la carte le dit), pas de colonne.

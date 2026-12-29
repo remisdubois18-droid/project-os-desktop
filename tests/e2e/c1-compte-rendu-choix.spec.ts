@@ -136,7 +136,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await spoken.getByRole('button', { name: 'Corriger' }).click();
     await spoken.getByLabel('Texte du passage 1').fill('transcription locale corrigée à la main');
     await spoken.getByRole('button', { name: 'Enregistrer la correction' }).click();
-    await expect(page.getByText(/Correction enregistrée : une nouvelle version du texte a été créée/)).toBeVisible();
+    await expect(page.getByText(/Correction enregistrée\s: une nouvelle version du texte a été créée/)).toBeVisible();
     await expect(spoken).toContainText('corrigé à la main');
     await expect(spoken).toContainText('transcription locale corrigée à la main');
     await shot(page, 'c1-02-texte-parle-repere-correction');
@@ -163,7 +163,7 @@ test('compte rendu au choix : texte parlé classé par point, correction, public
     await expect(version).toContainText('transcription locale corrigée à la main');
     await version.getByLabel('Format').selectOption('docx');
     await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-    await expect(page.getByText(/Copie rangée dans la réunion : .*\.docx/)).toBeVisible();
+    await expect(page.getByText(/Copie rangée dans la réunion\s: .*\.docx/)).toBeVisible();
 
     await app.close();
   } finally {

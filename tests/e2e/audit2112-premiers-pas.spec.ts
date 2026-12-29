@@ -93,7 +93,7 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(wizard).toBeVisible();
     await expect(wizard).not.toContainText(/\bv\d+\.\d+\.\d+/);
     await expect(wizard.getByText('Voir le détail')).toBeVisible();
-    await expect(wizard.getByText(/Contenu :/)).toBeHidden();
+    await expect(wizard.getByText(/Contenu\s:/)).toBeHidden();
     await expect(wizard.getByTestId('closed-lessons')).toHaveCount(0);
     await wizard.getByRole('button', { name: 'Continuer' }).click();
     const infos = page.getByRole('dialog', { name: /Nouveau projet — informations/ });

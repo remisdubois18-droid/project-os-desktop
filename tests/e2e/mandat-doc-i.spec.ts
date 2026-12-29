@@ -133,7 +133,7 @@ test('DOCX reçu : commentaires et révisions lus ; livrable exporté en PDF ave
   const refusedPdf = join(s.root, 'cr-annote.pdf');
   await stubSaveDialog(app, refusedPdf);
   await exporterVersionLue(page.getByTestId('native-editor'), 'pdf');
-  await expect(page.getByTestId('native-editor').getByText(/Export en PDF sans convertisseur : la version 1 contient un passage que Project OS n’imprime pas fidèlement \(commentaire de relecture\)/)).toBeVisible();
+  await expect(page.getByTestId('native-editor').getByText(/Export en PDF sans convertisseur\s: la version 1 contient un passage que Project OS n’imprime pas fidèlement \(commentaire de relecture\)/)).toBeVisible();
   expect(existsSync(refusedPdf)).toBe(false);
   await page.getByTestId('native-editor').getByRole('button', { name: 'Fermer', exact: true }).click();
 

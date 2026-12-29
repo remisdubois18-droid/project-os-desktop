@@ -71,7 +71,7 @@ test('fichier abîmé rétabli, ancienne version reprise, donnée vide au choix'
 
   // La version 1 redevient la version en cours ; les autres restent.
   await gesteVersion(page, 1, 'Reprendre cette version');
-  await expect(page.getByText(/Version 1 reprise : c’est maintenant la version \d/)).toBeVisible();
+  await expect(page.getByText(/Version 1 reprise\s: c’est maintenant la version \d/)).toBeVisible();
   const resumed = await detail();
   expect(resumed.currentVersion).toBe(restored.currentVersion + 1);
   const of = (n: number) => resumed.versions.find((v) => v.version === n)!;
