@@ -89,7 +89,7 @@ describe('SCHEMAS T4 — export PDF', () => {
     await app.call('documents.exportDiagram', { documentId: id, format: 'pdf', targetPath: join(env.root, 'hostile.pdf') });
     const html = printer.calls[0]!.html;
     for (const tag of html.match(/<[^>]*>/g) ?? []) expect(tag).toMatch(/^<\/?[a-zA-Z!][a-zA-Z0-9]*(\s+[a-zA-Z][a-zA-Z0-9:-]*(="[^"<>]*")?)*\s*\/?>$/);
-    expect(html.replace(/<[^>]*>/g, '')).not.toMatch(/[<>]/);
+    expect(html.split(/<[^>]*>/).join('')).not.toMatch(/[<>]/);
     expect(html).toContain('<h1>&lt;script&gt;alert(0)&lt;/script&gt;</h1>');
   });
 

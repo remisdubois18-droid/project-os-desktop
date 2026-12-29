@@ -25,6 +25,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   suppliers_cards: ['elements', 'Fournisseur de l’annuaire'],
   bookings_things: ['elements', 'Matériel ou salle'],
   bookings_slots: ['elements', 'Réservation'],
+  booking_cancel_notices: ['elements', 'Avis d’annulation de réservation'],
   projects: ['elements', 'Projet'],
   project_folders: ['elements', 'Dossier du projet sur ce poste'],
   project_folder_asides: ['elements', 'Ancien fichier mis de côté'],

@@ -5,7 +5,7 @@ import { isSupplierEmail, SUPPLIER_ADDRESS_MAX, SUPPLIER_CONTACT_MAX, SUPPLIER_E
 import { call, toApiError } from '../../api/client';
 import { refusalText } from '../../api/refusal';
 import { useToast } from '../../components/toast';
-import { Button, FormField, Modal } from '../../components/ui';
+import { Button, formatDateTime, FormField, Modal } from '../../components/ui';
 
 export type SupplierStart = Partial<Pick<SupplierCard, 'name' | 'contact'>>;
 
@@ -75,6 +75,12 @@ export function SupplierDialog({ card, start = {}, onClose }: { card: SupplierCa
           void submit(e);
         }}
       >
+        {card?.updatedBy && (
+          <p className="suppliers-author">
+            Dernière modification par {card.updatedBy}
+            {card.updatedAt ? ` le ${formatDateTime(card.updatedAt)}` : ''}.
+          </p>
+        )}
         <FormField label="Nom" htmlFor={`${id}-name`} required error={error?.field === 'name' ? error.text : undefined}>
           <input id={`${id}-name`} type="text" maxLength={SUPPLIER_NAME_MAX} value={draft.name} onChange={(e) => set({ name: e.target.value })} />
         </FormField>

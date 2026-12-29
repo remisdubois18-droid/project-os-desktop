@@ -17,6 +17,10 @@
 .reminders-line .ref { font-weight: var(--weight-strong); margin-right: var(--space-1); }
 .reminders-line .blocked-tag { margin-left: 8px; }
 .reminders-meta { display: block; color: var(--muted); font-size: var(--size-small); }
+/* Avis d'annulation (EQ-6) : texte à gauche, bouton « J'ai vu » à droite, sans survol cliquable. */
+.reminders-line-static { display: flex; align-items: center; gap: var(--space-2); cursor: default; }
+.reminders-line-static > span:first-child { flex: 1; }
+.reminders-line-static:hover { background: none; border-color: transparent; }
 .reminders-settings { border: 1px solid var(--border); border-radius: var(--radius); padding: var(--space-3); display: grid; gap: var(--space-2); }
 .reminders-settings legend { font-weight: var(--weight-strong); padding: 0 var(--space-1); }
 .reminders-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 24px; }

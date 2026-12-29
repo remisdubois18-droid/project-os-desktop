@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ProcurementSummary } from '../../src/core/contracts/api/procurement';
 import { suppliersParams, type SupplierCard } from '../../src/core/contracts/api/suppliers';
 import { marketsPrintDocument } from '../../src/core/documents/markets-print';
-import { cleanOtherNames, mergedSupplier, SupplierDirectory } from '../../src/core/suppliers';
+import { cleanOtherNames, mergedSupplier, SupplierDirectory, supplierTwins } from '../../src/core/suppliers';
 import { marketTotals, projectMarkets, supplierLines, type MarketProject } from '../../src/core/suppliers/markets';
 
 const fiche = (id: string, name: string, more: Partial<SupplierCard> = {}): SupplierCard => ({ id, name, otherNames: [], contact: '', phone: '', email: '', address: '', notes: '', rev: 1, ...more });
@@ -16,6 +16,15 @@ describe('D-786, retrouver une fiche par son nom', () => {
     expect(d.find('Électro')).toBeNull();
     expect(d.find('')).toBeNull();
     expect(d.isDouble('a') && d.isDouble('b')).toBe(true);
+  });
+  it('les fiches de même nom sont groupées, triées par identifiant, pour en proposer la réunion (EQ-11)', () => {
+    const groups = supplierTwins([fiche('b', 'Deux'), fiche('a', 'DEUX'), fiche('c', 'Trois'), fiche('d', 'Un')]);
+    expect(groups.map((g) => g.map((c) => c.id))).toEqual([['a', 'b']]);
+    // Collision par une autre écriture : « Deux » est le nom de l'une et une autre écriture de l'autre (cas des réunions croisées).
+    const croise = supplierTwins([fiche('a', 'Deux', { otherNames: ['Trois'] }), fiche('b', 'Un', { otherNames: ['Deux'] })]);
+    expect(croise.map((g) => g.map((c) => c.id))).toEqual([['a', 'b']]);
+    // Un seul nom, ou des noms distincts : rien à réunir.
+    expect(supplierTwins([fiche('a', 'Un'), fiche('b', 'Deux')])).toEqual([]);
   });
   it('deux fiches du même nom : la même est choisie quel que soit l’ordre', () => {
     const [a, b] = [fiche('a', 'Nord'), fiche('b', 'nord')];

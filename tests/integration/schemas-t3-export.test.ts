@@ -60,7 +60,7 @@ describe('SCHEMAS T3 — export SVG d’une procédure', () => {
     // Un libellé plus large que son nœud est coupé en lignes (« Déposer la » / « demande »).
     for (const label of ['Déposer la', 'demande', 'Signer', 'Classer', 'Oui', 'Non', 'Avis favorable', '?']) expect(svg).toContain(`>${label}</tspan>`);
     for (const tag of svg.match(/<[^>]*>/g) ?? []) expect(tag).toMatch(/^<\/?[a-zA-Z][a-zA-Z0-9]*(\s+[a-zA-Z][a-zA-Z0-9:-]*="[^"<>]*")*\s*\/?>$/);
-    expect(svg.replace(/<[^>]*>/g, '')).not.toMatch(/[<>]/);
+    expect(svg.split(/<[^>]*>/).join('')).not.toMatch(/[<>]/);
   });
 });
 

@@ -51,6 +51,15 @@ export function sameName(a: string | null | undefined, b: string | null | undefi
   return x !== '' && x === normalizeName(b);
 }
 
+/**
+ * Un nom qui mêle les alphabets latin, cyrillique et grec : leurs lettres se ressemblent à l'œil (« Ана » cyrillique et « Ana » latin), ce qui
+ * sert à se faire passer pour quelqu'un d'autre. On refuse ce mélange ; un nom écrit dans un seul de ces alphabets, ou dans un autre système
+ * d'écriture, passe normalement.
+ */
+export function mixesConfusableScripts(name: string): boolean {
+  return [/\p{Script=Latin}/u, /\p{Script=Cyrillic}/u, /\p{Script=Greek}/u].filter((re) => re.test(name)).length > 1;
+}
+
 /** Les calendriers lus d'un état `workcal.get` (équipe jamais réglée : `null`, donc départ). */
 export function calendarsOf(state: Pick<WorkcalState, 'team' | 'people' | 'project'>): WorkcalCalendars {
   return { team: state.team.source === 'default' ? null : state.team, people: state.people, project: state.project };

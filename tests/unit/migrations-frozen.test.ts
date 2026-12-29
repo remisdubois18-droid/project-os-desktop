@@ -493,6 +493,8 @@ const INTEGRATED: Record<string, string> = {
   'bookings.0001_materiel_et_salles': '4ea3fc6413833da9865dd83fae4995036bc195c826146d40921e201f6a9f63d8',
   // D-820 (2026-12-29) : lien entre les réservations faites en une fois, une colonne et son index (DDL seul).
   'bookings.0002_reservations_qui_se_repetent': '6605ce210c42ef54f207319be12fac9574bca38cbe914da8e45dece90f0e2f0c',
+  'bookings.0003_auteur_stable': 'f1275615c2370a2f3f501ed560f55638319c4f652fbe54e20ca22a9cb53d741b',
+  'bookings.0004_avis_annulation': 'a972275826df69a19968866dd326e6b9f9c146be3af5239a8dd3bf2aeb5727b7',
   'templates.0001_versions': 'bd784b8ed86b856a8fbe894966d503baf97af2082de0d2fe8bab34324c96cb9f',
   // D-786 (2026-12-28) : annuaire des fournisseurs, table neuve (DDL seul).
   'suppliers.0001_annuaire': 'ce28e051488d4602b79f9e9ce31b24c578584af57e68e4edeb2b5417f4fdb2a9',
