@@ -10,6 +10,7 @@ import type { MethodDefinition } from '../contracts/method';
 import { formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { findState, findType, findWorkflow, roleField, roleValue } from '../domain/method-model';
+import { readableNote } from './note-text';
 import { agendaMinutesLine } from './agenda-plan';
 import { CONFIRM_REASON_LABELS, ASSISTANT_NATURE_LABELS, readAssistantHeader } from '../providers/assistants';
 import {
@@ -274,7 +275,7 @@ const hasSection = (input: MinutesInput, kind: MinutesSectionConfig['kind']): bo
 const pointHeading = (input: MinutesInput, p: AgendaPoint): string =>
   `${input.agenda.indexOf(p) + 1}. ${p.title}${p.uncertain && !hasSection(input, 'uncertain') ? ' — point incertain' : ''}${p.outcome === 'postponed' ? ' — point reporté' : ''}`;
 
-const generalNotesBlock = (input: MinutesInput) => `Notes générales\n${indent(input.generalNotes)}`;
+const generalNotesBlock = (input: MinutesInput) => `Notes générales\n${indent(readableNote(input.generalNotes))}`;
 
 /**
  * Notes, changements d'état et texte parlé, point par point. Une note ou un texte parlé d'un point incertain va dans la rubrique « Points
@@ -286,7 +287,7 @@ function sessionBlocks(input: MinutesInput, spoken: ClassifiedSpoken | null, kee
   return input.agenda.flatMap((p) => {
     const here = !p.uncertain || !hasUncertain;
     const parts: string[] = [];
-    if (here && p.notes.trim()) parts.push(indent(p.notes));
+    if (here && p.notes.trim()) parts.push(indent(readableNote(p.notes)));
     // Mandat D-288, suites-cr (D-310 Q7) : changement d'état d'un élément du point pendant la réunion, dit sous le point
     // (point incertain compris : c'est un fait, pas une note).
     for (const l of input.lifts ?? []) if (l.agendaId === p.id) parts.push(indent(liftLine(l)));
@@ -352,7 +353,7 @@ function sectionBody(section: MinutesSectionConfig, input: MinutesInput): string
       const spoken = spokenClassification(input);
       const points = agenda
         .filter((p) => p.uncertain)
-        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(p.notes)}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
+        .map((p) => `- ${p.title}${p.notes.trim() ? `\n${indent(readableNote(p.notes))}` : ''}${spoken?.byPoint.has(p.id) ? `\n${indent(spokenBlock(spoken.byPoint.get(p.id)!))}` : ''}`);
       const proposed = input.proposals.filter(toConfirm).map((p) => `- [${labelOf(p, typeLabel)}] ${p.payload.title}${keyFacts(method, p.targetTypeKey, p.payload.fields)}${confirmMention(p)} — ${ASSISTANT_MENTION}`);
       return [...points, ...proposed].join('\n');
     }

@@ -4,7 +4,7 @@
 import { existsSync, statSync, unlinkSync } from '../../util/fs';
 import { isAbsolute, join, relative } from 'node:path';
 import type { FileRef } from '../../../core/contracts/capture';
-import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
+import { type AgendaOutcome, type AgendaPoint, type AgendaPurpose, type Attachment, type Attendance, type MeetingAccess, type MeetingDetail, type MeetingHours, type MeetingModality, type MeetingPrivateNotes, type MeetingProposal, type MeetingRecoveryCopy, CHANGED_ELSEWHERE, RECOVERY_KEY_PATTERN, type Participant, type Preparation, type ProposalAlert, MEETING_MODALITY_LABELS, meetingHoursLabel, meetingHoursOfRow } from '../../../core/contracts/api/meetings';
 import type { FieldValues, Item, Proposal } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { ATTACHMENT_FILE_NAME, REFUSED_SENTENCES } from '../../../core/domain/team-files';
@@ -32,6 +32,11 @@ import { AGENDA_LINK_KIND, ATTACHMENT_CONTENT_ABSENT_MESSAGE, type AttachmentRow
 import { hasTeamRight } from '../../../core/domain/project-writable';
 import { MeetingMinutesInput } from './service-minutes-input';
 
+/** Refuse d'écrire sur un texte changé ailleurs, et rend ce texte : l'écran réunit les deux (D-1071). */
+function assertUnchanged(current: string, expected: string | undefined): void {
+  if (expected !== undefined && expected !== current) throw new PosError('CONFLICT', 'Ce texte a été changé ailleurs entre-temps. Rien n’a été remplacé.', { reason: CHANGED_ELSEWHERE, current });
+}
+
 /** Couche du contenu du service des réunions (voir `service.ts`). */
 export abstract class MeetingContent extends MeetingMinutesInput {
   get(meetingId: string): MeetingDetail {
@@ -44,6 +49,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       date: meetingDate(c.def, c.meeting),
       category: c.category,
       generalNotes: details?.general_notes ?? '',
+      briefing: details?.briefing ?? '',
       editable: {
         agenda: editable && c.category !== 'done',
         content: editable,
@@ -204,14 +210,29 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     return this.get(meetingId);
   }
 
-  updateNotes(meetingId: string, generalNotes: string): MeetingDetail {
+  updateNotes(meetingId: string, generalNotes: string, expected?: string): MeetingDetail {
     this.s.tx(() => {
       const c = this.context(meetingId);
       this.assertContentWritable(c);
       const before = this.ensureDetails(c).general_notes;
       if (before === generalNotes) return;
+      assertUnchanged(before, expected);
       this.s.db.run('UPDATE meeting_details SET general_notes = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', generalNotes, this.s.now(), this.s.actor.name, meetingId);
       this.record(c, 'notes_updated', 'Notes générales modifiées', {}, [{ field: 'generalNotes', before, after: generalNotes }]);
+    });
+    return this.get(meetingId);
+  }
+
+  /** D-1072 : texte de la page à lire avant, figé avec l'ordre du jour. */
+  updateBriefing(meetingId: string, briefing: string, expected?: string): MeetingDetail {
+    this.s.tx(() => {
+      const c = this.context(meetingId);
+      this.assertAgendaWritable(c);
+      const before = this.ensureDetails(c).briefing ?? '';
+      if (before === briefing) return;
+      assertUnchanged(before, expected);
+      this.s.db.run('UPDATE meeting_details SET briefing = ?, updated_at = ?, updated_by = ? WHERE meeting_id = ?', briefing || null, this.s.now(), this.s.actor.name, meetingId);
+      this.record(c, 'briefing_updated', 'Page à lire avant la réunion modifiée', {}, [{ field: 'briefing', before, after: briefing }]);
     });
     return this.get(meetingId);
   }
@@ -418,6 +439,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
     id: string;
     title?: string | undefined;
     notes?: string | undefined;
+    notesBefore?: string | undefined;
     uncertain?: boolean | undefined;
     durationMin?: number | null | undefined;
     presenter?: string | null | undefined;
@@ -444,6 +466,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
         notes: params.notes ?? row.notes,
         uncertain: params.uncertain === undefined ? Number(row.uncertain) === 1 : params.uncertain,
       };
+      if (next.notes !== row.notes) assertUnchanged(row.notes, params.notesBefore);
       const changes: string[] = [];
       // Une clé par champ réellement changé, préfixée par le point : `title` seul heurterait le titre de la réunion.
       const keyed: { field: string; before: unknown; after: unknown }[] = [];

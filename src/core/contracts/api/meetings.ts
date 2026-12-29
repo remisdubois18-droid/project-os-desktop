@@ -374,6 +374,8 @@ export interface MeetingDetail {
   date: string | null;
   category: StateCategory | null;
   generalNotes: string;
+  /** D-1072 : texte de la page à lire avant la réunion ; vide ou absent : aucun. */
+  briefing?: string;
   /** Ce qui reste modifiable selon l'état de la réunion. */
   editable: { agenda: boolean; content: boolean };
   agenda: AgendaPoint[];
@@ -452,6 +454,11 @@ export interface MeetingFollowUp {
 /* ------------------------------------------------------------------ Choix du compte rendu (C1) */
 
 /* ------------------------------------------------------------------ Modalité et lien d'accès (mandat D-288, r3-avant, RD-1a) */
+
+/** Raison d'un refus `CONFLICT` : le texte a été changé ailleurs ; `details.current` porte le texte actuel (D-1071). */
+export const CHANGED_ELSEWHERE = 'changed-elsewhere';
+/** Longueur du texte de la page à lire avant la réunion (D-1072). */
+export const BRIEFING_MAX = 20_000;
 
 /** Modalité d'une réunion : en salle, à distance (dans l'outil du lien), hybride. `null` : non précisée (réunions existantes). */
 export const MEETING_MODALITIES = ['room', 'remote', 'hybrid'] as const;
@@ -560,9 +567,9 @@ export interface MeetingPrivateNotes {
 /**
  * Clé d'une copie de secours : notes générales (`general:<réunion>`), notes d'un point (`notes:<point>`), corrections du
  * brouillon du compte rendu (`minutes:<réunion>`, valeur JSON `{ clé de section: texte }`), note privée d'un point (`private:<point>`)
- * ou de la réunion (`private-general:<réunion>`).
+ * ou de la réunion (`private-general:<réunion>`), page à lire avant (`briefing:<réunion>`, D-1072).
  */
-export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes|private|private-general):([^\s:]{1,64})$/u;
+export const RECOVERY_KEY_PATTERN = /^(general|minutes|notes|private|private-general|briefing):([^\s:]{1,64})$/u;
 /** Longueur maximale d'une copie de secours : toutes les sections d'un brouillon de compte rendu, avec la marge du JSON. */
 export const RECOVERY_COPY_MAX = 12_000_000;
 
@@ -655,6 +662,8 @@ export interface SessionCaptureTiming {
 /* ------------------------------------------------------------------ Paramètres */
 
 const text = (max: number) => z.string().trim().max(max);
+/** Notes enregistrées pendant la frappe (D-1071) : l'espace ou la puce qu'on vient de taper reste ; seul un texte sans rien d'écrit devient vide. */
+const typed = (max: number) => z.string().max(max).transform((t) => (t.trim() ? t : ''));
 
 /**
  * Mandat D-288, suites-cr (D-310 Q6) : adresse électronique d'un participant, même forme que celle exigée par l'envoi
@@ -721,7 +730,12 @@ export const meetingsParams = {
     repeat: repeatSchema.optional(),
   }),
   'meetings.setMeetingType': z.strictObject({ meetingId: idSchema, meetingType: z.string().min(1).max(64) }),
-  'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: text(100_000) }),
+  /** `before` (D-1071) : texte que l'écran croyait enregistré ; s'il a changé, refus `CONFLICT` (`CHANGED_ELSEWHERE`) avec le texte actuel. */
+  'meetings.updateNotes': z.strictObject({ meetingId: idSchema, generalNotes: typed(100_000), before: typed(100_000).optional() }),
+  /** D-1072 : texte de la page à lire avant la réunion. Suit l'ordre du jour : figé une fois la réunion tenue. */
+  'meetings.updateBriefing': z.strictObject({ meetingId: idSchema, briefing: typed(BRIEFING_MAX), before: typed(BRIEFING_MAX).optional() }),
+  /** D-1072 : page à lire avant la réunion, écrite en PDF à l'emplacement choisi. */
+  'meetings.exportBriefing': z.strictObject({ meetingId: idSchema, targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() }),
   /**
    * Mandat D-288, r3-avant (RD-1a), ajout : modalité et lien d'accès de la réunion (`null` : non précisé, ou retiré). Lien jugé
    * par `meetingAccessLink` ; refusé → `VALIDATION`, rien d'écrit. Au Journal : la modalité seulement, jamais le lien (il peut
@@ -768,7 +782,9 @@ export const meetingsParams = {
   'meetings.updateAgendaPoint': z.strictObject({
     id: idSchema,
     title: text(500).min(1).optional(),
-    notes: text(100_000).optional(),
+    notes: typed(100_000).optional(),
+    /** D-1071 : notes que l'écran croyait enregistrées, comme `before` de `meetings.updateNotes`. */
+    notesBefore: typed(100_000).optional(),
     uncertain: z.boolean().optional(),
     /** D-565 : `null` retire la valeur. `outcome` se pose en séance, comme les notes ; les trois autres suivent l'ordre du jour. */
     durationMin: agendaDuration.nullable().optional(),
@@ -991,6 +1007,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.schedule': MeetingDetail;
   'meetings.setMeetingType': MeetingDetail;
   'meetings.updateNotes': MeetingDetail;
+  'meetings.updateBriefing': MeetingDetail;
   'meetings.setAccess': MeetingAccess;
   'meetings.savePrivateNotes': MeetingPrivateNotes;
   'meetings.privateNotes': MeetingPrivateNotes;
@@ -1048,6 +1065,7 @@ export interface MeetingsResults extends MeetingsR48Results {
   'meetings.saveMinutesDraft': MinutesDraft;
   'meetings.publishMinutes': MinutesVersion;
   'meetings.exportMinutes': MinutesExport;
+  'meetings.exportBriefing': { path: string; sha256: string; replaced: boolean };
 }
 
 export type MeetingsApi = ModuleApi<typeof meetingsParams, MeetingsResults>;

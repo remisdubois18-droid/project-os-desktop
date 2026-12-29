@@ -12,7 +12,7 @@ import { nodeProcessHost, type NodeChild } from '../../util/node-process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LOCAL_STT_PASSAGES_SUFFIX } from '../../../core/contracts/api/recordings';
-import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
+import { LOCAL_STT_DEFAULT_TIMEOUT_MS, LOCAL_STT_MAX_SECONDS, LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../../core/providers/localStt';
 import { appIsPackaged } from '../../app/packaged';
 import { shippedComponentProblem } from '../../util/shipped-files';
 import { distrustStationModel, stationModelDir, stationModelReady, verifiedModelProblem } from './localModel';
@@ -40,7 +40,7 @@ export interface LocalSttOutput {
 
 /** Rappels facultatifs d'une transcription : avancement (phase, `done` sur `of` échantillons de parole) et fermeture d'annulation. */
 export interface LocalSttHooks {
-  progress?: ((done: number, of: number, phase: 'loading' | 'vad' | 'transcribing' | null) => void) | null;
+  progress?: ((done: number, of: number, phase: 'loading' | 'vad' | 'transcribing' | 'voices' | null) => void) | null;
   /** Reçoit la fermeture qui arrête le processus du moteur (l'échec porte alors le genre `cancelled`). */
   onCancelable?: ((cancel: () => void) => void) | null;
 }
@@ -247,7 +247,7 @@ async function spawnWorker(job: Record<string, unknown>, timeoutMs: number, hook
           if (j.passage !== undefined && !settled) keepPassage(job, j.passage);
           const p = j.progress as { phase?: string; done?: number; of?: number } | undefined;
           if (p && hooks.progress && typeof p.done === 'number' && typeof p.of === 'number') {
-            const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' ? p.phase : null;
+            const phase = p.phase === 'loading' || p.phase === 'vad' || p.phase === 'transcribing' || p.phase === 'voices' ? p.phase : null;
             hooks.progress(p.done, p.of, phase);
           }
         } catch {
@@ -328,6 +328,23 @@ export async function runLocalTranscription(job: LocalSttJob, timeoutMs = LOCAL_
     const model = await trustedModelDir();
     const { line } = await spawnWorker({ mode: 'transcribe', engineDir: engineDir(), modelDir: model, ...job }, timeoutMs, hooks);
     return (line.result ?? {}) as LocalSttOutput;
+  });
+}
+
+/** Qui a parlé quand (D-1073) : `voice` est un numéro arbitraire, sans nom ; aucune empreinte de voix ne sort du processus. */
+export interface VoiceTurn {
+  startMs: number;
+  endMs: number;
+  voice: number;
+}
+
+/** Séparation des voix d'un son préparé, par le moteur du poste (`recordings.separateVoices`) ; une seule tâche à la fois. */
+export async function runVoiceSeparation(job: { wavPath: string; voices: number | null }, hooks: LocalSttHooks = {}): Promise<VoiceTurn[]> {
+  return exclusive(async () => {
+    const { line } = await spawnWorker({ mode: 'voices', engineDir: engineDir(), maxSeconds: LOCAL_STT_MAX_SECONDS, threads: 2, ...job }, LOCAL_STT_DEFAULT_TIMEOUT_MS, hooks);
+    const turns = (line.result as { turns?: unknown } | undefined)?.turns;
+    if (!Array.isArray(turns)) throw new LocalSttError('failed', 'Le moteur n’a pas rendu les tours de parole.');
+    return turns.filter((t): t is VoiceTurn => !!t && [t.startMs, t.endMs, t.voice].every((n) => typeof n === 'number' && Number.isFinite(n)) && t.endMs > t.startMs);
   });
 }
 

@@ -49,11 +49,12 @@ export const CANCEL_CONFIRM = { question: 'Annuler la transcription ? Les passag
 
 export const CANCELLED_SENTENCE = 'Transcription annulée : rien n’a été conservé. Vous pouvez recommencer quand vous voulez.';
 
-export const PHASE_LABELS: Record<'preparing' | 'loading' | 'detecting' | 'transcribing' | 'cancelling', string> = {
+export const PHASE_LABELS: Record<'preparing' | 'loading' | 'detecting' | 'transcribing' | 'voices' | 'cancelling', string> = {
   preparing: 'Préparation de la transcription',
   loading: 'Chargement du moteur',
   detecting: 'Repérage des passages parlés',
   transcribing: 'Transcription en cours',
+  voices: 'Reconnaissance des voix',
   cancelling: 'Annulation en cours',
 };
 
@@ -68,6 +69,7 @@ export const FAILURES: Record<string, FailureText> = {
   model_missing: { message: 'Le modèle de transcription est incomplet sur ce poste.', advice: 'Réinstallez l’application avec la version complète, puis recommencez.' },
   model_modified: { message: 'Le modèle de transcription a changé depuis son installation : il n’a pas été utilisé.', advice: 'Téléchargez-le de nouveau ou copiez-le depuis un dossier. S’il venait avec l’application, réinstallez Project OS.' },
   model_unreadable: { message: 'Le modèle de transcription n’a pas pu être lu.', advice: 'Un autre programme l’utilise peut-être (antivirus, sauvegarde). Recommencez dans un instant.' },
+  voices_missing: { message: 'La reconnaissance des voix n’est pas installée sur ce poste.', advice: 'Réinstallez Project OS avec la dernière version, puis recommencez.' },
   bad_wave: { message: 'Le son préparé n’a pas pu être lu par le moteur.', advice: 'Recommencez. Si cela se répète, importez l’enregistrement dans un autre format (par exemple MP3).' },
   bad_job: { message: 'La demande n’a pas pu être transmise au moteur.', advice: 'Recommencez la transcription.' },
   too_long: { message: 'L’enregistrement dépasse la durée que le moteur accepte (4 h).', advice: 'Découpez l’enregistrement en parties plus courtes, puis transcrivez chaque partie.' },
@@ -83,6 +85,9 @@ export const FAILURES: Record<string, FailureText> = {
   engine_not_ready: { message: 'Le moteur de transcription n’a pas pu être préparé.', advice: 'Voyez les détails techniques ; la rubrique « Services d’IA » permet de le vérifier à la main.' },
   unknown: { message: 'La transcription n’a pas abouti.', advice: 'Recommencez. Si cela se répète, notez le message des détails techniques et signalez-le.' },
 };
+
+/** Séparation des voix (D-1073). */
+export const VOICES_SENTENCE = 'Les voix sont séparées sur ce poste : rien n’est envoyé et aucune empreinte de voix n’est gardée. Comptez quelques minutes pour une heure de réunion.';
 
 export function failureText(kind: string | null | undefined): FailureText {
   return (kind && FAILURES[kind]) || FAILURES.unknown!;

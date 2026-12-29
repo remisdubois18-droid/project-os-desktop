@@ -517,6 +517,15 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-971 | La page d’un formulaire et les questions d’un sondage se montrent avant l’envoi | Choix du propriétaire (améliorations du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-971.md) |
 | D-972 | Les questions se déplacent à la souris | Choix du propriétaire (améliorations du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-972.md) |
 | D-973 | La page d’un formulaire garde les réponses en cours quand on la recharge | Choix du propriétaire (améliorations du 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-973.md) |
+| D-1070 | La salle se choisit et se réserve dès la planification d’une réunion | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1070.md) |
+| D-1071 | Les notes de réunion ont des listes et des cases, et s’enregistrent seules | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1071.md) |
+| D-1072 | Une page à lire avant la réunion, en PDF | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1072.md) |
+| D-1073 | Les voix d’un enregistrement se séparent sur l’ordinateur, la personne donne les noms | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1073.md) |
+| D-1074 | La recherche générale trouve ce qui s’est dit et ouvre le passage | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1074.md) |
+| D-1075 | Une vidéo .mp4 s’importe et se transcrit | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1075.md) |
+| D-1076 | Les réserves se notent en cliquant sur le plan | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1076.md) |
+| D-1077 | Une visite a des points conformes ou non conformes | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1077.md) |
+| D-1078 | Les photos d’une visite s’ajoutent en une fois | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1078.md) |
 | D-1100 | Le plan du jour dit le temps libre qui reste | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1100.md) |
 | D-1101 | « Faire le point sur la semaine » réunit ce qui est fait, en retard et à venir | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1101.md) |
 | D-1102 | Un projet d’exemple s’ouvre puis s’efface pour de bon | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1102.md) |

@@ -62,6 +62,7 @@ export async function partieServie(opts: { chosenRoots?: string[]; packaged?: bo
   const dialogs: Dialogs = { open: null, save: null, directory: null, confirm: false, confirmed: [] };
   const hostHandlers: Record<string, (p: unknown) => unknown> = {
     'shell.chooseFile': () => dialogs.open,
+    'shell.chooseFiles': () => ({ paths: dialogs.open ? [dialogs.open] : [], left: 0 }),
     'shell.chooseSaveFile': () => dialogs.save,
     'shell.chooseSaveTarget': () => (dialogs.save ? { path: dialogs.save, replaceConfirmed: false } : null),
     'shell.chooseDirectory': () => dialogs.directory,

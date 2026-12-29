@@ -322,4 +322,12 @@ export const meetingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'meetings.0015_briefing',
+    description: 'Texte de la page à lire avant la réunion (D-1072)',
+    up(db) {
+      // Ajout seul, colonne facultative : NULL, aucun texte. Table répliquée : le texte voyage avec la réunion.
+      db.exec(`ALTER TABLE meeting_details ADD COLUMN briefing TEXT CHECK (briefing IS NULL OR length(briefing) <= 20000);`);
+    },
+  },
 ];

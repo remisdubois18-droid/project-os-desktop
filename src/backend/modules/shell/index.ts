@@ -16,6 +16,7 @@ export const shellModule: BackendModule = {
   createHandlers: (): Handlers<keyof ShellApi & string> => ({
     'shell.chooseDirectory': unsupported,
     'shell.chooseFile': unsupported,
+    'shell.chooseFiles': unsupported,
     'shell.chooseSaveFile': unsupported,
     'shell.chooseSaveTarget': unsupported,
     'shell.confirmPath': unsupported,

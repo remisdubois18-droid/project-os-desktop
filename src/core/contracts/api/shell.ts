@@ -135,10 +135,17 @@ export interface UpdateInstallResult {
   message?: string;
 }
 
+/** Fichiers au plus dans un même choix : ce que tient un élément (`CARD_FILE_MAX_PER_ITEM`). */
+export const CHOSEN_FILES_MAX = 20;
+
 export const shellParams = {
   /** `purpose` (SAP-03) : geste qui utilisera le dossier ; l'accord donné ne vaut que pour lui (`DIRECTORY_PURPOSES`). */
   'shell.chooseDirectory': z.strictObject({ title: dialogText, defaultPath: dialogText, purpose: z.enum(DIRECTORY_PURPOSE_NAMES).optional() }).optional(),
   'shell.chooseFile': z
+    .strictObject({ title: dialogText, defaultPath: dialogText, filters })
+    .optional(),
+  /** D-1078 : plusieurs fichiers dans la même fenêtre, `CHOSEN_FILES_MAX` au plus ; les suivants sont laissés de côté. Vide : annulé. */
+  'shell.chooseFiles': z
     .strictObject({ title: dialogText, defaultPath: dialogText, filters })
     .optional(),
   'shell.chooseSaveFile': z
@@ -274,6 +281,7 @@ export type DesktopReminderSkip = 'disabled' | 'unsupported' | 'already' | 'noth
 export interface ShellResults {
   'shell.chooseDirectory': string | null;
   'shell.chooseFile': string | null;
+  'shell.chooseFiles': { paths: string[]; left: number };
   'shell.chooseSaveFile': string | null;
   'shell.chooseSaveTarget': SaveTarget | null;
   /** `confirmed` faux : « Annuler », ou une confirmation était déjà ouverte. `path` : chemin complet normalisé, celui qui a été montré. */

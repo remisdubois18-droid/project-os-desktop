@@ -316,6 +316,7 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | **Projets** | Le nom, le code, la description et les textes de la fiche |
 | **Éléments** | Le titre, la référence, la description, le responsable et les autres champs de texte |
 | **Réunions** | Le titre, la référence, le type, les participants, l’ordre du jour et les notes générales |
+| **Dit en réunion** | Le texte parlé des enregistrements, avec le nom de la personne qui parle s’il est connu |
 | **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
 | **Salles et matériel** | Le nom, le lieu et les notes |
 | **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
@@ -331,6 +332,7 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Tous les mots tapés doivent se trouver. Les accents et les majuscules ne comptent pas, et un morceau de mot suffit.
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
+- Un clic sur une ligne **Dit en réunion** ouvre la réunion sur le passage trouvé.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Un PDF fait d’images scannées n’a pas de texte à chercher.

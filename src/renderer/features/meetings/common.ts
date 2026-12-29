@@ -2,8 +2,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Participant } from '../../../core/contracts/api/meetings';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { mergeMinutesSections } from '../../../core/meetings/merge';
+import { meetingPlaceField } from '../../../core/meetings/place';
 import { missingParticipants } from '../../../core/meetings/participant-names';
 import { directoryOf } from '../../../core/people';
 import { atomicWhy, call, withBatch } from '../../api/client';
@@ -63,6 +64,20 @@ export async function inviteToNew(meetingIds: readonly string[], names: readonly
   await withBatch(async (c) => {
     for (const meetingId of meetingIds) for (const name of names) await c('meetings.addParticipant', { meetingId, name });
   });
+}
+
+/**
+ * Écrit la salle réservée dans le champ « Lieu » de ces réunions, s'il existe et s'il est vide (D-1070) : toutes ou aucune. Vrai aussi quand il
+ * n'y a rien à écrire.
+ */
+export async function setMeetingPlaces(type: Pick<ObjectTypeDef, 'fields'> | undefined, meetingIds: readonly string[], room: { name: string; place: string }): Promise<boolean> {
+  const key = meetingPlaceField(type);
+  if (!key || meetingIds.length === 0 || type?.fields.find((f) => f.key === key)?.formula) return true;
+  const items = await Promise.all(meetingIds.map((id) => call('items.get', { id })));
+  await withBatch(async (c) => {
+    for (const m of items) if (!m.fields[key]) await c('items.update', { id: m.id, rev: m.rev, fields: { [key]: [room.name, room.place].filter(Boolean).join(', ') } });
+  });
+  return true;
 }
 
 /** Note « présent » les personnes dont la présence manque encore, d'un seul geste : toutes ou aucune (UX-03, D-642). Rend leur nombre. */
@@ -291,25 +306,33 @@ export function useRecoverableText(key: string, saved: string) {
     dirty: value !== saved,
     recovered,
     /** Reprend la saisie retrouvée ; ce qui a été tapé depuis reste, à sa suite. */
-    restore: () => {
-      if (!recovered) return;
+    restore: (): string | undefined => {
+      if (!recovered) return undefined;
       const text = joinTyping(saved, recovered.value, now.current.value);
       now.current.value = text;
       setValueState(text);
       setRecovered(null);
+      return text;
     },
     discard: () => {
       setRecovered(null);
       keep();
     },
-    /** `value`, le texte envoyé, est enregistré : une saisie retrouvée sans réponse et ce qui a été tapé pendant l'envoi gardent leur copie. */
-    markSaved: () => {
+    /** Autre texte enregistré (`next`) et ce que le champ montre désormais (D-1071). */
+    rebase: (next: string, shown: string) => {
+      now.current.saved = next;
+      now.current.value = shown;
+      setValueState(shown);
+      keep();
+    },
+    /** `sent`, le texte envoyé, est enregistré : une saisie retrouvée sans réponse et ce qui a été tapé pendant l'envoi gardent leur copie. */
+    markSaved: (sent: string = value) => {
       const left = now.current.recovered;
       if (left) {
-        const text = joinTyping(saved, left.value, value);
-        setRecovered(text === value ? null : { ...left, value: text });
+        const text = joinTyping(now.current.saved, left.value, sent);
+        setRecovered(text === sent ? null : { ...left, value: text });
       }
-      now.current.saved = value;
+      now.current.saved = sent;
       keep();
     },
   };

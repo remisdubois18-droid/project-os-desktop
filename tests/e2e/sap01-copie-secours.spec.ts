@@ -115,12 +115,9 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
   await again.getByRole('tab', { name: 'Tenue' }).click();
-  // Note générale : retrouvée depuis la base chiffrée.
+  // Note générale : enregistrée seule à la fermeture (D-1071), dans la base chiffrée ; plus rien à reprendre.
   const general = again.locator('.meetings-block').filter({ has: page.locator('#meetings-general-notes') });
-  await expect(general.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
-  await general.getByRole('button', { name: 'Reprendre la saisie' }).click();
   await expect(page.locator('#meetings-general-notes')).toHaveValue(CANARI);
-  await general.getByRole('button', { name: 'Enregistrer les notes générales' }).click();
   await expect(general.locator('.meetings-recovered')).toHaveCount(0);
   // Ancienne copie du point : reprise (bandeau), puis effacée du stockage du navigateur.
   const point = again.locator('li.meetings-point').first();
@@ -139,7 +136,7 @@ test('note de séance non enregistrée : jamais en clair dans le profil, retrouv
  * fermeture doit attendre que la copie soit écrite dans la base chiffrée.
  */
 for (const mode of ['arrêt de l’application', 'Fichier > Quitter'] as const) {
-  test(`fermeture juste après la frappe (${mode}), écriture de la copie ralentie : la saisie est retrouvée (SAP-01)`, async () => {
+  test(`fermeture juste après la frappe (${mode}), écritures ralenties : la saisie est retrouvée (SAP-01)`, async () => {
     const prepared = await preparerReunion();
     const { s } = prepared;
     let { app, page } = prepared;
@@ -148,7 +145,7 @@ for (const mode of ['arrêt de l’application', 'Fichier > Quitter'] as const) 
       const original = (ipcMain as unknown as { _invokeHandlers: Map<string, Handler> })._invokeHandlers.get(channel)!;
       ipcMain.removeHandler(channel);
       ipcMain.handle(channel, async (event, payload: { method?: unknown }) => {
-        if (payload?.method === 'meetings.saveRecovery') await new Promise((r) => setTimeout(r, 1500));
+        if (payload?.method === 'meetings.saveRecovery' || payload?.method === 'meetings.updateNotes') await new Promise((r) => setTimeout(r, 1500));
         return original(event, payload);
       });
     }, IPC_INVOKE_CHANNEL);
@@ -167,9 +164,8 @@ for (const mode of ['arrêt de l’application', 'Fichier > Quitter'] as const) 
     ({ app, page } = await launch(s));
     const again = await rouvrirReunion(page);
     const general = again.locator('.meetings-block').filter({ has: page.locator('#meetings-general-notes') });
-    await expect(general.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
-    await general.getByRole('button', { name: 'Reprendre la saisie' }).click();
     await expect(page.locator('#meetings-general-notes')).toHaveValue(CANARI);
+    await expect(general.locator('.meetings-recovered')).toHaveCount(0);
     await app.close();
   });
 }
