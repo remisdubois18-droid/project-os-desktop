@@ -347,6 +347,7 @@ describe('export vers un serveur', () => {
         "imports.exportReport",
         "meetings.exportBriefing",
         "meetings.exportMinutes",
+        "myday.exportPage",
         "people.openEverything",
         "portfolio.exportDependenciesVsdx",
         "projectfile.build",
@@ -358,6 +359,7 @@ describe('export vers un serveur', () => {
         "survey.exportResults",
         "survey.writeResponseFile",
         "techlog.export",
+        "visits.exportSheet",
       ]
     `);
   });

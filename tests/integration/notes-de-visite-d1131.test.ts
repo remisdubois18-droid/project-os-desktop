@@ -154,6 +154,8 @@ describe('retour des notes', () => {
     const plan = await app.call('visits.readNotes', { projectId, filePath: put(later) });
     expect(plan.reserves[0]!.known).toMatchObject({ changed: true });
     expect((await app.call('visits.readNotes', { projectId, filePath: put(notes()) })).reserves[0]!.known).toMatchObject({ changed: false });
+    later.reserves.push({ id: mark(7), title: 'Plinthe', place: '', company: '', photos: [] });
+    expect(await bring(later)).toMatchObject({ reserves: [expect.any(String)], changed: [expect.stringContaining('Joint et seuil à refaire')] });
   });
 
   it('crée la visite commencée sur le téléphone, une seule fois', async () => {

@@ -73,6 +73,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     if (trouble) state.textContent = '';
   }
   var NOTHING = 'Ce navigateur ne garde rien si la page se ferme. Enregistrez souvent : le fichier se reprend avec « Reprendre un fichier ».';
+  var UNREAD = 'Les notes déjà gardées ici n’ont pas pu être lues. Elles ne sont pas effacées : fermez la page, puis rouvrez-la avant d’écrire.';
   var PARTLY = 'Tout n’est pas gardé si la page se ferme. Enregistrez les notes maintenant.';
   function write(work, then, failed) {
     if (!db) return;
@@ -391,7 +392,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     var files = Array.prototype.slice.call(x.files);
     x.value = '';
     if (!files.length) return;
-    if (busy() && x.id === 'resume') return;
+    if (x.id === 'resume' && busy()) return;
     if (x.id !== 'resume') return addPhotos(x.closest('.reserve') || general, files);
     var reader = new FileReader();
     reader.onerror = function () { say('Ce fichier ne se lit pas.'); };
@@ -455,6 +456,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     if (field('date') && !field('date').value) field('date').value = today();
     arrange();
   }
+  function unread() { db = null; warn(UNREAD); start(); }
   open(function () {
     if (!db) { warn(NOTHING); return start(); }
     try {
@@ -476,7 +478,8 @@ export const VISIT_SCRIPT = String.raw`(function () {
         }
         start();
       };
-      tx.onabort = function () { warn(PARTLY); start(); };
-    } catch (e) { warn(PARTLY); start(); }
+      // Sans lecture, plus aucune écriture : elle remplacerait les notes gardées.
+      tx.onabort = unread;
+    } catch (e) { unread(); }
   });
 })();`;

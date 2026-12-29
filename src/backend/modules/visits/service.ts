@@ -108,6 +108,7 @@ export class VisitNotesService {
     const entries: Record<string, string> = {};
     const refs: string[] = [];
     const unmatched: string[] = [];
+    const changed: string[] = [];
     const albums: Album[] = [];
     const album = (item: { id: string; ref: string }, field: string | undefined, all: Photo[]) => {
       const photos = all.filter((p) => !before.photos.has(p.id));
@@ -122,8 +123,10 @@ export class VisitNotesService {
         item = this.s.items.create({ projectId: project.id, typeKey: r.typeKey, title: one.title, fields: { ...one.fields, [r.visitField!]: visit.id } });
         entries[one.id] = item.id;
         refs.push(item.ref);
-        unmatched.push(...one.unmatched.map((u) => `${item.ref} ${one.title}, ${u}`));
       }
+      // Dit aussi d'une réserve déjà entrée : un second import, pour une photo, ne fait pas oublier ce qui reste à reporter.
+      unmatched.push(...one.unmatched.map((u) => `${item.ref} ${one.title}, ${u}`));
+      if (one.known?.changed) changed.push(`${item.ref} : ${[one.title, one.place, one.company].filter(Boolean).join(', ')}`);
       album(item, r.photosField, file.reserves[n]!.photos);
     }
     // Ce repère dit plus tard ce qui est déjà entré : sans lui, un second import doublerait les réserves.
@@ -132,7 +135,7 @@ export class VisitNotesService {
     if (before.visitId === null || refs.length > 0 || plan.written !== null || Object.entries(points).some(([k, state]) => before.points.get(k) !== state)) {
       this.record(project.id, home, 'Notes de visite importées', file.notesId, { entries, texts, lines, points });
     }
-    return { result: { visit: { id: visit.id, ref: visit.ref, created }, reserves: refs, unmatched, photos: 0, failed: [] }, albums };
+    return { result: { visit: { id: visit.id, ref: visit.ref, created }, reserves: refs, unmatched, changed, photos: 0, failed: [] }, albums };
   }
 
   /** Joint les photos qui manquent, puis les met dans le champ de la fiche. */
