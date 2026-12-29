@@ -22,6 +22,7 @@ import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
 import { concernsDocuments } from './common';
+import { CommonDocuments } from './CommonDocuments';
 // D-288 (Doc-B2) : point d'entrée « Créer un livrable » ; le reste est dans CreateDeliverableDialog.tsx.
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
@@ -100,6 +101,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas, opene
         {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}
         {opened && <Badge tone="info">{openedLabel(opened)}</Badge>}
         {visas && <VisasBadge visas={visas} project={ctx.project} archived={d.archived} />}
+        {d.common && <Badge tone="info">Dans tous les projets</Badge>}
         {d.archived && <Badge tone="muted">Archivé</Badge>}
       </span>
       {excerpt && <span className="documents-excerpt small">{excerpt}</span>}
@@ -334,6 +336,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               ))}
             </ul>
           )}
+          <CommonDocuments projectId={ctx.project.id} query={query} />
         </nav>
         <section className="documents-detail" aria-label="Document sélectionné">
           {current ? (

@@ -4,7 +4,7 @@
 import { inView, lstatSync } from '../../util/fs';
 import { basename, dirname, extname } from 'node:path';
 import type { ApiResult } from '../../../core/contracts/api';
-import type { ApartVersionView, Binding, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
+import type { ApartVersionView, Binding, CommonDocument, DocumentDetail, DocumentSummary, DocumentVersion, GenerationReport, SearchHit, VersionSource, WorkingCopyStatus } from '../../../core/contracts/api/documents';
 import type { FieldValues, Item, Project, Provenance } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { isDiagramFileName } from '../../../core/diagrams';
@@ -144,6 +144,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       currentVersion: latest ? Number(latest.version) : null,
       ...(latest ? { currentVersionId: latest.id } : {}),
       archived: !!details?.archived_at,
+      ...(details?.common_at ? { common: true as const } : {}),
       workingCopy: this.workingStatus(details, latest, true),
       awaitingReview: validated !== null && latest !== undefined && Number(latest.version) > validated,
       updatedAt: latest && latest.created_at > item.updatedAt ? latest.created_at : item.updatedAt,
@@ -164,6 +165,17 @@ export abstract class DocumentVersions extends DocumentRendering {
       .map((item) => this.summary(item, def, this.details(item.id), this.versionRows(item.id)))
       .filter((d) => includeArchived || !d.archived)
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /** Documents montrés dans tous les projets (D-1083), hors corbeille et hors archives, dans l'ordre des titres. */
+  commons(): CommonDocument[] {
+    return this.s.db
+      .all<CommonDocument>(
+        `SELECT d.document_id AS documentId, i.ref, i.title, p.id AS projectId, p.name AS projectName
+           FROM document_details d JOIN items i ON i.id = d.document_id JOIN projects p ON p.id = d.project_id
+          WHERE d.common_at IS NOT NULL AND d.archived_at IS NULL AND i.deleted_at IS NULL AND p.deleted_at IS NULL`,
+      )
+      .sort((a, b) => a.title.localeCompare(b.title, 'fr', { numeric: true }) || a.documentId.localeCompare(b.documentId));
   }
 
   get(documentId: string): DocumentDetail {

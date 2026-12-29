@@ -503,7 +503,53 @@ export const reportRecordSchema = z.strictObject({
 });
 export type ReportRecordParams = z.infer<typeof reportRecordSchema>;
 
+/* ------------------------------------------------------------------ Page de suivi (D-1082) */
+
+export const FOLLOW_PARTS = ['weather', 'note', 'progress', 'milestones', 'deliverables', 'actions'] as const;
+export type FollowPart = (typeof FOLLOW_PARTS)[number];
+/** Lignes d'une liste au plus : une page de suivi se lit d'un trait. Le reste est compté et dit. */
+export const FOLLOW_LINES_MAX = 200;
+export const FOLLOW_MESSAGE_MAX = 4000;
+export const followOptionsSchema = z.strictObject({
+  /** Texte de la personne, en tête de la page. */
+  message: z.string().max(FOLLOW_MESSAGE_MAX, `Le texte de la page compte ${FOLLOW_MESSAGE_MAX} caractères au plus.`),
+  parts: z.array(z.enum(FOLLOW_PARTS)).max(FOLLOW_PARTS.length),
+  /** Éléments que la personne a retirés de la page. */
+  hidden: z.array(idSchema).max(REPORT_SNAPSHOT_MAX),
+});
+export type FollowOptions = z.infer<typeof followOptionsSchema>;
+
+export interface FollowLine {
+  id: string;
+  title: string;
+  date: string | null;
+  category: StateCategory | null;
+  state: string;
+  hidden: boolean;
+}
+export interface FollowContent {
+  title: string;
+  message: string;
+  weather: { level: WeatherLevel; date: string; note: string } | null;
+  progress: number | null;
+  lists: { part: FollowPart; label: string; lines: FollowLine[]; more: number }[];
+}
+export interface FollowPage {
+  /** Fichier de la page, tel que cet ordinateur le connaît ; `null` : aucune page. */
+  place: { path: string; writtenAt: Timestamp } | null;
+  options: FollowOptions;
+  content: FollowContent;
+  /** Lignes de cette page absentes de la dernière page écrite ; vide sans page. */
+  added: string[];
+}
+
 export const reportParams = {
+  /** Page de suivi du projet : ce qu'elle montrerait avec ces choix (absents : les derniers enregistrés). Rien n'est écrit. */
+  'report.followPage': z.strictObject({ projectId: idSchema, options: followOptionsSchema.optional() }),
+  /** Écrit la page. `targetPath` : nouvel emplacement choisi ; absent : même fichier que la dernière fois. */
+  'report.followWrite': z.strictObject({ projectId: idSchema, options: followOptionsSchema, targetPath: z.string().min(1).max(4096).optional(), overwrite: z.boolean().optional() }),
+  /** Cet ordinateur oublie la page ; le fichier reste où il est. */
+  'report.followForget': z.strictObject({ projectId: idSchema }),
   /** Points du projet, du plus récent au plus ancien (jour, puis création). */
   'report.list': z.strictObject({ projectId: idSchema }),
   /** Un point, avec ses valeurs figées (`frozen`), ses valeurs de rapport (`context`) et ses indicateurs. */
@@ -588,6 +634,9 @@ export const reportParams = {
 } as const;
 
 export interface ReportResults {
+  'report.followPage': FollowPage;
+  'report.followWrite': { path: string; writtenAt: Timestamp; replaced: boolean };
+  'report.followForget': { forgotten: boolean };
   'report.list': ProgressReportSummary[];
   'report.get': ProgressReport;
   'report.latest': LatestReport | null;
