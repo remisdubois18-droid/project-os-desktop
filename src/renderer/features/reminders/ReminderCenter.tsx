@@ -552,7 +552,7 @@ export function ReminderCenter() {
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
   const clashes = useBookingClashes((route) => navigate(route));
   const clashCount = clashes.data?.length ?? 0;
-  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, clashCount) : null;
+  const total = (clashes.data !== undefined || clashes.failed) && totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, clashCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
