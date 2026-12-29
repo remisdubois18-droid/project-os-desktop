@@ -4,6 +4,7 @@
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FILTER_VALUE_LENGTH } from '../../../core/contracts/filter-rules';
+import type { ExportSheet } from '../../../core/contracts/api/documents-exports';
 import type { CommonView, DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
 import { taskFields } from '../../../core/domain/all-tasks-list';
@@ -13,6 +14,7 @@ import { call } from '../../api/client';
 import { FilterRulesEditor } from '../../components/FilterRulesEditor';
 import { aliasChoice, usePeople } from '../../components/people-context';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
+import { exportColors } from '../../components/print/export-looks';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { useCreateProject } from '../projects/use-create-project';
@@ -20,11 +22,14 @@ import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { AllTasksBoard } from './AllTasksBoard';
-import { AllTasksList, START_DISPLAY } from './AllTasksList';
+import { AllTasksList, listColumns, listLines, START_DISPLAY } from './AllTasksList';
 import { AllTasksCalendar } from './AllTasksCalendar';
 import { AllTasksTimeline } from './AllTasksTimeline';
 import { forView, useAllTasks, type ProjectTasks } from './data';
+import { useTaskColors } from './use-task-colors';
 import { NO_FILTER, NOBODY, filtered, filtersOf, storedOf, type Filters } from './filters';
+import { ItemColorsButton, ItemColorsLegend } from '../projects/colors/ItemColorsBar';
+import type { ItemColors } from '../projects/colors/use-color-rules';
 import { useListDisplay } from '../projects/tasks/use-list-display';
 
 const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
@@ -49,6 +54,8 @@ export interface CommonViewProps {
   tools: (own?: ReactNode) => ReactNode;
   /** Ouvre la fiche. `from` : sélecteur du bouton qui y a mené, repris au retour si l'élément lui-même n'est pas dessiné. */
   onOpen: (projectId: string, itemId: string, from?: string) => void;
+  /** Couleur donnée par une condition (D-1165). */
+  colorOf: ItemColors['of'];
   /** Élément dont la fiche vient de se refermer : sa tranche est dessinée d'emblée. */
   back: string | null;
 }
@@ -94,6 +101,19 @@ export function AllTasksPage() {
     const kept = filtered(all ?? [], filters, { today, fields: byKey, currentName });
     return hideClosed ? kept.map((p) => ({ ...p, tasks: p.tasks.filter((t) => t.column !== 'done') })).filter((p) => p.tasks.length > 0) : kept;
   }, [all, filters, today, byKey, currentName, hideClosed]);
+  const colors = useTaskColors(all, useMemo(() => ({ fields, currentName }), [fields, currentName]), today);
+  /** Ce que l'export reçoit : en liste, ses colonnes, son ordre et ses totaux (D-1169). */
+  const exported = (): Extract<ExportSheet, { kind: 'tasks' }> => {
+    const ids = shown.flatMap((p) => p.tasks.map((t) => t.item.id));
+    const painted = exportColors(colors, ids);
+    const { totals } = display;
+    return {
+      kind: 'tasks',
+      projects: shown.map((p) => ({ projectId: p.project.id, ids: p.tasks.map((t) => t.item.id) })),
+      ...(painted ? { colors: painted } : {}),
+      ...(view === 'list' ? { list: { columns: listColumns(fields, display).map((key) => ({ key, label: byKey.get(key)!.label })), order: listLines(shown, display, byKey).map((l) => l.task.item.id), ...(totals ? { totals } : {}) } } : {}),
+    };
+  };
   const [asking, setAsking] = useState(false);
   const ready = readyRules(filters.rules, byKey);
   // Condition d'une vue enregistrée sur une information qu'aucun projet montré n'a plus.
@@ -143,6 +163,7 @@ export function AllTasksPage() {
       <Button size="sm" aria-haspopup="dialog" onClick={() => setAsking(true)}>
         {ready ? `Conditions (${ruleCount(ready)})…` : 'Conditions…'}
       </Button>
+      <ItemColorsButton colors={colors} />
       {active && (
         <Button variant="ghost" size="sm" onClick={() => change({ ...NO_FILTER, byProject: filters.byProject })}>
           Tout montrer
@@ -162,13 +183,14 @@ export function AllTasksPage() {
           {rulesWords(ready, byKey, currentName)}
         </p>
       )}
+      <ItemColorsLegend colors={colors} />
     </div>
   );
   const onOpen: CommonViewProps['onOpen'] = (projectId, itemId, from) => {
     openedFrom = from;
     navigate({ kind: 'project', projectId, itemId, returnTo: 'all-tasks' });
   };
-  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen, back };
+  const props: CommonViewProps = { projects: shown, everyProject: all ?? [], today, tools, onOpen, colorOf: colors.of, back };
 
   return (
     <div className="page all-tasks">
@@ -197,12 +219,12 @@ export function AllTasksPage() {
           <ScreenExportButton
             testId="all-tasks"
             title="Exporter les tâches"
-            intro={`Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
-            notes={['Les filtres de la page s’appliquent au fichier.']}
+            intro={view === 'list' ? `Votre liste telle qu’affichée (${counted(count)}) : ses colonnes, son ordre et ses totaux, avec le retard en plus.` : `Ce que la page montre (${counted(count)}) : projet, statut, responsable, début et échéance.`}
+            notes={['Les filtres de la page s’appliquent au fichier.', ...(shown.some((p) => p.tasks.some((t) => colors.byId.has(t.item.id))) ? ['Vos couleurs y sont aussi, avec ce que chacune veut dire.'] : [])]}
             formatDetails={{ xlsx: 'classeur d’une feuille, avec de vraies dates' }}
             fileStem={`taches-${today}`}
             onExport={(format, target) =>
-              call('documents.exportSheet', { sheet: { kind: 'tasks', projects: shown.map((p) => ({ projectId: p.project.id, ids: p.tasks.map((t) => t.item.id) })) }, today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
+              call('documents.exportSheet', { sheet: exported(), today, format, targetPath: target.path, overwrite: target.replaceConfirmed })
             }
           />
         )}

@@ -5,7 +5,7 @@ import type { FilterRule } from '../../src/core/contracts/filter-rules';
 import type { FieldDef } from '../../src/core/contracts/method';
 import { itemColors, readyColors } from '../../src/core/domain/color-rules';
 import { itemFilterFields } from '../../src/core/domain/item-filter-fields';
-import { listTotal, totalField } from '../../src/core/domain/list-totals';
+import { listTotal as totalOf, totalField } from '../../src/core/domain/list-totals';
 import { simpleMethod } from '../../src/core/methods/builtin';
 import { ListsLayoutSchema, type ColorRule } from '../../src/core/ui/layout';
 
@@ -41,6 +41,9 @@ describe('D-1092 : couleurs selon une condition', () => {
     expect(ListsLayoutSchema.safeParse({ ...doc, colors: [{ ...rule('rouge', high), color: '#f00' }] }).success).toBe(false);
   });
 });
+
+/** Total d'un champ lu tel quel, sans TVA. */
+const listTotal = (field: FieldDef, op: 'sum' | 'avg' | 'min' | 'max', items: readonly Item[]) => totalOf(op, items.map((i) => (typeof i.fields[field.key] === 'number' ? { field, value: i.fields[field.key] as number } : null)));
 
 describe('D-1093 : totaux au pied d’une liste', () => {
   const amount: FieldDef = { key: 'cout', label: 'Coût', type: 'number', format: 'amount' };

@@ -411,6 +411,7 @@ export function KanbanView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     filterActive: isFilterActive(filter) || hiddenByView,
     byView: !isFilterActive(filter),
     archived: archive.hidden.size === 0 ? 0 : ctx.items.filter((i) => inBoard(i) && archive.hidden.has(i.id)).length,
+    colors,
   };
   // Limite de cartes : un geste qui fait atteindre ou dépasser la limite de la colonne d'arrivée l'annonce (jamais un refus).
   const limitNote = (to: DoneColumn | undefined, itemId: string): string | null => {

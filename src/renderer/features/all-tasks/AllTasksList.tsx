@@ -4,7 +4,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { TASK_GROUPS, groupTaskLines, ownFields, shownTaskColumns, sortTaskLines, type TaskLine } from '../../../core/domain/all-tasks-list';
+import { TASK_GROUPS, groupTaskLines, ownFields, shownTaskColumns, sortTaskLines, taskTotals, type TaskLine } from '../../../core/domain/all-tasks-list';
 import type { RuleField } from '../../../core/domain/filter-rules';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { codedRef, qualifiedRef } from '../../../core/domain/qualified-ref';
@@ -17,6 +17,7 @@ import { Button, EmptyState } from '../../components/ui';
 import type { CellEdit } from '../projects/tasks/ListCellEditor';
 import { ListDisplayDialog } from '../projects/tasks/ListDisplayDialog';
 import { ListRow } from '../projects/tasks/ListRow';
+import { GroupTotals, ListTotals } from '../projects/tasks/ListTotals';
 import { ListViewsRow } from '../projects/tasks/ListViewsRow';
 import { cellPatch } from '../projects/tasks/list-edit';
 import { moveInTable, useCellEditing } from '../projects/tasks/use-cell-editing';
@@ -42,6 +43,14 @@ const NO_GESTURES = {
 const absent = (column: string) => `!${column}`;
 const NO_CELLS = {};
 
+/** Colonnes montrées. L'avancement commun est un filtre et un regroupement : le statut est déjà une colonne. */
+export const listColumns = (fields: readonly RuleField[], display: Pick<ListDisplay, 'columns'>): string[] => shownTaskColumns(display.columns, fields.flatMap((f) => (f.key === 'progress' ? [] : [f.key])));
+/** Lignes dans l'ordre de l'écran, tri puis groupes. */
+export function listLines(projects: readonly ProjectTasks[], { sort, groupBy }: Pick<ListDisplay, 'sort' | 'groupBy'>, fields: ReadonlyMap<string, RuleField>): Line[] {
+  const lines = sortTaskLines(projects.flatMap((owner) => owner.tasks.map((task): Line => ({ owner, task }))), sort, fields);
+  return groupTaskLines(lines, groupBy)?.flatMap((g) => g.lines) ?? lines;
+}
+
 export interface AllTasksListProps extends CommonViewProps {
   fields: readonly RuleField[];
   display: ListDisplay;
@@ -52,19 +61,23 @@ export interface AllTasksListProps extends CommonViewProps {
   onReset: () => void;
 }
 
-export function AllTasksList({ projects, everyProject, tools, onOpen, back, fields, display, state, stored, onDisplay, onReset }: AllTasksListProps) {
+export function AllTasksList({ projects, everyProject, tools, onOpen, colorOf, back, fields, display, state, stored, onDisplay, onReset }: AllTasksListProps) {
   const gesturesOf = useRef(new Map<string, TaskGestures>());
   const register = useCallback((id: string, own: TaskGestures | null) => void (own ? gesturesOf.current.set(id, own) : gesturesOf.current.delete(id)), []);
   const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
-  // L'avancement commun est un filtre et un regroupement : le statut est déjà une colonne.
   const choices = useMemo(() => ({ columns: fields.filter((f) => f.key !== 'progress').map(({ key, label }) => ({ key, label })), groups: TASK_GROUPS }), [fields]);
-  const columns = useMemo(() => shownTaskColumns(display.columns, choices.columns.map((c) => c.key)), [display.columns, choices]);
+  const columns = useMemo(() => listColumns(fields, display), [fields, display]);
   const { sort, groupBy } = display;
   const lines = useMemo(() => {
     const all = projects.flatMap((owner) => owner.tasks.map((task): Line => ({ owner, task })));
     return sortTaskLines(all, sort, byKey);
   }, [projects, sort, byKey]);
   const groups = useMemo(() => groupTaskLines(lines, groupBy), [lines, groupBy]);
+  const totals = {
+    columns: useMemo(() => columns.map((key) => ({ key, total: byKey.get(key)?.kind === 'number' ? byKey.get(key)!.label : null })), [columns, byKey]),
+    totals: display.totals ?? {},
+    read: useMemo(() => taskTotals(everyProject), [everyProject]),
+  };
   const ownerOf = useMemo(() => new Map(everyProject.flatMap((p) => p.tasks.map((t) => [t.item.id, p] as const))), [everyProject]);
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [dialog, setDialog] = useState(false);
@@ -148,6 +161,7 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, back, fiel
                       <button type="button" className="list-group-name" aria-expanded={!folded.has(g.key)} onClick={() => fold(g.key)}>
                         <Sign kind={folded.has(g.key) ? 'closed' : 'open'} /> {g.label} <span className="list-group-count">{g.lines.length}</span>
                       </button>
+                      <GroupTotals {...totals} rows={g.lines} />
                     </th>
                   </tr>
                 )}
@@ -169,6 +183,7 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, back, fiel
                       lateColumn={task.late ? (columns.includes('state') ? 'state' : 'title') : null}
                       labels={null}
                       writable={itemWritable(owner.project, owner.def, item.typeKey)}
+                      color={colorOf(item.id)}
                       selected={false}
                       choosable={false}
                       editing={editing?.row === key ? editing.column : null}
@@ -193,6 +208,7 @@ export function AllTasksList({ projects, everyProject, tools, onOpen, back, fiel
                 </tr>
               </tbody>
             )}
+            <ListTotals {...totals} rows={lines} extra={0} onChange={(next) => onDisplay({ ...display, totals: next })} />
           </table>
         </div>
       )}
