@@ -1,6 +1,10 @@
 /**
  * Textes de l'onglet « Sprints » (BAO-19), écrits par le produit en français. Feuille sans dépendance d'écran.
  */
+import type { VersionForecast } from '../../../core/agile/forecast';
+import type { ScopeChange } from '../../../core/agile/scope-changes';
+import { formatDateFr } from '../../../core/domain/dates';
+import { lateDays, type Late } from '../../../core/domain/late-days';
 import { valueText } from '../../components/chart/model';
 import { plural } from '../../components/text';
 
@@ -15,6 +19,36 @@ export const sprintName = (s: { ref: string; title: string }): string => `${s.re
 
 /** Ce qu'il reste à finir avant de livrer, par type : « Élément du carnet : 2, Anomalie : 1 » (aucun pluriel à deviner). */
 export const openText = (open: readonly { label: string; count: number }[]): string => (open.length === 0 ? 'Tout est fini' : open.map((o) => `${o.label} : ${o.count}`).join(', '));
+
+/** Fin prévue d'une version (D-1065) : la date, puis ce qui l'accompagne. `late` : écart avec la date visée, comme la personne compte un retard. */
+export function forecastTexts(f: VersionForecast, late: Late | null): { main: string; late: string; notes: string[] } {
+  const words = { date: formatDateFr(f.date), finished: 'Tout est fini', 'no-points': 'Pas de date : rien n’a de points', 'no-speed': '—', 'too-far': 'Dans plus de trois ans' };
+  const range = f.kind === 'date' && f.earliest !== null && f.latest !== null && f.earliest !== f.latest;
+  return {
+    main: words[f.kind],
+    late: f.kind === 'date' && late ? (late.days > 0 ? `${lateDays(late)} après la date visée` : 'Après la date visée') : '',
+    notes: [
+      ...(range ? [`Entre le ${formatDateFr(f.earliest)} et le ${formatDateFr(f.latest)}`] : []),
+      ...(f.withoutPoints > 0 && (f.kind === 'date' || f.kind === 'too-far') ? [plural(f.withoutPoints, 'élément sans points non compté', 'éléments sans points non comptés')] : []),
+    ],
+  };
+}
+
+export const NO_SPEED = 'Fin prévue : elle paraîtra dès qu’un sprint terminé, avec ses dates et des points faits, donnera la vitesse de l’équipe.';
+export const SPEED_UNREAD = 'Fin prévue indisponible : les jours de travail n’ont pas pu être lus.';
+
+export function speedSentence(average: number, sprints: number, unit: string): string {
+  const rate = pointsText(Math.round(average * 100) / 100, unit);
+  return `Fin prévue à la vitesse de l’équipe : ${rate} par personne et par jour de travail, d’après ${sprints > 1 ? `les ${sprints} derniers sprints terminés` : 'le dernier sprint terminé'}.`;
+}
+
+/** « 2 éléments ajoutés (5 points), 1 retiré (3 points) » ; vide : rien n'a bougé. */
+export function scopeText(c: ScopeChange | undefined, unit: string): string {
+  if (!c) return '';
+  const added = c.added.count > 0 ? `${plural(c.added.count, 'élément ajouté', 'éléments ajoutés')} (${pointsText(c.added.points, unit)})` : '';
+  const removed = c.removed.count > 0 ? `${plural(c.removed.count, added ? 'retiré' : 'élément retiré', added ? 'retirés' : 'éléments retirés')} (${pointsText(c.removed.points, unit)})` : '';
+  return [added, removed].filter(Boolean).join(', ');
+}
 
 export const SCOPE_NOTE = 'Totaux et vélocité d’après l’appartenance actuelle des éléments aux sprints et leurs points actuels.';
 /** Sprints terminés dont des éléments sont partis à la clôture (D-710). */

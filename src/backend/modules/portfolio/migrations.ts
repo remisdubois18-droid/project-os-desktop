@@ -358,4 +358,45 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0010_gains_periodes',
+    description: 'D-1060 à D-1062 : objectif qui avance avec ses projets, gain prévu et obtenu, périodes sans mise en production',
+    up(db) {
+      db.exec(`
+        ALTER TABLE portfolio_goals ADD COLUMN source TEXT NOT NULL DEFAULT 'measures' CHECK (source IN ('measures', 'projects'));
+        ALTER TABLE portfolio_goals ADD COLUMN gain_planned REAL;
+        ALTER TABLE portfolio_goals ADD COLUMN gain_unit TEXT NOT NULL DEFAULT '€';
+        CREATE TABLE portfolio_goal_gains (
+          goal_id TEXT NOT NULL REFERENCES portfolio_goals (id),
+          gained_on TEXT NOT NULL,
+          amount REAL NOT NULL,
+          note TEXT NOT NULL DEFAULT '',
+          PRIMARY KEY (goal_id, gained_on)
+        );
+        CREATE TABLE portfolio_freezes (
+          id TEXT PRIMARY KEY,
+          title TEXT NOT NULL,
+          reason TEXT NOT NULL DEFAULT '',
+          starts_on TEXT NOT NULL,
+          ends_on TEXT NOT NULL CHECK (ends_on >= starts_on),
+          scope TEXT NOT NULL CHECK (scope IN ('all', 'some')),
+          created_at TEXT NOT NULL,
+          created_by TEXT NOT NULL,
+          updated_at TEXT NOT NULL,
+          updated_by TEXT NOT NULL,
+          rev INTEGER NOT NULL DEFAULT 1
+        );
+        CREATE TABLE portfolio_freeze_projects (
+          freeze_id TEXT NOT NULL REFERENCES portfolio_freezes (id),
+          project_id TEXT NOT NULL REFERENCES projects (id),
+          PRIMARY KEY (freeze_id, project_id)
+        );
+        CREATE INDEX portfolio_freeze_projects_project ON portfolio_freeze_projects (project_id);
+        CREATE TABLE portfolio_release_types (
+          type_key TEXT PRIMARY KEY,
+          counted INTEGER NOT NULL CHECK (counted IN (0, 1))
+        );
+      `);
+    },
+  },
 ];

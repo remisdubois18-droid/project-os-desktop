@@ -38,6 +38,7 @@ export const KIND_LABELS: Record<string, string> = {
   portfolio_selection: 'Essai de choix des projets',
   portfolio_report: 'Rapport sur les projets',
   portfolio_goal: 'Objectif',
+  portfolio_freeze: 'Période sans mise en production',
   portfolio_priority: 'Note de priorité',
   // Annuaire des fournisseurs (D-786).
   supplier: 'Fournisseur',

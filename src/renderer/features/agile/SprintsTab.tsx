@@ -7,11 +7,12 @@
  */
 import { useMemo, useState } from 'react';
 import { resolveAgileConfig, type AgileConfig } from '../../../core/agile/config';
+import { scopeChanges } from '../../../core/agile/scope-changes';
 import { computeSprints, pointsOf, sprintConflicts, type SprintTotals } from '../../../core/agile/sprints';
 import { CATEGORY_LABELS } from '../../../core/domain/conditions';
 import { unfinishedIn } from '../../../core/agile/plan';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { formatDateFr } from '../../../core/domain/dates';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { Chart } from '../../components/chart/Chart';
@@ -22,7 +23,7 @@ import { Button, EmptyState } from '../../components/ui';
 import { isCopy } from '../projects/copy-text';
 import type { ProjectContext } from '../types';
 import { Burndown } from './Burndown';
-import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, sprintName, velocitySentence } from './agile-texts';
+import { CARRIED_NOTE, CARRIED_UNREAD, COPY_SCOPE_NOTE, SCOPE_NOTE, cancelledNote, pointsText, scopeText, sprintName, velocitySentence } from './agile-texts';
 import { CloseSprintDialog } from './CloseSprintDialog';
 import { SprintConflicts } from './SprintConflicts';
 import { SprintPlanner } from './SprintPlanner';
@@ -81,8 +82,15 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = useMemo(() => resolveAgileConfig(def), [def]);
   const config = state.config;
-  const { carried, tooLong, query } = useCarried(ctx.project.id, isCopy(ctx.project), def, config, ctx.items);
+  const { carried, events, since, tooLong, query } = useCarried(ctx.project.id, isCopy(ctx.project), def, config, ctx.items);
   const summary = useMemo(() => (config ? computeSprints(def, config, ctx.items, carried) : null), [def, config, ctx.items, carried]);
+  // Ce qui est entré dans un sprint en cours après son premier jour, et ce qui en est sorti (D-1066).
+  const scope = useMemo(() => {
+    if (!config || !summary || !events || since === null) return null;
+    const today = toIsoDate(new Date());
+    const started = summary.sprints.filter((s) => s.category === 'active' && s.start !== null && s.start >= since && s.start <= today);
+    return scopeChanges(def, config, ctx.items, events, (c) => c.sprintField, new Map(started.map((s) => [s.id, s.start!])));
+  }, [def, config, ctx.items, events, since, summary]);
   const [chosen, setChosen] = useState<string>('');
   const [planning, setPlanning] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
@@ -118,7 +126,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
         {SCOPE_NOTE}
         {cancelled > 0 && <> {cancelledNote(cancelled)}</>}
         {summary.sprints.some((s) => s.carried.length > 0) && <> {CARRIED_NOTE}</>}
-        {tooLong && <> {CARRIED_UNREAD}</>}
+        {tooLong && summary.sprints.some((s) => s.finished) && <> {CARRIED_UNREAD}</>}
       </p>
       {query.error && <ReadFailed what="ce que les sprints terminés ont laissé" error={query.error} onRetry={query.reload} />}
       {copy && (
@@ -177,6 +185,14 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
               </tbody>
             </table>
           </div>
+          {summary.sprints.map((s) => {
+            const moved = scopeText(scope?.get(s.id), unit);
+            return moved && (
+              <p key={s.id} data-agile="ajouts-en-cours">
+                {sprintName(s)}, depuis la fin de son premier jour ({formatDateFr(s.start)}) : {moved}.
+              </p>
+            );
+          })}
           {summary.sprints.map((s) => (
             <details key={s.id} className="agile-sprint-items">
               <summary>
@@ -187,7 +203,7 @@ export function SprintsTab({ ctx }: { ctx: ProjectContext }) {
           ))}
         </section>
       )}
-      <VersionsSection ctx={ctx} config={config} />
+      <VersionsSection ctx={ctx} config={config} sprints={summary} events={events} />
       <section aria-labelledby="agile-carnet-titre" data-agile="carnet">
         <h3 id="agile-carnet-titre">Carnet hors sprint</h3>
         <p data-total="carnet">

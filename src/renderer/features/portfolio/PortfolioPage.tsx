@@ -15,6 +15,7 @@ import { WorkloadPanel } from './WorkloadPanel';
 import { plural } from '../../components/text';
 import { UncountedNotice } from '../../components/UncountedNotice';
 import { RoadmapPanel } from './roadmap/RoadmapPanel';
+import { ReleasesPanel } from './releases/ReleasesPanel';
 import { PrioritiesPanel } from './priorities/PrioritiesPanel';
 import { ProgramsPanel } from './programs/ProgramsPanel';
 import { SelectionPanel } from './selection/SelectionPanel';
@@ -25,7 +26,7 @@ import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import { useCreateProject } from '../projects/use-create-project';
 import { isArbitrationAnchor } from '../../../core/decisions';
 
-type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'priorities' | 'programs' | 'arbitrations' | 'selection';
+type PanelKey = 'indicators' | 'dependencies' | 'workload' | 'roadmap' | 'releases' | 'priorities' | 'programs' | 'arbitrations' | 'selection';
 
 /**
  * Audit de simplicité du 17/12/2026 (lot S4, D-447) : la page sert une action, voir quels projets vont mal. Elle s'ouvre
@@ -36,6 +37,8 @@ export const OTHER_VIEWS: readonly { key: Exclude<PanelKey, 'indicators'>; label
   { key: 'dependencies', label: 'Dépendances' },
   { key: 'workload', label: 'Charge partagée' },
   { key: 'roadmap', label: 'Feuille de route' },
+  // Mises en production et périodes interdites (D-1062 à D-1064).
+  { key: 'releases', label: 'Mises en production' },
   { key: 'priorities', label: 'Priorités' },
   // Programmes, objectifs et directions (FUN-03, D-578) ; arbitrages enregistrés (FUN-08).
   { key: 'programs', label: 'Programmes et objectifs' },
@@ -136,8 +139,8 @@ export function PortfolioPage() {
           {viewLabel}
         </h2>
         <span className="portfolio-toolbar-end">
-          {/* L'essai ne porte que sur ce qui reste à décider, un programme sur tous ses projets : la case n'y ferait rien. */}
-          {panel !== 'selection' && panel !== 'programs' && (
+          {/* L'essai ne porte que sur ce qui reste à décider, un programme sur tous ses projets, une mise en production sur les projets actifs : la case n'y ferait rien. */}
+          {panel !== 'selection' && panel !== 'programs' && panel !== 'releases' && (
             <span className="portfolio-closed">
               <input id="portfolio-include-closed" type="checkbox" checked={includeClosed} onChange={(e) => setIncludeClosed(e.target.checked)} />
               <label htmlFor="portfolio-include-closed">Inclure les projets clôturés et archivés</label>
@@ -165,6 +168,7 @@ export function PortfolioPage() {
         {panel === 'dependencies' && <DependenciesPanel includeClosed={includeClosed} />}
         {panel === 'workload' && <WorkloadPanel includeClosed={includeClosed} />}
         {panel === 'roadmap' && <RoadmapPanel today={today} includeClosed={includeClosed} onShowDependencies={() => show('dependencies')} />}
+        {panel === 'releases' && <ReleasesPanel today={today} />}
         {panel === 'priorities' && <PrioritiesPanel includeClosed={includeClosed} />}
         {panel === 'programs' && <ProgramsPanel today={today} />}
         {panel === 'selection' && <SelectionPanel today={today} onRecorded={() => setPanel('arbitrations')} onShowPriorities={() => show('priorities')} />}

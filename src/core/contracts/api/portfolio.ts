@@ -19,6 +19,7 @@ import type { Id, ProjectStatus, Timestamp, UnreadableCount } from '../entities'
 import type { StateCategory } from '../method';
 import type { WorkloadDays, WorkloadPeriod, WorkloadPeriodKind } from './finance';
 import { type ModuleApi } from './common';
+import type { PortfolioFreeze } from './portfolio-releases';
 
 /* ------------------------------------------------------------------ Briques communes */
 
@@ -591,6 +592,8 @@ export interface PortfolioRoadmap {
   /** Projets vus écartés par le filtre (clôturés ou archivés). */
   excluded: { count: number };
   rules: string[];
+  /** Périodes sans mise en production qui touchent l'échelle (D-1062) ; absent : aucune. */
+  freezes?: Pick<PortfolioFreeze, 'id' | 'title' | 'startsOn' | 'endsOn' | 'projectIds'>[];
 }
 
 /** D-1052 : un projet essayé plus tôt ou plus tard. Rien n'est écrit. */

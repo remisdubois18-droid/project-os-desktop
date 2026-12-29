@@ -195,8 +195,10 @@ personal_reminders note notified_for
 portfolio_arbitration_projects note
 portfolio_arbitrations ref title decision rationale
 portfolio_criteria name
+portfolio_freezes title reason
+portfolio_goal_gains note
 portfolio_goal_measures note
-portfolio_goals title
+portfolio_goals title source gain_unit
 portfolio_programs name description
 portfolio_reports name definition
 portfolio_request_decisions note

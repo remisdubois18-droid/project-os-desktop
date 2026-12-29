@@ -442,6 +442,8 @@ const INTEGRATED: Record<string, string> = {
   'portfolio.0008_programmes_objectifs': '6356cedc474a3aff39dd38ede4c1a3f4f8ed4f6235391fd5f2b77ba412da5a17',
   // Portefeuille partagé entre administrateurs (D-543) : quatre tables refaites sans clé étrangère vers `projects`.
   'portfolio.0009_projets_absents': 'f691ce3108d32da22ba3950321aab6fa251196b2e336e141610122668df60707',
+  // Objectif qui suit ses projets, gains, périodes sans mise en production (D-1060 à D-1063) : trois colonnes avec leur départ, tables créées vides.
+  'portfolio.0010_gains_periodes': '74cee80a0080f76244dc3f8068b50723c8da87af104be6c94a22c34a3ad10f1b',
   // Audit du 2026-12-11, INT-04 (US-021, D-353) : nature d'un envoi par la messagerie du projet (`kind`, valeur par défaut 'mail'), DDL seul.
   'connectors.0012_mail_invitation': '5fa22f1b4d1cfe9c175496f513dd463cafca7003502d56285e3b5c7a6737d432',
   // D-358 (US-039) : lien de la réunion Teams gardé dans la trace d'une invitation Microsoft 365.
