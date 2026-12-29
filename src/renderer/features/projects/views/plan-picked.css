@@ -8,6 +8,11 @@
 .plan-table-pick { flex: none; width: 16px; height: 16px; margin: 0; opacity: 0; }
 .plan-table tr:hover .plan-table-pick, .plan-table-pick:is(:focus-visible, :checked), .plan-table.has-picked .plan-table-pick { opacity: 1; }
 .plan-table tbody tr.is-picked { background: var(--primary-soft); }
+/* D-945 : lignes rangées ; le trait dit où la ligne tirée ira, le fond dit qu'elle deviendra un sous-élément. */
+.plan-picked-rows { display: inline-flex; gap: 4px; }
+.plan-table tbody tr.is-drop-before > * { box-shadow: inset 0 2px 0 var(--primary); }
+.plan-table tbody tr.is-drop-after > * { box-shadow: inset 0 -2px 0 var(--primary); }
+.plan-table tbody tr.is-drop-inside > * { background: var(--primary-soft); }
 /* D-941 : colonnes choisies ; le tableau défile de côté, le nom de la tâche reste en vue. */
 .plan-table.is-chosen { overflow-x: auto; }
 .plan-table.is-chosen > table { margin-bottom: 8px; }

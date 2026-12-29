@@ -19,8 +19,8 @@ export const SKIP_TO_LIST = 'Aller à la liste des éléments du planning';
 export const GANTT_CHART_HINT =
   'Glissez une barre pour la déplacer, tirez son bord droit pour l’allonger (la dépose tombe sur un jour de travail de la personne en charge) ; tirez d’un rond au bout d’une barre vers un bout d’une autre pour créer un lien (fin → début, début → début, fin → fin ou début → fin, selon les bouts choisis). Un élément qui bouge repousse ses successeurs non terminés. Au clavier, utilisez la liste sous le diagramme.';
 export const KEYBOARD_HINT =
-  'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail de la personne en charge, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail.';
-export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowLeft';
+  'Au clavier : placez-vous sur un élément de la liste, puis Alt + flèche droite ou gauche pour le déplacer d’un jour de travail de la personne en charge, Alt + Maj + flèche droite ou gauche pour l’allonger ou le raccourcir d’un jour de travail, Alt + flèche haut ou bas pour monter ou descendre sa ligne.';
+export const KEYSHORTCUTS = 'Alt+ArrowRight Alt+ArrowLeft Alt+Shift+ArrowRight Alt+Shift+ArrowLeft Alt+ArrowUp Alt+ArrowDown';
 
 export const READONLY_COPY = 'Copie partielle : le Gantt est en lecture seule.';
 export const READONLY_PROJECT = 'Ce projet n’est pas modifiable : le Gantt est en lecture seule.';
@@ -364,7 +364,7 @@ export const undoTitle = (text: string): string => `Annuler (Ctrl + Z) : ${text}
 export const redoTitle = (text: string): string => `Rétablir (Ctrl + Y) : ${text}`;
 
 /* D-942 : plusieurs barres. */
-export const GROUP_HINT = 'Ctrl + clic sur une barre, ou la case devant son nom, pour en choisir plusieurs ; Maj + clic pour toute une plage. Glisser l’une d’elles les déplace toutes.';
+export const GROUP_HINT = 'Ctrl + clic sur une barre, ou la case devant son nom, pour en choisir plusieurs ; Maj + clic pour toute une plage. Glisser l’une d’elles les déplace toutes. Pour ranger les lignes, glissez un nom dans le tableau : entre deux lignes, ou sur une ligne pour en faire un sous-élément.';
 export const GROUP_REGION = 'Tâches choisies';
 export const GROUP_NOTHING = 'Aucune des tâches choisies ne peut être déplacée.';
 export const GROUP_ZERO = 'Décalage : un nombre entier de jours de travail, sans zéro, de −365 à 365.';
@@ -377,4 +377,12 @@ export const GROUP_SHIFT_BY = 'Décaler de';
 export const GROUP_SHIFT_UNIT = 'jours de travail (négatif : plus tôt)';
 export const GROUP_SHIFT = 'Décaler';
 export const GROUP_CLEAR = 'Tout décocher';
-export const pickLabel = (ref: string): string => `Choisir ${ref} pour déplacer plusieurs tâches`;
+/** Ranger les lignes (D-945) : geste, signe, nom du bouton. */
+export const ROWS_REGION = 'Ranger les lignes choisies';
+export const ROW_BUTTONS = [
+  ['up', 'up', 'Monter'],
+  ['down', 'down', 'Descendre'],
+  ['in', 'indent', 'Mettre sous la ligne du dessus'],
+  ['out', 'outdent', 'Remonter d’un niveau'],
+] as const;
+export const pickLabel = (ref: string): string => `Choisir ${ref} pour la déplacer ou la ranger`;

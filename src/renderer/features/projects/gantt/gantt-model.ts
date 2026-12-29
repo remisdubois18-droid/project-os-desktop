@@ -28,6 +28,7 @@ import { schedulingOf, type TaskConstraint } from '../../../../core/domain/task-
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { lineRef } from '../../../../core/domain/qualified-ref';
 import { computeWbsRollups } from '../../../../core/domain/wbs-rollup';
+import { comparePlanOrder } from '../../../../core/domain/rank';
 import { buildWbsTree, type WbsNode } from '../../../../core/domain/wbs-tree';
 import { withParentLinks } from '../../../../core/domain/parent-links';
 import { ABSENT_END, END_BEFORE_START, NO_DATE_ROLE, NO_START_ROLE, NO_START_VALUE, OTHER_PROJECT_END, type ExternalWhy, type UnseenWhy } from './gantt-messages';
@@ -124,10 +125,6 @@ export interface GanttModelInput {
   collapsed?: ReadonlySet<string>;
 }
 
-const refNumber = (ref: string): number => {
-  const m = /(\d+)\s*$/.exec(ref);
-  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
-};
 
 /**
  * Bout d'un lien absent du projet : supprimé (corbeille), d'un autre projet lisible, ou hors de ce poste. Un lien appartient au projet de son successeur :
@@ -143,7 +140,6 @@ function externalEnd(l: Link, id: string, projectId: string | undefined, ends: G
 export function buildGanttModel(a: GanttModelInput): GanttModel {
   const rows: GanttRow[] = [];
   const unplanned: Item[] = [];
-  const byRef = (x: Item, y: Item) => refNumber(x.ref) - refNumber(y.ref) || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0);
   const rowOf = (item: Item, span: { start: string; end: string }, milestone: boolean): GanttRow => ({
     id: item.id,
     ref: item.ref,
@@ -160,7 +156,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
   let rollups: ReturnType<typeof computeWbsRollups> | null = null;
   if (![...tree.byId.values()].some((n) => n.children.length > 0)) {
     // Aucun sous-élément : exactement les lignes d'avant.
-    for (const item of [...a.kept].sort(byRef)) {
+    for (const item of [...a.kept].sort(comparePlanOrder)) {
       const span = planningSpan(a.def, item);
       if (!span) {
         unplanned.push(item);
@@ -181,7 +177,7 @@ export function buildGanttModel(a: GanttModelInput): GanttModel {
     };
     const hasRows = (n: WbsNode<Item>): boolean => n.children.some((c) => keepNode(c) && (spanOf(c) !== null || hasRows(c)));
     const walk = (nodes: readonly WbsNode<Item>[], level: number, parentRow: string | null) => {
-      for (const n of nodes.filter(keepNode).sort((x, y) => byRef(x.item, y.item))) {
+      for (const n of nodes.filter(keepNode).sort((x, y) => comparePlanOrder(x.item, y.item))) {
         const span = spanOf(n);
         if (!span) {
           // Sans période (ni propre ni calculée) : non planifié ; ses sous-éléments datés restent sous le parent affiché le plus proche.

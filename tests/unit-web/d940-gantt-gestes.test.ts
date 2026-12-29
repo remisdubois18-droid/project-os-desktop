@@ -240,7 +240,7 @@ describe('D-942 : plusieurs barres d’un coup', () => {
 
   it('au clavier : la case devant le nom, puis Alt + flèche ; « Tout décocher » rend les gestes seuls', async () => {
     for (const n of [3, 4]) {
-      const box = doc.body.querySelector(`input[aria-label="Choisir A-${n} pour déplacer plusieurs tâches"]`)!;
+      const box = doc.body.querySelector(`input[aria-label="Choisir A-${n} pour la déplacer ou la ranger"]`)!;
       (box as unknown as { checked: boolean }).checked = true;
       await person.click(box);
       await screen.calm();

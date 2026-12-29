@@ -504,6 +504,8 @@ const INTEGRATED: Record<string, string> = {
   'core.0025_item_scheduling': '0edd7efd189a305a466ce9fb6e65a5a003299f337ed617c7769744ab6200ec36',
   // D-665 : deux index de lecture ; aucune ligne réécrite.
   'core.0026_read_indexes': 'f57dd7e7f08d0b059f8b09bebcf2176e98e4140a245cc67dcb7a508046d204fb',
+  // D-945 : ordre des lignes du planning ; colonne facultative, aucune ligne réécrite.
+  'core.0027_item_plan_rank': 'fd3535de171051c2b285a42aae6b27cf5dc4009b19972235c328db5315259bb7',
   // D-485 : suite d'un projet gardée à part à sa reprise ; tables et colonne créées vides, aucune lecture.
   'projectcopy.0003_take_over': 'c17143492d6ed14e263c5fc6934c7baa4fbb1cf145282de18f58a1a0b67dc715',
   // D-500 : déclencheurs des fichiers d'une suite mise de côté, qui citent encore leur contenu.

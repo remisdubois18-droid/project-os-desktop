@@ -7,12 +7,13 @@
  * - Aucune écriture ici : chaque saisie est rendue à la vue, qui la vérifie, l'écrit et offre « Annuler ».
  * - Tout le tableau se parcourt et se corrige au clavier seul : la case corrigée garde le focus pendant l'écriture, si elle échoue et si sa ligne change de place.
  */
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type FocusEvent, type KeyboardEvent, type PointerEvent, type ReactNode, type RefObject } from 'react';
 import { LateWords } from '../../../components/overdue';
 import { Sign } from '../../../components/icons';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { pickLabel } from '../gantt/gantt-messages';
 import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, NAME_MIN, type PlanColumn } from './plan-columns';
+import type { RowSide } from './plan-rows';
 import { KanbanCardPerson } from './KanbanCardPerson';
 import './plan-table.css';
 
@@ -83,6 +84,8 @@ export interface PlanTableProps {
   /** Tâches choisies pour un déplacement d'ensemble (D-942) ; `onPick` absent : planning en lecture, aucune case. */
   picked?: ReadonlySet<string>;
   onPick?: ((id: string, how: 'toggle' | 'range') => void) | undefined;
+  /** Ranger une ligne en glissant son nom (D-945) ; absent : planning en lecture. */
+  onDrop?: ((id: string, target: string, side: RowSide) => void) | undefined;
 }
 
 /** Case du tableau qui a le focus : sa ligne, sa colonne, et la place de la ligne, pour celle qui la prendra si elle s'en va. */
@@ -105,6 +108,44 @@ export function PlanTable(p: PlanTableProps) {
   const held = useRef<Held | null>(null);
   const [view, setView] = useState({ top: 0, height: 600 });
   const { chart, chartKey } = p;
+  // Ligne tirée par son nom, et l'endroit où elle irait (D-945).
+  const pulled = useRef<string | null>(null);
+  const [over, setOver] = useState<{ id: string; side: RowSide } | null>(null);
+  const dropOn = (r: PlanTableRow) =>
+    !p.onDrop || r.phase
+      ? undefined
+      : {
+          onDragOver: (e: DragEvent<HTMLElement>) => {
+            if (pulled.current === null || pulled.current === r.id) return;
+            e.preventDefault();
+            const box = e.currentTarget.getBoundingClientRect();
+            const at = (e.clientY - box.top) / box.height;
+            const side: RowSide = at < 0.3 ? 'before' : at > 0.7 ? 'after' : 'inside';
+            if (over?.id !== r.id || over.side !== side) setOver({ id: r.id, side });
+          },
+          onDrop: (e: DragEvent<HTMLElement>) => {
+            if (pulled.current === null || !over) return;
+            e.preventDefault();
+            p.onDrop!(pulled.current, over.id, over.side);
+            pulled.current = null;
+            setOver(null);
+          },
+        };
+  const pull = (r: PlanTableRow) =>
+    !p.onDrop
+      ? undefined
+      : {
+          draggable: true,
+          onDragStart: (e: DragEvent<HTMLElement>) => {
+            pulled.current = r.id;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', r.ref);
+          },
+          onDragEnd: () => {
+            pulled.current = null;
+            setOver(null);
+          },
+        };
 
   const onFocus = (e: FocusEvent<HTMLElement>) => {
     const cell = e.target.closest<HTMLTableCellElement>('th, td');
@@ -215,7 +256,7 @@ export function PlanTable(p: PlanTableProps) {
               return (
                 <Fragment key={r.id}>
                   {gap > 0 && <Spacer rows={gap} span={span} />}
-                  <tr aria-rowindex={i + 2} data-plan-row={r.id} className={rowClass(r, p.picked?.has(r.id))}>
+                  <tr aria-rowindex={i + 2} data-plan-row={r.id} className={rowClass(r, p.picked?.has(r.id), over?.id === r.id ? over.side : null)} {...dropOn(r)}>
                     <th scope="row">
                       <div className="plan-table-name" style={{ paddingInlineStart: (r.level - 1) * 14 }}>
                         {p.onPick && !r.phase && (
@@ -235,7 +276,7 @@ export function PlanTable(p: PlanTableProps) {
                         {r.phase ? (
                           <span className="plan-table-title">{r.ref}</span>
                         ) : (
-                          <button type="button" className="plan-table-title" title={`${r.ref} ${r.title}`} onClick={() => p.onOpen(r.id)}>
+                          <button type="button" className="plan-table-title" title={`${r.ref} ${r.title}`} {...pull(r)} onClick={() => p.onOpen(r.id)}>
                             {r.title} <span className="ref">{r.ref}</span>
                           </button>
                         )}
@@ -266,8 +307,8 @@ const Spacer = ({ rows, span }: { rows: number; span: number }) => (
   </tr>
 );
 
-const rowClass = (r: PlanTableRow, picked = false): string | undefined =>
-  [picked ? 'is-picked' : '', r.parent ? 'is-parent' : '', r.cancelled ? 'is-cancelled' : '', r.done ? 'is-done' : '', r.phase ? 'is-phase' : ''].filter(Boolean).join(' ') || undefined;
+const rowClass = (r: PlanTableRow, picked = false, drop: RowSide | null = null): string | undefined =>
+  [drop ? `is-drop-${drop}` : '', picked ? 'is-picked' : '', r.parent ? 'is-parent' : '', r.cancelled ? 'is-cancelled' : '', r.done ? 'is-done' : '', r.phase ? 'is-phase' : ''].filter(Boolean).join(' ') || undefined;
 
 /** Une seule marque par ligne, la plus grave : bloqué, puis en retard, puis date limite ou contrainte. */
 function Mark({ row: r }: { row: PlanTableRow }) {

@@ -73,6 +73,7 @@ import { proposeReschedule, sameProposal, type RescheduleMode } from './gantt-re
 import { GanttRecalcPanel, type GanttRecalc } from './GanttRecalcPanel';
 import { GanttBarText, PickedRows } from './GanttBar';
 import { dropPlan, dueDaysRefresh, gestureBlocked, mouseSpan, parseLag, shiftPlan, shiftText, successorWrites, TYPE_TO_SVAR, typeOfSvar, withLink, workspaceChanged, type ShiftContext } from './gantt-shift';
+import { followDrag, onceMeasured, scrollToToday } from './gantt-chart';
 import { ganttTasks } from './gantt-tasks';
 import { endGap, referenceFinish } from './gantt-reference';
 import { completeDraft, draftOf, endForGap, progressByItem, readDraft } from './gantt-progress';
@@ -88,6 +89,7 @@ import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
+import { usePlanRows } from '../views/use-plan-rows';
 import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
 import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
@@ -354,6 +356,12 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   /** Une ligne choisie emmène les autres ; seule, elle garde ses gestes habituels. */
   const inGroup = (id: string): boolean => picked.has(id) && targets.length > 1;
   const refusal = (row: GanttRow): string | null => (row.phase ? M.PHASE_READONLY : !canEdit ? readOnlySentence : rightNote(row.id));
+  // Ranger les lignes (D-945) : même suite « Annuler », même attente d'une écriture en cours.
+  const lines = usePlanRows({
+    ...{ viewItems, picked, refOf, say, rows: shownRows, projectItems: ctx.items },
+    refusal: (id) => (canEdit ? rightNote(id) : readOnlySentence),
+    write: (work, text) => void run(() => work(gcall, withBatch as unknown as Atomic<GanttCall>), (undo) => ({ text, undo })),
+  });
 
   const keyMove = (row: GanttRow, n: number, resize: boolean) => {
     // Suite de BAO-3 : un geste ignoré le dit (écriture en cours, élément introuvable).
@@ -372,8 +380,9 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     else applyPlan(row, shiftPlan(def, item, cal, n), 'move');
   };
   const onRowKey = (row: GanttRow) => (e: KeyboardEvent<HTMLElement>) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    if (!e.altKey || e.ctrlKey || e.metaKey || !e.key.startsWith('Arrow')) return;
     e.preventDefault();
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') return row.phase ? say(M.PHASE_READONLY) : lines.move(e.key === 'ArrowUp' ? 'up' : 'down', row.id);
     keyMove(row, e.key === 'ArrowRight' ? 1 : -1, e.shiftKey);
   };
 
@@ -660,7 +669,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     busyRef.current = true;
     setBusy(true);
     try {
-      const r = await revertGesture(gcall, step.undo, { onSaved: keep, redo: way === 'redo' });
+      const r = await revertGesture(gcall, step.undo, { onSaved: keep, onPlaced: lines.placed, atomic: withBatch as unknown as Atomic<GanttCall>, redo: way === 'redo' });
       settle(way, r);
       const report = r.ok ? r.report : null;
       const told = report ? M.undoReport(report.restored, report.kept.map((k) => ({ ref: refOf(k.itemId), why: k.why })), report.linkWhy, report.linkNote) : M.announceUndone;
@@ -1089,7 +1098,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           </FocusBack>
         )}
       </div>
-      {canEdit && targets.length > 0 && <PlanPicked count={targets.length} busy={busy} onShift={(n) => (n === null ? say(M.GROUP_ZERO) : moveGroup(n))} onClear={clearPicked} />}
+      {canEdit && targets.length > 0 && <PlanPicked count={targets.length} busy={busy} onShift={(n) => (n === null ? say(M.GROUP_ZERO) : moveGroup(n))} onRow={lines.move} onClear={clearPicked} />}
 
       {hasDrawing && (
         <button type="button" className="btn btn-secondary btn-sm gantt-skip" onClick={() => listRef.current?.focus()}>
@@ -1136,6 +1145,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           onPerson={typePerson}
           picked={picked}
           onPick={canEdit ? pick : undefined}
+          onDrop={canEdit ? lines.drop : undefined}
           onStale={(id) => say(`Rien n’a changé. ${skippedLine([{ ref: refOf(id), why: CHANGED_SINCE }])}`)}
         />
         <div className="pos-gantt" ref={chartRef} role="region" aria-label={M.GANTT_REGION} aria-describedby={`gantt-hint-${view.key}`} data-testid="gantt-chart" data-scale={scalePlan.level}>
@@ -1456,30 +1466,4 @@ function FocusBack({ children }: { children: ReactNode }) {
   const box = useRef<HTMLSpanElement>(null);
   useFocusBack(box);
   return <span ref={box}>{children}</span>;
-}
-
-/**
- * Attend que SVAR ait mesuré le diagramme. Avant, il ne borne pas le défilement : sur un planning qui commence plus tard, « aujourd'hui » le menait
- * loin à gauche du diagramme, qui restait alors sans dates ni flèches (vu sur une machine lente).
- */
-function onceMeasured(api: IApi, go: () => void, tries = 600): void {
-  if (((api.getState() as { _chartWidth?: number })._chartWidth ?? 0) > 0) go();
-  else if (tries > 0) requestAnimationFrame(() => onceMeasured(api, go, tries - 1));
-}
-
-/** Barres qui suivent celle que la souris tire (D-942) : décalées de `dx` points ; les autres reviennent à leur place. SVAR écrit `:<id>`. */
-function followDrag(chart: HTMLElement, ids: readonly string[], dx: number): void {
-  const wanted = new Set(dx === 0 ? [] : ids);
-  for (const bar of chart.querySelectorAll<HTMLElement>('.wx-bar[data-task-id]')) {
-    const to = wanted.has((bar.dataset.taskId ?? '').replace(/^:/, '')) ? `${dx}px 0` : '';
-    if (bar.style.translate !== to) bar.style.translate = to;
-  }
-}
-
-/** Fait défiler le diagramme jusqu'à aujourd'hui moins sept jours (UX-N10) ; par mois, jusqu'au début du mois, pour voir sa colonne entière. */
-function scrollToToday(api: IApi, level: string | null): void {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(level === 'month' ? 1 : d.getDate() - 7);
-  api.exec('scroll-chart', { date: d });
 }
