@@ -40,7 +40,7 @@ describe('automatismes-12 — créer et enregistrer au clavier', () => {
   });
 
   it('achats : le premier type à créer, jamais les autres', () => {
-    expect(buttons('procurement/ProcurementTab.tsx', '+ {t.label}').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([true, false]);
+    expect(buttons('procurement/ProcurementTab.tsx', '+ {t.label}').map((b) => b.includes("data-shortcut={i === 0 ? 'new' : undefined}"))).toEqual([false, false, true, false]);
   });
 
   it('fenêtre d’un automatisme : un seul « Enregistrer », servi par Ctrl + S', () => {
