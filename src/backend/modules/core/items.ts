@@ -33,8 +33,9 @@ import { withoutUndoneMoves } from '../../../core/domain/undone-moves';
 import { unreadableNames } from '../../../core/domain/unreadable-items';
 import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint } from '../../../core/domain/task-constraint';
 // BAO-8, relance 1 de 4a (D-271, CH-211) : données de l'outil d'une ligne budgétaire (cause, coût, « vu », somme gardée).
-// Relance 2 (CH-231) : lecture tolérante (`budgetToolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
-import { budgetToolFields, budgetToolReadFields, paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
+// Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
+import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
+import { toolFields, toolReadFields } from '../../../core/domain/tool-fields';
 import { passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
@@ -101,7 +102,7 @@ export const ORIGIN_KINDS: readonly string[] = ['manual', 'proposal', 'import', 
 /** Ce que la méthode ne sait pas lire dans des valeurs enregistrées ; `null` : elle n'a pas ce type. */
 export function fieldIssues(def: MethodDefinition, typeKey: string, fields: Record<string, unknown>): Issue[] | null {
   const type = findType(def, typeKey);
-  return type ? applyFieldPatch([...type.fields, ...budgetToolReadFields(def, type.key)], {}, fields).issues : null;
+  return type ? applyFieldPatch([...type.fields, ...toolReadFields(def, type.key)], {}, fields).issues : null;
 }
 
 export function toItem(r: ItemRow): Item {
@@ -336,7 +337,7 @@ export class ItemService {
       if (f.type === 'file') fields[f.key] = mapLinked(fields[f.key] ?? null, (v) => (fileLinkId(v) === fileId ? null : v));
     }
     if (diffRecords(current.fields, fields).length === 0) return;
-    const defs = [...type.fields, ...budgetToolFields(def, type.key)];
+    const defs = [...type.fields, ...toolFields(def, type.key)];
     const { values } = settleComputed(defs, current, applyFormulas(defs, fields, current.title));
     this.s.db.run('UPDATE items SET fields = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?', JSON.stringify(values), this.s.now(), this.s.actor.name, itemId);
     this.s.record({ projectId: project.id, entityKind: 'item', entityId: itemId, action: 'updated', changes: diffRecords(current.fields, values, 'fields.'), data: { ref: current.ref } });
@@ -476,7 +477,7 @@ export class ItemService {
       this.s.projects.assertWritable(project, type.key);
       const title = params.title === undefined ? current.title : params.title.trim();
       const resolved = params.phase === undefined ? { phase: current.phase, issues: [] as Issue[] } : this.resolvePhase(def, project, params.phase);
-      const defs = [...type.fields, ...budgetToolFields(def, type.key)];
+      const defs = [...type.fields, ...toolFields(def, type.key)];
       const patched = params.fields ? applyFieldPatch(defs, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
       const issues = [...this.rejectComputed(type, params.fields), ...patched.issues];
       const { values: computed, issues: overLimits } = settleComputed(defs, current, applyFormulas(defs, patched.values, title));

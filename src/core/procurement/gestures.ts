@@ -4,12 +4,14 @@
  * passe l'appel d'un lot : tout est enregistré, ou rien.
  */
 import type { ApiParams, ApiResult } from '../contracts/api';
-import type { ProcurementConfig, ProcurementEquipmentTypeConfig, ProcurementOrderLineRow, ProcurementOrderLineTypeConfig, ProcurementPieceTypeConfig, ProcurementReceiptLineTypeConfig, ProcurementReceiptTypeConfig } from '../contracts/api/procurement';
+import type { ProcurementConfig, ProcurementEquipmentTypeConfig, ProcurementInstallment, ProcurementOrderLineRow, ProcurementOrderLineTypeConfig, ProcurementPieceTypeConfig, ProcurementReceiptLineTypeConfig, ProcurementReceiptTypeConfig } from '../contracts/api/procurement';
 import type { FieldValues, Item, TransitionOption } from '../contracts/entities';
 import { PosError } from '../contracts/errors';
 import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
+import { roundAmount } from '../finance/format';
+import { installmentsOf, installmentsText, PAYMENTS_FIELD } from './payments';
 
 export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -150,7 +152,19 @@ export function handOver(call: GestureCall, def: MethodDefinition, cfg: Procurem
   return fillAndClose(call, def, item, fields);
 }
 
-/** Facture payée : sa date, puis son statut. */
+/** Facture payée, ou ce qu'il en restait : sa date, puis son statut. */
 export function payInvoice(call: GestureCall, def: MethodDefinition, cfg: Pick<ProcurementPieceTypeConfig, 'paymentDateField'>, item: Pick<Item, 'id' | 'rev'>, date: string): Promise<Item> {
   return fillAndClose(call, def, item, values([[cfg.paymentDateField, date]]));
+}
+
+/** Une partie de la facture est payée (D-818) : elle s'ajoute aux paiements partiels, le statut ne change pas. */
+export async function payPart(call: GestureCall, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, payment: ProcurementInstallment): Promise<Item> {
+  if (!Number.isFinite(payment.amount) || roundAmount(payment.amount) <= 0) throw new PosError('VALIDATION', 'Écrivez la somme payée.');
+  if (left === null || roundAmount(payment.amount) >= left) throw new PosError('VALIDATION', 'Cette somme n’est pas une partie de ce qui reste à payer.');
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText([...installmentsOf(item.fields), payment]) } });
+}
+
+/** Retire un paiement partiel écrit par erreur ; `index` suit l'ordre de `installmentsOf`. */
+export function removePart(call: GestureCall, item: Pick<Item, 'id' | 'rev' | 'fields'>, index: number): Promise<Item> {
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText(installmentsOf(item.fields).filter((_, i) => i !== index)) } });
 }
