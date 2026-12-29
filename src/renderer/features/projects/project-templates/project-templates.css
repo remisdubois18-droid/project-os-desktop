@@ -28,6 +28,43 @@
 .project-template-extras { display: grid; margin: 0; padding: 0; list-style: none; }
 .project-template-extras > li { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); }
 .project-template-extras > li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* Planning d'un modèle (D-992) : les noms restent à gauche, les jours en haut, et le reste défile. */
+.template-planning-frame { display: grid; gap: 10px; min-width: 0; }
+.template-planning-tools { display: flex; align-items: center; gap: 4px; }
+.template-planning-tools > p { flex: 1; margin: 0; }
+.template-planning { --names: min(300px, 45vw); position: relative; max-height: 65vh; overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.template-planning-head { position: sticky; z-index: 4; inset-block-start: 0; display: flex; width: max-content; min-width: 100%; height: 28px; border-bottom: 1px solid var(--border); background: var(--surface-2); }
+.template-planning-head > .template-planning-name { height: 100%; background: var(--surface-2); }
+.template-planning-track { position: relative; flex: 1 0 auto; }
+.template-planning-track > span { position: absolute; inset-block-start: 6px; padding-inline-start: 4px; border-inline-start: 1px solid var(--border-strong); color: var(--text-2); font-size: var(--size-small); line-height: 1.2; white-space: nowrap; }
+.template-planning-body { position: relative; display: flex; width: max-content; min-width: 100%; }
+.template-planning-names { position: sticky; z-index: 3; order: -1; inset-inline-start: 0; flex: none; margin: 0; padding: 0; background: var(--surface); list-style: none; }
+.template-planning-name { position: sticky; z-index: 1; inset-inline-start: 0; display: flex; flex: none; flex-direction: column; align-items: flex-start; justify-content: center; box-sizing: border-box; width: var(--names); height: var(--row); padding-inline-end: 8px; border-inline-end: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.template-planning-name > * { max-width: 100%; overflow: hidden; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.template-planning-canvas { position: relative; flex: 1 0 auto; background: repeating-linear-gradient(to right, var(--border) 0 1px, transparent 1px calc(var(--day) * 5)); }
+.template-planning-canvas > svg { position: absolute; z-index: 1; inset: 0; overflow: visible; pointer-events: none; }
+.template-planning-canvas marker path { fill: var(--text-2); }
+.template-planning-link { fill: none; stroke: var(--text-2); stroke-width: 1.5; }
+.template-planning-link.is-new { stroke: var(--primary); stroke-dasharray: 4 3; }
+.template-planning-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
+.template-planning-canvas g:is(.is-chosen, :hover, :focus-visible) > .template-planning-link { stroke: var(--primary); stroke-width: 2.5; }
+.template-planning-canvas g:focus-visible { outline: none; }
+.template-planning-line { position: absolute; inset-inline: 0; height: var(--row); box-sizing: border-box; border-bottom: 1px solid var(--border); }
+.template-planning-line.is-target { background: var(--primary-soft); }
+.template-planning-bar { position: absolute; z-index: 2; inset-block: 9px; min-width: 5px; min-height: 0; padding: 0; border: 0; border-radius: 5px; background: var(--primary); cursor: grab; touch-action: none; scroll-margin-inline: calc(var(--names) + 24px) 40px; }
+.template-planning-bar.is-group { inset-block: 15px; border-radius: 2px; background: var(--text-2); cursor: pointer; }
+.template-planning-bar.is-milestone { border-radius: 999px; }
+.template-planning-bar.is-extra { background: var(--muted); }
+.template-planning-bar.is-dragged { cursor: grabbing; box-shadow: 0 0 0 2px var(--focus); }
+.template-planning-edge { position: absolute; inset-block: 0; inset-inline-end: 0; width: min(8px, 50%); border-inline-end: 3px solid color-mix(in srgb, var(--surface) 55%, transparent); border-radius: 0 5px 5px 0; cursor: ew-resize; touch-action: none; }
+.template-planning-dot { position: absolute; z-index: 2; inset-block-start: calc(50% - 6px); width: 12px; height: 12px; margin-inline-start: 2px; box-sizing: border-box; border: 2px solid var(--primary); border-radius: 50%; background: var(--surface); cursor: crosshair; opacity: 0; touch-action: none; }
+.template-planning-line:is(:hover, :focus-within) > .template-planning-dot { opacity: 1; }
+.template-planning-line > .btn { position: absolute; inset-block-start: 5px; inset-inline-start: 6px; }
+.template-planning-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.template-planning-add { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.template-planning-add > .form-field { margin: 0; }
+.template-planning-add > .form-field:first-child { flex: 1 1 260px; }
+.template-planning-add > .checkbox { padding-block-end: 8px; }
 /* La barre situe l'élément entre le premier et le dernier jour du modèle ; les jours sont écrits à côté. */
 .project-template-track { position: relative; min-width: 180px; }
 .project-template-track > span { position: absolute; inset-block: calc(50% - 5px); min-width: 4px; border-radius: 3px; background: var(--primary); }

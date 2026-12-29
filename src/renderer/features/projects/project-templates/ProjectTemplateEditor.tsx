@@ -97,6 +97,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
     onCopied,
   });
   const { content, setContent } = draft;
+  const [meeting, setMeeting] = useState<number | 'new' | null>(null);
   // Un champ de la fiche vidé reste montré : on peut le remplir de nouveau.
   const [sheetKeys] = useState(() => new Set(Object.keys(first.projectFields)));
   // Refait tout le projet d'essai : jamais pendant la frappe.
@@ -112,8 +113,8 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
           <strong>À compléter pour créer un projet :</strong> {gaps.slice(0, 3).map((g) => `« ${g.title} » : ${g.message}`).join(' ')}{gaps.length > 3 && ` Et ${gaps.length - 3} de plus.`}
         </p>
       )}
-      <TemplateComposer content={content} def={def} onChange={setContent} />
-      <TemplateExtras content={content} def={def} onChange={setContent} />
+      <TemplateComposer content={content} def={def} onChange={setContent} onOpenMeeting={setMeeting} />
+      <TemplateExtras content={content} def={def} editing={meeting} setEditing={setMeeting} onChange={setContent} />
       {def.phases.length > 0 && (
         <section aria-labelledby="pte-phases">
           <h2 id="pte-phases">Fin prévue des étapes</h2>
