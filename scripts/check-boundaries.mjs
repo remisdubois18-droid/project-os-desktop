@@ -100,6 +100,8 @@ const DECLARED_EXCEPTIONS = [
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles'] },
   // Retour d'un prêt : ce que ce poste garde d'un élément supprimé pour de bon par l'autre personne part par les crochets de la corbeille.
   { from: 'backend/modules/projectfile/update.ts', to: 'backend/modules/trash/purge-project.ts', names: ['dropItemData'] },
+  // D-841 : les anciens fichiers mis de côté partent par la même liste, reprise à l'ouverture suivante.
+  { from: 'backend/modules/projectfolder/access.ts', to: 'backend/modules/trash/pending-files.ts', names: ['notePendingFiles', 'removePendingFiles'] },
   { from: 'backend/modules/projectcopy/take-over.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectfile/take.ts', to: 'backend/modules/trash/pending-files.ts', names: ['removePendingFiles'] },
   { from: 'backend/modules/projectcopy/versions.ts', to: 'backend/modules/projectfolder/access.ts', names: ['FolderAccess', 'FolderRow'] },

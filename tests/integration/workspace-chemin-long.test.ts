@@ -128,7 +128,7 @@ describe('EC-60 : création et ouverture d’un espace refusées par le système
       close.mockRestore();
     }
     expect(existsSync(join(dir, LOCK_FILE))).toBe(false);
-    rmSync(journal);
+    rmSync(journal, { force: true }); // la fermeture retire déjà le journal (D-842)
     await expect(app2.call('workspace.open', { directory: dir })).resolves.toMatchObject({ name: 'Journal' });
     app2.dispose();
   });

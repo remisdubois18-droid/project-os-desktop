@@ -307,14 +307,17 @@ export class SqliteDb implements Db {
         db.prepare('SELECT count(*) FROM sqlite_master').get();
       }
       db.exec('PRAGMA foreign_keys = ON');
+      // D-843 : le texte d'une base n'est pas cru sur parole. (Le mode défensif, lui, est toujours posé par better-sqlite3.)
+      db.exec('PRAGMA trusted_schema = OFF');
       db.exec('PRAGMA busy_timeout = 5000');
       // Pages gardées en mémoire (D-665) : 64 Mio au lieu de 16. Une page relue sur le disque est aussi déchiffrée. La mémoire n'est
       // prise qu'à mesure des lectures : une petite base n'en consomme pas plus.
       db.exec('PRAGMA cache_size = -65536');
       if (!readonly) {
-        // Journal classique (fichier unique hors transaction) : robuste sur partages réseau et
-        // simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la vitesse.
-        db.exec('PRAGMA journal_mode = DELETE');
+        // Journal classique : robuste sur partages réseau et simple à sauvegarder ; synchronous FULL privilégie la durabilité sur la
+        // vitesse. Fin d'un geste : le journal est vidé puis attendu sur le disque (D-842). Le retirer, comme avant, n'attendait rien : après une
+        // coupure de courant, il pouvait revenir et faire annuler les derniers gestes, pourtant confirmés à l'écran.
+        db.exec('PRAGMA journal_mode = TRUNCATE');
         db.exec('PRAGMA synchronous = FULL');
         // Effacement sécurisé : le contenu supprimé ou remplacé est écrasé par des zéros dans le fichier, et non laissé
         // lisible dans les pages libérées (conservation appliquée, R-31 ; revue de la mission 2 de M, M2-M-1).
@@ -329,6 +332,19 @@ export class SqliteDb implements Db {
     return db;
   }
 
+  /** Ferme la connexion et retire son journal vide (D-842) : fermé, un Espace de travail garde les mêmes fichiers qu'avant. */
+  private static closeNative(db: NativeDb): void {
+    if (!db.readonly && !db.memory) {
+      try {
+        db.pragma('busy_timeout = 0');
+        db.pragma('journal_mode = DELETE');
+      } catch {
+        /* base tenue ou injoignable : un journal vide reste, sans effet */
+      }
+    }
+    db.close();
+  }
+
   /**
    * Remplace le fichier de la base ouverte par `source` — la même base, chiffrée par la clé neuve `key` — puis rouvre la
    * connexion avec cette clé (D-396, renouvellement de la clé de l'espace, constat SEC-N09). Hors transaction seulement.
@@ -340,7 +356,7 @@ export class SqliteDb implements Db {
     if (key.length !== DB_KEY_BYTES) throw new TypeError('La clé d’une base doit faire 32 octets.');
     if (this.db.readonly) throw new Error('Remplacement impossible d’une base ouverte en lecture seule.');
     this.cache.clear();
-    this.db.close();
+    SqliteDb.closeNative(this.db);
     try {
       renameSync(source, this.path);
     } catch (e) {
@@ -531,6 +547,6 @@ export class SqliteDb implements Db {
 
   close(): void {
     this.cache.clear();
-    if (this.db.open) this.db.close();
+    if (this.db.open) SqliteDb.closeNative(this.db);
   }
 }
