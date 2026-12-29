@@ -34,6 +34,7 @@ export const shellModule: BackendModule = {
     'shell.getQuickAddShortcut': unsupported,
     'shell.setQuickAddShortcut': unsupported,
     'shell.holdQuickAddShortcut': unsupported,
+    'shell.previewForm': unsupported,
     'shell.notifyBoardCards': unsupported,
     'shell.notifyPersonal': unsupported,
     'shell.notifyForYou': unsupported,
