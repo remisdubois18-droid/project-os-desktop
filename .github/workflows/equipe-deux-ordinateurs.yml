@@ -1,0 +1,135 @@
+name: Équipe sur deux Windows séparés
+
+# Recette du mode équipe (docs/qualite/RECETTE_EQUIPE.md) sans deux vrais ordinateurs : deux Windows 11 complets, chacun dans sa machine virtuelle, avec
+# son compte standard, son horloge, son client de partage et son câble réseau, et un serveur de fichiers. Appelé seulement par « Essai dossier partagé (à
+# la main) », partie « deux-ordinateurs ». Windows vient de la version d'évaluation publiée par Microsoft ; rien n'est gardé après le passage.
+on:
+  workflow_call:
+    inputs:
+      sans_application:
+        description: Mise au point, les deux Windows seulement
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  # Mêmes empreintes que la Recette Windows.
+  ONE_WASM_MANIFEST_SHA256: dd5c70784eba586196300027c2ff9ae3bf02d5afa35e4916945529a893161386
+  ONE_WASM_MODULE_SHA256: 90341eb0b09f9aaf0ac5bb8de7c13c7c342e1e56698c0a00c241dd14f43e81ba
+
+jobs:
+  deja:
+    name: Paquet déjà construit pour ces sources ?
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      cle: ${{ steps.cle.outputs.cle }}
+      present: ${{ steps.cache.outputs.cache-hit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - id: cle
+        run: echo "cle=paquet-equipe-$(git rev-parse HEAD:src HEAD:scripts HEAD:resources HEAD:package-lock.json HEAD:package.json HEAD:electron-builder.yml | sha256sum | cut -c1-32)" >> "$GITHUB_OUTPUT"
+      - id: cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { key: '${{ steps.cle.outputs.cle }}', path: paquet, enableCrossOsArchive: true, lookup-only: true }
+
+  composant-one:
+    name: Composant OneNote (préparé sous Ubuntu)
+    needs: deja
+    if: ${{ !inputs.sans_application && needs.deja.outputs.present != 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: '24.24.0' }
+      - run: bash scripts/windows/preparer-composant-one.sh "$ONE_WASM_MANIFEST_SHA256" "$ONE_WASM_MODULE_SHA256"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: equipe-composant-one-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+
+  # Paquet de recette (docs/securite/SEC02_FUSIBLES.md) : le paquet livré refuse tout pilotage. Transmis par le cache, jamais déposé en artefact.
+  paquet:
+    name: Installateur de recette
+    needs: [deja, composant-one]
+    runs-on: windows-2022
+    timeout-minutes: 110
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: '24.24.0' }
+      - name: Dépendances exactes
+        timeout-minutes: 12
+        shell: pwsh
+        run: |
+          npm.cmd ci --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node node_modules/electron/install.js
+          exit $LASTEXITCODE
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          key: equipe-composant-one-${{ github.sha }}-${{ github.run_id }}
+          path: build/one/win32-x64
+          enableCrossOsArchive: true
+          fail-on-cache-miss: true
+      - name: Composants livrés
+        timeout-minutes: 45
+        shell: pwsh
+        run: |
+          $jdk = $env:JAVA_HOME_21_X64
+          "JAVA_HOME=$jdk" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $env:JAVA_HOME = $jdk
+          $env:PROJECT_OS_BUILD_JAVA = Join-Path $jdk 'bin\java.exe'
+          foreach ($geste in @('scripts/prepare-access.mjs', 'scripts/fetch-local-stt.mjs --source=hf', 'scripts/prepare-composants.mjs')) {
+            cmd /c "node $geste 2>&1"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          node scripts/windows/verifier-composant-one.mjs build/one/win32-x64 $env:ONE_WASM_MANIFEST_SHA256 $env:ONE_WASM_MODULE_SHA256
+          exit $LASTEXITCODE
+      - name: Construire
+        timeout-minutes: 30
+        shell: pwsh
+        run: |
+          $env:POS_DIST_RECETTE = '1'
+          cmd /c "node scripts/dist-win.mjs 2>&1"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force paquet | Out-Null
+          Copy-Item release/Project-OS-Setup-*.exe paquet/installateur.exe
+          Get-Item paquet/* | Format-Table Name, Length
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { key: '${{ needs.deja.outputs.cle }}', path: paquet, enableCrossOsArchive: true }
+
+  recette:
+    name: Recette de l'équipe, deux Windows 11
+    needs: [deja, paquet]
+    if: ${{ !cancelled() && needs.deja.result == 'success' && (inputs.sans_application || needs.deja.outputs.present == 'true' || needs.paquet.result == 'success') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    env:
+      SANS_APPLICATION: ${{ inputs.sans_application && '1' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: { node-version: '24.24.0' }
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - if: ${{ !inputs.sans_application }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with: { key: '${{ needs.deja.outputs.cle }}', path: paquet, enableCrossOsArchive: true, fail-on-cache-miss: true }
+      - name: Réseau, serveur de fichiers et disques
+        timeout-minutes: 30
+        run: bash tests/deux-ordinateurs/preparer.sh
+      - name: Installer les deux Windows, puis jouer la recette
+        timeout-minutes: 130
+        run: node tests/deux-ordinateurs/chef.mjs
+      - name: Résultats
+        if: always()
+        run: cat "$RUNNER_TEMP/deux/resultats.md" >> "$GITHUB_STEP_SUMMARY" || true

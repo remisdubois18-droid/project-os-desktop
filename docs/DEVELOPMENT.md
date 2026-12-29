@@ -98,6 +98,7 @@ ne voit que les étiquettes du clone : lancer `git fetch --tags` avant de constr
   Une autre joue le passage de la version principale à celle-ci (`tests/e2e/mise-a-jour-version.spec.ts`) : les deux installateurs l'un par-dessus
   l'autre, puis le retour en arrière. `e2e_parts: mise-a-jour` la joue seule ; ailleurs que sous Windows, deux dossiers construits suffisent (voir l'essai).
 - Essai sur un vrai dossier partagé (à la main seulement) : `.github/workflows/essai-dossier-partage.yml` et `tests/reseau/` ; constats et règles dans `docs/conception/DOSSIER_RESEAU_ESSAIS.md`.
+  Sa partie `deux-ordinateurs` joue la recette de l'équipe sur deux Windows 11 séparés (`tests/deux-ordinateurs/`, `docs/qualite/RECETTE_EQUIPE.md`).
 - **Navigation dans les e2e** (D-260, D-261, mise à jour pour les cinq parties D-348) : un essai (e2e, aide de
   `tests/fixtures/` ou essai de `tests/qualite/` : la règle vaut aussi pour ces deux dossiers) n'ouvre, n'attend ni ne
   liste une rubrique du menu du projet (nav « Menu du projet », huit espaces depuis D-443 : seul l'espace ouvert montre ses rubriques ; l'aide ouvre l'espace d'abord) que par

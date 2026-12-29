@@ -1,7 +1,22 @@
 # Recette du mode équipe sur deux ordinateurs
 
-À faire avec le propriétaire, sur deux vrais ordinateurs Windows. Comptez une heure. Tant qu'elle n'est pas faite, UC-36 et UC-42 ne sont pas
-« vérifiés ». N'utilisez que des projets d'essai.
+Deux façons de la jouer. Seule, sur GitHub : deux Windows 11 complets et séparés, chacun son compte, son horloge et sa carte réseau, avec un vrai
+partage réseau entre les deux (choix du propriétaire, 28/12/2026, faute de deux postes). À la main, sur deux vrais ordinateurs : comptez une heure,
+avec des projets d'essai seulement. Elle garde son utilité avant de confier l'outil à une vraie équipe, voir « Ce que l'essai seul ne montre pas ».
+
+## La jouer seule
+
+Lancer « Essai dossier partagé (à la main) », partie `deux-ordinateurs` : environ 45 minutes. Le code est dans `tests/deux-ordinateurs/`. Pour mettre
+l'essai au point sans attendre Windows : `npm run build`, puis `node tests/deux-ordinateurs/a-blanc.mjs`, cinq minutes sous Linux.
+
+### Ce que l'essai seul ne montre pas
+
+- Le Wi-Fi et la veille d'un vrai portable. La veille jouée est la veille prolongée de Windows ; le réseau est coupé comme un câble débranché.
+- Un antivirus, un pare-feu ou des réglages d'entreprise.
+- La fenêtre de Windows où l'on choisit le dossier : l'essai répond à sa place.
+- L'installateur remis aux personnes : il refuse d'être piloté. L'essai prend le même code, dans un paquet de recette jamais diffusé.
+- Le petit serveur : essayé ailleurs, pas par cette recette.
+- À l'étape 7, un risque changé hors réseau ; à l'étape 11, le message affiché à la personne en Lecture. L'essai vérifie que le geste est refusé.
 
 ## Avant de commencer
 
@@ -36,6 +51,11 @@ Refaire les étapes 1 à 9 avec le [petit serveur](../guide/SERVEUR-EQUIPE.md) s
 
 | Date | Version | Windows des deux ordinateurs | Dossier partagé ou serveur | Étapes à revoir |
 |---|---|---|---|---|
-| | | | | |
+| 29/12/2026 | 0.10.5 (d571ce67c), essai seul | Windows 11 Entreprise, deux machines séparées, 90 secondes d'écart entre les horloges | Dossier partagé (Samba) | Aucune : les 15 étapes passent |
+
+Mesuré le 29/12/2026 : entrée dans l'équipe 10 s après l'accord ; projet, actions et document reçus en 29 s ; coupure annoncée en 11 s, sans ralentir
+les lectures (45 ms au plus) ; tout arrive une seule fois 8 à 13 s après le retour du réseau ; document de 60 Mo coupé en plein envoi, reçu au bit
+près en 126 s ; droits changés en 11 à 30 s ; après dix minutes de veille, mot de passe redemandé et échanges repris seuls en 10 à 26 s ; aucun nom
+lisible dans les 37 fichiers du partage ; la personne retirée l'apprend en 29 s et ne reçoit pas la suite.
 
 Pour une étape qui échoue, notez l'heure et le message affiché, sans copier de contenu confidentiel.
