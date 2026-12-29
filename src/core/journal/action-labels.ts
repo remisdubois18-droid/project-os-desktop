@@ -283,6 +283,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'forms.restored': 'Formulaire remis',
   'forms.exported': 'Formulaire enregistré pour être envoyé',
   'forms.answered': 'Réponse à un formulaire classée',
+  'visits.notes_imported': 'Notes de visite importées',
   'flows.undone': 'Annulation de ce qu’un automatisme avait fait',
   'automation.button_added': 'Bouton ajouté',
   'automation.button_saved': 'Bouton modifié',
