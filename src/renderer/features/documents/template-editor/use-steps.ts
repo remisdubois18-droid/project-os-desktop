@@ -1,31 +1,47 @@
-/** Annuler et rétablir d'une composition (classeur ou présentation) : une frappe suivie dans la même case compte pour une étape. */
-import { useCallback, useRef, useState } from 'react';
-
-const KEPT = 100;
+/** Annuler et rétablir d'une composition (classeur ou présentation), sur la pile commune (D-1109, D-1160). */
+import { useCallback, useState } from 'react';
+import type { TemplateDesign } from '../../../../core/contracts/api/documents-template-editor';
+import { jsonEqual } from '../../../../core/domain/canonical';
+import { tracked, trackChange, trackStep, type History, type UndoStep } from '../../../components/undo/undo-history';
 
 export interface Steps<T> {
   value: T;
+  history: History<T>;
   /** `field` : case en cours de frappe ; absent, le changement est une étape à lui seul. */
   change: (next: T, field?: string) => void;
-  undo: (() => void) | null;
-  redo: (() => void) | null;
+  /** Rend l'état obtenu, ou `null` s'il n'y avait rien à défaire. */
+  step: (kind: UndoStep) => T | null;
 }
 
 export function useSteps<T>(start: T): Steps<T> {
-  const [state, setState] = useState<{ past: readonly T[]; value: T; next: readonly T[] }>({ past: [], value: start, next: [] });
-  const typing = useRef<string | null>(null);
+  const [trace, setTrace] = useState(() => tracked(start));
   const change = useCallback((value: T, field?: string) => {
-    const same = field !== undefined && typing.current === field;
-    typing.current = field ?? null;
-    setState((s) => ({ past: same && s.past.length > 0 ? s.past : [...s.past.slice(-KEPT + 1), s.value], value, next: [] }));
+    const at = Date.now();
+    setTrace((t) => trackChange(t, value, field ?? null, at));
   }, []);
-  const go = (back: boolean) => () => {
-    typing.current = null;
-    setState((s) => {
-      const from = back ? s.past : s.next;
-      if (from.length === 0) return s;
-      return back ? { past: s.past.slice(0, -1), value: s.past.at(-1)!, next: [s.value, ...s.next] } : { past: [...s.past, s.value], value: s.next[0]!, next: s.next.slice(1) };
-    });
+  const step = (kind: UndoStep): T | null => {
+    const next = trackStep(trace, kind);
+    if (next === trace) return null;
+    setTrace(next);
+    return next.now;
   };
-  return { value: state.value, change, undo: state.past.length ? go(true) : null, redo: state.next.length ? go(false) : null };
+  return { value: trace.now, history: trace.history, change, step };
+}
+
+const partsOf = (d: TemplateDesign): readonly unknown[] => (d.kind === 'xlsx' ? d.sheets : d.slides);
+
+/** Vrai si, sur cette diapositive, plus d'un bloc a changé de contenu ou de rang : le bloc choisi, connu par son rang, n'est plus sûr. */
+export function blocksMoved(before: TemplateDesign, after: TemplateDesign, slide: number): boolean {
+  const of = (d: TemplateDesign) => { const s = d.kind === 'pptx' ? d.slides[slide] : undefined; return s?.kind === 'free' ? s.blocks : []; };
+  const [a, b] = [of(before), of(after)];
+  return a.length !== b.length || a.filter((x, i) => !jsonEqual(x, b[i])).length > 1;
+}
+
+/** Feuille ou diapositive à montrer après `before` devenu `after` : celle qui a changé ; `current` si elle a changé aussi, ou si aucune n'a changé. */
+export function changedPart(before: TemplateDesign, after: TemplateDesign, current: number): number {
+  const [a, b] = [partsOf(before), partsOf(after)];
+  const changed = (i: number) => !jsonEqual(a[i] ?? null, b[i] ?? null);
+  if (a.length === b.length && changed(current)) return current;
+  const first = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => i).find(changed);
+  return Math.min(first ?? current, b.length - 1);
 }

@@ -13,7 +13,10 @@ import { formatDateTime } from '../../components/dates';
 import { confirmLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { UndoButtons } from '../../components/undo/UndoButtons';
+import { tracked, trackChange, trackStep, type UndoStep } from '../../components/undo/undo-history';
 import { useRunner } from '../../components/use-runner';
+import { changeEnd, changedField, savedTitle, typedIn, type MessageText as Text } from './message-steps';
 
 const ONLY_HERE = 'Sur cet ordinateur seulement';
 const TO_TEAM = 'Proposer à l’équipe…';
@@ -114,8 +117,6 @@ export function MessageTemplatesList({ onOpen }: { onOpen: (t: MessageTemplate) 
   );
 }
 
-type Text = Pick<MessageTemplate, 'title' | 'subject' | 'body'>;
-
 /** Texte gardé pendant l'écriture (D-673), ou `null` s'il ne se lit pas. */
 export function resumedMessage(copy: Pick<DraftCopy, 'content'>): Text | null {
   try {
@@ -129,7 +130,13 @@ export function resumedMessage(copy: Pick<DraftCopy, 'content'>): Text | null {
 
 export function MessageTemplateEditor({ template, onClose }: { template: MessageTemplate; onClose: () => void }) {
   const [saved, setSaved] = useState(template);
-  const [draft, setDraft] = useState<Text>({ title: template.title, subject: template.subject, body: template.body });
+  const [trace, setTrace] = useState(() => tracked<Text>({ title: template.title, subject: template.subject, body: template.body }));
+  const draft = trace.now;
+  /** `isTyped` : une frappe suivie dans le même champ ne fait qu'une étape. */
+  const edit = (field: keyof Text, value: string, isTyped = true) => {
+    const at = Date.now();
+    setTrace((t) => trackChange(t, { ...t.now, [field]: value }, isTyped ? typedIn(field, value) : null, at));
+  };
   const [format, setFormat] = useState<CommunicationFormat>('mail');
   const inTeam = useInTeam();
   const { run, error, busy } = useRunner();
@@ -145,7 +152,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
     setRefused(!text);
     if (!text) return;
     copy.adopt(kept.id);
-    setDraft(text);
+    setTrace(tracked(text));
   };
   const save = async (): Promise<boolean> => {
     const { draft: sent, saved: base } = latest.current;
@@ -153,7 +160,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
     if (!done) return false;
     setSaved(done);
     // Les espaces autour du nom sont retirés par le service ; ce qui s'est tapé pendant l'envoi reste.
-    setDraft((d) => (d.title === sent.title ? { ...d, title: done.title } : d));
+    setTrace((t) => savedTitle(t, sent.title, done.title));
     return true;
   };
   useDirtyGuard(dirty, save, 'save');
@@ -173,12 +180,13 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
   /* Une valeur se pose dans l'objet ou dans le corps, selon le dernier champ touché. */
   const subject = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLTextAreaElement>(null);
+  const title = useRef<HTMLInputElement>(null);
   const [into, setInto] = useState<'subject' | 'body'>('body');
   const put = (where: 'subject' | 'body', change: (value: string, from: number, to: number) => { value: string; at: number }) => {
     const el = where === 'subject' ? subject.current : body.current;
     if (!el) return;
     const next = change(draft[where], el.selectionStart ?? draft[where].length, el.selectionEnd ?? draft[where].length);
-    setDraft((d) => ({ ...d, [where]: next.value }));
+    edit(where, next.value, false);
     window.setTimeout(() => {
       el.focus();
       el.setSelectionRange(next.at, next.at);
@@ -195,6 +203,20 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       const text = lines.map((l) => (all ? l.slice(sign.length) : l.startsWith(sign) ? l : sign + l)).join('\n');
       return { value: v.slice(0, start) + text + v.slice(end), at: start + text.length };
     });
+  const step = (kind: UndoStep) => {
+    const next = trackStep(trace, kind);
+    const field = changedField(draft, next.now);
+    setTrace(next);
+    const writes = [title, subject, body].some((f) => f.current === document.activeElement);
+    const el = field && { title, subject, body }[field].current;
+    if (!field || !el || !writes) return;
+    // Au clavier, le curseur va là où le texte vient de changer, pas à la fin du message.
+    const at = changeEnd(draft[field], next.now[field]);
+    window.setTimeout(() => {
+      el.focus();
+      el.setSelectionRange(at, at);
+    }, 0);
+  };
   const shown = useMemo(() => renderCommunication(draft, EXAMPLE_CONTEXT, format), [draft, format]);
   const finish = async () => {
     setEnding(true);
@@ -214,6 +236,7 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
         <Button variant="ghost" onClick={() => void back()}>Retour aux modèles</Button>
         <h1>{saved.title}</h1>
         <span className="small muted" role="status">{dirty ? 'Modifications non enregistrées' : 'Tout est enregistré'}{inTeam && ` · ${saved.shared ? 'Toute l’équipe voit ce modèle' : ONLY_HERE}`}</span>
+        <UndoButtons className="message-undo" history={trace.history} onStep={step} disabled={ending} fields="#message-title, #message-subject, #message-body" />
       </header>
       {refused && <ErrorBanner error={{ message: 'Ce brouillon ne peut pas être repris : il est abîmé. Le modèle n’a pas changé.' }} />}
       {/* Une saisie en cours n'est jamais remplacée : le brouillon attend qu'elle soit enregistrée. */}
@@ -221,17 +244,17 @@ export function MessageTemplateEditor({ template, onClose }: { template: Message
       <div className="template-editor-body" inert={ending}>
         <div className="template-canvas message-canvas">
           <FormField label="Nom du modèle" htmlFor="message-title" required>
-            <input id="message-title" value={draft.title} maxLength={COMMUNICATION_TITLE_MAX} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
+            <input id="message-title" ref={title} value={draft.title} maxLength={COMMUNICATION_TITLE_MAX} onChange={(e) => edit('title', e.target.value)} />
           </FormField>
           <FormField label="Objet" htmlFor="message-subject">
-            <input id="message-subject" ref={subject} value={draft.subject} maxLength={COMMUNICATION_SUBJECT_MAX} onFocus={() => setInto('subject')} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+            <input id="message-subject" ref={subject} value={draft.subject} maxLength={COMMUNICATION_SUBJECT_MAX} onFocus={() => setInto('subject')} onChange={(e) => edit('subject', e.target.value)} />
           </FormField>
           <div className="message-marks" role="group" aria-label="Mise en forme du message">
             <Button size="sm" onClick={() => mark('## ')}>Intertitre</Button>
             <Button size="sm" onClick={() => mark('- ')}>Liste à puces</Button>
           </div>
           <FormField label="Message" htmlFor="message-body">
-            <textarea id="message-body" ref={body} rows={14} value={draft.body} maxLength={COMMUNICATION_BODY_MAX} onFocus={() => setInto('body')} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+            <textarea id="message-body" ref={body} rows={14} value={draft.body} maxLength={COMMUNICATION_BODY_MAX} onFocus={() => setInto('body')} onChange={(e) => edit('body', e.target.value)} />
           </FormField>
           <section aria-labelledby="message-preview-title">
             <h2 id="message-preview-title">Aperçu, avec un projet imaginaire</h2>

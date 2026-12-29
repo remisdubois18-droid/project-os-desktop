@@ -412,6 +412,7 @@ Pour une liste du projet, comme les risques, ouvrez-la à gauche, cochez ses col
 **À savoir :**
 
 - **Enregistrer**, ou Ctrl + S, garde un brouillon. **Terminer** revient à la fiche du modèle, sans publier.
+- Les deux flèches du haut, ou Ctrl + Z et Ctrl + Y, annulent et rétablissent vos gestes, même après un enregistrement.
 - Pour corriger un modèle, cliquez sur **Modifier dans Project OS** sur sa fiche. Une version publiée ne change pas : un brouillon la suit.
 - L’application s’est arrêtée pendant que vous écriviez ? Rouvrez le modèle, puis cliquez sur **Reprendre ce texte**.
 - Le modèle est un vrai fichier : il s’ouvre aussi sans Project OS.
