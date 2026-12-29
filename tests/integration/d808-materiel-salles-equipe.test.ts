@@ -111,6 +111,26 @@ describe('D-808, équipe assemblée', () => {
     await bo.call('bookings.addThing', { name: 'Salle de Bo', kind: 'room', place: '', count: 1, notes: '' });
   }, 90_000);
 
+  it('une réservation suit l’identité du membre, pas le nom affiché (EQ-3, EQ-7, D-857)', async () => {
+    const { bo } = await projetPartage();
+    const prive = (await ana.call('projects.create', { name: 'Projet réservé à Ana', code: 'ANA', methodKey: 'builtin.simple' })).id;
+    const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+    await ana.call('bookings.save', { ...quand, thingId: id, label: 'Entretien', projectId: prive });
+    await tour(ana, bo);
+    const [vueBo] = await jour(bo);
+    // Bo se donne le même nom qu'Ana (deux homonymes, permis dans une équipe).
+    await bo.call('profile.update', { name: 'Ana', acknowledged: true });
+    // La réservation porte « Ana », mais elle reste à Ana : l'identité ne suit pas le nom.
+    expect(vueBo!.createdBy).toBe('Ana');
+    expect(vueBo!.mine).toBe(false);
+    await expect(bo.call('bookings.cancel', { id: vueBo!.id })).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    // Ana se renomme : sa réservation reste la sienne, ses conflits resteraient visibles.
+    await ana.call('profile.update', { name: 'Ana Dupont', acknowledged: true });
+    const [vueAna] = await jour(ana);
+    expect(vueAna!.mine).toBe(true);
+    expect(await ana.call('bookings.cancel', { id: vueAna!.id })).toMatchObject({ thingName: 'Salle A' });
+  }, 90_000);
+
   it('un membre entré après coup reçoit les salles et ce qui est réservé', async () => {
     const { id } = await ana.call('bookings.addThing', { name: 'Véhicule', kind: 'equipment', place: '', count: 2, notes: '' });
     await ana.call('bookings.save', { ...quand, thingId: id, label: 'Visite', projectId: null });

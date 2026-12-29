@@ -58,4 +58,16 @@ export const bookingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'bookings.0003_auteur_stable',
+    description: 'Identité stable de qui a réservé, pour ne plus se fier au nom affiché (D-855, EQ-3)',
+    up(db) {
+      db.exec(`
+        -- created_by_member : identifiant de membre de l'équipe, le même sur tous les ordinateurs. Vide pour une réservation d'avant cette
+        -- version ou faite hors équipe ; on retombe alors sur le nom. Deux personnes homonymes ne peuvent plus annuler la réservation l'une de
+        -- l'autre, ni masquer leurs propres conflits en se renommant.
+        ALTER TABLE bookings_slots ADD COLUMN created_by_member TEXT;
+      `);
+    },
+  },
 ];

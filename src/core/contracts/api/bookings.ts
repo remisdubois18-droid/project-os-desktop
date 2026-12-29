@@ -38,6 +38,8 @@ export interface Booking {
   /** Lien tel qu'il est gardé, même si l'élément est à la corbeille : à renvoyer tel quel. */
   itemId: string | null;
   createdBy: string;
+  /** Vrai si c'est la personne de cet ordinateur qui a réservé (par son identité stable, pas par le nom affiché). */
+  mine: boolean;
   /** Commun aux réservations faites en une fois (D-820) ; `null` : faite seule. */
   seriesId: string | null;
   /** `cancel` : son projet est absent, supprimé ou clôturé, elle s'annule seulement. `null` : elle se lit. */

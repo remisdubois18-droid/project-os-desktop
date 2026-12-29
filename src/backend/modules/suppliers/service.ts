@@ -18,10 +18,12 @@ interface CardRow {
   address: string;
   notes: string;
   rev: number;
+  updated_at: string;
+  updated_by: string;
 }
-type Content = Omit<SupplierCard, 'id' | 'rev'>;
+type Content = Omit<SupplierCard, 'id' | 'rev' | 'updatedBy' | 'updatedAt'>;
 
-const told = (r: CardRow): SupplierCard => ({ id: r.id, name: r.name, otherNames: JSON.parse(r.other_names) as string[], contact: r.contact, phone: r.phone, email: r.email, address: r.address, notes: r.notes, rev: r.rev });
+const told = (r: CardRow): SupplierCard => ({ id: r.id, name: r.name, otherNames: JSON.parse(r.other_names) as string[], contact: r.contact, phone: r.phone, email: r.email, address: r.address, notes: r.notes, rev: r.rev, updatedBy: r.updated_by, updatedAt: r.updated_at });
 
 export class SuppliersService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -128,7 +130,7 @@ export class SuppliersService {
       'INSERT INTO suppliers_cards (id, name, other_names, contact, phone, email, address, notes, created_at, created_by, updated_at, updated_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       ...[id, c.name, JSON.stringify(c.otherNames), c.contact, c.phone, c.email, c.address, c.notes, now, by, now, by],
     );
-    const card = { id, rev: 1, ...c };
+    const card: SupplierCard = { id, rev: 1, ...c, updatedBy: by, updatedAt: now };
     this.record(card, 'created', 'ajoutée à l’annuaire');
     return card;
   }
