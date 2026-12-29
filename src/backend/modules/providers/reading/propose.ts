@@ -11,17 +11,16 @@ import { PosError } from '../../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { jsonEqual } from '../../../../core/domain/canonical';
 import { isIsoDate } from '../../../../core/domain/dates';
-import { isEmpty } from '../../../../core/domain/fields';
+import { isEmpty, TEXT_MAX } from '../../../../core/domain/fields';
 import { findType, findWorkflow, roleField } from '../../../../core/domain/method-model';
-import { foldText, normalizeLabel } from '../../../../core/domain/text';
+import { foldText } from '../../../../core/domain/text';
 import { dueField } from '../../../../core/domain/work-due';
-import { appProposalExcerpt, assigneeField, bareRef, likelyDue, matchPerson, oneLine, REASON_MAX, text, TITLE_MAX, type AskPersonChoice } from '../../../../core/providers/ask-proposals';
+import { appProposalExcerpt, assigneeField, bareRef, likelyDue, matchPerson, oneLine, REASON_MAX, text, TITLE_MAX } from '../../../../core/providers/ask-proposals';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
-import { plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
+import type { StableMask } from '../../../../core/providers/reading/stable-mask';
 import { CHANGE_KINDS, CHANGES_MAX, PROPOSED_TEXT_MAX, type ReaderApp } from '../../../../core/providers/reading/tools';
 import type { WorkspaceSession } from '../../../workspace/session';
-import { classValuesOf } from '../contexts/classes';
-import { WAITING_MAX, type AppProposals } from './app-proposals';
+import type { AppProposals } from './app-proposals';
 import { ReadRefusal, readableItems, readableTypes } from './read';
 
 const short = z.string().max(1_000).optional();
@@ -45,33 +44,32 @@ export interface ProposeContext {
   project: Project;
   method: MethodDefinition;
   classes: readonly DataClassKey[];
-  /** Personnes nommées dans ce projet, si leur lecture est permise. */
-  people: readonly AskPersonChoice[];
+  /** Noms écrits dans ce projet, si leur lecture est permise ; `hidden` : lu sous une étiquette à cause d'un mot toujours masqué. */
+  people: readonly { name: string; hidden: boolean }[];
   mask: StableMask;
+  /** Vrai pour une étiquette que l'application a lue dans ce projet. */
+  seen: (label: string) => boolean;
 }
 
 /** Refus d'un seul changement ; les autres suivent leur cours. */
 class NotKept extends Error {}
 
-const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'object' && v !== null ? Object.values(v).flatMap(strings) : []);
-const lookOf = (v: string): string => normalizeLabel(plainText(v));
+/** Trop long : refusé, jamais coupé. Une étiquette coupée (« Personne 12 ») en désignerait une autre. */
+function within(name: string, v: string | undefined, max: number): string | undefined {
+  if (v !== undefined && v.trim().length > max) throw new NotKept(`« ${name} » dépasse ${max} signes`);
+  return v;
+}
 const RULES = 'les règles du projet ne le permettent pas';
 
 export function depositChanges(c: ProposeContext, changes: readonly Change[]): { text: string; received: number } {
   const items = readableItems(c.s, c.method, c.project.id);
-  let own: string | null = null;
-  /** Une donnée cachée ne revient que dans le projet où elle est écrite : sinon l'application la porterait d'un projet à l'autre. */
-  const ofThisProject = (original: string): boolean => {
-    own ??= lookOf([c.project.name, c.project.code ?? '', ...items.flatMap((i) => [i.title, ...strings(i.fields), ...classValuesOf(c.method, i.typeKey, i.fields).map((v) => v.value)])].join(' | '));
-    const wanted = lookOf(original);
-    return wanted !== '' && own.includes(wanted);
-  };
-  const restored = (v: string | null, max: number): string | null => {
+  /** Une donnée cachée ne revient que dans le projet où l'application l'a lue : sinon elle la porterait d'un projet à l'autre. */
+  const restored: Restore = (v, max) => {
     if (v === null) return null;
-    const r = c.mask.restore(v, ofThisProject);
-    if ('refused' in r) throw new NotKept(`« ${r.refused} » ne désigne rien de lisible dans ce projet : relisez l’élément, ou écrivez sans cette étiquette`);
-    if (r.text.length > max) throw new NotKept('un texte est trop long');
-    return r.text;
+    const r = c.mask.restore(v, c.seen);
+    if ('refused' in r) throw new NotKept(`« ${r.refused} » n’a pas été lu dans ce projet : relisez l’élément, ou écrivez sans cette étiquette`);
+    // Trop long une fois remis : les étiquettes restent. Un refus dirait la longueur de la donnée cachée.
+    return r.text.length > max ? v : r.text;
   };
   const refusals: string[] = [];
   let received = 0;
@@ -94,13 +92,13 @@ export function depositChanges(c: ProposeContext, changes: readonly Change[]): {
   return { text: lines.join('\n'), received };
 }
 
-function deposit(c: ProposeContext, items: readonly Item[], change: Change, restored: (v: string | null, max: number) => string | null): void {
-  const title = restored(oneLine(change.titre, TITLE_MAX), 500);
+type Restore = (v: string | null, max: number) => string | null;
+
+function deposit(c: ProposeContext, items: readonly Item[], change: Change, restored: Restore): void {
+  const title = restored(oneLine(within('titre', change.titre, TITLE_MAX), TITLE_MAX), 500);
   const description = restored(text(change.description, PROPOSED_TEXT_MAX), 10_000);
-  const source = { projectId: c.project.id, sourceKind: 'ai', sourceId: null, sourceExcerpt: appProposalExcerpt(c.app, restored(oneLine(change.pourquoi, REASON_MAX), 2_000)) };
-  const keep = (params: Parameters<AppProposals['deposit']>[1]) => {
-    if (!c.store.deposit(c.app, params)) throw new NotKept(`${WAITING_MAX} propositions attendent déjà dans ce projet : la personne doit d’abord les juger`);
-  };
+  const source = { projectId: c.project.id, sourceKind: 'ai', sourceId: null, sourceExcerpt: appProposalExcerpt(c.app, restored(oneLine(within('pourquoi', change.pourquoi, REASON_MAX), REASON_MAX), 2_000)) };
+  const keep = (params: Parameters<AppProposals['deposit']>[1]) => c.store.deposit(c.app, params);
 
   if (change.nature === 'creer') {
     const wanted = oneLine(change.type, 120);
@@ -109,7 +107,7 @@ function deposit(c: ProposeContext, items: readonly Item[], change: Change, rest
     if (!type) throw new NotKept('ce type n’existe pas dans ce projet, ou ne se crée pas ainsi');
     if (title === null) throw new NotKept('il manque « titre »');
     if (change.reference !== undefined || change.etat !== undefined) throw new NotKept('« reference » et « etat » ne vont pas avec « creer »');
-    return keep({ ...source, targetTypeKey: type.key, payload: { title, fields: fieldsOf(c, type.key, change, description) } });
+    return keep({ ...source, targetTypeKey: type.key, payload: { title, fields: fieldsOf(c, type.key, change, description, restored) } });
   }
 
   const ref = bareRef(change.reference)?.toUpperCase();
@@ -133,7 +131,7 @@ function deposit(c: ProposeContext, items: readonly Item[], change: Change, rest
     if (field?.type !== 'longtext' || !c.classes.includes('project.long-text')) throw new NotKept('la description de cet élément n’est pas ouverte à la lecture : elle ne peut pas être remplacée');
     if (typeof now === 'string' && now.length > PROPOSED_TEXT_MAX) throw new NotKept('la description actuelle est trop longue pour être remplacée ainsi');
   }
-  const all = fieldsOf(c, item.typeKey, change, description);
+  const all = fieldsOf(c, item.typeKey, change, description, restored);
   if (title === null && Object.keys(all).length === 0) throw new NotKept('il ne dit pas quoi changer');
   const fields = Object.fromEntries(Object.entries(all).filter(([k, v]) => !jsonEqual(v, item.fields[k] ?? null) && !(isEmpty(v) && isEmpty(item.fields[k] ?? null))));
   const newTitle = title === null || title === item.title ? {} : { title };
@@ -141,13 +139,13 @@ function deposit(c: ProposeContext, items: readonly Item[], change: Change, rest
   keep({ ...source, ...target, kind: 'update', payload: { ...newTitle, fields } });
 }
 
-function fieldsOf(c: ProposeContext, typeKey: string, change: Change, description: string | null): FieldValues {
+function fieldsOf(c: ProposeContext, typeKey: string, change: Change, description: string | null, restored: Restore): FieldValues {
   const type = findType(c.method, typeKey);
   const fields: FieldValues = {};
   if (description !== null) {
     const field = roleField(type, 'description');
     if (field?.type !== 'longtext' && field?.type !== 'text') throw new NotKept('ce type n’a pas de description');
-    fields[field.key] = field.type === 'text' ? description.replace(/\s+/g, ' ') : description;
+    fields[field.key] = field.type === 'text' ? restored(oneLine(within('description', change.description, TEXT_MAX), TEXT_MAX), TEXT_MAX) : description;
   }
   if (change.echeance !== undefined) {
     const field = dueField(c.method, typeKey);
@@ -160,7 +158,9 @@ function fieldsOf(c: ProposeContext, typeKey: string, change: Change, descriptio
     const field = assigneeField(type);
     if (!field) throw new NotKept('ce type n’a pas de responsable');
     if (!c.classes.includes('project.people')) throw new NotKept('les personnes ne sont pas ouvertes à la lecture : le responsable ne peut pas être proposé');
-    const name = matchPerson(c.people, change.responsable);
+    const written = restored(change.responsable, 1_000)!;
+    // Un nom caché ne se désigne que par son étiquette ; écrit en clair, il répond comme un nom inconnu.
+    const name = matchPerson(c.people.filter((p) => !p.hidden || written !== change.responsable).map((p) => ({ name: p.name, aliases: [] })), written);
     if (name === null) throw new NotKept('ce responsable n’est pas nommé dans ce projet');
     fields[field.key] = name;
   }

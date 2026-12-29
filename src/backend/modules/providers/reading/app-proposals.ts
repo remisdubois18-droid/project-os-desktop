@@ -12,8 +12,8 @@ import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { STALE_MESSAGE, type ProposalCreateParams, type WaitingProposals } from '../../core/proposals';
 
-/** Propositions en attente par projet, et refus gardés pour être relus. */
-export const WAITING_MAX = 50;
+/** Propositions en attente par projet (jugé par l'appelant avant tout dépôt), et refus gardés pour être relus. */
+export const WAITING_MAX = 500;
 const REJECTED_KEPT = 100;
 
 interface Row {
@@ -48,6 +48,9 @@ export class AppProposals implements WaitingProposals {
       .flatMap((r) => this.#as(r) ?? []);
   }
 
+  waiting(projectId: string): number {
+    return this.waitingByProject().find((w) => w.projectId === projectId)?.count ?? 0;
+  }
   waitingByProject(): { projectId: string; count: number }[] {
     return this.s.db
       .all<{ id: string; n: number }>("SELECT project_id AS id, COUNT(*) AS n FROM provider_reading_proposals WHERE status = 'pending' GROUP BY project_id")
@@ -56,14 +59,13 @@ export class AppProposals implements WaitingProposals {
 
   /**
    * Garde une proposition. Le noyau la contrôle et la met en forme comme s'il l'enregistrait, puis tout est annulé (`rehearse`) : rien n'est écrit dans le
-   * projet. Une demande déjà en attente n'est pas gardée deux fois. Faux : trop de propositions attendent.
+   * projet. Une demande déjà en attente n'est pas gardée deux fois.
    */
-  deposit(app: ReaderApp, params: ProposalCreateParams): boolean {
-    return this.s.tx(() => {
+  deposit(app: ReaderApp, params: ProposalCreateParams): void {
+    this.s.tx(() => {
       const made = this.s.rehearse(() => this.#create(app, params));
       const waiting = this.list({ projectId: params.projectId, status: ['pending'] });
-      if (waiting.some((p) => jsonEqual(asked(p), asked(made)))) return true;
-      if (waiting.length >= WAITING_MAX) return false;
+      if (waiting.some((p) => jsonEqual(asked(p), asked(made)))) return;
       const id = newId();
       this.s.db.run(
         "INSERT INTO provider_reading_proposals (id, project_id, item_id, app, at, status, proposal) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
@@ -75,7 +77,6 @@ export class AppProposals implements WaitingProposals {
         JSON.stringify(made),
       );
       this.s.notify({ entityKind: 'proposal', entityId: id, projectId: params.projectId, action: 'created' });
-      return true;
     });
   }
 

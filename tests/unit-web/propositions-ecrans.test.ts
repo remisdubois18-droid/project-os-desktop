@@ -254,6 +254,10 @@ describe('phrases d’une proposition (assistant-17, assistant-24, assistant-25,
     expect(html).toContain('Proposé depuis l’application Claude. Vérifiez avant de valider : rien n’est appliqué sans vous.');
     expect(html).toContain('Déposée par Claude le');
     expect(html).not.toContain('Proposée par Camille');
+    // Projet clôturé : elle se refuse encore, sans pouvoir s'accepter.
+    const clos = renderToStaticMarkup(createElement(ProposalRow, { p, ctx: ctx({ status: 'closed' }), onDone: noop }));
+    expect(clos).toMatch(/>Rejeter</);
+    expect(clos).not.toMatch(/>Accepter</);
   });
 
   it('les mêmes mots pour décider : « Accepter » et « Rejeter », avec l’endroit exact du rejet', async () => {
