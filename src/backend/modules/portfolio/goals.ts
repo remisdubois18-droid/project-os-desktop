@@ -3,7 +3,7 @@ import { ABSENT_PROJECT } from '../../../core/contracts/api/portfolio-demand';
 import { GOAL_MEASURES_MAX, GOALS_MAX, type GoalFields, type GoalGain, type GoalMeasure, type PortfolioGoal } from '../../../core/contracts/api/portfolio-goals';
 import { PosError } from '../../../core/contracts/errors';
 import { isIsoDate, formatDateFr } from '../../../core/domain/dates';
-import { gainText, goalValue } from '../../../core/portfolio/goals';
+import { gainText, goalValue, isFactValue } from '../../../core/portfolio/goals';
 import type { WorkspaceSession } from '../../workspace/session';
 import { assertProgram } from './demand';
 
@@ -111,8 +111,10 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
     const gainPlanned = p.gainPlanned === undefined ? (before?.gainPlanned ?? null) : p.gainPlanned;
     if (before && before.gains.length > 0 && gainUnit !== before.gainUnit) throw new PosError('VALIDATION', 'Des gains sont déjà notés dans cette unité : retirez-les avant de la changer.');
     // Un collègue a pu mesurer pendant qu'un autre passait l'objectif au suivi de ses projets : revenir à un nombre retrouve ses mesures (D-1170).
-    const back = before?.source === 'projects' && source === 'measures';
-    if (before && (before.kind !== p.kind || (before.source !== source && !back)) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
+    const back = before?.source === 'projects' && source === 'measures' && p.kind === 'number';
+    // De même pour un objectif passé à « oui ou non » : une mesure qui n'est ni l'un ni l'autre permet de revenir au nombre.
+    const count = p.kind === 'number' && source === 'measures' && !!before?.measures.some((m) => before.kind === 'fact' && !isFactValue(m.value));
+    if (before && ((before.kind !== p.kind && !count) || (before.source !== source && !back)) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
     const at = s.now();
     const by = s.actor.name;
     const values = [p.programId, p.title, p.owner, p.kind, source, unit, start, target, p.startsOn, p.dueOn, gainPlanned, gainUnit];

@@ -23,8 +23,8 @@ let programme: string;
 let env: TestEnv | null = null;
 /** Travaux demandés au programme, dans l'ordre. */
 let travaux: string[] = [];
-/** Appelé au moment où un travail part, avant que le programme ne le reçoive. */
-let avant: ((kind: string, child: NodeChild) => void) | null = null;
+/** Appelé au moment où un travail part, avant que le programme ne le reçoive ; une promesse rendue le retient jusqu'à son terme. */
+let avant: ((kind: string, child: NodeChild) => unknown) | null = null;
 
 beforeAll(async () => {
   racine = mkdtempSync(join(tmpdir(), 'pos-base-a-part-'));
@@ -39,8 +39,9 @@ beforeAll(async () => {
         send: (m: unknown) => {
           const kind = (m as { kind: string }).kind;
           travaux.push(kind);
-          avant?.(kind, child);
-          send(m);
+          const retenu = avant?.(kind, child);
+          if (retenu instanceof Promise) void retenu.then(() => send(m));
+          else send(m);
         },
       });
     },
@@ -122,9 +123,10 @@ describe('sauvegarde d’une grosse base par le programme à part', () => {
       let ecrit: Promise<unknown> | null = null;
       avant = (kind, child) => {
         if (kind !== 'copy') return;
-        // Seconde fois, le programme tombe : l'instantané pris sur place doit être aussi juste.
-        if (!programmePresent) setTimeout(() => child.kill(), 300);
+        // Le travail part une fois l'écriture finie : sur un poste lent, une si petite base serait copiée avant elle.
         ecrit ??= app.call('documents.importVersion', { documentId: note, sourcePath: source('v.txt', texte) }).then(() => importer(`Autre ${texte}`, texte));
+        // Seconde fois, le programme tombe : l'instantané pris sur place doit être aussi juste.
+        return programmePresent ? ecrit : ecrit.then(() => void setTimeout(() => child.kill(), 300));
       };
       const file = zip(`dossier-${programmePresent}.poszip`);
       const info = await app.call('backup.create', { destination: file, password: PW });
