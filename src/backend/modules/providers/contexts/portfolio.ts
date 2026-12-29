@@ -29,7 +29,7 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { AskInput } from '../../../../core/contracts/api/providers';
 import type { PortfolioItemRef, PortfolioOverview, PortfolioProjectRow } from '../../../../core/contracts/api/portfolio';
-import type { SearchHit, SearchResult } from '../../../../core/contracts/api/search';
+import type { SearchHit, SearchKind, SearchResult } from '../../../../core/contracts/api/search';
 import type { Item, ProjectDetail } from '../../../../core/contracts/entities';
 import { isIsoDate } from '../../../../core/domain/dates';
 import type { SearchField } from '../../../../core/domain/search-rank';
@@ -62,6 +62,8 @@ export const PORTFOLIO_SIGNALS_MAX = 120;
 export const PORTFOLIO_FOUND_MAX = 40;
 /** Lignes demandées à la recherche pour chaque mot cherché. */
 const SEARCH_LIMIT = 100;
+/** Familles cherchées pour l'assistant : ni les coordonnées d'un fournisseur, ni une salle, ni un déroulé ne partent (D-830). */
+const FOUND_KINDS: readonly SearchKind[] = ['project', 'card', 'meeting', 'comment', 'case', 'document', 'file'];
 const TITLE_MAX = 300;
 /** Champs dont l'extrait trouvé peut partir (classe « Textes longs ») : ceux que la mention de la classe nomme, et eux seuls. */
 const EXTRACT_FIELDS: ReadonlySet<SearchField> = new Set(Object.keys(LONG_TEXT_PARTS.extract) as (keyof typeof LONG_TEXT_PARTS.extract)[]);
@@ -259,24 +261,25 @@ export const portfolioContext: ContextBuilder = {
 
     // 3. Éléments trouvés pour la question (recherche par le sens).
     const concepts = conversationConcepts(input.question, (input.history ?? []).map((h) => h.question));
-    const hitsByKey = new Map<string, SearchHit>();
+    const hitsByKey = new Map<string, SearchHit & { projectId: string }>();
     const found: { concept: string; hits: FoundHit[]; weight: number }[] = [];
     for (const c of concepts) {
       const hits: FoundHit[] = [];
       for (const term of c.terms) {
         let res: SearchResult;
         try {
-          res = (await call('search.run', { query: term, limit: SEARCH_LIMIT })) as SearchResult;
+          res = (await call('search.run', { query: term, limit: SEARCH_LIMIT, kinds: [...FOUND_KINDS] })) as SearchResult;
         } catch (e) {
           // Un mot que la recherche refuse (trop court) : ignoré, jamais une erreur montrée.
           if (PosError.is(e) && e.code === 'VALIDATION') continue;
           throw e;
         }
         res.hits.forEach((h, rank) => {
-          if (h.state !== null || !projectName.has(h.projectId)) return; // archivé, à la corbeille ou projet hors des projets en cours
+          const { projectId } = h;
+          if (h.state !== null || projectId === null || !projectName.has(projectId)) return; // archivé, à la corbeille ou projet hors des projets en cours
           const key = `${h.kind}:${h.id}`;
-          if (!hitsByKey.has(key)) hitsByKey.set(key, h);
-          hits.push({ key, projectId: h.projectId, rank });
+          if (!hitsByKey.has(key)) hitsByKey.set(key, { ...h, projectId });
+          hits.push({ key, projectId, rank });
         });
       }
       found.push({ concept: c.key, hits, weight: c.weight });

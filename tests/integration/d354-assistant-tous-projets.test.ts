@@ -87,6 +87,18 @@ const bodyOf = (preview: { request: { body: string } }) => (JSON.parse(preview.r
 const foundLines = (body: string) => body.split('\n').filter((l) => l.startsWith('[T-'));
 
 describe('assistant « Tous les projets »', () => {
+  it('D-830 : ni un fournisseur de l’annuaire, ni une salle, ni un déroulé trouvés par la recherche ne partent', async () => {
+    const { intranet } = await seed();
+    const c = await connect();
+    await app.call('suppliers.add', { name: 'Maquette Zircon', otherNames: [], contact: 'Zoé Zircon', phone: '01 99 88 77 66', email: '', address: '', notes: '' });
+    await app.call('bookings.addThing', { name: 'Salle maquette Zircon', kind: 'room', place: '', count: 1, notes: '' });
+    await app.call('runsheet.create', { projectId: intranet, title: 'Bascule de la maquette Zircon', startAt: '2027-01-12T20:00:00.000Z' });
+    expect((await app.call('search.run', { query: 'zircon' })).total).toBe(3);
+    const preview = await app.call('providers.askPreview', input(c.id, 'Où en est la maquette ?'));
+    expect(bodyOf(preview)).toContain('maquette');
+    expect(preview.request.body).not.toMatch(/zircon|99 88/i);
+  });
+
   it('aperçu : projets en cours, éléments à surveiller, éléments trouvés ; réponse sourcée qui ouvre projet et élément', async () => {
     const { intranet, fibre, ids } = await seed();
     const c = await connect();

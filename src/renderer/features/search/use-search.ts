@@ -16,7 +16,7 @@ import { aliasChoice, type PersonChoice } from '../../components/people-context'
 import { call } from '../../api/client';
 import { requestDocument } from '../../shell/menu/document-request';
 import { requestMeeting } from '../../shell/menu/meeting-request';
-import type { Route } from '../../shell/navigation';
+import { supplierAnchor, type Route } from '../../shell/navigation';
 import { KIND_ORDER, ME_UNKNOWN, SEARCH_ERROR, SEARCH_TOO_SHORT_MESSAGE } from './search-messages';
 
 export const SEARCH_PAUSE_MS = 300;
@@ -308,6 +308,9 @@ export interface DocumentOpening {
  * l'onglet « Documents » de son projet et porte en plus `document` (document et version), que l'écran dépose par `requestDocument`.
  */
 export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): { route: Route; meetingId: string | null; document?: DocumentOpening } {
+  // À aucun projet (D-830) : la rubrique s'ouvre sur sa ligne.
+  if (hit.projectId === null) return { route: hit.kind === 'supplier' ? { kind: 'section', key: 'suppliers', anchor: supplierAnchor(hit.id) } : { kind: 'section', key: 'bookings', anchor: hit.id }, meetingId: null };
+  if (hit.kind === 'runsheet') return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:runsheets', anchor: hit.id }, meetingId: null };
   if (hit.kind === 'project') return { route: { kind: 'project', projectId: hit.projectId }, meetingId: null };
   if (hit.kind === 'document' && hit.itemId) return { route: { kind: 'project', projectId: hit.projectId, tab: 'tab:documents' }, meetingId: null, document: { documentId: hit.itemId, versionId: hit.id } };
   // Pièce jointe d'une réunion (D-322) : la réunion qui la porte ; d'une carte : la fiche de la carte (dernière ligne).
@@ -323,12 +326,13 @@ export function routeOfHit(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'i
  */
 export function requestOpening(hit: Pick<SearchHit, 'kind' | 'id' | 'projectId' | 'itemId'> & { parent?: SearchHit['parent'] }): Route {
   const { route, meetingId, document } = routeOfHit(hit);
+  if (hit.projectId === null) return route;
   if (meetingId) requestMeeting(hit.projectId, meetingId);
   if (document) requestDocument(hit.projectId, document.documentId, document.versionId);
   return route;
 }
 
-/** Résultats rangés par famille (Projets, Cartes, Réunions, Commentaires, Cases à cocher, Documents), l'ordre du classement gardé dans chaque famille. */
+/** Résultats rangés par famille (`KIND_ORDER`), l'ordre du classement gardé dans chaque famille. */
 export function groupedHits(hits: readonly SearchHit[]): SearchHit[] {
   return KIND_ORDER.flatMap((k) => hits.filter((h) => h.kind === k));
 }

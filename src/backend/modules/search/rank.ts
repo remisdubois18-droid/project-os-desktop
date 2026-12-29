@@ -22,7 +22,7 @@ export function shapeSearch(raw: SearchRawResult, params: { includeArchived?: bo
     id: line.row.id,
     projectId: line.row.projectId,
     itemId: line.row.itemId,
-    projectName: line.row.projectName,
+    projectName: line.row.projectId === null ? null : line.row.projectName,
     ...withProjectCode({ code: line.row.projectCode }),
     title: line.row.title,
     ref: line.row.ref,
