@@ -372,6 +372,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     setLinkDraft(null);
     const op = unlinkNodes(model, chosenLink.from, chosenLink.to);
     if (apply(op.ok ? { ...op, selected: null } : op)) setLink(null);
+    plan.current?.focus();
   };
 
   const commitLabel = () => {
@@ -475,6 +476,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     const cursor = planAt ?? selection[selection.length - 1];
     if (e.ctrlKey && e.key === ' ') {
       e.preventDefault();
+      setLink(null);
       if (cursor) setSelection(selection.includes(cursor) ? selection.filter((x) => x !== cursor) : [...selection, cursor]);
       return;
     }
@@ -502,7 +504,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     if (whiteboard || !model || selection.length === 0 || isInDialog(target) || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || (cut && readOnly)) return;
     // Du texte de la page est surligné : c'est lui que la personne copie.
     if (globalThis.getSelection()?.isCollapsed === false) return;
-    const clip = clipOf(model, selection, documentId);
+    const clip = clipOf(model, selection, documentId, cut);
     if (!clip) return;
     e.preventDefault();
     e.clipboardData.setData(CLIP_TYPE, JSON.stringify(clip));

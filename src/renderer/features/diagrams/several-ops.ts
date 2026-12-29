@@ -108,14 +108,14 @@ export interface Clip {
   parents: Record<string, string>;
 }
 
-/** Morceau à copier : les formes, leurs liens entre elles, leurs couloirs. Ni tâche reliée, ni donnée affichée. `null` : rien de choisi. */
-export function clipOf(model: DiagramModel, ids: readonly string[], from: string): Clip | null {
+/** Morceau à copier : les formes, leurs liens entre elles, leurs couloirs, sans donnée affichée. `cut` : coupé, il garde ses tâches reliées. `null` : rien de choisi. */
+export function clipOf(model: DiagramModel, ids: readonly string[], from: string, cut = false): Clip | null {
   const taken = withBranches(model, ids);
   if (taken.size === 0) return null;
   const parents: Record<string, string> = {};
   const nodes = model.nodes.flatMap((n) => {
     if (!taken.has(n.id)) return [];
-    const copy = without(n, 'itemId');
+    const copy = cut ? n : without(n, 'itemId');
     if (n.parent === undefined || taken.has(n.parent)) return [copy];
     parents[n.id] = n.parent;
     return [without(copy, 'parent')];
@@ -173,14 +173,19 @@ export function pasteClip(model: DiagramModel, clip: Clip, into: string, selecti
   let step = 0;
   while (part.nodes.some((n) => taken.has(`${n.x + step} ${n.y + step}`))) step += CLIP_STEP;
   let lost = 0;
+  // Coupée puis collée chez elle, une forme garde sa tâche ; pas une seconde fois, ni dans un autre schéma.
+  const linked = new Set(model.nodes.flatMap((n) => (n.itemId === undefined ? [] : [n.itemId])));
+  let untied = 0;
   const nodes = part.nodes.map((n): DiagramNode => {
-    const { parent: _parent, lane: _lane, itemId: _item, ...rest } = n;
+    const { parent: _parent, lane: _lane, itemId, ...rest } = n;
     const [parent, lane] = [parentOf(n), laneOf(n)];
     if (n.lane !== undefined && lane === undefined) lost += 1;
-    return { ...rest, id: renamed.get(n.id)!, x: n.x + step, y: n.y + step, ...(parent !== undefined ? { parent } : {}), ...(lane !== undefined ? { lane } : {}) };
+    const keeps = itemId !== undefined && home && !linked.has(itemId);
+    if (itemId !== undefined && !keeps) untied += 1;
+    return { ...rest, id: renamed.get(n.id)!, x: n.x + step, y: n.y + step, ...(parent !== undefined ? { parent } : {}), ...(lane !== undefined ? { lane } : {}), ...(keeps ? { itemId } : {}) };
   });
   const edges = part.edges.map((e) => ({ ...e, from: renamed.get(e.from)!, to: renamed.get(e.to)! }));
-  const said = `${forms(nodes.length)} collée${s(nodes.length)}${lost > 0 ? `, dont ${lost} hors couloir` : ''}.`;
+  const said = `${forms(nodes.length)} collée${s(nodes.length)}${lost > 0 ? `, dont ${lost} hors couloir` : ''}${untied > 0 ? `, dont ${untied} sans sa tâche reliée` : ''}.`;
   return choose(finish({ ...model, nodes: [...model.nodes, ...nodes], edges: [...model.edges, ...edges] }, null, said), nodes.map((n) => n.id));
 }
 
@@ -233,7 +238,11 @@ export function addNext(model: DiagramModel, fromId: string, where: NextSide | {
   const base = { id, label: cleanLabel(label), x: Math.round(spot.x), y: Math.round(spot.y) };
   const said = `« ${displayLabel(label)} » ajouté, relié à « ${displayLabel(from.label)} ».`;
   if (model.kind === 'procedure') {
-    const lane = laneAt(model, spot.y + size.h / 2) ?? (typeof where === 'object' ? undefined : from.lane);
+    // Deux couloirs se chevauchent quand une étape a été glissée loin : la suite reste chez le même acteur tant qu'elle est dans sa bande.
+    const middle = spot.y + size.h / 2;
+    const own = laneBands(model).find((b) => b.id === from.lane);
+    const stays = own !== undefined && typeof where !== 'object' && (where === 'right' || (middle >= own.y && middle <= own.y + own.h));
+    const lane = stays ? from.lane : (laneAt(model, middle) ?? (typeof where === 'object' ? undefined : from.lane));
     return finish({ ...model, nodes: [...model.nodes, { ...base, shape, ...(lane !== undefined ? { lane } : {}) }], edges: [...model.edges, { from: fromId, to: id }] }, id, said);
   }
   const beside = where === (model.kind === 'mindmap' ? 'bottom' : 'right');

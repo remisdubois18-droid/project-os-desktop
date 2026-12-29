@@ -121,7 +121,7 @@ Dans une fenêtre étroite, le plan passe sous le dessin.
 chaque forme. À droite, vous pouvez les **Aligner**, les répartir, les **Dupliquer**, changer leur couleur ou les supprimer.
 
 **Copier et coller :** Ctrl + C puis Ctrl + V, dans le même schéma ou dans un autre de la même sorte. La copie garde les flèches entre
-les formes copiées, mais pas les tâches reliées.
+les formes copiées, mais pas les tâches reliées. Avec Ctrl + X, une forme déplacée dans le même schéma garde sa tâche.
 
 **Annuler** revient en arrière, geste après geste. Sur un tableau blanc, **Rétablir** refait ce que vous venez d’annuler.
 Une courte phrase, au-dessus du dessin, dit ce qui vient de changer.

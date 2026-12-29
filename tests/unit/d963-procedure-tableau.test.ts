@@ -39,6 +39,28 @@ describe('D-963 — tableau collé', () => {
     expect(t.model.edges).toEqual([]);
   });
 
+  it('une liste sans tabulation garde ses virgules ; un vrai CSV titré est découpé', () => {
+    expect(procedureFromTable('Recevoir, enregistrer\nTrier, classer').model.nodes.map((n) => n.label)).toEqual(['Recevoir, enregistrer', 'Trier, classer']);
+    expect(procedureFromTable('Étape\nRecevoir, enregistrer\nTrier, classer').model.nodes.map((n) => n.label)).toEqual(['Recevoir, enregistrer', 'Trier, classer']);
+    expect(procedureFromTable('Étape;Acteur\nRecevoir;Accueil\nTrier;Accueil').model.lanes).toHaveLength(1);
+  });
+
+  it('titres proches, numéros sous « Étape », numérotation 1.1', () => {
+    const near = procedureFromTable(table(['N°', 'Libellé de l’étape', 'Acteur principal', 'Étape(s) suivante(s)', 'Remarque'], ['1', 'A', 'X', '3', 'vu'], ['2', 'B', 'X', 'Fin', ''], ['3', 'C', 'X', '2', '']));
+    expect(near.model.nodes.map((n) => n.label)).toEqual(['A', 'B', 'C']);
+    expect(links(near.model)).toEqual(['n1>n3', 'n3>n2']);
+    expect(near.ignored).toEqual(['Remarque']);
+    expect(procedureFromTable(table(['Étape', 'Action', 'Suite'], ['1', 'Ouvrir', '2'], ['2', 'Fermer', 'Fin'])).model.nodes.map((n) => n.label)).toEqual(['Ouvrir', 'Fermer']);
+    expect(links(procedureFromTable(table(['1.1', 'Ouvrir', '', '1.3'], ['1.2', 'Trier', '', 'Fin'], ['1.3', 'Fermer', '', '1.2'])).model)).toEqual(['n1>n3', 'n3>n2']);
+    // Une vraie première étape n'est pas prise pour des titres.
+    expect(procedureFromTable(table(['Action urgente', 'Service client'], ['Répondre', 'Accueil'])).model.nodes).toHaveLength(2);
+  });
+
+  it('dit les lignes sans étape et les textes coupés', () => {
+    const t = procedureFromTable(table(['N°', 'Étape', 'Suite'], ['1', 'A', ''], ['2', '', '4'], ['3', 'x'.repeat(500), '']));
+    expect([t.nameless, t.cut.length]).toEqual([1, 1]);
+  });
+
   it('refuse un tableau sans étape, et trop d’acteurs', () => {
     expect(() => procedureFromTable('')).toThrow(/Aucune étape/);
     expect(() => procedureFromTable(table(['Étape', 'Acteur'], ...Array.from({ length: 200 }, (_, k) => [`E${k}`, `Acteur ${k}`])))).toThrow(/acteurs/);
@@ -51,7 +73,13 @@ describe('D-963 — tableau collé', () => {
     } catch {
       // Un refus convient aussi.
     }
-    expect(performance.now() - start).toBeLessThan(2_000);
+    expect(() => procedureFromTable(Array.from({ length: 1_999 }, () => `x\t\t${'a;'.repeat(2_000)}`).join('\n'))).toThrow(/dépasse/);
+    try {
+      procedureFromTable(Array.from({ length: 1_900 }, () => `x\t\t${'a;'.repeat(120)}`).join('\n'));
+    } catch {
+      // Idem.
+    }
+    expect(performance.now() - start).toBeLessThan(3_000);
   });
 });
 
