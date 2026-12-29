@@ -14,6 +14,9 @@ export interface SupplierCard {
   address: string;
   notes: string;
   rev: number;
+  /** Nom de la personne qui a changé la fiche en dernier, et quand (lecture seule). Absent sur une fiche d'avant l'équipe. */
+  updatedBy?: string;
+  updatedAt?: string;
 }
 
 const upTo = (max: number) => z.string().trim().max(max, `${max} signes au plus.`);
@@ -27,6 +30,10 @@ const card = {
   email: upTo(SUPPLIER_EMAIL_MAX).refine(isSupplierEmail, 'Cette adresse n’est pas complète. Exemple : contact@exemple.fr'),
   address: upTo(SUPPLIER_ADDRESS_MAX),
   notes: upTo(SUPPLIER_NOTES_MAX),
+  // Champs en lecture seule, renvoyés sur une fiche : un appel qui réécrit la fiche peut les repasser tels quels, ils sont ignorés et la partie
+  // locale les refixe toujours à partir de l'auteur du geste.
+  updatedBy: z.string().optional(),
+  updatedAt: z.string().optional(),
 };
 
 /** Fournisseurs ajoutés en une fois depuis les projets. */

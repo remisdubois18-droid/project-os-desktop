@@ -8,6 +8,8 @@
  */
 import type { TeamCell, TeamProjectScope, TeamRow, TeamScope, TeamValue } from '../../contracts/team';
 import { teamScopeKey } from '../../contracts/team';
+import { TRANSITION_ACTION } from '../../changes/actual-ends';
+import { AMOUNT_AGREED } from '../../procurement/agreement';
 import { UUID_PATTERN } from '../../domain/ids';
 import { addedBoardId } from '../../domain/project-boards';
 import { memberNameKey } from '../names';
@@ -107,6 +109,8 @@ export type Refusal =
   | { code: 'admin' }
   /** Ajouter une méthode ou un modèle à l'équipe, ou régler lequel sert : administrateur, ou qui modifie un projet partagé. */
   | { code: 'adds' }
+  /** Tenir l'annuaire des fournisseurs : qui a accès aux achats (le Budget) d'un projet partagé. */
+  | { code: 'procurement' }
   /** Tenir la liste des personnes. */
   | { code: 'people' }
   /** Fiche ou capacité d'un autre membre. */
@@ -256,12 +260,15 @@ class ProjectJudge {
       if (this.right.owner) continue;
       // Partager un projet, ou y reprendre un fichier de projet, envoie des lignes écrites avant l'équipe : le responsable seul signe pour un autre.
       if (!this.signed(row)) return { code: 'notYours' };
-      if (this.takesName(row)) return { code: 'otherName' };
-      if (this.speaksForReviewer(row)) return { code: 'notReviewer' };
       const need = this.need(row);
       if ('code' in need) return need;
-      // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite.
-      if (need.some((all) => !all.some((n) => lacks(this.right, n)))) continue;
+      // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite. Sans le droit sur la rubrique, c'est le refus dit, avant tout
+      // contrôle du nom : une personne qui ne peut pas toucher la rubrique l'apprend d'abord, le nom d'auteur ne se regarde que sur ce qu'elle pourrait écrire.
+      if (need.some((all) => !all.some((n) => lacks(this.right, n)))) {
+        if (this.takesName(row)) return { code: 'otherName' };
+        if (this.speaksForReviewer(row)) return { code: 'notReviewer' };
+        continue;
+      }
       for (const n of need[0] ?? []) if (lacks(this.right, n) && missing.get(n.rubric) !== 'delete') missing.set(n.rubric, n.right);
     }
     if (this.purging && !this.right.owner) for (const n of this.every('delete')) if (lacks(this.right, n)) missing.set(n.rubric, n.right);
@@ -394,12 +401,24 @@ class ProjectJudge {
 
   /** Le nom affiché ne peut pas être celui d'un autre membre. */
   private takesName(row: TeamRow): boolean {
-    const { signer, signs } = PROJECT_TABLE_RULES[row.table]!;
+    const rule = PROJECT_TABLE_RULES[row.table]!;
+    const { signer, signs } = rule;
     const column = row.kind === 'insert' ? (signer ?? signs) : row.kind === 'update' ? signs : undefined;
     const name = column ? valueOf(row, column) : null;
     // Une décision posée ou changée sans dire par qui resterait signée de son auteur d'avant.
     if (signs && !isGone(row) && typeof name !== 'string') return true;
-    return typeof name === 'string' && !isErased(name) && (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames.has(memberNameKey(name));
+    const takes = (value: TeamValue | undefined, names: ReadonlySet<string>) => typeof value === 'string' && !isErased(value) && names.has(memberNameKey(value));
+    if (takes(name, (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames)) return true;
+    // Toute colonne qui nomme une personne, quand elle est écrite, ne porte jamais le nom d'un autre membre (EQ-5, EQ-9). Un lot reporte toute la ligne :
+    // une mise à jour qui laisse la colonne sur le nom déjà en place ne la pose pas (modifier l'élément d'un autre reste permis), seul un nom d'un autre
+    // réellement posé est refusé.
+    if (!isGone(row)) for (const col of rule.authored ?? []) {
+      const value = valueOf(row, col);
+      if (!takes(value, this.author.otherNames)) continue;
+      if (row.kind === 'update' && (this.shownTo(row)?.[col] ?? null) === (value ?? null)) continue;
+      return true;
+    }
+    return false;
   }
 
   /**
@@ -423,6 +442,11 @@ class ProjectJudge {
   private need(row: TeamRow): Need | Refusal {
     const rule = PROJECT_TABLE_RULES[row.table]!;
     const gone = isGone(row);
+    // Une ligne de Journal que l'application relit comme une vérité se juge sur la rubrique de l'élément cité, jamais comme une trace de lecteur.
+    if (row.table === 'events' && !gone && JOURNAL_RULED_ACTIONS.has(String(valueOf(row, 'action') ?? ''))) {
+      const cited = valueOf(row, 'entity_id');
+      return this.ofTypes('events', [this.lot.itemType(typeof cited === 'string' ? cited : null)], 'edit');
+    }
     if (rule.place.at === 'owner' && !(this.purging && gone)) return { code: 'owner' };
     if (rule.ownerColumns && (row.kind !== 'update' || row.cells.some((c) => rule.ownerColumns!.includes(c.column)))) return { code: 'owner' };
     // Suppression définitive : elle demande déjà la Suppression sur tous les éléments, et emporte tout ce qui s'y rattache.
@@ -652,6 +676,20 @@ export const keepsPeople = (author: LotAuthor): boolean =>
 /** Fait entrer dans l'équipe une méthode ou un modèle dont un de ses projets se sert. */
 export const contributes = (author: LotAuthor): boolean => [...author.projects.values()].some((p) => p.owner || editsSomething(p));
 
+/**
+ * Actions du Journal que l'application relit comme une vérité, et non comme une simple trace (D-855) : l'accord redonné sur un montant (D-817) et
+ * le passage de statut. Une telle ligne `events` n'est pas déposable par un lecteur : elle demande le droit de la rubrique de l'élément qu'elle
+ * cite, comme le changement qu'elle raconte. Sinon une personne en Lecture écrirait un faux accord qui efface l'alerte de montant changé.
+ */
+// Actions du Journal relues ailleurs comme des vérités (accord sur un montant, passage de statut) : on reprend les constantes d'origine pour
+// qu'un changement de libellé côté application n'ouvre pas ce garde en silence (D-856). Les décisions de jalon et les clôtures, elles, ne se lisent
+// pas d'une ligne de Journal mais de leur table signée : une fausse ligne n'y change rien.
+const JOURNAL_RULED_ACTIONS: ReadonlySet<string> = new Set([TRANSITION_ACTION, AMOUNT_AGREED]);
+
+/** Accès aux achats : la Modification sur le Budget d'un projet partagé (les marchés et achats y vivent), responsable, ou administrateur. */
+export const handlesProcurement = (author: LotAuthor): boolean =>
+  author.admin || [...author.projects.values()].some((p) => p.owner || teamProfileRight(p.cells, 'budget') !== 'read');
+
 function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal | null {
   const rule = Object.hasOwn(TEAM_TABLE_RULES, row.table) ? TEAM_TABLE_RULES[row.table]! : null;
   if (!rule || row.key.length !== rule.key.length || row.kind === 'purge') return { code: 'unexpected', table: row.table };
@@ -681,6 +719,8 @@ function judgeTeamRow(row: TeamRow, author: LotAuthor, lot: LotReader): Refusal 
       return contributes(author) ? null : { code: 'adds' };
     case 'choice':
       return contributes(author) ? null : { code: 'adds' };
+    case 'procurement':
+      return handlesProcurement(author) ? null : { code: 'procurement' };
     case 'people': {
       const own = rule.ownName !== undefined && author.names.has(memberNameKey(String(lot.birth(row.table, rule.key, row.key, rule.ownName)))) && !(row.kind === 'update' && valueOf(row, rule.ownName) !== undefined);
       if (own) return null;
@@ -773,6 +813,8 @@ export function refusalMessage(refusal: Refusal, scope: TeamScope['kind'] = 'pro
       return 'Ce geste est réservé aux administrateurs de l’équipe.';
     case 'adds':
       return 'Ce geste vaut pour toute l’équipe : il faut pouvoir modifier un projet partagé, ou être administrateur.';
+    case 'procurement':
+      return 'L’annuaire des fournisseurs se change par qui a accès aux achats : il faut la Modification sur le Budget d’un projet partagé, ou être administrateur.';
     case 'people':
       return 'La liste des personnes est tenue par les administrateurs et les responsables de projet.';
     case 'card':

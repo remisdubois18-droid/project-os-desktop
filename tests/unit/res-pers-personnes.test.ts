@@ -90,6 +90,19 @@ describe('validatePersonName', () => {
     expect(validatePersonName('Jean Martin', dir)).toEqual({ ok: false, message: 'Une personne de la liste s’appelle déjà « Jean Martin ».' });
     expect(validatePersonName('J. Martin', dir)).toEqual({ ok: false, message: '« J. Martin » est déjà une autre écriture de « Jean Martin ».' });
   });
+  it('refuse un nom qui porte un signe illisible (demi-surrogate seul) (C-02)', () => {
+    expect(validatePersonName('\ud800', dir)).toMatchObject({ ok: false });
+    expect(validatePersonName('Léa\ud834', dir)).toMatchObject({ ok: false });
+    // Un vrai caractère hors du plan de base (paire valide) reste accepté.
+    expect(validatePersonName('Léa \u{1d11e}', dir)).toMatchObject({ ok: true });
+  });
+  it('refuse un nom qui mêle des alphabets sosies (A cyrillique dans un nom latin) (EQ-12)', () => {
+    expect(validatePersonName('\u0410na', dir)).toMatchObject({ ok: false }); // « Аna » : А cyrillique + na latin
+    // Un nom écrit dans un seul alphabet passe, latin accentué comme cyrillique pur.
+    expect(validatePersonName('Ana', dir)).toMatchObject({ ok: true });
+    expect(validatePersonName('Café Léa', dir)).toMatchObject({ ok: true });
+    expect(validatePersonName('\u0410\u043d\u0430', dir)).toMatchObject({ ok: true }); // « Ана » tout cyrillique
+  });
   it('accepte un nom libre (espaces de bord retirés) et le nom actuel de la personne qu’on modifie', () => {
     expect(validatePersonName('  Paul Roux ', dir)).toEqual({ ok: true, name: 'Paul Roux' });
     expect(validatePersonName('Jean Martin', dir, 'p1')).toEqual({ ok: true, name: 'Jean Martin' });

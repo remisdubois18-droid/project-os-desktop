@@ -1,5 +1,6 @@
 /** D-788 avec l'équipe assemblée : l'annuaire est à toute l'équipe. */
 import { describe, expect, it } from 'vitest';
+import { supplierTwins } from '../../src/core/suppliers';
 import { ana, equipeAssemblee, membre, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
 equipeAssemblee();
@@ -36,6 +37,27 @@ describe('D-788, équipe assemblée', () => {
     await ana.call('suppliers.merge', { keepId: a!.id, keepRev: c!.rev, otherId: b!.id, otherRev: b!.rev });
     await tour(ana, bo);
     for (const o of [ana, bo]) expect(await lues(o)).toMatchObject([{ phone: '01', email: 'nord@exemple.fr', notes: 'Vu' }]);
+  }, 90_000);
+
+  it('réunions croisées (1+2 chez Ana, 2+3 chez Bo) : il reste deux fiches de même nom, à réunir (EQ-11)', async () => {
+    const { bo } = await projetPartage();
+    for (const [n, d] of [['Un', { phone: '01' }], ['Deux', { email: 'deux@exemple.fr' }], ['Trois', { address: 'Rue du Trois' }]] as const) await ana.call('suppliers.add', { ...vide, name: n, ...d });
+    await tour(ana, bo);
+    const parId = async (o: Ordinateur) => (await lues(o)).sort((a, b) => (a.id < b.id ? -1 : 1));
+    const [A, B] = [await parId(ana), await parId(bo)];
+    // Ana réunit 1 et 2, Bo réunit 2 et 3 : réunions croisées faites chacune de son côté.
+    await ana.call('suppliers.merge', { keepId: A[0]!.id, keepRev: A[0]!.rev, otherId: A[1]!.id, otherRev: A[1]!.rev });
+    await bo.call('suppliers.merge', { keepId: B[1]!.id, keepRev: B[1]!.rev, otherId: B[2]!.id, otherRev: B[2]!.rev });
+    await tour(ana, bo, ana, bo);
+    // Il reste deux fiches de même nom, partout pareil : l'écran propose de les réunir (sans le faire d'office).
+    for (const o of [ana, bo]) {
+      const twins = supplierTwins(await lues(o));
+      expect(twins).toHaveLength(1);
+      expect(twins[0]).toHaveLength(2);
+      // « Deux » est le nom de l'une et une autre écriture de l'autre : les deux se télescopent, d'où la proposition de les réunir.
+      const names = twins[0]!.flatMap((c) => [c.name, ...c.otherNames]);
+      expect(names.filter((n) => n === 'Deux')).toHaveLength(2);
+    }
   }, 90_000);
 
   it('chacun réunit les deux mêmes fiches en gardant l’autre : il en reste une, pas zéro', async () => {
