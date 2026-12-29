@@ -23,7 +23,7 @@
  * 1.15.0 : mots finaux, « volets » pour les huit parties du menu du projet, sans autre changement (audit du 2026-12-21, mots-finaux).
  * 1.16.0 : risques, budget et décisions complétés (D-570 à D-572).
  * 1.17.0 : charge d'une action, durées conseillées dans deux statuts (D-674).
- * 1.18.0 : en préparation pour la 0.10.5 (revue par type de projet, 28/12).
+ * 1.18.0 : livrée avec la 0.10.5 (revue par type de projet, 28/12).
  *
  * Versions 1.4.0 et 1.5.0 : proposées (risques, budget et charge avec échelles et seuils d'exemple ; type
  * « Document » d'exemple) puis RETIRÉES AVANT TOUTE DIFFUSION, en attente d'une décision humaine (registre de

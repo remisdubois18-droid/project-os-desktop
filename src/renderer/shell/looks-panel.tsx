@@ -9,6 +9,7 @@ interface LookText {
   names: { [L in string]: string };
 }
 const TEXTS: { [K in LookKey]: LookText & { names: Record<Look<K>, string> } } = {
+  menu: { title: 'Menu de gauche', where: 'Partout dans l’application. Sauf dans « Complet », les rubriques qui se ressemblent n’en font plus qu’une. « Deux colonnes » demande une grande fenêtre.', names: { full: 'Complet', short: 'Liste courte', groups: 'Groupes à ouvrir', columns: 'Deux colonnes' } },
   network: { title: 'Cases du réseau des tâches', where: 'Dans un projet, Planning, affichage « Réseau ».', names: { card: 'Carte', compact: 'Compacte', detail: 'Détaillée, avec les marges' } },
   templates: { title: 'Page « Modèles »', where: 'Dans le Studio.', names: { cards: 'Créer en haut, liste dessous', kinds: 'Rangée par sorte', gallery: 'Vitrine' } },
   editor: { title: 'Éditeur de modèles', where: 'Pour les modèles Word, Excel et PowerPoint. Un éditeur déjà ouvert garde sa présentation.', names: { zones: 'Blocs, page, réglages', ribbon: 'Outils en haut', page: 'Page seule' } },
@@ -26,6 +27,12 @@ const a = (x: number, y: number, width: number, height: number) => <rect key={`a
 const many = <T,>(of: readonly T[], draw: (at: T) => ReactNode): ReactNode => of.map(draw);
 
 const SKETCHES: { [K in LookKey]: Record<Look<K>, ReactNode> } = {
+  menu: {
+    full: <>{b(4, 4, 44, 64)}{a(8, 9, 36, 5)}{many([18, 32, 60], (y) => t(8, y, 28))}{many([25, 39, 46, 53], (y) => t(14, y, 22))}{b(54, 4, 62, 64)}{t(60, 12, 30)}</>,
+    short: <>{b(4, 4, 44, 64)}{a(8, 9, 36, 5)}{many([20, 30, 40, 50], (y) => t(8, y, 28))}{b(54, 4, 62, 64)}{t(60, 12, 30)}</>,
+    groups: <>{b(4, 4, 44, 64)}{a(8, 9, 36, 5)}{many([19, 40, 50, 60], (y) => <g key={y}>{t(8, y, 24)}{a(40, y - 1, 4, 4)}</g>)}{many([26, 33], (y) => t(14, y, 22))}{b(54, 4, 62, 64)}{t(60, 12, 30)}</>,
+    columns: <>{b(4, 4, 16, 64)}{many([9, 20, 31, 58], (y) => a(9, y, 6, 6))}{b(22, 4, 36, 64)}{many([12, 21, 30, 39, 48], (y) => t(27, y, 24))}{b(64, 4, 52, 64)}{t(70, 12, 26)}</>,
+  },
   network: {
     card: <>{b(8, 20, 44, 32)}{t(13, 26, 14)}{t(13, 33, 32)}{t(13, 43, 20)}{a(38, 41, 7, 7)}{b(68, 20, 44, 32)}{t(73, 26, 14)}{t(73, 33, 30)}{t(73, 43, 20)}{a(98, 41, 7, 7)}{t(53, 35, 14)}</>,
     compact: <>{many([8, 30, 52], (y) => <g key={y}>{b(8, y, 44, 14)}{t(13, y + 5, 30)}{b(68, y, 44, 14)}{t(73, y + 5, 28)}{t(53, y + 5, 14)}</g>)}</>,

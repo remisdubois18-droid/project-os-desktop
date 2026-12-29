@@ -9,6 +9,7 @@ import { typesWithTrait } from '../../../core/domain/method-model';
 import { call } from '../../api/client';
 import type { CurrentProjectNav } from '../projects/current-project-nav';
 import { projectNavGroups } from '../projects/projectNavAdapter';
+import { getLook } from '../../shell/looks';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
 
@@ -35,6 +36,7 @@ async function navOf(projectId: string): Promise<CurrentProjectNav | null> {
     baselines: typesWithTrait(method.definition, 'change').length > 0,
     proposals: false,
     copy: false,
+    merged: getLook('menu') !== 'full',
   });
   return { projectId, projectName: detail.project.name, groups, openTab: nothing };
 }

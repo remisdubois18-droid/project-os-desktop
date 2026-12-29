@@ -25,13 +25,15 @@ import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ADD_SPACE_TITLE, AddSpaceDialog } from './AddSpaceDialog';
 import { ProjectMenu } from './project-menu/ProjectMenu';
+import { useLook } from '../../shell/looks';
+import { ViewChoice } from '../../components/view-choice';
 import { useProjectMenuSlot } from '../../shell/project-menu-slot';
 import { publishProjectNav } from './current-project-nav';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, forgetNavTab, projectNavGroups, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -119,6 +121,7 @@ export function ProjectPage({
   const dropping = useRunner({ once: true });
   const toast = useToast();
   const menuSlot = useProjectMenuSlot();
+  const menuStyle = useLook('menu');
   // Changement d'espace : les lectures du projet repartent.
   const concerns = (n: ChangeNotice[]) =>
     n.some((x) => x.projectId === projectId || x.entityKind === 'workspace');
@@ -322,9 +325,10 @@ export function ProjectPage({
         baselines: hasChangeType(ctx),
         proposals: (proposals.data?.length ?? 0) > 0,
         copy,
+        merged: menuStyle !== 'full',
       })
     : [];
-  const tabs = groups.flatMap((g) => g.tabs);
+  const tabs = shownTabs(groups);
   // D-363 : une vue reprise par l'écran d'un module (lien d'un encart, `showView`, lien profond, repère de session) ouvre cet écran,
   // sur l'onglet interne de la vue.
   // L'écran du module est montré tout de suite ; l'état est ensuite remis sur sa clé, avec la vue en paramètre d'ouverture.
@@ -332,15 +336,17 @@ export function ProjectPage({
   const shownTab = absorbedBy ? `tab:${absorbedBy}` : tab;
   const active = tabs.length === 0 ? null : shownTab && tabs.some((t) => t.key === shownTab) ? shownTab : tabs[0]!.key;
 
-  const activeLabel = tabs.find((t) => t.key === active)?.label;
+  const menuTab = menuTabOf(groups, active);
+  const activeLabel = menuTab?.label;
+  const activeDisplay = menuTab?.views?.find((v) => v.key === active)?.label;
   // DSA-05 (audit du 21/12/2026) : rubrique choisie dite aux lecteurs d'écran, le focus restant sur le menu ; rien à l'arrivée.
   const announced = useRef<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     if (!active) return;
-    if (announced.current !== null && announced.current !== active) setAnnouncement(`${activeLabel ?? ''} : rubrique affichée`);
+    if (announced.current !== null && announced.current !== active) setAnnouncement(`${[activeLabel, activeDisplay].filter(Boolean).join(', ')} : rubrique affichée`);
     announced.current = active;
-  }, [active, activeLabel]);
+  }, [active, activeLabel, activeDisplay]);
 
   // UI-10 : le dernier sous-onglet ouvert est mémorisé et repris à la prochaine ouverture dans la session.
   // S8 (D-444) : espaces et rubriques du projet affiché, pour « Rechercher ou demander » ; retirés quand la page s'en va.
@@ -411,7 +417,7 @@ export function ProjectPage({
     <ProjectMenu
       groups={groups.map((g) => ({ ...g, purpose: SPACE_PURPOSES[g.key] }))}
       // `ctx` non nul : l'espace « Fiche projet » fournit toujours au moins une rubrique — `active` est défini.
-      active={active!}
+      active={menuTab?.key ?? active!}
       onSpace={(g) => {
         const k = entryTabOf(projectId, { key: g.key as NonNullable<typeof activeSpace>, label: g.label, tabs: g.tabs });
         if (!k) return;
@@ -427,7 +433,7 @@ export function ProjectPage({
         // un point garde son paramètre, donc sa sélection et la saisie non enregistrée (relecture R1 de l3-1b).
         afterLeaveGuards(() => {
           menuSlot?.closeNav();
-          if (k === active) setTab(k);
+          if (k === (menuTab?.key ?? active)) setTab(active);
           else goTab(k);
         });
       }}
@@ -489,6 +495,7 @@ export function ProjectPage({
         : // Hors du cadre de l'espace (essais de composants) : le menu en tête de page.
           projectMenu}
       <PageActionsSlot value={actionsSlot}>
+      {menuTab?.views && <ViewChoice className="twin-choice" label={`Affichage de « ${menuTab.label} »`} options={menuTab.views} value={active!} onChange={(k) => afterLeaveGuards(() => goTab(k))} />}
       <div className="tab-panel" data-project-panel={active ?? ''}>
         {/* V-10 : la panne d'un onglet reste dans l'onglet ; le menu du projet et l'en-tête restent là. Autre onglet : incident effacé. */}
         <ErrorBoundary level="screen" resetKey={`${active}\u0000${opening?.seq ?? 0}`} onFail={tabFailed}>

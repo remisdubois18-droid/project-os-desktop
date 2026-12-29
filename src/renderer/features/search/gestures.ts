@@ -300,7 +300,7 @@ function gather(words: readonly string[], sources: GestureSources, score: Score)
     addProjectGestures([place], add, words, score);
     addMissingSpaces(place, add, words, score);
     for (const group of project.groups)
-      for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: place.whereOf(t.key), route: place.routeOf(t.key) }, score(words, t.label, group.label));
+      for (const t of group.tabs) add({ id: `rubrique:${t.key}`, label: `Ouvrir « ${t.label} »`, where: place.whereOf(t.key), route: place.routeOf(t.key) }, score(words, t.label, t.aliases ? `${group.label} ${t.aliases}` : group.label));
   }
 
   const entries = new Map(sources.entries.map((e) => [e.key, e.label]));

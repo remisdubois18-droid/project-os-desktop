@@ -6,6 +6,7 @@
 import { useSyncExternalStore } from 'react';
 
 export const LOOKS = {
+  menu: ['full', 'short', 'groups', 'columns'],
   network: ['card', 'compact', 'detail'],
   templates: ['cards', 'kinds', 'gallery'],
   editor: ['zones', 'ribbon', 'page'],
