@@ -21,8 +21,7 @@ import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
 import { Money } from '../../components/money';
-import { useSliced } from '../../components/slice-row';
-import { MoreButton } from '../../components/slices';
+import { MoreCards, useSliced } from '../../components/slice-row';
 
 const DELIVERY_TONES = { waiting: 'neutral', partial: 'info', received: 'success', closed: 'neutral' } as const;
 type Show = '' | 'pending' | 'late' | 'open';
@@ -229,7 +228,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
           {cut.shown.map((o) => (
             <OrderCard key={o.id} ctx={ctx} s={s} config={config} order={o} follow={follow.get(o.id)!} open={setOpened} />
           ))}
-          {cut.rest > 0 && <MoreButton what="commandes" rest={cut.rest} onMore={cut.more} />}
+          <MoreCards slice={cut} what="commandes" rows="[data-order]" />
         </>
       )}
       {order && opened?.kind === 'lines' && <OrderLinesDialog ctx={ctx} config={config} order={order} onClose={() => setOpened(null)} />}

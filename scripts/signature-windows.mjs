@@ -56,7 +56,10 @@ function readSignature(path) {
     '$s = Get-AuthenticodeSignature -LiteralPath $env:POS_SIGN_FILE; ' +
     '[pscustomobject]@{ status = [string]$s.Status; thumbprint = [string]$s.SignerCertificate.Thumbprint; dated = $null -ne $s.TimeStamperCertificate } | ConvertTo-Json -Compress';
   const ps = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', env: { ...process.env, POS_SIGN_FILE: path } });
+  const env = { ...process.env, POS_SIGN_FILE: path };
+  // Lancé depuis PowerShell 7, ce chemin ferait chercher à PowerShell 5.1 les modules de l'autre version.
+  for (const k of Object.keys(env)) if (k.toLowerCase() === 'psmodulepath') delete env[k];
+  const r = spawnSync(ps, ['-NoProfile', '-NonInteractive', '-Command', command], { encoding: 'utf8', env });
   if (r.status !== 0) throw new Error('Windows n’a pas pu relire la signature.');
   return JSON.parse(r.stdout);
 }
@@ -74,9 +77,14 @@ export function signInstaller(path, certificate, fx) {
   const sums = `${path}.sha256`;
   if (!existsSync(sums)) throw new Error(`${name}.sha256 est absent : téléchargez-le avec l’installateur et gardez-le à côté.`);
   const [expected, named] = readFileSync(sums, 'utf8').trim().split(/\s+/);
-  if (named !== name || expected?.toLowerCase() !== sha256(readFileSync(path))) throw new Error(`${name} ne correspond pas à son fichier .sha256 : téléchargement incomplet ou fichier changé. Rien n’a été signé.`);
   const good = (s) => s.status === 'Valid' && s.thumbprint.toUpperCase() === certificate && s.dated;
-  if (good(fx.signature(path))) return 'already';
+  const matches = named === name && expected?.toLowerCase() === sha256(readFileSync(path));
+  if (good(fx.signature(path))) {
+    // Arrêté entre les deux remplacements : l'installateur est bien signé, son .sha256 reste à refaire.
+    if (!matches) writeFileSync(sums, `${sha256(readFileSync(path))}  ${name}\n`);
+    return 'already';
+  }
+  if (!matches) throw new Error(`${name} ne correspond pas à son fichier .sha256 : téléchargement incomplet ou fichier changé. Rien n’a été signé.`);
   // La copie garde l'extension .exe : signtool et Windows s'y fient pour reconnaître le genre de fichier.
   const copy = join(dirname(path), `a-signer-${name}`);
   try {

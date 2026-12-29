@@ -19,8 +19,7 @@ import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
-import { MoreItem, MoreRow, useSliced } from '../../components/slice-row';
-import { MoreButton } from '../../components/slices';
+import { MoreCards, MoreItem, MoreRow, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -338,7 +337,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
           {contracts.shown.map((c) => (
             <ContractCard key={c.id} c={c} s={s} ctx={ctx} writable={writable} notice={noticeText(c, today)} />
           ))}
-          {contracts.rest > 0 && <MoreButton what="marchés" rest={contracts.rest} onMore={contracts.more} />}
+          <MoreCards slice={contracts} what="marchés" rows='[data-procurement="marche"]' />
         </>
       )}
       {outside.length > 0 && (
