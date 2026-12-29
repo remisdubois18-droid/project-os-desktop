@@ -171,6 +171,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'survey.exportResults': { targetPath: W },
   'survey.writeResponseFile': { targetPath: W },
   'report.exportDeck': { targetPath: W },
+  'report.followWrite': { targetPath: W },
   'report.exportPdf': { targetPath: W },
   'report.exportWord': { targetPath: W },
   'analysis.exportPdf': { targetPath: W },

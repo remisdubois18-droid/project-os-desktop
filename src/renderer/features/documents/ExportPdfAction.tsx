@@ -21,16 +21,24 @@ export function pdfConversionSupported(fileName: string): boolean {
 }
 
 /** « Aperçu fidèle (PDF) », « Exporter en PDF… » et, pour un document Word, « PDF sans LibreOffice… » du menu d'une version. */
-export function pdfEntries({ documentId, versionId, version, fileName, title, runner }: VersionTarget): MenuEntry[] {
+export function pdfEntries({ documentId, versionId, version, fileName, title, runner, onConverting }: VersionTarget): MenuEntry[] {
   const { run, busy } = runner;
   const supported = pdfConversionSupported(fileName);
   const why = /\.one$/i.test(fileName) ? 'Une section OneNote ne se convertit pas en PDF : son texte se lit avec « Aperçu du texte ».' : 'Ce format n’est pas pris en charge par la conversion en PDF.';
+  const converting = async <T,>(what: string, act: () => Promise<T>): Promise<T> => {
+    onConverting?.(what);
+    try {
+      return await act();
+    } finally {
+      onConverting?.(null);
+    }
+  };
   const exportTo = async () => {
     const target = await run(() =>
       call('shell.chooseSaveTarget', { title: `Exporter en PDF la version ${version}`, defaultPath: `${portableFileName(title, 'Document', 120)} v${version}.pdf`, filters: [{ name: 'PDF (.pdf)', extensions: ['pdf'] }] }),
     );
     if (!target) return;
-    await run(() => call('documents.exportPdf', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed }), (r) => `Version ${r.version} exportée en PDF par ${r.converter}${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
+    await run(() => converting(`Export en PDF de la version ${version}…`, () => call('documents.exportPdf', { documentId, versionId, targetPath: target.path, overwrite: target.replaceConfirmed })), (r) => `Version ${r.version} exportée en PDF par ${r.converter}${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
   };
   // D-288 (Doc-A, ajout) : un document Word du sous-ensemble de Project OS s'imprime en PDF sans LibreOffice (refus expliqué sinon).
   const exportInternal = async () => {
@@ -41,7 +49,7 @@ export function pdfEntries({ documentId, versionId, version, fileName, title, ru
     await run(() => call('documents.exportNative', { documentId, versionId, format: 'pdf', targetPath: target.path, overwrite: target.replaceConfirmed }), (r) => `Version ${r.version} exportée en PDF par ${r.engine}, sans programme tiers${r.replaced ? ' (fichier existant remplacé)' : ''} — ${r.path}`);
   };
   const preview = async () => {
-    const r = await run(() => call('documents.previewPdf', { documentId, versionId }));
+    const r = await run(() => converting(`Mise en pages de la version ${version}…`, () => call('documents.previewPdf', { documentId, versionId })));
     // L'ouverture directe n'est permise que pour les fichiers de l'espace (EC-32) : le PDF d'aperçu, hors de l'espace, est
     // montré dans son dossier (choix réversible ; demande L-11).
     if (r) await run(() => call('shell.showItemInFolder', { path: r.path }), `Aperçu fidèle de la version ${r.version} prêt (PDF produit par ${r.converter}), montré dans son dossier : ${r.path}`);

@@ -75,6 +75,16 @@ Pour changer un bloc déjà écrit, placez-vous dedans et ouvrez le premier menu
 
 Pour cocher une case, cliquez dessus ou tapez Ctrl + Entrée.
 
+### Citer une tâche, un risque ou un jalon
+
+1. Dans un paragraphe ou une liste, tapez « @ », puis le début d’un titre ou une référence.
+2. Choisissez la fiche avec les flèches et Entrée.
+
+À la lecture, un clic sur la citation ouvre la fiche. Pendant l’écriture, faites Ctrl + clic.
+La fiche montre à son tour, sous **Cité dans**, les pages du projet qui la citent.
+
+**À savoir :** la page garde le titre du jour où vous l’avez citée. Un export en PDF ou une impression n’en gardent que le texte.
+
 ### Déplacer, dupliquer ou supprimer un bloc
 
 Passez la souris sur un bloc : une poignée apparaît à sa gauche.
@@ -488,8 +498,9 @@ La charte s’applique ensuite :
 - aux PDF que Project OS produit ;
 - au diaporama d’un point d’avancement.
 
-Un modèle déjà écrit garde son aspect. Pour le changer, ouvrez-le, puis cliquez sur **Appliquer la charte…**. Ce bouton n’existe que pour un
-modèle créé dans Project OS.
+Un modèle déjà écrit garde son aspect. Pour en changer un seul, ouvrez-le, puis cliquez sur **Appliquer la charte…**. Pour les changer tous,
+cliquez sur **Appliquer à tous vos modèles…**, dans la page de la charte. Un modèle publié reste en service tel quel : relisez son brouillon, ou
+cliquez sur **Publier avec la charte**. Ces boutons ne valent que pour les modèles créés dans Project OS.
 
 **À savoir :**
 
@@ -863,6 +874,16 @@ Le bouton « … » d’un dossier permet d’y écrire une page, d’y créer u
 Ouvrez un document. Dans **Documents liés**, cliquez sur **Lier un document…** et choisissez l’autre document.
 Le lien se voit des deux côtés : « Ce document cite » et « Cité par ». **Retirer** enlève le lien, jamais le document.
 
+### Montrer un document dans tous les projets
+
+Une charte, un modèle de courrier ou une liste de contacts sert souvent partout. Sur le document, ouvrez le menu et choisissez **Montrer dans
+tous les projets**. Pour une page neuve, cochez **Montrer cette page dans tous les projets**.
+
+Chaque projet le montre alors dans **Documents**, sous **Communs à tous les projets**. Le document reste rangé dans son projet : il n’est pas
+copié, et une nouvelle version se voit partout. **Montrer dans ce projet seulement** le retire de la liste commune.
+
+**À savoir :** dans une équipe, une personne ne voit que les documents des projets auxquels elle a accès.
+
 ## Modifier un document Word dans Project OS
 
 Vous corrigez un fichier `.docx` sans ouvrir Word. Chaque enregistrement crée une nouvelle version, et les anciennes ne changent pas.
@@ -1026,6 +1047,8 @@ celle-là. **Fermer la visionneuse** referme le cadre.
 | Image PNG, JPEG, GIF ou WebP | L’image ajustée à la fenêtre, ou en **Taille réelle** |
 | Word, Excel, PowerPoint, OpenDocument | Le fichier converti en pages, avec les notes de l’orateur d’un `.pptx` |
 | Dessin Visio, Publisher ou Draw | Le dessin converti en pages, seulement avec LibreOffice |
+
+Un long document met du temps à se convertir en pages. L’écran dit alors depuis combien de temps ; la conversion s’arrête au bout de deux minutes.
 
 Un courriel enregistré se lit avec **Aperçu du texte**, sur la ligne de la version. Un fichier `.txt`, `.md` ou `.csv` se lit dans le
 logiciel du poste : **Ouvrir pour modifier**.

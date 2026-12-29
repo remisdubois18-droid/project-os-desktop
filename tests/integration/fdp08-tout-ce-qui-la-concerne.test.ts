@@ -124,7 +124,8 @@ describe('FDP-08 : tout ce qui concerne une personne', () => {
     const shown = flat(await app.call('people.everything', { id })).filter((t) => t.text.includes('Contentieux'));
     expect(shown).toHaveLength(2);
     expect(shown.every((t) => t.privateToStation)).toBe(true);
-    expect([...STATION_ONLY_TABLES].filter((t) => !PRIVATE_TABLES.has(t) && !UNSCANNED_TABLES.has(t))).toEqual([]);
+    // D-1084 : le texte d'un scan est celui d'un document du projet, pas une note de ce poste ; la personne le reçoit comme celui des autres documents.
+    expect([...STATION_ONLY_TABLES].filter((t) => !PRIVATE_TABLES.has(t) && !UNSCANNED_TABLES.has(t))).toEqual(['search_scans']);
   });
 
   it('un autre export chiffré n’est pas ouvert comme une demande d’accès ; une personne inconnue est refusée', async () => {

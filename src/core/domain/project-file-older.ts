@@ -28,6 +28,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'meetings.0015_briefing': { meeting_details: ['briefing'] },
   'documents.0009_dossiers': { document_folders: 'table', document_shelves: 'table' },
   'documents.0010_depart': { document_versions: ['made_from'] },
+  'documents.0015_pages_communes': { document_details: ['common_at'] },
   'boards.0010_look': { board_card_covers: 'table', board_column_looks: 'table', board_views: 'table' },
   'boards.0011_extra_boards': { board_extra: 'table' },
   'comments.0002_place': { card_comments: ['version_id', 'place_page', 'place_x', 'place_y'] },

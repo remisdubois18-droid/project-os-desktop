@@ -23,6 +23,41 @@ function logo(path: string) {
   writeFileSync(path, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), bloc('IHDR', entete), bloc('IDAT', deflateSync(Buffer.concat(Array.from({ length: 40 }, () => ligne)))), bloc('IEND', Buffer.alloc(0))]));
 }
 
+test('D-1085 : la charte se donne d’un coup à tous les modèles, et un modèle publié attend votre accord', async () => {
+  const s = sandbox();
+  const { app, page } = await launch(s);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByLabel('Nom de l’Espace de travail').fill('Charte');
+  await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Charte'));
+  await page.locator('#ws-password').fill('essai-chiffrement');
+  await page.locator('#ws-password2').fill('essai-chiffrement');
+  await page.locator('#ws-remember').check();
+  await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Charte');
+  const dialog = page.getByRole('dialog');
+  for (const [kind, name] of [['docx', 'Note'], ['pptx', 'Point']] as const) {
+    await rubrique(page, 'Modèles');
+    await page.locator(`[data-create="${kind}"]`).click();
+    await dialog.getByLabel('Nom du modèle').fill(name);
+    await dialog.getByRole('button', { name: 'Créer et écrire' }).click();
+    await page.getByTestId('template-back').click();
+  }
+  await rubrique(page, 'Charte');
+  // Rien à appliquer tant que la charte n'est pas enregistrée.
+  await expect(page.getByTestId('charter-apply-all')).toBeDisabled();
+  await page.getByRole('button', { name: 'Affirmé' }).click();
+  await page.getByRole('button', { name: 'Enregistrer la charte' }).click();
+  await page.getByTestId('charter-apply-all').click();
+  await dialog.getByRole('button', { name: 'Appliquer à tous' }).click();
+  const report = page.getByTestId('charter-report');
+  await expect(report).toContainText('2 modèles ont pris la charte.');
+  await shot(page, 'd1085-01-bilan');
+  await page.getByTestId('charter-apply-all').click();
+  await dialog.getByRole('button', { name: 'Appliquer à tous' }).click();
+  await expect(report).toContainText('Aucun modèle n’a changé. 2 modèles la portaient déjà.');
+  await app.close();
+});
+
 test('D-690, D-691 : régler la charte, puis la retrouver dans les modèles', async () => {
   const s = sandbox();
   const { app, page } = await launch(s);

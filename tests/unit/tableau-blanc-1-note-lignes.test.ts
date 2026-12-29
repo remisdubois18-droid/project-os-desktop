@@ -6,6 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { checkDiagram } from '../../src/core/diagrams';
 import { checkWhiteboard, noteTextProblem, WHITEBOARD_LIMITS, whiteboardModelSchema } from '../../src/core/diagrams/whiteboard-model';
+import { whiteboardOutline } from '../../src/core/diagrams/whiteboard-outline';
+import { whiteboardSvg } from '../../src/core/diagrams/whiteboard-svg';
 
 const note = (label: unknown) => ({ schemaVersion: 2, kind: 'whiteboard', nodes: [{ id: 'e1', label, shape: 'note', x: 0, y: 0 }], edges: [], strokes: [] });
 const shaped = (shape: string, label: string) => ({ schemaVersion: 2, kind: 'whiteboard', nodes: [{ id: 'e1', label, shape, x: 0, y: 0 }], edges: [], strokes: [] });
@@ -70,8 +72,17 @@ describe('TB-1 — note sur plusieurs lignes', () => {
 });
 
 describe('TB-1 — la règle des libellés ne change pas ailleurs', () => {
-  it.each(['rect', 'ellipse', 'diamond', 'text'])('saut de ligne refusé dans un élément « %s »', (shape) => {
-    refused(shaped(shape, 'a\nb'), /^Schéma refusé : Élément : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle\.$/);
+  it.each(['rect', 'ellipse', 'diamond', 'text'])('plusieurs lignes dans un élément « %s » (D-1086) : format 5, mêmes règles qu’une note', (shape) => {
+    refused(shaped(shape, 'a\nb'), /ce tableau blanc s’écrit en version 5/);
+    const lines = (label: string) => ({ ...shaped(shape, label), schemaVersion: 5 });
+    const model = checkWhiteboard(lines('a\nb'));
+    expect(model.nodes[0]!.label).toBe('a\nb');
+    expect(whiteboardSvg(model).svg).toMatch(/>a<\/tspan><tspan[^>]*>b</);
+    expect(whiteboardOutline(model)).toMatch(/ : a\n {2}b/);
+    refused(lines('ab'), /ce tableau blanc s’écrit en version 2/);
+    refused(lines('a\n'), /Élément : ligne vide en tête ou en fin/);
+    refused(lines('a\r\nb'), /Élément : retour chariot refusé/);
+    refused(lines(`${'x'.repeat(300)}\nb`), /Élément : texte de plus de 300 signes/);
     refused(shaped(shape, 'a\u2028b'), /ni saut de ligne ni caractère de contrôle/);
     refused(shaped(shape, 'x'.repeat(301)), /plus de 300 caractères/);
   });

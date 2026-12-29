@@ -188,6 +188,15 @@ export interface DiagramTemplate {
 }
 const diagramTemplateTitle = z.string().trim().min(1, 'Le nom est obligatoire.').max(DIAGRAM_TEMPLATE_TITLE_MAX);
 
+/** Document montré dans tous les projets (D-1083), avec le projet où il est rangé. */
+export interface CommonDocument {
+  documentId: string;
+  ref: string;
+  title: string;
+  projectId: string;
+  projectName: string;
+}
+
 export const documentsParams = {
   /** Données disponibles pour un type de document (version de méthode : dernière publiée par défaut). */
   'documents.sources': z.union([
@@ -818,7 +827,12 @@ export const documentsParams = {
    */
   'documents.previewFile': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   'documents.oneStatus': z.strictObject({ refresh: z.boolean().optional() }).optional(),
+  /** Documents du projet dont la dernière version cite cette fiche par « @ » (D-1081). Lecture seule. */
+  'documents.citing': z.strictObject({ projectId: idSchema, itemId: idSchema }),
   'documents.search': z.strictObject({ projectId: idSchema, query: text(200), includeArchived: z.boolean().optional() }),
+  /** D-1083 : montrer un document dans tous les projets, ou dans le sien seulement. */
+  'documents.setCommon': z.strictObject({ documentId: idSchema, common: z.boolean() }),
+  'documents.commons': z.strictObject({}).optional(),
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   /** D-538 : garde la version en cours `versionId` après avoir vu les versions à part `seen` ; elles restent dans la liste. */
   'documents.keepCurrentVersion': z.strictObject({ documentId: idSchema, versionId: idSchema, seen: z.array(idSchema).min(1).max(100) }),
@@ -976,7 +990,11 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
   'documents.previewFile': { version: number; fileName: string; paragraphs: string[]; one?: OnePreviewMetadata };
   'documents.oneStatus': OneReaderStatus;
+  /** `unread` : documents dont le fichier n'a pas pu être lu ; ils la citent peut-être. */
+  'documents.citing': { documents: { id: string; ref: string; title: string; version: number }[]; unread: number };
   'documents.search': SearchHit[];
+  'documents.setCommon': DocumentDetail;
+  'documents.commons': CommonDocument[];
   'documents.setArchived': DocumentDetail;
   'documents.keepCurrentVersion': DocumentDetail;
   'documents.resumeVersion': DocumentDetail;

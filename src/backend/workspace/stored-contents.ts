@@ -42,10 +42,11 @@ const RELEASED_BY = new Map([['recordings.sha256', 'audio_deleted_at IS NULL']])
 
 /**
  * Tables dont les empreintes ne désignent jamais un contenu : celles du Journal sont calculées sur le texte de ses lignes (`event-chain.ts`),
- * deux par événement, et chacune était cherchée sur le disque à chaque sauvegarde (D-619). Une table n'entre ici que sur cette preuve : au
+ * deux par événement, et chacune était cherchée sur le disque à chaque sauvegarde (D-619). Le texte d'un scan (`search_scans`, D-1084) suit son
+ * fichier et part avec lui : il ne le retient pas. Une table n'entre ici que sur cette preuve : au
  * moindre doute elle reste dehors, car un contenu cité par elle seule serait effacé, ou manquerait aux sauvegardes.
  */
-const NOT_CONTENTS: readonly string[] = ['event_chain'];
+const NOT_CONTENTS: readonly string[] = ['event_chain', 'search_scans'];
 
 /** `disputed` : la table des contenus ne le cite plus, une autre colonne si. */
 export type ContentUse = 'cited' | 'disputed' | 'free';

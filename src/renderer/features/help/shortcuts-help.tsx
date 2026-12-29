@@ -133,7 +133,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Tableau blanc',
     rows: [
       { keys: 'Flèche gauche ou droite', does: 'Après Alt + N : passer d’un choix à l’autre. Entrée l’ajoute.' },
-      { keys: 'Ctrl + Entrée', does: 'Garder le texte d’une note, où Entrée passe à la ligne.' },
+      { keys: 'Ctrl + Entrée', does: 'Garder le texte d’un élément du tableau blanc, où Entrée passe à la ligne.' },
       { keys: 'Ctrl + V', does: 'Coller une image PNG ou JPEG.' },
     ],
   },

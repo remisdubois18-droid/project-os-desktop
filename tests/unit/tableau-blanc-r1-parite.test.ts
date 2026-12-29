@@ -56,7 +56,6 @@ describe('TB relance 1, CH-12 — même défaut, même message que le modèle de
     ['hauteur au-delà de la borne', { h: 2001 }, ' : taille hors des bornes (entre 20 et 2000).'],
     ['taille non finie', { w: Number.NaN }, ' : nombre attendu.'],
     ['caractère de contrôle dans le libellé', { label: 'A\u0001B' }, ' : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.'],
-    ['saut de ligne dans le libellé', { label: 'A\nB' }, ' : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.'],
     ['séparateur de ligne Unicode dans le libellé', { label: 'A B' }, ' : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.'],
     ['libellé de 301 caractères', { label: 'x'.repeat(301) }, ' : libellé de plus de 300 caractères.'],
     ['libellé qui n’est pas un texte', { label: 5 }, ' : texte attendu.'],
@@ -92,7 +91,7 @@ describe('TB relance 1, CH-12 — même défaut, même message que le modèle de
     expect(fromWhiteboard).toBe(written);
   });
 
-  it('écart voulu, nommé : une note dit son propre refus du caractère de contrôle (et admet le saut de ligne, D-263)', () => {
+  it('écart voulu, nommé : une note dit son propre refus du caractère de contrôle (et admet le saut de ligne, D-263 ; une forme aussi, D-1086)', () => {
     const note = (label: string) => whiteboard([base({ shape: 'note', label })]);
     expect(refusalOf(checkWhiteboard, note('A\u0001B'))).toBe('Schéma refusé : Note : caractère de contrôle refusé.');
     expect(refusalOf(checkDiagram, mindmap([base({ label: 'A\u0001B' })]))).toBe('Schéma refusé : Nœud : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.');

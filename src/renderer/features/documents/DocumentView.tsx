@@ -16,6 +16,7 @@ import type { ProjectContext } from '../types';
 import { concernsDocuments, DIVERGENCE_LABELS, versionOrigin, whileBusy } from './common';
 import { VersionGestures } from './VersionGestures';
 import { FolderChoice } from './DocumentsTree';
+import { DocumentCites } from './DocumentCites';
 import { RelatedDocuments } from './RelatedDocuments';
 import { GenerateDialog } from './GenerateDialog';
 import { DocumentViewerPanel } from './DocumentViewerPanel';
@@ -44,6 +45,7 @@ import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { ConversionWait } from '../../components/viewer/ConversionWait';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
@@ -435,6 +437,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const openedAtFirst = useRef<boolean | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
+  const [converting, setConverting] = useState<string | null>(null);
 
   const d = detail.data;
   const editing = (native?.documentId === documentId || viewing?.documentId === documentId) && d?.item.id === documentId;
@@ -501,6 +504,16 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
     ? [
         ...(d.templateId ? [{ key: 'regenerate', label: 'Régénérer depuis le modèle', onSelect: () => setRegenerate(true), ...wait }] : []),
         { key: 'import', label: 'Importer une version…', onSelect: () => setImporting(true), ...wait },
+        ...(d.archived || d.currentVersion === null
+          ? []
+          : [
+              {
+                key: 'common',
+                label: d.common ? 'Montrer dans ce projet seulement' : 'Montrer dans tous les projets',
+                onSelect: () => void run(() => call('documents.setCommon', { documentId, common: !d.common }), d.common ? 'Document montré dans ce projet seulement' : 'Document montré dans tous les projets'),
+                ...wait,
+              },
+            ]),
         {
           key: 'archive',
           label: 'Archiver',
@@ -530,6 +543,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               </Badge>
             )}
             {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+            {d.common && <Badge tone="info">Dans tous les projets</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
             <FolderChoice documentId={documentId} projectId={ctx.project.id} writable={writable} />
@@ -578,6 +592,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           {gestures.length > 0 && <MenuButton bare floating label={<Sign kind="more" />} ariaLabel="Autres gestes du document" testId="document-menu" entries={gestures} />}
         </div>
       </header>
+      {converting && <ConversionWait what={converting} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
       <ErrorBanner error={detail.error} />
 
@@ -711,7 +726,9 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
       {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
       {nativeShown && (
-        <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onDamaged={detail.reload} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
+        <DocumentCites ctx={ctx} documentId={documentId}>
+          <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onDamaged={detail.reload} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
+        </DocumentCites>
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
@@ -815,7 +832,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                     )}
                     <td className="documents-version-actions">
                       <VersionGestures
-                        target={{ documentId, versionId: v.id, version: v.version, fileName: v.fileName, title: d.item.title, runner }}
+                        target={{ documentId, versionId: v.id, version: v.version, fileName: v.fileName, title: d.item.title, runner, onConverting: setConverting }}
                         v={v}
                         shown={v.id === version?.id}
                         native={NATIVE_EDITABLE.test(v.fileName)}

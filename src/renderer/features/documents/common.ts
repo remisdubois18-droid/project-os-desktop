@@ -69,6 +69,8 @@ export interface VersionTarget {
   fileName: string;
   title: string;
   runner: Runner;
+  /** Conversion longue qui commence (sa phrase) ou finit (`null`) : la page du document montre l'attente (D-1087). */
+  onConverting?: (what: string | null) => void;
 }
 
 /** Entrée de menu inactive pendant qu'un autre geste s'exécute. */

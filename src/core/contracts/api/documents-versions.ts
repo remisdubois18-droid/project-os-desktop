@@ -139,6 +139,8 @@ export interface DocumentSummary {
   /** Son identifiant : dans une équipe, son numéro peut changer (D-538). */
   currentVersionId?: string;
   archived: boolean;
+  /** Montré dans tous les projets (D-1083). */
+  common?: true;
   workingCopy: WorkingCopyStatus;
   /**
    * Le document est dans un état « terminé » (validé) mais sa version courante est postérieure à la dernière
