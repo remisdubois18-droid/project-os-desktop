@@ -37,6 +37,8 @@ export const SCOPED_EXTERNAL = [
   { pkg: 'fflate', re: /^fflate$/, where: 'backend/modules/team/keys/compact.ts', allows: (f) => f === 'backend/modules/team/keys/compact.ts' },
   { pkg: 'imapflow', re: /^imapflow$/, where: 'backend/modules/connectors/', allows: (f) => f.startsWith('backend/modules/connectors/') },
   { pkg: 'pdfjs-dist', re: /^pdfjs-dist(\/build\/pdf(\.worker)?\.min\.mjs(\?url)?|\/legacy\/build\/pdf(\.worker)?\.mjs)?$/, where: 'renderer/components/viewer/ ou backend/pdf-text-worker.ts', allows: (f) => f.startsWith('renderer/components/viewer/') || f === 'backend/pdf-text-worker.ts' },
+  // tesseract-wasm : reconnaissance du texte des scans (D-1084), dans sa page en bac à sable seulement.
+  { pkg: 'tesseract-wasm', re: /^tesseract-wasm$/, where: 'renderer/components/viewer/scan-text-page.ts', allows: (f) => f === 'renderer/components/viewer/scan-text-page.ts' },
   { pkg: 'echarts', re: /^echarts\/(core|charts|components|renderers|lib\/i18n\/langFR\.js)$/, where: 'renderer/components/chart/echarts-setup.ts', allows: (f) => f === 'renderer/components/chart/echarts-setup.ts' },
   // @svar-ui/react-gantt : vue Gantt du Planning (BAO-3), composant `Gantt` et sa feuille sans police (`style.css`), dans `renderer/features/projects/gantt/` seulement.
   { pkg: '@svar-ui/react-gantt', re: /^@svar-ui\/react-gantt(\/style\.css)?$/, where: 'renderer/features/projects/gantt/', allows: (f) => f.startsWith('renderer/features/projects/gantt/') },

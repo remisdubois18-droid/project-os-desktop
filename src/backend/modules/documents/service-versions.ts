@@ -33,6 +33,7 @@ import { ONE_TOO_LARGE_NOTE, oneBeyondReader } from './one';
 import { DOCUMENT_RECORD_LIMITS } from '../../../core/contracts/api/documents';
 import { DOCUMENT_ENTITY, type ConvertedPieceText, type DetailsRow, type PreparedPieceContent, type ReferenceValues, type TemplateRow, type VersionPlan, type VersionRow, WRITE_FAILURE, fileSize, missingVersion, publicReport, readDigest, versionRead, workingFileName } from './service-support';
 import { type KeptOriginal, type OriginalAnchor, type StagedFile, capacityNote, copyCheckedTo, copyToNewFile, publishVersionFile, removeLink, removeQuietly, removeTemp, replaceWithFile, tempBeside } from './copy-io';
+import { shownNote } from '../../util/pdf-text';
 import { DocumentRendering } from './service-rendering';
 import { wasShared } from '../../workspace/shared-projects';
 import { projectFoldersOf } from '../../workspace/project-folders';
@@ -113,7 +114,7 @@ export abstract class DocumentVersions extends DocumentRendering {
       templateVersionId: r.template_version_id,
       report: publicReport(parseJson<GenerationReport | null>(r.report, null)),
       stateAtCreation: r.state_at_creation,
-      note: r.note,
+      note: shownNote(r.note),
       createdAt: r.created_at,
       createdBy: r.created_by,
       // Affichage (marque « fichier altéré », boutons) : empreinte mémorisée admise ; ouverture, aperçu et exports

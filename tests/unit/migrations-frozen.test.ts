@@ -486,6 +486,8 @@ const INTEGRATED: Record<string, string> = {
   // D-690 (2026-12-27) : charte de l'espace, table neuve (DDL seul).
   'documents.0014_charte': '625e6029d5c90ece07f8d9fa16378d6d60927489144946af35288d5e895f1d90',
   'documents.0015_pages_communes': 'c6fce2bd3341ca8443e1a2cfc540f1da085e561a0b5d10389a5af0ca994d4b8d',
+  // D-1084 (2026-12-29) : texte reconnu sur les scans, table neuve propre au poste (DDL seul).
+  'search.0001_texte_des_scans': '9f66529152c0b17c5ec0d7df7b9dd7cc954b015659b151ba736495bd12c414b7',
   // D-695 (2026-12-27) : modèles de projet, table neuve (DDL seul).
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
