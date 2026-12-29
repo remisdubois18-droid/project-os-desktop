@@ -14,7 +14,7 @@ import { reschedule } from '../domain/reschedule';
 import { WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { createWorkCalendar } from '../domain/workdays';
 import { mapLinked } from '../domain/link-fields';
-import { nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink, type ProjectTemplateRunsheet } from './model';
+import { extraRoles, flowRoles, mapFlowNames, nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateFlow, type ProjectTemplateMeeting, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink, type ProjectTemplateRunsheet } from './model';
 
 /** Jours d'un élément, fin comprise ; `null` : aucune date. */
 export interface TemplateSpan {
@@ -242,6 +242,61 @@ export function removeRunsheet({ runsheets, ...content }: ProjectTemplateContent
   return left.length > 0 ? { ...content, runsheets: left } : content;
 }
 
+/* ------------------------------------------------------------------------------------ Réunions et automatismes (D-994, D-995) */
+
+export interface TemplateExtras {
+  meetings?: ProjectTemplateMeeting[] | undefined;
+  flows?: ProjectTemplateFlow[] | undefined;
+}
+
+/** Pose les réunions et les automatismes ; une liste vide retire la clé. */
+export function withExtras(content: ProjectTemplateContent, next: TemplateExtras): ProjectTemplateContent {
+  const { meetings, flows, ...rest } = { ...content, ...next };
+  return { ...rest, ...(meetings?.length ? { meetings } : {}), ...(flows?.length ? { flows } : {}) };
+}
+
+/**
+ * Les rôles des réunions et des automatismes, gardés, changés ou retirés (`undefined`). Un automatisme qui nommait un rôle retiré part en entier :
+ * sans cette personne, il ferait autre chose.
+ */
+export function mapExtraRoles(content: ProjectTemplateContent, roleOf: (role: string) => string | undefined): TemplateExtras {
+  return {
+    meetings: content.meetings?.map((m): ProjectTemplateMeeting => {
+      const seen = new Set<string>();
+      return {
+        ...m,
+        people: Object.fromEntries(Object.entries(m.people).map(([k, r]) => [k, [...new Set(r.flatMap((x) => roleOf(x) ?? []))]] as [string, string[]]).filter(([, r]) => r.length > 0)),
+        participants: m.participants.flatMap((p) => {
+          const role = roleOf(p.role);
+          if (role === undefined || seen.has(role)) return [];
+          seen.add(role);
+          return [{ ...p, role }];
+        }),
+        agenda: m.agenda.map(({ role, ...p }) => {
+          const next = role === undefined ? undefined : roleOf(role);
+          return next === undefined ? p : { ...p, role: next };
+        }),
+      };
+    }),
+    flows: content.flows?.flatMap((f) => (flowRoles(f.spec).every((r) => roleOf(r) !== undefined) ? [{ ...f, spec: mapFlowNames(f.spec, (r) => roleOf(r)!) }] : [])),
+  };
+}
+
+export const addMeeting = (content: ProjectTemplateContent, meeting: ProjectTemplateMeeting): ProjectTemplateContent => withExtras(content, { meetings: [...(content.meetings ?? []), meeting] });
+
+/** Ce que l'éditeur change d'une réunion. Sans jour, elle ne se répète pas. */
+export const setMeeting = (content: ProjectTemplateContent, at: number, meeting: ProjectTemplateMeeting): ProjectTemplateContent =>
+  withExtras(content, { meetings: content.meetings?.map((m, n) => {
+    if (n !== at) return m;
+    const { repeat, ...rest } = meeting;
+    return repeat === undefined || meeting.day === undefined ? rest : meeting;
+  }) });
+export const removeMeeting = (content: ProjectTemplateContent, at: number): ProjectTemplateContent => withExtras(content, { meetings: content.meetings?.filter((_, n) => n !== at) });
+/** Automatisme mis en marche dès la création du projet, ou créé arrêté. */
+export const setFlowOn = (content: ProjectTemplateContent, at: number, isOn: boolean): ProjectTemplateContent =>
+  withExtras(content, { flows: content.flows?.map(({ off, ...f }, n) => (n !== at ? { ...f, ...(off ? { off } : {}) } : isOn ? f : { ...f, off: true as const })) });
+export const removeFlow = (content: ProjectTemplateContent, at: number): ProjectTemplateContent => withExtras(content, { flows: content.flows?.filter((_, n) => n !== at) });
+
 /** Retire un élément, ses enchaînements et ce qui le citait ; ses sous-éléments remontent d'un niveau. */
 export function removeItem(content: ProjectTemplateContent, def: MethodDefinition, key: string): ProjectTemplateContent {
   const gone = content.items.find((i) => i.key === key);
@@ -310,14 +365,14 @@ export const renameRole = (content: ProjectTemplateContent, key: string, label: 
 /** Retire ce rôle et tout ce qu'il tenait ; les autres ne changent pas, même sans nom. */
 export function removeRole(content: ProjectTemplateContent, key: string): ProjectTemplateContent {
   const without = (people: Record<string, string[]>): Record<string, string[]> => Object.fromEntries(Object.entries(people).map(([k, r]) => [k, r.filter((x) => x !== key)] as const).filter(([, r]) => r.length > 0));
-  return {
+  return withExtras({
     ...content,
     roles: content.roles.filter((r) => r.key !== key),
     methodRoles: Object.fromEntries(Object.entries(content.methodRoles).filter(([, r]) => r !== key)),
     projectPeople: without(content.projectPeople),
     ...mapRunsheets(content, (r) => withStepRoles(r, (x) => (x === key ? undefined : x))),
     items: content.items.map((i) => ({ ...i, people: without(i.people), lists: i.lists.map((l) => ({ ...l, entries: l.entries.map(({ role, ...e }) => (role === undefined || role === key ? e : { ...e, role })) })) })),
-  };
+  }, mapExtraRoles(content, (x) => (x === key ? undefined : x)));
 }
 
 /** Champ « personne » de la fiche du projet, tenu par ce rôle. */
@@ -339,5 +394,5 @@ export function setMethodRole(content: ProjectTemplateContent, methodRole: strin
 export function heldBy(content: ProjectTemplateContent, role: string): number {
   const cited = [...Object.values(content.projectPeople), ...Object.values(content.methodRoles).map((r) => [r])].filter((r) => r.includes(role)).length;
   const steps = (content.runsheets ?? []).flatMap((r) => r.steps).filter((s) => s.role === role).length;
-  return cited + steps + content.items.reduce((n, i) => n + Object.values(i.people).filter((r) => r.includes(role)).length + i.lists.flatMap((l) => l.entries).filter((e) => e.role === role).length, 0);
+  return cited + steps + extraRoles(content).filter((r) => r === role).length + content.items.reduce((n, i) => n + Object.values(i.people).filter((r) => r.includes(role)).length + i.lists.flatMap((l) => l.entries).filter((e) => e.role === role).length, 0);
 }

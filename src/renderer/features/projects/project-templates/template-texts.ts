@@ -8,8 +8,8 @@ export const FROM_TEMPLATE_ENTRY = 'Partir d’un modèle de projet…';
 export const METHOD_GONE = 'La méthode de ce modèle n’est plus proposée dans cet Espace de travail. Ajoutez-la dans « Méthodes », puis revenez ici.';
 
 /** « 12 éléments, 8 enchaînements, 3 rôles ». */
-export const contentCounts = (c: Pick<ProjectTemplateContent, 'items' | 'links' | 'roles' | 'runsheets'>): string =>
-  [plural(c.items.length, 'élément', 'éléments'), plural(c.links.length, 'enchaînement', 'enchaînements'), plural(c.roles.length, 'rôle', 'rôles'), ...(c.runsheets ? [plural(c.runsheets.length, 'déroulé', 'déroulés')] : [])].join(', ');
+export const contentCounts = (c: Pick<ProjectTemplateContent, 'items' | 'links' | 'roles' | 'runsheets' | 'meetings' | 'flows'>): string =>
+  [plural(c.items.length, 'élément', 'éléments'), plural(c.links.length, 'enchaînement', 'enchaînements'), plural(c.roles.length, 'rôle', 'rôles'), ...(c.runsheets ? [plural(c.runsheets.length, 'déroulé', 'déroulés')] : []), ...(c.meetings ? [plural(c.meetings.reduce((n, m) => n + (m.repeat?.count ?? 1), 0), 'réunion', 'réunions')] : []), ...(c.flows ? [plural(c.flows.length, 'automatisme', 'automatismes')] : [])].join(', ');
 
 const shortList = (titles: readonly string[]): string => `${titles.slice(0, 3).map((t) => `« ${t} »`).join(', ')}${titles.length > 3 ? '…' : ''}`;
 
@@ -21,6 +21,8 @@ export function lossSentences(l: TemplateLosses): string[] {
   if (l.phases > 0) out.push(`${plural(l.phases, 'étape disparue', 'étapes disparues')} : leurs éléments passent dans la première étape.`);
   if (l.links > 0) out.push(`${plural(l.links, 'enchaînement', 'enchaînements')} avec un élément retiré.`);
   if (l.roles > 0) out.push(`${plural(l.roles, 'rôle de la méthode retiré', 'rôles de la méthode retirés')}.`);
+  if (l.meetings.length > 0) out.push(`${plural(l.meetings.length, 'réunion', 'réunions')} : la méthode n’en a plus.`);
+  if (l.flows.length > 0) out.push(`${plural(l.flows.length, 'automatisme', 'automatismes')} dont un statut, un champ ou un type a disparu : ${shortList(l.flows)}.`);
   return out;
 }
 
@@ -44,11 +46,13 @@ const STEP: Record<ProjectCopyStage, string> = {
   refs: 'Liens entre les éléments…',
   links: 'Enchaînements…',
   runsheets: 'Déroulés…',
+  meetings: 'Réunions…',
+  flows: 'Automatismes…',
 };
 export const progressText = (p: ProjectCopyProgress | null): string => (p?.stage === 'items' && p.itemsTotal > 0 ? `Création des éléments : ${p.itemsDone} sur ${p.itemsTotal}` : STEP[p?.stage ?? 'project']);
 
 /** Le bilan d'un projet créé, ou la raison pour laquelle rien n'a été créé. */
 export function outcomeSentences(r: ProjectCopyResult): string[] {
   if (r.project === null) return [r.stopped ? 'La création est arrêtée : rien n’a été créé.' : `Le projet n’a pas été créé${r.failure ? ` : ${r.failure.message}` : '.'} Rien n’a été écrit.`];
-  return [`Le projet « ${r.project.name} » est créé : ${plural(r.itemsDone, 'élément', 'éléments')}, ${plural(r.linksDone, 'enchaînement', 'enchaînements')}${r.runsheetsDone > 0 ? `, ${plural(r.runsheetsDone, 'déroulé', 'déroulés')}` : ''}.`, ...leftOutSentences(r.peopleLeftOut)];
+  return [`Le projet « ${r.project.name} » est créé : ${plural(r.itemsDone, 'élément', 'éléments')}, ${plural(r.linksDone, 'enchaînement', 'enchaînements')}${r.runsheetsDone > 0 ? `, ${plural(r.runsheetsDone, 'déroulé', 'déroulés')}` : ''}${r.meetingsDone ? `, ${plural(r.meetingsDone, 'réunion', 'réunions')}` : ''}${r.flowsDone ? `, ${plural(r.flowsDone, 'automatisme', 'automatismes')}` : ''}.`, ...leftOutSentences(r.peopleLeftOut)];
 }

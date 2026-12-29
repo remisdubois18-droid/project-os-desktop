@@ -12,7 +12,10 @@
 import { z } from 'zod';
 import { CHECKLIST_TEXT_MAX } from '../contracts/api/checklists';
 import { fieldValuesSchema } from '../contracts/api/common';
+import { FLOW_NAME_MAX, FlowSpecSchema, FLOWS_PER_PROJECT_MAX } from '../contracts/api/flows';
+import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, MEETING_MODALITIES, REPEAT_UNITS } from '../contracts/api/meetings';
 import { DEPENDENCY_TYPES } from '../contracts/entities';
+import type { FlowSpec } from '../contracts/api/flows';
 import { PosError } from '../contracts/errors';
 import { keySchema } from '../contracts/method';
 import { CHECKLIST_LIST_TITLE_MAX, CHECKLIST_MAX_LISTS } from '../domain/checklist-lists';
@@ -29,6 +32,8 @@ export const PROJECT_TEMPLATE_ITEMS_MAX = PROJECT_COPY_ITEMS_MAX;
 export const PROJECT_TEMPLATE_ROLES_MAX = 50;
 export const PROJECT_TEMPLATE_ROLE_LABEL_MAX = 80;
 export const PROJECT_TEMPLATE_LINKS_MAX = 2000;
+/** Une série compte pour une. */
+export const PROJECT_TEMPLATE_MEETINGS_MAX = 100;
 /** Un modèle voyage d'un seul tenant dans l'équipe, comme un modèle de schéma. */
 export const PROJECT_TEMPLATE_MAX_BYTES = 2 * 1024 * 1024;
 /** Jours de travail depuis le début : dix ans et plus, dans un sens ou dans l'autre. */
@@ -38,6 +43,7 @@ export const PROJECT_TEMPLATE_DAY_MAX = 3000;
 const methodKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9_.-]+$/).refine((k) => k !== '__proto__');
 const localKey = z.string().regex(/^[a-z][a-z0-9]{0,15}$/);
 const day = z.number().int().min(-PROJECT_TEMPLATE_DAY_MAX).max(PROJECT_TEMPLATE_DAY_MAX);
+const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const daysSchema = z.record(methodKey, day);
 const peopleSchema = z.record(methodKey, z.array(localKey).min(1).max(PROJECT_TEMPLATE_ROLES_MAX));
 
@@ -87,7 +93,7 @@ export const projectTemplateSchema = z.strictObject({
     notes: z.string().max(RUNSHEET_TEXT_MAX),
     item: localKey.optional(),
     day,
-    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    time,
     steps: z.array(z.strictObject({
       track: z.enum(RUNSHEET_TRACKS),
       kind: z.enum(RUNSHEET_STEP_KINDS),
@@ -98,13 +104,57 @@ export const projectTemplateSchema = z.strictObject({
       durationMin: z.number().int().min(0).max(RUNSHEET_DURATION_MAX),
     }).refine((s) => s.track !== 'back' || s.kind !== 'gate')).max(RUNSHEET_STEPS_MAX),
   })).min(1).max(RUNSHEETS_PER_PROJECT_MAX).optional(),
+  /** Réunions prévues (D-994) : jamais leurs notes, leur lien d'accès, ni l'adresse d'un participant. Absent : aucune, comme avant la 0.10.9. */
+  meetings: z.array(z.strictObject({
+    typeKey: methodKey,
+    title: z.string().trim().min(1, 'Chaque réunion a un nom.').max(500),
+    /** Type de réunion de la méthode (comité, atelier…). */
+    meetingType: z.string().min(1).max(64),
+    phase: methodKey.nullable(),
+    methodElement: keySchema.max(64).optional(),
+    fields: fieldValuesSchema,
+    people: peopleSchema,
+    /** Sans jour : à planifier. */
+    day: day.optional(),
+    hours: z.strictObject({ start: time, end: time }).refine((h) => h.end > h.start).optional(),
+    modality: z.enum(MEETING_MODALITIES).optional(),
+    repeat: z.strictObject({ unit: z.enum(REPEAT_UNITS), interval: z.number().int().min(1).max(12), count: z.number().int().min(2).max(60) }).optional(),
+    participants: z.array(z.strictObject({ role: localKey, function: z.string().max(200).optional() })).max(PROJECT_TEMPLATE_ROLES_MAX),
+    agenda: z.array(z.strictObject({ title: z.string().trim().min(1).max(500), durationMin: z.number().int().min(1).max(AGENDA_DURATION_MAX).optional(), purpose: z.enum(AGENDA_PURPOSES).optional(), role: localKey.optional() })).max(200),
+  }).refine((m) => m.repeat === undefined || m.day !== undefined)).min(1).max(PROJECT_TEMPLATE_MEETINGS_MAX, `Un modèle a ${PROJECT_TEMPLATE_MEETINGS_MAX} réunions au plus.`).optional(),
+  /** Automatismes (D-995) : là où un automatisme nomme une personne, le modèle garde la clé d'un rôle. `off` : arrêté dans le projet d'origine. */
+  flows: z.array(z.strictObject({ name: z.string().trim().max(FLOW_NAME_MAX), spec: FlowSpecSchema, off: z.literal(true).optional() })).min(1).max(FLOWS_PER_PROJECT_MAX, `Un modèle a ${FLOWS_PER_PROJECT_MAX} automatismes au plus.`).optional(),
 });
 
 export type ProjectTemplateContent = z.infer<typeof projectTemplateSchema>;
 export type ProjectTemplateItem = z.infer<typeof projectTemplateItemSchema>;
 export type ProjectTemplateRole = ProjectTemplateContent['roles'][number];
 export type ProjectTemplateRunsheet = NonNullable<ProjectTemplateContent['runsheets']>[number];
+export type ProjectTemplateMeeting = NonNullable<ProjectTemplateContent['meetings']>[number];
+export type ProjectTemplateFlow = NonNullable<ProjectTemplateContent['flows']>[number];
 export type ProjectTemplateLink = ProjectTemplateContent['links'][number];
+
+/** Un automatisme dont chaque personne nommée est réécrite. */
+export function mapFlowNames(spec: FlowSpec, next: (name: string) => string): FlowSpec {
+  const named = <T extends { kind: string }>(x: T): T => (x.kind === 'person' && 'name' in x && typeof x.name === 'string' ? { ...x, name: next(x.name) } : x);
+  return { ...spec, only: spec.only.map(named), then: spec.then.map(named), ...(spec.otherwise ? { otherwise: spec.otherwise.map(named) } : {}) };
+}
+
+/** Rôles que nomme un automatisme, chacun une fois. */
+export function flowRoles(spec: FlowSpec): string[] {
+  const seen = new Set<string>();
+  mapFlowNames(spec, (name) => {
+    seen.add(name);
+    return name;
+  });
+  return [...seen];
+}
+
+/** Rôles cités par les réunions et les automatismes, un par citation. */
+export const extraRoles = (t: Pick<ProjectTemplateContent, 'meetings' | 'flows'>): string[] => [
+  ...(t.meetings ?? []).flatMap((m) => [...Object.values(m.people).flat(), ...m.participants.map((p) => p.role), ...m.agenda.flatMap((p) => p.role ?? [])]),
+  ...(t.flows ?? []).flatMap((f) => flowRoles(f.spec)),
+];
 
 const BROKEN = 'Ce modèle de projet est abîmé';
 
@@ -114,7 +164,7 @@ function incoherence(t: ProjectTemplateContent): string | null {
   if (items.size !== t.items.length) return 'deux éléments ont la même clé.';
   const roles = new Set(t.roles.map((r) => r.key));
   if (roles.size !== t.roles.length) return 'deux rôles ont la même clé.';
-  const cited = [...Object.values(t.projectPeople).flat(), ...Object.values(t.methodRoles), ...t.items.flatMap((i) => [...Object.values(i.people).flat(), ...i.lists.flatMap((l) => l.entries.flatMap((e) => (e.role ? [e.role] : [])))]), ...(t.runsheets ?? []).flatMap((r) => r.steps.flatMap((s) => (s.role ? [s.role] : [])))];
+  const cited = [...Object.values(t.projectPeople).flat(), ...Object.values(t.methodRoles), ...t.items.flatMap((i) => [...Object.values(i.people).flat(), ...i.lists.flatMap((l) => l.entries.flatMap((e) => (e.role ? [e.role] : [])))]), ...(t.runsheets ?? []).flatMap((r) => r.steps.flatMap((s) => (s.role ? [s.role] : []))), ...extraRoles(t)];
   if (cited.some((r) => !roles.has(r))) return 'un rôle cité n’existe pas.';
   const labels = new Set(t.labels.map((l) => l.name));
   if (new Set(t.phases.map((p) => p.phaseKey)).size !== t.phases.length) return 'une étape a deux fins prévues.';
@@ -206,6 +256,8 @@ export function projectTemplateOutline(t: ProjectTemplateContent): string {
     return said.length > 0 ? [`${i.title} : ${said.join(' ; ')}`] : [];
   });
   more.push(...(t.runsheets ?? []).map((r) => `Déroulé ${r.title} : ${[`${dayLabel(r.day)} à ${r.time}`, r.item !== undefined && `pour ${title.get(r.item)}`, r.notes, ...r.steps.map((s) => [`${s.offsetMin} min`, s.title, `${s.durationMin} min`, s.track === 'back' && RUNSHEET_TRACK_LABELS.back, s.kind === 'gate' && RUNSHEET_KIND_LABELS.gate, s.role && role.get(s.role), s.details].filter(Boolean).join(', '))].filter(Boolean).join(' ; ')}`));
+  more.push(...(t.meetings ?? []).map((m) => `Réunion ${m.title} : ${[m.day === undefined ? 'à planifier' : dayLabel(m.day), m.hours && `${m.hours.start} à ${m.hours.end}`, m.repeat && `${m.repeat.count} fois (${m.repeat.interval} ${m.repeat.unit})`, m.meetingType, m.modality, ...m.participants.map((p) => [role.get(p.role), p.function].filter(Boolean).join(' : ')), ...m.agenda.map((p) => [p.title, p.durationMin && `${p.durationMin} min`, p.role && role.get(p.role)].filter(Boolean).join(', ')), ...texts(m.fields), ...Object.values(m.people).flat().map((r) => role.get(r))].filter(Boolean).join(' ; ')}`));
+  more.push(...(t.flows ?? []).map((f) => `Automatisme ${f.name || 'sans nom'}${f.off ? ' (arrêté)' : ''} : ${texts(mapFlowNames(f.spec, (r) => role.get(r) ?? r)).join(', ')}`));
   const ends = t.phases.map((p) => `${p.phaseKey} ${dayLabel(p.day)}`);
   const sheet = [t.description, ...texts(t.projectFields)].filter(Boolean);
   lines.push(...(ends.length > 0 ? [`Fins d’étape : ${ends.join(', ')}`] : []), ...more, ...(sheet.length > 0 ? [`Fiche du projet : ${sheet.join(' ; ')}`] : []));

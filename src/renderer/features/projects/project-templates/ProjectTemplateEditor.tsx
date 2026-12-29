@@ -16,6 +16,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../../components/ui'
 import { FieldInput } from '../../../components/FieldInput';
 import type { CopyCall } from '../project-copy/project-copy-run';
 import { readTemplateMethod } from './project-template-run';
+import { TemplateExtras } from './TemplateExtras';
 import { hasNameless, NAMELESS_ROLE, TemplateComposer } from './TemplateComposer';
 import { readDay, shownDay } from './TemplateItemDialog';
 import { lossSentences, METHOD_GONE } from './template-texts';
@@ -112,6 +113,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
         </p>
       )}
       <TemplateComposer content={content} def={def} onChange={setContent} />
+      <TemplateExtras content={content} def={def} onChange={setContent} />
       {def.phases.length > 0 && (
         <section aria-labelledby="pte-phases">
           <h2 id="pte-phases">Fin prévue des étapes</h2>
