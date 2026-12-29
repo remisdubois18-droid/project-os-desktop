@@ -4,7 +4,7 @@ import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { cardHasDoneBox, doneAnnouncement } from '../../../core/domain/board-done';
 import { addDays } from '../../../core/domain/dates';
-import { dueKey } from '../../../core/domain/work-due';
+import { postponed } from '../../../core/domain/work-due';
 import { call, toApiError } from '../../api/client';
 import { refusalText } from '../../api/refusal';
 import { formatDayOf } from '../../components/dates';
@@ -83,8 +83,8 @@ export async function postpone(gestures: TaskGestures, rows: readonly MyWorkRow[
     items,
     (item) => {
       const def = defs.get(item.projectId);
-      const due = def && dueKey(def, item.typeKey);
-      return due ? { fields: { [due]: day } } : { why: 'n’a pas d’échéance à reporter' };
+      const fields = def && postponed(def, item, day);
+      return fields ? { fields } : { why: 'n’a pas d’échéance à reporter' };
     },
     `échéance le ${formatDayOf(day)}`,
   );

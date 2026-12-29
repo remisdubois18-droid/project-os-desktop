@@ -1,5 +1,5 @@
 /**
- * Déroulés : une étape de la personne qui approche s'annonce, à l'écran et sur le poste (D-832) ; un déroulé déplacé avec sa vague se dit, d'où que
+ * Déroulés : une étape de la personne qui approche s'annonce, à l'écran et sur le poste (D-832) ; un déroulé déplacé avec ce qu'il prépare se dit, d'où que
  * le geste vienne (D-833). Montés une fois, avec le bouton « Rappels ».
  */
 import { useEffect, useRef, useState } from 'react';
@@ -47,9 +47,9 @@ export function useStepNotices({ mine, today, known }: Pick<RunsheetSteps, 'mine
 const sheetRoute = (r: MovedRunsheet): Route => ({ kind: 'project', projectId: r.projectId, tab: 'tab:runsheets', anchor: r.id });
 
 export function movedText(moved: readonly MovedRunsheet[]): string {
-  if (moved.length > 1) return `${moved.length} déroulés déplacés avec leur vague.`;
+  if (moved.length > 1) return `${moved.length} déroulés déplacés eux aussi.`;
   const { date, time } = clockIn(new Date(moved[0]!.startAt));
-  return `Déroulé déplacé avec sa vague : « ${moved[0]!.title} », le ${formatDateFr(date)} à ${time}.`;
+  return `Déroulé déplacé lui aussi : « ${moved[0]!.title} », le ${formatDateFr(date)} à ${time}.`;
 }
 
 export function useMovedRunsheets(onOpen: (route: Route) => void): void {

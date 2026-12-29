@@ -8,7 +8,7 @@
  * étiquettes, listes à cocher décochées. Seules les étiquettes posées sur un élément copié sont recréées. Ici seulement : les dates (gardées, décalées de N jours du calendrier ou vidées), dont la contrainte
  * de date et la date limite (D-555), le responsable et l'échéance de chaque case, la couverture d'une couleur (D-552), l'étape de rattachement et le document attendu repris, le parent (BAO-2) et les champs `reference` réécrits vers l'élément **copié**, les dépendances internes avec leur
  * type et leur décalage (GANTT-LIENS). Un document et une ligne de budget sont des éléments : leur fiche se copie, jamais les fichiers, les versions, les réserves ni les
- * virements. Jamais copiés : ce que dit `PROJECT_COPY_NEVER` (`project-copy-messages.ts`), dont les statuts (chaque élément part au statut de départ), l'historique,
+ * virements. Un déroulé heure par heure se copie avec ses étapes, sans aucune heure réelle (D-861). Jamais copiés : ce que dit `PROJECT_COPY_NEVER` (`project-copy-messages.ts`), dont les statuts (chaque élément part au statut de départ), l'historique,
  * les pièces jointes, les réunions, les cartes archivées du tableau (écartées comme en T9) et le code du projet.
  *
  * Le projet copié reste une suite d'opérations existantes (`project-copy/project-copy-run.ts`) : aucune méthode de copie n'existe côté serveur.
@@ -23,6 +23,10 @@ import { dayNumber, fromDayNumber, isIsoDate } from './dates';
 import { compareItemsByRank } from './rank';
 import { checkScheduling, hasScheduling, redateScheduling, type TaskScheduling } from './task-constraint';
 import { isLinkField, linkedIds } from './link-fields';
+import { localDay } from '../reminders/personal';
+import { onDay } from '../runsheets/follow';
+import type { RunsheetStep } from '../runsheets/model';
+import { withoutHappened } from './happened-fields';
 
 /** Borne [H] : éléments copiés d'un projet (la copie d'un tableau libre, T9, en garde 200). */
 export const PROJECT_COPY_ITEMS_MAX = 500;
@@ -72,9 +76,9 @@ export function isLentToHere(relays: readonly { projectId: string; role: string;
   return relays.some((r) => r.projectId === projectId && r.role === 'holds' && r.kind === 'lend' && r.state === 'open');
 }
 
-/** Types qu'on peut choisir : tous, sauf les réunions (jamais copiées : une réunion appartient à son projet). */
-export function copyableTypes(types: readonly ObjectTypeDef[]): ObjectTypeDef[] {
-  return types.filter((t) => !t.traits.includes('meeting'));
+/** Types qu'on peut choisir : tous, sauf les réunions (jamais copiées : une réunion appartient à son projet) et les faits de `events` (D-860). */
+export function copyableTypes(types: readonly ObjectTypeDef[], events?: ReadonlySet<string>): ObjectTypeDef[] {
+  return types.filter((t) => !t.traits.includes('meeting') && !events?.has(t.key));
 }
 
 /* ------------------------------------------------------------------------------------------------------------- Dates */
@@ -144,6 +148,20 @@ export interface SourceItem {
   coverColor?: string | undefined;
 }
 
+/** Étape d'un déroulé copié : ce qui est prévu, jamais ce qui s'est passé. */
+export type PlanRunsheetStep = Pick<RunsheetStep, 'track' | 'kind' | 'title' | 'details' | 'assignee' | 'offsetMin' | 'durationMin'>;
+
+/** Déroulé heure par heure du projet source (D-861) ; ses heures réelles et ses décisions n'entrent pas ici. */
+export interface SourceRunsheet {
+  title: string;
+  notes: string;
+  startAt: string;
+  itemId: string | null;
+  steps: readonly PlanRunsheetStep[];
+  /** Déjà lancé ou terminé : il raconte ce qui s'est passé, et ne se déplace pas. */
+  launched?: boolean | undefined;
+}
+
 export interface ProjectCopyInput {
   description: string;
   projectFields: readonly FieldDef[];
@@ -161,6 +179,12 @@ export interface ProjectCopyInput {
   /** Listes à cocher des éléments qui en ont (clé = identifiant de l'élément). */
   listsOf: ReadonlyMap<string, readonly DetailedCopyList[]>;
   links: readonly Pick<Link, 'fromId' | 'toId' | 'kind' | 'dependencyType' | 'lagDays'>[];
+  /** Déroulés du projet (D-861) ; absent : aucun. */
+  runsheets?: readonly SourceRunsheet[] | undefined;
+  /** Informations d'un type qui disent ce qui est arrivé (`happenedFields`, D-860) : elles partent vides. Absent : tout est gardé (déplacement). */
+  factsOf?: ((typeKey: string) => ReadonlySet<string>) | undefined;
+  /** Types dont les éléments sont eux-mêmes des faits (`happenedTypes`) : jamais copiés. */
+  factTypes?: ReadonlySet<string> | undefined;
   /** Types choisis par la personne. */
   typeKeys: readonly string[];
   dates: DateChoice;
@@ -198,6 +222,10 @@ export interface PlanLink {
   lagDays?: number | undefined;
 }
 
+export interface PlanRunsheet extends Omit<SourceRunsheet, 'itemId' | 'launched'> {
+  itemSourceId: string | null;
+}
+
 /** Ce qui n'est pas copié, compté pour le bilan (dit avant et après le clic). */
 export interface PlanSkipped {
   /** Éléments des types non choisis (réunions comprises, archivés compris). */
@@ -218,6 +246,12 @@ export interface PlanSkipped {
   projectRefsCleared: number;
   /** Étiquettes du projet posées sur aucun élément copié : non recréées. */
   labelsUnused: number;
+  /** Informations sur ce qui est arrivé (accord, paiement, étape faite, remise…), laissées vides (D-860). */
+  factsCleared: number;
+  /** Les mêmes, gardées parce qu'elles sont obligatoires dès le départ. */
+  factsKept: number;
+  /** Déroulés d'un élément qui n'est pas copié. */
+  runsheetsLeft: number;
 }
 
 export interface ProjectCopyPlan {
@@ -227,6 +261,7 @@ export interface ProjectCopyPlan {
   labels: { name: string; color: string }[];
   items: PlanItem[];
   links: PlanLink[];
+  runsheets: PlanRunsheet[];
   skipped: PlanSkipped;
 }
 
@@ -239,7 +274,8 @@ export const SCHEDULING_OUT_OF_BOUNDS = 'Avec ce décalage, une contrainte de da
 export const MEETING_CHOSEN = 'Les réunions ne se dupliquent pas : rien n’a été créé.';
 
 /** Le plan d'écriture, vérifié en entier avant la première écriture. Ordre des éléments : **parents d'abord**, puis l'ordre du projet (rang). */
-export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
+export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
+  const { input, facts } = withoutFacts(source);
   const problem = shiftProblem(input.dates);
   if (problem) return { ok: false, message: problem };
   let dates: AppliedDates;
@@ -420,6 +456,14 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
     });
   }
 
+  // Déroulés : à la même heure, le jour suivant le choix des dates. Un déroulé a toujours une date : « vider » garde la sienne.
+  const sheets = (input.runsheets ?? []).filter((r) => r.itemId === null || copiedIds.has(r.itemId));
+  const runsheets = sheets.map(({ itemId, startAt, title, notes, steps }): PlanRunsheet => {
+    const day = applyDate(localDay(new Date(startAt)), dates);
+    return { title, notes, steps, startAt: day === null ? startAt : onDay(startAt, day), itemSourceId: itemId };
+  });
+
+  const factCount = (which: 'cleared' | 'kept'): number => copied.reduce((n, i) => n + (facts.get(i.id)?.[which] ?? 0), 0);
   return {
     ok: true,
     plan: {
@@ -429,9 +473,26 @@ export function planProjectCopy(input: ProjectCopyInput): ProjectPlanResult {
       labels: labels.map((l) => ({ name: l.name, color: l.color })),
       items,
       links,
-      skipped: { notChosen: live.length - copied.length - archived, archived, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared, labelsUnused: input.labels.length - labels.length },
+      runsheets,
+      skipped: { notChosen: live.length - copied.length - archived, archived, parentsAtRoot, refsCleared, requiredDatesKept, linksOutside, linksOtherKind, projectRefsCleared, labelsUnused: input.labels.length - labels.length, factsCleared: factCount('cleared'), factsKept: factCount('kept'), runsheetsLeft: (input.runsheets?.length ?? 0) - sheets.length },
     },
   };
+}
+
+/** Ce qui est arrivé ne se copie pas (D-860) : retiré avant tout le reste, pour que ni la première date ni les compteurs ne le lisent. */
+function withoutFacts(source: ProjectCopyInput): { input: ProjectCopyInput; facts: ReadonlyMap<string, { cleared: number; kept: number }> } {
+  const facts = new Map<string, { cleared: number; kept: number }>();
+  const { factsOf, factTypes } = source;
+  if (!factsOf && !factTypes) return { input: source, facts };
+  const typeOf = new Map(source.types.map((t) => [t.key, t]));
+  const items = source.items.map((i) => {
+    const type = typeOf.get(i.typeKey);
+    if (!type || !factsOf) return i;
+    const { fields, cleared, kept } = withoutHappened(i, type.fields, factsOf(i.typeKey), source.initialOf?.(type) ?? null);
+    if (cleared + kept > 0) facts.set(i.id, { cleared, kept });
+    return cleared > 0 ? { ...i, fields } : i;
+  });
+  return { input: { ...source, items, typeKeys: source.typeKeys.filter((k) => !factTypes?.has(k)) }, facts };
 }
 
 /** Un début poussé à un jour de travail ne passe pas après son échéance : l'échéance le suit (choix `start`, D-639). */

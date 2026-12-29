@@ -14,7 +14,7 @@ import { MenuButton, type MenuEntry } from '../../components/Menu';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { Badge, Button, EmptyState, ErrorBanner } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
-import { dayOf, dayText, hourOf, STATE_TONES, useNow } from './data';
+import { dayOf, dayText, hourOf, STATE_TONES, stoppedWord, useNow } from './data';
 import { CorrectDialog, SheetDialog, ShiftDialog, SkipDialog, StepDialog } from './dialogs';
 import './runsheets.css';
 
@@ -246,6 +246,11 @@ export function RunsheetView({ sheet, project, writable, removable, items, onOpe
                 sheet.itemLabel
               ))}
           </p>
+          {stoppedWord(sheet) && (
+            <p data-testid="runsheet-stopped">
+              <Badge tone="warning">{stoppedWord(sheet)}</Badge> Les étapes de ce déroulé ne sont plus rappelées. Supprimez-le s’il ne sert plus.
+            </p>
+          )}
         </div>
         <div className="runsheet-actions">
           {sheet.steps.length > 0 && <RegisterExportButton register="runsheets" project={project} runsheetId={id} />}

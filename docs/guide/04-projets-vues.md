@@ -523,6 +523,15 @@ geste.
 Le statut suit les étapes : en cours dès la première faite, terminé après la dernière, rouvert si une étape n’est plus faite. Décochez **Mettre aussi le statut à
 jour** pour le laisser.
 
+Au clavier, les flèches passent d’une case à l’autre. **Entrée** ouvre la case.
+
+### Décaler les dates
+
+Une vague change de date ? Ses lignes gardent les leurs, et un message propose de les décaler d’autant. Sinon, cochez les lignes, puis **Décaler les dates…**.
+Écrivez un nombre de jours, négatif pour avancer. Seules les étapes encore à faire bougent, et une étape prévue un jour de travail y reste.
+
+Une case en pointillé est prévue avant ou après sa vague. La ligne de la vague compte ces dates.
+
 ### Suivre le matériel reçu
 
 Si la méthode suit le matériel de ses achats, **Ajouter plusieurs lignes…** montre d’abord **Matériel reçu, pas encore suivi ici**. Cochez ce que
@@ -541,6 +550,7 @@ Cochez les lignes, puis **Signaler un blocage…** et écrivez la raison. Elle s
 ### Lire l’avancement
 
 - Chaque vague montre ses lignes finies, en retard et bloquées. Quand tout est fini, **Terminer la vague** apparaît.
+  La terminer avant, depuis sa fiche, demande une confirmation qui compte les lignes ouvertes.
 - **Prévu et fait** compare, jour après jour, ce qui devait être fini et ce qui l’est.
 - Une étape sans objet ne compte pas. Une ligne abandonnée non plus.
 - **Exporter…** écrit la grille entière dans un document ou un classeur.
@@ -869,6 +879,9 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
 
 - **Ce qui suit** : le titre, les informations que l’autre projet connaît aussi, les dates, les étiquettes, les listes à cocher et les
   dépendances entre les éléments choisis. Un déplacement garde aussi le statut et les cases cochées.
+- **Ses déroulés** partent aussi, remis en préparation. Lors d’un déplacement, celui qui est déjà lancé ne part pas,
+  et l’original des autres reste ici, avec l’élément mis à la corbeille.
+- **Ses réservations** de salles et de matériel suivent un déplacement, à la même heure. Une copie n’en prend pas.
 - **Ce qui reste** : les commentaires, les pièces jointes, le temps passé et l’historique. Après un déplacement, ils sont dans la corbeille du
   projet d’origine, avec l’élément.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
@@ -885,7 +898,7 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 4. Lisez ce qui suit et ce qui ne suit pas, puis cliquez sur **Fusionner**.
 
 - **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
-  les pièces jointes, les personnes affectées, les liens et les sous-éléments.
+  les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
 - **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels, la couverture et les points de réunion de l’élément retiré.
   Ils partent avec lui à la corbeille.
 - L’élément gardé conserve son statut.
@@ -958,6 +971,7 @@ Pendant la duplication, une barre montre l’avancement. À la fin, un bilan dit
 - **Des listes à cocher** : toutes les cases, décochées, avec leur responsable et leur échéance.
 - **Des étiquettes** : celles qui sont **posées sur un élément dupliqué**.
 - **Des liens** : le rangement des éléments sous leur parent, et les dépendances entre eux, avec leur type et leur décalage.
+- **Des déroulés** : leurs étapes, leurs durées et leurs responsables, remis en préparation. Ils se décalent comme les dates.
 
 Chaque élément repart au **statut de départ** de la méthode, même s’il était terminé.
 
@@ -965,6 +979,8 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 - **Du projet** : code, historique, personnes des rôles, décisions de jalon, références de planning, points d’avancement, sondages et automatismes.
 - **Des éléments** : les commentaires, les pièces jointes, les temps passés, les affectations de personnes et les répétitions.
+- **De ce qui est arrivé** : les accords donnés, les paiements, les étapes faites, les réserves levées et les formations suivies.
+- **Les réservations** de salles et de matériel : le projet neuf fait les siennes.
 - **Des documents** : le fichier et ses versions. Seule leur fiche est reprise.
 - **Du tableau** : les colonnes que vous avez créées, les tableaux ajoutés et les cartes archivées du tableau.
 - **Des liens** : ceux qui mènent à un autre projet, et les liens simples, comme « Reliée à ».

@@ -44,7 +44,7 @@ test('étape annoncée, déroulé qui suit sa vague', async () => {
     const fiche = page.getByRole('dialog').filter({ has: page.getByTestId('item-runsheets') });
     await fiche.getByLabel('Début', { exact: false }).first().fill('2031-03-17');
     await fiche.getByLabel('Début', { exact: false }).first().blur();
-    await expect(page.getByText('Déroulé déplacé avec sa vague : « Bascule du siège », le 17/03/2031 à 20:00.')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText('Déroulé déplacé lui aussi : « Bascule du siège », le 17/03/2031 à 20:00.')).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId('item-runsheets')).toContainText('le 17/03/2031 à 20:00');
     await shot(page, 'd833-deroule-suit', { hideNotifications: false });
     const r = (await appelPont<Runsheet[]>(page, 'runsheet.list', { projectId })).find((x) => x.title === 'Bascule du siège')!;

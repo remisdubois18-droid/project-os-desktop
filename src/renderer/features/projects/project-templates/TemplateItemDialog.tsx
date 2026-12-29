@@ -8,6 +8,7 @@ import { CHECKLIST_TEXT_MAX } from '../../../../core/contracts/api/checklists';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { changeField, isRequiredNow } from '../../../../core/domain/field-rules';
+import { happenedFields, happenedTypes } from '../../../../core/domain/happened-fields';
 import { isValidLag, LAG_MAX, LAG_MIN } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { CONSTRAINT_LABELS } from '../../../../core/domain/task-constraint';
@@ -39,7 +40,7 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
   onClose: () => void;
 }) {
   const item = content.items.find((i) => i.key === itemKey);
-  const types = copyableTypes(def.objectTypes);
+  const types = copyableTypes(def.objectTypes, happenedTypes(def)).concat(def.objectTypes.filter((t) => t.key === item?.typeKey && happenedTypes(def).has(t.key)));
   const [typeKey, setTypeKey] = useState(item?.typeKey ?? (types.find((t) => t.traits.includes('action')) ?? types[0])?.key ?? '');
   const type = findType(def, typeKey);
   const span = item && spanOf(type, item);
@@ -70,7 +71,9 @@ export function TemplateItemDialog({ content, def, single, itemKey, onApply, onR
   const isDated = hasDates(type) && !isParent;
   const isLong = hasDuration(type);
   const defs = type?.fields ?? [];
-  const personFields = defs.filter((f) => f.type === 'person' || f.type === 'people');
+  // Ce qui dira un jour ce qui est arrivé (accord donné, matériel remis) ne se prépare pas dans un modèle (D-860).
+  const facts = happenedFields(def, typeKey);
+  const personFields = defs.filter((f) => (f.type === 'person' || f.type === 'people') && (!facts.has(f.key) || (people[f.key] ?? []).length > 0));
   const otherDays = defs.filter((f) => f.type === 'date' && f.key !== startKey && f.key !== dueKey && !f.formula && (f.required || days[f.key] !== undefined));
   // Tout ce que l'élément dit déjà se montre : un nom peut s'y trouver.
   const said = item?.typeKey === typeKey ? item.fields : {};

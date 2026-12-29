@@ -4,6 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import type { ProjectDetail, ProjectSummary } from '../../../../core/contracts/entities';
+import { happenedTypes } from '../../../../core/domain/happened-fields';
 import { copyableTypes, isLentToHere, sourceRefusal, type DateChoice } from '../../../../core/domain/project-copy';
 import { call, withBatch, type Atomic } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -38,7 +39,7 @@ export function useCopySource(projectId: string | null): SourceView {
   return q.data ?? { ready: false, detail: null, refusal: null };
 }
 
-export const typesOf = (detail: ProjectDetail | null) => (detail ? copyableTypes(detail.method.definition.objectTypes) : []);
+export const typesOf = (detail: ProjectDetail | null) => (detail ? copyableTypes(detail.method.definition.objectTypes, happenedTypes(detail.method.definition)) : []);
 
 export type RunPhase = 'form' | 'running' | 'done';
 

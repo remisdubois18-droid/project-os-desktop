@@ -10,6 +10,7 @@ import type { Item, TransitionOption } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { addDays } from './dates';
 import { findState, findType, findWorkflow, roleDate, roleValue, typesWithTrait } from './method-model';
+import { dueOr } from './work-due';
 
 export type CommonColumn = 'none' | 'todo' | 'active' | 'blocked' | 'done';
 export const COMMON_COLUMNS: readonly CommonColumn[] = ['none', 'todo', 'active', 'blocked', 'done'];
@@ -82,7 +83,7 @@ export const taskPerson = (def: MethodDefinition, item: Item): string | null => 
   const v = roleValue(findType(def, item.typeKey), 'assignee', item.fields);
   return typeof v === 'string' && v.trim() !== '' ? v : null;
 };
-export const taskDue = (def: MethodDefinition, item: Item): string | null => roleDate(findType(def, item.typeKey), item.fields, 'due', 'date');
+export const taskDue = (def: MethodDefinition, item: Item): string | null => dueOr(def, item, roleDate(findType(def, item.typeKey), item.fields, 'due', 'date'));
 
 export type DueFilter = 'all' | 'late' | 'week' | 'none';
 

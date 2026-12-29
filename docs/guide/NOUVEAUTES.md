@@ -8,6 +8,24 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
 - Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
+- Une mise en production ou un jalon reporté emmène aussi son déroulé. Annulé ou à la corbeille, il arrête les rappels de son déroulé.
+- Dupliquer un projet ou le garder comme modèle reprend ses déroulés.
+
+### Copies, fusions et déplacements
+
+- Un projet dupliqué ou gardé comme modèle repart sans les accords, les paiements ni les étapes déjà faites de l’ancien.
+- Fusionner deux éléments, ou en déplacer un vers un autre projet, emmène aussi ses déroulés et ses réservations de salles.
+
+### Déploiement
+
+- Vous changez la date d’une vague : l’application propose de décaler d’autant les dates de ses lignes. « Décaler les dates… » le fait aussi pour les lignes choisies.
+- La grille montre les dates prévues hors de leur vague et le statut de chaque vague. Terminer une vague qui a encore des lignes ouvertes demande une confirmation.
+- Une ligne en retard l’est partout de la même façon : grille, tableau de bord, « Ma journée », rappels et Portefeuille.
+- Au clavier, les flèches passent d’une case à l’autre de la grille.
+
+### Rappels
+
+- « Dans 2 jours de travail » compte les jours après aujourd’hui, comme les retards.
 
 ## 0.10.6
 

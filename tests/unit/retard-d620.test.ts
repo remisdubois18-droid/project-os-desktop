@@ -58,7 +58,7 @@ describe('mêmes mots partout', () => {
     expect(lineDueLabel(line)).toBe('en retard de 1 jour de travail');
     expect(lineDueLabel(line, 'calendar')).toBe('en retard de 3 jours');
     const next = { days: 4, work: { late: false, count: 3, after: 2, off: false, next: false, tomorrow: false } };
-    expect(lineDueLabel(next, 'calendar')).toBe('dans 3 jours de travail');
+    expect(lineDueLabel(next, 'calendar')).toBe('dans 2 jours de travail');
   });
 
   it('prêt d’un projet et objectif d’un programme', () => {

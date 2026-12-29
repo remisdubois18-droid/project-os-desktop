@@ -32,7 +32,7 @@ export function TransitionButtons({
   return (
     <span className="transition-buttons">
       {options.map((o, i) => {
-        const direct = o.allowed && !o.commentRequired;
+        const direct = o.allowed && !o.commentRequired && !o.warning;
         const pass = (button: HTMLElement) => {
           const end = rowGestureFocus(button);
           void run(() => call('items.transition', { id: item.id, rev: item.rev, to: o.to }), `${item.ref} : ${findState(workflow, o.to)?.label ?? o.label}`).then((done) => end(!!done));

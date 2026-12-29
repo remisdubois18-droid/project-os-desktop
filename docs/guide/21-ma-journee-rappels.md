@@ -292,7 +292,7 @@ l’élément. Seuls **Vos rappels** se reportent.
 Les rappels comptent en **jours de travail** : ceux de la personne responsable, sinon ceux de l’équipe ([chapitre 13](13-jours-de-travail.md)).
 Pour les retards, vous pouvez préférer les jours du calendrier : voir [Compter un retard](13-jours-de-travail.md#compter-un-retard).
 
-- « dans 3 jours de travail » compte aujourd’hui et le jour de l’échéance. Un jeudi, c’est donc le lundi suivant : jeudi, vendredi, lundi.
+- « dans 2 jours de travail » compte les jours après aujourd’hui, jour de l’échéance compris. Un jeudi, c’est donc le lundi suivant : vendredi, lundi.
 - « en retard », sans nombre, veut dire qu’aucun jour de travail n’a passé depuis l’échéance.
 - « tombe un jour non travaillé » signale une échéance posée un jour de repos. La date n’est jamais déplacée.
 - Si vos jours de travail ne peuvent pas être lus, le panneau le dit et compte en jours du calendrier.
