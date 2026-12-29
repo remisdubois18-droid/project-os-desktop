@@ -29,6 +29,18 @@ export interface FilterFieldsInput {
 
 const byLabel = (list: readonly { value: string; label: string }[]) => [...new Map(list.map((o) => [o.value, o])).values()];
 
+/** Les éléments à désigner se trient seulement quand la fenêtre ou une condition les demande : un gros projet en a des milliers. */
+function linkField(base: Pick<RuleField, 'key' | 'label' | 'kind'>, read: () => NonNullable<RuleField['options']>): RuleField {
+  let options: RuleField['options'];
+  return {
+    ...base,
+    long: true,
+    get options() {
+      return (options ??= read());
+    },
+  };
+}
+
 /** Dans l'ordre de la fenêtre : titre, statut, étape, étiquette, champs de la méthode, colonnes calculées, référence. */
 export function itemFilterFields(a: FilterFieldsInput): RuleField[] {
   const types = a.typeKeys.flatMap((k) => findType(a.def, k) ?? []);
@@ -41,7 +53,7 @@ export function itemFilterFields(a: FilterFieldsInput): RuleField[] {
     const f = defs[0]!;
     const kind = fieldKind(f);
     const base = { key, label: f.label, kind };
-    if (isLinkField(f)) return { ...base, long: true, options: linkChoices(a.items, f.refType).map((c) => ({ value: c.id, label: c.label })) };
+    if (isLinkField(f)) return linkField(base, () => linkChoices(a.items, f.refType).map((c) => ({ value: c.id, label: c.label })));
     if (kind === 'choice') return { ...base, options: byLabel(defs.flatMap((d) => d.options ?? []).map((o) => ({ value: o.key, label: o.label }))) };
     if (kind === 'person') return { ...base, long: true, options: people };
     const unit = fieldUnit(f);

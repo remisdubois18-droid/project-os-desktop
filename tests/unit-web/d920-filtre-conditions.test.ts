@@ -6,6 +6,7 @@ import { groupTaskLines, ownFields, shownTaskColumns, sortTaskLines, taskFields,
 import { filterCites, filledRules, mapFilterPeople, opsOf, readyRules, ruleHolds, ruleNumber, rulesHold, rulesWords, type RuleField, type RuleValue } from '../../src/core/domain/filter-rules';
 import { itemFilterFields, itemFilterValue } from '../../src/core/domain/item-filter-fields';
 import { boardMethod_1_2_0 as boardMethod } from '../../src/core/methods/builtin/board-1.2.0';
+import { rulesReader } from '../../src/renderer/features/projects/views/kanban-filter';
 import { simpleMethod } from '../../src/core/methods/builtin/simple';
 import { ALL_TASKS_LISTS, documentFitsScope, uiScopeSchema } from '../../src/core/ui/layout';
 
@@ -100,6 +101,12 @@ describe('informations d’une vue', () => {
     const keys = fields.map((f) => f.key);
     expect(new Set(keys).size).toBe(keys.length);
     for (const t of simpleMethod.objectTypes) for (const f of t.fields) expect(keys, `${t.key}.${f.key}`).toContain(f.key);
+  });
+  it('une colonne calculée pas encore lue ne cache rien', () => {
+    const f = new Map([['m.x', { key: 'm.x', label: 'X', kind: 'text' as const }]]);
+    const r = rules('all', ['all', rule('m.x', 'filled')]);
+    const kept = (cells: Record<string, Record<string, never>> | null) => rulesReader({ def: simpleMethod, items: [], fields: f, today: TODAY, cells: cells as never })(item('action', 'A-1', 'X', 'a_faire') as never, r, { labelIdsOf: () => [] } as never);
+    expect([kept(null), kept({}), kept({ 'm.x': {} })]).toEqual([true, true, false]);
   });
   it('lit le statut par son libellé, et une information absente comme vide', () => {
     const a = item('action', 'A-1', 'Relire', 'a_faire');
