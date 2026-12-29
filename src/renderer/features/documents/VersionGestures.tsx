@@ -33,9 +33,11 @@ export interface VersionGesturesProps {
   onConsult(): void;
   onReadNative(): void;
   onShowGaps(): void;
+  /** Reprend cette version comme version en cours ; absent : elle l'est déjà, ou le document ne se modifie pas. */
+  onResume?: (() => void) | undefined;
 }
 
-export function VersionGestures({ target, v, shown, native, defaultOpen, onView, onConsult, onReadNative, onShowGaps }: VersionGesturesProps) {
+export function VersionGestures({ target, v, shown, native, defaultOpen, onView, onConsult, onReadNative, onShowGaps, onResume }: VersionGesturesProps) {
   const [dialog, setDialog] = useState<'text' | 'changes' | 'office' | null>(null);
   const { documentId, versionId, version, fileName, runner } = target;
   // Le format d'export choisi reste proposé d'une ouverture à l'autre de la fenêtre.
@@ -54,6 +56,8 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
     compare.push({ key: 'changes', label: `Ce qui a changé depuis la version ${version - 1}`, testId: 'version-changes-open', onSelect: () => setDialog('changes') });
   }
   compare.push({ key: 'gaps', label: 'Voir les écarts avec les données', onSelect: onShowGaps, ...(shown ? { disabled: 'Ils sont déjà affichés plus bas.' } : {}) });
+
+  const resume: MenuEntry[] = onResume ? [{ key: 'resume', label: 'Reprendre cette version', testId: 'version-resume', onSelect: onResume, ...whileBusy(runner.busy), ...altered }] : [];
 
   const exports: MenuEntry[] = [];
   if (v.intact) exports.push(exportCopyEntry(target));
@@ -87,7 +91,7 @@ export function VersionGestures({ target, v, shown, native, defaultOpen, onView,
         label={<Sign kind="more" />}
         ariaLabel={`Autres gestes de la version ${version}`}
         testId="document-version-menu"
-        entries={[read, compare, exports].filter((group) => group.length > 0).flatMap((group, i) => group.map((entry, k) => (i > 0 && k === 0 ? { ...entry, separatorBefore: true } : entry)))}
+        entries={[read, compare, resume, exports].filter((group) => group.length > 0).flatMap((group, i) => group.map((entry, k) => (i > 0 && k === 0 ? { ...entry, separatorBefore: true } : entry)))}
         {...(defaultOpen ? { defaultOpen } : {})}
       />
       {dialog === 'text' && <PreviewDialog documentId={documentId} versionId={versionId} version={version} onClose={close} />}

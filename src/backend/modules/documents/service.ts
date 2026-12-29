@@ -37,7 +37,7 @@ import type { ListRestriction } from '../../../core/contracts/api/documents';
 import { plural } from '../../../core/domain/text';
 import { provideDocumentEvidence } from '../core/phases';
 import { type CarryOverParam, type ConvertedPieceText, DOCUMENT_ENTITY, type DetailsRow, type PreparedPieceContent, RESTRICTION_REPORT_KEY, type ReleveStaging, type VersionPlan, restrictionMap, storedRestriction, versionRead, workingFileName, writtenIds } from './service-support';
-import { refuseProgramFile, removeQuietly, removeTemp } from './copy-io';
+import { copyToNewFile, refuseProgramFile, removeQuietly, removeTemp } from './copy-io';
 import { applyMergedValues, MERGE_REPORT_KEY, mergeNotice, storedMerge, type StoredMerge } from '../../../core/documents/merge-list';
 import { DocumentReuse } from './service-reuse';
 
@@ -395,6 +395,53 @@ export class DocumentService extends DocumentReuse {
   }
 
   /**
+   * D-881 : le contenu d'une version gardée redevient celui de la version en cours, comme version nouvelle ; aucune version n'est effacée ni
+   * réécrite. Une copie de travail modifiée hors application, abîmée ou non, est d'abord gardée comme version. Même enchaînement
+   * qu'`importVersion`, sans relire le contenu : son texte de recherche est celui de la version reprise.
+   */
+  resumeVersion(p: { documentId: string; versionId: string; currentId: string }): DocumentDetail {
+    const { path, sha256: expected } = this.versionFile(p.documentId, p.versionId);
+    const written: string[] = [];
+    const temp = this.provisional('files/documents', '.reprise-');
+    const discard = [temp];
+    try {
+      const copied = copyToNewFile(path, temp, 'la version n’a pas été reprise', { noFollow: true });
+      if (typeof copied !== 'object' || copied.sha256 !== expected) throw new PosError('CONFLICT', 'Le fichier de cette version a changé pendant sa lecture : rien n’a été repris. Réessayez.');
+      const releve = this.prepareReleve(p.documentId, 'refuse');
+      if (releve) discard.push(releve.staged.path);
+      this.inOneInstant(() => {
+        const c = this.docContext(p.documentId);
+        this.assertDocWritable(c);
+        const rows = this.versionRows(c.item.id);
+        const latest = rows.at(-1);
+        const source = rows.find((r) => r.id === p.versionId);
+        if (!c.details || !latest || !source) throw new PosError('NOT_FOUND', 'Version introuvable.', { versionId: p.versionId });
+        if (latest.id !== p.currentId) throw new PosError('CONFLICT', `La version ${latest.version} est arrivée depuis l’affichage : rien n’a été repris. Regardez-la, puis recommencez.`, { latestVersion: Number(latest.version), latestVersionId: latest.id });
+        // D-880 : la version en cours ne se reprend que pour remplacer un fichier abîmé, jamais par-dessus un fichier qui se lit.
+        if (latest.id === source.id && !releve?.damaged) {
+          throw releve
+            ? new PosError('CONFLICT', 'Le fichier de ce document se lit de nouveau, et il a changé : rien n’a été repris. Regardez-le, puis recommencez si besoin.')
+            : new PosError('VALIDATION', `La version ${source.version} est déjà la version en cours.`);
+        }
+        if (extname(source.file_name).toLowerCase() !== extname(c.details.working_path).toLowerCase()) throw new PosError('VALIDATION', 'Cette version n’a pas la même extension que le document : elle ne peut pas être reprise.');
+        let next = this.nextVersion(c.item.id);
+        const plans: VersionPlan[] = [];
+        if (releve) plans.push(this.planFileVersion(c.item, c.details, releve.staged, 'external', releve.text, releve.note, next++));
+        const resumed = this.planFileVersion(c.item, c.details, { path: temp, ...copied }, 'imported', source.content_text, `Reprise de la version ${source.version}`, next);
+        for (const plan of [...plans, resumed]) this.writeVersion(plan, c.details, written);
+        if (releve) this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'external_change', `Modification hors application enregistrée comme version ${plans[0]!.number}`, { ref: c.item.ref, version: plans[0]!.number });
+        this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, 'version_imported', `Version ${next} : reprise de la version ${source.version}`, { ref: c.item.ref, version: next, from: Number(source.version), resumed: { versionId: resumed.id, from: source.id } });
+      });
+      return this.get(p.documentId);
+    } catch (e) {
+      for (const f of written) removeQuietly(f);
+      throw e;
+    } finally {
+      for (const f of discard) removeTemp(f);
+    }
+  }
+
+  /**
    * SCHEMAS (ajout) : enregistre une nouvelle version d'un schéma depuis un contenu **en mémoire**. Même enchaînement
    * qu'`importVersion` (relevé d'une copie de travail modifiée hors application d'abord, dans la même transaction). `baseVersion` est
    * exigée : si une version plus récente existe, rien n'est écrit (`CONFLICT`). Le contenu est validé par le noyau avant toute écriture.
@@ -460,6 +507,10 @@ export class DocumentService extends DocumentReuse {
       const c = this.docContext(documentId);
       this.s.projects.assertWritable(c.project);
       if (c.details && !c.details.archived_at && extname(c.details.working_path).toLowerCase() !== '.one') releve = this.prepareReleve(documentId, 'refuse');
+      if (releve?.damaged) {
+        removeTemp(releve.staged.path);
+        throw this.damagedRefusal(documentId);
+      }
     }
     const written: string[] = [];
     try {

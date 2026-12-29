@@ -7,6 +7,7 @@
 import type {
   Binding,
   BindingIssue,
+  EmptyChoice,
   ListBinding,
   ListSourceOption,
   MissingValue,
@@ -28,7 +29,7 @@ import { isRollupColumn, rollupColumn } from '../domain/rollups';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 // BAO-13 étape 2 : mise en forme des montants du noyau (lue, jamais recopiée ni modifiée).
 import { formatMoney } from '../finance/format';
-import { containsRedactionMarker, isRedactionMarker, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
+import { containsRedactionMarker, isRedactionMarker, LIST_EMPTY, REDACTION_LABEL, REDACTION_PREFIX } from './missing-marker';
 import type { RenderCell, RenderModel } from './wordml';
 import { typedData } from '../spreadsheets/typed-cells';
 
@@ -826,9 +827,17 @@ export function valueKey(slot: string, rowKey: string | null, column: string | n
 }
 
 /** Valeur à écrire ; un nombre ou une date l'est aussi pour un classeur. */
-function renderCell(r: ResolvedValue, label: string): RenderCell {
+function renderCell(r: ResolvedValue, label: string, empty?: EmptyChoice): RenderCell {
   const typed = typedData(r.raw, r.text);
-  return { text: r.text, label, ...(typed ? { typed } : {}) };
+  return { text: r.text, label, ...(typed ? { typed } : {}), ...(r.text === null && empty ? { empty } : {}) };
+}
+
+/** Colonne de montants dont un seul a des centimes : tous en montrent, pour qu'elle se lise d'un trait (« 120,00 € », « 9,49 € »). */
+function centsOf(source: SourcePath, type: ObjectTypeDef, items: readonly Item[]): [SourcePath, FieldDef][] {
+  const p = isRollupSource(source) || parseRelatedColumn(source) ? null : parseColumn(source);
+  const f = p && 'field' in p ? type.fields.find((x) => x.key === p.field) : undefined;
+  if (f?.type !== 'number' || f.format !== 'amount' || f.decimals !== undefined) return [];
+  return items.some((it) => typeof it.fields[f.key] === 'number' && !Number.isInteger(it.fields[f.key])) ? [[source, { ...f, decimals: 2 }]] : [];
 }
 
 /** Construit le modèle de rendu à partir des correspondances et des données (aucune valeur inventée). */
@@ -839,7 +848,7 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
       const r = resolveScalar(b.source, ctx);
       const label = b.label || b.slot;
       const bare = typeof r.raw === 'number' ? writtenNumber({ type: 'number' }, r.raw) : null;
-      out.model.scalars[b.slot] = { ...renderCell(r, label), ...(bare !== null && bare !== r.text ? { bare } : {}) };
+      out.model.scalars[b.slot] = { ...renderCell(r, label, isRedactionSource(b.source) || isListColumnSource(b.source) ? 'mark' : b.empty), ...(bare !== null && bare !== r.text ? { bare } : {}) };
       // Doc-B3 : « à rédiger » est signalée à compléter, jamais une valeur de référence (aucun écart, aucune écriture vers le projet).
       if (isRedactionSource(b.source)) {
         out.missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? REDACTION_LABEL });
@@ -874,14 +883,17 @@ export function buildRenderModel(bindings: Binding[], ctx: DataContext): BuiltMo
     }
     const items = listItems(b, ctx);
     out.rows[b.slot] = items.map((i) => i.ref);
+    const cents = new Map(b.columns.flatMap((c) => centsOf(c.source, type, items)));
     out.model.lists[b.slot] = {
       label,
       rows: items.map((it) => {
         const cells: Record<string, RenderCell> = {};
         for (const c of b.columns) {
-          const r = resolveColumn(c.source, it, type, ctx);
+          const read = resolveColumn(c.source, it, type, ctx);
+          const amount = cents.get(c.source);
+          const r = amount && typeof read.raw === 'number' ? { ...read, text: writtenNumber(amount, read.raw) } : read;
           const cellLabel = `${it.ref} — ${c.label}`;
-          cells[c.column] = renderCell(r, cellLabel);
+          cells[c.column] = renderCell(r, cellLabel, c.empty ?? LIST_EMPTY);
           // x-e (P-1) : une cellule d'élément relié n'est jamais une valeur de référence (aucun écart vers l'élément relié).
           if (!c.source.startsWith(`${RELATED_PREFIX}.`)) out.values[valueKey(b.slot, it.ref, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: r.itemId, label: cellLabel, reason: r.reason };
           if (r.text === null) out.missing.push({ slot: b.slot, rowKey: it.ref, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
@@ -909,7 +921,7 @@ function buildPhasesList(out: BuiltModel, b: ListBinding, label: string, ctx: Da
     for (const c of b.columns) {
       const r = resolvePhaseColumn(c.source, row);
       const cellLabel = `${row.label} — ${c.label}`;
-      cells[c.column] = renderCell(r, cellLabel);
+      cells[c.column] = renderCell(r, cellLabel, c.empty ?? LIST_EMPTY);
       out.values[valueKey(b.slot, row.key, c.column)] = { text: r.text, raw: r.raw, source: c.source, provenance: r.provenance, itemId: null, label: cellLabel, reason: r.reason };
       if (r.text === null) out.missing.push({ slot: b.slot, rowKey: row.key, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
     }

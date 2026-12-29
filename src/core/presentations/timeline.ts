@@ -43,14 +43,14 @@ export const isTimelineItem = (e: XmlElement): boolean => e.name === 'p:grpSp' &
 export const timelineDate = (item: XmlElement): XmlElement | undefined => elements(item, 'p:sp').find((s) => nameOf(s, 'p:nvSpPr') === DATE);
 
 /** Lignes montrées, dans l'ordre des dates. L'ordre de la liste reste s'il suit déjà les dates : une étape sans date garde sa place. */
-export function timelineRows(rows: Rows, dateColumn: string | null): { shown: Rows; more: number } {
+export function timelineRows(rows: Rows, dateColumn: string | null, max = TIMELINE_MAX): { shown: Rows; more: number } {
   const date = (r: Rows[number]) => {
     const typed = dateColumn === null ? undefined : r.cells[dateColumn]?.typed;
     return typed?.kind === 'date' ? typed.iso : null;
   };
   const known = rows.map(date).filter((d) => d !== null);
   const sorted = known.every((d, i) => i === 0 || known[i - 1]! <= d) ? rows : [...rows].sort((a, b) => (date(a) ?? '9999').localeCompare(date(b) ?? '9999'));
-  return sorted.length <= TIMELINE_MAX ? { shown: sorted, more: 0 } : { shown: sorted.slice(0, TIMELINE_MAX - 1), more: sorted.length - TIMELINE_MAX + 1 };
+  return sorted.length <= max ? { shown: sorted, more: 0 } : { shown: sorted.slice(0, max - 1), more: sorted.length - max + 1 };
 }
 
 const num = (e: XmlElement | undefined, name: string) => Number((e && attr(e, name)) ?? 0) || 0;
@@ -59,8 +59,36 @@ const set = (e: XmlElement | undefined, name: string, value: number) => {
   if (a) a.raw = String(value);
 };
 
+/** Taille du plus long mot d'une zone : signes et corps du texte, en points. */
+export interface TimelineWord {
+  signs: number;
+  size: number;
+}
+
+const EMU_PER_POINT = 12_700;
+/** Marge de chaque côté d'un texte rapetissé, en points. */
+const INSET = 2;
+/** Largeur moyenne d'un signe, en part du corps ; un mot très long se coupe plutôt que de vider la frise. */
+const SIGN = 0.6;
+const LONG_WORD = 12;
+const SMALLEST = 9;
+
+/**
+ * Repères qui tiennent sans couper une date ni un mot courant, et réduction du texte (SD-14). Un bloc étroit montre moins de repères ; le
+ * dernier dit alors combien il en reste.
+ */
+export function timelineRoom(item: XmlElement, count: number, words: readonly TimelineWord[]): { max: number; scale: number } {
+  const width = num(firstElement(firstElement(firstElement(item, 'p:grpSpPr') ?? el('x'), 'a:xfrm') ?? el('x'), 'a:ext'), 'cx') / EMU_PER_POINT;
+  const need = Math.max(1, ...words.map((w) => Math.min(w.signs, LONG_WORD) * w.size * SIGN));
+  const floor = SMALLEST / Math.max(SMALLEST, ...words.map((w) => w.size));
+  for (let n = Math.min(count, TIMELINE_MAX); ; n--) {
+    const scale = Math.min(n <= 5 ? 1 : n <= 8 ? 0.86 : 0.72, (width / n - 2 * INSET) / need);
+    if (scale >= floor || n <= 2) return { max: Math.max(n, 1), scale: Math.max(scale, floor) };
+  }
+}
+
 /** Range des éléments remplis côte à côte sur la largeur du premier, et rapetisse leur texte s'ils sont nombreux. */
-export function layTimeline(items: readonly XmlElement[], nextId: () => number): void {
+export function layTimeline(items: readonly XmlElement[], shrink: number, nextId: () => number): void {
   const frame = (e: XmlElement) => {
     const xfrm = firstElement(firstElement(e, e.name === 'p:grpSp' ? 'p:grpSpPr' : 'p:spPr') ?? el('x'), 'a:xfrm') ?? el('x');
     return { off: firstElement(xfrm, 'a:off'), ext: firstElement(xfrm, 'a:ext'), chOff: firstElement(xfrm, 'a:chOff'), chExt: firstElement(xfrm, 'a:chExt') };
@@ -71,7 +99,6 @@ export function layTimeline(items: readonly XmlElement[], nextId: () => number):
   const inner = { x: num(first.chOff, 'x'), w: num(first.chExt, 'cx') };
   const outer = { x: num(first.off, 'x'), w: num(first.ext, 'cx') };
   const n = items.length;
-  const shrink = n <= 5 ? 1 : n <= 8 ? 0.86 : 0.72;
   const slot = (from: { x: number; w: number }, i: number) => ({ x: Math.round(from.x + (from.w * i) / n), w: Math.floor(from.w / n) });
   items.forEach((item, i) => {
     const own = frame(item);
@@ -89,7 +116,8 @@ export function layTimeline(items: readonly XmlElement[], nextId: () => number):
     set(own.chOff, 'x', c.x);
     set(own.chExt, 'cx', c.w);
     walk(item, (e) => {
-      if (shrink < 1 && e.name === 'a:rPr') set(e, 'sz', Math.round((num(e, 'sz') * shrink) / 100) * 100);
+      if (shrink < 1 && e.name === 'a:rPr') set(e, 'sz', Math.floor((num(e, 'sz') * shrink) / 50) * 50);
+      if (shrink < 1 && e.name === 'a:bodyPr') e.attrs = [...e.attrs.filter((a) => a.name !== 'lIns' && a.name !== 'rIns'), ...['lIns', 'rIns'].map((name) => ({ name, raw: String(INSET * EMU_PER_POINT) }))];
       if (i > 0 && e.name === 'p:cNvPr') set(e, 'id', nextId());
     });
   });

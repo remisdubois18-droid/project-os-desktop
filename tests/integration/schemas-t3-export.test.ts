@@ -1,17 +1,14 @@
 /**
- * SCHEMAS T3 — exports d'une procédure : SVG relu et validé (losange, couloirs, flèches), `.vsdx` écrit par l'écrivain
- * existant **inchangé** et ouvert par le lecteur vsdx du produit. Les deux sont produits par le service depuis la version
- * rangée. Le `.vsdx` garde la topologie et les libellés ; positions, losanges, couleurs et couloirs dessinés sont perdus
- * (la forme et le couloir sont écrits dans le libellé).
+ * SCHEMAS T3 — exports d'une procédure : SVG relu et validé (losange, couloirs, flèches), `.vsdx` dessiné
+ * comme l'écran (D-884), ouvert par le lecteur vsdx du produit. Les deux sont produits par le service depuis la version rangée.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { readerFor } from '../../src/backend/modules/documents/readers';
-import { writeGraphVsdx } from '../../src/backend/modules/documents/vsdx';
 import { ZipReader } from '../../src/backend/util/zip';
-import { diagramSvg, diagramToVsdxGraph, type DiagramModel } from '../../src/core/diagrams';
+import { diagramSvg, diagramVsdxParts, type DiagramModel } from '../../src/core/diagrams';
 import { hostileMindmap, sampleMindmap, sampleProcedure } from '../fixtures/schemas/models';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -76,25 +73,22 @@ describe('SCHEMAS T3 — export .vsdx', () => {
     expect(r.size).toBe(readFileSync(target).length);
     const paragraphs = readerFor(target)!.paragraphs(target);
     expect(paragraphs[0]).toBe('Page 1');
-    expect(paragraphs).toContain('Début : Déposer la demande [Demandeur]');
-    expect(paragraphs).toContain('Décision : Avis favorable ? [Direction]');
-    expect(paragraphs).toContain('Fin : Classer [Service]');
-    expect(paragraphs).toContain('Instruire [Service]');
+    expect(paragraphs).toContain('Déposer la demande');
+    expect(paragraphs).toContain('Avis favorable ?');
+    expect(paragraphs).toContain('Direction');
+    expect(paragraphs).toContain('Instruire');
     expect(paragraphs).toContain('Oui');
     expect(paragraphs).toContain('Non');
     expect(partsOf(target).get('visio/pages/pages.xml')).toContain('Name="Instruction d’une demande"');
-    // Dix formes et dix connecteurs.
-    expect((partsOf(target).get('visio/pages/page1.xml')!.match(/<Shape /g) ?? []).length).toBe(20);
+    // Trois couloirs, dix formes et dix connecteurs.
+    expect((partsOf(target).get('visio/pages/page1.xml')!.match(/<Shape /g) ?? []).length).toBe(23);
   });
 
-  it('l’archive est celle de l’écrivain existant pour le graphe converti (écrivain inchangé)', async () => {
+  it('l’archive porte les parties du dessin, dans l’ordre', async () => {
     const id = await create(sampleProcedure(), 'Instruction');
     const target = join(env.root, 'export.vsdx');
     await app.call('documents.exportDiagram', { documentId: id, format: 'vsdx', targetPath: target });
-    const reference = join(env.root, 'reference.vsdx');
-    writeGraphVsdx(reference, diagramToVsdxGraph(sampleProcedure(), 'Instruction'));
-    // Pièces, ordre et contenu ; pas les octets de l'archive, qui datent chaque pièce à deux secondes près.
-    expect([...partsOf(target)]).toEqual([...partsOf(reference)]);
+    expect([...partsOf(target)]).toEqual(diagramVsdxParts(sampleProcedure(), 'Instruction').map((p) => [p.name, p.data]));
     expect([...partsOf(target).keys()][0]).toBe('[Content_Types].xml');
   });
 

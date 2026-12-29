@@ -25,6 +25,7 @@ import { requestOpenDiagram } from '../../components/diagram/open-request';
 // D-288 (Doc-A, ajout) : point d'entrée de l'éditeur natif d'un document Word (le reste est dans NativeEditor.tsx).
 import { NativeEditor } from './NativeEditor';
 import { WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
+import { generationBehind } from '../../../core/documents/lineage';
 import { draftAgainst, draftEdit, initialDraft } from '../../../core/documents/native-draft';
 // D-288 (doc-h2, ajout) : comparer deux versions quelconques, fusionner deux versions enregistrées (règle du noyau, même écran de fusion).
 import { mergeSavedVersions, type NativeMergeMine } from '../../../core/documents/native-merge';
@@ -445,7 +446,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const archiveNote = teamRightNote(ctx.project, 'documents', 'delete');
   const latest = d.versions.at(-1);
   const version = d.versions.find((v) => v.id === selectedVersion) ?? latest;
-  const lastGenerated = [...d.versions].reverse().find((v) => v.report && v.version <= (version?.version ?? 0));
+  const lastGenerated = version && generationBehind(d.versions, version, (v) => v.report != null, (v) => v.resumedFrom);
   // Garde de l'éditeur natif : celle du bouton, et celle de l'ouverture d'office (Doc-B3).
   // D-288 (Doc-G) : aussi une présentation (.pptx) ou un classeur (.xlsx) reçus, modifiés par réécriture ciblée.
   // L'ouverture d'office (Doc-B3, livrable tout juste généré) reste réservée au document Word (relecture de Doc-G).
@@ -456,7 +457,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   // Un seul bouton principal à l'écran : ouvert dans Project OS, le document porte le sien dans la barre du lecteur.
   const nativeShown = native?.documentId === documentId && (!native.auto || openedAtFirst.current) ? native : null;
   // D-538 : sans le fichier de la dernière version, seule une copie de travail modifiée ici s'ouvre encore.
-  const openRefusal = latest?.awaited && d.workingCopy !== 'modified' ? awaitedSentence(`Le fichier de la version ${latest.version}`, latest.awaited) : null;
+  const openRefusal = latest?.awaited && d.workingCopy !== 'modified' && d.workingCopy !== 'damaged' ? awaitedSentence(`Le fichier de la version ${latest.version}`, latest.awaited) : null;
   const keepRefusal = keepWaits(d);
   // Colonne « Absentes » : seulement quand une version a été générée depuis un modèle.
   const withMissing = d.versions.some((v) => v.report);
@@ -473,6 +474,18 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
     if (target.activeContent.length > 0 && !(await askConfirm(activeContentWarning(target.activeContent, target.protectedView)))) return;
     await run(() => call('shell.openPath', { path: target.path }), target.readOnly ? 'Version ouverte en consultation (lecture seule)' : 'Document ouvert dans l’éditeur du poste');
   };
+
+  /** Reprend une version comme version en cours (D-881) : une version nouvelle, les autres restent. Un texte ouvert ici se garde ou s'abandonne d'abord. */
+  const resumeVersion = (v: DocumentVersion) =>
+    afterLeaveGuards(async () => {
+      const saved = await run(() => call('documents.resumeVersion', { documentId, versionId: v.id, currentId: latest!.id }), (done) => `Version ${v.version} reprise : c’est maintenant la version ${done.currentVersion}`);
+      if (!saved) return;
+      setSelectedVersion(null);
+      setNative(null);
+    });
+
+  /** Remet le fichier abîmé (D-880). Un texte ouvert ici reste ouvert : son enregistrement proposera de le reprendre sur la version remise. */
+  const restoreFile = (v: DocumentVersion) => run(() => call('documents.resumeVersion', { documentId, versionId: v.id, currentId: v.id }), (done) => `Fichier rétabli : c’est maintenant la version ${done.currentVersion}`);
 
   const findFile = () =>
     run(
@@ -581,6 +594,24 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           </Button>
         </div>
       )}
+      {d.workingCopy === 'damaged' && latest && (
+        <div className="banner banner-error documents-banner" role="alert" data-testid="document-damaged">
+          <span>
+            Le fichier de ce document est abîmé : il ne se lit plus. La version {latest.version} reste la version en cours, rien n’est perdu.
+            {writable && ' Si le fichier se copie encore, attendez la fin ; sinon, rétablissez-le.'}
+          </span>
+          {writable && (
+            <>
+              <Button size="sm" disabled={busy || !latest.intact} onClick={() => void restoreFile(latest)}>
+                Rétablir depuis la version {latest.version}
+              </Button>
+              <Button size="sm" variant="ghost" disabled={busy} title="Le fichier devient la version en cours, tel qu’il est" onClick={() => void run(() => call('documents.syncExternal', { documentId, keepDamaged: true }), (r) => (r.length ? `Version ${r[0]!.version} enregistrée` : 'Aucune modification'))}>
+                Enregistrer quand même
+              </Button>
+            </>
+          )}
+        </div>
+      )}
       {d.apart && latest && (
         <div className="banner banner-warning documents-banner" role="status" data-testid="document-apart">
           <span>{apartNotice(d)}</span>
@@ -680,7 +711,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
       )}
       {/* Clé propre à l'éditeur : partagée avec un autre bloc de la page, elle laisserait l'ancien éditeur à l'écran. */}
       {nativeShown && (
-        <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
+        <NativeEditor key={`editeur:${nativeShown.resume?.id ?? nativeShown.versionId ?? 'derniere'}:${nativeShown.turn ?? 0}`} documentId={documentId} versionId={nativeShown.versionId} projectId={ctx.project.id} definition={ctx.method.definition} title={d.item.title} writable={writable} onClose={() => setNative(null)} onDamaged={detail.reload} onOpenExternal={() => void open(nativeShown.versionId)} startInEdit={!!startInEdit && !!nativeShown.auto} write={!!nativeShown.write} resume={nativeShown.resume} onWriting={setWriting} />
       )}
       {viewing && viewing.documentId === documentId && (() => {
         const shown = d.versions.find((v) => v.id === viewing.versionId);
@@ -692,7 +723,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
             version={shown.version}
             fileName={shown.fileName}
             title={d.item.title}
-            savedOnly={d.workingCopy === 'modified' && shown.id === latest?.id}
+            savedOnly={(d.workingCopy === 'modified' || d.workingCopy === 'damaged') && shown.id === latest?.id}
             comments={{ projectId: ctx.project.id, typeKey: d.item.typeKey, deleted: !!d.item.deletedAt, show: shownComment }}
             leave={leaveViewer}
             onClose={() => showVersion(null)}
@@ -792,6 +823,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                         onConsult={() => void open(v.id)}
                         onReadNative={() => openEditor({ versionId: v.id })}
                         onShowGaps={() => setSelectedVersion(v.id)}
+                        onResume={writable && !isDiagram && v.id !== latest?.id ? () => resumeVersion(v) : undefined}
                       />
                     </td>
                   </tr>

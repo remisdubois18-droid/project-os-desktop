@@ -2,7 +2,7 @@
  * Exports d'un schéma (chantier SCHEMAS). Le fichier est produit **par le service depuis la version enregistrée** (relue et
  * validée), jamais depuis ce que l'écran affiche : tant que des changements ne sont pas enregistrés, l'export attend.
  * Une version arrivée d'un collègue depuis l'ouverture ne prend pas la place de celle que l'écran nomme : elle est demandée par son identifiant.
- * T2 : SVG. T3 : `.vsdx`, dont les pertes sont dites **avant** l'export. T4 : PDF (port d'impression, figure puis plan) et PNG.
+ * T2 : SVG. T3 : `.vsdx`, dessiné comme l'écran (D-884). T4 : PDF (port d'impression, figure puis plan) et PNG.
  * Le PNG est la seule exception : il est dessiné dans la fenêtre, depuis le SVG du noyau pour la version **relue au service**, puis
  * contrôlé par le service avant d'être écrit.
  */
@@ -10,7 +10,6 @@ import { useState } from 'react';
 import type { DiagramExportFormat } from '../../../core/diagrams';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { call, toApiError } from '../../api/client';
-import { askConfirm } from '../../components/confirm-dialog';
 import { useToast } from '../../components/toast';
 import { MenuButton } from '../../components/Menu';
 import { drawDiagramPng, PNG_REDUCED, pngRefusalSentence } from '../../components/diagram/png-export';
@@ -19,18 +18,15 @@ interface ServiceFormat {
   format: DiagramExportFormat;
   button: string;
   filter: string;
-  /** Ce que le format ne garde pas, dit avant l'export (vide : rien à dire). */
-  note: string;
+  /** PDF : `false` pour le dessin seul. */
+  plan?: false;
 }
 
-/** Ce que l'export `.vsdx` ne garde pas : l'écrivain existant recalcule la disposition et ne dessine que des rectangles. */
-export const VSDX_LOSSES =
-  'L’export Visio garde les nœuds, les liens et leurs libellés. Il ne garde pas la disposition (les formes sont rangées en colonnes), ni les losanges de décision, ni les couleurs, ni les couloirs dessinés : la forme et le couloir d’une étape sont écrits dans son libellé.';
-
 export const SERVICE_FORMATS: readonly ServiceFormat[] = [
-  { format: 'svg', button: 'Exporter en SVG…', filter: 'Image vectorielle (.svg)', note: '' },
-  { format: 'vsdx', button: 'Exporter pour Visio (.vsdx)…', filter: 'Dessin Visio (.vsdx)', note: VSDX_LOSSES },
-  { format: 'pdf', button: 'Exporter en PDF…', filter: 'PDF (.pdf)', note: '' },
+  { format: 'svg', button: 'Exporter en SVG…', filter: 'Image vectorielle (.svg)' },
+  { format: 'vsdx', button: 'Exporter pour Visio (.vsdx)…', filter: 'Dessin Visio (.vsdx)' },
+  { format: 'pdf', button: 'Exporter en PDF…', filter: 'PDF (.pdf)' },
+  { format: 'pdf', plan: false, button: 'Exporter en PDF, dessin seul…', filter: 'PDF (.pdf)' },
 ];
 
 /** Nom de fichier proposé pour un export. */
@@ -44,12 +40,11 @@ export function ExportActions({ documentId, title, version, versionId, dirty, fo
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const exportTo = async (f: ServiceFormat) => {
-    if (f.note && !(await askConfirm({ title: 'Exporter pour Visio ?', message: f.note, confirmLabel: 'Exporter quand même', cancelLabel: 'Annuler', danger: false }))) return;
     setBusy(true);
     try {
       const target = await call('shell.chooseSaveTarget', { title: `Exporter le schéma (version ${version})`, defaultPath: exportFileName(title, version, f.format), filters: [{ name: f.filter, extensions: [f.format] }] });
       if (!target) return;
-      const written = await call('documents.exportDiagram', { documentId, versionId, format: f.format, targetPath: target.path, overwrite: target.replaceConfirmed });
+      const written = await call('documents.exportDiagram', { documentId, versionId, format: f.format, ...(f.plan === false ? { plan: false } : {}), targetPath: target.path, overwrite: target.replaceConfirmed });
       toast.success(`Version ${written.version} du schéma exportée${written.replaced ? ' (fichier existant remplacé)' : ''} : ${written.path}`);
     } catch (e) {
       toast.error(toApiError(e).message);
@@ -84,9 +79,9 @@ export function ExportActions({ documentId, title, version, versionId, dirty, fo
       {...(defaultOpen ? { defaultOpen } : {})}
       entries={[
         ...formats.map((f) => ({
-          key: f.format,
-          label: f.note ? <span title={f.note}>{f.button}</span> : f.button,
-          testId: `diagram-export-${f.format}`,
+          key: `${f.format}${f.plan === false ? '-dessin' : ''}`,
+          label: f.button,
+          testId: `diagram-export-${f.format}${f.plan === false ? '-dessin' : ''}`,
           onSelect: () => void exportTo(f),
           ...off,
         })),

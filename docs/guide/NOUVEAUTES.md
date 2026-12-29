@@ -9,6 +9,21 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
 - Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
+### Documents et modèles
+
+- Un fichier Word, Excel, PowerPoint ou PDF s’est abîmé : l’application garde la dernière version saine en cours et propose de rétablir le fichier.
+- « Reprendre cette version » remet une ancienne version en cours, pour tous les documents. Rien n’est effacé.
+- Une donnée vide ne remplit plus vos tableaux de « À compléter » : la case reste vide. Pour chaque donnée d’un modèle, choisissez entre
+  « À compléter », rien ou un tiret.
+- Les titres d’un long tableau Word ou Excel reviennent en haut de chaque page imprimée. Un classeur tient dans la largeur de la page.
+- Dans une liste de montants, tous montrent leurs centimes dès que l’un d’eux en a. Une frise étroite ne coupe plus les dates.
+
+### Schémas
+
+- « Exporter pour Visio » garde les formes, les places, les couleurs, les couloirs et les liens accrochés.
+- « Exporter en PDF, dessin seul » donne le dessin sans le plan écrit. Un grand dessin tient sur la première page.
+- L’étiquette d’un lien court ne cache plus sa flèche, et le texte de « Base de données » reste sous son trait.
+
 ## 0.10.6
 
 ### Recherche

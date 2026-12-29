@@ -10,7 +10,7 @@
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { methodePV, PV_BINDINGS } from '../fixtures/bao14/methode';
@@ -304,6 +304,22 @@ test('PV : mise à jour depuis les données, puis copie modifiée dans l’édit
   expect(detail.versions[3]!.note).toBe('Modifiée dans Project OS à partir de la version 2');
   expect(readPart(await versionLue(page, detail.versions[2]!))).toContain('Paragraphe ajouté dans Word');
   expect(readPart(await versionLue(page, detail.versions[3]!))).toContain('prononcée');
+
+  // D-880 : le fichier s'abîme pendant une saisie ; il se rétablit sans fermer l'éditeur ni perdre le texte.
+  await expect(editor).toHaveAttribute('data-native-version', '4');
+  await editor.getByTestId('native-start').click();
+  await decision.fill('ajournée');
+  writeFileSync(detail.workingPath, readFileSync(detail.workingPath).subarray(0, 2000));
+  await editor.getByTestId('native-save').click();
+  await expect(page.getByText('un texte en cours de saisie est gardé').first()).toBeVisible();
+  await page.getByTestId('document-damaged').getByRole('button', { name: 'Rétablir depuis la version 4' }).click();
+  await expect(page.getByTestId('document-damaged')).toHaveCount(0);
+  await expect(decision).toHaveValue('ajournée');
+  await editor.getByTestId('native-save').click();
+  await editor.locator('[data-native-conflict="6"]').getByRole('button', { name: 'Enregistrer mon brouillon comme version 7' }).click();
+  await expect(page.getByText('Version 7 enregistrée (les versions précédentes sont conservées)')).toBeVisible();
+  detail = await api(page, 'documents.get', { documentId });
+  expect(readPart(await versionLue(page, detail.versions[6]!))).toContain('ajournée');
   expect(await ouvertures(app)).toEqual([]);
   await app.close();
 });

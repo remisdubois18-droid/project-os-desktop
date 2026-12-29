@@ -461,7 +461,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     ],
   };
 
-  it('relevé rendu : toutes les décisions du projet (à instruire, prises, abandonnées), décideur et date ; décideur absent signalé', async () => {
+  it('relevé rendu : toutes les décisions du projet (à instruire, prises, abandonnées), décideur et date ; décideur absent laissé vide et dit au compte rendu', async () => {
     const { t, lib } = await modele(RELEVE);
     const { ctx } = await contexte();
     const bindings: Binding[] = [
@@ -484,7 +484,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     expect(lignes).toContain('Responsable : Camille Exemple');
     expect(lignes).toMatch(/D-1\s*Lancer le projet\s*Alex Exemple\s*01\/10\/2026\s*Prise/);
     expect(lignes).toMatch(/D-3\s*Reporter la bascule\s*Alex Exemple\s*20\/11\/2026\s*Abandonnée/);
-    expect(lignes).toMatch(/D-10\s*Arbitrer la formation\s*[\u200c\u200d]{24}À compléter : décideur\s*[\u200c\u200d]{24}À compléter : date de décision\s*À instruire/);
+    expect(lignes).toMatch(/D-10\s*Arbitrer la formation\s*À instruire/);
     expect(lignes).not.toContain('Décision supprimée');
     expect(built.missing.map((m) => `${m.slot}[${m.rowKey}].${m.column}`)).toEqual(['decisions[D-10].decideur', 'decisions[D-10].date_decision']);
   });
@@ -505,7 +505,7 @@ describe('Doc-B1 — relevé de décisions et procès-verbal de mise en producti
     const r = new Renderer(built.model);
     r.renderPart(doc);
     const texte = extractText(doc);
-    expect(texte).toMatch(/MEP-1\s*Bascule de la messagerie\s*[\u200c\u200d]{24}À compléter : changement\s*12\/12\/2026\s*13\/12\/2026\s*Planifiée/);
+    expect(texte).toMatch(/MEP-1\s*Bascule de la messagerie\s*12\/12\/2026\s*13\/12\/2026\s*Planifiée/);
     expect(texte).toContain(`Décision (go / no-go) : ${missingMarker('Document — Description')}`);
     expect(built.missing.filter((m) => m.rowKey === null).map((m) => m.slot)).toEqual(SAISIS);
     // Les autres emplacements sans correspondance restent signalés, jamais remplis.

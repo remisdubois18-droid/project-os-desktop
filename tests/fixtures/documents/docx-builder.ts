@@ -318,3 +318,19 @@ export function writeWordLikeDocx(path: string, o: WordLikeOptions = {}): string
   w.finish();
   return path;
 }
+
+/** DOCX lisible d'une taille exacte, gonflé par une image non compressée propre à `seed` : un gros document modifié dans l'éditeur. */
+export function bigDocx(size: number, seed: number): Buffer {
+  const build = (filler: number): Buffer => {
+    const w = ZipWriter.inMemory();
+    w.add('[Content_Types].xml', Buffer.from(CONTENT_TYPES));
+    w.add('_rels/.rels', Buffer.from(ROOT_RELS));
+    w.add('word/_rels/document.xml.rels', Buffer.from(DOC_RELS));
+    w.add('word/document.xml', Buffer.from(documentXml(noteBody())));
+    w.add('word/header1.xml', Buffer.from(headerXml('Gros document')));
+    w.add('word/media/image1.bin', Buffer.alloc(filler, seed), undefined, { store: true });
+    w.finish();
+    return w.bytes();
+  };
+  return build(size - build(0).length);
+}
