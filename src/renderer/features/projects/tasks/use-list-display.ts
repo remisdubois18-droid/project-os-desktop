@@ -7,7 +7,7 @@ import type { ListDisplay } from '../../../../core/ui/layout';
 import { toApiError } from '../../../api/client';
 import { useToast } from '../../../components/toast';
 import { usePrefs } from '../../../shell/menu/usePreferences';
-import { NOTHING, changeList, forgetView, saveView, type GoneView, type ListStore, type SavedViews } from './list-views';
+import { NOTHING, changeList, forgetView, saveView, withoutFilter, type GoneView, type ListStore, type SavedViews } from './list-views';
 
 export interface ListDisplayState {
   current: ListDisplay | null;
@@ -41,7 +41,8 @@ export function useListDisplay(projectId: string, viewKey: string): ListDisplayS
     current: place in local ? local[place]! : stored.current,
     saved: stored.saved,
     keeps: prefs?.canSave === true,
-    setCurrent: (current) => {
+    setCurrent: (next) => {
+      const current = next && withoutFilter(next);
       show(current);
       if (store) void changeList(store, (entry) => ({ ...(entry ?? NOTHING), current })).catch(failed('L’affichage de la liste n’a pas été gardé'));
     },
@@ -50,7 +51,7 @@ export function useListDisplay(projectId: string, viewKey: string): ListDisplayS
       try {
         const { full, replaced } = await saveView(store, name, display);
         if (full) return 'full';
-        show(display);
+        show(withoutFilter(display));
         if (replaced) announce(`Vue « ${replaced.name} » remplacée`, replaced);
         return 'saved';
       } catch (e) {

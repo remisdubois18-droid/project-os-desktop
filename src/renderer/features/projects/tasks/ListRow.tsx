@@ -17,9 +17,12 @@ import { ModuleCellView } from '../views/module-columns';
 import { cellEditable } from './list-edit';
 import { ListCellEditor, type CellEdit, type ListCellEditorProps } from './ListCellEditor';
 import { TaskCheck } from './TaskLine';
+import type { RowBlock } from './use-cell-block';
 
 export interface ListRowProps {
   item: Item;
+  /** Référence écrite, avec le code du projet dans une liste qui en mêle plusieurs. */
+  refText?: string;
   /** Cette ligne parmi toutes : un élément à deux étiquettes est dans deux groupes. */
   rowKey: string;
   def: MethodDefinition;
@@ -35,6 +38,10 @@ export interface ListRowProps {
   /** Projet modifiable : cases et modification sur place. */
   writable: boolean;
   selected: boolean;
+  /** Case pour choisir la ligne ; `false` : la liste n'a pas de geste sur plusieurs lignes. */
+  choosable?: boolean;
+  /** Cases de cette ligne prises dans le bloc choisi (D-1000). */
+  block?: RowBlock | null;
   /** Colonne en cours de modification sur cette ligne. */
   editing: string | null;
   onOpen: (id: string) => void;
@@ -45,6 +52,10 @@ export interface ListRowProps {
   onSave: (item: Item, edit: CellEdit) => Promise<boolean>;
   onDone: (rowKey: string, column: string, refocus: boolean) => void;
 }
+
+/** Fond des cases choisies, et trait du côté où le bloc finit. */
+const blockClass = (b: RowBlock | null | undefined, at: number): string | undefined =>
+  b && at >= b.from && at <= b.to ? ['in-block', b.first ? 'block-top' : '', b.last ? 'block-bottom' : '', at === b.from ? 'block-left' : '', at === b.to ? 'block-right' : ''].filter(Boolean).join(' ') : undefined;
 
 /** Redessinée seulement si ce qu'elle montre a changé (RCI-11). */
 export const ListRow = memo(function ListRow(p: ListRowProps) {
@@ -69,7 +80,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
     return plain(c);
   };
   const cell = (c: string): ReactNode => {
-    if (c === 'ref') return <span className="ref">{i.ref}</span>;
+    if (c === 'ref') return <span className="ref">{p.refText ?? i.ref}</span>;
     if (c === 'title')
       return (
         <button type="button" className="link-button" onClick={() => p.onOpen(i.id)}>
@@ -87,10 +98,10 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
     );
   };
   return (
-    <tr data-item-ref={i.ref} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
+    <tr data-item-id={i.id} data-item-ref={i.ref} data-row={p.rowKey} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
       {columns.map((c, at) => (
-        <td key={c}>
-          {at === 0 && writable && (
+        <td key={c} className={blockClass(p.block, at)}>
+          {at === 0 && writable && p.choosable !== false && (
             <input
               type="checkbox"
               className="list-choose"

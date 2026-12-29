@@ -29,12 +29,12 @@ export function columnOfTask(def: MethodDefinition, item: Pick<Item, 'typeKey' |
   return columnOfState(def, item.typeKey, item.state);
 }
 
-export type CommonView = 'kanban' | 'calendar' | 'timeline';
+export type CommonView = 'list' | 'kanban' | 'calendar' | 'timeline';
 
-/** Types montrés par un affichage commun. Kanban : les tâches. Calendrier et planning : ce que montrent ceux du projet, plus ses tâches et ses jalons. */
+/** Types montrés par un affichage commun. Liste et Kanban : les tâches. Calendrier et planning : ce que montrent ceux du projet, plus ses tâches et ses jalons. */
 export function typesShown(def: MethodDefinition, view: CommonView): ReadonlySet<string> {
   const tasks = typesWithTrait(def, 'action').map((t) => t.key);
-  if (view === 'kanban') return new Set(tasks);
+  if (view === 'kanban' || view === 'list') return new Set(tasks);
   return new Set([...def.views.flatMap((v) => (v.kind === view ? v.typeKeys : [])), ...tasks, ...typesWithTrait(def, 'milestone').map((t) => t.key)]);
 }
 

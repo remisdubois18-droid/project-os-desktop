@@ -99,12 +99,29 @@ En haut à droite, choisissez l’affichage :
 
 | Vous voulez | Affichage |
 |---|---|
+| Trier toutes les tâches et les corriger sur place | **Liste** |
 | Voir où en est chaque tâche et changer son statut | **Kanban** |
 | Voir ce qui tombe tel jour et changer une date | **Calendrier** |
 | Comparer les périodes, projet par projet | **Planning** |
 
 Partout, vous lisez le code du projet, ou son nom s’il n’a pas de code. Un clic sur un élément ouvre sa fiche dans son projet.
 Fermez la fiche pour revenir ici.
+
+### La liste de tous les projets
+
+Un clic sur un titre de colonne trie la liste. Un second clic inverse l’ordre.
+
+1. Cliquez une case, par exemple un responsable, une date ou un statut.
+2. Donnez la nouvelle valeur. Elle s’enregistre dans le projet de la tâche, avec ses règles.
+3. **Annuler**, dans le message, remet l’ancienne.
+
+**Affichage…** choisit les colonnes et le regroupement, comme dans la liste d’un projet. Une information qui porte le même nom dans plusieurs
+projets n’a qu’une colonne. Une case reste vide si le projet n’a pas cette information.
+
+**Conditions…** filtre sur ces informations, avec toutes les conditions ou au moins une (voir le [chapitre 19](19-kanban.md)). Ces conditions
+valent aussi pour le Kanban, le calendrier et le planning.
+
+Pour retrouver vos colonnes et vos filtres, donnez-leur un nom dans **Affichage…**. La vue paraît au-dessus de la liste.
 
 ### Le Kanban de tous les projets
 

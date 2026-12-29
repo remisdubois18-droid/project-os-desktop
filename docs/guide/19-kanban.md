@@ -572,12 +572,26 @@ Tant qu’un filtre est actif, l’écran le rappelle : « 4 cartes masquées pa
 **À savoir :**
 
 - Le même filtre vaut pour le Kanban, la Liste, le Calendrier et le Planning du projet.
-- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, gardez un affichage (voir plus bas).
+- Il s’oublie quand vous fermez l’application, changez de projet ou changez de compte. Pour le retrouver, gardez un
+  affichage (voir plus bas), ou une vue dans la Liste.
 - **Dans les 7 jours** compte aujourd’hui et les six jours suivants. **Cette semaine** va du lundi au dimanche.
 - **Mes cartes** apparaît quand l’application connaît votre nom.
 - À l’export, vous choisissez entre tout et seulement ce qui est affiché.
 - La méthode peut limiter elle-même une vue. L’écran dit alors « Cette vue montre seulement : … ».
 - **Tout montrer** enlève cette limite jusqu’à la fermeture de l’application. **Appliquer la condition de la vue** la remet.
+
+### Filtrer sur les autres informations
+
+Dans la fenêtre du filtre, **Ajouter une condition** porte sur n’importe quelle information : priorité, coût, date de début, étape…
+
+1. Choisissez l’information, puis la comparaison, puis la valeur. Par exemple : « Priorité est Haute ».
+2. Ajoutez une autre condition si besoin.
+3. Dans **Garder ce qui remplit**, choisissez **toutes ces conditions** ou **au moins une de ces conditions**.
+
+**Ajouter un groupe de conditions** mêle les deux. Par exemple : priorité haute et sans responsable, ou bien coût de plus de 1 000 €.
+
+- Une condition incomplète ne cache rien.
+- Une information peut manquer dans une autre vue du projet. La condition n’y joue pas, et l’écran le dit.
 
 ### Déplacer une carte quand un filtre est actif
 
