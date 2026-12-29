@@ -1,7 +1,7 @@
 /** D-1077 : la grille d'une visite s'écrit en clair dans ses constats, sans toucher au reste ; compte rendu et réserves la relisent. */
 import { describe, expect, it } from 'vitest';
 import { visitReportBody, type VisitReport } from '../../src/core/documents/visit-report';
-import { pastedPoints, pointsWithoutReserve, readGrid, writeGrid, type GridPoint } from '../../src/core/visits';
+import { GRID_POINTS_MAX, pastedPoints, pointsProblem, pointsWithoutReserve, readGrid, writeGrid, type GridPoint } from '../../src/core/visits';
 
 const P: GridPoint[] = [
   { text: 'Extincteurs accessibles', state: 'ok' },
@@ -25,9 +25,17 @@ describe('D-1077, la grille dans les constats', () => {
     // Écrite à la main, avec une autre puce et sans les marques de l'application.
     expect(readGrid('Points contrôlés :\n\n* conforme : Porte\n* NON CONFORME : Rampe\nFin').points.map((p) => p.state)).toEqual(['ok', 'ko']);
   });
-  it('un point ne casse ni la ligne ni la mise en forme', () => {
+  it('un point tient sur une ligne ; rien de ce qui est écrit n’est changé ni coupé', () => {
     const [p] = readGrid(writeGrid('', [{ text: '  - Porte\n**coupe-feu**  ', state: 'ok' }])).points;
-    expect(p).toEqual({ text: 'Porte coupe-feu', state: 'ok' });
+    expect(p).toEqual({ text: 'Porte **coupe-feu**', state: 'ok' });
+    const long = 'mot '.repeat(200).trim();
+    const main = `## Points contrôlés\n- Conforme : Dalle 60*40*20\n- Conforme : Porte [NF](https://exemple.invalid)\n- À contrôler : ${long}`;
+    expect(writeGrid(main, readGrid(main).points)).toBe(main);
+    expect(pastedPoints('Dalle 60*40*20', [])[0]!.text).toBe('Dalle 60*40*20');
+    expect(pointsProblem(pastedPoints(long, []), [])).toContain('500 caractères au plus');
+    const many = Array.from({ length: GRID_POINTS_MAX }, (_, n): GridPoint => ({ text: `P${n}`, state: 'todo' }));
+    expect(pointsProblem(pastedPoints('un de plus', many), many)).toContain('il y en aurait 201');
+    expect([pointsProblem([], many), pointsProblem(P, [])]).toEqual([null, null]);
   });
   it('liste collée : puces, numéros, doublons et lignes vides', () => {
     expect(pastedPoints('1. Porte\n\n- Rampe\nporte\n[x', P.slice(0, 1)).map((p) => p.text)).toEqual(['Porte', 'Rampe', '[x']);

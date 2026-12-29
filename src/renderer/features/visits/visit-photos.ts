@@ -8,8 +8,8 @@ export const PHOTO_FILTER = [{ name: 'Photos', extensions: ['jpg', 'jpeg', 'png'
 const messageOf = (e: unknown): string => (e as { message?: string }).message ?? 'erreur inconnue';
 export const baseName = (path: string): string => path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1);
 
-/** Joint ces fichiers à l'élément et les met dans son champ ; ce qui ne passe pas est nommé, le reste est gardé. */
-export async function attachPhotos(call: Call, itemId: string, field: string, paths: readonly string[], onStep: (done: number) => void = () => undefined): Promise<{ links: string[]; failed: string[] }> {
+/** Joint ces fichiers à l'élément et les met dans son champ ; ce qui ne passe pas est nommé, le reste est gardé. `unshown` : jointes, mais le champ n'a pas pu les montrer. */
+export async function attachPhotos(call: Call, itemId: string, field: string, paths: readonly string[], onStep: (done: number) => void = () => undefined): Promise<{ links: string[]; failed: string[]; unshown: string | null }> {
   const links: string[] = [];
   const failed: string[] = [];
   const known = new Set((await call('cardfile.list', { itemId })).files.map((f) => f.id));
@@ -30,8 +30,15 @@ export async function attachPhotos(call: Call, itemId: string, field: string, pa
       failed.push(`${baseName(sourcePath)} : ${messageOf(e)}`);
     }
   }
-  if (links.length > 0) await setLinks(call, itemId, field, (now) => [...now, ...links]);
-  return { links, failed };
+  if (links.length === 0) return { links, failed, unshown: null };
+  const show = () => setLinks(call, itemId, field, (now) => [...now, ...links.filter((l) => !now.includes(l))]);
+  try {
+    // La fiche a pu changer entre la lecture et l'écriture : une seconde lecture suffit alors.
+    await show().catch(show);
+    return { links, failed, unshown: null };
+  } catch (e) {
+    return { links, failed, unshown: messageOf(e) };
+  }
 }
 
 async function setLinks(call: Call, itemId: string, field: string, next: (links: string[]) => string[]): Promise<Item> {

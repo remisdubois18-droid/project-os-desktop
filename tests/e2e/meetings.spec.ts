@@ -364,6 +364,14 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await page.locator('.meetings-row[data-item-ref="R-1"]').click();
   await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
   const again = page.locator('.meetings-meeting[data-meeting-ref="R-1"]');
+  // La note, elle, s'est enregistrée seule à la fermeture (D-1071) ; retirée, le compte rendu publié est de nouveau à jour.
+  await again.getByRole('tab', { name: 'Tenue' }).click();
+  const pointAgain = again.locator('li.meetings-point').first();
+  await expect(pointAgain.getByRole('textbox')).toHaveValue('Note tapée juste avant la fermeture');
+  await expect(pointAgain.locator('.meetings-recovered')).toHaveCount(0);
+  await pointAgain.getByRole('textbox').fill('');
+  await pointAgain.getByRole('button', { name: 'Enregistrer les notes' }).click();
+  await expect(pointAgain.getByText('Modifications non enregistrées')).toBeHidden();
   await again.getByRole('tab', { name: 'Compte rendu' }).click();
   await expect(again.getByLabel('Faits et échanges')).not.toHaveValue(/Erratum/);
   await expect(again.locator('.meetings-recovered')).toContainText('Saisie non enregistrée retrouvée');
@@ -374,13 +382,6 @@ test('réunion : alertes, correction publiée, reprise après fermeture, réunio
   await expect(again.locator('details[data-version="2"]')).toContainText('correction : Erratum sur le périmètre');
   await again.locator('details[data-version="1"] summary').click();
   await expect(again.locator('details[data-version="1"]')).not.toContainText('Erratum');
-  await again.getByRole('tab', { name: 'Tenue' }).click();
-  const pointAgain = again.locator('li.meetings-point').first();
-  await expect(pointAgain.getByRole('textbox')).toHaveValue('');
-  await pointAgain.getByRole('button', { name: 'Reprendre la saisie' }).click();
-  await expect(pointAgain.getByRole('textbox')).toHaveValue('Note tapée juste avant la fermeture');
-  await pointAgain.getByRole('button', { name: 'Enregistrer les notes' }).click();
-  await expect(pointAgain.getByText('Modifications non enregistrées')).toBeHidden();
   await shot(page, 'c07-reprise-apres-fermeture');
 
   // Réunion tenue : ordre du jour figé, le reste modifiable.

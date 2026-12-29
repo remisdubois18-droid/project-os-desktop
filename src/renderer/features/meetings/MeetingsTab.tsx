@@ -699,8 +699,10 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
       whileMeetingsShown(() => {
         const asked = takeRequestedMeeting(ctx.project.id);
         if (asked === null) return;
-        setSelected(asked);
-        setPrepared((n) => n + 1);
+        afterLeaveGuards(() => {
+          setSelected(asked);
+          setPrepared((n) => n + 1);
+        });
       }),
     [ctx.project.id],
   );

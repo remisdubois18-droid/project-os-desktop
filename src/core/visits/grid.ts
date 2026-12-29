@@ -2,8 +2,6 @@
  * Points contrôlés pendant une visite (D-1077). La grille s'écrit en toutes lettres dans les constats de la visite, sous un titre : elle se lit
  * dans la fiche, un export ou un document, sans l'écran qui la remplit. Le reste des constats n'est jamais touché.
  */
-import { renderPlain } from '../domain/rich-text';
-
 export const POINT_STATES = ['ok', 'ko', 'na', 'todo'] as const;
 export type PointState = (typeof POINT_STATES)[number];
 export const POINT_WORDS: Record<PointState, string> = { ok: 'Conforme', ko: 'Non conforme', na: 'Sans objet', todo: 'À contrôler' };
@@ -12,15 +10,16 @@ export interface GridPoint {
   state: PointState;
 }
 export const GRID_POINTS_MAX = 200;
-export const GRID_POINT_CHARS = 300;
+/** Un point nouveau, qui peut devenir le titre d'une réserve. */
+export const GRID_POINT_CHARS = 500;
 export const GRID_TITLE = 'Points contrôlés';
 
 const TITLE = /^\s*(?:#{1,3}\s*)?(?:\*\*)?points contr[ôo]l[ée]s(?:\*\*)?\s*:?\s*$/i;
 const POINT = /^\s*[-*•]\s*(conforme|non conforme|sans objet|[àa] contr[ôo]ler)\s*:\s*(\S.*)$/i;
 const stateOf = (word: string): PointState => ({ c: 'ok', n: 'ko', s: 'na' } as Record<string, PointState>)[word[0]!.toLowerCase()] ?? 'todo';
 
-/** Texte d'un point : une ligne, sans marque de liste ni de mise en forme. */
-export const pointText = (text: string): string => renderPlain(text.replace(/\s+/g, ' ').trim()).replace(/^[-*•]\s+/, '').trim().slice(0, GRID_POINT_CHARS).trim();
+/** Texte d'un point : une ligne, sans puce au début ; rien d'autre ne change (« 60*40*20 », un lien, un long texte écrit à la main). */
+export const pointText = (text: string): string => text.replace(/\s+/g, ' ').trim().replace(/^[-*•]\s+/, '');
 
 /** Grille écrite dans des constats et ce qui l'entoure ; `points` vide : aucune grille. */
 export function readGrid(notes: string): { before: string; points: GridPoint[]; after: string } {
@@ -32,7 +31,7 @@ export function readGrid(notes: string): { before: string; points: GridPoint[]; 
     for (let n = at + 1; n < lines.length; n++) {
       const m = POINT.exec(lines[n]!);
       if (m) {
-        points.push({ state: stateOf(m[1]!), text: pointText(m[2]!) });
+        points.push({ state: stateOf(m[1]!), text: m[2]!.trim() });
         end = n + 1;
       } else if (lines[n]!.trim()) break;
     }
@@ -65,6 +64,14 @@ export function pastedPoints(text: string, known: readonly GridPoint[]): GridPoi
 
 /** Même point, écrit avec une autre casse ou d'autres blancs. */
 export const pointKey = (text: string): string => text.toLocaleLowerCase('fr').replace(/\s+/g, ' ').trim();
+
+/** Pourquoi ces points ne s'ajoutent pas tels quels ; `null` : rien à redire. Rien n'est coupé en silence. */
+export function pointsProblem(added: readonly GridPoint[], known: readonly GridPoint[]): string | null {
+  const long = added.find((p) => p.text.length > GRID_POINT_CHARS);
+  if (long) return `Un point tient en ${GRID_POINT_CHARS} caractères au plus. À raccourcir : « ${long.text.slice(0, 60)}… »`;
+  if (added.length > 0 && known.length + added.length > GRID_POINTS_MAX) return `Une grille tient ${GRID_POINTS_MAX} points au plus : il y en aurait ${known.length + added.length}.`;
+  return null;
+}
 
 export const countPoints = (points: readonly GridPoint[], state: PointState): number => points.filter((p) => p.state === state).length;
 

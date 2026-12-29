@@ -39,6 +39,24 @@ describe('D-1071, notes', () => {
   });
 });
 
+describe('D-1071, enregistré pendant la frappe', () => {
+  it('l’espace et la puce qu’on vient de taper restent, et la suite n’est pas prise pour un changement d’ailleurs', async () => {
+    const list = '- foo\n- ';
+    await app.call('meetings.updateNotes', { meetingId, generalNotes: list, before: '' });
+    expect((await get()).generalNotes).toBe(list);
+    await app.call('meetings.updateNotes', { meetingId, generalNotes: `${list}bar`, before: list });
+    await app.call('meetings.updateBriefing', { meetingId, briefing: 'Le budget ', before: '' });
+    await app.call('meetings.updateBriefing', { meetingId, briefing: 'Le budget est', before: 'Le budget ' });
+    const p = await app.call('meetings.addAgendaPoint', { meetingId, title: 'Budget' });
+    await app.call('meetings.updateAgendaPoint', { id: p.id, notes: list, notesBefore: '' });
+    await app.call('meetings.updateAgendaPoint', { id: p.id, notes: `${list}bar`, notesBefore: list });
+    // Des blancs seuls ne sont pas une note.
+    await app.call('meetings.updateNotes', { meetingId, generalNotes: ' \n', before: `${list}bar` });
+    await app.call('meetings.updateNotes', { meetingId, generalNotes: 'Reprise', before: ' \n' });
+    expect((await get()).generalNotes).toBe('Reprise');
+  });
+});
+
 describe('D-1072, page à lire avant', () => {
   it('garde le texte, l’inscrit au Journal, le fige une fois la réunion tenue', async () => {
     expect((await get()).briefing).toBe('');

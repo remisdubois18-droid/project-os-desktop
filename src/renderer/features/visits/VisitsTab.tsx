@@ -72,7 +72,7 @@ type End = (saved: boolean) => void;
 type Asked =
   | { kind: 'spots'; preset?: FieldValues; end: End }
   | { kind: 'grid'; row: VisitLine; item: Item; end: End }
-  | { kind: 'photos'; row: VisitLine; links: string[]; failed: string[]; end: End }
+  | { kind: 'photos'; row: VisitLine; links: string[]; failed: string[]; unshown: string | null; end: End }
   | { kind: 'lift'; row: ReserveLine; rev: number; to: string; comment: boolean; end: End }
   | { kind: 'plan'; row: ReserveLine; rev: number | null; end: End };
 
@@ -428,6 +428,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
           visit={asked.row}
           links={asked.links}
           failed={asked.failed}
+          unshown={asked.unshown}
           reserves={newReserve && r.visitField && r.photosField ? { projectId: ctx.project.id, visitId: asked.row.id, visitField: v!.photosField!, typeKey: r.typeKey, photosField: r.photosField, fields: seenAt(def, config, asked.row) } : null}
           onClose={close}
         />
