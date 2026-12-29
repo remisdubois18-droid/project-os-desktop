@@ -13,6 +13,7 @@ import type { MeetingHours } from '../../../core/contracts/api/meetings';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { isIsoDate } from '../../../core/domain/dates';
+import { newId } from '../../../core/domain/ids';
 import { findType, stateCategory } from '../../../core/domain/method-model';
 import { meetingDate } from '../../../core/meetings/preparation';
 import { PORTFOLIO_SHARING_SERVICE, type PortfolioSharingOf } from '../../../core/portfolio/sharing';
@@ -216,7 +217,38 @@ export class BookingsService {
     this.s.db.run('DELETE FROM bookings_slots WHERE id = ?', row.id);
     this.cancelled.set(row.id, { name: row.created_by, member: row.created_by_member });
     this.recordSlot(row, 'cancelled', more ? 'Réservation annulée avec sa réunion' : 'Réservation annulée', more);
+    // La réservation d'un autre membre, annulée par une personne qui n'en est pas l'auteure, laisse un avis à son auteure (EQ-6) : la réservation
+    // effacée ne lui reviendrait pas autrement, surtout sans projet (son Journal ne se partage pas). L'annulation avec une réunion est déjà dite.
+    const me = this.creatorId();
+    if (!more && row.created_by_member !== null && row.created_by_member !== me && (this.s.teamIdOf?.(this.s) ?? null) !== null) {
+      this.s.db.run(
+        'INSERT INTO booking_cancel_notices (id, booking_id, for_member, by_name, title, span, at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        newId(), row.id, row.created_by_member, this.s.actor.name, thingText(row.thing_name, row.quantity), spanText(spanOf(row)), this.s.now(),
+      );
+    }
     return told;
+  }
+
+  /** Avis des réservations de la personne d'ici annulées par quelqu'un d'autre, qu'elle n'a pas encore écartés (EQ-6). */
+  cancelledForMe(): { id: string; title: string; when: string; byName: string }[] {
+    const me = this.s.teamMemberIdOf?.(this.s) ?? null;
+    if (me === null) return [];
+    return this.s.db
+      .all<{ id: string; title: string; span: string; by_name: string }>('SELECT id, title, span, by_name FROM booking_cancel_notices WHERE for_member = ? ORDER BY at, id', me)
+      .map((r) => ({ id: r.id, title: r.title, when: r.span, byName: r.by_name }));
+  }
+
+  /** « J'ai vu » : l'avis s'efface pour tout le monde. On n'écarte que les siens. */
+  dismissCancelNotice(id: string): void {
+    const me = this.s.teamMemberIdOf?.(this.s) ?? null;
+    this.s.tx(() => this.s.db.run('DELETE FROM booking_cancel_notices WHERE id = ? AND for_member = ?', id, me));
+  }
+
+  /** Réservations à venir de la personne d'ici dont la salle ou le matériel a été retiré de la liste : son avis (EQ-8). */
+  inRetired(): Booking[] {
+    const rows = this.s.db.all<SlotRow>(`${SLOT} AND t.retired_at IS NOT NULL AND b.end_at > ? ORDER BY b.start_at, t.name, b.id`, this.localNow());
+    const alone = (this.s.teamIdOf?.(this.s) ?? null) === null;
+    return this.told(rows).filter((b) => alone || b.mine);
   }
 
   /* ------------------------------------------------------------------ Réunion déplacée (D-821) */

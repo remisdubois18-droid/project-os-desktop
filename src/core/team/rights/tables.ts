@@ -266,6 +266,9 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
   bookings_things: { key: byId, who: 'choice' },
   bookings_slots: { key: byId, who: 'choice' },
+  // Avis d'annulation (EQ-6) : qui peut réserver (donc annuler) peut en écrire un, et chacun efface les siens. `for_member` nomme le destinataire,
+  // pas l'auteur de la ligne : ce n'est pas une colonne de signature, le contrôle `authored` ne s'y applique pas.
+  booking_cancel_notices: { key: byId, who: 'choice' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },

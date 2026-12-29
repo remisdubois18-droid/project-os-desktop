@@ -65,26 +65,93 @@ export function useBookingClashes(onOpen: (route: Route) => void): QueryState<Bo
   return q;
 }
 
+export const CANCELLED_TITLE = 'Réservations annulées par un autre';
+export const RETIRED_TITLE = 'Réservations dans une salle hors service';
+
 export function BookingClashes({ read, onOpen }: { read: QueryState<BookingClash[]>; onOpen(route: Route): void }) {
   const list = read.data ?? [];
-  if (list.length === 0 && !read.failed) return null;
+  // Avis d'une réservation annulée par un autre (EQ-6) et réservations dont la salle a été retirée (EQ-8) : relus à chaque changement de réservation.
+  const cancelled = useQuery(() => call('bookings.cancelledForMe', {}), []);
+  const retired = useQuery(() => call('bookings.inRetired', {}), []);
+  const reloadExtra = useRef({ c: cancelled.reload, r: retired.reload });
+  reloadExtra.current = { c: cancelled.reload, r: retired.reload };
+  useEffect(
+    () =>
+      onAppEvent('data.changed', (notices) => {
+        if (notices.some((n) => n.action.includes('booking'))) {
+          reloadExtra.current.c();
+          reloadExtra.current.r();
+        }
+      }),
+    [],
+  );
+  const toast = useToast();
+  const cancelledList = cancelled.data ?? [];
+  const retiredList = retired.data ?? [];
+  const dismiss = (id: string) =>
+    call('bookings.dismissCancelNotice', { id }).then(
+      () => cancelled.reload(),
+      (e: unknown) => toast.error('L’avis n’a pas pu être écarté.', [refusalText(toApiError(e))]),
+    );
+  if (list.length === 0 && cancelledList.length === 0 && retiredList.length === 0 && !read.failed) return null;
   return (
-    <section className="reminders-group" aria-label={CLASHES_TITLE} data-testid="reminders-bookings">
-      <h3>
-        {CLASHES_TITLE}
-        {read.data ? ` (${list.length})` : ''}
-      </h3>
-      {read.failed && <ReadFailed what="les réservations en conflit" error={read.error!} onRetry={read.reload} stale={read.data !== undefined} />}
-      <ul className="reminders-list">
-        {list.map(({ booking: b, others }) => (
-          <li key={b.id}>
-            <button type="button" className="reminders-line" onClick={() => onOpen(TO_BOOKINGS)}>
-              {thingText(b.thingName, b.quantity)}, {spanText(b)}
-              <span className="reminders-meta">{others.length > 0 ? `Aussi réservé : ${others.map(bookingLine).join(' ; ')}` : 'Il n’y a plus assez d’exemplaires.'}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
+    <>
+      {(list.length > 0 || read.failed) && (
+        <section className="reminders-group" aria-label={CLASHES_TITLE} data-testid="reminders-bookings">
+          <h3>
+            {CLASHES_TITLE}
+            {read.data ? ` (${list.length})` : ''}
+          </h3>
+          {read.failed && <ReadFailed what="les réservations en conflit" error={read.error!} onRetry={read.reload} stale={read.data !== undefined} />}
+          <ul className="reminders-list">
+            {list.map(({ booking: b, others }) => (
+              <li key={b.id}>
+                <button type="button" className="reminders-line" onClick={() => onOpen(TO_BOOKINGS)}>
+                  {thingText(b.thingName, b.quantity)}, {spanText(b)}
+                  <span className="reminders-meta">{others.length > 0 ? `Aussi réservé : ${others.map(bookingLine).join(' ; ')}` : 'Il n’y a plus assez d’exemplaires.'}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {cancelledList.length > 0 && (
+        <section className="reminders-group" aria-label={CANCELLED_TITLE} data-testid="reminders-bookings-cancelled">
+          <h3>
+            {CANCELLED_TITLE} ({cancelledList.length})
+          </h3>
+          <ul className="reminders-list">
+            {cancelledList.map((c) => (
+              <li key={c.id} className="reminders-line reminders-line-static">
+                <span>
+                  {c.title}, {c.when}
+                  <span className="reminders-meta">Annulée par {c.byName}.</span>
+                </span>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => void dismiss(c.id)}>
+                  J’ai vu
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {retiredList.length > 0 && (
+        <section className="reminders-group" aria-label={RETIRED_TITLE} data-testid="reminders-bookings-retired">
+          <h3>
+            {RETIRED_TITLE} ({retiredList.length})
+          </h3>
+          <ul className="reminders-list">
+            {retiredList.map((b) => (
+              <li key={b.id}>
+                <button type="button" className="reminders-line" onClick={() => onOpen(TO_BOOKINGS)}>
+                  {thingText(b.thingName, b.quantity)}, {spanText(b)}
+                  <span className="reminders-meta">Cette salle ou ce matériel a été retiré de la liste.</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

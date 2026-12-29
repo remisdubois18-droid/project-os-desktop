@@ -70,4 +70,25 @@ export const bookingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'bookings.0004_avis_annulation',
+    description: 'Avis à l’auteur d’une réservation annulée par un autre membre (D-891, EQ-6)',
+    up(db) {
+      db.exec(`
+        -- Avis partagé, écrit par qui annule la réservation d'un autre, lu par l'auteur de la réservation (for_member, identité stable) sur son
+        -- ordinateur. La réservation effacée ne lui reviendrait pas autrement, surtout sans projet (son Journal ne se partage pas). « J'ai vu »
+        -- l'efface pour tous (DELETE).
+        CREATE TABLE booking_cancel_notices (
+          id TEXT PRIMARY KEY,
+          booking_id TEXT NOT NULL,
+          for_member TEXT NOT NULL,
+          by_name TEXT NOT NULL,
+          title TEXT NOT NULL,
+          span TEXT NOT NULL,
+          at TEXT NOT NULL
+        );
+        CREATE INDEX booking_cancel_notices_for ON booking_cancel_notices (for_member);
+      `);
+    },
+  },
 ];

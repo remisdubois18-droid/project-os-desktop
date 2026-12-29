@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { SUPPLIERS_ADDED_MAX, type SupplierCard } from '../../../core/contracts/api/suppliers';
 import { searchFold } from '../../../core/domain/search-text';
-import { SUPPLIER_NAME_MAX } from '../../../core/suppliers';
+import { SUPPLIER_NAME_MAX, supplierTwins } from '../../../core/suppliers';
 import type { SupplierLine } from '../../../core/suppliers/markets';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
@@ -35,6 +35,8 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
   const [focus, setFocus] = useState<{ id: string } | null>(null);
   const [editing, setEditing] = useState<SupplierCard | null>(null);
   const [same, setSame] = useState<SameSupplier | null>(null);
+  // Deux fiches de même nom après des réunions croisées faites chacune de son côté (EQ-11) : on propose de les réunir, sans le faire d'office.
+  const twins = supplierTwins(cards);
   const words = searchFold(text).split(/\s+/).filter(Boolean);
   const listed = lines.filter((l) => l.card !== null);
   const outside = lines.filter((l) => l.card === null);
@@ -71,6 +73,22 @@ export function SuppliersList({ cards, lines, wanted, onShown, onMarkets }: Supp
     );
   return (
     <>
+      {twins.length > 0 && (
+        <section className="suppliers-twins" aria-labelledby="suppliers-twins-title" data-testid="suppliers-twins">
+          <h2 id="suppliers-twins-title">Deux fiches portent le même nom ({twins.length})</h2>
+          <ul>
+            {twins.map((group) => (
+              <li key={group[0]!.id} data-twin={group[0]!.name}>
+                <strong>{group[0]!.name}</strong>
+                <span className="muted small">{group.length} fiches à ce nom. Les réunir n’en garde qu’une, sans rien perdre.</span>
+                <Button size="sm" onClick={() => setSame({ other: group[1]!, keepId: group[0]!.id })}>
+                  Réunir…
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {outside.length > 0 && (
         <section className="suppliers-outside" aria-labelledby="suppliers-outside-title">
           <header>
