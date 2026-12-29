@@ -8,11 +8,12 @@
 import { MoreHelp } from '../../components/MoreHelp';
 import { OtherActions } from '../../components/OtherActions';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, ExtractionPreview } from '../../../core/contracts/api/recordings';
+import type { CaptureSummary, RecordingConsentState, RecordingNotice, RetentionRule, RecordingSummary, RetentionKind, RetentionPreview, TranscriptDetail, TranscriptSummary, ExtractionPreview } from '../../../core/contracts/api/recordings';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { exceptProjectContent } from '../../api/refresh';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner, formatDateTime } from '../../components/ui';
+import { VoicesStep } from './VoicesStep';
 import { TranscriptExcerpts } from './TranscriptExcerpts';
 import { DEFAULT_NOTICE, NoticeSummary, placeholdersSentence } from './NoticeStep';
 import { AnonymizedPreview } from '../../components/ai-preview/AnonymizedPreview';
@@ -248,7 +249,7 @@ export function ExtractionSent({ preview }: { preview: ExtractionPreview['assist
  * Détail d'une transcription (texte, extraction d'actions). `afterText` : **point d'insertion unique** placé après le texte,
  * où C1 ou ORCH branche « Corriger le texte » à l'intégration (C2 n'ajoute aucun bouton de correction).
  */
-export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode }) {
+export function TranscriptPanel({ transcriptId, projectId, recordingId, afterText }: { transcriptId: string; projectId: string; recordingId?: string; afterText?: ReactNode | ((t: TranscriptDetail) => ReactNode) }) {
   const uid = useId();
   const transcript = useQuery(() => call('recordings.transcript', { id: transcriptId }), [transcriptId]);
   const configs = useQuery(() => call('providers.list'), [], exceptProjectContent);
@@ -338,7 +339,7 @@ export function TranscriptPanel({ transcriptId, projectId, recordingId, afterTex
                 </span>
               )}
             </div>
-            {afterText}
+            {typeof afterText === 'function' ? afterText(t) : afterText}
           </>
         ) : (
           <p className="small" role="status" ref={textRef} tabIndex={-1}>
@@ -431,6 +432,10 @@ export function captureSecondsOf(captures: readonly Pick<CaptureSummary, 'record
   return captures.find((c) => c.recordingId === recordingId)?.seconds ?? null;
 }
 
+/** Version reprise par une plus récente : mêmes mots avec d'autres intervenants, ou correction à la main de celle-ci. */
+export const isRevised = (t: Pick<TranscriptSummary, 'version' | 'textSha256'>, all: readonly Pick<TranscriptSummary, 'version' | 'textSha256' | 'correctedFrom' | 'deletedAt'>[]): boolean =>
+  all.some((x) => x.version > t.version && !x.deletedAt && (x.textSha256 === t.textSha256 || x.correctedFrom === t.version));
+
 export function RecordingCard({
   rec,
   onChanged,
@@ -453,6 +458,9 @@ export function RecordingCard({
   const own: Access = projectReadOnly(project.data?.project.status) ? 'project_closed' : 'ok';
   const imported = rec.source === 'transcript';
   const gaps = gapSentences(rec.gaps);
+  const live = rec.transcripts.filter((t) => !t.replacedBy);
+  const revised = live.filter((t) => isRevised(t, live));
+  const current = live.filter((t) => !revised.includes(t));
   return (
     <li className="recordings-card" data-recording={rec.fileName} data-source={imported ? 'transcript' : 'audio'}>
       {imported ? (
@@ -486,11 +494,24 @@ export function RecordingCard({
         </p>
       )}
       {!imported && !rec.audioDeletedAt && <TranscribeStep rec={rec} access={access ?? own} captureSeconds={captureSeconds ?? null} showEngine={!compact} onChanged={onChanged} />}
-      {rec.transcripts
-        .filter((t) => !t.replacedBy)
-        .map((t) => (
-          <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
-        ))}
+      {current.map((t) => (
+        <TranscriptPanel
+          key={t.id}
+          transcriptId={t.id}
+          projectId={rec.projectId}
+          recordingId={rec.id}
+          afterText={(d) => <VoicesStep transcript={d} meetingId={rec.meetingId} hasSound={!imported && !rec.audioDeletedAt} readOnly={(access ?? own) !== 'ok'} onChanged={onChanged} />}
+        />
+      ))}
+      {/* D-1073 : une version reprise depuis (texte corrigé, voix séparées, noms donnés) reste lisible, repliée. */}
+      {revised.length > 0 && (
+        <details className="small" data-revised>
+          <summary>{plural(revised.length, 'version précédente', 'versions précédentes')}</summary>
+          {revised.map((t) => (
+            <TranscriptPanel key={t.id} transcriptId={t.id} projectId={rec.projectId} recordingId={rec.id} />
+          ))}
+        </details>
+      )}
       {/* Mandat D-288, rd-4g : une partielle remplacée par une transcription complète reste lisible, repliée (aucun doublon affiché). */}
       {rec.transcripts.some((t) => t.replacedBy) && (
         <details className="small" data-replaced-partials>

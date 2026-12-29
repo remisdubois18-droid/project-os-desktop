@@ -352,6 +352,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.setMeasure',
   'recordings.redeemSendConsent',
   'recordings.correctTranscript',
+  'recordings.separateVoices',
   'recordings.startCapture',
   'recordings.appendCapture',
   'recordings.pauseCapture',

@@ -94,7 +94,6 @@ export function useSelfSavingText(key: string, saved: string, options: { editabl
   useEffect(() => {
     // Relu après un de nos envois : une lecture partie avant le suivant peut rendre un texte à nous, déjà dépassé.
     if (!at.current.sent.includes(saved)) take(saved);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- seul un nouveau texte enregistré compte
   }, [saved]);
   useEffect(() => {
     const done = registerBeforeClose(() => saveRef.current());

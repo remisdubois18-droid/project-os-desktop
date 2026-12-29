@@ -23,6 +23,7 @@ import { z } from 'zod';
 import type { TranscriptionRequest, TranscriptionSegment } from '../../providers/catalog';
 import type { AssistantPreview, AssistantRunResult } from './providers';
 import { idSchema, noParams, type ModuleApi } from './common';
+import { VOICES_MAX, VOICES_MIN } from '../../providers/localStt';
 import { isIsoDate } from '../../domain/dates';
 
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
@@ -65,6 +66,9 @@ export type RetentionKind = (typeof RETENTION_KINDS)[number];
 
 /** Durée maximale saisissable (jours) : une borne de saisie, pas une règle ; aucun minimum légal n'est codé. */
 export const RETENTION_MAX_DAYS = 36_500;
+
+/** Longueur au plus du nom de qui parle. */
+export const SPEAKER_MAX_CHARS = 200;
 
 const text = (max: number) => z.string().trim().max(max);
 
@@ -223,14 +227,26 @@ export const recordingsParams = {
   /**
    * Correction à la main d'un texte transcrit (C1) : crée une **nouvelle version** de la transcription (l'original est
    * gardé, jamais modifié sur place). `segments` : le texte de **chaque** passage de l'original (mêmes index, mêmes
-   * instants) ; 20 000 caractères par passage, 500 000 au total.
+   * instants) ; 20 000 caractères par passage, 500 000 au total. `speaker` (D-1073) : qui parle, `null` pour l'enlever ;
+   * absent, l'intervenant de l'original est repris.
    */
   'recordings.correctTranscript': z
     .strictObject({
       transcriptId: idSchema,
-      segments: z.array(z.strictObject({ index: z.number().int().min(0).max(19_999), text: z.string().max(20_000) })).min(1).max(20_000),
+      segments: z.array(z.strictObject({ index: z.number().int().min(0).max(19_999), text: z.string().max(20_000), speaker: text(SPEAKER_MAX_CHARS).nullable().optional() })).min(1).max(20_000),
     })
     .refine((p) => p.segments.reduce((n, s) => n + s.text.length, 0) <= 500_000, { message: 'Le texte corrigé dépasse 500 000 caractères.' }),
+  /**
+   * Qui a parlé (D-1073) : sépare les voix du son **sur ce poste** et crée une nouvelle version de la transcription, où chaque
+   * passage porte « Voix 1 », « Voix 2 »… La personne met les noms ensuite (`correctTranscript`). Exige l'accord
+   * d'enregistrement en vigueur et le son encore gardé ; le son préparé est effacé après, aucune empreinte de voix n'est gardée.
+   * `voices` : nombre de personnes qui parlent, s'il est connu.
+   */
+  'recordings.separateVoices': z.strictObject({
+    transcriptId: idSchema,
+    decodedWav: z.instanceof(Uint8Array),
+    voices: z.number().int().min(VOICES_MIN).max(VOICES_MAX).optional(),
+  }),
   /**
    * Envoi encore permis pour le texte de cette transcription (relu par `providers.run` avant chaque partie d'une
    * extraction et avant de conserver les propositions) : transcription non supprimée, accord d'enregistrement en
@@ -562,7 +578,8 @@ export interface RedeemedSend extends TranscriptionRequest {
 /** Avancement d'une transcription du poste (C2) : `percent` de 0 à 100, jamais en arrière. */
 export interface TranscriptionProgress {
   recordingId: string;
-  phase: 'preparing' | 'loading' | 'detecting' | 'transcribing' | 'cancelling';
+  /** `voices` : séparation des voix (D-1073), sans pourcentage connu. */
+  phase: 'preparing' | 'loading' | 'detecting' | 'transcribing' | 'voices' | 'cancelling';
   percent: number;
   elapsedSeconds: number;
   audioSeconds: number | null;
@@ -632,6 +649,7 @@ export interface RecordingsResults {
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;
   'recordings.correctTranscript': TranscriptDetail;
+  'recordings.separateVoices': TranscriptDetail;
   'recordings.previewExtraction': ExtractionPreview;
   'recordings.extractActions': AssistantRunResult;
 }
