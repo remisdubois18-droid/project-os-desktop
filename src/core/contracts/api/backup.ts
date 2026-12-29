@@ -13,6 +13,9 @@ import type { HistoryEvent } from '../entities';
 import { secretPasswordProblem } from '../../domain/workspace-password';
 import { idSchema, noParams, type ModuleApi } from './common';
 
+/** Début du nom, dans `leftOut`, d'une pièce jointe retirée dont le contenu n'est plus bon : elle se règle dans la corbeille, pas dans « Fichiers à vérifier ». */
+export const TRASHED_PIECE = 'pièce jointe dans la corbeille';
+
 const filePath = z.string().min(1).max(1024);
 
 /** Filtres du journal. `projectId: null` = événements de l'espace hors projet (méthodes, espace…). */

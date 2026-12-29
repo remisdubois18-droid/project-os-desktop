@@ -7,7 +7,7 @@ import type { FileRef } from '../../core/contracts/capture';
 import { PosError } from '../../core/contracts/errors';
 import type { FilesPort } from '../modules/types';
 import type { WorkspaceSession } from './session';
-import { dropRefused } from './kept-contents';
+import { dropRefused, isWhole, keptContentsOf, removeUnusedContent } from './kept-contents';
 
 export type RemovedFrom = 'card_files' | 'meeting_attachments';
 
@@ -39,7 +39,9 @@ export function keepRemovedFile(s: WorkspaceSession, f: RemovedFile): void {
  */
 export async function removeKeeping<T>(s: WorkspaceSession, files: FilesPort | null, ref: FileRef, pathOf: () => string | null | Promise<string | null>, act: (kept: boolean) => T): Promise<T> {
   if (files === null) return act(false);
-  if (files.has(ref)) return act(true);
+  // Relu en entier : un contenu abîmé dans le magasin ne vaut pas le fichier en clair, qui part avec la ligne.
+  const contents = keptContentsOf(s.db);
+  if (files.has(ref) && (contents === null || (await isWhole(contents, ref.sha256)))) return act(true);
   const path = await pathOf();
   if (path === null) return act(false);
   let added = false;
@@ -51,5 +53,8 @@ export async function removeKeeping<T>(s: WorkspaceSession, files: FilesPort | n
     throw e;
   }
   // Un autre contenu que celui enregistré n'est pas la pièce : il ne reste pas dans le magasin.
-  return dropRefused(s.db, { sha256: staged.sha256, added }, async () => act(staged.sha256 === ref.sha256));
+  const same = staged.sha256 === ref.sha256;
+  const done = await dropRefused(s.db, { sha256: staged.sha256, added }, async () => act(same));
+  if (added && !same) removeUnusedContent(s.db, staged.sha256);
+  return done;
 }

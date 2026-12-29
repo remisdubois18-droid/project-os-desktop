@@ -702,7 +702,7 @@ export class ScheduleRunner {
             ctl,
           ),
         );
-        await this.count(s, entry, sent ?? copyOf(info.path, info), this.now().toISOString(), watch.damagedCount(), watch.leftOut());
+        await this.count(s, entry, sent ?? copyOf(info.path, info), this.now().toISOString(), watch.damagedCount(), watch.leftOut(), watch.leftOutCount());
       } catch (e) {
         if (isVaultLockedError(e)) return vaultLockedError();
         // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
@@ -736,7 +736,7 @@ export class ScheduleRunner {
   }
 
   /** Compte une sauvegarde qui est à sa place, puis range les anciennes. `at` : heure de la réussite. */
-  private async count(s: WorkspaceSession, entry: ScheduleEntry, written: ScheduleWrittenFile, at: string, damaged = 0, leftOut: readonly FileProblem[] = []): Promise<ScheduleEntry | null> {
+  private async count(s: WorkspaceSession, entry: ScheduleEntry, written: ScheduleWrittenFile, at: string, damaged = 0, leftOut: readonly FileProblem[] = [], leftOutCount = 0): Promise<ScheduleEntry | null> {
     if (!s.isClosed) noteSavedFolders(this.reminders(), s, folderReport(s.db, written.absent, written.createdAt).folders);
     const saved = this.writeState(s, entry, (st) => ({
       lastSuccessAt: at,
@@ -748,7 +748,7 @@ export class ScheduleRunner {
     }));
     if (saved) this.unsaved.delete(unsavedKey(s, entry));
     if (!s.isClosed) noteLeftOut(s.db, leftOut);
-    this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(damaged > 0 ? { damagedOriginals: damaged } : {}), ...(leftOut.length > 0 ? { leftOut: leftOut.length } : {}) });
+    this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(damaged > 0 ? { damagedOriginals: damaged } : {}), ...(leftOutCount > 0 ? { leftOut: leftOutCount } : {}) });
     if (saved && saved.keep !== null) await this.rotate(s, saved, written);
     return saved;
   }

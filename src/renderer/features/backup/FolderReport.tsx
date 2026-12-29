@@ -1,5 +1,5 @@
 /** Ce qu'une sauvegarde a pris des dossiers de projet (D-485), projet par projet, et les sauvegardes retenues pour leurs fichiers. */
-import type { ScheduleView } from '../../../core/contracts/api/backup';
+import { TRASHED_PIECE, type ScheduleView } from '../../../core/contracts/api/backup';
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import { formatDateTime } from '../../components/ui';
 import { plural } from '../../components/text';
@@ -71,6 +71,7 @@ export function DamagedOriginals({ names }: { names: readonly string[] }) {
 export function LeftOutPieces({ names, when }: { names: readonly string[]; when: 'made' | 'scheduled' | 'read' }) {
   if (names.length === 0) return null;
   const one = names.length === 1;
+  const trashOnly = names.every((n) => n.startsWith(TRASHED_PIECE));
   const what = when === 'scheduled' ? 'La dernière sauvegarde programmée est incomplète' : 'Cette sauvegarde est incomplète';
   return (
     <div className="banner banner-warning" data-testid="backup-left-out">
@@ -80,7 +81,9 @@ export function LeftOutPieces({ names, when }: { names: readonly string[]; when:
       <p className="small">
         {when === 'read'
           ? `Une sauvegarde plus ancienne ${one ? 'la contient' : 'les contient'} peut-être.`
-          : `Ouvrez « Fichiers à vérifier », en tête de l’Espace de travail, pour ${one ? 'la remettre' : 'les remettre'}, puis refaites une sauvegarde. Gardez vos sauvegardes plus anciennes jusque-là.`}
+          : trashOnly
+            ? `Dans « Éléments supprimés » du projet, ${one ? 'effacez cette pièce' : 'effacez ces pièces'} pour de bon, ou gardez vos sauvegardes plus anciennes.`
+            : `Ouvrez « Fichiers à vérifier », en tête de l’Espace de travail, pour ${one ? 'la remettre' : 'les remettre'}, puis refaites une sauvegarde. Gardez vos sauvegardes plus anciennes jusque-là.`}
       </p>
     </div>
   );
