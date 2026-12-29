@@ -1,5 +1,5 @@
 /** Agenda entrant via l’API réelle, fichiers fictifs et SQLite ; aucun parseur/convertisseur simulé. */
-import { chmodSync, existsSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, fstatSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -27,6 +27,8 @@ beforeEach(async () => {
   file = join(env.root, 'agenda.ics'); writeFileSync(file, FIXTURE);
 });
 afterEach(() => { if (existsSync(file)) chmodSync(file, 0o600); env.cleanup(); });
+/** Contenu et date du fichier, lus sur le même fichier ouvert. */
+const fileState = () => { const fd = openSync(file, 'r'); try { return { mtime: fstatSync(fd).mtimeMs, bytes: readFileSync(fd) }; } finally { closeSync(fd); } };
 const connect = (calendar = CONFIG) => app.call('connectors.create', { projectId, kind: 'calendar', label: 'Agenda entrant', filePath: file, calendar });
 const analyse = (id: string, choices?: SyncChoices) => app.call('connectors.analyse', { id, ...(choices ? { choices } : {}) });
 const apply = (id: string, a: ConnectorAnalysis, choices?: SyncChoices, confirmDecisionsTaken?: boolean) => app.call('connectors.apply', {
@@ -41,7 +43,7 @@ const calendar = (...events: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', ...
 describe('agenda ICS entrant local, manuel', () => {
   it('inspection sans écriture ; import structuré, source en lecture seule, idempotence et persistance (formats:ics:import)', async () => {
     chmodSync(file, 0o444);
-    const before = { bytes: readFileSync(file), mtime: statSync(file).mtimeMs };
+    const before = fileState();
     const inspected = await app.call('connectors.inspect', { projectId, typeKey: 'action', sourceKind: 'calendar', filePath: file });
     expect(inspected).toMatchObject({ problems: [], file: { format: 'ics', dataRows: 2, headers: expect.arrayContaining(['UID', 'Fuseau', 'Heure']) }, suggestion: { idColumn: 'UID' } });
     expect(await items()).toEqual([]);
@@ -59,7 +61,7 @@ describe('agenda ICS entrant local, manuel', () => {
     expect((await items())[0]!.origin).toMatchObject({ connectionId: c.id, syncId: sync.id });
     expect((await analyse(c.id))).toMatchObject({ nothingToDo: true, counts: { toProject: 0, toFile: 0, unchanged: 2 } });
     expect(existsSync(join(ws, 'files', 'connectors', c.id))).toBe(false);
-    expect(readFileSync(file)).toEqual(before.bytes); expect(statSync(file).mtimeMs).toBe(before.mtime);
+    expect(fileState()).toEqual(before);
     app.dispose(); app = env.makeApp(); await app.call('workspace.open', { directory: ws });
     expect(await analyse(c.id)).toMatchObject({ nothingToDo: true, counts: { toProject: 0, toFile: 0, unchanged: 2 } });
     expect((await app.call('connectors.get', { id: c.id })).linked).toBe(2);
