@@ -14,7 +14,7 @@ import type { WorkspaceSession } from '../../workspace/session';
 
 /** Règle de calcul en vigueur : l'augmenter refait les calculs à l'ouverture suivante. */
 const RULE = '2';
-const META = 'computed_fields_rule';
+export const COMPUTED_RULE_META = 'computed_fields_rule';
 
 /** Valeurs avec leurs calculs refaits ; `null` : rien ne change. */
 export function recomputed(defs: readonly FieldDef[], values: FieldValues, title: string): FieldValues | null {
@@ -34,7 +34,7 @@ export function recomputed(defs: readonly FieldDef[], values: FieldValues, title
 }
 
 export function recomputeOnce(s: WorkspaceSession): void {
-  if (s.db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', META)?.value === RULE) return;
+  if (s.db.get<{ value: string }>('SELECT value FROM workspace_meta WHERE key = ?', COMPUTED_RULE_META)?.value === RULE) return;
   s.db.transaction(() => {
     for (const project of s.db.all<{ id: string; name: string; fields: string; method_key: string; method_version: string }>("SELECT id, name, fields, method_key, method_version FROM projects WHERE status = 'active'")) {
       if (s.handedBack(project.id)) continue;
@@ -55,6 +55,6 @@ export function recomputeOnce(s: WorkspaceSession): void {
         }
       }
     }
-    s.db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', META, RULE);
+    s.db.run('INSERT INTO workspace_meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value', COMPUTED_RULE_META, RULE);
   });
 }
