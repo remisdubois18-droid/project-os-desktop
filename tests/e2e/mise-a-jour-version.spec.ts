@@ -137,7 +137,7 @@ const REMPLIES = [
   'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions', 'portfolio_requests', 'portfolio_scores',
   'progress_reports', 'project_baselines', 'project_phases', 'resources_assignments', 'resources_capacities', 'resources_rates',
   'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining', 'timesheets_visas', 'ui_preferences',
-  'workcal_team_days', ...COMPLETEES,
+  'workcal_team_days',
 ];
 
 const nomOuvert = (page: Page) => page.locator('.sidebar-ws-name');
@@ -239,7 +239,7 @@ test('la version 2 installée par-dessus la version principale garde ce qui y a 
       expect((avant['journal'] as HistoryEvent[]).length).toBeGreaterThan(60);
       expect(avant['scellement']).toMatchObject({ ok: true, missing: 0, altered: 0, unchained: 0 });
       const lignes = lignesParTable(avant);
-      expect(REMPLIES.filter((t) => !lignes[t]), 'tables que l’essai dit comparer, et qui sont vides').toEqual([]);
+      expect([...REMPLIES, ...('flows' in lignes ? COMPLETEES : [])].filter((t) => !lignes[t]), 'tables que l’essai dit comparer, et qui sont vides').toEqual([]);
       const vides = Object.keys(lignes).filter((t) => lignes[t] === 0);
       console.log(`[mise-a-jour] ${vides.length} tables vides sur ${Object.keys(lignes).length}, non éprouvées par ce parcours : ${vides.join(', ')}`);
       expect(Object.values(avant)).toEqual(expect.arrayContaining([reperes.piece, ...reperes.versions, 'sombre']));

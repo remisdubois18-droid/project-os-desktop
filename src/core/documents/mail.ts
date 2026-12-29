@@ -236,8 +236,15 @@ function withoutBlocks(html: string, names: readonly string[]): string {
 
 /** Balises retirées (« <…> ») ; un « < » qui n'est suivi d'aucun « > » reste tel quel. */
 function withoutTags(html: string): string {
-  const last = html.lastIndexOf('>');
-  return html.slice(0, last + 1).replace(/<[^>]*>/g, '') + html.slice(last + 1);
+  let out = '';
+  let at = 0;
+  for (;;) {
+    const open = html.indexOf('<', at);
+    const close = open < 0 ? -1 : html.indexOf('>', open);
+    if (close < 0) return out + html.slice(at);
+    out += html.slice(at, open);
+    at = close + 1;
+  }
 }
 
 /** Espaces et tabulations retirés en fin de ligne (pas en fin de texte : `trim` s'en charge). */
