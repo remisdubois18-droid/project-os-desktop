@@ -149,14 +149,14 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
         <div className="finance-toolbar">
           {s.types.amendments.map((t) => (
             <Button key={t.typeKey} size="sm" onClick={() => ctx.createItem(t.typeKey, { fields: { [t.contractField]: c.id } })}>
-              Ajouter : {t.label}
+              + {t.label}
             </Button>
           ))}
           {s.types.pieces
             .filter((t) => t.contractField)
             .map((t) => (
               <Button key={t.typeKey} size="sm" onClick={() => ctx.createItem(t.typeKey, { fields: { [t.contractField!]: c.id } })}>
-                Ajouter : {t.label}
+                + {t.label}
               </Button>
             ))}
         </div>

@@ -112,7 +112,7 @@ function Grid({ w, writable }: { w: WorkloadSummary; writable: boolean }) {
             <tbody>
               {w.resources.map((r) => (
                 <tr key={r.label} data-resource={r.label}>
-                  <th scope="row">
+                  <th scope="row" className="finance-workload-name">
                     {r.label}
                     {r.overloadedPeriods > 0 && <span className="finance-flag finance-flag-danger">Surcharge</span>}
                     {/* Origine des jours de travail comptés (CAL-g, D-136 Q1) : le serveur compte, l'écran le dit. */}

@@ -72,7 +72,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
       <PageActions>
         {type && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(type.typeKey)}>
-            Nouvelle facture
+            + {findType(def, type.typeKey)?.label ?? 'Facture'}
           </Button>
         )}
         {rows.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}

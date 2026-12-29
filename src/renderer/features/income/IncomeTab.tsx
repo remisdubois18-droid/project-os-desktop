@@ -315,7 +315,7 @@ export function IncomeTab({ ctx }: { ctx: ProjectContext }) {
       </div>
     );
   }
-  const word = (typeKey: string) => findType(def, typeKey)!.label.toLowerCase();
+  const name = (typeKey: string) => findType(def, typeKey)!.label;
   const total = o.funding.length + o.payments.length;
   const newFunding = itemWritable(ctx.project, def, config.funding.typeKey);
   const newPayment = itemWritable(ctx.project, def, config.payments.typeKey);
@@ -337,12 +337,12 @@ export function IncomeTab({ ctx }: { ctx: ProjectContext }) {
       <PageActions>
         {newFunding && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(config.funding.typeKey)}>
-            Ajouter : {word(config.funding.typeKey)}
+            + {name(config.funding.typeKey)}
           </Button>
         )}
         {newPayment && (
           <Button variant={newFunding ? 'secondary' : 'primary'} data-shortcut={newFunding ? undefined : 'new'} onClick={() => ctx.createItem(config.payments.typeKey)}>
-            Ajouter : {word(config.payments.typeKey)}
+            + {name(config.payments.typeKey)}
           </Button>
         )}
         {total > 0 && <RegisterExportButton register="income" project={ctx.project} />}

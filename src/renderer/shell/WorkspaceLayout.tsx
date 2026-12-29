@@ -530,7 +530,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
               {route.kind === 'project' && (
                 <div className="project-menu-head">
                   <span className="sidebar-ws-label">Projet ouvert</span>
-                  <strong className="project-menu-name">{screenName ?? '…'}</strong>
+                  <strong className="project-menu-name" title={screenName}>{screenName ?? '…'}</strong>
                   <button type="button" className="sidebar-link" title="Changer de projet" onClick={() => go({ kind: 'project-choice' })}>
                     Changer<span className="rail-word"> de projet</span>
                   </button>

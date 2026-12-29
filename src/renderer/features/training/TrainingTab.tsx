@@ -221,7 +221,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
       <PageActions>
         {writable(config.courses.typeKey) && (
           <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(config.courses.typeKey)}>
-            Ajouter : {findType(def, config.courses.typeKey)!.label.toLowerCase()}
+            + {findType(def, config.courses.typeKey)!.label}
           </Button>
         )}
         {o.courses.length > 0 && <RegisterExportButton register="training" project={ctx.project} />}
