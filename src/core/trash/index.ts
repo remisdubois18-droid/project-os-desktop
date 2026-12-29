@@ -10,10 +10,10 @@
  */
 import type { ProjectFolderRemovalReport } from '../contracts/project-folder';
 
-/** Genre d'objet de la corbeille : élément d'un projet (`item`), point d'avancement (`report`), sondage (`survey`). */
-export type TrashKind = 'item' | 'report' | 'survey';
+/** Genre d'objet de la corbeille : élément d'un projet (`item`), point d'avancement (`report`), sondage (`survey`), pièce jointe retirée (`file`, sur ce poste seulement). */
+export type TrashKind = 'item' | 'report' | 'survey' | 'file';
 
-export const TRASH_KINDS: readonly TrashKind[] = ['item', 'report', 'survey'];
+export const TRASH_KINDS: readonly TrashKind[] = ['item', 'report', 'survey', 'file'];
 
 export interface TrashEntry {
   kind: TrashKind;

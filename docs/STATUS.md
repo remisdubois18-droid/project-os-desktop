@@ -266,4 +266,6 @@ Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, 
 Audit de vitesse du 29/12/2026 (D-895 à D-897), sous Linux, avant puis après : export du Journal de 110 000 éléments, 97 s puis 6 s, sans bloquer
 l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 000 éléments, 27 s puis 7 s ; « Temps » d'un projet de 1 500 tâches, 5,2 s
 puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.
+Coupure de courant (D-1033, `npm run essai:coupure`), sous Linux, le 29/12/2026 : dix coupures de suite, 128 tâches, 109 pièces jointes, 123 documents et
+dix commentaires en cours confirmés, aucune perte. Avec les écritures non forcées sur le disque, le même essai échoue à chaque tour. Non joué sous Windows.
 « Déploiement » de 2 000 lignes en 40 vagues (D-898) : ouverture de 11 à 14 s ramenée à 1,5 s au plus, une ligne cochée de 2,5 s à 0,2 s au plus.

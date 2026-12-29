@@ -790,6 +790,8 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 **À savoir :**
 
 - Un commentaire est du texte simple, de 2 000 signes au plus. Une adresse écrite n’est pas cliquable. Une carte en garde 500 au plus.
+- Si l’application s’arrête pendant que vous écrivez, un bandeau vous le dit au retour. Ouvrez la fiche, puis **Reprendre ce commentaire**. Rien n’est
+  publié sans vous.
 - Un commentaire supprimé laisse une ligne « Commentaire supprimé par… ». Son texte reste dans le Journal et dans les sauvegardes déjà faites.
 - Si vous fermez la fiche avant de publier, votre texte est perdu.
 - Si vous travaillez seul et réinstallez l’application, vos anciens commentaires se lisent mais ne se modifient plus.
@@ -825,7 +827,8 @@ L’application garde une copie : votre fichier d’origine n’est ni déplacé
 - Les programmes, les scripts et les raccourcis sont refusés.
 - Un document qui contient des macros demande une confirmation avant de s’ouvrir. Un type de fichier peu courant est montré dans son dossier.
 - Si le fichier a été modifié sur votre poste depuis son ajout, la fiche le dit.
-- Retirer un fichier ne l’efface pas partout : une copie peut rester dans l’Espace de travail et dans les sauvegardes.
+- Un fichier retiré va dans **Éléments supprimés**, sous le menu du projet, sur l’ordinateur où vous l’avez retiré. Vous l’y restaurez, ou l’effacez
+  pour de bon. Les sauvegardes déjà faites en gardent une copie.
 - Une réunion garde ses fichiers dans l’onglet **Tenue**. Un document garde ses versions dans la rubrique **Documents**.
 - Les nombres de commentaires et de pièces jointes se voient sur la carte du tableau et dans sa fiche, pas dans les autres vues.
 

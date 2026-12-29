@@ -12,7 +12,8 @@ import { createHash } from 'node:crypto';
 import type { ScheduleView } from '../../../core/contracts/api/backup';
 import type { ProjectFolderBackupReport } from '../../../core/contracts/project-folder';
 import type { Db } from '../../db/sqlite';
-import { declaredLostFiles, documentsFolderOf } from '../../workspace/integrity';
+import { declaredLostFiles, documentsFolderOf, lostKey, requiredFiles, type FileProblem, type RequiredFile } from '../../workspace/integrity';
+import { labelOf, pieceLabel } from './piece-labels';
 import type { AbsentFiles, ScheduleEntry, ScheduleWrittenFile } from './schedule-store';
 import type { TrackedProject } from './last-holders';
 
@@ -53,6 +54,21 @@ export function trackedProjects(db: Db): TrackedProject[] {
   return [...projects.values()];
 }
 
+/**
+ * Pièces conservées (versions, modèles, enregistrements, imports, extensions) dont une sauvegarde peut se faire sans (D-1032), suivies comme
+ * les fichiers d'un projet, sous ce nom qui n'est celui d'aucun : la dernière sauvegarde qui en contient une reste. Une version plus ancienne
+ * du logiciel l'ignore. Déclarée perdue ou effacée, une pièce n'est plus exigée et ne retient plus rien.
+ */
+export const KEPT_PIECES = 'pieces-conservees';
+const pieceKey = (f: RequiredFile): string => createHash('sha256').update(lostKey(f)).digest('hex').slice(0, 16);
+function trackedPieces(db: Db): TrackedProject {
+  // Sans date sûre commune à toutes : une sauvegarde est réputée avoir la pièce, et reste.
+  const files = new Map(requiredFiles(db).map((f) => [pieceKey(f), { key: pieceKey(f), rel: f.path, name: f.path.split('/').at(-1)!.replace(/^v\d+-/, ''), since: '' }]));
+  return { projectId: KEPT_PIECES, name: '', place: 'workspace', files: [...files.values()] };
+}
+/** Tout ce que la rotation ne doit pas perdre. */
+export const trackedFiles = (db: Db): TrackedProject[] => [...trackedProjects(db), trackedPieces(db)];
+
 /** Ce qu'il faut faire quand des fichiers manquent, selon l'endroit où ils devraient être. */
 const WHY_MISSING: Record<TrackedProject['place'], string> = {
   folder: 'Introuvable dans son dossier.',
@@ -60,11 +76,12 @@ const WHY_MISSING: Record<TrackedProject['place'], string> = {
   workspace: 'Introuvable dans l’Espace de travail.',
 };
 
-/** Ce qu'une sauvegarde publiée contient : tous ses chemins, et ceux qu'elle a pris dans un dossier de projet. `damaged` : originaux abîmés, laissés. */
+/** Ce qu'une sauvegarde publiée contient : tous ses chemins, et ceux qu'elle a pris dans un dossier de projet. `damaged` : originaux abîmés, laissés ; `leftOut` : pièces laissées de côté. */
 export interface WrittenPaths {
   all: ReadonlySet<string>;
   fromFolders: ReadonlySet<string>;
   damaged?: readonly string[];
+  leftOut?: readonly FileProblem[];
 }
 
 /**
@@ -81,6 +98,8 @@ function absentFrom(tracked: readonly TrackedProject[], reports: readonly Projec
     const missing = files.filter((f) => !has.has(f.rel));
     if (missing.length > 0) out.push({ projectId, files: missing.map((f) => f.key), why: WHY_MISSING[place] });
   }
+  const keys = [...new Set((written.leftOut ?? []).map(pieceKey))];
+  if (keys.length > 0) out.push({ projectId: KEPT_PIECES, files: keys });
   return out.length === 0 ? undefined : out;
 }
 
@@ -91,6 +110,8 @@ export function watchBackup(db: Db) {
   return {
     hooks: { onSnapshot: () => void (tracked = trackedProjects(db)), onWritten: (paths: WrittenPaths) => void (written = paths) },
     absent: (reports: readonly ProjectFolderBackupReport[] | undefined) => absentFrom(tracked, reports ?? [], written),
+    /** Pièces exigées, absentes ou modifiées, que la sauvegarde n'a pas. */
+    leftOut: () => written.leftOut ?? [],
     /** Nombre d'originaux abîmés, laissés hors de la sauvegarde. Le Journal n'en garde que le nombre : un nom y survivrait à l'effacement. */
     damagedCount: () => written.damaged?.length ?? 0,
     /** Noms des pièces jointes et des documents importés dont l'original est abîmé. */
@@ -135,15 +156,23 @@ export function folderReport(db: Db, absent: readonly AbsentFiles[] | undefined,
     const none = files === 'all' || (project?.place === 'restored' && project.files.every((f) => files?.includes(f.key)));
     folders.push({ projectId: id, name, taken: !none, message: missing?.why ?? null, missing: none ? [] : names });
   }
-  const sure = documentsFolderOf(db) === null && declaredLostFiles(db).length === 0;
+  const sure = !absent?.some((a) => a.projectId === KEPT_PIECES) && documentsFolderOf(db) === null && declaredLostFiles(db).length === 0;
   folders.sort((a, b) => a.name.localeCompare(b.name, 'fr'));
   return { folders, others: sure ? others : 0 };
 }
 
+/** L'état du poste ne garde que des empreintes : une pièce effacée, ou déclarée perdue depuis, n'a plus de nom à montrer. */
+function namesOfPieces(db: Db, keys: readonly string[]): string[] {
+  const wanted = new Set(keys);
+  return [...new Set(requiredFiles(db).filter((f) => wanted.has(pieceKey(f))).map((f) => pieceLabel(labelOf(db, { ...f, problem: 'missing' }), f)))];
+}
+
 /** Compte rendu de la dernière sauvegarde programmée ; vide si aucun projet n'a son dossier et si rien ne manque. */
-export function lastFoldersNote(entry: ScheduleEntry | null, db: Db): Pick<ScheduleView, 'lastFolders' | 'lastOthers'> {
+export function lastFoldersNote(entry: ScheduleEntry | null, db: Db): Pick<ScheduleView, 'lastFolders' | 'lastOthers' | 'lastLeftOut'> {
   const last = entry?.files.at(-1);
   if (last === undefined) return {};
   const { folders, others } = folderReport(db, last.absent, last.createdAt);
-  return folders.length === 0 ? {} : { lastFolders: folders, lastOthers: others };
+  const missing = last.absent?.find((a) => a.projectId === KEPT_PIECES)?.files;
+  const leftOut = Array.isArray(missing) ? namesOfPieces(db, missing) : [];
+  return { ...(folders.length === 0 ? {} : { lastFolders: folders, lastOthers: others }), ...(leftOut.length === 0 ? {} : { lastLeftOut: leftOut }) };
 }

@@ -29,7 +29,7 @@ const isCiting = (table: string): table is 'document_versions' | 'document_templ
  */
 export const LOST_FILES_META = 'pieces_declarees_perdues';
 export interface LostFile { table: string; path: string; sha256: string | null; size: number | null; declaredAt: string }
-const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
+export const lostKey = (f: { table: string; path: string; sha256: string | null }) => `${f.table}\u0000${f.path}\u0000${f.sha256 ?? ''}`;
 /** Pièces déclarées perdues de la base `db` ; liste illisible ou absente : aucune (la pièce redevient exigée, jamais l'inverse). */
 export function declaredLostFiles(db: Db): LostFile[] {
   let row: { value: string } | undefined;
@@ -267,12 +267,16 @@ export function requiredFiles(db: Db, skipDocuments?: SkippedDocuments, onInvali
 const isOther = (file: RequiredFile, found: { size: number; sha256: string }): boolean =>
   file.sha256 !== null ? file.sha256 !== found.sha256 : file.size !== null && file.size !== found.size;
 
-export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
-  for (const file of required) {
+/** Écarts entre les fichiers exigés et ceux qui sont là : absents, ou d'un autre contenu. */
+export function fileInventoryProblems(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): FileProblem[] {
+  return required.flatMap((file): FileProblem[] => {
     const found = actual.get(file.path);
-    if (!found) throw fileProblemError({ ...file, problem: 'missing' });
-    if (isOther(file, found)) throw fileProblemError({ ...file, problem: 'altered' });
-  }
+    return !found ? [{ ...file, problem: 'missing' }] : isOther(file, found) ? [{ ...file, problem: 'altered' }] : [];
+  });
+}
+export function requireFileInventory(required: readonly RequiredFile[], actual: ReadonlyMap<string, { size: number; sha256: string }>): void {
+  const first = fileInventoryProblems(required, actual)[0];
+  if (first) throw fileProblemError(first);
 }
 
 /**

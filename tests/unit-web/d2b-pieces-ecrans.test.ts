@@ -87,7 +87,7 @@ describe('bloc « Pièces jointes »', () => {
   });
   it('confirmation sur place avant de retirer, avec le nom du fichier', () => {
     const html = plain(render(model({ confirming: 'f1' })));
-    expect(html).toContain('Retirer « plan.pdf » de l’élément ? La copie gardée par Project OS est effacée, sans passer par la corbeille. Une trace reste dans l’historique et l’original n’est pas touché.');
+    expect(html).toContain('Retirer « plan.pdf » de l’élément ? Vous pourrez la restaurer depuis « Éléments supprimés » du projet, sur cet ordinateur. L’original n’est pas touché.');
   });
   it('sans droit d’écriture, carte supprimée ou projet clos : ni « Ajouter » ni « Retirer », la raison est dite ; « Ouvrir » reste', () => {
     for (const note of [null, text.CARD_FILES_CARD_DELETED, text.CARD_FILES_PROJECT_CLOSED]) {
@@ -105,7 +105,7 @@ describe('bloc « Pièces jointes »', () => {
       expect(html).not.toContain('<svg');
     }
     const all = Object.values(text as Record<string, unknown>).filter((v): v is string => typeof v === 'string');
-    all.push(text.cardFilesLimitsNote(), text.cardFilesCount(1), text.cardFilesCount(2), text.removeFileAsk('a.pdf'));
+    all.push(text.cardFilesLimitsNote(), text.cardFilesCount(1), text.cardFilesCount(2), text.removeFileAsk('a.pdf', true), text.removeFileAsk('a.pdf', false));
     for (const t of all) expect(t, t).not.toMatch(INTERNAL);
   });
 });

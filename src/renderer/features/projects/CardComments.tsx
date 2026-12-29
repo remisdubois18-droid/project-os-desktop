@@ -11,10 +11,11 @@ import type { CommentPlace, CommentPlaceView, CommentRecord, CommentThread } fro
 import { ApiError, call, toApiError } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Button, ErrorBanner, formatDateTime } from '../../components/ui';
-import { askLeaveForm, useDirtyGuard } from '../../components/leave-guard';
+import { askLeaveForm, useDirtyGuard, useLockSave } from '../../components/leave-guard';
 import { MentionText, MentionTextarea } from '../../components/mentions';
 import { CopyButton } from '../../components/CopyButton';
 import { MentionReach } from './MentionReach';
+import { useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
 import {
   COMMENT_CANCEL,
   COMMENT_DELETE,
@@ -24,10 +25,15 @@ import {
   COMMENT_DELETE_CONFIRM,
   COMMENT_EDIT,
   COMMENT_EDITED,
+  COMMENT_DROP_PLACE,
   COMMENT_EDIT_FIELD,
   COMMENT_FIELD,
+  COMMENT_HELD_PLACE,
+  COMMENT_NOT_KEPT,
   COMMENT_PUBLISH,
   COMMENT_PUBLISHED,
+  COMMENT_RESUME,
+  COMMENT_RESUME_CLOSED,
   COMMENT_SAVE,
   COMMENT_SHOW_PLACE,
   COMMENTS_PROJECT_CLOSED,
@@ -60,6 +66,14 @@ export function commentWithTopic(topic: string | null, text: string): string {
 
 const NO_TOPICS: readonly string[] = [];
 
+/** Commentaire commencé, tel que gardé en cas d'arrêt (D-1030) : le nouveau texte, sa mention, son endroit, et le commentaire repris. */
+interface KeptComment {
+  text: string;
+  topic: string | null;
+  place: CommentPlace | null;
+  edit: { id: string; text: string } | null;
+}
+
 /** Ce que la fiche montre : le fil et la raison d'une lecture seule. */
 export interface CommentsModel {
   itemId: string;
@@ -91,6 +105,10 @@ export interface CommentsModel {
   idScope?: string;
   /** Un commentaire commencé, ou repris et changé : fermer le perdrait. */
   unsaved?: boolean;
+  /** Dernière copie de secours refusée : un arrêt perdrait le texte. */
+  notKept?: boolean;
+  /** Un commentaire repris vise l'endroit choisi avant l'arrêt. */
+  heldPlace?: boolean;
   /** Montre l'endroit d'un commentaire (page d'un document) ; absent : l'endroit se lit seulement. */
   onShowPlace?: ((comment: CommentRecord) => void) | undefined;
   actions: {
@@ -104,6 +122,9 @@ export interface CommentsModel {
     askDelete: (id: string) => void;
     cancelDelete: () => void;
     confirmDelete: () => void;
+    /** Reprend un commentaire gardé avant un arrêt. */
+    resume?: (kept: DraftCopy) => void;
+    dropPlace?: () => void;
   };
 }
 
@@ -134,6 +155,7 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   // Projet clos ou archivé : le serveur refuse l'écriture ; l'écran ne propose pas de commande qu'il sait refusée.
   const write = useProjectWrite(projectId, options.typeKey, 'comment');
   const [draft, setDraft] = useState('');
+  const [heldPlace, setHeldPlace] = useState<CommentPlace | null>(null);
   const [editing, setEditing] = useState<{ id: string; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -157,7 +179,19 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
   const reworded = editing !== null && editing.text !== thread.data?.comments.find((c) => c.id === editing.id)?.text;
   // Élément supprimé ou projet clos entre-temps : le texte ne se publie plus, mais il se copie avant de partir.
   const unsaved = draft.trim() !== '' || reworded;
-  useDirtyGuard(unsaved);
+  const place = options.place ?? heldPlace;
+  // Un arrêt brutal ne perd que les dernières secondes : la copie se propose dans ce fil, elle ne se publie jamais seule.
+  const kept: KeptComment = { text: draft, topic: topic !== null && topics.includes(topic) ? topic : null, place, edit: reworded ? editing : null };
+  const stamp = JSON.stringify(kept);
+  const copy = useDraftCopy({ kind: 'comment', subjectId: itemId, baseVersion: 0, dirty: unsaved, stamp, read: () => stamp });
+  // Verrouillage de l'espace : la copie suffit, et se reprend dans le fil ; celle des champs ne vaut plus que si elle a été refusée.
+  const sheltered = useRef(false);
+  sheltered.current = false;
+  useDirtyGuard(() => unsaved && !sheltered.current);
+  useLockSave(unsaved, async () => {
+    sheltered.current = await copy.keepNow();
+    return true;
+  });
   /** Quitte le commentaire repris pour un autre geste : une question s'il a changé. */
   const leaveEdit = (go: () => void): void => {
     if (!reworded) return go();
@@ -207,6 +241,8 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
     status,
     fieldRef,
     unsaved,
+    notKept: copy.failed,
+    heldPlace: heldPlace !== null,
     ...(topics.length ? { topics, topic } : {}),
     ...(idScope ? { idScope } : {}),
     actions: {
@@ -215,8 +251,9 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
       publish: () => {
         if (!draft.trim()) return;
         const chosen = topic !== null && topics.includes(topic) ? topic : null;
-        void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft), ...(options.place ? { place: options.place } : {}) }), COMMENT_PUBLISHED, () => {
+        void run(() => call('comment.add', { itemId, text: commentWithTopic(chosen, draft), ...(place ? { place } : {}) }), COMMENT_PUBLISHED, () => {
           setDraft('');
+          setHeldPlace(null);
           options.onPublished?.();
           setFocusAfter({ kind: 'field' });
         });
@@ -254,6 +291,21 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
           setFocusAfter({ kind: 'field' });
         });
       },
+      resume: (keptCopy) => {
+        const k = JSON.parse(keptCopy.content) as KeptComment;
+        const known = k.edit && thread.data?.comments.find((c) => c.id === k.edit!.id && c.mine && !c.deletedAt);
+        // Mention que ce fil ne propose pas (fiche du document) : écrite en tête, comme elle l'aurait été.
+        const offered = k.topic === null || topics.includes(k.topic);
+        const text = k.text.trim() === '' ? '' : commentWithTopic(offered ? null : k.topic, k.text);
+        if (offered) setTopic(k.topic);
+        if (known) setEditing(k.edit);
+        // Commentaire supprimé entre-temps : son texte repris devient un commentaire à publier.
+        setDraft(k.edit && !known ? [text, k.edit.text].filter(Boolean).join('\n\n') : text);
+        setHeldPlace(text === '' ? null : k.place);
+        copy.adopt(keptCopy.id);
+        if (text !== '' || !known) setFocusAfter({ kind: 'field' });
+      },
+      dropPlace: () => setHeldPlace(null),
     },
   };
 }
@@ -261,7 +313,12 @@ export function useCardComments(itemId: string, projectId: string, cardDeleted: 
 /** Bloc « Commentaires » de la fiche d'une carte (chargé). */
 export function CardComments({ itemId, projectId, typeKey, deleted, said = false, topics, idScope, onShowPlace }: { itemId: string; projectId: string; typeKey?: string; deleted: boolean; /** La fiche dit déjà, en tête, pourquoi rien ne s'y modifie. */ said?: boolean; topics?: readonly string[]; idScope?: string; onShowPlace?: (comment: CommentRecord) => void }) {
   const model = useCardComments(itemId, projectId, deleted, { ...(topics ? { topics } : {}), ...(idScope ? { idScope } : {}), ...(typeKey ? { typeKey } : {}) });
-  return <CommentsPanel model={{ ...model, onShowPlace, ...(said ? { readOnlyNote: null } : {}) }} />;
+  return (
+    <CommentsPanel
+      model={{ ...model, onShowPlace, ...(said ? { readOnlyNote: null } : {}) }}
+      waiting={!model.unsaved && model.thread && <WaitingDrafts kind="comment" subjectId={itemId} resumeLabel={COMMENT_RESUME} closed={model.canWrite ? undefined : COMMENT_RESUME_CLOSED} onResume={model.actions.resume!} />}
+    />
+  );
 }
 
 const onCtrlEnter = (submit: () => void) => (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -376,6 +433,11 @@ export function CommentWriting({ model, extra }: { model: CommentsModel; extra?:
           <CopyButton text={model.draft} label={COMMENT_COPY} />
         </div>
       )}
+      {canWrite && model.notKept && (
+        <p className="small" role="status" data-draft-not-kept>
+          {COMMENT_NOT_KEPT}
+        </p>
+      )}
       {canWrite && (
         <form className="card-comment-form" onSubmit={submit}>
           {model.topics && model.topics.length > 0 && actions.setTopic && (
@@ -404,6 +466,14 @@ export function CommentWriting({ model, extra }: { model: CommentsModel; extra?:
             onKeyDown={onCtrlEnter(actions.publish)}
           />
           {model.projectId && <MentionReach projectId={model.projectId} text={model.draft} />}
+          {model.heldPlace && (
+            <p className="small card-comment-place" data-testid="comment-held-place">
+              <span>{COMMENT_HELD_PLACE}</span>
+              <Button size="sm" variant="ghost" disabled={model.busy} onClick={() => actions.dropPlace?.()}>
+                {COMMENT_DROP_PLACE}
+              </Button>
+            </p>
+          )}
           <div className="card-comment-form-actions">
             <Button size="sm" variant="primary" type="submit" disabled={model.busy || !model.draft.trim()}>
               {COMMENT_PUBLISH}
@@ -420,7 +490,7 @@ export function CommentWriting({ model, extra }: { model: CommentsModel; extra?:
 }
 
 /** Affichage pur du fil et de ses commandes. */
-export function CommentsPanel({ model }: { model: CommentsModel }) {
+export function CommentsPanel({ model, waiting }: { model: CommentsModel; /** Commentaires commencés avant un arrêt. */ waiting?: ReactNode }) {
   const { thread, about = 'card' } = model;
   const headingId = `comments-h-${model.idScope ? `${model.idScope}-` : ''}${model.itemId}`;
   return (
@@ -443,6 +513,7 @@ export function CommentsPanel({ model }: { model: CommentsModel }) {
         </ol>
       )}
       {model.readOnlyNote && <p className="small muted card-comments-note">{model.readOnlyNote}</p>}
+      {waiting}
       <CommentWriting model={model} />
       <p className="sr-only" role="status" aria-live="polite" data-testid="comments-status">
         {model.status}

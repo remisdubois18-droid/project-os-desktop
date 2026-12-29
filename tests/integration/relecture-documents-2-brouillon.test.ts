@@ -75,6 +75,20 @@ describe('brouillon gardé pendant l’écriture', () => {
     await expect(app.call('ui.keepDraft', { kind: 'method', subjectId: `${builtin.key}@${builtin.version}`, baseVersion: 0, content: '{}', open: true })).rejects.toMatchObject({ code: 'FORBIDDEN' });
   });
 
+  it('un commentaire commencé se garde à part du texte du document (D-1030) ; élément supprimé : refusé', async () => {
+    const comment = { kind: 'comment' as const, subjectId: documentId };
+    const task = await app.call('items.create', { projectId, typeKey: 'action', title: 'Câbler' });
+    const { id } = await app.call('ui.keepDraft', { ...comment, baseVersion: 0, content: '{"text":"À vérifier"}', open: true });
+    // Les copies du document ne chassent pas celle du commentaire.
+    for (let i = 0; i < 6; i++) await keep({ content: `texte ${i}` });
+    expect(await app.call('ui.waitingDrafts', { of: comment })).toMatchObject([{ id, kind: 'comment', projectId, title: 'Note', interrupted: true }]);
+    expect(await app.call('ui.waitingDrafts', { of: subject() })).toHaveLength(5);
+    await app.call('ui.keepDraft', { kind: 'comment', subjectId: task.id, baseVersion: 0, content: '{}', open: true });
+    expect(await app.call('ui.waitingDrafts', {})).toContainEqual(expect.objectContaining({ kind: 'comment', title: 'Câbler', ref: task.ref }));
+    await app.call('items.delete', { id: task.id, rev: task.rev });
+    await expect(app.call('ui.keepDraft', { kind: 'comment', subjectId: task.id, baseVersion: 0, content: '{}', open: true })).rejects.toThrow('Cet élément a été supprimé.');
+  });
+
   it('document supprimé : refusé, puis rien ne reste après son effacement définitif', async () => {
     await keep();
     const rev = (await app.call('items.get', { id: documentId })).rev;

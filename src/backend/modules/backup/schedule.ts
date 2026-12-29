@@ -43,9 +43,11 @@ import { isWithinDirectory, realPathOf, refuseInsideDirectory } from '../../util
 import type { WorkspaceSession } from '../../workspace/session';
 import type { ModuleContext } from '../types';
 import { createArchive, publishOnReservedName } from './archive';
-import { explainBackupRefusal } from './damaged-files';
+import { explainBackupRefusal, noteLeftOut } from './damaged-files';
+import type { HeldFor } from './last-holders';
+import type { FileProblem } from '../../workspace/integrity';
 import { peekPosencHeader } from './posenc-header';
-import { folderReport, lastFoldersNote, trackedProjects, watchBackup, withoutReasons } from './last-copies';
+import { folderReport, KEPT_PIECES, lastFoldersNote, trackedFiles, watchBackup, withoutReasons } from './last-copies';
 import { erasedByKeep, heldCopies, previewRotation, pruneScheduledFiles, trackedPresentCount, type PruneResult, type Sight, type TrackedProjects } from './rotation';
 import { recordAfterCopy } from './copy-journal';
 import type { OperationTracker } from './operation';
@@ -153,8 +155,14 @@ function trackedNote(entry: ScheduleEntry | null | undefined, workspaceDir: stri
   return {
     ...(tracked === null ? {} : { trackedCount: tracked }),
     ...(erased === null ? {} : { erasedByKeep: erased }),
-    ...(held.length === 0 ? {} : { heldCopies: held.map(([f, why]) => ({ fileName: f.name, createdAt: f.createdAt, projects: why.map(({ name, files }) => ({ name, files })) })) }),
+    ...(held.length === 0 ? {} : { heldCopies: held.map(([f, why]) => ({ fileName: f.name, createdAt: f.createdAt, projects: why.filter((w) => w.projectId !== KEPT_PIECES).map(({ name, files }) => ({ name, files })), ...piecesOf(why) })) }),
   };
+}
+
+/** Pièces conservées qu'une sauvegarde est la dernière à contenir (D-1032). */
+function piecesOf(why: readonly HeldFor[]): { pieces?: string[] | null } {
+  const held = why.find((w) => w.projectId === KEPT_PIECES);
+  return held ? { pieces: held.files } : {};
 }
 
 /** Messages de rotation de l'écran : champs ajoutés seulement quand ils valent plus que zéro (absents = zéro). */
@@ -285,7 +293,7 @@ export class ScheduleRunner {
       failureStreak: entry?.failureStreak ?? 0,
       lastFileName: entry?.files.at(-1)?.name ?? null,
       ...rotationNotes(entry, now, sight),
-      ...trackedNote(entry, session.info.directory, now, () => trackedProjects(session.db), sight),
+      ...trackedNote(entry, session.info.directory, now, () => trackedFiles(session.db), sight),
       ...lastFoldersNote(entry, session.db),
       automatic: this.ctx.app.opts.desktop === true,
       synced: synced ? { service: synced.service, root: synced.root } : null,
@@ -664,6 +672,7 @@ export class ScheduleRunner {
               appVersion: s.appVersion,
               createdBy: s.actor,
               reason: 'manual',
+              withoutLost: true,
               now: started,
               encryption: { password },
               // Clé de la base dans l'archive chiffrée (D-315) : restaurable sur un autre poste avec le seul mot de passe.
@@ -693,7 +702,7 @@ export class ScheduleRunner {
             ctl,
           ),
         );
-        await this.count(s, entry, sent ?? copyOf(info.path, info), this.now().toISOString(), watch.damagedCount());
+        await this.count(s, entry, sent ?? copyOf(info.path, info), this.now().toISOString(), watch.damagedCount(), watch.leftOut());
       } catch (e) {
         if (isVaultLockedError(e)) return vaultLockedError();
         // Espace fermé ou repris ailleurs pendant le passage, ou arrêt : rien n'est écrit, la sauvegarde reste due.
@@ -727,7 +736,7 @@ export class ScheduleRunner {
   }
 
   /** Compte une sauvegarde qui est à sa place, puis range les anciennes. `at` : heure de la réussite. */
-  private async count(s: WorkspaceSession, entry: ScheduleEntry, written: ScheduleWrittenFile, at: string, damaged = 0): Promise<ScheduleEntry | null> {
+  private async count(s: WorkspaceSession, entry: ScheduleEntry, written: ScheduleWrittenFile, at: string, damaged = 0, leftOut: readonly FileProblem[] = []): Promise<ScheduleEntry | null> {
     if (!s.isClosed) noteSavedFolders(this.reminders(), s, folderReport(s.db, written.absent, written.createdAt).folders);
     const saved = this.writeState(s, entry, (st) => ({
       lastSuccessAt: at,
@@ -738,7 +747,8 @@ export class ScheduleRunner {
       files: [...st.files.map(withoutReasons), written],
     }));
     if (saved) this.unsaved.delete(unsavedKey(s, entry));
-    this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(damaged > 0 ? { damagedOriginals: damaged } : {}) });
+    if (!s.isClosed) noteLeftOut(s.db, leftOut);
+    this.record(s, 'backup.scheduled_created', { fileName: written.name, size: written.size, ...(damaged > 0 ? { damagedOriginals: damaged } : {}), ...(leftOut.length > 0 ? { leftOut: leftOut.length } : {}) });
     if (saved && saved.keep !== null) await this.rotate(s, saved, written);
     return saved;
   }
@@ -785,9 +795,9 @@ export class ScheduleRunner {
       const input = { files: saved.files, justWritten: written, keep: saved.keep, destination: saved.destination, workspaceDir: s.info.directory };
       let result: PruneResult;
       if (this.places.isAway(saved.destination)) {
-        result = await this.places.ask(join(saved.destination, 'x'), 'rotateCopies', { ...input, now: this.now().getTime(), projects: trackedProjects(s.db) }, 'Les anciennes sauvegardes n’ont pas été rangées.');
+        result = await this.places.ask(join(saved.destination, 'x'), 'rotateCopies', { ...input, now: this.now().getTime(), projects: trackedFiles(s.db) }, 'Les anciennes sauvegardes n’ont pas été rangées.');
         await outsideBatch(s);
-      } else result = pruneScheduledFiles({ ...input, now: this.now(), projects: () => trackedProjects(s.db) });
+      } else result = pruneScheduledFiles({ ...input, now: this.now(), projects: () => trackedFiles(s.db) });
       this.writeState(s, saved, (st) => ({ ...st, files: result.files }));
       if (result.deleted.length > 0) this.record(s, 'backup.pruned', { count: result.deleted.length, names: result.deleted.map((f) => f.name).slice(0, 20), keep: saved.keep });
     } catch (e) {

@@ -36,12 +36,12 @@ import { exportData, writePosencExport } from './export';
 import { exportProjectDossier, INSIDE_ANY_WORKSPACE, INSIDE_OPEN_WORKSPACE, OVER_READ_DOSSIER, verifyProjectDossier, type DossierCheckRun } from './project-dossier';
 import { DIAGNOSTIC_PHASE, replayDocumentsDiagnostic } from '../../workspace/shared-documents-diagnostic';
 import { DOSSIER_CHECK_PHASES, DOSSIER_PHASES, hasEncryptedExtension } from '../../../core/backup/dossier';
-import { folderReport, trackedProjects, watchBackup } from './last-copies';
+import { folderReport, trackedFiles, watchBackup } from './last-copies';
 import { ReminderStore, noteSavedFolders } from './reminder';
 import { closeUpdateNotice, lastUpdateVersion, noteOpening, updateNotice, type FinishedUpdate } from './update-notice';
 import { ScheduleRunner, attachSchedule, copiesPlacement } from './schedule';
 import { beforeErasureCopies, beforeUpdateCopies, lastManualBefore, scheduledCopies } from './erased-copies';
-import { declareFileLost, explainBackupRefusal, filesToCheck, replaceDamagedFile } from './damaged-files';
+import { declareFileLost, explainBackupRefusal, filesToCheck, noteLeftOut, replaceDamagedFile } from './damaged-files';
 import { fileCheckProgress, verifyAllFiles } from '../../workspace/file-checks';
 import { documentsFolderOf } from '../../workspace/integrity';
 import { suggestLocalAlternative, type SyncedFolder } from './synced-folder';
@@ -405,6 +405,8 @@ export const backupModule: BackendModule = {
       'backup.create': (p) => {
         // Session qui lance la sauvegarde : le refus n'est expliqué que si c'est encore elle (espace changé entre-temps).
         const started = ctx.app.currentSession;
+        // Incomplète, elle ne prend jamais la place d'un fichier : il est peut-être la dernière sauvegarde entière (D-1032).
+        let replacing = false;
         return ops.run('create', 'Préparation de la sauvegarde', async (ctl) => {
           const s = ctx.requireSession();
           const destination = resolve(p.destination);
@@ -431,6 +433,7 @@ export const backupModule: BackendModule = {
           const info = await places.toFile(destination, { ctl, isClosed, action: 'préparer la sauvegarde', inside: { open: insideWorkspace('La sauvegarde') } }, (to) => {
             // Clé USB ou disque branché au poste : le chemin choisi, jugé ici.
             refuseInsideWorkspace(ctx, to.path, 'La sauvegarde');
+            replacing = p.password !== undefined && existsSync(to.path);
             return createArchive(
               {
                 ...watch.hooks,
@@ -444,15 +447,17 @@ export const backupModule: BackendModule = {
                 createdBy: s.actor,
                 reason: 'manual',
                 now: new Date(s.now()),
-                ...(p.password !== undefined ? { encryption: { password: p.password } } : {}),
+                // Un instantané interne, sans mot de passe, reste entier ou refusé : personne n'en lirait le compte rendu.
+                ...(p.password !== undefined ? { encryption: { password: p.password }, withoutLost: !replacing } : {}),
                 workspaceKey: stationKeyOf(ctx.app.keys, s.info.directory),
               },
               ctl,
             );
           });
           // L'espace a pu être fermé ou repris ailleurs pendant la copie : la sauvegarde reste valable, sans inscription au journal.
-          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}) });
+          recordAfterCopy(ctx, s, 'backup.created', { path: info.path, fileName: basename(info.path), size: info.size, summary: info.summary, encrypted: info.encrypted, ...(watch.damagedCount() > 0 ? { damagedOriginals: watch.damagedCount() } : {}), ...(watch.leftOut().length > 0 ? { leftOut: watch.leftOut().length } : {}) });
           if (s.isClosed) return info;
+          noteLeftOut(s.db, watch.leftOut());
           const { folders, others } = folderReport(s.db, watch.absent(info.projectFolders), info.createdAt);
           if (info.encrypted) noteSavedFolders(new ReminderStore(ctx.app.opts.settingsDir), s, folders);
           const damaged = watch.damagedNames();
@@ -461,7 +466,7 @@ export const backupModule: BackendModule = {
           logBackupFailure(e, 'backup.create');
           // F2 (DATA-R01) : pièce absente, modifiée ou illisible nommée, avec la sortie (« Fichiers à vérifier »).
           const session = ctx.app.currentSession;
-          throw session && session === started && !session.isClosed ? explainBackupRefusal(session.db, e) : e;
+          throw session && session === started && !session.isClosed ? explainBackupRefusal(session.db, e, replacing) : e;
         });
       },
       'backup.inspect': (p) =>
@@ -689,7 +694,7 @@ export const backupModule: BackendModule = {
         requireOpen(session);
         return {
           at,
-          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory, copiesPlacement(entry.files, entry.destination, session.info.directory, now, () => trackedProjects(session.db), sight)) : null,
+          scheduled: entry ? scheduledCopies(entry, at, now, running, session.info.directory, copiesPlacement(entry.files, entry.destination, session.info.directory, now, () => trackedFiles(session.db), sight)) : null,
           beforeUpdate: beforeUpdateCopies(session.info.directory, at),
           ...beforeErasureCopies(session.info.directory, at),
           lastManual: lastManualBefore(session, at),
