@@ -6,7 +6,7 @@ import { useMemo, useState } from 'react';
 import { toIsoDate } from '../../../core/domain/dates';
 import { findType } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { PERSON_STATUS_LABELS, resolveTrainingConfig, sessionsToClose, trainingFigures, trainingOverview, type CourseRow, type PersonCell, type PersonStatus, type SessionRow } from '../../../core/training';
+import { PERSON_STATUS_LABELS, resolveTrainingConfig, sessionsToClose, toConvoke, trainingFigures, trainingOverview, type CourseRow, type PersonCell, type PersonStatus, type SessionRow } from '../../../core/training';
 import { formatDate } from '../../components/dates';
 import { KeyFigures } from '../../components/KeyFigures';
 import { MoreHelp } from '../../components/MoreHelp';
@@ -17,6 +17,7 @@ import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, FormField, Tabs } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { AttendanceDialog } from './AttendanceDialog';
+import { ConvokeDialog } from './ConvokeDialog';
 import { EnrollDialog } from './EnrollDialog';
 
 const TONES: Record<PersonStatus, string> = { trained: 'success', undated: 'warning', redo: 'danger', registered: 'info', pending: 'warning', to_place: 'warning', absent: 'warning' };
@@ -41,7 +42,7 @@ function Seats({ s }: { s: SessionRow }) {
   );
 }
 
-function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext; course: CourseRow; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void }) {
+function Course({ ctx, course, may, onEnroll, onAttend, onConvoke }: { ctx: ProjectContext; course: CourseRow; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void; onConvoke: (s: SessionRow) => void }) {
   const sessionName = (may.session && findType(ctx.method.definition, may.session)?.label) ?? 'Session';
   const trained = course.people.filter((p) => p.cell.status === 'trained').length;
   const waiting = course.people.filter((p) => p.cell.status === 'to_place' || p.cell.status === 'absent');
@@ -124,7 +125,7 @@ function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext;
                                 <button type="button" className="link-button" onClick={() => ctx.openItem(r.id)}>
                                   {r.person}
                                 </button>
-                                {r.status === 'trained' ? ' (formation suivie)' : r.status === 'absent' ? ' (absence)' : ''}
+                                {r.status === 'trained' ? ' (formation suivie)' : r.status === 'absent' ? ' (absence)' : r.calledOn ? ` (convocation du ${formatDate(r.calledOn)})` : ''}
                               </li>
                             ))}
                           </ul>
@@ -133,7 +134,7 @@ function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext;
                     </td>
                     <td>
                       {datesOf(s)}
-                      {s.place && <div className="small muted">{s.place}</div>}
+                      {(s.hours || s.place) && <div className="small muted">{[s.hours, s.place].filter(Boolean).join(', ')}</div>}
                     </td>
                     <td>{s.cancelled ? <span className="muted">—</span> : <Seats s={s} />}</td>
                     <td>
@@ -144,6 +145,11 @@ function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext;
                               Inscrire…
                             </Button>
                           ) : null}
+                          {may.register && toConvoke(s).length > 0 && (
+                            <Button size="sm" variant="ghost" aria-label={`Convoquer les personnes de ${s.ref}`} onClick={() => onConvoke(s)}>
+                              Convoquer…
+                            </Button>
+                          )}
                           {may.register && s.registrations.length > 0 && (!s.date || s.date <= toIsoDate(new Date())) && (
                             <Button size="sm" variant={toNote > 0 ? 'secondary' : 'ghost'} aria-label={`Noter les présences de ${s.ref}`} onClick={() => onAttend(s)}>
                               Présences…
@@ -194,6 +200,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
   const [show, setShow] = useState<'' | 'missing'>('');
   const [enrolling, setEnrolling] = useState<{ course: string; session: string } | null>(null);
   const [attending, setAttending] = useState<string | null>(null);
+  const [convoking, setConvoking] = useState<string | null>(null);
   const config = state.config;
   if (!config || !o) {
     return (
@@ -214,6 +221,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
   const people = show === 'missing' ? o.people.filter((p) => p.missing > 0) : o.people;
   const course = enrolling && o.courses.find((c) => c.id === enrolling.course);
   const session = attending && o.courses.flatMap((c) => c.sessions).find((s) => s.id === attending);
+  const calling = convoking ? o.courses.flatMap((c) => c.sessions.map((s) => ({ course: c, session: s }))).find((x) => x.session.id === convoking) : undefined;
   return (
     <section className="training-tab" aria-labelledby="training-title">
       <h2 id="training-title" className="sr-only">
@@ -247,7 +255,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
             {tab === 'courses' ? (
               <div className="training-courses">
                 {o.courses.map((c) => (
-                  <Course key={c.id} ctx={ctx} course={c} may={may} onEnroll={(s) => setEnrolling({ course: c.id, session: s })} onAttend={(s) => setAttending(s.id)} />
+                  <Course key={c.id} ctx={ctx} course={c} may={may} onEnroll={(s) => setEnrolling({ course: c.id, session: s })} onAttend={(s) => setAttending(s.id)} onConvoke={(s) => setConvoking(s.id)} />
                 ))}
               </div>
             ) : o.people.length === 0 ? (
@@ -300,6 +308,7 @@ export function TrainingTab({ ctx }: { ctx: ProjectContext }) {
       )}
       {course && <EnrollDialog ctx={ctx} config={config} overview={o} course={course} session={enrolling.session} onClose={() => setEnrolling(null)} />}
       {session && <AttendanceDialog ctx={ctx} config={config} session={session} today={today} onClose={() => setAttending(null)} />}
+      {calling && <ConvokeDialog ctx={ctx} config={config} course={calling.course.title} session={calling.session} today={today} onClose={() => setConvoking(null)} />}
     </section>
   );
 }

@@ -1,0 +1,23 @@
+@layer ecrans {
+/* Invités et programme (D-1110 à D-1112). */
+.programme-day { margin-bottom: var(--space-4); }
+.programme-day h3 { margin: 0 0 var(--space-2); }
+.programme-day h3::first-letter { text-transform: uppercase; }
+.programme-grid { table-layout: fixed; min-width: calc(5rem + var(--programme-rooms) * 12rem); }
+.programme-grid th[scope='row'] { width: 5rem; text-align: left; vertical-align: top; white-space: nowrap; }
+.programme-grid thead th:first-child { width: 5rem; }
+.programme-grid td { vertical-align: top; border-left: 1px solid var(--border); }
+.programme-grid td[data-room] { background: var(--surface-2); }
+.programme-moment + .programme-moment { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
+.programme-moment .small { display: block; }
+.programme-clash { color: var(--danger); }
+.programme-aside ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); }
+.guests-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-bottom: var(--space-3); }
+.guests-head .form-field { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.guests-head .form-field label { margin: 0; }
+.guests-head select, .guests-head input { width: auto; }
+.guests-table td, .guests-table th { vertical-align: top; }
+.guests-table th[scope='row'] { text-align: left; font-weight: var(--weight-strong); }
+.guests-gestures { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.guests-moments { max-height: 24vh; margin: 0 0 var(--space-3); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); overflow-y: auto; }
+}

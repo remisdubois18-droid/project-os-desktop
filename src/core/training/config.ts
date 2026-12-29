@@ -27,6 +27,8 @@ export const TrainingConfigSchema = z.strictObject({
     seatsField: keySchema.optional(),
     placeField: keySchema.optional(),
     trainerField: keySchema.optional(),
+    /** Horaire écrit librement (« 9 h – 12 h ») : repris dans la convocation (D-1114). */
+    hoursField: keySchema.optional(),
   }),
   registrations: z.strictObject({
     typeKey: keySchema,
@@ -36,6 +38,10 @@ export const TrainingConfigSchema = z.strictObject({
     personField: keySchema,
     /** Jour où la personne a suivi la formation. */
     trainedOnField: keySchema.optional(),
+    /** Adresse où convoquer la personne ; sans ce champ, elle se saisit à chaque envoi et n'est pas gardée (D-1114). */
+    emailField: keySchema.optional(),
+    /** Jour où la convocation est partie. */
+    calledField: keySchema.optional(),
     /** Statuts posés par la feuille de présence. */
     registeredState: keySchema,
     trainedState: keySchema,
@@ -70,12 +76,16 @@ function crossCheck(config: TrainingConfig, def: MethodDefinition): Issue[] {
     c.field('sessions.seatsField', session, sessions.seatsField, 'Places', ['number']);
     c.field('sessions.placeField', session, sessions.placeField, 'Lieu', ['text']);
     c.field('sessions.trainerField', session, sessions.trainerField, 'Qui forme', ['person', 'text']);
+    c.field('sessions.hoursField', session, sessions.hoursField, 'Horaires', ['text']);
   }
   if (registration) {
     c.link('registrations.courseField', registration, reg.courseField, 'Formation demandée', courses.typeKey);
     c.link('registrations.sessionField', registration, reg.sessionField, 'Session', sessions.typeKey);
     c.field('registrations.personField', registration, reg.personField, 'Personne', ['person'], true);
     c.field('registrations.trainedOnField', registration, reg.trainedOnField, 'Formation suivie le', ['date'], true);
+    c.field('registrations.emailField', registration, reg.emailField, 'Courriel', ['text'], true);
+    c.field('registrations.calledField', registration, reg.calledField, 'Convoquée le', ['date'], true);
+    if (reg.calledField !== undefined && reg.calledField === reg.trainedOnField) c.add('registrations.calledField', 'La convocation et la formation suivie sont deux dates différentes.');
     c.state('registrations.registeredState', registration, reg.registeredState, 'Inscrite', 'open');
     c.state('registrations.trainedState', registration, reg.trainedState, 'Formation suivie', 'done');
     c.state('registrations.absentState', registration, reg.absentState, 'Absence', 'open');

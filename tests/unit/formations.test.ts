@@ -4,7 +4,7 @@ import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { phasesMethod, simpleMethod } from '../../src/core/methods/builtin';
-import { namesFrom, planRegistrations, presenceAllowed, recordAttendance, registrationTitle, resolveTrainingConfig, sessionsToClose, trainingDeadlines, trainingOverview, validateTrainingConfig, withRecommendedTraining, type Presence, type TrainingCall } from '../../src/core/training';
+import { calledFields, convocationText, namesFrom, peopleFrom, planRegistrations, presenceAllowed, recordAttendance, registrationTitle, resolveTrainingConfig, sessionsToClose, toConvoke, trainingDeadlines, trainingOverview, validateTrainingConfig, withRecommendedTraining, type Presence, type TrainingCall } from '../../src/core/training';
 
 const TODAY = '2026-12-28';
 const def: MethodDefinition = withRecommendedTraining({ ...simpleMethod, key: 'test.formations', version: '1.0.0' });
@@ -182,5 +182,35 @@ describe('relecture : cas limites', () => {
     expect(presenceAllowed(with_([{ from: 'inscrite', to: 'suivie', commentRequired: true }]), config, r, 'present', TODAY)).toBe(false);
     expect(presenceAllowed(with_([{ from: 'inscrite', to: 'suivie', roles: ['decideur'] }]), config, r, 'present', TODAY)).toBe(false);
     expect(presenceAllowed(with_([{ from: 'inscrite', to: 'suivie' }]), config, r, 'present', TODAY)).toBe(true);
+  });
+});
+
+/** D-1114 : adresses gardées à l'inscription, personnes à convoquer, texte et champs notés. */
+describe('convoquer à une session', () => {
+  it('l’adresse collée à côté du nom entre dans l’inscription ; une même personne n’est lue qu’une fois', () => {
+    const read = peopleFrom('Alix Martin <alix@exemple.test>\nBo Lambert; bo@exemple.test\nCam Petit\nalix martin\nseule@exemple.test');
+    expect(read.names).toEqual(['Alix Martin', 'Bo Lambert', 'Cam Petit']);
+    expect([...read.emails]).toEqual([['Alix Martin', 'alix@exemple.test'], ['Bo Lambert', 'bo@exemple.test']]);
+    expect(read.unnamed).toEqual(['seule@exemple.test']);
+  });
+  it('seules les personnes inscrites à une session à venir sont convoquées', () => {
+    const of = (...items: Item[]) => toConvoke(run(...items).courses[0]!.sessions[0]!).map((r) => r.person);
+    expect(of(course(), next, reg('Alix', 'S1'), reg('Bo', 'S1', 'annulee'), reg('Cam', null))).toEqual(['Alix']);
+    expect(of(course(), past, reg('Alix', 'S0'))).toEqual([]);
+    expect(of(course(), session('S1', { date_session: '2027-01-15' }, 'annulee'), reg('Alix', 'S1'))).toEqual([]);
+  });
+  it('le texte dit quand, où et qui forme, sans aucun nom de personne inscrite', () => {
+    const o = run(course(), session('S1', { date_session: '2027-01-15', horaires: '9 h – 12 h', lieu: 'Salle A', formateur: 'Sacha' }), reg('Alix Martin', 'S1', 'inscrite', { courriel: 'alix@exemple.test', convoquee_le: '2026-12-20' }));
+    const s = o.courses[0]!.sessions[0]!;
+    const { subject, body } = convocationText('Premiers secours', s);
+    expect(subject).toBe('Convocation : Premiers secours');
+    expect(body).toContain('Quand : le 15/01/2027, 9 h – 12 h\nOù : Salle A\nQui forme : Sacha');
+    expect(body).not.toContain('Alix');
+    expect(s.registrations[0]).toMatchObject({ email: 'alix@exemple.test', calledOn: '2026-12-20' });
+    expect(calledFields(config, TODAY, 'a@exemple.test')).toEqual({ courriel: 'a@exemple.test', convoquee_le: TODAY });
+  });
+  it('sans champ dans la méthode, rien ne se note', () => {
+    const { emailField: _e, calledField: _c, ...registrations } = config.registrations;
+    expect(calledFields({ ...config, registrations }, TODAY, 'a@exemple.test')).toBeNull();
   });
 });

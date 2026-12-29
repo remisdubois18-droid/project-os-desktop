@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Item, Project } from '../../src/core/contracts/entities';
-import { closureRemaining, closureRemainingLines } from '../../src/core/domain/closure-remaining';
+import { closureRemaining, closureRemainingLines, closureTodo } from '../../src/core/domain/closure-remaining';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
 import { distinctProjectNames, sameNameProjects } from '../../src/core/domain/project-homonyms';
 import { projectReadOnlyReason } from '../../src/core/domain/project-writable';
@@ -95,6 +95,20 @@ describe('FUN-N29 — ce qui reste ouvert à la clôture', () => {
       'Après la clôture, ils ne figurent plus dans « Mon travail » ni parmi les retards et les échéances de « Rappels ». Vous pouvez clôturer quand même : la décision vous appartient.',
     ]);
     expect(closureRemainingLines(closureRemaining(simpleMethod, [it_('a-3', 'action', 'terminee')], '2026-12-17'))).toEqual([]);
+  });
+  it('D-1115 : les mêmes éléments, un par un, retards d’abord, puis par échéance, sans date à la fin', () => {
+    const items = [
+      it_('a-1', 'action', 'a_faire'),
+      it_('a-2', 'action', 'en_cours', { echeance: '2027-01-01' }),
+      it_('a-3', 'action', 'a_faire', { echeance: '2026-12-01', responsable: 'Alix' }),
+      it_('a-4', 'action', 'terminee'),
+      it_('a-5', 'action', 'a_faire', {}, '2026-12-10T00:00:00.000Z'),
+      it_('mep-1', 'mise_en_production', 'en_bascule'),
+    ];
+    const todo = closureTodo(simpleMethod, items, '2026-12-17');
+    expect(todo.map((g) => [g.label, g.rows.map((r) => r.ref)])).toEqual([['Actions', ['A-3', 'A-2', 'A-1']], ['Mises en production', ['MEP-1']]]);
+    expect(todo[0]!.rows[0]).toMatchObject({ late: true, due: '2026-12-01', owner: 'Alix' });
+    expect(todo.reduce((n, g) => n + g.rows.length, 0)).toBe(closureRemaining(simpleMethod, items, '2026-12-17').open);
   });
 });
 

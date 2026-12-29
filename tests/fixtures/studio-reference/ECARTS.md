@@ -136,3 +136,7 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-29 | pret.achat_materiel@1.1.0.json | sha256:7c9b43eafc2c | D-873 | Nouvelle version, la remise d’un livrable est suivie : fichier ajouté, aucun existant modifié. |
 | 2026-12-29 | pret.deploiement@1.1.0.json | sha256:932102a05b92 | D-873 | Nouvelle version, la fin d’une vague ne précède pas son début : fichier ajouté, aucun existant modifié. |
 | 2026-12-29 | pret.travaux@1.1.0.json | sha256:3802210b0707 | D-873 | Nouvelle version, la réception d’un lot est suivie : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.accompagnement@1.2.0.json | sha256:c8e07829db1e | D-1114 | Nouvelle version, adresse et convocation des personnes inscrites : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.deploiement@1.2.0.json | sha256:95bdfa673c36 | D-1114 | Nouvelle version, adresse et convocation des personnes inscrites : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.evenement@1.1.0.json | sha256:6cc670b01d28 | D-1110 à D-1112 | Nouvelle version, invités et programme par salle : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.travaux@1.2.0.json | sha256:62694b01cbdd | D-1116 | Nouvelle version, plusieurs preuves pour une exigence : fichier ajouté, aucun existant modifié. |

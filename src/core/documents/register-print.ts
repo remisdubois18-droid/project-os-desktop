@@ -34,6 +34,7 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
   rollout: 'Déploiement',
   compliance: 'Exigences et preuves',
   training: 'Formations',
+  guests: 'Invités et programme',
   income: 'Argent à recevoir',
   visits: 'Réserves et visites',
   followups: 'Suites du projet',
