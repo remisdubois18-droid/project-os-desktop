@@ -164,6 +164,7 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 
 **Des flèches à angle droit :** au-dessus du dessin, cliquez sur **Flèches à angle droit**. Toutes les flèches changent, et les suivantes
 feront de même. Un second clic les remet droites. Pour une seule flèche, cliquez dessus, puis choisissez son **Tracé** à droite.
+Ce choix est aussi sous « Liens qui partent de ce nœud ».
 Les exports gardent ce choix.
 
 Une décision se dessine en losange, une étape en rectangle. Le début et la fin sont arrondis, et la fin a un trait épais.

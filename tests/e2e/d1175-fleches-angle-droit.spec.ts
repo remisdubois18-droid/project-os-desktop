@@ -105,6 +105,18 @@ test('toutes les flèches, puis une seule ; enregistrer, exporter, rouvrir', asy
   await expect(all).toHaveAttribute('aria-pressed', 'false');
   await shot(page, 'd1175-une-seule');
   await link.getByLabel('Tracé').selectOption('elbow');
+  // Au clavier : la forme se choisit dans le plan, et sa liste de liens porte le même réglage.
+  await plan.focus();
+  await page.keyboard.press('Home');
+  await expect(plan.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
+  const route = page.getByTestId('diagram-node-panel').getByRole('combobox', { name: /^Tracé du lien vers/ });
+  await route.focus();
+  await page.keyboard.press('Home');
+  await expect(route).toHaveValue('straight');
+  await expect(all).toHaveAttribute('aria-pressed', 'false');
+  await shot(page, 'd1175-liens');
+  await route.selectOption('elbow');
+  await expect(plan.getByRole('option').first()).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('diagram-save').click();
   await expect(page.getByTestId('diagram-editor')).toHaveAttribute('data-dirty', 'false');
   const drawn = await paths();
