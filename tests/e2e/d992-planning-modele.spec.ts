@@ -38,6 +38,7 @@ test('D-992 : composer un modèle sur son planning, puis en tirer un projet', as
   await dialog.getByRole('button', { name: 'Créer et composer' }).click();
   const editeur = page.getByTestId('project-template-editor');
   await editeur.getByRole('button', { name: 'Ajouter un rôle' }).click();
+  await expect(page.getByLabel('Nom du rôle 1')).toBeFocused();
   await page.keyboard.type('Organisateur');
 
   // Les titres se tapent l'un après l'autre, sans quitter la ligne.
