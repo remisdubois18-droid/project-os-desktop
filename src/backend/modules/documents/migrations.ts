@@ -321,4 +321,12 @@ export const documentsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'documents.0015_pages_communes',
+    description: 'Documents : montré dans tous les projets (D-1083)',
+    up(db) {
+      // Vide : le document ne se voit que dans son projet, comme avant.
+      db.exec('ALTER TABLE document_details ADD COLUMN common_at TEXT');
+    },
+  },
 ];

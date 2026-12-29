@@ -107,6 +107,8 @@ async function vieDUnDocument({ projectId, templateId }: Awaited<ReturnType<type
   await ecran('documents.divergences', { documentId });
   await ecran('documents.search', { projectId, query: 'note' });
   await ecran('documents.citing', { projectId, itemId: documentId });
+  await ecran('documents.setCommon', { documentId, common: true });
+  await ecran('documents.commons', {});
   await ecran('search.run', { query: 'note' });
   await ecran('projects.columnValues', { projectId, keys: ['documents.review'] });
   await ecran('documents.setArchived', { documentId, archived: true });

@@ -504,6 +504,16 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
     ? [
         ...(d.templateId ? [{ key: 'regenerate', label: 'Régénérer depuis le modèle', onSelect: () => setRegenerate(true), ...wait }] : []),
         { key: 'import', label: 'Importer une version…', onSelect: () => setImporting(true), ...wait },
+        ...(d.archived || d.currentVersion === null
+          ? []
+          : [
+              {
+                key: 'common',
+                label: d.common ? 'Montrer dans ce projet seulement' : 'Montrer dans tous les projets',
+                onSelect: () => void run(() => call('documents.setCommon', { documentId, common: !d.common }), d.common ? 'Document montré dans ce projet seulement' : 'Document montré dans tous les projets'),
+                ...wait,
+              },
+            ]),
         {
           key: 'archive',
           label: 'Archiver',
@@ -533,6 +543,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
               </Badge>
             )}
             {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
+            {d.common && <Badge tone="info">Dans tous les projets</Badge>}
             {d.archived && <Badge tone="muted">Archivé le {formatDateTime(d.archivedAt!)}</Badge>}
             {d.templateName && <span className="muted small">Modèle « {d.templateName} »</span>}
             <FolderChoice documentId={documentId} projectId={ctx.project.id} writable={writable} />

@@ -96,4 +96,7 @@
 /* « Ce document cite » et « Cité par » : des repères sous le titre du bloc, pas deux titres de même poids. */
 .documents-related-title { margin: 0 0 var(--space-1); color: var(--muted); font-size: var(--size-small); font-weight: var(--weight-normal); }
 .documents-related-choices { max-height: 320px; overflow: auto; }
+/* Documents communs à tous les projets (D-1083), sous la liste du projet. */
+.documents-common { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--border); }
+.documents-common h3 { margin: 0 0 var(--space-2); font-size: var(--size-small); color: var(--muted); font-weight: var(--weight-strong); }
 }

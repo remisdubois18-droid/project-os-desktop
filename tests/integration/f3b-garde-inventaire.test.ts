@@ -129,6 +129,9 @@ BY_SERVICE.documents!.push('documents.keepCurrentVersion');
 // D-881 (ajout seul) : reprendre une version gardée — `documents/service.ts` passe par `assertDocWritable`.
 BY_SERVICE.documents!.push('documents.resumeVersion');
 
+// D-1083 (ajout seul) : montrer un document dans tous les projets — `documents/service.ts` passe par `assertWritable`.
+BY_SERVICE.documents!.push('documents.setCommon');
+
 // BAO-7 (2026-11-19, D-259, ajout seul) : points d'avancement — le service (`reports/service.ts`) passe par `assertWritable` avant
 // toute écriture (création, mise à jour de la météo, suppression).
 MODULE_DIR.report = 'src/backend/modules/reports';

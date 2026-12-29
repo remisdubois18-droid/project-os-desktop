@@ -494,6 +494,20 @@ export class DocumentService extends DocumentReuse {
 
   /* ============================================================ Édition dans Project OS (D-288, tranche Doc-A, ajout) */
 
+  /** Montre un document dans tous les projets, ou plus (D-1083). Il reste dans le sien : droits, versions et fichier ne changent pas. */
+  setCommon(documentId: string, common: boolean): DocumentDetail {
+    this.s.tx(() => {
+      const c = this.docContext(documentId);
+      this.s.projects.assertWritable(c.project);
+      if (!c.details) throw new PosError('VALIDATION', 'Ce document n’a pas encore de fichier : il n’y a rien à montrer aux autres projets.');
+      if (common && c.details.archived_at) throw new PosError('IMMUTABLE', 'Ce document est archivé : désarchivez-le avant de le montrer dans tous les projets.');
+      if ((c.details.common_at !== null) === common) return;
+      this.s.db.run('UPDATE document_details SET common_at = ? WHERE document_id = ?', common ? this.s.now() : null, c.item.id);
+      this.record(c.project.id, DOCUMENT_ENTITY, c.item.id, common ? 'shown_everywhere' : 'shown_here', common ? 'Document montré dans tous les projets' : 'Document montré dans ce projet seulement', { ref: c.item.ref });
+    });
+    return this.get(documentId);
+  }
+
   /**
    * Archivage (gel du document) : une modification de la copie de travail non encore relevée est d'abord enregistrée
    * comme version, sur ses octets relus ; copie présente mais illisible : archivage refusé. Copie OneNote : non relue ici,

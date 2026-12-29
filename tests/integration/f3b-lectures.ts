@@ -160,6 +160,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.reuseSources',
   'documents.reviewTemplate',
   'documents.citing',
+  'documents.commons',
   'documents.search',
   'documents.shelves',
   'documents.sources',
@@ -291,6 +292,10 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'report.exportDeck',
   'report.exportPdf',
   'report.exportWord',
+  // D-1082 : la page de suivi s'écrit hors de l'Espace de travail ; son emplacement reste dans les réglages du poste.
+  'report.followPage',
+  'report.followWrite',
+  'report.followForget',
   'report.get',
   'report.latest',
   'report.latestByProject',
