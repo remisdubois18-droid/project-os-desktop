@@ -3,6 +3,7 @@
  * Microsoft Graph (`POST /me/events`) — Outlook envoie lui-même les invitations aux invités. Fonctions pures : le même
  * corps sert à l'aperçu montré avant l'accord et à l'envoi (aucune reconstruction entre les deux).
  */
+import { impossibleAddress } from '../../domain/mail-address';
 
 export interface InvitationInput {
   subject: string;
@@ -26,7 +27,7 @@ const TZ = /^[A-Za-z0-9_+\-/]{1,64}$/;
 /** Adresse simple, sans espace ni caractère de contrôle (même exigence que la messagerie : une seule arobase). */
 const ADDRESS = /^[^\s@<>"',;:\\\u0000-\u001F]+@[^\s@<>"',;:\\\u0000-\u001F]+\.[^\s@<>"',;:\\\u0000-\u001F]+$/;
 
-export const validInvitee = (a: string): boolean => a.length <= 320 && ADDRESS.test(a);
+export const validInvitee = (a: string): boolean => ADDRESS.test(a) && !impossibleAddress(a);
 
 function validLocal(v: string): boolean {
   if (!LOCAL_MINUTE.test(v)) return false;

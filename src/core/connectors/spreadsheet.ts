@@ -53,7 +53,7 @@ import type { PassageWho } from '../domain/passage-who';
 import { walkStates } from './state-walk';
 import { csvLines, csvVerbatim, type CsvVerbatim } from '../domain/csv';
 import { buildPlan, columnValueChoices, isBlankRecord, normalizeLabel, statePath, type CsvRecord, type CsvTable } from '../imports';
-import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, spellings, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
+import { connectorTargets, fieldOf, itemValue, readTarget, sameValue, showTarget, writings, targetLabel, writeTarget, type TargetValue, type ValueContext } from './values';
 
 /** Nombre lisible dans un message (« 5 000 », « 99 999 ») : l'aide commune de la lecture (`formatCount`, MC17-EC58-6, MC18-M-2, MC19-M-10). */
 export const countText = formatCount;
@@ -1067,7 +1067,7 @@ function compareRow(
     const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
     const fp = input.fingerprint;
     // Avec des empreintes, la base n'est jamais montrée et chaque côté se compare par l'empreinte de sa valeur.
-    const changedSince = (v: TargetValue, b: TargetValue | undefined) => !spellings(ctx, f.target, v).some((x) => (fp ? fp(f.target, x) === b : sameValue(x, b)));
+    const changedSince = (v: TargetValue, b: TargetValue | undefined, raw?: string) => !writings(ctx, f.target, v, raw).some((x) => (fp ? fp(f.target, x) === b : sameValue(x, b)));
     const shown = { base: baseV === undefined || fp ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
     let final: TargetValue | undefined;
     let direction: ConnectorFieldChange['direction'] = 'none';
@@ -1092,8 +1092,8 @@ function compareRow(
       direction = f.master === 'project' ? 'to_file' : 'to_project';
       noteText = firstExchangeNote(f.master, input.mode, link ? 'field' : input.first ? 'connection' : 'line');
     } else {
-      const posChanged = changedSince(posV, baseV);
-      const fileChanged = changedSince(fileV, baseV);
+      const posChanged = changedSince(posV, baseV, item.title);
+      const fileChanged = changedSince(fileV, baseV, cells[idx]?.trim());
       if (posChanged && fileChanged) {
         direction = 'conflict';
         conflictId = `${id}|${f.target}`;

@@ -293,7 +293,7 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
       {analysis && !watching && (
         <>
           <p role="status" data-agenda-summary>
-            <strong>{rows.length ? summaryLine(totals, fresh.filter((r) => decisionOf(r, choices) === 'skip').length) : 'Tout est à jour.'}</strong>
+            <strong>{rows.length ? summaryLine(totals, fresh.filter((r) => decisionOf(r, choices) === 'skip').length) : analysis.unread.length ? 'Rien à mettre à jour parmi les événements lus.' : 'Tout est à jour.'}</strong>
           </p>
           <p className="muted small">
             Du {formatDateFr(analysis.from)} au {formatDateFr(addDays(analysis.to, -1))}. {plural(analysis.unchanged, 'élément déjà à jour', 'éléments déjà à jour')}.
@@ -301,6 +301,20 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
             {!analysis.writable && ' Agenda en lecture seule.'}
           </p>
           {analysis.problem && <p className="connectors-warning">{analysis.problem}</p>}
+          {analysis.unread.length > 0 && (
+            <div className="connectors-warning" data-agenda-unread>
+              <p>
+                {plural(analysis.unread.length, 'événement de l’agenda n’a pas pu être lu : il est laissé tel quel', 'événements de l’agenda n’ont pas pu être lus : ils sont laissés tels quels')}. Les autres sont comparés.
+              </p>
+              <ul className="connectors-lines">
+                {analysis.unread.map((u, i) => (
+                  <li key={i}>
+                    « {u.title} »{u.date && ` (${formatDateFr(u.date)})`} : {u.reason}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {redo > 0 && (
             <p className="connectors-warning" data-agenda-redo>
               {redo} choix à refaire : {redo > 1 ? 'ces lignes ont' : 'la ligne a'} changé depuis la comparaison précédente. Les autres choix sont gardés.

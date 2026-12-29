@@ -194,9 +194,13 @@ test('« Comparer » relance une comparaison déjà ouverte ; les choix des lign
 
     // Résultat encore affiché, deux éléments supprimés entre-temps : « Comparer » relit l'agenda.
     for (const x of items) await api(page, 'items.delete', { id: x.id, rev: x.rev });
+    // Un événement au fuseau inconnu est nommé, sans arrêter la comparaison (D-850).
+    dav.put('illisible.ics', vevent({ uid: 'illisible', summary: 'Comité lointain', start: `;TZID=Inconnu/Ailleurs:${isoToday().replaceAll('-', '')}T090000` }));
     const before = dav.log.length;
     await compare.click();
     await expect(summary).toHaveText('Rien à appliquer pour l’instant. En attente de votre choix : 2 à trancher.');
+    await expect(review.locator('[data-agenda-unread]')).toContainText('« Comité lointain »');
+    await shot(page, 'agenda-deux-sens-illisible');
     expect(dav.log.length).toBeGreaterThan(before);
 
     // Deux choix faits, puis l'un des deux événements change dans l'agenda : seul ce choix est à refaire, et c'est dit.
@@ -217,7 +221,7 @@ test('« Comparer » relance une comparaison déjà ouverte ; les choix des lign
     await compare.click();
     await expect(review.getByRole('alert')).toBeVisible();
     await expect(review.locator('[data-agenda-row="Relire"]').getByRole('combobox')).toHaveValue('remove');
-    expect(dav.resources.size).toBe(2);
+    expect(dav.resources.size).toBe(3); // les deux éléments, et l'événement illisible laissé tel quel
   } finally {
     await app.close();
     await dav.close();

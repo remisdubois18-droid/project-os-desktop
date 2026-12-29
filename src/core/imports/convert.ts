@@ -8,7 +8,7 @@ import type { FieldValue } from '../contracts/entities';
 import type { FieldDef } from '../contracts/method';
 import { displayValue, normalizeFieldValue, splitNames } from '../domain/fields';
 import { withoutUnit } from '../domain/number-format';
-import { plural, stripAccents } from '../domain/text';
+import { plural, receivedTitle, stripAccents } from '../domain/text';
 import { parseBoolean, parseDate, parseNumber } from '../domain/values';
 
 // Règles communes placées dans le noyau (CH-06, CH-12) : réexportées pour les appelants de l'import.
@@ -155,10 +155,12 @@ export interface CellRead {
 export function readTargetCell(target: Pick<ImportTargetOption, 'kind' | 'label' | 'values'>, field: FieldDef | undefined, raw: string, ctx: ConvertContext = {}): CellRead {
   const trimmed = raw.trim();
   switch (target.kind) {
-    case 'title':
-      return trimmed.length > TITLE_MAX_LENGTH
-        ? { value: null, display: trimmed, error: `Le titre dépasse ${TITLE_MAX_LENGTH} caractères.` }
-        : { value: trimmed || null, display: trimmed, error: null };
+    case 'title': {
+      const title = receivedTitle(raw);
+      return title.length > TITLE_MAX_LENGTH
+        ? { value: null, display: title, error: `Le titre dépasse ${TITLE_MAX_LENGTH} caractères.` }
+        : { value: title || null, display: title, error: null };
+    }
     case 'ref':
       return { value: trimmed || null, display: trimmed, error: null };
     case 'state':
