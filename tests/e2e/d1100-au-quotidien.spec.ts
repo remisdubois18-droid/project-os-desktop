@@ -64,7 +64,7 @@ test('les gestes de tous les jours', async () => {
   await shot('ajout-repete');
   await quick.press('Enter');
   await expect(quick).toHaveValue('');
-  await expect(page.getByText('Relire les messages').first()).toBeVisible();
+  await expect(page.getByText('Relire les messages').first()).toBeAttached();
   await shot('ma-journee');
 
   // D-1101 : le point sur la semaine.

@@ -7,7 +7,7 @@ import { projectWritable } from '../../../core/domain/project-writable';
 import { toApiError } from '../../api/client';
 import { Sign } from '../../components/icons';
 import { useToast } from '../../components/toast';
-import { usePrefs } from '../../shell/menu/usePreferences';
+import { usePrefs, type Preferences } from '../../shell/menu/usePreferences';
 import { projectTabs } from '../registry';
 import type { ProjectContext } from '../types';
 
@@ -32,13 +32,12 @@ export function firstSteps(ctx: ProjectContext): FirstStep[] {
   const steps: FirstStep[] = [];
   if (action) steps.push({ key: 'action', label: `ajouter un élément « ${action.label} »`, done: has((k) => !isMeeting(k)), run: () => ctx.createItem(action.key) });
   if (meeting) steps.push({ key: 'meeting', label: 'planifier une réunion', done: has(isMeeting), run: () => (tabAvailable(ctx, 'meetings') ? ctx.showTab('meetings') : ctx.createItem(meeting.key)) });
-  steps.push({ key: 'sheet', label: 'compléter la fiche du projet', done: ctx.project.description.trim() !== '', run: () => ctx.showTab('sheet') });
+  steps.push({ key: 'sheet', label: 'compléter la fiche du projet', done: !!ctx.project.description?.trim(), run: () => ctx.showTab('sheet') });
   return steps;
 }
 
 export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
   const prefs = usePrefs();
-  const toast = useToast();
   // Copie partielle, projet clôturé : les gestes proposés écriraient.
   if (!projectWritable(ctx.project) || ctx.items.length > FIRST_STEPS_ITEMS_MAX) return null;
   const { start } = prefs ?? {};
@@ -46,21 +45,12 @@ export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
   const steps = firstSteps(ctx);
   const done = steps.filter((s) => s.done).length;
   if (done === steps.length) return null;
-  const hide = () => {
-    if (!prefs || !start) return;
-    // Les plus anciens cèdent leur place : la liste reste bornée.
-    prefs.save(START_SCOPE, { ...start, hidden: [...start.hidden, ctx.project.id].slice(-200) }).catch((e: unknown) => toast.error('Le cadre n’a pas pu être masqué', [toApiError(e).message]));
-  };
   return (
     <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
       <div className="cockpit-start-head">
         <h2 id="cockpit-start-h">Commencez par</h2>
         {done > 0 && <span className="small muted">{`${done} sur ${steps.length}`}</span>}
-        {prefs?.canSave && (
-          <button type="button" className="link-button small" onClick={hide}>
-            Masquer
-          </button>
-        )}
+        {prefs?.canSave && <HideSteps prefs={prefs} projectId={ctx.project.id} />}
       </div>
       <ul>
         {steps.map((s) => (
@@ -79,5 +69,19 @@ export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
         ))}
       </ul>
     </section>
+  );
+}
+
+function HideSteps({ prefs, projectId }: { prefs: Preferences; projectId: string }) {
+  const toast = useToast();
+  const { start } = prefs;
+  const hide = () => {
+    // Les plus anciens cèdent leur place : la liste reste bornée.
+    prefs.save(START_SCOPE, { ...start, hidden: [...start.hidden, projectId].slice(-200) }).catch((e: unknown) => toast.error('Le cadre n’a pas pu être masqué', [toApiError(e).message]));
+  };
+  return (
+    <button type="button" className="link-button small" onClick={hide}>
+      Masquer
+    </button>
   );
 }
