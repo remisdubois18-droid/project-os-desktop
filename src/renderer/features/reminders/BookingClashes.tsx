@@ -1,13 +1,15 @@
 /**
  * Réservations de salles et de matériel dans « Rappels » : celles de la personne qui sont en conflit (D-822), et le message quand une réunion déplacée
- * emmène les siennes (D-821), d'où que la réunion ait été déplacée.
+ * emmène les siennes, ou qu'une réunion annulée les libère (D-821), d'où que le geste vienne.
  */
 import { useEffect, useRef } from 'react';
 import { bookingLine, datesText, spanText, thingText } from '../../../core/bookings/words';
 import type { BookingClash } from '../../../core/contracts/api/bookings';
 import { plural } from '../../../core/domain/text';
-import { call, onAppEvent } from '../../api/client';
+import { saveAgain } from '../../api/bookings';
+import { call, onAppEvent, toApiError, withBatch } from '../../api/client';
 import { useQuery, type QueryState } from '../../api/hooks';
+import { refusalText } from '../../api/refusal';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
 import type { Route } from '../../shell/navigation';
@@ -31,6 +33,19 @@ export function useBookingClashes(onOpen: (route: Route) => void): QueryState<Bo
   useEffect(
     () =>
       onAppEvent('data.changed', (notices) => {
+        if (notices.some((n) => n.action === 'booking.cancelled')) {
+          call('bookings.takeReleased', {}).then(
+            (freed) => {
+              if (freed.length === 0) return;
+              const one = freed[0]!;
+              const back = () => withBatch(async (by) => { for (const b of freed) await saveAgain(b, undefined, by); });
+              now.current.toast.info(freed.length === 1 ? `Réunion annulée, réservation annulée aussi : ${thingText(one.thingName, one.quantity)}, ${spanText(one)}.` : `Réunion annulée, ${freed.length} réservations annulées aussi.`, {
+                actions: [{ label: freed.length === 1 ? 'Garder la réservation' : 'Garder les réservations', run: () => void back().catch((e: unknown) => now.current.toast.error('La réservation n’a pas été remise.', [refusalText(toApiError(e))])) }],
+              });
+            },
+            () => undefined,
+          );
+        }
         // Déplacée par un collègue, la réservation donne le même événement : seules celles d'ici sont rendues.
         if (!notices.some((n) => n.action === 'booking.moved')) return;
         call('bookings.takeMoved', {}).then(

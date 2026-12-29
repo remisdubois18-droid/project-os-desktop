@@ -130,6 +130,8 @@ export const bookingsParams = {
   'bookings.conflicts': z.strictObject({}),
   /** Réservations que cet ordinateur vient de déplacer avec leur réunion (D-821) ; chacune n'est rendue qu'une fois. */
   'bookings.takeMoved': z.strictObject({}),
+  /** Réservations que cet ordinateur vient d'annuler avec leur réunion (D-821) ; chacune n'est rendue qu'une fois. */
+  'bookings.takeReleased': z.strictObject({}),
 };
 
 export interface BookingsResults {
@@ -145,6 +147,7 @@ export interface BookingsResults {
   'bookings.cancelSeries': Booking[];
   'bookings.conflicts': BookingClash[];
   'bookings.takeMoved': Booking[];
+  'bookings.takeReleased': Booking[];
 }
 
 export type BookingsApi = ModuleApi<typeof bookingsParams, BookingsResults>;
