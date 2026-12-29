@@ -98,6 +98,7 @@ export const KIND_LABELS: Record<string, string> = {
   survey: 'Sondage',
   runsheet: 'Déroulé heure par heure',
   plan_study: 'Étude du planning',
+  connector_check: 'Suivi d’une connexion',
   analysis: 'Analyse',
   timesheet: 'Temps passés',
   timesheet_remaining: 'Reste à faire réestimé',
