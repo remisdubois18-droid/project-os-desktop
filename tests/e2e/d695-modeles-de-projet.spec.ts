@@ -131,9 +131,13 @@ test('D-695 à D-697 : du modèle au projet, et retour', async () => {
   // « Nouveau projet » le propose ; l'accueil du Studio aussi.
   await rubrique(page, 'Projets');
   await nouveauProjet(page);
-  await dialog.getByRole('button', { name: 'Partir d’un modèle de projet…' }).click();
-  await dialog.locator('#pft-template').selectOption({ index: 2 });
+  // D-991 : les modèles sont une façon de commencer, sous leur type de projet.
+  await dialog.getByTestId('wizard-starts').getByRole('radio', { name: /^Modèle «/ }).nth(1).check();
+  await dialog.getByRole('button', { name: 'Continuer' }).click();
   await expect(dialog.getByText('Intégrateur')).toBeVisible();
+  // « Annuler » ramène au choix du type, le modèle toujours coché.
+  await dialog.getByRole('button', { name: 'Annuler' }).click();
+  await expect(dialog.getByTestId('wizard-starts').getByRole('radio', { name: /^Modèle «/ }).nth(1)).toBeChecked();
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await rubrique(page, 'Modèles');
   await page.getByRole('button', { name: /^Messagerie/ }).click();

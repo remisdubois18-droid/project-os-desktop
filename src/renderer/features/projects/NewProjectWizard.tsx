@@ -1,5 +1,5 @@
 /**
- * Création guidée d'un projet (UC-04, UC-05) : 1) choix explicite d'une méthode et de sa version,
+ * Création guidée d'un projet (UC-04, UC-05) : 1) le type du projet, dont la méthode se déduit (D-990), ou une méthode choisie à la main,
  * 2) informations minimales, avec paramètres avancés facultatifs sans perte de saisie,
  * 3) seulement si la méthode en propose : éléments de départ décochables, créés après le projet (Q-STU-4, stu-T7).
  *
@@ -36,20 +36,20 @@ import { ClosedLessons } from './ClosedLessons';
 import { latestPublishedMethods, projectCopyKeys } from './method-choices';
 import { askConfirm } from '../../components/confirm-dialog';
 import { Sign } from '../../components/icons';
-import { FROM_TEMPLATE_ENTRY } from './project-templates/template-texts';
+import { lazyScreen } from '../../components/lazy-screen';
+import { offeredTypes, typeOfMethod, type OfferedType, type ProjectStart } from '../../../core/project-types';
+import { ProjectTypeChoice, startId } from './ProjectTypeChoice';
+import './project-types.css';
 import { isLinkField } from '../../../core/domain/link-fields';
+
+const CreateFromTemplateDialog = lazyScreen(() => import('./project-templates/CreateFromTemplateDialog'), 'CreateFromTemplateDialog');
 
 /** D-356 : phrase du groupe des méthodes prêtes à l'emploi de « Nouveau projet ». */
 export const WIZARD_LIBRARY_NOTE =
   'Choisie ici, une méthode est ajoutée à l’Espace de travail quand vous continuez ; elle sera ensuite proposée pour vos autres projets. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
-/** D-810 : méthodes écrites pour un type de projet, dans leur propre groupe, avant les façons de gérer. */
-export const PROJECT_TYPES_TITLE = 'Méthodes par type de projet';
-
 /** UXI-12 : copies de méthode faites en ajoutant une rubrique à un seul projet, rangées à part. */
 export const PROJECT_COPIES_TITLE = 'Copies faites pour un projet';
-export const PROJECT_TYPES_NOTE =
-  'Chacune arrive avec les rubriques utiles à ce type de projet, par exemple les achats et les réceptions. Choisie ici, elle est ajoutée à l’Espace de travail quand vous continuez. Ses valeurs sont des exemples, modifiables en copiant la méthode.';
 
 /** Méthode proposée par défaut pour un nouveau projet (R4). */
 const RECOMMENDED_FIRST_METHOD = 'builtin.simple';
@@ -370,12 +370,9 @@ export function NewProjectWizard({
   onCreated,
   initialMethod,
   fromRequest,
-  onTemplate,
 }: {
   onClose: () => void;
   onCreated: (id: string) => void;
-  /** D-696 : partir d'un modèle de projet ; absent : aucun modèle n'est prêt. */
-  onTemplate?: (() => void) | undefined;
   /**
    * Projet créé pour une demande acceptée (audit du 2026-12-11, FUN-02) : nom et description préremplis ; `link` rattache le
    * projet à la demande **dans le même lot** que sa création (D-314) — le projet n'existe que si le rattachement réussit.
@@ -445,7 +442,7 @@ export function NewProjectWizard({
   const allMethods = useQuery(() => (canAddLibrary ? call('methods.list', { includeDrafts: true }) : Promise.resolve([])), [canAddLibrary, methods.data], exceptProjectContent);
   const library = useMemo(() => (canAddLibrary && allMethods.data ? libraryChoices(allMethods.data) : []), [canAddLibrary, allMethods.data]);
   const [libraryPick, setLibraryPick] = useState<string | null>(null);
-  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set(['wizard-project-types']));
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(new Set());
   const picked = library.find((e) => e.definition.key === libraryPick) ?? null;
   const [libraryError, setLibraryError] = useState<ApiError | null>(null);
   const [adding, setAdding] = useState(false);
@@ -480,6 +477,24 @@ export function NewProjectWizard({
     return missingRequired(defs, values, { title: name });
   }, [chosen, fields, name]);
 
+  // D-990 : types proposés, d'après les méthodes et les modèles de cet Espace de travail.
+  const templates = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [composing, setComposing] = useState(false);
+  const types = useMemo(
+    () =>
+      methods.data && allMethods.data
+        ? offeredTypes({
+            methods: choices.filter((m) => !copyKeys.has(m.key)),
+            library,
+            defaultKey: recommended?.key ?? null,
+            templates: (templates.data ?? []).filter((t) => t.items > 0),
+            derivedFrom: new Map(allMethods.data.map((m) => [m.key, m.derivedFromKey])),
+          })
+        : null,
+    [methods.data, allMethods.data, choices, copyKeys, library, recommended, templates.data],
+  );
+
   // Garde de sortie (UI-02) : diff effectif — nom, code, description ou un champ de la fiche projet renseigné.
   const dirty =
     name !== (fromRequest?.name ?? '') ||
@@ -499,7 +514,7 @@ export function NewProjectWizard({
   const withFlows = flowsOf === flowsKey;
   // UXI-11 : à l'étape du choix, le nombre d'étapes est celui de la méthode cochée ; rien n'est annoncé tant qu'elle n'est pas lue.
   const stepsOf = picked && step === 1 ? starterItems(picked.definition) : starters;
-  const totalSteps = !chosen && !(picked && step === 1) ? null : stepsOf.length > 0 ? 3 : 2;
+  const totalSteps = templateId && step === 1 ? null : !chosen && !(picked && step === 1) ? null : stepsOf.length > 0 ? 3 : 2;
   // « Créer le projet et fermer » (garde de sortie) sauterait l'étape des éléments de départ : non proposé si la méthode
   // en a (stu-T7) ; la garde ne propose alors que de rester ou d'abandonner.
   const canSave = step === 2 && chosen !== undefined && name.trim() !== '' && selectedKey !== null && selectedVersion !== null && requiredMissing.length === 0 && starters.length === 0;
@@ -565,10 +580,26 @@ export function NewProjectWizard({
     else onCreated(id);
   };
 
+  /** Un modèle crée son projet dans sa propre fenêtre : rien de ce qui est déjà saisi ici n'y passerait. */
+  const shownTypes = useMemo(
+    () => (!fromRequest && !dirty ? types : (types ?? []).map((t) => ({ ...t, starts: t.starts.filter((s) => s.kind !== 'template') })).filter((t) => t.starts.length > 0)),
+    [types, fromRequest, dirty],
+  );
+  const methodInUse = picked ? { key: picked.definition.key } : choices.find((m) => m.key === selectedKey);
+  const template = (shownTypes ?? []).flatMap((t) => t.starts).find((s) => s.kind === 'template' && s.id === templateId);
+  const chosenType = template ? shownTypes?.find((t) => t.starts.includes(template)) : methodInUse && shownTypes?.find((t) => t.type.key === typeOfMethod(methodInUse).key);
+  const chooseStart = (s: ProjectStart) => {
+    if (s.kind === 'template') return setTemplateId(s.id);
+    if (s.kind === 'library') chooseLibrary(s.key);
+    else chooseMethod(s.key);
+  };
+  const chooseType = (t: OfferedType) => chooseStart(t.starts[0]!);
+
   /** Méthode changée à l'étape 1 : les champs que la nouvelle méthode ne connaît pas sont perdus — averti d'abord. */
   const chooseMethod = (key: string) => {
     // Retour à la méthode déjà retenue (après un choix dans le groupe des prêtes à l'emploi) : rien ne change, ni version ni champs.
     if (key === selectedKey) {
+      setTemplateId(null);
       setLibraryPick(null);
       setLibraryError(null);
       return;
@@ -577,6 +608,7 @@ export function NewProjectWizard({
     const apply = () => {
       setMethodKey(key);
       setVersion(null);
+      setTemplateId(null);
       setLibraryPick(null);
       setLibraryError(null);
     };
@@ -589,6 +621,7 @@ export function NewProjectWizard({
   const chooseLibrary = (key: string) => {
     const filled = Object.keys(fields).some((k) => fieldDiffers(suggested.current[k], fields[k]));
     const apply = () => {
+      setTemplateId(null);
       setLibraryPick(key);
       setLibraryError(null);
     };
@@ -598,6 +631,7 @@ export function NewProjectWizard({
     });
   };
 
+  const methodsOpen = openGroups.has('wizard-methods');
   // Un groupe ouvert le reste quand la personne choisit une méthode dans l'autre.
   const rememberGroup = (id: string, open: boolean) =>
     setOpenGroups((prev) => {
@@ -625,13 +659,13 @@ export function NewProjectWizard({
           {entries.map((e) => (
             <Fragment key={e.definition.key}>
               <label className={e.definition.key === libraryPick ? 'method-choice selected' : 'method-choice'} data-library-choice={e.definition.key}>
-                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
+                <input type="radio" name="method" value={e.definition.key} checked={e.definition.key === libraryPick && !template} disabled={adding} onChange={() => chooseLibrary(e.definition.key)} />
                 <span className="method-choice-body">
                   <span className="method-choice-title">{e.definition.name}</span>
                   <span className="muted">{firstSentence(e.idea).head}</span>
                 </span>
               </label>
-              {e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
+              {methodsOpen && e.definition.key === libraryPick && <MethodSummary definition={e.definition} rest={firstSentence(e.idea).rest} />}
             </Fragment>
           ))}
         </fieldset>
@@ -646,7 +680,7 @@ export function NewProjectWizard({
           type="radio"
           name="method"
           value={m.key}
-          checked={m.key === selectedKey && !libraryPick}
+          checked={m.key === selectedKey && !libraryPick && !template}
           disabled={adding}
           onChange={() => chooseMethod(m.key)}
         />
@@ -661,12 +695,13 @@ export function NewProjectWizard({
         </span>
       </label>
       {/* Hors du libellé du bouton radio : le détail déplié n'entre pas dans son nom lu. */}
-      {m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
+      {methodsOpen && m.key === selectedKey && !libraryPick && <MethodSummary definition={chosen?.definition} rest={methodWords(m).rest} />}
     </Fragment>
   );
 
   /** « Continuer » : une méthode prête à l'emploi est d'abord ajoutée à l'espace, puis choisie ; un refus est montré, rien d'autre ne change. */
   const next = async () => {
+    if (template) return setComposing(true);
     if (!picked) return setStep(2);
     if (addingRef.current) return; // double clic : l'ajout en cours suffit
     addingRef.current = true;
@@ -719,10 +754,17 @@ export function NewProjectWizard({
     return <StarterItemsStep def={startedProject.definition} projectId={startedProject.id} onDone={() => onCreated(startedProject.id)} />;
   }
 
+  if (composing && template?.kind === 'template') {
+    return <CreateFromTemplateDialog templateId={template.id} onClose={() => setComposing(false)} onMade={onClose} onOpen={onCreated} />;
+  }
+
+  /** Résumé de la méthode retenue, sous le type : le mot « méthode » n'arrive qu'ici. */
+  const words = picked ? { name: picked.definition.name, ...firstSentence(picked.idea) } : chosen ? { name: chosen.name, ...methodWords(chosen) } : null;
+
   return (
     <>
     <Modal
-      title={`${fromRequest ? `Projet pour la demande ${fromRequest.ref}` : 'Nouveau projet'} — ${step === 1 ? 'choisir une méthode' : 'informations'}`}
+      title={`${fromRequest ? `Projet pour la demande ${fromRequest.ref}` : 'Nouveau projet'} — ${step === 1 ? 'type de projet' : 'informations'}`}
       onClose={requestClose}
       ownQuestion
       wide
@@ -731,7 +773,7 @@ export function NewProjectWizard({
           <>
             <Button onClick={requestClose}>Annuler</Button>
             <Button variant="primary" disabled={(!selectedKey && !picked) || adding} onClick={() => void next()}>
-              {adding ? 'Ajout de la méthode…' : picked ? 'Ajouter la méthode et continuer' : 'Continuer'}
+              {adding ? 'Ajout de la méthode…' : picked && methodsOpen && !template ? 'Ajouter la méthode et continuer' : 'Continuer'}
             </Button>
           </>
         ) : (
@@ -754,38 +796,45 @@ export function NewProjectWizard({
       </p>
       {methods.loading && !methods.data && <Spinner />}
       <ErrorBanner error={methods.error} />
-      {step === 1 && onTemplate && !dirty && (
-        <p>
-          Vous avez déjà des modèles de projet. <Button size="sm" onClick={onTemplate}>{FROM_TEMPLATE_ENTRY}</Button>
-        </p>
+      {step === 1 && !shownTypes && !methods.error && !allMethods.error && <Spinner />}
+      {step === 1 && shownTypes && <ProjectTypeChoice types={shownTypes} chosen={chosenType} start={template ? startId(template) : methodInUse ? `methode:${methodInUse.key}` : null} disabled={adding} onType={chooseType} onStart={chooseStart} />}
+      {step === 1 && libraryError && <ErrorBanner error={libraryError} />}
+      {step === 1 && !template && words && (
+        <div className="project-type-method" data-testid="wizard-method-used">
+          <p>
+            Méthode utilisée : <strong>{words.name}</strong>. <span className="muted">{words.head}</span>
+          </p>
+          {!methodsOpen && <MethodSummary definition={picked?.definition ?? chosen?.definition} rest={words.rest} />}
+        </div>
       )}
-      {step === 1 && libraryGroup('wizard-project-types', PROJECT_TYPES_TITLE, PROJECT_TYPES_NOTE, library.filter((e) => e.projectType))}
       {step === 1 && (
-        <fieldset className="method-choices">
-          <legend>Méthode du projet</legend>
-          {choices.filter((m) => !copyKeys.has(m.key)).map(methodChoice)}
-        </fieldset>
-      )}
-      {step === 1 && copies.length > 0 && (
-        <details
-          className="method-library"
-          data-testid="wizard-project-copies"
-          open={openGroups.has('wizard-project-copies') || (!libraryPick && copies.some((m) => m.key === selectedKey))}
-          onToggle={(ev) => rememberGroup('wizard-project-copies', ev.currentTarget.open)}
-        >
-          <summary>
-            {PROJECT_COPIES_TITLE} ({copies.length})
-          </summary>
-          <p className="muted small">Une rubrique ajoutée à un seul projet crée une copie de sa méthode. Choisissez-en une pour repartir des mêmes rubriques.</p>
+        <details className="method-library" data-testid="wizard-methods" open={methodsOpen} onToggle={(ev) => ev.target === ev.currentTarget && rememberGroup('wizard-methods', ev.currentTarget.open)}>
+          <summary>Choisir une autre méthode</summary>
           <fieldset className="method-choices">
-            <legend className="sr-only">{PROJECT_COPIES_TITLE}</legend>
-            {copies.map(methodChoice)}
+            <legend>Méthode du projet</legend>
+            {choices.filter((m) => !copyKeys.has(m.key)).map(methodChoice)}
           </fieldset>
+          {copies.length > 0 && (
+            <details
+              className="method-library"
+              data-testid="wizard-project-copies"
+              open={openGroups.has('wizard-project-copies') || (!libraryPick && copies.some((m) => m.key === selectedKey))}
+              onToggle={(ev) => rememberGroup('wizard-project-copies', ev.currentTarget.open)}
+            >
+              <summary>
+                {PROJECT_COPIES_TITLE} ({copies.length})
+              </summary>
+              <p className="muted small">Une rubrique ajoutée à un seul projet crée une copie de sa méthode. Choisissez-en une pour repartir des mêmes rubriques.</p>
+              <fieldset className="method-choices">
+                <legend className="sr-only">{PROJECT_COPIES_TITLE}</legend>
+                {copies.map(methodChoice)}
+              </fieldset>
+            </details>
+          )}
+          {libraryGroup('wizard-library', 'Plus de méthodes prêtes à l’emploi', WIZARD_LIBRARY_NOTE, library.filter((e) => !e.projectType))}
         </details>
       )}
-      {step === 1 && libraryError && <ErrorBanner error={libraryError} />}
-      {step === 1 && libraryGroup('wizard-library', 'Plus de méthodes prêtes à l’emploi', WIZARD_LIBRARY_NOTE, library.filter((e) => !e.projectType))}
-      {step === 1 && selectedKey && !libraryPick && <ClosedLessons methodKey={selectedKey} />}
+      {step === 1 && selectedKey && !libraryPick && !template && <ClosedLessons methodKey={selectedKey} />}
       {step === 2 && (
         <form id="new-project-form" onSubmit={submit}>
           <ErrorBanner error={error} />
