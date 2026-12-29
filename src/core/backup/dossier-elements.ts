@@ -14,6 +14,7 @@ import { CONSTRAINT_LABELS, type ConstraintType } from '../domain/task-constrain
 import { plural } from '../domain/text';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 import { meetingTypeOf, resolveMeetingsConfig } from '../meetings/config';
+import { readableNote } from '../meetings/note-text';
 import { participantsBody } from '../meetings/minutes';
 import { escapeXml } from '../documents/xml';
 
@@ -136,11 +137,12 @@ export function dossierElements(input: DossierElementsInput): DossierElements {
           ...fact('Statut', stateLabel(i)),
           ...(findType(def, str(i.type_key))?.fields ?? []).flatMap((f) => fact(f.label, value(f, fields))),
           ...(d.start_time ? [`Horaire : de ${str(d.start_time)} à ${str(d.end_time)}`] : []),
+          ...fact('À lire avant', readableNote(str(d.briefing))),
           ...fact('Modalité', MEETING_MODALITY_LABELS[str(d.modality) as MeetingModality] ?? ''),
         ],
         participants: participantsBody(ordered(input.participants).map((p) => ({ name: str(p.name), role: str(p.role) || null, attendance: str(p.attendance) }) as Parameters<typeof participantsBody>[0][number])),
-        agenda: ordered(input.agenda).map((a) => ({ title: `${str(a.title) || name(str(a.item_id)) || 'Point sans titre'}${a.outcome === 'postponed' ? ' (reporté)' : ''}`, notes: str(a.notes) })),
-        notes: str(d.general_notes),
+        agenda: ordered(input.agenda).map((a) => ({ title: `${str(a.title) || name(str(a.item_id)) || 'Point sans titre'}${a.outcome === 'postponed' ? ' (reporté)' : ''}`, notes: readableNote(str(a.notes)) })),
+        notes: readableNote(str(d.general_notes)),
         minutes: last
           ? {
               label: `Compte rendu, version ${str(last.version)}, publiée le ${day(last.published_at)} par ${str(last.published_by)}${last.reason ? ` (correction : ${str(last.reason)})` : ''}`,

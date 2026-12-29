@@ -29,6 +29,7 @@ import { useQuery } from '../../api/hooks';
 import { Badge, Button, ErrorBanner, Spinner } from '../../components/ui';
 import { LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
 import type { ProjectContext } from '../types';
+import { BriefingBlock } from './BriefingBlock';
 import { concernsProject, takeParticipants, type ParticipantToTake } from './common';
 import { AgendaEditor } from './AgendaEditor';
 import { Participants } from './Participants';
@@ -598,6 +599,7 @@ export function PreparationPanel({ detail, ctx, onOpenMeeting }: { detail: Meeti
 
       {/* Mandat D-288, r3-avant (RD-1b) : préparer la séance à un seul endroit. */}
       <BeforeSession detail={detail} ctx={ctx} />
+      <BriefingBlock key={meetingId} detail={detail} ctx={ctx} prep={prep.data ?? null} />
       <SeanceDossier detail={detail} ctx={ctx} previousMeetingId={prep.data?.previousMeeting?.id ?? null} />
 
       {/* Audit du 21/12 (NOV-06, ERG-02) : suggestions repliées ; le nombre d'éléments est dit dans l'intitulé. */}

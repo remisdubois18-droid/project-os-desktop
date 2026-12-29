@@ -233,6 +233,7 @@ const COLUMN_WORDS: Readonly<Record<string, string>> = {
   revert_reason: 'Motif d’annulation',
   notes: 'Notes',
   general_notes: 'Notes',
+  briefing: 'À lire avant',
   uncertain: 'À confirmer',
   duration_min: 'Durée (minutes)',
   presenter: 'Intervenant',

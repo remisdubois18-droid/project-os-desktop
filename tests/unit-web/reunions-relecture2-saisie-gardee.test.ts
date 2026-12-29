@@ -91,7 +91,7 @@ async function open(p: (typeof PLACES)[number], d: object = detail()) {
     p.key === 'minutes:m1'
       ? playScreen(MinutesPanel, { detail: d }, ['DraftEditor', 'RecoveredBanner', 'FormField'])
       : // Le point et les notes générales ont chacun leur composant ; la console rend les points par ses enfants.
-        playScreen(SessionPanel, { detail: d, ctx }, [p.key === 'general:m1' ? 'GeneralNotes' : 'SessionConsole', 'PointNotes', 'RecoveredBanner']);
+        playScreen(SessionPanel, { detail: d, ctx }, [p.key === 'general:m1' ? 'GeneralNotes' : 'SessionConsole', 'PointNotes', 'NoteArea', 'RecoveredBanner']);
   s.render();
   await s.settle();
   return s;

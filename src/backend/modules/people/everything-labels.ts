@@ -262,6 +262,7 @@ export const COLUMN_WORDS: Readonly<Record<string, string>> = {
   note: 'Note',
   notes: 'Notes',
   general_notes: 'Notes',
+  briefing: 'À lire avant',
   comment: 'Commentaire',
   reserves: 'Réserves',
   reason: 'Motif',
