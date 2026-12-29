@@ -39,6 +39,7 @@ export const TEAM_TABLES = [
   'suppliers_cards',
   'bookings_things',
   'bookings_slots',
+  'booking_cancel_notices',
   'workcal_team',
   'workcal_team_days',
   'workcal_team_rhythms',

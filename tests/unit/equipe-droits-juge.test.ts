@@ -430,6 +430,18 @@ describe('portée de l’équipe', () => {
     expect(team(edits, day('Alex Petit'))).toEqual({ code: 'people' });
     expect(team(owner, day('Alex Petit'))).toBeNull();
   });
+  it('ne laisse changer l’annuaire des fournisseurs qu’à qui a accès aux achats (EQ-1)', () => {
+    const fiche = (kind: TeamRow['kind']) => row(kind, 'suppliers_cards', ['s1'], kind === 'insert' ? { id: 's1', name: 'ACME' } : kind === 'update' ? { name: 'ACME' } : {});
+    const achats = author({ budget: 'edit' });
+    for (const kind of ['insert', 'update', 'delete'] as const) {
+      expect(team(achats, fiche(kind)), `achats ${kind}`).toBeNull();
+      expect(team(owner, fiche(kind)), `responsable ${kind}`).toBeNull();
+      expect(team(admin, fiche(kind)), `administrateur ${kind}`).toBeNull();
+      expect(team(edits, fiche(kind)), `tâches seules ${kind}`).toEqual({ code: 'procurement' });
+      expect(team(author({}), fiche(kind)), `lecture ${kind}`).toEqual({ code: 'procurement' });
+    }
+    expect(refusalMessage({ code: 'procurement' }, 'team')).toContain('accès aux achats');
+  });
   it('garde la fiche et la capacité d’un membre à lui et aux administrateurs ; personne ne la retire', () => {
     const moi = author({ taches: 'edit' }, { personId: 'f' });
     const capacity = (id: string) => row('insert', 'resources_capacities', [id, 'j', 'week'], { capacity: 3 });
@@ -444,6 +456,41 @@ describe('portée de l’équipe', () => {
     expect(team(admin, rename('g', 'Zoé'))).toBeNull();
     for (const name of ['', ' ', '\u200b', 'a\u0000b', 'x'.repeat(5000), 3]) expect(team(admin, rename('g', name)), JSON.stringify(name).slice(0, 12)).toEqual({ code: 'value', table: 'people' });
     for (const who of [moi, owner, admin]) expect(team(who, row('delete', 'people', ['f']))).toEqual({ code: 'unexpected', table: 'people' });
+  });
+});
+
+describe('une colonne qui nomme une personne ne porte pas le nom d’un autre (EQ-5, EQ-9)', () => {
+  const edits = author({ taches: 'edit' });
+  it('refuse « créé par » au nom d’un autre membre, accepte le sien, tolère le vide', () => {
+    expect(judge(edits, newItem('n', 'task', { created_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
+    expect(judge(edits, newItem('n', 'task', { created_by: 'Camille Martin' }))).toBeNull();
+    // Une mise à jour ordinaire, sans toucher au nom, reste permise ; modifier l’élément d’un autre ne repose pas « créé par » sur un autre.
+    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x' }))).toBeNull();
+    // Le responsable du projet peut porter le nom d'un autre (partage, reprise de fichier).
+    expect(judge(owner, newItem('n', 'task', { created_by: 'Alex Petit' }))).toBeNull();
+  });
+});
+
+describe('ligne de Journal relue comme une vérité : droit de la rubrique citée (EQ-2, D-856)', () => {
+  const ligneJournal = (action: string, item: string) => row('insert', 'events', ['fe'], { id: 'fe', project_id: P, actor_id: ME, entity_kind: 'item', entity_id: item, action });
+  it('demande la Modification sur la rubrique de l’élément cité pour un accord redonné ou un passage de statut', () => {
+    for (const action of ['amount_agreed', 'transitioned']) {
+      // Sur un élément de budget, il faut la Modification sur le Budget.
+      expect(judge(author({}), ligneJournal(action, 'c1')), `lecture ${action}`).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
+      expect(judge(author({ taches: 'edit' }), ligneJournal(action, 'c1')), `tâches ${action}`).toEqual({ code: 'right', missing: [{ rubric: 'budget', right: 'edit' }] });
+      // Sur une tâche, c'est la rubrique Tâches qui est demandée ; qui l'a l'écrit.
+      expect(judge(author({ taches: 'edit' }), ligneJournal(action, 't1')), `tâche ${action}`).toBeNull();
+      // Qui a le Budget garde le droit de donner l'accord.
+      expect(judge(author({ budget: 'edit' }), ligneJournal(action, 'c1')), `budget ${action}`).toBeNull();
+    }
+  });
+  it('refuse une action réglée qui cite un élément inconnu', () => {
+    expect(judge(author({ budget: 'edit' }), ligneJournal('amount_agreed', 'inconnu'))).toEqual({ code: 'unknown', table: 'events' });
+  });
+  it('lit l’action en clair : écrite comme un texte long, la ligne est refusée', () => {
+    const base = ligneJournal('amount_agreed', 'c1');
+    const horsClair = { ...base, cells: [...base.cells.filter((c) => c.column !== 'action'), { column: 'action', large: 'amount_agreed' }] };
+    expect(judge(author({}), horsClair)).toEqual({ code: 'unexpected', table: 'events' });
   });
 });
 

@@ -2,6 +2,7 @@
 @layer apparence {
 .suppliers-pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 0 var(--space-3); }
 .suppliers-under { display: block; color: var(--muted); font-size: var(--size-small); }
+.suppliers-author { margin: 0 0 var(--space-3); color: var(--muted); font-size: var(--size-small); }
 .suppliers-amount { display: block; white-space: nowrap; }
 .suppliers-page .finance-num { white-space: nowrap; }
 .suppliers-table tbody th { background: inherit; color: var(--text); font-size: var(--size-body); font-weight: var(--weight-medium); }
@@ -17,6 +18,12 @@
 .suppliers-outside ul { display: grid; gap: var(--space-1); max-height: 16rem; margin: var(--space-2) 0 0; padding: 0; overflow: auto; list-style: none; }
 .suppliers-outside li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .suppliers-outside li .small { flex: 1; min-width: 8rem; }
+/* Fiches de même nom à réunir (EQ-11) : même cadre que « pas encore dans l'annuaire ». */
+.suppliers-twins { margin-bottom: var(--space-3); padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2); }
+.suppliers-twins h2 { margin: 0; font-size: var(--size-body); }
+.suppliers-twins ul { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
+.suppliers-twins li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.suppliers-twins li .small { flex: 1; min-width: 8rem; }
 .suppliers-warning { padding: 10px 14px; border-left: 3px solid var(--warning); border-radius: var(--radius); background: var(--warning-soft); }
 .suppliers-warning :is(p, ul) { margin: 0; }
 .item-supplier { margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--surface-2); }

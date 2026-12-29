@@ -92,7 +92,7 @@ export function editDocx(path: string, transform: (xml: string, name: string) =>
 
 /** Remplace le texte d'un contrôle de contenu balisé `pos:<tag>` (première occurrence). */
 export function setControlText(xml: string, tag: string, text: string): string {
-  const re = new RegExp(`(<w:tag w:val="${tag.replace(/[[\].]/g, '\\$&')}"/>[\\s\\S]*?<w:sdtContent>)([\\s\\S]*?)(</w:sdtContent>)`);
+  const re = new RegExp(`(<w:tag w:val="${tag.replace(/[\\[\].]/g, '\\$&')}"/>[\\s\\S]*?<w:sdtContent>)([\\s\\S]*?)(</w:sdtContent>)`);
   if (!re.test(xml)) throw new Error(`Contrôle introuvable : ${tag}`);
   return xml.replace(re, (_, a: string, _b: string, c: string) => `${a}<w:r><w:t xml:space="preserve">${text}</w:t></w:r>${c}`);
 }

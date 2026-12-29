@@ -37,7 +37,7 @@ const TABLES_FIGEES = [
   '_migrations',   'actors', 'automation_buttons', 'automation_card_repeats', 'automation_due_occurrences', 'automation_due_repeats', 'automation_rules',
   'automation_runs', 'automation_settings', 'board_archived_cards', 'board_archived_columns', 'board_card_covers', 'board_card_template_entries',
   'board_card_template_labels', 'board_card_templates', 'board_column_looks', 'board_columns', 'board_display', 'board_done', 'board_extra', 'board_intake', 'board_limits', 'board_models',
-  'board_placements', 'board_status_choice', 'board_views', 'bookings_slots', 'bookings_things', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
+  'board_placements', 'board_status_choice', 'board_views', 'booking_cancel_notices', 'bookings_slots', 'bookings_things', 'card_comments', 'card_files', 'checklist_items', 'checklist_lists', 'communications', 'connector_agenda_connections', 'connector_agenda_links', 'connector_agenda_runs', 'connector_connections', 'connector_google_accounts', 'connector_links',
   'connector_m365_accounts', 'connector_m365_sends', 'connector_mail_accounts', 'connector_mail_files', 'connector_mail_proposals', 'connector_mail_sends', 'connector_storage_accounts', 'connector_syncs',
   'diagram_templates', 'document_charter', 'doc_review_circuits', 'doc_review_reviewers', 'document_details', 'document_folders', 'document_shelves', 'document_template_links', 'document_template_versions', 'document_templates', 'document_openings', 'document_origin_marks', 'document_versions', 'document_working_copies',
   'event_chain', 'events', 'extension_calls', 'extension_contributions', 'extension_grants', 'extension_policy', 'extension_runs', 'extension_schedule_state',
@@ -651,7 +651,8 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   // D-806, D-807 : les textes libres suivent la règle des titres (un nom connu de l'espace y est remplacé).
   bookings_things: { id: ID, name: libre('nom de la salle ou du matériel, saisi'), kind: ETAT, place: libre('lieu, saisi'), count: NOMBRE, notes: libre('remarques, saisies'), material_id: ID, retired_at: DATE, created_at: DATE, updated_at: DATE, rev: REV },
-  bookings_slots: { id: ID, thing_id: ID, project_id: ID, item_id: ID, start_at: DATE, end_at: DATE, quantity: NOMBRE, label: libre('motif de la réservation, saisi'), series_id: ID, created_at: DATE, updated_at: DATE, rev: REV },
+  bookings_slots: { id: ID, thing_id: ID, project_id: ID, item_id: ID, start_at: DATE, end_at: DATE, quantity: NOMBRE, label: libre('motif de la réservation, saisi'), series_id: ID, created_by_member: technique('identifiant stable du membre qui a réservé, opaque (EQ-3)'), created_at: DATE, updated_at: DATE, rev: REV },
+  booking_cancel_notices: { id: ID, booking_id: ID, for_member: technique('identifiant stable du membre à prévenir, opaque (EQ-6)'), title: libre('salle ou matériel réservé, recopié'), span: technique('plage de la réservation, texte de dates'), at: DATE },
   portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
   portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
   portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('but du programme, saisi'), starts_on: DATE, ends_on: DATE, envelope: NOMBRE, currency: technique('devise de l’enveloppe'), rev: REV, archived_at: DATE, created_at: DATE, updated_at: DATE },

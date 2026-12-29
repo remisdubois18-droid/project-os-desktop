@@ -518,7 +518,12 @@ export class Membership {
 
   /** Retours avec une feuille de secours que cet ordinateur peut confirmer, au nom d'un administrateur : voir `listUnconfirmedReturns`. */
   confirmedReturns(after: readonly TeamAct[] = [], entered?: string): Extract<TeamAct, { kind: 'device-remove' }>[] {
-    const [state, me] = [this.state()!, this.self()!.member_id];
+    const state = this.state();
+    const self = this.self();
+    // Tant que l'équipe n'est pas entièrement lue (un envoi manquant ou abîmé dans le dossier partagé), il n'y a aucun retour à confirmer :
+    // on attend un passage où tout est lu plutôt que de s'arrêter sur une erreur et de bloquer toute entrée (EQ-4).
+    if (!state || !self) return [];
+    const me = self.member_id;
     const isDone = (id: string): boolean => after.some((act) => act.kind === 'device-remove' && act.deviceId === id);
     const acts = state.listUnconfirmedReturns(entered).flatMap(({ memberId, deviceId }) => (memberId === me || isDone(deviceId) ? [] : [{ kind: 'device-remove' as const, deviceId, cut: {} }]));
     if (acts.length === 0) return [];

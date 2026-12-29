@@ -122,7 +122,8 @@ board_display label rank merged_into
 board_extra name type_keys
 board_models name data
 board_views name
-bookings_slots start_at end_at label
+booking_cancel_notices for_member title span
+bookings_slots start_at end_at label created_by_member
 bookings_things name place notes
 card_comments text
 card_files file_name

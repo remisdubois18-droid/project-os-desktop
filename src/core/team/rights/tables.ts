@@ -57,6 +57,11 @@ export interface ProjectTableRule {
   /** De même, mais chaque nouvelle décision change ce nom : celui de son auteur, à la création comme ensuite. */
   signs?: string;
   /**
+   * Colonnes qui nomment une personne (créée par, modifiée par, cochée par, ajoutée par, décidée par…) : écrites, elles ne portent jamais le nom
+   * d'un autre membre. À la différence de `signs`, elles peuvent rester vides ou se vider ; le contrôle ne joue que sur un nom écrit (D-856, EQ-5, EQ-9).
+   */
+  authored?: readonly string[];
+  /**
    * Identifiant calculé, le même sur deux ordinateurs qui créent la même chose ; sans cela, la ligne porte la marque de l'ordinateur qui la crée.
    * Une fonction : ce qu'il doit valoir d'après les colonnes citées.
    */
@@ -104,18 +109,18 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   survey_responses: { key: byId, place: at.pilotage, remove: 'delete', addAnywhere: true, parents: { survey_id: 'survey_defs' } },
   form_defs: { key: byId, place: at.pilotage, remove: 'delete', hides: ['removed_at'], settled: ['form_key'] },
   runsheets: { key: byId, place: at.pilotage, remove: 'delete' },
-  runsheet_steps: { key: byId, place: at.pilotage, remove: 'edit', parents: { runsheet_id: 'runsheets' } },
+  runsheet_steps: { key: byId, place: at.pilotage, remove: 'edit', parents: { runsheet_id: 'runsheets' }, authored: ['decided_by'] },
   // Quelqu'un qui peut créer l'élément classe une réponse, même sans le droit sur le formulaire.
   form_receipts: { key: byId, place: at.some, remove: 'edit', parents: { form: 'form_defs', item: 'items' } },
 
   /* Éléments et ce qui s'y rattache */
-  items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'] },
+  items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'], authored: ['created_by'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
   card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
-  card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem },
+  card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem, authored: ['added_by'] },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
-  checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem },
+  checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem, authored: ['done_by'] },
   label_assignments: { key: ['item_id', 'label_id'], place: at.item, remove: 'edit', goesWith: { table: 'labels', column: 'label_id' }, parents: { ...ofItem, label_id: 'labels' } },
 
   /* Tableau et automatisations */
@@ -158,7 +163,7 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   meeting_details: { key: ['meeting_id'], place: at.reunions, remove: 'delete', parents: { meeting_id: 'items' } },
   meeting_agenda: { key: byId, project: ofMeeting, place: at.reunions, remove: 'edit' },
   meeting_participants: { key: byId, project: ofMeeting, place: at.reunions, remove: 'edit' },
-  meeting_attachments: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete' },
+  meeting_attachments: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete', authored: ['added_by'] },
   meeting_proposals: { key: ['proposal_id'], project: ofMeeting, place: at.reunions, remove: 'edit', parents: { proposal_id: 'proposals' } },
   meeting_minutes_drafts: { key: ['meeting_id'], project: ofMeeting, place: at.reunions, remove: 'edit' },
   meeting_minutes: { key: byId, project: ofMeeting, place: at.reunions, remove: 'delete', frozen: true, signer: 'published_by' },
@@ -220,6 +225,8 @@ export type TeamTableWho =
   | 'add'
   /** Réglage d'une méthode de l'équipe, sans contenu : qui peut ajouter le pose, le change et le retire. */
   | 'choice'
+  /** Annuaire des fournisseurs : qui a accès aux achats, c'est-à-dire la Modification sur le Budget d'un projet partagé (ou responsable, ou administrateur). */
+  | 'procurement'
   /** Tenir la liste des personnes : administrateur, responsable d'un projet, ou Modification sur toutes les rubriques d'éléments d'un projet. */
   | 'people'
   /** Fiche d'un membre : lui-même (`ownPerson`), sauf son nom, ou un administrateur. Elle ne se retire pas. */
@@ -253,11 +260,15 @@ export const TEAM_TABLE_RULES: Readonly<Record<string, TeamTableRule>> = {
   portfolio_criteria: { key: byId, who: 'admin' },
   people: { key: byId, who: 'card', ownPerson: 'id' },
   resources_capacities: { key: ['person_id', 'unit', 'period'], who: 'card', ownPerson: 'person_id' },
-  // Qui travaille dans un projet partagé tient l'annuaire avec les autres (D-788).
-  suppliers_cards: { key: byId, who: 'choice' },
+  // L'annuaire des fournisseurs ne se change que par qui a accès aux achats d'un projet partagé (D-788, D-855) : sinon une personne sans le Budget
+  // changerait un téléphone ou une adresse de paiement sans y avoir droit.
+  suppliers_cards: { key: byId, who: 'procurement' },
   // Une salle prise l'est pour tous : qui travaille dans un projet partagé en ajoute, en réserve et en libère (D-808).
   bookings_things: { key: byId, who: 'choice' },
   bookings_slots: { key: byId, who: 'choice' },
+  // Avis d'annulation (EQ-6) : qui peut réserver (donc annuler) peut en écrire un, et chacun efface les siens. `for_member` nomme le destinataire,
+  // pas l'auteur de la ligne : ce n'est pas une colonne de signature, le contrôle `authored` ne s'y applique pas.
+  booking_cancel_notices: { key: byId, who: 'choice' },
   workcal_team: { key: byId, who: 'admin' },
   workcal_team_days: { key: byId, who: 'admin' },
   workcal_team_rhythms: { key: byId, who: 'admin' },
@@ -310,7 +321,7 @@ export const FIXED_COLUMNS: Readonly<Record<string, readonly string[]>> = Object
 
 /** Colonnes qui changent, et que `judge.ts` lit pourtant. */
 const READ_COLUMNS: Readonly<Record<string, readonly string[]>> = {
-  events: ['entity_kind', 'entity_id'],
+  events: ['entity_kind', 'entity_id', 'action'],
   doc_review_circuits: ['state'],
   doc_review_reviewers: ['inscribed'],
   automation_due_occurrences: ['undone'],
@@ -328,7 +339,7 @@ export const readersWrite = (table: string): boolean => Object.hasOwn(PROJECT_TA
 /** Colonnes qu'une règle lit dans le lot : toujours écrites entières et en clair, pour qu'un texte mis à part n'y cache rien. */
 export const PLAIN_COLUMNS: Readonly<Record<string, ReadonlySet<string>>> = Object.fromEntries([
   ...Object.entries(PROJECT_TABLE_RULES).map(([table, rule]) => {
-    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(READ_COLUMNS[table] ?? [])])] as const;
+    return [table, new Set([...rule.key, ...FIXED_COLUMNS[table]!, ...(rule.settled ?? []), ...(rule.hides ?? []), ...(rule.ownerColumns ?? []), ...(rule.signer ? [rule.signer] : []), ...(rule.signs ? [rule.signs] : []), ...(rule.authored ?? []), ...(READ_COLUMNS[table] ?? [])])] as const;
   }),
   ...Object.entries(TEAM_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.ownName ? [rule.ownName] : []), ...(table === 'people' ? ['name'] : [])])] as const),
   ...Object.entries(ADMIN_TABLE_RULES).map(([table, rule]) => [table, new Set([...rule.key, ...(rule.signer ? [rule.signer] : []), ...(rule.settled ?? []), ...(table === 'portfolio_requests' ? ['status', 'project_id'] : [])])] as const),
