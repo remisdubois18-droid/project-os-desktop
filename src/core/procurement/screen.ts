@@ -63,7 +63,7 @@ export interface ProcurementCockpitFigures {
   invoiced: number;
   currency: string;
   /** Factures à payer (ni payées, ni annulées) d'une méthode qui suit leur échéance ; `null` sinon. */
-  toPay: { count: number; amount: number } | null;
+  toPay: { count: number; amount: number; /** TVA gérée : toujours en TTC. */ currency?: string } | null;
   /** Commandes passées dont la livraison n'est pas complète ; `null` sans ligne de commande. */
   toReceive: number | null;
   /** Alertes, « danger » d'abord, ordre du calcul gardé sinon. */
@@ -73,13 +73,13 @@ export interface ProcurementCockpitFigures {
   tone: 'danger' | 'warning' | null;
 }
 
-export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency' | 'pieces' | 'orders' | 'invoices'>): ProcurementCockpitFigures {
+export function procurementCockpitFigures(s: Pick<ProcurementSummary, 'contracts' | 'alerts' | 'currency' | 'pieces' | 'orders' | 'invoices' | 'payCurrency'>): ProcurementCockpitFigures {
   const alerts = [...s.alerts.filter((a) => a.level === 'danger'), ...s.alerts.filter((a) => a.level !== 'danger')];
   const pieces = new Map(s.pieces.map((p) => [p.id, p]));
   const due = s.invoices.filter((f) => !f.paid && !pieces.get(f.id)?.excluded);
   const followed = s.orders.filter((o) => o.delivery !== null);
   return {
-    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + (f.toPay ?? 0), 0)) } : null,
+    toPay: s.invoices.some((f) => f.due !== null || f.approved !== null) ? { count: due.length, amount: roundAmount(due.reduce((a, f) => a + ((f.pay ?? f).toPay ?? 0), 0)), ...(s.payCurrency ? { currency: s.payCurrency } : {}) } : null,
     toReceive: followed.length === 0 ? null : followed.filter((o) => (o.delivery === 'waiting' || o.delivery === 'partial') && !pieces.get(o.id)?.pending && !pieces.get(o.id)?.excluded).length,
     openContracts: s.contracts.filter((c) => c.open).length,
     consumed: openContractsTotal(s.contracts, 'consumed'),

@@ -266,6 +266,8 @@ export interface ProcurementContractRow {
 export interface ProcurementInstallment {
   date: string;
   amount: number;
+  /** TVA gérée au moment du paiement (D-1153) : somme vraiment payée, en TTC. Elle ne dépend plus du taux. */
+  gross?: number;
 }
 
 export interface ProcurementPieceRow {
@@ -417,6 +419,20 @@ export interface ProcurementInvoiceFollowUp {
   left: number | null;
   /** `null` : pas de « bon à payer », ou montant inchangé depuis. */
   agreementChange: ProcurementAgreementChange | null;
+  /** TVA gérée (D-1153) : ce qui se paie, en TTC. Absent : les montants ci-dessus. */
+  pay?: ProcurementInvoicePay;
+}
+
+export interface ProcurementInvoicePay {
+  toPay: number | null;
+  deposit: number;
+  penalty: number;
+  retention: number;
+  partPaid: number;
+  left: number | null;
+  /** Dernier paiement, celui qui a soldé la facture ; `null` : pas écrit. */
+  lastPaid: number | null;
+  installments: ProcurementInstallment[];
 }
 
 export type EquipmentStatus = 'stock' | 'handed' | 'retired';
@@ -481,6 +497,8 @@ export interface ProcurementSummary {
   configured: boolean;
   issues: Issue[];
   currency: string;
+  /** TVA gérée (D-1153) : devise des paiements et des accords, toujours en TTC. Absente : `currency`. */
+  payCurrency?: string;
   /** Date du calcul (AAAA-MM-JJ), donnée par l'appelant. */
   today: string;
   contracts: ProcurementContractRow[];

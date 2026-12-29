@@ -2,6 +2,7 @@
  * Virements entre lignes, réserve et courbe des dépenses de l'onglet « Budget » (D-571, UC-18). Calculs : `computeTransfers`,
  * `computeBudget` et `computeBudgetCurve` (noyau) ; un virement se valide par son statut.
  */
+import { trackedEnvelope, vatOf } from '../../../core/vat';
 import { useMemo } from 'react';
 import type { BudgetSummary, BudgetTransferStatus } from '../../../core/contracts/api/finance';
 import { findWorkflow } from '../../../core/domain/method-model';
@@ -100,7 +101,7 @@ export function BudgetReserveLine({ ctx, summary }: { ctx: ProjectContext; summa
   const def = ctx.method.definition;
   const followed = !!summary.reserve;
   const exposure = useMemo(() => (followed ? computeExposure(def, resolveRisksConfig(def).config, resolveRaidConfig(def).config, ctx.items) : null), [followed, def, ctx.items]);
-  const s = reserveSentence(summary, exposure?.lines.length ? exposure.reserve : null);
+  const s = reserveSentence(summary, exposure?.lines.length ? trackedEnvelope(vatOf(ctx.project.fields), exposure.reserve) : null);
   if (!s) return null;
   return (
     <p className={s.short ? 'finance-reserve text-warning' : 'finance-reserve'} data-finance="reserve">

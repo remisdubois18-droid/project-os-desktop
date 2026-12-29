@@ -25,11 +25,14 @@ import { formatMoney, roundAmount } from '../finance/format';
 import { invoiceAmounts, num, orderPending } from './amounts';
 import { procurementCurrency } from './compute';
 import { installmentsOf, installmentsTotal } from './payments';
+import { trackedCurrency, trackedItems, type Vat } from '../vat';
 
-export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, items: Item[]): ProcurementBudgetFeed {
+/** `vat` (D-1151) : pièces dans la base du suivi, chacune avec sa propre TVA ; `null` : telles qu'écrites. */
+export function procurementBudgetFeed(def: MethodDefinition, state: ProcurementConfigState, raw: Item[], vat: Vat | null = null): ProcurementBudgetFeed {
   const config = state.config;
   if (!config) return { configured: false, lines: [], unattached: [] };
-  const currency = procurementCurrency(def, config);
+  const items = trackedItems(def, raw, vat);
+  const currency = trackedCurrency(procurementCurrency(def, config), vat);
   const live = items.filter((i) => !i.deletedAt);
   const byId = new Map(live.map((i) => [i.id, i]));
   const cfgOf = new Map((config.pieces ?? []).filter((c) => c.kind !== 'quote' && findType(def, c.typeKey)).map((c) => [c.typeKey, c]));

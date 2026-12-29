@@ -2,6 +2,7 @@
  * Onglet « Factures » (D-774, D-775) : échéance, bon à payer, montant à payer, retenue de garantie. Payer écrit la date de paiement et passe
  * la facture au statut terminé, en un seul lot ; une partie s'ajoute aux paiements partiels (D-818) ; rien n'est payé par l'application.
  */
+import { vatOf } from '../../../core/vat';
 import { findType } from '../../../core/domain/method-model';
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
@@ -28,6 +29,7 @@ import { Money } from '../../components/money';
 import { plural } from '../../components/text';
 import { useRunner } from '../../components/use-runner';
 
+/** TVA gérée (D-1153) : les sommes de `f` sont alors celles qui se paient, en TTC. */
 type Row = { p: ProcurementPieceRow; f: ProcurementInvoiceFollowUp };
 type Show = '' | 'check' | 'pay' | 'late' | 'retention';
 
@@ -37,12 +39,15 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   const runner = useRunner();
   const [show, setShow] = useState<Show>('');
   const [asked, setAsked] = useState<{ id: string; kind: 'pay' | 'retention'; end: (saved: boolean) => void } | null>(null);
-  const follow = new Map(s.invoices.map((f) => [f.id, f]));
+  const follow = new Map(s.invoices.map((f) => [f.id, { ...f, ...f.pay }]));
+  const partsOf = new Map(s.invoices.map((f) => [f.id, f.pay?.installments]));
+  const vat = vatOf(ctx.project.fields);
+  const currency = s.payCurrency ?? s.currency;
   // Les factures à payer d'abord, par échéance ; les payées et les annulées ensuite.
   const rank = ({ p, f }: Row) => (p.excluded ? 2 : f.paid ? 1 : 0);
   const rows: Row[] = s.pieces
     .filter((p) => p.kind === 'invoice')
-    .map((p) => ({ p, f: follow.get(p.id)! }))
+    .map((p) => ({ p: { ...p, installments: partsOf.get(p.id) ?? p.installments }, f: follow.get(p.id)! }))
     .sort((a, b) => rank(a) - rank(b) || (a.f.due ?? '9999').localeCompare(b.f.due ?? '9999'));
   const live = rows.filter(({ p }) => !p.excluded);
   const cfgOf = (typeKey: string) => config.pieces?.find((c) => c.typeKey === typeKey);
@@ -56,7 +61,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   };
   const approvals = rows.some(({ f }) => f.approved !== null);
   const retentions = (config.pieces ?? []).some((c) => c.retentionField);
-  const amount = (list: Row[], of: (r: Row) => number | null) => `${formatMoney(roundAmount(list.reduce((n, r) => n + (of(r) ?? 0), 0)))} ${s.currency}`;
+  const amount = (list: Row[], of: (r: Row) => number | null) => `${formatMoney(roundAmount(list.reduce((n, r) => n + (of(r) ?? 0), 0)))} ${currency}`;
   const [check, pay, late, retained] = [live.filter(is.check), live.filter(is.pay), live.filter(is.late), live.filter(is.retention)];
   const shown = rows.filter(is[show]);
   const type = s.types.pieces.find((t) => t.kind === 'invoice' && itemWritable(ctx.project, def, t.typeKey));
@@ -110,7 +115,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                   <th scope="col">Facture</th>
                   <th scope="col">Commande</th>
                   <th scope="col">Échéance</th>
-                  <th scope="col" className="finance-num">À payer</th>
+                  <th scope="col" className="finance-num">À payer{vat ? ' (TTC)' : ''}</th>
                   <th scope="col">Statut</th>
                   {writable && <th scope="col">Gestes</th>}
                 </tr>
@@ -149,10 +154,10 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                         {f.lateDays > 0 && <div className="small text-danger">{lateText(countLate(f.due!, s.today, null))}</div>}
                       </td>
                       <td className="finance-num">
-                        <Money value={f.toPay} currency={s.currency} />
+                        <Money value={f.toPay} currency={currency} />
                         {p.installments.length > 0 && !f.paid && (
                           <div className="small muted" data-invoice="left">
-                            reste : <Money value={f.left} currency={s.currency} />
+                            reste : <Money value={f.left} currency={currency} />
                           </div>
                         )}
                         {f.deposit > 0 && <div className="small muted">acompte déduit : {formatMoney(f.deposit)}</div>}
@@ -173,9 +178,9 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                             <ul>
                               {p.installments.map((x, k) => (
                                 <li key={k}>
-                                  {formatDateFr(x.date)} : <Money value={x.amount} currency={s.currency} />{' '}
+                                  {formatDateFr(x.date)} : <Money value={x.amount} currency={currency} />{' '}
                                   {may && !settled && (
-                                    <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, item, x)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
+                                    <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, cfg!, item, x, vat)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
                                       Retirer<span className="sr-only"> le paiement du {formatDateFr(x.date)}</span>
                                     </Button>
                                   )}
@@ -184,7 +189,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                             </ul>
                           </details>
                         )}
-                        {f.agreementChange && <AgreementNote change={f.agreementChange} currency={s.currency} piece={p} item={item} may={may} />}
+                        {f.agreementChange && <AgreementNote change={f.agreementChange} currency={currency} piece={p} item={item} may={may} />}
                       </td>
                       {writable && (
                         <td>
@@ -194,7 +199,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                                 <Button
                                   size="sm"
                                   disabled={runner.busy}
-                                  onClick={() => void runner.run(() => withBatch((c) => payInvoice(c, def, cfg, item!, f.left, p.paidDate!)), `${p.ref} est au statut « ${doneLabel} ».`)}
+                                  onClick={() => void runner.run(() => withBatch((c) => payInvoice(c, def, cfg, item!, f.left, p.paidDate!, vat)), `${p.ref} est au statut « ${doneLabel} ».`)}
                                 >
                                   Passer à « {doneLabel} »<span className="sr-only"> {p.ref}</span>
                                 </Button>
@@ -223,7 +228,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
         </>
       )}
       {asked && target && targetItem && asked.kind === 'pay' && (
-        <PayDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} follow={target.f} item={targetItem} currency={s.currency} onClose={close} />
+        <PayDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} follow={target.f} item={targetItem} currency={currency} onClose={close} />
       )}
       {asked && target && targetItem && asked.kind === 'retention' && (
         <DateDialog
@@ -233,7 +238,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
           success={`Retenue de ${target.p.ref} rendue.`}
           text={
             <p>
-              Retenue de garantie : <Money value={target.f.retention} currency={s.currency} />.
+              Retenue de garantie : <Money value={target.f.retention} currency={currency} />.
             </p>
           }
           save={(date) => call('items.update', { id: targetItem.id, rev: targetItem.rev, fields: { [cfgOf(target.p.typeKey)!.retentionReleasedField!]: date } })}

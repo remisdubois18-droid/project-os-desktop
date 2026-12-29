@@ -1,4 +1,5 @@
 /** Payer une facture, en une ou plusieurs fois (D-774, D-818) : la somme proposée est ce qui reste ; moins, la facture reste à payer. */
+import { vatOf } from '../../../core/vat';
 import { useId, useState } from 'react';
 import type { ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementPieceTypeConfig } from '../../../core/contracts/api/procurement';
 import type { Item } from '../../../core/contracts/entities';
@@ -12,10 +13,11 @@ import { FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import type { ProjectContext } from '../types';
 
-export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: { ctx: ProjectContext; cfg: ProcurementPieceTypeConfig; piece: ProcurementPieceRow; follow: ProcurementInvoiceFollowUp; item: Item; currency: string; onClose: (saved: boolean) => void }) {
+export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: { ctx: ProjectContext; cfg: ProcurementPieceTypeConfig; piece: ProcurementPieceRow; follow: Pick<ProcurementInvoiceFollowUp, 'left' | 'toPay' | 'partPaid'>; item: Item; currency: string; onClose: (saved: boolean) => void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   const { left } = follow;
+  const vat = vatOf(ctx.project.fields);
   // Un avoir, une facture sans montant ou déjà datée ne se découpe pas.
   const divisible = left !== null && left > 0 && piece.paidDate === null;
   const [date, setDate] = useState(piece.paidDate ?? toIsoDate(new Date()));
@@ -26,7 +28,7 @@ export function PayDialog({ ctx, cfg, piece, follow, item, currency, onClose }: 
   const part = divisible && error === undefined && amount < left;
   const send = async () => {
     const done = await runner.run(
-      () => withBatch((c) => (part ? payPart(c, cfg, item, left, { date, amount }) : payInvoice(c, ctx.method.definition, cfg, item, left, date))),
+      () => withBatch((c) => (part ? payPart(c, cfg, item, left, { date, amount }, vat) : payInvoice(c, ctx.method.definition, cfg, item, left, date, vat))),
       part ? `Paiement de ${formatMoney(amount)} ${currency} écrit. Reste ${formatMoney(roundAmount(left - amount))} ${currency}.` : `${piece.ref} est payée.`,
     );
     if (done) onClose(true);

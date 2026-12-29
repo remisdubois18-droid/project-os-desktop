@@ -2,6 +2,7 @@
  * Coût probable des risques, réserve conseillée et évolution (D-570, UC-17). Les chiffres de tête disent l'essentiel ; le détail par
  * risque et l'évolution sont repliés. Calculs : `computeExposure` (noyau) et `risks.trend` (historique du projet).
  */
+import { basisCurrency, newAmount, vatOf } from '../../../core/vat';
 import { useState } from 'react';
 import type { RiskRegister, RiskTrendPoint } from '../../../core/contracts/api/risks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
@@ -29,7 +30,11 @@ export function useBudgetReserve(ctx: ProjectContext, wanted: boolean) {
     [ctx.project.id, followed],
     (n: ChangeNotice[]) => n.some((x) => x.projectId === ctx.project.id),
   );
-  return { currency: budget?.currency ?? '€', reserve: q.failed ? null : (q.data ?? null) };
+  // TVA gérée (D-1154) : le coût d'un risque vaut ce que vaut un montant sans précision ; la réserve du budget se lit dans la même base.
+  const vat = vatOf(ctx.project.fields);
+  const currency = budget?.currency ?? '€';
+  const kept = q.failed ? null : (q.data ?? null);
+  return { currency: vat ? basisCurrency(currency, vat.entered) : currency, reserve: kept && { planned: newAmount(vat, kept.planned), remaining: newAmount(vat, kept.remaining) } };
 }
 
 type BudgetReserveState = ReturnType<typeof useBudgetReserve>;

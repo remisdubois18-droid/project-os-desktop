@@ -144,7 +144,9 @@ export function communicationsList(def: MethodDefinition, plan: CommunicationPla
 }
 
 export function procurementList(s: ProcurementSummary): ProjectList {
-  const money = (v: number | null): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${s.currency}`, value: { kind: 'amount', value: v } });
+  const money = (v: number | null, currency = s.currency): Cell => (v === null ? NO_VALUE : { text: `${formatMoney(v)} ${currency}`, value: { kind: 'amount', value: v } });
+  // TVA gérée (D-1153) : ce qui se paie est en TTC.
+  const pay = (v: number | null): Cell => money(v, s.payCurrency);
   const contract = new Map(s.contracts.map((c) => [c.id, c.ref]));
   const status = (x: { stateLabel: string | null; excluded: boolean }) => (x.excluded ? `${x.stateLabel ?? 'Annulé'} (non compté)` : or(x.stateLabel));
   const pieceRef = new Map(s.pieces.map((p) => [p.id, p.ref]));
@@ -168,7 +170,7 @@ export function procurementList(s: ProcurementSummary): ProjectList {
       columns: ['Réf.', 'Facture', 'Échéance', 'Payée le', 'Compté', 'Retenue de garantie', 'Retenue à rendre le', 'Retenue rendue le', 'À payer', 'Déjà payé en partie'],
       rows: s.invoices.flatMap((f) => {
         const p = pieceOf.get(f.id)!;
-        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0 && f.partPaid === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), money(f.retention), day(f.retentionDue), day(f.retentionReleased), money(f.toPay), f.partPaid === 0 ? '' : money(f.partPaid)]];
+        return p.excluded || (f.due === null && f.deposit === 0 && f.penalty === 0 && f.retention === 0 && f.partPaid === 0) ? [] : [[p.ref, p.title, day(f.due), day(p.paidDate), money(p.net), pay((f.pay ?? f).retention), day(f.retentionDue), day(f.retentionReleased), pay((f.pay ?? f).toPay), f.partPaid === 0 ? '' : pay((f.pay ?? f).partPaid)]];
       }),
     }),
     ...filled({

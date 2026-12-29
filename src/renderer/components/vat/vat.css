@@ -1,0 +1,8 @@
+/* TVA des budgets et des achats (D-1150 à D-1154) : jetons de jetons.css seulement. */
+@layer apparence {
+.vat-setting { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.vat-table { margin: var(--space-2) 0; }
+.vat-table .finance-num { white-space: nowrap; }
+.item-vat { margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius); background: var(--surface-2); }
+.item-vat > p { margin: 0 0 var(--space-1); }
+}

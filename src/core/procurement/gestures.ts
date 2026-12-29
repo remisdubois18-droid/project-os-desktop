@@ -11,8 +11,9 @@ import type { MethodDefinition, StateCategory } from '../contracts/method';
 import { formatDateFr } from '../domain/dates';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { roundAmount } from '../finance/format';
-import { invoiceAmounts } from './amounts';
-import { installmentsOf, installmentsText, installmentsTotal, LAST_PAYMENT_FIELD, PAYMENTS_FIELD } from './payments';
+import type { Vat } from '../vat';
+import { invoicePay, writtenPayment } from './invoice-pay';
+import { installmentsOf, installmentsText, LAST_PAYMENT_FIELD, PAYMENTS_FIELD } from './payments';
 
 export type GestureCall = <M extends 'items.get' | 'items.create' | 'items.update' | 'items.transition' | 'items.availableTransitions'>(method: M, params: ApiParams<M>) => Promise<ApiResult<M>>;
 
@@ -154,30 +155,28 @@ export function handOver(call: GestureCall, def: MethodDefinition, cfg: Procurem
 }
 
 const CHANGED = 'Cette facture vient de changer. Relisez ce qui reste à payer.';
-/** Reste à payer d'après la fiche ; l'écran le lit ailleurs, et les deux peuvent se croiser. */
-const leftOf = (cfg: ProcurementPieceTypeConfig, fields: FieldValues): number | null => {
-  const { toPay } = invoiceAmounts(cfg, fields);
-  return toPay === null ? null : roundAmount(toPay - installmentsTotal(installmentsOf(fields)));
-};
+/** Reste à payer d'après la fiche ; l'écran le lit ailleurs, et les deux peuvent se croiser. TVA gérée : en TTC, comme l'écran (D-1153). */
+const leftOf = (cfg: ProcurementPieceTypeConfig, fields: FieldValues, vat: Vat | null): number | null => invoicePay(cfg, fields, vat).left;
 
 /** Facture payée, ou ce qu'il en restait (`left`, ce que la personne a lu) : sa date et cette somme, puis son statut. */
-export async function payInvoice(call: GestureCall, def: MethodDefinition, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, date: string): Promise<Item> {
-  if (leftOf(cfg, item.fields) !== left) throw new PosError('CONFLICT', CHANGED);
-  return fillAndClose(call, def, item, { ...values([[cfg.paymentDateField, date]]), ...(left !== null && left > 0 ? { [LAST_PAYMENT_FIELD]: installmentsText([{ date, amount: left }]) } : {}) });
+export async function payInvoice(call: GestureCall, def: MethodDefinition, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, date: string, vat: Vat | null = null): Promise<Item> {
+  if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
+  return fillAndClose(call, def, item, { ...values([[cfg.paymentDateField, date]]), ...(left !== null && left > 0 ? { [LAST_PAYMENT_FIELD]: installmentsText([writtenPayment(cfg, item.fields, vat, { date, amount: left })]) } : {}) });
 }
 
 /** Une partie de la facture est payée (D-818) : elle s'ajoute aux paiements partiels, le statut ne change pas. */
-export async function payPart(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, payment: ProcurementInstallment): Promise<Item> {
+export async function payPart(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, left: number | null, payment: ProcurementInstallment, vat: Vat | null = null): Promise<Item> {
   if (!Number.isFinite(payment.amount) || roundAmount(payment.amount) <= 0) throw new PosError('VALIDATION', 'Écrivez la somme payée.');
-  if (leftOf(cfg, item.fields) !== left) throw new PosError('CONFLICT', CHANGED);
+  if (leftOf(cfg, item.fields, vat) !== left) throw new PosError('CONFLICT', CHANGED);
   if (left === null || roundAmount(payment.amount) >= left) throw new PosError('VALIDATION', 'Cette somme n’est pas une partie de ce qui reste à payer.');
-  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText([...installmentsOf(item.fields), payment]) } });
+  return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText([...installmentsOf(item.fields), writtenPayment(cfg, item.fields, vat, { ...payment, amount: roundAmount(payment.amount) })]) } });
 }
 
 /** Retire un paiement partiel écrit par erreur : celui que la personne a lu, retrouvé par sa date et sa somme. */
-export async function removePart(call: GestureCall, item: Pick<Item, 'id' | 'rev' | 'fields'>, payment: ProcurementInstallment): Promise<Item> {
+export async function removePart(call: GestureCall, cfg: ProcurementPieceTypeConfig, item: Pick<Item, 'id' | 'rev' | 'fields'>, payment: ProcurementInstallment, vat: Vat | null = null): Promise<Item> {
   const list = installmentsOf(item.fields);
-  const at = list.findIndex((p) => p.date === payment.date && p.amount === payment.amount);
+  // Même ordre que la liste écrite : la place trouvée vaut pour les deux.
+  const at = invoicePay(cfg, item.fields, vat).installments.findIndex((p) => p.date === payment.date && p.amount === payment.amount);
   if (at < 0) throw new PosError('CONFLICT', 'Ce paiement n’est plus dans la facture.');
   return call('items.update', { id: item.id, rev: item.rev, fields: { [PAYMENTS_FIELD]: installmentsText(list.toSpliced(at, 1)) } });
 }

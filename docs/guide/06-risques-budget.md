@@ -551,6 +551,28 @@ Exemple : un dépassement apparu le 01/03/2026, « vu » le 03/03/2026 par Camil
 **À savoir :** les causes et les « vu » restent dans l’historique de la ligne. Une ligne supprimée sort de la liste ; elle y revient si vous
 la restaurez.
 
+### Gérer la TVA
+
+Par défaut, le logiciel additionne vos montants tels qu’écrits. Il peut aussi suivre un projet en HT ou en TTC.
+
+1. Dans la rubrique **Budget** ou **Marchés et achats**, cliquez sur **Gérer la TVA…**
+2. Choisissez **Hors taxes (HT)** ou **Toutes taxes comprises (TTC)**.
+3. Dites ce que vaut un montant sans précision : c’est le cas de tous ceux déjà écrits.
+4. Vérifiez le taux habituel, puis le tableau des totaux, avant et après.
+5. Cliquez sur **Enregistrer**.
+
+La devise dit alors la base : **€ HT** ou **€ TTC**.
+
+Une dépense suit une autre règle ? Ouvrez sa fiche, puis **Changer la TVA de cette fiche…** Vous y dites si ses montants sont HT ou TTC, et son taux. Pour une facture à plusieurs taux, écrivez le montant exact de la TVA.
+
+**À savoir :**
+
+- Les montants écrits dans les fiches ne changent jamais. Seul l’affichage est converti.
+- Un article reprend la TVA de sa commande, un avenant celle de son marché.
+- Une facture se paie toujours en TTC, même dans un projet suivi en HT. Un accord porte aussi sur le TTC.
+- Pour revenir en arrière, choisissez **Ne pas gérer la TVA** dans la même fenêtre.
+- Le logiciel ne remplace pas une comptabilité : il ne calcule ni TVA à récupérer, ni autoliquidation.
+
 ### Commandes et factures liées à une ligne
 
 Dans la Méthode par phases, une commande ou une facture a un champ **Ligne budgétaire**. Reliée à une ligne, elle compte dans le budget :
@@ -1433,7 +1455,7 @@ Exemple : un plafond de 20 000 €, 12 000 € commandés et 5 000 € facturés
 **À savoir :**
 
 - Sans plafond, le calcul et les alertes prennent le montant actuel. Le chiffre s’appelle alors **Reste sous le montant actuel**.
-- Les montants sont additionnés tels que vous les saisissez. Choisissez HT ou TTC et gardez le même choix partout.
+- Sans réglage de la TVA, les montants sont additionnés tels que vous les saisissez. Voir [Gérer la TVA](#gérer-la-tva).
 - Un avenant ou une pièce annulés ne comptent plus. Un marché annulé ne crée plus d’alerte.
 - Une pièce sans marché ne compte dans aucun marché. Elle est listée sous **Pièces sans marché lisible**.
 

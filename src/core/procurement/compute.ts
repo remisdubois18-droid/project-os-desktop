@@ -33,6 +33,7 @@ import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { invoiceAmounts, num, orderPending } from './amounts';
 import { installmentsOf, lastPaymentOf } from './payments';
+import { basisCurrency, trackedCurrency, trackedItems, VAT_BASIS_LABELS, type Vat } from '../vat';
 import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
 
 function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
@@ -117,12 +118,14 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
 /** Somme arrondie au centième. */
 const sum = (xs: number[]) => xs.reduce((a, b) => roundAmount(a + b), 0);
 
-export function computeProcurement(def: MethodDefinition, state: ProcurementConfigState, items: Item[], today: string, history?: AgreementHistory): ProcurementSummary {
+export function computeProcurement(def: MethodDefinition, state: ProcurementConfigState, items: Item[], today: string, history?: AgreementHistory, vat: Vat | null = null): ProcurementSummary {
   const config = state.config;
   if (!config) return emptySummary(def, state, today);
-  const currency = procurementCurrency(def, config);
+  const currency = trackedCurrency(procurementCurrency(def, config), vat);
   const money = (n: number) => withUnit(formatMoney(n), currency);
-  const live = items.filter((i) => !i.deletedAt);
+  const written = items.filter((i) => !i.deletedAt);
+  // D-1151 : montants dans la base du suivi ; l'accord et le paiement, eux, partent de ce qui est écrit.
+  const live = trackedItems(def, written, vat);
   const ctx: Ctx = {
     def,
     byId: new Map(live.map((i) => [i.id, i])),
@@ -429,7 +432,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     if (p.withoutOrder && !p.excluded) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
   }
 
-  const followUp = computeFollowUp(def, config, live, pieces, today, currency, history);
+  const followUp = computeFollowUp(def, config, live, pieces, today, currency, history, vat && { vat, written: new Map(written.map((i) => [i.id, i])) });
   alerts.push(...followUp.alerts);
 
   /* Explications globales. */
@@ -442,7 +445,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     key: 'rules',
     label: 'Règles du calcul',
     value: null,
-    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Un avenant compte une fois signé, quand la méthode ne range plus son statut dans « À faire ». Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
+    text: `Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Un avenant compte une fois signé, quand la méthode ne range plus son statut dans « À faire ». ${vat ? `Tous les montants sont en ${VAT_BASIS_LABELS[vat.tracked]} : ceux qui sont écrits autrement sont convertis avec leur taux de TVA. Les seuils de la méthode se comparent à ces montants` : 'Les montants sont additionnés tels que saisis, sans conversion HT ou TTC'}. Les seuils et les ratios viennent de la méthode seulement.`,
   });
 
   const suppliers = live
@@ -454,6 +457,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     configured: true,
     issues: [],
     currency,
+    ...(vat ? { payCurrency: basisCurrency(currency, 'ttc') } : {}),
     today,
     contracts,
     amendments,
