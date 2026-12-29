@@ -20,6 +20,7 @@ import { TransitionButtons } from '../../components/TransitionButtons';
 import { Button, EmptyState, FormField } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { AgreementNote } from './AgreementNote';
 import { DateDialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
 
@@ -154,12 +155,13 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       <td>
                         <StateBadge workflow={workflow} state={p.state} />
                         {p.paidDate && <div className="small muted">payée le {formatDateFr(p.paidDate)}</div>}
+                        {f.agreementChange && <AgreementNote change={f.agreementChange} currency={s.currency} piece={p} item={item} may={may} />}
                       </td>
                       {writable && (
                         <td>
                           {may && (
                             <div className="procurement-gestures">
-                              {cfg?.paymentDateField && !settled && f.approved !== false && (
+                              {cfg?.paymentDateField && !settled && f.approved !== false && !f.agreementChange && (
                                 <Button size="sm" onClick={ask('pay')}>
                                   Payer…<span className="sr-only"> {p.ref}</span>
                                 </Button>

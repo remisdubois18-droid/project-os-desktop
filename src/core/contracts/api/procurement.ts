@@ -19,9 +19,10 @@
  * - montants HT ou TTC : rien n'est converti ; on additionne les champs que la méthode désigne.
  */
 import { z } from 'zod';
+import type { Item } from '../entities';
 import type { Issue } from '../errors';
 import type { StateCategory } from '../method';
-import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, type ModuleApi } from './common';
+import { idSchema, jsonDocumentSchema, METHOD_DEFINITION_MAX_BYTES, revSchema, type ModuleApi } from './common';
 
 /* ------------------------------------------------------------------ Configuration (bloc `modules.procurement`) */
 
@@ -348,6 +349,18 @@ export interface ProcurementReceiptRow {
 }
 
 /** Suivi d'une commande (D-773, D-776) ; `id` est celui de la pièce. */
+/** Montant changé depuis l'accord (D-817). */
+export interface ProcurementAgreementChange {
+  /** Montant accordé ; `null` : l'accord a été donné sans montant. */
+  agreed: number | null;
+  now: number | null;
+  /** Heure et auteur de l'accord. */
+  at: string;
+  by: string;
+  /** Dernière personne qui a changé le montant depuis. */
+  changedBy: string | null;
+}
+
 export interface ProcurementOrderFollowUp {
   id: string;
   /** Aucune ligne : `null`, la livraison n'est pas suivie. */
@@ -361,6 +374,8 @@ export interface ProcurementOrderFollowUp {
   /** Prochaine livraison attendue parmi les lignes ouvertes. */
   nextExpected: string | null;
   lateDays: number;
+  /** `null` : pas d'accord, ou montant inchangé depuis. */
+  agreementChange: ProcurementAgreementChange | null;
 }
 
 /** Suivi du paiement d'une facture (D-774, D-775) ; `id` est celui de la pièce. */
@@ -380,6 +395,8 @@ export interface ProcurementInvoiceFollowUp {
   retentionReleased: string | null;
   /** Montant à payer à l'échéance : compté − retenue de garantie ; `null` sans montant. */
   toPay: number | null;
+  /** `null` : pas de « bon à payer », ou montant inchangé depuis. */
+  agreementChange: ProcurementAgreementChange | null;
 }
 
 export type EquipmentStatus = 'stock' | 'handed' | 'retired';
@@ -420,6 +437,7 @@ export type ProcurementAlertKind =
   | 'payment_late'
   | 'payment_soon'
   | 'paid_without_approval'
+  | 'agreement_changed'
   | 'retention_due'
   | 'delivery_late'
   | 'order_not_placed'
@@ -529,12 +547,16 @@ export const procurementParams = {
   'procurement.validateConfig': z.strictObject({ block: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES), definition: jsonDocumentSchema(METHOD_DEFINITION_MAX_BYTES).optional() }),
   /** Marchés, avenants, pièces, alertes et explications du projet (lecture seule). */
   'procurement.summary': z.strictObject({ projectId: idSchema }),
+  /** Redonne l'accord pour le montant d'aujourd'hui (D-817) ; `amount` : le montant que la personne a sous les yeux. */
+  'procurement.confirmAmount': z.strictObject({ itemId: idSchema, rev: revSchema, amount: z.number().nullable() }),
 } as const;
 
 export interface ProcurementResults {
   'procurement.config': ProcurementConfigState;
   'procurement.validateConfig': { issues: Issue[] };
   'procurement.summary': ProcurementSummary;
+  /** `reserve` : l'accord revient à quelqu'un d'autre ; il est gardé avec cette réserve sur un ordinateur seul. */
+  'procurement.confirmAmount': { item: Item; reserve: string | null };
 }
 
 export type ProcurementApi = ModuleApi<typeof procurementParams, ProcurementResults>;

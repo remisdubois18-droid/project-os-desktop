@@ -13,6 +13,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Un document créé d’office par la méthode arrive avec son fichier, quand un modèle lui est rattaché.
 
+### Achats
+
+- Le montant d’une commande ou d’une facture a changé après l’accord : l’application le signale, et « Redonner l’accord… » le règle.
+
 ## 0.10.5
 
 ### Trouver plus vite
