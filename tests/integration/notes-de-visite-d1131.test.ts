@@ -125,6 +125,37 @@ describe('retour des notes', () => {
     expect(await bring(other)).toMatchObject({ reserves: [expect.any(String)] });
   });
 
+  it('un second import ne défait pas une correction faite dans le projet', async () => {
+    await bring(notes());
+    const seen = await get(visit.id);
+    const fixed = String(seen.fields.constats).replace('Porte rayée.', 'Porte très rayée.').replace('Non conforme : Issue dégagée', 'Conforme : Issue dégagée');
+    await app.call('items.update', { id: visit.id, rev: seen.rev, fields: { constats: fixed, photos: null } });
+    expect(await bring(notes())).toMatchObject({ reserves: [], photos: 0, failed: [] });
+    const after = await get(visit.id);
+    expect(after.fields.constats).toBe(fixed);
+    expect(fileLinks(after.fields.photos)).toHaveLength(0);
+    // Remis à son premier état sur le téléphone après l'import, un point suit.
+    await bring(notes({ points: [{ text: 'Issue dégagée', state: 'todo' }] }));
+    expect(readGrid(String((await get(visit.id)).fields.constats)).points[0]).toEqual({ text: 'Issue dégagée', state: 'todo' });
+  });
+
+  it('garde chaque ligne du téléphone, même déjà écrite par quelqu’un d’autre', async () => {
+    const own = 'Salle 1\nTemps sec.\n\nSalle 2\nTemps sec.';
+    await bring(notes({ notes: own, points: [] }));
+    expect(String((await get(visit.id)).fields.constats)).toContain(own);
+    await bring(notes({ notes: `${own}\nTemps sec.\nFuite`, points: [] }));
+    expect(String((await get(visit.id)).fields.constats)).toContain(`${own}\n\nTemps sec.\nFuite`);
+  });
+
+  it('dit une réserve corrigée sur le téléphone après son import', async () => {
+    await bring(notes());
+    const later = notes();
+    later.reserves[0]!.title = 'Joint et seuil à refaire';
+    const plan = await app.call('visits.readNotes', { projectId, filePath: put(later) });
+    expect(plan.reserves[0]!.known).toMatchObject({ changed: true });
+    expect((await app.call('visits.readNotes', { projectId, filePath: put(notes()) })).reserves[0]!.known).toMatchObject({ changed: false });
+  });
+
   it('crée la visite commencée sur le téléphone, une seule fois', async () => {
     const own = notes({ visitId: null, title: 'Visite surprise', date: '2026-12-20', points: [] });
     const done = await bring(own);
@@ -133,6 +164,8 @@ describe('retour des notes', () => {
     expect(made).toMatchObject({ title: 'Visite surprise', typeKey: 'visite', fields: { date_visite: '2026-12-20', constats: 'Porte rayée.' } });
     expect((await reserves())[0]!.fields.visite).toBe(made.id);
     expect(await bring(own)).toMatchObject({ visit: { id: made.id, created: false }, reserves: [], photos: 0 });
+    const renamed = await app.call('visits.readNotes', { projectId, filePath: put({ ...own, title: 'Une autre' }) });
+    expect(renamed.renamed).toBe('Une autre, 20/12/2026');
   });
 
   it('nomme une photo illisible et garde le reste', async () => {

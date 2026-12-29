@@ -73,6 +73,12 @@ le motif s’il a été écrit. Un élément bloqué et en retard n’est pas r�
 - **Faire le point sur la semaine** réunit ce qui est à replacer, les tâches sans jour et les jours qui viennent. **Quel jour ?** place une
   ligne.
 
+### Emporter sa journée sur un téléphone
+
+Sous votre plan du jour, **Emporter ma journée** enregistre une page à lire sur un téléphone, même sans réseau : vos réunions, vos tâches et
+vos retards, pour aujourd’hui ou les sept prochains jours. Copiez le fichier sur le téléphone, puis touchez-le. La page ne se met pas à jour, et
+toute personne qui a le fichier peut la lire.
+
 ### Suivre une fiche et donner son lien
 
 Dans une fiche, **Suivre** montre dans **Fiches suivies** ce que d’autres y changent. **Copier le lien** donne une adresse à coller dans un

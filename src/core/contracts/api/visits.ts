@@ -26,6 +26,8 @@ export interface FieldNotesImported {
   visit: { id: Id; ref: string; created: boolean };
   /** Références des réserves créées. */
   reserves: string[];
+  /** Lieux et entreprises que le projet ne connaît pas : à choisir dans la fiche. */
+  unmatched: string[];
   photos: number;
   /** Photos qui n'ont pas pu être jointes, dites en clair ; le même fichier, importé de nouveau, ne reprend qu'elles. */
   failed: string[];

@@ -16,11 +16,14 @@ export const VISIT_SCRIPT = String.raw`(function () {
   var general = document.getElementById('general');
   var field = function (id) { return document.getElementById(id); };
   var number = function (name) { return Number(form.getAttribute('data-' + name)); };
-  var place = form.getAttribute('data-project') + '/' + (form.getAttribute('data-visit') || 'nouvelle');
+  var place = form.getAttribute('data-place-key');
   var notesId = mark();
   var photos = {};
   var unsaved = false;
   var working = 0;
+  var stored = {};
+  var trouble = false;
+  var waiting = null;
   var last = null;
   var db = null;
   var timer = null;
@@ -61,24 +64,42 @@ export const VISIT_SCRIPT = String.raw`(function () {
       ask.onblocked = function () { then(); };
     } catch (e) { then(); }
   }
-  function lost() {
-    db = null;
-    field('volatile').hidden = false;
-    state.textContent = '';
+  // Dit en bas de l'écran, toujours sous les yeux. Un refus n'arrête pas les essais suivants : la place peut revenir.
+  function warn(message) {
+    trouble = message !== '';
+    var box = field('volatile');
+    if (box.textContent !== message) box.textContent = message;
+    box.hidden = message === '';
+    if (trouble) state.textContent = '';
   }
-  function write(work, then) {
+  var NOTHING = 'Ce navigateur ne garde rien si la page se ferme. Enregistrez souvent : le fichier se reprend avec « Reprendre un fichier ».';
+  var PARTLY = 'Tout n’est pas gardé si la page se ferme. Enregistrez les notes maintenant.';
+  function write(work, then, failed) {
     if (!db) return;
+    var over = false;
+    var end = function (next) { return function () { if (over) return; over = true; if (next) next(); }; };
     try {
       var tx = db.transaction(['notes', 'photos'], 'readwrite');
-      tx.oncomplete = function () { if (then) then(); };
-      tx.onabort = lost;
+      tx.oncomplete = end(then);
+      tx.onabort = end(failed);
       work(tx.objectStore('notes'), tx.objectStore('photos'));
-    } catch (e) { lost(); }
+    } catch (e) { end(failed)(); }
   }
+  // Les mots d'abord, seuls : une photo trop lourde pour la place restante ne les fait pas perdre.
   function keep() {
     clearTimeout(timer);
     timer = null;
-    write(function (notes) { notes.put({ notes: snapshot(false), unsaved: unsaved }, place); }, function () { state.textContent = 'Gardé sur ce téléphone.'; });
+    write(function (notes) { notes.put({ notes: snapshot(false), unsaved: unsaved }, place); }, function () { keepPhotos(Object.keys(photos).filter(function (id) { return !stored[id]; }), false); }, function () { warn(PARTLY); });
+  }
+  function keepPhotos(ids, bad) {
+    var id = ids.shift();
+    if (!id) {
+      warn(bad ? PARTLY : '');
+      if (!bad && !working) state.textContent = 'Gardé sur ce téléphone.';
+      return;
+    }
+    if (!photos[id]) return keepPhotos(ids, bad);
+    write(function (notes, kept) { kept.put(photos[id], place + '/' + id); }, function () { stored[id] = true; keepPhotos(ids, bad); }, function () { keepPhotos(ids, true); });
   }
   function touched() {
     unsaved = true;
@@ -99,7 +120,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
       title: field('title') ? clean(field('title').value) : '',
       date: field('date') ? field('date').value || null : null,
       notes: field('notes') ? clean(field('notes').value) : '',
-      points: all(form, '.point').filter(function (p) { return chosen(p) !== p.getAttribute('data-was'); }).map(function (p) { return { text: p.getAttribute('data-point'), state: chosen(p) }; }),
+      points: all(form, '.point').filter(function (p) { return p.hasAttribute('data-touched'); }).map(function (p) { return { text: p.getAttribute('data-point'), state: chosen(p) }; }),
       reserves: all(list, '.reserve').map(function (r) {
         var word = function (name) { var x = r.querySelector('[data-name="' + name + '"]'); return x ? clean(x.value) : ''; };
         return { id: r.getAttribute('data-id'), title: word('title'), place: word('place'), company: word('company'), photos: give(photosOf(r)) };
@@ -199,10 +220,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
         photos[id] = data;
         showPhoto(root, id);
         unsaved = true;
-        write(function (notes, kept) {
-          kept.put(data, place + '/' + id);
-          notes.put({ notes: snapshot(false), unsaved: true }, place);
-        });
+        keep();
         next();
       });
     };
@@ -210,7 +228,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     next();
   }
   function forget(ids) {
-    ids.forEach(function (id) { delete photos[id]; });
+    ids.forEach(function (id) { delete photos[id]; delete stored[id]; });
     write(function (notes, kept) { ids.forEach(function (id) { kept.delete(place + '/' + id); }); });
   }
 
@@ -221,20 +239,22 @@ export const VISIT_SCRIPT = String.raw`(function () {
     if (field('notes')) field('notes').value = '';
     if (field('title')) field('title').value = '';
     if (field('date')) field('date').value = today();
-    all(form, '.point').forEach(function (p) { p.querySelector('input[value="' + p.getAttribute('data-was') + '"]').checked = true; });
+    all(form, '.point').forEach(function (p) { p.removeAttribute('data-touched'); p.querySelector('input[value="' + p.getAttribute('data-was') + '"]').checked = true; });
     notesId = mark();
     arrange();
   }
+  // Rend le nombre de choses que cette page ne sait pas remettre.
   function fill(file, data) {
+    var lost = 0;
     notesId = file.notesId;
     if (field('title')) field('title').value = file.title || '';
     if (field('date')) field('date').value = file.date || '';
     if (field('notes')) field('notes').value = file.notes || '';
     var put = function (root, wanted) {
-      if (!root || !root.querySelector('.photos')) return;
+      if (!root || !root.querySelector('.photos')) { lost += wanted.length; return; }
       wanted.forEach(function (p) {
         var bytes = data(p);
-        if (typeof bytes !== 'string' || !/^[A-Za-z0-9+\/]+={0,2}$/.test(bytes)) return;
+        if (typeof bytes !== 'string' || !/^[A-Za-z0-9+\/]+={0,2}$/.test(bytes)) { lost++; return; }
         photos[p.id] = bytes;
         showPhoto(root, p.id);
       });
@@ -242,12 +262,35 @@ export const VISIT_SCRIPT = String.raw`(function () {
     file.reserves.forEach(function (r) { var root = addReserve(r, false); if (root) put(root, r.photos); });
     put(general, file.photos);
     file.points.forEach(function (one) {
-      all(form, '.point').forEach(function (p) {
-        if (p.getAttribute('data-point') !== one.text) return;
+      var here = all(form, '.point').filter(function (p) { return p.getAttribute('data-point') === one.text; });
+      if (!here.length) lost++;
+      here.forEach(function (p) {
+        p.setAttribute('data-touched', '');
         all(p, 'input').forEach(function (x) { x.checked = x.value === one.state; });
       });
     });
     arrange();
+    return lost;
+  }
+  function missing(count) { return count ? (count === 1 ? 'Une photo ou un point n’a pas pu être repris.' : count + ' photos ou points n’ont pas pu être repris.') : ''; }
+  function noted() {
+    var now = snapshot(false);
+    return now.reserves.length || now.photos.length || now.points.length || now.notes || now.title;
+  }
+  function restore(file) {
+    waiting = null;
+    field('replace').hidden = true;
+    empty();
+    var count = fill(file, function (p) { return p.data; });
+    unsaved = false;
+    keep();
+    say(missing(count));
+    field('kept').hidden = false;
+    window.scrollTo(0, 0);
+  }
+  function busy() {
+    if (working) say('Une photo est encore en cours. Attendez un instant, puis recommencez.');
+    return working > 0;
   }
   function arrange() {
     all(form, '.point').forEach(function (p) {
@@ -302,6 +345,8 @@ export const VISIT_SCRIPT = String.raw`(function () {
   form.addEventListener('click', function (event) {
     var button = event.target.closest('button');
     if (!button) return;
+    if ((button.id === 'restart' || button.id === 'replace') && busy()) return;
+    if (button.id === 'replace') { if (waiting) restore(waiting); return; }
     if (button.id === 'add') {
       if (addReserve({ place: form.getAttribute('data-place') }, true)) touched();
     } else if (button.classList.contains('note-it')) {
@@ -335,6 +380,8 @@ export const VISIT_SCRIPT = String.raw`(function () {
     if (event.target.type === 'file') return;
     var wrong = event.target.closest('.wrong');
     if (wrong) { wrong.classList.remove('wrong'); wrong.querySelector('.error').hidden = true; event.target.removeAttribute('aria-invalid'); }
+    var point = event.target.closest('.point');
+    if (point) point.setAttribute('data-touched', '');
     arrange();
     touched();
   });
@@ -344,6 +391,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     var files = Array.prototype.slice.call(x.files);
     x.value = '';
     if (!files.length) return;
+    if (busy() && x.id === 'resume') return;
     if (x.id !== 'resume') return addPhotos(x.closest('.reserve') || general, files);
     var reader = new FileReader();
     reader.onerror = function () { say('Ce fichier ne se lit pas.'); };
@@ -352,20 +400,18 @@ export const VISIT_SCRIPT = String.raw`(function () {
       try { file = JSON.parse(reader.result); } catch (e) { /* Dit juste après. */ }
       if (!file || file.format !== form.getAttribute('data-format') || !Array.isArray(file.reserves) || !Array.isArray(file.photos) || !Array.isArray(file.points)) return say('Ce fichier n’est pas un fichier de notes.');
       if (file.projectId !== form.getAttribute('data-project') || (file.visitId || '') !== form.getAttribute('data-visit')) return say('Ces notes sont celles d’une autre visite : ouvrez la page de cette visite.');
-      empty();
-      fill(file, function (p) { return p.data; });
-      write(function (notes, kept) { Object.keys(photos).forEach(function (id) { kept.put(photos[id], place + '/' + id); }); });
-      unsaved = false;
-      keep();
-      say('');
-      field('kept').hidden = false;
-      window.scrollTo(0, 0);
+      if (busy()) return;
+      if (!noted()) return restore(file);
+      waiting = file;
+      field('replace').hidden = false;
+      field('replace').focus();
+      say('Vos notes actuelles seront perdues si vous les remplacez.');
     };
     reader.readAsText(files[0]);
   });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
-    if (working) return say('Une photo est encore en cours. Attendez un instant, puis recommencez.');
+    if (busy()) return;
     var wrong = all(list, '[data-name="title"]').filter(function (x) { return clean(x.value) === ''; });
     wrong.forEach(function (x) {
       var box = x.closest('.field');
@@ -378,7 +424,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
       say(wrong.length === 1 ? 'Une réserve n’a pas de titre.' : wrong.length + ' réserves n’ont pas de titre.');
       return wrong[0].focus();
     }
-    if (field('date') && field('date').validity.badInput) { say('Écrivez une date complète.'); return field('date').focus(); }
+    if (field('date') && !field('date').validity.valid) { say('Écrivez une date complète, avec l’année en quatre chiffres.'); return field('date').focus(); }
     var now = snapshot(true);
     if (!now.reserves.length && !now.photos.length && !now.points.length && !now.notes) return say('Rien n’est encore noté.');
     last = { name: fileName(), text: JSON.stringify(now) };
@@ -399,7 +445,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
   window.addEventListener('pagehide', function () { if (timer) keep(); });
   window.addEventListener('beforeunload', function (event) {
     // Gardé dans le navigateur, rien ne se perd : la question ne se pose que sinon.
-    if (!unsaved || (db && !timer)) return;
+    if (!unsaved || (db && !timer && !trouble)) return;
     event.preventDefault();
     event.returnValue = '';
   });
@@ -410,7 +456,7 @@ export const VISIT_SCRIPT = String.raw`(function () {
     arrange();
   }
   open(function () {
-    if (!db) { lost(); return start(); }
+    if (!db) { warn(NOTHING); return start(); }
     try {
       var tx = db.transaction(['notes', 'photos'], 'readonly');
       var kept = null;
@@ -423,13 +469,14 @@ export const VISIT_SCRIPT = String.raw`(function () {
       };
       tx.oncomplete = function () {
         if (kept) {
-          fill(kept.notes, function (p) { return data[p.id]; });
+          Object.keys(data).forEach(function (id) { if (data[id]) stored[id] = true; });
+          say(missing(fill(kept.notes, function (p) { return data[p.id]; })));
           unsaved = kept.unsaved === true;
           field('kept').hidden = false;
         }
         start();
       };
-      tx.onabort = function () { lost(); start(); };
-    } catch (e) { lost(); start(); }
+      tx.onabort = function () { warn(PARTLY); start(); };
+    } catch (e) { warn(PARTLY); start(); }
   });
 })();`;

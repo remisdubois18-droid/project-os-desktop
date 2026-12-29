@@ -19,7 +19,8 @@ const words = (name: string, label: string, list: string): string =>
   `<div class="field"><label class="label">${label}<input type="text" data-name="${name}" list="${list}" maxlength="${FIELD_WORDS_MAX}" autocomplete="off"></label></div>`;
 const options = (id: string, values: readonly string[]): string => `<datalist id="${id}">${values.map((v) => `<option value="${esc(v)}"></option>`).join('')}</datalist>`;
 
-export function visitPage(s: FieldSheet): string {
+/** `pageId` : propre à chaque page d'une visite nouvelle, pour que deux visites ne se mélangent pas dans le même navigateur. */
+export function visitPage(s: FieldSheet, pageId: string): string {
   const { visit, asks } = s;
   const title = visit ? visit.title : 'Nouvelle visite';
   const meta = visit ? [visit.ref, visit.date && formatDateFr(visit.date), visit.place, s.projectName] : [s.projectName];
@@ -44,28 +45,28 @@ export function visitPage(s: FieldSheet): string {
 <div class="blocked box" id="blocked"><p><strong>Ici, la page se lit mais ne se remplit pas.</strong></p>
 <p>Sur Android : dans «&nbsp;Fichiers&nbsp;», touchez longuement le fichier, puis «&nbsp;Ouvrir avec&nbsp;» et «&nbsp;Chrome&nbsp;».</p>
 <p>Sur iPhone : partagez le fichier, puis choisissez «&nbsp;Microsoft Edge&nbsp;» (application gratuite).</p></div>
-<form id="form" data-format="${FIELD_NOTES_FORMAT}" data-project="${esc(s.projectId)}" data-visit="${esc(visit?.id ?? '')}" data-title="${esc(title)}" data-photo-chars="${FIELD_PHOTO_MAX_CHARS}" data-photos="${FIELD_PHOTOS_MAX}" data-photos-each="${FILES_IN_FIELD_MAX}" data-weight="${FIELD_NOTES_MAX_BYTES - 5_000_000}" data-reserves="${FIELD_RESERVES_MAX}" data-place="${esc(visit?.place && s.places.includes(visit.place) ? visit.place : '')}" novalidate autocomplete="off" hidden>
+<form id="form" data-format="${FIELD_NOTES_FORMAT}" data-project="${esc(s.projectId)}" data-visit="${esc(visit?.id ?? '')}" data-place-key="${esc(`${s.projectId}/${visit?.id ?? pageId}`)}" data-title="${esc(title)}" data-photo-chars="${FIELD_PHOTO_MAX_CHARS}" data-photos="${FIELD_PHOTOS_MAX}" data-photos-each="${FILES_IN_FIELD_MAX}" data-weight="${FIELD_NOTES_MAX_BYTES - 5_000_000}" data-reserves="${FIELD_RESERVES_MAX}" data-place="${esc(visit?.place && s.places.includes(visit.place) ? visit.place : '')}" novalidate autocomplete="off" hidden>
 <p class="kept box" id="kept" role="status" hidden>Vos notes ont été reprises.</p>
-<p class="warn" id="volatile" role="note" hidden>Ce navigateur ne garde rien si la page se ferme. Enregistrez souvent : le fichier se reprend ensuite avec «&nbsp;Reprendre un fichier&nbsp;».</p>
 ${visit ? '' : `<section><h2>La visite</h2><div class="field"><label class="label" for="title">Objet de la visite</label><input type="text" id="title" maxlength="${FIELD_TITLE_MAX}"></div><div class="field"><label class="label" for="date">Date</label><input type="date" id="date" min="1900-01-01" max="2999-12-31"></div></section>`}
 <section aria-labelledby="reserves-title"><h2 id="reserves-title">Réserves</h2>
 <div id="reserves"></div>
 <button type="button" id="add">Ajouter une réserve</button></section>
 ${points.length > 0 ? `<section aria-labelledby="points-title"><h2 id="points-title">Points à contrôler</h2>${points.join('\n')}</section>` : ''}
 ${asks.notes || asks.visitPhotos ? `<section aria-labelledby="notes-title" id="general"><h2 id="notes-title">Constats de la visite</h2>${asks.notes ? `<label class="help" for="notes">Ce que vous avez vu, hors réserves.</label><textarea id="notes" rows="5" maxlength="${FIELD_TEXT_MAX}"></textarea>` : ''}${asks.visitPhotos ? pickers('de la visite') : ''}</section>` : ''}
-${open.length > 0 ? `<details class="box"><summary>Réserves encore à lever (${open.length})</summary><ul class="open">${open.join('\n')}</ul></details>` : ''}
+${open.length > 0 ? `<details class="box"><summary>Réserves encore à lever (${open.length + s.openLeft})</summary><ul class="open">${open.join('\n')}</ul>${s.openLeft > 0 ? `<p class="help">${s.openLeft} de plus dans Project OS.</p>` : ''}</details>` : ''}
 <details class="box"><summary>Reprendre ou effacer</summary>
 <p class="help">Reprendre un fichier déjà enregistré remplace ce qui est écrit ici.</p>
 <div class="row"><label class="pick"><span>Reprendre un fichier</span><input type="file" id="resume"></label>
+<button type="button" id="replace" class="primary" hidden>Remplacer mes notes par celles du fichier</button>
 <button type="button" id="restart" data-armed="Toucher encore pour tout effacer">Tout effacer</button></div></details>
-<div class="bar"><p class="summary" id="summary" role="alert" hidden></p><button type="submit" class="primary">Enregistrer les notes</button><p class="help" id="state" role="status"></p></div>
+<div class="bar"><p class="warn" id="volatile" role="alert" hidden></p><p class="summary" id="summary" role="alert" hidden></p><button type="submit" class="primary">Enregistrer les notes</button><p class="help" id="state" role="status"></p></div>
 </form>
 <section id="done" class="done" hidden>
 <h2 id="done-title" tabindex="-1">Dernière étape : rapportez le fichier</h2>
 <p>Vos notes sont dans ce fichier, rangé avec les téléchargements du téléphone :</p>
 <p class="file" id="file-name"></p>
 <p>Copiez-le sur votre ordinateur, par câble ou par message. Dans Project OS, ouvrez «&nbsp;Réserves et visites&nbsp;», puis «&nbsp;Noter avec un téléphone…&nbsp;».</p>
-<p class="help">Taille : <span id="file-size"></span>. Gardez ces notes sur le téléphone jusqu’à leur import.</p>
+<p class="help">Taille : <span id="file-size"></span>. Gardez ces notes sur le téléphone jusqu’à leur import.${visit ? '' : ' Pour une autre visite, touchez d’abord «&nbsp;Tout effacer&nbsp;».'}</p>
 <p class="actions"><button type="button" class="primary" id="share" hidden>Envoyer le fichier</button> <button type="button" id="again">Enregistrer à nouveau</button> <button type="button" id="back">Continuer mes notes</button></p>
 </section>
 ${options('places', s.places)}
