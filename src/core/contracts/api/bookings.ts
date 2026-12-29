@@ -134,6 +134,12 @@ export const bookingsParams = {
   'bookings.takeMoved': z.strictObject({}),
   /** Réservations que cet ordinateur vient d'annuler avec leur réunion (D-821) ; chacune n'est rendue qu'une fois. */
   'bookings.takeReleased': z.strictObject({}),
+  /** Avis des réservations de la personne d'ici annulées par un autre membre, pas encore écartés (EQ-6). */
+  'bookings.cancelledForMe': z.strictObject({}),
+  /** « J'ai vu » un avis d'annulation : il s'efface pour tous. */
+  'bookings.dismissCancelNotice': z.strictObject({ id: idSchema }),
+  /** Réservations à venir de la personne d'ici dont la salle ou le matériel a été retiré de la liste (EQ-8). */
+  'bookings.inRetired': z.strictObject({}),
 };
 
 export interface BookingsResults {
@@ -150,6 +156,9 @@ export interface BookingsResults {
   'bookings.conflicts': BookingClash[];
   'bookings.takeMoved': Booking[];
   'bookings.takeReleased': Booking[];
+  'bookings.cancelledForMe': { id: string; title: string; when: string; byName: string }[];
+  'bookings.dismissCancelNotice': void;
+  'bookings.inRetired': Booking[];
 }
 
 export type BookingsApi = ModuleApi<typeof bookingsParams, BookingsResults>;

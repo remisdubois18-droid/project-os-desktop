@@ -10,6 +10,9 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une réservation de salle ou de matériel reste à la personne qui l’a faite, reconnue par son identité et non par son nom affiché : deux personnes qui portent le même nom ne peuvent plus annuler la réservation l’une de l’autre, et vous gardez vos alertes de conflit même après avoir changé votre nom.
 - Un nom de personne ou de membre qui mêle des alphabets qui se ressemblent à l’œil (par exemple une lettre cyrillique glissée dans un nom écrit en alphabet latin), ou qui contient un signe illisible, est refusé : deux noms impossibles à distinguer ne peuvent plus être confondus.
 - L’arrivée d’une nouvelle personne dans l’équipe ne reste plus bloquée sans explication lorsqu’un fichier d’échange est abîmé dans le dossier partagé ; une fois les fichiers sains remis, l’entrée se fait.
+- Quand un collègue annule une réservation de salle ou de matériel que vous aviez faite, vous en êtes prévenu dans « Rappels », avec l’objet, la plage et qui a annulé ; vous écartez l’avis une fois lu.
+- Une salle ou un matériel que vous aviez réservé est mis hors service : « Rappels » vous le signale, pour que vous sachiez que votre réservation ne tient plus.
+- Dans l’annuaire des fournisseurs, quand deux fiches finissent par porter le même nom, l’écran vous propose de les réunir, sans jamais le faire de lui-même.
 
 ### Déroulés heure par heure
 

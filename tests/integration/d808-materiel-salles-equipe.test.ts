@@ -131,6 +131,39 @@ describe('D-808, équipe assemblée', () => {
     expect(await ana.call('bookings.cancel', { id: vueAna!.id })).toMatchObject({ thingName: 'Salle A' });
   }, 90_000);
 
+  it('une réservation annulée par un autre prévient qui l’avait faite (EQ-6)', async () => {
+    const { bo } = await projetPartage();
+    const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+    const resa = (await ana.call('bookings.save', { ...quand, thingId: id, label: 'Atelier', projectId: null })).saved!;
+    await tour(ana, bo);
+    // Réservation sans projet : chacun peut l'annuler. Bo annule celle d'Ana, puis Bo dépose et Ana lit.
+    await bo.call('bookings.cancel', { id: resa.id });
+    await tour(bo, ana);
+    // Rien pour Bo, qui a annulé ; un avis pour Ana, au nom de Bo, qu'elle peut écarter.
+    expect(await bo.call('bookings.cancelledForMe', {})).toEqual([]);
+    const avis = await ana.call('bookings.cancelledForMe', {});
+    expect(avis).toHaveLength(1);
+    expect(avis[0]).toMatchObject({ byName: 'Bo' });
+    expect(avis[0]!.title).toContain('Salle A');
+    await ana.call('bookings.dismissCancelNotice', { id: avis[0]!.id });
+    await tour(ana, bo);
+    expect(await ana.call('bookings.cancelledForMe', {})).toEqual([]);
+  }, 90_000);
+
+  it('une salle retirée alors qu’elle est réservée prévient qui l’avait réservée (EQ-8)', async () => {
+    const { bo } = await projetPartage();
+    const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+    await tour(ana, bo);
+    await bo.call('bookings.save', { ...quand, thingId: id, label: 'Bo', projectId: null });
+    await tour(ana, bo);
+    // Ana retire la salle de la liste ; la réservation de Bo reste, dans une salle hors service.
+    await ana.call('bookings.retireThing', { id, retired: true });
+    await tour(ana, bo);
+    expect((await bo.call('bookings.inRetired', {})).map((b) => [b.thingName, b.mine])).toEqual([['Salle A', true]]);
+    // Ana n'a pas de réservation dans cette salle : rien à ce titre pour elle.
+    expect(await ana.call('bookings.inRetired', {})).toEqual([]);
+  }, 90_000);
+
   it('un membre entré après coup reçoit les salles et ce qui est réservé', async () => {
     const { id } = await ana.call('bookings.addThing', { name: 'Véhicule', kind: 'equipment', place: '', count: 2, notes: '' });
     await ana.call('bookings.save', { ...quand, thingId: id, label: 'Visite', projectId: null });
