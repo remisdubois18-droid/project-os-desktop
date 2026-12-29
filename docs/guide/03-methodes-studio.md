@@ -789,6 +789,8 @@ Dans **Réglages avancés**, ouvrez l’onglet **Règles de la méthode** :
 | Une question | « devient obligatoire », « devient facultatif » |
 | Un point de validation | « est ajouté », « est retiré » |
 
+Un élément « ajouté » par une règle n’est pas demandé au départ du projet. Sa fiche le dit, à la ligne **Dans le projet**.
+
 **Ajouter une condition** relie plusieurs conditions par « et » ou « ou ». La comparaison dépend de la question :
 
 | Question | Comparaisons |

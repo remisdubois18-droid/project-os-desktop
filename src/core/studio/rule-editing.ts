@@ -14,6 +14,7 @@ import { coerceAnswer, conditionReads, contradictionText, foldEffects } from '..
 import { displayValue } from '../domain/fields';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
 import { parseNumber } from '../domain/values';
+import { appliesFromStart, settleAdded } from './applies';
 import { methodElementIds, newMethodElementId } from './ids';
 
 export type { ConditionalRule, MethodRuleCondition, ObligationEffect, ObligationEffectKind, PointState };
@@ -29,6 +30,11 @@ export const EFFECT_LABELS: Record<ObligationEffectKind, string> = {
   include: 'est ajouté',
   exclude: 'est retiré',
 };
+/** L'effet, accordé avec l'élément visé : « la réunion est ajoutée », « la question devient facultative ». */
+export function effectLabel(effect: ObligationEffectKind, target: RuleTargetKind): string {
+  if (target !== 'meeting' && target !== 'projectField') return EFFECT_LABELS[effect];
+  return effect === 'require' ? EFFECT_LABELS.require : effect === 'make_optional' ? 'devient facultative' : `${EFFECT_LABELS[effect]}e`;
+}
 export const POINT_STATE_LABELS: Record<PointState, string> = {
   approved: 'est accordé',
   refused: 'est refusé',
@@ -47,7 +53,8 @@ export interface TargetChoice {
 }
 
 export const rulesOf = (def: MethodDefinition): ConditionalRule[] => [...(def.conditionalRules ?? [])];
-const withRules = (def: MethodDefinition, rules: ConditionalRule[]): MethodDefinition => ({ ...def, conditionalRules: rules });
+/** Toute écriture des règles passe ici : « est ajouté » règle aussi l'élément visé (D-875). */
+const withRules = (def: MethodDefinition, rules: ConditionalRule[]): MethodDefinition => settleAdded(def, { ...def, conditionalRules: rules });
 const nameOf = (r: ConditionalRule): string => r.label?.trim() || 'sans nom';
 
 /* ------------------------------------------------------------------ Ce que la méthode offre */
@@ -163,7 +170,7 @@ function conditionText(def: MethodDefinition, c: MethodRuleCondition, nested = f
 /** La règle, en phrase : « Si … alors … », puis « En clair ». */
 export function ruleSentence(def: MethodDefinition, rule: ConditionalRule): { when: string; then: string[]; inClear: string } {
   const when = conditionText(def, rule.when);
-  const then = rule.then.map((e) => `${quoted(labelOfTarget(def, e.target.kind, e.target.id), 'un élément qui n’existe plus')} ${EFFECT_LABELS[e.do]}`);
+  const then = rule.then.map((e) => `${quoted(labelOfTarget(def, e.target.kind, e.target.id), 'un élément qui n’existe plus')} ${effectLabel(e.do, e.target.kind)}`);
   const effects = then.length > 1 ? `${then.slice(0, -1).join(', ')} et ${then.at(-1)}` : (then[0] ?? 'aucun effet n’est encore choisi');
   return { when, then, inClear: `Si ${when}, alors ${effects}.` };
 }
@@ -362,6 +369,18 @@ export function ruleNotes(def: MethodDefinition, rule: ConditionalRule): string[
     if (e.target.kind !== 'projectField' || !read.has(e.target.id)) continue;
     const f = def.projectFields.find((x) => x.key === e.target.id);
     if (f) out.push(`« ${f.label} » est à la fois lue par la condition et visée par cette règle de la méthode : vérifiez que c’est voulu.`);
+  }
+  for (const e of rule.then) {
+    if (e.do !== 'include' || e.target.kind === 'projectField') continue;
+    const label = labelOfTarget(def, e.target.kind, e.target.id);
+    if (label === null) continue;
+    // Une règle qui le retire : l'ajouter a un sens, même s'il est là au départ.
+    if (rulesOf(def).some((r) => r.then.some((x) => x.do === 'exclude' && x.target.kind === e.target.kind && x.target.id === e.target.id))) continue;
+    out.push(
+      appliesFromStart(def, e.target.kind, e.target.id)
+        ? `« ${label} » est déjà ${e.target.kind === 'meeting' ? 'demandée' : 'demandé'} dès le départ : l’ajouter ne change rien. Sur sa fiche, réglez « Dans le projet » sur « Seulement si une règle l’ajoute ».`
+        : `« ${label} » n’est pas ${e.target.kind === 'meeting' ? 'demandée' : 'demandé'} au départ du projet : seule une règle l’ajoute.`,
+    );
   }
   return [...new Set(out)];
 }
