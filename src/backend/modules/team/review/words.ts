@@ -174,7 +174,7 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   people_cited: { capacities: 'Capacité' },
   suppliers_cards: { other_names: 'Autres écritures', contact: 'Contact', phone: 'Téléphone', email: 'Courriel', address: 'Adresse', notes: 'Notes' },
   bookings_things: { kind: 'Sorte', place: 'Lieu', count: 'Exemplaires', material_id: 'Matériel reçu', retired_at: 'Retiré le' },
-  bookings_slots: { thing_id: 'Matériel ou salle', project_id: 'Projet', item_id: 'Élément', start_at: 'Début', end_at: 'Fin', quantity: 'Exemplaires', label: 'Motif' },
+  bookings_slots: { thing_id: 'Matériel ou salle', project_id: 'Projet', item_id: 'Élément', start_at: 'Début', end_at: 'Fin', quantity: 'Exemplaires', label: 'Motif', series_id: 'Série' },
   resources_assignments: { percent: 'Part (%)' },
   timesheets_review_settings: { mode: 'Validation des temps', period: 'Période' },
   timesheets_visas: { state: 'État du visa', covered: 'Temps couverts' },

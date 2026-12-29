@@ -8,7 +8,7 @@ import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { Badge, Button } from '../../components/ui';
-import { BookingDialog, daysOf } from './BookingDialog';
+import { BookingDialog, daysOf, type BookingStart } from './BookingDialog';
 import { bookingName } from './data';
 
 export interface ItemBookingsProps {
@@ -18,6 +18,8 @@ export interface ItemBookingsProps {
   to: string | null;
   /** Heures d'une réunion. */
   hours?: { start: string; end: string } | null;
+  /** Pour une réunion : elle-même, et les suivantes de sa série (D-820). */
+  meeting?: BookingStart['meeting'];
   writable: boolean;
   /** La méthode montre l'espace : sinon, seul ce qui est déjà réservé se voit. */
   offered: boolean;
@@ -57,7 +59,7 @@ export function ItemBookings(p: ItemBookingsProps) {
           ))}
         </ul>
       )}
-      {form && <BookingDialog booking={form.booking} start={{ projectId: p.projectId, item: p.item, ...(span ? { span } : {}) }} onClose={() => setForm(null)} />}
+      {form && <BookingDialog booking={form.booking} start={{ projectId: p.projectId, item: p.item, ...(span ? { span } : {}), ...(p.meeting ? { meeting: p.meeting } : {}) }} onClose={() => setForm(null)} />}
     </section>
   );
 }

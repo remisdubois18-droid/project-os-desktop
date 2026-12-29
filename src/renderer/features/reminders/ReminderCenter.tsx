@@ -49,6 +49,7 @@ import { cancelActivity, loadActivity, type ActivityLoad } from './activity-data
 import { activityBadgeCount, activityNoticesRelevant, arrivedForYou, withActivityName } from './activity-model';
 import { ActivitySection } from './activity-section';
 import { PersonalSection, useDueReminders } from './PersonalSection';
+import { BookingClashes, useBookingClashes } from './BookingClashes';
 import type { ReactNode } from 'react';
 import { dayInWords } from '../../components/dates';
 import { useLateUnit } from '../../components/late-days';
@@ -128,6 +129,8 @@ export function ReminderPanel({
   personalUnread = false,
   visas = [],
   steps = [],
+  bookings,
+  bookingClashes = 0,
   others,
   everyone = false,
 }: {
@@ -167,6 +170,9 @@ export function ReminderPanel({
   visas?: readonly VisaToGive[];
   /** Ses étapes de déroulé d'aujourd'hui et de demain (D-819) : comptées aussi. */
   steps?: readonly UpcomingStep[];
+  /** Réservations en conflit de la personne (D-822), et leur nombre, compté dans celui du bouton. */
+  bookings?: ReactNode;
+  bookingClashes?: number;
 }) {
   const boardTotal = (board?.total ?? 0) + (cases?.total ?? 0);
   const leadId = useId();
@@ -193,7 +199,7 @@ export function ReminderPanel({
     }
   });
   const missing = skippedMessages(skipped);
-  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length);
+  const breakdown = totalBreakdown(reminders, personalDue, visas.length, everyone, steps.length, bookingClashes);
   const name = useId();
   const off = !settings.available;
   return (
@@ -264,6 +270,7 @@ export function ReminderPanel({
           </ul>
         </section>
       )}
+      {bookings}
       <ReminderGroups reminders={reminders} onOpen={onOpen} />
       {breakdown && (
         <p className="muted small" data-testid="reminders-breakdown">
@@ -563,8 +570,10 @@ export function ReminderCenter() {
   // Rappels posés par la personne (D-602) : ceux dont l'heure est venue comptent dans le nombre du bouton.
   const personal = useDueReminders((route) => (route ? navigate(route) : setOpen(true)));
   const personalSection = <PersonalSection reminders={personal} onOpen={(route) => { setOpen(false); navigate(route); }} />;
+  const clashes = useBookingClashes((route) => navigate(route));
+  const clashCount = clashes.data?.length ?? 0;
   const steps = useRunsheetSteps(2);
-  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length) : null;
+  const total = totalKnown([{ data: data ?? undefined, failed: error !== null }, personal.read]) ? buttonTotal(view.reminders, personal.due.length, view.visas.length, steps.mine.length, clashCount) : null;
   // Le panneau et sa phrase attendent le même moment que le nombre.
   const shown = total === null ? null : data;
   const board = useMemo(() => computeBoardCardReminders(view.boardProjects, view.today, lead), [view.boardProjects, view.today, lead]);
@@ -630,6 +639,8 @@ export function ReminderCenter() {
               skipped={shown.skipped}
               visas={shown.visas}
               steps={steps.mine}
+              bookings={<BookingClashes read={clashes} onOpen={(route) => { setOpen(false); navigate(route); }} />}
+              bookingClashes={clashCount}
               board={board}
               cases={cases}
               boardLead={lead}
