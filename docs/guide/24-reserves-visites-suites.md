@@ -68,6 +68,24 @@ Les points s’écrivent dans les constats de la visite. Le compte rendu les mon
 
 **À savoir :** 20 photos au plus par visite, en JPEG, PNG, WebP ou GIF. Une photo au format HEIC d’un iPhone est à convertir d’abord.
 
+### Noter avec un téléphone
+
+Vous partez avec une page à remplir sur place, même sans réseau, puis vous rapportez vos notes.
+
+1. Cliquez sur **Noter avec un téléphone…**, choisissez la visite, ou une nouvelle visite, puis cliquez sur **Enregistrer la page**.
+2. Copiez le fichier sur le téléphone, par câble ou par message, et ouvrez-le avant de partir.
+   - **Android** : dans **Fichiers**, touchez longuement le fichier, puis **Ouvrir avec** et **Chrome**.
+   - **iPhone** : partagez le fichier, puis choisissez **Microsoft Edge**, une application gratuite. Safari ne sait pas ouvrir ce genre de page.
+3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
+4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
+5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+
+**À savoir :**
+
+- Reprendre deux fois le même fichier n’ajoute rien en double.
+- Une entreprise ou un lieu que le projet ne connaît pas n’est pas créé. La relecture vous le dit, et vous le choisissez dans la fiche.
+- La page et le fichier de notes ne sont pas protégés : toute personne qui les a peut les lire.
+
 ### Lever une réserve
 
 1. Sur sa ligne, cliquez sur **Lever…**.

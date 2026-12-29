@@ -79,7 +79,7 @@ function Prepare({ projectId, projectName, visits, pending, onRead, onClose }: {
             <li>Android : dans « Fichiers », touchez longuement le fichier, puis « Ouvrir avec » et « Chrome ».</li>
             <li>iPhone : partagez le fichier, puis choisissez « Microsoft Edge » (application gratuite). Safari ne sait pas ouvrir ce genre de page.</li>
           </ul>
-          <p>Ouvrez-la une fois avant de partir. La page n’est pas protégée : elle porte le nom du projet, les lieux et les entreprises, et toute personne qui l’a peut les lire.</p>
+          <p>Ouvrez-la une fois avant de partir. La page n’est pas protégée : toute personne qui l’a peut lire ce qu’elle montre (nom du projet, visite, points à contrôler, lieux, entreprises et réserves emportées).</p>
         </details>
       </section>
       <section className="visits-phone" aria-labelledby={`${id}-back`}>
@@ -99,6 +99,7 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
   const kept = p.reserves.filter((r) => !skip.includes(r.id) && !r.known?.gone);
   const fresh = kept.filter((r) => !r.known);
   const photos = kept.reduce((n, r) => n + r.photos, p.visitPhotos);
+  const changed = p.reserves.some((r) => r.known?.changed && !r.known.gone);
   const nothing = fresh.length + photos === 0 && p.written === null && p.visit.id !== null;
   const add = async () => {
     const got = await run(() => call('visits.importNotes', { projectId, filePath, digest: p.digest, skip: [...skip] }));
@@ -132,7 +133,12 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
           </ul>
         </div>
       )}
-      {nothing && p.problems.length === 0 && <p role="status">Ces notes sont déjà dans le projet : il n’y a rien à ajouter.</p>}
+      {nothing && p.problems.length === 0 && <p role="status">{changed ? 'Rien de nouveau à ajouter, mais une réserve a été corrigée sur le téléphone : reportez la correction dans sa fiche.' : 'Ces notes sont déjà dans le projet : il n’y a rien à ajouter.'}</p>}
+      {p.renamed !== null && (
+        <div className="banner banner-warning" role="alert">
+          <strong>Sur le téléphone, cette visite a changé d’objet ou de date{p.renamed && ` : ${p.renamed}`}.</strong> Ces notes iront pourtant dans {p.visit.ref}, créée par leur premier import. Pour une autre visite, enregistrez une nouvelle page, ou touchez « Tout effacer » sur le téléphone avant de commencer.
+        </div>
+      )}
       <p>
         {p.visit.id ? 'Visite' : 'Visite à créer'} : <strong>{[p.visit.ref, p.visit.title].filter(Boolean).join(' ')}</strong>
         {p.visit.date && `, ${formatDate(p.visit.date)}`}
@@ -155,8 +161,9 @@ function Review({ projectId, received: { filePath, preview: p }, onDone, onBack,
                 <div className="visits-note">
                   {[r.place, r.company, r.photos > 0 && plural(r.photos, 'photo', 'photos')].filter(Boolean).join(' · ')}
                   {r.known && (r.known.gone ? ' Déjà importée, puis supprimée : elle ne revient pas.' : r.photos > 0 ? ' Déjà importée : ses photos manquantes seront ajoutées.' : ' Déjà importée.')}
+                  {r.known?.changed && !r.known.gone && ' Corrigée depuis sur le téléphone : reportez la correction dans la fiche.'}
                 </div>
-                {r.unmatched.length > 0 && !r.known && <div className="visits-note visits-late">Pas trouvé dans le projet, à choisir ensuite dans la fiche. {r.unmatched.join(' ; ')}</div>}
+                {r.unmatched.length > 0 && !r.known?.gone && <div className="visits-note visits-late">Pas trouvé dans le projet, à choisir ensuite dans la fiche. {r.unmatched.join(' ; ')}</div>}
               </li>
             ))}
           </ul>
@@ -195,7 +202,7 @@ function Done({ done, onClose }: { done: FieldNotesImported; onClose: () => void
       </p>
       {done.failed.length > 0 && (
         <div className="banner banner-warning" role="alert">
-          <strong>{plural(done.failed.length, 'photo n’a pas été ajoutée', 'photos n’ont pas été ajoutées')}.</strong> Reprenez le même fichier pour réessayer : ce qui est déjà entré ne sera pas doublé.
+          <strong>Des photos n’ont pas été ajoutées.</strong> Reprenez le même fichier pour réessayer : ce qui est déjà entré ne sera pas doublé.
           <ul>
             {done.failed.map((f) => (
               <li key={f}>{f}</li>
@@ -203,7 +210,17 @@ function Done({ done, onClose }: { done: FieldNotesImported; onClose: () => void
           </ul>
         </div>
       )}
-      {done.failed.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
+      {done.unmatched.length > 0 && (
+        <div className="banner banner-warning" role="alert">
+          <strong>À choisir dans les fiches : le projet ne connaît pas ces noms.</strong>
+          <ul>
+            {done.unmatched.map((u) => (
+              <li key={u}>{u}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {done.failed.length + done.unmatched.length === 0 && <p className="small muted">Vous pouvez effacer les notes du téléphone.</p>}
     </Modal>
   );
 }

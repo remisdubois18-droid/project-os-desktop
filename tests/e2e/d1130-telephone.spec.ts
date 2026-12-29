@@ -147,7 +147,27 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
         await tel.getByRole('button', { name: 'Toucher encore pour tout effacer' }).click();
         await expect(tel.getByRole('group', { name: 'Réserve 1' })).toHaveCount(0);
         await tel.getByLabel('Reprendre un fichier').setInputFiles(notes);
+        await expect(tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' })).toBeHidden();
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte voilée');
+        await expect(une.getByRole('img', { name: 'Photo' })).toBeVisible();
+
+        // Des notes sont là : les remplacer demande un second geste.
+        await une.getByLabel('Ce qui ne va pas').fill('Porte cassée');
+        await tel.getByLabel('Reprendre un fichier').setInputFiles(notes);
+        await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte cassée');
+        await tel.getByRole('button', { name: 'Remplacer mes notes par celles du fichier' }).click();
+        await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte voilée');
+
+        // Le navigateur refuse d'écrire : c'est dit sous les yeux, puis tout est gardé de nouveau dès que la place revient.
+        await tel.evaluate('window.vrai = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { throw new Error("plein"); }');
+        await une.getByLabel('Ce qui ne va pas').fill('Porte cassée');
+        await expect(tel.locator('#volatile')).toBeInViewport();
+        await tel.evaluate('IDBObjectStore.prototype.put = window.vrai');
+        await une.getByLabel('Ce qui ne va pas').fill('Porte à changer');
+        await expect(tel.locator('#volatile')).toBeHidden();
+        await expect(tel.locator('#state')).toHaveText('Gardé sur ce téléphone.');
+        await tel.reload();
+        await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte à changer');
         await expect(une.getByRole('img', { name: 'Photo' })).toBeVisible();
       });
       const file = JSON.parse(readFileSync(notes, 'utf8')) as { reserves: { photos: { data: string }[] }[]; points: unknown[] };

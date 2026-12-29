@@ -78,9 +78,12 @@ export interface FieldSheet {
   places: string[];
   companies: string[];
   open: { ref: string; title: string; place: string | null; company: string | null }[];
+  /** Réserves à lever que la page ne montre pas, faute de place. */
+  openLeft: number;
 }
 
 const NAMES_MAX = 200;
+const OPEN_MAX = 200;
 const fieldOf = (def: MethodDefinition, typeKey: string, key: string | undefined): FieldDef | undefined => findType(def, typeKey)?.fields.find((f) => f.key === key);
 const names = (list: readonly (string | null)[]): string[] => [...new Set(list.filter((n): n is string => !!n && n.length <= FIELD_WORDS_MAX))].sort((a, b) => a.localeCompare(b, 'fr', { numeric: true })).slice(0, NAMES_MAX);
 
@@ -111,6 +114,7 @@ export function fieldSheet(def: MethodDefinition, config: VisitsConfig, items: r
   const place = fieldOf(def, r.typeKey, r.placeField);
   const company = fieldOf(def, r.typeKey, r.companyField);
   const long = fieldOf(def, v!.typeKey, v!.notesField)?.type === 'longtext';
+  const open = withOpen ? o.reserves.filter(isPending) : [];
   return {
     projectId: project.id,
     projectName: project.name,
@@ -119,7 +123,8 @@ export function fieldSheet(def: MethodDefinition, config: VisitsConfig, items: r
     asks: { place: !!place, company: !!company, reservePhotos: !!r.photosField, visitPhotos: !!v!.photosField, notes: long },
     places: offered(place, items, [visit?.place ?? null, ...o.reserves.map((x) => x.place)]),
     companies: offered(company, items, o.reserves.map((x) => x.company)),
-    open: withOpen ? o.reserves.filter(isPending).slice(0, 200).map((x) => ({ ref: x.ref, title: x.title, place: x.place, company: x.company })) : [],
+    open: open.slice(0, OPEN_MAX).map((x) => ({ ref: x.ref, title: x.title, place: x.place, company: x.company })),
+    openLeft: Math.max(0, open.length - OPEN_MAX),
   };
 }
 
@@ -127,6 +132,39 @@ export function fieldSheet(def: MethodDefinition, config: VisitsConfig, items: r
 
 /** Nom de la pièce jointe : le même à chaque import, donc une photo déjà rangée ne l'est pas deux fois. */
 export const fieldPhotoName = (id: string): string => `photo-${id.slice(0, 16)}.jpg`;
+
+/** Empreinte courte d'un texte déjà importé : le Journal ne recopie pas ce que les notes disent. */
+export function noteMark(text: string): string {
+  let [a, b] = [0xdeadbeef, 0x41c6ce57];
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    a = Math.imul(a ^ c, 2654435761);
+    b = Math.imul(b ^ c, 1597334677);
+  }
+  a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+  b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+  return `${(b >>> 0).toString(16).padStart(8, '0')}${(a >>> 0).toString(16).padStart(8, '0')}`;
+}
+
+/** Ce que les imports précédents des mêmes notes ont déjà apporté. Ce qui a été corrigé ou retiré depuis dans le projet n'est pas défait. */
+export interface FieldNotesBefore {
+  visitId: string | null;
+  /** Réserve du téléphone → élément créé. */
+  reserves: ReadonlyMap<string, string>;
+  /** Texte de chaque réserve importée, et « visit » pour l'objet et la date d'une visite créée. */
+  texts: ReadonlyMap<string, string>;
+  /** Lignes de constats, une empreinte par ligne. */
+  lines: readonly string[];
+  points: ReadonlyMap<string, PointState>;
+  photos: ReadonlySet<string>;
+}
+/** Repères à garder une fois ces notes écrites. */
+export interface FieldNotesMarks {
+  lines: string[];
+  points: Record<string, PointState>;
+  texts: Record<string, string>;
+}
+const reserveText = (r: { title: string; place: string; company: string }): string => noteMark(JSON.stringify([r.title, r.place, r.company]));
 
 export interface PlannedReserve {
   id: string;
@@ -138,7 +176,7 @@ export interface PlannedReserve {
   unmatched: string[];
   photos: number;
   /** Déjà importée : seules ses photos manquantes seront ajoutées. */
-  known: { itemId: string; ref: string; gone: boolean } | null;
+  known: { itemId: string; ref: string; gone: boolean; /** Son texte a changé sur le téléphone depuis : à reporter à la main. */ changed: boolean } | null;
 }
 export interface PlannedPoint {
   text: string;
@@ -154,6 +192,9 @@ export interface FieldNotesPlan {
   /** Constats une fois tout réuni ; `null` : inchangés. */
   written: string | null;
   visitPhotos: number;
+  /** Objet et date écrits sur le téléphone depuis la création de la visite : peut-être une autre visite. */
+  renamed: string | null;
+  marks: FieldNotesMarks;
   /** Ce qui empêche l'import. */
   problems: string[];
 }
@@ -168,7 +209,7 @@ function valueOf(field: FieldDef, words: string, items: readonly Item[]): string
   return found.length === 1 ? found[0]!.id : undefined;
 }
 
-export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, items: readonly Item[], file: FieldNotesFile, before: { visitId: string | null; reserves: ReadonlyMap<string, string> }, today: string): FieldNotesPlan {
+export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, items: readonly Item[], file: FieldNotesFile, before: FieldNotesBefore, today: string): FieldNotesPlan {
   const { reserves: r, visits: v } = config;
   const problems: string[] = [];
   const stop = fieldNotesProblem(def, config);
@@ -180,17 +221,17 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const line = item && v ? visitsOverview(def, config, items, today).visits.find((x) => x.id === item.id) : undefined;
   const reserveFields = findType(def, r.typeKey)?.fields ?? [];
   const reserves = file.reserves.map((x): PlannedReserve => {
+    const knownId = before.reserves.get(x.id);
+    const known = knownId === undefined ? undefined : byId.get(knownId);
     const fields: FieldValues = visitId !== null && r.visitField ? { [r.visitField]: visitId } : {};
     const unmatched: string[] = [];
     for (const [key, words] of [[r.placeField, x.place], [r.companyField, x.company]] as const) {
       const field = reserveFields.find((f) => f.key === key);
       if (!field || !words) continue;
       const value = valueOf(field, words, items);
-      if (value === undefined) unmatched.push(`${field.label} : ${words}`);
-      else fields[field.key] = value;
+      if (value === undefined && !known?.fields[field.key]) unmatched.push(`${field.label} : ${words}`);
+      else if (value !== undefined) fields[field.key] = value;
     }
-    const knownId = before.reserves.get(x.id);
-    const known = knownId === undefined ? undefined : byId.get(knownId);
     const has = new Set(known && r.photosField ? fileLinks(known.fields[r.photosField]).map(fileLinkName) : []);
     if (knownId === undefined) for (const i of missingRequired(reserveFields, r.visitField ? { ...fields, [r.visitField]: 'x' } : fields, { title: x.title })) problems.push(`Réserve « ${x.title} » : ${i.message}`);
     return {
@@ -200,8 +241,8 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
       place: x.place,
       company: x.company,
       unmatched,
-      photos: r.photosField ? x.photos.filter((p) => !has.has(fieldPhotoName(p.id))).length : 0,
-      known: knownId === undefined ? null : { itemId: knownId, ref: known?.ref ?? '', gone: !known || !!known.deletedAt },
+      photos: r.photosField ? x.photos.filter((p) => !before.photos.has(p.id) && !has.has(fieldPhotoName(p.id))).length : 0,
+      known: knownId === undefined ? null : { itemId: knownId, ref: known?.ref ?? '', gone: !known || !!known.deletedAt, changed: before.texts.get(x.id) !== reserveText(x) },
     };
   });
 
@@ -210,12 +251,21 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   const old = long && typeof item?.fields[field.key] === 'string' ? (item.fields[field.key] as string) : '';
   const grid = readGrid(old).points;
   const points = long ? file.points.flatMap((p): PlannedPoint[] => {
+    if (before.points.get(noteMark(pointKey(p.text))) === p.state) return [];
     const now = grid.find((g) => same(g.text, p.text));
     return now?.state === p.state ? [] : [{ text: now?.text ?? pointText(p.text), from: now?.state ?? null, to: p.state }];
   }) : [];
   if (grid.length + points.filter((p) => p.from === null).length > GRID_POINTS_MAX) problems.push(`Une grille tient ${GRID_POINTS_MAX} points au plus.`);
-  const there = new Set(old.split('\n').map((l) => l.trim()));
-  const notes = long ? file.notes.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim() && !there.has(l.trim())).join('\n') : '';
+  // Une ligne n'est écartée que si ces mêmes notes l'ont déjà apportée : la même phrase, écrite par quelqu'un d'autre, ne la fait pas perdre.
+  const brought = [...before.lines];
+  const lines: string[] = [];
+  const notes = (long ? file.notes.replace(/\r\n?/g, '\n').split('\n') : []).filter((l) => {
+    if (!l.trim()) return before.lines.length === 0;
+    const at = brought.indexOf(noteMark(l.trim()));
+    if (at >= 0) brought.splice(at, 1);
+    else lines.push(noteMark(l.trim()));
+    return at < 0;
+  }).join('\n').trim();
   const next = [...grid.map((g) => ({ ...g, state: points.find((p) => p.from !== null && p.text === g.text)?.to ?? g.state })), ...points.filter((p) => p.from === null).map((p) => ({ text: p.text, state: p.to }))];
   // Les lignes notées s'ajoutent avant la grille refaite : la grille est ensuite retrouvée à sa place.
   const base = points.length > 0 ? writeGrid(old, next) : old;
@@ -224,13 +274,20 @@ export function planFieldNotes(def: MethodDefinition, config: VisitsConfig, item
   if (limit !== undefined && written.length > limit) problems.push(`Le champ « ${field!.label} » de la visite n’a plus la place pour ces notes.`);
   const shown = new Set(v?.photosField && item ? fileLinks(item.fields[v.photosField]).map(fileLinkName) : []);
   const day = file.date ?? today;
+  const visitText = noteMark(JSON.stringify([file.title, file.date]));
   return {
     visit: { id: visitId, ref: item?.ref ?? null, title: item?.title ?? (file.title || `Visite du ${day.split('-').reverse().join('/')}`), date: item ? (line?.date ?? null) : day },
     reserves,
     points,
     notes,
     written: long && (points.length > 0 || notes) ? written : null,
-    visitPhotos: v?.photosField ? file.photos.filter((p) => !shown.has(fieldPhotoName(p.id))).length : 0,
+    visitPhotos: v?.photosField ? file.photos.filter((p) => !before.photos.has(p.id) && !shown.has(fieldPhotoName(p.id))).length : 0,
+    renamed: file.visitId === null && before.visitId !== null && before.texts.get('visit') !== visitText ? [file.title, file.date?.split('-').reverse().join('/')].filter(Boolean).join(', ') : null,
+    marks: {
+      lines,
+      points: Object.fromEntries(file.points.map((p) => [noteMark(pointKey(p.text)), p.state])),
+      texts: Object.fromEntries([...(before.visitId === null ? [['visit', visitText] as const] : []), ...file.reserves.map((r) => [r.id, reserveText(r)] as const)]),
+    },
     problems,
   };
 }

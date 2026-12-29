@@ -36,6 +36,7 @@ summary{min-height:2.75rem;padding:.6rem 0;font-weight:600;cursor:pointer}
 .bar{position:sticky;bottom:0;z-index:1;margin:1rem -.75rem 0;padding:.75rem;border-top:1px solid var(--border);background:var(--surface)}
 .bar .primary{width:100%}
 .bar .help{margin-top:.25rem;text-align:center}
+.bar .warn{margin:0 0 .5rem;font-size:.9rem}
 .bar .summary{margin-bottom:.5rem}
 .done .file{margin:0}
 `;
