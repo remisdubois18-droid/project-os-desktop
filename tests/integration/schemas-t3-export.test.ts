@@ -93,7 +93,8 @@ describe('SCHEMAS T3 — export .vsdx', () => {
     await app.call('documents.exportDiagram', { documentId: id, format: 'vsdx', targetPath: target });
     const reference = join(env.root, 'reference.vsdx');
     writeGraphVsdx(reference, diagramToVsdxGraph(sampleProcedure(), 'Instruction'));
-    expect(readFileSync(target).equals(readFileSync(reference))).toBe(true);
+    // Pièces, ordre et contenu ; pas les octets de l'archive, qui datent chaque pièce à deux secondes près.
+    expect([...partsOf(target)]).toEqual([...partsOf(reference)]);
     expect([...partsOf(target).keys()][0]).toBe('[Content_Types].xml');
   });
 

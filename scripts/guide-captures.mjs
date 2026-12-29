@@ -98,7 +98,7 @@ async function principal() {
     rmSync(sortie, { recursive: true, force: true });
   }
   if (absentes().length > 0) throw new Error(`Images non prises : ${absentes().join(', ')}`);
-  if (lancer(['docs/guide/reduire-captures.mjs', '900', '0.5', ...(seulement ? ['--seulement', seulement.join(',')] : [])]) !== 0) throw new Error('La réduction des images a échoué.');
+  if (lancer(['docs/guide/reduire-captures.mjs', '900', '0.47', ...(seulement ? ['--seulement', seulement.join(',')] : [])]) !== 0) throw new Error('La réduction des images a échoué.');
   if (lancer(['scripts/check-captures.mjs']) !== 0 || lancer(['docs/guide/verifier-guide.mjs', '--sans-images']) !== 0) throw new Error('Le contrôle du guide a échoué.');
   console.log(`${trouves.size} images refaites. Ouvrez-les avant de les enregistrer : écran, légende et noms d'exemple.`);
 }
