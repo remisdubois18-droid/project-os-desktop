@@ -23,7 +23,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { REPLY_CUT } from './answer';
-import { assertNoListedWord } from './project-rules';
+import { assertNoListedWord, assertRulesUnchanged, rulesInForce } from './project-rules';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -110,6 +110,7 @@ export class FormulaService {
   async propose(p: FormulaInput & { fingerprint: string }): Promise<FormulaProposal> {
     const token = this.#previews.peek(p.fingerprint);
     if (token === null) throw new PosError('CONFLICT', FORMULA_CHANGED);
+    const rules = rulesInForce(this.session);
     const { preview, conn, built, masked } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FORMULA_CHANGED);
     if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', FORMULA_CHANGED);
@@ -123,7 +124,7 @@ export class FormulaService {
       );
     let text: string;
     try {
-      const reply = await this.ledger.send(conn, built.spec);
+      const reply = await this.ledger.send(conn, built.spec, undefined, conn.sendsOutside ? () => assertRulesUnchanged(this.session, rules) : undefined);
       // Une formule coupée peut rester lisible et ne plus dire la même chose : jamais proposée (D-848).
       if (reply.truncated) {
         trace('unreadable', 'too_large');

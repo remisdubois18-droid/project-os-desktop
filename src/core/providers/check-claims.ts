@@ -40,22 +40,24 @@ export interface ClaimFacts {
 const REF = /\[([\p{L}][\p{L}\p{N}]{0,40}-\d+(?: ?[,;] ?[\p{L}][\p{L}\p{N}]{0,40}-\d+)*)\]|(?<![\p{L}\p{N}-])(\p{Lu}[\p{Lu}\p{N}]{0,40}-\d+)(?![\p{L}\p{N}-])/gu;
 const GAPS_MAX = 4;
 
-/** Ce qui retire à un passage sa valeur d'affirmation sur l'élément tel qu'il est. Texte plié (sans accents ni casse). */
+/** Ce qui retire à une phrase sa valeur d'affirmation sur l'élément tel qu'il est. Texte plié (sans accents ni casse). */
 const NOT_A_FACT =
-  /\?|(?<![a-z])(?:si|s['’](?:il|elle|ils|elles)|quand|lorsqu\w*|une fois|des qu\w*|apres qu\w*|avant qu\w*|tant qu\w*|jusqu\w*|pour qu\w*|supposons|imaginons|hypothese|sera|seront|serait|seraient|devra|devront|doit|doivent|devrait|devraient|pourra|pourrait|pourraient|peut|peuvent|propos\w+|sugger\w+|recommand\w+|conseill\w+|pass(?:er|ez)|fix(?:er|ez)|decal\w+|report(?:er|ez)|repouss\w+|avanc(?:er|ez)|deplac\w+|chang(?:er|ez)|modifi(?:er|ez)|marqu(?:er|ez)|nouvelle|nouveau|etait|etaient|devait|initialement|auparavant|avant le \d+[^,]*, elle)(?![a-z])/;
-/** Ce qui suit parle souvent d'autre chose que de l'élément (« bloquée par une décision qui est terminée »). */
-const SUBORDINATE = /(?<![a-z])(?:qui|que|qu['’]|dont|car|parce|puisque?|lequel|laquelle)(?![a-z])/;
-/** Un montant de plusieurs éléments, un reste ou un ordre de grandeur n'est pas celui de l'élément. */
-const NOT_ITS_AMOUNT = /(?<![a-z])(?:total\w*|totaux|ecart\w*|difference|reste|restant\w*|environ|pres de|plus de|moins de|autour de|jusqu\w*|entre|somme|cumul\w*|ensemble|depass\w*|budget (?:du|de) projet|budget global|sur un budget|du budget|par (?:jour|mois|an|poste|personne|unite)|dont)(?![a-z])/;
+  /\?|(?<![a-z])(?:si|s['’](?:il|elle|ils|elles)|quand|lorsqu\w*|une fois|des qu\w*|apres qu\w*|avant qu\w*|tant qu\w*|jusqu\w*|pour qu\w*|supposons|imaginons|hypothese|sera|seront|serait|seraient|devra|devront|doit|doivent|devrait|devraient|pourra|pourrait|pourraient|peut|peuvent|propos\w+|sugger\w+|recommand\w+|conseill\w+|pass(?:er|ez)|fix(?:er|ez)|decal\w+|report(?:er|ez)|repouss\w+|avanc(?:er|ez)|deplac\w+|chang(?:er|ez)|modifi(?:er|ez)|marqu(?:er|ez)|nouvelle|nouveau|etait|etaient|devait|initialement|auparavant)(?![a-z])/;
 
+const PRONOUN = String.raw`(?:(?:elle|elles|il|ils|qui|et|mais|puis|donc|ainsi)\s+)*`;
 const ADVERBS = String.raw`(?:(?:deja|bien|maintenant|desormais|actuellement|toujours|encore|donc|aussi|egalement|completement|entierement|officiellement|aujourd['’]hui)\s+)*`;
 const COPULA = String.raw`(?:est|sont|reste|restent|a ete|ont ete)`;
-const NEGATED = String.raw`(?:n['’](?:est|a|ont)|ne (?:sont|reste|restent))`;
+/** Fin d'une proposition, ou ce qui la précise sans changer ce qu'elle dit. */
+const TAIL = String.raw`(?=\s*$|\s+depuis\s|\s+(?:le|au)\s+\d)`;
+/** L'élément nommé par son genre : « l'action », « cette décision ». Le titre, lui, est déjà retiré. */
+const ELEMENT = String.raw`(?:(?:l['’]|(?:la|le|les|cette|ce|cet|ces)\s+)(?:action|tache|decision|risque|jalon|livrable|demande|sujet|element|anomalie|exigence|changement|probleme)s?\s+)`;
+/** Une proposition qui prend un autre sujet que l'élément. */
+const OTHER_SUBJECT = /^(?:et |mais |puis )?(?:l['’]|(?:le|la|les|un|une|des|ce|cet|cette|ces|chaque|tout|toute|toutes|tous|on|nous|vous|reste|son|sa|ses)\s)/;
 
 /** Mots courants qui disent une catégorie, quels que soient les mots de la méthode. */
 const COMMON: readonly (readonly [string, StateCategory])[] = [
   [String.raw`termine(?:e|s|es)?|acheve(?:e|s|es)?|finie?s?|clotur(?:e|ee|es|ees)|cloes?|clos|realise(?:e|s|es)?`, 'done'],
-  [String.raw`en cours(?! d)`, 'active'],
+  [String.raw`en cours`, 'active'],
   [String.raw`a faire|pas (?:encore )?(?:commence|demarre)(?:e|s|es)?|non (?:commence|demarre)(?:e|s|es)?`, 'todo'],
   [String.raw`annule(?:e|s|es)?|abandonne(?:e|s|es)?`, 'cancelled'],
 ];
@@ -63,31 +65,57 @@ const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 /** Un libellé d'état accepte le féminin et le pluriel : « Validé » se lit dans « validées ». */
 const labelPattern = (label: string): string => foldText(label).trim().split(/\s+/).map((w) => escaped(w.replace(/(?:es|e|s)$/, (end) => (w.length - end.length >= 3 ? '' : end))) + '(?:es|e|s)?').join(String.raw`\s+`);
 
-interface Segment {
-  text: string;
-  refs: string[];
-}
-
 /** Phrases et lignes ; le point d'un nombre ou d'une abréviation d'une lettre ne coupe pas. */
 const sentences = (text: string): string[] => text.split(/\n+|(?<=[!?;])\s+|(?<=[^\s.]{2}\.)\s+(?=[\p{Lu}[(«*-])/u).filter((s) => s.trim());
 
-/** Partage une phrase entre les éléments qu'elle cite : à chacun ce qui le suit si la phrase s'ouvre par une référence, sinon ce qui le précède. */
-function segments(sentence: string, known: ReadonlySet<string>): Segment[] {
-  const groups: { start: number; end: number; refs: string[] }[] = [];
+interface Clause {
+  raw: string;
+  folded: string;
+}
+/** Même longueur dans les deux écritures : une place lue dans l'une vaut dans l'autre. */
+const fold = (raw: string): string => [...raw].map((c) => { const x = foldText(c); return x.length === c.length ? x : c.toLowerCase().length === c.length ? c.toLowerCase() : c; }).join('');
+
+/** Propositions d'un texte, dans l'ordre. « état : », « échéance : » restent avec leur valeur. */
+function clauses(text: string): Clause[] {
+  const joined = text.replace(/(?<=(?:[ée]tat|statut|[ée]ch[ée]ance|date(?: limite| pr[ée]vue)?|montant|co[uû]t|budget))\s*:\s*/giu, ' ');
+  return joined.split(/[;:()|—–«»"]|,(?!\d)|\.(?=\s|$)|\s-\s|\s(?=(?:et|mais|avec|pour)\s)/u).flatMap((part) => {
+    const raw = part.trim();
+    return /[\p{L}\p{N}]/u.test(raw) ? [{ raw, folded: fold(raw) }] : [];
+  });
+}
+
+/** Les propositions qui parlent de l'élément : on s'arrête à la première qui prend un autre sujet. */
+function aboutIt(list: readonly Clause[]): Clause[] {
+  const stop = list.findIndex((c) => OTHER_SUBJECT.test(c.folded) && !/^(?:et |mais )?(?:son |sa |l['’]|la |le )(?:echeance|date|montant|cout|budget|etat|statut)(?![a-z])/.test(c.folded));
+  return stop < 0 ? [...list] : list.slice(0, stop);
+}
+
+/**
+ * Ce qu'une phrase dit de chaque élément cité : ce qui suit sa référence, jusqu'à la suivante ou jusqu'à un autre sujet ; et ce qui la précède quand
+ * la proposition a pour sujet l'élément lui-même (« L'action est terminée [A-1] »).
+ */
+function statements(sentence: string, known: ReadonlySet<string>): { refs: string[]; clauses: Clause[] }[] {
+  const groups: { start: number; end: number; refs: string[]; open: boolean }[] = [];
   for (const m of sentence.matchAll(REF)) {
     const refs = (m[1] ?? m[2]!).split(/[,;]/).map((r) => r.trim());
     // Une référence sans crochets n'en est une que si elle est connue (« ISO-27001 »).
     if (m[2] !== undefined && !known.has(m[2])) continue;
     const last = groups.at(-1);
-    if (last && /^[\s,;&]*(?:et|ou|ainsi que)?[\s,;]*$/.test(sentence.slice(last.end, m.index))) {
+    const between = last ? sentence.slice(last.end, m.index) : '';
+    if (last && /^\s*(?:,|&|et|ainsi que)\s*$/.test(between)) {
       last.refs.push(...refs);
       last.end = m.index + m[0].length;
-    } else groups.push({ start: m.index, end: m.index + m[0].length, refs });
+      last.open = between.trim() === ',';
+    } else groups.push({ start: m.index, end: m.index + m[0].length, refs, open: false });
   }
-  if (groups.length === 0) return [];
-  if (groups.length === 1) return [{ refs: groups[0]!.refs, text: `${sentence.slice(0, groups[0]!.start)} ${sentence.slice(groups[0]!.end)}` }];
-  const opens = !/[\p{L}\p{N}]/u.test(sentence.slice(0, groups[0]!.start));
-  return groups.map((g, i) => ({ refs: g.refs, text: opens ? sentence.slice(g.end, groups[i + 1]?.start ?? sentence.length) : sentence.slice(groups[i - 1]?.end ?? 0, g.start) }));
+  return groups.map((g, i) => {
+    // « Contrairement à [A-2], [A-1] est… » : une virgule seule ne dit pas que les deux partagent la suite.
+    const refs = g.open ? g.refs.slice(-1) : g.refs;
+    const before = clauses(sentence.slice(groups[i - 1]?.end ?? 0, g.start)).at(-1);
+    const own = before && new RegExp(String.raw`^${PRONOUN}${ELEMENT}?(?=${COPULA}\s|n['’]|ne\s|cout|s['’]eleve)`).exec(before.folded);
+    const head = own && own[0].length + 1 < before.folded.length ? [{ raw: before.raw.slice(own[0].length), folded: before.folded.slice(own[0].length) }] : [];
+    return { refs, clauses: [...head, ...aboutIt(clauses(sentence.slice(g.end, groups[i + 1]?.start ?? sentence.length)))] };
+  });
 }
 
 const MONTHS = ['janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'];
@@ -117,65 +145,67 @@ const said = (words: string) => `« ${words.trim().replace(/\s+/g, ' ')} »`;
 const listed = (values: readonly string[]) => (values.length > 1 ? `${values.slice(0, -1).join(', ')} et ${values.at(-1)!}` : values[0]!);
 
 /** Ce que la réponse dit de l'état, contre l'état de l'élément ; `null` : rien de contraire. */
-function stateGap(folded: string, raw: string, f: ClaimFacts): string | null {
+function stateGap({ raw, folded }: Clause, f: ClaimFacts): string | null {
   const actual = f.state ? `son état est « ${f.state.label} »` : f.done ? 'il est marqué terminé' : 'il n’est pas marqué terminé';
   const category: StateCategory | null = f.state?.category ?? (f.done ? 'done' : null);
-  const quote = (m: RegExpExecArray, group: string) => said(raw.slice(m.index + m[0].length - group.length, m.index + m[0].length));
-  // Une affirmation suit « est », « état : », ou un signe qui sépare (« [A-1] Relancer : en cours, … »).
-  const claimed = (words: string) => new RegExp(String.raw`(?:(?<![a-z'’])${COPULA}\s+${ADVERBS}|(?:etat|statut)\s*:\s*[«"]?\s*|(?:^|[—–:,(]|\s-)\s*)(${words})(?=\s*(?:$|[.,;:!)»"—–]|\s(?:et|mais|depuis|avec|-)(?![a-z])))`).exec(folded);
-  const denied = new RegExp(String.raw`${NEGATED}\s+(?:toujours\s+)?(?:pas|plus)\s+(?:ete\s+)?${ADVERBS}(${COMMON[0]![0]})(?![a-z])`).exec(folded);
-  if (denied) return category === 'done' ? `La réponse dit que l’élément n’est pas ${said(raw.slice(denied.index + denied[0].length - denied[1]!.length, denied.index + denied[0].length))} : ${actual}.` : null;
+  const claimed = (words: string) => new RegExp(String.raw`^${PRONOUN}(?:${COPULA}\s+${ADVERBS}|((?:(?:l['’]|son\s+)?(?:etat|statut))\s+(?:est\s+)?)|${ADVERBS})(${words})${TAIL}`).exec(folded);
+  const quote = (m: RegExpExecArray) => said(raw.slice(m.index + m[0].length - m[2]!.length, m.index + m[0].length));
+  const denied = new RegExp(String.raw`^${PRONOUN}(?:n['’](?:est|a|ont)|ne (?:sont|reste|restent))\s+(?:toujours\s+)?(?:pas|plus)\s+(?:ete\s+)?${ADVERBS}(${COMMON[0]![0]})${TAIL}`).exec(folded);
+  if (denied) return category === 'done' ? `La réponse dit que l’élément n’est pas ${said(raw.slice(denied[0].length - denied[1]!.length, denied[0].length))} : ${actual}.` : null;
+  // « est à faire », « est à valider » disent ce qui reste à faire, pas l'état : contredit seulement par un élément fini, sauf après « état : ».
+  const closed = category === 'done' || category === 'cancelled';
   for (const [words, expected] of COMMON) {
     const m = claimed(words);
     if (!m) continue;
     if (category === null ? expected !== 'done' : category === expected) return null;
+    if (expected === 'todo' && !closed && m[1] === undefined) return null;
     // Le mot peut être celui de la méthode, rangé autrement : « Clos » pour un état annulé.
-    if (f.state && new RegExp(`^${labelPattern(f.state.label)}$`).test(m[1]!)) return null;
-    return `La réponse dit ${quote(m, m[1]!)} : ${actual}.`;
+    if (f.state && new RegExp(`^${labelPattern(f.state.label)}$`).test(m[2]!)) return null;
+    return `La réponse dit ${quote(m)} : ${actual}.`;
   }
   if (!f.state) return null;
   // Les états de la méthode, le plus long d'abord : « Validé par le comité » avant « Validé ».
   for (const s of [...f.states].sort((a, b) => b.label.length - a.label.length)) {
     const m = claimed(labelPattern(s.label));
     if (!m) continue;
-    return foldText(s.label) === foldText(f.state.label) ? null : `La réponse dit ${quote(m, m[1]!)} : ${actual}.`;
+    if (foldText(s.label) === foldText(f.state.label) || (/^a /.test(foldText(s.label)) && !closed && m[1] === undefined)) return null;
+    return `La réponse dit ${quote(m)} : ${actual}.`;
   }
   return null;
 }
 
-function lateGap(folded: string, f: ClaimFacts): string | null {
-  const late = new RegExp(String.raw`(?<![a-z'’])(?:${COPULA}\s+${ADVERBS}|[,:(]\s*)en retard(?![a-z])`).test(folded);
-  const onTime = new RegExp(String.raw`${NEGATED}\s+(?:pas|plus)\s+${ADVERBS}en retard`).test(folded);
-  if (onTime) return f.late ? 'La réponse dit que l’élément n’est pas en retard : il l’est.' : null;
-  if (!late || f.late) return null;
+const LATE = new RegExp(String.raw`^${PRONOUN}(?:${COPULA}\s+)?${ADVERBS}en retard(?:\s+de\s+\d+\s+\w+)?${TAIL}`);
+const ON_TIME = new RegExp(String.raw`^${PRONOUN}(?:n['’]est|ne sont)\s+(?:pas|plus)\s+${ADVERBS}en retard${TAIL}`);
+function lateGap({ folded }: Clause, f: ClaimFacts): string | null {
+  if (ON_TIME.test(folded)) return f.late ? 'La réponse dit que l’élément n’est pas en retard : il l’est.' : null;
+  if (!LATE.test(folded) || f.late) return null;
   return `La réponse dit « en retard » : l’élément ne l’est pas${f.done ? ', il est terminé' : f.dates[0] ? `, sa date est le ${formatDateFr(f.dates[0])}` : ', il n’a pas de date'}.`;
 }
 
-const DATE_ROLE = new RegExp(String.raw`(?<![a-z])(?:echeance|date limite|date prevue|prevue?s?|attendue?s?|due?s? (?:le|pour)|au plus tard|a rendre|a terminer|a livrer|a decider|commence|demarre|debute?)(?![a-z])[^\d.;]{0,30}?(?<!\d)(${DATE_TEXT})(?!\d)`, 'g');
+const DATE_CLAIM = new RegExp(String.raw`^${PRONOUN}(?:(?:avec|pour|a)\s+)?(?:${COPULA}\s+${ADVERBS})?(?:(?:l['’]|son\s+|une\s+|sa\s+|la\s+)?(?:echeance|date limite|date prevue)|prevue?s?|attendue?s?|due?s?|au plus tard|a rendre|a terminer|a livrer|a decider)(?:\s+(?:est|fixee|prevue|le|pour|au|du|avant))*\s*(${DATE_TEXT})(?!\d)`);
 
-function dateGap(folded: string, raw: string, f: ClaimFacts, multiple: boolean): string | null {
-  if (multiple) return null;
+function dateGap({ raw, folded }: Clause, f: ClaimFacts): string | null {
+  const m = DATE_CLAIM.exec(folded);
+  const end = m && dateEnd(m[1]!);
+  if (!m || !end) return null;
   const known = [...f.dates, ...f.texts.flatMap((t) => datesIn(foldText(t)))];
-  for (const m of folded.matchAll(DATE_ROLE)) {
-    const end = dateEnd(m[1]!);
-    if (end === null || known.some((d) => d.endsWith(end) || end.endsWith(d))) continue;
-    const at = m.index + m[0].length;
-    return `La réponse donne la date ${said(raw.slice(at - m[1]!.length, at))} : ${f.dates.length ? `l’élément porte ${listed([...new Set(f.dates)].slice(0, 3).map((d) => `le ${formatDateFr(d)}`))}` : 'l’élément n’a pas de date'}.`;
-  }
-  return null;
+  if (known.some((d) => d.endsWith(end) || end.endsWith(d))) return null;
+  return `La réponse donne la date ${said(raw.slice(m[0].length - m[1]!.length, m[0].length))} : ${f.dates.length ? `l’élément porte ${listed([...new Set(f.dates)].slice(0, 3).map((d) => `le ${formatDateFr(d)}`))}` : 'l’élément n’a pas de date'}.`;
 }
 
 const money = (n: number) => `${n.toLocaleString('fr-FR')} €`;
+/** Un montant dit de l'élément : après « coûte », « montant », ou seul entre deux signes. */
+const AMOUNT_CLAIM = new RegExp(String.raw`^${PRONOUN}(?:avec\s+|pour\s+)?(?:coute(?:nt)?|a coute|s['’]eleve(?:nt)? a|represente(?:nt)?|est (?:estimee?|chiffree?|evaluee?) a|(?:son|un|le|d['’]un)?\s*(?:montant|cout|budget)(?:\s+est)?(?:\s+de)?)?\s*$`);
 
-function amountGap(folded: string, raw: string, f: ClaimFacts, multiple: boolean): string | null {
-  if (multiple || NOT_ITS_AMOUNT.test(folded)) return null;
+/** Un seul montant connu parmi ceux qui sont dits suffit : « 12 500 € HT, soit 15 000 € TTC ». */
+function amountGap(list: readonly Clause[], f: ClaimFacts): string | null {
   const known = [...f.amounts, ...f.texts.flatMap((t) => amountsIn(t).flatMap((a) => a.values))];
-  for (const a of amountsIn(raw)) {
-    if (a.values.some((v) => known.some((k) => Math.abs(Math.abs(k) - Math.abs(v)) <= a.margin))) continue;
-    const own = [...new Set(f.amounts)];
-    return `La réponse donne le montant ${said(a.written)} : ${own.length ? `l’élément porte ${listed(own.slice(0, 3).map(money))}` : 'l’élément n’a pas de montant'}.`;
-  }
-  return null;
+  const amounts = list.flatMap((c) => amountsIn(c.raw).map((a) => ({ ...a, claimed: AMOUNT_CLAIM.test(c.folded.slice(0, a.start)) })));
+  if (amounts.some((a) => a.values.some((v) => known.some((k) => Math.abs(Math.abs(k) - Math.abs(v)) <= a.margin)))) return null;
+  const wrong = amounts.find((a) => a.claimed);
+  if (!wrong) return null;
+  const own = [...new Set(f.amounts)];
+  return `La réponse donne le montant ${said(wrong.written)} : ${own.length ? `l’élément porte ${listed(own.slice(0, 3).map(money))}` : 'l’élément n’a pas de montant'}.`;
 }
 
 /** Les titres sont retirés : « Vérifier que le lot est terminé » n'affirme rien. */
@@ -194,18 +224,15 @@ export function checkClaims(answer: string, facts: readonly ClaimFacts[]): Map<s
   const text = withoutTitles(answer.normalize('NFC').replace(/\*+|__/g, ''), facts);
   const known = new Set(byRef.keys());
   for (const sentence of sentences(text)) {
-    const question = /\?\s*$/.test(sentence);
-    for (const { refs, text: raw } of question ? [] : segments(sentence, known)) {
-      // Même longueur dans les deux écritures : une place lue dans l'une vaut dans l'autre.
-      const folded = [...raw].map((c) => { const x = foldText(c); return x.length === c.length ? x : c.toLowerCase().length === c.length ? c.toLowerCase() : c; }).join('');
-      if (NOT_A_FACT.test(folded)) continue;
+    if (NOT_A_FACT.test(fold(sentence))) continue;
+    for (const { refs, clauses: list } of statements(sentence, known)) {
       for (const ref of new Set(refs)) {
         const f = byRef.get(ref);
         if (!f) continue;
-        const multiple = refs.length > 1;
-        const main = folded.slice(0, SUBORDINATE.exec(folded)?.index ?? folded.length);
-        const gaps = [stateGap(main, raw, f), lateGap(main, f), dateGap(folded, raw, f, multiple), amountGap(folded, raw, f, multiple)].filter((g): g is string => g !== null);
-        if (gaps.length) out.set(ref, [...new Set([...(out.get(ref) ?? []), ...gaps])].slice(0, GAPS_MAX));
+        const gaps = list.flatMap((c) => [stateGap(c, f), lateGap(c, f), ...(refs.length > 1 ? [] : [dateGap(c, f)])]);
+        if (refs.length === 1) gaps.push(amountGap(list, f));
+        const found = gaps.filter((g): g is string => g !== null);
+        if (found.length) out.set(ref, [...new Set([...(out.get(ref) ?? []), ...found])].slice(0, GAPS_MAX));
       }
     }
   }

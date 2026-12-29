@@ -27,7 +27,7 @@ import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice } from '../../../core/providers/retention';
 import { ONLINE_FORBIDDEN, READING_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
-import { isOnlineForbidden } from './project-rules';
+import { assertRulesUnchanged, isOnlineForbidden, rulesInForce } from './project-rules';
 import { PreviewMemory } from './preview-memory';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -451,15 +451,19 @@ export class ProviderService {
    * compte renouvelé avant l'échéance (et une seule reprise après un refus 401) pour une connexion par compte ; sinon
    * le transport HTTP borné.
    */
-  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number, signal?: AbortSignal): Promise<{ status: number; text: string }> {
+  async #send(configId: string, spec: HttpRequestSpec, timeoutMs: number, signal?: AbortSignal, justBefore: () => void = () => {}): Promise<{ status: number; text: string }> {
     const r = this.row(configId);
     const d = this.descriptor(r);
     assertFixedAddress(r, d);
     if (d.protocol === 'claude-code') {
       if (spec.method !== 'POST') throw new AssistantError('bad_request', 'Claude Code ne fournit pas de liste de modèles.');
+      justBefore();
       return runClaudeCode(spec.body ?? '', timeoutMs, signal);
     }
-    if (d.auth !== 'account') return sendHttp(spec, timeoutMs, undefined, signal);
+    if (d.auth !== 'account') {
+      justBefore();
+      return sendHttp(spec, timeoutMs, undefined, signal);
+    }
     const origin = originOf(r.base_url);
     if (originOf(spec.url) !== origin) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
     const withToken = (token: string): HttpRequestSpec => ({ ...spec, headers: { ...spec.headers, authorization: `Bearer ${token}` } });
@@ -467,6 +471,7 @@ export class ProviderService {
     const access = async (stale: string | null = null): Promise<string> => {
       const token = await this.#chatgpt.accessToken(configId, origin, stale);
       if (signal?.aborted) throw new AssistantError('cancelled', 'Demande arrêtée par vous : aucune réponse n’a été demandée au service.');
+      justBefore();
       return token;
     };
     const token = await access();
@@ -967,6 +972,7 @@ export class ProviderService {
   }
 
   async run(p: AssistantInput & { fingerprint: string }): Promise<AssistantRunResult> {
+    const rules = rulesInForce(this.s);
     const prepared = this.#prepare(p, 'run', await this.#maskFor(p));
     if (prepared.preview.fingerprint !== p.fingerprint) {
       throw new PosError('CONFLICT', 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.');
@@ -1017,7 +1023,7 @@ export class ProviderService {
         sentParts++;
         sentChars += (request.body ?? '').length;
         sentBodies.push(request.body ?? '');
-        const res = await this.#send(preview.config.id, request, prepared.timeoutMs);
+        const res = await this.#send(preview.config.id, request, prepared.timeoutMs, undefined, preview.config.sendsOutside ? () => assertRulesUnchanged(this.s, rules) : undefined);
         const answer = parseChatResponse(descriptor.protocol!, res.status, res.text, preview.config.model);
         responses.push(answer.text);
         if (answer.truncated) cutParts.push(i + 1);
@@ -1407,7 +1413,7 @@ export class ProviderService {
         }
         return { spec, shown: { method: spec.method, url: spec.url, headers: redactHeaders(spec.headers), body: spec.body ?? '' } };
       },
-      send: async (conn, spec, signal) => {
+      send: async (conn, spec, signal, justBefore) => {
         // Contrôle d'origine (T3, §2.2.1) : schéma, hôte et port de la requête égaux à ceux de la connexion **enregistrée**
         // (jamais ceux de `conn`, que l'appelant peut avoir modifiés), avant tout réseau.
         const stored = this.row(conn.configId);
@@ -1415,7 +1421,7 @@ export class ProviderService {
         if (!origin || origin !== originOf(stored.base_url)) throw new AssistantError('bad_request', 'L’adresse de la requête n’est pas celle de la connexion : rien n’a été envoyé.');
         const protocol = this.descriptor(stored).protocol;
         if (!protocol) throw new AssistantError('bad_request', 'Cette connexion n’a pas d’adaptateur d’assistant : rien n’a été envoyé.');
-        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal);
+        const res = await this.#send(conn.configId, spec, conn.timeoutMs, signal, justBefore);
         const answer = parseChatResponse(protocol, res.status, res.text, conn.model);
         return answer;
       },

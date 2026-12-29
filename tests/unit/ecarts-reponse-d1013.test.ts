@@ -22,6 +22,10 @@ describe('écarts relevés', () => {
     ['[A-1] est bloquée.', 'bloquée'],
     ['[A-1] est annulée.', 'annulée'],
     ['[A-1] est en retard.', 'en retard'],
+    ['| [A-1] | Terminée |', 'Terminée'],
+    ['[A-1] (en retard)', 'en retard'],
+    ['[A-1] : échéance : 12 mai 2026, en cours', '12 mai 2026'],
+    ['[A-1] : montant de 45 000 €', '45 000 €'],
     ['[A-1] coûte 45 000 €.', '45 000 €'],
     ['[A-1] a son échéance le 12/05/2026.', '12/05/2026'],
     ['[A-1] est prévue le 12 mai.', '12 mai'],
@@ -66,9 +70,32 @@ describe('aucune fausse alerte', () => {
     '[A-1] a été vue le 3 mars 2026.',
     'Repousser l’échéance de [A-1] au 12 mai 2026.',
     'ISO-27001 est terminée.',
+    'Contrairement à [A-2], [A-1] est en cours.',
+    'La préparation est terminée, il reste à relancer [A-1].',
+    '[A-1] : la première étape est terminée, reste la signature.',
+    'Le projet est en retard à cause de [A-1].',
+    'Le comité est prévu le 15 mai 2026, et [A-1] est en cours.',
+    '[A-1] coûte 12 500 € HT, soit 15 000 € TTC.',
+    '[A-1] : 12 500 € prévus, 5 000 € déjà payés.',
+    'Avec un budget de 90 000 €, [A-1] est couverte.',
+    '[A-1] porte un risque de 40 000 € de pénalités.',
+    '[A-1] commence le 2 mars 2026.',
+    'À faire : relancer le prestataire [A-1].',
+    '[A-1] est à faire.',
+    'Le lot 2 est terminé [A-1].',
+    'La commande coûte 45 000 € [A-1].',
     '[A-9] est terminée.',
   ])('%s', (answer) => {
     expect(gaps(answer)).toEqual([]);
+  });
+
+  it.each([
+    'L’action [A-1] est en cours, l’action [A-2] est terminée.',
+    'La relance [A-1] est en cours et la signature [A-2] est terminée.',
+    'Contrairement à [A-2], [A-1] est en cours.',
+    '| [A-1] | En cours | 01/06/2026 |\n| [A-2] | Terminée | 01/06/2026 |',
+  ])('deux éléments : %s', (answer) => {
+    expect(gaps(answer, fact(), fact({ ref: 'A-2', title: 'Signer', state: STATES[3], done: true }))).toEqual([]);
   });
 
   it('un titre qui contient un état n’affirme rien', () => {

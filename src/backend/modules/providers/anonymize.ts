@@ -8,7 +8,7 @@ import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contract
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
 import { directoryOf, personResolver, type PeopleDirectory } from '../../../core/people';
-import { assertNoListedWord, assertOnlineAllowed, wordsToMask } from './project-rules';
+import { assertNoListedWord, assertOnlineAllowed, alwaysMasked } from './project-rules';
 import { announcedValues, civilityNames, maskCounts, maskNotices, maskText, sourcePartsOf, unmaskReply, unmaskReplyChecked, unmaskText, writtenIn, maskKindOf, type KnownData, type MaskKind, type SourcePart, type TextMask } from '../../../core/providers/anonymize';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { readSigns } from '../../../core/providers/anonymize-signs';
@@ -137,7 +137,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
     amounts: [...amounts],
     wholeNames: [...met],
     said,
-    words: wordsToMask(session),
+    ...alwaysMasked(session),
     personOf: (name) => {
       const canonical = name.trim() ? resolver.canonical(name) : '';
       return canonical && inList.has(canonical) ? canonical : null;

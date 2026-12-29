@@ -14,6 +14,7 @@
  *   que l'écran lui passe ; rien n'est envoyé.
  * Le moteur de calcul n'est pas réécrit ici (CH-12) : `expressions.ts`, `method.ts` et `method-validation.ts` font foi.
  */
+import { cutBeforeMask } from './anonymize';
 import type { FieldValues } from '../contracts/entities';
 import { ExpressionSchema, type Expression, type FieldDef, type MethodDefinition } from '../contracts/method';
 import { applyFormulas, COMPUTABLE_TYPES } from '../domain/expressions';
@@ -48,8 +49,7 @@ export interface FormulaRequestInput {
 }
 
 function neutralize(value: string, token: string, max: number): string {
-  let s = String(value)
-    .slice(0, max)
+  let s = cutBeforeMask(String(value), max)
     .replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ')
     .replace(/</g, '‹')
     .replace(/>/g, '›')

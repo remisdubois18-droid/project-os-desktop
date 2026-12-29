@@ -17,7 +17,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { REPLY_CUT } from './answer';
-import { assertNoListedWord } from './project-rules';
+import { assertNoListedWord, assertRulesUnchanged, rulesInForce } from './project-rules';
 import { checkedWithoutMask, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -137,6 +137,7 @@ export class ProposeService {
   async #send(p: ProposeInput & { fingerprint: string }, signal: AbortSignal): Promise<ProposeResult> {
     const token = this.#previews.peek(p.fingerprint);
     if (token === null) throw new PosError('CONFLICT', PROPOSE_CHANGED);
+    const rules = rulesInForce(this.session);
     const { preview, conn, built, masked, method } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', PROPOSE_CHANGED);
     if (signal.aborted) return { proposed: null, error: PROPOSE_STOPPED };
@@ -153,7 +154,7 @@ export class ProposeService {
     };
     let text: string;
     try {
-      const reply = await this.ledger.send(conn, built.spec, signal);
+      const reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, rules) : undefined);
       if (reply.truncated && !signal.aborted) return done('unreadable', 'too_large', { proposed: null, error: REPLY_CUT });
       text = reply.text;
     } catch (e) {

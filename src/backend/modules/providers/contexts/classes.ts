@@ -18,6 +18,7 @@
  *   données et comptée dans la borne. Une incohérence entre le paquet et ses lignes lève une erreur : jamais un envoi
  *   approximatif.
  */
+import { cutBeforeMask } from '../../../../core/providers/anonymize';
 import type { FieldValues } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { findType } from '../../../../core/domain/method-model';
@@ -116,8 +117,7 @@ export const classValuesOf = (method: MethodDefinition, typeKey: string, fields:
 
 /** Même neutralisation que le paquet de contexte : coupe, aplatit, retire chevrons, crochets et toute occurrence du jeton. */
 function neutralize(value: string, token: string, max: number): string {
-  let s = String(value)
-    .slice(0, max)
+  let s = cutBeforeMask(String(value), max)
     .replace(/[\u0000-\u001F\u007F\u0085\u2028\u2029]+/g, ' ')
     .replace(/</g, '‹')
     .replace(/>/g, '›')

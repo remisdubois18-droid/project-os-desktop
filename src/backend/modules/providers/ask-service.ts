@@ -21,7 +21,7 @@ import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
 import { CLAIMS_WARNING } from '../../../core/providers/check-claims';
 import { gapsOf } from './claims';
-import { assertOnlineAllowed, forbiddenProjects, previewAlways, rulesInForce } from './project-rules';
+import { assertOnlineAllowed, assertRulesUnchanged, forbiddenProjects, previewAlways, rulesInForce } from './project-rules';
 import { HISTORY_LEFT_NOTICE } from '../../../core/providers/project-rules';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { withoutCutLabel } from '../../../core/providers/anonymize';
@@ -339,7 +339,7 @@ export class AskService {
     if (masked) this.#remember(maskScope(p), masked.said);
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {
-      reply = await this.ledger.send(conn, built.spec, signal);
+      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));

@@ -35,6 +35,7 @@ async function ask(q: ReturnType<typeof about> | ReturnType<typeof all>) {
   const r = await app.call('providers.ask', { ...q, fingerprint: preview.fingerprint });
   return { preview, r, sent: messageOf(st.bodies().at(-1)!) };
 }
+const admin = () => st.connect({ online: true, assistants: ['administration'] });
 async function start(online = true) {
   reply = () => says('Vu.');
   app = await st.open({ clock: () => new Date('2026-03-10T09:00:00.000Z') });
@@ -147,6 +148,31 @@ describe('mots toujours masqués et aperçu (D-1011, D-1012)', () => {
     await rules(id, { words: ['Hélianthe'] });
     await expect(app.call('providers.ask', { ...q, fingerprint })).rejects.toThrow(CHANGED_SINCE_PREVIEW);
     expect(st.bodies()).toEqual([]);
+  });
+
+  it('un mot à cheval sur la coupe d’une longue description ne part pas à moitié', async () => {
+    const online = await start();
+    const id = await project('Refonte');
+    await rules(id, { words: ['Hélianthe'] });
+    for (let n = 380; n < 400; n += 1) await action(id, `Suivi ${n}`, { description: `${'m'.repeat(9)} `.repeat(200).slice(0, n * 5 - 4) + ' Hélianthe fin' });
+    expect((await ask(about(online, id))).sent).not.toMatch(/H[ée]l/i);
+  });
+
+  it('un nom ordinaire de projet interdit ne gêne pas les autres ; une liste illisible non plus, et se répare', async () => {
+    const online = await start();
+    const secret = await project('Action', 'SI');
+    const other = await project('Autre');
+    await action(other, 'Vérifier si le devis est reçu');
+    await rules(secret, { onlineForbidden: true });
+    const { sent } = await ask(about(online, other));
+    expect(sent).toContain('Vérifier si le devis est reçu');
+    expect(sent).toContain('Si les données ne suffisent pas');
+    expect(sent).toMatch(/Action \|/);
+    await app.call('assistantPropose.preview', { kind: 'plan', configId: await admin(), need: 'Refaire le site', methodKey: 'builtin.simple', methodVersion: (await app.call('projects.get', { id: other })).project.methodVersion });
+    app.requireSession().db.run('UPDATE provider_project_rules SET online_forbidden = 0, words = ? WHERE project_id = ?', 'pas du json', secret);
+    await ask(about(online, other));
+    expect((await app.call('assistantSettings.projectRules', { projectId: secret })).onlineForbidden).toBe(true);
+    expect((await rules(secret, {})).onlineForbidden).toBe(false);
   });
 
   it('l’aperçu à chaque question vaut pour le projet et pour « Tous les projets »', async () => {
