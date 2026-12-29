@@ -55,11 +55,15 @@ export function upcomingSteps(sources: readonly UpcomingSource[], now: number, f
 export const STEP_NOTICE_MIN = 10;
 const NOTICE_MS = STEP_NOTICE_MIN * 60_000;
 
+/** Prévue depuis plus longtemps, une étape est celle d'un déroulé que personne n'a terminé : elle reste dans les listes, sans s'annoncer. */
+const FORGOTTEN_MS = 12 * 3_600_000;
+
 /** À annoncer une seule fois ; une étape décalée s'annonce de nouveau à sa nouvelle heure. */
 export const stepNoticeKey = (s: Pick<UpcomingStep, 'stepId' | 'planned'>): string => `${s.stepId}@${s.planned}`;
 
 /** Étapes à annoncer maintenant. Une étape déjà commencée n'a plus besoin de l'être. */
-export const stepsToTell = (steps: readonly UpcomingStep[], now: number): UpcomingStep[] => steps.filter((s) => !s.running && Math.abs(Date.parse(s.at) - now) <= NOTICE_MS);
+export const stepsToTell = (steps: readonly UpcomingStep[], now: number): UpcomingStep[] =>
+  steps.filter((s) => !s.running && Math.abs(Date.parse(s.at) - now) <= NOTICE_MS && now - Date.parse(s.planned) <= FORGOTTEN_MS);
 
 /** Prochaine heure où une étape s'annoncera ; `null` si aucune. */
 export function nextStepNotice(steps: readonly UpcomingStep[], now: number): string | null {

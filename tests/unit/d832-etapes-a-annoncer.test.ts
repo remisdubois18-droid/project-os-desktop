@@ -18,6 +18,9 @@ describe('étapes à annoncer', () => {
     expect(stepsToTell([etape(0, { at: at(45), live: true })], NOW)).toEqual([]);
     expect(stepsToTell([etape(-60, { at: at(0), live: true })], NOW)).toHaveLength(1);
   });
+  it('un déroulé lancé que personne n’a terminé ne s’annonce plus douze heures après', () => {
+    expect(stepsToTell([etape(-11 * 60, { at: at(0), live: true }), etape(-13 * 60, { at: at(0), live: true })], NOW)).toHaveLength(1);
+  });
   it('annoncée une fois : le retard qui la fait glisser ne change pas sa clé, un décalage de l’heure prévue si', () => {
     const s = etape(5);
     const [glissee, decalee]: UpcomingStep[] = [{ ...s, at: at(20) }, { ...s, planned: at(20) }];

@@ -29,7 +29,10 @@ const debut = async (id: string) => {
 };
 const dits = async () => (await app.call('runsheet.takeMoved', {})).map((r) => r.title);
 
+const TZ = process.env.TZ;
 beforeEach(async () => {
+  // Un lieu qui change d'heure : les essais tournent souvent en temps universel.
+  process.env.TZ = 'Europe/Paris';
   env = testEnv();
   app = env.makeApp();
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'Vagues' });
@@ -41,6 +44,8 @@ beforeEach(async () => {
 afterEach(() => {
   env.cleanup();
   fermerPostes();
+  if (TZ === undefined) delete process.env.TZ;
+  else process.env.TZ = TZ;
 });
 
 describe('la vague change de date', () => {
@@ -49,6 +54,7 @@ describe('la vague change de date', () => {
     // Du 10 mars au 7 avril : l'heure d'été est passée entre les deux.
     await changer({ debut: '2031-04-07', fin: '2031-04-09' });
     expect(await debut(r.id)).toBe('2031-04-08 20:00');
+    expect((await app.call('runsheet.list', { projectId }))[0]!.startAt).toBe('2031-04-08T18:00:00.000Z');
     expect(await dits()).toEqual(['Bascule']);
     expect(await dits()).toEqual([]);
     const [ligne] = (await app.call('history.list', { projectId })).filter((e) => e.action === 'runsheet.moved');
@@ -73,6 +79,24 @@ describe('la vague change de date', () => {
     expect(await debut(r.id)).toBe('2031-03-10 20:00');
     expect(await debut(pose.id)).toBe('2031-03-17 20:00');
     expect(await dits()).toEqual([]);
+  });
+
+  it('une annulation qui défait deux déplacements d’un coup ramène le déroulé', async () => {
+    const r = await creer('Bascule', '2031-03-10');
+    await changer({ debut: '2031-03-12' });
+    await changer({ debut: '2031-03-17' });
+    await changer({ debut: '2031-03-10' }, true);
+    expect(await debut(r.id)).toBe('2031-03-10 20:00');
+  });
+
+  it('un automatisme qui change encore la date : le déroulé finit au jour de la vague', async () => {
+    const r = await creer('Bascule', '2031-03-10');
+    const type = waveTypeOf(def)!;
+    await app.call('flow.save', { projectId, name: 'Repousser', spec: { typeKey: type, when: { kind: 'field', field: 'debut' }, only: [], then: [{ kind: 'date', field: 'debut', days: 20 }] } });
+    await changer({ debut: '2031-03-17' });
+    const jour = (await app.call('items.get', { id: vague })).fields.debut as string;
+    expect(jour).not.toBe('2031-03-17');
+    expect(await debut(r.id)).toBe(`${jour} 20:00`);
   });
 
   it('ne bougent pas : une répétition avant la vague, un déroulé lancé ou terminé, celui d’une autre fiche', async () => {

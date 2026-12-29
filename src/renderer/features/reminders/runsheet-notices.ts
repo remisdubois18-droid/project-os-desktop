@@ -38,7 +38,7 @@ export function useStepNotices({ mine, today, known }: Pick<RunsheetSteps, 'mine
     call('shell.notifySteps', { count: Math.min(REMINDER_COUNT_MAX, fresh.length) }).catch(() => undefined);
   }, [mine, today, now, toast]);
   // Espace de travail verrouillé, l'écran ne peut plus prévenir : le poste garde l'heure de la prochaine annonce, rien d'autre.
-  const next = nextStepNotice(mine, now);
+  const next = nextStepNotice(mine.filter((s) => !told.has(stepNoticeKey(s))), now);
   useEffect(() => {
     if (known) call('shell.expectStep', { at: next }).catch(() => undefined);
   }, [known, next]);
