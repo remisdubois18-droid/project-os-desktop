@@ -100,6 +100,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Choisissez des mots toujours masqués avant un envoi à une IA en ligne. L’assistant dit combien de valeurs il a masquées, et peut montrer ce qui part.
 - Quand une réponse de l’IA contredit vos éléments, l’application le signale et explique l’écart.
 - Décrivez un automatisme, un formulaire ou un rapport en une phrase : l’IA le propose, vous le réglez avant de l’enregistrer.
+- Claude et ChatGPT peuvent vous proposer des changements dans un projet, si vous le permettez dans « Lecture par une IA ». Rien ne change sans votre accord, donné proposition par proposition.
+- Déjà relié à Claude ? Enregistrez de nouveau le fichier pour Claude et réinstallez-le pour qu’il puisse proposer.
 
 ### Connexions
 
