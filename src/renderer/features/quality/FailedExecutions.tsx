@@ -18,6 +18,7 @@ import { hasItemRight, itemRightNote } from '../../../core/domain/project-writab
 import { openAnomalies } from '../../../core/quality/campaign-run';
 import { Button } from '../../components/ui';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 import type { RunRequest } from './CampaignRun';
@@ -57,6 +58,7 @@ export function FailedExecutions(p: {
   onRun?: ((r: RunRequest) => void) | undefined;
 }) {
   const { ctx, def, config, failed } = p;
+  const rows = useSliced()(failed);
   if (failed.length === 0 || !config.executions) return null;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const offer = p.canCreate && p.linksRead === true && !!config.reserves && !!config.executions && [config.reserves.typeKey, config.executions.typeKey].every((key) => hasItemRight(ctx.project, def, key));
@@ -89,7 +91,7 @@ export function FailedExecutions(p: {
             </tr>
           </thead>
           <tbody>
-            {failed.map((f) => {
+            {rows.shown.map((f) => {
               const execution = byId.get(f.id);
               return (
                 <tr key={f.id} data-failed={f.ref}>
@@ -157,6 +159,7 @@ export function FailedExecutions(p: {
                 </tr>
               );
             })}
+            <MoreRow slice={rows} what="exécutions" span={3 + (p.linksRead === true ? 1 : 0) + (offer ? 1 : 0)} />
           </tbody>
         </table>
       </div>

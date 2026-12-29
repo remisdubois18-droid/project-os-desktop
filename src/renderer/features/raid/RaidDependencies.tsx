@@ -8,6 +8,7 @@ import type { DependencyEnd } from '../../../core/contracts/api/portfolio';
 import type { UnreadableCount } from '../../../core/contracts/entities';
 import { formatDateFr } from '../../../core/domain/dates';
 import type { RaidDependencies } from '../../../core/raid/dependencies';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { UncountedNotice } from '../../components/UncountedNotice';
@@ -34,6 +35,7 @@ function End({ ctx, end }: { ctx: ProjectContext; end: DependencyEnd }) {
 export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDependencies | null; unreadable?: UnreadableCount[] | undefined; loading: boolean; error: ApiError | null }) {
   const { ctx, data } = p;
   const shown = data?.rows.length ?? 0;
+  const rows = useSliced()(data?.rows ?? []);
   return (
     <section className="raid-block" aria-labelledby="raid-dependencies-title" data-raid-section="dependencies">
       <h2 id="raid-dependencies-title">
@@ -64,7 +66,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
               </tr>
             </thead>
             <tbody>
-              {data.rows.map((r) => (
+              {rows.shown.map((r) => (
                 <tr key={r.linkId} data-dependency={`${r.waiting.ref}>${r.awaited.ref}`}>
                   <td>
                     <End ctx={ctx} end={r.waiting} />
@@ -88,6 +90,7 @@ export function RaidDependenciesSection(p: { ctx: ProjectContext; data: RaidDepe
                   </td>
                 </tr>
               ))}
+              <MoreRow slice={rows} what="dépendances" span={6} />
             </tbody>
           </table>
         </div>

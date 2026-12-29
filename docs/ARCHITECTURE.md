@@ -78,6 +78,9 @@ hors de l'Espace de travail. La partie locale demande un geste entier (`folders.
 (`dist/main/shared-program.js`), un par emplacement, qu'elle arrête quand l'emplacement se tait. Un appel de l'écran sort de la file des
 opérations pendant cette attente (`call-place.ts`, `app/batch-gate.ts`). Les accès des documents n'y passent pas encore.
 
+**Travaux longs sur la base** (D-1120) : `src/backend/db/apart.ts` confie la copie, le compactage et le contrôle d'une grosse base à un programme
+à part (`dist/main/db-program.js`), lancé pour ce seul travail ; la partie locale continue de répondre. Sans lui, le travail se fait sur place.
+
 Règles d'isolement pour le travail parallèle : `backend/modules/<a>` n'importe que `modules/core` et `modules/types` ;
 `renderer/features/<a>` n'importe que `features/projects`, `features/types` et le registre. Exceptions nominatives,
 chacune fixée par un contrat, fichier → fichier et pour les seuls noms permis par `import { … }` (jamais une

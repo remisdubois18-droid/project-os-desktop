@@ -17,6 +17,7 @@ import { copyFileSync, readFileSync, rmSync } from 'node:fs';
 import { isCompleteBuild, isEntryPoint, isRecetteBuild } from './check-package.mjs';
 import { COMPONENTS_FILE } from './composants-livres.mjs';
 import { DISTRIBUTED_VERSIONS } from './distributed-versions.mjs';
+import { CERT_VARIABLE, certificateOf, signingArgs } from './signature-windows.mjs';
 
 export const UNPACKED = 'release/win-unpacked';
 
@@ -73,6 +74,18 @@ export function distWin({ run, probe, rm, copy, readFile, error, platform, env: 
     error(`Version ${version} déjà remise sous forme d'installateur : montez la version (package.json) avant de construire.`);
     return 1;
   }
+  // Certificat de signature (D-1125) : lu avant toute construction ; sans lui, l'installateur n'est pas signé (cas actuel).
+  let certificate;
+  try {
+    certificate = certificateOf(baseEnv[CERT_VARIABLE]);
+  } catch (e) {
+    error(`${CERT_VARIABLE} : ${detail(e)} Aucun installateur construit.`);
+    return 1;
+  }
+  if (certificate && platform !== 'win32') {
+    error('Signer l’installateur demande Windows, sur le poste où le certificat est disponible : aucun installateur construit.');
+    return 1;
+  }
   let r;
   try {
     r = run('node', ['scripts/build.mjs']);
@@ -125,6 +138,7 @@ export function distWin({ run, probe, rm, copy, readFile, error, platform, env: 
   // (parcours sur l'application installée) ; RunAsNode reste coupé. L'inspection attend alors ce seul écart.
   if (isRecetteBuild(env)) args.push('-c.electronFuses.enableNodeCliInspectArguments=true');
   if (variant) args.push('-c.nsis.artifactName=Project-OS-Setup-${version}-complet.${ext}');
+  args.push(...signingArgs(certificate));
   if (platform !== 'win32') {
     let wine;
     try {

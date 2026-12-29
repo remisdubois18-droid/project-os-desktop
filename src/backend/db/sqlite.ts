@@ -30,6 +30,9 @@ export function configureSqliteBinding(path: string | null): void {
   bindingPath = path;
 }
 
+/** Chemin réglé, à redonner à un programme à part (`apart.ts`). */
+export const sqliteBinding = (): string | null => bindingPath;
+
 export type SqlValue = string | number | bigint | null | Uint8Array;
 export type Row = Record<string, SqlValue>;
 
@@ -75,7 +78,22 @@ export interface Db {
    * la même clé. Base en clair : ouverte sans clé.
    */
   openWithSameKey(path: string, options?: { readOnly?: boolean }): Db;
+  /** Clé du moment, retenue pour une copie de cette base : un changement de clé survenu depuis n'empêche pas d'ouvrir la copie. */
+  holdKey(): HeldKey;
   close(): void;
+}
+
+/** Clé d'une base, à employer sans la garder ni l'écrire. */
+export interface HeldKey {
+  open(path: string, options?: { readOnly?: boolean }): Db;
+  /** Remet la clé à un programme à part (`apart.ts`) ; `null` : base en clair. */
+  give<T>(use: (key: Uint8Array | null) => T): T;
+}
+
+/** Contrôle complet du fichier de la base ; refuse une base endommagée. */
+export function requireSoundDatabase(db: Db): void {
+  const r = db.get<{ quick_check: string }>('PRAGMA quick_check');
+  if (r?.quick_check !== 'ok') throw new Error(r?.quick_check ?? 'contrôle impossible');
 }
 
 /**
@@ -450,6 +468,11 @@ export class SqliteDb implements Db {
 
   openWithSameKey(path: string, options: { readOnly?: boolean } = {}): SqliteDb {
     return new SqliteDb(path, { ...options, ...(this.#key ? { key: this.#key } : {}) });
+  }
+
+  holdKey(): HeldKey {
+    const key = this.#key;
+    return { open: (path, options = {}) => new SqliteDb(path, { ...options, ...(key ? { key } : {}) }), give: (use) => use(key ?? null) };
   }
 
   /** Change la clé de la base ouverte (`null` : la base est remise en clair). Hors transaction seulement. */

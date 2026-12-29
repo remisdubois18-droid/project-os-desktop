@@ -10,6 +10,7 @@ import { plural } from '../../../core/domain/text';
 import { atomicWhy, notSavedSentence, withBatch } from '../../api/client';
 import { nextPhaseOf, reportItems, reportLabel, type ReportCall } from './carried-over';
 import { askConfirm } from '../../components/confirm-dialog';
+import { MoreItem, useSliced } from '../../components/slice-row';
 import { useToast } from '../../components/toast';
 import { Button } from '../../components/ui';
 import type { ProjectContext } from '../types';
@@ -21,6 +22,7 @@ export function CarriedOverItems({ ctx, phaseKey, canReport }: { ctx: ProjectCon
   const toast = useToast();
   const def = ctx.method.definition;
   const { current, carried } = openItemsForMilestone(def, ctx.items, phaseKey);
+  const rows = useSliced()(carried, phaseKey);
   const next = nextPhaseOf(def, phaseKey);
   const open = [...carried, ...current];
   const phaseLabel = (key: string | null) => def.phases.find((p) => p.key === key)?.label ?? key ?? '';
@@ -53,7 +55,7 @@ export function CarriedOverItems({ ctx, phaseKey, canReport }: { ctx: ProjectCon
             Le jalon de l’étape « {here} » {carried.length > 1 ? 'les compte' : 'le compte'} avec les éléments de l’étape : {carried.length > 1 ? 'traitez-les' : 'traitez-le'}{next ? ', ou reportez-les explicitement à l’étape suivante' : ''}.
           </p>
           <ul className="cockpit-list">
-            {carried.map((i) => (
+            {rows.shown.map((i) => (
               <li key={i.id} className="cockpit-entry" data-carried={i.ref}>
                 <span>
                   <button type="button" className="link-button" onClick={() => ctx.openItem(i.id)}>
@@ -66,6 +68,7 @@ export function CarriedOverItems({ ctx, phaseKey, canReport }: { ctx: ProjectCon
                 </span>
               </li>
             ))}
+            <MoreItem slice={rows} what="éléments" />
           </ul>
         </section>
       )}

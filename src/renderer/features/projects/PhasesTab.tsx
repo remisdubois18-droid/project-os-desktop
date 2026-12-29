@@ -52,6 +52,7 @@ import { useAnchorFocus } from '../../components/anchor-focus';
 import { useReserveFollow } from '../../components/reserve-follow';
 import { DECISION_WHY_TITLE, exitWhy, pointWhy } from './decision-why';
 import { Sign } from '../../components/icons';
+import { MoreItem, useSliced } from '../../components/slice-row';
 import { ownsProject, projectWritable } from '../../../core/domain/project-writable';
 import { STRICT_ROLE_NOTE, strictRoles } from '../../../core/domain/decider-who';
 
@@ -733,10 +734,12 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   // Réserves d'un « Validé avec réserves » suivies une à une (mandat D-288, CH-RD ; D-293 Q27) : fenêtre ouverte d'office après la décision.
   const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
+  const cut = useSliced();
   const o = overview.data;
   if (!o) return overview.error ? <ErrorBanner error={overview.error} /> : <Spinner />;
   const phaseDef = def.phases.find((p) => p.key === o.current);
   const deliverables = phaseDef ? ctx.items.filter((i) => i.phase === phaseDef.key && (phaseDef.deliverableTypes ?? []).includes(i.typeKey)) : [];
+  const expected = cut(deliverables, phaseDef?.key);
   const missing = o.missingPoints ?? [];
   // Un point obligatoire manquant ne se règle pas par l'exception de la sortie : chaque point a la sienne (SM-14).
   const kinds = exitKinds(o);
@@ -781,7 +784,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                 </p>
               ) : (
                 <ul className="cockpit-list">
-                  {deliverables.map((i) => (
+                  {expected.shown.map((i) => (
                     <li key={i.id} className="cockpit-entry">
                       <span>
                         <button type="button" className="link-button" onClick={() => ctx.openItem(i.id)}>
@@ -791,6 +794,7 @@ export function PhasesTab({ ctx }: { ctx: ProjectContext }) {
                       </span>
                     </li>
                   ))}
+                  <MoreItem slice={expected} what="éléments" />
                 </ul>
               )}
             </>

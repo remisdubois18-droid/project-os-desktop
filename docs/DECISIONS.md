@@ -555,3 +555,9 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1076 | Les réserves se notent en cliquant sur le plan | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1076.md) |
 | D-1077 | Une visite a des points conformes ou non conformes | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1077.md) |
 | D-1078 | Les photos d’une visite s’ajoutent en une fois | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1078.md) |
+| D-1120 | Sauvegarder, restaurer et contrôler une grosse base se fait dans un programme à part | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1120.md) |
+| D-1121 | Le contrôle du Journal rend la main à l’application pendant qu’il lit | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1121.md) |
+| D-1122 | Les longues listes s’affichent par tranches de 200 ; les alertes d’achats se regroupent par sujet | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1122.md) |
+| D-1123 | Chaque écran a un seuil de vitesse, contrôlé à la demande sur un gros espace | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1123.md) |
+| D-1124 | Un projet de 5 000 éléments ou plus conseille de le clôturer, puis de l’archiver | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1124.md) |
+| D-1125 | La signature Windows se fait sur le poste du propriétaire, sur l’installateur fabriqué par GitHub | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1125.md) |

@@ -22,6 +22,7 @@ import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
 import { EquipmentDialog, OrderLinesDialog, ReceiveDialog } from './dialogs';
 import { Money } from '../../components/money';
+import { MoreCards, useSliced } from '../../components/slice-row';
 
 const DELIVERY_TONES = { waiting: 'neutral', partial: 'info', received: 'success', closed: 'neutral' } as const;
 type Show = '' | 'pending' | 'late' | 'open';
@@ -185,6 +186,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
   const isOpen = (o: ProcurementPieceRow) => ['waiting', 'partial'].includes(follow.get(o.id)?.delivery ?? '') && !o.pending && !o.excluded;
   const isLate = (o: ProcurementPieceRow) => (follow.get(o.id)?.lateDays ?? 0) > 0 && !o.excluded;
   const shown = orders.filter((o) => (show === 'pending' ? o.pending : show === 'late' ? isLate(o) : show === 'open' ? isOpen(o) : true));
+  const cut = useSliced()(shown, show);
   const pendingTracked = (config.pieces ?? []).some((p) => p.kind === 'order' && p.pendingStates);
   const type = s.types.pieces.find((t) => t.kind === 'order' && itemWritable(ctx.project, def, t.typeKey));
   const late = counted.filter(isLate).length;
@@ -224,9 +226,10 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
             </select>
           </FormField>
           {shown.length === 0 && <p className="muted">Aucune commande dans ce cas.</p>}
-          {shown.map((o) => (
+          {cut.shown.map((o) => (
             <OrderCard key={o.id} ctx={ctx} s={s} config={config} order={o} follow={follow.get(o.id)!} open={setOpened} />
           ))}
+          <MoreCards slice={cut} what="commandes" rows="[data-order]" />
         </>
       )}
       {order && opened?.kind === 'lines' && <OrderLinesDialog ctx={ctx} config={config} order={order} onClose={() => setOpened(null)} />}

@@ -70,6 +70,7 @@ import { committeeIndicators } from '../../../core/reports/report-values';
 import { EDITIONS_UNREAD_TEXT, editionIdsOf, editionsExcludedText, editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import type { CommitteeIndicators } from '../../../core/contracts/api/reports';
 import { call } from '../../api/client';
+import { BigProjectNote } from './BigProjectNote';
 import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
@@ -750,6 +751,7 @@ export function CockpitView({ ctx }: { ctx: ProjectContext }) {
           <PrintButton root="dashboard" />
         </div>
       </SmallWindowGroup>
+      <BigProjectNote ctx={ctx} />
       <DashboardToolsSlot.Provider value={toolsSlot}>
         <CockpitBody ctx={ctx} onComposing={setComposing} />
       </DashboardToolsSlot.Provider>
