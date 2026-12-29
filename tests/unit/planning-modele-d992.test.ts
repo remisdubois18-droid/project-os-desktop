@@ -1,7 +1,8 @@
 /** D-992 : ce que gardent les gestes du planning d'un modèle. Les gestes eux-mêmes sont joués dans `d992-planning-modele.spec.ts`. */
 import { describe, expect, it } from 'vitest';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { addNext, emptyProjectTemplate, setMeetingDay, setRunsheetDay, setSpan, shownSpans, type ProjectTemplateContent } from '../../src/core/project-templates';
+import { addNext, emptyProjectTemplate, projectTemplateOutline, setMeetingDay, setRunsheetDay, setSpan, shownSpans, type ProjectTemplateContent } from '../../src/core/project-templates';
+import { checkWorkTemplate } from '../../src/core/work-templates';
 
 const def = phasesMethod;
 const action = def.objectTypes.find((t) => t.key === 'action')!;
@@ -45,4 +46,18 @@ it('une réunion et un déroulé changent de jour, et rien d’autre', () => {
   expect(next.meetings).toEqual([{ ...meeting, day: 6 }, { ...meeting, title: 'Autre' }]);
   expect(next.runsheets).toEqual([{ ...c.runsheets![0], day: 8 }]);
   expect(setRunsheetDay(vide, 0, 2)).toBe(vide);
+});
+
+it('la saisie à vérifier distingue « est » de « n’est pas », et le but d’un point (relecture)', () => {
+  const flow = (is: boolean) => ({ name: 'F', spec: { typeKey: 'action', when: { kind: 'created' as const }, only: [{ kind: 'state' as const, state: 'a_faire', is }], then: [{ kind: 'comment' as const, text: 'Bonjour' }] } });
+  const avec = (is: boolean) => projectTemplateOutline({ ...vide, flows: [flow(is)] });
+  expect(avec(true)).not.toBe(avec(false));
+  const point = (purpose: 'inform' | 'decide') => projectTemplateOutline({ ...vide, meetings: [{ typeKey: 'reunion', title: 'Point', meetingType: 'suivi', phase: null, fields: {}, people: {}, participants: [], agenda: [{ title: 'Choix', purpose }] }] });
+  expect(point('inform')).not.toBe(point('decide'));
+});
+
+it('un modèle de tâche reçu avec une réunion ou un automatisme est refusé (relecture)', () => {
+  const task = taper(vide, 'Tâche').content;
+  expect(() => checkWorkTemplate({ kind: 'task', task })).not.toThrow();
+  expect(() => checkWorkTemplate({ kind: 'task', task: { ...task, meetings: [{ typeKey: 'reunion', title: 'Point', meetingType: 'suivi', phase: null, fields: {}, people: {}, participants: [], agenda: [] }] } })).toThrow('ni réunion ni automatisme');
 });

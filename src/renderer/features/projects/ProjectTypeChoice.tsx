@@ -26,7 +26,8 @@ export function ProjectTypeChoice({ types, chosen, start, disabled, onType, onSt
         <legend>Quel est votre projet ?</legend>
         {types.map((t) => {
           const templates = t.starts.filter((s) => s.kind === 'template').length;
-          const isChosen = t.type.key === chosen?.type.key;
+          // Une méthode prise dans la liste ne coche aucun type : chacun reste à portée d'un clic.
+          const isChosen = start !== null && t.type.key === chosen?.type.key;
           return (
             <label key={t.type.key} className={isChosen ? 'method-choice selected' : 'method-choice'} data-project-type={t.type.key}>
               <input type="radio" name="project-type" value={t.type.key} checked={isChosen} disabled={disabled} onChange={() => onType(t)} />

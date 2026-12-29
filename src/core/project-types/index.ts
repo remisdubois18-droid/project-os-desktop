@@ -54,12 +54,13 @@ export interface TypeSources {
   library: readonly Pick<MethodLibraryEntry, 'definition'>[];
   /** Méthode proposée d'office. */
   defaultKey: string | null;
+  /** Modèles dont la méthode a encore une version publiée. */
   templates: readonly { id: string; title: string; methodKey: string; methodName: string; items: number }[];
-  /** D'où vient chaque méthode citée par un modèle, archivée comprise. */
+  /** D'où vient chaque méthode citée par un modèle. */
   derivedFrom: ReadonlyMap<string, string | undefined>;
 }
 
-/** Types utilisables ici. Une méthode archivée par l'équipe retire son type, sauf si une copie ou un modèle le sert encore. */
+/** Types utilisables ici. Une méthode archivée par l'équipe retire son type, sauf si une copie, ou un modèle tiré d'une copie, le sert encore. */
 export function offeredTypes({ methods, library, defaultKey, templates, derivedFrom }: TypeSources): OfferedType[] {
   return PROJECT_TYPES.flatMap((type): OfferedType[] => {
     const starts: ProjectStart[] = [];
