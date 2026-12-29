@@ -69,13 +69,14 @@ export function sprintConflicts(sprints: readonly SprintTotals[]): string[] {
   ];
 }
 
-/** Les mêmes, vus du sprint qu'on prépare. */
+/** Les mêmes, vus du sprint montré. Préparer le suivant pendant qu'un sprint avance est l'usage : seules les dates croisées sont alors dites. */
 export function sprintConflictsOf(sprint: SprintTotals, sprints: readonly SprintTotals[]): string[] {
   const others = sprints.filter((s) => s.id !== sprint.id && live(s));
   const active = others.filter((s) => s.category === 'active');
-  const crossed = others.filter((s) => s.category !== 'active' && overlap(sprint, s));
+  const together = sprint.category === 'active' && active.length > 0;
+  const crossed = others.filter((s) => !(together && s.category === 'active') && overlap(sprint, s));
   return [
-    ...(active.length > 0 ? [`${refsOf(active)} ${active.length > 1 ? 'sont déjà en cours' : 'est déjà en cours'}.`] : []),
+    ...(together ? [`${refsOf(active)} ${active.length > 1 ? 'sont aussi en cours' : 'est aussi en cours'}.`] : []),
     ...(crossed.length > 0 ? [`Ses dates croisent celles de ${refsOf(crossed)}.`] : []),
   ];
 }

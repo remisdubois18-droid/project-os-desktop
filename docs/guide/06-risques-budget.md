@@ -1421,7 +1421,7 @@ Chaque chiffre a son explication juste dessous.
 | Chiffre | Comment il est calculé |
 |---|---|
 | **Avenants** | Total des avenants signés |
-| **Avenants pas encore signés** | Total des avenants encore à leur premier statut, comme « En préparation » |
+| **Avenants pas encore signés** | Total des avenants dont le statut est encore « à faire » pour la méthode, comme « En préparation » |
 | **Montant actuel** | Montant initial + avenants signés |
 | **Part des avenants** | Total des avenants signés, en % du montant initial |
 | **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |

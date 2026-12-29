@@ -86,6 +86,17 @@ describe('D-865 — le prévu suit une référence du planning', () => {
   }, 60_000);
 });
 
+describe('D-865 — référence reprise d’un planning importé (D-337)', () => {
+  it('ses dates donnent le prévu, pas celles du jour de l’import', async () => {
+    const w = await world();
+    await w.move(w.task.id, { debut: '2026-05-04', echeance: '2026-05-29' });
+    w.a.requireSession().baselines.captureWithSpans({ projectId: w.p.id, label: 'Import', spans: new Map([[w.task.id, { start: '2026-02-02', end: '2026-02-27' }]]) });
+    const s = await w.read();
+    expect(s).toMatchObject({ plannedValue: 3000, scheduleVariance: -3000 });
+    expect(s.explanations.find((e) => e.key === 'note.lines')!.text).toContain('son payé à sa date actuelle');
+  }, 60_000);
+});
+
 describe('D-868 — échéance posée par un automatisme', () => {
   it('un jour non travaillé passe au jour de travail suivant, sur l’élément créé comme sur l’élément lui-même', async () => {
     const { app, regle, action, lire } = await monde();
@@ -100,5 +111,13 @@ describe('D-868 — échéance posée par un automatisme', () => {
     expect(String(made.fields.echeance) > saturday).toBe(true);
     const next = (await app.call('items.list', { projectId: made.projectId })).find((i) => i.title === 'Suite')!;
     expect(next.fields.echeance).toBe(made.fields.echeance);
+  }, 60_000);
+  it('un jour férié aussi (constat FM-19)', async () => {
+    const { app, regle, action, lire } = await monde();
+    const today = '2026-12-29';
+    app.requireSession().today = () => today;
+    await regle({ when: { kind: 'created' }, then: [{ kind: 'date', field: 'echeance', days: 3 }] });
+    // Vendredi 1er janvier, puis la fin de semaine : lundi 4.
+    expect((await lire((await action('Commander')).id)).fields.echeance).toBe('2027-01-04');
   }, 60_000);
 });
