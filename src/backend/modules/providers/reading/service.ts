@@ -30,7 +30,7 @@ import { classValuesOf } from '../contexts/classes';
 import { addToChatGpt, chatGptFound, removeFromChatGpt, renewInChatGpt } from './chatgpt-file';
 import { claudeFile } from './claude-file';
 import { hashOfCode, ReadingDoor } from './door';
-import { WAITING_MAX, type AppProposals } from './app-proposals';
+import type { AppProposals } from './app-proposals';
 import { depositChanges, proposeArgs, type ProposeArgs } from './propose';
 import { openingRefusal, ProjectReading, readableItems, ReadRefusal, UNKNOWN_PROJECT, type ReadCall } from './read';
 
@@ -53,7 +53,7 @@ const CUT = 'L’accès a été coupé ou modifié dans Project OS pendant la le
 const BUSY = 'Project OS enregistre des changements. Recommencez dans un instant.';
 const TOO_MANY = 'Trop de lectures en une minute. Attendez un instant, puis demandez moins de choses à la fois.';
 const NOT_ALLOWED = 'La personne n’a pas permis à cette application de proposer des changements. Elle peut le faire dans Project OS, partie « Paramètres », rubrique « Lecture par une IA ».';
-const NOT_ACTIVE = 'Ce projet n’est plus en cours : il ne reçoit pas de changement.';
+const NOT_ACTIVE = 'Ce projet ne peut pas recevoir de changement pour l’instant.';
 /** Changements reçus par projet en 24 heures. */
 const PER_DAY = 50;
 const DAY_FULL = `Trop de changements pour ce projet : ${PER_DAY} au plus par jour. Réessayez demain, ou avec moins de changements.`;
@@ -471,9 +471,15 @@ export class ReadingService {
       if (openingRefusal(this.s, project) !== null) return refused(UNKNOWN_PROJECT);
       const method = this.s.projects.methodOf(project);
       if (project.methodVersion !== detail.project.methodVersion || project.methodKey !== detail.project.methodKey) continue;
-      if (project.status !== 'active') return refused(NOT_ACTIVE);
-      // Jugé avant de regarder les changements, et sur ce que l'application a elle-même envoyé : le refus ne dit rien d'un essai précédent.
-      if (this.#receivedToday(project.id) + args.changements.length > PER_DAY || this.proposals.waiting(project.id) + args.changements.length > WAITING_MAX) return refused(DAY_FULL);
+      // Clôturé, prêté ou rendu : une seule réponse, avant tout changement.
+      try {
+        this.s.projects.assertWritable(project);
+      } catch (e) {
+        if (!PosError.is(e)) throw e;
+        return refused(NOT_ACTIVE);
+      }
+      // Jugé avant de regarder les changements, et sur le nombre reçu, jamais sur ce qui attend : une demande sans effet n'attend pas, et le refus la trahirait.
+      if (this.#receivedToday(project.id) + args.changements.length > PER_DAY) return refused(DAY_FULL);
       // Les noms tels qu'ils sont écrits et lus dans ce projet : un autre nom de la même personne n'est pas confirmé.
       const listedNames = new Set(listed.flatMap((p) => [p.name, ...p.aliases.map((x) => x.name)].map((n) => n.trim())));
       const named = new Set(readableItems(this.s, method, project.id).flatMap((x) => classValuesOf(method, x.typeKey, x.fields).filter((v) => v.key === 'project.people').map((v) => v.value.trim())));

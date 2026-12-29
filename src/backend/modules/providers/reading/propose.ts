@@ -17,7 +17,7 @@ import { foldText } from '../../../../core/domain/text';
 import { dueField } from '../../../../core/domain/work-due';
 import { appProposalExcerpt, assigneeField, bareRef, likelyDue, matchPerson, oneLine, REASON_MAX, text, TITLE_MAX } from '../../../../core/providers/ask-proposals';
 import type { DataClassKey } from '../../../../core/providers/data-classes';
-import type { StableMask } from '../../../../core/providers/reading/stable-mask';
+import { labelsIn, type StableMask } from '../../../../core/providers/reading/stable-mask';
 import { CHANGE_KINDS, CHANGES_MAX, PROPOSED_TEXT_MAX, type ReaderApp } from '../../../../core/providers/reading/tools';
 import type { WorkspaceSession } from '../../../workspace/session';
 import type { AppProposals } from './app-proposals';
@@ -159,8 +159,10 @@ function fieldsOf(c: ProposeContext, typeKey: string, change: Change, descriptio
     if (!field) throw new NotKept('ce type n’a pas de responsable');
     if (!c.classes.includes('project.people')) throw new NotKept('les personnes ne sont pas ouvertes à la lecture : le responsable ne peut pas être proposé');
     const written = restored(change.responsable, 1_000)!;
-    // Un nom caché ne se désigne que par son étiquette ; écrit en clair, il répond comme un nom inconnu.
-    const name = matchPerson(c.people.filter((p) => !p.hidden || written !== change.responsable).map((p) => ({ name: p.name, aliases: [] })), written);
+    // Un nom caché ne se désigne que par son étiquette, seule ; écrit en clair, même en partie, il répond comme un nom inconnu.
+    const label = change.responsable.trim();
+    const byLabel = labelsIn(label)[0] === label;
+    const name = matchPerson(c.people.filter((p) => !p.hidden || byLabel).map((p) => ({ name: p.name, aliases: [] })), written);
     if (name === null) throw new NotKept('ce responsable n’est pas nommé dans ce projet');
     fields[field.key] = name;
   }

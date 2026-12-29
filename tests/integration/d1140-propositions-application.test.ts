@@ -208,6 +208,15 @@ describe('l’application n’apprend rien (D-1142)', () => {
     expect(await essai('Appeler Mia Durand')).toEqual(await essai('Appeler Paul Vidal'));
   });
 
+  it('deviner juste ou faux répond pareil dans un projet prêté', async () => {
+    await ouvrir();
+    base().run("INSERT INTO project_relays (id, project_id, role, kind, state, offer_id, opened_at) VALUES ('relais-1', ?, 'gave', 'lend', 'open', 'offre-1', '2024-02-01T00:00:00.000Z')", paie);
+    const essai = (titre: string) => proposer([{ nature: 'modifier', reference: 'A-1', titre }]);
+    const juste = await essai('Appeler Mia Durand');
+    expect(juste).toMatchObject({ isError: true, text: expect.stringContaining('ne peut pas recevoir') });
+    expect(await essai('Appeler Paul Vidal')).toEqual(juste);
+  });
+
   it('une étiquette ne dit pas qui est dans un champ fermé : seule celle lue dans ce projet revient', async () => {
     // Paul Vidal est responsable dans « Nouvelle paie », ce que la lecture ne montre pas.
     await app.call('items.create', { projectId: site, typeKey: 'action', title: 'Prévenir Paul Vidal', fields: {} });
@@ -229,6 +238,10 @@ describe('l’application n’apprend rien (D-1142)', () => {
     const inconnu = await essai('Personne Inconnue');
     expect(await essai('Zoé Kerouac')).toEqual(inconnu);
     expect(inconnu.isError).toBe(true);
+    // Une étiquette et une devinette mêlées ne confirment pas le prénom.
+    await app.call('items.create', { projectId: paie, typeKey: 'action', title: 'Dossier Kerouac', fields: {} });
+    const mot = /Dossier (\S+ \d+)/.exec((await lire('element', { projet: paie, reference: 'A-4' })).text)![1]!;
+    expect(await essai(`Zoé ${mot}`)).toEqual(inconnu);
     expect((await essai(etiquette)).isError).toBe(false);
     expect((await enAttente())[0]!.payload.fields).toEqual({ responsable: 'Zoé Kerouac' });
   });

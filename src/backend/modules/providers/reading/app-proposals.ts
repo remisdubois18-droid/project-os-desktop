@@ -12,8 +12,7 @@ import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { STALE_MESSAGE, type ProposalCreateParams, type WaitingProposals } from '../../core/proposals';
 
-/** Propositions en attente par projet (jugé par l'appelant avant tout dépôt), et refus gardés pour être relus. */
-export const WAITING_MAX = 500;
+/** Refus gardés par projet, pour être relus. */
 const REJECTED_KEPT = 100;
 
 interface Row {
@@ -48,9 +47,6 @@ export class AppProposals implements WaitingProposals {
       .flatMap((r) => this.#as(r) ?? []);
   }
 
-  waiting(projectId: string): number {
-    return this.waitingByProject().find((w) => w.projectId === projectId)?.count ?? 0;
-  }
   waitingByProject(): { projectId: string; count: number }[] {
     return this.s.db
       .all<{ id: string; n: number }>("SELECT project_id AS id, COUNT(*) AS n FROM provider_reading_proposals WHERE status = 'pending' GROUP BY project_id")
