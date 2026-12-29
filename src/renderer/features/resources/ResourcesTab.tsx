@@ -14,6 +14,7 @@ import { usePeopleChanged, useProfileNames } from '../../components/people-conte
 import { PROFILE_SUFFIX } from '../../components/profile-text';
 import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { Button, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { ResourceCardDialog } from './ResourceCardDialog';
@@ -145,6 +146,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   const profiles = useProfileNames();
   const [assigning, setAssigning] = useState<ResourceItem | null>(null);
   const [card, setCard] = useState<string | null>(null);
+  const cut = useSliced();
   const r = q.data;
   if (q.error) return <ErrorBanner error={q.error} title="Impossible de lire les ressources du projet." />;
   if (r === undefined) return <Spinner />;
@@ -157,6 +159,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
   }
   const writable = projectWritable(ctx.project, 'temps');
   const rows = personRows(r);
+  const [items, costs] = [cut(r.items, 'charge'), cut(r.cost?.items ?? [], 'cout')];
   return (
     <div className="finance" data-resources="onglet">
       <p className="small" role="note">
@@ -187,7 +190,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                 </tr>
               </thead>
               <tbody>
-                {r.items.map((it) => (
+                {items.shown.map((it) => (
                   <tr key={it.itemId} data-item={it.ref}>
                     <th scope="row">
                       <button type="button" className="link-button" onClick={() => ctx.openItem(it.itemId)}>
@@ -207,6 +210,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                     )}
                   </tr>
                 ))}
+                <MoreRow slice={items} what="éléments" span={writable ? 5 : 4} />
               </tbody>
             </table>
           </div>
@@ -320,7 +324,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {r.cost.items.map((it) => (
+                  {costs.shown.map((it) => (
                     <tr key={it.itemId} data-item={it.ref}>
                       <th scope="row">
                         <span className="ref">{it.ref}</span> {it.title}
@@ -330,6 +334,7 @@ export function ResourcesTab({ ctx }: { ctx: ProjectContext }) {
                       <td className="finance-num">{costText(it, r.currency, r.unit)}</td>
                     </tr>
                   ))}
+                  <MoreRow slice={costs} what="éléments" span={3} />
                 </tbody>
               </table>
             </div>

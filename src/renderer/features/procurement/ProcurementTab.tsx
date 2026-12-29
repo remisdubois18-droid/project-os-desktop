@@ -19,6 +19,8 @@ import { assigneeOf, reminderWork } from '../../../core/reminders/compute';
 import { useQuery } from '../../api/hooks';
 import { call } from '../../api/client';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { MoreItem, MoreRow, useSliced } from '../../components/slice-row';
+import { MoreButton } from '../../components/slices';
 import { plural } from '../../components/text';
 import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
@@ -36,6 +38,7 @@ import { InvoicesPanel } from './InvoicesPanel';
 import { Money } from '../../components/money';
 import { OffersPanel } from './OffersPanel';
 import { OrdersPanel } from './OrdersPanel';
+import { ProcurementAlerts } from './ProcurementAlerts';
 
 export const KIND_LABELS: Record<PieceKind, string> = { quote: 'Devis', order: 'Commande', invoice: 'Facture' };
 
@@ -95,6 +98,9 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
   // Remarque d'une pièce : sans commande liée, devis non suivi, et (étape 4) mention de paiement d'une facture.
   const pieceNote = (p: (typeof pieces)[number]) =>
     [p.pending ? 'Pas encore passée' : '', p.withoutOrder ? 'Sans commande liée' : p.followed === false ? 'Non suivi d’une commande' : '', paymentMention(p, payable) ?? ''].filter(Boolean).join(' · ');
+  const cut = useSliced();
+  const rows = cut([...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))], 'pieces');
+  const flags = cut(alerts, 'alertes');
   return (
     <section className={`finance-block procurement-contract ${alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} data-procurement="marche" data-item-ref={c.ref} aria-labelledby={`procurement-${c.id}`}>
       <h2 id={`procurement-${c.id}`}>
@@ -138,11 +144,12 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       </dl>
       {alerts.length > 0 && (
         <ul className="finance-alerts" data-procurement="alertes-marche">
-          {alerts.map((a, k) => (
+          {flags.shown.map((a, k) => (
             <li key={k} className={`finance-alert-${a.level}`}>
               <span className={`finance-flag finance-flag-${a.level}`}>{a.level === 'danger' ? 'Alerte' : 'Attention'}</span> {a.message}
             </li>
           ))}
+          <MoreItem slice={flags} what="alertes" />
         </ul>
       )}
       {writable && !c.excluded && (
@@ -177,7 +184,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
               </tr>
             </thead>
             <tbody>
-              {[...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))].map((r) => (
+              {rows.shown.map((r) => (
                 <tr key={r.id} data-item-ref={r.ref} className={r.excluded ? 'finance-excluded' : undefined}>
                   <td className="ref">{r.ref}</td>
                   <td>{r.nature}</td>
@@ -196,6 +203,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
                   <td className="small">{r.note || <span className="muted">—</span>}</td>
                 </tr>
               ))}
+              <MoreRow slice={rows} what="pièces" span={6} />
             </tbody>
           </table>
         </div>
@@ -255,6 +263,7 @@ export function ProcurementTab({ ctx }: { ctx: ProjectContext }) {
 function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSummary }) {
   const noticeText = useNoticeText(ctx);
   const [picking, setPicking] = useState(false);
+  const cut = useSliced();
   if (!s.configured) {
     return (
       <div data-procurement="non-configure">
@@ -275,7 +284,9 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
   const supplierType = s.types.suppliers[0]?.typeKey;
-  const others = s.alerts.filter((a) => !s.contracts.some((c) => c.id === a.itemId));
+  const onContracts = new Set(s.contracts.map((c) => c.id));
+  const others = s.alerts.filter((a) => !onContracts.has(a.itemId));
+  const [contracts, loose] = [cut(s.contracts, 'marches'), cut(outside, 'hors-marche')];
   return (
     <div className="finance procurement" data-procurement="onglet">
       <PageActions>
@@ -317,28 +328,24 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
       {s.alerts.length > 0 && (
       <section className={`finance-block ${s.alerts.some((a) => a.level === 'danger') ? 'finance-block-danger' : ''}`} aria-labelledby="procurement-alerts-title" data-procurement="alertes">
         <h2 id="procurement-alerts-title">Alertes ({s.alerts.length})</h2>
-          <ul className="finance-alerts">
-            {s.alerts.map((a, k) => (
-              <li key={k} className={`finance-alert-${a.level}`}>
-                <span className={`finance-flag finance-flag-${a.level}`}>{a.level === 'danger' ? 'Alerte' : 'Attention'}</span> {a.message}{' '}
-                <button type="button" className="link-button small" onClick={() => ctx.openItem(a.itemId)}>
-                  Ouvrir la fiche
-                </button>
-              </li>
-            ))}
-          </ul>
+          <ProcurementAlerts alerts={s.alerts} openItem={ctx.openItem} />
       </section>
       )}
       {s.contracts.length === 0 ? (
         <EmptyState title="Aucun marché ni contrat dans ce projet">Les alertes et les montants paraissent dès le premier marché.</EmptyState>
       ) : (
-        s.contracts.map((c) => <ContractCard key={c.id} c={c} s={s} ctx={ctx} writable={writable} notice={noticeText(c, today)} />)
+        <>
+          {contracts.shown.map((c) => (
+            <ContractCard key={c.id} c={c} s={s} ctx={ctx} writable={writable} notice={noticeText(c, today)} />
+          ))}
+          {contracts.rest > 0 && <MoreButton what="marchés" rest={contracts.rest} onMore={contracts.more} />}
+        </>
       )}
       {outside.length > 0 && (
         <section className="finance-block" data-procurement="hors-marche" aria-labelledby="procurement-outside-title">
           <h2 id="procurement-outside-title">Pièces sans marché lisible ({outside.length})</h2>
           <ul>
-            {outside.map((p) => (
+            {loose.shown.map((p) => (
               <li key={p.id}>
                 <span className="ref">{p.ref}</span> {KIND_LABELS[p.kind]} —{' '}
                 <button type="button" className="link-button" onClick={() => ctx.openItem(p.id)}>
@@ -347,6 +354,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
                 <Money value={p.amount} currency={s.currency} />
               </li>
             ))}
+            <MoreItem slice={loose} what="pièces" />
           </ul>
         </section>
       )}

@@ -27,6 +27,7 @@ import { computeTreatments, treatmentTypes } from '../../../core/raid/treatments
 import { decisionColumns } from './RaidDecisions';
 import { ColumnChooser, shownColumnKeys, useColumnChoice, type RaidColumn } from './RaidColumns';
 import { LevelTag } from '../../components/risk-level';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { RaidRiskMatrix, RiskTypeChoice } from './RaidRiskMatrix';
 import { RaidReviews } from './RaidReviews';
 import { RaidDependenciesSection } from './RaidDependencies';
@@ -72,6 +73,7 @@ function sectionColumns(section: RaidSection, ctx: ProjectContext, p: { extra?: 
 
 /** Tableau d'une section : référence, titre, puis les colonnes données. */
 function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: { section: RaidSection; ctx: ProjectContext; columns: RaidColumn[]; shown: ReadonlySet<string>; /** Éléments en retard, selon la règle du tableau de bord. */ late: ReadonlySet<string>; /** Personne en charge sous le titre tant que sa colonne n'est pas affichée. */ ownerUnderTitle?: boolean }) {
+  const rows = useSliced()(section.rows);
   if (section.rows.length === 0) return <p className="muted small">Aucun élément dans cette sélection.</p>;
   const visible = columns.filter((c) => shown.has(c.key));
   return (
@@ -89,7 +91,7 @@ function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: {
           </tr>
         </thead>
         <tbody>
-          {section.rows.map((r) => (
+          {rows.shown.map((r) => (
             <tr key={r.id} data-item-ref={r.ref}>
               <td className="ref">
                 <button type="button" className="link-button" aria-label={`${r.ref} ${r.title} — ouvrir la fiche`} onClick={() => ctx.openItem(r.id)}>
@@ -109,6 +111,7 @@ function Rows({ section, ctx, columns, shown, late, ownerUnderTitle = false }: {
               ))}
             </tr>
           ))}
+          <MoreRow slice={rows} what="lignes" span={visible.length + 2} />
         </tbody>
       </table>
     </div>

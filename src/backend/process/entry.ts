@@ -4,6 +4,7 @@
  * (le backend n'importe jamais `electron`).
  */
 import { join } from 'node:path';
+import { useDbProgram } from '../db/apart';
 import { sharedFolders } from '../shared/folders';
 import { programLauncher } from '../shared/runner';
 import { RpcPeer } from './rpc';
@@ -22,6 +23,8 @@ if (!parentPort) {
 
 // D-490 : les dossiers partagés sont joints par un programme à part, livré à côté de celui-ci dans l'archive de l'application.
 sharedFolders.useProgram(programLauncher(join(__dirname, 'shared-program.js')));
+// D-1120 : copie, compactage et contrôle d'une grosse base, par un programme à part lui aussi.
+useDbProgram(join(__dirname, 'db-program.js'));
 
 serveBackend(
   new RpcPeer({

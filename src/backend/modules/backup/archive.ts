@@ -57,7 +57,8 @@ import type { BackupInfo, RestoredDocumentsDiagnostic } from '../../../core/cont
 import type { Actor } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { newId } from '../../../core/domain/ids';
-import { quoteIdent, SqliteDb, type Db } from '../../db/sqlite';
+import { ApartUnavailable, runApart, worthApart, type ApartRun } from '../../db/apart';
+import { dbStamp, quoteIdent, requireSoundDatabase, SqliteDb, type Db, type HeldKey } from '../../db/sqlite';
 import { removeWorkDirectory, renameWithRetrySync, WORK_DIRECTORY_REMOVAL_ATTEMPTS } from '../../util/files';
 import { expectedSchemaObjects, requireExpectedSchema, type MigrationsModule } from './schema';
 import { SHA256_HEX } from '../../../core/contracts/capture';
@@ -112,11 +113,6 @@ export function summarize(db: Db, files: number): BackupSummary {
     lastEventSeq: last,
     files,
   };
-}
-
-function quickCheck(db: Db): void {
-  const r = db.get<{ quick_check: string }>('PRAGMA quick_check');
-  if (r?.quick_check !== 'ok') throw new Error(r?.quick_check ?? 'contrôle impossible');
 }
 
 /* ------------------------------------------------------------------ Erreurs et utilitaires disque */
@@ -398,14 +394,82 @@ export function excludedDocuments(db: Db): string[] {
   }
 }
 
+/** Copie de la base telle quelle, dans le dossier de travail, le temps de la compacter. */
+const RAW_DB_NAME = 'base-copiee.sqlite';
+/** Une base sans cesse modifiée finit par être prise sur place, comme avant. */
+const COPY_TRIES = 3;
+
+/** Copie encore tenue (antivirus) : elle part avec le dossier de travail. */
+function dropCopy(raw: string): void {
+  try {
+    rmSync(raw, { force: true });
+  } catch {
+    /* voir ci-dessus */
+  }
+}
+
+/** Travail mené par le programme à part : `false` s'il n'a pas pu répondre. Une annulation, ou l'espace fermé, l'arrête. */
+function* apart(start: () => ApartRun, input: Pick<CreateArchiveInput, 'isClosed'>, ctl?: RunControl): Generator<unknown, boolean> {
+  const run = start();
+  try {
+    yield unlessAborted(run.done, ctl?.signal, input.isClosed ?? (() => false)).finally(() => run.stop());
+    return true;
+  } catch (e) {
+    if (e instanceof ApartUnavailable) return false;
+    throw e;
+  }
+}
+
+/**
+ * Copie du fichier de la base faite par le programme à part, si rien n'a été écrit pendant ce temps ; `null` : à prendre sur place. Hors
+ * transaction, en journal classique, ce fichier est complet à lui seul. Le code qui suit s'exécute dans le même pas que le dernier contrôle.
+ */
+function* copiedApart(input: CreateArchiveInput, tmp: string, ctl?: RunControl): Generator<unknown, string | null> {
+  const source = workspacePaths(input.directory).db;
+  const raw = join(tmp, RAW_DB_NAME);
+  const state = () => (input.db.inTransaction ? null : `${dbStamp(input.db)}:${input.db.get<{ schema_version: number }>('PRAGMA schema_version')?.schema_version}`);
+  for (let attempt = 0; attempt < COPY_TRIES && worthApart(source); attempt++) {
+    // La copie, la base compactée et l'archive tiennent ensemble dans ce dossier un moment : sans cette place, comme avant.
+    const free = freeSpace(tmp);
+    if (free === null || free < 3 * statSync(source).size + FREE_SPACE_MARGIN_BYTES) return null;
+    const before = state();
+    if (before === null) return null;
+    try {
+      if (!(yield* apart(() => runApart({ kind: 'copy', source, target: raw }), input, ctl))) break;
+    } catch (e) {
+      if (PosError.is(e)) throw e;
+      break; // copie refusée par le système : l'instantané sur place dira pourquoi, s'il l'est aussi
+    }
+    if (input.isClosed?.()) throw cancelledError();
+    if (state() === before) return raw;
+    dropCopy(raw);
+  }
+  dropCopy(raw);
+  return null;
+}
+
+/** Base compactée depuis la copie, par le programme à part, sinon sur place. */
+function* compactedApart(raw: string, snapshot: string, held: HeldKey, input: CreateArchiveInput, ctl?: RunControl): Generator<unknown, void> {
+  if (!(yield* apart(() => held.give((key) => runApart({ kind: 'compact', source: raw, target: snapshot, key })), input, ctl))) {
+    rmSync(snapshot, { force: true });
+    const db = held.open(raw, { readOnly: true });
+    try {
+      db.run('VACUUM INTO ?', snapshot);
+    } finally {
+      db.close();
+    }
+  }
+  dropCopy(raw);
+}
+
 /** Archive en cours d'écriture, dans le dossier de travail placé à côté de la destination. */
 const ARCHIVE_TEMP_NAME = 'archive.zip';
 
 /**
- * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané
- * de la base — est exécuté dès le premier `next()`, avant toute reprise de la boucle d'événements.
+ * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané de la base — est exécuté dès le
+ * premier `next()`, avant toute reprise de la boucle d'événements, sauf pour une grosse base, copiée à part (`copiedApart`).
  */
-function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Generator<void, BackupInfo> {
+function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Generator<unknown, BackupInfo> {
   const destination = resolve(input.destination);
   const destDir = dirname(destination);
   if (!existsSync(destDir) || !statSync(destDir).isDirectory()) {
@@ -432,8 +496,15 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     progress('Instantané de la base', 0, 0, DB_ENTRY);
     const snapshot = join(tmp, DB_ENTRY);
     input.requireRoom?.(statSync(workspacePaths(input.directory).db).size);
-    input.db.run('VACUUM INTO ?', snapshot);
+    // Grosse base : copiée à part, puis compactée et contrôlée à part (D-1120). Ce qui suit se lit au même instant que la copie.
+    const copied = yield* copiedApart(input, tmp, ctl);
+    if (copied === null) input.db.run('VACUUM INTO ?', snapshot);
+    const held = input.db.holdKey();
     input.onSnapshot?.();
+    const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
+    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
+    // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
+    const keyFileRaw = readKeyFileBytes(input.directory);
     // D-420 (DATA-N04) : un fichier que la base ne cite pas (copie interrompue par un arrêt brutal) ne part pas dans la sauvegarde.
     // Relevé sur la base vive dans le même pas synchrone que l'instantané : rien n'a pu l'écrire entre les deux. Jamais pour la
     // sauvegarde de sécurité d'avant une mise à jour (ancienne structure de la base : tout part, comme avant).
@@ -460,8 +531,9 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     // Leurs chemins sont notés dans l'instantané (empreinte du manifeste) pour que la restauration sache ce qui manque.
     const sharedFolder = documentsFolderOf(input.db);
     let outside: string[] = [];
+    if (copied !== null) yield* compactedApart(copied, snapshot, held, input, ctl);
     // Instantané d'une base chiffrée : chiffré avec la même clé (D-315), jamais en clair sur le disque.
-    const marking = input.db.openWithSameKey(snapshot);
+    const marking = held.open(snapshot);
     try {
       // Dossiers de projet (D-485) : un projet restauré est rangé dans l'Espace de travail restauré. Sans cela, la copie et l'original se
       // serviraient du même dossier. Un dossier encore en place se reprend par « Retrouver le dossier… ».
@@ -478,10 +550,13 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     } finally {
       marking.close();
     }
-    const snap = input.db.openWithSameKey(snapshot, { readOnly: true });
+    const checked = worthApart(snapshot) && (yield* apart(() => held.give((key) => runApart({ kind: 'check', path: snapshot, key })), input, ctl));
+    const snap = held.open(snapshot, { readOnly: true });
     try {
-      quickCheck(snap);
-      requireDataIntegrity(snap, { fullJson: true });
+      if (!checked) {
+        requireSoundDatabase(snap);
+        requireDataIntegrity(snap, { fullJson: true });
+      }
       required = requiredFiles(snap, new Set(outside));
       meta = readMeta(snap);
       migrations = readMigrations(snap);
@@ -491,10 +566,6 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     } finally {
       snap.close();
     }
-    const wsManifestRaw = readFileSync(workspacePaths(input.directory).manifest);
-    // Fichier de clé de l'espace (D-315) : voyage avec la base, qu'il ouvre par le mot de passe de l'espace ; absent d'un espace en clair.
-    // Fichier abîmé ou absent mais copie de secours lisible (F2, DATA-N15) : c'est elle qui part ; aucun exemplaire lisible : refus.
-    const keyFileRaw = readKeyFileBytes(input.directory);
     if (!keyFileRaw && !plainDatabase(workspacePaths(input.directory).db)) {
       throw new PosError('WORKSPACE_INVALID', 'Le fichier de clé de l’Espace de travail (project-os-key.json) est absent : une sauvegarde sans lui ne pourrait pas être restaurée. Fermez puis rouvrez l’Espace de travail pour le remettre, puis recommencez. Rien n’a été écrit.', { integrity: 'key_file' });
     }
@@ -846,6 +917,23 @@ export async function verifyArchive(path: string, opts: VerifyOptions): Promise<
   }
 }
 
+const damagedBackup = (e: unknown) => invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
+
+/** Contrôle complet d'une grosse base, à part (D-1120) ; `false` : à faire sur place. */
+async function soundApart(path: string, key: Uint8Array | null, ctl: RunControl | undefined): Promise<boolean> {
+  if (!worthApart(path)) return false;
+  const run = runApart({ kind: 'check', path, key });
+  try {
+    await unlessAborted(run.done, ctl?.signal, () => false);
+    return true;
+  } catch (e) {
+    if (e instanceof ApartUnavailable) return false;
+    throw PosError.is(e) ? e : damagedBackup(e);
+  } finally {
+    await run.stop();
+  }
+}
+
 async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean, opts: VerifyOptions): Promise<VerifiedArchive> {
   const ctl = opts.ctl;
   const checks: string[] = [];
@@ -1002,13 +1090,15 @@ async function verifyArchiveContent(reader: StreamZipReader, encrypted: boolean,
   let migrationsToApply: string[] = [];
   let sharedDocuments = 0;
   try {
-    try {
-      quickCheck(db);
-    } catch (e) {
-      throw invalid('La base de données contenue dans la sauvegarde est endommagée.', { message: errMessage(e) });
+    if (!(await soundApart(dbPath, dbKey ?? null, ctl))) {
+      try {
+        requireSoundDatabase(db);
+      } catch (e) {
+        throw damagedBackup(e);
+      }
+      requireDataIntegrity(db, { fullJson: true });
     }
     checks.push('Base de données intègre.');
-    requireDataIntegrity(db, { fullJson: true });
     const shared = excludedDocuments(db);
     sharedDocuments = shared.length;
     if (shared.length > 0 && opts.extractTo && !opts.documentsFolderOf?.(manifest.workspace.id)) {

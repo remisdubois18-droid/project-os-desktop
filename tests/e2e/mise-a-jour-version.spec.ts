@@ -10,6 +10,7 @@ import type { AutomaticBackup } from '../../src/core/contracts/api/backup';
 import type { HistoryEvent, Item } from '../../src/core/contracts/entities';
 import { ensureTestVault, launch, reglagesDuPoste, sandbox } from './app';
 import { choisirTheme, codePose, comparer, dire, empreintesDuDossier, INSTALLEE, peupler, poser, relever, lignesParTable, suivreOuverture, VERROU, type Ecart } from './helpers/mise-a-jour';
+import { COMPLETEES } from './helpers/mise-a-jour-complements';
 import { appelPont } from './helpers/pont';
 
 const { POS_MAJ_AVANT: AVANT, POS_MAJ_APRES: APRES } = process.env;
@@ -85,6 +86,7 @@ const VOULUES: Difference[] = [
   },
   { raison: 'Phrases d’aide de l’écran des demandes, écrites par le logiciel : la version 2 en ajoute une, sur les réponses en retard.', est: ({ ou }) => ou.startsWith('demandes / rules[') },
   { raison: 'La base inscrit chaque évolution de sa structure ; celles d’avant doivent rester inscrites à l’identique.', est: ({ ou, avant }) => ou.startsWith('export / tables / _migrations[+') && avant === undefined },
+  { raison: 'Marque des calculs refaits une fois à l’ouverture (D-876) ; un champ calculé qui changerait serait un autre écart, lui signalé.', est: ({ ou, avant }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined },
 ];
 /** Une restauration refait l'emplacement de chaque fichier, dans le dossier de l'Espace restauré et sous le même nom ; le contenu est comparé par son empreinte. */
 const EMPLACEMENT: Difference = {
@@ -130,7 +132,7 @@ const REMPLIES = [
   'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions', 'portfolio_requests', 'portfolio_scores',
   'progress_reports', 'project_baselines', 'project_phases', 'resources_assignments', 'resources_capacities', 'resources_rates',
   'survey_defs', 'survey_responses', 'timesheets_entries', 'timesheets_remaining', 'timesheets_visas', 'ui_preferences',
-  'workcal_team_days',
+  'workcal_team_days', ...COMPLETEES,
 ];
 
 const nomOuvert = (page: Page) => page.locator('.sidebar-ws-name');

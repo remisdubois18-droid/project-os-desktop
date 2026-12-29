@@ -22,6 +22,7 @@ import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, FormField, Tabs } from '../../components/ui';
@@ -59,6 +60,14 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
   const lifted = findWorkflow(def, r.typeKey)?.states.find((s) => s.category === 'done');
   const reserved = findWorkflow(def, r.typeKey)?.transitions?.some((t) => t.roles?.length || t.otherPerson);
   const groups = groupReserves(rows, by, overview.visits);
+  // Une seule limite pour tout le tableau : une limite par groupe laisserait passer des centaines de petits groupes.
+  const cut = useSliced()(groups.flatMap((g) => g.rows), by);
+  let room = cut.shown.length;
+  const drawn = groups.flatMap((g) => {
+    const lines = g.rows.slice(0, room);
+    room -= lines.length;
+    return lines.length > 0 ? [{ ...g, lines }] : [];
+  });
   // Un seul paquet sans nom n'apprend rien : la liste se montre alors sans titre.
   const titled = by !== 'none' && groups.some((g) => g.name);
   const nameless = by === 'company' ? 'Sans entreprise' : by === 'place' ? 'Sans lieu' : 'Hors visite';
@@ -84,7 +93,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
             {(writable || r.planField) && <th scope="col">Gestes</th>}
           </tr>
         </thead>
-        {groups.map((g) => (
+        {drawn.map((g) => (
           <tbody key={g.name ?? ''}>
             {titled && (
               <tr className="visits-group">
@@ -93,7 +102,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                 </th>
               </tr>
             )}
-            {g.rows.map((x) => {
+            {g.lines.map((x) => {
               const visit = visits.get(x.visitId ?? '');
               const images = x.photos.filter((p) => isCoverImage(fileLinkName(p)));
               return (
@@ -166,6 +175,11 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
             })}
           </tbody>
         ))}
+        {cut.rest > 0 && (
+          <tbody>
+            <MoreRow slice={cut} what="réserves" span={6} />
+          </tbody>
+        )}
       </table>
     </div>
   );
@@ -175,6 +189,7 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
   const def = ctx.method.definition;
   const r = config.reserves;
   const addable = !!r.visitField && itemWritable(ctx.project, def, r.typeKey);
+  const rows = useSliced()(overview.visits);
   const placeOf = (v: VisitLine) => {
     // Un lieu écrit en toutes lettres se reprend ; un lieu choisi dans une liste ou désigné n'a pas la même valeur dans l'autre type.
     const one = findType(def, r.typeKey)?.fields.find((f) => f.key === r.placeField);
@@ -196,7 +211,7 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
           </tr>
         </thead>
         <tbody>
-          {overview.visits.map((v) => {
+          {rows.shown.map((v) => {
             const report = visitReport(overview, v.id)!;
             return (
               <tr key={v.id} data-visit={v.ref} data-status={v.status}>
@@ -228,6 +243,7 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
               </tr>
             );
           })}
+          <MoreRow slice={rows} what="visites" span={6} />
         </tbody>
       </table>
     </div>
