@@ -17,7 +17,7 @@ import { useLateCount } from '../../components/late-days';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { PageActions } from '../../components/page-actions';
 import { TransitionButtons } from '../../components/TransitionButtons';
-import { Button, EmptyState, FormField } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AgreementNote } from './AgreementNote';
@@ -91,6 +91,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
               ...(retained.length > 0 ? [{ key: 'retention', label: 'Retenues à rendre', value: amount(retained, (r) => r.f.retention) }] : []),
             ]}
           />
+          <ErrorBanner error={runner.error} />
           <FormField label="Montrer" htmlFor="procurement-invoices-show">
             <select id="procurement-invoices-show" value={show} onChange={(e) => setShow(e.target.value as Show)}>
               <option value="">Toutes les factures</option>
@@ -172,7 +173,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                                 <li key={k}>
                                   {formatDateFr(x.date)} : <Money value={x.amount} currency={s.currency} />{' '}
                                   {may && !settled && (
-                                    <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, item, k)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
+                                    <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, item, x)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
                                       Retirer<span className="sr-only"> le paiement du {formatDateFr(x.date)}</span>
                                     </Button>
                                   )}

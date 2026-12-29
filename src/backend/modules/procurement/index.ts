@@ -23,4 +23,5 @@ export const procurementModule: BackendModule = {
   validateMethodBlock: (block, definition) => validateProcurementBlock(block, definition),
   migrations: [],
   createHandlers: createProcurementHandlers,
+  itemTransitionFacts: (session, item) => session.service('procurement', (s) => new ProcurementService(s)).transitionFacts(item),
 };

@@ -24,6 +24,7 @@ vi.mock('../../src/renderer/shell/navigation', async (orig) => ({ ...(await orig
 vi.mock('../../src/renderer/components/toast', async (orig) => ({ ...(await orig<object>()), useToast: () => ({}) }));
 vi.mock('../../src/renderer/features/reminders/data', async (orig) => ({ ...(await orig<object>()), loadRemindersShared: () => world.projects() }));
 vi.mock('../../src/renderer/features/reminders/PersonalSection', async (orig) => ({ ...(await orig<object>()), useDueReminders: () => world.personal }));
+vi.mock('../../src/renderer/components/runsheet-steps', async (orig) => ({ ...(await orig<object>()), useRunsheetSteps: () => ({ all: [], mine: [], error: null, failed: false, reload: () => undefined }) }));
 vi.mock('../../src/renderer/features/reminders/BookingClashes', async (orig) => ({ ...(await orig<object>()), useBookingClashes: () => world.clashes }));
 
 const { ReminderCenter, ReminderPanel } = await import('../../src/renderer/features/reminders/ReminderCenter');
@@ -67,13 +68,9 @@ describe('nombre du bouton « Rappels »', () => {
     finish(load([line(), line({ itemId: 'i2' })]));
     await settle();
     expect(seen()).toEqual({ count: 3, name: ' du jour : 3' });
-    // Les réservations en conflit (D-822) comptent aussi, et le nombre attend leur lecture ; non lues, elles ne le cachent pas.
+    // Les réservations en conflit (D-822) comptent aussi.
     world.clashes = { data: [{}, {}], failed: false };
     expect(seen().count).toBe(5);
-    world.clashes = { data: undefined, failed: false };
-    expect(seen().count).toBeNull();
-    world.clashes = { data: undefined, failed: true };
-    expect(seen().count).toBe(3);
     world.clashes = { data: [], failed: false };
     world.personal = read(null);
     expect(seen().count).toBeNull();

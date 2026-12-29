@@ -17,8 +17,9 @@ De haut en bas, vous voyez :
 1. la date et trois nombres au plus : ce qui est bloqué, en retard, à rendre aujourd’hui ;
 2. les sept prochains jours ;
 3. ce qui est bloqué ;
-4. **Mon plan du jour**, puis **À faire aujourd’hui** et **Plus tard cette semaine** ;
-5. à droite, vos réunions, vos décisions, vos jalons et vos projets.
+4. vos étapes de déroulé du jour, s’il y en a ;
+5. **Mon plan du jour**, puis **À faire aujourd’hui** et **Plus tard cette semaine** ;
+6. à droite, vos réunions, vos décisions, vos jalons et vos projets.
 
 Devant chaque titre, vous lisez le code du projet et la référence de l’élément, par exemple « SITE · A-3 ». Si le projet n’a pas de code,
 son nom le remplace.
@@ -122,6 +123,7 @@ Les gestes sont les mêmes : la case pour terminer, le menu « … » pour repor
 | Un élément en retard | En tête de **À faire aujourd’hui** |
 | Un élément bloqué | Avec les blocages, au-dessus |
 | Un élément déjà prévu aujourd’hui | Dans **Mon plan du jour** |
+| Une étape d’un déroulé | Au-dessus du plan du jour, avec son heure |
 | Une réunion | Dans **Réunions de la semaine**, à droite |
 | Une échéance plus lointaine | Dans **À venir (30 jours)**, à déplier sous la liste |
 | Un élément sans échéance, ou à plus de 30 jours | Dans **Tous mes éléments ouverts**, juste en dessous |
