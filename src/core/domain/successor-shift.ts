@@ -13,6 +13,8 @@
  * - parcours dans l'ordre des liens ; un successeur atteint par plusieurs liens prend le plus grand repoussement ;
  * - repoussement = le plus petit nombre k de jours de travail **du successeur** (sa personne responsable, sinon l'équipe) qui rend l'écart du lien
  *   positif ou nul ; son début avance de k jours de travail et sa durée en jours de travail est gardée (`shifted`) ; un jalon bouge d'un bloc ;
+ * - plusieurs tâches déplacées d'un même geste (D-942) : aucune n'est repoussée en plus ; un lien entre elles qui n'est plus tenu (jours de travail
+ *   différents d'une personne à l'autre) est dit ;
  * - jamais déplacés, et dits : élément commencé (comme le recalcul), terminé ou annulé (seulement si le lien le demanderait),
  *   sans dates, hors de la vue, dans un autre projet ; un repoussement qui sortirait de 2000 à 2999 ;
  * - plus de `SHIFT_MAX` éléments à repousser : aucun plan (« trop d'éléments ») ; dépendances en boucle atteintes : refus, aucun plan ;
@@ -56,9 +58,15 @@ export interface ShiftLink {
   external?: boolean;
 }
 
+export interface MovedTask {
+  id: string;
+  start: string;
+  end: string;
+}
+
 export interface ShiftInput {
-  /** La tâche du geste et ses nouvelles dates (fin comprise). */
-  moved: { id: string; start: string; end: string };
+  /** La tâche du geste et ses nouvelles dates (fin comprise), ou toutes celles d'un geste sur plusieurs barres (D-942). */
+  moved: MovedTask | readonly MovedTask[];
   /** Éléments du Planning (la vue), avec leurs dates d'avant le geste. */
   tasks: readonly ShiftTask[];
   links: readonly ShiftLink[];
@@ -76,7 +84,7 @@ export interface ShiftInput {
   max?: number;
 }
 
-export type KeptReason = 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
+export type KeptReason = 'moved' | 'parent' | 'started' | 'done' | 'cancelled' | 'no_dates' | 'outside_view' | 'other_project' | 'out_of_range' | 'constraint';
 
 export interface ShiftStep {
   id: string;
@@ -118,9 +126,12 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     const d = ordered(t);
     if (d) dates.set(t.id, d);
   }
-  const movedTask = byId.get(a.moved.id);
-  const movedDates = ordered({ id: a.moved.id, start: a.moved.start, end: a.moved.end, milestone: movedTask?.milestone ?? false, category: null, calendar: null });
-  if (!movedDates) return { status: 'ok', shifts: [], kept: [] };
+  const placed = new Map<string, TimedTask>();
+  for (const m of 'id' in a.moved ? [a.moved] : a.moved) {
+    const at = ordered({ ...m, milestone: byId.get(m.id)?.milestone ?? false, category: null, calendar: null });
+    if (at) placed.set(m.id, at);
+  }
+  if (placed.size === 0) return { status: 'ok', shifts: [], kept: [] };
 
   // Barre d'un parent : du premier début à la dernière fin de ses sous-éléments ; sans sous-élément daté, ses propres dates.
   const bars = a.bars ?? new Map<string, readonly string[]>();
@@ -133,13 +144,13 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     const bar = barOf(id);
     if (bar) dates.set(id, bar);
   }
-  dates.set(a.moved.id, movedDates);
+  for (const [id, at] of placed) dates.set(id, at);
 
   const out = new Map<string, ShiftLink[]>();
   for (const l of a.links) (out.get(l.pred) ?? out.set(l.pred, []).get(l.pred)!).push(l);
   // Du sous-élément vers ses parents qui ont des liens : leur barre se recompte après lui. Un lien ajouté (`via`) n'en rouvre aucun autre.
   const up = new Map<string, string[]>();
-  for (const [p, below] of bars) if (out.has(p)) for (const id of below) if (id !== a.moved.id || !a.via) (up.get(id) ?? up.set(id, []).get(id)!).push(p);
+  for (const [p, below] of bars) if (out.has(p)) for (const id of below) if (!placed.has(id) || !a.via) (up.get(id) ?? up.set(id, []).get(id)!).push(p);
 
   const kept: { id: string; reason: KeptReason }[] = [];
   const keep = (id: string, reason: KeptReason) => {
@@ -156,9 +167,9 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
   /** Ce qui se recompte après `id` : ses suivantes déplaçables et la barre de ses parents. */
   const nextOf = (id: string): string[] => [...(out.get(id) ?? []).filter((l) => !l.external && movable(l.succ)).map((l) => l.succ), ...(up.get(id) ?? [])];
 
-  // Éléments atteignables depuis la tâche du geste par des successeurs déplaçables ; dépendances en boucle : refus.
-  const reach = new Set<string>([a.moved.id]);
-  const stack = [a.moved.id];
+  // Éléments atteignables depuis les tâches du geste par des successeurs déplaçables ; dépendances en boucle : refus.
+  const reach = new Set<string>(placed.keys());
+  const stack = [...reach];
   while (stack.length > 0) {
     const id = stack.pop()!;
     for (const x of nextOf(id)) {
@@ -179,23 +190,23 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
       if (indeg.get(x) === 0) queue.push(x);
     }
   }
-  if (topo.length < reach.size || !topo.includes(a.moved.id)) {
+  if (topo.length < reach.size) {
     const order = a.tasks.map((t) => t.id);
     const ids = [...reach].filter((id) => !topo.includes(id)).sort((x, y) => order.indexOf(x) - order.indexOf(y));
     return { status: 'cycle', ids };
   }
 
   // Parcours dans l'ordre des liens : chaque élément a reçu tous ses prédécesseurs qui ont bougé.
-  const changed = new Set<string>([a.moved.id]);
+  const changed = new Set<string>(placed.keys());
   const need = new Map<string, number>();
   const shifts: ShiftStep[] = [];
   const ontoBars: { l: ShiftLink; p: TimedTask }[] = [];
   for (const id of topo) {
-    if (id !== a.moved.id && bars.has(id)) {
+    if (!placed.has(id) && bars.has(id)) {
       const [was, now] = [dates.get(id), barOf(id)];
       if (now) dates.set(id, now);
       if (now && (was?.start !== now.start || was.end !== now.end)) changed.add(id);
-    } else if (id !== a.moved.id) {
+    } else if (!placed.has(id)) {
       const k = need.get(id) ?? 0;
       if (k > 0) {
         const next = shifted(calOf(id), dates.get(id)!, k);
@@ -212,7 +223,7 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
     if (!changed.has(id)) continue;
     const p = dates.get(id)!;
     const via = a.via;
-    for (const l of (out.get(id) ?? []).filter((x) => !via || id !== a.moved.id || via.succs.has(x.succ))) {
+    for (const l of (out.get(id) ?? []).filter((x) => !via || !placed.has(id) || via.succs.has(x.succ))) {
       const timing = effectiveTiming({ type: l.type, lag: l.lag });
       if (l.external) {
         keep(l.succ, 'other_project');
@@ -238,6 +249,10 @@ export function planSuccessorShift(a: ShiftInput): ShiftPlan {
         continue;
       }
       if (gap >= 0) continue;
+      if (placed.has(l.succ)) {
+        keep(l.succ, 'moved');
+        continue;
+      }
       const held = heldBy(target);
       if (held !== null) {
         keep(l.succ, held);

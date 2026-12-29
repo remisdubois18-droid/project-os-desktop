@@ -163,7 +163,7 @@ form_receipts form digest item
 import_batches file_name settings counts revert_reason decision_confirmation links
 import_mappings name entries value_mappings sheet
 import_rows item_ref title message external_source
-items ref title phase rank method_element actual_start actual_end constraint_type constraint_date deadline
+items ref title phase rank plan_rank method_element actual_start actual_end constraint_type constraint_date deadline
 labels name
 link_ends ref title state_label category
 links dep_type
@@ -223,6 +223,7 @@ retention_reports copy_name
 retention_rule station_token blocked_message
 rule_fired rule card
 rule_runs rule card reason
+plan_studies name content
 runsheet_steps track title details decision note
 runsheets title notes
 survey_ballot_answers question value

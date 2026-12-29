@@ -85,6 +85,7 @@ export const SHORTCUT_GROUPS: readonly { title: string; rows: readonly Shortcut[
     title: 'Planning (Gantt), dans la liste sous le diagramme',
     rows: [
       { keys: 'Alt + flèche gauche ou droite', does: 'Déplacer l’élément d’un jour de travail.' },
+      { keys: 'Alt + flèche haut ou bas', does: 'Monter ou descendre la ligne de l’élément.' },
       { keys: 'Alt + Maj + flèche gauche ou droite', does: 'Raccourcir ou allonger l’élément d’un jour de travail.' },
     ],
   },

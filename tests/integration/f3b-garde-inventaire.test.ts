@@ -139,6 +139,9 @@ BY_SERVICE.report = ['report.create', 'report.update', 'report.remove'];
 MODULE_DIR.analysis = 'src/backend/modules/analyses';
 BY_SERVICE.analysis = ['analysis.create', 'analysis.update', 'analysis.archive', 'analysis.restore'];
 
+// D-1050 (ajout seul) : études du planning — chaque écriture de `whatif/service.ts` passe par `assertWritable`.
+MODULE_DIR.study = 'src/backend/modules/whatif';
+BY_SERVICE.study = ['study.create', 'study.update', 'study.remove'];
 // D-789 (ajout seul) : déroulés heure par heure — chaque écriture de `runsheets/service.ts` passe par `assertWritable` (`act`, `insert`, `remove`).
 MODULE_DIR.runsheet = 'src/backend/modules/runsheets';
 BY_SERVICE.runsheet = [
@@ -166,6 +169,8 @@ BY_SERVICE.core!.push('items.undoTransition');
 BY_SERVICE.core!.push('items.setProgress');
 // D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
 BY_SERVICE.core!.push('items.setScheduling');
+// D-945 (ajout seul) : `items.setPlanPlace` passe par `assertWritable` dans le service.
+BY_SERVICE.core!.push('items.setPlanPlace');
 
 // D-537 (ajout seul) : choisir entre deux saisies et refaire une saisie refusée (`team/review/service.ts`) passent par `assertWritable` ; « C'est vu »
 // n'écrit au Journal du projet qu'après le même contrôle.

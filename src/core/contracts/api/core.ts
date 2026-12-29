@@ -750,6 +750,8 @@ export const coreParams = {
   'items.reorder': z.strictObject({ id: idSchema, rank: rankSchema }),
   /** Change le parent d'un élément (BAO-2) : ni `rev`, ni dates, ni auteur, comme `items.reorder` ; `null` : à la racine. */
   'items.setParent': z.strictObject({ id: idSchema, parentId: idSchema.nullable() }),
+  /** Place d'un élément parmi les lignes du planning (D-945) : rang (`null` : celui de sa référence) et, s'il est donné, parent, ensemble. */
+  'items.setPlanPlace': z.strictObject({ id: idSchema, parentId: idSchema.nullable().optional(), planRank: rankSchema.nullable() }),
   /**
    * Avancement réel d'un élément (D-333) : pourcentage achevé, début réel, fin réelle, écrits ensemble (les trois valeurs voulues, `null` : vide).
    * Ni `rev`, ni dates, ni auteur de la fiche, comme `items.setParent` (une fiche ouverte ailleurs s'enregistre encore). Règles : `actual-progress.ts`.
@@ -960,6 +962,7 @@ export interface CoreResults {
   'items.setParent': Item;
   'items.setProgress': Item;
   'items.setScheduling': Item;
+  'items.setPlanPlace': Item;
   'items.delete': Item;
   'items.restore': Item;
   /** `toEnd` (additif, lot L5) : extrémité de remplacement servie quand l'objet cible est absent de la copie détenue. */

@@ -33,6 +33,7 @@ import {
 import { calendarFor, calendarsOf } from '../../../../core/domain/workcal-resolve';
 import { isWorkday, MAX_DATE, MIN_DATE } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
+import { planKey } from '../../../../core/domain/rank';
 import { schedulingOf } from '../../../../core/domain/task-constraint';
 import { writeScheduling } from '../views/card-copy-run';
 import { createRunsheet, createWithPeople, writeCaseDetails, type PersonLeftOut } from './project-copy-people';
@@ -219,6 +220,10 @@ export async function runProjectCopy(call: CopyCall, target: ProjectCopyTarget, 
         await writeScheduling(call, made.id, item.scheduling);
         result.schedulingDone += 1;
       }
+      if (item.planRank !== undefined) {
+        check();
+        await call('items.setPlanPlace', { id: made.id, planRank: item.planRank });
+      }
       if (item.coverColor !== undefined) {
         check();
         await call('board.setCover', { itemId: made.id, cover: { color: item.coverColor } });
@@ -335,6 +340,7 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
   // Déroulés (D-861), sans leurs heures réelles.
   const sheets = detail.project.copy === true ? [] : ((await call('runsheet.list', { projectId: sourceId })) as Runsheet[]);
   const listsOf = new Map<string, DetailedCopyList[]>();
+  const ranged = items.some((i) => i.planRank !== undefined);
   const live = items.filter((i) => i.deletedAt === null);
   if (live.length > 0) {
     const counts = (await call('checklist.counts', { projectId: sourceId })) as ChecklistCounts;
@@ -373,6 +379,8 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
         ...(i.methodElement !== undefined ? { methodElement: i.methodElement } : {}),
         ...(i.parentId !== undefined ? { parentId: i.parentId } : {}),
         scheduling: schedulingOf(i),
+        // Les références de la copie sont neuves : dès qu'une ligne a été rangée, chacune emporte sa place (D-945).
+        ...(ranged ? { planRank: planKey(i) } : {}),
         coverColor: colorOf.get(i.id),
       })),
       labels: labels.labels,

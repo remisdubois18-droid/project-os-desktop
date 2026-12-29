@@ -77,7 +77,7 @@ export function unitOf(level: TimelinePrintLevel, n: number): number {
   return y * 12 + (m - 1);
 }
 /** Premier jour (numéro) d'une unité. */
-function unitStart(level: TimelinePrintLevel, u: number): number {
+export function unitStart(level: TimelinePrintLevel, u: number): number {
   if (level === 'day') return u;
   if (level === 'week') return u * 7 - 3;
   const y = Math.floor(u / 12);

@@ -4,7 +4,7 @@
  */
 import { createContext, useCallback, useContext } from 'react';
 import { DEFAULT_LATE_UNIT, type LateUnit } from '../../../core/domain/late-days';
-import { DAY_SCOPE, dashboardOverlayOf, dayMinutesOf, FAVORITES_SCOPE, lateUnitOf, NO_START, projectDashboardScope, START_SCOPE, type StartDocument, type DashboardOverlay, type HomeLayout, type ListsLayout, type UiDocument } from '../../../core/ui/layout';
+import { DAY_SCOPE, dashboardOverlayOf, dayMinutesOf, FAVORITES_SCOPE, lateUnitOf, NO_START, planScope, projectDashboardScope, START_SCOPE, type StartDocument, type DashboardOverlay, type HomeLayout, type ListsLayout, type PlanLayout, type UiDocument } from '../../../core/ui/layout';
 import { providedHome } from '../../../core/ui/templates';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
@@ -26,6 +26,8 @@ export interface Preferences {
   hasOwnDashboard(projectId: string): boolean;
   /** Affichage des listes d'un projet (D-561) ; `null` : rien d'enregistré. */
   lists(projectId: string): ListsLayout | null;
+  /** Colonnes du planning d'un projet (D-941) ; `null` : rien d'enregistré. */
+  plan?(projectId: string): PlanLayout | null;
   /** Comment compter un retard (D-620) ; `undefined` tant que les réglages ne sont pas lus. */
   lateUnit: LateUnit | undefined;
   /** Durée d'une journée, en minutes (D-1100). */
@@ -69,6 +71,7 @@ export function usePreferences(): Preferences {
     projectDashboard: (projectId, methodKey) => dashboardOverlayOf(q.data?.entries, projectId, methodKey),
     hasOwnDashboard: (projectId) => entry(projectDashboardScope(projectId)) !== undefined,
     lists: (projectId) => (entry(`lists:${projectId}`) as ListsLayout | undefined) ?? null,
+    plan: (projectId) => (entry(planScope(projectId)) as PlanLayout | undefined) ?? null,
     lateUnit: q.data ? lateUnitOf(q.data.entries) : q.failed ? DEFAULT_LATE_UNIT : undefined,
     dayMinutes: dayMinutesOf(entry(DAY_SCOPE)),
     favorites: favoritesOf(entry(FAVORITES_SCOPE)),

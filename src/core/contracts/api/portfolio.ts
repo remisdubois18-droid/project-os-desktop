@@ -348,6 +348,18 @@ export interface SharedWorkload {
   explanations: string[];
   /** Mandat D-288, tranche l4-2 (ajout) : simulation demandée par `scenario` ; absente sans demande. Rien n'est écrit. */
   scenario?: WorkloadScenarioResult;
+  /** D-1052 : lissage proposé, demandé par `level`. Rien n'est écrit. */
+  leveling?: SharedLeveling;
+}
+
+/** D-1052 : reports proposés pour qu'une personne tienne dans sa capacité, tous projets réunis. */
+export interface SharedLeveling {
+  /** Sans repousser la fin d'aucun projet. */
+  within: Extract<WorkloadScenarioChange, { kind: 'postpone' }>[];
+  /** Les mêmes, et ceux qui repoussent la fin d'un projet ; vide s'il n'y en a pas. */
+  beyond: Extract<WorkloadScenarioChange, { kind: 'postpone' }>[];
+  /** Surcharges de la personne : aujourd'hui, et celles qui restent même avec tous les reports proposés. */
+  overloads: { before: number; left: number };
 }
 
 /* ------------------------------------------------------------------ Simulation d'un arbitrage de charge (mandat D-288, tranche l4-2 ; ajout) */
@@ -581,6 +593,27 @@ export interface PortfolioRoadmap {
   rules: string[];
 }
 
+/** D-1052 : un projet essayé plus tôt ou plus tard. Rien n'est écrit. */
+export interface ProjectShiftTrial {
+  projectId: Id;
+  days: number;
+  before: { start: string; end: string } | null;
+  after: { start: string; end: string } | null;
+  moved: number;
+  /** Commencés ou terminés : ils gardent leurs dates. */
+  held: number;
+  /** Déplacés, pas commencés, qui commenceraient avant aujourd'hui. */
+  past: number;
+  /** Non déplacés : jours de travail illisibles, ou date hors du calendrier. */
+  unread: number;
+  /** Dépendances qui ne tiendraient plus ; `mended` : nombre de celles qui tiendraient de nouveau. */
+  broken: { linkId: Id; crossProject: boolean; message: string }[];
+  mended: number;
+  /** Semaines où une personne passerait en surcharge ; `relieved` : nombre de surcharges qui disparaîtraient. */
+  overloads: { resource: string; unit: string; periods: string[] }[];
+  relieved: number;
+}
+
 /* ------------------------------------------------------------------ Priorités (BAO-17, D-259) */
 
 /** Sens d'un critère : une note plus haute vaut mieux (`higher_better`) ou moins bien (`higher_worse`). */
@@ -687,6 +720,9 @@ export const workloadScenarioSchema = z.strictObject({
   options: z.array(z.strictObject({ changes: z.array(scenarioChange).max(20, 'Au plus 20 changements par scénario.') })).min(1).max(2, 'Deux scénarios au plus.'),
 });
 
+/** D-1052 : proposer un lissage entre projets pour cette personne ; rien n'est écrit. */
+const levelRequestSchema = z.strictObject({ resource: z.string().trim().min(1).max(200), unit: z.string().trim().min(1).max(20) });
+
 export const portfolioParams = {
   /** Tableau du portefeuille : indicateurs par projet et synthèses, calculés à la date `today` (poste de l'utilisateur). */
   'portfolio.overview': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
@@ -719,9 +755,11 @@ export const portfolioParams = {
    * Charge partagée par ressource et par période, sur l'ensemble des projets. Mandat D-288, tranche l4-2 (ajout) : avec `scenario`, la réponse porte
    * aussi la simulation (`SharedWorkload.scenario`) — calculée en mémoire, sur les seuls éléments lus ; rien n'est écrit.
    */
-  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema.optional() }),
+  'portfolio.workload': z.strictObject({ period: periodKind.default('week'), includeClosed: z.boolean().optional(), scenario: workloadScenarioSchema.optional(), level: levelRequestSchema.optional() }),
   /** Feuille de route (BAO-17) : une ligne par projet vu, période, étapes, jalons datés, conflits ; lecture seule. */
   'portfolio.roadmap': z.strictObject({ today: isoDate, includeClosed: z.boolean().optional() }),
+  /** D-1052 : le projet `days` jours plus tard (plus tôt si négatif), dates, dépendances et charge ; lecture seule. */
+  'portfolio.tryShift': z.strictObject({ today: isoDate, projectId: z.string().min(1).max(64), days: z.number().int().min(-3660).max(3660), includeClosed: z.boolean().optional() }),
   /** Priorités (BAO-17) : critères de l'espace, notes des projets vus dont la fiche est lue, score pondéré et rang proposé. */
   'portfolio.priorities': z.strictObject({ includeClosed: z.boolean().optional() }),
   /**
@@ -757,6 +795,7 @@ export interface PortfolioResults {
   'portfolio.targets': DependencyTarget[];
   'portfolio.workload': SharedWorkload;
   'portfolio.roadmap': PortfolioRoadmap;
+  'portfolio.tryShift': ProjectShiftTrial;
   'portfolio.priorities': PortfolioPriorities;
   'portfolio.saveCriterion': PortfolioCriterion;
   'portfolio.archiveCriterion': PortfolioCriterion;
