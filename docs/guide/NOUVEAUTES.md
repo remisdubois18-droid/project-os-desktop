@@ -73,14 +73,14 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’assistant « Créer ma méthode » demande à partir de quel niveau de criticité une règle joue, et refuse deux documents du même nom dans une même étape.
 - Retirer un choix d’une liste à choix multiples ne fait plus perdre les autres choix.
 
-## 0.10.7
-
 ### Coupures de courant et suppression
 
 - Après une coupure de courant, vos derniers gestes ne se perdent plus.
 - Un Espace de travail resté marqué « ouvert » après une coupure se reprend depuis l’accueil, avec « Reprendre l’Espace de travail ».
 - « Supprimer définitivement » retire aussi un fichier ouvert dans un autre logiciel, à l’ouverture suivante. « Éléments supprimés » dit combien de fichiers attendent.
 - Les mots de passe gardés sur ce poste sont abîmés : l’application redemande celui de l’Espace de travail au lieu de refuser de l’ouvrir.
+
+## 0.10.7
 
 ### Déroulés heure par heure
 
