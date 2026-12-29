@@ -189,7 +189,7 @@ export function OrdersPanel({ ctx, s, config }: { ctx: ProjectContext; s: Procur
   const late = counted.filter(isLate).length;
   const create = type && (
     <Button variant="primary" data-shortcut="new" onClick={() => ctx.createItem(type.typeKey)}>
-      Nouvelle commande
+      + {findType(def, type.typeKey)?.label ?? 'Commande'}
     </Button>
   );
   const order = opened && orders.find((o) => o.id === opened.orderId);

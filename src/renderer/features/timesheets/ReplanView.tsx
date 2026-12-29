@@ -58,7 +58,7 @@ export function ReplanView({ ids, text, entries, canApply, unit, asOf, busy, err
                 <div key={key} className="timesheets-replan-proposal" data-proposition={key}>
                   <p className="small">{p.text}</p>
                   {p.date !== null && canApply && e.endKey && (
-                    <Button size="sm" disabled={busy} onClick={() => onApply(e, p.date!)} aria-label={`Appliquer le ${formatDateFr(p.date)} comme fin de ${e.ref} ${e.title}`}>
+                    <Button size="sm" disabled={busy} onClick={() => onApply(e, p.date!)} aria-label={`Appliquer cette date (${formatDateFr(p.date)}) à ${e.ref} ${e.title}`}>
                       Appliquer cette date ({formatDateFr(p.date)})
                     </Button>
                   )}

@@ -988,7 +988,7 @@ export function Welcome({ startupError, startupDirectory = null }: { startupErro
       {/* « À l'identique » proposé seulement sur un poste réellement sans espace : liste lue et vide, aucune question en cours. */}
       {restoring && <RestoreBackupDialog freshStation={!hasRecent && !prompting && !recent.failed && !startupDirectory} onClose={() => setRestoring(false)} />}
       <footer className="welcome-footer muted">
-        {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne · nom de produit provisoire`}
+        {info.data && `${info.data.name} ${info.data.version} · fonctionne hors ligne`}
       </footer>
     </main>
   );

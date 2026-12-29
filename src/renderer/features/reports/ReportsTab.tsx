@@ -421,7 +421,7 @@ function ReportForm({
     >
       {withDate && (
         <FormField label="Date du point" htmlFor={`${id}-date`} required>
-          <input id={`${id}-date`} type="date" value={d.reportDate} onChange={(e) => setD({ ...d, reportDate: e.target.value })} required />
+          <input id={`${id}-date`} type="date" value={d.reportDate} onChange={(e) => setD({ ...d, reportDate: e.target.value })} required autoFocus />
         </FormField>
       )}
       <WeatherChoice name={`${id}-weather`} value={d.weather} onChange={(weather) => setD({ ...d, weather })} />
