@@ -18,6 +18,12 @@ export function spanText(s: Span): string {
   return `du ${from} à ${hourText(s.startAt)} au ${formatDateFr(dayOf(s.endAt))} à ${hourText(s.endAt)}`;
 }
 
+/** « 12 dates, du 05/01/2027 au 23/03/2027 » ; une seule : sa phrase entière. Dans l'ordre des dates. */
+export function datesText(spans: readonly Span[]): string {
+  if (spans.length < 2) return spans[0] ? spanText(spans[0]) : 'aucune date';
+  return `${spans.length} dates, du ${formatDateFr(dayOf(spans[0]!.startAt))} au ${formatDateFr(dayOf(spans.at(-1)!.startAt))}`;
+}
+
 export const thingText = (name: string, quantity: number): string => (quantity > 1 ? `${name} (${quantity})` : name);
 
 /** Ce qu'une réservation prend d'un jour donné, en très court : « 9 h à 12 h », « dès 14 h », « jusqu’à 10 h », « Journée ». */

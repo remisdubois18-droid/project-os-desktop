@@ -36,6 +36,29 @@ describe('D-808, équipe assemblée', () => {
     expect((await jour(bo)).map((b) => [b.label, b.clash])).toEqual([['Ana', false]]);
   }, 90_000);
 
+  it('chacun n’est prévenu que des conflits de ses réservations ; la réunion déplacée par un autre emmène la réservation partout', async () => {
+    const { bo, projet } = await projetPartage();
+    const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });
+    const { meeting } = await ana.call('meetings.schedule', { projectId: projet, title: 'Point', date: '2031-01-07', hours: { start: '09:00', end: '10:00', timeZone: 'Europe/Paris' }, fields: {} });
+    await ana.call('bookings.save', { ...quand, startAt: '2031-01-07T09:00', endAt: '2031-01-07T10:00', thingId: id, label: 'Ana', projectId: projet, itemId: meeting.id });
+    await ana.call('bookings.saveSeries', { thingId: id, quantity: 1, label: 'Série', projectId: null, ifTaken: 'ask', slots: ['2031-02-04', '2031-02-11'].map((j) => ({ startAt: `${j}T09:00`, endAt: `${j}T10:00`, itemId: null })) });
+    await tour(ana, bo);
+    await bo.call('bookings.save', { ...quand, startAt: '2031-01-08T09:00', endAt: '2031-01-08T10:00', thingId: id, label: 'Bo', projectId: null });
+    const item = await bo.call('items.get', { id: meeting.id });
+    await bo.call('items.update', { id: item.id, rev: item.rev, fields: { date_reunion: '2031-01-08' } });
+    expect(await bo.call('bookings.takeMoved', {})).toMatchObject([{ label: 'Ana', clash: true }]);
+    await tour(bo, ana);
+    expect(await ana.call('bookings.takeMoved', {})).toEqual([]);
+    for (const [o, mienne, autre] of [[ana, 'Ana', 'Bo'], [bo, 'Bo', 'Ana']] as const) expect((await o.call('bookings.conflicts', {})).map((c) => [c.booking.label, c.others.map((x) => x.label)])).toEqual([[mienne, [autre]]]);
+    const serie = (await bo.call('bookings.list', {})).filter((b) => b.label === 'Série');
+    expect(serie).toHaveLength(2);
+    expect(serie[0]!.seriesId).toBe(serie[1]!.seriesId);
+    // Bo annule la série d'Ana, puis la remet : elle reste à Ana, que ses conflits préviennent.
+    for (const b of await bo.call('bookings.cancelSeries', { id: serie[0]!.id })) await bo.call('bookings.save', { thingId: id, startAt: b.startAt, endAt: b.endAt, quantity: 1, label: b.label, projectId: null, itemId: null, restoring: true, seriesId: b.seriesId, cancelledId: b.id });
+    await tour(bo, ana);
+    expect((await ana.call('bookings.list', {})).filter((b) => b.label === 'Série').map((b) => b.createdBy)).toEqual(['Ana', 'Ana']);
+  }, 90_000);
+
   it('un projet effacé ou retiré quelque part ne libère la salle pour personne, et la réservation garde une issue', async () => {
     const { bo, projet, fiche } = await projetPartage();
     const { id } = await ana.call('bookings.addThing', { name: 'Salle A', kind: 'room', place: '', count: 1, notes: '' });

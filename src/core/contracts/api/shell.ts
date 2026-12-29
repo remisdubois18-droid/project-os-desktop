@@ -33,6 +33,8 @@ export interface ReminderCounts {
   decisions: number;
   /** Échéances des modules (groupe « Échéances des modules » du centre). Facultatif : un envoi à cinq nombres reste valide. */
   modules?: number;
+  /** Réservations de la personne en conflit (D-822). Facultatif. */
+  bookings?: number;
 }
 
 /** Heure du rappel quotidien (EP-14, US-048) : 9 h par défaut. */
@@ -180,6 +182,8 @@ export const shellParams = {
     decisions: z.number().int().min(0).max(REMINDER_COUNT_MAX),
     /** Échéances des modules (BAO-11) : facultatif, absent = aucune. */
     modules: z.number().int().min(0).max(REMINDER_COUNT_MAX).optional(),
+    /** Réservations en conflit (D-822) : facultatif, absent = aucune. */
+    bookings: z.number().int().min(0).max(REMINDER_COUNT_MAX).optional(),
   }),
   /** Réglages des rappels de ce poste (A4) : jamais synchronisés, jamais lus pour un autre compte. */
   'shell.getReminderSettings': noParams,

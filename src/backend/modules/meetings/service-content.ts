@@ -253,6 +253,7 @@ export abstract class MeetingContent extends MeetingMinutesInput {
       if (linkBefore !== accessLink) parts.push(accessLink === null ? 'lien d’accès retiré' : linkBefore === null ? 'lien d’accès posé' : 'lien d’accès changé');
       if (!hoursSame) parts.push(`Horaire : ${meetingHoursLabel(hours)}`);
       this.record(c, 'access_changed', parts.join(' ; '), { before: modalityBefore, after: modality, ...(!hoursSame ? { hoursBefore, hoursAfter: hours } : {}) });
+      if (hoursBefore?.start !== hours?.start || hoursBefore?.end !== hours?.end) for (const hook of this.s.itemHooks.hours) hook(this.s, { meeting: c.meeting, before: hoursBefore, after: hours });
     });
     // Relance 1 (R1) : la modalité et le lien gardés seulement, jamais le détail complet (l'écran relit la réunion).
     const after = this.details(p.meetingId);
