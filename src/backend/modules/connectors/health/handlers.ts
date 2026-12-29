@@ -4,19 +4,15 @@
  * `withHealth` enveloppe les gestionnaires du module : chaque lecture, test ou envoi laisse sa date de réussite ou son erreur, à un seul
  * endroit, sans que les services aient à y penser. Le résultat et l'erreur du geste sont rendus tels quels.
  */
-import type { ConnectorsApi } from '../../../../core/contracts/api';
 import type { ConnectorAnalysis, ConnectorSummary } from '../../../../core/contracts/api/connectors';
-import type { ConnectionChange, ConnectionFamily, ConnectionHealth, ConnectorsSanteResults } from '../../../../core/contracts/api/connectors-sante';
-import { agendaMarks, healthOf, healthRank } from '../../../../core/connectors/health';
-import { PosError, errorMessages } from '../../../../core/contracts/errors';
-import { isVaultLockedError, type SecretStore } from '../../../app/secrets';
-import { checksumOf } from '../../../util/hash';
+import type { ConnectionChange, ConnectionFamily, ConnectionHealth } from '../../../../core/contracts/api/connectors-sante';
+import { healthOf, healthRank } from '../../../../core/connectors/health';
+import { PosError } from '../../../../core/contracts/errors';
 import type { WorkspaceSession } from '../../../workspace/session';
-import type { Handlers, ModuleContext } from '../../types';
-import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteSeen, noteThrown, restartWatch, setEnd, setWatch, type CheckRow } from './store';
+import type { ModuleContext } from '../../types';
+import { lookAt, noteAnalysis, ownAgendas, seenAgenda, seenAnalysis, vaultLocked, type BaseHandlers, type ConnectorHandlers } from './look';
+import { checkRow, checkRows, dismissChange, noteFailure, noteOk, noteReadError, noteSeen, noteThrown, restartWatch, setEnd, setWatch, type CheckRow } from './store';
 
-export type ConnectorHandlers = Handlers<keyof ConnectorsApi & string>;
-export type BaseHandlers = Omit<ConnectorHandlers, keyof ConnectorsSanteResults>;
 type Method = keyof BaseHandlers;
 type Result<M extends Method> = Awaited<ReturnType<BaseHandlers[M]>>;
 type Params<M extends Method> = Parameters<BaseHandlers[M]>[0];
@@ -25,39 +21,17 @@ type Params<M extends Method> = Parameters<BaseHandlers[M]>[0];
 const BASE = new WeakMap<ModuleContext, BaseHandlers>();
 export const baseOf = (ctx: ModuleContext): BaseHandlers | undefined => BASE.get(ctx);
 
-/** Analyse lue : un problème de réglage empêche la lecture de servir, un projet clôturé non. */
-export function noteAnalysis(s: WorkspaceSession, a: ConnectorAnalysis): boolean {
-  const { id, projectId } = a.connection;
-  const failed = a.problems.length > 0 && !(a.file.exists && s.projects.get(projectId).status !== 'active');
-  if (failed) noteFailure(s, 'connection', id, a.problems.join(' '));
-  else noteOk(s, 'connection', id);
-  return !failed;
-}
-
-/** Dernier état appliqué d'une connexion ; `null` : aucune synchronisation. */
-export const appliedSha = (s: WorkspaceSession, id: string): string | null =>
-  s.db.get<{ sha: string | null }>("SELECT file_after AS sha FROM connector_syncs WHERE connection_id = ? AND outcome = 'applied' ORDER BY at DESC, rowid DESC LIMIT 1", id)?.sha ?? null;
-
-/** Marque d'une connexion : l'état lu, s'il n'est pas le dernier appliqué. */
-export const connectionMarks = (s: WorkspaceSession, id: string, sha: string | null): string[] => (sha === null || sha === appliedSha(s, id) ? [] : [sha]);
-
 /** Project OS y écrit seul : rien à surveiller. */
 const watchable = (c: Pick<ConnectorSummary, 'calendar'>) => c.calendar?.direction !== 'outgoing';
-
-export function vaultLocked(secrets: SecretStore): boolean {
-  try {
-    secrets.get('connectors/');
-    return false;
-  } catch (e) {
-    return isVaultLockedError(e);
-  }
-}
 
 type Entry = Pick<ConnectionHealth, 'family' | 'id' | 'label' | 'what' | 'projectId' | 'projectName' | 'endsAt' | 'canCheck' | 'canEnd'> & {
   blocked: string | null;
   locked: boolean;
   watchable: boolean;
 };
+
+/** Gestes qui ne font que lire : leur erreur parle de la connexion, sauf un refus de Project OS. */
+const READS: ReadonlySet<Method> = new Set<Method>(['connectors.analyse', 'connectors.agendaAnalyse', 'connectors.mailMessages', 'connectors.mailReplies', 'connectors.m365Plans', 'connectors.googleCalendars', 'connectors.storagePlaces', 'connectors.storageBrowse']);
 
 const OTHER_PROFILE = 'Reliée sous un autre profil : reconnectez-la sous le vôtre.';
 const AGENDA_WHAT = { caldav: 'Agenda sur un serveur', google: 'Agenda Google', microsoft: 'Agenda Outlook' } as const;
@@ -72,11 +46,16 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
       const s = ctx.requireSession();
       const id = idOf(p);
       const done = (r: unknown) => {
-        if (id) ok(s, r as Result<M>, id);
+        // Le geste a abouti : rien de ce qui est noté ici ne le fait passer pour un échec.
+        try {
+          if (id && !s.isClosed) ok(s, r as Result<M>, id);
+        } catch (e) {
+          console.error('[connectors] état d’une connexion', e instanceof Error ? e.message : e);
+        }
         return r;
       };
       const failed = (e: unknown): never => {
-        if (id) noteThrown(s, family, id, e);
+        if (id) (READS.has(method) ? noteReadError : noteThrown)(s, family, id, e);
         throw e;
       };
       let out: unknown;
@@ -95,7 +74,7 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
   const sent = (family: ConnectionFamily) => (s: WorkspaceSession, r: { outcome: string; error: string | null }, id: string) =>
     r.outcome === 'sent' ? noteOk(s, family, id) : noteFailure(s, family, id, r.error ?? 'L’envoi n’a pas abouti.');
   const analysed = (s: WorkspaceSession, a: ConnectorAnalysis) => {
-    if (noteAnalysis(s, a)) noteSeen(s, 'connection', a.connection.id, connectionMarks(s, a.connection.id, a.file.sha256));
+    if (noteAnalysis(s, a)) seenAnalysis(s, a);
   };
   const storageFamily = (p: { kind: string; id: string }): ConnectionFamily => (p.kind === 'google' ? 'google' : 'storage');
   const storageRead = <M extends 'connectors.storagePlaces' | 'connectors.storageBrowse'>(method: M): BaseHandlers[M] =>
@@ -113,8 +92,11 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
     'connectors.writebackApply': noted('connectors.writebackApply', 'connection', (s, _r, id) => restartWatch(s, 'connection', id)),
     'connectors.agendaAnalyse': noted('connectors.agendaAnalyse', 'agenda', (s, a, id) => {
       noteOk(s, 'agenda', id);
-      noteSeen(s, 'agenda', id, agendaMarks(a.rows, checksumOf));
+      seenAgenda(s, id, a);
     }),
+    // Autres champs, autre période : ce qui diffère du relevé d'avant ne vient pas de l'outil.
+    'connectors.update': noted('connectors.update', 'connection', (s, _r, id) => restartWatch(s, 'connection', id)),
+    'connectors.agendaUpdate': noted('connectors.agendaUpdate', 'agenda', (s, _r, id) => restartWatch(s, 'agenda', id)),
     'connectors.agendaApply': noted('connectors.agendaApply', 'agenda', read('agenda')),
     'connectors.mailTest': noted('connectors.mailTest', 'mail', tested('mail')),
     'connectors.mailTestSend': noted('connectors.mailTestSend', 'mail', sent('mail')),
@@ -153,10 +135,11 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
         blocked: login ?? (needs && !c.login && !c.hasSecret ? 'Saisissez le mot de passe ou le jeton.' : null),
       };
     });
+    const own = ownAgendas(ctx.requireSession());
     const agendas = (await base['connectors.agendaConnections'](p)).map((a): Entry => ({
-      family: 'agenda', id: a.id, label: a.label, what: AGENDA_WHAT[a.provider], projectId: a.projectId, projectName: a.projectName, endsAt: null, canEnd: a.secret !== 'none', canCheck: true, watchable: true,
+      family: 'agenda', id: a.id, label: a.label, what: AGENDA_WHAT[a.provider], projectId: a.projectId, projectName: a.projectName, endsAt: null, canEnd: a.secret !== 'none' && own.has(a.id), canCheck: own.has(a.id), watchable: own.has(a.id),
       locked: a.secret === 'locked' || (a.secret === 'none' && !a.server && locked),
-      blocked: a.secret === 'missing' ? 'Saisissez le mot de passe de l’agenda.' : a.account?.removed ? 'Choisissez un autre compte dans les réglages de l’agenda.' : null,
+      blocked: !own.has(a.id) ? 'Relié sous un autre profil : cette personne seule peut le lire.' : a.secret === 'missing' ? 'Saisissez le mot de passe de l’agenda.' : a.account?.removed ? 'Choisissez un autre compte dans les réglages de l’agenda.' : null,
     }));
     const mails = (await base['connectors.mailAccounts'](p)).map((m): Entry => {
       const needs = !!m.imap || !!m.smtp?.username;
@@ -216,13 +199,20 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
   /** Lecture propre à chaque famille : rien n'est écrit nulle part. */
   async function check(e: Entry): Promise<void> {
     const p = { id: e.id };
-    if (e.family === 'agenda') await wrapped['connectors.agendaAnalyse'](p);
-    else if (e.family === 'mail') await wrapped['connectors.mailTest'](p);
+    const s = ctx.requireSession();
+    // Vérifier n'est pas comparer : la personne n'a rien vu du contenu, un avis attend toujours.
+    if (e.family === 'agenda') {
+      await base['connectors.agendaAnalyse'](p);
+      noteOk(s, 'agenda', e.id);
+    } else if (e.family === 'mail') await wrapped['connectors.mailTest'](p);
     else if (e.family === 'm365') await wrapped['connectors.m365Test'](p);
     else if (e.family === 'google') await wrapped['connectors.googleTest'](p);
     else if (e.family === 'storage') await wrapped['connectors.storageTest'](p);
     // Une analyse, comme la personne la demanderait : elle dit aussi un réglage qui ne va plus.
-    else await wrapped['connectors.analyse'](p);
+    else {
+      const a = await base['connectors.analyse'](p);
+      if (!s.isClosed) noteAnalysis(s, a);
+    }
   }
 
   return {
@@ -235,16 +225,18 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
       try {
         await check(e);
       } catch (error) {
-        // Coffre verrouillé : l'écran propose de le déverrouiller, puis rejoue le geste.
-        if (isVaultLockedError(error) || s.isClosed) throw error;
-        noteFailure(s, e.family, e.id, errorMessages(error).join(' '));
+        // Coffre verrouillé (l'écran propose de le déverrouiller, puis rejoue le geste) ou refus de Project OS : dit à la personne.
+        if (s.isClosed || !noteReadError(s, e.family, e.id, error)) throw error;
       }
       return again(p);
     },
     'connectors.healthWatch': async (p) => {
       const e = await one(p);
       if (!e.watchable) throw new PosError('VALIDATION', 'Project OS ne peut pas surveiller cette connexion.');
-      setWatch(ctx.requireSession(), p.family, p.id, p.watch);
+      const s = ctx.requireSession();
+      setWatch(s, p.family, p.id, p.watch);
+      // Le relevé de départ est pris tout de suite : un changement fait dès maintenant sera annoncé.
+      if (p.watch) await lookAt(s, base, ctx.secrets, checkRow(s, p.family, p.id)!);
       return again(p);
     },
     'connectors.healthSetEnd': async (p) => {
@@ -259,7 +251,7 @@ export function withHealth(ctx: ModuleContext, base: BaseHandlers): ConnectorHan
       if (changed.size === 0) return [];
       return (await entries()).flatMap((e): ConnectionChange[] => {
         const r = changed.get(`${e.family}:${e.id}`);
-        return r && e.projectId ? [{ family: e.family, id: e.id, label: e.label, projectId: e.projectId, projectName: e.projectName ?? '', at: r.changed_at!, count: r.changed_count === null ? null : Number(r.changed_count) }] : [];
+        return r && e.watchable && e.projectId ? [{ family: e.family, id: e.id, label: e.label, projectId: e.projectId, projectName: e.projectName ?? '', at: r.changed_at!, count: r.changed_count === null ? null : Number(r.changed_count) }] : [];
       });
     },
     'connectors.healthSeen': (p) => ({ seen: dismissChange(ctx.requireSession(), p.family, p.id) }),

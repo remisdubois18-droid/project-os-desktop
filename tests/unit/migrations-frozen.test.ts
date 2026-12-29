@@ -531,7 +531,7 @@ const INTEGRATED: Record<string, string> = {
   // Clés du coffre à retirer après un effacement : table créée vide, aucune lecture.
   'connectors.0020_secrets_a_oublier': '98c65c67f95cf98efb880b1c2279997381a8d0650d02db9b31df399d87bd72d7',
   // D-1020 : état et surveillance des connexions ; table créée vide, aucune lecture.
-  'connectors.0021_sante_connexions': '913013fb38b6a0fe632b31c652436606c48dca61c1b2abbbe525dcb05030f2cc',
+  'connectors.0021_sante_connexions': 'd1bcd0f8242e9fc2baec27fc290f03a19fb27dac03b066425d461e7db1c1ba2d',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.

@@ -3,15 +3,12 @@
  * propre au poste. Une écriture ici ne fait jamais échouer la lecture qu'elle raconte.
  */
 import type { ConnectionFamily } from '../../../../core/contracts/api/connectors-sante';
-import { failureCause } from '../../../../core/connectors/failure-cause';
-import { newMarks } from '../../../../core/connectors/health';
+import { newMarks, speaksOfConnection } from '../../../../core/connectors/health';
 import { PosError, errorMessages } from '../../../../core/contracts/errors';
 import { isVaultLockedError, vaultLockedError } from '../../../app/secrets';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 
-/** `seen` après une écriture de Project OS : le prochain relevé est un départ, même si un état appliqué existe. */
-const RESTART = '"repartir"';
 export const CHECK_ENTITY = 'connector_check';
 const MESSAGE_MAX = 600;
 /** Une lecture de fichier distant rend cette erreur en texte (`service-base.ts`, `snapshot`). */
@@ -30,6 +27,8 @@ export interface CheckRow {
   looked_at: string | null;
   /** Marques vues (JSON) ; `NULL` : aucun relevé de départ. */
   seen: string | null;
+  /** Fin (exclue) de la période d'agenda du dernier relevé. */
+  seen_to: string | null;
   /** Marques annoncées (JSON) ; `NULL` : aucun avis. */
   fresh: string | null;
   changed_at: string | null;
@@ -74,24 +73,29 @@ export function noteOk(s: WorkspaceSession, family: ConnectionFamily, id: string
   });
 }
 
-/** `message` : déjà sans secret. Un coffre verrouillé n'est pas une panne de la connexion. */
+/** `message` : déjà sans secret. Un coffre verrouillé, ou un destinataire refusé (son adresse y est citée), n'est pas une panne de la connexion. */
 export function noteFailure(s: WorkspaceSession, family: ConnectionFamily, id: string, message: string): void {
-  if (message.includes(VAULT_LOCKED)) return;
+  if (message.includes(VAULT_LOCKED) || message.includes('Destinataire «')) return;
   write(s, family, id, (before) => {
     s.db.run('UPDATE connector_checks SET last_error_at = ?, last_error = ? WHERE family = ? AND target_id = ?', s.now(), message.slice(0, MESSAGE_MAX), family, id);
     return { tell: !failing(before) || before.last_error !== message.slice(0, MESSAGE_MAX) };
   });
 }
 
-/**
- * Erreur levée par un geste : gardée si elle parle de la connexion (réseau, accès refusé), pas d'une saisie, d'un élément
- * introuvable ou d'un coffre verrouillé.
- */
+/** Erreur levée par un geste qui écrit ou envoie : gardée si elle parle de la connexion, pas d'un accord à redonner ou d'une saisie. */
 export function noteThrown(s: WorkspaceSession, family: ConnectionFamily, id: string, e: unknown): void {
-  if (isVaultLockedError(e)) return;
   const message = errorMessages(e).join(' ');
-  const { kind } = failureCause(message, null);
-  if (kind === 'connection' || kind === 'rights' || (kind !== 'concurrent' && PosError.is(e) && e.code === 'CONFLICT')) noteFailure(s, family, id, message);
+  if (!isVaultLockedError(e) && !isRefusal(e) && speaksOfConnection(message)) noteFailure(s, family, id, message);
+}
+
+/** Refus de Project OS, pas une panne : droit, élément introuvable, saisie, autre opération en cours. */
+const isRefusal = (e: unknown) => PosError.is(e) && (['FORBIDDEN', 'NOT_FOUND', 'IMMUTABLE', 'VALIDATION', 'WORKSPACE_NOT_OPEN'].includes(e.code) || (e.code === 'CONFLICT' && /en cours/.test(e.message)));
+
+/** Erreur levée par une lecture ; rend faux si ce n'est pas une panne de la connexion (elle n'est alors pas gardée). */
+export function noteReadError(s: WorkspaceSession, family: ConnectionFamily, id: string, e: unknown): boolean {
+  if (isVaultLockedError(e) || isRefusal(e)) return false;
+  noteFailure(s, family, id, errorMessages(e).join(' '));
+  return true;
 }
 
 export function setEnd(s: WorkspaceSession, family: ConnectionFamily, id: string, endsOn: string | null): void {
@@ -108,24 +112,24 @@ export function setWatch(s: WorkspaceSession, family: ConnectionFamily, id: stri
   s.tx(() => {
     ensure(s, family, id);
     // Arrêtée : l'avis en cours part. Reprise : le prochain relevé sert de départ.
-    s.db.run(`UPDATE connector_checks SET watch = ?, looked_at = NULL${watch ? '' : ', seen = NULL, fresh = NULL, changed_at = NULL, changed_count = NULL'} WHERE family = ? AND target_id = ?`, watch ? 1 : 0, family, id);
+    s.db.run(`UPDATE connector_checks SET watch = ?, looked_at = NULL${watch ? '' : ', seen = NULL, seen_to = NULL, fresh = NULL, changed_at = NULL, changed_count = NULL'} WHERE family = ? AND target_id = ?`, watch ? 1 : 0, family, id);
     s.notify({ entityKind: CHECK_ENTITY, entityId: id, projectId: null, action: 'connector_check.changed' });
   });
 }
 
 /**
- * Relevé fait sans la personne. `counted` : chaque marque est un événement ; sinon, une seule marque pour le tout.
- * `start` : `earlier` quand un état appliqué plus ancien sert déjà de départ, la première différence est alors annoncée.
+ * Relevé fait sans la personne ; le premier sert de départ. `counted` : chaque marque est un événement ; sinon, une seule marque pour le
+ * tout. `quiet` : marques nouvelles à ne pas annoncer. `to` : fin de la période lue.
  */
-export function noteLook(s: WorkspaceSession, family: ConnectionFamily, id: string, marks: readonly string[], counted: boolean, start: 'now' | 'earlier' = 'now'): void {
+export function noteLook(s: WorkspaceSession, family: ConnectionFamily, id: string, marks: readonly string[], o: { counted: boolean; quiet?: readonly string[]; to?: string }): void {
   write(s, family, id, (before) => {
-    const kept = parseJson<unknown>(before.seen ?? 'null', null);
-    const next = newMarks(marks, Array.isArray(kept) ? (kept as string[]) : kept === null && start === 'earlier' ? [] : null);
+    const kept = parseJson<string[] | null>(before.seen ?? 'null', null);
+    const next = newMarks(marks, kept && [...kept, ...(o.quiet ?? []).filter((m) => !before.fresh?.includes(m))]);
     const fresh = next.fresh.length ? JSON.stringify(next.fresh) : null;
     const same = fresh === before.fresh;
     s.db.run(
-      'UPDATE connector_checks SET looked_at = ?, seen = ?, fresh = ?, changed_at = ?, changed_count = ? WHERE family = ? AND target_id = ?',
-      s.now(), JSON.stringify(next.seen), fresh, fresh === null ? null : same ? before.changed_at : s.now(), fresh === null || !counted ? null : next.fresh.length, family, id,
+      'UPDATE connector_checks SET looked_at = ?, seen = ?, seen_to = ?, fresh = ?, changed_at = ?, changed_count = ? WHERE family = ? AND target_id = ?',
+      s.now(), JSON.stringify(next.seen), o.to ?? null, fresh, fresh === null ? null : same ? before.changed_at : s.now(), fresh === null || !o.counted ? null : next.fresh.length, family, id,
     );
     return { tell: !same };
   });
@@ -138,10 +142,10 @@ export const noteLookedAt = (s: WorkspaceSession, family: ConnectionFamily, id: 
   });
 
 /** La personne vient de voir cet état (comparaison ouverte) : plus rien à annoncer. Sans effet sur une connexion non surveillée. */
-export function noteSeen(s: WorkspaceSession, family: ConnectionFamily, id: string, marks: readonly string[]): void {
-  if (!checkRow(s, family, id)?.watch) return;
+export function noteSeen(s: WorkspaceSession, family: ConnectionFamily, id: string, marks: readonly string[], to?: string): void {
+  if (s.isClosed || !checkRow(s, family, id)?.watch) return;
   write(s, family, id, (before) => {
-    s.db.run('UPDATE connector_checks SET seen = ?, fresh = NULL, changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', JSON.stringify(marks), family, id);
+    s.db.run('UPDATE connector_checks SET seen = ?, seen_to = COALESCE(?, seen_to), fresh = NULL, changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', JSON.stringify(marks), to ?? null, family, id);
     return { tell: before.fresh !== null };
   });
 }
@@ -154,11 +158,11 @@ export function dismissChange(s: WorkspaceSession, family: ConnectionFamily, id:
   return true;
 }
 
-/** Project OS vient d'écrire dans l'outil : le prochain relevé sert de départ, ce changement est le sien. */
+/** Project OS vient d'écrire dans l'outil, ou les réglages ont changé : le prochain relevé sert de départ. */
 export function restartWatch(s: WorkspaceSession, family: ConnectionFamily, id: string): void {
-  if (!checkRow(s, family, id)?.watch) return;
-  write(s, family, id, () => {
-    s.db.run('UPDATE connector_checks SET seen = ?, fresh = NULL, changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', RESTART, family, id);
-    return { tell: true };
+  if (s.isClosed || !checkRow(s, family, id)?.watch) return;
+  write(s, family, id, (before) => {
+    s.db.run('UPDATE connector_checks SET seen = NULL, seen_to = NULL, looked_at = NULL, fresh = NULL, changed_at = NULL, changed_count = NULL WHERE family = ? AND target_id = ?', family, id);
+    return { tell: before.fresh !== null };
   });
 }

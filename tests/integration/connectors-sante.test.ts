@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
-import { MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
+import { assertSecretKey, MemorySecretStore, vaultLockedError } from '../../src/backend/app/secrets';
 import { LOOK_EVERY_MS, lookOnce } from '../../src/backend/modules/connectors/health/watch';
 import { connectorsModule } from '../../src/backend/modules/connectors';
 import type { ModuleContext } from '../../src/backend/modules/types';
@@ -20,6 +20,8 @@ import { startSimulatedMail, type SimulatedMail } from '../helpers/simulated/mai
 class LockableStore extends MemorySecretStore {
   locked = false;
   override get(key: string): string | null {
+    // Comme le vrai coffre : une clé mal formée est refusée avant tout.
+    assertSecretKey(key);
     if (this.locked) throw vaultLockedError();
     return super.get(key);
   }
@@ -108,8 +110,10 @@ describe('état des connexions (D-1020)', () => {
   it('coffre verrouillé : dit, sans passer pour une panne', async () => {
     const c = await agenda();
     await app.call('connectors.agendaAnalyse', { id: c.id });
+    const m = await mailbox();
     store.locked = true;
     expect((await health(c.id)).state).toBe('locked');
+    expect((await health(m.id)).state).toBe('locked');
     await expect(app.call('connectors.healthCheck', { family: 'agenda', id: c.id })).rejects.toMatchObject({ details: { vaultLocked: true } });
     store.locked = false;
     expect(await health(c.id)).toMatchObject({ state: 'ok', lastError: null });
@@ -148,6 +152,8 @@ describe('courriel de test (D-1022)', () => {
     // Un second clic dans la même minute n'envoie pas deux fois.
     await expect(app.call('connectors.mailTestSend', { id: a.id })).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(mail.received).toHaveLength(1);
+    // Ce refus vient de Project OS : la messagerie marche.
+    expect(await health(a.id)).toMatchObject({ state: 'ok', lastError: null });
   });
 
   it('mot de passe refusé : l’échec est rendu et gardé, sans le mot de passe', async () => {
@@ -201,6 +207,55 @@ describe('avis de changement (D-1023)', () => {
     expect(await changes()).toEqual([]);
   });
 
+  it('« Vérifier » ne vaut pas « J’ai vu » : le changement est annoncé, et l’avis reste', async () => {
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    dav.put('autre.ics', vevent({ uid: 'autre', summary: 'Atelier', start: ';VALUE=DATE:20261112', end: ';VALUE=DATE:20261113' }));
+    await app.call('connectors.healthCheck', { family: 'agenda', id: c.id });
+    await look();
+    expect((await changes())[0]).toMatchObject({ count: 1 });
+    expect((await app.call('connectors.healthCheck', { family: 'agenda', id: c.id })).change).toMatchObject({ count: 1 });
+    expect(await changes()).toHaveLength(1);
+    // Un élément sans rapport, supprimé pour de bon, n'efface pas l'avis.
+    const other = await app.call('items.create', { projectId, typeKey: 'action', title: 'Sans rapport' });
+    const s = app.currentSession!;
+    s.tx(() => void connectorsModule.purgeItemData!(s, { projectId, itemIds: [other.id] }));
+    expect(await changes()).toHaveLength(1);
+  });
+
+  it('un événement ancien que la période atteint n’est pas annoncé ; un nouveau l’est', async () => {
+    dav.put('loin.ics', vevent({ uid: 'loin', summary: 'Loin', start: ';VALUE=DATE:20270202', end: ';VALUE=DATE:20270203' }));
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    now += 3 * 24 * 3600_000;
+    await look();
+    expect((await app.call('connectors.agendaAnalyse', { id: c.id })).rows.map((r) => r.title)).toContain('Loin');
+    expect(await changes()).toEqual([]);
+    dav.put('proche.ics', vevent({ uid: 'proche', summary: 'Proche', start: ';VALUE=DATE:20261112', end: ';VALUE=DATE:20261113' }));
+    await look();
+    expect((await changes())[0]).toMatchObject({ count: 1 });
+  });
+
+  it('une comparaison dépassée ne passe pas pour une panne', async () => {
+    const c = await agenda();
+    await app.call('connectors.agendaAnalyse', { id: c.id });
+    await expect(app.call('connectors.agendaApply', { id: c.id, fingerprint: '0'.repeat(64), choices: {}, consent: true })).rejects.toMatchObject({ code: 'CONFLICT' });
+    expect(await health(c.id)).toMatchObject({ state: 'ok', lastError: null });
+  });
+
+  it('agenda relié sous un autre profil : ni vérifié, ni surveillé, ni annoncé, ni en panne', async () => {
+    const c = await agenda();
+    await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
+    const db = app.currentSession!.db;
+    db.run('UPDATE connector_agenda_connections SET owner_id = ?', 'autre-profil');
+    db.run("UPDATE connector_checks SET fresh = '[\"x\"]', changed_at = '2026-11-02T08:00:00.000Z'");
+    expect(await health(c.id)).toMatchObject({ canCheck: false, watch: null, change: null });
+    await expect(app.call('connectors.healthCheck', { family: 'agenda', id: c.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    expect(await changes()).toEqual([]);
+    expect(await look()).toEqual([]);
+    expect((await health(c.id)).lastError).toBeNull();
+  });
+
   it('un changement fait dans le projet, ou envoyé par Project OS, n’est jamais annoncé', async () => {
     const c = await agenda();
     await app.call('connectors.healthWatch', { family: 'agenda', id: c.id, watch: true });
@@ -212,7 +267,7 @@ describe('avis de changement (D-1023)', () => {
     expect(await changes()).toEqual([]);
   });
 
-  it('fichier d’échange : annoncé quand il change, y compris depuis la dernière synchronisation ; arrêter efface l’avis', async () => {
+  it('fichier d’échange : annoncé quand il change, dès que la surveillance est demandée ; arrêter efface l’avis', async () => {
     const dir = join(env.workspacesDir, 'echange');
     mkdirSync(dir);
     const file = join(dir, 'actions.csv');
@@ -224,8 +279,10 @@ describe('avis de changement (D-1023)', () => {
     const a = await app.call('connectors.analyse', { id: conn.id });
     expect(a.problems).toEqual([]);
     await app.call('connectors.apply', { id: conn.id, fingerprint: a.fingerprint });
-    writeFileSync(file, 'Référence;Titre\r\nX-1;Autre\r\n');
     await app.call('connectors.healthWatch', { family: 'connection', id: conn.id, watch: true });
+    await look();
+    expect(await changes()).toEqual([]);
+    writeFileSync(file, 'Référence;Titre\r\nX-1;Autre\r\n');
     await look();
     expect(await changes()).toEqual([expect.objectContaining({ family: 'connection', label: 'Suivi', count: null })]);
     expect(await app.call('connectors.healthWatch', { family: 'connection', id: conn.id, watch: false })).toMatchObject({ watch: false, change: null });

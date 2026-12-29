@@ -22,8 +22,10 @@ export function HealthPanel() {
   const rows = list.data ?? [];
   if (rows.length === 0 && !list.error) return null;
   const toSee = rows.filter((r) => needsAttention(r.state) || r.change).length;
+  // Ouvert de lui-même, il le reste : il ne se referme pas sous la main quand le dernier problème est réglé.
+  if (opened === null && toSee > 0) setOpened(true);
   return (
-    <details className="connectors-health" data-testid="connections-health" open={opened ?? toSee > 0} onToggle={(e) => { if (e.currentTarget.open !== (opened ?? toSee > 0)) setOpened(e.currentTarget.open); }}>
+    <details className="connectors-health" data-testid="connections-health" open={opened ?? false} onToggle={(e) => { if (e.currentTarget.open !== (opened ?? false)) setOpened(e.currentTarget.open); }}>
       <summary>
         État des connexions : {toSee > 0 ? `${plural(toSee, 'connexion', 'connexions')} à regarder` : 'rien à signaler'}
       </summary>
@@ -110,7 +112,7 @@ function HealthRow({ r, onChanged }: { r: ConnectionHealth; onChanged: () => voi
           {r.canEnd && (
             <span className="connectors-health-end small">
               <label htmlFor={`${uid}-end`}>Fin du jeton</label>
-              <input id={`${uid}-end`} type="date" key={r.endsOn ?? ''} defaultValue={r.endsOn ?? ''} disabled={busy} onBlur={(e) => { const endsOn = e.target.value || null; if (endsOn !== r.endsOn) act(() => call('connectors.healthSetEnd', { ...target, endsOn })); }} />
+              <input id={`${uid}-end`} type="date" key={r.endsOn ?? ''} defaultValue={r.endsOn ?? ''} disabled={busy} onBlur={(e) => { if (e.target.validity.badInput) return; const endsOn = e.target.value || null; if (endsOn !== r.endsOn) act(() => call('connectors.healthSetEnd', { ...target, endsOn })); }} />
             </span>
           )}
           <ErrorBanner error={error} />
