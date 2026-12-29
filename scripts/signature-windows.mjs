@@ -50,6 +50,21 @@ export function findSigntool(env, { exists = existsSync, list = readdirSync } = 
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
 
+/** Contenu d'un fichier ; `missing` est dit s'il n'existe pas. */
+function readOr(path, missing) {
+  try {
+    return readFileSync(path);
+  } catch (e) {
+    throw e.code === 'ENOENT' ? new Error(missing) : e;
+  }
+}
+
+/** Le .sha256 est remplacé d'un coup : jamais à moitié écrit. */
+function replaceSums(sums, hash, name) {
+  writeFileSync(`${sums}.nouveau`, `${hash}  ${name}\n`);
+  renameSync(`${sums}.nouveau`, sums);
+}
+
 /** Signature lue par Windows. Le chemin passe par une variable d'environnement, jamais dans le texte de la commande. */
 function readSignature(path) {
   const command =
@@ -73,15 +88,14 @@ function readSignature(path) {
 export function signInstaller(path, certificate, fx) {
   const name = basename(path);
   if (!INSTALLER.test(name)) throw new Error(`${name} : ce nom n’est pas celui d’un installateur de Project OS.`);
-  if (!existsSync(path)) throw new Error(`${name} : fichier introuvable.`);
+  const actual = sha256(readOr(path, `${name} : fichier introuvable.`));
   const sums = `${path}.sha256`;
-  if (!existsSync(sums)) throw new Error(`${name}.sha256 est absent : téléchargez-le avec l’installateur et gardez-le à côté.`);
-  const [expected, named] = readFileSync(sums, 'utf8').trim().split(/\s+/);
+  const [expected, named] = readOr(sums, `${name}.sha256 est absent : téléchargez-le avec l’installateur et gardez-le à côté.`).toString('utf8').trim().split(/\s+/);
   const good = (s) => s.status === 'Valid' && s.thumbprint.toUpperCase() === certificate && s.dated;
-  const matches = named === name && expected?.toLowerCase() === sha256(readFileSync(path));
+  const matches = named === name && expected?.toLowerCase() === actual;
   if (good(fx.signature(path))) {
     // Arrêté entre les deux remplacements : l'installateur est bien signé, son .sha256 reste à refaire.
-    if (!matches) writeFileSync(sums, `${sha256(readFileSync(path))}  ${name}\n`);
+    if (!matches) replaceSums(sums, actual, name);
     return 'already';
   }
   if (!matches) throw new Error(`${name} ne correspond pas à son fichier .sha256 : téléchargement incomplet ou fichier changé. Rien n’a été signé.`);
@@ -91,9 +105,9 @@ export function signInstaller(path, certificate, fx) {
     copyFileSync(path, copy);
     if (!fx.sign(copy)) throw new Error(`${name} : la signature a échoué (voir le message de signtool ci-dessus). L’installateur est intact.`);
     if (!good(fx.signature(copy))) throw new Error(`${name} : Windows ne reconnaît pas la signature obtenue, ou elle n’est pas datée. L’installateur est intact.`);
-    const line = `${sha256(readFileSync(copy))}  ${name}\n`;
+    const signed = sha256(readFileSync(copy));
     renameSync(copy, path);
-    writeFileSync(sums, line);
+    replaceSums(sums, signed, name);
     return 'signed';
   } finally {
     rmSync(copy, { force: true });
