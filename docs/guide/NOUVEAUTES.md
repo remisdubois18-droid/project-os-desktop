@@ -55,6 +55,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - L’export du Journal ne bloque plus l’application et peut s’annuler.
 - Sur un gros Espace de travail, enregistrer n’attend plus la fin du chargement de l’écran.
 - La rubrique « Temps » d’un long projet s’ouvre nettement plus vite.
+- « Déploiement » d’un long projet s’ouvre bien plus vite : les premières vagues sont ouvertes, les autres se déplient d’un clic.
 
 ### Méthodes
 

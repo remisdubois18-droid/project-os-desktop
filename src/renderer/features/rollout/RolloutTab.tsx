@@ -3,16 +3,17 @@
  * étape, rangées par vague, par lieu ou par nature. Entrée : `ctx.items`, déjà lus par la page du projet ; aucune lecture ici.
  * Une vague ou une ligne dont tout est fait se propose à terminer : rien ne se termine sans la personne.
  */
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Item } from '../../../core/contracts/entities';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
+import type { WorkflowDef } from '../../../core/contracts/method';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import {
   filterRows, groupings, rolloutGroups, rolloutRows, rolloutTotals, stepTotals, wavesOf, type RolloutCell, type RolloutGroup, type RolloutGrouping, type RolloutRow, type RolloutShow,
 } from '../../../core/rollout/compute';
 import { resolveRolloutConfig, type RolloutConfig, type RolloutGrid } from '../../../core/rollout/config';
-import { equipmentByRow } from '../../../core/rollout/equipment';
+import { equipmentByRow, type LinkedEquipment } from '../../../core/rollout/equipment';
 import { outsideWave, shiftedDates, waveSpan, type WaveSpan } from '../../../core/rollout/waves';
 import { nearDay } from '../../components/dates';
 import { Sign } from '../../components/icons';
@@ -21,7 +22,8 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { ProgressBar } from '../../components/progress-bar';
 import { ROLLOUT_CELLS, useRovingCards } from '../../components/roving-cards';
-import { MoreButton, useSlices } from '../../components/slices';
+import { MoreButton, SLICE, useSlices } from '../../components/slices';
+import { sameProps, useStableCallbacks } from '../../components/stable-callbacks';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
@@ -92,6 +94,85 @@ function Cell({ cell, row, wave, today, onPick }: { cell: RolloutCell; wave: Wav
   );
 }
 
+type LineGestures = { toggle: (ids: readonly string[], on: boolean) => void; openItem: (id: string) => void; step: (item: Item, stepKey: string) => void };
+const NO_EQUIPMENT: readonly LinkedEquipment[] = [];
+
+/** Une ligne de la grille : redessinée seulement quand ce qu'elle montre a changé (D-898). */
+const Line = memo(function Line({ row: r, picked, writable, flow, equipment = NO_EQUIPMENT, wave, today, gestures }: { row: RolloutRow; picked: boolean; writable: boolean; flow: WorkflowDef | undefined; equipment?: readonly LinkedEquipment[] | undefined; wave: WaveSpan | undefined; today: string; gestures: LineGestures }) {
+  return (
+    <tr data-item-ref={r.item.ref} className={r.cancelled ? 'rollout-cancelled' : undefined}>
+      <th scope="row">
+        <span className="rollout-name">
+          {writable && <label className="rollout-pick"><input type="checkbox" aria-label={`Choisir ${r.item.title}`} checked={picked} onChange={(e) => gestures.toggle([r.item.id], e.target.checked)} /></label>}
+          <span>
+            <button type="button" className="link-button" onClick={() => gestures.openItem(r.item.id)}>
+              {r.item.title}
+            </button>
+            {r.blocked && (
+              <span className="rollout-reason">
+                <Sign kind="blocked" /> {r.reason ?? 'Raison non écrite'}
+              </span>
+            )}
+            {equipment.slice(0, EQUIPMENT_SHOWN).map((e) => (
+              <span key={e.id} className="rollout-equipment">
+                <button type="button" className="link-button" onClick={() => gestures.openItem(e.id)}>
+                  {e.name === r.item.title ? 'Matériel' : e.name}
+                </button>{' '}
+                : {e.words}
+              </span>
+            ))}
+            {equipment.length > EQUIPMENT_SHOWN && <span className="rollout-equipment">et {equipment.length - EQUIPMENT_SHOWN} de plus</span>}
+          </span>
+        </span>
+      </th>
+      <td>
+        <StateBadge workflow={flow} state={r.item.state} />
+      </td>
+      {r.cells.map((c) => (
+        <Cell key={c.step.key} cell={c} row={r} wave={wave} today={today} onPick={writable && !r.cancelled ? () => gestures.step(r.item, c.step.key) : null} />
+      ))}
+    </tr>
+  );
+}, sameProps);
+
+/**
+ * Groupes repliés à l'arrivée (D-898) : les vagues finies ou annulées, puis ceux qui feraient dépasser une tranche de lignes à l'écran entier.
+ * Le premier groupe non fini s'ouvre toujours. Un filtre cherche partout : une vague finie s'y ouvre comme une autre.
+ */
+export function foldedAtStart(groups: readonly RolloutGroup[], filtered: boolean): Set<string> {
+  const folded = new Set<string>();
+  let drawn = 0;
+  let full = false;
+  for (const g of groups) {
+    if (!filtered && (g.wave?.category === 'done' || g.wave?.category === 'cancelled')) {
+      folded.add(g.key);
+      continue;
+    }
+    full ||= drawn > 0 && drawn + g.rows.length > SLICE;
+    // Un groupe vide ne coûte rien : ouvert, il montrera les lignes qu'on y ajoute.
+    if (full && g.rows.length > 0) folded.add(g.key);
+    else drawn += g.rows.length;
+  }
+  return folded;
+}
+
+/** Groupe de chaque ligne, par identifiant. */
+export function placesOf(groups: Iterable<RolloutGroup>): Map<string, string> {
+  const places = new Map<string, string>();
+  for (const g of groups) for (const r of g.rows) places.set(r.item.id, g.key);
+  return places;
+}
+
+/**
+ * Groupe qui vient de recevoir des lignes, nouvelles ou déplacées (D-898) : il s'ouvre, pour qu'on voie ce qu'on vient d'y mettre.
+ * Plusieurs groupes à la fois, c'est un import : rien ne s'ouvre, l'écran resterait long.
+ */
+export function receivingGroup(before: ReadonlyMap<string, string>, after: ReadonlyMap<string, string>): string | null {
+  const keys = new Set<string>();
+  for (const [id, key] of after) if (before.get(id) !== key) keys.add(key);
+  return keys.size === 1 ? [...keys][0]! : null;
+}
+
 export function RolloutTab({ ctx }: { ctx: ProjectContext }) {
   const def = ctx.method.definition;
   const state = useMemo(() => resolveRolloutConfig(def), [def]);
@@ -117,17 +198,30 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const [show, setShow] = useState<RolloutShow>('all');
   const [search, setSearch] = useState('');
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
+  // Groupes que la personne a ouverts ou repliés ; les autres suivent `foldedAtStart`.
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [open, setOpen] = useState<Open | null>(null);
 
   const rows = useMemo(() => rolloutRows(def, grid, ctx.items, today), [def, grid, ctx.items, today]);
   const shown = useMemo(() => filterRows(def, rows, show, search, grid), [def, rows, show, search, grid]);
   const filtered = show !== 'all' || search.trim() !== '';
   const groups = useMemo(() => rolloutGroups(def, config, grid, by, shown, ctx.items, !filtered), [def, config, grid, by, shown, ctx.items, filtered]);
+  // Fixé à l'arrivée et à chaque changement de vue : une étape notée ou une ligne ajoutée ne replie rien sous la main de la personne.
+  const view = JSON.stringify([by, show, search.trim()]);
+  const [start, setStart] = useState(() => ({ view, folded: foldedAtStart(groups, filtered) }));
+  if (start.view !== view) setStart({ view, folded: foldedAtStart(groups, filtered) });
   // L'avancement d'un groupe est celui de toutes ses lignes : un filtre ne le change pas.
   const whole = useMemo(() => new Map(rolloutGroups(def, config, grid, by, rows, ctx.items).map((g) => [g.key, g])), [def, config, grid, by, rows, ctx.items]);
+  const [placed, setPlaced] = useState(() => ({ by, whole, places: placesOf(whole.values()) }));
+  if (placed.whole !== whole) {
+    const places = placesOf(whole.values());
+    const receiving = placed.by === by ? receivingGroup(placed.places, places) : null;
+    setPlaced({ by, whole, places });
+    if (receiving !== null) setChosen((now) => new Map(now).set(receiving, true));
+  }
   const waves = useMemo(() => wavesOf(def, config, ctx.items), [def, config, ctx.items]);
   const spans = useMemo(() => new Map(waves.map((w) => [w.id, waveSpan(def, w)])), [def, waves]);
+  const outside = useMemo(() => new Map([...whole].map(([key, g]) => [key, g.rows.reduce((n, r) => n + r.cells.filter((c) => outsideWave(c, spans.get(String(r.item.fields[grid.waveField ?? ''] ?? ''))) !== null).length, 0)])), [whole, spans, grid]);
   const spanOf = (r: RolloutRow) => spans.get(String(r.item.fields[grid.waveField ?? ''] ?? ''));
   const totals = useMemo(() => rolloutTotals(rows), [rows]);
   const equipment = useMemo(() => equipmentByRow(def, grid, ctx.items), [def, grid, ctx.items]);
@@ -157,39 +251,10 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   const dialog = { ctx, grid, gestures, onClose: close, onDone: done };
   const columns = 2 + grid.steps.length;
 
+  const [stable, latest] = useStableCallbacks<LineGestures>({ toggle, openItem: ctx.openItem, step: (item, stepKey) => launch({ kind: 'step', items: [item], stepKey }) });
+  latest.current = { toggle, openItem: ctx.openItem, step: (item, stepKey) => launch({ kind: 'step', items: [item], stepKey }) };
   const line = (r: RolloutRow) => (
-    <tr key={r.item.id} data-item-ref={r.item.ref} className={r.cancelled ? 'rollout-cancelled' : undefined}>
-      <th scope="row">
-        <span className="rollout-name">
-          {writable && <label className="rollout-pick"><input type="checkbox" aria-label={`Choisir ${r.item.title}`} checked={picked.has(r.item.id)} onChange={(e) => toggle([r.item.id], e.target.checked)} /></label>}
-          <span>
-            <button type="button" className="link-button" onClick={() => ctx.openItem(r.item.id)}>
-              {r.item.title}
-            </button>
-            {r.blocked && (
-              <span className="rollout-reason">
-                <Sign kind="blocked" /> {r.reason ?? 'Raison non écrite'}
-              </span>
-            )}
-            {(equipment.get(r.item.id) ?? []).slice(0, EQUIPMENT_SHOWN).map((e) => (
-              <span key={e.id} className="rollout-equipment">
-                <button type="button" className="link-button" onClick={() => ctx.openItem(e.id)}>
-                  {e.name === r.item.title ? 'Matériel' : e.name}
-                </button>{' '}
-                : {e.words}
-              </span>
-            ))}
-            {(equipment.get(r.item.id)?.length ?? 0) > EQUIPMENT_SHOWN && <span className="rollout-equipment">et {equipment.get(r.item.id)!.length - EQUIPMENT_SHOWN} de plus</span>}
-          </span>
-        </span>
-      </th>
-      <td>
-        <StateBadge workflow={flow} state={r.item.state} />
-      </td>
-      {r.cells.map((c) => (
-        <Cell key={c.step.key} cell={c} row={r} wave={spanOf(r)} today={today} onPick={writable && !r.cancelled ? () => launch({ kind: 'step', items: [r.item], stepKey: c.step.key }) : null} />
-      ))}
-    </tr>
+    <Line key={r.item.id} row={r} picked={picked.has(r.item.id)} writable={writable} flow={flow} equipment={equipment.get(r.item.id)} wave={spanOf(r)} today={today} gestures={stable} />
   );
 
   return (
@@ -337,7 +402,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                   </tr>
                 </thead>
                 {groups.map((g) => {
-                  const isOpen = !folded.has(g.key);
+                  const isOpen = chosen.get(g.key) ?? !start.folded.has(g.key);
                   const limit = slices.limitOf(`${by}:${g.key}`);
                   return (
                     <tbody key={g.key} data-group={g.label ?? LOOSE[by]}>
@@ -345,14 +410,15 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                         <GroupHead
                           group={whole.get(g.key) ?? g}
                           shown={g.rows}
-                          outside={(whole.get(g.key) ?? g).rows.reduce((n, r) => n + r.cells.filter((c) => outsideWave(c, spanOf(r)) !== null).length, 0)}
+                          outside={outside.get(g.key) ?? 0}
+                          found={filtered && !isOpen ? g.rows.length : 0}
                           status={g.wave && <StateBadge workflow={findWorkflow(def, g.wave.item.typeKey)} state={g.wave.item.state} />}
                           title={g.label ?? LOOSE[by]}
                           columns={columns}
                           open={isOpen}
                           picked={picked}
                           busy={gestures.busy}
-                          onToggle={() => setFolded((now) => new Set(isOpen ? [...now, g.key] : [...now].filter((k) => k !== g.key)))}
+                          onToggle={() => setChosen((now) => new Map(now).set(g.key, !isOpen))}
                           onPick={writable ? toggle : null}
                           onOpen={g.wave ? () => ctx.openItem(g.wave!.item.id) : null}
                           onFinish={g.wave && waveWritable ? () => void gestures.finish([g.wave!.item], (now) => new Set(rolloutGroups(def, config, grid, 'wave', rolloutRows(def, grid, now, today), now).filter((x) => x.ready).map((x) => x.key))) : null}
@@ -384,7 +450,7 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
   );
 }
 
-function GroupHead({ group, shown, outside, status, title, columns, open, picked, busy, onToggle, onPick, onOpen, onFinish }: { group: RolloutGroup; shown: readonly RolloutRow[]; /** Dates prévues hors de leur vague. */ outside: number; status: ReactNode; title: string; columns: number; open: boolean; picked: ReadonlySet<string>; busy: boolean; onToggle: () => void; onPick: ((ids: readonly string[], on: boolean) => void) | null; onOpen: (() => void) | null; onFinish: (() => void) | null }) {
+function GroupHead({ group, shown, outside, found, status, title, columns, open, picked, busy, onToggle, onPick, onOpen, onFinish }: { group: RolloutGroup; shown: readonly RolloutRow[]; /** Dates prévues hors de leur vague. */ outside: number; /** Lignes que le filtre garde, quand le groupe est replié. */ found: number; status: ReactNode; title: string; columns: number; open: boolean; picked: ReadonlySet<string>; busy: boolean; onToggle: () => void; onPick: ((ids: readonly string[], on: boolean) => void) | null; onOpen: (() => void) | null; onFinish: (() => void) | null }) {
   const { totals, wave } = group;
   const ids = shown.map((r) => r.item.id);
   const some = ids.filter((id) => picked.has(id)).length;
@@ -428,6 +494,7 @@ function GroupHead({ group, shown, outside, status, title, columns, open, picked
               <Sign kind="blocked" /> {plural(totals.blocked, 'bloquée', 'bloquées')}
             </span>
           )}
+          {found > 0 && <span className="rollout-group-fact">{plural(found, 'ligne trouvée', 'lignes trouvées')}</span>}
           {outside > 0 && (
             <span className="rollout-group-fact" data-rollout="hors-vague">
               {plural(outside, 'date', 'dates')} hors de la vague
