@@ -147,7 +147,7 @@ export function rulesReader(args: { def: MethodDefinition; items: readonly Item[
   const byId = new Map(args.items.map((i) => [i.id, i]));
   const ready = new WeakMap<FilterRules, { rules: FilterRules | null }>();
   // Colonne calculée pas encore lue : rien n'est caché d'après une valeur inconnue.
-  const known = args.cells ? args.fields : new Map([...args.fields].filter(([key]) => !isModuleColumn(key)));
+  const known = new Map([...args.fields].filter(([key]) => !isModuleColumn(key) || args.cells?.[key] !== undefined));
   return (card, rules, env) => {
     let kept = ready.get(rules);
     if (!kept) ready.set(rules, (kept = { rules: readyRules(rules, known) }));

@@ -3,10 +3,11 @@
  * La fiche s'ouvre dans son projet et se referme ici. L'affichage et les filtres restent en place tant que l'application est ouverte.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { FILTER_VALUE_LENGTH } from '../../../core/contracts/filter-rules';
 import type { CommonView, DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
 import { taskFields } from '../../../core/domain/all-tasks-list';
-import { readyRules, ruleCount, rulesWords } from '../../../core/domain/filter-rules';
+import { filledRules, readyRules, ruleCount, rulesWords } from '../../../core/domain/filter-rules';
 import { ALL_TASKS_LISTS, type ListDisplay } from '../../../core/ui/layout';
 import { call } from '../../api/client';
 import { FilterRulesEditor } from '../../components/FilterRulesEditor';
@@ -56,7 +57,11 @@ export function AllTasksPage() {
   const { navigate, route } = useNavigation();
   const q = useAllTasks();
   const create = useCreateProject();
-  const [filters, setFilters] = useState(remembered);
+  const [chosen, setFilters] = useState(remembered);
+  const known = usePeople();
+  const currentName = useMemo(() => (name: string) => aliasChoice(name, known ?? [])?.name ?? name, [known]);
+  // Une personne renommée ou fusionnée depuis reste choisie, sous son nom d'aujourd'hui.
+  const filters = useMemo<Filters>(() => ({ ...chosen, person: currentName(chosen.person) }), [chosen, currentName]);
   const [view, setView] = useState(rememberedView);
   const change = (next: Partial<Filters>) => {
     remembered = { ...filters, ...next };
@@ -77,8 +82,6 @@ export function AllTasksPage() {
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
     (trigger ?? heading.current)?.focus({ preventScroll: true });
   }, [all, back]);
-  const known = usePeople();
-  const currentName = useMemo(() => (name: string) => aliasChoice(name, known ?? [])?.name ?? name, [known]);
   const fields = useMemo(() => {
     const named = new Set([...(known ?? []).map((p) => p.name), ...(all ?? []).flatMap((p) => p.tasks.flatMap((t) => t.person ?? []))]);
     return taskFields(all ?? [], [...named].sort((a, b) => a.localeCompare(b, 'fr')));
@@ -93,6 +96,8 @@ export function AllTasksPage() {
   }, [all, filters, today, byKey, currentName, hideClosed]);
   const [asking, setAsking] = useState(false);
   const ready = readyRules(filters.rules, byKey);
+  // Condition d'une vue enregistrée sur une information qu'aucun projet montré n'a plus.
+  const elsewhere = filledRules(filters.rules)?.groups.flatMap((g) => g.rules).filter((r) => !byKey.has(r.field)).length ?? 0;
   const showView = (next: ListDisplay) => {
     list.setCurrent(next);
     if (next.filter !== undefined) change(filtersOf(next));
@@ -103,7 +108,7 @@ export function AllTasksPage() {
   // Un projet clôturé depuis, ou une personne qui n'a plus de tâche : le filtre garde un choix lisible.
   const lostProject = filters.project !== '' && all !== undefined && !all.some((p) => p.project.id === filters.project);
   const lostPerson = filters.person !== '' && filters.person !== NOBODY && !people.includes(filters.person);
-  const active = filters.project !== '' || filters.person !== '' || filters.due !== 'all' || filters.text.trim() !== '' || ready !== null;
+  const active = filters.project !== '' || filters.person !== '' || filters.due !== 'all' || filters.text.trim() !== '' || ready !== null || elsewhere > 0;
   const counted = (n: number) => (view === 'kanban' || view === 'list' ? plural(n, 'tâche', 'tâches') : plural(n, 'élément', 'éléments'));
 
   // Chaque filtre dit ce qu'il filtre par son premier choix : tous tiennent sur une ligne, sans titre au-dessus.
@@ -134,7 +139,7 @@ export function AllTasksPage() {
         <option value="week">Dans les 7 jours</option>
         <option value="none">Sans échéance</option>
       </select>
-      <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
+      <input type="search" aria-label="Rechercher" placeholder="Rechercher" maxLength={FILTER_VALUE_LENGTH} value={filters.text} onChange={(e) => change({ text: e.target.value })} />
       <Button size="sm" aria-haspopup="dialog" onClick={() => setAsking(true)}>
         {ready ? `Conditions (${ruleCount(ready)})…` : 'Conditions…'}
       </Button>
@@ -147,6 +152,11 @@ export function AllTasksPage() {
         {active || hideClosed ? `${count} sur ${counted(total)}` : counted(total)}
       </span>
       {own && <div className="all-tasks-own">{own}</div>}
+      {elsewhere > 0 && (
+        <p className="all-tasks-rules muted small" data-testid="all-tasks-rules-elsewhere">
+          {elsewhere === 1 ? 'Une condition porte sur une information que ces projets n’ont pas : elle ne cache rien.' : `${elsewhere} conditions portent sur des informations que ces projets n’ont pas : elles ne cachent rien.`}
+        </p>
+      )}
       {ready && (
         <p className="all-tasks-rules muted small" data-testid="all-tasks-rules">
           {rulesWords(ready, byKey, currentName)}
