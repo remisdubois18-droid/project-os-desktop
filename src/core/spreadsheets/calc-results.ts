@@ -5,6 +5,7 @@
  */
 import { encodeXstring, parseRange } from '../connectors/xlsx-sheet';
 import { formatDateFr } from '../domain/dates';
+import { addDecimal, fifteenDigits, roundDecimal } from '../domain/decimal';
 import { readValue } from '../documents/missing-marker';
 import { el, elements, escapeXml, innerText, parseXml, rootElement, serializeXml, type XmlElement } from '../documents/xml';
 import { decodeXstring, serialToIso } from '../imports/xlsx';
@@ -96,7 +97,6 @@ function toNumber(v: CellValue): number {
   if (/\d/.test(v) && readValue(v) !== null) throw new Unsure();
   throw new Failed();
 }
-const digits = (n: number): number => (n === 0 ? 0 : Number(n.toPrecision(15)));
 
 function compared(a: CellValue, b: CellValue): number {
   const blank = (x: CellValue, y: CellValue): CellValue => (x !== null ? x : typeof y === 'string' ? '' : typeof y === 'boolean' ? false : 0);
@@ -104,7 +104,7 @@ function compared(a: CellValue, b: CellValue): number {
   const rank = (x: CellValue) => (typeof x === 'number' ? 0 : typeof x === 'string' ? 1 : 2);
   if (rank(l) !== rank(r)) return rank(l) - rank(r);
   if (typeof l === 'string' && typeof r === 'string') return same(l, r) ? 0 : l.localeCompare(r, 'fr');
-  return digits(Number(l)) - digits(Number(r));
+  return fifteenDigits(Number(l)) - fifteenDigits(Number(r));
 }
 
 /** Texte comparé avec « * » et « ? ». Sans expression régulière : plusieurs « * » sur un long texte y prendraient des minutes. */
@@ -124,20 +124,26 @@ function jokers(said: string): (text: string) => boolean {
   };
 }
 
+/** Nombre tel que le tableur le lit dans un texte, « 1e3 » compris ; `null` : le texte n'en est pas un. */
+function numberIn(text: string): number | null {
+  const typed = typedText(text);
+  if (typed) return cellNumber(typed);
+  return /^-?\d+(?:[.,]\d+)?(?:e[+-]?\d{1,3})?$/i.test(text.trim()) ? Number(text.trim().replace(',', '.')) : null;
+}
+
 /** Condition de NB.SI et de SOMME.SI : « >100 », « <>Fait », « Fait », avec les jokers « * » et « ? ». */
 function criterion(wanted: CellValue): (v: CellValue) => boolean {
   if (typeof wanted === 'boolean') throw new Unsure();
   const m = /^(<=|>=|<>|<|>|=)?(.*)$/s.exec(wanted === null ? '0' : String(wanted))!;
   const [op, said] = [m[1] ?? '', m[2]!];
-  const typed = typeof wanted === 'number' ? null : typedText(said);
-  const number = typeof wanted === 'number' ? wanted : typed ? cellNumber(typed) : /^-?\d+(?:[.,]\d+)?$/.test(said) ? Number(said.replace(',', '.')) : null;
+  const number = typeof wanted === 'number' ? wanted : numberIn(said);
   if (op === '' || op === '=' || op === '<>') {
     const not = op === '<>';
     if (said === '') return (v) => (not ? v !== null : v === null || (op === '' && v === ''));
     if (number !== null) return (v) => {
-      // Un nombre écrit en texte serait compté aussi par le tableur.
-      if (typeof v === 'string' && typedText(v)) throw new Unsure();
-      return (typeof v === 'number' && digits(v) === digits(number)) !== not;
+      // Le même nombre écrit en texte est compté par un tableur et pas par un autre ; un nombre différent ne l'est par aucun (D-878).
+      if (typeof v === 'string' && numberIn(v) === number) throw new Unsure();
+      return (typeof v === 'number' && fifteenDigits(v) === fifteenDigits(number)) !== not;
     };
     const matches = jokers(said);
     return (v) => (typeof v === 'string' && matches(v)) !== not;
@@ -171,9 +177,7 @@ function solved(n: CalcNode, grid: Grid): CellValue {
         const [l, r] = [toNumber(a), toNumber(b)];
         if (n.op === '/' && r === 0) throw new Failed();
         if (n.op === '*' || n.op === '/') return n.op === '*' ? l * r : l / r;
-        const sum = n.op === '+' ? l + r : l - r;
-        // Comme le tableur : 0,3 − 0,2 − 0,1 donne 0.
-        return Math.abs(sum) < 1e-15 * Math.max(Math.abs(l), Math.abs(r)) ? 0 : sum;
+        return addDecimal(l, n.op === '+' ? r : -r);
       }
       const c = compared(a, b);
       return n.op === '=' ? c === 0 : n.op === '<>' ? c !== 0 : n.op === '<' ? c < 0 : n.op === '>' ? c > 0 : n.op === '<=' ? c <= 0 : c >= 0;
@@ -181,6 +185,9 @@ function solved(n: CalcNode, grid: Grid): CellValue {
     case 'call': return called(n.name, n.args, grid);
   }
 }
+
+/** Ce qu'un SI retient ; `undefined` : condition fausse, sans « sinon ». */
+const branch = (args: CalcNode[], truth: (n: CalcNode) => boolean): CalcNode | undefined => (truth(args[0]!) ? args[1] : args[2]);
 
 function called(name: string, args: CalcNode[], grid: Grid): CellValue {
   const truth = (n: CalcNode): boolean => {
@@ -196,7 +203,10 @@ function called(name: string, args: CalcNode[], grid: Grid): CellValue {
       throw e;
     }
   }
-  if (name === 'IF') return truth(args[0]!) ? solved(args[1]!, grid) : args[2] ? solved(args[2], grid) : false;
+  if (name === 'IF') {
+    const kept = branch(args, truth);
+    return kept ? solved(kept, grid) : false;
+  }
   if (name === 'AND' || name === 'OR') {
     // Une case vide ou en texte n'y compte pas pour le tableur : rare, laissé au tableur.
     if (args.some((a) => a.kind === 'ref')) throw new Unsure();
@@ -208,9 +218,7 @@ function called(name: string, args: CalcNode[], grid: Grid): CellValue {
     if (name === 'ABS') return Math.abs(v);
     const p = Math.trunc(places);
     if (Math.abs(p) > 12) throw new Unsure();
-    const power = 10 ** Math.abs(p);
-    const scaled = Math.round(digits(p < 0 ? Math.abs(v) / power : Math.abs(v) * power));
-    return Math.sign(v) * (p < 0 ? scaled * power : scaled / power);
+    return roundDecimal(v, p);
   }
   if (name === 'COUNTIFS' || name === 'COUNTIF') {
     const pairs = Array.from({ length: args.length / 2 }, (_, i) => ({ zone: args[2 * i] as Range, wanted: wantedOf(args[2 * i + 1]!, grid) }));
@@ -233,7 +241,14 @@ function called(name: string, args: CalcNode[], grid: Grid): CellValue {
   }
   // SOMME, MOYENNE, NB, NBVAL, MIN et MAX : dans des cases, seuls les vrais nombres comptent.
   const all = args
-    .map((a): Totals => {
+    .map((given): Totals => {
+      // Un SI qui choisit une case la donne elle-même : son texte est passé, comme celui d'une case nommée directement.
+      let a = given;
+      while (a.kind === 'call' && a.name === 'IF' && name !== 'COUNT' && name !== 'COUNTA') {
+        const kept = branch(a.args, truth);
+        if (!kept) break;
+        a = kept;
+      }
       if (a.kind === 'range') return grid.totals(a.from, a.to);
       if (a.kind === 'ref') return grid.totals(a.ref, a.ref);
       // Un calcul dans NB ou NBVAL : ses erreurs s'y comptent autrement, laissé au tableur.
@@ -364,7 +379,7 @@ export function withResults(sheetXml: string, styles: CellStyles, date1904 = fal
       if (++depth > 200) throw new Unsure();
       const found = solved(c.calc!, grid);
       // Une case vide citée seule vaut zéro ; quinze chiffres, comme le tableur : 0,1 + 0,2 donne 0,3.
-      c.value = found === null ? 0 : typeof found === 'number' ? digits(found) : found;
+      c.value = found === null ? 0 : typeof found === 'number' ? fifteenDigits(found) : found;
       if (typeof c.value === 'number' && !Number.isFinite(c.value)) throw new Unsure();
       if (typeof c.value === 'number' && !c.had && styles.formatId(c.style) === 0) code = resultCode(c.calc!, codeOf);
     } catch (e) {

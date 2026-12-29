@@ -51,6 +51,8 @@ export interface WizardRule {
   /** `deliverable:‹position›` ou `meeting:‹position›` (positions des pages 4 et 5) ; vide : pas encore choisi. */
   target: string;
   effect: ObligationEffectKind;
+  /** Modèle « Criticité » : nom du niveau à partir duquel la règle joue ; absent ou retiré : le deuxième. */
+  level?: string;
 }
 export interface WizardAnswers {
   /** Page 1. */
@@ -99,6 +101,12 @@ export const wizardSteps = (a: WizardAnswers): string[] => linesOf(a.stepsText);
 /** Niveaux écrits à la page 6, du plus bas au plus haut. */
 export const wizardLevels = (a: WizardAnswers): string[] => linesOf(a.levelsText);
 
+/** Rang du niveau de criticité qui déclenche la règle : celui choisi, sinon le deuxième. Jamais le plus bas : la règle jouerait toujours. */
+export function wizardRuleLevel(a: WizardAnswers, rule: Pick<WizardRule, 'level'>): number {
+  const at = rule.level === undefined ? -1 : wizardLevels(a).findIndex((l) => foldText(l) === foldText(rule.level!));
+  return Math.max(at, 1);
+}
+
 const firstDuplicate = (labels: readonly string[]): string | null => {
   const seen = new Set<string>();
   for (const l of labels) {
@@ -127,9 +135,16 @@ export function availableRuleTemplates(a: WizardAnswers): WizardTemplateOffer[] 
 
 /** Éléments que la règle de la méthode peut viser : les documents et les réunions écrits aux pages 4 et 5. */
 export function ruleTargetChoices(a: WizardAnswers): { value: string; label: string }[] {
+  const steps = wizardSteps(a);
+  // Le même nom à deux étapes : l'étape les distingue.
+  const named = (list: WizardItem[], it: WizardItem): string => {
+    const label = it.label.trim() || 'sans nom';
+    const twin = list.some((x) => x !== it && foldText(x.label.trim()) === foldText(it.label.trim()));
+    return twin ? `${label} (${it.step === null ? 'à la fin du projet' : (steps[it.step] ?? 'étape retirée')})` : label;
+  };
   return [
-    ...a.documents.map((d, i) => ({ value: `deliverable:${i}`, label: `Document : ${d.label.trim() || 'sans nom'}` })),
-    ...a.meetings.map((m, i) => ({ value: `meeting:${i}`, label: `Réunion : ${m.label.trim() || 'sans nom'}` })),
+    ...a.documents.map((d, i) => ({ value: `deliverable:${i}`, label: `Document : ${named(a.documents, d)}` })),
+    ...a.meetings.map((m, i) => ({ value: `meeting:${i}`, label: `Réunion : ${named(a.meetings, m)}` })),
   ];
 }
 
@@ -168,6 +183,15 @@ export function validateWizard(a: WizardAnswers): Issue[] {
       }
     }
   };
+  // Deux éléments du même nom dans la même étape (D-877) ; à deux étapes différentes, l'étape les distingue.
+  const twins = (list: WizardItem[], path: 'documents' | 'meetings', two: string) => {
+    for (const step of new Set(list.map((it) => it.step))) {
+      const dup = firstDuplicate(list.filter((it) => it.step === step).map((it) => it.label.trim()).filter((l) => l !== ''));
+      if (dup !== null) add(path, `${two} portent le même nom ${step === null ? 'à la fin du projet' : 'dans la même étape'} : « ${dup} ».`);
+    }
+  };
+  twins(a.documents, 'documents', 'Deux documents attendus');
+  twins(a.meetings, 'meetings', 'Deux réunions attendues');
   items(a.documents, 'documents', 'document attendu', false);
   items(a.meetings, 'meetings', 'réunion attendue', true);
 
@@ -255,7 +279,9 @@ export function buildWizardDefinition(a: WizardAnswers): MethodDefinition {
       optionKeys.push(key);
       return { key, label };
     });
-    const field: FieldDef = { key: uniqueKey('Criticité', def.projectFields.map((f) => f.key)), label: 'Criticité', type: 'enum', options };
+    // SD-12 : lue par une règle, la question est obligatoire ; sans réponse, la règle ne jouerait jamais.
+    const asked = a.rules.some((r) => r.template === 'criticite');
+    const field: FieldDef = { key: uniqueKey('Criticité', def.projectFields.map((f) => f.key)), label: 'Criticité', type: 'enum', options, ...(asked ? { required: true } : {}) };
     def = setCriticality({ ...def, projectFields: [...def.projectFields, field] }, field.key);
   }
 
@@ -263,7 +289,7 @@ export function buildWizardDefinition(a: WizardAnswers): MethodDefinition {
   for (const r of a.rules) {
     const [kind, position] = r.target.split(':') as ['deliverable' | 'meeting', string];
     const element = kind === 'deliverable' ? def.deliverables?.[Number(position)] : def.expectedMeetings?.[Number(position)];
-    const rule = element ? ruleFromTemplate(def, r.template, 'regle_provisoire') : null;
+    const rule = element ? ruleFromTemplate(def, r.template, 'regle_provisoire', wizardRuleLevel(a, r)) : null;
     if (!element || !rule) throw new Error('Le modèle choisi n’a pas de matière dans la méthode.');
     def = must(addRule(def, rule.label ?? '', { when: rule.when, then: [{ do: r.effect, target: { kind, id: element.id } }] })).def;
   }

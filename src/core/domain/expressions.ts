@@ -6,6 +6,7 @@ import type { FieldValue, FieldValues } from '../contracts/entities';
 import type { Expression, FieldDef, Scalar } from '../contracts/method';
 import { conditionFields, evaluateCondition } from './conditions';
 import { addDays, dayNumber, isIsoDate } from './dates';
+import { addDecimal, fifteenDigits, roundDecimal } from './decimal';
 
 export type ExprValue = string | number | boolean | null;
 
@@ -16,6 +17,9 @@ function scalarOf(v: FieldValue | undefined): ExprValue {
 }
 
 const num = (v: ExprValue): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Un nombre écrit dans un texte n'a jamais plus de quinze chiffres. */
+const written = (v: string | number | boolean): string => String(typeof v === 'number' && Number.isFinite(v) ? fifteenDigits(v) : v);
 
 export function evaluateExpression(expr: Expression, values: FieldValues, title = ''): ExprValue {
   if ('value' in expr) return expr.value;
@@ -33,15 +37,15 @@ export function evaluateExpression(expr: Expression, values: FieldValues, title 
       if (expr.op === 'min') return Math.min(...n);
       if (expr.op === 'max') return Math.max(...n);
       return n.slice(1).reduce((acc, x) => {
-        if (expr.op === 'add') return acc + x;
-        if (expr.op === 'sub') return acc - x;
+        if (expr.op === 'add') return addDecimal(acc, x);
+        if (expr.op === 'sub') return addDecimal(acc, -x);
         if (expr.op === 'mul') return acc * x;
         return x === 0 ? NaN : acc / x;
       }, n[0]!);
     }
     case 'concat': {
       const parts = expr.args.map((a) => evaluateExpression(a, values, title));
-      return parts.every((p) => p === null) ? null : parts.map((p) => (p === null ? '' : String(p))).join('');
+      return parts.every((p) => p === null) ? null : parts.map((p) => (p === null ? '' : written(p))).join('');
     }
     case 'coalesce': {
       for (const a of expr.args) {
@@ -52,9 +56,7 @@ export function evaluateExpression(expr: Expression, values: FieldValues, title 
     }
     case 'round': {
       const v = num(evaluateExpression(expr.arg, values, title));
-      if (v === null) return null;
-      const f = 10 ** (expr.digits ?? 0);
-      return Math.round(v * f) / f;
+      return v === null ? null : roundDecimal(v, expr.digits ?? 0);
     }
     case 'days_between': {
       const a = evaluateExpression(expr.from, values, title);
@@ -136,7 +138,7 @@ function coerce(def: FieldDef, v: ExprValue): FieldValue {
   if (v === null) return null;
   switch (def.type) {
     case 'number':
-      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+      return typeof v === 'number' && Number.isFinite(v) ? fifteenDigits(v) : null;
     case 'boolean':
       return typeof v === 'boolean' ? v : null;
     case 'date':
@@ -145,7 +147,7 @@ function coerce(def: FieldDef, v: ExprValue): FieldValue {
       return typeof v === 'string' && (def.options ?? []).some((o) => o.key === v) ? v : null;
     case 'text':
     case 'longtext':
-      return String(v);
+      return written(v);
     default:
       return null;
   }

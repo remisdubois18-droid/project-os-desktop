@@ -66,6 +66,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans le calendrier, une session de plusieurs jours se déplace avec son dernier jour.
 - Un projet déjà ouvert garde sa méthode. Pour en profiter : dans le Studio, ajoutez la nouvelle version avec « Méthodes prêtes à l’emploi… », puis ouvrez la Fiche projet, « Version de la méthode ». Pour la Méthode par phases, la Fiche projet suffit.
 
+### Studio et calculs
+
+- Dans une méthode, une règle « est ajouté » agit vraiment : le document, la réunion ou le point n’apparaît dans le projet que lorsque la règle joue. Le réglage « Dans le projet » le montre.
+- Les champs calculés sont justes au centime, comme dans un tableur, et se lisent avec deux décimales. Ceux des projets en cours sont corrigés à la première ouverture.
+- L’assistant « Créer ma méthode » demande à partir de quel niveau de criticité une règle joue, et refuse deux documents du même nom dans une même étape.
+- Retirer un choix d’une liste à choix multiples ne fait plus perdre les autres choix.
+
 ## 0.10.7
 
 ### Déroulés heure par heure

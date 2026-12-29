@@ -18,7 +18,7 @@ import { impossibleReasons } from './condition-analysis';
 import { METHOD_WRITE_LIMITS } from '../domain/method-validation';
 import { methodElementIds, newMethodElementId } from './ids';
 import { pointDetachments, pointRemovalRefusal, possibleContradictions } from './rule-editing';
-import { plural } from '../domain/text';
+import { foldText, plural } from '../domain/text';
 
 export type CheckKind = PhaseCheck['kind'];
 
@@ -241,6 +241,10 @@ export type MethodCheckId =
   | 'required_document_without_point'
   | 'rule_without_effect'
   | 'document_nothing_adds'
+  | 'meeting_nothing_adds'
+  | 'point_nothing_adds'
+  | 'rule_adds_present'
+  | 'same_name'
   | 'optional_question_read'
   | 'document_on_unapplied_point';
 
@@ -322,13 +326,20 @@ export function methodChecks(def: MethodDefinition): MethodCheck[] {
   const targeted = new Set<string>();
   const requiredByRule = new Set<string>();
   const includedByRule = new Set<string>();
+  const excludedByRule = new Set<string>();
   for (const rule of rules) {
     for (const e of rule.then) {
       targeted.add(e.target.id);
       if (e.do === 'require' && e.target.kind === 'deliverable') requiredByRule.add(e.target.id);
       if (e.do === 'include') includedByRule.add(e.target.id);
+      if (e.do === 'exclude') excludedByRule.add(e.target.id);
     }
   }
+  const presentAtStart = new Map([
+    ...deliverables.map((d) => ({ ...d, asked: 'demandé' })),
+    ...meetings.map((m) => ({ ...m, asked: 'demandée' })),
+    ...def.phases.flatMap((ph) => (ph.points ?? []).map((pt) => ({ ...pt, asked: 'demandé' }))),
+  ].flatMap((x) => (x.appliesByDefault === false ? [] : [[x.id, { label: x.label, asked: x.asked }] as const])));
   const count = (list: readonly { phase: string | null }[], key: string) => list.reduce((n, x) => n + (x.phase === key ? 1 : 0), 0);
   const stepHasPoint = (key: string): boolean => {
     const ph = def.phases[phaseIndex.get(key) ?? -1];
@@ -383,6 +394,35 @@ export function methodChecks(def: MethodDefinition): MethodCheck[] {
     }
   }
 
+  // Réunions et points que rien n'ajoute (D-875).
+  for (const m of meetings) {
+    const path = pathOf(m.phase);
+    if (path !== null && m.appliesByDefault === false && !includedByRule.has(m.id)) {
+      add('meeting_nothing_adds', path, `La réunion « ${m.label} » ne s’applique pas d’office et aucune règle de la méthode ne l’ajoute : elle ne sera jamais demandée.`);
+    }
+  }
+  def.phases.forEach((ph, i) => {
+    for (const pt of ph.points ?? []) {
+      if (pt.appliesByDefault === false && !includedByRule.has(pt.id)) {
+        add('point_nothing_adds', `phases[${i}]`, `Le point de validation « ${pt.label} » ne s’applique pas d’office et aucune règle de la méthode ne l’ajoute : il ne sera jamais demandé.`);
+      }
+    }
+  });
+
+  // Deux documents ou deux réunions du même nom dans la même étape ne se distinguent nulle part (D-877).
+  for (const [list, words] of [[deliverables, 'Deux documents attendus'], [meetings, 'Deux réunions attendues']] as const) {
+    const groups = new Map<string, { label: string; path: string; n: number }>();
+    for (const x of list) {
+      const path = pathOf(x.phase);
+      if (path === null) continue;
+      const key = `${path} ${foldText(x.label.trim())}`;
+      const g = groups.get(key);
+      if (g) g.n += 1;
+      else groups.set(key, { label: x.label.trim(), path, n: 1 });
+    }
+    for (const g of groups.values()) if (g.n > 1) add('same_name', g.path, `${words} portent le même nom, « ${g.label} », ${g.path === 'closure' ? 'à la fin du projet' : 'dans la même étape'} : rien ne les distingue à l’écran.`);
+  }
+
   // Règles : sans effet, jamais appliquée, question non obligatoire lue.
   const projectField = new Map(def.projectFields.map((f) => [f.key, f] as const));
   const scope = { typeLabel: 'fiche du projet', fields: def.projectFields, states: [] as WorkflowStateDef[], fromState: null };
@@ -390,6 +430,11 @@ export function methodChecks(def: MethodDefinition): MethodCheck[] {
     const path = `conditionalRules[${i}]`;
     const rn = ruleNameIn(rule, i);
     if (rule.then.length === 0) add('rule_without_effect', path, `La règle de la méthode ${rn} n’a aucun effet.`);
+    // « Est ajouté » sur un élément déjà là : sans effet, sauf si une autre règle le retire (D-875).
+    for (const e of rule.then) {
+      const present = e.do === 'include' && !excludedByRule.has(e.target.id) ? presentAtStart.get(e.target.id) : undefined;
+      if (present) add('rule_adds_present', path, `La règle de la méthode ${rn} ajoute « ${present.label} », déjà ${present.asked} dès le départ : elle ne change rien. Réglez « Dans le projet » sur « Seulement si une règle l’ajoute ».`);
+    }
     const reads = conditionReads(rule.when);
     // Une question absente est un BLOQUANT : l'analyse de la règle ne dirait que la même chose en double.
     if (reads.fields.every((k) => k === 'title' || projectField.has(k))) {

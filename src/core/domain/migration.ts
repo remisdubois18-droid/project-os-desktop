@@ -26,7 +26,9 @@ export interface MigratedValues {
 
 /** Valeur telle que le champ de la nouvelle version la garde ; `null` : perdue. Seule règle de l'annonce et du passage. */
 function carried(from: FieldDef | undefined, to: FieldDef, value: FieldValue): FieldValue | null {
-  const next = from ? carryValue(from, to, value) : value;
+  const moved = from ? carryValue(from, to, value) : value;
+  // SD-11 : un choix retiré de la méthode ne fait pas perdre ceux qui y sont encore.
+  const next = to.type === 'multienum' && Array.isArray(moved) ? moved.filter((k) => (to.options ?? []).some((o) => o.key === k)) : moved;
   const { value: kept, issue } = normalizeFieldValue(to, next);
   return issue ? null : kept;
 }
@@ -43,7 +45,12 @@ export function migrateFieldValues(fromDefs: FieldDef[], toDefs: FieldDef[], val
     }
     if (def.formula) continue; // recalculé ci-dessous
     const kept = carried(fromDefs.find((d) => d.key === key), def, value);
-    if (kept !== null) out[key] = kept;
+    if (kept !== null) {
+      out[key] = kept;
+      // Seuls les choix retirés sont annoncés et gardés dans l'historique, pas ceux qui restent.
+      const gone = def.type === 'multienum' && Array.isArray(kept) && Array.isArray(value) ? (value as string[]).filter((k) => !(kept as string[]).includes(k)) : [];
+      if (gone.length > 0) dropped.push({ field: key, value: gone });
+    }
     else if (!isEmpty(value)) dropped.push({ field: key, value });
   }
   const formulas = applyFormulas(toDefs, out, title);
