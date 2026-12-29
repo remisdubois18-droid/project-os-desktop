@@ -3,7 +3,7 @@
 .plan-load {
   margin-top: var(--space-1);
   max-height: 240px;
-  overflow-y: auto;
+  overflow: hidden auto;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface);

@@ -160,6 +160,8 @@ export interface ValuedByItem {
   readonly unit: string;
   /** Par élément, jours croissants ; seuls les jours jusqu'à `until` inclus ; éléments sans temps compté absents. */
   readonly byItem: ReadonlyMap<string, readonly ValuedItemActual[]>;
+  /** D-1053 : temps passé par élément jusqu'à `until` inclus, avec ou sans taux, dans l'unité de la charge. */
+  readonly spent: ReadonlyMap<string, number>;
   /** Quantité saisie sans taux appliqué (aucun montant inventé), et temps d'une autre unité : ni comptés ni convertis. */
   readonly unratedQuantity: number;
   readonly otherUnitEntries: number;

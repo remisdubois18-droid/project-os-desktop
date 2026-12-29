@@ -696,7 +696,8 @@ Si le budget complet dépasse l’enveloppe, une alerte le dit dans cette sectio
 La section **Valeur acquise**, sous **Détail des calculs**, répond à deux questions. Le travail fait coûte-t-il plus que prévu ? Le projet
 est-il en retard ? Il faut une méthode qui suit à la fois le budget et la charge.
 
-Le calcul s’arrête à la **date d’état**, écrite en haut de la section. C’est toujours la date du jour.
+Le calcul s’arrête à la **date d’état**, écrite en haut de la section. C’est la date du jour au départ. Choisissez un jour passé, ou cliquez
+**Fin du mois dernier** pour un point « au 31 du mois ».
 
 **Prévu calculé sur** choisit les dates du prévu. Au départ, c’est la dernière référence enregistrée dans **Références du planning** : une tâche
 ou une ligne du budget repoussée depuis garde son retard. Vous pouvez choisir une autre référence, ou **Dates actuelles du planning**. Sans
@@ -736,7 +737,10 @@ les mêmes cumuls. La valeur acquise n’est connue qu’à la date d’état : 
 
 **À savoir :**
 
-- Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même avec une référence.
+- À la date du jour, le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même avec une référence.
+- À un jour passé, le statut et le reste à faire réestimé sont ceux de ce jour-là, relus dans le Journal. Le temps passé s’arrête à ce jour. La charge
+  prévue, les montants du budget et les taux restent ceux d’aujourd’hui.
+- Un élément saisi dans l’application après ce jour garde son avancement d’aujourd’hui, sauf s’il a une fin réelle. La section en donne le nombre.
 - Un élément ajouté après la référence, ou qui n’y avait pas de date, compte à ses dates actuelles. La section en donne le nombre.
 - Un indice impossible à calculer s’affiche « — ». L’explication dit « non calculable ».
 - Une tâche annulée, sans coût ou sans date est écartée. Une ligne du budget annulée ou sans date aussi.
