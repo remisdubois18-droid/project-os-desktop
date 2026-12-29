@@ -546,6 +546,9 @@ export interface Item {
   copy?: true;
 }
 
+/** Éléments dont les statuts possibles se lisent en une fois, au plus (`items.listTransitions`) : une tranche de tableau. */
+export const TRANSITIONS_MAX = 200;
+
 export interface TransitionOption {
   to: string;
   label: string;

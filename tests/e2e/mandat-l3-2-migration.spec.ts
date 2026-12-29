@@ -21,6 +21,7 @@ import { launch, sandbox, choisirFichier } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirVueSimple } from './helpers/studio-reglages';
+import { estUneLecture } from './helpers/lectures-de-fond';
 
 type Json = Record<string, any>;
 
@@ -235,8 +236,7 @@ test.describe('Mandat D-288, l3-2 — deux projets en 1.0.0, un seul migré vers
     await essai.getByRole('button', { name: 'Fermer', exact: true }).click();
     await expect(essai).toBeHidden();
     // Lectures de fond de l'application (dont `checklist.counts`, compteur de la barre latérale, et `team.review`, celui d’« À vérifier », D-537) : seule une écriture compterait.
-    const lecture = (m: string) => /\.(get\w*|list|status|myPermissions|validate|overview|counts|progress|review)$/.test(m);
-    expect((await appels(etat.app!)).filter((m) => !lecture(m))).toEqual([]);
+    expect((await appels(etat.app!)).filter((m) => !estUneLecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     await viderEspion(etat.app!);
   });
