@@ -21,6 +21,9 @@ import { filterLabel, widgetTitle } from '../../../../core/portfolio/reporting';
 import { emptyReport, newReportWidget, REPORT_TEMPLATES } from '../../../../core/portfolio/report-templates';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
+import { jsonEqual } from '../../../../core/domain/canonical';
+import { tracked, trackChange, trackStep, type Tracked, type UndoStep } from '../../../components/undo/undo-history';
+import { UndoButtons } from '../../../components/undo/UndoButtons';
 import { BlockGrid } from '../../../components/blocks/BlockGrid';
 import { useCommitField } from '../../../components/commit-field';
 import { afterLeaveGuards } from '../../../components/leave-guard';
@@ -200,6 +203,9 @@ function Starters({ busy, onPick }: { busy: boolean; onPick: (name: string, defi
   );
 }
 
+/** Ce qu'une personne change dans un rapport. */
+type Shown = Pick<PortfolioReport, 'name' | 'definition'>;
+
 function ReportView({
   report,
   today,
@@ -233,7 +239,21 @@ function ReportView({
   const labelOf = (dim: ReportDim, keys: readonly string[]) => keys.map((k) => picked[`${dim}:${k}`] ?? (run.data ? filterLabel(run.data, dim, k) : '…')).join(', ');
   const [picked, setPicked] = useState<Record<string, string>>({});
 
-  const setDef = (patch: Partial<ReportDefinition>) => onChange({ definition: { ...def, ...patch } });
+  // « Annuler » (D-1109). Le rapport s'enregistre à chaque geste : la pile ne vaut que tant que l'écran montre ce qu'elle a laissé, sinon elle
+  // effacerait le changement d'une autre personne ou celui d'un refus.
+  const [trace, setTrace] = useState<Tracked<Shown>>(() => tracked({ name: report.name, definition: def }));
+  const onScreen: Shown = { name: report.name, definition: def };
+  const undoable = jsonEqual(trace.now, onScreen) ? trace : tracked(onScreen);
+  const change = (patch: Partial<Shown>) => {
+    setTrace(trackChange(undoable, { ...onScreen, ...patch }, null, Date.now()));
+    onChange(patch);
+  };
+  const stepBack = (step: UndoStep) => {
+    const next = trackStep(undoable, step);
+    setTrace(next);
+    onChange(next.now);
+  };
+  const setDef = (patch: Partial<ReportDefinition>) => change({ definition: { ...def, ...patch } });
   const setFilter = (dim: ReportDim, key: string | null) => setReading((list) => [...list.filter((f) => f.dim !== dim), ...(key === null ? [] : [{ dim, keys: [key] }])]);
   const isShared = (d: ReportDim) => (REPORT_SHARED_DIMS as readonly ReportDim[]).includes(d);
 
@@ -303,7 +323,8 @@ function ReportView({
         <span className="report-end">
           {editing ? (
             <>
-              <Button size="sm" onClick={() => afterLeaveGuards(() => onEditing(false))}>
+              <UndoButtons history={undoable.history} onStep={stepBack} />
+              <Button size="sm" onClick={() => afterLeaveGuards(() => (setTrace(tracked(onScreen)), onEditing(false)))}>
                 Terminer
               </Button>
               {def.widgets.length < REPORT_WIDGETS_MAX && (
@@ -351,7 +372,7 @@ function ReportView({
       )}
       {editing && (
         <div className="report-edit">
-          <NameField key={report.name} value={report.name} refuse={refuseName} onCommit={(name) => onChange({ name })} />
+          <NameField key={report.name} value={report.name} refuse={refuseName} onCommit={(name) => change({ name })} />
           {usesAmounts && currencies.length > 1 && (
             <FormField label="Devise des montants" htmlFor="rep-currency">
               <select id="rep-currency" value={def.currency} onChange={(e) => setDef({ currency: e.target.value })}>

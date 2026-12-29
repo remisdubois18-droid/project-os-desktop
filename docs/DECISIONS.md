@@ -526,3 +526,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1106 | L’icône de la barre des tâches propose trois gestes | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1106.md) |
 | D-1107 | « Tous les lundis » se comprend dans l’ajout rapide | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1107.md) |
 | D-1108 | Les premiers pas durent plus longtemps, les fiches de création sont plus courtes | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1108.md) |
+| D-1109 | « Annuler » et « Rétablir » valent dans tous les éditeurs où l’on compose | Choix du propriétaire (chantier « Au quotidien », 29/12), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1109.md) |
