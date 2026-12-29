@@ -13,8 +13,10 @@ import { journalEventText } from '../../../core/journal/action-labels';
 import type { Db } from '../../db/sqlite';
 import { parseJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
+import { awayFromQueue } from '../../shared/call-place';
+import { PosError } from '../../../core/contracts/errors';
 import { readMigrations } from './archive';
-import { throwIfAborted, type RunControl } from './operation';
+import { throwIfAborted, type RunControl, yieldToLoop } from './operation';
 import { expectedSchemaObjects, type MigrationsModule, type SchemaObject } from './schema';
 import { plural } from '../../../core/domain/text';
 
@@ -263,6 +265,13 @@ export class AuditService {
     return this.s.db;
   }
 
+  /** Lignes filtrées, de numéro inférieur à `before` : la suite se lit par la clé, sans reparcourir celles déjà rendues (D-895). */
+  private rowsBefore(f: AuditFilters, before: number, limit: number): Row[] {
+    const w = whereClause(f);
+    const sql = w.sql ? `${w.sql} AND e.seq < ?` : 'WHERE e.seq < ?';
+    return this.db.all<Row>(`SELECT ${COLUMNS} ${FROM} ${sql} ORDER BY e.seq DESC LIMIT ?`, ...w.params, before, limit);
+  }
+
   private rows(f: AuditFilters, limit: number, offset: number): Row[] {
     const w = whereClause(f);
     return this.db.all<Row>(
@@ -406,11 +415,12 @@ export class AuditService {
     return { events: this.enrich(this.rows(f, limit, offset)), total, limit, offset };
   }
 
-  /** Tous les événements correspondant aux filtres, par lots (export). */
-  *all(f: AuditFilters, batch = 500): Generator<AuditEvent[]> {
-    for (let offset = 0; ; offset += batch) {
-      const rows = this.rows(f, batch, offset);
+  /** Tous les événements correspondant aux filtres, de numéro inférieur à `before`, par lots (export). */
+  private *all(f: AuditFilters, before: number, batch = 500): Generator<AuditEvent[]> {
+    for (;;) {
+      const rows = this.rowsBefore(f, before, batch);
       if (rows.length === 0) return;
+      before = Number(rows.at(-1)!.seq);
       yield this.enrich(rows);
       if (rows.length < batch) return;
     }
@@ -563,25 +573,32 @@ export class AuditService {
    * CSV en flux (CH-100) : BOM, en-tête puis lignes émises par lots de 500 — jamais le document
    * entier en une seule chaîne. Chaque morceau est une suite complète de lignes `\r\n` : la
    * concaténation des morceaux est octet-pour-octet le `toCsv` historique (même échappement
-   * `csvCell`, même BOM, même séparateur). `ctl` : vérifié entre deux lots (annulation → erreur
-   * en amont, fichier temporaire supprimé par l'appelant). Rend le nombre de lignes écrites.
+   * `csvCell`, même BOM, même séparateur). La main est rendue entre deux lots (D-895), hors de la file des opérations en
+   * plusieurs étapes : l'application répond pendant l'export et l'annulation arrive (erreur en amont, fichier temporaire
+   * supprimé par l'appelant). Une ligne écrite au Journal pendant l'export n'y entre pas. Rend le nombre de lignes écrites.
    */
-  streamCsv(f: AuditFilters, emit: (chunk: string) => void, ctl?: RunControl): number {
-    emit(CSV_BOM + csvLines([CSV_HEADER]));
+  async streamCsv(f: AuditFilters, emit: (chunk: string) => void, ctl?: RunControl, isClosed: () => boolean = () => false): Promise<number> {
     let rows = 0;
-    for (const batch of this.all(f)) {
-      emit(csvLines(batch.map((e) => csvRow(e))));
-      rows += batch.length;
+    for (const chunk of this.csvChunks(f)) {
+      emit(chunk.text);
+      rows += chunk.rows;
+      await awayFromQueue(yieldToLoop);
       throwIfAborted(ctl);
+      if (isClosed()) throw new PosError('WORKSPACE_NOT_OPEN', 'L’Espace de travail a été fermé pendant l’export du Journal : aucun fichier n’a été gardé.');
     }
     return rows;
   }
 
+  private *csvChunks(f: AuditFilters): Generator<{ text: string; rows: number }> {
+    const last = Number(this.db.get<{ n: number | null }>('SELECT max(seq) AS n FROM events')?.n ?? 0);
+    yield { text: CSV_BOM + csvLines([CSV_HEADER]), rows: 0 };
+    for (const batch of this.all(f, last + 1)) yield { text: csvLines(batch.map((e) => csvRow(e))), rows: batch.length };
+  }
+
   /** Contenu CSV de tous les événements filtrés (colonnes documentées dans la fiche du chantier A). */
   csv(f: AuditFilters): { content: string; rows: number } {
-    const parts: string[] = [];
-    const rows = this.streamCsv(f, (c) => parts.push(c));
-    return { content: parts.join(''), rows };
+    const chunks = [...this.csvChunks(f)];
+    return { content: chunks.map((c) => c.text).join(''), rows: chunks.reduce((n, c) => n + c.rows, 0) };
   }
 }
 

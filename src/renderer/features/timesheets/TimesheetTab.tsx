@@ -22,6 +22,7 @@ import { loadCalendarsFor } from '../../api/workcal';
 import { usePeopleChanged } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { MoreHelp } from '../../components/MoreHelp';
+import { MoreButton, SLICE, sliceWith, useSlices } from '../../components/slices';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { applyEnd, buildReplan, loadReplan, loadShares, replanCandidates, type ReplanEntry } from './replan';
@@ -95,6 +96,13 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   // groupe « Terminés et annulés », replié par défaut (ouvert d'office s'il porte un temps de la semaine, que les totaux du jour comptent).
   const groups = useMemo(() => splitRows(week.rows), [week.rows]);
   const ordered = useMemo(() => [...groups.open, ...groups.closed], [groups]);
+  // Longues listes par tranches (D-897) ; une ligne où quelque chose est tapé reste dessinée, où qu'elle soit rangée après une relecture.
+  const slices = useSlices();
+  const typed = new Set([...draft.keys(), ...notes.keys()]);
+  const shownOf = (rows: TimesheetWeek['rows'], key: string): number =>
+    Math.max(slices.limitOf(key), typed.size === 0 ? 0 : sliceWith(rows.findLastIndex((r) => week.days.some((d) => typed.has(cellKey(r.itemId, d)))), SLICE));
+  const openShown = shownOf(groups.open, 'open');
+  const closedShown = shownOf(groups.closed, 'closed');
   const [closedOpen, setClosedOpen] = useState(() => closedGroupOpenByDefault(groups.closed));
   const closedGroupId = `timesheets-closed-group-${useId()}`;
   const changes = useMemo(() => draftChanges(week, draft, notes), [week, draft, notes]);
@@ -203,6 +211,15 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     </tr>
   );
 
+  const moreRow = (key: string, rows: number, shown: number) =>
+    rows > shown && (
+      <tr>
+        <td colSpan={week.days.length + 2}>
+          <MoreButton what="lignes de la semaine" rest={rows - shown} onMore={() => slices.more(key, shown)} />
+        </td>
+      </tr>
+    );
+
   if (week.rows.length === 0) {
     return <p className="muted small" data-timesheets="aucun-element">Aucun élément qui porte une charge dans ce projet.</p>;
   }
@@ -228,7 +245,10 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
               </th>
             </tr>
           </thead>
-          <tbody>{groups.open.map((r, i) => renderRow(r, i))}</tbody>
+          <tbody>
+            {groups.open.slice(0, openShown).map((r, i) => renderRow(r, i))}
+            {moreRow('open', groups.open.length, openShown)}
+          </tbody>
           {groups.closed.length > 0 && (
             <tbody data-timesheets="groupe-fermes" id={closedGroupId}>
               <tr>
@@ -239,7 +259,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
                   <span className="muted small"> — un temps s’y saisit encore (saisie tardive) ; un élément terminé garde un reste nul, un annulé n’a pas de reste.</span>
                 </th>
               </tr>
-              {closedOpen && groups.closed.map((r, k) => renderRow(r, groups.open.length + k))}
+              {closedOpen && groups.closed.slice(0, closedShown).map((r, k) => renderRow(r, groups.open.length + k))}
+              {closedOpen && moreRow('closed', groups.closed.length, closedShown)}
             </tbody>
           )}
           <tfoot>
@@ -484,6 +505,10 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
     run(() => call('timesheets.setRemaining', { projectId: summary.projectId, itemId, remaining }), remaining === null ? 'Reste à faire de nouveau calculé' : 'Reste à faire réestimé');
   const amount = (n: number | null) => (n === null ? '—' : formatAmount(n));
   const showMine = week.self !== null;
+  // Une ligne dont le reste est en cours de saisie reste dessinée, même si une relecture la déplace (D-897).
+  const [touched, setTouched] = useState<ReadonlySet<string>>(new Set());
+  const slices = useSlices();
+  const shown = Math.max(slices.limitOf('summary'), touched.size === 0 ? 0 : sliceWith(summary.rows.findLastIndex((r) => touched.has(r.itemId)), SLICE));
   const anyReestimate = writable && summary.rows.some((r) => r.canReestimate);
   return (
     <section className="timesheets-block" aria-labelledby="timesheets-summary-title" data-timesheets="tableau">
@@ -533,8 +558,8 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
               </tr>
             </thead>
             <tbody>
-              {summary.rows.map((r) => (
-                <tr key={r.itemId} data-item={r.ref}>
+              {summary.rows.slice(0, shown).map((r) => (
+                <tr key={r.itemId} data-item={r.ref} onInput={() => touched.has(r.itemId) || setTouched(new Set([...touched, r.itemId]))}>
                   <th scope="row">
                     <button type="button" className="link-button" onClick={() => ctx.openItem(r.itemId)}>
                       <span className="ref">{r.ref}</span> {r.title}
@@ -574,6 +599,13 @@ function SummaryTable({ data, ctx, onChanged }: { data: Loaded; ctx: ProjectCont
                   {anyReestimate && <td>{r.canReestimate ? <Reestimate key={`${r.itemId}:${r.estimate?.remaining ?? ''}`} row={r} unit={unit} busy={busy} onSet={setRemaining} /> : <span className="muted small">—</span>}</td>}
                 </tr>
               ))}
+              {summary.rows.length > shown && (
+                <tr>
+                  <td colSpan={6 + (showMine ? 1 : 0) + (anyReestimate ? 1 : 0)}>
+                    <MoreButton what="éléments" rest={summary.rows.length - shown} onMore={() => slices.more('summary', shown)} />
+                  </td>
+                </tr>
+              )}
             </tbody>
             <tfoot>
               <tr>
