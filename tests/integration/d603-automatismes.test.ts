@@ -4,7 +4,7 @@ import { addDays, toIsoDate } from '../../src/core/domain/dates';
 import { FLOW_CAP } from '../../src/core/domain/flows';
 import { collectProject } from '../../src/backend/modules/projectfile/select';
 import { AUTO_REMINDERS_MAX } from '../../src/core/reminders/personal';
-import { monde, nettoyer } from '../helpers/automatismes';
+import { jourTravaille, monde, nettoyer } from '../helpers/automatismes';
 
 afterEach(nettoyer);
 
@@ -15,7 +15,7 @@ describe('D-603 — automatismes d’un projet', () => {
     const { app, regle, action, etat } = await monde();
     await regle({ when: { kind: 'created' }, only: [{ kind: 'filled', is: false, field: 'echeance' }], then: [{ kind: 'date', field: 'echeance', days: 7 }] });
     const a = await action('Sans date');
-    expect(a.fields.echeance).toBe(addDays(today, 7));
+    expect(a.fields.echeance).toBe(jourTravaille(app, addDays(today, 7)));
     // La révision rendue est la bonne : la modification suivante passe.
     await app.call('items.update', { id: a.id, rev: a.rev, title: 'Renommée' });
     expect((await action('Avec date', { echeance: '2099-01-01' })).fields.echeance).toBe('2099-01-01');
@@ -37,7 +37,7 @@ describe('D-603 — automatismes d’un projet', () => {
     expect((await app.call('comment.list', { itemId: a.id })).comments.map((c) => c.text)).toEqual([`Fini : Devis (${a.ref})`]);
     expect((await app.call('reminder.list')).map((r) => r.note)).toEqual(['Relire Devis']);
     const made = (await app.call('items.list', { projectId: p.id })).find((i) => i.title === 'Vérifier : Devis')!;
-    expect(made).toMatchObject({ parentId: a.id, fields: { responsable: 'Nadia Exemple', echeance: addDays(today, 2) } });
+    expect(made).toMatchObject({ parentId: a.id, fields: { responsable: 'Nadia Exemple', echeance: jourTravaille(app, addDays(today, 2)) } });
     const fired = app.requireSession().db.all<{ data: string; entity_id: string }>("SELECT data, entity_id FROM events WHERE action = 'flows.fired'");
     expect(fired.map((e) => [e.entity_id, JSON.parse(e.data).Automatisme])).toEqual([[a.id, 'Clore']]);
   });

@@ -75,6 +75,8 @@ describe('D-787, marchés de tous les projets', () => {
       const f = await creer(p.id, 'fournisseur', nom);
       const m = await creer(p.id, 'marche', `Marché ${name}`, { titulaire: f.id, montant_initial: 1000, date_fin: '2020-01-31' });
       // Une facture sans commande : comptée, et signalée.
+      // Signé (D-866) : une facture sur un marché en préparation serait une alerte de plus.
+      await app.call('items.transition', { id: m.id, rev: m.rev, to: 'notifie' });
       await creer(p.id, 'facture', 'Facture', { marche: m.id, montant: 100 });
       lignes.push({ projectId: p.id, id: m.id });
       lus.push({ project: { id: p.id, name }, markets: projectMarkets(await app.call('procurement.summary', { projectId: p.id })) });
