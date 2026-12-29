@@ -1,7 +1,8 @@
 /**
  * Ce que fait la page à remplir dans le navigateur de la personne (D-703) : contrôler les réponses, puis enregistrer le fichier de réponse. Rien
  * n'est envoyé : la page n'a accès à aucun réseau (règle de sécurité posée par `page.ts`). Ce texte est fixe, sans aucune donnée du formulaire :
- * son empreinte est la seule que la page autorise à s'exécuter. Écrit pour un navigateur d'il y a plusieurs années, sans outil de construction.
+ * son empreinte est la seule que la page autorise à s'exécuter. Les réponses en cours sont gardées dans l'onglet (D-973) : elles survivent à un
+ * rechargement et partent avec l'onglet. Écrit pour un navigateur d'il y a plusieurs années, sans outil de construction.
  */
 export const PAGE_SCRIPT = String.raw`(function () {
   'use strict';
@@ -10,10 +11,14 @@ export const PAGE_SCRIPT = String.raw`(function () {
   var summary = document.getElementById('summary');
   var changed = false;
   var last = null;
+  var preview = form.hasAttribute('data-preview');
+  var place = 'project-os-formulaire:' + form.getAttribute('data-form');
   document.documentElement.classList.add('ready');
   form.hidden = false;
 
   function all(root, selector) { return Array.prototype.slice.call(root.querySelectorAll(selector)); }
+  var questions = all(form, '.question');
+  var controls = all(form, 'input, textarea, select');
   function clean(text) {
     return text
       .replace(/\r\n?/g, '\n')
@@ -64,11 +69,56 @@ export const PAGE_SCRIPT = String.raw`(function () {
     say(q, got.error || '');
     return got;
   }
+  // Question posée selon une autre réponse : la page dit la question et les réponses attendues.
+  function chosen(q) {
+    var select = q.querySelector('select');
+    if (select) return [select.value];
+    return all(q, 'input:checked').map(function (x) { return x.value; });
+  }
+  function asked(q) {
+    var when = q.getAttribute('data-when');
+    if (when === null) return true;
+    var parent = questions.filter(function (x) { return x.getAttribute('data-key') === when; })[0];
+    if (!parent || !asked(parent)) return false;
+    var wanted = JSON.parse(q.getAttribute('data-in'));
+    return chosen(parent).some(function (x) { return wanted.indexOf(x) >= 0; });
+  }
+  function arrange() {
+    questions.forEach(function (q) {
+      q.hidden = !asked(q);
+      if (q.hidden) say(q, '');
+    });
+    all(form, 'section').forEach(function (s) { s.hidden = all(s, '.question').every(function (q) { return q.hidden; }); });
+    all(form, '.clear').forEach(function (button) { button.hidden = !button.closest('.question').querySelector('input:checked'); });
+    if (!form.querySelector('.wrong')) summary.hidden = true;
+  }
+  function ticked(x) { return x.type === 'radio' || x.type === 'checkbox'; }
+  function keep() {
+    if (preview) return;
+    var filled = controls.some(function (x) { return ticked(x) ? x.checked : x.value !== ''; });
+    try {
+      if (filled) sessionStorage.setItem(place, JSON.stringify({ changed: changed, values: controls.map(function (x) { return ticked(x) ? x.checked : x.value; }) }));
+      else sessionStorage.removeItem(place);
+    } catch (e) { /* Navigateur qui ne garde rien : la page marche sans. */ }
+  }
+  function restore() {
+    if (preview) return;
+    var kept = null;
+    try { kept = JSON.parse(sessionStorage.getItem(place)); } catch (e) { return; }
+    if (!kept || !Array.isArray(kept.values) || kept.values.length !== controls.length) return;
+    controls.forEach(function (x, i) {
+      if (ticked(x)) x.checked = kept.values[i] === true;
+      else x.value = String(kept.values[i]);
+    });
+    changed = kept.changed === true;
+    document.getElementById('kept').hidden = false;
+  }
   function fileName(name) {
     var text = 'Réponse - ' + form.getAttribute('data-title') + ' - ' + name;
     return text.replace(/[\u0000-\u001f\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').slice(0, 120).trim().replace(/[. ]+$/, '') + '.posreponse';
   }
   function save() {
+    if (preview) return;
     var url = URL.createObjectURL(new Blob([last.text], { type: 'application/octet-stream' }));
     var link = document.createElement('a');
     link.href = url;
@@ -88,24 +138,41 @@ export const PAGE_SCRIPT = String.raw`(function () {
 
   all(form, '.clear').forEach(function (button) {
     var q = button.closest('.question');
-    q.addEventListener('change', function () { button.hidden = !q.querySelector('input:checked'); });
     button.addEventListener('click', function () {
       all(q, 'input:checked').forEach(function (x) { x.checked = false; });
-      button.hidden = true;
+      changed = true;
+      arrange();
+      keep();
       q.querySelector('input').focus();
     });
   });
-  form.addEventListener('input', function () { changed = true; });
+  document.getElementById('restart').addEventListener('click', function () {
+    if (!window.confirm('Effacer toutes vos réponses ?')) return;
+    form.reset();
+    questions.forEach(function (q) { say(q, ''); });
+    changed = false;
+    arrange();
+    keep();
+    document.getElementById('kept').hidden = true;
+    controls[0].focus();
+  });
+  form.addEventListener('input', function () {
+    changed = true;
+    keep();
+  });
   form.addEventListener('change', function (event) {
     var q = event.target.closest('.question');
     if (q && q.classList.contains('wrong')) check(q);
-    if (!form.querySelector('.wrong')) summary.hidden = true;
+    arrange();
+    keep();
   });
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     var answers = {};
     var name = '';
-    var wrong = all(form, '.question').filter(function (q) {
+    arrange();
+    var wrong = questions.filter(function (q) {
+      if (q.hidden) return false;
       var got = check(q);
       if (got.error) return true;
       if (!q.hasAttribute('data-key')) name = got.value;
@@ -125,13 +192,16 @@ export const PAGE_SCRIPT = String.raw`(function () {
     document.getElementById('file-name').textContent = last.name;
     save();
     changed = false;
+    keep();
     show(true);
   });
   document.getElementById('again').addEventListener('click', save);
   document.getElementById('back').addEventListener('click', function () { show(false); });
   window.addEventListener('beforeunload', function (event) {
-    if (!changed) return;
+    if (!changed || preview) return;
     event.preventDefault();
     event.returnValue = '';
   });
+  restore();
+  arrange();
 })();`;

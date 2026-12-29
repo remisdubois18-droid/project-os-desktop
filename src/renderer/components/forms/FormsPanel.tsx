@@ -186,9 +186,9 @@ export function FormsPanel({
           }}
         />
       )}
-      {open?.kind === 'send' && (
+      {open?.kind === 'send' && open.form.definition && (
         <Modal title={`Envoyer « ${open.form.title} »`} onClose={close} footer={<Button onClick={close}>Fermer</Button>}>
-          <SendForm title={open.form.title} write={(kind, target) => call('form.exportFile', { id: open.form.id, kind, ...target })} onWritten={q.reload} />
+          <SendForm questionnaire={open.form.definition.questionnaire} write={(kind, target) => call('form.exportFile', { id: open.form.id, kind, ...target })} onWritten={q.reload} />
           <p className="small muted">Une fois enregistré pour l’envoi, le formulaire ne se modifie plus. Vous pourrez le copier.</p>
         </Modal>
       )}

@@ -14,6 +14,7 @@ import { relationOf } from '../backend/util/folder-relation';
 import { broadFolderOf } from '../backend/util/system-folders';
 import type { BoardDesktopReminders } from './board-reminders';
 import type { DesktopReminders } from './desktop-reminders';
+import type { FormPreview } from './form-preview-host';
 import type { KeyShortcuts } from './key-shortcuts';
 import type { QuickWindow } from './quick-window';
 import type { SecretClipboard } from './secret-clipboard';
@@ -270,6 +271,7 @@ export function createShellHandlers(
   updater?: AppUpdater,
   getProjectFolders: () => readonly string[] = () => [],
   quickWindow?: Pick<QuickWindow, 'apply' | 'set' | 'hold'>,
+  formPreview?: Pick<FormPreview, 'open'>,
 ): Handlers<keyof ShellApi & string> {
   const quick = () => {
     if (!quickWindow) throw new PosError('UNSUPPORTED', 'Le raccourci d’ajout n’est pas disponible ici.');
@@ -401,6 +403,11 @@ export function createShellHandlers(
     'shell.setQuickAddShortcut': (p) => quick().set(p),
     'shell.holdQuickAddShortcut': (p) => {
       quick().hold(p.held);
+      return null;
+    },
+    'shell.previewForm': async (p) => {
+      if (!formPreview) throw new PosError('UNSUPPORTED', 'L’aperçu n’est pas disponible ici.');
+      await formPreview.open(p.questionnaire, p.look);
       return null;
     },
     // Mise à jour de l'application (D-338) : avis signé vérifié, installateur contrôlé, confirmation posée ici.

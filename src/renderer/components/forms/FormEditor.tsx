@@ -2,12 +2,12 @@
 import { useId, useState } from 'react';
 import type { FormRecord } from '../../../core/contracts/api/forms';
 import type { ObjectTypeDef } from '../../../core/contracts/method';
-import { move } from '../../../core/studio/editing';
 import { FORM_MORE_PLACE, placeLabel, placesFor, slotsOf, starterForm, validateForm, type FormDefinition, type FormTarget } from '../../../core/forms';
-import { SURVEY_MAX_QUESTIONS, newQuestion, questionnaireIssueText, type SurveyQuestion } from '../../../core/surveys';
+import { questionnaireIssueText, validateQuestionnaire, type SurveyQuestion } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../ui';
-import { QuestionRow } from './QuestionRow';
+import { usePagePreview } from './page-preview';
+import { QuestionList } from './QuestionList';
 
 /** Une place qui ne convient plus à la question devient « à la suite du texte », ou la première possible. */
 function placesAfter(def: FormDefinition, questions: readonly SurveyQuestion[], types: readonly ObjectTypeDef[]): FormDefinition['places'] {
@@ -38,7 +38,11 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
   const [busy, setBusy] = useState(false);
   const slots = slotsOf(def.target, types);
   const q = def.questionnaire;
-  const setQuestions = (questions: SurveyQuestion[]) => setDef((d) => ({ ...d, questionnaire: { ...d.questionnaire, questions }, places: placesAfter(d, questions, types) }));
+  const setQuestions = (questions: SurveyQuestion[]) => {
+    // La liste des manques date d'avant ce changement.
+    setProblems([]);
+    setDef((d) => ({ ...d, questionnaire: { ...d.questionnaire, questions }, places: placesAfter(d, questions, types) }));
+  };
   const setText = (patch: Partial<Pick<typeof q, 'title' | 'intro'>>) => setDef((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
   const retarget = (typeKey: string) => {
     const next = startOf({ kind: 'item', typeKey }, types);
@@ -48,6 +52,13 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
     setProblems([]);
   };
 
+  const showPage = usePagePreview();
+  const preview = async () => {
+    const checked = validateQuestionnaire(q);
+    setProblems(checked.ok ? [] : checked.issues.map(questionnaireIssueText));
+    setError(null);
+    if (checked.ok) await showPage(checked.questionnaire).catch((e: unknown) => setError(toApiError(e)));
+  };
   const save = async () => {
     if (busy || !slots) return;
     const checked = validateForm(def, slots);
@@ -73,6 +84,7 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
       footer={
         <>
           <Button onClick={onClose}>Annuler</Button>
+          <Button onClick={() => void preview()}>Voir la page</Button>
           <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy} data-shortcut="save">
             Enregistrer le formulaire
           </Button>
@@ -108,36 +120,25 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
         </FormField>
         <h3>Questions</h3>
         <p className="small muted">Le nom de la personne est toujours demandé en premier.</p>
-        <ol className="survey-edit-list">
-          {q.questions.map((question, i) => (
-            <QuestionRow
-              key={question.field.key}
-              fold
-              q={question}
-              index={i}
-              count={q.questions.length}
-              onChange={(next) => setQuestions(q.questions.map((x, k) => (k === i ? next : x)))}
-              onMove={(delta) => setQuestions(move(q.questions, i, delta))}
-              onRemove={() => setQuestions(q.questions.filter((_, k) => k !== i))}
-            >
-              {slots && (
-                <div className="form-field">
-                  <label htmlFor={`${id}-place-${question.field.key}`}>Où va la réponse</label>
-                  <select id={`${id}-place-${question.field.key}`} value={def.places[question.field.key] ?? ''} onChange={(e) => setDef((d) => ({ ...d, places: { ...d.places, [question.field.key]: e.target.value } }))}>
-                    {placesFor(question, slots).map((p) => (
-                      <option key={p} value={p}>
-                        {placeLabel(p, slots)}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-            </QuestionRow>
-          ))}
-        </ol>
-        <Button disabled={q.questions.length >= SURVEY_MAX_QUESTIONS} onClick={() => setQuestions([...q.questions, newQuestion(q.questions, `Question ${q.questions.length + 1}`, 'longtext')])}>
-          Ajouter une question
-        </Button>
+        <QuestionList
+          fold
+          questions={q.questions}
+          onChange={setQuestions}
+          extra={(question) =>
+            slots && (
+              <div className="form-field">
+                <label htmlFor={`${id}-place-${question.field.key}`}>Où va la réponse</label>
+                <select id={`${id}-place-${question.field.key}`} value={def.places[question.field.key] ?? ''} onChange={(e) => setDef((d) => ({ ...d, places: { ...d.places, [question.field.key]: e.target.value } }))}>
+                  {placesFor(question, slots).map((p) => (
+                    <option key={p} value={p}>
+                      {placeLabel(p, slots)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )
+          }
+        />
         {problems.length > 0 && (
           <div className="banner banner-error" role="alert">
             <strong>Ce formulaire n’est pas encore complet.</strong>
