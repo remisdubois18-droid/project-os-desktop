@@ -11,8 +11,8 @@
 import { PosError } from '../../../../core/contracts/errors';
 import type { RemoteConfig } from '../../../../core/contracts/api/connectors';
 import { IcsUnreadable, editResource, isRecurring, newResource, occurrenceOf, readResource } from '../../../../core/connectors/agenda/ics-resource';
-import { isDay, touches } from '../../../../core/connectors/agenda/moments';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaMoment, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { touches } from '../../../../core/connectors/agenda/moments';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaUnread, type AgendaWritten } from '../../../../core/connectors/agenda/port';
 import { addDays } from '../../../../core/domain/dates';
 import { elementContent, elementContents, withoutCdata } from '../../../../core/domain/linear-text';
 import { hostOf } from '../../../../core/providers/endpoint';
@@ -131,14 +131,20 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
     };
   };
 
-  const read = (text: string, id: string, etag: string | null): AgendaEvent[] => {
-    try {
-      return readResource({ text, id, etag, stationZone: p.stationZone });
-    } catch (e) {
-      if (e instanceof IcsUnreadable) throw new PosError('CONFLICT', `${e.message} La lecture est refusée plutôt qu’incomplète. Rien n’a été modifié.`);
-      throw e;
-    }
-  };
+  /** Sans `unread` : le premier événement illisible est une erreur qui le nomme (`AgendaUnreadError`). */
+  const read = (text: string, id: string, etag: string | null, more: { unread?: ((e: AgendaUnread) => void) | undefined; occurrences?: boolean } = {}): AgendaEvent[] =>
+    readResource({
+      text,
+      id,
+      etag,
+      stationZone: p.stationZone,
+      ...more,
+      unread:
+        more.unread ??
+        ((e) => {
+          throw new AgendaUnreadError(e);
+        }),
+    });
 
   /** Issue d'une écriture : refus net, conflit, ou inconnue si la réponse manque. */
   const settled = (r: TypedExchange, what: string): Extract<TypedExchange, { ok: true }>['response'] => {
@@ -199,7 +205,7 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       return found;
     },
 
-    async list({ calendarId, from, to }) {
+    async list({ calendarId, from, to, unread }) {
       const url = absolute(calendarId);
       // Marge d'un jour de chaque côté : la période est civile, celle du standard est en temps universel.
       const [start, end] = [`${addDays(from, -1).replace(/-/g, '')}T000000Z`, `${addDays(to, 1).replace(/-/g, '')}T000000Z`];
@@ -222,16 +228,15 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       };
       const plain = await query(false);
       const series = new Set(plain.filter((r) => isRecurring(r.text)).map((r) => r.id));
-      const events = plain.filter((r) => !series.has(r.id)).flatMap((r) => read(r.text, r.id, r.etag));
+      const events = plain.filter((r) => !series.has(r.id)).flatMap((r) => read(r.text, r.id, r.etag, { unread }));
       if (series.size) {
         const seen = new Set<string>();
         for (const r of await query(true)) {
           if (!series.has(r.id)) continue;
-          for (const e of read(r.text, r.id, r.etag)) {
-            // Occurrences développées : le serveur peut retirer la règle ; elles restent celles d'une série.
-            const id = e.id.includes('#') ? e.id : `${r.id}#${occurrenceKey(e.start)}`;
-            if (!seen.has(id)) events.push({ ...e, id, recurring: true });
-            seen.add(id);
+          // Occurrences développées : le serveur peut retirer la règle ; elles restent celles d'une série.
+          for (const e of read(r.text, r.id, r.etag, { unread, occurrences: true })) {
+            if (!seen.has(e.id)) events.push(e);
+            seen.add(e.id);
           }
         }
       }
@@ -279,12 +284,6 @@ export function caldavPort(p: { server: CaldavServer; secret: string | null; sta
       settled(await exchangeTyped(remote, p.secret, 'DELETE', { 'if-match': etag }, undefined, resourceUrl(id)), 'Retrait de l’événement');
     },
   };
-}
-
-/** Forme de `RECURRENCE-ID` d'une occurrence rendue sans elle. */
-function occurrenceKey(m: AgendaMoment): string {
-  if (isDay(m)) return m.date.replace(/-/g, '');
-  return `${m.dateTime.replace(/[-:]/g, '')}00${m.timeZone === 'UTC' ? 'Z' : ''}`;
 }
 
 /** Un intermédiaire qui compresse affaiblit l'ETag (`W/`) ou le suffixe (`-gzip`) : même révision. */

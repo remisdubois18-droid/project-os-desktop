@@ -15,6 +15,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/met
 import { canonicalJson, jsonEqual } from '../domain/canonical';
 import { displayValue, isPersonField } from '../domain/fields';
 import { findState, findWorkflow } from '../domain/method-model';
+import { receivedTitle } from '../domain/text';
 import { isLinkField, linkedIds } from '../domain/link-fields';
 import { importTargets, readTargetCell } from '../imports';
 import { currentName, type PersonResolver } from '../people';
@@ -31,9 +32,9 @@ export function fieldOf(type: ObjectTypeDef, target: string): FieldDef | undefin
   return target.startsWith('field:') ? type.fields.find((f) => f.key === target.slice(6)) : undefined;
 }
 
-/** Valeur actuelle d'une cible dans Project OS. */
+/** Valeur actuelle d'une cible dans Project OS ; titre nettoyé comme celui qu'on lit (D-851) : un signe invisible n'est pas un écart. */
 export function itemValue(item: Pick<Item, 'title' | 'state' | 'phase' | 'fields'>, target: string): TargetValue {
-  if (target === 'title') return item.title;
+  if (target === 'title') return receivedTitle(item.title);
   if (target === 'state') return item.state;
   if (target === 'phase') return item.phase;
   return item.fields[target.slice(6)] ?? null;

@@ -214,6 +214,40 @@ export function causeOf(r: Pick<SyncRow, 'outcome' | 'error' | 'details'>): Sync
 
 export type Config = { spreadsheet: SpreadsheetConfig } | { calendar: CalendarConfig };
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === 'string' && v !== '';
+
+/** Volet attendu pour le type de la connexion, tel qu'il est rangé ; `null` s'il manque. */
+function storedPane(r: Pick<ConnectionRow, 'kind' | 'config'>): Record<string, unknown> | null {
+  const raw = parseJson<unknown>(r.config, null);
+  const pane = isRecord(raw) ? raw[r.kind === 'spreadsheet' ? 'spreadsheet' : 'calendar'] : null;
+  return isRecord(pane) ? pane : null;
+}
+
+/**
+ * Réglages rangés d'une connexion, rendus tels quels s'ils ont de quoi servir pour son type ; sinon `null` (D-854). Contrôle de
+ * forme seulement : les bornes de la saisie (longueur d'un nom de feuille…) ne valent pas pour ce qui est déjà enregistré.
+ */
+export function storedConfig(r: Pick<ConnectionRow, 'kind' | 'config'>): Config | null {
+  const pane = storedPane(r);
+  if (!pane) return null;
+  const records =
+    isText(pane.typeKey) && Array.isArray(pane.fields) && pane.fields.length > 0 && pane.fields.every((f) => isRecord(f) && isText(f.target) && isText(f.column)) && (pane.valueMappings === undefined || isRecord(pane.valueMappings));
+  const sound = r.kind === 'spreadsheet' ? records && isText(pane.idColumn) : pane.direction === 'incoming' ? records : isRecord(pane.include);
+  return sound ? (parseJson<unknown>(r.config, null) as Config) : null;
+}
+
+export const brokenConfigText = (label: string): string => `Les réglages enregistrés de la connexion « ${label} » sont abîmés ou ne vont pas avec son type : réglez-la de nouveau, ou retirez-la. Rien n’est lu ni écrit.`;
+
+/** Réglages vides à la place de réglages abîmés : le type d'élément et le sens encore lisibles restent, pour ne pas en changer sans le voir. */
+export function blankConfig(r: Pick<ConnectionRow, 'kind' | 'config' | 'label'>): Config {
+  const pane = storedPane(r);
+  const typeKey = isText(pane?.typeKey) ? pane.typeKey : '';
+  if (r.kind === 'spreadsheet') return { spreadsheet: { typeKey, idColumn: 'Référence', fields: [] } };
+  if (pane?.direction === 'incoming') return { calendar: { direction: 'incoming', typeKey, fields: [] } };
+  return { calendar: { calendarName: r.label, include: { actions: true, milestones: true, meetings: true } } };
+}
+
 export const incomingCalendar = (cfg: Config): IncomingCalendarConfig | null => 'calendar' in cfg && cfg.calendar.direction === 'incoming' ? cfg.calendar : null;
 export const calendarSheet = (cfg: IncomingCalendarConfig): SpreadsheetConfig => ({ typeKey: cfg.typeKey, idColumn: 'UID', fields: cfg.fields.map((f) => ({ ...f, master: 'file' })), ...(cfg.valueMappings ? { valueMappings: cfg.valueMappings } : {}) });
 export const INCOMING_MANUAL = 'Un agenda entrant utilise un fichier local et une confirmation manuelle de chaque synchronisation.';

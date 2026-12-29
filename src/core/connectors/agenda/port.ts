@@ -3,7 +3,8 @@
  * service (CalDAV, Outlook par Graph, Google Agenda) ; le moteur compare, montre et applique, le port seul parle au réseau.
  *
  * Règles communes à tous les ports :
- * - **lecture complète ou refus** : une page manquante est une erreur, jamais une liste plus courte ;
+ * - **lecture complète ou refus** : une page manquante est une erreur, jamais une liste plus courte ; un seul événement illisible
+ *   est **nommé** à qui le demande (`unread`, D-850), jamais passé sous silence ;
  * - **écriture conditionnelle** : `update` et `remove` exigent la révision lue (`etag`) ; l'événement changé entre-temps
  *   rend `AgendaConflictError`, il n'est jamais écrasé ;
  * - **issue inconnue** : une écriture coupée sans réponse rend `AgendaUnknownOutcomeError` ; elle n'est jamais renvoyée seule ;
@@ -11,6 +12,7 @@
  * - un événement privé ou confidentiel est rendu avec `private: true` et **sans** titre, description ni lieu ;
  * - aucun message d'erreur ne porte un jeton, un mot de passe ni le corps d'une réponse.
  */
+import { PosError } from '../../contracts/errors';
 
 export const AGENDA_PROVIDERS = ['caldav', 'microsoft', 'google'] as const;
 export type AgendaProvider = (typeof AGENDA_PROVIDERS)[number];
@@ -46,6 +48,19 @@ export interface AgendaEvent extends Omit<AgendaDraft, 'ownKey'> {
   recurring: boolean;
 }
 
+/** Événement qui existe dans l'agenda, mais que Project OS ne sait pas lire : jamais pris pour un événement supprimé. */
+export interface AgendaUnread {
+  id: string;
+  ownKey: string | null;
+  /** Vide : sans titre, ou événement privé (`private`). */
+  title: string;
+  private: boolean;
+  /** Jour écrit dans l'événement ; `null` : illisible aussi. */
+  date: string | null;
+  /** Phrase entière. */
+  reason: string;
+}
+
 export interface AgendaCalendar {
   id: string;
   label: string;
@@ -62,14 +77,25 @@ export interface AgendaPort {
   readonly provider: AgendaProvider;
   /** Agendas ouverts à la personne. */
   calendars(): Promise<AgendaCalendar[]>;
-  /** Événements qui touchent `[from, to[` (jours civils `AAAA-MM-JJ`). */
-  list(p: { calendarId: string; from: string; to: string }): Promise<AgendaEvent[]>;
-  /** Un événement par son identifiant ; `null` : il n'existe plus. */
+  /**
+   * Événements qui touchent `[from, to[` (jours civils `AAAA-MM-JJ`). `unread` reçoit chaque événement illisible, et les autres
+   * sont rendus ; sans lui, un événement illisible refuse la lecture.
+   */
+  list(p: { calendarId: string; from: string; to: string; unread?: (e: AgendaUnread) => void }): Promise<AgendaEvent[]>;
+  /** Un événement par son identifiant ; `null` : il n'existe plus ; illisible : `AgendaUnreadError`. */
   get(p: { calendarId: string; id: string }): Promise<AgendaEvent | null>;
   /** Un événement qui porte déjà cette clé, même hors de la période lue, rend `AgendaExistsError` : jamais de doublon. */
   create(p: { calendarId: string; draft: AgendaDraft }): Promise<AgendaWritten>;
   update(p: { calendarId: string; id: string; etag: string; draft: AgendaDraft }): Promise<AgendaWritten>;
   remove(p: { calendarId: string; id: string; etag: string }): Promise<void>;
+}
+
+/** L'événement existe, mais ne se lit pas : ni supprimé, ni modifié. */
+export class AgendaUnreadError extends PosError {
+  constructor(readonly event: AgendaUnread) {
+    super('CONFLICT', `${event.reason} Rien n’a été modifié.`);
+    this.name = 'AgendaUnreadError';
+  }
 }
 
 /** L'événement a changé, ou a disparu, depuis sa lecture : rien n'a été écrit. */

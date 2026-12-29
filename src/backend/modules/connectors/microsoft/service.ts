@@ -43,6 +43,7 @@ import { M365_ICS_PRODID, readGraphEvent, type GraphEvent } from '../../../../co
 import { invitationProblems, invitationRequest, invitationTransactionId, teamsJoinUrl, type InvitationInput } from '../../../../core/connectors/microsoft/invitation';
 import { addDays } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
+import { onceEach } from '../../../../core/domain/mail-address';
 import { plural } from '../../../../core/domain/text';
 import { originOf } from '../../../../core/providers/endpoint';
 import { scrubSecrets } from '../../../../core/providers/transport';
@@ -750,7 +751,7 @@ export class MicrosoftService {
 
   private async mailOutgoing(p: MailInput, minute: string): Promise<{ r: AccountRow; from: string; message: string; out: Outgoing }> {
     const { r, from } = await this.sender(p, 'mail');
-    const to = p.to.map((x) => x.trim());
+    const to = onceEach(p.to.map((x) => x.trim()));
     const bad = to.filter((x) => !validAddress(x));
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.map((b) => b.replace(/[\r\n]+/g, ' ')).join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');
