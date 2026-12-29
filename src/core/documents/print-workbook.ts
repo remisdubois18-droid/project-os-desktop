@@ -205,6 +205,13 @@ function typedPlacements(doc: PrintDocument, at: number[][], typed: PrintWorkboo
   return out;
 }
 
+/** Largeur des colonnes selon leur plus long texte, de 10 à 50 signes : sans elle, une vraie date s'affiche « ##### ». */
+function columnWidths(doc: PrintDocument): string {
+  const widths: number[] = [];
+  for (const t of doc.tables) for (const r of [t.columns, ...t.rows, ...(t.foot ? [t.foot] : [])]) t.columns.forEach((_, i) => (widths[i] = Math.min(50, Math.max(widths[i] ?? 10, (r[i] ?? '').length + 2))));
+  return widths.length === 0 ? '' : `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols>`;
+}
+
 /**
  * Classeur `.xlsx` d'une feuille pour `doc` ; `sheetName` : nom de la feuille (par défaut le titre du document) ; `typed` :
  * option des cellules typées (CH-160) — absente, le classeur est celui d'avant l'option, à l'octet.
@@ -241,7 +248,7 @@ export function printWorkbook(doc: PrintDocument, sheetName?: string, typed?: Pr
       .sort((a, b) => a[0] - b[0])
       .map(([li, cols]) => `<row r="${li + 1}">${[...cols.entries()].sort((a, b) => a[0] - b[0]).map(([ci, v]) => `<c r="${columnName(ci)}${li + 1}" s="${v.style}"/>`).join('')}</row>`)
       .join('');
-    start = start.replace('<sheetData/>', `<sheetData>${seeded}</sheetData>`);
+    start = start.replace('<sheetData/>', `${columnWidths(doc)}<sheetData>${seeded}</sheetData>`);
   }
   const sheet = editSheetXml(start, { cells: [], appended: rows, cleared: [] }, { dates: typed ? new Set([TYPED_STYLE.date]) : new Set(), date1904: false });
   parts['xl/worksheets/sheet1.xml'] = sheet.xml;

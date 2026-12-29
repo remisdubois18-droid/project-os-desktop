@@ -5,6 +5,7 @@ import { exportColorsSchema } from '../../src/core/contracts/api/export-looks';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { minimalWorkbook } from '../../src/core/connectors/xlsx-sheet';
+import { printWorkbook } from '../../src/core/documents/print-workbook';
 import { rowTints, TINTS } from '../../src/core/documents/tints';
 import { tasksPrintDocument } from '../../src/core/documents/tasks-print';
 import { taskColors, taskFields, taskTotals, type TaskFacts } from '../../src/core/domain/all-tasks-list';
@@ -148,6 +149,8 @@ describe('D-1169 : la liste commune dans un fichier', () => {
     expect(table!.rows[2]![2]).toBe('—');
     expect(typed.tables[0]!.map((r) => r![2])).toEqual([{ kind: 'number', value: 0.25 }, { kind: 'number', value: 2.5 }, null, { kind: 'number', value: 4 }]);
     expect(table!.foot!.map(plain)).toEqual(['', '', 'Somme : 6,75 j', '']);
+    // Colonnes à la largeur de leur contenu, avant les lignes : une vraie date s'affiche en entier.
+    expect(printWorkbook(doc, 'Tâches', typed).parts.find((p) => p.name === 'xl/worksheets/sheet1.xml')!.text).toMatch(/<cols><col min="1" max="1" width="\d+" customWidth="1"\/>.*<\/cols><sheetData>/s);
   });
   it('sans affichage en liste, la table de départ, projet par projet', () => {
     const { doc } = tasksPrintDocument({ projects, today: '2026-12-29', footer: '' });
