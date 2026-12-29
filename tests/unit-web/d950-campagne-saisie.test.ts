@@ -167,4 +167,22 @@ describe('saisie', () => {
     await s.send();
     expect(calls.find((c) => c.method === 'items.transition')!.params).toMatchObject({ to: 'en_echec', comment: 'Vu deux fois' });
   });
+
+  it('état intermédiaire : le passage est offert avec les champs du test, et la saisie part avec lui', async () => {
+    const def = edited((d) => {
+      const w = findWorkflow(d, 'execution')!;
+      w.states.push({ key: 'en_cours', label: 'En cours', category: 'active' });
+      w.transitions = [
+        { from: ['a_executer'], to: 'en_cours', conditions: [{ op: 'filled', field: 'testeur' }] },
+        { from: ['en_cours'], to: 'reussie' },
+      ];
+    });
+    const s = open(def);
+    expect(s.text()).toContain('La méthode demande d’abord « En cours ».');
+    expect(s.field('run-testeur')!.props.value).toBe('Camille');
+    await s.click('En cours');
+    expect(calls.map((c) => c.params.fields ?? c.params.to)).toEqual([{ testeur: 'Camille' }, 'en_cours']);
+    expect(s.title()).toBe('T1 — Titre t1');
+    expect(s.button('Réussi et suivant')).toBeDefined();
+  });
 });
