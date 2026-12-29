@@ -50,6 +50,8 @@ function forgetHistory(db: WorkspaceSession['db'], itemIds: readonly string[]): 
 export function purgeConnectorItems(s: WorkspaceSession, itemIds: readonly string[]): PurgeOwned {
   const { db } = s;
   forgetHistory(db, itemIds);
+  // Empreintes d'événements vus : elles se recalculent depuis l'agenda, une surveillance repart donc de zéro.
+  db.run('UPDATE connector_checks SET seen = NULL, fresh = NULL, changed_at = NULL, changed_count = NULL WHERE seen IS NOT NULL');
   for (const id of itemIds) {
     // Événement écrit par Project OS : gardé pour pouvoir le retirer. Né dans l'agenda, il redevient un événement ordinaire.
     db.run("UPDATE connector_agenda_links SET item_id = NULL, base = NULL WHERE item_id = ? AND origin = 'project' AND event_id IS NOT NULL", id);
@@ -75,6 +77,7 @@ export function purgeConnectorProject(s: WorkspaceSession, projectId: string): n
     }
   }
   return (
+    db.run('DELETE FROM connector_checks WHERE project_id = ?', projectId).changes +
     db.run('DELETE FROM connector_links WHERE connection_id IN (SELECT id FROM connector_connections WHERE project_id = ?)', projectId).changes +
     db.run('DELETE FROM connector_agenda_links WHERE connection_id IN (SELECT id FROM connector_agenda_connections WHERE project_id = ?)', projectId).changes
   );

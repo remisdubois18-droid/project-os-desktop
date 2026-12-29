@@ -221,7 +221,7 @@ const EXCEPTIONS: Record<string, string> = {
   ...Object.fromEntries(['extensions.install', 'extensions.disable', 'extensions.enable', 'extensions.uninstall', 'extensions.create', 'extensions.setPolicy'].map((m) => [m, 'gestion des extensions du poste, aucun projet'])),
   'extensions.run': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
   'extensions.panelAction': 'opération de service : ses écritures passent par les services (garde au service, refus sans jeton)',
-  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
+  ...Object.fromEntries(['connectors.mailCreate', 'connectors.mailArchive', 'connectors.mailTest', 'connectors.mailMessages', 'connectors.mailPreviewSend', 'connectors.mailTestSend', 'connectors.mailConnect', 'connectors.mailDisconnect', 'connectors.mailSetFolder'].map((m) => [m, 'connexion de messagerie du poste, aucune ligne de projet'])),
   ...Object.fromEntries(['connectors.channelSetAddress', 'connectors.channelArchive', 'connectors.channelSend'].map((m) => [m, 'canal de discussion du poste (D-588) : table propre au poste, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.setPreferences', 'ui.resetPreferences'].map((m) => [m, 'préférences d’affichage, aucune ligne de projet'])),
   ...Object.fromEntries(['ui.keepUnsaved', 'ui.claimUnsaved', 'ui.discardUnsaved'].map((m) => [m, 'saisie mise à l’abri avant le verrouillage (FDP-04), table propre au poste, aucune ligne de projet'])),
@@ -246,6 +246,7 @@ EXCEPTIONS['portfolio.saveCriterion'] = 'critère de priorité du portefeuille (
 EXCEPTIONS['portfolio.archiveCriterion'] = 'critère de priorité du portefeuille (ressource de l’espace), pas une ligne de projet';
 
 // D-586 : arrêt de l'envoi vers un agenda.
+for (const m of ['connectors.healthCheck', 'connectors.healthWatch', 'connectors.healthSetEnd', 'connectors.healthSeen']) EXCEPTIONS[m] = 'état d’une connexion (D-1020, D-1023) : table propre au poste, aucune ligne de projet';
 EXCEPTIONS['connectors.agendaStop'] = 'arrêt d’une mise à jour en cours : aucune ligne écrite, l’application arrêtée est déjà gardée';
 
 // BAO-9 (ajout seul, relance D-264/D-265, R-2) : phrase d'envoi du compte rendu — celle du projet passe par `assertWritable` dans

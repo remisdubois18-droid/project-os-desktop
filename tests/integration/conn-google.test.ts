@@ -170,7 +170,8 @@ describe('Compte Google', () => {
   it('accès retiré chez Google : l’écran en est averti, sans ligne au Journal ; un renouvellement réussi ne dit rien', async () => {
     const a = await connected();
     const notices: ChangeNotice[] = [];
-    app.onChange((n) => notices.push(...n));
+    // L'état des connexions a son propre avis (D-1020) : ici, ceux du compte.
+    app.onChange((n) => notices.push(...n.filter((x) => x.entityKind !== 'connector_check')));
     sim.valid.clear();
     await app.call('connectors.googleCalendars', { id: a.id });
     expect(notices).toEqual([]);
@@ -491,6 +492,29 @@ describe('agenda dans les deux sens avec un compte Google', () => {
     const run = await app.call('connectors.agendaApply', { id: again.id, fingerprint: send.fingerprint, choices: {}, consent: true });
     expect([run.lines[0]!.outcome, sim.events.get(TEAM)!.length]).toEqual(['changed', 1]);
     expect((await app.call('connectors.agendaAnalyse', { id: again.id })).rows).toMatchObject([{ kind: 'linked', changes: [{ direction: 'conflict', agenda: '01/09/2027' }] }]);
+  });
+
+  it('un événement sans date et un agenda illisible n’arrêtent pas les autres (D-1021) ; l’événement relié n’est pas dit supprimé', async () => {
+    const { c } = await linked();
+    sim.calendars.push({ summary: 'Sans identifiant', accessRole: 'owner' } as never);
+    const [event] = sim.events.get(TEAM)!;
+    sim.events.get(TEAM)!.push({ ...event!, id: 'autre', summary: 'Comité', start: { date: '2026-11-18' }, end: { date: '2026-11-19' }, extendedProperties: undefined } as never);
+    Object.assign(event!, { start: {}, end: {}, etag: '"sans-date"' });
+    const a = await app.call('connectors.agendaAnalyse', { id: c.id });
+    expect(a.unread).toEqual([{ title: 'Relire', date: null, reason: 'Ses dates ne se lisent pas.' }]);
+    expect(a.rows.map((r) => [r.kind, r.title])).toEqual([['new_in_agenda', 'Comité']]);
+  });
+
+  it('fin annoncée de la connexion : gardée au renouvellement, dite dans l’état des connexions (D-1020)', async () => {
+    clockAt = '2026-11-02T08:00:00.000Z';
+    sim.refreshExpiresIn = 7 * 86_400;
+    const a = await connected();
+    expect(a.endsAt).toBe('2026-11-09T08:00:00.000Z');
+    sim.refreshExpiresIn = null;
+    clockAt = '2026-11-07T08:00:00.000Z';
+    await app.call('connectors.googleTest', { id: a.id });
+    expect((await account(a.id)).endsAt).toBe('2026-11-09T08:00:00.000Z');
+    expect((await app.call('connectors.health')).find((h) => h.id === a.id)).toMatchObject({ family: 'google', state: 'soon', todo: expect.stringContaining('Reconnectez le compte avant le') });
   });
 
   it('un compte dit ce qui se sert de lui : agendas, et ce que Google annulerait avec lui', async () => {

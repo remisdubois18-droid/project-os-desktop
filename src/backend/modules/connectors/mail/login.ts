@@ -83,6 +83,7 @@ export class MailLogins extends LoginKeeper<LoginTarget> {
       state: this.stateOf(t),
       pending: this.pendingOf(t.id),
       lastError: this.lastError.get(t.id) ?? null,
+      endsAt: this.endOf(t),
     };
   }
 

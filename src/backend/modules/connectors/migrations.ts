@@ -540,4 +540,29 @@ export const connectorsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'connectors.0021_sante_connexions',
+    description: 'Connecteurs (D-1020, D-1023) : dernière lecture, dernière erreur et surveillance de chaque connexion, propres au poste, sans aucune valeur lue',
+    up(db) {
+      db.exec(`
+        -- project_id : NULL pour un compte commun à tous les projets. seen, fresh : empreintes seulement (JSON), jamais un titre ni une valeur.
+        CREATE TABLE connector_checks (
+          family TEXT NOT NULL,
+          target_id TEXT NOT NULL,
+          project_id TEXT,
+          last_ok_at TEXT,
+          last_error_at TEXT,
+          last_error TEXT,
+          ends_on TEXT,
+          watch INTEGER NOT NULL DEFAULT 0 CHECK (watch IN (0, 1)),
+          looked_at TEXT,
+          seen TEXT,
+          fresh TEXT,
+          changed_at TEXT,
+          changed_count INTEGER,
+          PRIMARY KEY (family, target_id)
+        );
+      `);
+    },
+  },
 ];

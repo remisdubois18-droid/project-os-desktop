@@ -13,8 +13,8 @@
  * https://developers.google.com/calendar/api/v3/reference/calendarList/list et
  * https://developers.google.com/workspace/calendar/api/guides/version-resources.
  */
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
-import { GOOGLE_KEY_PROPERTY, googleEventBody, readGoogleCalendar, readGoogleEvent, touches, type GoogleEventRead } from '../../../../core/connectors/google/events';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, UNREAD_NO_ID, type AgendaCalendar, type AgendaDraft, type AgendaEvent, type AgendaPort, type AgendaWritten } from '../../../../core/connectors/agenda/port';
+import { GOOGLE_KEY_PROPERTY, googleEventBody, googleUnread, readGoogleCalendar, readGoogleEvent, touches, type GoogleEventRead } from '../../../../core/connectors/google/events';
 import { PosError } from '../../../../core/contracts/errors';
 import { addDays } from '../../../../core/domain/dates';
 import type { BoundedResponse } from '../../../../core/providers/transport';
@@ -117,19 +117,23 @@ export function googleAgendaPort(session: WorkspaceSession, secrets: SecretStore
       const r = await accounts.using(accountId, 'agenda-read');
       const canWrite = accounts.usesOf(r).agenda === 'write';
       const { items } = await readPages(accounts, accountId, '/calendar/v3/users/me/calendarList', { maxResults: String(CALENDARS_PAGE) }, 'Lecture de vos agendas');
-      return items.map((x) => {
-        const calendar = readGoogleCalendar(x, canWrite);
-        if (!calendar) throw new PosError('CONFLICT', 'Lecture de vos agendas : réponse inattendue de Google.');
-        return calendar;
-      });
+      // Un agenda illisible n'empêche pas les autres (D-1021) ; aucun lisible : la réponse n'est pas celle attendue.
+      const calendars = items.map((x) => readGoogleCalendar(x, canWrite)).filter((x) => x !== null);
+      if (items.length > 0 && calendars.length === 0) throw new PosError('CONFLICT', 'Lecture de vos agendas : réponse inattendue de Google.');
+      return calendars;
     },
 
     async list(p): Promise<AgendaEvent[]> {
       await accounts.using(accountId, 'agenda-read');
       const { read } = await readGoogleEvents(accounts, accountId, p);
-      return read.map(({ event }) => {
-        if (!event) throw new PosError('CONFLICT', 'Lecture de l’agenda : un événement est illisible. Rien n’a été retenu.');
-        return event.event;
+      return read.flatMap(({ raw, event }) => {
+        if (event) return [event.event];
+        // Supprimé chez Google : rien à lire, et rien à dire.
+        if ((raw as { status?: unknown } | null)?.status === 'cancelled') return [];
+        const u = googleUnread(raw) ?? { id: '', ownKey: null, title: '', private: false, date: null, reason: UNREAD_NO_ID };
+        if (!p.unread) throw new AgendaUnreadError(u);
+        p.unread(u);
+        return [];
       });
     },
 
@@ -138,7 +142,10 @@ export function googleAgendaPort(session: WorkspaceSession, secrets: SecretStore
       const raw = await fetchRaw(p.calendarId, p.id);
       if (!raw) return null;
       const read = readGoogleEvent(raw, 'UTC');
-      if (!read) throw new PosError('CONFLICT', 'Lecture d’un événement : réponse inattendue de Google.');
+      if (!read) {
+        const u = googleUnread(raw);
+        throw u ? new AgendaUnreadError(u) : new PosError('CONFLICT', 'Lecture d’un événement : réponse inattendue de Google.');
+      }
       return read.event;
     },
 
