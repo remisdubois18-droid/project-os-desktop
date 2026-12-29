@@ -227,12 +227,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
       const options = page.getByRole('group', { name: `Options du champ ${question}` });
       // Une liste neuve arrive avec une option de départ : elle devient « Oui », puis « Non » s'ajoute.
       const libelles = options.getByLabel(/^Libellé de l’option/);
-      const departs = await libelles.count();
-      if (departs >= 1) await libelles.first().fill('Oui');
-      else {
-        await page.getByLabel(`Nouvelle option du champ ${question}`).fill('Oui');
-        await options.getByRole('button', { name: 'Ajouter l’option' }).click();
-      }
+      await libelles.first().fill('Oui');
       await page.getByLabel(`Nouvelle option du champ ${question}`).fill('Non');
       await options.getByRole('button', { name: 'Ajouter l’option' }).click();
       await expect(libelles).toHaveCount(2);
