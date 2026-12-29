@@ -11,7 +11,7 @@
  *   mis en forme est seul gardé).
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
-import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, isTreeKind, newerDiagramFormat, outlineEntries, treeLinksTitle, type DiagramColor, type DiagramModel } from '../../../core/diagrams';
+import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, isTreeKind, newerDiagramFormat, outlineEntries, PROCEDURE_PROBLEM_LABELS, procedureIssues, SHAPE_NAMES, treeLinksTitle, type DiagramColor, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
 import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import { DraftNotKept, useDraftCopy, WaitingDrafts, type DraftCopy } from '../../components/draft-copy';
@@ -20,7 +20,9 @@ import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
+import { CheckPanel, LinkPanel, SeveralPanel, ShapePalette } from './EditorParts';
 import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { addNext, addShape, CLIP_TYPE, clipOf, clipText, duplicateMany, hasNext, moveMany, pasteClip, readClip, removeMany, withBranches } from './several-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
 import { isInDialog } from './in-dialog';
@@ -32,6 +34,7 @@ import { taskFacts } from './task-facts';
 import { isWhiteboardImageTransfer } from './whiteboard-image-input';
 import type { WhiteboardOpened } from './WhiteboardEditor';
 import './diagrams.css';
+import { plural } from '../../../core/domain/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 
 const DiagramCanvas = lazy(() => import('../../components/diagram/DiagramCanvas'));
@@ -46,6 +49,7 @@ const KIND_WORDS: Readonly<Record<DiagramModel['kind'], { add: string; newOne: s
 const UNDO_MAX = 50;
 const PASTE_REFUSED = 'Collage refusé : une image ou un fichier ne se colle pas dans un schéma. Saisissez du texte.';
 const PASTE_PLAIN = 'Mise en forme retirée : seul le texte a été collé.';
+const NO_SIDE: readonly ('right' | 'bottom')[] = [];
 const DROP_REFUSED = 'Dépôt refusé : un schéma ne reçoit ni image, ni fichier, ni contenu mis en forme.';
 
 interface Loaded {
@@ -97,7 +101,19 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   /** Modifié depuis le dernier enregistrement (ou l'ouverture) ; un libellé en cours de saisie est à part (`draftPending`). */
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  /** Formes choisies, dans l'ordre (D-960) ; `selectedId` : la seule choisie. */
+  const [selection, setSelection] = useState<readonly string[]>([]);
+  const selectedId = selection.length === 1 ? selection[0]! : null;
+  /** Flèche choisie (D-961) : jamais en même temps qu'une forme. */
+  const [link, setLink] = useState<{ from: string; to: string } | null>(null);
+  const setSelectedId = (id: string | null) => {
+    setLink(null);
+    setSelection(id === null ? [] : [id]);
+  };
+  /** Ligne du plan atteinte avec Ctrl + flèches, sans être choisie. */
+  const [planAt, setPlanAt] = useState<string | null>(null);
+  /** Contrôle de la procédure ouvert (D-962). */
+  const [checking, setChecking] = useState(false);
   const [message, setMessage] = useState('');
   const [mayWrite, setMayWrite] = useState(false);
   // Version ancienne ouverte (dernière version non lisible ici) : la phrase reste affichée jusqu'à un enregistrement.
@@ -114,10 +130,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const labelInput = useRef<HTMLInputElement>(null);
   // Échap sur le libellé : la saisie est abandonnée. Le focus quitte alors le champ ; cette perte du focus ne doit pas la valider.
   const labelAbandoned = useRef(false);
+  const linkInput = useRef<HTMLInputElement>(null);
   const linkSelect = useRef<HTMLSelectElement>(null);
   const plan = useRef<HTMLUListElement>(null);
   // Modèle et sélection à jour, sans attendre le rendu : lus par ce qui se termine plus tard (enregistrement, disposition).
-  const latest = useRef<{ model: DiagramModel | null; selectedId: string | null }>({ model: null, selectedId: null });
+  const latest = useRef<{ model: DiagramModel | null; selection: readonly string[] }>({ model: null, selection: [] });
   const projectId = ctx?.project.id;
 
   // Chargement : lecture validée par le service. Un fichier refusé (contenu non valide) donne un message, jamais un écran cassé.
@@ -156,7 +173,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     };
   }, [documentId, projectId, place]);
 
-  latest.current = { model, selectedId };
+  latest.current = { model, selection };
   const mayEdit = mayWrite && (!ctx || projectWritable(ctx.project, 'documents'));
   const readOnly = !mayEdit || (older !== null && !older.restarted);
   const items = ctx?.items;
@@ -167,11 +184,25 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const taskFactsOf = useMemo(() => (items && definition && shown ? taskFacts(items, definition, shown) : () => []), [items, definition, shown]);
   const selected = model && selectedId ? (model.nodes.find((n) => n.id === selectedId) ?? null) : null;
   const draft = selected && labelDraft?.id === selected.id ? labelDraft.text : (selected?.label ?? '');
+  const chosenLink = selection.length === 0 && link ? (model?.edges.find((e) => e.from === link.from && e.to === link.to) ?? null) : null;
+  const linkText = (e: { from: string; to: string; label?: string | undefined }) => (linkDraft?.from === e.from && linkDraft.to === e.to ? linkDraft.text : (e.label ?? ''));
+  const issues = useMemo(() => (model && checking ? procedureIssues(model) : []), [model, checking]);
+  const issueOf = useMemo(() => (checking ? new Map(issues.map((i) => [i.nodeId, PROCEDURE_PROBLEM_LABELS[i.problem]])) : undefined), [issues, checking]);
+  const nextOf = useMemo(
+    () => (id: string) => {
+      const node = model?.nodes.find((n) => n.id === id);
+      return model && node ? (['right', 'bottom'] as const).filter((side) => hasNext(model, node, side)) : NO_SIDE;
+    },
+    [model],
+  );
   const setDraft = (text: string) => selected && setLabelDraft({ id: selected.id, text });
   useLayoutEffect(() => {
     if (renameAsk === 0) return;
-    labelInput.current?.focus();
-    labelInput.current?.select();
+    // Une seule des deux cases est à l'écran : celle de la forme choisie, ou celle de la flèche.
+    for (const field of [labelInput.current, linkInput.current]) {
+      field?.focus();
+      field?.select();
+    }
   }, [renameAsk]);
   useEffect(() => setLinkTarget(''), [selectedId]);
 
@@ -182,9 +213,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     if (!op.ok) return false;
     if (base) setUndo((stack) => [...stack.slice(-(UNDO_MAX - 1)), base]);
     setRedo([]);
-    latest.current = { model: op.model, selectedId: op.selected };
+    const chosen = op.selection ?? (op.selected === null ? [] : [op.selected]);
+    latest.current = { model: op.model, selection: chosen };
     setModel(op.model);
-    setSelectedId(op.selected);
+    setSelection(chosen);
+    setPlanAt(null);
+    if (chosen.length > 0) setLink(null);
     setDirty(true);
     setError(null);
     return true;
@@ -222,7 +256,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       setLinkDraft(null);
       const edge = current.edges.find((e) => e.from === from && e.to === to);
       if (edge && cleanLabel(text) !== (edge.label ?? '')) {
-        const op = setLinkLabel(current, from, to, text);
+        const said = setLinkLabel(current, from, to, text);
+        // Écrit sur la flèche choisie : elle le reste.
+        const op: OpResult = said.ok && chosenLink ? { ...said, selected: null } : said;
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
       }
@@ -286,7 +322,11 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const restore = (to: DiagramModel, said: string) => {
     latest.current = { ...latest.current, model: to };
     setModel(to);
-    setSelectedId((id) => (id && to.nodes.some((n) => n.id === id) ? id : (to.nodes[0]?.id ?? null)));
+    setSelection((ids) => {
+      const kept = ids.filter((id) => to.nodes.some((n) => n.id === id));
+      return kept.length > 0 || !to.nodes[0] ? kept : [to.nodes[0].id];
+    });
+    setLink(null);
     setDirty(true);
     setMessage(said);
   };
@@ -311,12 +351,42 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     if (base && apply(make(base), base)) setRenameAsk((n) => n + 1);
   };
   const add = () => addNode((base) => addBranch(base, selectedId, KIND_WORDS[base.kind].newOne));
+  /** Forme de la palette : son nom sert de texte, prêt à être remplacé. */
+  const addOfShape = (shape: DiagramShape, at: { x: number; y: number } | null) => addNode((base) => addShape(base, shape, SHAPE_NAMES[shape], at, selectedId));
+
+  /** Clic dans le dessin ou le plan ; Ctrl ajoute une forme au choix ou l'en retire. */
+  const choose = (id: string | null, more = false) => {
+    setPlanAt(null);
+    if (id === null || !more) return setSelectedId(id);
+    setLink(null);
+    setSelection((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  };
+  const chooseLink = (from: string, to: string, write: boolean) => {
+    setSelection([]);
+    setPlanAt(null);
+    setLink({ from, to });
+    if (write) setRenameAsk((n) => n + 1);
+  };
+  const removeLink = () => {
+    if (!model || !chosenLink || readOnly) return;
+    setLinkDraft(null);
+    const op = unlinkNodes(model, chosenLink.from, chosenLink.to);
+    if (apply(op.ok ? { ...op, selected: null } : op)) setLink(null);
+  };
 
   const commitLabel = () => {
     flushLabel();
   };
 
+  const removeSeveral = async () => {
+    if (!model || readOnly) return;
+    const more = withBranches(model, selection).size - selection.length;
+    if (more > 0 && !(await askConfirm({ title: 'Supprimer ces branches ?', message: `Les ${selection.length} idées choisies et leurs sous-branches seront supprimées du schéma. Le changement reste annulable tant que le schéma est ouvert.`, confirmLabel: 'Supprimer les branches', cancelLabel: 'Garder' }))) return;
+    apply(removeMany(model, selection));
+    plan.current?.focus();
+  };
   const remove = async () => {
+    if (selection.length > 1) return removeSeveral();
     if (!model || !selected || readOnly) return;
     const children = model.kind === 'mindmap' && model.nodes.some((n) => n.parent === selected.id);
     if (children && !(await askConfirm({ title: 'Supprimer la branche ?', message: `« ${displayLabel(selected.label)} » et ses sous-branches seront supprimées du schéma. Le changement reste annulable tant que le schéma est ouvert.`, confirmLabel: 'Supprimer la branche', cancelLabel: 'Garder' }))) return;
@@ -354,13 +424,28 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       redoLast();
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !typing) {
+      const key = e.key.toLowerCase();
+      if (key === 'd' && selection.length > 0) {
+        e.preventDefault();
+        apply(duplicateMany(model, selection));
+        return;
+      }
+      if (key === 'a') {
+        e.preventDefault();
+        setLink(null);
+        setSelection(nodeEntries.map((n) => n.nodeId!));
+        setMessage(`Tout est choisi : ${nodeEntries.length}.`);
+        return;
+      }
+    }
     if (e.altKey && !e.ctrlKey && !e.metaKey) {
       const step = e.shiftKey ? MOVE_BIG_STEP : MOVE_STEP;
       const delta: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       const move = delta[e.key];
-      if (move && selectedId) {
+      if (move && selection.length > 0) {
         e.preventDefault();
-        apply(moveNode(model, selectedId, move[0], move[1]));
+        apply(selectedId ? moveNode(model, selectedId, move[0], move[1]) : moveMany(model, selection, move[0], move[1]));
         return;
       }
       if (e.code === 'KeyN') {
@@ -375,24 +460,56 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
       }
     }
     if (typing) return;
-    if (e.key === 'F2' && selectedId) {
+    if (e.key === 'F2' && (selectedId || chosenLink)) {
       e.preventDefault();
       setRenameAsk((n) => n + 1);
-    } else if (e.key === 'Delete' && selectedId) {
+    } else if (e.key === 'Delete' && (selection.length > 0 || chosenLink)) {
       e.preventDefault();
-      void remove();
+      if (chosenLink) removeLink();
+      else void remove();
     }
   };
 
   const onPlanKeyDown = (e: KeyboardEvent<HTMLUListElement>) => {
-    if (e.altKey || e.ctrlKey || e.metaKey || nodeEntries.length === 0) return;
-    const at = nodeEntries.findIndex((n) => n.nodeId === selectedId);
+    if (e.altKey || e.metaKey || nodeEntries.length === 0) return;
+    const cursor = planAt ?? selection[selection.length - 1];
+    if (e.ctrlKey && e.key === ' ') {
+      e.preventDefault();
+      if (cursor) setSelection(selection.includes(cursor) ? selection.filter((x) => x !== cursor) : [...selection, cursor]);
+      return;
+    }
+    const at = nodeEntries.findIndex((n) => n.nodeId === cursor);
     const next = e.key === 'ArrowDown' ? Math.min(nodeEntries.length - 1, at + 1) : e.key === 'ArrowUp' ? Math.max(0, at - 1) : e.key === 'Home' ? 0 : e.key === 'End' ? nodeEntries.length - 1 : -1;
     if (next < 0) return;
     e.preventDefault();
     const entry = nodeEntries[next]!;
-    setSelectedId(entry.nodeId!);
+    const id = entry.nodeId!;
+    // Maj + flèche étend le choix, ou le réduit en revenant sur ses pas ; Ctrl + flèche passe sans choisir (Ctrl + Espace choisit).
+    const here = nodeEntries[at]?.nodeId;
+    if (e.ctrlKey) setPlanAt(id);
+    else if (!e.shiftKey) choose(id);
+    else {
+      setPlanAt(null);
+      setLink(null);
+      if (id !== here) setSelection(selection.includes(id) ? [...selection.filter((x) => x !== here && x !== id), id] : [...selection, id]);
+    }
     setMessage(`${entry.text} : nœud ${next + 1} sur ${nodeEntries.length}.`);
+  };
+
+  /** Copie les formes choisies ; dans un champ, le texte se copie comme partout. */
+  const onCopy = (e: ClipboardEvent<HTMLDivElement>, cut = false) => {
+    const target = e.target as HTMLElement;
+    if (whiteboard || !model || selection.length === 0 || isInDialog(target) || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || (cut && readOnly)) return;
+    // Du texte de la page est surligné : c'est lui que la personne copie.
+    if (globalThis.getSelection()?.isCollapsed === false) return;
+    const clip = clipOf(model, selection, documentId);
+    if (!clip) return;
+    e.preventDefault();
+    e.clipboardData.setData(CLIP_TYPE, JSON.stringify(clip));
+    e.clipboardData.setData('text/plain', clipText(clip));
+    const n = clip.model.nodes.length;
+    if (cut && !apply(removeMany(model, selection))) return;
+    setMessage(`${plural(n, 'forme', 'formes')} ${cut ? 'coupée' : 'copiée'}${n > 1 ? 's' : ''}. Ctrl + V pour coller, ici ou dans un autre schéma.`);
   };
 
   // Aucune image, aucun fichier, aucun HTML n'entre dans un schéma. D'un contenu mis en forme, seul le texte simple est gardé.
@@ -401,6 +518,15 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
     if (whiteboard && isWhiteboardImageTransfer(e.clipboardData)) return;
     const data = e.clipboardData;
     const types = Array.from(data.types);
+    const at = e.target as HTMLElement;
+    if (!whiteboard && types.includes(CLIP_TYPE) && !isInDialog(at) && at.tagName !== 'INPUT' && at.tagName !== 'TEXTAREA') {
+      e.preventDefault();
+      const clip = readClip(data.getData(CLIP_TYPE));
+      if (readOnly || !model) return;
+      if (clip) apply(pasteClip(model, clip, documentId, selection));
+      else setMessage('Collage refusé : ce morceau de schéma n’est pas lisible.');
+      return;
+    }
     const files = data.files.length > 0 || types.includes('Files');
     if (!files && !types.includes('text/html')) return;
     e.preventDefault();
@@ -457,12 +583,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   const outgoing = selected ? model.edges.filter((e) => e.from === selected.id) : [];
   const linkable = selected ? model.nodes.filter((n) => n.id !== selected.id && !outgoing.some((e) => e.to === n.id)) : [];
   const labelOfNode = (id: string) => displayLabel(model.nodes.find((n) => n.id === id)?.label ?? '');
-  const shortcuts = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+Z Control+Y Control+S';
+  const shortcuts = 'Alt+N Alt+L F2 Delete Alt+ArrowLeft Alt+ArrowRight Alt+ArrowUp Alt+ArrowDown Control+A Control+C Control+X Control+V Control+D Control+Z Control+Y Control+S';
   const words = KIND_WORDS[model.kind];
   const addLabel = words.add;
 
   return (
-    <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
+    <div className="diagrams-root" data-testid="diagram-editor" data-diagram-kind={model.kind} data-dirty={dirty ? 'true' : 'false'} data-version={loaded.baseVersion} onKeyDown={onKeyDown} onCopy={onCopy} onCut={(e) => onCopy(e, true)} onPasteCapture={onPaste} onDropCapture={refuseDrop} onDragOverCapture={refuseDrop}>
       <div className="diagrams-toolbar" role="toolbar" aria-label="Actions du schéma">
         <div className="diagrams-toolbar-name">
           <h2 className="diagrams-toolbar-title">{loaded.title}</h2>
@@ -506,14 +632,16 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
           </Button>
           <LayoutButton
             disabled={model.nodes.length === 0}
-            onLayout={(layout) => {
+            canFall={model.kind === 'procedure' && (model.lanes ?? []).length === 0}
+            onLayout={(layout, down) => {
               // Le module est chargé à la demande : entre le clic et son arrivée, le schéma a pu changer. On dispose le modèle à jour.
               const base = latest.current.model;
-              if (base && apply({ ok: true, model: layout(base), selected: latest.current.selectedId, message: `Schéma disposé automatiquement, ${base.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.` }, base)) setLaidOut((n) => n + 1);
+              if (base && apply({ ok: true, model: layout(base, down), selected: null, selection: latest.current.selection, message: `Schéma disposé automatiquement, ${down || base.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.` }, base)) setLaidOut((n) => n + 1);
             }}
           />
         </div>
       )}
+      {!readOnly && model.kind === 'procedure' && <ShapePalette onAdd={(shape) => addOfShape(shape, null)} />}
       <ErrorBanner error={error} />
       {!readOnly && !dirty && <WaitingDrafts kind={place.draftKind} subjectId={documentId} latestVersion={place.isTemplate ? undefined : loaded.baseVersion} onResume={resume} />}
       <DraftNotKept copy={copy} />
@@ -529,12 +657,25 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
         <Suspense fallback={<Spinner label="Chargement du dessin…" />}>
           <DiagramCanvas
             model={model}
-            selectedId={selectedId}
+            selection={selection}
+            selectedLink={chosenLink}
+            issues={issueOf}
+            nextOf={nextOf}
             readOnly={readOnly}
             label={loaded.title}
             taskLabelOf={taskLabelOf}
             taskFactsOf={taskFactsOf}
-            onSelect={setSelectedId}
+            onSelect={choose}
+            onSelectMany={(ids) => {
+              setLink(null);
+              setPlanAt(null);
+              setSelection(ids);
+              setMessage(`${plural(ids.length, 'forme choisie', 'formes choisies')}.`);
+            }}
+            onSelectLink={chooseLink}
+            onMove={(ids, dx, dy) => apply(moveMany(model, ids, dx, dy))}
+            onNext={(id, where) => addNode((base) => addNext(base, id, where, KIND_WORDS[base.kind].newOne))}
+            onDropShape={addOfShape}
             onPlace={(id, x, y) => apply(placeNode(model, id, x, y))}
             onLink={(from, to) => apply(linkNodes(model, from, to))}
             onRename={(id) => {
@@ -550,12 +691,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
             {nodeEntries.length === 0 ? (
               <p className="muted small">Le schéma est vide. « {addLabel} » (Alt + N) crée le premier nœud.</p>
             ) : (
-              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-labelledby="diagrams-plan-title" aria-activedescendant={selectedId ? `diagrams-plan-${selectedId}` : undefined} aria-keyshortcuts={shortcuts} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
+              <ul className="diagrams-plan" role="listbox" tabIndex={0} ref={plan} aria-multiselectable="true" aria-labelledby="diagrams-plan-title" aria-activedescendant={planAt || selection.length > 0 ? `diagrams-plan-${planAt ?? selection[selection.length - 1]}` : undefined} aria-keyshortcuts={shortcuts} onKeyDown={onPlanKeyDown} data-testid="diagram-plan">
                 {nodeEntries.map((entry) => {
                   const node = model.nodes.find((n) => n.id === entry.nodeId);
                   const task = node?.itemId !== undefined ? taskLabelOf(node.itemId) : null;
                   return (
-                    <li key={entry.nodeId} id={`diagrams-plan-${entry.nodeId}`} role="option" aria-selected={entry.nodeId === selectedId} style={{ paddingLeft: 6 + Math.min(entry.depth, 12) * 14 }} onClick={() => setSelectedId(entry.nodeId!)} data-plan-node={entry.nodeId}>
+                    <li key={entry.nodeId} id={`diagrams-plan-${entry.nodeId}`} role="option" aria-selected={selection.includes(entry.nodeId!)} data-plan-at={entry.nodeId === planAt ? 'true' : undefined} style={{ paddingLeft: 6 + Math.min(entry.depth, 12) * 14 }} onClick={(e) => choose(entry.nodeId!, e.ctrlKey || e.metaKey)} data-plan-node={entry.nodeId}>
                       {isTreeKind(model.kind) && entry.depth > 0 ? <span className="diagrams-sr-only">Niveau {entry.depth + 1} : </span> : null}
                       {entry.text}
                       {task !== null ? <span className="muted small"> — tâche : {task}</span> : null}
@@ -586,12 +727,28 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                   <li>F2 : renommer ; Entrée valide</li>
                   <li>Alt + L : relier à un autre nœud</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
-                  <li>Suppr : supprimer</li>
+                  <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
+                  <li>Plusieurs formes : Maj + flèches, ou Ctrl + flèches puis Ctrl + barre d’espacement, ou Ctrl + clic ; dans le dessin, Maj et glisser ; Ctrl + A pour tout</li>
+                  <li>Ctrl + C : copier ; Ctrl + X : couper ; Ctrl + V : coller, ici ou dans un autre schéma</li>
                   <li>Ctrl + Z : annuler ; Ctrl + Y : rétablir ; Ctrl + S : enregistrer</li>
                 </ul>
               </details>
             )}
           </section>
+          {!readOnly && selection.length > 1 && <SeveralPanel model={model} ids={selection} apply={apply} onRemove={() => void remove()} />}
+          {chosenLink && (
+            <LinkPanel
+              from={labelOfNode(chosenLink.from)}
+              to={labelOfNode(chosenLink.to)}
+              text={linkText(chosenLink)}
+              readOnly={readOnly}
+              input={linkInput}
+              onText={(text) => setLinkDraft({ from: chosenLink.from, to: chosenLink.to, text })}
+              onCommit={() => void flushLabel()}
+              onAbandon={() => setLinkDraft(null)}
+              onRemove={removeLink}
+            />
+          )}
           {selected && (
             <section className="diagrams-panel" aria-labelledby="diagrams-node-title" data-testid="diagram-node-panel">
               <h3 id="diagrams-node-title">{words.chosen}</h3>
@@ -710,7 +867,7 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
                       <span className="diagrams-row-inline">
                         <input
                           aria-label={`Libellé du lien vers ${labelOfNode(e.to)}`}
-                          value={linkDraft?.from === e.from && linkDraft.to === e.to ? linkDraft.text : (e.label ?? '')}
+                          value={linkText(e)}
                           maxLength={DIAGRAM_LIMITS.labelChars}
                           readOnly={readOnly}
                           placeholder="Libellé (facultatif)"
@@ -767,6 +924,9 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
               )}
             </section>
           )}
+          {model.kind === 'procedure' && (
+            <CheckPanel model={model} issues={issues} open={checking} onToggle={() => setChecking(!checking)} onChoose={(id) => choose(id)} />
+          )}
           {ctx && <ShownDataPanel model={model} selectedId={selectedId} readOnly={readOnly} apply={apply} />}
           {extras.panels?.({ model, selectedId, readOnly, apply })}
         </div>
@@ -775,19 +935,20 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
   );
 }
 
-/** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. */
-function LayoutButton({ disabled, onLayout }: { disabled: boolean; onLayout: (layout: (model: DiagramModel) => DiagramModel) => void }) {
+type Layout = (model: DiagramModel, down?: boolean) => DiagramModel;
+/** « Disposer automatiquement » : la disposition (dagre) est chargée avec le canevas, à la demande. `canFall` : de haut en bas aussi. */
+function LayoutButton({ disabled, canFall, onLayout }: { disabled: boolean; canFall: boolean; onLayout: (layout: Layout, down: boolean) => void }) {
+  const run = (down: boolean) => void import('../../components/diagram/layout').then(({ layoutDiagram }) => onLayout(layoutDiagram, down));
   return (
-    <Button
-      size="sm"
-      variant="ghost"
-      onClick={() => {
-        void import('../../components/diagram/layout').then(({ layoutDiagram }) => onLayout(layoutDiagram));
-      }}
-      disabled={disabled}
-      data-testid="diagram-layout"
-    >
-      Disposer automatiquement
-    </Button>
+    <>
+      <Button size="sm" variant="ghost" onClick={() => run(false)} disabled={disabled} data-testid="diagram-layout">
+        Disposer automatiquement
+      </Button>
+      {canFall && (
+        <Button size="sm" variant="ghost" onClick={() => run(true)} disabled={disabled} data-testid="diagram-layout-down">
+          Disposer de haut en bas
+        </Button>
+      )}
+    </>
   );
 }

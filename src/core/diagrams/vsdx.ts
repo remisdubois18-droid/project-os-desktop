@@ -7,7 +7,7 @@ import { escapeXml } from '../documents/xml';
 import { VSDX_PX_PER_INCH, vsdxCell as cell, vsdxPackage, type VsdxPart } from '../formats/vsdx-writer';
 import { laneBands, LANE_HEADER, nodeBox, shapeOf, type Box } from './geometry';
 import type { DiagramModel, DiagramShape } from './model';
-import { shapeDrawing } from './shapes';
+import { shapeDrawing, shapeOutline } from './shapes';
 import { drawingBounds, linkEnds, placeLabel } from './svg-writer';
 import { displayLabel, INK, LINE, MARGIN, PALETTE } from './svg-parts';
 
@@ -90,14 +90,6 @@ function geometryRows(path: string, w: number, h: number): string {
   return rows.join('');
 }
 
-/** Contour d'une forme sans dessin à elle : losange, bouts ronds, ou rectangle. */
-function plainOutline(shape: DiagramShape, w: number, h: number): string {
-  if (shape === 'decision') return `M${w / 2},0L${w},${h / 2}L${w / 2},${h}L0,${h / 2}Z`;
-  if (shape !== 'start' && shape !== 'end') return `M0,0H${w}V${h}H0Z`;
-  const r = Math.min(h / 2, w / 2);
-  return `M${r},0H${w - r}A${r},${h / 2} 0 0 1 ${w - r},${h}H${r}A${r},${h / 2} 0 0 1 ${r},0Z`;
-}
-
 const geometry = (index: number, rows: string, filled: boolean) => `<Section N="Geometry" IX="${index}">${cell('NoFill', filled ? 0 : 1)}${rows}</Section>`;
 /** Texte de la forme : taille en points (`px` : taille à l'écran), centré dans son cadre. */
 const lettering = (px: number, bold = false) =>
@@ -178,7 +170,7 @@ export function diagramVsdxParts(model: DiagramModel, title: string): VsdxPart[]
     shapes.push(
       open(VISIO_NAMES[shape]) + frame(b) + paint(colors.fill, colors.stroke, shape === 'end' ? 3 : 1.5) + (drawn || shape === 'decision' || shape === 'start' || shape === 'end' ? '' : cell('Rounding', inches(6))) +
         textBox(b.h, { x: (b.w - wide) / 2, y: top, w: wide, h: b.h - top }) + lettering(13) +
-        geometry(0, geometryRows(drawn?.outline ?? plainOutline(shape, b.w, b.h), b.w, b.h), true) + (drawn?.lines ? geometry(1, geometryRows(drawn.lines, b.w, b.h), false) : '') +
+        geometry(0, geometryRows(shapeOutline(shape, b.w, b.h), b.w, b.h), true) + (drawn?.lines ? geometry(1, geometryRows(drawn.lines, b.w, b.h), false) : '') +
         written(displayLabel(n.label) + (detail ? `\n${detail}` : '')) + '</Shape>',
     );
   }
