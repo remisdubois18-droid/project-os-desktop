@@ -4,18 +4,21 @@
  * l'anomalie déjà remplie, à relire, puis écrit les deux ensemble. Chaque résultat est un geste de la personne, par le passage ordinaire de la
  * méthode ; ni la campagne, ni le cas de test ne changent d'état.
  *
- * Ce qui est saisi pour un test non noté reste dans la fenêtre pendant qu'on en regarde un autre ; la fermeture demande avant de le perdre.
+ * Ce qui est saisi pour un test non noté (constat, commentaire, anomalie) reste dans la fenêtre pendant qu'on en regarde un autre ; la fermeture
+ * demande avant de le perdre. Le test montré ne change que par un geste de la personne, et un champ changé ailleurs pendant la saisie n'est
+ * pas remplacé sans son accord.
  */
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import type { FieldValue, FieldValues, Item } from '../../../core/contracts/entities';
 import type { FieldDef } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
+import { applyFormulas } from '../../../core/domain/expressions';
 import { changeField, isRequiredNow } from '../../../core/domain/field-rules';
 import { isEmpty } from '../../../core/domain/fields';
 import { findType } from '../../../core/domain/method-model';
 import { hasItemRight, itemRightNote } from '../../../core/domain/project-writable';
 import { referenceChoices } from '../../../core/domain/reference-choices';
-import { anomalyDraft, campaignRun, nextToRun, openAnomalies, resultFields, testDetails, testerField, verdictOptions, verdictRefusals, type AnomalyDraft, type RunTest } from '../../../core/quality/campaign-run';
+import { anomalyDraft, anomalyFields, campaignRun, nextToRun, openAnomalies, resultFields, testDetails, testerField, verdictOptions, verdictRefusals, type AnomalyDraft, type RunTest } from '../../../core/quality/campaign-run';
 import { OUTCOME_LABELS, type Outcome, type OutcomeCounts } from '../../../core/quality/campaigns';
 import type { QualityConfig } from '../../../core/quality/config';
 import { withBatch } from '../../api/client';
@@ -25,6 +28,7 @@ import { ProgressBar } from '../../components/progress-bar';
 import { plural } from '../../components/text';
 import { Badge, Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
+import { CHANGED_ELSEWHERE_TITLE, CONFLICT_INTRO, KEEP_MINE, TAKE_THEIRS, conflictLine, conflictOf, inConflict } from '../projects/item-merge';
 import type { ProjectContext } from '../types';
 import { refused, undoVerdict, writeVerdict, type Written } from './run-write';
 import type { QualityCall } from './prepare';
@@ -52,6 +56,22 @@ const same = (a: FieldValue | undefined, b: FieldValue | undefined) => JSON.stri
 const differences = (fields: readonly FieldDef[], before: FieldValues, after: FieldValues): FieldValues =>
   Object.fromEntries(fields.filter((f) => !f.formula && !same(before[f.key], after[f.key])).map((f) => [f.key, after[f.key] ?? null]));
 
+/** Anomalie en cours de saisie : seulement ce que la personne a changé ; le reste suit le constat. */
+interface AnomalyInput {
+  wanted?: boolean;
+  title?: string;
+  edits: FieldValues;
+}
+/** Saisie d'un test non noté. `base` : valeur enregistrée quand la personne a touché le champ. */
+interface RunDraft {
+  edits: FieldValues;
+  base: FieldValues;
+  comment: string;
+  anomaly: AnomalyInput;
+}
+const NO_DRAFT: RunDraft = { edits: {}, base: {}, comment: '', anomaly: { edits: {} } };
+const RESULT_CHANGED = 'Le résultat de ce test a changé depuis : rien n’a été noté.';
+
 type Done = Written & { noted: Outcome | null };
 
 export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectContext; config: QualityConfig; request: RunRequest; onClose: () => void }) {
@@ -66,27 +86,28 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
   const { tests, counts } = campaignRun(def, config, items, request.campaignId);
   const campaign = items.find((i) => i.id === request.campaignId);
 
-  /** Test choisi ; `null` : le premier à exécuter. `end` : plus rien à passer, le bilan est montré. */
-  const [chosen, setChosen] = useState<string | null>(request.executionId ?? null);
-  const [end, setEnd] = useState(false);
+  /** Test montré, fixé à l'ouverture : un résultat noté ailleurs ne le remplace pas sous la main. `null` : plus rien à passer, le bilan est montré. */
+  const [currentId, setCurrentId] = useState<string | null>(() => request.executionId ?? nextToRun(tests));
   const [step, setStep] = useState<'result' | 'failing' | 'anomaly'>(request.anomaly ? 'anomaly' : 'result');
-  const [drafts, setDrafts] = useState<ReadonlyMap<string, FieldValues>>(new Map());
-  const [comment, setComment] = useState('');
+  const [drafts, setDrafts] = useState<ReadonlyMap<string, RunDraft>>(new Map());
   const [done, setDone] = useState<Done | null>(null);
   const [said, setSaid] = useState('');
   const [lastTester, setLastTester] = useState<string | null>(null);
   const me = usePeople()?.find((p) => p.self)?.name ?? null;
   const { run, error, setError, busy } = useRunner({ once: true });
 
-  const currentId = end ? null : (chosen ?? nextToRun(tests));
   const current = tests.find((t) => t.execution.id === currentId) ?? null;
   const execution = current?.execution;
   const type = execution && findType(def, execution.typeKey);
   const tester = execution ? testerField(def, execution) : null;
-  const typed = execution ? drafts.get(execution.id) : undefined;
-  const values: FieldValues = { ...execution?.fields, ...typed };
-  // Testeur : la personne de l'application, ou celle choisie au test d'avant ; visible, et modifiable, avant d'être écrit.
-  if (current?.outcome === 'todo' && tester && isEmpty(execution!.fields[tester.key]) && !(typed && tester.key in typed)) values[tester.key] = lastTester ?? me;
+  const typed = (execution && drafts.get(execution.id)) ?? NO_DRAFT;
+  const { comment } = typed;
+  const entered: FieldValues = { ...execution?.fields, ...typed.edits };
+  // Testeur : la personne de l'application, ou celle choisie au test d'avant ; visible, et modifiable, avant d'être écrit. Vidé, il le reste.
+  if (current?.outcome === 'todo' && tester && isEmpty(execution!.fields[tester.key]) && !(tester.key in typed.edits)) entered[tester.key] = lastTester ?? me;
+  const values = type && execution ? applyFormulas(type.fields, entered, execution.title) : entered;
+  /** Champs changés ailleurs pendant la saisie, avec une autre valeur. */
+  const conflicts = type && execution ? type.fields.filter((f) => f.key in typed.edits && inConflict(type, execution, `fields.${f.key}`, typed.base[f.key] ?? null, typed.edits[f.key] ?? null)) : [];
   const options = execution ? verdictOptions(def, config, execution) : {};
   const anomalyKey = config.anomalies?.typeKey;
   const canAnomaly = !!anomalyKey && hasItemRight(ctx.project, def, anomalyKey);
@@ -106,25 +127,35 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
   }, [currentId, step, moves]);
 
   const goTo = (id: string | null) => {
-    setChosen(id);
-    setEnd(id === null);
+    setCurrentId(id);
     setMoves((n) => n + 1);
     setStep('result');
-    setComment('');
     setError(null);
+  };
+  const keep = (change: Partial<RunDraft>) => {
+    if (execution) setDrafts((was) => new Map(was).set(execution.id, { ...(was.get(execution.id) ?? NO_DRAFT), ...change }));
   };
   const setValue = (field: FieldDef, value: FieldValue) => {
     if (!type || !execution) return;
-    const next = changeField(type.fields, values, field.key, value);
-    // Le testeur proposé n'est pas une saisie : il ne compte que s'il est changé.
-    const proposed = tester && field.key !== tester.key && !(typed && tester.key in typed) ? tester.key : null;
-    setDrafts(new Map(drafts).set(execution.id, Object.fromEntries(Object.entries(differences(type.fields, execution.fields, next)).filter(([k]) => k !== proposed))));
+    const touched = differences(type.fields, values, changeField(type.fields, values, field.key, value));
+    const read = Object.fromEntries(Object.keys(touched).map((k) => [k, execution.fields[k] ?? null]));
+    keep({ edits: { ...typed.edits, ...touched }, base: { ...read, ...typed.base } });
+  };
+  /** Champ changé ailleurs : la saisie reste, comptée depuis la valeur à jour, ou laisse la place à celle-ci. */
+  const settle = (key: string, mine: boolean) => {
+    if (!execution) return;
+    const without = (v: FieldValues) => Object.fromEntries(Object.entries(v).filter(([k]) => k !== key));
+    keep(mine ? { base: { ...typed.base, [key]: execution.fields[key] ?? null } } : { edits: without(typed.edits), base: without(typed.base) });
+    setError(null);
+    setMoves((n) => n + 1);
   };
 
   const write = async (outcome: 'passed' | 'failed' | 'todo' | null, anomaly: { title: string; fields: FieldValues } | null) => {
     if (!current || !execution || !type) return;
-    const to = outcome ? options[outcome]!.to : null;
     const saved = await run(async () => {
+      const to = outcome ? options[outcome]?.to : null;
+      if (to === undefined) throw refused([RESULT_CHANGED]);
+      if (outcome !== 'todo' && conflicts.length > 0) throw refused(['Choisissez d’abord la valeur à garder.']);
       const reasons = to ? verdictRefusals(def, execution, to, values, comment, toIsoDate(new Date())) : [];
       if (reasons.length > 0) throw refused(reasons);
       return withBatch((inBatch) =>
@@ -141,7 +172,7 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
     setWritten((was) => new Map(was).set(saved.execution.id, saved.execution));
     if (outcome !== 'todo') setDrafts((was) => new Map([...was].filter(([id]) => id !== execution.id)));
     if (outcome === 'passed' || outcome === 'failed') {
-      const name = tester && saved.execution.fields[tester.key];
+      const name = tester && tester.key in typed.edits && saved.execution.fields[tester.key];
       if (typeof name === 'string' && name !== '') setLastTester(name);
     }
     setDone({ ...saved, noted: outcome });
@@ -166,10 +197,26 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
   };
 
   const follow = current ? nextToRun(tests, current.execution.id) : null;
+  const toRedo = options.todo && !options.todo.commentRequired ? options.todo : null;
   const draft = execution && step !== 'result' && canAnomaly ? anomalyDraft(def, config, { ...execution, fields: values }, items) : null;
   const known = execution && canAnomaly ? openAnomalies(def, config, items, execution) : [];
-  const needsComment = !!(options.passed?.commentRequired || options.failed?.commentRequired);
-  const unsaved = [...drafts.values()].some((d) => Object.values(d).some((v) => !isEmpty(v)));
+  const needsComment = !!(options.failed?.commentRequired || (step === 'result' && options.passed?.commentRequired));
+  const unsaved = tests.some(({ execution: e }) => {
+    const d = drafts.get(e.id);
+    return !!d && (d.comment.trim() !== '' || d.anomaly.title !== undefined || Object.keys(d.anomaly.edits).length > 0 || Object.keys(d.edits).some((k) => !same(e.fields[k], d.edits[k])));
+  });
+  const resultPart = type && execution && (
+    <>
+      {resultFields(def, config, execution, values).map((f) => (
+        <RunField key={`${execution.id}-${f.key}`} f={f} all={type.fields} values={values} items={items} selfId={execution.id} prefix="run" onChange={(v) => setValue(f, v)} />
+      ))}
+      {needsComment && (
+        <FormField label="Commentaire" htmlFor="run-comment" required hint="Demandé par la méthode pour ce résultat. Gardé dans l’historique du test.">
+          <textarea id="run-comment" rows={2} value={comment} onChange={(e) => keep({ comment: e.target.value })} />
+        </FormField>
+      )}
+    </>
+  );
   const formId = 'campaign-run-anomaly';
 
   return (
@@ -181,10 +228,10 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
       footer={
         current && step !== 'result' ? (
           <>
-            <Button disabled={busy} onClick={() => goTo(current.execution.id)}>
+            <Button disabled={busy} onClick={once(() => goTo(current.execution.id))}>
               Revenir au résultat
             </Button>
-            <Button variant="primary" type="submit" form={formId} disabled={busy}>
+            <Button variant="primary" type="submit" form={formId} disabled={busy} onClick={(e) => e.detail > 1 && e.preventDefault()}>
               {step === 'anomaly' ? 'Créer l’anomalie' : 'Noter l’échec et suivant'}
             </Button>
           </>
@@ -248,22 +295,40 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
               {!current ? (counts.todo > 0 ? `${plural(counts.todo, 'test reste', 'tests restent')} à passer` : 'Tous les tests de la campagne sont passés') : current.test ? `${current.test.ref} — ${current.test.title}` : current.execution.title}
             </h3>
             {!current && <RunEnd counts={counts} onResume={counts.todo > 0 ? () => goTo(nextToRun(tests)) : null} />}
+            {type && execution && conflicts.length > 0 && (
+              <div className="banner banner-warning" role="alert" data-quality="modifie-ailleurs">
+                <strong>{CHANGED_ELSEWHERE_TITLE}</strong> {CONFLICT_INTRO}
+                <ul className="item-conflicts">
+                  {conflicts.map((f) => {
+                    const names = new Map(items.map((i) => [i.id, i]));
+                    return (
+                      <li key={f.key}>
+                        <span>{conflictLine(conflictOf(type, execution, `fields.${f.key}`, typed.edits[f.key] ?? null, () => '', names))}</span>{' '}
+                        {([true, false] as const).map((mine) => (
+                          <Button key={String(mine)} size="sm" aria-label={`${mine ? KEEP_MINE : TAKE_THEIRS} : ${f.label}`} onClick={() => settle(f.key, mine)}>
+                            {mine ? KEEP_MINE : TAKE_THEIRS}
+                          </Button>
+                        ))}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
             {current && execution && step === 'result' && (
               <>
                 <TestToDo test={current} def={def} openItem={ctx.openItem} />
-                {current.outcome !== 'todo' && options.todo && !options.todo.commentRequired && (
+                {toRedo && (
                   <p>
                     <Button size="sm" disabled={busy} onClick={once(() => void write('todo', null))}>
-                      {options.todo.label}
+                      {toRedo.label}
                     </Button>
                   </p>
                 )}
                 {known.length > 0 && <KnownAnomalies items={known} openItem={ctx.openItem} />}
-                {(options.passed || options.failed) && resultFields(def, config, execution, values).map((f) => <RunField key={`${execution.id}-${f.key}`} f={f} all={type!.fields} values={values} items={items} selfId={execution.id} prefix="run" onChange={(v) => setValue(f, v)} />)}
-                {needsComment && (
-                  <FormField label="Commentaire" htmlFor="run-comment" required hint="Demandé par la méthode pour ce résultat. Gardé dans l’historique du test.">
-                    <textarea id="run-comment" rows={2} value={comment} onChange={(e) => setComment(e.target.value)} />
-                  </FormField>
+                {(options.passed || options.failed) && resultPart}
+                {!options.passed && !options.failed && (current.outcome === 'todo' || !toRedo) && (
+                  <p className="muted">{toRedo ? `La méthode demande d’abord « ${toRedo.label} ».` : 'Le résultat de ce test ne se change pas ici. Ouvrez sa fiche.'}</p>
                 )}
                 {current.outcome === 'failed' && canAnomaly && (
                   <p>
@@ -276,21 +341,17 @@ export function CampaignRun({ ctx, config, request, onClose }: { ctx: ProjectCon
             )}
             {current && execution && draft && (
               <FailureForm
-                key={`${execution.id}-${step}`}
                 id={formId}
                 draft={draft}
                 all={findType(def, draft.typeKey)!.fields}
+                shown={anomalyFields(def, draft, typed.anomaly.edits)}
+                input={typed.anomaly}
+                onInput={(change) => keep({ anomaly: { ...typed.anomaly, ...change } })}
                 items={items}
                 known={known}
                 openItem={ctx.openItem}
                 always={step === 'anomaly'}
-                result={
-                  step === 'failing'
-                    ? resultFields(def, config, execution, values)
-                        .slice(0, 1)
-                        .map((f) => <RunField key={f.key} f={f} all={type!.fields} values={values} items={items} selfId={execution.id} prefix="run" onChange={(v) => setValue(f, v)} />)
-                    : null
-                }
+                result={step === 'failing' ? resultPart : null}
                 onSend={(anomaly) => void write(step === 'failing' ? 'failed' : null, anomaly)}
               />
             )}
@@ -369,6 +430,9 @@ function FailureForm(p: {
   id: string;
   draft: AnomalyDraft;
   all: FieldDef[];
+  shown: FieldDef[];
+  input: AnomalyInput;
+  onInput: (change: Partial<AnomalyInput>) => void;
   items: Item[];
   known: Item[];
   openItem: (id: string) => void;
@@ -377,12 +441,10 @@ function FailureForm(p: {
   result: ReactNode;
   onSend: (anomaly: { title: string; fields: FieldValues } | null) => void;
 }) {
-  const [wanted, setWanted] = useState(p.always || p.known.length === 0);
-  const [title, setTitle] = useState(p.draft.title);
+  const wanted = p.always || (p.input.wanted ?? p.known.length === 0);
   // Seulement ce que la personne change : la description suit le constat tant qu'elle n'y touche pas.
-  const [edits, setEdits] = useState<FieldValues>({});
-  const [shown] = useState(p.draft.shown);
-  const values = { ...p.draft.fields, ...edits };
+  const title = p.input.title ?? p.draft.title;
+  const values = { ...p.draft.fields, ...p.input.edits };
   return (
     <form
       id={p.id}
@@ -396,16 +458,16 @@ function FailureForm(p: {
       {p.known.length > 0 && <KnownAnomalies items={p.known} openItem={p.openItem} />}
       {!p.always && (
         <label className="checkbox">
-          <input type="checkbox" checked={wanted} onChange={(e) => setWanted(e.target.checked)} /> Créer une anomalie{p.known.length > 0 ? ' de plus' : ''}
+          <input type="checkbox" checked={wanted} onChange={(e) => p.onInput({ wanted: e.target.checked })} /> Créer une anomalie{p.known.length > 0 ? ' de plus' : ''}
         </label>
       )}
       {wanted && (
         <fieldset data-quality="anomalie-remplie">
           <legend>Anomalie, déjà remplie</legend>
           <FormField label="Titre" htmlFor="run-anomaly-title" required>
-            <input id="run-anomaly-title" type="text" required maxLength={500} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <input id="run-anomaly-title" type="text" required maxLength={500} value={title} onChange={(e) => p.onInput({ title: e.target.value })} />
           </FormField>
-          {shown.map((f) => (
+          {p.shown.map((f) => (
             <RunField
               key={f.key}
               f={f}
@@ -415,7 +477,7 @@ function FailureForm(p: {
               prefix="run-anomaly"
               onChange={(v) => {
                 const next = changeField(p.all, values, f.key, v);
-                setEdits({ ...edits, ...differences(p.all, values, next) });
+                p.onInput({ edits: { ...p.input.edits, ...differences(p.all, values, next) } });
               }}
             />
           ))}

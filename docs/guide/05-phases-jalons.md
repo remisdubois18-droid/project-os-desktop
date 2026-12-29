@@ -656,9 +656,11 @@ Les cas de test, les campagnes et les anomalies se créent depuis le **Tableau d
 2. Créez une **Campagne de recette**, avec ses dates et son périmètre.
 3. Dans **Recette**, sous **Préparer une campagne**, choisissez la campagne et cochez les cas de test.
 4. Cliquez sur **Préparer 5 exécutions**. Le bouton dit le nombre. La page donne ensuite leurs références, par exemple « EX-1, EX-2 ».
-5. Ouvrez chaque exécution : cliquez sur **Rechercher ou demander**, en haut à gauche, et tapez sa référence.
-6. Écrivez le **Résultat obtenu**, puis cliquez sur **Réussie** ou **En échec**.
-7. En cas d’échec, créez une **Anomalie** reliée à l’exécution, avec sa gravité.
+5. Cliquez sur **Dérouler les tests**. Le même bouton se trouve sous le nom de la campagne, dans le tableau **Campagnes**.
+6. La fenêtre montre le scénario et le résultat attendu. Faites le test, puis écrivez le **Résultat obtenu**.
+7. Cliquez sur **Réussi et suivant** : le résultat est noté, et le test suivant s’ouvre.
+8. En cas d’échec, cliquez sur **En échec…**. L’anomalie est déjà remplie : relisez-la, choisissez sa gravité,
+   puis cliquez sur **Noter l’échec et suivant**.
 
 Le tableau **Campagnes** compte alors les exécutions réussies, en échec, à exécuter et abandonnées.
 Il compte aussi les anomalies et les réserves ouvertes.
@@ -666,6 +668,11 @@ Il compte aussi les anomalies et les réserves ouvertes.
 **À savoir :**
 
 - **En échec** demande le résultat obtenu. **Rejouer** remet l’exécution à faire.
+- **Annuler**, dans la fenêtre des tests, défait le dernier résultat pendant dix minutes, avec l’anomalie créée.
+- Vous pouvez fermer la fenêtre et revenir plus tard : le bouton s’appelle alors **Reprendre les tests**.
+- Une anomalie déjà ouverte sur le même test est montrée. Une seconde n’est créée que si vous cochez la case.
+- Une pièce jointe ou un abandon se note dans la fiche de l’exécution : **Ouvrir la fiche** y mène.
+- Il faut une méthode qui a des campagnes, comme la **Méthode par phases**.
 - Pour retrouver toutes les exécutions, choisissez le type **Exécution** dans la fenêtre de recherche.
 - Un cas de test déjà présent dans la campagne n’est pas ajouté une seconde fois.
 - **Annuler**, après la préparation, met les exécutions à la corbeille, sauf celles déjà modifiées.
@@ -675,6 +682,7 @@ Il compte aussi les anomalies et les réserves ouvertes.
 Une réserve est un point qui reste à corriger. Le tableau **Réserves** les montre ouvertes, bloquantes et levées, avec leur origine.
 
 - **Exécutions en échec** liste ce qui a échoué. **Ouvrir une réserve** crée une réserve reliée à l’exécution et à sa campagne.
+  **Créer une anomalie…** ouvre l’anomalie déjà remplie, si aucune n’est ouverte sur ce test.
 - Pour lever une réserve ou la rendre bloquante, ouvrez sa fiche et cliquez sur **Levée** ou **Bloquante**.
 - **Réserves des décisions de jalon** reprend les réserves écrites dans une décision.
   **Suivre ces réserves…** en fait des réserves à lever une à une, chacune avec son action.
