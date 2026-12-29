@@ -284,9 +284,8 @@ main.content,
     gap: 6px 12px;
     margin-bottom: 8px;
   }
-  .project-header .project-title {
-    flex: 1 1 200px;
-    min-width: 0;
+  .project-header > .project-heading {
+    flex-basis: 200px;
   }
   .project-header .create-group .btn {
     min-height: 32px;

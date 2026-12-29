@@ -81,7 +81,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   // E18 : comparer A (1.0.0) et B (1.1.0).
   await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });
+  await dialog.getByLabel(/Comparer «\sProjet A\s» avec/).selectOption({ label: 'Projet B' });
   await expect(dialog.locator('[data-compare-row="documents"]')).toBeVisible();
   await expect(dialog.locator('[data-compare-note]')).toContainText(`Ce qui change de la version 1.0.0 à la version ${draft.version}.`);
   await expect(dialog.locator('[data-compare-changes]')).toContainText('nouveaux documents');
@@ -127,7 +127,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
 
   // L’obligation née du changement est datée, au prochain point ; le passé est gardé (le Cadrage reste validé).
   await ongletProjet(page, 'Étapes et jalons');
-  await expect(page.getByText(/« Charte du projet »[^.]*\(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
+  await expect(page.getByText(/«\sCharte du projet\s»[^.]*\(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
   const vue = (await api(page, 'phases.overview', { projectId: a.id })) as Json;
   expect(vue.phases.find((p: Json) => p.key === 'cadrage').status).toBe('passed');
   expect(vue.current).toBe('realisation');

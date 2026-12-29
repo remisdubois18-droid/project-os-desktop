@@ -46,7 +46,7 @@ test('un fournisseur de deux projets, sa fiche commune, ses marchés et ses aler
   await rubrique(page, 'Fournisseurs et marchés');
   const marches = page.getByRole('table', { name: 'Marchés de tous les projets' });
   await expect(marches.getByRole('row')).toHaveCount(4);
-  await expect(page.locator('[data-figure="current"]')).toContainText(/4\s700,00 €/);
+  await expect(page.locator('[data-figure="current"]')).toContainText(/4\s700,00\s€/);
   await expect(page.locator('[data-figure="invoiced"]')).toContainText('750,00 €');
   await shot(page, 'd786-01-marches');
 
@@ -95,8 +95,9 @@ test('un fournisseur de deux projets, sa fiche commune, ses marchés et ses aler
   await page.keyboard.press('Escape');
   await expect(marches.getByRole('button', { name: /Marché Refaire le réseau/ })).toBeFocused();
   await page.getByRole('button', { name: 'Tout montrer' }).click();
-  await page.getByRole('tab', { name: 'Alertes (3)' }).click();
-  await expect(page.getByRole('table', { name: 'Alertes des achats de tous les projets' }).getByRole('row')).toHaveCount(4);
+  // Trois factures reçues sur des marchés pas encore signés (D-866) s'ajoutent aux trois premières alertes.
+  await page.getByRole('tab', { name: 'Alertes (6)' }).click();
+  await expect(page.getByRole('table', { name: 'Alertes des achats de tous les projets' }).getByRole('row')).toHaveCount(7);
   await shot(page, 'd786-04-alertes');
 
   // Dans un projet : les coordonnées communes, et un fournisseur pris dans l'annuaire.

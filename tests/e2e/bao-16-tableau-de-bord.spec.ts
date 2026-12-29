@@ -167,7 +167,7 @@ test('tableau de bord : « Exporter… » en PDF réel et en Excel ; aucun refus
   const chartAt = firsts.indexOf('Graphique du budget');
   expect(rows[chartAt + 1]).toEqual(['Mesure', 'Montant']);
   expect(rows[chartAt + 2]![0]).toBe('Montant prévu');
-  expect(rows[chartAt + 2]![1]).toMatch(/^1\s500,00 €$/);
+  expect(rows[chartAt + 2]![1]).toMatch(/^1\s500,00\s€$/);
   expect(zipEntries(xlsx).find((e) => e.name === 'xl/worksheets/sheet1.xml')!.data.toString('utf8')).not.toContain('<f>');
   await dialog.locator('[data-export-close="dashboard"]').click();
   // `omitted` vide : tout encart affiché est repris (appel direct, mêmes lectures que la boîte pour ce compte).

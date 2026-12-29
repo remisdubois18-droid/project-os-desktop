@@ -12,6 +12,7 @@
 .finance-block h2 { font-size: var(--size-body); }
 .finance-block-danger { border-left: 4px solid var(--danger); }
 .finance-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.finance-workload-name { min-width: 200px; }
 .finance-num { text-align: right !important; white-space: nowrap; }
 .finance-negative { color: var(--danger); font-weight: var(--weight-strong); }
 .finance-excluded td { color: var(--muted); }

@@ -16,6 +16,7 @@ import { missingMarker } from '../../src/core/documents/missing-marker';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -35,7 +36,7 @@ async function generer(page: Page, modele: string, titre: string) {
   await rubrique(page, 'Projets');
   await page.locator('.project-grid:not(.mark-grid) .project-card', { hasText: 'Messagerie fictive' }).click();
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await ajouterDocument(page, 'Générer un document');
   const gen = page.getByRole('dialog', { name: 'Générer un document' });
   // Libellé « Modèle * » (marque d'obligation comprise) : la liste n'est pas nommée par aria-labelledby ici.
   await gen.getByLabel(/^Modèle/).selectOption({ label: `${modele} (v1, Document)` });
@@ -103,7 +104,8 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   expect(releve).toContain('Relevé de décisions — Messagerie fictive');
   expect(releve).toMatch(/D-1\nLancer le projet\nAlex Exemple\n01\/10\/2026\nPrise/);
   expect(releve).toMatch(/D-2\nReporter la bascule\nDominique Exemple\n20\/11\/2026\nAbandonnée/);
-  expect(releve).toMatch(/D-3\nArbitrer la formation\n[\u200c\u200d]{24}À compléter : décideur/);
+  // Une case de liste sans valeur reste vide (D-882) : le décideur et la date manquants n'écrivent rien.
+  expect(releve).toMatch(/D-3\nArbitrer la formation\nÀ instruire/);
 
   // Procès-verbal de mise en production : ajout et méthode par l'écran ; correspondances et publication par l'API (comme BAO-13).
   await rubrique(page, 'Modèles de documents');

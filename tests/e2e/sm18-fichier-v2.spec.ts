@@ -102,7 +102,7 @@ test('fichier de méthode v2 : texte d’export, aperçu « Ce qui change », im
   await cartesCompletes(page);
   const c = carte(page, 'Atelier importé');
   await c.getByRole('button', { name: 'Plus d’actions pour « Atelier importé »' }).click();
-  await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Atelier importé »/ }).click();
+  await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de «\sAtelier importé\s»/ }).click();
   await expect(dialog).toContainText('porte le nom de la personne qui exporte');
   await expect(dialog).not.toContainText(/aucun nom/i);
   const cible = join(s.root, 'sortie.json');

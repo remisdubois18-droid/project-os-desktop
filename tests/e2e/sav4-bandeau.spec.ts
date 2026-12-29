@@ -313,7 +313,7 @@ test('passage programmé : barre d’avancement avec « Annuler » en tête de �
     await api(page, 'backup.cancel');
     await expect(barre).toHaveCount(0, { timeout: 60_000 });
     // Annulé hors de la barre : « annulée » si la dernière lecture l'a vu en cours d'annulation, sinon « terminée ».
-    await expect(zone(page)).toHaveText(/^Sauvegarde programmée (terminée\.|annulée : elle sera refaite à l’échéance suivante\.)$/);
+    await expect(zone(page)).toHaveText(/^Sauvegarde programmée (terminée\.|annulée\s: elle sera refaite à l’échéance suivante\.)$/);
     expect(readdirSync(cle).filter((n) => n.includes('(programmée)'))).toEqual([]);
   } finally {
     await app.close();

@@ -120,13 +120,13 @@ async function chercherRubrique(page: Page, nom: string): Promise<Locator | null
     if (!modeles) return null;
     await modeles.click();
     const lien = page.getByTestId('templates-hub').getByRole('button', { name: nom, exact: true });
-    const retenu = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer \?$/ });
+    const retenu = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer\s\?$/ });
     await expect(lien.or(retenu).first()).toBeVisible();
     return (await retenu.isVisible()) ? null : lien;
   }
   const entree = () => menuPartie(page).getByRole('button', { name: nom, exact: true });
   // Garde d'une saisie (« Quitter sans enregistrer ? ») ou de l'éditeur de méthode (« Quitter l’éditeur sans enregistrer ? »).
-  const garde = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer \?$/ });
+  const garde = page.getByRole('dialog', { name: /^Quitter .*sans enregistrer\s\?$/ });
   await expect(barreParties(page)).toBeVisible();
   await montrerMenu(page);
   if ((await entree().count()) === 0) {

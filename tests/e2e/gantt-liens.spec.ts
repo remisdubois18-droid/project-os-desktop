@@ -113,6 +113,6 @@ test('Gantt : lien typé au clavier, « Changer… », successeurs repoussés, u
 
   // L'historique du projet inscrit le changement de lien, avant et après.
   await ongletProjet(page, 'Historique', { exact: true });
-  await expect(page.getByText(/début → début, \+ 2 jours \(avant : fin → début, \+ 3 jours\)/).first()).toBeVisible();
+  await expect(page.getByText(/début → début, \+ 2 jours \(avant\s: fin → début, \+ 3 jours\)/).first()).toBeVisible();
   await app.close();
 });

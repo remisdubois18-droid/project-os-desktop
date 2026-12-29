@@ -58,7 +58,7 @@ async function parcours(page: Page, taille: string): Promise<void> {
 
   // Éditeur du brouillon, chaque onglet.
   await ouvrirToutesLesVersions(page);
-  await page.getByRole('button', { name: /^Modifier « Méthode Atelier » v1\.1\.0/ }).first().click();
+  await page.getByRole('button', { name: /^Modifier «\sMéthode Atelier\s» v1\.1\.0/ }).first().click();
   await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
   await sansDebordement(page, `${taille} : éditeur, frise des étapes`);
   await ouvrirReglagesDetailles(page);
@@ -73,7 +73,7 @@ async function parcours(page: Page, taille: string): Promise<void> {
   await expect(essai).toBeVisible();
   await sansDebordement(page, `${taille} : « Essayer ma méthode »`);
   await essai.getByRole('button', { name: 'Publier…' }).click();
-  const publication = page.getByRole('dialog', { name: /^Publier « Méthode Atelier »/ });
+  const publication = page.getByRole('dialog', { name: /^Publier «\sMéthode Atelier\s»/ });
   await expect(publication).toBeVisible();
   await sansDebordement(page, `${taille} : publication`);
   await page.keyboard.press('Escape');

@@ -20,6 +20,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { octetsDe } from '../helpers/lire-fichier';
+import { ajouterDocument } from './helpers/documents';
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i;
 const SECRET = 'CONTENU-TEMOIN-HORS-DES-RACINES';
@@ -122,7 +123,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await ajouterDocument(page, 'Générer un document');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.documents-document[data-document-ref="DOC-1"] .documents-header')).toContainText('Version 1');
@@ -148,7 +149,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await expect(refused).toContainText('1 élément n’a pas été lu ni copié :');
     await expect(refused.locator('li')).toHaveCount(1);
     // « côté : texte du serveur » : le libellé n'est écrit qu'une fois, dans le texte (décision d'ORCH, D-235).
-    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier : Dossier du document « [^»]+ » est un lien : Project OS ne le suit pas et ne l’a pas copié\. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez\. La copie de travail de ce document peut avoir été modifiée ; si vous changez quand même, elle reste dans l’ancien dossier\.$/);
+    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier\s: Dossier du document «\s[^»]+\s» est un lien\s: Project OS ne le suit pas et ne l’a pas copié\. Remettez à sa place le dossier ou le fichier d’origine, puis recommencez\. La copie de travail de ce document peut avoir été modifiée\s; si vous changez quand même, elle reste dans l’ancien dossier\.$/);
     expect((await refused.locator('li').innerText()).match(/Dossier du document/g)).toHaveLength(1);
     await expect(screen.getByRole('status')).toContainText('1 fichier a déjà été copié dans le nouveau dossier.');
     await expect(screen.getByRole('status')).toContainText('Le dossier des documents n’a pas été changé : les documents restent lus depuis l’ancien dossier, qui n’a pas été vidé.');
@@ -171,7 +172,7 @@ test('changement de dossier avec le dossier d’un document remplacé par un lie
     await expect(screen.locator('code')).toHaveText(newShare);
     await expect(screen.locator('.badge', { hasText: 'joignable' })).toBeVisible();
     await expect(refused.locator('li')).toHaveCount(1);
-    await expect(refused.locator('li')).toContainText(/^Dans l’ancien dossier : Dossier du document « [^»]+ » est un lien/);
+    await expect(refused.locator('li')).toContainText(/^Dans l’ancien dossier\s: Dossier du document «\s[^»]+\s» est un lien/);
     await expect(screen.getByRole('button', { name: 'Changer quand même' })).toHaveCount(0);
     await expect(screen.getByRole('alert')).toHaveCount(0);
     expect(await screen.innerText()).not.toMatch(UUID);
@@ -251,7 +252,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await rubrique(nav, 'Projets');
     await ouvrirProjet(page, 'Refonte intranet');
     await ongletProjet(page, 'Documents', { exact: true });
-    await page.getByRole('button', { name: 'Générer un document' }).click();
+    await ajouterDocument(page, 'Générer un document');
     await dialog.getByRole('button', { name: 'Générer' }).click();
     await expect(dialog).toBeHidden();
     await expect(page.locator('.documents-document[data-document-ref="DOC-1"] .documents-header')).toContainText('Version 1');
@@ -274,7 +275,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     await back.click();
     await expect(screen.getByRole('alert')).toContainText('1 fichier de document est introuvable');
     await expect(refused.locator('li')).toHaveCount(2);
-    await expect(refused.locator('li').filter({ hasText: 'une version' })).toHaveText(/^Dans l’ancien dossier : Dossier du document « [^»]+ », une version est un lien/);
+    await expect(refused.locator('li').filter({ hasText: 'une version' })).toHaveText(/^Dans l’ancien dossier\s: Dossier du document «\s[^»]+\s», une version est un lien/);
     await expect(screen.getByRole('button', { name: 'Changer quand même' })).toHaveCount(0);
     await expect(screen.getByRole('checkbox')).toHaveCount(0);
     await expect(screen.locator('code')).toHaveText(oldShare);
@@ -285,7 +286,7 @@ test('retour dans l’espace : une version refusée, la liste seule ; la seule c
     const before = snapshot(oldShare);
     await back.click();
     await expect(screen.getByRole('alert')).toContainText('le réglage n’a pas été modifié');
-    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier : Dossier du document « [^»]+ », la copie de travail est un lien : Project OS ne le suit pas et ne l’a pas copié\./);
+    await expect(refused.locator('li')).toHaveText(/^Dans l’ancien dossier\s: Dossier du document «\s[^»]+\s», la copie de travail est un lien\s: Project OS ne le suit pas et ne l’a pas copié\./);
     await expect(screen.locator('code')).toHaveText(oldShare);
     await expect(screen.getByRole('status')).toContainText('1 fichier a déjà été copié dans le nouveau dossier.');
     const group = screen.getByRole('group', { name: 'Changer quand même' });

@@ -113,7 +113,7 @@ test('X-F2 — « Jalons à surveiller » : dépassés, proches, menacés, avec 
   await expect(encart).not.toContainText('Inauguration');
 
   // L'objet bloquant s'ouvre depuis la ligne du jalon.
-  await ligne('Ouverture au public').getByRole('button', { name: /Prédécesseur en retard : .* · A-1 Livrer le câblage/ }).click();
+  await ligne('Ouverture au public').getByRole('button', { name: /Prédécesseur en retard\s: .* · A-1 Livrer le câblage/ }).click();
   await expect(page.locator('#item-title')).toHaveValue('Livrer le câblage');
   await page.keyboard.press('Escape');
 

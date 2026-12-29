@@ -118,7 +118,7 @@ test('plusieurs échéances avancées d’un coup : le nombre se lit, et la rais
   await dialog.getByRole('button', { name: 'Appliquer' }).click();
   const toast = said(page, 'échéance avancée de 6 jours.');
   await expect(toast).toContainText(fine.ref);
-  await expect(toast).toContainText(new RegExp(`1 élément laissé de côté : ${late.ref} \\(.*début.*\\)`, 'i'));
+  await expect(toast).toContainText(new RegExp(`1 élément laissé de côté\\s: ${late.ref} \\(.*début.*\\)`, 'i'));
   await expect(toast).not.toContainText('Certaines valeurs');
   await app.close();
 });

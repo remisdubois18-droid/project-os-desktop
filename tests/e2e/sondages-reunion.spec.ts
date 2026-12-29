@@ -118,7 +118,7 @@ test('sondage nominatif d’une réunion : présents proposés, réponses, clôt
   await expect(card.getByRole('button', { name: 'Ajouter la synthèse au compte rendu' })).toHaveCount(0);
   await view.getByRole('tab', { name: 'Compte rendu' }).click();
   await view.getByRole('button', { name: 'Commencer le compte rendu' }).click();
-  await expect(view.getByLabel('Participants', { exact: true })).toHaveValue(/Présents : Ana Présente, Bo Présent/);
+  await expect(view.getByLabel('Participants', { exact: true })).toHaveValue(/Présents\s: Ana Présente, Bo Présent/);
   await expect(view.getByLabel('Sondages', { exact: true })).toHaveCount(0);
 
   // 5. Ajout par un geste : aperçu du texte exact, avertissement, puis la section « Sondages » du brouillon.

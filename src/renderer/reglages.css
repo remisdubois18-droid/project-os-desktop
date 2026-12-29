@@ -147,7 +147,9 @@
 .studio-editor .tab-panel fieldset.studio-card:not(.studio-field) > legend { padding: 0; font-weight: var(--weight-strong); }
 /* Une seule ligne d'onglets : un trait sépare les groupes, leur nom (déjà masqué aux lecteurs d'écran) prenait la place. */
 .studio-editor .tab-group-label { width: 1px; margin: 6px 4px; padding: 0 0 0 1px; overflow: hidden; background: var(--border); }
-.studio-editor .tab-group-label:first-child { display: none; }
+.studio-editor .tab-group:first-child > .tab-group-label { display: none; }
+.studio-editor .tab-group { gap: 0; }
+.studio-editor .tab-group-next { margin: 0; padding: 0; border: 0; }
 .studio-table .checkbox { white-space: nowrap; }
 .studio-table .checkbox > input { min-width: 0; width: auto; }
 .studio-module { padding: 16px 0; border: 0; border-top: 1px solid var(--card-border); border-radius: 0; background: transparent; }

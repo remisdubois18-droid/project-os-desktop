@@ -145,7 +145,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     await spoken.getByRole('button', { name: '2. Budget' }).click();
     await expect(spoken.locator('[data-marks-summary]')).toHaveText('2 points sur 2 ont un repère.');
     await r1.getByRole('button', { name: 'Commencer le compte rendu' }).click();
-    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Paul Durand : Le budget révisé est prêt\./);
+    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Paul Durand\s: Le budget révisé est prêt\./);
     await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
     await expect(r1.locator('[data-publish-info]')).toContainText('La version 1 est publiée');
 
@@ -205,7 +205,7 @@ test('COPIL publié, transcription effacée par la conservation, rôles du proje
     expect(faitsOf(table('meeting_minutes').rows[0]!)).toContain(`${paul} : Le budget révisé est prêt.`);
     // Rôles : libellés gardés, titulaire et délégataire remplacés.
     expect(raw).toContain('Rôle « Responsable du budget » : absence de Personne ');
-    expect(raw).toMatch(/délégataire prévu : Personne \d+ \(« Suppléant »\)/);
+    expect(raw).toMatch(/délégataire prévu\s: Personne \d+ \(«\sSuppléant\s»\)/);
   } finally {
     await app.close();
   }

@@ -96,6 +96,11 @@ export interface LaunchOptions {
    * le repliement réel. Chaque élément n'est ouvert qu'une fois : un parcours qui le referme le garde fermé.
    */
   depliages?: boolean;
+  /**
+   * D-885 : le menu de départ est « Groupes à ouvrir ». Les parcours cliquent les rubriques du menu complet : le harnais le montre
+   * quand rien n'est choisi. `true` : le menu de départ du produit (`d815-menu-au-choix.spec.ts`).
+   */
+  menuDeDepart?: boolean;
   /** Profil laissé par une version d'avant : la reprise de ses préférences ouvre une page avant la fenêtre. */
   profilDAvant?: boolean;
   /** Arguments de lancement ajoutés (EP-14 : `--background`, lancement à l'ouverture de session). */
@@ -135,6 +140,24 @@ const DEPLIER_LES_REPLIABLES = `(() => {
   if (document.documentElement) demarrer();
   else document.addEventListener('DOMContentLoaded', demarrer, { once: true });
 })();`;
+
+/**
+ * D-885 : menu complet quand rien n'est choisi ; l'événement prévient la page déjà affichée. Rien n'est écrit : une écriture de plus au
+ * départ retarderait celles de l'application, que `mandat-b1-console.spec.ts` relit après un arrêt brutal.
+ */
+const LIRE_MENU_COMPLET = `(() => {
+  if (globalThis.__menuComplet) return;
+  globalThis.__menuComplet = true;
+  const lire = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (cle) {
+    return lire.call(this, cle) ?? (cle === 'projectos.ui.look.menu' ? 'full' : null);
+  };
+  dispatchEvent(new Event('storage'));
+})();`;
+export async function menuComplet(page: Page): Promise<void> {
+  await page.context().addInitScript(LIRE_MENU_COMPLET);
+  await page.evaluate(LIRE_MENU_COMPLET);
+}
 
 /**
  * RCI-03 : un encart « Une partie de cet écran n'a pas pu être chargée » qu'un parcours n'attendait pas se lit dans la sortie du
@@ -313,6 +336,7 @@ export async function launch(s: Sandbox, opts: LaunchOptions = {}): Promise<{ ap
     await page.context().addInitScript(DEPLIER_LES_REPLIABLES);
     await page.evaluate(DEPLIER_LES_REPLIABLES);
   }
+  if (!opts.menuDeDepart) await menuComplet(page);
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   page.on('console', (m) => {
     if (m.type() === 'error') console.error('[renderer console]', m.text());

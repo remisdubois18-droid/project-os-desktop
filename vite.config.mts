@@ -1,6 +1,7 @@
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 import { fileURLToPath } from 'node:url';
+import { frenchSpaces } from './scripts/french-spaces.mjs';
 
 /**
  * Politique de contenu de l'application construite : la source du serveur de développement (`ws://localhost:5173`,
@@ -81,7 +82,7 @@ const pages = (...names: string[]) => Object.fromEntries(names.map((name) => [na
 export default defineConfig(({ mode }) => ({
   root: 'src/renderer',
   base: './',
-  plugins: [react(), productionCsp, lazyScreenStyles],
+  plugins: [react(), productionCsp, lazyScreenStyles, frenchSpaces()],
   build: {
     outDir: '../../dist/renderer',
     emptyOutDir: mode !== 'quick-add',

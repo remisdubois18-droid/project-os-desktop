@@ -152,6 +152,7 @@ const closeFlush = new CloseFlush(() => {
 const SHELTER_REQUEST_CHANNEL = 'pos:workspace-shelter-request';
 const SHELTER_ANSWER_CHANNEL = 'pos:workspace-shelter-answer';
 const LOCK_REFUSED_CHANNEL = 'pos:workspace-lock-refused';
+const LOCK_NOW_CHANNEL = 'pos:workspace-lock-now';
 const shelter = new ShelterRequest((id) => mainWindow!.webContents.send(SHELTER_REQUEST_CHANNEL, id));
 let workspaceLock: WorkspaceLock | null = null;
 /** Gestes comptés comme activité ; pas les déplacements de souris, que Chromium fabrique aussi quand la page bouge seule. */
@@ -1035,6 +1036,12 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
       if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
       shelter.answered(id, answer);
+    });
+    // Bouton « Verrouiller » (D-888) : seule la fenêtre principale, de confiance, sans donnée.
+    ipcMain.on(LOCK_NOW_CHANNEL, (event) => {
+      if (!event.senderFrame || !isTrustedSender(event.senderFrame.url)) return;
+      if (!isMainWindowSender(event.sender.id, mainWindow && !mainWindow.isDestroyed() ? mainWindow.webContents.id : null)) return;
+      void lock.lockNow();
     });
     // Écritures en attente vidées (SAP-01) : seule la fenêtre principale, de confiance, sans donnée.
     ipcMain.on(FLUSH_DONE_CHANNEL, (event) => {

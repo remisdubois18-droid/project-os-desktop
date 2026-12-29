@@ -44,7 +44,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);
   await page.getByRole('tab', { name: 'Tableau de bord' }).click();
-  await expect(page.getByText(/Par défaut : Blocages, En retard, À venir, Décisions attendues, Prochaine réunion, Prochain jalon, Prochaine action, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392), ERG-11
+  await expect(page.getByText(/Par défaut\s: Blocages, En retard, À venir, Décisions attendues, Prochaine réunion, Prochain jalon, Prochaine action, Avancement/)).toBeVisible(); // UX-N06 (C5, D-392), ERG-11
   await page.getByRole('button', { name: 'Composer le tableau de bord' }).click();
   const grille = page.getByRole('group', { name: 'Encarts du tableau de bord' });
   // Défaut : onze encarts du logiciel, « Documents à examiner » (NOUVEAU-C-9) et « Météo du projet » (BAO-7, D-259),
@@ -56,7 +56,7 @@ test('tableau de bord composé : Studio, publication, projet, lien vers la vue, 
   await ajouterEncart(page, 'Liste de la vue « Actions »');
   await expect(grille.locator('[data-block]')).toHaveCount(13);
   await gesteEncart(page, 'Actions', 'Régler…');
-  const reglage = page.getByRole('dialog', { name: /^Régler « / });
+  const reglage = page.getByRole('dialog', { name: /^Régler «\s/ });
   await reglage.getByLabel('Titre de l’encart').fill('Actions en cours');
   await reglage.getByRole('group', { name: 'Statuts retenus dans l’encart Actions en cours' }).getByLabel('En cours').check();
   // Nombre d'éléments hors limites : signalé, la valeur retenue ne change pas en silence (NOUVEAU-C-13).

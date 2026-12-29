@@ -45,3 +45,11 @@ export async function gesteDocuments(page: Page, nom: string): Promise<void> {
 export async function exporterVersionLue(lecteur: Locator, format: 'docx' | 'pdf' | 'odt' | 'html' | 'md' | 'txt'): Promise<void> {
   await (await ouvrir(lecteur.getByTestId('native-export'))).getByTestId(`native-export-${format}`).click();
 }
+
+/** D-902 : tout se crée par le seul bouton « Ajouter » de l'en-tête, puis un choix de sa liste. */
+export type GesteDocument = 'Générer un document' | 'Écrire une page' | 'Ajouter un document…' | 'Créer un livrable (note de cadrage…)';
+
+export async function ajouterDocument(page: Page, geste: GesteDocument): Promise<void> {
+  await page.getByTestId('documents-add').click();
+  await page.getByRole('menuitem', { name: geste, exact: true }).click();
+}

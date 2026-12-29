@@ -21,6 +21,6 @@ export async function pickPerson(field: Locator, name: string): Promise<void> {
   await field.selectOption({ label: 'Ajouter une personne…' });
   const box = field.locator('xpath=following-sibling::span[@data-person-add][1]');
   await box.getByLabel('Nom de la nouvelle personne').fill(wanted);
-  await box.getByRole('button', { name: /^(Ajouter à la liste|Choisir « .+ »)$/ }).click();
+  await box.getByRole('button', { name: /^(Ajouter à la liste|Choisir «\s.+\s»)$/ }).click();
   await expect(field).toHaveValue(wanted);
 }

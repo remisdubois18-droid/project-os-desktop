@@ -22,6 +22,7 @@ import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { versionLue } from './helpers/magasin';
 import { gesteVersion } from './helpers/documents';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -64,7 +65,7 @@ test('DOCX en anglais (langue notée par Word) : modifiable dans Project OS, lan
   await ongletProjet(page, 'Documents', { exact: true });
 
   // 1. Ajout par le geste réel, ouverture dans Project OS.
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   const add = page.getByRole('dialog', { name: 'Ajouter un document' });
   await add.getByLabel('Fichier').fill(source);
   await add.getByLabel('Titre du document').fill('Steering committee');

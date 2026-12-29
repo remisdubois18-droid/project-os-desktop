@@ -8,11 +8,14 @@
 .project-heading { gap: 0 12px; }
 .project-heading > .project-tab-title { order: -1; color: var(--text); font-size: var(--size-page); font-weight: var(--weight-strong); line-height: 1.25; }
 .project-heading:has(> .project-tab-title) > h1 { margin: 0; color: var(--muted); font-size: var(--size-body); font-weight: var(--weight-normal); }
-.project-header .project-meta { margin-top: 6px; }
+.project-header { flex-wrap: wrap; column-gap: 16px; row-gap: 6px; }
+/* UXI-07 (D-889) : titre et bouton principal toujours sur la même ligne ; méthode et étapes sur la leur, dessous. */
+.project-header > .project-heading { flex: 1 1 260px; min-width: 0; }
+.project-header > .project-meta { flex: 1 0 100%; min-width: 0; }
 /* Gestes de la rubrique (D-646) : à droite de son titre, sur toutes les rubriques. */
 .page-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .page-actions:empty { display: none; }
-.project-header > .page-actions { flex: none; justify-content: flex-end; max-width: 100%; margin-left: auto; }
+.project-header > .page-actions { flex: 0 1 auto; justify-content: flex-end; max-width: 100%; margin-left: auto; }
 .project-header > .create-group { margin-left: auto; }
 .project-header > .page-actions:not(:empty) + .create-group { margin-left: 0; }
 .project-meta > .badge:first-child { padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-weight: var(--weight-normal); }

@@ -103,14 +103,18 @@ Si vous vous éloignez, l’Espace de travail se ferme et redemande son mot de p
 - l’ordinateur se met en veille ;
 - vous ne faites rien pendant 15 minutes.
 
+Pour le verrouiller vous-même, cliquez sur le cadenas, en bas du menu de gauche, à côté du nom de l’Espace de travail.
+
+Après le mot de passe, vous retrouvez la page où vous étiez.
+
 Pour changer cette durée, allez dans **Paramètres**, **Coffre à mots de passe**, **Verrouiller l’Espace de travail sans activité**. Choisissez
 de 5 à 60 minutes, ou **Jamais**. Le verrouillage de l’ordinateur et la veille comptent toujours.
 
 **À savoir :**
 
-- Si ce poste se souvient du mot de passe, l’Espace de travail ne se verrouille pas. Pour qu’il se verrouille, tapez-le au
+- Si ce poste se souvient du mot de passe, l’Espace de travail ne se verrouille pas, et le cadenas n’est pas là. Pour qu’il se verrouille, tapez-le au
   même endroit, puis cliquez sur **Oublier ce poste**.
-- Pendant un enregistrement, une projection, une sauvegarde ou l’exécution d’une extension, le verrouillage attend la fin.
+- Pendant un enregistrement, une projection, une sauvegarde ou l’exécution d’une extension, le verrouillage attend la fin. Si vous avez cliqué sur le cadenas, l’écran vous le dit : cliquez de nouveau après.
 - Certaines saisies ne peuvent pas être gardées : analyse modifiée, import en préparation, simulation de charge, vote ouvert. L’Espace de travail
   reste alors ouvert, et l’écran vous le dit à votre retour. Enregistrez avant de vous éloigner.
 - Une fois verrouillé, il n’affiche plus vos rappels : une notification vous invite seulement à l’ouvrir. Une sauvegarde programmée manquée se

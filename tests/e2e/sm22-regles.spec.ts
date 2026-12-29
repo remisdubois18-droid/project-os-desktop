@@ -166,7 +166,7 @@ test('règles de la méthode : composées sans syntaxe, enregistrées, publiées
   await rubrique(page, 'Projets');
   await page.getByText('Projet Atelier', { exact: true }).first().click();
   await ongletProjet(page, 'Étapes et jalons');
-  await expect(page.getByText(/« Fiche de risques » \(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
+  await expect(page.getByText(/«\sFiche de risques\s» \(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
   const vue = (await api(page, 'phases.overview', { projectId: projet.id })) as Json;
   expect(vue.current).toBe('realisation');
   expect(vue.phases.find((p: Json) => p.key === 'etude').status).toBe('passed');

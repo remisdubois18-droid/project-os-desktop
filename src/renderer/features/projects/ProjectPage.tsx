@@ -33,7 +33,7 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES, tabOfAddedSpace } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -172,6 +172,8 @@ export function ProjectPage({
   const [fromTemplate, setFromTemplate] = useState(false);
   /** `null` : fenêtre fermée ; sinon, les rubriques cochées d'emblée (celle que la recherche a proposée). */
   const [addingSpace, setAddingSpace] = useState<readonly string[] | null>(null);
+  /** Rubrique ajoutée à l'instant (D-887) : ouverte dès que l'écran a relu le projet qui la porte. */
+  const [added, setAdded] = useState<{ projectId: string; space: string; rev: number } | null>(null);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -385,6 +387,15 @@ export function ProjectPage({
     if (absorbedBy && tab) goTab(`tab:${absorbedBy}`, { view: tab.slice('view:'.length) });
   }, [absorbedBy, tab]);
 
+  const addedTab = added ? tabs.find((t) => t.key === `tab:${tabOfAddedSpace(added.space)}`)?.key : undefined;
+  useEffect(() => {
+    if (!added) return;
+    if (added.projectId !== projectId) return setAdded(null);
+    if (!ctx || ctx.project.id !== projectId || ctx.project.rev < added.rev) return;
+    setAdded(null);
+    if (addedTab) goTab(addedTab);
+  }, [added, addedTab, ctx, projectId]);
+
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
@@ -446,33 +457,32 @@ export function ProjectPage({
       {!copy && <StatusRepeatWatcher defOf={(id) => (id === project.id ? ctx.method.definition : null)} />}
       {/* F1 (UI-R01) : en-tête resserré, la frise des étapes sur la ligne de la méthode, pour que le contenu de la rubrique arrive tôt. */}
       <header className="page-header project-header">
-        <div className="project-title">
-          {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. */}
-          <div className="project-heading">
-            <h1 ref={heading} tabIndex={-1}>
-              {project.name}
-              {project.code && <span className="muted"> · {project.code}</span>}
-            </h1>
-            {activeLabel && (
-              <h2 className="project-tab-title" data-testid="project-tab-title">
-                {activeLabel}
-              </h2>
-            )}
-          </div>
-          <div className="project-meta">
-            <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
-            {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
-            {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
-            <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
-            {phases.data && (
-              <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
-                <PhaseStepper overview={phases.data} phases={def.phases} />
-              </SmallWindowGroup>
-            )}
-          </div>
+        {/* DSA-05 : la rubrique affichée est titrée à côté du nom du projet, sans prendre une ligne de plus. UXI-07 : ses gestes restent
+            sur la ligne du titre ; la méthode et les étapes passent dessous, sur toute la largeur. */}
+        <div className="project-heading">
+          <h1 ref={heading} tabIndex={-1}>
+            {project.name}
+            {project.code && <span className="muted"> · {project.code}</span>}
+          </h1>
+          {activeLabel && (
+            <h2 className="project-tab-title" data-testid="project-tab-title">
+              {activeLabel}
+            </h2>
+          )}
         </div>
         <div className="page-actions" ref={setActionsSlot} />
         {!copy && projectWritable(project) && !teamNote && primaryType && <CreateItemGroup primaryType={primaryType} creatable={planningView ? [] : creatable} onCreate={createFromView} onFromTemplate={planningView ? undefined : () => afterLeaveGuards(() => setFromTemplate(true))} />}
+        <div className="project-meta">
+          <Badge title={methodHeaderTitle(ctx.method, project)}>{methodHeaderLabel(ctx.method)}</Badge>
+          {project.teamRights && <Badge title="Ce projet est partagé avec votre équipe.">Partagé</Badge>}
+          {project.status !== 'active' && <Badge tone="warning">{project.status === 'closed' ? 'Clôturé' : 'Archivé'}</Badge>}
+          <span className="muted small" data-testid="project-item-count">{copy ? copyScopeCount(ctx.items.length) : plural(ctx.items.length, 'élément', 'éléments', 'Aucun élément')}</span>
+          {phases.data && (
+            <SmallWindowGroup label={currentPhaseLabel(phases.data.phases)} testId="phase-group">
+              <PhaseStepper overview={phases.data} phases={def.phases} />
+            </SmallWindowGroup>
+          )}
+        </div>
       </header>
       <p className="sr-only" aria-live="polite" data-testid="project-tab-announce">
         {announcement}
@@ -565,7 +575,7 @@ export function ProjectPage({
         ))}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(null)}>{panel}</Modal>}>
-        {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} />}
+        {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} onAdded={(space, rev) => setAdded({ projectId: project.id, space, rev })} />}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (
@@ -637,10 +647,10 @@ export function myWorkReturnOf(route: Route, projectId: string): string | null {
   return route.kind === 'project' && route.projectId === projectId && route.returnTo !== undefined ? (route.itemId ?? null) : null;
 }
 
-/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638), qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
+/** Écran d'où la fiche a été ouverte : « Toutes les tâches » (D-614) ou « Risques et problèmes » (D-638) ou le « Registre des décisions », qui reprend à l'élément refermé, « À vérifier » de la page Équipe, sinon « Mon travail ». */
 export function screenBehind(route: Route): Route {
   if (route.kind === 'project' && route.returnTo === 'team-review') return { kind: 'section', key: 'team', anchor: 'a-verifier' };
-  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks' || route.returnTo === 'suppliers')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
+  if (route.kind === 'project' && (route.returnTo === 'all-tasks' || route.returnTo === 'all-risks' || route.returnTo === 'suppliers' || route.returnTo === 'decisions')) return { kind: 'section', key: route.returnTo, anchor: route.itemId };
   return { kind: 'my-work', anchor: route.kind === 'project' ? route.itemId : undefined };
 }
 

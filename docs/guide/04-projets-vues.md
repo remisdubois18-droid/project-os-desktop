@@ -11,19 +11,19 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | Volet | À quoi il sert | Rubriques possibles |
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
-| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Références, Dépendances, Charge, Ressources, Lissage |
-| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements |
+| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Temps |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
+| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements, Exigences et preuves |
 | **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
 | **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
-| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
+| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
 - Cliquez une autre rubrique pour l’afficher à droite.
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
-- Certaines rubriques ont leur propre bouton, comme **Nouvelle décision** ou **Planifier une réunion**. D’autres n’en ont pas.
+- Certaines rubriques ont leur propre bouton, comme **Planifier une réunion** ou **Ajouter** dans **Documents**. D’autres n’en ont pas.
 - **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
@@ -45,7 +45,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 1. Cliquez sur **Ajouter une rubrique…**, sous le menu du projet.
 2. Cochez ce que vous voulez suivre en plus.
 3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
-4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu. Les risques, les problèmes et les hypothèses sont sous **RAID**.
+4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu et s’ouvre. Si vous en ajoutez plusieurs, la première s’ouvre. Les risques, les problèmes et les hypothèses sont sous **RAID**.
 
 **À savoir :**
 
@@ -505,7 +505,7 @@ date, sans menu ni boutons. Les parties repliées sont imprimées ouvertes. La r
 
 ## Suivre un déploiement par vagues
 
-La rubrique **Déploiement**, dans l’espace **Tâches**, suit chaque site, poste, service ou application, étape par étape. Elle
+La rubrique **Déploiement**, dans le volet **Planning**, suit chaque site, poste, service ou application, étape par étape. Elle
 sert aussi à une migration ou à un inventaire. Elle est facultative : la méthode du projet doit l’avoir.
 
 Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillon, puis **Réglages avancés**, **Types d’éléments**,
@@ -865,7 +865,7 @@ Le [chapitre 14](14-historique.md) explique chaque ligne en détail. Il décrit 
 Tous vos projets sont dans la partie **Portefeuille**, rubrique **Projets**. Cliquez sur un projet pour l’ouvrir. Sa carte donne sa méthode, le
 travail à faire ou terminé et le nombre d’éléments en retard. Le projet modifié en dernier est en tête.
 
-Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**.
+Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**. S’il n’en montre que trois, cliquez sur **Voir les autres**.
 
 Trois raccourcis vous évitent de parcourir la liste :
 
@@ -1050,7 +1050,7 @@ Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
 La **Méthode simple**, la **Méthode par phases** et les méthodes prêtes à l’emploi ont un registre dans leur version la plus récente.
 
-1. Dans le volet **Tâches** du projet, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
+1. Dans le volet **Fiche projet**, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
 2. Écrivez ce que vous avez appris, et ce que vous recommandez au projet suivant.
 3. Passez-le à **Partagé** quand il est relu, ou à **Écarté** s’il ne sert à personne.
 

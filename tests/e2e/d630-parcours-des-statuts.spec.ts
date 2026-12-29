@@ -24,7 +24,7 @@ test('D-630 à D-634 : du dessin des statuts à la fiche', async () => {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Parcours');
 
   await rubrique(page, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode simple\s» v/ }).first().click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Nom de la méthode').fill('Suivi contrôlé');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();

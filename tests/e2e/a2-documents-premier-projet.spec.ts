@@ -16,6 +16,7 @@ import { launch, sandbox, shot, type Sandbox } from './app';
 import { ongletProjet, ongletsProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { absenceDeConvertisseurImpossible, OFFICE_DU_POSTE } from './helpers/office-poste';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -106,7 +107,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await shot(page, 'a2-01-onglet-vide');
 
   // PDF : fichier désigné par le champ ; le titre est proposé d'après le nom du fichier.
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
   await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
   await expect(dialog.getByText('Le fichier est copié dans l’Espace de travail ; l’original n’est pas modifié.')).toBeVisible();
@@ -129,7 +130,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
   // Image : fichier désigné par « Parcourir… » (fenêtre du système remplacée).
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   await stubOpenDialog(app, f.png);
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   await expect(dialog.getByLabel('Fichier')).toHaveValue(f.png);
@@ -143,7 +144,7 @@ test('premier projet : onglet « Documents », ajout d’un PDF et d’une image
   await viewer(page).getByRole('button', { name: 'Fermer la visionneuse' }).click();
 
   // Garde d'écran : un programme est refusé dans la fenêtre.
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   await dialog.getByLabel('Fichier').fill(join(f.dir, 'lance.bat'));
   await expect(dialog.getByText('Ce fichier est un programme : l’ouvrir le lancerait. Il ne peut pas être ajouté comme document.')).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Ajouter', exact: true })).toBeDisabled();
@@ -251,7 +252,7 @@ test('méthode vierge : onglet et ajout de fichier, mais pas de carte « modèle
   await expect(page.locator('[data-example-model="offer"]')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Ajouter le modèle d’exemple' })).toHaveCount(0);
   await shot(page, 'a2-07-vierge-sans-modele');
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
   await dialog.getByLabel('Fichier').fill(f.pdf);
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
@@ -291,7 +292,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect.poll(async () => (await ongletsProjet(page)).find((f) => f.famille === 'Documents')?.onglets ?? []).toContain('Documents');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('« Voir » affiche tout de suite un PDF ou une image').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await ajouterDocument(page, 'Ajouter un document…');
   const add = page.getByRole('dialog', { name: 'Ajouter un document' });
   await add.getByLabel('Fichier').fill(f.pdf);
   await add.getByRole('button', { name: 'Ajouter', exact: true }).click();
@@ -300,7 +301,7 @@ test('parcours complet d’une personne seule : espace → projet → PDF → «
   await expect(viewer(page).locator('[data-viewer-number]')).toHaveText('Page 1 sur 3', { timeout: 30_000 });
   await closeViewer(page);
   // Le modèle d'exemple reste proposé tant qu'aucun modèle n'est publié : la personne ouvre « Générer un document » ailleurs.
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await ajouterDocument(page, 'Générer un document');
   // NOV-01 : la fenêtre sans modèle prêt propose le chemin qui aboutit (modèles fournis).
   await expect(page.getByRole('dialog', { name: 'Générer un document' })).toContainText('Ce projet n’a pas encore de modèle de document prêt.');
   await expect(page.getByRole('dialog', { name: 'Générer un document' }).getByRole('button', { name: 'Créer une note de cadrage' })).toBeVisible();
@@ -354,7 +355,7 @@ test('sans LibreOffice : le Word généré dit quoi faire ; le PDF et l’image 
     await shot(page, 'a2-09-word-sans-libreoffice');
     await closeViewer(page);
     for (const [path, title] of [[f.pdf, 'Plan'], [f.png, 'Schéma']] as const) {
-      await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+      await ajouterDocument(page, 'Ajouter un document…');
       const add = page.getByRole('dialog', { name: 'Ajouter un document' });
       await add.getByLabel('Fichier').fill(path);
       await add.getByLabel('Titre du document').fill(title);
@@ -412,6 +413,6 @@ test('projet resté en 1.3.0 : pas d’onglet « Documents » ; la migration de 
   await ongletProjet(page, 'Actions', { exact: true });
   await expect(page.getByRole('button', { name: 'Préparer le marché' })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true });
-  await expect(page.getByRole('button', { name: 'Ajouter un document…' })).toBeVisible();
+  await expect(page.getByTestId('documents-add')).toBeVisible();
   await app.close();
 });
