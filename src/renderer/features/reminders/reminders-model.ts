@@ -92,7 +92,7 @@ export const visaMeta = (v: VisaToGive, today: string): string =>
   [v.projectName, `version ${v.version}`, ...(v.dueOn === null ? [] : [`${v.dueOn < today ? 'en retard, ' : ''}souhaité pour le ${formatDate(v.dueOn)}`])].join(' · ');
 
 /** Nombre du bouton « Rappels » : les lignes des projets, les visas attendus de la personne et ses rappels dont l'heure est venue (D-602). */
-export const buttonTotal = (reminders: Reminders, personalDue: number, visas = 0): number => reminders.total + visas + personalDue;
+export const buttonTotal = (reminders: Reminders, personalDue: number, visas = 0, clashes = 0): number => reminders.total + visas + personalDue + clashes;
 
 /** Le nombre se montre une fois les deux lectures finies (projets, rappels de la personne) ; une seule en échec ne cache pas l'autre. */
 export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[]): boolean => reads.every((r) => r.data !== undefined || r.failed) && reads.some((r) => r.data !== undefined);
@@ -103,8 +103,8 @@ export const totalKnown = (reads: readonly { data: unknown; failed: boolean }[])
  * personne (`everyone`, D-643) : tous ses projets comptent, et la phrase le dit. Les cartes du
  * tableau et « Pour vous » ont leur propre nombre sur le bouton : elles n'y sont pas.
  */
-export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0, everyone = false): string | null {
-  const total = buttonTotal(reminders, personalDue, visas);
+export function totalBreakdown(reminders: Reminders, personalDue: number, visas = 0, everyone = false, clashes = 0): string | null {
+  const total = buttonTotal(reminders, personalDue, visas, clashes);
   if (total === 0) return null;
   const parts = reminders.groups
     .filter((g) => g.lines.length > 0)
@@ -115,6 +115,7 @@ export function totalBreakdown(reminders: Reminders, personalDue: number, visas 
   const terms = [
     ...parts,
     ...(visas > 0 ? [plural(visas, 'visa attendu de vous', 'visas attendus de vous')] : []),
+    ...(clashes > 0 ? [plural(clashes, 'réservation en conflit', 'réservations en conflit')] : []),
     ...(personalDue > 0 ? [remindersNow(personalDue)] : []),
   ];
   const sum = `Le nombre ${total} du bouton additionne : ${terms.join(', ')}.`;

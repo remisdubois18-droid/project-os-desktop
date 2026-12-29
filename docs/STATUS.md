@@ -137,7 +137,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Réserves, visites et suites (branche `version-2`) : entreprise, lieu, photos, endroit sur un plan, compte rendu de visite ; à la clôture, garanties, contrats et réserves gardés, modifiables et rappelés | D-791 à D-794 |
 | — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
-| — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe | D-806 à D-808 ; `d806-materiel-salles.spec.ts` |
+| — | Matériel et salles partagés (branche `version-2`) : fiches communes à tous les projets, réservation à l'heure ou à la journée, conflits montrés, équipe ; plusieurs dates en une fois, réservation qui suit sa réunion, conflit rappelé | D-806 à D-808, D-820 à D-822 ; `d806-materiel-salles.spec.ts`, `d820-reservations-series.spec.ts` |
 
 Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre-decisions.spec.ts`,
 `recherche-plein-texte.spec.ts`, `ep14-rappels-arriere-plan.spec.ts`, `planning-recalcul.spec.ts`,

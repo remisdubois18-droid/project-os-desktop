@@ -69,7 +69,7 @@ const MODULE_DIR: Record<string, string> = {
 const BY_SERVICE: Record<string, string[]> = {
   core: ['projects.archive', 'projects.unarchive', 'baselines.capture', 'phases.decide', 'phases.plan', 'phases.createExpected', 'phases.assignRole', 'items.transition', 'items.reorder', 'links.delete', 'proposals.accept', 'proposals.reject'],
   procurement: ['procurement.confirmAmount'],
-  bookings: ['bookings.save', 'bookings.cancel'],
+  bookings: ['bookings.save', 'bookings.saveSeries', 'bookings.cancel', 'bookings.cancelSeries'],
   meetings: ['meetings.schedule', 'meetings.setAccess', 'meetings.setMeetingType', 'meetings.updateNotes', 'meetings.updateAgendaPoint', 'meetings.moveAgendaPoint', 'meetings.reorderAgenda', 'meetings.carryOver', 'meetings.repeat', 'meetings.updateFollowing', 'meetings.removeFollowing', 'meetings.removeAgendaPoint', 'meetings.addParticipant', 'meetings.updateParticipant', 'meetings.removeParticipant', 'meetings.addAttachment', 'meetings.removeAttachment', 'meetings.createProposal', 'meetings.acceptProposal', 'meetings.rejectProposal', 'meetings.generateMinutes', 'meetings.saveMinutesDraft', 'meetings.publishMinutes'],
   documents: ['documents.generate', 'documents.fillExpected', 'documents.generateMerged', 'documents.importFile', 'documents.importVersion', 'documents.setArchived', 'documents.applyDivergence', 'documents.addFromLibrary', 'documents.copyTemplate', 'documents.associateTemplate', 'documents.dissociateTemplate', 'documents.setDeliverableTemplate'],
   imports: ['imports.execute', 'imports.revert', 'imports.recordDocuments', 'imports.mappings.save', 'imports.mappings.delete'],
@@ -403,13 +403,15 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'people.ensureProfile',
   'people.setProfile',
   'people.setSkills',
-  // D-806 : la liste des salles et du matériel est à l'espace, jamais à un projet ; les trois autres lisent.
+  // D-806 : la liste des salles et du matériel est à l'espace, jamais à un projet ; les autres lisent.
   'bookings.things',
   'bookings.addThing',
   'bookings.updateThing',
   'bookings.retireThing',
   'bookings.list',
   'bookings.free',
+  'bookings.conflicts',
+  'bookings.takeMoved',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',

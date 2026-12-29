@@ -18,6 +18,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Le montant d’une commande ou d’une facture a changé après l’accord : l’application le signale, et « Redonner l’accord… » le règle.
 - Une facture se paie en plusieurs fois : écrivez la somme payée, l’application montre ce qui reste.
 
+### Matériel et salles
+
+- Réservez une salle ou du matériel chaque semaine en une seule fois. Si des dates sont prises, l’application les montre et réserve les autres.
+- Une réunion qui se répète réserve sa salle pour toute la série.
+- Vous déplacez une réunion : sa réservation suit.
+- « Rappels » vous prévient quand une de vos réservations est en conflit avec une autre.
+
 ## 0.10.5
 
 ### Trouver plus vite
