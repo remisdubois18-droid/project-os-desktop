@@ -29,6 +29,7 @@ import {
   type MeetingPatch,
 } from '../../../core/studio/meeting-editing';
 import { Button } from '../../components/ui';
+import { AppliesField } from './AppliesField';
 import { AutoCreateField } from './AutoCreateField';
 
 const OBLIGATION_LABELS = { required: 'Obligatoire', optional: 'Facultative' } as const;
@@ -153,6 +154,7 @@ export function StepMeetings({ def, stepKey, onChange, withAttendanceOption = tr
                   </select>
                 </label>
               )}
+              <AppliesField def={def} kind="meeting" element={m} onChange={apply} />
               <AutoCreateField kind="meeting" element={m} onChange={(v) => patch(m, { autoCreate: v && { when: v.when, after: v.after ?? AUTO_MEETING_DAYS } })} />
               <label className="studio-inline-label">
                 Objectif{' '}

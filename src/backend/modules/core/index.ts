@@ -3,6 +3,7 @@ import type { BackendModule } from '../types';
 import { createCoreHandlers } from './handlers';
 import { coreMigrations } from './migrations';
 import { cardFileFollowers } from '../../util/card-file-removed';
+import { recomputeOnce } from './recompute';
 import { PersonNames, RoleNames } from './person-names';
 import { readCoreDecisions } from './decision-sources';
 import { coreItemTrashSource } from './trash-source';
@@ -11,6 +12,8 @@ export const coreModule: BackendModule = {
   id: 'core',
   migrations: coreMigrations,
   createHandlers: (ctx) => createCoreHandlers(ctx),
+  // Avant le relevé du mode équipe : le noyau est le premier module (D-876).
+  onSessionStart: (session) => recomputeOnce(session),
   /** Fiches de personnes uniques (D-319) : le module `people` réécrit et compte les champs « personne » par ce port, sans importer le noyau. */
   onSessionOpen(session) {
     session.service<PersonNamesPort>(PERSON_NAMES_SERVICE, (s) => new PersonNames(s));

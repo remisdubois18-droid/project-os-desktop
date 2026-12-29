@@ -5,11 +5,13 @@
  */
 import { WordHelp } from '../../components/word-help';
 import { useRef, useState } from 'react';
-import { EFFECT_LABELS } from '../../../core/studio/rule-editing';
+import { effectLabel } from '../../../core/studio/rule-editing';
 import { OBLIGATION_EFFECTS, type ObligationEffectKind } from '../../../core/contracts/method-v2';
 import {
   availableRuleTemplates,
   ruleTargetChoices,
+  wizardLevels,
+  wizardRuleLevel,
   WIZARD_FOLLOWS,
   wizardSteps,
   type WizardAnswers,
@@ -151,7 +153,7 @@ function ValidationsPage({ a, onChange }: { a: WizardAnswers; onChange: Change }
           return (
             <li key={i} className="wizard-row">
               <label className="checkbox">
-                <input type="checkbox" checked={on} onChange={(e) => set(i, e.target.checked ? `Validation de l’étape « ${s} »` : null)} />
+                <input type="checkbox" checked={on} onChange={(e) => set(i, e.target.checked ? `Validation : ${s}`.slice(0, 120) : null)} />
                 Valider l’étape « {s} »
               </label>
               {on && (
@@ -276,6 +278,18 @@ function RulesPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
               <p className="hint wizard-indent">{o.available ? o.help : o.why}</p>
               {rule && (
                 <div className="wizard-row wizard-indent">
+                  {o.key === 'criticite' && (
+                    <>
+                      <label htmlFor="wz-rule-level">À partir du niveau</label>
+                      <select id="wz-rule-level" value={wizardRuleLevel(a, rule)} onChange={(e) => patch(o.key, { level: wizardLevels(a)[Number(e.target.value)]! })}>
+                        {wizardLevels(a).slice(1).map((l, i) => (
+                          <option key={i} value={i + 1}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
                   <label htmlFor={`wz-rule-target-${o.key}`}>Élément visé</label>
                   <select id={`wz-rule-target-${o.key}`} value={rule.target} onChange={(e) => patch(o.key, { target: e.target.value })}>
                     <option value="">Choisir…</option>
@@ -289,7 +303,7 @@ function RulesPage({ a, onChange }: { a: WizardAnswers; onChange: Change }) {
                   <select id={`wz-rule-effect-${o.key}`} value={rule.effect} onChange={(e) => patch(o.key, { effect: e.target.value as ObligationEffectKind })}>
                     {OBLIGATION_EFFECTS.map((k) => (
                       <option key={k} value={k}>
-                        {EFFECT_LABELS[k]}
+                        {effectLabel(k, rule.target.startsWith('meeting:') ? 'meeting' : 'deliverable')}
                       </option>
                     ))}
                   </select>

@@ -24,6 +24,7 @@ import {
   type DeliverablePatch,
 } from '../../../core/studio/deliverable-editing';
 import { Button } from '../../components/ui';
+import { AppliesField } from './AppliesField';
 import { AutoCreateField } from './AutoCreateField';
 import { DeliverableTemplate, useMethodTemplates } from './DeliverableTemplate';
 
@@ -127,6 +128,7 @@ export function StepDeliverables({ def, stepKey, onChange, onSave, only }: { def
                   </select>
                 </label>
               )}
+              <AppliesField def={def} kind="deliverable" element={d} onChange={apply} />
               <AutoCreateField kind="deliverable" element={d} onChange={(autoCreate) => patch(d, { autoCreate })} />
               <DeliverableTemplate def={def} deliverable={d} templates={templates} mode="edit" onSave={onSave} onRefused={setRefusal} />
               <label className="studio-inline-label">

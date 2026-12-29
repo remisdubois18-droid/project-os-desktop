@@ -21,15 +21,15 @@ interface Written {
   unit: string;
 }
 
-/** Nombre écrit à la française, avec son unité ; `null` : autre chose qu'un nombre. */
-function written(text: string): Written | null {
+/** Nombre écrit à la française, avec son unité ; `null` : autre chose qu'un nombre, ou plus long qu'un tableur ne le garde (un code). */
+function written(text: string, limit = 1e15): Written | null {
   const m = WRITTEN.exec(text.trim());
   if (!m) return null;
   const whole = m[2]!.trim();
   const grouped = /\s/.test(whole);
   if (grouped && !/^\d{1,3}(?:\s\d{3})+$/.test(whole)) return null;
   const value = Number(`${m[1]}${whole.replace(/\s/g, '')}${m[3] ? `.${m[3]}` : ''}`);
-  return Number.isFinite(value) && Math.abs(value) < 1e15 ? { value, decimals: m[3]?.length ?? 0, grouped, unit: m[4] ?? m[5] ?? '' } : null;
+  return Number.isFinite(value) && Math.abs(value) < limit ? { value, decimals: m[3]?.length ?? 0, grouped, unit: m[4] ?? m[5] ?? '' } : null;
 }
 
 function codeOf(w: Written): string | null {
@@ -48,8 +48,9 @@ export function typedData(raw: unknown, text: string | null): TypedCell | null {
   if (text === null) return null;
   if (typeof raw === 'string') return isIsoDate(raw.slice(0, 10)) && formatDateFr(raw.slice(0, 10)) === text ? { kind: 'date', iso: raw.slice(0, 10), code: DATE_CODE } : null;
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
-  const w = written(text);
-  return w && Math.abs(w.value - raw) <= 0.5 * 10 ** -w.decimals + 1e-9 ? numberCell({ ...w, grouped: w.grouped || Math.abs(raw) >= 10_000 }, raw) : null;
+  // La donnée est déjà un nombre : même très grand, il reste un nombre et se compte (D-878).
+  const w = written(text, Infinity);
+  return w && Math.abs(w.value - raw) <= 0.5 * 10 ** -w.decimals + Math.max(1e-9, Math.abs(raw) * 1e-14) ? numberCell({ ...w, grouped: w.grouped || Math.abs(raw) >= 10_000 }, raw) : null;
 }
 
 /**
