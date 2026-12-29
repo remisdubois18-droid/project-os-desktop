@@ -3,7 +3,6 @@ import { useState, type FormEvent } from 'react';
 import type { PortfolioProgram } from '../../../../core/contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { parseNumber } from '../../../../core/domain/values';
 import { goalStatus, goalValue } from '../../../../core/portfolio/goals';
 import { call } from '../../../api/client';
 import { Chart } from '../../../components/chart/Chart';
@@ -17,20 +16,15 @@ import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { closeForm } from '../../../components/close-form';
 import { useEditElsewhere } from './edit-elsewhere';
+import { useGoalGains } from './GoalGains';
 import { GoalTag } from './GoalList';
-import { typedNumber } from './program-text';
+import { optionalNumber } from '../requests/RequestForm';
+import { requiredNumber, typedNumber } from './program-text';
 
 export interface ProjectChoice {
   id: string;
   name: string;
   programId: string | null;
-}
-
-/** Un nombre obligatoire, négatif permis (une température, un solde). */
-function requiredNumber(text: string): { value: number; error?: string } {
-  if (!text.trim()) return { value: 0, error: 'Un nombre est attendu.' };
-  const p = parseNumber(text);
-  return p.ok ? { value: p.value } : { value: 0, error: p.error };
 }
 
 const valuesOf = (goal: PortfolioGoal | undefined, programId: string | null, today: string) => ({
@@ -39,19 +33,23 @@ const valuesOf = (goal: PortfolioGoal | undefined, programId: string | null, tod
   programId: (goal ? goal.programId : programId) ?? '',
   owner: goal?.owner ?? '',
   kind: goal?.kind ?? ('number' as PortfolioGoal['kind']),
+  source: goal?.source ?? ('measures' as PortfolioGoal['source']),
   unit: goal?.unit ?? '',
   start: typedNumber(goal?.start ?? 0),
   target: typedNumber(goal?.target),
   startsOn: goal ? (goal.startsOn ?? '') : today,
   dueOn: goal?.dueOn ?? '',
+  gainPlanned: typedNumber(goal?.gainPlanned),
+  gainUnit: goal?.gainUnit ?? '€',
 });
 
 /** Valeurs telles qu'elles s'enregistrent ; les nombres sont lisibles à ce stade. */
 const bodyOf = ({ cited, ...v }: ReturnType<typeof valuesOf>) => ({
   ...v,
   programId: v.programId || null,
-  start: v.kind === 'fact' ? 0 : requiredNumber(v.start).value,
-  target: v.kind === 'fact' ? 1 : requiredNumber(v.target).value,
+  ...(v.source === 'projects' ? { unit: '%', start: 0, target: 100 } : v.kind === 'fact' ? { start: 0, target: 1 } : { start: requiredNumber(v.start).value, target: requiredNumber(v.target).value }),
+  gainPlanned: optionalNumber(v.gainPlanned).value,
+  gainUnit: v.gainUnit.trim(),
   startsOn: v.startsOn || null,
   dueOn: v.dueOn || null,
   projectIds: cited,
@@ -62,15 +60,18 @@ const GOAL_LABELS: Record<keyof ReturnType<typeof bodyOf>, string> = {
   programId: 'Programme',
   owner: 'Responsable',
   kind: 'Comment le mesurer',
+  source: 'Suivi par les projets',
   unit: 'Unité',
   start: 'Valeur de départ',
   target: 'Valeur à atteindre',
   startsOn: 'Début',
   dueOn: 'Échéance',
+  gainPlanned: 'Gain prévu',
+  gainUnit: 'Unité du gain',
   projectIds: 'Projets qui y contribuent',
 };
 /** Une valeur ne se lit qu'avec sa sorte de mesure et son unité. */
-const TOGETHER = ['kind', 'unit', 'start', 'target'] as const;
+const TOGETHER = ['kind', 'source', 'unit', 'start', 'target', 'gainPlanned', 'gainUnit'] as const;
 
 export function GoalFormDialog({ goal, programId, programs, projects, today, onClose, onSaved }: { goal?: PortfolioGoal; programId: string | null; programs: readonly PortfolioProgram[]; projects: readonly ProjectChoice[]; today: string; onClose: () => void; onSaved: (g: PortfolioGoal) => void }) {
   const { value: v, set: setV, dirty } = useFormDraft(valuesOf(goal, programId, today));
@@ -81,14 +82,21 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
   const people = usePeople();
   const set = <K extends keyof typeof v>(k: K, value: (typeof v)[K]) => setV((x) => ({ ...x, [k]: value }));
   const cited = v.cited;
-  const fact = v.kind === 'fact';
+  const followed = v.source === 'projects';
+  const fact = !followed && v.kind === 'fact';
+  const typed = !followed && !fact;
   const close = () => closeForm(dirty, onClose);
   const measured = !!goal?.measures.length;
   const start = requiredNumber(v.start);
   const target = requiredNumber(v.target);
-  const same = !fact && !start.error && !target.error && start.value === target.value ? 'Elle doit différer de la valeur de départ.' : undefined;
+  const same = typed && !start.error && !target.error && start.value === target.value ? 'Elle doit différer de la valeur de départ.' : undefined;
   const order = v.startsOn && v.dueOn && v.startsOn > v.dueOn ? 'L’échéance vient avant le début.' : undefined;
-  const valid = !!v.title.trim() && !order && (fact || (!start.error && !target.error && !same));
+  const gain = optionalNumber(v.gainPlanned);
+  const gainError = gain.error ?? (gain.value !== null && gain.value < 0 ? 'Un nombre positif est attendu.' : undefined);
+  const noGainUnit = v.gainUnit.trim() ? undefined : 'Une unité est attendue, par exemple €.';
+  const gained = !!goal?.gains.length;
+  const noProject = followed && cited.length === 0;
+  const valid = !!v.title.trim() && !order && !gainError && !noGainUnit && !noProject && (!typed || (!start.error && !target.error && !same));
   // Les projets du programme choisi d'abord ; un projet déjà cité reste visible même s'il l'a quitté.
   const near = projects.filter((p) => cited.includes(p.id) || !v.programId || p.programId === v.programId);
   const submit = async (e: FormEvent) => {
@@ -127,11 +135,15 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
         <fieldset className="demand-part goal-kind" aria-describedby={measured ? 'gl-kind-why' : undefined}>
           <legend>Comment le mesurer ?</legend>
           <label>
-            <input type="radio" name="gl-kind" checked={!fact} disabled={measured} onChange={() => set('kind', 'number')} /> Par un nombre
+            <input type="radio" name="gl-kind" checked={typed} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'measures' }))} /> Par un nombre
           </label>
           <label>
-            <input type="radio" name="gl-kind" checked={fact} disabled={measured} onChange={() => set('kind', 'fact')} /> Par oui ou non
+            <input type="radio" name="gl-kind" checked={fact} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'fact', source: 'measures' }))} /> Par oui ou non
           </label>
+          <label>
+            <input type="radio" name="gl-kind" checked={followed} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'projects' }))} /> Par l’avancement de ses projets
+          </label>
+          {followed && <p className="muted">Rien à saisir : l’objectif suit la part des éléments terminés dans les projets cochés plus bas.</p>}
           {measured && (
             <p id="gl-kind-why" className="muted">
               Des mesures sont déjà notées : retirez-les d’abord pour changer ce choix.
@@ -139,7 +151,7 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
           )}
         </fieldset>
         <div className="demand-grid">
-          {!fact && (
+          {typed && (
             <>
               <FormField label="Valeur de départ" htmlFor="gl-start" error={start.error}>
                 <input id="gl-start" inputMode="decimal" value={v.start} onChange={(e) => set('start', e.target.value)} />
@@ -161,6 +173,12 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
           <FormField label="Échéance" htmlFor="gl-due" error={order}>
             <input id="gl-due" type="date" value={v.dueOn} onChange={(e) => set('dueOn', e.target.value)} />
           </FormField>
+          <FormField label="Gain prévu" htmlFor="gl-gain" error={gainError} hint="Ce que l’objectif doit rapporter ou faire économiser.">
+            <input id="gl-gain" inputMode="decimal" value={v.gainPlanned} onChange={(e) => set('gainPlanned', e.target.value)} />
+          </FormField>
+          <FormField label="Unité du gain" htmlFor="gl-gain-unit" error={noGainUnit} hint={gained ? 'Des gains sont déjà notés dans cette unité.' : '€, heures par mois…'}>
+            <input id="gl-gain-unit" maxLength={40} value={v.gainUnit} disabled={gained} onChange={(e) => set('gainUnit', e.target.value)} />
+          </FormField>
           <FormField label="Programme" htmlFor="gl-program">
             <select id="gl-program" value={v.programId} onChange={(e) => set('programId', e.target.value)}>
               <option value="">Aucun</option>
@@ -174,9 +192,15 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
             </select>
           </FormField>
         </div>
+        {near.length === 0 && followed && <p className="muted">Aucun projet à cocher : rattachez d’abord un projet à ce programme, ou choisissez « Aucun » comme programme.</p>}
         {near.length > 0 && (
-          <fieldset className="demand-part">
-            <legend>Projets qui y contribuent</legend>
+          <fieldset className="demand-part" aria-describedby={noProject ? 'gl-projects-why' : undefined}>
+            <legend>{followed ? 'Projets qui font avancer l’objectif' : 'Projets qui y contribuent'}</legend>
+            {noProject && (
+              <p id="gl-projects-why" className="muted">
+                Cochez au moins un projet : c’est lui qui fait avancer l’objectif.
+              </p>
+            )}
             <div className="goal-projects">
               {near.map((p) => (
                 <label key={p.id}>
@@ -221,7 +245,9 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
   };
   const old = g.measures.find((m) => m.on === on);
   const future = on > today ? 'Cette date n’est pas encore passée.' : undefined;
-  const leave = (go: () => void) => closeForm(dirty, go);
+  const followed = g.source === 'projects';
+  const gains = useGoalGains(g, today);
+  const leave = (go: () => void) => closeForm(dirty || gains.dirty, go);
   const fact = g.kind === 'fact';
   const value = requiredNumber(text);
   const archived = g.archivedAt !== null;
@@ -257,13 +283,14 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
     >
       <ErrorBanner error={error} />
       <p className="goal-now">
-        <strong>{s.last ? goalValue(g, s.last.value) : 'Pas encore de mesure'}</strong>
+        <strong>{s.last ? goalValue(g, s.last.value) : followed ? 'Rien à compter pour l’instant' : 'Pas encore de mesure'}</strong>
         {!fact && <span>{`à atteindre : ${goalValue(g, g.target)}${g.dueOn ? ` pour le ${formatDateFr(g.dueOn)}` : ''}`}</span>}
         {fact && g.dueOn && <span>{`pour le ${formatDateFr(g.dueOn)}`}</span>}
         <GoalTag status={s} />
       </p>
       {(g.owner || names.length > 0) && <p className="muted">{[g.owner && `Suivi par ${g.owner}`, names.length > 0 && `Projets : ${names.join(', ')}`].filter(Boolean).join(' · ')}</p>}
-      {!archived && (
+      {followed && <p className="muted">Se met à jour tout seul : part des éléments terminés dans ces projets, projets clôturés compris.</p>}
+      {!archived && !followed && (
         <form className="goal-measure" onSubmit={submit}>
           <FormField label="Date" htmlFor="gm-on" error={future}>
             <input id="gm-on" type="date" max={today} value={on} onChange={(e) => pick(e.target.value)} required />
@@ -294,7 +321,7 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
         </form>
       )}
       {!fact && g.measures.length > 1 && <Chart name="objectif" height={200} model={goalChart(g)} />}
-      {g.measures.length > 0 && (
+      {!followed && g.measures.length > 0 && (
         <div className="table-wrap">
           <table className="table" aria-label="Mesures de l’objectif">
             <thead>
@@ -328,6 +355,7 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
           </table>
         </div>
       )}
+      {gains.section}
     </Modal>
   );
 }

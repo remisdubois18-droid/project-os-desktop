@@ -167,6 +167,7 @@ export const HISTORY_KINDS = [
   'portfolio_selection',
   'portfolio_report',
   'portfolio_goal',
+  'portfolio_freeze',
   'portfolio_priority',
   'profile',
   'project',

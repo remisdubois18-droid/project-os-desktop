@@ -6,7 +6,7 @@ import { formatDateFr } from '../domain/dates';
 import { calendarLate, lateBy, type LateCounter } from '../domain/late-days';
 import { plural } from '../domain/text';
 import { formatMoney } from '../finance/format';
-import { goalStatus, goalValue, programFigures, sortGoals } from '../portfolio/goals';
+import { gainSentence, goalGain, goalStatus, goalValue, programFigures, sortGoals } from '../portfolio/goals';
 import { NO_VALUE } from './dashboard-print';
 import { STATUS_LABELS as PROJECT_STATUS_WORDS } from './portfolio-print';
 import type { PrintDocument } from './print-html';
@@ -29,6 +29,7 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
     ['Éléments en retard', String(f.totals.overdue)],
     ['Enveloppe', `${money(p.envelope)}${f.over ? `, dépassée de ${money(f.over)}` : ''}`],
     ['Budget des projets', `Prévu ${money(f.planned)}, commandé ${money(f.committed)}, payé ${money(f.actual)}. ${f.notes.join(' ')}`.trim()],
+    ...(f.gain ? [['Gains des objectifs', gainSentence(f.gain, p.currency)] as [string, string]] : []),
   ];
   return {
     title: `Programme : ${p.name}`,
@@ -39,10 +40,11 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
       { heading: 'En bref', columns: ['Information', 'Valeur'], rows: facts.map(([k, v]) => [k, v.trim() || NO_VALUE]) },
       {
         heading: 'Objectifs',
-        columns: ['Objectif', 'État', 'Dernière mesure', 'Date de la mesure', 'À atteindre', 'Échéance', 'Responsable'],
+        columns: ['Objectif', 'État', 'Dernière mesure', 'Date de la mesure', 'À atteindre', 'Échéance', 'Gain', 'Responsable'],
         rows: own.map((g) => {
           const s = goalStatus(g, today, count);
-          return [g.title, s.label, s.last ? goalValue(g, s.last.value) : NO_VALUE, s.last ? formatDateFr(s.last.on) : NO_VALUE, goalValue(g, g.target), g.dueOn ? formatDateFr(g.dueOn) : NO_VALUE, g.owner || NO_VALUE];
+          const gain = goalGain(g, today);
+          return [g.title, s.label, s.last ? goalValue(g, s.last.value) : NO_VALUE, s.last ? formatDateFr(s.last.on) : NO_VALUE, goalValue(g, g.target), g.dueOn ? formatDateFr(g.dueOn) : NO_VALUE, gain ? gainSentence(gain, g.gainUnit) : NO_VALUE, g.owner || NO_VALUE];
         }),
       },
       {

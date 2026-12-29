@@ -75,7 +75,9 @@ const TABLES_FIGEES = [
   // Audit du 2026-12-11 (FUN-02, FUN-03, FUN-08) : demandes, programmes, classement des projets, arbitrages.
   'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_programs', 'portfolio_project_class', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'portfolio_reports',
-  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures',
+  'portfolio_goals', 'portfolio_goal_projects', 'portfolio_goal_measures', 'portfolio_goal_gains',
+  // D-1062 à D-1064 : périodes sans mise en production et types comptés, propres au poste.
+  'portfolio_freezes', 'portfolio_freeze_projects', 'portfolio_release_types',
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // Ma journée (D-562, D-563), propre au poste.
@@ -661,6 +663,9 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     program_id: ID,
     title: libre('objectif, saisi'),
     kind: ETAT,
+    source: ETAT,
+    gain_planned: NOMBRE,
+    gain_unit: libre('unité du gain, saisie'),
     unit: libre('unité de la mesure, saisie'),
     start_value: NOMBRE,
     target_value: NOMBRE,
@@ -673,6 +678,10 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   portfolio_goal_projects: { goal_id: ID, project_id: ID },
   portfolio_goal_measures: { goal_id: ID, measured_on: DATE, value: NOMBRE, note: libre('remarque sur la mesure, saisie') },
+  portfolio_goal_gains: { goal_id: ID, gained_on: DATE, amount: NOMBRE, note: libre('remarque sur le gain, saisie') },
+  portfolio_freezes: { id: ID, title: libre('nom de la période, saisi'), reason: libre('raison de la période, saisie'), starts_on: DATE, ends_on: DATE, scope: ETAT, created_at: DATE, updated_at: DATE, rev: REV },
+  portfolio_freeze_projects: { freeze_id: ID, project_id: ID },
+  portfolio_release_types: { type_key: technique('clé d’un type de la méthode'), counted: ETAT },
   portfolio_selections: {
     id: ID,
     name: libre('nom de l’essai, saisi'),

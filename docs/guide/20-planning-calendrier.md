@@ -685,6 +685,17 @@ Le travail à faire est à gauche, le sprint à droite. Chaque élément porte d
 - Le repère vient des sprints passés. Il ne connaît pas les absences prévues : tenez-en compte vous-même.
 - Le champ du sprint se change aussi dans une liste, et sur plusieurs lignes à la fois.
 
+### Savoir quand une version sera finie
+
+Le tableau **Versions** compare la **Date visée** à la **Fin prévue**. La fin prévue paraît dès qu’un sprint daté est terminé avec des points faits.
+
+- Elle suit la vitesse de vos derniers sprints : les points faits par personne et par jour de travail.
+- Les absences notées et les jours fermés comptent. Une absence à venir repousse la date.
+- Les versions se font l’une après l’autre, par date visée.
+- « Entre le… et le… » donne la date à la vitesse du meilleur sprint, puis du moins bon.
+
+L’écran dit aussi ce qui a été ajouté ou retiré en cours de route, dans le sprint en cours et dans chaque version. **Comment c’est calculé** donne le détail.
+
 ### Clore un sprint
 
 1. Dans **Totaux par sprint**, cliquez **Clore…** sur la ligne du sprint.
