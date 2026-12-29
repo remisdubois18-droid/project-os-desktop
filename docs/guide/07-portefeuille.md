@@ -275,7 +275,8 @@ Les projets qui utilisent cette version de la méthode ont alors :
 **À savoir :**
 
 - Si vous déplacez une réunion, sa réservation suit. Un message vous le dit, et prévient si la salle est déjà prise ce jour-là.
-- Une réunion annulée ou supprimée garde sa salle : annulez aussi la réservation. Celle d’une tâche ne bouge pas quand la tâche change de date.
+- Si vous annulez une réunion, sa réservation à venir s’annule aussi. Le message propose de la garder.
+- Une réunion supprimée garde sa salle : annulez aussi la réservation. Celle d’une tâche ne bouge pas quand la tâche change de date.
 - Modifier une réservation d’une série ne change que celle-là.
 - Un projet clôturé ou supprimé garde ses salles. Cliquez sa réservation, puis **Annuler la réservation…** pour les libérer.
 - Dans une équipe, tout le monde voit les réservations et leur motif, même sans avoir le projet. Son nom n’est pas montré.

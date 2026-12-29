@@ -3,7 +3,8 @@ import type { Booking } from '../../../core/contracts/api/bookings';
 import { bookingFor, datesText, spanText, thingText } from '../../../core/bookings/words';
 import { toIsoDate } from '../../../core/domain/dates';
 import { plural } from '../../../core/domain/text';
-import { call, toApiError, withBatch, type CallFn } from '../../api/client';
+import { saveAgain } from '../../api/bookings';
+import { call, toApiError, withBatch } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { refusalText } from '../../api/refusal';
 import { useToast } from '../../components/toast';
@@ -17,10 +18,6 @@ export function nowMoment(): string {
 export const useThings = () => useQuery(() => call('bookings.things', { includeRetired: true }), []);
 
 export const bookingName = (b: Booking): string => `${thingText(b.thingName, b.quantity)}, ${spanText(b)}, ${bookingFor(b)}${b.clash ? ', conflit' : ''}`;
-
-/** Remet une réservation telle qu'elle était : elle était acceptée, un conflit n'arrête pas ce retour. */
-export const saveAgain = (b: Booking, now?: { id: string; rev: number }, by: CallFn = call) =>
-  by('bookings.save', { ...now, thingId: b.thingId, startAt: b.startAt, endAt: b.endAt, quantity: b.quantity, label: b.label, projectId: b.project !== null && b.project !== 'unknown' ? b.project.id : null, itemId: b.itemId, restoring: true, seriesId: b.seriesId, ...(now ? {} : { cancelledId: b.id }) });
 
 export function useBookingGestures() {
   const toast = useToast();
