@@ -10,6 +10,7 @@
  * dit ce qui manque. Elle s'arrête au premier refus d'un groupe d'appels (étiquettes,
  * cases) : un refus de confirmation de prêt se répéterait pour chaque appel.
  */
+import { vatMarks } from '../../../../core/vat';
 import type { Atomic } from '../../../api/atomic';
 import { refusalText } from '../../../api/refusal';
 import type { Checklist } from '../../../../core/contracts/api/checklists';
@@ -156,7 +157,7 @@ export async function runCardCopy(
   let fields: FieldValues;
   try {
     source = await readCopySource(call, item, type);
-    fields = await withoutLostLinks(call, item, type, copyRecipe(item, type, [], []).fields);
+    fields = { ...(await withoutLostLinks(call, item, type, copyRecipe(item, type, [], []).fields)), ...vatMarks(item.fields) };
   } catch (e) {
     result.failures.push(failureOf('create', e));
     return result;

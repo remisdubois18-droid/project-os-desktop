@@ -2,6 +2,7 @@
  * Suites du projet (D-793, D-794) : ce qui reste à faire après la clôture, et ce que la fenêtre de clôture propose de garder. Calculs purs.
  * Rien n'est gardé sans une case cochée par une personne ; les éléments d'origine ne changent pas.
  */
+import type { Vat } from '../vat';
 import { complianceOverview } from '../compliance/compute';
 import { resolveComplianceConfig } from '../compliance/config';
 import type { Item, Link } from '../contracts/entities';
@@ -112,7 +113,7 @@ export const FOLLOWUP_SOURCES_MAX = 50;
  * Lignes à proposer à la clôture : garanties qui courent, contrats ouverts, retenues à rendre, réserves à lever, preuves à renouveler.
  * Un élément déjà relié à une suite, même terminée, n'est pas proposé une seconde fois (projet rouvert puis clôturé de nouveau).
  */
-export function followupProposals(def: MethodDefinition, config: FollowupsConfig, items: readonly Item[], links: readonly Link[], today: string): FollowupProposal[] {
+export function followupProposals(def: MethodDefinition, config: FollowupsConfig, items: readonly Item[], links: readonly Link[], today: string, vat: Vat | null = null): FollowupProposal[] {
   const live = items.filter((i) => !i.deletedAt && !i.copy);
   const byId = new Map(live.map((i) => [i.id, i]));
   const covered = new Set<string>();
@@ -135,7 +136,7 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
     if (item && !covered.has(item.id) && typeof date === 'string' && isIsoDate(date) && ahead(date) && stateCategory(def, item.typeKey, item.state) !== 'cancelled' && !warranties.get(date)?.includes(item)) warranties.set(date, [...(warranties.get(date) ?? []), item]);
   };
   const buying = resolveProcurementConfig(def);
-  const p = buying.config ? computeProcurement(def, buying, live, today) : null;
+  const p = buying.config ? computeProcurement(def, buying, live, today, undefined, vat) : null;
   for (const e of p?.equipment ?? []) if (e.status !== 'retired') guard(byId.get(e.id), e.warranty);
   for (const d of config.dates ?? []) for (const i of live) if (i.typeKey === d.typeKey) guard(i, i.fields[d.dateField]);
   for (const [date, group] of warranties) {
@@ -165,7 +166,7 @@ export function followupProposals(def: MethodDefinition, config: FollowupsConfig
   const excluded = new Set((p?.pieces ?? []).filter((x) => x.excluded).map((x) => x.id));
   for (const f of p?.invoices ?? []) {
     if (excluded.has(f.id) || f.retention <= 0 || f.retentionReleased !== null) continue;
-    add('somme', f.id, `Retenue de garantie à rendre : ${byId.get(f.id)?.title ?? ''}`, `Montant retenu : ${f.retention.toLocaleString('fr-FR')}.`, f.retentionDue);
+    add('somme', f.id, `Retenue de garantie à rendre : ${byId.get(f.id)?.title ?? ''}`, `Montant retenu : ${(f.pay?.retention ?? f.retention).toLocaleString('fr-FR')}${f.pay ? ' TTC' : ''}.`, f.retentionDue);
   }
 
   // La personne et l'échéance d'une réserve peuvent venir de l'action qui la lève : la même lecture que « Réserves et visites ».

@@ -4,6 +4,8 @@
  * d'élément existante, référence préremplie (`ctx.createItem`). Projet clos, archivé ou copie reçue : aucun bouton de
  * création (`projectWritable`).
  */
+import { VAT_BASIS_LABELS, vatOf } from '../../../core/vat';
+import { VatSetting } from '../../components/vat/VatSetting';
 import { useMemo, useState, type ReactNode } from 'react';
 import { lineDueLabel } from '../../../core/reminders/due-label';
 import type { ProcurementContractRow, ProcurementExplanation, ProcurementSummary, PieceKind } from '../../../core/contracts/api/procurement';
@@ -283,6 +285,7 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
   const today = s.today || toIsoDate(new Date());
   const outside = piecesWithoutReadableContract(s);
   const supplierType = s.types.suppliers[0]?.typeKey;
+  const vat = vatOf(ctx.project.fields);
   const onContracts = new Set(s.contracts.map((c) => c.id));
   const others = s.alerts.filter((a) => !onContracts.has(a.itemId));
   const [contracts, loose] = [cut(s.contracts, 'marches'), cut(outside, 'hors-marche')];
@@ -310,10 +313,10 @@ function ProcurementScreen({ ctx, s }: { ctx: ProjectContext; s: ProcurementSumm
         {s.contracts.length + s.amendments.length + s.pieces.length > 0 && <RegisterExportButton register="procurement" project={ctx.project} />}
       </PageActions>
       {picking && supplierType !== undefined && <PickSuppliersDialog projectId={ctx.project.id} typeKey={supplierType} present={s.suppliers} onClose={() => setPicking(false)} />}
+      <VatSetting project={ctx.project} def={ctx.method.definition} items={ctx.items} />
       <MoreHelp lead="Une alerte de seuil est à vérifier par une personne.">
       <p>
-        Montants additionnés tels que saisis (aucune
-        conversion HT ou TTC). Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
+        {vat ? `Montants en ${VAT_BASIS_LABELS[vat.tracked]}, convertis avec le taux de TVA de chaque fiche. Les paiements et les accords sont en TTC.` : 'Montants additionnés tels que saisis (aucune conversion HT ou TTC).'} Les seuils et ratios sont ceux saisis par la méthode : une alerte de seuil est « à vérifier par une personne ».
         {!s.budgetLinked && ' Les montants ne sont pas comparés au budget : la méthode de ce projet ne relie pas les commandes et les factures à une ligne budgétaire.'}
       </p>
       <ul className="finance-explain" data-procurement="explications">

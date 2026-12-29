@@ -5,6 +5,7 @@
  * `derivedFromKey`) sont proposées comme les autres versions ; jamais le retour vers un ancêtre. La disposition personnelle
  * du tableau de bord (rangée par clé de méthode) est reprise pour la copie si aucun projet ne l'utilise encore (stu-T4-c).
  */
+import { projectSheetFields } from '../../../core/vat';
 import { WordHelp } from '../../components/word-help';
 import { useMemo, useState } from 'react';
 import type { FieldValue, LeftBehindDecision, LeftBehindItem, LeftBehindRecord, MethodVersionSummary, MigrationPlan, MigrationStop, Project } from '../../../core/contracts/entities';
@@ -70,7 +71,7 @@ export function lossWords(loss: MigrationPlan['dataLoss'][number], before: Metho
   const raw = Array.isArray(loss.value) ? loss.value.join(', ') : String(loss.value);
   if (loss.field === 'state' && loss.itemId !== null) return `${loss.ref} — Statut : ${loss.shown || (before && type && findState(findWorkflow(before, type.key), raw)?.label) || raw}`;
   if (loss.field === 'phase' && loss.itemId !== null) return `${loss.ref} — Étape : ${loss.shown ?? before?.phases.find((x) => x.key === raw)?.label ?? raw}`;
-  const def = (loss.itemId === null ? before?.projectFields : type?.fields)?.find((f) => f.key === loss.field);
+  const def = (loss.itemId === null ? before && projectSheetFields(before) : type?.fields)?.find((f) => f.key === loss.field);
   const planned = planFields.find((f) => f.fieldKey === loss.field && (loss.itemId === null ? f.typeKey === null : !type || f.typeKey === type.key));
   return `${loss.ref} — ${def?.label ?? planned?.label ?? loss.field} : ${def && isLinkField(def) && names ? displayValue(def, loss.value as FieldValue, names) : (loss.shown ?? (def ? displayValue(def, loss.value as FieldValue, names) : raw))}`;
 }

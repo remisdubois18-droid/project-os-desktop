@@ -7,9 +7,10 @@ import type { FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { procurementBudgetFeed, toBudgetExtra } from '../procurement/budget-feed';
 import { resolveProcurementConfig } from '../procurement/config';
+import { vatOf } from '../vat';
 import { computeBudget } from './budget';
 import { resolveFinanceConfig } from './config';
 
 export function projectBudget(def: MethodDefinition, items: Item[], projectFields: FieldValues): BudgetSummary {
-  return computeBudget(def, resolveFinanceConfig(def), items, projectFields, toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), items)));
+  return computeBudget(def, resolveFinanceConfig(def), items, projectFields, toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), items, vatOf(projectFields))));
 }

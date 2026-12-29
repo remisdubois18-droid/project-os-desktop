@@ -58,16 +58,16 @@ it('un paiement écrit par erreur se retire ; un montant baissé sous le déjà 
   const f = await approved({ montant: 1000 });
   await payPart(call, cfg(), f, 1000, { date: '2026-02-01', amount: 300 });
   await payPart(call, cfg(), await get(f.id), 700, { date: '2026-02-02', amount: 200 });
-  await removePart(call, await get(f.id), { date: '2026-02-01', amount: 300 });
+  await removePart(call, cfg(), await get(f.id), { date: '2026-02-01', amount: 300 });
   // Déjà retiré : le geste refait n'en retire pas un autre.
-  await expect(removePart(call, await get(f.id), { date: '2026-02-01', amount: 300 })).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(removePart(call, cfg(), await get(f.id), { date: '2026-02-01', amount: 300 })).rejects.toMatchObject({ code: 'CONFLICT' });
   expect(installmentsOf((await get(f.id)).fields)).toEqual([{ date: '2026-02-02', amount: 200 }]);
   const now = await get(f.id);
   await app.call('items.update', { id: now.id, rev: now.rev, fields: { montant: 150 } });
   expect((await summary()).alerts.map((a) => a.kind)).toEqual(expect.arrayContaining(['paid_over_due', 'agreement_changed']));
   // Le facturé et le payé restent ceux des sommes écrites.
   expect((await feed()).reduce((n, [a]) => n + (a as number), 0)).toBe(150);
-  await removePart(call, await get(f.id), { date: '2026-02-02', amount: 200 });
+  await removePart(call, cfg(), await get(f.id), { date: '2026-02-02', amount: 200 });
   expect((await get(f.id)).fields[PAYMENTS_FIELD] ?? null).toBeNull();
 });
 
