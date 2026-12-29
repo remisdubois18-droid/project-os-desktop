@@ -196,7 +196,7 @@ test('Liste : le choix, tout comme avant, seulement ce qui est affiché dans le 
   expect(apres).toBe(tout);
 
   // 4. La recherche de la Liste fait partie de « tout » et le libellé la nomme.
-  await page.getByPlaceholder('Rechercher par titre ou référence').fill('budget');
+  await page.getByPlaceholder('Titre ou référence').fill('budget');
   await expect.poll(async () => (await listRows(page)).length).toBe(2);
   await setFilter(page, 'rapport');
   await expect.poll(async () => (await listRows(page)).length).toBe(1);

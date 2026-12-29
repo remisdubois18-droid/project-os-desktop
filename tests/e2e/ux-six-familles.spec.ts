@@ -112,7 +112,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
   await ongletProjet(page, 'Actions');
-  const search = page.getByPlaceholder('Rechercher par titre ou référence');
+  const search = page.getByPlaceholder('Titre ou référence');
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
@@ -126,7 +126,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await page.getByRole('button', { name: /Projet famille/ }).first().click();
   await expect(page.getByRole('heading', { name: /Projet famille/ })).toBeVisible();
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByPlaceholder('Rechercher par titre ou référence')).toHaveValue('Alpha');
+  await expect(page.getByPlaceholder('Titre ou référence')).toHaveValue('Alpha');
   await app.close();
 });
 
