@@ -6,8 +6,8 @@ import type { PosErrorData } from '../../core/contracts/errors';
 import type { RecoverySheet } from '../../core/domain/recovery-key';
 import type { WorkspaceInfo } from '../../core/contracts/entities';
 
-/** Pourquoi l'espace se verrouille : session Windows verrouillée, mise en veille, inactivité. */
-export type LockReason = 'session' | 'suspend' | 'idle';
+/** Pourquoi l'espace se verrouille : session Windows verrouillée, mise en veille, inactivité, bouton « Verrouiller » (D-888). */
+export type LockReason = 'session' | 'suspend' | 'idle' | 'manual';
 
 /**
  * `none` : rien à verrouiller (aucun espace ouvert, ou espace rouvert sans mot de passe sur ce poste) ; `busy` : plus tard

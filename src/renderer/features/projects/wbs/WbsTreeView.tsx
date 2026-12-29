@@ -296,7 +296,7 @@ export function WbsTreeView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
             <label className="sr-only" htmlFor={`wbs-search-${view.key}`}>
               Rechercher
             </label>
-            <input id={`wbs-search-${view.key}`} type="search" placeholder="Rechercher par titre ou référence" value={options.query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
+            <input id={`wbs-search-${view.key}`} type="search" placeholder="Titre ou référence" value={options.query} onChange={(e) => setOptions({ ...options, query: e.target.value })} />
             <label className="checkbox">
               <input type="checkbox" checked={options.hideClosed} onChange={(e) => setOptions({ ...options, hideClosed: e.target.checked })} />
               Masquer les éléments terminés ou annulés

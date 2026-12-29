@@ -15,6 +15,7 @@ import { noteMethod } from '../fixtures/documents/method';
 import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -71,7 +72,7 @@ test('document reçu : avis avant d’ouvrir un contenu actif ; type non ouvrabl
 
   // SEC-N17 : document à modèle attaché distant.
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Ajouter un document…' }).first().click();
+  await ajouterDocument(page, 'Ajouter un document…');
   await dialog.getByLabel('Fichier').fill(piege);
   await dialog.getByLabel('Titre du document').fill('Pièce reçue');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
@@ -89,7 +90,7 @@ test('document reçu : avis avant d’ouvrir un contenu actif ; type non ouvrabl
 
   // SEC-N18 : un script gardé comme document n'est jamais confié au système.
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Ajouter un document…' }).first().click();
+  await ajouterDocument(page, 'Ajouter un document…');
   await dialog.getByLabel('Fichier').fill(script);
   await dialog.getByLabel('Titre du document').fill('Outil reçu');
   await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();

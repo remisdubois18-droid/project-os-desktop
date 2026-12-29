@@ -38,10 +38,10 @@ test('questionnaire exporté, réponse écrite sur un autre poste, importée ; s
   const detail = org.page.locator('[data-survey="detail"]');
   const panel = detail.locator('[data-survey="fichier"]');
   await panel.locator('summary', { hasText: 'Réponse par fichier' }).click();
-  await expect(panel.locator('[data-survey="invitation"]')).toHaveValue(/Objet : Sondage : Réunion de mai/);
+  await expect(panel.locator('[data-survey="invitation"]')).toHaveValue(/Objet\s: Sondage\s: Réunion de mai/);
   await expect(panel.locator('[data-survey="invitation"]')).toHaveValue(/Répondre à un questionnaire reçu/);
   await panel.getByLabel('Invitation prête à copier — format').selectOption('text');
-  await expect(panel.locator('[data-survey="invitation"]')).not.toHaveValue(/Objet :/);
+  await expect(panel.locator('[data-survey="invitation"]')).not.toHaveValue(/Objet\s:/);
   await choisir(org.app, null, formPath);
   await panel.getByRole('button', { name: 'Exporter le questionnaire en fichier' }).click();
   await expect.poll(() => existsSync(formPath)).toBe(true);

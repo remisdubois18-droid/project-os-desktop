@@ -111,7 +111,7 @@ test('budget expliqué, dépassements, annulation, charge au-delà de la capacit
   // Annulation d'une ligne (workflow du type) : exclue des totaux, dépassement global signalé.
   await page.locator('[data-finance="lignes"]').getByRole('button', { name: 'Licences' }).click();
   await dialog.getByRole('button', { name: 'Annuler l’achat' }).click();
-  await dialog.getByLabel(/Commentaire pour « Annuler l’achat »/).fill('Licences mutualisées');
+  await dialog.getByLabel(/Commentaire pour «\sAnnuler l’achat\s»/).fill('Licences mutualisées');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.locator('[data-state="annulee"]')).toBeVisible();
   await fermerFiche(dialog);

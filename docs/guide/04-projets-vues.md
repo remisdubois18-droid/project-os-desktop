@@ -11,19 +11,19 @@ Le menu de gauche vous mène à chaque partie du projet. Il montre le nom du pro
 | Volet | À quoi il sert | Rubriques possibles |
 |---|---|---|
 | **Tableau de bord** | Voir ce qui demande votre attention. | Tableau de bord, Points d’avancement, Analyses, Propositions |
-| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Temps |
-| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Références, Dépendances, Charge, Ressources, Lissage |
-| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements |
+| **Tâches** | Suivre le travail à faire. | Actions, Kanban, Calendrier, Livrables, Suivi des sprints, Réserves et visites, Temps |
+| **Planning** | Voir et ajuster les dates. | Planning, Étapes et jalons, Programme, Références, Déploiement, Dépendances, Charge, Ressources, Lissage, Déroulés |
+| **Risques et décisions** | Suivre les risques et les décisions. | RAID, Registre des décisions, Suivi des changements, Changements, Exigences et preuves |
 | **Réunions et communication** | Préparer les réunions et informer. | Réunions, Parties prenantes, Communications, Sondages, Formulaires |
 | **Budget et achats** | Suivre l’argent. | Budget, Marchés et achats |
 | **Documents** | Ranger et produire les documents. | Documents, Suivi des livrables, Schémas, Recette, Imports, Mises en production |
-| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
+| **Fiche projet** | Décrire le projet, le régler et retrouver son passé. | Fiche projet, Historique, Enseignements, Assistant IA, Connecteurs, Automatismes, Éléments supprimés |
 
 - Cliquez un volet : ses rubriques paraissent sous son nom, et la dernière consultée s’affiche.
 - Cliquez une autre rubrique pour l’afficher à droite.
 - Le lien **Changer**, à côté du nom du projet, ouvre un autre projet.
 - Le bouton **+ Action**, en haut à droite, crée un élément. Son nom suit la rubrique, par exemple **+ Livrable** ou **+ Risque**.
-- Certaines rubriques ont leur propre bouton, comme **Nouvelle décision** ou **Planifier une réunion**. D’autres n’en ont pas.
+- Certaines rubriques ont leur propre bouton, comme **Planifier une réunion** ou **Ajouter** dans **Documents**. D’autres n’en ont pas.
 - **Ajouter une rubrique…**, sous le menu, ajoute ce qui manque au projet : voir « Ajouter une rubrique » plus bas.
 - **Éléments supprimés**, sous le menu, montre les éléments supprimés.
 
@@ -45,7 +45,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 1. Cliquez sur **Ajouter une rubrique…**, sous le menu du projet.
 2. Cochez ce que vous voulez suivre en plus.
 3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
-4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu. Les risques, les problèmes et les hypothèses sont sous **RAID**.
+4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu et s’ouvre. Si vous en ajoutez plusieurs, la première s’ouvre. Les risques, les problèmes et les hypothèses sont sous **RAID**.
 
 **À savoir :**
 
@@ -506,7 +506,7 @@ date, sans menu ni boutons. Les parties repliées sont imprimées ouvertes. La r
 
 ## Suivre un déploiement par vagues
 
-La rubrique **Déploiement**, dans l’espace **Tâches**, suit chaque site, poste, service ou application, étape par étape. Elle
+La rubrique **Déploiement**, dans le volet **Planning**, suit chaque site, poste, service ou application, étape par étape. Elle
 sert aussi à une migration ou à un inventaire. Elle est facultative : la méthode du projet doit l’avoir.
 
 Pour l’ajouter à une méthode : **Studio**, **Méthodes**, ouvrez un brouillon, puis **Réglages avancés**, **Types d’éléments**,
@@ -763,8 +763,8 @@ document, jalon, réunion et demande de changement. Pour eux, il peut vous prév
 - Un projet en exécute 100 par heure au plus.
 - Un import ne déclenche rien sur le moment. Les échéances à venir des éléments importés comptent ensuite.
 - Une modification dans un champ de texte long ne déclenche rien.
-- Dupliquer un projet ne copie pas ses automatismes. Le fichier du projet
-  ([chapitre 16](16-partage-de-projet.md)) les garde.
+- Dupliquer un projet ne copie pas ses automatismes. Un [modèle de projet](#partir-dun-modèle-de-projet) et le fichier du projet
+  ([chapitre 16](16-partage-de-projet.md)) les gardent.
 - Les cartes d’un Kanban sans statut ont leurs propres règles (voir le [chapitre 19](19-kanban.md)).
 
 ### Quand les échéances sont vérifiées
@@ -850,7 +850,7 @@ Le [chapitre 14](14-historique.md) explique chaque ligne en détail. Il décrit 
 Tous vos projets sont dans la partie **Portefeuille**, rubrique **Projets**. Cliquez sur un projet pour l’ouvrir. Sa carte donne sa méthode, le
 travail à faire ou terminé et le nombre d’éléments en retard. Le projet modifié en dernier est en tête.
 
-Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**.
+Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**. S’il n’en montre que trois, cliquez sur **Voir les autres**.
 
 Trois raccourcis vous évitent de parcourir la liste :
 
@@ -913,33 +913,48 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 ## Partir d’un modèle de projet
 
-Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il ne contient ni date ni personne.
+Un modèle prépare les tâches d’un futur projet : leur durée, leur ordre et le rôle qui les tient. Il apporte aussi
+ses réunions, ses déroulés et ses automatismes. Il ne contient ni date ni personne.
 
 ### Garder un projet comme modèle
 
 1. Ouvrez la **Fiche projet**, puis cliquez sur **Garder comme modèle…**.
-2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons et les livrables le sont déjà.
+2. Sous **Que garder ?**, cochez les types utiles. Les actions, les jalons, les livrables, les réunions et les automatismes le sont déjà.
 3. Sous **Rôles**, nommez le rôle de chaque personne, par exemple « Technicien ». Le même nom réunit deux rôles.
 4. Cliquez sur **Garder le modèle**.
 
 Le nom des personnes n’est pas gardé. S’il est écrit dans un titre ou un texte, la fenêtre dit où. Corrigez-le dans le modèle.
+Un automatisme qui nomme une personne laissée sans rôle n’est pas gardé.
 
 ### Composer un modèle
 
 1. Dans la partie **Studio**, ouvrez **Modèles**, cliquez sur **Projet**, puis sur **À partir d’une méthode**.
 2. Donnez un nom, choisissez la méthode, puis cliquez sur **Créer et composer**.
 3. Cliquez sur **Ajouter un rôle** et nommez-le.
-4. Cliquez sur **Ajouter un élément**. Donnez son titre, son jour, sa durée et le rôle qui le tient.
-5. Sous **Commence après**, choisissez ce que l’élément attend, et le délai. Il est repoussé s’il commence trop tôt.
-   Sous **Rangé dans**, placez-le sous un autre élément. Les flèches de la colonne **Ordre** le montent ou le descendent.
-6. Cliquez sur **Enregistrer**.
+4. Sous le planning, tapez un titre puis **Entrée**, et recommencez. Chaque élément commence après le précédent, sauf si vous décochez la case.
+5. Réglez les barres du planning :
+   - glissez une barre pour la déplacer ;
+   - tirez son bord droit pour changer sa durée ;
+   - tirez le rond qui paraît à sa droite jusqu’à une autre ligne : celle-ci commencera après.
+6. Cliquez sur un titre pour ouvrir l’élément : rôle, délai, rangement sous un autre.
+7. Cliquez sur **Enregistrer**.
+
+Les éléments qui suivent sont repoussés s’il le faut, jamais avancés. Cliquez sur un trait pour retirer l’enchaînement. Au clavier, les
+flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entrée** ouvre l’élément. **Tableau** montre les mêmes
+éléments en liste ; ses flèches changent leur ordre.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
 
+**Réunions et automatismes d’un modèle**
+
+- **Ajouter une réunion** prépare son jour, ses heures, sa répétition, ses participants par rôle et son ordre du jour. Elle paraît aussi sur le planning.
+- Les automatismes viennent du projet gardé, ou de la méthode si elle en propose. Décochez **En marche** pour qu’un automatisme soit créé arrêté.
+
 ### Créer le projet
 
-1. Dans **Projets**, dépliez **Autres façons de créer**, puis cliquez sur **Partir d’un modèle de projet…**.
-2. Choisissez le modèle, donnez le nom du projet et sa **Date de début**.
+1. Dans **Projets**, cliquez sur **Nouveau projet**, puis choisissez le modèle sous son type. **Autres façons de créer** propose aussi
+   **Partir d’un modèle de projet…**.
+2. Donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
 4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
 
@@ -949,7 +964,8 @@ Pas de modèle ? L’IA peut proposer un plan à partir de votre description : v
 
 - Le projet prend une copie. Changer le modèle ne change pas les projets déjà créés.
 - Si la création s’arrête, rien n’est créé.
-- Statuts, commentaires, fichiers, réunions, temps passés et automatismes ne viennent pas du modèle.
+- Statuts, commentaires, fichiers et temps passés ne viennent pas du modèle, ni les notes et les liens d’accès des réunions.
+- Les automatismes sont créés en dernier : ils n’agissent pas sur ce que le modèle apporte. Vous pouvez les décocher.
 - **Archiver**, dans le menu **…** de la page **Modèles**, retire un modèle des choix sans l’effacer.
 - En équipe, un modèle reste sur votre ordinateur jusqu’à **Proposer à l’équipe…**.
 
@@ -1015,7 +1031,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
-1. Cliquez sur **Nouveau projet** et choisissez une méthode.
+1. Cliquez sur **Nouveau projet** et choisissez un type de projet ou une méthode.
 2. Lisez le cadre **Enseignements des projets clos de cette méthode**, sous les méthodes. Il montre ce qu’ont appris les projets
    clôturés ou archivés qui suivent la même méthode : d’abord leur registre des enseignements, puis leurs bilans et retours d’expérience.
 3. Cliquez sur **Ouvrir** : le projet clos s’affiche sur cet enseignement ou ce document. Si vous aviez commencé votre saisie, l’application demande d’abord
@@ -1035,7 +1051,7 @@ Avant de démarrer un projet, relisez ce que les précédents vous ont appris.
 
 La **Méthode simple**, la **Méthode par phases** et les méthodes prêtes à l’emploi ont un registre dans leur version la plus récente.
 
-1. Dans le volet **Tâches** du projet, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
+1. Dans le volet **Fiche projet**, ouvrez **Enseignements**, puis cliquez **+ Enseignement**.
 2. Écrivez ce que vous avez appris, et ce que vous recommandez au projet suivant.
 3. Passez-le à **Partagé** quand il est relu, ou à **Écarté** s’il ne sert à personne.
 

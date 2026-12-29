@@ -31,6 +31,8 @@ export interface MenuButtonProps {
   /** Identifiant d'essai du bouton. */
   testId?: string;
   size?: 'sm';
+  /** Bouton de création de la page : Ctrl + N l'ouvre. */
+  shortcut?: 'new' | undefined;
   /** Geste principal de la page. */
   primary?: boolean;
   /** Bouton réduit à son contenu (une icône, des initiales) : pas de flèche ; `ariaLabel` porte le nom. */
@@ -48,7 +50,7 @@ const useLayoutEffectSafe = typeof window === 'undefined' ? useEffect : useLayou
 const GAP = 4;
 const MARGIN = 8;
 
-export function MenuButton({ label, ariaLabel, entries, testId, size, primary = false, bare = false, floating = false, onClose, defaultOpen = false }: MenuButtonProps) {
+export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, primary = false, bare = false, floating = false, onClose, defaultOpen = false }: MenuButtonProps) {
   const [open, setOpen] = useState(defaultOpen);
   const anchor = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLUListElement>(null);
@@ -162,6 +164,7 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, primary = 
         aria-label={ariaLabel}
         {...(testId ? { 'data-testid': testId } : {})}
         {...(size ? { size } : {})}
+        {...(shortcut ? { 'data-shortcut': shortcut, 'aria-keyshortcuts': 'Control+N' } : {})}
         {...(primary ? { variant: 'primary' as const } : {})}
         {...(bare ? { className: 'btn-bare' } : {})}
       >

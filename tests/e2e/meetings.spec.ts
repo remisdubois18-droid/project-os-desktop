@@ -166,7 +166,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Notes générales\n\s+Séance constructive\./);
   await expect(r1.getByLabel('Faits et échanges')).not.toHaveValue(/mars/);
   await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue('');
-  await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Action\] Rédiger le cahier des charges \(Responsable : Alex, Échéance : 15\/01\/2099\)/);
+  await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Action\] Rédiger le cahier des charges \(Responsable\s: Alex, Échéance\s: 15\/01\/2099\)/);
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue(/\[Décision\] Héberger l’intranet en interne/);
   await expect(r1.getByLabel('Points incertains')).toHaveValue(/Planning de déploiement\n\s+Déploiement en mars/);
   await shot(page, 'c03-compte-rendu-brouillon');
@@ -222,7 +222,7 @@ test('réunion manuelle : préparation, tenue, propositions, compte rendu, inté
   await expect(r1.getByText('Corrections non enregistrées')).toBeHidden();
   await r1.getByRole('button', { name: 'Régénérer à partir de la réunion' }).click();
   await r1.getByRole('button', { name: 'Confirmer la régénération' }).click();
-  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges .* — validation : Camille Test/);
+  await expect(r1.getByLabel('Décisions et actions validées')).toHaveValue(/A-2 \[Action\] Rédiger le cahier des charges .* — validation\s: Camille Test/);
   await expect(r1.getByLabel('Propositions en attente')).toHaveValue('');
   await r1.getByRole('button', { name: 'Valider le compte rendu' }).click();
   const v1 = r1.locator('details[data-version="1"]');

@@ -231,7 +231,7 @@ Il réunit plusieurs origines :
 
 ### Préparer et enregistrer une décision
 
-1. Cliquez sur **Nouvelle décision**. Donnez le titre, le **Décideur** et la date **À décider avant le**.
+1. Cliquez sur **+ Décision**. Donnez le titre, le **Décideur** et la date **À décider avant le**.
 2. Ouvrez **Options, conséquences et suite**. Notez les **Options étudiées**, une par ligne, les **Conséquences** et les **Personnes consultées**.
 3. Donnez une date **À relire le**, pour vérifier plus tard que la décision tient toujours. Cliquez sur **Créer**.
 4. Le jour où la décision est prise, ouvrez sa fiche. Remplissez **Date de décision** et **Pourquoi**.
@@ -1338,7 +1338,7 @@ La rubrique a six onglets dans la Méthode par phases :
 2. Cliquez sur **+ Marché ou contrat**.
 3. Donnez l’objet, le numéro, le fournisseur, le montant initial et, s’il existe, le plafond.
 4. Remplissez les dates de début et de fin, puis le **Préavis (jours)**. Cliquez sur **Créer**.
-5. Sur le marché, cliquez sur **Ajouter : Avenant**, **Ajouter : Devis**, **Ajouter : Commande** ou **Ajouter : Facture**.
+5. Sur le marché, cliquez sur **+ Avenant**, **+ Devis**, **+ Commande** ou **+ Facture**.
    La fiche s’ouvre avec le marché déjà choisi.
 
 **À savoir :**
@@ -1369,7 +1369,7 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 ### Passer une commande et recevoir les livraisons
 
-1. Dans **Commandes et réceptions**, cliquez sur **Nouvelle commande**. Donnez son titre et son montant.
+1. Dans **Commandes et réceptions**, cliquez sur **+ Commande**. Donnez son titre et son montant.
 2. Cliquez sur **Ajouter des articles…** : article, quantité, prix unitaire et date de livraison attendue.
 3. Cliquez sur **Demander l’accord**. La personne qui décide clique ensuite sur **Donner l’accord**.
 4. Une fois la commande envoyée au fournisseur, cliquez sur **Passer la commande**.
@@ -1393,7 +1393,7 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 
 ### Vérifier et payer une facture
 
-1. Dans **Factures**, cliquez sur **Nouvelle facture**. Donnez son montant et son **Échéance de paiement**.
+1. Dans **Factures**, cliquez sur **+ Facture**. Donnez son montant et son **Échéance de paiement**.
 2. Comparez-la à la commande et à ce qui est reçu, puis cliquez sur **Bon à payer**. Sinon, cliquez sur **Contester**.
 3. Quand elle est payée, cliquez sur **Payer…** et donnez la date. L’application note le paiement, elle ne le fait pas.
 

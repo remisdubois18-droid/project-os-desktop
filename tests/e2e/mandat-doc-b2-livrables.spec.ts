@@ -22,6 +22,7 @@ import { launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique } from './helpers/espaces';
 import { creerLivrable, ouvrirLivrables } from './helpers/livrable';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
   return page.evaluate(
@@ -88,7 +89,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   expect(await api<unknown[]>(page, 'documents.listTemplates', {})).toHaveLength(1);
   // Le modèle prêt : « Générer un document » le propose. Correctif d'accessibilité : la liste est nommée « Modèle » (sans la marque
   // d'obligation), par le libellé rendu au-dessus, comme les autres champs de `FormField` (MC73-P-2).
-  await page.getByRole('button', { name: 'Générer un document', exact: true }).click();
+  await ajouterDocument(page, 'Générer un document');
   const gen0 = page.getByRole('dialog', { name: 'Générer un document' });
   await expect(gen0.getByRole('combobox', { name: 'Modèle', exact: true })).toHaveAttribute('aria-labelledby', 'documents-generate-template-label');
   await expect(gen0.locator('#documents-generate-template-label')).toHaveText('Modèle *');

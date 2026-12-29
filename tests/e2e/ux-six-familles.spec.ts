@@ -92,7 +92,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Tableau de bord', onglets: ['Tableau de bord', 'Points d’avancement'] },
     // D-674 : la Méthode simple 1.17.0 suit la charge (« Temps », « Charge », « Ressources », « Lissage »).
     // D-803 et D-791 : la Méthode simple 1.18.0 a ses enseignements et les suites après la clôture.
-    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier', 'Enseignements', 'Temps'] },
+    { famille: 'Tâches', onglets: ['Actions', 'Kanban', 'Calendrier', 'Temps'] },
     { famille: 'Planning', onglets: ['Planning', 'Dépendances', 'Charge', 'Ressources', 'Lissage'] },
     // D-317 : la vue « Décisions » de la méthode est remplacée par le registre.
     { famille: 'Risques et décisions', onglets: ['RAID', 'Registre des décisions'] },
@@ -100,7 +100,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
     { famille: 'Réunions et communication', onglets: ['Réunions', 'Parties prenantes', 'Communications', 'Sondages', 'Formulaires'] },
     { famille: 'Budget et achats', onglets: ['Budget'] },
     { famille: 'Documents', onglets: ['Documents', 'Schémas', 'Imports', 'Mises en production'] },
-    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Suites du projet', 'Automatismes', 'Éléments supprimés'] },
+    { famille: 'Fiche projet', onglets: ['Fiche projet', 'Historique', 'Enseignements', 'Suites du projet', 'Automatismes', 'Éléments supprimés'] },
   ]);
   await ongletProjet(page, 'Réunions', { exact: true });
   await expect(rubriqueProjet(page, 'Réunions', { exact: true })).toHaveAttribute('aria-current', 'page');
@@ -112,7 +112,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
 
   // UI-10 : liste filtrée → fiche → fermeture → filtre conservé.
   await ongletProjet(page, 'Actions');
-  const search = page.getByPlaceholder('Rechercher par titre ou référence');
+  const search = page.getByPlaceholder('Titre ou référence');
   await search.fill('Alpha');
   await expect(page.locator('.view-list tr[data-item-ref]')).toHaveCount(1);
   await page.getByRole('button', { name: 'Alpha tâche' }).click();
@@ -126,7 +126,7 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   await page.getByRole('button', { name: /Projet famille/ }).first().click();
   await expect(page.getByRole('heading', { name: /Projet famille/ })).toBeVisible();
   await expect(rubriqueProjet(page, 'Actions')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByPlaceholder('Rechercher par titre ou référence')).toHaveValue('Alpha');
+  await expect(page.getByPlaceholder('Titre ou référence')).toHaveValue('Alpha');
   await app.close();
 });
 

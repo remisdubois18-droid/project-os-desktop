@@ -63,7 +63,7 @@ test('programme, projet rattaché, objectif mesuré, enveloppe ; relance', async
   const goal = page.getByRole('dialog', { name: 'Dossiers en ligne' });
   await goal.getByLabel('Mesure (%)').fill('82,5');
   await goal.getByRole('button', { name: 'Noter la mesure' }).click();
-  await expect(goal.getByRole('row', { name: /82,5 %/ })).toBeVisible();
+  await expect(goal.getByRole('row', { name: /82,5\s%/ })).toBeVisible();
   await expect(goal.locator('.goal-tag')).toHaveText('Atteint');
   await goal.getByRole('button', { name: 'Fermer' }).last().click();
   await expect(line).toContainText('82,5 % sur 80 %');

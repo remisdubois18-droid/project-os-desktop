@@ -52,7 +52,7 @@ test('W3-6 WebDAV : essai en échec puis réussi, première synchronisation, pol
 
     // Première synchronisation, puis relance au milieu et politique.
     await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-    await expect(page.getByText(/Première synchronisation avec « suivi.csv »/)).toBeVisible();
+    await expect(page.getByText(/Première synchronisation avec «\ssuivi.csv\s»/)).toBeVisible();
     await aucuneEntorse(page, 'première synchronisation WebDAV');
     await sansDefilementHorizontal(page, 'première synchronisation WebDAV');
     await page.getByRole('button', { name: 'Appliquer la synchronisation' }).click();
@@ -66,7 +66,7 @@ test('W3-6 WebDAV : essai en échec puis réussi, première synchronisation, pol
     await page.locator('tr[data-connection="Suivi sur le serveur"]').getByRole('button', { name: /Détail/ }).click();
     await page.getByLabel('Appliquer selon une politique').check();
     await page.getByRole('button', { name: 'Enregistrer la politique' }).click();
-    await expect(page.getByText(/En vigueur : configurée par Camille Test/)).toBeVisible();
+    await expect(page.getByText(/En vigueur\s: configurée par Camille Test/)).toBeVisible();
     await aucuneEntorse(page, 'politique d’application');
     await sansDefilementHorizontal(page, 'politique d’application');
 

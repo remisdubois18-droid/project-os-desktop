@@ -104,7 +104,7 @@ test('Léa : modèle de compte rendu importé, publié, Word créé avec le mod�
   await expect(choice.locator('select').first()).toHaveValue(imported.id); // seul modèle publié : présélectionné (le neutre n'est pas encore publié)
   await expect(choice.getByLabel('Format avec le modèle')).toHaveValue('docx');
   await version.getByRole('button', { name: 'Ranger dans la réunion' }).click();
-  await expect(page.getByText(/Copie rangée dans la réunion : CR-R-1-v1-CR Maison-m1-[0-9a-f]{8}\.docx/)).toBeVisible();
+  await expect(page.getByText(/Copie rangée dans la réunion\s: CR-R-1-v1-CR Maison-m1-[0-9a-f]{8}\.docx/)).toBeVisible();
   await shot(page, 'cr-modele-02-export-modele');
 
   // 3. Fichier choisi hors de l'espace.

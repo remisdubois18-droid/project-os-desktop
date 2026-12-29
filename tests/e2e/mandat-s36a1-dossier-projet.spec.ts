@@ -155,7 +155,7 @@ test('exporter le dossier d’un projet : chiffré, en clair après l’avertiss
       const chiffre = join(sorties, 'intranet.posdossier');
       await stubSave(app, chiffre);
       await exporter.click();
-      await expect(card.getByTestId('backup-dossier-result')).toHaveText(/^Archive exportée \(chiffrée\) : 1 document, 2 versions, 2 pièces, 1 visa, \d+ événements\.$/);
+      await expect(card.getByTestId('backup-dossier-result')).toHaveText(/^Archive exportée \(chiffrée\)\s: 1 document, 2 versions, 2 pièces, 1 visa, \d+ événements\.$/);
       await expect(card.getByLabel('Mot de passe de l’archive', { exact: true })).toHaveValue('');
       const onDisk = readFileSync(chiffre);
       expect(JSON.parse(onDisk.subarray(0, onDisk.indexOf(10)).toString('utf8'))).toMatchObject({ format: 'project-os/encrypted', kind: 'dossier' });

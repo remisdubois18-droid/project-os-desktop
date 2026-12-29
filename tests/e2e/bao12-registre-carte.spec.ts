@@ -56,7 +56,7 @@ test('exemple recommandé depuis le Studio, puis registre et carte dans un proje
 
   // 1. Studio : l'emplacement « Parties prenantes » de l'onglet « Types d'éléments » propose l'exemple, dit ce qu'il ajoute.
   await rubrique(nav, 'Méthodes');
-  await page.getByRole('button', { name: /^Modifier « Méthode de test parties prenantes »/ }).click();
+  await page.getByRole('button', { name: /^Modifier «\sMéthode de test parties prenantes\s»/ }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Types d’éléments' }).click();
   const insert = page.locator('[data-stk="studio"]');

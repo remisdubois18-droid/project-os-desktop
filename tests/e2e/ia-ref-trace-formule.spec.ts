@@ -75,7 +75,7 @@ test('IA-REF — une demande de formule apparaît dans « Envois » après l’e
 
     const nav = page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
     await rubrique(nav, 'Méthodes');
-    await page.getByRole('button', { name: new RegExp(`^Copier « ${hybride_1_0_0.name} » v`) }).last().click();
+    await page.getByRole('button', { name: new RegExp(`^Copier «\\s${hybride_1_0_0.name}\\s» v`) }).last().click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le brouillon' }).click();
     await ouvrirReglagesSiEditeur(page);
     await page.getByRole('tab', { name: 'Types d’éléments' }).click();

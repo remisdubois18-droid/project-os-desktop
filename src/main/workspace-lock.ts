@@ -1,6 +1,7 @@
 /**
  * Verrouillage de l'espace (audit du 21/12/2026, constat FDP-04, D-465) : l'espace ouvert est **fermé** et sa clé oubliée, comme à
- * une fermeture normale, quand Windows se verrouille, quand le poste se met en veille, ou après une inactivité réglable.
+ * une fermeture normale, quand Windows se verrouille, quand le poste se met en veille, après une inactivité réglable, ou quand la
+ * personne le demande (D-888).
  *
  * Ordre, toujours le même : la partie locale dit si l'espace peut se fermer (mot de passe demandé à chaque ouverture, ni
  * enregistrement, ni sauvegarde, ni geste en cours) ; l'écran met à l'abri ce qui est en train d'être écrit
@@ -19,6 +20,10 @@ export const SHELTER_ANSWER_TIMEOUT_MS = 15_000;
 
 /** Essais « écran occupé » ou sans réponse avant de renoncer et de le dire (environ deux minutes). */
 export const SHELTER_TRIES = 8;
+
+/** Demande faite par la personne : durée au plus des essais avant de dire que l'espace ne peut pas se verrouiller maintenant. */
+export const MANUAL_WAIT_MS = 4_000;
+const MANUAL_RETRY_MS = 250;
 
 /** `ok` : rien à perdre ou tout est à l'abri ; `busy` : geste en cours, à refaire plus tard ; `failed` : une saisie serait perdue. */
 export type ShelterAnswer = 'ok' | 'busy' | 'failed';
@@ -69,6 +74,8 @@ export class ShelterRequest {
   }
 }
 
+export type LockRefusal = 'busy' | 'failed' | 'later';
+
 export interface WorkspaceLockDeps {
   /** Un espace est ouvert (aucune ouverture en cours) et l'application ne s'arrête pas. */
   open: () => boolean;
@@ -83,9 +90,13 @@ export interface WorkspaceLockDeps {
   readiness: () => Promise<LockReadiness>;
   shelter: () => Promise<ShelterAnswer>;
   lock: (reason: LockReason) => Promise<LockOutcome>;
-  /** L'espace reste ouvert après la demande faite à l'écran : il rend la main (`busy`), ou le dit à la personne (`failed`). */
-  refused: (why: 'busy' | 'failed') => void;
+  /**
+   * L'espace reste ouvert après la demande faite à l'écran : il rend la main (`busy`), ou le dit à la personne (`failed` : saisie
+   * impossible à garder ; `later` : elle a demandé le verrouillage, un travail en cours l'empêche).
+   */
+  refused: (why: LockRefusal) => void;
   now?: () => number;
+  pause?: (ms: number) => Promise<void>;
 }
 
 export class WorkspaceLock {
@@ -97,6 +108,8 @@ export class WorkspaceLock {
   /** Sortie de veille, tant qu'un verrouillage demandé par la veille attend encore. */
   private resumedAt: number | null = null;
   private running = false;
+  /** Essai en route, pour l'attendre. */
+  private current: Promise<void> | null = null;
   /** Inactivité déjà traitée sans verrouillage (espace non concerné, saisie impossible à garder) : pas de nouvel essai avant une activité. */
   private idleSettled = false;
   private lastInput: number;
@@ -133,6 +146,32 @@ export class WorkspaceLock {
   resumed(): Promise<void> {
     this.resumedAt = this.now();
     return this.attempt();
+  }
+
+  /**
+   * La personne demande le verrouillage : fait maintenant, ou dit impossible. Jamais gardé pour plus tard : l'espace ne doit pas se
+   * fermer pendant qu'elle a repris son travail.
+   */
+  async lockNow(): Promise<void> {
+    // Un essai déjà en route décide d'abord : jamais « impossible » pendant qu'il ferme, l'écran jetterait la saisie mise à l'abri.
+    await this.current;
+    const asked = (): boolean => this.wanted === 'manual';
+    if (asked() || !this.deps.open()) return;
+    const pause = this.deps.pause ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+    const end = this.now() + MANUAL_WAIT_MS;
+    this.want('manual');
+    const mine = this.demand;
+    // Un appel de l'écran peut finir tout juste (champ quitté en cliquant) : quelques essais.
+    for (;;) {
+      await this.attempt();
+      while (this.current) await this.current;
+      if (this.demand !== mine || !asked()) return;
+      if (!this.deps.open()) break;
+      if (this.deps.projecting() || this.now() >= end) break;
+      await pause(MANUAL_RETRY_MS);
+    }
+    this.wanted = null;
+    if (this.deps.open()) this.deps.refused('later');
   }
 
   /** À intervalle régulier : inactivité atteinte, ou verrouillage retardé à refaire. */
@@ -191,8 +230,14 @@ export class WorkspaceLock {
     this.idleSettled = true;
   }
 
-  private async attempt(): Promise<void> {
-    if (this.running || this.wanted === null || !this.deps.open() || this.deps.projecting()) return;
+  private attempt(): Promise<void> {
+    if (this.running || this.wanted === null || !this.deps.open() || this.deps.projecting()) return Promise.resolve();
+    const run = this.run().finally(() => void (this.current = null));
+    this.current = run;
+    return run;
+  }
+
+  private async run(): Promise<void> {
     this.running = true;
     const demand = this.demand;
     let asked = false;

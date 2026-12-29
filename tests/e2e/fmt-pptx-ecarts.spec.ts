@@ -18,6 +18,7 @@ import { editZip } from '../fixtures/formats/odf-builder';
 import { isoToday, launch, sandbox, shot } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet } from './helpers/espaces';
+import { ajouterDocument } from './helpers/documents';
 
 
 async function api<T>(page: Page, method: string, params: unknown): Promise<T> {
@@ -68,7 +69,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
 
   // Génération par l'écran.
   await ongletProjet(page, 'Documents', { exact: true });
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await ajouterDocument(page, 'Générer un document');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
   const doc = page.locator('.documents-document[data-document-ref="N-1"]');
@@ -85,7 +86,7 @@ test('UC-28 .pptx : écart relu avec provenance, report confirmé, relance ; rep
   const row = doc.locator('tr[data-divergence="objectif"]');
   await expect(row).toContainText('Modifiée dans le document');
   await expect(row).toContainText('Moderniser et simplifier l’intranet');
-  await expect(row).toContainText(/Champ « Objectif » du projet .*Refonte intranet/);
+  await expect(row).toContainText(/Champ «\sObjectif\s» du projet .*Refonte intranet/);
   await expect(doc.locator('tr[data-divergence]')).toHaveCount(1);
   await row.scrollIntoViewIfNeeded();
   await expect(row).toBeVisible();

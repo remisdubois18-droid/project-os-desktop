@@ -16,6 +16,7 @@ import { fermerFiche } from './helpers/fiche';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
 import { gesteDocuments, gesteVersion } from './helpers/documents';
+import { ajouterDocument } from './helpers/documents';
 
 
 async function stubOpenDialog(app: ElectronApplication, path: string): Promise<void> {
@@ -133,7 +134,7 @@ test('document géré : modèle, génération, ouverture, modification externe, 
   await ouvrirProjet(page, 'Refonte intranet');
   await ongletProjet(page, 'Documents', { exact: true });
   await expect(page.getByText('Aucun document pour l’instant').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Générer un document' }).click();
+  await ajouterDocument(page, 'Générer un document');
   await expect(dialog.getByLabel('Titre du document')).toHaveValue('Note de lancement');
   await dialog.getByRole('button', { name: 'Générer' }).click();
   await expect(dialog).toBeHidden();
@@ -340,7 +341,7 @@ test('tableau de bord : encart « Documents à examiner » pour une nouvelle ver
   await expect(dialog.locator('[data-content-review]')).toContainText('Relisez-le avant de le partager ou de le verser dans la bibliothèque générique.');
   // Aide à la relecture (EC-33) : texte visible hors emplacements, par partie.
   const review = dialog.locator('[data-content-review-list]');
-  await expect(review.locator('summary')).toContainText(/Relire le contenu visible : \d+ paragraphes?, 0 image/);
+  await expect(review.locator('summary')).toContainText(/Relire le contenu visible\s: \d+ paragraphes?, 0 image/);
   await review.locator('summary').click();
   await expect(review.getByRole('region', { name: 'Corps du document' })).toContainText('Objectif : […]');
   await expect(review).toContainText('rien n’est détecté ni modifié');

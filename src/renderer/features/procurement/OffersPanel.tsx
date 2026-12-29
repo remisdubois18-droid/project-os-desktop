@@ -61,7 +61,7 @@ export function OffersPanel({ ctx, s, config }: PanelProps) {
         )}
         {quoteType && (
           <Button variant={canCreate ? 'secondary' : 'primary'} data-shortcut="new" onClick={() => ctx.createItem(quoteType.typeKey)}>
-            Ajouter : {quoteType.label.toLowerCase()}
+            + {quoteType.label}
           </Button>
         )}
       </PageActions>

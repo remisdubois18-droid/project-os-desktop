@@ -66,7 +66,7 @@ test('type Jalon : aide du Studio, publication, prochain jalon au tableau de bor
 
   // 1. Studio : copie de la Méthode simple, aide « Type Jalon » (frise et calendrier cochés d'office).
   await rubrique(page, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).first().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode simple\s» v/ }).first().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await expect(page.getByRole('heading', { name: /Méthode simple \(copie\)/ })).toBeVisible();
   await ouvrirReglagesDetailles(page);

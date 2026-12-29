@@ -112,7 +112,7 @@ test('propositions de modification et de transition validées dans l’onglet «
     await transition.getByLabel(/Note de décision/).fill('Objet modifié depuis');
     await transition.getByRole('button', { name: /Rejeter/ }).click();
     await expect(page.getByRole('heading', { name: 'Propositions à valider (1)' })).toBeVisible();
-    await expect(page.getByText(/Rejetée par Camille Test .* — « Objet modifié depuis »/)).toBeVisible();
+    await expect(page.getByText(/Rejetée par Camille Test .* — «\sObjet modifié depuis\s»/)).toBeVisible();
     expect((await api<ItemLike>(page, 'items.get', { id: b.id })).state).toBe(moved.state);
 
     // Changement de statut bloqué : la raison est dite ; la fiche remplie, la même proposition s'accepte sans quitter l'écran.
@@ -162,7 +162,7 @@ test('proposition née en réunion : la réunion est nommée et s’ouvre ; à l
     await row.getByLabel(/Motif du rejet/).fill('Fournisseur déjà relancé');
     await row.getByRole('button', { name: /Rejeter/ }).click();
     await expect(page.getByRole('heading', { name: 'Propositions à valider (0)' })).toBeVisible();
-    await expect(page.getByText(/Rejetée par Camille Test .* — « Fournisseur déjà relancé »/)).toBeVisible();
+    await expect(page.getByText(/Rejetée par Camille Test .* — «\sFournisseur déjà relancé\s»/)).toBeVisible();
   } finally {
     await app.close();
   }

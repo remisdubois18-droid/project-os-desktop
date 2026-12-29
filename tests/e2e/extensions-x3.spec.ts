@@ -81,17 +81,17 @@ test('lot X3 : accord des propositions, du fichier choisi et des hôtes ; plafon
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } else {
     // Propositions d'écriture : portée à choisir (un objet possible depuis P3-6 : modification ou changement d'état).
-    await consent.getByLabel(/Accorder « Proposer des écritures »/).check();
+    await consent.getByLabel(/Accorder «\sProposer des écritures\s»/).check();
     await expect(install).toBeDisabled();
     const kind = consent.locator('#consent-data\\.write-kind');
     await expect(kind.locator('option[value="object"]')).toHaveCount(1);
     await kind.selectOption({ label: 'Un projet (fiche et éléments)' });
     await consent.locator('#consent-data\\.write-project').selectOption({ label: 'Projet de démonstration' });
     // Fichier choisi : aucune portée.
-    await consent.getByLabel(/Accorder « Lire un fichier choisi »/).check();
+    await consent.getByLabel(/Accorder «\sLire un fichier choisi\s»/).check();
     await expect(consent).toContainText('chaque fichier est choisi par vous');
     // Réseau : aucun hôte coché par défaut ; l'hôte local est signalé.
-    await consent.getByLabel(/Accorder « Réseau : hôtes déclarés »/).check();
+    await consent.getByLabel(/Accorder «\sRéseau\s: hôtes déclarés\s»/).check();
     await expect(install).toBeDisabled();
     const hosts = consent.getByLabel('Hôtes accordés');
     await expect(hosts).toContainText('hôte local');
@@ -211,7 +211,7 @@ test('FDP-12 : une extension qui lit et envoie ne lit qu’un seul projet à la 
   await expect(dialog.getByText(/Elle ne peut lire qu’un seul projet à la fois/)).toBeVisible();
   const consent = dialog.getByLabel('Accord des permissions');
   const install = dialog.getByRole('button', { name: 'Installer l’extension' });
-  await consent.getByLabel(/Accorder « Lire des données »/).check();
+  await consent.getByLabel(/Accorder «\sLire des données\s»/).check();
   const kind = consent.locator('#consent-data\\.read-kind');
   await expect(kind.locator('option[value="workspace"]')).toHaveCount(0);
   // Un type d'élément exige son projet : « Tous les projets » n'est pas proposé, et aucun type tant qu'il n'est pas choisi.

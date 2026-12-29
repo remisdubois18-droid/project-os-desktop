@@ -101,7 +101,7 @@ test('diaporama de comité : KPI daté, sans note d’orateur, relu par un lecte
     const kpi = slides[3]!.texts;
     expect(kpi.slice(0, 3)).toEqual(['Avancement', '0 %', '0 élément terminé sur 2']);
     expect([...days].map((d) => `Arrêté au ${d}`)).toContain(kpi[3]);
-    expect(kpi[4]).toMatch(/^Source : Project OS, /);
+    expect(kpi[4]).toMatch(/^Source\s: Project OS, /);
     expect(slides.map((x) => x.notes)).toEqual(notes);
   } else {
     test.info().annotations.push({ type: 'python-pptx', description: 'absent de ce poste : relecture indépendante non essayée' });

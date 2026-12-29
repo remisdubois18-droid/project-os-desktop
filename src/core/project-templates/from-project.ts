@@ -6,20 +6,37 @@
  * Les noms de personnes servent ici à proposer les rôles et à les montrer à la personne ; ils ne sont **jamais** dans le contenu rendu. Un nom écrit
  * dans un titre ou un texte y reste : `named` dit où, et l'écran demande de relire.
  */
-import type { FieldValues, ProjectRoleView } from '../contracts/entities';
+import type { FlowSpec } from '../contracts/api/flows';
+import type { AgendaPoint, MeetingModality, RepeatUnit } from '../contracts/api/meetings';
+import type { FieldValues, Item, ProjectRoleView } from '../contracts/entities';
 import { DEPENDENCY_TYPES, type DependencyType } from '../contracts/entities';
 import { dueKeyOf, startKeyOf } from '../domain/automation-dates';
 import { isPersonField, namesIn } from '../domain/fields';
 import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyInput } from '../domain/project-copy';
 import { normalizeName } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
-import { linkedIds } from '../domain/link-fields';
+import { isLinkField, linkedIds } from '../domain/link-fields';
 import { localDay, localTime } from '../reminders/personal';
-import { mapRunsheets, withStepRoles } from './edit';
+import { mapExtraRoles, mapRunsheets, withExtras, withStepRoles } from './edit';
 import { dayOf, isProjectStart, onWorkday } from './days';
-import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateRunsheet } from './model';
+import { mapFlowNames, PROJECT_TEMPLATE_MEETINGS_MAX, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateFlow, type ProjectTemplateMeeting, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateRunsheet } from './model';
+
+/** Une réunion du projet ; `repeat` : première d'une série. */
+export interface SourceMeeting {
+  item: Pick<Item, 'typeKey' | 'title' | 'fields' | 'phase' | 'methodElement'>;
+  meetingType: string;
+  date: string | null;
+  hours: { start: string; end: string } | null;
+  modality: MeetingModality | null;
+  repeat: { unit: RepeatUnit; interval: number; count: number } | null;
+  participants: readonly { name: string; role: string | null }[];
+  agenda: readonly Pick<AgendaPoint, 'title' | 'durationMin' | 'purpose' | 'presenter'>[];
+}
 
 export interface FromProjectInput {
+  /** Réunions et automatismes à garder (D-994, D-995) ; absent : aucun, comme pour un modèle de tâche. */
+  meetings?: readonly SourceMeeting[] | undefined;
+  flows?: readonly { name: string; spec: FlowSpec; enabled: boolean }[] | undefined;
   source: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
   method: { key: string; version: string; name: string };
   /** Profils à pourvoir (D-728) : pas des personnes, leur nom devient celui du rôle. Une autre écriture peut être un nom de personne : elle n'est jamais gardée. */
@@ -57,6 +74,7 @@ export interface FromProjectLosses extends PlanSkipped {
 /** `named` : éléments dont un texte cite une personne du projet ; l'écran demande de les relire. */
 export type FromProjectResult = { ok: true; content: ProjectTemplateContent; roles: ProposedRole[]; lost: FromProjectLosses; named: string[] } | { ok: false; message: string };
 
+export const TOO_MANY_MEETINGS = `Ce projet a plus de ${PROJECT_TEMPLATE_MEETINGS_MAX} réunions : un modèle en garde ${PROJECT_TEMPLATE_MEETINGS_MAX} au plus. Décochez les réunions.`;
 export const TOO_MANY_PEOPLE = `Ce projet cite plus de ${PROJECT_TEMPLATE_ROLES_MAX} personnes : un modèle a ${PROJECT_TEMPLATE_ROLES_MAX} rôles au plus. Décochez des types.`;
 
 export function templateFromProject(a: FromProjectInput): FromProjectResult {
@@ -67,7 +85,7 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
   let datesDropped = 0;
 
   // Le premier jour du planning devient « Jour 1 ».
-  const first = firstPlannedDate(plan.items, a.source.types, a.source.phases) ?? null;
+  const first = firstPlannedDate(plan.items, a.source.types, a.source.phases) ?? (a.meetings ?? []).flatMap((m) => m.date ?? []).sort()[0] ?? null;
   const startsThen = first !== null && plan.items.some((i) => {
     const key = startKeyOf(typeOf.get(i.typeKey));
     return key !== null && i.fields[key] === first;
@@ -200,6 +218,42 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
       steps: r.steps.map(({ assignee, ...s }) => ({ ...s, ...(assignee === null ? {} : { role: hold(assignee) }) })),
     };
   });
+  if ((a.meetings?.length ?? 0) > PROJECT_TEMPLATE_MEETINGS_MAX) return { ok: false, message: TOO_MANY_MEETINGS };
+  const meetings = (a.meetings ?? []).map((m): ProjectTemplateMeeting => {
+    const type = typeOf.get(m.item.typeKey);
+    const kept: Pick<ProjectTemplateMeeting, 'fields' | 'people'> = { fields: {}, people: {} };
+    // Comme dans une série : ce que la méthode exige, la description et le responsable. Ce qui s'est dit en séance ne se reprend pas.
+    for (const def of type?.fields ?? []) {
+      const value = m.item.fields[def.key];
+      if (def.formula || value === undefined || value === null || def.type === 'date' || def.type === 'file' || isLinkField(def)) continue;
+      if (!def.required && def.key !== type!.roles?.description && def.key !== type!.roles?.assignee) continue;
+      const names = isPersonField(def) ? namesIn(value) : [];
+      if (names.length > 0) kept.people[def.key] = [...new Set(names.map(hold))];
+      else if (!isPersonField(def)) kept.fields[def.key] = value;
+    }
+    const day = m.date === null ? null : toDay(m.date, 'start');
+    const seen = new Set<string>();
+    return {
+      typeKey: m.item.typeKey,
+      title: m.item.title,
+      meetingType: m.meetingType,
+      phase: m.item.phase ?? null,
+      ...(m.item.methodElement !== undefined ? { methodElement: m.item.methodElement } : {}),
+      ...kept,
+      ...(day !== null ? { day } : {}),
+      ...(m.hours ? { hours: { start: m.hours.start, end: m.hours.end } } : {}),
+      ...(m.modality ? { modality: m.modality } : {}),
+      ...(m.repeat && day !== null ? { repeat: m.repeat } : {}),
+      participants: m.participants.flatMap((p) => {
+        const role = hold(p.name);
+        if (seen.has(role)) return [];
+        seen.add(role);
+        return [{ role, ...(p.role ? { function: p.role } : {}) }];
+      }),
+      agenda: m.agenda.map((p) => ({ title: p.title, ...(p.durationMin ? { durationMin: p.durationMin } : {}), ...(p.purpose ? { purpose: p.purpose } : {}), ...(p.presenter ? { role: hold(p.presenter) } : {}) })),
+    };
+  });
+  const flows = (a.flows ?? []).map((f): ProjectTemplateFlow => ({ name: f.name, spec: mapFlowNames(f.spec, hold), ...(f.enabled ? {} : { off: true as const }) }));
   if (roles.length > PROJECT_TEMPLATE_ROLES_MAX) return { ok: false, message: TOO_MANY_PEOPLE };
 
   const pairs = new Set<string>();
@@ -232,10 +286,12 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     items,
     links,
     ...(runsheets.length > 0 ? { runsheets } : {}),
+    ...(meetings.length > 0 ? { meetings } : {}),
+    ...(flows.length > 0 ? { flows } : {}),
   };
   const said = [...roles.filter((r) => !r.profile).map((r) => r.person), ...(a.profiles ?? []).flatMap((p) => p.aliases)].map(cites);
   const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
-  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title), ...runsheets.filter((r) => names([r.title, r.notes, r.steps.map((s) => [s.title, s.details])])).map((r) => r.title)];
+  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title), ...runsheets.filter((r) => names([r.title, r.notes, r.steps.map((s) => [s.title, s.details])])).map((r) => r.title), ...meetings.filter((m) => names([m.title, m.fields, m.participants.map((p) => p.function), m.agenda.map((p) => p.title)])).map((m) => m.title), ...flows.filter((f) => names([f.name, f.spec])).map((f) => f.name || 'Automatisme sans nom')];
   return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
 }
 
@@ -258,7 +314,7 @@ export function nameRoles(content: ProjectTemplateContent, wanted: ReadonlyMap<s
   }
   const mapped = (keys: readonly string[]): string[] => [...new Set(keys.flatMap((k) => kept.get(k) ?? []))];
   const people = (p: Record<string, string[]>): Record<string, string[]> => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, mapped(v)] as const).filter(([, v]) => v.length > 0));
-  return {
+  return withExtras({
     ...content,
     roles,
     projectPeople: people(content.projectPeople),
@@ -275,5 +331,5 @@ export function nameRoles(content: ProjectTemplateContent, wanted: ReadonlyMap<s
         }),
       })),
     })),
-  };
+  }, mapExtraRoles(content, (k) => kept.get(k)));
 }

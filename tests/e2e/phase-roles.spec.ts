@@ -25,7 +25,7 @@ test('rôles de projet : déclarés au Studio, cités par une phase, attribués 
 
   // Studio : copie de la méthode par phases, deux rôles, pilote et décideur de la première phase.
   await rubrique(nav, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode par phases » v/ }).last().click(); // plusieurs versions fournies : la plus récente
+  await page.getByRole('button', { name: /^Copier «\sMéthode par phases\s» v/ }).last().click(); // plusieurs versions fournies : la plus récente
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesSiEditeur(page);

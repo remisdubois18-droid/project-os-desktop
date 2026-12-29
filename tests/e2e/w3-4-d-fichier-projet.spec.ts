@@ -176,7 +176,7 @@ test('fichier du projet : exporté, donné, repris, modifié, rendu, repris en r
     await expect(nom).toBeVisible();
     await controlerEcran(p, 'confirmation du nom');
     await nom.getByRole('button', { name: 'Garder ce nom' }).click();
-    await expect(don.getByText(/Le projet « Déménagement » est donné à Marie jusqu’au /)).toBeVisible();
+    await expect(don.getByText(/Le projet «\sDéménagement\s» est donné à Marie jusqu’au /)).toBeVisible();
     await controlerEcran(p, 'Donner un projet (résultat)');
     await paul.app.close();
 

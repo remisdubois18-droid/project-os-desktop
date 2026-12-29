@@ -6,6 +6,7 @@ import { launch, sandbox, shot } from './app';
 import { gesteVersion } from './helpers/documents';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ajouterDocument } from './helpers/documents';
 
 test('partir d’un fichier Markdown, enregistrer dans un autre format', async () => {
   test.setTimeout(120_000);
@@ -32,7 +33,7 @@ test('partir d’un fichier Markdown, enregistrer dans un autre format', async (
   }, [source, target] as const);
 
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   await page.getByRole('button', { name: 'Partir d’un fichier…' }).click();
   await expect(page.getByLabel('Titre de la page')).toHaveValue('Guide d’accueil');
   await expect(page.getByRole('radio', { name: /accueil\.md/ })).toBeChecked();

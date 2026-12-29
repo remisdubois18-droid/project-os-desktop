@@ -114,7 +114,7 @@ test('registre et matrice : mêmes risques, cotation modifiée, historique, rela
   await expect(dialog).toBeHidden();
   await register.locator('.raid-table').getByRole('button', { name: 'Départ d’un expert' }).click();
   await dialog.getByRole('button', { name: 'Clore' }).click();
-  await dialog.getByLabel(/Commentaire pour « Clore »/).fill('Binôme formé');
+  await dialog.getByLabel(/Commentaire pour «\sClore\s»/).fill('Binôme formé');
   await dialog.getByRole('button', { name: 'Confirmer' }).click();
   await expect(dialog.locator('[data-state="clos"]')).toBeVisible();
   await fermerFiche(dialog);

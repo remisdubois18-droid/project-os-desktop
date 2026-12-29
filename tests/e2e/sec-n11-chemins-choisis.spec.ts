@@ -14,6 +14,7 @@ import { DOSSIER_DU_SYSTEME, ensureTestVault, launch, sandbox, type Sandbox } fr
 import { ongletProjet } from './helpers/onglets-projet';
 import { nouveauProjet, rubrique } from './helpers/espaces';
 import { autresGestes } from './helpers/autres-gestes';
+import { ajouterDocument } from './helpers/documents';
 
 type Box = { title?: string; message?: string; detail?: string; buttons?: string[] };
 
@@ -82,7 +83,7 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
 
     // 1. Chemin tapé, « Annuler » dans la fenêtre du principal : rien n'est ajouté, l'écran le dit.
     await repondre(app, 1);
-    await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+    await ajouterDocument(page, 'Ajouter un document…');
     await dialog.getByLabel('Fichier').fill(pdf);
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();
     await expect(dialog.getByRole('alert').first()).toContainText('cet emplacement n’a pas été autorisé');
@@ -100,7 +101,7 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
     expect(await fenetres(app)).toHaveLength(2);
 
     // 3. Fichier choisi par « Parcourir… » (fenêtre du système) : aucune confirmation de plus.
-    await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+    await ajouterDocument(page, 'Ajouter un document…');
     await stubOpenDialog(app, png);
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
     await expect(dialog.getByLabel('Fichier')).toHaveValue(png);
@@ -110,7 +111,7 @@ test('document : tapé puis autorisé, choisi par « Parcourir… », lien refus
     expect(await fenetres(app)).toHaveLength(2);
 
     // 4. Lien symbolique choisi : refusé avec un message clair, sans confirmation, rien d'ajouté.
-    await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+    await ajouterDocument(page, 'Ajouter un document…');
     await stubOpenDialog(app, lien);
     await dialog.getByRole('button', { name: 'Parcourir…' }).click();
     await dialog.getByRole('button', { name: 'Ajouter', exact: true }).click();

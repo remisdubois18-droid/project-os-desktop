@@ -311,7 +311,7 @@ test('décisions déjà prises : signalées, confirmation distincte obligatoire,
   await expect(page.locator('.imports-preview tr[data-line="3"]')).not.toContainText('Décision importée comme prise');
   const importButton = page.getByRole('button', { name: 'Importer 2 lignes' });
   await expect(importButton).toBeDisabled();
-  await page.getByLabel(/1 décision signalée « décision importée comme prise »/).check();
+  await page.getByLabel(/1 décision signalée «\sdécision importée comme prise\s»/).check();
   await expect(importButton).toBeEnabled();
   await importButton.click();
   await expect(page.getByRole('status').filter({ hasText: 'Import terminé' })).toContainText('2 créés');

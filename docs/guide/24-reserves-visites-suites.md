@@ -21,11 +21,11 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 ## Réserves et visites
 
 Une **réserve** est un défaut ou un manque qui reste à corriger. Une **visite** est un passage sur place où l’on en note. Ouvrez le volet
-**Documents** du projet, puis **Réserves et visites**.
+**Tâches** du projet, puis **Réserves et visites**.
 
 ### Noter une réserve
 
-1. Cliquez sur **Ajouter : réserve**. Pour une réserve vue sur place, ouvrez plutôt **Visites** et cliquez sur **Noter une réserve**.
+1. Cliquez sur **+ Réserve**. Pour une réserve vue sur place, ouvrez plutôt **Visites** et cliquez sur **Noter une réserve**.
 2. Remplissez l’entreprise, le lieu, la personne qui suit et **À lever avant le**, puis cliquez sur **Créer**.
 3. Ouvrez la fiche de la réserve pour y joindre ses photos.
 

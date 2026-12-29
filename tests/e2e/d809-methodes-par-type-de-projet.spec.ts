@@ -1,6 +1,6 @@
 /**
- * D-809 et D-810 (ajout 9 de la revue par type de projet), dans l'application assemblée : chaque méthode par type de projet se choisit
- * dans son propre groupe de « Nouveau projet », est ajoutée à l'Espace de travail en continuant, crée le projet avec ses éléments de
+ * D-809 et D-810 (ajout 9 de la revue par type de projet), dans l'application assemblée : chaque type de projet se choisit
+ * dès l'ouverture de « Nouveau projet » (D-990), sa méthode est ajoutée à l'Espace de travail en continuant, crée le projet avec ses éléments de
  * départ, et chacune de ses rubriques s'ouvre.
  */
 import { expect, test, type Page } from '@playwright/test';
@@ -12,11 +12,11 @@ import { nouveauProjet, rubrique } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
 
 const METHODES = [
-  { key: 'pret.achat_materiel', nom: 'Achat de matériel', projet: 'Écrans pour les bureaux', rubriques: ['Marchés et achats', 'Suites du projet', 'Enseignements'] },
-  { key: 'pret.deploiement', nom: 'Déploiement sur plusieurs sites', projet: 'Nouveau téléphone partout', rubriques: ['Déploiement', 'Marchés et achats', 'Formations', 'Déroulés'] },
-  { key: 'pret.travaux', nom: 'Travaux et aménagement', projet: 'Accueil rénové', rubriques: ['Réserves et visites', 'Exigences et preuves', 'Marchés et achats', 'Suivi des changements'] },
-  { key: 'pret.evenement', nom: 'Événement', projet: 'Journée portes ouvertes', rubriques: ['Argent à recevoir', 'Déroulés', 'Matériel et salles', 'Parties prenantes'] },
-  { key: 'pret.accompagnement', nom: 'Accompagnement d’un changement', projet: 'Nouvel outil de congés', rubriques: ['Déploiement', 'Formations', 'Parties prenantes', 'Suites du projet'] },
+  { key: 'pret.achat_materiel', type: /^Achat de matériel/, nom: 'Achat de matériel', projet: 'Écrans pour les bureaux', rubriques: ['Marchés et achats', 'Suites du projet', 'Enseignements'] },
+  { key: 'pret.deploiement', type: /^Déploiement/, nom: 'Déploiement sur plusieurs sites', projet: 'Nouveau téléphone partout', rubriques: ['Déploiement', 'Marchés et achats', 'Formations', 'Déroulés'] },
+  { key: 'pret.travaux', type: /^Travaux/, nom: 'Travaux et aménagement', projet: 'Accueil rénové', rubriques: ['Réserves et visites', 'Exigences et preuves', 'Marchés et achats', 'Suivi des changements'] },
+  { key: 'pret.evenement', type: /^Événement/, nom: 'Événement', projet: 'Journée portes ouvertes', rubriques: ['Argent à recevoir', 'Déroulés', 'Matériel et salles', 'Parties prenantes'] },
+  { key: 'pret.accompagnement', type: /^Nouvel outil/, nom: 'Accompagnement d’un changement', projet: 'Nouvel outil de congés', rubriques: ['Déploiement', 'Formations', 'Parties prenantes', 'Suites du projet'] },
 ] as const;
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
@@ -46,21 +46,15 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
 
     for (const [i, m] of METHODES.entries()) {
       await rubrique(page, 'Projets');
-      await nouveauProjet(page);
-      const groupe = dialog.getByTestId('wizard-project-types');
-      await expect(groupe.locator('summary').first()).toHaveText(`Méthodes par type de projet : achat, déploiement, travaux… (${METHODES.length - i})`);
+      await nouveauProjet(page, { methodes: false });
+      const types = dialog.getByTestId('wizard-types');
+      await expect(types.getByRole('radio')).toHaveCount(8);
       await expect(dialog.getByTestId('wizard-library').locator('summary').first()).toHaveText('Plus de méthodes prêtes à l’emploi (10)');
-      await groupe.locator('summary').first().click();
-      await dialog.locator(`[data-library-choice="${m.key}"]`).scrollIntoViewIfNeeded();
-      if (i === 0) {
-        await shot(page, 'd809-nouveau-projet');
-        // Choisir dans l'autre groupe ne referme pas celui-ci.
-        await dialog.getByTestId('wizard-library').locator('summary').first().click();
-        await dialog.getByTestId('wizard-library').getByRole('radio').first().check();
-        await expect(dialog.locator(`[data-library-choice="${m.key}"]`)).toBeVisible();
-      }
-      await dialog.locator(`[data-library-choice="${m.key}"] input`).check();
-      await dialog.getByRole('button', { name: 'Ajouter la méthode et continuer' }).click();
+      // D-990 : le type suffit, la méthode s'en déduit et se lit dessous.
+      await types.getByRole('radio', { name: m.type }).check();
+      await expect(dialog.getByTestId('wizard-method-used')).toContainText(`Méthode utilisée : ${m.nom}`);
+      if (i === 0) await shot(page, 'd809-nouveau-projet');
+      await dialog.getByRole('button', { name: 'Continuer' }).click();
       await expect(dialog).toContainText(`Méthode : ${m.nom}.`);
       await dialog.getByLabel('Nom du projet').fill(m.projet);
       await dialog.getByRole('button', { name: 'Créer le projet' }).click();
@@ -88,8 +82,9 @@ test('chaque méthode par type de projet crée un projet dont toutes les rubriqu
       await shot(page, `d809-${m.key.slice(5)}-tableau-de-bord`);
     }
     await rubrique(page, 'Projets');
-    await nouveauProjet(page);
-    await expect(dialog.getByTestId('wizard-project-types')).toHaveCount(0);
+    await nouveauProjet(page, { methodes: false });
+    // Les méthodes sont dans l'Espace de travail : leurs types restent proposés.
+    await expect(dialog.getByTestId('wizard-types').getByRole('radio')).toHaveCount(8);
   } finally {
     await app.close();
   }

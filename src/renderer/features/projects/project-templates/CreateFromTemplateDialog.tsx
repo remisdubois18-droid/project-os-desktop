@@ -7,7 +7,7 @@ import type { FieldValue, FieldValues } from '../../../../core/contracts/entitie
 import { PROJECT_NAME_MAX } from '../../../../core/domain/board-copy';
 import { toIsoDate } from '../../../../core/domain/dates';
 import { changeField } from '../../../../core/domain/field-rules';
-import { neededRoles, openRoles, planFromTemplate, type ProjectTemplateContent } from '../../../../core/project-templates';
+import { neededRoles, openRoles, planFromTemplate, withExtras, type ProjectTemplateContent } from '../../../../core/project-templates';
 import type { Atomic } from '../../../api/atomic';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
@@ -62,7 +62,9 @@ export function CreateFromTemplateDialog({ templateId, proposed, onClose, onMade
   }, [chosen], () => false);
   const data = read.data?.id === chosen ? read.data : null;
   const method = data?.method ?? null;
-  const base = useMemo(() => data && method && { content: method.content, def: method.record.definition, startsOn, calendar: data.calendar }, [data, method, startsOn]);
+  const [withFlows, setWithFlows] = useState(true);
+  const content = useMemo(() => method && (withFlows ? method.content : withExtras(method.content, { flows: [] })), [method, withFlows]);
+  const base = useMemo(() => data && method && content && { content, def: method.record.definition, startsOn, calendar: data.calendar }, [data, method, content, startsOn]);
   const needed = useMemo(() => (base ? neededRoles(base.content, base.def, base.calendar, base.startsOn) : new Set<string>()), [base]);
   // Un rôle laissé vide revient au profil à pourvoir du même nom.
   const filled = useMemo(() => (base ? openRoles(base.content, people, choices) : { people, profiles: [] }), [base, people, choices]);
@@ -211,6 +213,15 @@ export function CreateFromTemplateDialog({ templateId, proposed, onClose, onMade
                 <fieldset className="project-template-choices">
                   <legend>À remplir pour cette méthode</legend>
                   {toFill.map((f) => <WizardProjectField key={f.key} def={{ ...f, required: true }} value={sheet[f.key]} siblings={sheet} onChange={(v: FieldValue) => setSheet(changeField(base.def.projectFields, sheet, f.key, v))} />)}
+                </fieldset>
+              )}
+              {method.content.flows && (
+                <fieldset className="project-template-choices">
+                  <legend>Automatismes</legend>
+                  <label className="checkbox">
+                    <input type="checkbox" checked={withFlows} aria-describedby="pft-flows" onChange={(e) => setWithFlows(e.target.checked)} /> {method.content.flows.length > 1 ? `Ajouter les ${method.content.flows.length} automatismes du modèle` : 'Ajouter l’automatisme du modèle'}
+                  </label>
+                  <p className="small muted" id="pft-flows">{method.content.flows.map((f) => `${f.name || 'Sans nom'}${f.off ? ' (arrêté)' : ''}`).join(' ; ')}. À régler ensuite dans « Automatismes ».</p>
                 </fieldset>
               )}
               {planned && !planned.ok && <p className="rule rule-warning" role="alert">{planned.message}</p>}

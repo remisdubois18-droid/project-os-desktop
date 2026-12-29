@@ -43,7 +43,7 @@ describe('relecture m6 — « Appliquer cette date » seulement sur un projet mo
 
   it('projet modifiable : un bouton pour la seule proposition qui a une date, pas de phrase de lecture', () => {
     const html = render(true);
-    expect(html.match(/Appliquer cette date/g)?.length).toBe(1);
+    expect(html.match(/<button[^>]*Appliquer cette date/g)?.length).toBe(1);
     expect(html).toContain('Appliquer cette date (15/10/2026)');
     expect(html).not.toContain('data-timesheets="a-replanifier-lecture"');
   });

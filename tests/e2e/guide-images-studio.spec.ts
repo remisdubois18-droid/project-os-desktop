@@ -183,7 +183,7 @@ test('images du guide : le Studio', async () => {
     const essai = page.getByRole('dialog', { name: 'Essayer ma méthode' });
     await fermer(essai);
     await page.getByRole('button', { name: 'Publier…' }).click();
-    const publier = page.getByRole('dialog', { name: /^Publier « Site internet »/ });
+    const publier = page.getByRole('dialog', { name: /^Publier «\sSite internet\s»/ });
     await expect(publier).toContainText('Vos projets actuels ne changent pas.');
     await publier.getByLabel('Note de version (facultatif)').fill('Deux règles de plus, selon le budget et le prestataire.');
     await publier.getByText('Voir le détail').click();
