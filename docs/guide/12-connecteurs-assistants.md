@@ -989,7 +989,7 @@ L’assistant « Administration » répond sur vos méthodes publiées : types, 
 
 ### Décrire son besoin et laisser l’IA proposer
 
-Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma ou une méthode, que vous relisez avant de créer.
+Vous décrivez ce que vous voulez faire. L’IA propose un plan de projet, un schéma, une méthode, un automatisme, un formulaire ou un rapport. Vous relisez avant de créer.
 
 Il faut un service d’IA branché, avec votre accord pour l’assistant « Administration ». Sans service, ces boutons ne paraissent pas.
 
@@ -998,6 +998,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 | Un plan de projet | **Projets**, **Autres façons de créer** ; ou **Studio**, **Modèles**, **Projet**, carte **Avec l’IA** |
 | Un schéma | La fenêtre **Nouveau schéma**, dans un projet ; ou **Studio**, **Modèles**, **Schéma** |
 | Une méthode | **Studio**, **Méthodes**, **Nouvelle méthode** |
+| Un automatisme | Dans un projet, **Automatismes**, sous **Modèles prêts** |
+| Un formulaire | Dans un projet, **Formulaires** ; ou la page **Demandes** |
+| Un rapport | **Rapports**, **Nouveau rapport** ; ou **Modifier**, pour ajouter des encarts |
 
 1. Écrivez votre besoin : le résultat attendu, les délais, les métiers concernés. Pour un plan, choisissez la méthode.
 2. Cliquez sur **Voir ce qui part** et relisez le texte exact. Rien n’est encore parti.
@@ -1006,6 +1009,9 @@ Il faut un service d’IA branché, avec votre accord pour l’assistant « Admi
 5. Continuez, ou cliquez sur **Changer ma description** pour recommencer.
    - Un plan : **Créer le projet…** demande la date de début et qui tient chaque rôle. **Garder comme modèle** le range dans vos modèles.
    - Un schéma : **Partir de ce schéma**, puis **Créer le schéma**. Il se corrige dans l’éditeur.
+   - Un automatisme : **Régler et essayer…** ouvre sa fenêtre. Il s’enregistre éteint : cochez **Actif dès l’enregistrement** pour qu’il agisse.
+   - Un formulaire : **Relire dans l’éditeur…**, puis **Enregistrer le formulaire**.
+   - Un rapport : décochez les encarts inutiles, puis **Créer ce rapport**.
    - Une méthode : **Relire page par page…**. Elle devient un brouillon, à publier vous-même.
 
 **À savoir :**

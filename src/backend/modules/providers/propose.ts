@@ -1,18 +1,22 @@
 /**
- * Plan de projet, schéma ou méthode proposés par l'IA (D-719 à D-721 ; UC-41), côté service. Même chemin que la formule (`formula.ts`) :
+ * Plan de projet, schéma, méthode, automatisme, formulaire ou rapport proposés par l'IA (D-719 à D-721, D-1014 à D-1016 ; UC-41), côté service. Même chemin que la formule (`formula.ts`) :
  * accord de l'assistant « Administration », aperçu exact du texte, envoi unique de ce même corps par le registre des envois, trace sans contenu.
  *
- * Seuls partent la description écrite par la personne (masquée hors du poste), les consignes fixes et, pour un plan, les types et les étapes de
- * la méthode choisie. La réponse est lue dans des bornes (`core/providers/propose`) ; **rien n'est écrit** : l'écran la montre et la personne crée.
+ * Seuls partent la description écrite par la personne (masquée hors du poste), les consignes fixes et les mots de la méthode qu'il
+ * faut citer (types et étapes d'un plan ; types, statuts et champs d'un automatisme ou d'un formulaire). La réponse est lue dans des bornes (`core/providers/propose`) ; **rien n'est écrit** : l'écran la montre et la personne crée.
  */
 import { randomBytes } from 'node:crypto';
 import type { ProposeInput, Proposed, ProposePreview, ProposeResult, ProposeRun } from '../../../core/contracts/api/assistantPropose';
 import type { MethodVersionRecord } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
-import type { MethodDefinition } from '../../../core/contracts/method';
+import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
 import { newId } from '../../../core/domain/ids';
+import { hasItemRight } from '../../../core/domain/project-writable';
 import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core/providers';
-import { buildDiagramRequest, buildMethodRequest, buildPlanRequest, PLAN_NO_TYPE, planTypes, PROPOSE_REPLY_MAX, PROPOSE_UNREADABLE, readDiagramReply, readMethodReply, readPlanReply } from '../../../core/providers/propose';
+import {
+  buildDiagramRequest, buildFlowRequest, buildFormRequest, buildMethodRequest, buildPlanRequest, buildReportRequest, flowWords, formWords, PLAN_NO_TYPE, planTypes, PROPOSE_REPLY_MAX, PROPOSE_UNREADABLE,
+  readDiagramReply, readFlowReply, readFormReply, readMethodReply, readPlanReply, readReportReply,
+} from '../../../core/providers/propose';
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -26,6 +30,9 @@ export const PROPOSE_SENT = {
   plan: 'Partent votre description, le nom de la méthode choisie, ses types et ses étapes. Aucune donnée de vos projets.',
   diagram: 'Seule votre description part. Aucun document, aucune tâche.',
   method: 'Seule votre description part. Aucune méthode, aucun projet.',
+  flow: 'Partent votre description et les mots de la méthode du projet : types d’éléments, statuts, champs et choix des listes. Aucun élément du projet.',
+  form: 'Partent votre description et les noms des rubriques qu’une réponse peut remplir, avec les choix des listes. Aucun élément du projet.',
+  report: 'Partent votre description et les réglages possibles d’un rapport. Aucun projet, aucun nombre.',
 } as const;
 /** Seule la description est masquée : le reste de la demande porte les mots de la méthode. */
 export const PROPOSE_METHOD_AS_IS = 'Les mots de la méthode partent tels quels : vérifiez qu’ils ne nomment personne.';
@@ -45,6 +52,8 @@ interface Prepared {
   built: LedgerRequest;
   masked: MaskedForSend | null;
   method: MethodDefinition | null;
+  /** Types qu'un formulaire peut créer ; `null` : une demande. */
+  types: ObjectTypeDef[] | null;
 }
 
 interface RunRow {
@@ -73,6 +82,7 @@ export class ProposeService {
   ) {}
 
   async #method(p: ProposeInput): Promise<MethodDefinition | null> {
+    if (p.kind === 'flow' || (p.kind === 'form' && p.projectId !== null)) return this.session.projects.methodOf(this.session.projects.get(p.projectId!));
     if (p.kind !== 'plan') return null;
     const record = (await this.call('methods.get', { key: p.methodKey, version: p.methodVersion })) as MethodVersionRecord;
     // L'accord ne couvre que les méthodes publiées : un brouillon ne part pas.
@@ -81,27 +91,34 @@ export class ProposeService {
     return record.definition;
   }
 
+  /** Types que cette personne peut créer dans ce projet. */
+  #creatable(projectId: string, method: MethodDefinition): ObjectTypeDef[] {
+    const project = { ...this.session.projects.get(projectId), teamRights: this.session.teamRightsOf?.(this.session, projectId) ?? undefined };
+    return method.objectTypes.filter((t) => hasItemRight(project, method, t.key));
+  }
+
   async #prepare(p: ProposeInput, moment: 'preview' | 'run', token: string): Promise<Prepared> {
     const conn = this.ledger.connection(p.configId);
     if (moment === 'run') checkConsent(conn.consent, CONSENT);
     else checkPreviewConsent(conn.consent, CONSENT);
     const method = await this.#method(p);
-    const projectId = p.kind === 'diagram' ? (p.projectId ?? null) : null;
+    const projectId = 'projectId' in p ? (p.projectId ?? null) : null;
+    const types = p.kind === 'form' && method ? this.#creatable(p.projectId!, method) : null;
     // Seule la description est masquée : une clé de la méthode ne doit jamais être altérée.
     const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId }, p.need);
-    if (method) assertNoListedWord(this.session, conn.sendsOutside, [method.name, ...[...planTypes(method), ...method.phases].flatMap((x) => [x.key, x.label])]);
+    if (method) assertNoListedWord(this.session, conn.sendsOutside, p.kind === 'flow' ? flowWords(method) : types ? formWords(types) : [method.name, ...[...planTypes(method), ...method.phases].flatMap((x) => [x.key, x.label])]);
     const common = { need: masked ? masked.text : p.need, token, maxTokens: conn.maxTokens };
-    const { system, text } = p.kind === 'plan' ? buildPlanRequest({ ...common, method: method! }) : p.kind === 'diagram' ? buildDiagramRequest({ ...common, kind: p.diagram }) : buildMethodRequest(common);
+    const { system, text } = ask(p, common, method, types);
     const built = this.ledger.chatRequest(conn, { system, messages: [{ role: 'user', content: text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
     const preview: ProposePreview = {
       config: { id: conn.configId, label: conn.label, providerLabel: conn.providerLabel, model: conn.model, destination: conn.destination, sendsOutside: conn.sendsOutside },
       request: built.shown,
-      notices: [PROPOSE_SENT[p.kind], ...(masked && p.kind === 'plan' ? [PROPOSE_METHOD_AS_IS] : []), PROPOSE_LOCAL_NOTICE, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
+      notices: [PROPOSE_SENT[p.kind], ...(masked && method ? [PROPOSE_METHOD_AS_IS] : []), PROPOSE_LOCAL_NOTICE, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
       size: built.shown.body.length,
       fingerprint: checksumOf({ config: [conn.configId, conn.rev], url: built.shown.url, body: built.shown.body }),
     };
-    return { preview, conn, built, masked, method };
+    return { preview, conn, built, masked, method, types };
   }
 
   async preview(p: ProposeInput): Promise<ProposePreview> {
@@ -138,7 +155,7 @@ export class ProposeService {
     const token = this.#previews.peek(p.fingerprint);
     if (token === null) throw new PosError('CONFLICT', PROPOSE_CHANGED);
     const rules = rulesInForce(this.session);
-    const { preview, conn, built, masked, method } = await this.#prepare(p, 'run', token);
+    const { preview, conn, built, masked, method, types } = await this.#prepare(p, 'run', token);
     if (preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', PROPOSE_CHANGED);
     if (signal.aborted) return { proposed: null, error: PROPOSE_STOPPED };
     if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', PROPOSE_CHANGED);
@@ -174,7 +191,7 @@ export class ProposeService {
         // Une étiquette que ce poste n'a pas posée n'entre jamais dans une donnée.
         const reply = masked ? masked.restoreReplyChecked(text) : checkedWithoutMask(p.need, text);
         if (reply.unknown.length > 0) return done('unreadable', 'invalid_response', { proposed: null, error: unknownLabels(reply.unknown) });
-        proposed = read(p, reply.text, method);
+        proposed = read(p, reply.text, method, types);
       }
     } catch {
       // Réponse que la lecture ne supporte pas (listes imbriquées sans fin…) : la demande est partie, sa trace reste due.
@@ -191,7 +208,36 @@ export class ProposeService {
   }
 }
 
-function read(p: ProposeInput, reply: string, method: MethodDefinition | null): Proposed | null {
+function ask(p: ProposeInput, common: { need: string; token: string; maxTokens: number }, method: MethodDefinition | null, types: ObjectTypeDef[] | null): { system: string; text: string } {
+  switch (p.kind) {
+    case 'plan':
+      return buildPlanRequest({ ...common, method: method! });
+    case 'diagram':
+      return buildDiagramRequest({ ...common, kind: p.diagram });
+    case 'method':
+      return buildMethodRequest(common);
+    case 'flow':
+      return buildFlowRequest({ ...common, method: method! });
+    case 'form':
+      return buildFormRequest({ ...common, types });
+    case 'report':
+      return buildReportRequest(common);
+  }
+}
+
+function read(p: ProposeInput, reply: string, method: MethodDefinition | null, types: ObjectTypeDef[] | null): Proposed | null {
+  if (p.kind === 'flow') {
+    const flow = readFlowReply(reply, method!);
+    return flow && { kind: 'flow', ...flow };
+  }
+  if (p.kind === 'form') {
+    const form = readFormReply(reply, types);
+    return form && { kind: 'form', ...form };
+  }
+  if (p.kind === 'report') {
+    const report = readReportReply(reply);
+    return report && { kind: 'report', ...report };
+  }
   if (p.kind === 'plan') {
     const plan = readPlanReply(reply, method!);
     return plan && { kind: 'plan', ...plan };

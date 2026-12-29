@@ -524,3 +524,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1011 | Ce qui part et ce qui est masqué se voit à chaque question | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1011.md) |
 | D-1012 | Mots toujours masqués, choisis par projet | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1012.md) |
 | D-1013 | Une réponse de l’IA est comparée aux éléments qu’elle cite | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1013.md) |
+| D-1014 | Un automatisme se décrit en une phrase, l’IA le propose, la personne le règle | Choix du propriétaire (améliorations du 29/12, MA-34), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1014.md) |
+| D-1015 | Un formulaire se décrit en une phrase, l’IA le propose, la personne le corrige | Choix du propriétaire (améliorations du 29/12, MA-34), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1015.md) |
+| D-1016 | Les encarts d’un rapport se décrivent en une phrase, la personne garde ceux qu’elle veut | Choix du propriétaire (améliorations du 29/12, MA-34), forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1016.md) |

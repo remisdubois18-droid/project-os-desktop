@@ -99,6 +99,8 @@ export function newAction(kind: FlowAction['kind'], def: MethodDefinition, type:
 
 export const newSpec = (typeKey: string): FlowSpec => ({ typeKey, when: { kind: 'created' }, only: [], then: [{ kind: 'remind', text: '{titre}' }] });
 
+const isToChoose = (c: FlowCondition): boolean => ('field' in c && c.field === '') || (c.kind === 'state' && c.state === '');
+
 /** Autre type d'élément, ou passage à une heure fixe : ce qui n'est plus permis est retiré, le reste est gardé. */
 export function refit(spec: FlowSpec, def: MethodDefinition): FlowSpec {
   const once = actsOnce(spec);
@@ -107,7 +109,8 @@ export function refit(spec: FlowSpec, def: MethodDefinition): FlowSpec {
   const fits = (part: Partial<FlowSpec>) => flowProblem({ ...start, ...part }, def) === null;
   const kept = (list: readonly FlowAction[]) => list.filter((a) => fits({ then: [a] }));
   const then = kept(spec.then);
-  const only = spec.only.filter((c) => fits({ only: [c] }));
+  // Une condition encore à choisir reste : sans elle, l'automatisme agirait sur tout.
+  const only = spec.only.filter((c) => fits({ only: [c] }) || (!once && isToChoose(c)));
   const otherwise = only.length > 0 ? kept(spec.otherwise ?? []) : [];
   return { typeKey: spec.typeKey, when: fits({ when: spec.when }) ? spec.when : start.when, only, then: then.length > 0 ? then : start.then, ...(otherwise.length > 0 ? { otherwise } : {}) };
 }

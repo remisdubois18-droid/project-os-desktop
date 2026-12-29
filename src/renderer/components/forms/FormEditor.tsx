@@ -6,6 +6,7 @@ import { FORM_MORE_PLACE, placeLabel, placesFor, slotsOf, starterForm, validateF
 import { questionnaireIssueText, validateQuestionnaire, type SurveyQuestion } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../ui';
+import { ProposalNotes } from '../ai-propose/ProposalNotes';
 import { usePagePreview } from './page-preview';
 import { QuestionList } from './QuestionList';
 
@@ -27,7 +28,7 @@ export function startOf(target: FormTarget, types: readonly ObjectTypeDef[]): Fo
   return slots && starterForm(target, slots);
 }
 
-export function FormEditor({ projectId, types, form, start, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; onSaved: () => void; onClose: () => void }) {
+export function FormEditor({ projectId, types, form, start, proposed, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; /** Proposé par une IA (D-1015) : ce qui n'a pas été repris. Quitter sans enregistrer se confirme. */ proposed?: readonly string[] | undefined; onSaved: () => void; onClose: () => void }) {
   const id = useId();
   // La méthode a pu perdre un champ depuis : chaque question montre la place qui sera gardée.
   const [def, setDef] = useState(() => ({ ...start, places: placesAfter(start, start.questionnaire.questions, types) }));
@@ -79,7 +80,7 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
     <Modal
       wide
       title={form ? 'Modifier le formulaire' : 'Nouveau formulaire'}
-      unsaved={JSON.stringify(def) !== base}
+      unsaved={proposed !== undefined || JSON.stringify(def) !== base}
       onClose={onClose}
       footer={
         <>
@@ -101,6 +102,7 @@ export function FormEditor({ projectId, types, form, start, onSaved, onClose }: 
           void save();
         }}
       >
+        <ProposalNotes notes={proposed} />
         {def.target.kind === 'item' && !form && types.length > 1 && (
           <FormField label="La réponse crée" htmlFor={`${id}-type`} hint="Changer ce choix refait les questions.">
             <select id={`${id}-type`} value={def.target.typeKey} onChange={(e) => retarget(e.target.value)}>
