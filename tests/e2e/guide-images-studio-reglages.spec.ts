@@ -224,7 +224,7 @@ test('images du guide : les réglages du Studio', async () => {
     await onglet('Formulaire').click();
     await page.locator('summary').filter({ hasText: 'Section Suivi' }).click();
     await expect(page.getByLabel('Section du champ Échéance')).toHaveValue('suivi');
-    await caler(page.getByRole('form', { name: 'Ajouter une section — Document' }), 8, 'end');
+    await caler(page.getByRole('form', { name: 'Ajouter une section — Document' }), 24, 'end');
     await photo('img-studio-formulaire');
 
     // 4. Les statuts d'un document. À la taille de départ de la fenêtre, le tableau dépasse : le menu de gauche se masque par son bouton.
