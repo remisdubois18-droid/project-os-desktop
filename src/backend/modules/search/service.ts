@@ -8,7 +8,7 @@
  * de la méthode** — jamais en parcourant toutes les valeurs) ; réunion (titre, référence, type, notes générales et points de
  * l'ordre du jour) ; commentaire (texte non supprimé) ; case d'une liste à cocher (texte de la case, aidé du titre de sa liste) ;
  * version d'un document (texte de **chaque** version, aidé du titre du document ; mandat D-288, X-S ; jamais en espace d'équipe) ;
- * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
+ * fournisseur, salle ou matériel, déroulé et ses étapes (D-830, `shared-rows.ts`) ; ce qui s'est dit en réunion (D-1074, `spoken-rows.ts`). Un élément est carte ou réunion, jamais les deux. Cède la main entre deux pages et deux projets (`setImmediate`) : le moteur SQLite
  * est synchrone.
  */
 import { withProjectCode } from '../../../core/domain/qualified-ref';
@@ -31,6 +31,7 @@ import { DOCUMENT_PAGE_SIZE, PAGE_SIZE, SQL, SQL_CANDIDATES } from './sources';
 import { NO_PROJECT_ID, SearchTextIndex, type Candidates, type IndexKind } from './text-index';
 import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
 import { sheetHit, supplierHit, thingHit, type SupplierRow, type ThingRow } from './shared-rows';
+import { spokenHit, type SpokenRow } from './spoken-rows';
 import { AttachmentTexts } from './attachment-text';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
 
@@ -266,7 +267,7 @@ export class SearchService {
       if (projectDeleted && !p.includeTrash) continue;
       if (activeOnly && row.status !== 'active') continue;
       if (wants('project') && ids(row.id, 'project')?.length !== 0) this.projectRow(row, projectDeleted, words, add, this.definitionOf(row));
-      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet')) {
+      if (wants('card') || wants('meeting') || wants('comment') || wants('case') || documents || wants('file') || wants('runsheet') || wants('spoken')) {
         let def: MethodDefinition | null = null;
         try {
           def = this.s.methods.definition(row.method_key, row.method_version);
@@ -279,6 +280,7 @@ export class SearchService {
           if (wants('comment') && !full) await this.commentRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'comment'));
           if (wants('case') && !full) await this.caseRows(row, def, projectDeleted, words, p, add, () => full, archived, ids(row.id, 'case'));
           if (wants('runsheet') && !full) this.runsheetRows(row, projectDeleted, words, add, ids(row.id, 'runsheet'));
+          if (wants('spoken') && !full) await this.spokenRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'spoken'));
           if (documents && !full) await this.documentRows(row, def, projectDeleted, words, p, add, () => full, ids(row.id, 'version'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'card', ids(row.id, 'cardfile'));
           if (wants('file') && !full) await this.fileRows(row, def, projectDeleted, words, p, add, () => full, archived, 'meeting', ids(row.id, 'meetingfile'));
@@ -305,6 +307,27 @@ export class SearchService {
     for (const r of only === null ? this.s.db.all<SheetRow>(SQL.runsheets, project.id) : this.s.db.all<SheetRow>(SQL_CANDIDATES.runsheets, project.id, JSON.stringify(only))) {
       const hit = sheetHit(r, this.s.db.all<StepRow>(SQL.runsheetSteps, r.id), words);
       if (hit && !add({ ...hit, projectId: project.id, projectName: project.name, ...withProjectCode(project), state: projectDeleted ? 'trash' : null, projectDeleted })) return;
+    }
+  }
+
+  /** Ce qui s'est dit (D-1074) : une ligne par enregistrement ; l'état suit celui de la réunion. */
+  private async spokenRows(project: ProjectRow, def: MethodDefinition, projectDeleted: boolean, words: readonly string[], p: SearchRunParams, add: (r: SearchRawRow) => boolean, isCapped: () => boolean, only: Ids): Promise<void> {
+    if (only?.length === 0) return;
+    const onlyJson = JSON.stringify(only);
+    let after = '';
+    for (;;) {
+      const page = only === null ? this.s.db.all<SpokenRow>(SQL.spokenPage, project.id, after, DOCUMENT_PAGE_SIZE) : this.s.db.all<SpokenRow>(SQL_CANDIDATES.spokenPage, project.id, after, onlyJson, DOCUMENT_PAGE_SIZE);
+      if (page.length === 0) return;
+      after = page[page.length - 1]!.id;
+      for (const t of page) {
+        const trashed = projectDeleted || t.item_deleted_at !== null;
+        if (trashed && !p.includeTrash) continue;
+        if (!findType(def, t.type_key)?.traits.includes('meeting')) continue;
+        const hit = spokenHit(t, words, contentChunks);
+        if (hit && !add({ kind: 'spoken', id: t.id, projectId: project.id, itemId: t.meeting_id, projectName: project.name, ...withProjectCode(project), title: t.title, ref: t.ref, state: trashed ? 'trash' : null, projectDeleted, updatedAt: t.created_at, ...hit })) return;
+      }
+      if (isCapped()) return;
+      await yieldTurn();
     }
   }
 

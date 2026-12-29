@@ -231,7 +231,7 @@ test('(e) transcription simulée avec « Ne pas garder le son » : le son est su
     await deplierOutilsReunion(page); // NOV-06 (audit du 21/12) : outils de la réunion repliés hors de la Tenue
     const panel = page.locator(`[data-recording-panel="${meeting.id}"]`);
     await stubOpenDialog(app, audio);
-    await panel.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    await panel.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
     const card = panel.locator('[data-recording="comite.wav"]');
     const drop = card.getByLabel('Ne pas garder le son après la transcription');
     await expect(drop).not.toBeChecked();

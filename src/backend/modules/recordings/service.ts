@@ -73,9 +73,10 @@ export class RecordingService extends RecordingCapture {
     if (!config.embedded && Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
       throw new PosError('VALIDATION', `Cet enregistrement est trop gros pour un service en ligne (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.`);
     }
+    const isVideo = r.mime_type.startsWith('video/');
     const dataSent = config.embedded
-      ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
-      : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
+      ? [`${isVideo ? 'le son de la vidéo' : 'le fichier audio'} « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
+      : [`${isVideo ? 'la vidéo entière, image et son,' : 'le fichier audio'} « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
       recordingConsent,

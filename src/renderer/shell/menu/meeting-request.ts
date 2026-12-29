@@ -2,6 +2,8 @@
  * Réunion à ouvrir à l'arrivée sur l'onglet « Réunions » d'un projet (entrée « Réunions » et « Mon travail », chantier U) :
  * une seule demande en attente, consommée par l'onglet du même projet. Aucune donnée n'est gardée au-delà.
  */
+import type { PassageRange } from '../../../core/meetings/proposal-source';
+
 let pending: { projectId: string; meetingId: string } | null = null;
 
 export function requestMeeting(projectId: string, meetingId: string): void {
@@ -19,3 +21,32 @@ export function takeRequestedMeeting(projectId: string): string | null {
   if (asked !== null) pending = null;
   return asked;
 }
+
+/** Passage demandé par « Lire le passage » (onglet Propositions) ou par la recherche générale (D-1074), pris une seule fois par le texte parlé de la réunion. */
+const passageRequests = new Map<string, { recordingId: string; range: PassageRange }>();
+
+/** Demande l'ouverture du texte parlé de la réunion au passage `range` de l'enregistrement `recordingId`. */
+export function requestPassage(meetingId: string, recordingId: string, range: PassageRange): void {
+  passageRequests.set(meetingId, { recordingId, range });
+}
+
+/** Demande de la réunion si elle vise cet enregistrement, sans la consommer (rendu, y compris rendu double de StrictMode). */
+export function peekPassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = passageRequests.get(meetingId);
+  return r && r.recordingId === recordingId ? r.range : null;
+}
+
+/** Oublie la demande de la réunion (après le montage du texte qui l'a lue). */
+export function clearPassageRequest(meetingId: string): void {
+  passageRequests.delete(meetingId);
+}
+
+/** Prend la demande de la réunion si elle vise cet enregistrement (sinon elle est oubliée). */
+export function takePassageRequest(meetingId: string, recordingId: string): PassageRange | null {
+  const r = peekPassageRequest(meetingId, recordingId);
+  clearPassageRequest(meetingId);
+  return r;
+}
+
+/** Enregistrement visé par la demande de cette réunion, sinon `null`. */
+export const passageRequestOf = (meetingId: string): string | null => passageRequests.get(meetingId)?.recordingId ?? null;
