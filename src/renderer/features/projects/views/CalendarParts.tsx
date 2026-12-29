@@ -118,6 +118,8 @@ interface CalendarListProps {
   later?: { title: string; entries: CalendarEntry[] };
   defOf: (item: Item) => MethodDefinition;
   colorOf?: (item: Item) => string;
+  /** Couleur donnée par une condition (D-1092) ; un élément bloqué garde son rouge, comme dans la grille. */
+  tintOf?: (itemId: string) => string | undefined;
   /** Marque devant le titre, à la place de la référence, qui reste lue (le projet, quand la liste en mélange plusieurs). */
   before?: (item: Item) => ReactNode;
   late: ReadonlySet<string>;
@@ -129,13 +131,13 @@ interface CalendarListProps {
 }
 
 /** Mode « Liste » : ce qui dépasse le mois, puis les jours du mois qui portent quelque chose, dans l'ordre, chaque élément sur sa ligne. */
-export function CalendarList({ days, later, defOf, colorOf, before, late, blocked, hours, today, onOpen }: CalendarListProps) {
+export function CalendarList({ days, later, defOf, colorOf, tintOf, before, late, blocked, hours, today, onOpen }: CalendarListProps) {
   if (days.length === 0 && !later?.entries.length) return <p className="muted">{LIST_EMPTY}</p>;
   const line = ({ item: i, end, person }: CalendarEntry, period: string | null) => {
     const state = findState(findWorkflow(defOf(i), i.typeKey), i.state);
     const closed = state?.category === 'done' || state?.category === 'cancelled';
     return (
-      <li key={i.id} data-item-ref={i.ref} data-item-id={i.id}>
+      <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} data-item-color={blocked.has(i.id) ? undefined : tintOf?.(i.id)}>
         <button type="button" className={closed ? 'closed' : undefined} style={{ borderLeftColor: colorOf?.(i) }} onClick={() => onOpen(i)}>
           <Avatar name={person} />
           <span className="calendar-list-title">

@@ -54,7 +54,7 @@ export function withGesture({ projects, queue }: Gestures, shift: Shift): Gestur
 
 const named = (owner: ProjectTasks, item: Item): Item => ({ ...item, ref: qualifiedRef(owner.project, item.ref) });
 
-export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen }: CommonViewProps) {
+export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen, colorOf }: CommonViewProps) {
   const [display, setDisplay] = useState(remembered);
   const show = (next: CalendarDisplay) => setDisplay((remembered = next));
   const [openDay, setOpenDay] = useState<string | null>(null);
@@ -189,9 +189,9 @@ export function AllTasksCalendar({ projects, everyProject, today, tools, onOpen 
             <CalendarModes display={display} onDisplay={show} current={modeButton} />
           </div>
           {mode === 'list' ? (
-            <CalendarList {...common} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} before={projectOf} onOpen={open} />
+            <CalendarList {...common} tintOf={colorOf} days={listDays(entries, anchor).map((d) => ({ ...d, mark: markOf(d.iso) }))} before={projectOf} onOpen={open} />
           ) : (
-            <CalendarGrid {...common} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} markBefore={projectOf} onOpen={open} onMore={setOpenDay} />
+            <CalendarGrid {...common} tintOf={colorOf} mode={mode} anchor={anchor} entries={entries} markOf={markOf} move={move} markBefore={projectOf} onOpen={open} onMore={setOpenDay} />
           )}
         </>
       )}
