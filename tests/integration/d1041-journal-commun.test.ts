@@ -52,6 +52,15 @@ describe('en équipe', () => {
       ['moi', '« Salle bleue » : ajouté au matériel et aux salles'],
     ]);
   }, 90_000);
+
+  it('réservée pour un projet partagé, une salle ne se lit qu’une fois chez chacun', async () => {
+    const { bo, projet } = await projetPartage();
+    const s = await ana.call('bookings.addThing', { ...salle, name: 'Salle bleue' });
+    await ana.call('bookings.saveSeries', { thingId: s.id, quantity: 1, label: 'Point', projectId: projet, ifTaken: 'ask', slots: [8, 9].map((j) => ({ startAt: `2027-03-0${j}T09:00`, endAt: `2027-03-0${j}T10:00`, itemId: null })) });
+    await tour(ana, bo, ana);
+    for (const [o, qui] of [[ana, 'moi'], [bo, 'Ana']] as const)
+      expect(await dit(o, 'bookings.history')).toEqual([[qui, expect.stringMatching(/^Réservations faites : Salle bleue, 2 dates/)], [qui, '« Salle bleue » : ajouté au matériel et aux salles']]);
+  }, 90_000);
 });
 
 it('sans équipe : le journal de cet ordinateur', async () => {

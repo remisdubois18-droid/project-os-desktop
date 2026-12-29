@@ -31,7 +31,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../../core/domain/work
 import { calendarsForProject } from '../../../../core/domain/workcal-lent';
 import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { WorkcalState } from '../../../../core/contracts/api/workcal';
-import { LENT_REASON, heldBy, planCard, readButtonContext, type ButtonContext } from './automation-run';
+import { LENT_REASON, TEAM_RIGHT, heldBy, planCard, readButtonContext, type ButtonContext } from './automation-run';
 import { applyAction, cardViewOf, errOf, pendingActions, reasonOf, type RunCall } from './rules-run';
 import { DUE_CAP, DUE_LENT, DUE_NO_CALENDAR, DUE_PAUSED, DUE_READ_ONLY, DUE_STOPPED, dueActed, dueBlocked, dueDenied, duePartial } from './rules-due-messages';
 
@@ -196,7 +196,8 @@ export async function runDueRules(call: RunCall, ctx: ButtonContext, a: { state:
       const x = errOf(e);
       if (x.code === 'CONFLICT') out.already += 1;
       else if (x.reason === LENT_REASON || x.reason === 'paused') out.stopped = true;
-      else if (x.code === 'FORBIDDEN') out.denied += 1;
+      // Le droit manque dans l'équipe : la règle agira chez le premier collègue qui l'a (D-1040).
+      else if (x.code === 'FORBIDDEN' && x.reason !== TEAM_RIGHT) out.denied += 1;
       continue;
     }
     // La marque est posée : la règle a « agi » sur cette échéance, même s'il n'y avait rien à changer (état déjà celui qui est demandé).

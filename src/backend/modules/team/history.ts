@@ -2,7 +2,7 @@
 import { teamScopeKey, type TeamCell } from '../../../core/contracts/team';
 import type { TeamWrite } from '../../../core/team/history';
 import type { WorkspaceSession } from '../../workspace/session';
-import { keyValues } from './changes/register';
+import { keyText, keyValues } from './changes/register';
 import { teamHere } from './rights/port';
 
 interface Row {
@@ -38,4 +38,9 @@ export function teamHistory(s: WorkspaceSession, tables: readonly string[]): Tea
       by: names.get(r.member) ?? 'Une personne de l’équipe',
       mine: r.member === here.memberId,
     }));
+}
+
+export function isReceivedEvent(s: WorkspaceSession, eventId: string): boolean {
+  const memberId = teamHere(s)?.memberId ?? '';
+  return s.db.get("SELECT 1 AS x FROM team_rows r JOIN team_ops o ON o.scope = r.scope AND o.device_id = r.device_id AND o.seq = r.seq WHERE r.tbl = 'events' AND r.key = ? AND o.member_id <> ? LIMIT 1", keyText([eventId]), memberId) !== undefined;
 }

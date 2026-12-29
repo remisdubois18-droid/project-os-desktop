@@ -6,9 +6,13 @@ import type { TeamCell, TeamValue } from '../contracts/team';
 
 /** Inscrit par le module `team`. */
 export const TEAM_HISTORY_SERVICE = 'team.history';
-/** Écritures acceptées de ces tables, dans l'ordre où elles ont été faites. Vide : pas d'équipe. */
-export type TeamHistoryOf = (tables: readonly string[]) => TeamWrite[];
-export const NO_TEAM_HISTORY: TeamHistoryOf = () => [];
+export interface TeamHistory {
+  /** Écritures acceptées de ces tables, dans l'ordre où elles ont été faites. Vide : pas d'équipe. */
+  writes(tables: readonly string[]): TeamWrite[];
+  /** Cette ligne du Journal est venue d'une autre personne, avec un projet : l'auteur et le texte y sont écrits, pas prouvés. */
+  isReceived(eventId: string): boolean;
+}
+export const NO_TEAM_HISTORY: TeamHistory = { writes: () => [], isReceived: () => false };
 
 export interface TeamWrite {
   /** Le geste : ses écritures se lisent ensemble. */
