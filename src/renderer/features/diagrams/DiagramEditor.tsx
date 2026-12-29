@@ -21,7 +21,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_COLOR_LABELS, DIAGRAM_KIND_LABELS } from './kinds';
 import { CheckPanel, LinkPanel, SeveralPanel, ShapePalette } from './EditorParts';
-import { addBranch, addFree, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setLinkLabel, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
+import { addBranch, addFree, allElbow, cleanLabel, linkNodes, MOVE_BIG_STEP, MOVE_STEP, moveNode, placeNode, removeNode, renameNode, setAllRoutes, setLinkLabel, setLinkRoute, setNodeColor, setNodeDetail, setNodeItem, unlinkNodes, type OpResult } from './model-ops';
 import { addNext, addShape, CLIP_TYPE, clipOf, clipText, duplicateMany, hasNext, moveMany, pasteClip, readClip, removeMany, withBranches } from './several-ops';
 import { plainLines } from './whiteboard-ops';
 import { placeOf } from './diagram-place';
@@ -641,6 +641,21 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
               if (base && apply({ ok: true, model: layout(base, down), selected: null, selection: latest.current.selection, message: `Schéma disposé automatiquement, ${down || base.kind === 'orgchart' ? 'de haut en bas' : 'de gauche à droite'}.` }, base)) setLaidOut((n) => n + 1);
             }}
           />
+          {model.edges.length > 0 && (
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={allElbow(model)}
+              title="Trace toutes les flèches à angle droit, ou droites. Une seule flèche se change à droite, quand elle est choisie."
+              onClick={() => {
+                const base = flushLabel();
+                if (base) apply(setAllRoutes(base, !allElbow(base), selection), base);
+              }}
+              data-testid="diagram-elbow"
+            >
+              Flèches à angle droit
+            </Button>
+          )}
         </div>
       )}
       {!readOnly && model.kind === 'procedure' && <ShapePalette onAdd={(shape) => addOfShape(shape, null)} />}
@@ -743,6 +758,12 @@ export function DiagramEditor({ ctx, documentId, onClose, extras = {} }: { ctx: 
               from={labelOfNode(chosenLink.from)}
               to={labelOfNode(chosenLink.to)}
               text={linkText(chosenLink)}
+              elbow={chosenLink.route === 'elbow'}
+              onRoute={(elbow) => {
+                // Un texte en cours sur la flèche est validé d'abord : il ne se perd pas.
+                const base = flushLabel();
+                if (base) apply(setLinkRoute(base, chosenLink.from, chosenLink.to, elbow), base);
+              }}
               readOnly={readOnly}
               input={linkInput}
               onText={(text) => setLinkDraft({ from: chosenLink.from, to: chosenLink.to, text })}

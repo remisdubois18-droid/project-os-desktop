@@ -33,10 +33,10 @@ describe('D-722 — formes ajoutées', () => {
     expect(() => checkDiagram({ ...rich, schemaVersion: 1 })).toThrow(/s’écrit en version 2/);
     expect(() => checkDiagram({ ...sampleProcedure(), schemaVersion: 2 })).toThrow(/s’écrit en version 1/);
     try {
-      checkDiagram({ ...rich, schemaVersion: 3 });
+      checkDiagram({ ...rich, schemaVersion: 4 });
       expect.unreachable();
     } catch (e) {
-      expect(newerDiagramFormat((e as { details?: unknown }).details)).toBe(3);
+      expect(newerDiagramFormat((e as { details?: unknown }).details)).toBe(4);
     }
   });
 

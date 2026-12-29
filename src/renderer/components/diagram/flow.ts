@@ -3,7 +3,7 @@
  * produit est la seule vérité ; **le format de la brique n'est jamais rangé** ni relu. Fonctions pures (types de la brique seuls).
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import { diagramBounds, displayLabel, laneBands, LANE_HEADER, nodeBox, SHAPE_NAMES, shapeOf, type DiagramColor, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
+import { diagramBounds, displayLabel, laneBands, LANE_HEADER, linkDetours, nodeBox, SHAPE_NAMES, shapeOf, type DiagramColor, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
 import type { TaskFact } from './task-fact';
 
 export interface DiagramNodeData extends Record<string, unknown> {
@@ -101,7 +101,8 @@ export function toFlowEdges(model: DiagramModel, selected: { from: string; to: s
     if (n.parent === undefined || !ids.has(n.parent)) continue;
     out.push({ id: `p:${n.id}`, source: n.parent, target: n.id, type: model.kind === 'orgchart' ? 'step' : 'straight', selectable: false, focusable: false, className: 'diagram-edge diagram-edge--tree' });
   }
-  for (const e of model.edges) {
+  const detours = linkDetours(model);
+  for (const [k, e] of model.edges.entries()) {
     if (!ids.has(e.from) || !ids.has(e.to)) continue;
     const label = e.label?.trim();
     out.push({
@@ -112,7 +113,7 @@ export function toFlowEdges(model: DiagramModel, selected: { from: string; to: s
       selectable: false,
       focusable: false,
       className: `diagram-edge diagram-edge--link${selected?.from === e.from && selected.to === e.to ? ' is-selected' : ''}`,
-      data: { fromDiamond: diamonds.has(e.from), toDiamond: diamonds.has(e.to) },
+      data: { fromDiamond: diamonds.has(e.from), toDiamond: diamonds.has(e.to), elbow: e.route === 'elbow', detour: detours[k] },
       markerEnd: { type: MarkerType.ArrowClosed, width: 18, height: 18 },
       ...(label ? { label } : {}),
     });

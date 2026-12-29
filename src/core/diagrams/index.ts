@@ -6,6 +6,7 @@ export * from './orgchart';
 export * from './procedure-table';
 export * from './procedure-check';
 export * from './from-visio';
+export * from './routes';
 export * from './svg-writer';
 export * from './drawing';
 export * from './outline';

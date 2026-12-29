@@ -119,7 +119,7 @@ export function SeveralPanel({ model, ids, apply, onRemove }: { model: DiagramMo
 }
 
 /** Flèche choisie : son texte s'écrit ici, comme celui d'une forme. */
-export function LinkPanel(p: { from: string; to: string; text: string; readOnly: boolean; input: { current: HTMLInputElement | null }; onText: (text: string) => void; onCommit: () => void; onAbandon: () => void; onRemove: () => void }) {
+export function LinkPanel(p: { from: string; to: string; text: string; elbow: boolean; onRoute: (elbow: boolean) => void; readOnly: boolean; input: { current: HTMLInputElement | null }; onText: (text: string) => void; onCommit: () => void; onAbandon: () => void; onRemove: () => void }) {
   return (
     <section className="diagrams-panel" aria-labelledby="diagrams-link-title" data-testid="diagram-link-panel">
       <h3 id="diagrams-link-title">Flèche choisie</h3>
@@ -146,6 +146,12 @@ export function LinkPanel(p: { from: string; to: string; text: string; readOnly:
             }
           }}
         />
+      </FormField>
+      <FormField label="Tracé" htmlFor="diagrams-link-route">
+        <select id="diagrams-link-route" value={p.elbow ? 'elbow' : 'straight'} disabled={p.readOnly} onChange={(e) => p.onRoute(e.target.value === 'elbow')}>
+          <option value="straight">Droit</option>
+          <option value="elbow">À angle droit</option>
+        </select>
       </FormField>
       {!p.readOnly && (
         <div className="diagrams-row-inline">
