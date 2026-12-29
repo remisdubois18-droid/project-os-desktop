@@ -10,7 +10,7 @@ import { bookingName } from './data';
 
 const DAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
-export function BookingsPlan({ things, bookings, days, today, onBook, onOpen, onEdit, onRetire }: { things: readonly SharedThing[]; bookings: readonly Booking[]; days: readonly string[]; today: string; onBook(thingId: string, day: string | null): void; onOpen(b: Booking): void; onEdit(t: SharedThing): void; onRetire(t: SharedThing): void }) {
+export function BookingsPlan({ things, found, bookings, days, today, onBook, onOpen, onEdit, onRetire }: { things: readonly SharedThing[]; /** Ligne demandée par la recherche. */ found: string | null; bookings: readonly Booking[]; days: readonly string[]; today: string; onBook(thingId: string, day: string | null): void; onOpen(b: Booking): void; onEdit(t: SharedThing): void; onRetire(t: SharedThing): void }) {
   const of = (thingId: string, day: string) => bookings.filter((b) => b.thingId === thingId && dayOf(b.startAt) <= day && lastDayOf(b) >= day);
   return (
     <div className="table-wrap bookings-plan" data-testid="bookings-plan">
@@ -27,7 +27,7 @@ export function BookingsPlan({ things, bookings, days, today, onBook, onOpen, on
         </thead>
         <tbody>
           {things.map((t) => (
-            <tr key={t.id} data-thing={t.name}>
+            <tr key={t.id} data-thing={t.name} data-thing-id={t.id} className={t.id === found ? 'is-found' : undefined}>
               <th scope="row">
                 <div className="bookings-thing">
                   <span>

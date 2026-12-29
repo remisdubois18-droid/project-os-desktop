@@ -69,6 +69,10 @@ export function readTemplateAnchor(anchor: string | null): { versionId: string; 
 /** Repère d'une version de méthode dans « Méthodes » : à lire, ou son brouillon à écrire. */
 export const methodAnchor = (m: { key: string; version: string }, mode: 'view' | 'edit'): string => `${mode === 'view' ? 'voir:' : ''}${m.key}@${m.version}`;
 
+/** Repère d'un fournisseur de l'annuaire dans « Fournisseurs et marchés » (D-831) ; un repère nu y désigne un marché, au retour de sa fiche. */
+export const supplierAnchor = (id: string): string => `fournisseur-${id}`;
+export const readSupplierAnchor = (anchor: string | null): string | null => (anchor?.startsWith('fournisseur-') ? anchor.slice('fournisseur-'.length) : null);
+
 /** Repère de « Ouvrir un export chiffré » (rubrique Sauvegarde), où le Journal conduit aussi. */
 export const ENCRYPTED_EXPORT_ANCHOR = 'backup-export-open';
 
