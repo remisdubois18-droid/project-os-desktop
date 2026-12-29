@@ -134,6 +134,7 @@ d'usage. Les preuves citées sont des fichiers de `tests/e2e/`.
 | — | Fournisseurs communs à tous les projets (branche `version-2`) : annuaire avec téléphone et courriel, retrouvé par le nom ; marchés, montants et alertes de tous les projets, export PDF et Excel | D-786 à D-788 |
 | — | Argent à recevoir et offres (branche `version-2`) : financements, versements, factures aux clients, prix d’une journée, justificatifs ; devis comparés, offre retenue avec son motif | D-795 à D-798 |
 | — | Déroulés heure par heure (branche `version-2`) : étapes, points de décision, retour en arrière, heures réelles, copie, PDF et Excel ; étapes dans « Ma journée » et les rappels, déroulé préparé depuis une vague ; étape annoncée dix minutes avant, déroulé qui suit la date de sa vague | D-789, D-790, D-819, D-832, D-833 ; `d832-deroule-previent-et-suit.spec.ts` |
+| — | Documents et schémas après l’audit du 29/12 (branche `version-2`) : fichier abîmé repéré, ancienne version reprise, donnée vide au choix, titres répétés à l’impression, export Visio fidèle | D-880 à D-884 ; `d880-document-abime.spec.ts` |
 | — | Réserves, visites et suites (branche `version-2`) : entreprise, lieu, photos, endroit sur un plan, compte rendu de visite ; à la clôture, garanties, contrats et réserves gardés, modifiables et rappelés | D-791 à D-794 |
 | — | Exigences, preuves et formations (branche `version-2`) : fin de validité, renouvellement, contrôles ; sessions, places, inscriptions, présences, feuille à signer ; rappels, encarts, export | D-799 à D-802 |
 | — | Anomalies, versions et enseignements (branche `version-2`) : anomalies et versions dans les méthodes agiles, registre commun des enseignements, relus à la création d’un projet | D-803 à D-805 |
@@ -159,7 +160,7 @@ Preuves e2e de ces fusions : `demandes-programmes-arbitrages.spec.ts`, `registre
   GitHub, avec attestation d'origine (flux « Fabrication de l'installateur »). `npm run dist:win` sur le poste reste la voie
   de secours (mêmes contrôles). Procédure : `docs/exploitation/REMISE_INSTALLATEUR.md`. Flux de fabrication
   essayé le 23/12/2026 sur `main` (73502c026, passage 51236488345) : les deux installateurs sont construits, non signés, pas encore installés.
-- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.7 en préparation. Son éditeur corrige la
+- Moteur (OPS-N03) : Electron **44.13.3** (Chromium 152.0.7977.169), version 0.10.8 en préparation. Son éditeur corrige la
   branche 44 jusqu'au **2 mars 2027** environ (date provisoire de son calendrier, relevée le 2026-12-16). Passage à
   Electron 46 (stable annoncée le 5 janvier 2027, corrigée jusqu'en juin 2027 environ) à planifier en janvier, avec la
   recette Windows. Dependabot propose chaque lundi les versions correctives et mineures des composants, en quatre demandes
@@ -261,3 +262,8 @@ Mémoire, même espace, avant D-665 : aucune fuite sur huit tours de tous les é
 pour la partie locale et 340 à 520 Mo pour l'écran. Au repos, 2 % d'un cœur au plus par processus. D-665 ajoute quelques dizaines de Mo au plus. Non mesuré sous Windows.
 
 Rouvrir un petit espace par la partie locale (D-668, médiane de 11 ouvertures, trois passages avant et trois après) : 94 ms, puis 41 ms.
+
+Audit de vitesse du 29/12/2026 (D-895 à D-897), sous Linux, avant puis après : export du Journal de 110 000 éléments, 97 s puis 6 s, sans bloquer
+l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 000 éléments, 27 s puis 7 s ; « Temps » d'un projet de 1 500 tâches, 5,2 s
+puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.
+« Déploiement » de 2 000 lignes en 40 vagues (D-898) : ouverture de 11 à 14 s ramenée à 1,5 s au plus, une ligne cochée de 2,5 s à 0,2 s au plus.

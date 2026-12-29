@@ -101,6 +101,8 @@ export interface FillResult {
   item: Item | null;
   /** Texte fixe de l'échec (jamais le message du fournisseur gardé) ; `null` si le champ a été rempli. */
   error: string | null;
+  /** Champ rempli, mais à relire : la réponse a été coupée avant sa fin (D-848). */
+  warning?: string;
 }
 
 export interface FormulaPreview {

@@ -167,9 +167,12 @@ async function readPages(ctx: SourceReadContext, access: Record<string, string>)
       await walk(url.toString(), takeRecords);
     }
   }
-  const { table, canonical } = sourceTable(descriptorHeaders(d), rows, ctx.linked);
+  // Un enregistrement glisse d'une page à l'autre quand l'outil en reçoit un pendant la lecture : rendu deux fois à l'identique,
+  // il ne compte qu'une fois (D-852). Deux versions différentes restent un doublon, que l'analyse refuse.
+  const once = [...new Map(rows.map((r) => [JSON.stringify(r), r])).values()];
+  const { table, canonical } = sourceTable(descriptorHeaders(d), once, ctx.linked);
   const bytes = new TextEncoder().encode(canonical);
-  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages, records: rows.length, quotaRemaining, cut };
+  return { table, canonical, sha256: sha256(bytes), size: bytes.length, pages, records: once.length, quotaRemaining, cut };
 }
 
 /** Adresse de la liste des liens d'une lecture en deux temps. */

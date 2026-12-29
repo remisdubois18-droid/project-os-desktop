@@ -204,6 +204,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
   const [instruction, setInstruction] = useState('');
   const [preview, setPreview] = useState<FillPreview | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
   const { run, error, busy } = useGuarded();
   const dirty = ctx.dirty === true;
   // Les marques lues ici servent aussi aux marques posées à côté des champs de la même fiche.
@@ -252,6 +253,11 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
       {failure && (
         <p className="banner banner-error" role="alert" data-fill-failed>
           {failure}
+        </p>
+      )}
+      {warning && (
+        <p className="banner banner-warning" role="alert" data-fill-cut>
+          {warning}
         </p>
       )}
       {canFill && (
@@ -308,6 +314,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
             onClick={() =>
               run(async () => {
                 setFailure(null);
+                setWarning(null);
                 setPreview(await call('assistantFill.preview', input!));
               })
             }
@@ -344,6 +351,7 @@ export function AssistantFillPanel({ ctx }: { ctx: ItemFieldMarksContext }) {
                     try {
                       const r = await call('assistantFill.fill', { ...input!, fingerprint: sent.fingerprint });
                       setFailure(r.error);
+                      setWarning(r.warning ?? null);
                     } finally {
                       marks.reload();
                     }

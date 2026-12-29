@@ -389,13 +389,14 @@ Enregistrez d’abord : l’export part de la version enregistrée. Choisissez e
 | **Exporter en SVG…** | Une image nette à toutes les tailles. |
 | **Exporter en PNG…** | Une image sur fond blanc, facile à joindre à un message. |
 | **Exporter en PDF…** | Le dessin puis le plan écrit, en A4 paysage, avec la référence, la version et la date. |
-| **Exporter pour Visio (.vsdx)…** | Un dessin Visio simplifié. Ce bouton n’existe pas pour un tableau blanc. |
+| **Exporter en PDF, dessin seul…** | Le même PDF, sans le plan écrit. |
+| **Exporter pour Visio (.vsdx)…** | Un dessin à continuer dans Visio : mêmes formes, places, couleurs et couloirs. Ce bouton n’existe pas pour un tableau blanc. |
 
 **À savoir :**
 
-- L’export Visio garde les textes et les liens, mais pas la disposition, les losanges ni les couleurs.
-- Dans Visio, la forme et le couloir d’une étape sont écrits dans son libellé.
-- Un très grand dessin est réduit pour tenir dans l’image PNG, et l’application le dit. Dans le PDF, il est réduit à la largeur de la page.
+- Dans Visio, les traits restent accrochés : déplacez une forme, ses liens suivent. Le fichier se reprend aussi dans Project OS.
+- L’export Visio ne dit pas à quelle tâche une étape est reliée.
+- Un très grand dessin est réduit pour tenir dans l’image PNG, et l’application le dit. Dans le PDF, il est réduit pour tenir sur la première page.
 - Si le PNG ou le PDF est refusé car trop grand, choisissez le SVG : il garde tout le détail.
 - Un texte trop long pour sa forme est coupé dans le dessin exporté. Le plan le garde en entier.
 

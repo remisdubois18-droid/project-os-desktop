@@ -32,10 +32,10 @@ export const runsheetParams = {
   'runsheet.list': z.strictObject({ projectId: idSchema, itemId: idSchema.optional() }),
   /** Étapes ouvertes des projets actifs jusqu'à `until`, tous responsables réunis (D-819) ; `from` : début du jour de la personne. */
   'runsheet.upcoming': z.strictObject({ from: instant, until: instant }),
-  /** Déroulés que ce poste vient de déplacer avec leur vague (D-833), rendus une seule fois : l'écran les dit. */
+  /** Déroulés que ce poste vient de déplacer avec leur vague (D-833) ou l'élément qu'ils préparent (D-862), rendus une seule fois : l'écran les dit. */
   'runsheet.takeMoved': z.strictObject({}),
-  /** `steps` : étapes déjà préparées, écrites avec le déroulé ou pas du tout (D-819). */
-  'runsheet.create': z.strictObject({ projectId: idSchema, title, startAt: instant, itemId: idSchema.nullable().optional(), notes: text.optional(), steps: z.array(z.strictObject(stepFields)).max(RUNSHEET_STEPS_MAX).optional() }),
+  /** `steps` : étapes déjà préparées, écrites avec le déroulé ou pas du tout (D-819) ; sans `track` ni `kind`, une étape de l'opération. */
+  'runsheet.create': z.strictObject({ projectId: idSchema, title, startAt: instant, itemId: idSchema.nullable().optional(), notes: text.optional(), steps: z.array(z.strictObject({ ...stepFields, track: z.enum(RUNSHEET_TRACKS).optional(), kind: z.enum(RUNSHEET_STEP_KINDS).optional() })).max(RUNSHEET_STEPS_MAX).optional() }),
   /** Une fois le déroulé lancé, son heure de début ne change plus. */
   'runsheet.update': z.strictObject({ id: idSchema, rev: revSchema, title, startAt: instant, itemId: idSchema.nullable(), notes: text }),
   'runsheet.remove': sheet,

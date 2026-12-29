@@ -3,6 +3,7 @@
  * D-326). Les méthodes de ce module sont préfixées par `trash.`. Seul le responsable du module modifie ce fichier.
  *
  * - `trash.list` : objets supprimés d'un projet, tous genres (éléments, points d'avancement, sondages), le plus récent d'abord ;
+ * - `trash.filesLeft` : fichiers d'objets effacés pour de bon, encore sur le disque (retenus par un autre logiciel), dans tout l'Espace de travail (D-841) ;
  * - `trash.restore` : remet un point d'avancement ou un sondage (les éléments gardent `items.restore`, avec leur révision) ;
  * - `trash.purge` : suppression définitive d'objets **déjà en corbeille** d'un projet ; `trash.empty` : toute la corbeille du projet.
  * Projet actif exigé (clos, archivé ou prêté : refusé) ; un projet supprimé actif peut vider sa corbeille (D-379).
@@ -19,6 +20,7 @@ const kindSchema = z.enum(['item', 'report', 'survey']);
 
 export const trashParams = {
   'trash.list': z.strictObject({ projectId: idSchema }),
+  'trash.filesLeft': z.strictObject({}),
   'trash.restore': z.strictObject({ kind: z.enum(['report', 'survey']), id: idSchema }),
   'trash.purge': z.strictObject({
     projectId: idSchema,
@@ -34,6 +36,7 @@ export const trashParams = {
 
 export interface TrashResults {
   'trash.list': TrashEntry[];
+  'trash.filesLeft': { count: number };
   'trash.restore': TrashEntry;
   'trash.purge': TrashPurgeResult;
   'trash.empty': TrashPurgeResult;

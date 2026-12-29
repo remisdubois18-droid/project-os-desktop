@@ -15,6 +15,7 @@ import { foldText } from '../domain/text';
 import { checkDiagram, diagramVersionOf, PROCEDURE_SHAPES, type DiagramColor, type DiagramModel, type DiagramNode, type DiagramShape } from './model';
 import { CONTROL, DIAGRAM_LIMITS } from './model-rules';
 import { SHAPE_NAMES } from './shapes';
+import { VSDX_OWN_MARK, VSDX_PX_PER_INCH } from '../formats/vsdx-writer';
 
 /** Pixels du dessin pour un pouce : les textes de Visio sont plus petits que les nôtres. */
 const PX_PER_INCH = 144;
@@ -376,8 +377,10 @@ function toModel(
     if (out !== text) lost.cut += 1;
     return out;
   };
+  // Un schéma exporté par Project OS revient à sa taille, ses couloirs en bandes horizontales.
+  const own = sheet !== undefined && childrenNamed(sheet, 'Section').some((s) => attr(s, 'N') === 'User' && childrenNamed(s, 'Row').some((r) => attr(r, 'N') === VSDX_OWN_MARK));
   // Couloirs verticaux : le dessin est tourné, pour que chaque couloir devienne une bande horizontale.
-  const turned = lanes.length > 0 && lanes.filter((l) => l.h > l.w).length * 2 > lanes.length;
+  const turned = !own && lanes.length > 0 && lanes.filter((l) => l.h > l.w).length * 2 > lanes.length;
   const sheetCells = sheet ? new Cells(sheet, null) : null;
   const ratio = (sheetCells?.number('PageScale') ?? 1) / (sheetCells?.number('DrawingScale') ?? 1);
   const centers = kept.map((f) => ({ x: turned ? -(f.y + f.h / 2) : f.x + f.w / 2, y: turned ? f.x + f.w / 2 : -(f.y + f.h / 2) }));
@@ -389,8 +392,10 @@ function toModel(
     right = Math.max(right, finite(c.x));
     bottom = Math.max(bottom, finite(c.y));
   }
-  const wanted = PX_PER_INCH * (ratio > 0 && Number.isFinite(ratio) ? ratio : 1);
+  const wanted = (own ? VSDX_PX_PER_INCH : PX_PER_INCH) * (ratio > 0 && Number.isFinite(ratio) ? ratio : 1);
   const scale = Math.min(wanted, MAX_EXTENT / Math.max(right - left, bottom - top, 1e-9));
+  /** Taille minimale d'une forme reprise ; un dessin fait ici garde la sienne. */
+  const least = (min: number) => (own ? DIAGRAM_LIMITS.minSize : min);
   const side = (v: number, min: number) => Math.round(Math.min(DIAGRAM_LIMITS.maxSize, Math.max(min, finite(v * scale))));
 
   const ids = new Map(kept.map((f, k) => [f.visioId, `n${k + 1}`]));
@@ -415,7 +420,7 @@ function toModel(
     const written = f.master === '' || f.master === 'element' ? writtenShape(text) : null;
     const word = known(f.master);
     const shape: DiagramShape = written?.shape ?? (word === 'terminator' ? (into.has(f.visioId) && !out.has(f.visioId) ? 'end' : into.has(f.visioId) ? 'step' : 'start') : (word ?? 'step'));
-    const [w, h] = shape === 'reference' ? [side(f.w, 48), side(f.h, 48)] : [side(f.w, 120), side(f.h, 44)];
+    const [w, h] = shape === 'reference' ? [side(f.w, least(48)), side(f.h, least(48))] : [side(f.w, least(120)), side(f.h, least(44))];
     const cx = f.x + f.w / 2;
     const cy = f.y + f.h / 2;
     const lane = bands.find((b) => cx >= b.from.x && cx <= b.from.x + b.from.w && cy >= b.from.y && cy <= b.from.y + b.from.h);

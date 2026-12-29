@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { movedToDay, movedToHours, repeatedSpans, seriesProblem, spansForMeetings } from '../../src/core/bookings/series';
 import { datesText } from '../../src/core/bookings/words';
-import { wholeDays } from '../../src/core/bookings';
+import { spanProblem, wholeDays } from '../../src/core/bookings';
 import { calendarFor } from '../../src/core/domain/workcal-resolve';
 
 const de = (jour: string, a: string, b: string) => ({ startAt: `${jour}T${a}`, endAt: `${jour}T${b}` });
@@ -61,4 +61,11 @@ describe('D-821, réunion déplacée', () => {
     expect(movedToHours(de('2027-01-12', '09:30', '10:00'), '2027-01-12', avant, { start: '14:00', end: '16:00' })).toBeNull();
     expect(movedToHours(matin, '2027-01-12', avant, avant)).toBeNull();
   });
+});
+
+it('une réservation impossible dans une série est refusée, avec sa raison (VIT-10)', () => {
+  const inverse = de('2027-01-19', '11:00', '10:00');
+  expect(seriesProblem([matin])).toBeNull();
+  expect(seriesProblem([matin, inverse])).toBe(spanProblem(inverse));
+  expect(spanProblem(inverse)).not.toBeNull();
 });

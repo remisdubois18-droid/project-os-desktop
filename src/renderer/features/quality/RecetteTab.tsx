@@ -28,6 +28,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
 import { itemRightNote, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
+import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
 import { failedExecutions, linkedReserveCounts, pvBlockingReserves } from '../../../core/quality/chains';
 import { PV_LIBRARY_KEY, pvDialogProps, pvTemplateChoice } from '../../../core/quality/proces-verbal';
@@ -41,6 +42,7 @@ import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { isCopy } from '../projects/copy-text';
+import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, ProjectContext } from '../types';
 import { FailedExecutions } from './FailedExecutions';
@@ -490,6 +492,14 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
   );
 }
 
+/** Page vide : seulement ce que la méthode suit dans sa recette (MA-02). */
+export function nothingText(config: QualityConfig): string {
+  const followed = [config.campaigns && 'campagne', config.anomalies && 'anomalie ouverte', config.reserves && 'réserve'].filter((x): x is string => !!x);
+  if (followed.length === 0) return 'Rien à montrer pour l’instant';
+  const last = followed.pop()!;
+  return `Aucune ${followed.length > 0 ? `${followed.join(', ')} ni ${last}` : last} pour l’instant`;
+}
+
 export function RecetteView(p: {
   ctx: Pick<ProjectContext, 'openItem' | 'items' | 'project'> & Partial<Pick<ProjectContext, 'createItem'>>;
   def: MethodDefinition;
@@ -513,6 +523,8 @@ export function RecetteView(p: {
   followReason?: string | null | undefined;
   /** Bouton « Exporter… » de la rubrique (D-636). */
   exporter?: ReactNode;
+  /** Ce qu'une version plus récente de la méthode ajoute à la recette (D-870). */
+  newer?: ReactNode;
   /** Fenêtre « Suivre ces réserves ? » ouverte (CH-RD), ou rien. */
   followDialog?: ReactNode;
 }) {
@@ -527,19 +539,24 @@ export function RecetteView(p: {
   const showCampaigns = overview.campaigns.length > 0 || !!p.refusal || !!p.pvError;
   const showAnomalies = overview.anomalies.open > 0;
   const nothingYet = !showCampaigns && !showAnomalies && !hasReserves;
-  const emptyTypes = [config.tests?.typeKey, config.campaigns?.typeKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
+  const showMatrix = matrixShown(config, ctx.items);
+  const requirementKey = config.requirements && config.tests ? config.requirements.typeKey : undefined;
+  // Page encore vide : tout ce qui la commence. Ensuite, une exigence s'ajoute encore d'ici (D-870).
+  const starts = nothingYet ? [config.tests?.typeKey, config.campaigns?.typeKey] : [];
+  const createTypes = [...starts, requirementKey].flatMap((k) => def.objectTypes.filter((t) => t.key === k));
   return (
     <div className="quality" data-quality="onglet">
+      {p.newer}
       {p.exporter && <div className="quality-inline">{p.exporter}</div>}
-      {nothingYet && (
+      {nothingYet && !showMatrix && (
         <div data-quality="vide">
-          <EmptyState title="Aucune campagne, anomalie ni réserve pour l’instant" />
+          <EmptyState title={nothingText(config)} />
         </div>
       )}
-      {nothingYet && writable && emptyTypes.length > 0 && (
+      {writable && createTypes.length > 0 && (
         <PageActions>
-          {emptyTypes.map((t, i) => (
-            <Button key={t.key} variant={i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
+          {createTypes.map((t, i) => (
+            <Button key={t.key} variant={nothingYet && i === 0 ? 'primary' : 'secondary'} onClick={() => ctx.createItem?.(t.key)}>
               + {t.label}
             </Button>
           ))}
@@ -601,7 +618,7 @@ export function RecetteView(p: {
         </section>
       )}
       <MilestoneReserves decisions={p.decisions} follow={p.follow} reason={p.followReason} writable={writable} />
-      {config.requirements && config.tests && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
+      {showMatrix && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
       {writable && p.prepare}
       {p.followDialog}
     </div>
@@ -705,6 +722,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
     <RecetteView
       ctx={ctx}
       def={def}
+      newer={<MethodUpdateNote ctx={ctx} screen="quality" />}
       config={config}
       overview={overview}
       decisions={phases.data?.decisions ?? []}

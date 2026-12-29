@@ -1,6 +1,9 @@
 /** Un projet et ses automatismes (D-603), sur l'API réelle. */
 import { join } from 'node:path';
 import type { FlowSpec } from '../../src/core/contracts/api/flows';
+import type { BackendApp } from '../../src/backend/app/backend-app';
+import { readCalendarOf } from '../../src/backend/modules/workcal/read';
+import { workdayFrom } from '../../src/core/domain/workdays';
 import { testEnv, type TestEnv } from './backend';
 
 let env: TestEnv | undefined;
@@ -8,6 +11,9 @@ export const nettoyer = () => {
   env?.cleanup();
   env = undefined;
 };
+
+/** Échéance qu'un automatisme pose pour ce jour (D-868) : lui, ou le premier jour de travail qui suit. */
+export const jourTravaille = (app: BackendApp, day: string, person: string | null = null): string => workdayFrom(readCalendarOf(app.requireSession().db, person).calendar, day);
 
 export async function monde(methodKey = 'builtin.simple') {
   env = testEnv();

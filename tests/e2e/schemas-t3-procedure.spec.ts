@@ -1,8 +1,8 @@
 /**
  * SCHEMAS T3 (UC-16, UC-21) — procédure simple de dix étapes sur le produit construit : création, étapes ajoutées au clavier,
  * formes « début », « étape », « décision », « fin », couloirs par acteur, retour « Non », disposition de gauche à droite,
- * plan numéroté avec « si… alors… », enregistrement, réouverture, export SVG relu et validé, export `.vsdx` (pertes dites
- * avant l'export) relu ; aucune requête hors du poste, aucune violation de la politique de contenu.
+ * plan numéroté avec « si… alors… », enregistrement, réouverture, export SVG relu et validé, export `.vsdx`
+ * relu ; aucune requête hors du poste, aucune violation de la politique de contenu.
  */
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
@@ -181,25 +181,17 @@ test('procédure de dix étapes : formes, couloirs, retour, disposition, plan, e
   expect([...new Set((svg.match(/<[a-zA-Z]+/g) ?? []).map((t) => t.slice(1)))].sort()).toEqual(['desc', 'g', 'line', 'polygon', 'rect', 'svg', 'text', 'title', 'tspan']);
   for (const tag of svg.match(/<[^>]*>/g) ?? []) expect(tag).toMatch(/^<\/?[a-zA-Z][a-zA-Z0-9]*(\s+[a-zA-Z][a-zA-Z0-9:-]*="[^"<>]*")*\s*\/?>$/);
 
-  // Export .vsdx : les pertes sont dites avant ; « Annuler » n'écrit rien ; puis l'archive est relue.
+  // Export .vsdx : le dessin de l'écran, sans question ; l'archive est relue.
   const vsdxPath = join(s.root, 'procedure.vsdx');
   await saveDialogTo(app, vsdxPath);
   await exporterSchema(page, 'vsdx');
-  const ask = page.getByRole('dialog', { name: 'Exporter pour Visio ?' });
-  await expect(ask).toContainText('Il ne garde pas la disposition');
-  await expect(ask).toContainText('ni les losanges de décision, ni les couleurs, ni les couloirs dessinés');
-  await ask.getByRole('button', { name: 'Annuler' }).click();
-  await page.waitForTimeout(300); // attente voulue : vérification négative : « Annuler » n'écrit aucun fichier
-  expect(existsSync(vsdxPath)).toBe(false);
-  await exporterSchema(page, 'vsdx');
-  await page.getByRole('dialog', { name: 'Exporter pour Visio ?' }).getByRole('button', { name: 'Exporter quand même' }).click();
   await expect.poll(() => existsSync(vsdxPath)).toBe(true);
   const zip = ZipReader.open(vsdxPath);
   try {
     expect(zip.entries[0]!.name).toBe('[Content_Types].xml');
     const pageXml = zip.read(zip.entries.find((e) => e.name === 'visio/pages/page1.xml')!).toString('utf8');
-    expect((pageXml.match(/<Shape /g) ?? []).length).toBe(20);
-    for (const text of ['Début : Déposer la demande [Demandeur]', 'Décision : Avis favorable ? [Direction]', 'Fin : Classer [Service]', '<Text>Oui</Text>', '<Text>Non</Text>']) expect(pageXml).toContain(text);
+    expect((pageXml.match(/<Shape /g) ?? []).length).toBe(23);
+    for (const text of ['<Text>Déposer la demande</Text>', '<Text>Avis favorable ?</Text>', '<Text>Direction</Text>', 'Swimlane', 'Decision', '<Text>Oui</Text>', '<Text>Non</Text>']) expect(pageXml).toContain(text);
   } finally {
     zip.close();
   }

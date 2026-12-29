@@ -32,6 +32,8 @@ export interface SimulatedAssistantOptions {
   reply: (userText: string) => string;
   /** Panne (500) à partir de la N+1-ième requête d'assistant (hors test de connexion) ; `null` : jamais. */
   failAfterReplies: number | null;
+  /** Réponse arrêtée par la limite de longueur, hors test de connexion (`finish_reason: 'length'`, protocole OpenAI). */
+  cut?: boolean;
 }
 
 export interface RecordedRequest {
@@ -237,7 +239,7 @@ export async function startSimulatedAssistantServer(initial: Partial<SimulatedAs
       return res.end(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''));
     }
     if (protocol === 'openai' || protocol === 'azure') {
-      return send(res, 200, { id: 'sim-1', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: noText ? null : answer }, finish_reason: 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
+      return send(res, 200, { id: 'sim-1', object: 'chat.completion', model, choices: [{ index: 0, message: { role: 'assistant', content: noText ? null : answer }, finish_reason: opts.cut && !text.startsWith('Test de connexion') ? 'length' : 'stop' }], usage: { prompt_tokens: 12, completion_tokens: 34 } });
     }
     if (protocol === 'anthropic') {
       return send(res, 200, { id: 'msg_sim', type: 'message', role: 'assistant', model, content: noText ? [] : [{ type: 'text', text: answer }], usage: { input_tokens: 12, output_tokens: 34 } });

@@ -66,7 +66,7 @@ export interface OneExternalSnapshot {
 export interface ExternalChange { documentId: string; ref: string; version: number }
 
 /** Paramètres du relevé (`documents.syncExternal`) : un document (« Relire ») ou tout un projet. */
-export type ExternalSyncParams = { projectId: string; automatic?: boolean | undefined } | { documentId: string };
+export type ExternalSyncParams = { projectId: string; automatic?: boolean | undefined } | { documentId: string; keepDamaged?: boolean | undefined };
 
 /** Document que le relevé d'un projet n'a pas pu enregistrer, et pourquoi (signalé à la fin du relevé). */
 export interface ExternalSyncRefusal { documentId: string; error: PosError }
@@ -252,6 +252,8 @@ export interface ReleveStaging {
   staged: StagedFile;
   text: string;
   note: string | null;
+  /** Fichier abîmé (D-880) : gardé tel quel avant d'être remplacé, jamais laissé comme version en cours sans que la personne le demande. */
+  damaged: boolean;
 }
 
 export type ReferenceValues = BuiltModel['values'];

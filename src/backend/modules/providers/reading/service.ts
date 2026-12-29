@@ -13,7 +13,6 @@ import type { ReadingState, ReadOutcome, ReadRecord } from '../../../../core/con
 import type { Project, ProjectSummary } from '../../../../core/contracts/entities';
 import { PosError } from '../../../../core/contracts/errors';
 import { newId } from '../../../../core/domain/ids';
-import { civilityNames } from '../../../../core/providers/anonymize';
 import { classNouns, readClasses, type DataClassKey } from '../../../../core/providers/data-classes';
 import { codexBlock } from '../../../../core/providers/reading/codex-config';
 import type { ReadAnswer } from '../../../../core/providers/reading/protocol';
@@ -25,7 +24,7 @@ import { dbStamp } from '../../../db/sqlite';
 import { parseJson } from '../../../util/json';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { knownData, type KnownForSend } from '../anonymize';
-import { addToChatGpt, chatGptFound, removeFromChatGpt } from './chatgpt-file';
+import { addToChatGpt, chatGptFound, removeFromChatGpt, renewInChatGpt } from './chatgpt-file';
 import { claudeFile } from './claude-file';
 import { hashOfCode, ReadingDoor } from './door';
 import { openingRefusal, ProjectReading, ReadRefusal, type ReadCall } from './read';
@@ -84,6 +83,8 @@ export class ReadingService {
   /** Accès coupés, même si l'écriture du réglage a échoué. */
   readonly #cut = new Set<ReaderApp>();
   #blocked = false;
+  /** Le code écrit dans les réglages de ChatGPT date d'une ouverture passée : il est à renouveler (D-849). */
+  #oldCode = true;
   #disposed = false;
   readonly #retry: NodeJS.Timeout;
 
@@ -94,7 +95,7 @@ export class ReadingService {
   ) {
     this.#door = new ReadingDoor({ hashOf: (a) => this.#hashOf(a) }, (a, tool, args) => this.#read(a, tool, args), app.opts.appVersion);
     this.#retry = setInterval(() => {
-      if (this.#blocked) void this.settle();
+      if (this.#blocked || (this.#oldCode && this.#door.isOpen)) void this.settle().catch(() => undefined);
     }, RETRY_DOOR_MS);
     this.#retry.unref();
   }
@@ -122,7 +123,12 @@ export class ReadingService {
     const row = this.#cut.has(app) || !own ? undefined : this.#row(app);
     return row && row.at === own!.at ? row : null;
   }
+  /** Code qui ouvre une lecture maintenant. */
   #hashOf(app: ReaderApp): string | null {
+    return app === 'chatgpt' && this.#oldCode ? null : this.#givenHash(app);
+  }
+  /** Code donné à l'application, encore bon ou à renouveler. */
+  #givenHash(app: ReaderApp): string | null {
     if (this.#gone() || !this.#access(app)) return null;
     return this.#station?.apps[app]?.hash ?? null;
   }
@@ -133,14 +139,34 @@ export class ReadingService {
   /** Ouvre ou ferme l'adresse d'après les accès en vigueur. */
   async settle(): Promise<void> {
     const station = this.#station;
-    if (this.#gone() || !station || !READER_APPS.some((a) => this.#hashOf(a) !== null)) {
+    if (this.#gone() || !station || !this.#hasReader()) {
       this.#blocked = false;
       this.#door.close();
       return;
     }
+    if (!this.#door.isOpen) this.#oldCode = true;
     this.#blocked = !(await this.#door.open(station.port));
+    if (!this.#blocked && this.#oldCode && !this.#gone()) this.#renewCode(station.port);
     // Coupé ou fermé pendant l'ouverture.
-    if (this.#gone() || !READER_APPS.some((a) => this.#hashOf(a) !== null)) this.#door.close();
+    if (this.#gone() || !this.#hasReader()) this.#door.close();
+  }
+  #hasReader(): boolean {
+    return READER_APPS.some((a) => this.#givenHash(a) !== null);
+  }
+
+  /**
+   * Le code de ChatGPT est renouvelé à chaque ouverture de l'adresse, dans son fichier de réglages (D-849). Passage absent : plus aucun code, l'écran
+   * propose de l'ajouter de nouveau. Fichier occupé : un nouvel essai suit.
+   */
+  #renewCode(port: number): void {
+    const access = this.#givenHash('chatgpt') === null ? null : this.#access('chatgpt');
+    if (access) {
+      const code = randomBytes(32).toString('base64url');
+      const written = renewInChatGpt(port, code);
+      if (written === 'failed') return;
+      this.#setApp('chatgpt', { hash: written === 'done' ? hashOfCode(code) : null, at: access.at });
+    }
+    this.#oldCode = false;
   }
 
   async state(): Promise<ReadingState> {
@@ -157,7 +183,7 @@ export class ReadingService {
           classes: row ? readClasses(row.classes) : [],
           at: row?.at ?? null,
           by: row?.by_name ?? null,
-          hasCode: row !== null && this.#hashOf(app) !== null,
+          hasCode: row !== null && (this.#door.isOpen ? this.#hashOf(app) : this.#givenHash(app)) !== null,
           lastReadAt: lastOf(app),
         };
       }),
@@ -216,7 +242,7 @@ export class ReadingService {
     this.#requireOpen(p.app);
     const ids = this.#checked(p.projectIds);
     this.#accessTurn += 1;
-    const hash = this.#hashOf(p.app);
+    const hash = this.#givenHash(p.app);
     const at = this.s.tx(() => this.#store(p.app, ids, readClasses(JSON.stringify(p.classes)), 'providers.reading_changed'));
     this.#setApp(p.app, { hash, at });
     return this.state();
@@ -242,12 +268,24 @@ export class ReadingService {
     this.#requireOpen(app);
     const code = randomBytes(32).toString('base64url');
     const port = this.#station!.port;
+    // L'adresse d'abord, le code ensuite (D-849).
+    if (app === 'chatgpt' && !(await this.#door.open(port))) {
+      this.#blocked = true;
+      throw new PosError('CONFLICT', 'L’adresse de lecture est prise par un autre programme de ce poste. Fermez-le ou redémarrez l’ordinateur, puis recommencez.');
+    }
+    this.#requireOpen(app);
     // L'ancien code tombe d'abord : si la suite échoue, plus aucun ne vaut.
     this.#accessTurn += 1;
     const { at } = this.#access(app)!;
     this.#setApp(app, { hash: null, at });
-    use(code, port);
-    this.#setApp(app, { hash: hashOfCode(code), at });
+    try {
+      use(code, port);
+      this.#setApp(app, { hash: hashOfCode(code), at });
+      if (app === 'chatgpt') this.#oldCode = false;
+    } catch (e) {
+      await this.settle();
+      throw e;
+    }
     this.s.tx(() => this.#journal('providers.reading_code', app, `Nouveau code donné à ${READER_LABELS[app]}`));
     await this.settle();
     return code;
@@ -379,12 +417,9 @@ export class ReadingService {
     if (this.#known?.stamp === stamp && this.#known.key === key) return this.#known.data;
     // Une liste, même d'un seul projet : les noms de tous les projets de l'Espace de travail sont reconnus.
     const data = await knownData(this.s, this.call, projectIds);
-    // Un nom annoncé par « M. » ou « Mme » dans un élément est masqué aussi là où il est écrit sans.
-    const said = new Set(data.wholeNames);
-    for (const id of projectIds) for (const item of this.s.items.list({ projectId: id })) for (const v of [item.title, ...Object.values(item.fields)]) if (typeof v === 'string') for (const n of civilityNames(plainText(v))) said.add(n);
     // Mêmes signes que dans le texte où ils sont cherchés.
     const plain = (names: Iterable<string>) => [...new Set([...names].map(plainText))].filter(Boolean);
-    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(said) };
+    const full = { ...data, people: data.people.map(plain).filter((g) => g.length > 0), wholeNames: plain(data.wholeNames ?? []) };
     this.#known = { stamp, key, data: full };
     return full;
   }

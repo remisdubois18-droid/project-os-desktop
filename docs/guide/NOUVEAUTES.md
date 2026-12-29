@@ -2,7 +2,117 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.7 — en préparation
+## 0.10.8 — en préparation
+
+### Assistants IA
+
+- Dans une conversation, un nom ou un mot de passe masqué au premier échange le reste jusqu’à la fin.
+- Les contacts des fournisseurs et tous les montants, devis et marchés compris, sont masqués avant un envoi à une IA en ligne.
+- Une réponse coupée, une source inventée ou deux propositions contradictoires sont signalées.
+- Le code de ChatGPT change à chaque ouverture : ouvrez Project OS, puis ChatGPT.
+
+### Connexions et imports
+
+- Un événement d’agenda illisible ne bloque plus les autres : l’application le nomme et compare le reste.
+- L’import reconnaît le nom du titre propre à chaque type, comme « Objet du marché » ou « Personne ou groupe ».
+- L’extrait d’un courriel ne montre plus de code, et signale un texte caché.
+- Un message ne part qu’une fois au même destinataire, et une adresse impossible est refusée.
+- L’archive d’un projet dit combien de réservations de salles et de matériel elle ne reprend pas.
+
+### Budget, achats et argent à recevoir
+
+- « Valeur acquise » garde le retard d’une tâche repoussée : le prévu suit une référence du planning, écrite à côté et au choix.
+- Un avenant pas encore signé ne change plus le montant du marché. Il est montré à part.
+- L’application signale une commande ou une facture sur un marché pas encore signé.
+- Vous avez écrit la date de paiement sur la fiche d’une facture ? Un bouton la passe à « Payée ».
+- Un financement « À demander » n’est plus compté comme demandé.
+- Une demande acceptée devient un projet : son coût prévu remplit l’enveloppe du budget.
+
+### Dates, sprints et réunions
+
+- Le suivi des sprints prévient quand deux sprints sont en cours ou que leurs dates se croisent.
+- Une échéance posée par un automatisme évite les jours non travaillés.
+- Une vague, une session de formation ou une preuve ajoutée depuis le Studio ne peut plus finir avant d’avoir commencé.
+- Le compte rendu donne le statut d’une décision que le registre ne dit pas encore prise.
+
+### Documents et modèles
+
+- Un fichier Word, Excel, PowerPoint ou PDF s’est abîmé : l’application garde la dernière version saine en cours et propose de rétablir le fichier.
+- « Reprendre cette version » remet une ancienne version en cours, pour tous les documents. Rien n’est effacé.
+- Une donnée vide ne remplit plus vos tableaux de « À compléter » : la case reste vide. Pour chaque donnée d’un modèle, choisissez entre
+  « À compléter », rien ou un tiret.
+- Les titres d’un long tableau Word ou Excel reviennent en haut de chaque page imprimée. Un classeur tient dans la largeur de la page.
+- Dans une liste de montants, tous montrent leurs centimes dès que l’un d’eux en a. Une frise étroite ne coupe plus les dates.
+
+### Schémas
+
+- « Exporter pour Visio » garde les formes, les places, les couleurs, les couloirs et les liens accrochés.
+- « Exporter en PDF, dessin seul » donne le dessin sans le plan écrit. Un grand dessin tient sur la première page.
+- L’étiquette d’un lien court ne cache plus sa flèche, et le texte de « Base de données » reste sous son trait.
+
+### Vitesse
+
+- L’export du Journal ne bloque plus l’application et peut s’annuler.
+- Sur un gros Espace de travail, enregistrer n’attend plus la fin du chargement de l’écran.
+- La rubrique « Temps » d’un long projet s’ouvre nettement plus vite.
+- « Déploiement » d’un long projet s’ouvre bien plus vite : les premières vagues sont ouvertes, les autres se déplient d’un clic.
+
+### Méthodes
+
+- Cycle en V et Méthode par phases : la rubrique « Recette » montre chaque exigence, ses essais et leurs résultats dans la matrice de traçabilité.
+- Achat de matériel : remettez le matériel demandé, et la personne qui l’a demandé confirme. Travaux : choisissez qui réceptionne chaque lot, et ce qui est à vérifier.
+- Le tableau de bord montre les éléments en retard dans les cinq méthodes où il manquait : Agile itératif, Scrum, Agile à échéance fixe, Services et changements, Équipes d’équipes agiles.
+- Équipes d’équipes agiles : « Dépendances entre équipes » et « Dépendances » ne se confondent plus.
+- Achat de matériel, Travaux, Déploiement et Accompagnement d’un changement : la fin d’une vague, d’une session, d’une preuve ou d’un marché ne peut plus précéder son début.
+- Dans le calendrier, une session de plusieurs jours se déplace avec son dernier jour.
+- Un projet déjà ouvert garde sa méthode. Pour en profiter : dans le Studio, ajoutez la nouvelle version avec « Méthodes prêtes à l’emploi… », puis ouvrez la Fiche projet, « Version de la méthode ». Pour la Méthode par phases, la Fiche projet suffit.
+
+### Studio et calculs
+
+- Dans une méthode, une règle « est ajouté » agit vraiment : le document, la réunion ou le point n’apparaît dans le projet que lorsque la règle joue. Le réglage « Dans le projet » le montre.
+- Les champs calculés sont justes au centime, comme dans un tableur, et se lisent avec deux décimales. Ceux des projets en cours sont corrigés à la première ouverture.
+- L’assistant « Créer ma méthode » demande à partir de quel niveau de criticité une règle joue, et refuse deux documents du même nom dans une même étape.
+- Retirer un choix d’une liste à choix multiples ne fait plus perdre les autres choix.
+
+### Coupures de courant et suppression
+
+- Après une coupure de courant, vos derniers gestes ne se perdent plus.
+- Un Espace de travail resté marqué « ouvert » après une coupure se reprend depuis l’accueil, avec « Reprendre l’Espace de travail ».
+- « Supprimer définitivement » retire aussi un fichier ouvert dans un autre logiciel, à l’ouverture suivante. « Éléments supprimés » dit combien de fichiers attendent.
+- Les mots de passe gardés sur ce poste sont abîmés : l’application redemande celui de l’Espace de travail au lieu de refuser de l’ouvrir.
+
+### Copies, fusions et déplacements
+
+- Un projet dupliqué ou gardé comme modèle repart sans les accords, les paiements ni les étapes déjà faites de l’ancien.
+- Fusionner deux éléments, ou en déplacer un vers un autre projet, emmène aussi ses déroulés et ses réservations de salles.
+
+### Déploiement
+
+- Vous changez la date d’une vague : l’application propose de décaler d’autant les dates de ses lignes. « Décaler les dates… » le fait aussi pour les lignes choisies.
+- La grille montre les dates prévues hors de leur vague et le statut de chaque vague. Terminer une vague qui a encore des lignes ouvertes demande une confirmation.
+- Une ligne en retard l’est partout de la même façon : grille, tableau de bord, « Ma journée », rappels et Portefeuille.
+- Au clavier, les flèches passent d’une case à l’autre de la grille.
+
+### Rappels
+
+- « Dans 2 jours de travail » compte les jours après aujourd’hui, comme les retards.
+
+### Déroulés heure par heure
+
+- Une mise en production ou un jalon reporté emmène aussi son déroulé. Annulé ou à la corbeille, il arrête les rappels de son déroulé.
+- Dupliquer un projet ou le garder comme modèle reprend ses déroulés.
+
+### Équipe
+
+- Dans une équipe, l’annuaire des fournisseurs ne se modifie que par les personnes qui ont accès aux achats (la Modification sur le Budget d’un projet partagé). La fiche indique désormais qui l’a changée en dernier et quand.
+- Une réservation de salle ou de matériel reste à la personne qui l’a faite, reconnue par son identité et non par son nom affiché : deux personnes qui portent le même nom ne peuvent plus annuler la réservation l’une de l’autre, et vous gardez vos alertes de conflit même après avoir changé votre nom.
+- Un nom de personne ou de membre qui mêle des alphabets qui se ressemblent à l’œil (par exemple une lettre cyrillique glissée dans un nom écrit en alphabet latin), ou qui contient un signe illisible, est refusé : deux noms impossibles à distinguer ne peuvent plus être confondus.
+- L’arrivée d’une nouvelle personne dans l’équipe ne reste plus bloquée sans explication lorsqu’un fichier d’échange est abîmé dans le dossier partagé ; une fois les fichiers sains remis, l’entrée se fait.
+- Quand un collègue annule une réservation de salle ou de matériel que vous aviez faite, vous en êtes prévenu dans « Rappels », avec l’objet, la plage et qui a annulé ; vous écartez l’avis une fois lu.
+- Une salle ou un matériel que vous aviez réservé est mis hors service : « Rappels » vous le signale, pour que vous sachiez que votre réservation ne tient plus.
+- Dans l’annuaire des fournisseurs, quand deux fiches finissent par porter le même nom, l’écran vous propose de les réunir, sans jamais le faire de lui-même.
+
+## 0.10.7
 
 ### Déroulés heure par heure
 

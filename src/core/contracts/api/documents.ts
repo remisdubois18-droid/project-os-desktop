@@ -23,7 +23,7 @@ import { TIMELINE_PRINT_MAX_GROUPS, TIMELINE_PRINT_MAX_IDS, TIMELINE_PRINT_MAX_I
 import { DIAGRAM_EXPORT_FORMATS, DIAGRAM_PNG_LIMITS, DIAGRAM_TEMPLATE_TITLE_MAX, diagramModelSchema, type AnyDiagramKind, type AnyDiagramModel, type DiagramExportFormat, type DiagramModel, VISIO_MAX_PAGES } from '../../diagrams';
 import { documentsExportsParams, type DocumentsExportsResults } from './documents-exports';
 import { documentsOpenParams, type DocumentsOpenResults } from './documents-open';
-import { LIST_FILTERS, type SourceCatalog, type BindingIssue } from './documents-sources';
+import { EMPTY_CHOICES, LIST_FILTERS, type SourceCatalog, type BindingIssue } from './documents-sources';
 import {
   TEMPLATE_FORMATS,
   type TemplateFormat,
@@ -87,14 +87,14 @@ const slotName = z
 const sourcePath = z.string().min(1).max(200);
 
 export const bindingSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ slot: slotName, kind: z.literal('scalar'), source: sourcePath, label: text(300) }),
+  z.strictObject({ slot: slotName, kind: z.literal('scalar'), source: sourcePath, label: text(300), empty: z.enum(EMPTY_CHOICES).optional() }),
   z.strictObject({
     slot: slotName,
     kind: z.literal('list'),
     typeKey: z.string().min(1).max(64),
     label: text(300),
     filter: z.enum(LIST_FILTERS),
-    columns: z.array(z.strictObject({ column: slotName, source: sourcePath, label: text(300) })).max(50),
+    columns: z.array(z.strictObject({ column: slotName, source: sourcePath, label: text(300), empty: z.enum(EMPTY_CHOICES).optional() })).max(50),
   }),
 ]);
 
@@ -530,6 +530,8 @@ export const documentsParams = {
     documentId: idSchema,
     versionId: idSchema.optional(),
     format: z.enum(DIAGRAM_EXPORT_FORMATS),
+    /** PDF : `false` pour le dessin seul, sans le plan écrit. */
+    plan: z.boolean().optional(),
     targetPath: pathParam,
     overwrite: z.boolean().optional(),
   }),
@@ -807,8 +809,9 @@ export const documentsParams = {
    * des autres : il est signalé à la fin, avec les versions enregistrées. Une copie ordinaire présente mais illisible
    * (verrou de l'éditeur, droits) est passée sans erreur dans les deux modes : elle reste sur le disque, hors des
    * versions (point ouvert : la signaler suppose un champ d'avertissement dans le contrat, décision du propriétaire).
+   * D-880 : une copie abîmée, dont la version d'avant se lisait, n'est jamais enregistrée d'office ; `keepDamaged` : la personne le demande.
    */
-  'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema, automatic: z.boolean().optional() }), z.strictObject({ documentId: idSchema })]),
+  'documents.syncExternal': z.union([z.strictObject({ projectId: idSchema, automatic: z.boolean().optional() }), z.strictObject({ documentId: idSchema, keepDamaged: z.boolean().optional() })]),
   /**
    * Aperçu du texte d'une version de document (mission 4 de L ; dernière version par défaut) : paragraphes lus par
    * l'adaptateur du format ou par un lecteur en lecture seule (formats importés comme pièce, FMT-6). Lecture seule.
@@ -819,6 +822,12 @@ export const documentsParams = {
   'documents.setArchived': z.strictObject({ documentId: idSchema, archived: z.boolean() }),
   /** D-538 : garde la version en cours `versionId` après avoir vu les versions à part `seen` ; elles restent dans la liste. */
   'documents.keepCurrentVersion': z.strictObject({ documentId: idSchema, versionId: idSchema, seen: z.array(idSchema).min(1).max(100) }),
+  /**
+   * D-881 : le contenu d'une version gardée redevient celui de la version en cours, comme version nouvelle ; rien n'est effacé. `currentId` :
+   * la dernière version que l'écran a lue. Un fichier modifié hors application est d'abord gardé comme version. La version en cours elle-même
+   * ne se reprend que si le fichier du document est abîmé.
+   */
+  'documents.resumeVersion': z.strictObject({ documentId: idSchema, versionId: idSchema, currentId: idSchema }),
   'documents.divergences': z.strictObject({ documentId: idSchema, versionId: idSchema.optional() }),
   /**
    * Plan de reprise des valeurs d'un document (B3, lecture seule, aucune écriture, non captée) : ce qui serait repris du
@@ -970,6 +979,7 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.search': SearchHit[];
   'documents.setArchived': DocumentDetail;
   'documents.keepCurrentVersion': DocumentDetail;
+  'documents.resumeVersion': DocumentDetail;
   'documents.divergences': DivergenceReport;
   'documents.reusePlan': ReusePlan;
   'documents.reuseSources': ReuseSources;

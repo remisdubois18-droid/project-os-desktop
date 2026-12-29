@@ -149,6 +149,14 @@ export function stripInvisibleChars(value: string, options: InvisibleCharOptions
 }
 
 /**
+ * Titre venu d'ailleurs (fichier, outil relié, agenda, courriel ; D-851) : une seule ligne, sans signe invisible ni marque qui
+ * renverse la lecture. Les espaces écrites, insécables comprises, restent.
+ */
+export function receivedTitle(value: string): string {
+  return stripInvisibleChars(value.replace(/[\t\n\v\f\r\u0085\u2028\u2029]+/g, ' ')).trim();
+}
+
+/**
  * Contrôles C0, DEL, C1, U+2028 et U+2029 (sauts de ligne compris), sans drapeau : la famille « contrôles » de
  * `hasInvisibleChar`, seule. Reprise telle quelle de `board-print.ts` (même `source`, mêmes drapeaux), qui la réexporte.
  */

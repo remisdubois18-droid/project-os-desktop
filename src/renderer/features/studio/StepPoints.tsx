@@ -9,6 +9,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import type { PointLevel } from '../../../core/contracts/method-v2';
 import { addPoint, colorLabel, detachmentSentence, movePoint, removePoint, setPointLevel, STEP_COLORS, withStepColor } from '../../../core/studio/milestone-editing';
 import { Button } from '../../components/ui';
+import { AppliesField } from './AppliesField';
 import { MilestoneEditor } from './MilestoneEditor';
 
 const LEVEL_LABELS: Record<PointLevel, string> = { info: 'Pour information', required: 'Obligatoire' };
@@ -97,6 +98,7 @@ export function StepPoints({ def, stepKey, onChange, only }: { def: MethodDefini
                   <option value="required">{LEVEL_LABELS.required}</option>
                 </select>
               </label>
+              <AppliesField def={def} kind="point" element={pt} onChange={apply} />
               <label className="studio-inline-label">
                 Description{' '}
                 <textarea

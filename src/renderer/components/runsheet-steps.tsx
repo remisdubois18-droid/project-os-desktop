@@ -14,6 +14,8 @@ import type { Route } from '../shell/navigation';
 import { usePeopleChanged } from './people-context';
 
 const KINDS = new Set(['runsheet', 'project', 'workspace']);
+/** Un élément annulé, supprimé ou repris change ce que ses déroulés réclament (D-862). */
+const ITEM_ACTIONS = new Set(['transitioned', 'deleted', 'restored']);
 const MINUTE = 60_000;
 
 export interface RunsheetSteps {
@@ -40,7 +42,7 @@ export function useRunsheetSteps(days: number): RunsheetSteps {
       return { me, steps };
     },
     [today, days, some ? minute : 0],
-    (n) => n.some((x) => KINDS.has(x.entityKind)),
+    (n) => n.some((x) => KINDS.has(x.entityKind) || (x.entityKind === 'item' && ITEM_ACTIONS.has(x.action))),
   );
   usePeopleChanged(q.reload);
   const { data } = q;

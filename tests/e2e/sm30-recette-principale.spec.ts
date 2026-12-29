@@ -15,6 +15,7 @@ import { launch, sandbox } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
 import { ouvrirReglagesSiEditeur, ouvrirVueSimple } from './helpers/studio-reglages';
+import { estUneLecture } from './helpers/lectures-de-fond';
 import { escapeRegExp } from '../helpers/texte-html';
 
 type Json = Record<string, any>;
@@ -49,7 +50,7 @@ async function projetNomme(page: Page, nom: string): Promise<Json> {
   return p;
 }
 
-/** « Nouveau projet » : méthode (par son nom et sa version), nom, réponses aux questions de la méthode (par leur libellé). */
+/** « Nouveau projet » : méthode (par son nom et sa version), nom, réponses aux questions de la méthode (par leur libellé, suivi de « * » si la réponse est obligatoire). */
 async function creerProjet(page: Page, version: string, nom: string, reponses: Record<string, string>) {
   await ouvrirProjets(page);
   await nouveauProjet(page);
@@ -59,7 +60,7 @@ async function creerProjet(page: Page, version: string, nom: string, reponses: R
   await dialog.getByLabel('Nom du projet').fill(nom);
   await dialog.getByRole('button', { name: 'Paramètres avancés' }).click();
   await dialog.getByLabel('Version de la méthode').selectOption(version);
-  for (const [question, valeur] of Object.entries(reponses)) await dialog.getByLabel(question, { exact: true }).selectOption({ label: valeur });
+  for (const [question, valeur] of Object.entries(reponses)) await dialog.getByLabel(new RegExp(`^${question}( \\*)?$`)).selectOption({ label: valeur });
   await dialog.getByRole('button', { name: 'Créer le projet' }).click();
 }
 
@@ -315,8 +316,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     // Rien n'est sorti de la fenêtre : aucun appel qui écrit, aucun projet, aucun événement au Journal.
     // Intégration g41 : une lecture de fond de l'application (`workcal.get`, `projects.list`, et `backup.progress` que la barre du haut
     // lit pour repérer une sauvegarde programmée) peut tomber pendant l'essai ; comme `team.review`, le compteur d'« À vérifier » (D-537) ; seule une écriture compte.
-    const lecture = (m: string) => /\.(get|list|status|myPermissions|validate|overview|progress|review)$/.test(m);
-    expect((await appels(etat.app!)).filter((m) => !lecture(m))).toEqual([]);
+    expect((await appels(etat.app!)).filter((m) => !estUneLecture(m))).toEqual([]);
     expect(await api(page, 'projects.list')).toEqual(projetsAvant);
     expect((await api<{ seq: number }[]>(page, 'history.list', { limit: 1 }))[0]?.seq ?? 0).toBe(evenementsAvant);
   });

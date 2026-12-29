@@ -93,7 +93,8 @@ class Draft {
     return this;
   }
   render(mask: (values: readonly string[]) => string[]): string {
-    const masked = mask(this.#values);
+    // « | » sépare les informations d'un élément : un titre ne peut pas en ajouter une.
+    const masked = mask(this.#values).map((v) => v.replace(/\|/g, '/'));
     const text = this.#parts.map((p) => (typeof p === 'string' ? p : shortened(masked[p.value]!, p.max))).join('');
     return text.length <= ANSWER_MAX ? text : cutText(text, ANSWER_MAX) + CUT;
   }

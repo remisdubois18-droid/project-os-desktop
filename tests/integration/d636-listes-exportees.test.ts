@@ -95,7 +95,9 @@ describe('listes d’un projet (D-636)', () => {
   it('marchés : montants en nombres, pièces et avenants de chaque marché', async () => {
     const p = await project('Gamma');
     const m = await make(p, 'marche', 'Hébergement', { montant_initial: 1000 });
-    await make(p, 'avenant', 'Rallonge', { marche: m.id, montant: 250.5 });
+    const av = await make(p, 'avenant', 'Rallonge', { marche: m.id, montant: 250.5 });
+    // D-866 : un avenant compte une fois signé.
+    await app.call('items.transition', { id: av.id, rev: av.rev, to: 'en_cours' });
     const bc = await make(p, 'commande', 'Bon 1', { marche: m.id, montant: 400, date_piece: '2026-12-01' });
     // D-773 : une commande compte une fois passée.
     await passerCommande((method, params) => app.call(method as never, params as never), bc.id);

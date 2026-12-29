@@ -143,7 +143,8 @@ quand.
 ![Espace de travail resté ouvert ailleurs : case cochée, reprise possible](images/img-espace-ouvert-ailleurs.webp)
 
 Après une coupure de courant, l’écran peut afficher **Espace de travail peut-être encore ouvert sur ce poste**. Vérifiez qu’aucune autre fenêtre de
-Project OS n’est ouverte, même dans une autre session Windows. Cochez la case, puis cliquez sur **Reprendre l’Espace de travail**.
+Project OS n’est ouverte, même dans une autre session Windows. Cochez la case, puis cliquez sur **Reprendre l’Espace de travail**. Si l’application ne sait plus qui l’utilisait, elle affiche **Espace de travail
+peut-être encore ouvert** : vérifiez aussi les autres postes.
 
 Chaque reprise est inscrite au Journal.
 

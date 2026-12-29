@@ -1,7 +1,8 @@
 /** WordprocessingML : rendu d'un modèle et relecture des emplacements d'un document rendu. Logique pure. */
 import { PosError } from '../contracts/errors';
 import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, type XmlDocument, type XmlElement, type XmlNode } from './xml';
-import { missingMarker, readValue } from './missing-marker';
+import type { EmptyChoice } from '../contracts/api/documents-sources';
+import { emptyText, missingMarker, readValue } from './missing-marker';
 import type { TypedCell } from '../spreadsheets/typed-cells';
 import {
   SLOT_NAME_PATTERN,
@@ -26,6 +27,8 @@ export interface RenderCell {
   /** `null` : valeur absente (marqueur visible, signalée au compte rendu). */
   text: string | null;
   label: string;
+  /** Ce qui s'écrit quand la valeur est absente (D-882) ; sans choix : rien dans un en-tête ou un pied de page, « À compléter » ailleurs. */
+  empty?: EmptyChoice;
   /** Nombre sans sa présentation (« 12,5 » pour « 12,5 % ») : une condition du modèle l'accepte aussi. */
   bare?: string;
   /** Nombre ou date : dans un classeur, sa case en devient un vrai (D-670). */
@@ -104,13 +107,14 @@ function plannedValue(name: PlaceholderName, model: RenderModel, row: { slot: st
   if (name.column) {
     if (row && name.slot === row.slot) {
       const cell = row.cells[name.column];
-      return cell?.text != null ? cell.text.length : missingMarker(cell?.label ?? `${row.list.label} — ${name.column}`).length;
+      return cell?.text != null ? cell.text.length : emptyText(cell?.label ?? `${row.list.label} — ${name.column}`, cell?.empty ?? 'mark').length;
     }
     const list = model.lists[name.slot];
     return missingMarker(list ? `${list.label} — ${name.column}` : `${name.slot}.${name.column}`).length;
   }
   const cell = model.scalars[name.slot];
-  return cell?.text != null ? cell.text.length : missingMarker(cell?.label ?? name.slot).length;
+  // Sans choix, un en-tête n'écrit rien : le plan ne compte jamais plus que le rendu.
+  return cell?.text != null ? cell.text.length : cell && !cell.empty ? 0 : emptyText(cell?.label ?? name.slot, cell?.empty ?? 'mark').length;
 }
 
 export function planRender(root: XmlElement, model: RenderModel, engine: RenderPlanEngine, budget: RenderBudget): void {
@@ -245,11 +249,16 @@ const WORD_PLAN: RenderPlanEngine = {
   valueNodes: 13,
 };
 
+/** Au-delà, ce qui précède la ligne répétée est un formulaire, pas des titres. */
+const MAX_TITLE_ROWS = 2;
+
 export class Renderer {
   private nextId = 0x5f000000;
   readonly report: RenderReport = { filled: [], missing: [], unbound: [], leftover: [] };
   private readonly plan: RenderBudget;
   private readonly sections: SectionPass;
+  /** Partie en cours : un en-tête ou un pied de page, répété sur chaque page. */
+  private running = false;
 
   constructor(
     private readonly model: RenderModel,
@@ -261,11 +270,12 @@ export class Renderer {
 
   private sdt(tag: string, cell: RenderCell, rPr: XmlElement | undefined, where: { slot: string; rowKey: string | null; column: string | null }): XmlElement {
     const absent = cell.text === null;
-    const text = absent ? missingMarker(cell.label) : cell.text!;
+    const how = cell.empty ?? 'mark';
+    const text = absent ? emptyText(cell.label, how) : cell.text!;
     this.budget.spend(text.length);
     if (absent) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
-    const props = absent ? highlighted(rPr) : rPr;
+    const props = absent && how === 'mark' ? highlighted(rPr) : rPr;
     const out = el('w:sdt', {}, [
       el('w:sdtPr', {}, [...(rPr ? [cloneNode(rPr)] : []), el('w:alias', { 'w:val': cell.label.slice(0, 250) }), el('w:tag', { 'w:val': tag }), el('w:id', { 'w:val': String(this.nextId++) })]),
       el('w:sdtContent', {}, [makeRun(props, textChildren(text))]),
@@ -287,7 +297,7 @@ export class Renderer {
       if (!this.report.unbound.includes(m.name.slot)) this.report.unbound.push(m.name.slot);
       return [this.sdt(scalarTag(m.name.slot), { text: null, label: m.name.slot }, rPr, { slot: m.name.slot, rowKey: null, column: null })];
     }
-    return [this.sdt(scalarTag(m.name.slot), cell, rPr, { slot: m.name.slot, rowKey: null, column: null })];
+    return [this.sdt(scalarTag(m.name.slot), this.running ? { empty: 'blank', ...cell } : cell, rPr, { slot: m.name.slot, rowKey: null, column: null })];
   }
 
   private renderRow(tr: XmlElement, slot: string): XmlElement[] {
@@ -340,12 +350,40 @@ export class Renderer {
     });
   }
 
+  /**
+   * Tableau qui s'allonge avec la liste (D-883) : les titres au-dessus de la ligne répétée reviennent en haut de chaque page, et une ligne n'est
+   * plus coupée entre deux pages. Un réglage déjà écrit dans le modèle, même éteint, reste.
+   */
+  private repeatHeader(table: XmlElement, listRow: XmlElement): void {
+    const rows = elements(table, 'w:tr');
+    const at = rows.indexOf(listRow);
+    const has = (r: XmlElement, name: string) => elements(r, 'w:trPr').some((p) => firstElement(p, name));
+    const set = (r: XmlElement, name: string) => {
+      let props = firstElement(r, 'w:trPr');
+      if (!props) {
+        props = el('w:trPr');
+        const before = r.children.findIndex((c) => c.type === 'element' && !['w:tblPrEx', 'w:trPr'].includes(c.name));
+        r.children.splice(before < 0 ? r.children.length : before, 0, props);
+      }
+      // Les marques de révision d'une ligne ferment ses propriétés.
+      const end = props.children.findIndex((c) => c.type === 'element' && ['w:ins', 'w:del', 'w:trPrChange'].includes(c.name));
+      props.children.splice(end < 0 ? props.children.length : end, 0, el(name));
+    };
+    if (!has(listRow, 'w:cantSplit')) set(listRow, 'w:cantSplit');
+    if (at < 1 || at > MAX_TITLE_ROWS || rows.some((r) => has(r, 'w:tblHeader'))) return;
+    for (const r of rows.slice(0, at)) {
+      if (!has(r, 'w:cantSplit')) set(r, 'w:cantSplit');
+      set(r, 'w:tblHeader');
+    }
+  }
+
   private renderContainer(container: XmlElement): void {
     const out: XmlNode[] = [];
     for (const c of container.children) {
       if (c.type === 'element' && c.name === 'w:tr') {
         const slots = rowListSlots(c);
         if (slots.length > 0) {
+          if (container.name === 'w:tbl') this.repeatHeader(container, c);
           out.push(...this.renderRow(c, slots[0]!));
           continue;
         }
@@ -372,6 +410,7 @@ export class Renderer {
       this.sections.drop(n);
       n.children = [el('w:p')];
     }
+    this.running = root.name === 'w:hdr' || root.name === 'w:ftr';
     this.sections.apply(root);
     planRender(root, this.model, { ...WORD_PLAN, names: (p) => this.sections.note(WORD_PLAN.names(p)) }, this.plan);
     reportSections(this.report, this.sections);

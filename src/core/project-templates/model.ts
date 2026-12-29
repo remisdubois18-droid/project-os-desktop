@@ -21,6 +21,7 @@ import { LABEL_NAME_MAX } from '../domain/labels';
 import { LAG_MAX, LAG_MIN } from '../domain/link-timing';
 import { PROJECT_COPY_ITEMS_MAX } from '../domain/project-copy';
 import { CONSTRAINT_TYPES, needsDate } from '../domain/task-constraint';
+import { RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, RUNSHEET_STEPS_MAX, RUNSHEET_TEXT_MAX, RUNSHEET_TITLE_MAX, RUNSHEET_TRACK_LABELS, RUNSHEET_TRACKS, RUNSHEETS_PER_PROJECT_MAX } from '../runsheets/model';
 import { REFERENCES_MAX } from '../domain/link-fields';
 
 export const PROJECT_TEMPLATE_TITLE_MAX = 200;
@@ -80,11 +81,29 @@ export const projectTemplateSchema = z.strictObject({
   items: z.array(projectTemplateItemSchema).max(PROJECT_TEMPLATE_ITEMS_MAX, `Un modèle a ${PROJECT_TEMPLATE_ITEMS_MAX} éléments au plus.`),
   /** Dépendances : `from` dépend de `to`. */
   links: z.array(z.strictObject({ from: localKey, to: localKey, type: z.enum(DEPENDENCY_TYPES).optional(), lag: z.number().int().min(LAG_MIN).max(LAG_MAX).optional() })).max(PROJECT_TEMPLATE_LINKS_MAX),
+  /** Déroulés heure par heure (D-861) : un jour du modèle, une heure du lieu, un rôle par étape. Absent : aucun, comme avant la 0.10.8. */
+  runsheets: z.array(z.strictObject({
+    title: z.string().trim().min(1, 'Chaque déroulé a un nom.').max(RUNSHEET_TITLE_MAX),
+    notes: z.string().max(RUNSHEET_TEXT_MAX),
+    item: localKey.optional(),
+    day,
+    time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+    steps: z.array(z.strictObject({
+      track: z.enum(RUNSHEET_TRACKS),
+      kind: z.enum(RUNSHEET_STEP_KINDS),
+      title: z.string().trim().min(1, 'Chaque étape d’un déroulé a un nom.').max(RUNSHEET_TITLE_MAX),
+      details: z.string().max(RUNSHEET_TEXT_MAX),
+      role: localKey.optional(),
+      offsetMin: z.number().int().min(0).max(RUNSHEET_OFFSET_MAX),
+      durationMin: z.number().int().min(0).max(RUNSHEET_DURATION_MAX),
+    }).refine((s) => s.track !== 'back' || s.kind !== 'gate')).max(RUNSHEET_STEPS_MAX),
+  })).min(1).max(RUNSHEETS_PER_PROJECT_MAX).optional(),
 });
 
 export type ProjectTemplateContent = z.infer<typeof projectTemplateSchema>;
 export type ProjectTemplateItem = z.infer<typeof projectTemplateItemSchema>;
 export type ProjectTemplateRole = ProjectTemplateContent['roles'][number];
+export type ProjectTemplateRunsheet = NonNullable<ProjectTemplateContent['runsheets']>[number];
 export type ProjectTemplateLink = ProjectTemplateContent['links'][number];
 
 const BROKEN = 'Ce modèle de projet est abîmé';
@@ -95,10 +114,11 @@ function incoherence(t: ProjectTemplateContent): string | null {
   if (items.size !== t.items.length) return 'deux éléments ont la même clé.';
   const roles = new Set(t.roles.map((r) => r.key));
   if (roles.size !== t.roles.length) return 'deux rôles ont la même clé.';
-  const cited = [...Object.values(t.projectPeople).flat(), ...Object.values(t.methodRoles), ...t.items.flatMap((i) => [...Object.values(i.people).flat(), ...i.lists.flatMap((l) => l.entries.flatMap((e) => (e.role ? [e.role] : [])))])];
+  const cited = [...Object.values(t.projectPeople).flat(), ...Object.values(t.methodRoles), ...t.items.flatMap((i) => [...Object.values(i.people).flat(), ...i.lists.flatMap((l) => l.entries.flatMap((e) => (e.role ? [e.role] : [])))]), ...(t.runsheets ?? []).flatMap((r) => r.steps.flatMap((s) => (s.role ? [s.role] : [])))];
   if (cited.some((r) => !roles.has(r))) return 'un rôle cité n’existe pas.';
   const labels = new Set(t.labels.map((l) => l.name));
   if (new Set(t.phases.map((p) => p.phaseKey)).size !== t.phases.length) return 'une étape a deux fins prévues.';
+  if (t.runsheets?.some((r) => r.item !== undefined && !items.has(r.item))) return 'un déroulé cite un élément qui n’existe pas.';
   const parents = new Map<string, string[]>();
   for (const i of t.items) {
     if (i.parent !== undefined) {
@@ -185,6 +205,7 @@ export function projectTemplateOutline(t: ProjectTemplateContent): string {
     const said = [...texts(i.fields), ...i.lists.flatMap((l) => l.entries.map((e) => e.text))].filter(Boolean);
     return said.length > 0 ? [`${i.title} : ${said.join(' ; ')}`] : [];
   });
+  more.push(...(t.runsheets ?? []).map((r) => `Déroulé ${r.title} : ${[`${dayLabel(r.day)} à ${r.time}`, r.item !== undefined && `pour ${title.get(r.item)}`, r.notes, ...r.steps.map((s) => [`${s.offsetMin} min`, s.title, `${s.durationMin} min`, s.track === 'back' && RUNSHEET_TRACK_LABELS.back, s.kind === 'gate' && RUNSHEET_KIND_LABELS.gate, s.role && role.get(s.role), s.details].filter(Boolean).join(', '))].filter(Boolean).join(' ; ')}`));
   const ends = t.phases.map((p) => `${p.phaseKey} ${dayLabel(p.day)}`);
   const sheet = [t.description, ...texts(t.projectFields)].filter(Boolean);
   lines.push(...(ends.length > 0 ? [`Fins d’étape : ${ends.join(', ')}`] : []), ...more, ...(sheet.length > 0 ? [`Fiche du projet : ${sheet.join(' ; ')}`] : []));

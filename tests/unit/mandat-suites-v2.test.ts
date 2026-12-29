@@ -112,8 +112,8 @@ describe('suites-v2 — échéance en toutes lettres, une seule écriture dans l
       [{ days: 2, work: work({ off: true }) }, 'tombe un jour non travaillé'],
       [{ days: 1, work: work({ next: true, tomorrow: true, count: 2, after: 1 }) }, 'demain'],
       [{ days: 3, work: work({ next: true, count: 2, after: 1 }) }, 'au prochain jour de travail'],
-      [{ days: 5, work: work({ count: 3, after: 2 }) }, 'dans 3 jours de travail'],
-      [{ days: 9, work: work({ count: 1, after: 0 }) }, 'dans 1 jour de travail'],
+      [{ days: 5, work: work({ count: 3, after: 2 }) }, 'dans 2 jours de travail'],
+      [{ days: 9, work: work({ count: 1, after: 1 }) }, 'dans 1 jour de travail'],
     ];
     for (const [line, label] of table) expect(lineDueLabel(line), JSON.stringify(line)).toBe(label);
     expect([null, -2, 0, 1, 7].map((d) => dueLabel(d))).toEqual(['sans date', 'en retard de 2 jours', 'aujourd’hui', 'demain', 'dans 7 jours']);

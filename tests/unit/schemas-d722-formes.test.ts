@@ -1,6 +1,6 @@
 /** D-722 à D-724 — formes ajoutées, données affichées, organigramme : règles du modèle, opérations, export. */
 import { describe, expect, it } from 'vitest';
-import { asDiagramTemplate, checkDiagram, diagramOutline, diagramSvg, diagramToVsdxGraph, diagramVersionOf, emptyDiagram, EXTRA_SHAPES, newerDiagramFormat, orgChartFrom, peopleFromTable, SHAPE_NAMES, shapeDrawing, type DiagramModel } from '../../src/core/diagrams';
+import { asDiagramTemplate, checkDiagram, diagramOutline, diagramSvg, diagramVersionOf, diagramVsdxParts, emptyDiagram, EXTRA_SHAPES, newerDiagramFormat, orgChartFrom, peopleFromTable, SHAPE_NAMES, shapeDrawing, type DiagramModel } from '../../src/core/diagrams';
 import { layoutDiagram } from '../../src/renderer/components/diagram/layout';
 import { addBranch, addPerson, removeNode, setNodeDetail, setNodeParent, setNodeShape, setShownData, type OpResult } from '../../src/renderer/features/diagrams/model-ops';
 import { taskFacts } from '../../src/renderer/features/diagrams/task-facts';
@@ -49,7 +49,10 @@ describe('D-722 — formes ajoutées', () => {
     const model = ok(setNodeShape(sampleProcedure(), 's2', shape));
     expect(diagramOutline(model)).toContain(`${SHAPE_NAMES[shape]} : Vérifier le dossier`);
     expect(diagramSvg(model).svg).toContain(shapeDrawing(shape, nodeBox(model, model.nodes[1]!).w, nodeBox(model, model.nodes[1]!).h)!.outline);
-    expect(diagramToVsdxGraph(model, 'T').nodes[1]!.label).toMatch(new RegExp(`^${SHAPE_NAMES[shape]} : `));
+    // Export Visio (D-884) : la forme garde son contour, son libellé reste le sien.
+    const page = diagramVsdxParts(model, 'T').find((p) => p.name === 'visio/pages/page1.xml')!.data;
+    expect(page).toContain('<Text>Vérifier le dossier</Text>');
+    expect(page).not.toMatch(/NaN|undefined/);
   });
 
   it('une forme de procédure ne va pas dans une carte d’idées', () => {

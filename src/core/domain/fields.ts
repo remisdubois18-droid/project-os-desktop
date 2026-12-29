@@ -82,7 +82,7 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
       return { value: raw };
     case 'date':
       if (raw === '') return { value: null };
-      if (!isIsoDate(raw)) return { value: null, issue: `${label} doit être une date valide (AAAA-MM-JJ).` };
+      if (!isIsoDate(raw)) return { value: null, issue: `${label} doit être une date valide (JJ/MM/AAAA).` };
       return { value: raw };
     case 'enum': {
       if (raw === '') return { value: null };
@@ -192,7 +192,7 @@ export function displayValue(def: FieldDef | undefined, value: FieldValue | unde
       return /^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : s;
     }
     case 'number':
-      return typeof value !== 'number' ? String(value) : isFormattedNumber(def) ? formatNumber(def, value) : formatPlainNumber(value);
+      return typeof value !== 'number' ? String(value) : isFormattedNumber(def) ? formatNumber(def, value) : formatPlainNumber(value, def);
     case 'reference':
     case 'references':
       return linkedIds(value).map((id) => linkedText(id, names)).join(', ');

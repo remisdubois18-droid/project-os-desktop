@@ -1,6 +1,6 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { once } from 'node:events';
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
+import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeFileSync, writeSync } from 'node:fs';
 import { hostname, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { buildSync } from 'esbuild';
@@ -69,11 +69,13 @@ const windowsRename = `
 
 describe('ARCH-003 : publication et libération par génération', () => {
   it('ne reprend jamais le fichier vide d’une ancienne publication suspendue', () => {
-    const fd = openSync(path, 'wx');
+    const fd = openSync(path, 'wx+');
     try {
       expect(() => WorkspaceLock.acquire(path, 'test', new Date().toISOString())).toThrow(/incomplet ou illisible/);
       writeSync(fd, JSON.stringify({ pid: process.pid, host: hostname(), since: 'avant', appVersion: 'ancien' }));
-      expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({ since: 'avant' });
+      const written = Buffer.alloc(fstatSync(fd).size);
+      readSync(fd, written, 0, written.length, 0);
+      expect(JSON.parse(written.toString('utf8'))).toMatchObject({ since: 'avant' });
     } finally { closeSync(fd); }
   });
 
@@ -109,7 +111,7 @@ describe('ARCH-003 : publication et libération par génération', () => {
       const read = fs.readFileSync;
       fs.readFileSync = (p, ...args) => {
         const data = read(p, ...args);
-        if (p === process.argv[2]) {
+        if (typeof p === "number") { // le verrou se lit par son fichier ouvert
           console.log('READ');
           while (!fs.existsSync(process.argv[3])) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
         }

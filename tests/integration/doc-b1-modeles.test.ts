@@ -104,7 +104,7 @@ describe('Doc-B1 — relevé de décisions (L2.3-b), génération réelle', () =
     expect(texte).toMatch(/D-1\nLancer le projet\nAlex Exemple\n01\/10\/2026\nPrise/);
     expect(texte).toMatch(/D-2\nChoisir l’hébergement\nDominique Exemple\n04\/11\/2026\nPrise/);
     expect(texte).toMatch(/D-3\nReporter la bascule\nAlex Exemple\n20\/11\/2026\nAbandonnée/);
-    expect(texte).toMatch(/D-4\nArbitrer la formation\n[\u200c\u200d]{24}À compléter : décideur\n[\u200c\u200d]{24}À compléter : date de décision\nÀ instruire/);
+    expect(texte).toMatch(/D-4\nArbitrer la formation\n\s*À instruire/);
     expect(texte).not.toContain('Décision retirée');
     expect(texte).not.toContain('{{');
     expect(g.report.lists).toEqual(expect.arrayContaining([expect.objectContaining({ slot: 'decisions', rows: 4 })]));
@@ -112,7 +112,8 @@ describe('Doc-B1 — relevé de décisions (L2.3-b), génération réelle', () =
     // Même texte vu par l'aperçu du produit.
     const apercu = (await app.call('documents.previewFile', { documentId: g.document.item.id })).paragraphs.join('\n');
     expect(apercu).toContain('Dominique Exemple');
-    expect(apercu).toContain('À compléter : décideur');
+    // D-882 : une donnée absente d'une liste laisse sa case vide ; le compte rendu la dit.
+    expect(apercu).not.toContain('À compléter');
   });
 });
 

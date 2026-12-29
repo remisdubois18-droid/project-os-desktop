@@ -148,5 +148,14 @@ export function resolveRolloutConfig(def: MethodDefinition): RolloutConfigState 
   return { config, source: 'method', issues };
 }
 
+const known = new WeakMap<MethodDefinition, RolloutConfig | null>();
+/** Configuration valide d'une méthode, lue une seule fois par définition : pour ce qui la demande à chaque élément. */
+export function rolloutConfigOf(def: MethodDefinition): RolloutConfig | null {
+  if (!def.modules?.[ROLLOUT_MODULE_ID]) return null;
+  let config = known.get(def);
+  if (config === undefined) known.set(def, (config = resolveRolloutConfig(def).config));
+  return config;
+}
+
 /** Type des vagues de la méthode ; `null` sans suivi de déploiement par vagues. */
-export const waveTypeOf = (def: MethodDefinition): string | null => resolveRolloutConfig(def).config?.waveType ?? null;
+export const waveTypeOf = (def: MethodDefinition): string | null => rolloutConfigOf(def)?.waveType ?? null;

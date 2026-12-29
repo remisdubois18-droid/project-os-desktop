@@ -35,13 +35,13 @@ const project = (items: Item[]): ReminderProject => ({ id: 'p1', name: 'Alpha', 
 const lineOf = (r: ReturnType<typeof computeReminders>, group: string, it: Item): ReminderLine => r.groups.find((g) => g.key === group)!.lines.find((l) => l.itemId === it.id)!;
 const groupOf = (r: ReturnType<typeof computeReminders>, it: Item) => r.groups.find((g) => g.lines.some((l) => l.itemId === it.id))?.key ?? null;
 
-describe('CAL-e : « dans N jours » d’un rappel compte les jours de travail, les deux bornes comprises', () => {
-  it('jeudi 6 pour le lundi 10 : 3 jours de travail (jeudi, vendredi, lundi), 4 jours du calendrier conservés pour l’écart', () => {
+describe('CAL-e : « dans N jours » d’un rappel compte les jours de travail, aujourd’hui non compris (D-863)', () => {
+  it('jeudi 6 pour le lundi 10 : 2 jours de travail (vendredi, lundi), 4 jours du calendrier conservés pour l’écart', () => {
     const a = action('2026-08-10');
     const l = lineOf(computeReminders([project([a])], '2026-08-06'), 'soon', a);
     expect(l.days).toBe(4);
     expect(l.date).toBe('2026-08-10');
-    expect(lineDueLabel(l)).toBe('dans 3 jours de travail');
+    expect(lineDueLabel(l)).toBe('dans 2 jours de travail');
   });
   it('vendredi 7 pour le lundi 10 : le prochain jour de travail, pas « demain » ; jeudi 6 pour vendredi 7 : « demain »', () => {
     const mon = action('2026-08-10');
@@ -147,7 +147,7 @@ describe('CAL-e : les horizons sont des jours de travail', () => {
   it('une sortie de phase compte avec les jours de l’équipe', () => {
     const p = { ...project([]), phases: { current: 'p2', phases: [{ key: 'p2', label: 'Conception', status: 'active' as const, plannedEnd: '2026-08-10' }] } };
     const l = computeReminders([p], '2026-08-06').groups.find((g) => g.key === 'milestones')!.lines[0]!;
-    expect(lineDueLabel(l)).toBe('dans 3 jours de travail');
+    expect(lineDueLabel(l)).toBe('dans 2 jours de travail');
   });
 });
 

@@ -14,7 +14,7 @@ import { reschedule } from '../domain/reschedule';
 import { WBS_MAX_DEPTH } from '../domain/wbs-tree';
 import { createWorkCalendar } from '../domain/workdays';
 import { mapLinked } from '../domain/link-fields';
-import { nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink } from './model';
+import { nextKey, PROJECT_TEMPLATE_DAY_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateLink, type ProjectTemplateRunsheet } from './model';
 
 /** Jours d'un élément, fin comprise ; `null` : aucune date. */
 export interface TemplateSpan {
@@ -224,12 +224,31 @@ export function moveItem(content: ProjectTemplateContent, key: string, delta: -1
   return { ...content, items: content.items.map((i) => (i === item ? other : i === other ? item : i)) };
 }
 
+/** Déroulés du modèle, changés un par un ; un modèle sans déroulé n'en gagne pas la clé. */
+export const mapRunsheets = (content: ProjectTemplateContent, next: (r: ProjectTemplateRunsheet) => ProjectTemplateRunsheet): Pick<ProjectTemplateContent, 'runsheets'> => (content.runsheets ? { runsheets: content.runsheets.map(next) } : {});
+
+/** Les étapes gardent leur rôle, en changent, ou n'en ont plus (`undefined`). */
+export const withStepRoles = (r: ProjectTemplateRunsheet, roleOf: (role: string) => string | undefined): ProjectTemplateRunsheet => ({
+  ...r,
+  steps: r.steps.map(({ role, ...s }) => {
+    const next = role === undefined ? undefined : roleOf(role);
+    return next === undefined ? s : { ...s, role: next };
+  }),
+});
+
+/** Retire un déroulé du modèle. */
+export function removeRunsheet({ runsheets, ...content }: ProjectTemplateContent, at: number): ProjectTemplateContent {
+  const left = (runsheets ?? []).filter((_, n) => n !== at);
+  return left.length > 0 ? { ...content, runsheets: left } : content;
+}
+
 /** Retire un élément, ses enchaînements et ce qui le citait ; ses sous-éléments remontent d'un niveau. */
 export function removeItem(content: ProjectTemplateContent, def: MethodDefinition, key: string): ProjectTemplateContent {
   const gone = content.items.find((i) => i.key === key);
   if (!gone) return content;
   const next: ProjectTemplateContent = {
     ...content,
+    ...mapRunsheets(content, ({ item, ...r }) => (item === undefined || item === key ? r : { ...r, item })),
     links: content.links.filter((l) => l.from !== key && l.to !== key),
     items: content.items.filter((i) => i.key !== key).map((i) => {
       const { parent, ...rest } = i;
@@ -296,6 +315,7 @@ export function removeRole(content: ProjectTemplateContent, key: string): Projec
     roles: content.roles.filter((r) => r.key !== key),
     methodRoles: Object.fromEntries(Object.entries(content.methodRoles).filter(([, r]) => r !== key)),
     projectPeople: without(content.projectPeople),
+    ...mapRunsheets(content, (r) => withStepRoles(r, (x) => (x === key ? undefined : x))),
     items: content.items.map((i) => ({ ...i, people: without(i.people), lists: i.lists.map((l) => ({ ...l, entries: l.entries.map(({ role, ...e }) => (role === undefined || role === key ? e : { ...e, role })) })) })),
   };
 }
@@ -318,5 +338,6 @@ export function setMethodRole(content: ProjectTemplateContent, methodRole: strin
 /** Éléments, cases et champs de la fiche que tient un rôle. */
 export function heldBy(content: ProjectTemplateContent, role: string): number {
   const cited = [...Object.values(content.projectPeople), ...Object.values(content.methodRoles).map((r) => [r])].filter((r) => r.includes(role)).length;
-  return cited + content.items.reduce((n, i) => n + Object.values(i.people).filter((r) => r.includes(role)).length + i.lists.flatMap((l) => l.entries).filter((e) => e.role === role).length, 0);
+  const steps = (content.runsheets ?? []).flatMap((r) => r.steps).filter((s) => s.role === role).length;
+  return cited + steps + content.items.reduce((n, i) => n + Object.values(i.people).filter((r) => r.includes(role)).length + i.lists.flatMap((l) => l.entries).filter((e) => e.role === role).length, 0);
 }

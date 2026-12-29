@@ -99,6 +99,8 @@ Statuts : **Proposée** (hypothèse de travail de la coordination, réversible, 
 - Date : 2026-09-26 · Statut : **Proposée**
 - Décision : privilégier la durabilité et la compatibilité avec les dossiers réseau plutôt que les performances
   d'écriture (non critiques à cette échelle). Le mode WAL reste possible plus tard pour un espace strictement local.
+- Révision (2026-12-29, D-842) : journal en mode **TRUNCATE**. En DELETE, le retrait du journal n'était pas attendu sur le disque : une
+  coupure de courant pouvait annuler les derniers gestes confirmés.
 
 ## ADR-0009 — Distribution provisoire : installateur NSIS par utilisateur, non signé
 

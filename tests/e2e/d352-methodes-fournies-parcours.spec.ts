@@ -182,7 +182,7 @@ test('Méthode par phases : livrable, jalon de cadrage, parties prenantes, march
   try {
     await espace(page, 'Phases', s.workspaces);
     const p = await nouveauProjet(page, /Méthode par phases/, 'Téléphonie');
-    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.16.0']);
+    expect([p.methodKey, p.methodVersion]).toEqual(['builtin.phases', '1.17.0']);
     expect(await onglets(page)).toEqual(expect.arrayContaining(['RAID', 'Parties prenantes', 'Marchés et achats', 'Recette']));
     const dialog = page.getByRole('dialog');
     const stepper = page.getByRole('list', { name: 'Étapes du projet' });

@@ -41,7 +41,7 @@ const form = (over: Partial<ProjectCopyFormProps> = {}) =>
       ...over,
     }),
   );
-const skipped = { notChosen: 0, archived: 0, labelsUnused: 0, parentsAtRoot: 0, refsCleared: 0, requiredDatesKept: 0, linksOutside: 0, linksOtherKind: 0, projectRefsCleared: 0 };
+const skipped = { notChosen: 0, archived: 0, labelsUnused: 0, parentsAtRoot: 0, refsCleared: 0, requiredDatesKept: 0, linksOutside: 0, linksOtherKind: 0, projectRefsCleared: 0, factsCleared: 0, factsKept: 0, runsheetsLeft: 0 };
 const result = (over: Partial<ProjectCopyResult> = {}): ProjectCopyResult => ({
   project: { id: 'n1', name: 'Copie de Refonte' } as Project,
   stopped: false,
@@ -57,7 +57,7 @@ const result = (over: Partial<ProjectCopyResult> = {}): ProjectCopyResult => ({
   refsDone: 1,
   refsTotal: 1,
   linksDone: 2,
-  linksTotal: 2,
+  linksTotal: 2, runsheetsDone: 0, runsheetsTotal: 0, runsheetsRefused: 0,
   skipped,
   complete: true,
   ...over,

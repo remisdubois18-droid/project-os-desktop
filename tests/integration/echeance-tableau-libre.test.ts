@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { addDays, toIsoDate } from '../../src/core/domain/dates';
+import { jourTravaille } from '../helpers/automatismes';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 let env: TestEnv;
@@ -72,7 +73,7 @@ describe('automatismes', () => {
     const { app, projectId, carte } = await monde();
     await app.call('flow.save', { projectId, name: 'Suite', spec: { typeKey: 'carte', only: [], when: { kind: 'created' }, then: [{ kind: 'create', typeKey: 'carte', title: 'Suite', days: 3, samePerson: false, child: false }] } });
     await carte('Départ', null);
-    expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Suite')!.fields.echeance).toBe(addDays(today, 3));
+    expect((await app.call('items.list', { projectId })).find((i) => i.title === 'Suite')!.fields.echeance).toBe(jourTravaille(app, addDays(today, 3)));
   });
   it('« créer un élément » : une décision reçoit la date avant laquelle décider, jamais celle où elle est prise', async () => {
     const { app } = await monde();

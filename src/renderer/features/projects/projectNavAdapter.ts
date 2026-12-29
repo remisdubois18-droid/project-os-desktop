@@ -249,7 +249,13 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
   // Modules inconnus du rangement, dans l'ordre déclaré (registre déjà trié), dans l'espace de leur groupe déclaré.
   for (const t of modules) if (!MODULE_SPACE.has(t.key)) push(declaredGroupSpace(t), { key: `tab:${t.key}`, label: t.label });
 
-  return SPACE_ORDER.filter((k) => buckets.has(k)).map((k) => ({ key: k, label: SPACE_LABELS[k], tabs: buckets.get(k)! }));
+  // Une vue de la méthode ne porte jamais le nom exact d'une rubrique voisine (D-877) : « Documents » et « Documents (liste) ».
+  const plainName = (label: string) => label.trim().toLocaleLowerCase('fr');
+  const named = (tabs: NavTab[]): NavTab[] => {
+    const taken = new Set(tabs.filter((t) => !t.key.startsWith('view:')).map((t) => plainName(t.label)));
+    return tabs.map((t) => (t.key.startsWith('view:') && taken.has(plainName(t.label)) ? { ...t, label: `${t.label} (liste)` } : t));
+  };
+  return SPACE_ORDER.filter((k) => buckets.has(k)).map((k) => ({ key: k, label: SPACE_LABELS[k], tabs: named(buckets.get(k)!) }));
 }
 
 /** Espace qui contient une rubrique, pour l'écran, les essais et la mémoire de session ; `undefined` si absente. */

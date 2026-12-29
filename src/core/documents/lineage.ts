@@ -92,3 +92,18 @@ export function apartVersions(rows: readonly LineageVersion[], links: readonly L
       return { id: r.id, common: rows.filter((x) => own.has(x.id) && mainline.has(x.id)).at(-1)?.id ?? null };
     });
 }
+
+/**
+ * Génération dont une version est la suite (D-881) : on remonte de version en version, et une reprise mène à celle dont elle a le contenu.
+ * Sans reprise, c'est la dernière génération avant elle. `rows` : de la plus ancienne à la plus récente.
+ */
+export function generationBehind<T extends { id: string }>(rows: readonly T[], row: T, generated: (r: T) => boolean, resumedFrom: (r: T) => string | undefined): T | undefined {
+  for (let at = rows.indexOf(row); at >= 0; ) {
+    const r = rows[at]!;
+    if (generated(r)) return r;
+    const from = resumedFrom(r);
+    const source = from === undefined ? -1 : rows.findIndex((x) => x.id === from);
+    at = source >= 0 && source < at ? source : at - 1;
+  }
+  return undefined;
+}

@@ -115,6 +115,8 @@ export class WorkspaceSession {
   readonly teamRightsOf: TeamRightsOf | null;
   readonly teamNamesOf: TeamNamesOf | null;
   readonly teamIdOf: ((session: WorkspaceSession) => string | null) | null;
+  /** Identité stable de la personne de cet ordinateur dans l'équipe (identifiant de membre) ; `null` hors équipe. */
+  readonly teamMemberIdOf: ((session: WorkspaceSession) => string | null) | null;
   /** Crochets après transition d'un objet, fournis par les modules installés (SCR-A2b). */
   readonly itemTransitionHooks: ItemTransitionHooks;
   /** Ce que chaque module note avec un changement de statut (`itemTransitionFacts`). */
@@ -156,6 +158,7 @@ export class WorkspaceSession {
     teamRightsOf?: TeamRightsOf | null;
     teamNamesOf?: TeamNamesOf | null;
     teamIdOf?: ((session: WorkspaceSession) => string | null) | null;
+    teamMemberIdOf?: ((session: WorkspaceSession) => string | null) | null;
     itemTransitionHooks?: ItemTransitionHooks;
     itemTransitionFacts?: WorkspaceSession['itemTransitionFacts'];
     itemHooks?: ItemHooks;
@@ -176,6 +179,7 @@ export class WorkspaceSession {
     this.teamRightsOf = opts.teamRightsOf ?? null;
     this.teamNamesOf = opts.teamNamesOf ?? null;
     this.teamIdOf = opts.teamIdOf ?? null;
+    this.teamMemberIdOf = opts.teamMemberIdOf ?? null;
     this.itemTransitionHooks = opts.itemTransitionHooks ?? new Map();
     this.itemTransitionFacts = opts.itemTransitionFacts ?? [];
     this.itemHooks = opts.itemHooks ?? { created: [], updated: [], hours: [], marked: [], undoing: [], gestures: new Map() };

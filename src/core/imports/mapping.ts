@@ -94,26 +94,33 @@ export function importTargets(def: MethodDefinition, type: ObjectTypeDef, opts: 
 }
 
 /**
- * Propose une cible par colonne : libellé ou clé identiques (sans accents ni casse), puis synonymes génériques, puis intitulés d'un planning
- * pour les champs encore sans colonne. Une cible n'est proposée qu'une fois (première colonne correspondante).
+ * Propose une cible par colonne : libellé identique (sans accents ni casse), puis clé, puis synonymes génériques, puis intitulés d'un
+ * planning pour les champs encore sans colonne. Le nom exact d'un champ n'est jamais pris pour le synonyme d'un autre (D-853). Une cible
+ * n'est proposée qu'une fois (première colonne correspondante). `titleLabel` : nom du titre propre au type d'élément, reconnu avant tout,
+ * où qu'il soit dans le tableau.
  */
-export function suggestMapping(headers: string[], targets: ImportTargetOption[]): string[] {
+export function suggestMapping(headers: string[], targets: ImportTargetOption[], titleLabel?: string): string[] {
   const used = new Set<string>();
   const byName = new Map<string, string>();
-  for (const t of targets) {
-    for (const name of [t.label, t.kind === 'field' ? t.key.slice(6).replace(/_/g, ' ') : t.key, ...(SYNONYMS[t.key] ?? [])]) {
-      const k = normalizeLabel(name);
-      if (k && !byName.has(k)) byName.set(k, t.key);
-    }
-  }
   const planning = isPlanning(headers);
-  const proposed = headers.map((h) => {
-    const name = normalizeLabel(h);
-    const target = byName.get(name);
-    if (!target || used.has(target) || (planning && UNSURE_IN_PLANNING.has(name))) return '';
-    used.add(target);
-    return target;
-  });
+  const proposed = headers.map(() => '');
+  const add = (namesOf: (t: ImportTargetOption) => string[]) => {
+    for (const t of targets) for (const name of namesOf(t).map(normalizeLabel)) if (name && !byName.has(name)) byName.set(name, t.key);
+  };
+  const propose = () =>
+    headers.forEach((h, i) => {
+      const name = normalizeLabel(h);
+      const target = byName.get(name);
+      if (proposed[i] || !target || used.has(target) || (planning && UNSURE_IN_PLANNING.has(name))) return;
+      used.add(target);
+      proposed[i] = target;
+    });
+  add((t) => (t.kind === 'title' && titleLabel ? [titleLabel] : []));
+  propose();
+  add((t) => [t.label]);
+  add((t) => [t.kind === 'field' ? t.key.slice(6).replace(/_/g, ' ') : t.key]);
+  add((t) => SYNONYMS[t.key] ?? []);
+  propose();
   const names = headers.map(compact);
   for (const t of targets) {
     if (used.has(t.key)) continue;

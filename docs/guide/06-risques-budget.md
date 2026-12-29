@@ -698,6 +698,10 @@ est-il en retard ? Il faut une méthode qui suit à la fois le budget et la char
 
 Le calcul s’arrête à la **date d’état**, écrite en haut de la section. C’est toujours la date du jour.
 
+**Prévu calculé sur** choisit les dates du prévu. Au départ, c’est la dernière référence enregistrée dans **Références du planning** : une tâche
+ou une ligne du budget repoussée depuis garde son retard. Vous pouvez choisir une autre référence, ou **Dates actuelles du planning**. Sans
+référence, le calcul suit les dates actuelles : une tâche repoussée n’y montre plus son retard, et la section le dit.
+
 | Chiffre | Ce qu’il mesure |
 |---|---|
 | **Valeur planifiée** | Le coût prévu du travail qui devrait être fait à ce jour |
@@ -707,7 +711,7 @@ Le calcul s’arrête à la **date d’état**, écrite en haut de la section. C
 | **Indice de coût (CPI)** | Valeur acquise ÷ coût réel ; moins de 1 : plus cher que prévu |
 | **Indice de délai (SPI)** | Valeur acquise ÷ valeur planifiée ; moins de 1 : en retard sur le prévu |
 
-Une ligne du budget compte à sa date. Son prévu est acquis quand elle est terminée, par exemple au statut « Payée ».
+Une ligne du budget compte à sa date : son prévu à celle de la référence, son payé à sa date actuelle. Son prévu est acquis quand elle est terminée, par exemple au statut « Payée ».
 
 Sous ces chiffres, **Règle de calcul** explique chaque montant. Vous y trouvez aussi l’écart de coût, l’écart de délai et la **projection par
 la valeur acquise** : le budget à l’achèvement ÷ l’indice de coût. Elle peut différer du **coût final estimé** de la prévision, qui suit sa
@@ -732,7 +736,8 @@ les mêmes cumuls. La valeur acquise n’est connue qu’à la date d’état : 
 
 **À savoir :**
 
-- Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui.
+- Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même avec une référence.
+- Un élément ajouté après la référence, ou qui n’y avait pas de date, compte à ses dates actuelles. La section en donne le nombre.
 - Un indice impossible à calculer s’affiche « — ». L’explication dit « non calculable ».
 - Une tâche annulée, sans coût ou sans date est écartée. Une ligne du budget annulée ou sans date aussi.
 - L’argent déjà dépensé sur un élément écarté reste dans le coût réel, s’il est daté. La section le dit.
@@ -1392,6 +1397,8 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 2. Comparez-la à la commande et à ce qui est reçu, puis cliquez sur **Bon à payer**. Sinon, cliquez sur **Contester**.
 3. Quand elle est payée, cliquez sur **Payer…** et donnez la date. L’application note le paiement, elle ne le fait pas.
 
+La date de paiement est déjà écrite sur la fiche ? Le bouton **Passer à « Payée »** finit le geste. La clôture du projet attend la date et le statut.
+
 Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date.
 
 Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
@@ -1413,8 +1420,10 @@ Chaque chiffre a son explication juste dessous.
 
 | Chiffre | Comment il est calculé |
 |---|---|
-| **Montant actuel** | Montant initial + avenants |
-| **Part des avenants** | Total des avenants, en % du montant initial |
+| **Avenants** | Total des avenants signés |
+| **Avenants pas encore signés** | Total des avenants dont le statut est encore « à faire » pour la méthode, comme « En préparation » |
+| **Montant actuel** | Montant initial + avenants signés |
+| **Part des avenants** | Total des avenants signés, en % du montant initial |
 | **Commandé** et **Facturé** | Total des commandes passées et total des factures du marché, payées ou non |
 | **Reste sous le plafond** | Plafond − le plus grand des deux : commandé ou facturé |
 | **Devis non suivis** | Nombre de devis qu’aucune commande n’a repris |
@@ -1436,6 +1445,8 @@ En haut du suivi, la liste **Alertes** réunit celles de tous les marchés. **Ou
 |---|---|
 | **Alerte** | Le plafond est dépassé, la date limite de préavis est passée ou le montant actuel est négatif |
 | **Attention** | Le facturé dépasse le commandé, ou une facture n’est liée à aucune commande |
+| **Attention** | Une commande est passée ou une facture est reçue alors que le marché n’est pas encore signé |
+| **Attention** | La date de paiement d’une facture est écrite, mais son statut n’a pas suivi |
 | **Alerte** | L’échéance de paiement d’une facture est passée |
 | **Attention** | Une livraison est en retard, une retenue est à rendre, un ancien matériel n’est pas repris, ou un numéro de série sert deux fois |
 | **Attention**, si la méthode le règle | Le plafond ou le préavis approche, le montant ou la part des avenants atteint la limite fixée |

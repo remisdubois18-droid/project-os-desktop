@@ -34,7 +34,7 @@ describe('calcul', () => {
     const b = fi('demande', { montant: 500 });
     const c = fi('refuse', { montant: 300 });
     const o = read([a, b, c, sr(a, 'recue', { montant: 400, deja_recu: 400 }), sr(a, 'demandee', { montant: 600, deja_recu: 100, attendue_le: '2026-12-20' }), sr(c, 'prevue', { montant: 300 })]);
-    expect(o.totals).toEqual({ granted: 1000, wanted: 500, received: 500, remaining: 500, late: 500 });
+    expect(o.totals).toEqual({ granted: 1000, wanted: 500, toAsk: 0, received: 500, remaining: 500, late: 500 });
     expect(o.payments.map((p) => p.status).sort()).toEqual(['dropped', 'partial', 'received']);
     expect(o.counts.late).toBe(1);
   });

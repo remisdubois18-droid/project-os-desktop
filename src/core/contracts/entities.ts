@@ -546,6 +546,9 @@ export interface Item {
   copy?: true;
 }
 
+/** Éléments dont les statuts possibles se lisent en une fois, au plus (`items.listTransitions`) : une tranche de tableau. */
+export const TRANSITIONS_MAX = 200;
+
 export interface TransitionOption {
   to: string;
   label: string;
@@ -562,6 +565,8 @@ export interface TransitionOption {
   ask?: { field: string; required: boolean }[];
   /** À qui la méthode réserve ce passage, dit sans bloquer (D-631) ; un refus est dans `reasons`. */
   reserved?: string;
+  /** À savoir avant de confirmer, sans rien empêcher (D-864) : une vague terminée avec des lignes ouvertes. */
+  warning?: string;
   /** Rangs, dans la méthode, des passages vers ce statut réservés à quelqu'un d'autre, et s'ils sont refusés (D-631) : l'écran juge ainsi le même passage. */
   unmet?: { passages: number[]; blocks: boolean };
 }

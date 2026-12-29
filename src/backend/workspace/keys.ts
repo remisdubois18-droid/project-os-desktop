@@ -33,6 +33,7 @@ import { dirname, join, resolve } from 'node:path';
 import { z } from 'zod';
 import { PosError } from '../../core/contracts/errors';
 import { workspacePasswordProblem } from '../../core/domain/workspace-password';
+import { logTech } from '../app/tech-log';
 import { DB_KEY_BYTES, isPlainDatabaseHeader } from '../db/sqlite';
 import { hardenFile } from '../util/acl';
 import { renameWithRetrySync, writeFileAtomic, writePrivateFileDurable } from '../util/files';
@@ -471,18 +472,49 @@ export class StationKeyStore {
     hardenFile(this.protectedFile);
   }
 
+  /** Le fichier des clés lu en dernier est abîmé (`load`). */
+  private damaged = false;
+
+  private write(data: z.infer<typeof StationFileSchema>): void {
+    if (this.damaged) {
+      renameWithRetrySync(this.file, `${this.file}.abime-${randomBytes(4).toString('hex')}`);
+      logTech({ code: 'STATION_KEYS_DAMAGED' });
+      this.damaged = false;
+    }
+    writePrivateFileDurable(this.file, JSON.stringify(data, null, 2));
+  }
+
+  /** Le fichier des clés de ce poste est abîmé : la clé d'un Espace de travail sans mot de passe y était peut-être. */
+  isDamaged(): boolean {
+    this.load();
+    return this.damaged;
+  }
+
   /** Protection appliquée aux clés écrites maintenant sur ce poste. */
   protection(): KeyProtection {
     return this.cipher?.available() ? 'os' : 'none';
   }
 
+  /**
+   * Un fichier vide ou coupé (coupure de courant) ne porte plus aucune clé lisible : tenu pour absent, le mot de passe de chaque Espace de
+   * travail l'ouvre (D-844). Il est mis de côté, jamais effacé, avant qu'un neuf soit écrit. Un fichier que le système refuse de lire, ou
+   * d'une autre version, reste refusé : il porte peut-être encore toutes les clés.
+   */
   private load(): z.infer<typeof StationFileSchema> {
+    this.damaged = false;
     if (!existsSync(this.file)) return { version: 1, keys: {} };
-    let parsed: unknown;
+    let content: string;
     try {
-      parsed = JSON.parse(readFileSync(this.file, 'utf8'));
+      content = readFileSync(this.file, 'utf8');
     } catch {
       throw unreadableStation(this.file);
+    }
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch {
+      this.damaged = true;
+      return { version: 1, keys: {} };
     }
     const r = StationFileSchema.safeParse(parsed);
     // Jamais lu comme vide : une écriture effacerait les clés des autres espaces.
@@ -572,7 +604,7 @@ export class StationKeyStore {
     const value = protection === 'os' ? this.cipher!.encrypt(plain).toString('base64') : Buffer.from(plain, 'utf8').toString('base64');
     data.keys[keyId] = { protection, value };
     mkdirSync(dirname(this.file), { recursive: true });
-    writePrivateFileDurable(this.file, JSON.stringify(data, null, 2));
+    this.write(data);
     hardenFile(this.file);
     return protection;
   }
@@ -582,7 +614,7 @@ export class StationKeyStore {
     const data = this.load();
     if (!(keyId in data.keys)) return false;
     delete data.keys[keyId];
-    writePrivateFileDurable(this.file, JSON.stringify(data, null, 2));
+    this.write(data);
     return true;
   }
 }
@@ -594,17 +626,19 @@ export class StationKeyStore {
  * `passwordSet` faux : l'espace n'a pas de mot de passe, il ne peut être ouvert que sur le poste qui garde sa clé.
  * `recoverySheet` : feuille de secours de l'espace, s'il en a une (repère et date) ; l'accueil propose alors de s'en servir.
  */
-export const workspacePasswordNeededError = (directory: string, state: 'needed' | 'wrong' | 'none', sheet: RecoverySheet | null = null) =>
+export const workspacePasswordNeededError = (directory: string, state: 'needed' | 'wrong' | 'none' | 'lost', sheet: RecoverySheet | null = null) =>
   new PosError(
     'WORKSPACE_KEY_NEEDED',
     state === 'wrong'
       ? 'Ce mot de passe n’ouvre pas cet Espace de travail. Vérifiez-le (majuscules, accents) et réessayez.'
-      : state === 'none'
+      : state === 'lost' && !sheet
+        ? 'Le fichier des clés de ce poste est abîmé, sans doute par une coupure, et cet Espace de travail n’a pas de mot de passe : sa clé ne peut plus être lue ici. Restaurez une de ses sauvegardes.'
+      : state === 'none' || state === 'lost'
         ? sheet
           ? 'Cet Espace de travail est chiffré, sa clé n’est pas sur ce poste et il n’a pas de mot de passe : il s’ouvre ici avec sa clé de secours imprimée.'
           : 'Cet Espace de travail est chiffré, sa clé n’est pas sur ce poste et aucun mot de passe n’a été choisi pour lui : il ne peut être ouvert que sur le poste qui l’a créé. Ouvrez-le là-bas pour lui choisir un mot de passe, ou restaurez une de ses sauvegardes.'
         : 'Cet Espace de travail est chiffré et sa clé n’est pas encore sur ce poste : saisissez son mot de passe pour l’ouvrir ici.',
-    { directory, wrongPassword: state === 'wrong', passwordSet: state !== 'none', ...(sheet ? { recoverySheet: sheet } : {}) },
+    { directory, wrongPassword: state === 'wrong', passwordSet: state !== 'none' && state !== 'lost', ...(sheet ? { recoverySheet: sheet } : {}) },
   );
 
 /**
@@ -626,7 +660,7 @@ export function resolveWorkspaceKey(
   // poste (`keepWorkspaceKey`) qu'une fois la base ouverte avec elle (revue indépendante, I2 : une archive fabriquée
   // ne doit pas inscrire une fausse clé sur le poste).
   if (archived) return { key: archived, fromPassword: false, keep: true };
-  if (!file.password) throw workspacePasswordNeededError(where, 'none', recoverySheetOf(file));
+  if (!file.password) throw workspacePasswordNeededError(where, store.isDamaged() ? 'lost' : 'none', recoverySheetOf(file));
   if (password === undefined) throw workspacePasswordNeededError(where, 'needed', recoverySheetOf(file));
   const key = openKeyFile(file, password);
   if (!key) throw workspacePasswordNeededError(where, 'wrong', recoverySheetOf(file));

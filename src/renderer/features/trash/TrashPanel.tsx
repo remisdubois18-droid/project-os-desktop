@@ -24,6 +24,7 @@ import { RestoreItemButton, useRestoreItem } from './RestoreItemButton';
 import {
   TRASH_SCOPE_NOTE,
   emptyConfirmMessage,
+  filesLeftText,
   groupCount,
   groupTargets,
   groupTrash,
@@ -191,6 +192,8 @@ export function TrashTable({
 interface Loaded {
   groups: TrashGroup[];
   defs: Record<string, MethodDefinition>;
+  /** Fichiers effacés encore sur le disque (D-841). */
+  filesLeft: number;
 }
 
 const generations = loadGenerations();
@@ -215,7 +218,8 @@ async function loadTrash(scope: TrashScope, ctx: ProjectContext): Promise<Loaded
     ensureLatest(isLatest);
     for (const p of projects) if (!p.copy) await readOne(p, null);
   }
-  return { groups: groupTrash(entries), defs };
+  const { count } = await call('trash.filesLeft', {});
+  return { groups: groupTrash(entries), defs, filesLeft: count };
 }
 
 export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
@@ -271,6 +275,7 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
     const ok = await confirmWithAside(group.project.id, async (aside) => askConfirm({ title: 'Vider la corbeille ?', message: emptyConfirmMessage(n, group.project.name, aside, group.project.teamRights !== undefined) + (await timerWarning({ itemIds: group.items.map((i) => i.id) })), confirmLabel: 'Vider la corbeille', cancelLabel: 'Garder la corbeille' }));
     if (ok) await act(`empty:${group.project.id}`, () => erase(group.project.id, groupTargets(group)), 'Corbeille vidée');
   };
+  const left = filesLeftText(query.data?.filesLeft ?? 0);
   const rows = () => Array.from(tableRef.current?.querySelectorAll<HTMLElement>('tr[data-item-id]') ?? []);
   // Ligne d'où la fiche a été ouverte : si sa restauration la fait disparaître, le focus passe à la ligne qui prend sa place.
   const opened = useRef<{ id: string; index: number } | null>(null);
@@ -337,6 +342,11 @@ export function TrashPanel({ ctx }: { ctx: ProjectContext }) {
       <ErrorBanner error={error} />
       <ErrorBanner error={ownError} />
       {erasedAt && <ErasedCopiesNotice key={erasedAt} at={erasedAt} onClose={() => setErasedAt(null)} />}
+      {left && (
+        <div className="banner banner-warning" role="status" data-trash-files-left>
+          {left}
+        </div>
+      )}
       <ErrorBanner error={query.error} />
       {query.data === undefined && !query.error ? (
         <Spinner />

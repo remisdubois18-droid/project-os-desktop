@@ -46,7 +46,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
     for (const i of read?.read?.source.items ?? []) if (i.deletedAt === null) count.set(i.typeKey, (count.get(i.typeKey) ?? 0) + 1);
     return count;
   }, [read]);
-  const types = useMemo(() => (read?.read ? copyableTypes(read.read.source.types).filter((t) => present.has(t.key)) : []), [read, present]);
+  const types = useMemo(() => (read?.read ? copyableTypes(read.read.source.types, read.read.source.factTypes).filter((t) => present.has(t.key)) : []), [read, present]);
   const typeKeys = useMemo(() => {
     if (chosen) return [...chosen];
     const usual = types.filter((t) => TAKEN_FIRST.some((k) => t.traits.includes(k)));
@@ -152,7 +152,7 @@ export function KeepProjectDialog({ project, projects = [], onClose, onKept }: {
             )}
             {left.length > 0 && <p className="small muted">Ne sera pas pris : {left.join(' ')}</p>}
             <p className="small muted">
-              Les statuts, commentaires, fichiers, réunions, temps passés et automatismes ne sont pas gardés. Relisez ensuite les titres et les textes dans le modèle.
+              Les statuts, commentaires, fichiers, réunions, réservations, temps passés et automatismes ne sont pas gardés. Relisez ensuite les titres et les textes dans le modèle.
               {inTeam && ' Le modèle reste sur cet ordinateur tant que vous ne le proposez pas à l’équipe.'}
             </p>
           </>

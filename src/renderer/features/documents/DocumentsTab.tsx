@@ -94,6 +94,7 @@ function DocumentRow({ d, ctx, selected, onSelect, excerpt, folder, visas, opene
       <span className="documents-row-badges">
         <StateBadge workflow={findWorkflow(ctx.method.definition, d.item.typeKey)} state={d.item.state} />
         {d.workingCopy === 'modified' && <Badge tone="warning">Modifié hors application</Badge>}
+        {d.workingCopy === 'damaged' && <Badge tone="danger">Fichier abîmé</Badge>}
         {d.workingCopy === 'unreachable' && <Badge tone="warning">Fichier illisible pour l’instant</Badge>}
         {d.awaitingReview && <Badge tone="warning">Version {d.currentVersion} à examiner</Badge>}
         {d.apart && <Badge tone="warning">Versions faites en même temps</Badge>}

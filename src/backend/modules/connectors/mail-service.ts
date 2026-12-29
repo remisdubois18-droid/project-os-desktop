@@ -44,6 +44,7 @@ import { OUTCOME_UNKNOWN, imapList, imapProbe, mailServerProblems, secretForms, 
 import { cancellationIcs, invitationIcs, invitationSequence } from '../../../core/connectors/invitation-ics';
 import { invitationProblems } from '../../../core/connectors/microsoft/invitation';
 import { isKnownTimeZone } from '../../../core/connectors/ics';
+import { onceEach } from '../../../core/domain/mail-address';
 import { plural } from '../../../core/domain/text';
 import { mailNeedsSecret } from '../../../core/connectors/send-choice';
 import { invitedState, type InvitationTrace } from '../../../core/connectors/mail/invited';
@@ -600,7 +601,9 @@ export class MailService {
   private outgoing(r: AccountRow, p: { to: string[]; subject: string; body: string; meetingId?: string | undefined; invitation?: InvitationAsk | undefined; cancelInvitation?: true | undefined }, stamp: { date: string; messageId: string; boundary: string }, piece: Piece | null = null, shown?: number): { smtp: SmtpConfig; mail: OutgoingMail; event: SentEvent | null } {
     const smtp = this.smtpOf(r);
     if (!smtp) throw new PosError('VALIDATION', 'Ce compte n’a pas de serveur d’envoi (SMTP).');
-    const to = p.to.map((x) => x.trim());
+    const given = p.to.map((x) => x.trim());
+    // Une invitation nomme l'invité cité deux fois (`invitationProblems`) ; un message ne lui part qu'une fois.
+    const to = p.invitation ? given : onceEach(given);
     const bad = to.filter((x) => !validAddress(x));
     if (bad.length) throw new PosError('VALIDATION', `${bad.length > 1 ? 'Adresses invalides' : 'Adresse invalide'} : ${bad.join(', ')}. Rien n’a été envoyé.`);
     if (/[\r\n]/.test(p.subject)) throw new PosError('VALIDATION', 'Objet invalide (retour à la ligne) : rien n’a été envoyé.');

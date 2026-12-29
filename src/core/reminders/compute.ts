@@ -15,6 +15,7 @@ import { findState, findType, findWorkflow, roleDate } from '../domain/method-mo
 import { calendarFor, type WorkcalCalendars } from '../domain/workcal-resolve';
 import { compareMeetingStart } from '../meetings/order';
 import type { WorkCalendar } from '../domain/workdays';
+import { dueOr } from '../domain/work-due';
 import { riskReviewDeadlines } from '../raid/review';
 import { decisionReviewDeadlines } from '../decisions/follow-up';
 import { deliverableAcceptDeadlines } from '../deliverables/to-accept';
@@ -224,7 +225,7 @@ export function computeReminders(projects: readonly ReminderProject[], today: st
     // 4. Échéances proches : aujourd'hui, demain et jusqu'à +3 jours.
     for (const i of items) {
       if (placed.has(i.id) || !isOpen(i) || hasTrait(i, 'milestone') || hasTrait(i, 'meeting')) continue;
-      const date = dateOf(i, 'due');
+      const date = dueOr(def, i, dateOf(i, 'due'));
       if (date !== null && dayNumber(date) >= base && afterOf(i, date) <= SOON_DAYS) add('soon', i, date);
     }
 

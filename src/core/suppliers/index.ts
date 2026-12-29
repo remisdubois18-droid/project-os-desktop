@@ -74,6 +74,30 @@ export class SupplierDirectory<C extends Named = SupplierCard> {
   }
 }
 
+/**
+ * Fiches qui portent le même nom (par leur nom de fiche seul), groupées, chaque groupe trié par identifiant (EQ-11). Des réunions croisées faites
+ * chacune de son côté peuvent en laisser deux : on propose alors de les réunir, sans le faire d'office.
+ */
+export function supplierTwins<C extends Named>(cards: readonly C[]): C[][] {
+  // Deux fiches se télescopent dès qu'un nom de l'une (son nom de fiche ou une autre écriture) est aussi un nom de l'autre, comme `isDouble`.
+  const byKey = new Map<string, Map<string, C>>();
+  for (const card of cards) for (const label of [card.name, ...card.otherNames]) {
+    const key = supplierKey(label);
+    if (key !== '') (byKey.get(key) ?? byKey.set(key, new Map()).get(key)!).set(card.id, card);
+  }
+  const seen = new Set<string>();
+  const out: C[][] = [];
+  for (const group of byKey.values()) {
+    if (group.size < 2) continue;
+    const cardsOf = [...group.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+    const signature = cardsOf.map((c) => c.id).join(' ');
+    if (seen.has(signature)) continue;
+    seen.add(signature);
+    out.push(cardsOf);
+  }
+  return out;
+}
+
 /** Fiche gardée quand on en réunit deux : rien n'est remplacé, seul ce qui manque est repris, et les noms de l'autre restent reconnus. */
 export function mergedSupplier<C extends Omit<SupplierCard, 'rev' | 'id'>>(keep: C, other: Omit<SupplierCard, 'rev' | 'id'>): { card: C; lost: string[] } {
   const card = { ...keep, otherNames: cleanOtherNames(keep.name, [...keep.otherNames, other.name, ...other.otherNames]) };

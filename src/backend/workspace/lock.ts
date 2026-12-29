@@ -7,11 +7,12 @@
  * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { linkSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
 import { logTech, systemCodeOf } from '../app/tech-log';
+import { syncDirectory } from '../util/files';
 import { DB_FILE } from './layout';
 
 export interface LockInfo {
@@ -37,7 +38,14 @@ export interface LockInfo {
   bootId?: string;
   /** DATA-N02, Linux : heure de lancement du processus (champ 22 de /proc/<pid>/stat), pour ne pas confondre un numéro réattribué. */
   procStart?: string;
+  /**
+   * D-840 : verrou publié dont le contenu ne se lit plus (fichier vide après une coupure de courant). Jamais écrit : seulement ses
+   * octets, gardés pour le remettre tel quel ; `host` vaut alors `DAMAGED_LOCK_HOST` et `since` le nom unique du verrou.
+   */
+  damagedContent?: Buffer;
 }
+/** D-840 : tient lieu de poste dans la description d'un verrou illisible, dont on ne sait pas qui l'a posé. */
+export const DAMAGED_LOCK_HOST = 'verrou-illisible';
 export interface LockTakeOver { host: string; since: string }
 
 /** Linux : identifiant du démarrage en cours, sinon `null`. */
@@ -102,6 +110,20 @@ function zombie(pid: number): boolean {
 }
 const codeOf = (e: unknown) => (e as NodeJS.ErrnoException).code;
 
+/**
+ * Écrit un fichier neuf et attend qu'il soit sur le disque (D-840) : renommé sans cette attente, il peut se retrouver vide après une
+ * coupure de courant. Un système de fichiers qui ne sait pas attendre (certains partages) garde le comportement d'avant.
+ */
+function writeNewDurable(path: string, content: string | Buffer): void {
+  const fd = openSync(path, 'wx', 0o600);
+  try {
+    writeFileSync(fd, content);
+    try { fsyncSync(fd); } catch { /* attente refusée par ce système de fichiers : le contenu est écrit, sans cette garantie */ }
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** FDP-15 : fichier de l'identifiant de ce poste, dans le dossier des réglages du poste (jamais dans l'espace). */
 export const STATION_ID_FILE = 'station-id.json';
 
@@ -135,7 +157,7 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
     const temp = `${file}.${fresh}.tmp`;
     try {
       mkdirSync(settingsDir, { recursive: true, mode: 0o700 });
-      writeFileSync(temp, JSON.stringify({ id: fresh }), { flag: 'wx', mode: 0o600 });
+      writeNewDurable(temp, JSON.stringify({ id: fresh }));
       if (damaged) {
         logTech({ code: 'STATION_ID_DAMAGED' });
         renameSync(temp, file);
@@ -150,6 +172,7 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
           else unlinkSync(temp);
         }
       }
+      syncDirectory(settingsDir);
       secret = readSecret(file).secret ?? fresh;
     } catch (e) {
       try { unlinkSync(temp); } catch { /* déjà parti */ }
@@ -161,6 +184,19 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
 }
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet Espace de travail est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
+/** Lit un fichier ordinaire, jamais à travers un lien : le fichier contrôlé est celui qui est ouvert, puis celui qui porte encore ce nom. */
+function readPlainFile(file: string): Buffer {
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = fstatSync(fd, { bigint: true });
+    const named = lstatSync(file, { bigint: true });
+    if (!opened.isFile() || !named.isFile() || opened.ino !== named.ino) throw incomplete();
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function readOwner(path: string): { info: LockInfo; token: string | null } | null {
   try {
     const st = lstatSync(path);
@@ -171,9 +207,17 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
     if (names?.length === 0) return null;
     if (names && (names.length !== 1 || !/^[a-f0-9-]{36}\.json$/.test(names[0]!))) throw incomplete();
     const token = names?.[0] ?? null;
-    if (token && !lstatSync(join(path, token)).isFile()) throw incomplete();
-    const info = JSON.parse(readFileSync(token ? join(path, token) : path, 'utf8')) as LockInfo;
-    if (!Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
+    const content = readPlainFile(token ? join(path, token) : path);
+    let info: LockInfo;
+    try {
+      info = JSON.parse(content.toString('utf8')) as LockInfo;
+    } catch {
+      // Un verrou est publié d'un seul geste, déjà rempli : un contenu qui n'est pas du JSON a été abîmé après coup. Son nom unique
+      // permet de ne retirer que lui, après confirmation. Un ancien verrou (fichier seul) n'a pas ce nom : refus, comme avant.
+      if (!token) throw incomplete();
+      return { info: { pid: 0, host: DAMAGED_LOCK_HOST, since: token, appVersion: '', nonce: token.slice(0, -'.json'.length), damagedContent: content }, token };
+    }
+    if (info === null || typeof info !== 'object' || !Number.isSafeInteger(info.pid) || info.pid <= 0 || typeof info.host !== 'string' || !info.host ||
         typeof info.since !== 'string' || !info.since || typeof info.appVersion !== 'string' ||
         (info.user !== undefined && typeof info.user !== 'string') || (info.account !== undefined && typeof info.account !== 'boolean') || (token && `${info.nonce}.json` !== token) ||
         (info.uptimeAt !== undefined && !Number.isFinite(info.uptimeAt)) || (info.bootId !== undefined && typeof info.bootId !== 'string') || (info.procStart !== undefined && typeof info.procStart !== 'string')) throw incomplete();
@@ -250,7 +294,8 @@ export class WorkspaceLock {
     let takenOver: LockInfo | null = null;
     let takenOverSame = false;
     try {
-      writeFileSync(join(prepared, token), JSON.stringify(info), { flag: 'wx', mode: 0o600 });
+      writeNewDurable(join(prepared, token), JSON.stringify(info));
+      syncDirectory(prepared);
       for (let attempt = 0; attempt < 5; attempt++) {
         try {
           // POSIX et Windows refusent le remplacement d'un répertoire non vide.
@@ -260,6 +305,7 @@ export class WorkspaceLock {
           renameSync(prepared, path);
           published = true;
           heldTokens.add(token);
+          syncDirectory(dirname(path));
           return new WorkspaceLock(path, token, takenOver, takenOverSame);
         } catch (e) {
           if (!['EEXIST', 'ENOTEMPTY', 'ENOTDIR', 'EISDIR', 'EPERM', 'EACCES'].includes(codeOf(e) ?? '')) throw e;
@@ -278,6 +324,20 @@ export class WorkspaceLock {
             throw new PosError('WORKSPACE_LOCKED',
               'Cet Espace de travail porte un verrou d’une ancienne version. Sa reprise automatique est refusée, même après confirmation, pour éviter une ouverture simultanée. Vérifiez l’arrêt de toutes les anciennes instances sur tous les postes, conservez une copie du dossier de l’Espace de travail, puis faites retirer uniquement le fichier « .project-os.lock » avant de rouvrir.',
               { legacyLock: true, host: current.host, since: current.since, user: current.user ?? null });
+          }
+          if (current.damagedContent) {
+            // D-840 : on ne sait pas qui l'a posé. Jamais repris d'office : la personne confirme, et la confirmation cite ce verrou-là.
+            if (opts.takeOver?.host !== current.host || opts.takeOver.since !== current.since) {
+              throw new PosError('WORKSPACE_LOCKED',
+                opts.takeOver
+                  ? 'Le verrou de l’Espace de travail a changé depuis son affichage. Rien n’a été repris.'
+                  : 'La marque qui dit qui utilise cet Espace de travail est illisible, sans doute après une coupure de courant. Vérifiez que personne ne l’utilise avant de le reprendre.',
+                { host: current.host, since: current.since, user: null, account: false, otherHost: false, canTakeOver: true, damaged: true, ...(opts.takeOver ? { changed: true } : {}) });
+            }
+            takenOver = current;
+            takenOverSame = false;
+            retire(path, owner.token);
+            continue;
           }
           // Ce poste : son identifiant, ou (verrou d'une version antérieure) le nom de l'ordinateur (D-379 reste juste après la mise à jour).
           const otherHost = current.host !== info.host && current.host !== hostname();
@@ -395,7 +455,7 @@ export class WorkspaceLock {
     // Erreur passagère (antivirus sous Windows) : jusqu'à 8 nouveaux essais, comme les renommages (RCD-07).
     for (let attempt = 0; ; attempt++) {
       try {
-        writeFileSync(join(this.path, `${previous.nonce}.json`), JSON.stringify(previous), { flag: 'wx', mode: 0o600 });
+        writeNewDurable(join(this.path, `${previous.nonce}.json`), previous.damagedContent ?? JSON.stringify(previous));
         break;
       } catch (e) {
         if (attempt < 8 && transient(e)) {

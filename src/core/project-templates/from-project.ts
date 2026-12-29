@@ -14,8 +14,10 @@ import { firstPlannedDate, planProjectCopy, type PlanSkipped, type ProjectCopyIn
 import { normalizeName } from '../domain/workcal-resolve';
 import type { WorkCalendar } from '../domain/workdays';
 import { linkedIds } from '../domain/link-fields';
+import { localDay, localTime } from '../reminders/personal';
+import { mapRunsheets, withStepRoles } from './edit';
 import { dayOf, isProjectStart, onWorkday } from './days';
-import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateContent, type ProjectTemplateItem } from './model';
+import { PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, type ProjectTemplateContent, type ProjectTemplateItem, type ProjectTemplateRunsheet } from './model';
 
 export interface FromProjectInput {
   source: Omit<ProjectCopyInput, 'typeKeys' | 'dates'>;
@@ -183,6 +185,21 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     }));
     return item;
   });
+  // Un déroulé tombé le jour de son élément garde le jour de celui-ci, même un jour chômé ramené au jour de travail d'avant.
+  const runsheets = plan.runsheets.map((r): ProjectTemplateRunsheet => {
+    const day = localDay(new Date(r.startAt));
+    const at = plan.items.find((i) => i.sourceId === r.itemSourceId);
+    const same = at && typeOf.get(at.typeKey)!.fields.find((f) => f.type === 'date' && at.fields[f.key] === day)?.key;
+    const known = same === undefined ? undefined : items.find((i) => i.key === keyOf.get(at!.sourceId))!.days[same];
+    return {
+      title: r.title,
+      notes: r.notes,
+      ...(at ? { item: keyOf.get(at.sourceId)! } : {}),
+      day: known ?? toDay(day, 'start') ?? 0,
+      time: localTime(new Date(r.startAt)),
+      steps: r.steps.map(({ assignee, ...s }) => ({ ...s, ...(assignee === null ? {} : { role: hold(assignee) }) })),
+    };
+  });
   if (roles.length > PROJECT_TEMPLATE_ROLES_MAX) return { ok: false, message: TOO_MANY_PEOPLE };
 
   const pairs = new Set<string>();
@@ -214,10 +231,11 @@ export function templateFromProject(a: FromProjectInput): FromProjectResult {
     phases,
     items,
     links,
+    ...(runsheets.length > 0 ? { runsheets } : {}),
   };
   const said = [...roles.filter((r) => !r.profile).map((r) => r.person), ...(a.profiles ?? []).flatMap((p) => p.aliases)].map(cites);
   const names = (value: unknown): boolean => (typeof value === 'string' ? said.some((s) => s(value)) : typeof value === 'object' && value !== null && Object.values(value).some(names));
-  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title)];
+  const named = [...(names(content.description) || names(projectFields) ? ['Fiche du projet'] : []), ...items.filter((i) => names([i.title, i.fields, i.labels, i.lists.map((l) => [l.title, l.entries.map((e) => e.text)])])).map((i) => i.title), ...runsheets.filter((r) => names([r.title, r.notes, r.steps.map((s) => [s.title, s.details])])).map((r) => r.title)];
   return { ok: true, content, roles, named, lost: { ...plan.skipped, projectRefsCleared: a.withSheet ? plan.skipped.projectRefsCleared : 0, datesDropped } };
 }
 
@@ -245,6 +263,7 @@ export function nameRoles(content: ProjectTemplateContent, wanted: ReadonlyMap<s
     roles,
     projectPeople: people(content.projectPeople),
     methodRoles: Object.fromEntries(Object.entries(content.methodRoles).flatMap(([k, v]) => (kept.has(v) ? [[k, kept.get(v)!] as const] : []))),
+    ...mapRunsheets(content, (r) => withStepRoles(r, (k) => kept.get(k))),
     items: content.items.map((i) => ({
       ...i,
       people: people(i.people),

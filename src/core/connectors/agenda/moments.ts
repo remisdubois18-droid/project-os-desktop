@@ -17,14 +17,17 @@ export const isDay = (m: AgendaMoment): m is { date: string } => 'date' in m;
  * Instant d'une heure civile. Heure qui n'existe pas (passage à l'heure d'été) : décalage d'avant le changement ; heure qui
  * existe deux fois (passage à l'heure d'hiver) : la seconde, celle de l'heure d'hiver.
  */
-export function zonedInstant(date: string, time: string, zone: string): number {
+export const zonedInstant = (date: string, time: string, zone: string): number => instantWith(date, time, (at) => zoneOffsetMinutes(zone, at) * 60_000);
+
+/** Même règle, pour un décalage (ms) donné par une fonction : fuseau décrit par un fichier (`file-zones.ts`). */
+export function instantWith(date: string, time: string, offsetAt: (instant: number) => number): number {
   const wall = Date.parse(`${date}T${time}:00Z`);
-  const first = zoneOffsetMinutes(zone, wall);
-  const at = wall - first * 60_000;
-  const second = zoneOffsetMinutes(zone, at);
+  const first = offsetAt(wall);
+  const at = wall - first;
+  const second = offsetAt(at);
   if (second === first) return at;
-  const again = wall - second * 60_000;
-  return zoneOffsetMinutes(zone, again) === second ? again : wall - Math.min(first, second) * 60_000;
+  const again = wall - second;
+  return offsetAt(again) === second ? again : wall - Math.min(first, second);
 }
 
 /** Jour et heure civils d'un instant dans un fuseau. */

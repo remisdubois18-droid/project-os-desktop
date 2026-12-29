@@ -83,6 +83,7 @@ describe('la vague change de date', () => {
 
   it('une annulation qui défait deux déplacements d’un coup ramène le déroulé', async () => {
     const r = await creer('Bascule', '2031-03-10');
+    await changer({ fin: '2031-03-31' });
     await changer({ debut: '2031-03-12' });
     await changer({ debut: '2031-03-17' });
     await changer({ debut: '2031-03-10' }, true);
@@ -93,7 +94,7 @@ describe('la vague change de date', () => {
     const r = await creer('Bascule', '2031-03-10');
     const type = waveTypeOf(def)!;
     await app.call('flow.save', { projectId, name: 'Repousser', spec: { typeKey: type, when: { kind: 'field', field: 'debut' }, only: [], then: [{ kind: 'date', field: 'debut', days: 20 }] } });
-    await changer({ debut: '2031-03-17' });
+    await changer({ debut: '2031-03-17', fin: '2031-03-19' });
     const jour = (await app.call('items.get', { id: vague })).fields.debut as string;
     expect(jour).not.toBe('2031-03-17');
     expect(await debut(r.id)).toBe(`${jour} 20:00`);
@@ -114,7 +115,7 @@ describe('la vague change de date', () => {
     const { rev } = await app.call('items.get', { id: vague });
     await app.call('items.update', { id: vague, rev, title: 'Vague pilote' });
     await changer({ debut: null });
-    await changer({ debut: '2031-05-05' });
+    await changer({ debut: '2031-05-05', fin: '2031-05-07' });
     expect(await debut(r.id)).toBe('2031-03-10 20:00');
   });
 

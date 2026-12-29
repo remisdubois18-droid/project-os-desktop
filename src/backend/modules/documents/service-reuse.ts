@@ -15,6 +15,7 @@ import { missingRefusal } from './folder';
 import { keptBindings } from '../../../core/documents/auto-bindings';
 import { generationStartValues } from '../../../core/documents/generation-fields';
 import { checkOtherProjectSource, OTHER_PROJECT_NOTE, planFields, planSlots, REUSE_LIMITS, slotsAvailability, UNSAVED_SOURCE_NOTE, unsavedCopySentence, type CarryOverTrace, type CarryOverValue } from '../../../core/documents/reuse';
+import { generationBehind } from '../../../core/documents/lineage';
 import { normalizeFieldValue } from '../../../core/domain/fields';
 import type { ReusePlan, ReuseSourceProject, ReuseSources } from '../../../core/contracts/api/documents';
 import { type CarryOverParam, DOCUMENT_ENTITY, REUSE_SOURCE_LIMITS, type ReferenceValues, type TemplateRow, type TemplateVersionRow, projectDeletedAt, restrictionMap, storedRestriction, versionRead, type VersionRow } from './service-support';
@@ -227,7 +228,9 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
     }
     // La copie de travail modifiée hors application n'est pas une version : `generate` l'enregistrerait d'abord.
     const latest = rows[rows.length - 1]!;
-    if (this.workingStatus(src.details, latest, false) === 'modified') {
+    const copy = this.workingStatus(src.details, latest, false);
+    if (copy === 'damaged' && mode === 'previous') throw this.damagedRefusal(src.item.id);
+    if (copy === 'modified' || copy === 'damaged') {
       if (mode === 'previous') throw new PosError('VALIDATION', unsavedCopySentence(Number(latest.version) + 1));
       notes.push(UNSAVED_SOURCE_NOTE);
     }
@@ -245,7 +248,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
       if (report.unavailable !== null) availability = { available: false, reason: report.unavailable };
       else {
         divergences = report.divergences;
-        const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(row.version)).pop();
+        const base = rows.find((r) => Number(r.version) === report.baseVersion);
         // D-345 : un emplacement rempli par une ligne de liste ne porte pas la donnée du projet : jamais « déjà identique ».
         const merged = storedMerge(parseJson<Record<string, unknown> | null>(base?.report ?? null, null));
         sourceBindings = parseJson<Binding[]>(base?.bindings ?? null, []).filter((b) => !(merged && b.slot in merged.values));
@@ -299,7 +302,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
       return { report: { documentId, versionId: '', version: 0, baseVersion: null, divergences: [], unavailable: 'Ce document n’a encore aucune version.' }, fileRefusal: null };
     }
     const head = { documentId, versionId: target.id, version: Number(target.version) };
-    const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= Number(target.version)).pop();
+    const base = generationBehind(rows, target, (r) => r.source === 'generated', (r) => this.mergeField(documentId, r.id).resumedFrom);
     if (!base || !base.bindings || !base.reference_values) {
       return { report: { ...head, baseVersion: null, divergences: [], unavailable: 'Cette version n’est pas issue d’un modèle : aucune donnée de référence à comparer.' }, fileRefusal: null };
     }
@@ -517,7 +520,7 @@ export abstract class DocumentReuse extends DocumentTemplateEditor {
       if (fileRefusal) throw fileRefusal;
       const c = this.docContext(documentId);
       const rows = this.versionRows(documentId);
-      const base = rows.filter((r) => r.source === 'generated' && Number(r.version) <= report.version).pop();
+      const base = rows.find((r) => Number(r.version) === report.baseVersion);
       const bindings = parseJson<Binding[]>(base?.bindings, []);
       const d = report.divergences.find((x) => x.key === key);
       if (!d) throw new PosError('NOT_FOUND', 'Cet écart n’existe plus (données ou document déjà alignés).', { key });

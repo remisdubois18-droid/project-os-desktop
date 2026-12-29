@@ -3,7 +3,7 @@
  * récent est refusé sans être modifié.
  */
 import { chmodSync, existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
-import { isAbsolute, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { userInfo } from 'node:os';
 import { PosError } from '../../core/contracts/errors';
 import type { Actor, WorkspaceInfo } from '../../core/contracts/entities';
@@ -18,6 +18,7 @@ import { renameWithRetrySync, TEMP_SUFFIX, writeFileAtomic } from '../util/files
 import { explainWorkspaceFsFailure } from './fs-failure';
 import { settleAsideFiles } from './aside-events';
 import { attachFileChecks, quickInspect, stopFileChecks, verifyInBackground, VerifiedFiles } from './file-checks';
+import { keepKnownRules, KNOWN_SCHEMA_FILE } from './known-schema';
 import { WorkspaceLock, type LockTakeOver } from './lock';
 import { logTech, systemCodeOf } from '../app/tech-log';
 import { DOCUMENTS_FILES_PREFIX, reinstateRecoveredFiles, attachDocumentsFolder, documentsRangedOutside, fileProblemError, inspectFilesOnDisk, inspectSteps, requiredFiles, requireDataIntegrity, setDamagedFiles, type FileProblem } from './integrity';
@@ -201,6 +202,12 @@ function plainDatabaseId(path: string): string | null {
   }
 }
 
+/** Base de 0 octet (coupure, copie interrompue) : SQLite la prendrait pour une base neuve. Absente : dit par l'ouverture, comme avant. */
+function emptyDatabase(path: string): boolean {
+  const st = statSync(path, { throwIfNoEntry: false });
+  return st !== undefined && st.isFile() && st.size === 0;
+}
+
 /** Identifiant de l'espace lu dans la base, sans rien écrire ; `null` si la table ou la ligne manque (RCD-18). */
 function metaIdIfReadable(db: Db): string | null {
   try {
@@ -293,6 +300,10 @@ export class WorkspaceManager {
       teamIdOf: (() => {
         const provider = this.opts.modules.find((m) => m.teamIdOf);
         return provider ? provider.teamIdOf!.bind(provider) : null;
+      })(),
+      teamMemberIdOf: (() => {
+        const provider = this.opts.modules.find((m) => m.teamMemberIdOf);
+        return provider ? provider.teamMemberIdOf!.bind(provider) : null;
       })(),
       teamNamesOf: (() => {
         const provider = this.opts.modules.find((m) => m.teamNamesOf);
@@ -503,6 +514,7 @@ export class WorkspaceManager {
     let lock: WorkspaceLock;
     try {
       manifest = readManifest(directory);
+      if (emptyDatabase(paths.db)) throw new PosError('WORKSPACE_INVALID', DAMAGED_DATABASE_MESSAGE, { directory }); // DON-16
       // SEC-N02 : une base en clair n'est jamais prise pour celle d'un espace chiffré. Tri fait avant le verrou et le
       // durcissement du dossier : un refus n'écrit rien dans l'espace.
       if (plainDatabase(paths.db)) {
@@ -699,6 +711,10 @@ export class WorkspaceManager {
         });
       }
       requireDataIntegrity(db);
+      const pending = pendingMigrations(db, this.migrations());
+      // D-843 : avant la copie de sécurité d'une mise à jour, qui sinon porterait ces règles et serait refusée à sa restauration.
+      const strangeRules = keepKnownRules(db, this.migrations(), join(dirname(this.opts.keys.file), KNOWN_SCHEMA_FILE));
+      if (strangeRules > 0) databaseTouched = true;
       // Avant tout contrôle de fichier, et avant la mise à jour de la base : la copie de sécurité faite juste avant lit aussi ces contenus.
       this.attachContents(db, directory);
       // Documents rangés hors de l'espace (P4B) : leur contrôle relève du dossier réglé, leur absence ne bloque pas l'ouverture.
@@ -718,7 +734,6 @@ export class WorkspaceManager {
       // D-379 (DATA-N05) : sans mise à jour en attente, l'ouverture ne relit plus le contenu des fichiers conservés (présence,
       // nature et taille seulement) ; leurs empreintes sont relues ensuite en arrière-plan, sauf celles que ce poste a déjà
       // vérifiées sans changement depuis. Avec une mise à jour en attente, tout est relu avant (sauvegarde de sécurité).
-      const pending = pendingMigrations(db, this.migrations());
       this.verified.load();
       const inspected = pending.length > 0
         ? { ...(await this.inspectBeforeUpdate(db, directory, documentsFolder !== null, opts)), toHash: [] }
@@ -843,6 +858,17 @@ export class WorkspaceManager {
           });
         }
       });
+      if (strangeRules > 0) {
+        session.tx(() =>
+          session.record({
+            projectId: null,
+            entityKind: 'workspace',
+            entityId: session.info.id,
+            action: 'schema_rules_removed',
+            data: { count: strangeRules, summary: `Règles de la base inconnues de l’application, retirées ou remises d’origine à l’ouverture : ${strangeRules}` },
+          }),
+        );
+      }
       const rewritten = recovery?.changed ? recovery : null;
       const recoveryDiffered = recovery?.differed === true && !recreatedKeyFile;
       if (rewritten) {
@@ -948,8 +974,10 @@ export class WorkspaceManager {
             // FDP-15 : le poste n'est plus nommé (identifiant interne, ni écrit ni montré) ; le compte qui tenait l'espace l'est.
             data: {
               previousUser: previous.user ?? null,
-              previousSince: previous.since,
-              summary: lock.takenOverSameStation
+              previousSince: previous.damagedContent ? null : previous.since,
+              summary: previous.damagedContent
+                ? 'Espace de travail repris après confirmation : la marque qui dit qui l’utilise était illisible (sans doute une coupure de courant)'
+                : lock.takenOverSameStation
                 ? `Espace de travail repris après confirmation : il semblait encore ouvert sur ce poste${heldBy} (verrou resté après un arrêt brutal ou autre fenêtre du logiciel)`
                 : `Espace de travail repris sur ce poste après confirmation : il était ouvert sur un autre poste${heldBy}`,
             },

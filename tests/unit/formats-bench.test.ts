@@ -133,8 +133,11 @@ function placeholderCells(entries: { name: string; data: Buffer }[]): Map<string
   return out;
 }
 
-/** Classeur sans les noms définis de relecture ni la demande de recalcul à l'ouverture (D-670, classeur à formules), posés à la génération. */
-const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '').replace(/<calcPr fullCalcOnLoad="1"\/>/, '');
+/** Réglages d'impression posés à la génération (D-883) : titres de tableau répétés, feuille ajustée à la largeur. */
+const withoutPrintSetup = (xml: string) => xml.replace('<w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>', '').replace('<w:trPr><w:cantSplit/></w:trPr>', '').replace('<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>', '').replace('<pageSetup fitToHeight="0"/>', '');
+
+/** Classeur sans les noms définis de relecture, les titres répétés à l'impression (D-883) ni la demande de recalcul à l'ouverture (D-670, classeur à formules), posés à la génération. */
+const withoutPosNames = (xml: string) => xml.replace(/<definedName name="_pos\.[^"]*"[^>]*>[^<]*<\/definedName>/g, '').replace(/<definedName name="_xlnm\.Print_Titles"[^>]*>[^<]*<\/definedName>/g, '').replace('<definedNames></definedNames>', '').replace(/<calcPr fullCalcOnLoad="1"\/>/, '');
 
 /** Paquets seulement : les documents ODF à plat (un seul fichier XML) ont leur banc, `formats-plat.test.ts` (mission 3). */
 // Bancs propres : documents à plat (`formats-plat.test.ts`), texte enrichi (`formats-rtf.test.ts`), formats importés
@@ -191,8 +194,8 @@ describe.each(valid.map((f) => [f.format, f] as const))('%s — banc du corpus',
       if (TEXT_PARTS.test(b.name)) {
         // Présentations : valeurs générées non balisées (PowerPoint ; ODF depuis la mission 4, aucun signet) : repérées par leur rang.
         const ranks = ['pptx', 'pptm', 'odp'].includes(format) ? placeholderRanks(tb) : undefined;
-        expect(skeleton(ta, ranks), b.name).toBe(skeleton(tb, ranks));
-      } else if (cells && SHEET_PARTS.test(b.name)) expect(sheetSkeleton(ta, cells.get(b.name) ?? new Set()), b.name).toBe(sheetSkeleton(tb, cells.get(b.name) ?? new Set()));
+        expect(withoutPrintSetup(skeleton(ta, ranks)), b.name).toBe(skeleton(tb, ranks));
+      } else if (cells && SHEET_PARTS.test(b.name)) expect(withoutPrintSetup(sheetSkeleton(ta, cells.get(b.name) ?? new Set())), b.name).toBe(sheetSkeleton(tb, cells.get(b.name) ?? new Set()));
       else if (cells && b.name === 'xl/workbook.xml') expect(withoutPosNames(ta), b.name).toBe(tb);
       else if (!PACKAGE_TYPE_PARTS.has(b.name)) expect(a.data.equals(b.data), b.name).toBe(true);
     }

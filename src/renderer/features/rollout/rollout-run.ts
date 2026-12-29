@@ -9,7 +9,9 @@ import { decidedByPeople } from '../../../core/domain/flows';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { searchFold } from '../../../core/domain/search-text';
 import { rolloutRow, skippedSteps } from '../../../core/rollout/compute';
-import type { RolloutGrid } from '../../../core/rollout/config';
+import type { WorkCalendar } from '../../../core/domain/workdays';
+import { rolloutConfigOf, type RolloutGrid } from '../../../core/rollout/config';
+import { shiftedDates } from '../../../core/rollout/waves';
 import type { Atomic, CallFn } from '../../api/atomic';
 import { changeStatus, changeValues, doneTarget, undoGesture, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from '../projects/tasks/task-gestures';
 
@@ -125,6 +127,19 @@ export const noteStep = (atomic: Atomic<CallFn>, def: MethodDefinition, grid: Ro
     const values = await changeValues(inLot(call), items, (item) => stepPatch(grid, item, stepKey, change), def);
     const moves = follow ? await moveEach(call, def, values.changed, followingStatus(def, grid, today, change.kind === 'undone' || change.kind === 'needed')) : { changed: [], skipped: [], undo: null };
     return { changed: values.changed, skipped: values.skipped, kept: moves.skipped, moved: moves.changed, undo: steps(values.undo, moves.undo) };
+  });
+
+/** Décale de `days` jours les dates prévues des étapes encore à faire (D-864) ; `team` : jours de travail de l'équipe, `null` s'ils ne sont pas lus. */
+export const shiftRows = (atomic: Atomic<CallFn>, def: MethodDefinition, items: readonly Item[], days: number, team: WorkCalendar | null): Promise<RolloutResult> =>
+  atomic(async (call) => {
+    const grids = rolloutConfigOf(def)?.grids ?? [];
+    const patch = (item: Item): TaskPatch | { why: string } => {
+      const grid = grids.find((g) => g.typeKey === item.typeKey);
+      const fields = grid && shiftedDates(def, grid, item, days, team);
+      return fields ? { fields } : { why: 'aucune date prévue à décaler' };
+    };
+    const r = await changeValues(inLot(call), items, patch, def);
+    return { changed: r.changed, skipped: r.skipped, kept: [], moved: [], undo: steps(r.undo) };
   });
 
 export const setWave = (atomic: Atomic<CallFn>, def: MethodDefinition, grid: RolloutGrid, items: readonly Item[], waveId: string | null): Promise<RolloutResult> =>

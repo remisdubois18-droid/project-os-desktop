@@ -6,7 +6,7 @@ import { existsSync, lstatSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { PosError } from '../../../../core/contracts/errors';
-import { withCodexBlock, withoutCodexBlock, type ConfigRefusal } from '../../../../core/providers/reading/codex-config';
+import { withCodexBlock, withNewCode, withoutCodexBlock, type ConfigRefusal } from '../../../../core/providers/reading/codex-config';
 import { readBoundedFile } from '../../../util/bounded-file';
 import { writePrivateFileDurable } from '../../../util/files';
 import { isNetworkPath } from '../../../util/paths';
@@ -71,6 +71,26 @@ export function addToChatGpt(port: number, code: string): string {
   if ('refusal' in next) throw new PosError('CONFLICT', REFUSALS[next.refusal]);
   write(file, read, next.text);
   return file;
+}
+
+/** ChatGPT peut écrire ce fichier au même moment. */
+const RENEW_TRIES = 3;
+/** Change le code dans le passage déjà présent. `absent` : il n'y est plus ; `failed` : le fichier n'a pas pu être lu ou écrit. */
+export function renewInChatGpt(port: number, code: string): 'done' | 'absent' | 'failed' {
+  for (let i = 0; i < RENEW_TRIES; i += 1) {
+    try {
+      if (!chatGptFound()) return 'absent';
+      const file = join(folder(), 'config.toml');
+      const read = current(file);
+      const next = withNewCode(read, port, code);
+      if (next === null) return 'absent';
+      write(file, read, next);
+      return 'done';
+    } catch {
+      // Nouvel essai.
+    }
+  }
+  return 'failed';
 }
 
 /** Retire le passage qui mène à cette adresse, s'il y est ; celui d'un autre Espace de travail reste. Faux : il a pu rester. */

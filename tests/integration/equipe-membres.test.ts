@@ -36,6 +36,13 @@ describe('créer', () => {
     expect([view.name, view.admin, view.members.map((m) => [m.name, m.me, m.devices.map((d) => [d.label, d.here])])]).toEqual(['Équipe projets', true, [['Ana', true, [['Portable', true]]]]]);
     expect(view.profiles.map((p) => p.name)).toEqual(['Lecture', 'Modification', 'Suppression']);
   });
+  it('refuse un nom de membre qui mêle des alphabets sosies, à la création comme à l’invitation (EQ-12)', async () => {
+    const bo = await post('bo');
+    await expect(bo.call('team.create', { name: 'Autre', memberName: '\u0410na', personId: null, deviceLabel: 'Fixe', folderPath: at })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(ana.call('team.invite', { who: newcomer('\u0410na') })).rejects.toMatchObject({ code: 'VALIDATION' });
+    // Un nom dans un seul alphabet passe.
+    expect((await ana.call('team.invite', { who: newcomer('Bo') })).code).toBeTruthy();
+  });
   it('ne laisse ni équipe ni clé quand le dossier ne convient pas', async () => {
     const bo = await post('bo');
     await expect(bo.call('team.create', { name: 'Autre', memberName: 'Bo', personId: null, deviceLabel: 'Fixe', folderPath: at })).rejects.toThrow(/ne convient pas/);

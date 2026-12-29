@@ -13,6 +13,7 @@ import { kanbanSansStatut, launch, sandbox, shot, type Sandbox } from './app';
 import { applyHostedDisplay, dragCardToPosition } from './helpers/kanban';
 import { ongletProjet } from './helpers/onglets-projet';
 import { rubrique, nouveauProjet } from './helpers/espaces';
+import { estUneLecture } from './helpers/lectures-de-fond';
 
 /** Mots remplacés à l'écran (liste de l'essai de lecture `m1-mots-ecrans`, lue dans les glossaires). */
 const MOTS = /(?<![\p{L}\p{N}_])(workflows?|objets?|traits?|Studio|dérogations?|déroger)(?![\p{L}\p{N}_])/iu;
@@ -169,8 +170,7 @@ test('l’essai d’une méthode : la raison du moteur dit « élément », aucu
 
   const faits = await calls(app);
   // Lectures seules : le centre de rappels lit aussi le profil, la liste des personnes et la marque « vu » de « Pour vous » (BAO-21, D-259) ; le menu lit « À vérifier » de l'équipe (D-537) ; « Pour vous » relit les saisies en attente, et les rappels les suites des projets clos (D-794), selon le moment.
-  const lectures = new Set(['methods.validate', 'followups.projects', 'shell.getQuickAddShortcut', 'projects.list', 'workcal.get', 'profile.get', 'people.list', 'activity.seen', 'team.review', 'ui.waitingDrafts']);
-  expect(faits.filter((f) => !lectures.has(f)), `appels pendant l’essai : ${faits.join(', ')}`).toEqual([]);
+  expect(faits.filter((f) => !estUneLecture(f)), `appels pendant l’essai : ${faits.join(', ')}`).toEqual([]);
   expect(await api(page, 'projects.list', {})).toEqual(projetsAvant);
   await app.close();
 });

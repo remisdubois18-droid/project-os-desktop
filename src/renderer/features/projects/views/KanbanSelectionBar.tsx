@@ -8,6 +8,7 @@
 import { useEffect, useState } from 'react';
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
+import { asNew } from '../../../../core/domain/happened-fields';
 import { countedCards } from '../../../../core/domain/board-done';
 import { COPY_MAX_CARDS, orderSelection, planMoveCards, type CardPlacement, type SelectionColumn } from '../../../../core/domain/board-selection';
 import type { StatusLayout } from '../../../../core/domain/board-status';
@@ -249,7 +250,7 @@ export function KanbanSelectionLayer(p: SelectionLayerProps) {
     const entries = ordered
       .map((id) => p.placement.items.find((i) => i.id === id))
       .filter((i): i is Item => !!i)
-      .map((item) => ({ item, type: p.def.objectTypes.find((t) => t.key === item.typeKey)! }));
+      .map((item) => ({ item: asNew(p.def, item), type: p.def.objectTypes.find((t) => t.key === item.typeKey)! }));
     const plan = planCopyPlacements(p.placement, ordered);
     if (plan.overLimit.length > 0 && !(await p.guard.ask(copyLimit(plan.overLimit.map((o) => ({ column: o.label, count: o.count, limit: o.limit })))))) return;
     await guarded(async () => {
