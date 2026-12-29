@@ -3,7 +3,8 @@
  * méthode n'a à la déclarer. Un paiement par ligne, « AAAA-MM-JJ : montant », lisible telle quelle dans l'historique.
  *
  * Le dernier paiement n'y est pas : la date de paiement de la facture vaut pour tout ce qui restait. Vider cette date ne perd donc aucun
- * paiement partiel, et une facture payée en une fois reste ce qu'elle était.
+ * paiement partiel, et une facture payée en une fois reste ce qu'elle était. Sa somme est notée à part (`outil_solde`, même écriture) : dans
+ * une équipe, un paiement partiel arrivé d'ailleurs après elle se voit alors (« déjà payés pour… »). Elle ne vaut que pour sa date.
  */
 import type { ProcurementInstallment } from '../contracts/api/procurement';
 import type { FieldValues } from '../contracts/entities';
@@ -12,7 +13,11 @@ import { isIsoDate } from '../domain/dates';
 import { roundAmount } from '../finance/format';
 
 export const PAYMENTS_FIELD = 'outil_paiements';
-const PAYMENTS_DEF: FieldDef = { key: PAYMENTS_FIELD, label: 'Paiements partiels', type: 'longtext' };
+export const LAST_PAYMENT_FIELD = 'outil_solde';
+const DEFS: readonly FieldDef[] = [
+  { key: PAYMENTS_FIELD, label: 'Paiements partiels', type: 'longtext' },
+  { key: LAST_PAYMENT_FIELD, label: 'Dernier paiement', type: 'text' },
+];
 const LINE = /^(\d{4}-\d{2}-\d{2}) : (\d{1,15}(?:\.\d{1,2})?)$/;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -22,14 +27,19 @@ export function paymentToolFields(def: MethodDefinition | undefined, typeKey: st
   const block = isRecord(def?.modules) ? def.modules.procurement : undefined;
   const pieces = isRecord(block) && Array.isArray(block.pieces) ? block.pieces : [];
   if (!pieces.some((p) => isRecord(p) && p.kind === 'invoice' && p.typeKey === typeKey)) return [];
-  return (def?.objectTypes ?? []).find((t) => t.key === typeKey)?.fields.some((f) => f.key === PAYMENTS_FIELD) ? [] : [{ ...PAYMENTS_DEF }];
+  const own = (def?.objectTypes ?? []).find((t) => t.key === typeKey)?.fields ?? [];
+  return DEFS.filter((d) => !own.some((f) => f.key === d.key)).map((d) => ({ ...d }));
 }
 
-export const paymentToolFieldDef = (key: string): FieldDef | undefined => (key === PAYMENTS_FIELD ? { ...PAYMENTS_DEF } : undefined);
+export function paymentToolFieldDef(key: string): FieldDef | undefined {
+  const found = DEFS.find((d) => d.key === key);
+  return found && { ...found };
+}
 
 /** Du plus ancien au plus récent ; une ligne illisible n'est pas un paiement. */
-export function installmentsOf(fields: FieldValues): ProcurementInstallment[] {
-  const text = fields[PAYMENTS_FIELD];
+export const installmentsOf = (fields: FieldValues): ProcurementInstallment[] => read(fields[PAYMENTS_FIELD]);
+
+function read(text: unknown): ProcurementInstallment[] {
   if (typeof text !== 'string') return [];
   return text
     .split('\n')
@@ -45,3 +55,6 @@ export const installmentsText = (list: readonly ProcurementInstallment[]): strin
   list.length === 0 ? null : [...list].sort((a, b) => a.date.localeCompare(b.date)).map((p) => `${p.date} : ${roundAmount(p.amount)}`).join('\n');
 
 export const installmentsTotal = (list: readonly ProcurementInstallment[]): number => list.reduce((n, p) => roundAmount(n + p.amount), 0);
+
+/** Somme du dernier paiement ; `null` : pas écrite, ou écrite pour une autre date que celle de la facture. */
+export const lastPaymentOf = (fields: FieldValues, paidDate: string | null): number | null => (paidDate === null ? null : (read(fields[LAST_PAYMENT_FIELD]).find((p) => p.date === paidDate)?.amount ?? null));
