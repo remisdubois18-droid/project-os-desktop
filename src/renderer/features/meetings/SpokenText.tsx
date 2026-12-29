@@ -118,11 +118,14 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
     focusRef.current.focus();
   }, [focus]);
   const [edits, setEdits] = useState<Record<number, string>>({});
+  const [who, setWho] = useState<Record<number, string>>({});
   const [editing, setEditing] = useState<number | null>(null);
   const [markFor, setMarkFor] = useState<number | null>(null);
   const meetingId = detail.meeting.id;
   const recordingId = source.selectedRecordingId!;
-  const dirty = Object.keys(edits).length > 0;
+  const modified = new Set([...Object.keys(edits), ...Object.keys(who)]).size;
+  const dirty = modified > 0;
+  const knownSpeakers = [...new Set([...detail.participants.map((p) => p.name), ...segments.flatMap((s) => (s.speaker ? [s.speaker] : []))])];
   // Verrouillage de l'espace (FDP-04) : un passage corrigé puis refermé (« Terminer ») reste à enregistrer.
   useLockGuard(dirty, 'copy');
   const editable = detail.editable.content;
@@ -130,11 +133,12 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
   const mark = (agendaId: string, startMs: number | null) => run(() => call('meetings.setSpokenMark', { meetingId, agendaId, recordingId, startMs })).then((r) => r && (setMarkFor(null), onChanged()));
   const saveCorrection = () =>
     run(
-      () => call('recordings.correctTranscript', { transcriptId, segments: segments.map((s, index) => ({ index, text: edits[index] ?? s.text })) }),
+      () => call('recordings.correctTranscript', { transcriptId, segments: segments.map((s, index) => ({ index, text: edits[index] ?? s.text, ...(who[index] === undefined ? {} : { speaker: who[index]!.trim() || null }) })) }),
       'Correction enregistrée : une nouvelle version du texte a été créée, l’original est gardé',
     ).then((r) => {
       if (r) {
         setEdits({});
+        setWho({});
         setEditing(null);
         onChanged();
       }
@@ -142,6 +146,11 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
   return (
     <div className="meetings-spoken-passages">
       <ErrorBanner error={error} />
+      <datalist id={`spoken-who-${transcriptId}`}>
+        {knownSpeakers.map((n) => (
+          <option key={n} value={n} />
+        ))}
+      </datalist>
       <ol className="meetings-spoken-list" start={page * PASSAGES_PER_PAGE + 1}>
         {pageOfPassages(segments, page).map(({ rank, passage }) => {
           const text = edits[rank] ?? passage.text;
@@ -156,9 +165,15 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
             >
               <span className="meetings-spoken-time">{segments.length > 1 || passage.endMs > passage.startMs ? markTime(passage.startMs) : '—'}</span>
               {editing === rank ? (
-                <textarea aria-label={`Texte du passage ${rank + 1}`} rows={Math.min(8, Math.max(2, text.split('\n').length + 1))} value={text} onChange={(e) => setEdits({ ...edits, [rank]: e.target.value })} />
+                <span className="meetings-spoken-edit">
+                  <input aria-label={`Qui parle au passage ${rank + 1}`} placeholder="Qui parle ?" list={`spoken-who-${transcriptId}`} maxLength={200} value={who[rank] ?? passage.speaker ?? ''} onChange={(e) => setWho({ ...who, [rank]: e.target.value })} />
+                  <textarea aria-label={`Texte du passage ${rank + 1}`} rows={Math.min(8, Math.max(2, text.split('\n').length + 1))} value={text} onChange={(e) => setEdits({ ...edits, [rank]: e.target.value })} />
+                </span>
               ) : (
-                <span className={edits[rank] !== undefined ? 'meetings-spoken-text meetings-dirty' : 'meetings-spoken-text'}>{text || '(passage vide)'}</span>
+                <span className={edits[rank] !== undefined ? 'meetings-spoken-text meetings-dirty' : 'meetings-spoken-text'}>
+                  {(who[rank] ?? passage.speaker) && <strong data-speaker>{who[rank] ?? passage.speaker} : </strong>}
+                  {text || '(passage vide)'}
+                </span>
               )}
               {editable && (
                 <span className="meetings-spoken-tools">
@@ -199,7 +214,7 @@ function Passages({ detail, source, segments, transcriptId, onChanged }: { detai
           <Button data-shortcut="save" disabled={busy || !dirty} onClick={() => void saveCorrection()}>
             Enregistrer la correction
           </Button>
-          <span className="small muted">{dirty ? `${plural(Object.keys(edits).length, 'passage modifié', 'passages modifiés')}. ` : ''}Une correction crée une nouvelle version du texte ; l’original reste gardé.</span>
+          <span className="small muted">{dirty ? `${plural(modified, 'passage modifié', 'passages modifiés')}. ` : ''}Une correction crée une nouvelle version du texte ; l’original reste gardé.</span>
         </p>
       )}
     </div>

@@ -32,6 +32,8 @@ import type { TranscriptionSegment } from '../../../core/providers/catalog';
 import { activeTranscriptionRun, cancelTranscriptionRun, readTranscriptionRun } from '../../util/transcription-run';
 import type { PartialTranscriptKept, TranscriptionMeasures, TranscriptionProgress } from '../../../core/contracts/api/recordings';
 import { LOCAL_STT_PASSAGES_SUFFIX, partialUntilLabel } from '../../../core/contracts/api/recordings';
+import { hasTimings, withVoices } from '../../../core/recordings/voices';
+import { separateTurns } from './service-voices';
 import { measureOutcome, medianRatio } from '../../../core/recordings/transcription-measure';
 import { cpus, platform, release, totalmem } from 'node:os';
 import { type ConsentRow, GENERIC_SEND_CAUSE, PARTIAL_MAX_PASSAGES, RECORDING_CONSENT_ENTITY, RECORDING_ENTITY, RECORDING_TRANSCRIPT_ENTITY, type RecordingRow, SEND_CAUSES, SEND_TOKEN_MINUTES, type SendStop, type TranscriptRow, goneBy, tokenHash } from './service-support';
@@ -470,30 +472,64 @@ export class RecordingService extends RecordingCapture {
     return { ...this.toTranscriptSummary(t), text: t.text, segments: parseJson(t.segments, []), excerpts: t.deleted_at ? [] : this.excerptsOf(t.id) };
   }
 
-  /**
-   * Correction à la main d'un texte transcrit (C1) : **nouvelle version** de la transcription, jamais une écriture sur
-   * place. L'original est gardé (les extractions d'actions et son empreinte restent vraies) ; le texte de la nouvelle
-   * version est reconstruit des passages (un espace entre passages), instants et locuteurs repris de l'original.
-   */
-  correctTranscript(p: { transcriptId: string; segments: { index: number; text: string }[] }): TranscriptDetail {
-    const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', p.transcriptId);
-    if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${p.transcriptId}`);
+  /** Transcription qui peut recevoir une nouvelle version : gardée, projet ouvert, pas remplacée par une plus complète. */
+  private revisable(transcriptId: string): { t: TranscriptRow; original: TranscriptionSegment[] } {
+    const t = this.s.db.get<TranscriptRow>('SELECT * FROM recording_transcripts WHERE id = ?', transcriptId);
+    if (!t) throw new PosError('NOT_FOUND', `Transcription introuvable : ${transcriptId}`);
     if (t.deleted_at) throw new PosError('IMMUTABLE', 'Ce texte a été supprimé par la durée de conservation : il ne peut plus être corrigé.');
     this.assertProjectWritable(t.project_id);
     // Mandat D-288, rd-4g : une partielle remplacée par une transcription complète ne se corrige plus (sa correction passerait devant la complète).
     const { replacedBy, replacedByPartial } = this.partialOf(t);
     if (replacedBy) throw new PosError('VALIDATION', `Cette transcription partielle est remplacée par la transcription ${replacedByPartial ? 'partielle' : 'complète'} n° ${replacedBy} : corrigez celle-ci. Rien n’a été enregistré.`);
-    const original = parseJson<TranscriptionSegment[]>(t.segments, []);
-    const indexes = new Set(p.segments.map((x) => x.index));
-    if (p.segments.length !== original.length || indexes.size !== original.length || original.some((_, i) => !indexes.has(i))) {
+    return { t, original: parseJson<TranscriptionSegment[]>(t.segments, []) };
+  }
+
+  /**
+   * Correction à la main d'un texte transcrit (C1) : **nouvelle version** de la transcription, jamais une écriture sur
+   * place. L'original est gardé (les extractions d'actions et son empreinte restent vraies) ; le texte de la nouvelle
+   * version est reconstruit des passages (un espace entre passages), instants repris de l'original, comme les intervenants
+   * que la correction ne donne pas (D-1073).
+   */
+  correctTranscript(p: { transcriptId: string; segments: { index: number; text: string; speaker?: string | null | undefined }[] }): TranscriptDetail {
+    const { t, original } = this.revisable(p.transcriptId);
+    const byIndex = new Map(p.segments.map((x) => [x.index, x]));
+    if (p.segments.length !== original.length || byIndex.size !== original.length || original.some((_, i) => !byIndex.has(i))) {
       throw new PosError('VALIDATION', `La correction doit reprendre les ${original.length} passages du texte, ni plus ni moins : rien n’a été enregistré.`);
     }
-    const byIndex = new Map(p.segments.map((x) => [x.index, x.text]));
-    const segments: TranscriptionSegment[] = original.map((seg, i) => ({ ...seg, text: byIndex.get(i)! }));
-    const text = segments.map((x) => x.text.trim()).filter(Boolean).join(' ');
+    const segments: TranscriptionSegment[] = original.map((seg, i) => {
+      const { text, speaker } = byIndex.get(i)!;
+      return { ...seg, text, ...(speaker === undefined ? {} : { speaker: speaker || null }) };
+    });
+    return segments.every((x, i) => x.text === original[i]!.text) ? this.insertRevision(t, segments, 'intervenants nommés') : this.insertRevision(t, segments, 'corrigée à la main', t.version);
+  }
+
+  /** Qui a parlé (D-1073) : les voix du son données aux passages, dans une nouvelle version du texte. */
+  async separateVoices(p: { transcriptId: string; decodedWav: Uint8Array; voices?: number | undefined }): Promise<TranscriptDetail> {
+    const { t, original } = this.revisable(p.transcriptId);
+    const r = this.row(t.recording_id);
+    this.assertHasSound(r);
+    if (r.audio_deleted_at) throw new PosError('VALIDATION', `L’audio de cet enregistrement a été supprimé ${goneBy(r).words} : les voix ne peuvent plus être séparées.`);
+    this.requireRecordingConsent(t.meeting_id);
+    const consentId = this.currentRecordingConsent(t.meeting_id)!.id;
+    if (!hasTimings(original)) throw new PosError('VALIDATION', 'Ce texte ne dit pas quand chaque passage a été prononcé : les voix ne peuvent pas lui être données.');
+    const turns = await separateTurns({ recordingId: r.id, wav: p.decodedWav, voices: p.voices ?? null, privateDir: this.contents().privateDir() });
+    // Relu après le calcul : accord retiré, son effacé, texte supprimé ou projet fermé entre-temps, rien n'est gardé.
+    const again = this.revisable(p.transcriptId);
+    const stop = this.stoppedDuringSend(r.id, t.meeting_id, consentId);
+    if (stop) throw new PosError('CONFLICT', `${stop.message} Les voix trouvées ne sont pas gardées.`);
+    if (!turns.length) throw new PosError('CONFLICT', 'Aucune voix n’a été reconnue dans ce son : le texte n’a pas changé.', { kind: 'no_voice' });
+    return this.insertRevision(again.t, withVoices(again.original, turns), 'voix séparées sur ce poste');
+  }
+
+  /**
+   * Nouvelle version d'un texte à partir d'une autre. `correctedFrom` : version corrigée à la main ; absente, les mots sont
+   * restés les mêmes (intervenants seulement) et la version garde l'origine de la précédente.
+   */
+  private insertRevision(t: TranscriptRow, segments: TranscriptionSegment[], how: string, correctedFrom?: number): TranscriptDetail {
+    const text = correctedFrom === undefined ? t.text : segments.map((x) => x.text.trim()).filter(Boolean).join(' ');
     const id = newId();
-    const title = this.toSummary(this.row(t.recording_id)).meetingTitle;
-    const fileName = this.row(t.recording_id).file_name;
+    const r = this.row(t.recording_id);
+    const title = this.toSummary(r).meetingTitle;
     this.s.tx(() => {
       const version = (this.s.db.get<{ n: number }>('SELECT COALESCE(MAX(version), 0) AS n FROM recording_transcripts WHERE recording_id = ?', t.recording_id)?.n ?? 0) + 1;
       this.s.db.run(
@@ -515,11 +551,14 @@ export class RecordingService extends RecordingCapture {
         text.length,
         this.s.now(),
         this.s.actor.name,
-        t.version,
+        correctedFrom ?? t.corrected_from,
         // Mandat D-288, rd-4g : la correction d'une partielle reste partielle (mêmes passages, même fin).
         t.partial_until_ms ?? null,
       );
-      this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${fileName} » (réunion « ${title} ») corrigée à la main, à partir de la v${t.version} : ${text.length} caractères`, { recordingId: t.recording_id, correctedFrom: t.version });
+      this.record(t.project_id, RECORDING_TRANSCRIPT_ENTITY, id, 'created', `Transcription v${version} de « ${r.file_name} » (réunion « ${title} ») ${how}, à partir de la v${t.version} : ${text.length} caractères`, {
+        recordingId: t.recording_id,
+        ...(correctedFrom === undefined ? {} : { correctedFrom }),
+      });
     });
     return this.transcript(id);
   }
