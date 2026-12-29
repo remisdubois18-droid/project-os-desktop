@@ -76,6 +76,8 @@ interface PassEnd {
   missing: boolean;
   /** À dire, sans que rien ait été empêché. */
   notice: Problem | null;
+  /** Ordinateurs dont un envoi s'est lu abîmé. */
+  damaged: ReadonlySet<string>;
 }
 type Problem = { kind: TeamProblemKind; message: string };
 /** Même certificat : même serveur, même données. Sans empreinte (`--sans-tls`), rien ne le prouve. */
@@ -148,6 +150,8 @@ export class TeamExchange {
   /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente. */
   private heard: string | null = null;
   private noted = 0;
+  /** Au dernier passage entier. */
+  private damaged: ReadonlySet<string> = new Set();
   private said: { text: string; at: number } | null = null;
   private readonly unlisten: () => void;
 
@@ -201,6 +205,7 @@ export class TeamExchange {
     this.failures = this.unfinished = this.left = this.noted = this.signsAt = 0;
     this.losses = [];
     this.waited = { passes: 0, since: 0 };
+    this.damaged = new Set();
   }
 
   dispose(): void {
@@ -366,6 +371,15 @@ export class TeamExchange {
     this.wake('any', 0);
   }
 
+  /** De quoi dire l'état du dossier (D-1042). `measure` : il est mesuré d'abord, `answerMs` au plus ; une panne laisse la mesure d'avant. */
+  async state(measure: boolean): Promise<{ place: 'folder' | 'server' | null; weights: ReturnType<FolderTransport['weights']>; damaged: ReadonlySet<string>; expected: number }> {
+    const { transport } = this;
+    const folder = transport instanceof FolderTransport ? transport : null;
+    if (measure && folder !== null) await within(EXCHANGE_TIMES.answerMs, () => folder.weigh(this.stopped.signal).catch(() => undefined));
+    const place = this.place === null ? null : 'server' in this.place ? 'server' : 'folder';
+    return { place, weights: folder?.weights() ?? null, damaged: this.damaged, expected: this.who?.ledger.counts().files?.expected ?? 0 };
+  }
+
   /** Dernier échange depuis l'ouverture qui n'a rien laissé en attente ; `null` : ce que les autres ont fait n'est pas tout connu ici. */
   heardAt(): string | null {
     return this.heard;
@@ -428,7 +442,7 @@ export class TeamExchange {
     if (transport === null || who === null) return Promise.resolve();
     this.pass ??= inBackground(async () => {
       const { signal } = this.stopped;
-      let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null };
+      let done: PassEnd = { problem: null, unfinished: true, lost: false, missing: false, notice: null, damaged: this.damaged };
       let whole = true;
       this.again = false;
       this.incoming = undefined;
@@ -449,6 +463,7 @@ export class TeamExchange {
       this.failures = whole ? 0 : this.failures + 1;
       this.unfinished = done.unfinished ? this.unfinished + 1 : 0;
       this.left = whole ? this.toSend() : 0;
+      this.damaged = done.damaged;
       if (done.problem === null) {
         this.lastOkAt = this.s.now();
         // Des lots manquent, attendent ou ne sont pas tous lus : cet ordinateur ne sait pas tout ce que les autres ont fait.
@@ -535,6 +550,7 @@ class Pass {
   private made = new Map<string, number>();
   private lost = false;
   private missing = false;
+  private readonly damaged = new Set<string>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -575,7 +591,7 @@ class Pass {
     // Le fichier d'un seul ordinateur : les lots, eux, sont passés.
     await this.unlessOneFile(async () => ledger.tend?.(transport, signal, local));
     const notice = transport instanceof FolderTransport ? transport.notice() : null;
-    return { lost: this.lost, missing: this.missing, notice: notice && problemOf(notice), problem: this.problem, unfinished: this.unfinished || stuck.size > 0 };
+    return { lost: this.lost, missing: this.missing, notice: notice && problemOf(notice), problem: this.problem, unfinished: this.unfinished || stuck.size > 0, damaged: this.damaged };
   }
 
   private async unlessOneFile(work: () => Promise<void>): Promise<void> {
@@ -631,6 +647,7 @@ class Pass {
       if (reason === 'retired') await this.gap(head);
       else if (isOne) {
         this.unfinished = true;
+        if (reason === 'damaged' && reading) this.damaged.add(deviceId);
         this.problem ??= reason === 'damaged' && reading ? this.spoiled(deviceId) : problemOf(e);
       } else throw e;
     }

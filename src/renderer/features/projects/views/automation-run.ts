@@ -100,6 +100,8 @@ const errOf = (e: unknown): { message: string; reason: string | null; code: stri
   return { message: refusalOf(e), reason: typeof err?.details?.reason === 'string' ? err.details.reason : null, code: typeof err?.code === 'string' ? err.code : null };
 };
 export const LENT_REASON = 'lent_confirmation_required';
+/** Refus d'un droit de l'équipe (`team/changes/engine.ts`). */
+export const TEAM_RIGHT = 'team_right';
 
 /* ------------------------------------------------------------------------------------------------ Jours de travail (CAL-f) : choix, sans lecture */
 

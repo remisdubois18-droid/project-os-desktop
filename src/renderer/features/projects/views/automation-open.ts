@@ -18,7 +18,7 @@ import { dueOfOccurrence, planOpening, planWorkdayOpening, readRepeat, templateA
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
-import { LENT_REASON, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
+import { LENT_REASON, TEAM_RIGHT, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
 import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
 import { leftFieldNames } from './kanban-template-messages';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
@@ -277,10 +277,17 @@ export async function runOpening(call: OpenCall, a: OpenArgs): Promise<OpenResul
       out.over += 1;
       continue;
     }
+    let denied = false;
     const made = await createOccurrence(call, a.ctx, p, p.due!, a, (message, reason) => {
+      // Sans le droit de créer cette carte, rien n'est pris : elle se crée chez le premier collègue qui l'a (D-1040).
+      if (reason === TEAM_RIGHT) {
+        denied = true;
+        return;
+      }
       out.failures.push({ title: p.title, message, reason });
       if (reason === LENT_REASON) out.stopped = true;
     });
+    if (denied) continue;
     if (made) out.created.push(made);
     // Les dates manquées ne se proposent que si la carte de la date la plus récente a bien été créée ou était déjà faite.
     if (p.missed.length > 0 || p.older > 0) out.missed.push({ repeatId: p.repeat.id, title: p.title, dates: p.missed, older: p.older });

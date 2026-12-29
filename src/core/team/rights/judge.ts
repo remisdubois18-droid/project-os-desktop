@@ -479,6 +479,8 @@ class ProjectJudge {
     // le déclenche légitimement (service `inCharge`) : la Modification de tout ce qu'il écrit, et le Pilotage s'il envoie un message. Sinon un
     // membre sans la rubrique de l'automatisme ferait taire un rappel ou une action de cette rubrique chez toute l'équipe.
     if ((row.table === 'flow_due' || row.table === 'flow_times') && !gone) return this.firesNeed(row, rule);
+    const claimed = gone ? null : this.claimNeed(row, rule);
+    if (claimed) return claimed;
     const need = this.place(row, rule, this.wanted(row, rule));
     const work = this.workNeed(row);
     if ('code' in work) return work;
@@ -514,6 +516,40 @@ class ProjectJudge {
     const base = this.ofTypes(row.table, steps.types, 'edit');
     if ('code' in base) return base;
     return steps.message ? base.map((all) => [...all, { rubric: 'pilotage', right: 'edit' }]) : base;
+  }
+
+  /**
+   * De même pour les règles et les répétitions d'un tableau (D-1040) : la marque ou l'exécution posée empêche la même chose de se refaire ailleurs.
+   * Elle demande donc de pouvoir faire ce qu'elle dit fait. `null` : rien de plus que la règle de la table.
+   */
+  private claimNeed(row: TeamRow, rule: ProjectTableRule): Need | Refusal | null {
+    const read = (column: string): TeamValue => this.lot.birth(row.table, rule.key, row.key, column);
+    const before = (table: string, column: string): SeenRow | null => {
+      const id = read(column);
+      const seen = typeof id === 'string' ? this.facts.seen(table, [id]) : null;
+      return seen === 'gone' ? null : seen;
+    };
+    const unknown: Refusal = { code: 'unknown', table: row.table };
+    if (row.table === 'rule_fired') {
+      const spec = before('automation_rules', 'rule')?.spec;
+      const steps = typeof spec === 'string' ? workOf(spec, 'spec') : null;
+      // Tous les gestes d'une règle portent sur la carte citée.
+      return steps ? this.ofTypes(row.table, [this.lot.itemType(read('card'))], steps.archives ? 'delete' : 'edit') : unknown;
+    }
+    if (row.table === 'rule_runs') {
+      // Une règle qui n'a pas agi se note sans rien retenir ; toute autre exécution compte dans le plafond de l'heure du projet.
+      return row.kind === 'insert' && valueOf(row, 'status') === 'skipped' ? null : this.ofTypes(row.table, [this.lot.itemType(read('card'))], 'edit');
+    }
+    if (row.table !== 'automation_runs' || row.kind !== 'insert') return null;
+    const kind = valueOf(row, 'source_kind');
+    if (kind === 'repeat') {
+      const template = before('automation_card_repeats', 'source_id')?.template_id;
+      return typeof template === 'string' ? this.ofTypes(row.table, [this.templateType(template)], 'edit') : unknown;
+    }
+    if (kind !== 'due') return null;
+    // La carte de la série, pas celle que dit l'exécution.
+    const card = before('automation_due_repeats', 'source_id')?.target_card;
+    return typeof card === 'string' ? this.ofTypes(row.table, [this.lot.itemType(card)], 'edit') : unknown;
   }
 
   private place(row: TeamRow, rule: ProjectTableRule, right: TeamCellRight): Need | Refusal {

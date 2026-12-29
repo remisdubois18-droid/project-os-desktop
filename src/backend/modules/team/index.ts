@@ -3,6 +3,7 @@
  * Méthodes d'API : `team.*` (contrat : src/core/contracts/api/team.ts, D-536).
  */
 import { PORTFOLIO_SHARING_SERVICE, TEAM_CRITERIA_SERVICE, type PortfolioSharingOf, type TeamCriteriaOf } from '../../../core/portfolio/sharing';
+import { TEAM_HISTORY_SERVICE, type TeamHistory } from '../../../core/team/history';
 import { TEAM_PLACES_SERVICE, type TeamPlacesOf } from '../../../core/team/places';
 import { TEAM_DOUBLE_SERVICE, type TeamDouble } from '../../../core/domain/team-double';
 import { owned } from '../../util/purge-rows';
@@ -11,6 +12,7 @@ import { arrivalMigrations } from './changes/arrival';
 import { changesMigrations, CHANGES_STATION_TABLES } from './changes/migrations';
 import { filesMigrations, FILES_STATION_TABLES } from './files/migrations';
 import { connectTeam, openTeam } from './here';
+import { isReceivedEvent, teamHistory } from './history';
 import { createLifeHandlers } from './life/handlers';
 import { LIFE_STATION_TABLES, lifeMigrations } from './life/migrations';
 import { leavePresence, startPresence } from './life/presence';
@@ -35,6 +37,7 @@ export const teamModule: BackendModule = {
     session.service<TeamPlacesOf>(TEAM_PLACES_SERVICE, (s) => (projectId) => placesOf(s, projectId, lastExchangeAt(s)));
     session.service<TeamDouble>(TEAM_DOUBLE_SERVICE, (s) => (projectId) => doublesOf(s).some((d) => d.projectId === projectId));
     session.service<PortfolioSharingOf>(PORTFOLIO_SHARING_SERVICE, (s) => () => portfolioSharing(s));
+    session.service<TeamHistory>(TEAM_HISTORY_SERVICE, (s) => ({ writes: (tables) => teamHistory(s, tables), isReceived: (id) => isReceivedEvent(s, id) }));
     session.service<TeamCriteriaOf>(TEAM_CRITERIA_SERVICE, (s) => () => teamCriteria(s));
   },
   onWorkspaceReady: (session, ctx) => {

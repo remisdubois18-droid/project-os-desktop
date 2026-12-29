@@ -4,7 +4,7 @@
  * plusieurs postes, sans simulation, est le lot D-542.
  */
 import type { ElectronApplication } from '@playwright/test';
-import type { TeamActiveView, TeamExchangeView, TeamOverview, TeamProjectView, TeamSharedProjectView } from '../../../src/core/contracts/api/team';
+import type { TeamActiveView, TeamExchangeView, TeamHealthView, TeamOverview, TeamProjectView, TeamSharedProjectView } from '../../../src/core/contracts/api/team';
 import { IPC_INVOKE_CHANNEL } from '../../../src/core/contracts/bridge';
 import type { TeamAccess } from '../../../src/core/contracts/team';
 import { TEAM_BASE_PROFILES } from '../../../src/core/team/profiles';
@@ -21,6 +21,9 @@ export interface AppelSimule {
   method: string;
   params: unknown;
 }
+
+/** État du dossier partagé (D-1042) : rien à regarder, sauf si l'essai en dit autrement. */
+const SANTE: TeamHealthView = { place: 'folder', measure: null, devices: [], expected: 0 };
 
 export async function installerEquipe(app: ElectronApplication, reponses: Reponses): Promise<void> {
   await app.evaluate(
@@ -39,7 +42,7 @@ export async function installerEquipe(app: ElectronApplication, reponses: Repons
         return r.refus === undefined ? { ok: true, data: r.data } : { ok: false, error: { code: 'CONFLICT', message: r.refus } };
       });
     },
-    [IPC_INVOKE_CHANNEL, reponses] as const,
+    [IPC_INVOKE_CHANNEL, { 'team.health': { data: SANTE }, ...reponses } as Reponses] as const,
   );
 }
 

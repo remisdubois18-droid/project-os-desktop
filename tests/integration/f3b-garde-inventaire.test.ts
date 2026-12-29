@@ -408,6 +408,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'people.setMe',
   // D-786 : l'annuaire des fournisseurs est à l'espace ; il n'écrit jamais dans un projet.
   'suppliers.list',
+  'suppliers.history',
   'suppliers.add',
   'suppliers.update',
   'suppliers.addNames',
@@ -420,6 +421,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'people.setSkills',
   // D-806 : la liste des salles et du matériel est à l'espace, jamais à un projet ; les autres lisent.
   'bookings.things',
+  'bookings.history',
   'bookings.addThing',
   'bookings.updateThing',
   'bookings.retireThing',
