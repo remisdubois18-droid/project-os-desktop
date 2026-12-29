@@ -123,3 +123,11 @@ describe('suivi', () => {
     expect(visitsOverview(def, config, all.map((i) => ({ ...i, deletedAt: '2026-01-01' })), TODAY).reserves).toEqual([]);
   });
 });
+
+it('une réserve ne prend à son action que ce qui lui manque : la personne, ou l’échéance (VIT-10)', () => {
+  const action = item('action', 'Lever', { responsable: 'Dominique Petit', echeance: '2027-01-10' }, 'a_faire');
+  const [due, owner] = [reserve('Avec échéance', { echeance: '2027-02-01' }), reserve('Avec personne', { suivi_par: 'Alix Martin' })];
+  const { reserves } = visitsOverview(def, config, [action, due, owner], TODAY, [relates(action, due), relates(action, owner)]);
+  expect(reserves.find((r) => r.id === due.id)).toMatchObject({ owner: 'Dominique Petit', due: '2027-02-01', action: { id: action.id } });
+  expect(reserves.find((r) => r.id === owner.id)).toMatchObject({ owner: 'Alix Martin', due: '2027-01-10', action: { id: action.id } });
+});

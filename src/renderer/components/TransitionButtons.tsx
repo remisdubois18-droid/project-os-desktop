@@ -8,6 +8,7 @@ import type { WorkflowDef } from '../../core/contracts/method';
 import { findState } from '../../core/domain/method-model';
 import { call } from '../api/client';
 import { useQuery } from '../api/hooks';
+import { transitionsOf } from '../api/transitions';
 import { rowGestureFocus } from './gesture-focus';
 import { Button, ErrorBanner } from './ui';
 import { useRunner } from './use-runner';
@@ -25,7 +26,7 @@ export function TransitionButtons({
   /** Suivi du type : le message de réussite cite le statut atteint. */
   workflow: WorkflowDef | undefined;
 }) {
-  const q = useQuery(() => call('items.availableTransitions', { id: item.id }), [item.id, item.rev]);
+  const q = useQuery(() => transitionsOf(item.id), [item.id, item.rev]);
   const { run, error, busy } = useRunner({ once: true });
   const all = q.data ?? [];
   const options = targets ? targets.map((t) => all.find((o) => o.to === t)).filter((o): o is TransitionOption => !!o) : all;

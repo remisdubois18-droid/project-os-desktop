@@ -534,6 +534,18 @@ export class ItemService {
     return transitionOptions(workflow, item, type.fields, type.key, itemLinkedResolver(this.s, def, item), passageWhoOf(this.s, def, item.projectId, () => this.lastStateAuthor(item)));
   }
 
+  listTransitions(ids: readonly string[]): { id: string; options: TransitionOption[] }[] {
+    return [...new Set(ids)].flatMap((id) => {
+      try {
+        return [{ id, options: this.availableTransitions(id) }];
+      } catch (e) {
+        // Une ligne disparue ne prive pas les autres de leurs boutons : l'écran la redemande seule, et dit son refus.
+        if (e instanceof PosError) return [];
+        throw e;
+      }
+    });
+  }
+
   /** L'élément à écrire, sa révision vérifiée. Pour une annulation, les modules ont d'abord défait ce qu'ils avaient fait à cause du geste. */
   private target(p: { id: string; rev: number; undo?: boolean | undefined }, to: UndoTarget): Item {
     const item = this.get(p.id);
