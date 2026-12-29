@@ -122,6 +122,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Dans Excel, un graphique garde ses titres et ses postes, même si le nom de la feuille porte une apostrophe.
 - Dans Word, un document neuf s’ouvre sans « Mode de compatibilité », et le numéro de page a l’aspect du reste du pied.
 - Un modèle Excel fait avant cette version se corrige quand vous l’enregistrez de nouveau.
+- « Ouvrir le document » ouvre toujours le document, même sur un ordinateur occupé : parfois, seule la liste s’affichait.
 
 ### Exigences et formations
 
