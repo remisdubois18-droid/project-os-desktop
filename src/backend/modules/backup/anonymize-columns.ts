@@ -72,6 +72,8 @@ export const PERSON_NAME_TABLE_COLUMNS: Readonly<Record<string, ReadonlySet<stri
   survey_responses: new Set(['respondent_name']),
   // D-704 : personne qui a rempli un formulaire ; l'élément créé la cite dans son texte (« Transmis par… »).
   form_receipts: new Set(['respondent_name']),
+  // EQ-6 : avis d'annulation d'une réservation — nom affiché, recopié, de la personne qui a annulé.
+  booking_cancel_notices: new Set(['by_name']),
   // BAO-21 étape 3 (D8, CH-242, D-274) : nom du relecteur d'un circuit de visa, souvent une personne sans compte (« Maître Durand »).
   // Relevé ici, il est aussi remplacé par le passage général dans les données et le résumé des événements `document_review`.
   doc_review_reviewers: new Set(['reviewer_name']),
