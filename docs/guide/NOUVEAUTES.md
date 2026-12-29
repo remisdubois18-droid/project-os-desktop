@@ -9,6 +9,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.
 - Dans les trois derniers, « Enregistrements » s’ouvre depuis « Réunions ». Dans un projet, « Changements » et « Suivi des changements » n’en font plus qu’une, avec deux affichages. « Livrables » aussi.
 
+### Méthodes
+
+- Un document créé d’office par la méthode arrive avec son fichier, quand un modèle lui est rattaché.
+
 ## 0.10.5
 
 ### Trouver plus vite
