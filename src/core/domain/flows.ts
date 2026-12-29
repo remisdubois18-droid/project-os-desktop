@@ -175,6 +175,26 @@ export function dueReached(days: number, due: string, today: string, since: stri
   return day <= today && (days < 0 ? due >= today : day >= since);
 }
 
+/** Jour où il agira pour cette échéance, aujourd'hui au plus tôt ; `null` : jamais. Même règle que `dueReached`. */
+export function dueActsOn(days: number, due: string, today: string, since: string): string | null {
+  const day = addDays(due, days);
+  const on = day < today ? today : day;
+  return dueReached(days, due, on, since) ? on : null;
+}
+
+/**
+ * Vrai si une action de `first` est ce que `second` attend : on croirait qu'ils s'enchaînent, alors qu'un automatisme n'en réveille jamais un
+ * autre (D-603). Une échéance posée par `first` n'y est pas : elle sera bien suivie le jour venu.
+ */
+export const seemsToWake = (first: FlowSpec, second: FlowSpec): boolean =>
+  actionsOf(first).some((a) => {
+    const { when, typeKey } = second;
+    if (a.kind === 'create') return when.kind === 'created' && a.typeKey === typeKey;
+    if (first.typeKey !== typeKey) return false;
+    if (a.kind === 'state') return when.kind === 'state' && (when.to === null || when.to === a.to);
+    return (a.kind === 'value' || a.kind === 'person' || a.kind === 'date') && when.kind === 'field' && when.field === a.field;
+  });
+
 /**
  * `{titre}`, `{référence}`, `{échéance}` et `{date}` (le jour même) d'un texte, remplacés en une fois : un titre qui porte un repère reste tel
  * quel. Sans élément, seul `{date}` l'est.
