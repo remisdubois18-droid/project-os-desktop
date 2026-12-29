@@ -96,7 +96,7 @@ test('W3-6 extensions : installer, accorder, retirer, au clavier, 1366 × 768, a
     await expect(page.getByRole('dialog')).toHaveCount(0);
   } else {
     const consent = dialog.getByLabel('Accord des permissions');
-    await consent.getByLabel(/Accorder « Lire des données »/).check();
+    await consent.getByLabel(/Accorder «\sLire des données\s»/).check();
     await expect(dialog.getByRole('button', { name: 'Installer l’extension' })).toBeDisabled();
     await aucuneEntorse(page, 'accord des permissions');
     await sansDefilementHorizontal(page, 'accord des permissions');

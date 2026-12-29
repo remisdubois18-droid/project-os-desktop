@@ -41,7 +41,7 @@ async function setup(s: Sandbox, projectName: string, count: number) {
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill(projectName);
   await page.getByRole('button', { name: 'Créer le projet' }).click();
-  await expect(page.getByTitle(/Méthode du projet : Méthode simple,/)).toBeVisible();
+  await expect(page.getByTitle(/Méthode du projet\s: Méthode simple,/)).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Parties de l’application' })).toBeVisible();
   const projects = await api<{ id: string; name: string }[]>(page, 'projects.list', {});
   const projectId = projects.find((p) => p.name === projectName)!.id;

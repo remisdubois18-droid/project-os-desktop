@@ -291,13 +291,13 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
   // ------------------------------------------------------------------------------ guide 03 — documents et réunions attendus
   await test.step('03 — un document attendu et une réunion attendue à la Recette', async () => {
     await panneau.getByRole('button', { name: 'Ajouter un document' }).first().click();
-    await panneau.getByLabel(/^Nom du document « Document \d+ »$/).fill('Procès-verbal de recette');
+    await panneau.getByLabel(/^Nom du document «\sDocument \d+\s»$/).fill('Procès-verbal de recette');
     await panneau.getByLabel('Obligation du document « Procès-verbal de recette »').selectOption({ label: 'Obligatoire' });
     const point = panneau.getByLabel('Point de validation qui demande le document « Procès-verbal de recette »');
     await expect(point).toBeVisible();
     await point.selectOption({ index: 1 });
     await panneau.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
-    await panneau.getByLabel(/^Nom de la réunion « .+ »$/).last().fill('Réunion de recette');
+    await panneau.getByLabel(/^Nom de la réunion «\s.+\s»$/).last().fill('Réunion de recette');
     await ecran(page, 'panneau de l’étape avec document et réunion');
   });
 
@@ -448,10 +448,10 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await frise(page).getByRole('button', { name: /^1\. Demande/ }).click();
     const demande = page.locator('section.studio-step-panel');
     await demande.getByRole('button', { name: 'Ajouter un document' }).first().click();
-    await demande.getByLabel(/^Nom du document « Document \d+ »$/).fill('Charte du projet');
+    await demande.getByLabel(/^Nom du document «\sDocument \d+\s»$/).fill('Charte du projet');
     await demande.getByLabel('Obligation du document « Charte du projet »').selectOption({ label: 'Obligatoire' });
     await demande.getByRole('button', { name: 'Ajouter une réunion' }).first().click();
-    await demande.getByLabel(/^Nom de la réunion « .+ »$/).last().fill('Réunion de bilan');
+    await demande.getByLabel(/^Nom de la réunion «\s.+\s»$/).last().fill('Réunion de bilan');
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
     await page.getByRole('button', { name: 'Publier…' }).click();
@@ -482,7 +482,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     const choisir = async (cle: string, mot: RegExp) => dialog.locator(`[data-left-behind="${cle}"]`).getByRole('radio', { name: mot }).check();
     await choisir('deliverable:' + (await dialog.locator('[data-left-behind^="deliverable:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^À compléter$/);
     await expect(migrer).toBeDisabled();
-    await choisir('meeting:' + (await dialog.locator('[data-left-behind^="meeting:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^Non applicable : projet géré sous la version 1\.0\.0$/);
+    await choisir('meeting:' + (await dialog.locator('[data-left-behind^="meeting:"]').first().getAttribute('data-left-behind'))!.split(':')[1]!, /^Non applicable\s: projet géré sous la version 1\.0\.0$/);
     await expect(migrer).toBeEnabled();
     expect((await lire<Json>(page, 'projects.get', { id: avant.project.id })).project.methodVersion).toBe('1.0.0');
     await migrer.focus();
@@ -528,7 +528,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     for (const radio of await dialog.locator('[data-left-behind]').all()) {
       if (await radio.getByRole('radio', { checked: true }).count()) continue;
       const meeting = ((await radio.getAttribute('data-left-behind')) ?? '').startsWith('meeting:');
-      await radio.getByRole('radio', { name: meeting ? /^Non applicable : projet géré sous la version 1\.0\.0$/ : /^À compléter$/ }).check();
+      await radio.getByRole('radio', { name: meeting ? /^Non applicable\s: projet géré sous la version 1\.0\.0$/ : /^À compléter$/ }).check();
     }
     await expect(migrer).toBeEnabled();
     await migrer.click();
@@ -549,7 +549,7 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await cartesCompletes(page);
     const c = carte(page, 'Méthode Atelier');
     await c.getByRole('button', { name: 'Plus d’actions pour « Méthode Atelier »' }).click();
-    await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de « Méthode Atelier »/ }).click();
+    await c.getByRole('button', { name: /^Exporter la version 1\.1\.0 de «\sMéthode Atelier\s»/ }).click();
     await ecran(page, 'fenêtre d’export');
     const fichier = join(s.root, 'methode-atelier.json');
     await choisirFichier(dialog, fichier, 'save');

@@ -154,7 +154,7 @@ test('(i) espace neuf : rubriques, six méthodes de référence visibles sans ge
   await ouvrirRubrique(page, 'Projets');
   await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeChecked();
-  await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées|Management de projet|Services et changements/ })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /Scrum\s: itérations courtes|Kanban\s: flux continu|Cycle en V|Étapes contrôlées|Management de projet|Services et changements/ })).toHaveCount(0);
   await app.close();
 });
 
@@ -389,8 +389,8 @@ test('(iv) liste « Versions » : autre version, brouillon en cours, restaurer ;
   await expect(lignes.nth(1)).toContainText(/2\.0\.0\s*Publiée/);
   await expect(lignes.nth(1)).toHaveAttribute('aria-current', 'true');
   await expect(lignes.nth(1).getByRole('button')).toHaveCount(0);
-  await expect(lignes.nth(2)).toContainText(/1\.1\.0\s*Archivée le .+ par .+ : Remplacée par 2\.0\.0/);
-  await expect(lignes.nth(3)).toContainText(/1\.0\.0\s*Archivée le .+ par .+ : Remplacée par 1\.1\.0/);
+  await expect(lignes.nth(2)).toContainText(/1\.1\.0\s*Archivée le .+ par .+\s: Remplacée par 2\.0\.0/);
+  await expect(lignes.nth(3)).toContainText(/1\.0\.0\s*Archivée le .+ par .+\s: Remplacée par 1\.1\.0/);
   await bouton(versions, 'Ouvrir le brouillon 2.1.0 de « Méthode Chantiers »').click();
   await expect(page.getByRole('heading', { name: /Méthode Chantiers v2\.1\.0/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Essayer ma méthode' })).toBeVisible();

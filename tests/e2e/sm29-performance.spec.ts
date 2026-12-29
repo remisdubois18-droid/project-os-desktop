@@ -104,7 +104,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       await rubrique(nav, 'Projets');
       await rubrique(nav, 'Méthodes');
       await ouvrirToutesLesVersions(page);
-      const modifier = page.getByRole('button', { name: new RegExp(`^Modifier « Volumineuse ${nom === '×1' ? 'x1' : 'x3'} » v${escapeRegExp(brouillon.version)}`) }).first();
+      const modifier = page.getByRole('button', { name: new RegExp(`^Modifier «\\sVolumineuse ${nom === '×1' ? 'x1' : 'x3'}\\s» v${escapeRegExp(brouillon.version)}`) }).first();
       ouverture.push(
         await chrono(async () => {
           await modifier.click();
@@ -133,7 +133,7 @@ test('gestes du Studio sur la méthode volumineuse : ouverture, essai, publicati
       publication.push(
         await chrono(async () => {
           await page.getByRole('button', { name: 'Publier…' }).first().click();
-          await page.getByRole('dialog', { name: /^Publier « Volumineuse/ }).waitFor({ timeout: 60_000 });
+          await page.getByRole('dialog', { name: /^Publier «\sVolumineuse/ }).waitFor({ timeout: 60_000 });
         }),
       );
       await fermerFenetre(page);

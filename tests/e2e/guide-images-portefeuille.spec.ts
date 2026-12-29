@@ -226,7 +226,7 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
 
     await rubrique(page, 'Rapports');
     await contenu.getByRole('button', { name: /^Santé des projets/ }).click();
-    await expect(contenu.getByRole('button', { name: /^Éléments en retard : 3/ })).toBeVisible();
+    await expect(contenu.getByRole('button', { name: /^Éléments en retard\s: 3/ })).toBeVisible();
     await expect(contenu.getByRole('table', { name: 'Par programme' })).toContainText('Outils internes');
     // Le dessin des graphiques se charge à part : la photo attend les deux.
     await expect(contenu.locator('[data-chart-status="ready"]')).toHaveCount(2);

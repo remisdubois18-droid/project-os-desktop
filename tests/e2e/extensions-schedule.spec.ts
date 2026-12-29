@@ -58,7 +58,7 @@ test('planification : intervalle saisi et borné, accord affiché avec le compte
   await dialog.getByRole('button', { name: 'Parcourir…' }).click();
   const consent = dialog.getByLabel('Accord des permissions');
   const install = dialog.getByRole('button', { name: 'Installer l’extension' });
-  await consent.getByLabel(/Accorder « Planification »/).check();
+  await consent.getByLabel(/Accorder «\sPlanification\s»/).check();
   // Aucun intervalle par défaut ; hors bornes : installation impossible.
   await expect(install).toBeDisabled();
   const every = consent.getByLabel('Intervalle des exécutions planifiées (minutes)');

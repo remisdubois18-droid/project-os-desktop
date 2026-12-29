@@ -55,9 +55,9 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     await expect(dialog.getByLabel('Chercher aussi dans la corbeille')).toBeHidden();
     await expect(dialog.getByText('Plus de critères')).toBeVisible();
     await champ.fill('aide');
-    await expect(dialog.getByRole('option', { name: /Ouvrir « Aide »/ })).toBeVisible();
+    await expect(dialog.getByRole('option', { name: /Ouvrir «\sAide\s»/ })).toBeVisible();
     await champ.fill('ajouter une tâche');
-    const fiche = dialog.getByRole('option', { name: /Aide : Ajouter une tâche \(une action\)/ });
+    const fiche = dialog.getByRole('option', { name: /Aide\s: Ajouter une tâche \(une action\)/ });
     await expect(fiche).toBeVisible();
     await fiche.click();
 

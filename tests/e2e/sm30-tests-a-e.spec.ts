@@ -120,7 +120,7 @@ test('Test A — 5 étapes, 2 validations, 3 documents : créés, essayés, publ
   const essai = page.getByRole('dialog', { name: 'Essayer ma méthode' });
   await expect(essai).toBeVisible();
   await agir('Publier…', () => essai.getByRole('button', { name: 'Publier…' }).click());
-  const publication = page.getByRole('dialog', { name: /Publier « Méthode Atelier » version 1\.0\.0/ });
+  const publication = page.getByRole('dialog', { name: /Publier «\sMéthode Atelier\s» version 1\.0\.0/ });
   await expect(publication).toBeVisible();
   // Les « à vérifier » sont nommés dans le bouton lui-même (ARB-I-11) : une seule action, sans case à cocher.
   const definitif = publication.getByRole('button', { name: /^Publier définitivement la version 1\.0\.0 malgré 4 points à vérifier$/ });

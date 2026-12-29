@@ -120,7 +120,7 @@ test('projet à étapes : colonnes de départ, ajouter, renommer, déplacer, ret
   await expect(page.getByLabel('Nom de la nouvelle colonne')).toBeFocused(); // le champ reste ouvert pour la suivante
   await page.getByRole('button', { name: 'Annuler' }).click();
   await dragCardToColumn(page, 'A-2', { name: 'Bloquée' }); // « Bloquée » devient une colonne non vide
-  await expect(live(page)).toHaveText(/A-2 est maintenant en position 1 sur 1 dans « Bloquée »\./);
+  await expect(live(page)).toHaveText(/A-2 est maintenant en position 1 sur 1 dans «\sBloquée\s»\./);
   await openPanel(page);
   await rowOf(page, 'En cours').getByRole('button', { name: /^Renommer/ }).click();
   await panel(page).getByLabel('Nom de la colonne').fill('Je m’en occupe');

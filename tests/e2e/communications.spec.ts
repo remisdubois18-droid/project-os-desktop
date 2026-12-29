@@ -135,7 +135,7 @@ test('communications : retards réels, relance d’un responsable, copie texte /
   await page.getByRole('button', { name: 'Copier', exact: true }).click();
   await expect(page.getByText('Copié au format « Mail (objet + corps) »')).toBeVisible();
   clip = await readClipboard(app);
-  expect(clip.text).toMatch(/^Objet : Projet en retard — Relance : éléments en retard\n\nBonjour Alice,/);
+  expect(clip.text).toMatch(/^Objet\s: Projet en retard — Relance\s: éléments en retard\n\nBonjour Alice,/);
   expect(clip.text).toContain('A-1 — Relancer le fournisseur');
   expect(clip.text).not.toContain('A-2');
   expect(clip.html).toBeNull();

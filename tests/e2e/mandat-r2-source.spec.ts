@@ -209,16 +209,16 @@ test('(b) RD-3a : clôture d’une réunion enregistrée, un clic transcrit et r
     await r1.getByRole('tab', { name: 'Compte rendu' }).click();
     const block = r1.locator('[data-minutes-processing]');
     await expect(block.locator('[data-step="transcription"]')).toContainText('Transcription : à faire');
-    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon : tiré de vos notes à \d\d:\d\d/);
+    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon\s: tiré de vos notes à \d\d:\d\d/);
     await r1.getByRole('textbox', { name: 'Participants' }).fill('Claire, Marie Martin (corrigé à la main)');
     await r1.getByRole('button', { name: 'Enregistrer les corrections' }).click();
     await expect(r1.getByText('Corrections non enregistrées')).toHaveCount(0);
     await block.getByRole('button', { name: 'Transcrire et préparer le brouillon' }).click();
     await expect(block.locator('[data-step="transcription"]')).toContainText('Transcription : faite (version 1)', { timeout: 60_000 });
-    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré à \d\d:\d\d, avec le texte parlé ; vos corrections enregistrées sont gardées/, { timeout: 30_000 });
+    await expect(block.locator('[data-step="draft"]')).toContainText(/Brouillon\s: régénéré à \d\d:\d\d, avec le texte parlé\s; vos corrections enregistrées sont gardées/, { timeout: 30_000 });
     await expect(block.locator('[data-step="marks"]')).toContainText(/posé par la séance/);
     await expect(r1.getByRole('textbox', { name: 'Participants' })).toHaveValue('Claire, Marie Martin (corrigé à la main)');
-    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé :/);
+    await expect(r1.getByLabel('Faits et échanges')).toHaveValue(/Texte parlé\s:/);
     await expect(block.getByRole('button')).toHaveCount(0);
     await block.scrollIntoViewIfNeeded();
     await shot(page, 'r2-source-02-brouillon-prepare');
@@ -248,7 +248,7 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     await expect(r1.getByRole('tab', { name: 'Compte rendu' })).toHaveAttribute('aria-selected', 'true');
     const block = r1.locator('[data-minutes-processing]');
     await expect(block.getByRole('heading', { name: 'Préparer le compte rendu' })).toBeFocused();
-    await expect(block.locator('[data-step="transcription"]')).toContainText(/Transcription : en cours/, { timeout: 30_000 });
+    await expect(block.locator('[data-step="transcription"]')).toContainText(/Transcription\s: en cours/, { timeout: 30_000 });
     await expect(block.getByRole('button', { name: 'Annuler la transcription' })).toBeVisible();
     await page.waitForTimeout(1_000); // attente voulue : transcription en cours un moment avant la fermeture (aucun signe sûr)
 
@@ -275,7 +275,7 @@ test('(c) panne : application fermée pendant la transcription → au retour « 
     rmSync(hold, { force: true });
     await block2.getByRole('button', { name: 'Relancer' }).click();
     await expect(block2.locator('[data-step="transcription"]')).toContainText('Transcription : faite (version 1)', { timeout: 60_000 });
-    await expect(block2.locator('[data-step="draft"]')).toContainText(/Brouillon : régénéré à \d\d:\d\d, avec le texte parlé/, { timeout: 30_000 });
+    await expect(block2.locator('[data-step="draft"]')).toContainText(/Brouillon\s: régénéré à \d\d:\d\d, avec le texte parlé/, { timeout: 30_000 });
   } finally {
     rmSync(hold, { force: true });
     await app.close().catch(() => undefined);

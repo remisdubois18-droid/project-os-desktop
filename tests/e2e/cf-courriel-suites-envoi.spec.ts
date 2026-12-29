@@ -117,7 +117,7 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     await expect(sends.locator('summary')).toHaveText('Envois (1)');
     await sends.locator('summary').click();
     await expect(sends.locator('li')).toHaveCount(1);
-    await expect(sends.locator('li')).toHaveText(/^.+ par Camille Essai — « Point d’étape » à alice@exemple\.test, bruno@exemple\.test — envoyé$/);
+    await expect(sends.locator('li')).toHaveText(/^.+ par Camille Essai — «\sPoint d’étape\s» à alice@exemple\.test, bruno@exemple\.test — envoyé$/);
     const traces = await api<Record<string, unknown>[]>(page, 'connectors.mailSends', { id: account.id });
     expect(traces).toHaveLength(1);
     expect(traces[0]).toMatchObject({ recipients: ['alice@exemple.test', 'bruno@exemple.test'], subject: 'Point d’étape', outcome: 'sent' });
@@ -134,8 +134,8 @@ test('messagerie du projet, page Connecteurs : aperçu exact, accord, envoi, lig
     expect(shownJoined.attachment.fileName).toBe('CR-R-1-v1.html');
     await expect(sends.locator('summary')).toHaveText('Envois (2)');
     await expect(sends.locator('li')).toHaveCount(2);
-    await expect(sends.locator('li').filter({ hasText: 'Comité de suivi' })).toHaveText(/^.+ par Camille Essai — « Compte rendu — Comité de suivi » à chloe@exemple\.test, pièce jointe CR-R-1-v1\.html — envoyé$/);
-    await expect(sends.locator('li').filter({ hasText: 'Point d’étape' })).toHaveText(/^.+ par Camille Essai — « Point d’étape » à alice@exemple\.test, bruno@exemple\.test — envoyé$/);
+    await expect(sends.locator('li').filter({ hasText: 'Comité de suivi' })).toHaveText(/^.+ par Camille Essai — «\sCompte rendu — Comité de suivi\s» à chloe@exemple\.test, pièce jointe CR-R-1-v1\.html — envoyé$/);
+    await expect(sends.locator('li').filter({ hasText: 'Point d’étape' })).toHaveText(/^.+ par Camille Essai — «\sPoint d’étape\s» à alice@exemple\.test, bruno@exemple\.test — envoyé$/);
     await shot(page, 'cf-courriel-suites-envois', { hideNotifications: true });
   } finally {
     await app.close();

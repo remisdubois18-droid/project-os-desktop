@@ -64,7 +64,7 @@ test('D-620 : retard au choix, et la place gardée au clavier', async () => {
     await expect(ligne).toBeFocused();
 
     // Une ligne reportée laisse le focus sur le menu de la suivante ; F8 va à l'avis, et y revient.
-    const menu = (titre: string) => page.getByRole('button', { name: new RegExp(`^Actions pour .*« ${titre} »`) });
+    const menu = (titre: string) => page.getByRole('button', { name: new RegExp(`^Actions pour .*«\\s${titre}\\s»`) });
     await menu('Action 2').focus();
     await page.keyboard.press('Enter');
     await page.getByRole('menuitem', { name: 'Reporter l’échéance à demain' }).focus();

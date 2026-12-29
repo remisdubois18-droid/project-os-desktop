@@ -335,7 +335,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
 
     // La liste des problèmes : un bloquant, nommé, cliquable ; la publication est refusée avec sa phrase.
     const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
-    await expect(problemes).toContainText(/\d+ problèmes détectés : 1 bloquant, \d+ à vérifier/);
+    await expect(problemes).toContainText(/\d+ problèmes détectés\s: 1 bloquant, \d+ à vérifier/);
     await expect(problemes).toContainText('Le document « Procès-verbal de recette » est demandé par un point de validation absent de la méthode.');
     await page.getByRole('button', { name: 'Publier…' }).click();
     const publication = page.getByRole('dialog');
@@ -351,7 +351,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     // l'onglet « Général ». Attendu (PARCOURS E09) : [Aller au document] ouvre sa fiche, étape « Réalisation ». Rouge le jour du correctif.
     // Intégration g41 : la Demande D1 (SM-24 DA) est faite par SM-29 : l'essai n'est plus marqué « en échec attendu ».
     const problemes = page.getByRole('region', { name: 'Problèmes de la méthode' });
-    const bouton = problemes.getByRole('button', { name: /^Aller au document — Le document « Procès-verbal de recette »/ });
+    const bouton = problemes.getByRole('button', { name: /^Aller au document — Le document «\sProcès-verbal de recette\s»/ });
     await expect(bouton).toHaveCount(1, { timeout: 2000 });
     await bouton.click();
     // D-764 : la case du document s'ouvre dans le schéma, avec son étape.
@@ -367,7 +367,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const panneau = page.getByRole('region', { name: 'Étape Réalisation' });
     await expect(panneau).toBeVisible();
     await panneau.getByLabel('Point de validation qui demande le document « Procès-verbal de recette »').selectOption({ label: 'Recette prononcée' });
-    await expect(problemes).toContainText(/\d+ problèmes? détectés? : 0 bloquant, \d+ à vérifier/);
+    await expect(problemes).toContainText(/\d+ problèmes? détectés?\s: 0 bloquant, \d+ à vérifier/);
     await expect(problemes).not.toContainText('absent de la méthode');
     await page.getByRole('button', { name: 'Enregistrer le brouillon' }).click();
     await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
@@ -457,14 +457,14 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await frise(page).getByRole('button', { name: /^2\. Étude/ }).click();
     const etude = page.getByRole('region', { name: 'Étape Étude' });
     await etude.getByRole('button', { name: 'Ajouter un document' }).click();
-    await etude.getByLabel(/^Nom du document « Document \d+ »$/).fill('Fiche de risques');
+    await etude.getByLabel(/^Nom du document «\sDocument \d+\s»$/).fill('Fiche de risques');
     await expect(etude.getByLabel('Obligation du document « Fiche de risques »')).toHaveValue('optional');
     const exception = etude.getByLabel(/Exception justifiée permise \(point de validation 1\)/);
     await exception.check();
     await frise(page).getByRole('button', { name: /^4\. Bilan/ }).click();
     const bilan = page.getByRole('region', { name: 'Étape Bilan' });
     await bilan.getByRole('button', { name: 'Ajouter un document' }).first().click();
-    await bilan.getByLabel(/^Nom du document « Document \d+ »$/).fill('Guide utilisateur');
+    await bilan.getByLabel(/^Nom du document «\sDocument \d+\s»$/).fill('Guide utilisateur');
     await expect(bilan.getByLabel('Obligation du document « Guide utilisateur »')).toHaveValue('optional');
 
     // Règles : « Criticité élevée » vise maintenant la fiche de risques (la réunion de bilan est retirée ensuite) ; deux règles gagnent une condition.
@@ -552,7 +552,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Comparer avec un autre projet…' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByLabel(/Comparer « Projet A » avec/).selectOption({ label: 'Projet B' });
+    await dialog.getByLabel(/Comparer «\sProjet A\s» avec/).selectOption({ label: 'Projet B' });
     await expect(dialog.locator('[data-compare-row="documents"]')).toBeVisible();
     await expect(dialog.locator('[data-compare-note]')).toContainText('Ce qui change de la version 1.0.0 à la version 1.1.0.');
     const tableau = dialog.getByRole('table');

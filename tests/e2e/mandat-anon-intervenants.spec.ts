@@ -140,7 +140,7 @@ test('VTT d’un partenaire, compte rendu publié, export anonymisé : « Paul D
     expect(speakers[2]).toBe(paul);
     expect(marie).toBe(table('meeting_participants').rows[0]!.name);
     expect(marie).not.toBe(paul);
-    const budget = new RegExp(`${paul} : Le budget révisé est prêt\\.`);
+    const budget = new RegExp(`${paul}\\s: Le budget révisé est prêt\\.`);
     const faitsOf = (r: Record<string, unknown>) => ((typeof r.sections === 'string' ? JSON.parse(r.sections) : r.sections) as { key: string; body: string }[]).find((x) => x.key === 'faits')!.body;
     expect(table('meeting_minutes_drafts').rows.map(faitsOf).join('\n')).toMatch(budget);
     expect(table('meeting_minutes').rows.map(faitsOf).join('\n')).toMatch(budget);

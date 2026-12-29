@@ -33,13 +33,13 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
   await expect(page.getByRole('radio', { name: /Méthode simple/ })).toBeVisible();
-  await expect(page.getByRole('radio', { name: /Scrum : itérations courtes|Kanban : flux continu|Cycle en V|Étapes contrôlées/ })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: /Scrum\s: itérations courtes|Kanban\s: flux continu|Cycle en V|Étapes contrôlées/ })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();
   await rubrique(nav, 'Méthodes');
   await expect(page.locator('[data-method^="pret."]')).toHaveCount(0);
   // SM-12 : le tableau reste sans ligne de méthode prête à l'emploi ; la galerie montre les six méthodes de référence, pas encore dans l'espace.
   await expect(page.locator('[data-gallery-card]').filter({ hasText: 'Pas encore dans l’Espace de travail' })).toHaveCount(6);
-  await expect(page.getByRole('button', { name: /^Utiliser la version 1\.0\.0 de « (Scrum : itérations courtes|Cycle en V) »/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Utiliser la version 1\.0\.0 de «\s(Scrum\s: itérations courtes|Cycle en V)\s»/ })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
   // Une carte par méthode, la plus récente (G-studio-1) ; les versions plus anciennes sont repliées dessous.
@@ -67,10 +67,10 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   await expect(dialog).toBeHidden();
   await page.getByRole('button', { name: 'Retour aux méthodes' }).click();
   await expect(page.locator('tr[data-method="pret.cycle_v@1.0.0"] [data-origin="pret"]')).toHaveText('Prête à l’emploi');
-  await expect(page.getByRole('button', { name: /^Nouvelle version de « Cycle en V »/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Nouvelle version de «\sCycle en V\s»/ })).toHaveCount(0);
   // SM-12 : la carte non plus n'offre pas « Nouvelle version » (son nom, sous « Plus ▾ », serait « Nouvelle version depuis la version … »).
   await page.getByRole('button', { name: 'Plus d’actions pour « Cycle en V »', exact: true }).click();
-  await expect(page.getByRole('button', { name: /^Nouvelle version depuis la version 1\.0\.0 de « Cycle en V »/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Nouvelle version depuis la version 1\.0\.0 de «\sCycle en V\s»/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exporter la version 1.0.0 de « Cycle en V »', exact: true })).toBeVisible();
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Méthodes prêtes à l’emploi…' }).click();
@@ -81,7 +81,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   // Projet Scrum : onglets des modules alimentés par la méthode.
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await page.getByRole('radio', { name: /Scrum : itérations courtes/ }).check();
+  await page.getByRole('radio', { name: /Scrum\s: itérations courtes/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail habitants');
   await page.getByRole('button', { name: 'Créer le projet' }).click();
@@ -125,7 +125,7 @@ test('ajout de méthodes prêtes à l’emploi, projet réel, redémarrage', asy
   // Projet Hybride (stu-T3b) : cadrage par jalon, prérequis de la méthode.
   await rubrique(nav, 'Projets');
   await nouveauProjet(page);
-  await page.getByRole('radio', { name: /Hybride : jalons et itérations/ }).check();
+  await page.getByRole('radio', { name: /Hybride\s: jalons et itérations/ }).check();
   await page.getByRole('button', { name: 'Continuer' }).click();
   await page.getByLabel('Nom du projet').fill('Portail des associations');
   await page.getByRole('button', { name: 'Créer le projet' }).click();

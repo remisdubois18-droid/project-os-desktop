@@ -106,7 +106,7 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     const preview = panel.getByLabel('Message exact');
     await expect(preview).toContainText('2 destinataires : alice@exemple.test, bruno@exemple.test');
     await expect(preview).toContainText('pièce jointe comprise');
-    await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié, .* octets, empreinte SHA-256 [0-9a-f]{64}/);
+    await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe\s: CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié, .* octets, empreinte SHA-256 [0-9a-f]{64}/);
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('Content-Type: multipart/mixed');
     await expect(preview.locator('[data-send-mail-exact]')).toContainText('[contenu de la pièce jointe, encodé en base64 : non affiché ici]');
     await expect(preview.locator('[data-send-mail-readable] pre')).toContainText('veuillez trouver le compte rendu en pièce jointe.');
@@ -123,7 +123,7 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     // L'envoi se fait en page web : l'export Word d'une même version change d'octets avec l'heure (demande D8 de la
     // fiche), si bien qu'un envoi Word fait plus de deux secondes après son aperçu est refusé (« revoyez l’aperçu »).
     await panel.getByRole('button', { name: 'Voir le message exact' }).click();
-    await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
+    await expect(preview.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe\s: CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(preview.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.')).not.toBeChecked();
     const shown = await shownMessage(panel);
     const pieceSha = /empreinte SHA-256 ([0-9a-f]{64})/.exec((await preview.locator('[data-send-mail-piece]').textContent()) ?? '')![1]!;
@@ -168,7 +168,7 @@ test('compte rendu publié envoyé par la messagerie du projet : panneau de la r
     await box.getByLabel('Destinataires').fill('chloe@exemple.test');
     await box.getByRole('button', { name: 'Voir le message exact' }).click();
     const withPiece = box.getByLabel('Message exact');
-    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
+    await expect(withPiece.locator('[data-send-mail-piece]')).toContainText(/Pièce jointe\s: CR-R-1-v1\.html — page web, version 1 du compte rendu publié/);
     await expect(withPiece.getByRole('button', { name: 'Envoyer', exact: true })).toBeDisabled();
     expect(mail.received).toHaveLength(1);
     await withPiece.getByLabel('J’accepte que ce message et sa pièce jointe soient envoyés à ces destinataires.').check();

@@ -59,7 +59,7 @@ test('avenant à part, facture passée à « Payée », référence de la valeur
   const ligne = page.locator('tr', { hasText: 'Facture des écrans' });
   await expect(ligne.getByRole('button', { name: /^Payer/ })).toHaveCount(0);
   await shot(page, 'd866-02-facture');
-  await ligne.getByRole('button', { name: /^Passer à « Payée »/ }).click();
+  await ligne.getByRole('button', { name: /^Passer à «\sPayée\s»/ }).click();
   await expect(ligne.getByRole('button', { name: /^Passer à/ })).toHaveCount(0);
   await expect(ligne).toContainText('Payée');
 
@@ -78,7 +78,7 @@ test('avenant à part, facture passée à « Payée », référence de la valeur
   await ongletProjet(page, 'Budget', { exact: true });
   await deplierDetailBudget(page);
   const choix = reference.getByLabel('Prévu calculé sur');
-  await expect(choix.locator('option:checked')).toHaveText(/Référence n° 1 « Plan accepté »/);
+  await expect(choix.locator('option:checked')).toHaveText(/Référence n° 1 «\sPlan accepté\s»/);
   await reference.scrollIntoViewIfNeeded();
   await shot(page, 'd865-01-valeur-acquise');
   await choix.selectOption({ label: 'Dates actuelles du planning' });

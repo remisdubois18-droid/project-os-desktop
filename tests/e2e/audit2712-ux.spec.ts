@@ -53,7 +53,7 @@ test('audit du 27/12, UX : trouver, créer, inviter, être prévenu', async () =
     // Jusqu'au bout, avec des éléments de départ : le projet existe déjà à la dernière étape, l'assistant reste ouvert.
     await page.getByRole('button', { name: 'Créer un projet' }).click();
     await wizard.getByTestId('wizard-library').locator('summary').click();
-    await wizard.getByRole('radio', { name: /Scrum : itérations courtes/ }).check();
+    await wizard.getByRole('radio', { name: /Scrum\s: itérations courtes/ }).check();
     await wizard.getByRole('button', { name: 'Continuer' }).click();
     await wizard.getByLabel('Nom du projet').fill('Itérations');
     await wizard.getByRole('button', { name: 'Créer le projet' }).click();

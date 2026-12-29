@@ -209,8 +209,8 @@ test('Studio : « Préciser davantage » garde les réponses, brouillon repris d
   // STU-05 : la Méthode simple (format 1) ne se signe pas : case grisée, raison dite.
   await cartesCompletes(page);
   const simple = carte(page, 'Méthode simple');
-  await simple.getByRole('button', { name: /^Plus d’actions pour « Méthode simple »/ }).click();
-  await simple.getByRole('button', { name: /^Exporter la version .* de « Méthode simple »/ }).click();
+  await simple.getByRole('button', { name: /^Plus d’actions pour «\sMéthode simple\s»/ }).click();
+  await simple.getByRole('button', { name: /^Exporter la version .* de «\sMéthode simple\s»/ }).click();
   const exp = page.getByRole('dialog');
   await expect(exp.locator('[data-studio-export-unsignable]')).toContainText('cette version est dans l’ancien format, qui ne se signe pas');
   await expect(exp.getByLabel('Signer avec la clé de ce poste')).toBeDisabled();

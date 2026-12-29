@@ -114,7 +114,7 @@ async function sendMinutes(outlook: ReturnType<Page['locator']>, to: string) {
   await expect(mail.getByLabel('Format de la pièce jointe')).toHaveValue('docx');
   await mail.getByRole('button', { name: 'Voir le message exact' }).click();
   const preview = mail.getByLabel('Message exact');
-  await expect(preview.locator('[data-m365-piece]')).toContainText(/Pièce jointe : CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié, .* octets, empreinte SHA-256 [0-9a-f]{64}/);
+  await expect(preview.locator('[data-m365-piece]')).toContainText(/Pièce jointe\s: CR-R-1-v1\.docx — document Word, version 1 du compte rendu publié, .* octets, empreinte SHA-256 [0-9a-f]{64}/);
   await expect(preview.locator('pre')).toContainText('Content-Type: multipart/mixed');
   await expect(preview.locator('pre')).toContainText('[contenu de la pièce jointe, encodé en base64 : non affiché ici]');
   // La case d'accord vient après l'aperçu ; sans elle, rien ne part.
