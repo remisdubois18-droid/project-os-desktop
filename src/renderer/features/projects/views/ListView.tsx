@@ -18,7 +18,7 @@ import { itemWritable, typesWritable } from '../../../../core/domain/project-wri
 import type { ListDisplay } from '../../../../core/ui/layout';
 import { referenceChoices, type ReferenceChoice } from '../../../../core/domain/reference-choices';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
-import { isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
+import { exactCellText, isLinkColumn, viewCellText, viewColumn, viewColumnKeys, viewRows } from '../../../../core/domain/view-table';
 import { itemNames } from '../../../../core/domain/fields';
 import { startGroup, startOptions } from '../../../../core/domain/view-start';
 import { MoreButton, useSlices } from '../../../components/slices';
@@ -48,6 +48,7 @@ import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
 import { ListViewsRow } from '../tasks/ListViewsRow';
 import { ListRow } from '../tasks/ListRow';
 import { cellPatch, selectionAfter } from '../tasks/list-edit';
+import { useCellBlock } from '../tasks/use-cell-block';
 import { moveInTable, useCellEditing } from '../tasks/use-cell-editing';
 import { useListDisplay } from '../tasks/use-list-display';
 import { useTaskGestures } from '../tasks/use-task-gestures';
@@ -175,6 +176,20 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
     return { ...g, shown };
   });
   const shownIds = shownGroups.flatMap((g) => g.shown.map((i) => i.id));
+  // Bloc de cases (D-1000) : il porte sur les lignes des groupes ouverts ; un groupe replié n'est jamais changé sans être vu.
+  const listed = useMemo(() => (groups ?? wholeList(rows)).filter((g) => !folded.has(g.key)).flatMap((g) => g.items.map((item) => ({ key: `${g.key} ${item.id}`, item }))), [groups, rows, folded]);
+  const block = useCellBlock({
+    def,
+    rows: listed,
+    drawn: shownIds.length,
+    columns,
+    labelOf: (c) => viewColumn(def, view, c).label,
+    textOf: (item, c) => exactCellText(def, item, c, cells, names),
+    items: ctx.items,
+    canWrite: (item) => writable && itemWritable(ctx.project, def, item.typeKey),
+    gestures: tasks,
+    closeEditor: () => editing && doneEditing(editing.row, editing.column, true),
+  });
   const choosable = rows.filter((i) => itemWritable(ctx.project, def, i.typeKey));
   const width = columns.length + (showLabels ? 1 : 0);
   const addable = types.filter((t) => typesWritable(ctx.project, def, [t.key]));
@@ -239,6 +254,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
           )
         )
       ) : (
+        <div className={`list-block-frame${block.dragging ? ' is-dragging' : ''}`} {...block.frame}>
         <div className="table-wrap">
           <table aria-label={view.label} className={`table${chosenRows.length > 0 ? ' is-choosing' : ''}`} onKeyDown={moveInTable}>
             <thead>
@@ -295,6 +311,7 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
                     labels={showLabels ? labels.labelsOf(i.id) : null}
                     writable={writable && itemWritable(ctx.project, def, i.typeKey)}
                     selected={picked.has(i.id)}
+                    block={block.rowBlock(`${g.key} ${i.id}`)}
                     editing={editing?.row === `${g.key} ${i.id}` ? editing.column : null}
                     onOpen={gestures.open}
                     onSelect={gestures.select}
@@ -317,6 +334,8 @@ export function ListView({ view, ctx }: { view: ViewDef; ctx: ProjectContext }) 
               </tbody>
             )}
           </table>
+        </div>
+        {block.bar}
         </div>
       )}
       {canAdd && !groups && (adding === '' ? addForm('', {}) : (

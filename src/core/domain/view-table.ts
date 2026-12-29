@@ -179,7 +179,7 @@ export function viewCellText(def: MethodDefinition, item: Item, key: string, cel
 }
 
 /** Cellule d'un fichier de tableur : un nombre y garde toutes ses décimales, sans unité (D-595). */
-function exactCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, names: ItemNames): string {
+export function exactCellText(def: MethodDefinition, item: Item, key: string, cells: ModuleColumnValues | null | undefined, names: ItemNames): string {
   // Un total suit la même règle (D-611) : sa valeur exacte.
   const total = isRollupColumn(key) ? cells?.[key]?.[item.id]?.sort : undefined;
   if (typeof total === 'number') return exactNumber(total);

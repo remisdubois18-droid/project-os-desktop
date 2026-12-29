@@ -130,6 +130,15 @@
 .list-add-open { margin-top: 8px; }
 .list-bulk { position: sticky; top: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
 .list-bulk > strong { margin-right: 8px; }
+/* Bloc de cases (D-1000) : la barre est sous la liste, qui ne bouge donc pas pendant le choix. */
+.list-block-frame:focus { outline: none; }
+.list-block-frame.is-dragging { user-select: none; cursor: cell; }
+.view-list .table tbody tr > td.in-block { background: color-mix(in srgb, var(--accent) 10%, var(--surface)); box-shadow: var(--top, 0 0 transparent), var(--bottom, 0 0 transparent), var(--left, 0 0 transparent), var(--right, 0 0 transparent); }
+.in-block.block-top { --top: inset 0 2px var(--accent); }
+.in-block.block-bottom { --bottom: inset 0 -2px var(--accent); }
+.in-block.block-left { --left: inset 2px 0 var(--accent); }
+.in-block.block-right { --right: inset -2px 0 var(--accent); }
+.list-block-bar { position: sticky; bottom: 0; z-index: 4; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; padding: 8px 14px; border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface); }
 .list-bulk-modes { display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: 12px; }
 .list-columns { margin: 0 0 16px; padding: 0; border: 0; }
 .list-columns > legend { padding: 0; }
