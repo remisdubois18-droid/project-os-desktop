@@ -412,6 +412,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'bookings.free',
   'bookings.conflicts',
   'bookings.takeMoved',
+  'bookings.takeReleased',
   // FDP-08 (D-469) : lecture de l'espace et fichiers écrits hors de lui ; seule écriture, un événement d'espace sans projet.
   'people.everything',
   'people.exportEverything',
