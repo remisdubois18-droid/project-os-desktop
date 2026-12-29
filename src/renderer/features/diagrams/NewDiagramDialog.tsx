@@ -5,18 +5,21 @@
  */
 import { useRef, useState, type FormEvent } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
-import { orgChartFrom, type AnyDiagramKind, type AnyDiagramModel, type OrgPerson } from '../../../core/diagrams';
+import { orgChartFrom, type AnyDiagramKind, type AnyDiagramModel, type DiagramModel, type OrgPerson } from '../../../core/diagrams';
 import { typesWithTrait } from '../../../core/domain/method-model';
 import { call, toApiError, type ApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { DIAGRAM_KIND_CHOICES } from './kinds';
 import { OrgChartStart } from './OrgChartStart';
+import { ProcedureStart } from './ProcedureStart';
 import { useProposedDiagram } from './proposed-diagram';
 import { VisioChoice } from './VisioChoice';
 import { useStartingPoint } from './starting-point';
 
 const TITLE_MAX = 500;
+/** Étapes qui tiennent lisiblement sur une ligne. */
+const LONG_ROW = 6;
 
 export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext; onClose: () => void; onDone: (documentId: string) => void }) {
   const types = typesWithTrait(ctx.method.definition, 'document');
@@ -27,6 +30,8 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [people, setPeople] = useState<OrgPerson[]>([]);
+  /** Procédure lue dans un tableau collé (D-963), pas encore rangée. */
+  const [steps, setSteps] = useState<DiagramModel | null>(null);
   /** Page d'un fichier Visio reprise comme point de départ (D-725) ; la sorte du schéma vient alors du fichier. */
   const [visio, setVisio] = useState<(ApiResult<'documents.readVisioFile'> & { path: string }) | null>(null);
   const [proposed, setProposed] = useState('');
@@ -71,6 +76,11 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
       const { layoutDiagram } = await import('../../components/diagram/layout');
       return layoutDiagram(orgChartFrom(people));
     }
+    if (kind === 'procedure' && steps) {
+      const { layoutDiagram } = await import('../../components/diagram/layout');
+      // Au-delà de quelques étapes, une seule ligne ne se lit plus : la procédure descend. Des couloirs la gardent de gauche à droite.
+      return layoutDiagram(steps, steps.nodes.length > LONG_ROW);
+    }
     return start.content(title.trim());
   };
 
@@ -96,7 +106,7 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
     <Modal
       title="Nouveau schéma"
       wide={kind === 'orgchart' && !visio}
-      unsaved={people.length > 0 || ai.picked !== null}
+      unsaved={people.length > 0 || steps !== null || ai.picked !== null}
       onClose={onClose}
       footer={
         <>
@@ -134,7 +144,8 @@ export function NewDiagramDialog({ ctx, onClose, onDone }: { ctx: ProjectContext
               </Button>
             </p>
             {ai.summary}
-            {!ai.picked && !(kind === 'orgchart' && people.length > 0) && start.field}
+            {!ai.picked && !(kind === 'orgchart' && people.length > 0) && !(kind === 'procedure' && steps) && start.field}
+            {!ai.picked && kind === 'procedure' && <ProcedureStart taken={steps} onChange={setSteps} />}
             {!ai.picked && kind === 'orgchart' && <OrgChartStart rows={people} onChange={setPeople} />}
           </>
         )}

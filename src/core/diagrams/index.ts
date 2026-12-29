@@ -3,6 +3,8 @@ export * from './model';
 export * from './geometry';
 export * from './shapes';
 export * from './orgchart';
+export * from './procedure-table';
+export * from './procedure-check';
 export * from './from-visio';
 export * from './svg-writer';
 export * from './drawing';

@@ -75,3 +75,13 @@ export function shapeDrawing(shape: DiagramShape, w: number, h: number): ShapeDr
       return null;
   }
 }
+
+/** Contour de toute forme : le sien, ou losange, bouts ronds, rectangle. */
+export function shapeOutline(shape: DiagramShape, w: number, h: number): string {
+  const drawn = shapeDrawing(shape, w, h);
+  if (drawn) return drawn.outline;
+  if (shape === 'decision') return `M${w / 2},0L${w},${h / 2}L${w / 2},${h}L0,${h / 2}Z`;
+  if (shape !== 'start' && shape !== 'end') return `M0,0H${w}V${h}H0Z`;
+  const r = Math.min(h / 2, w / 2);
+  return `M${r},0H${w - r}A${r},${h / 2} 0 0 1 ${w - r},${h}H${r}A${r},${h / 2} 0 0 1 ${r},0Z`;
+}

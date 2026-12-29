@@ -4,6 +4,7 @@
  */
 import { DIAGRAM_LIMITS, WHITEBOARD_LIMITS, WHITEBOARD_SECTION_SIZE, whiteboardBoxOf, whiteboardDragged, whiteboardMovedWith, whiteboardWithGroups, type DiagramColor, type WhiteboardImage, type WhiteboardModel, type WhiteboardNode, type WhiteboardSection } from '../../../core/diagrams';
 import { plural } from '../../../core/domain/text';
+import { ALIGN_LABELS, alignShifts, distributeShifts, isStill, type AlignSide, type Shift } from './arrange';
 import { cleanLabel } from './model-ops';
 import { cleanNoteText, finish, newWhiteboardId, q, refuse, without, type WhiteboardOpResult } from './whiteboard-ops';
 
@@ -98,9 +99,6 @@ export function duplicateMany(model: WhiteboardModel, ids: readonly string[]): W
   return choose(finish(next, null, `${elements(all.size)} copié${all.size > 1 ? 's' : ''}.`), whiteboardWithGroups(model, ids).flatMap((id) => renamed.get(id) ?? []));
 }
 
-export type AlignSide = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom';
-export const ALIGN_LABELS: Readonly<Record<AlignSide, string>> = { left: 'À gauche', center: 'Au centre', right: 'À droite', top: 'En haut', middle: 'Au milieu', bottom: 'En bas' };
-
 /** Blocs à ranger : un groupe compte pour un seul bloc, une section emporte son contenu ; ce qui est verrouillé ne bouge pas. */
 function blocks(model: WhiteboardModel, ids: readonly string[]) {
   const seen = new Set<string>();
@@ -126,35 +124,19 @@ export function alignMany(model: WhiteboardModel, ids: readonly string[], side: 
   // Un élément verrouillé sert de repère : les autres viennent à lui.
   const fixed = list.filter((b) => b.fixed);
   if (fixed.length > 1) return refuse('Plusieurs éléments choisis sont verrouillés : gardez-en un seul comme repère.');
-  const marks = fixed.length > 0 ? fixed : list;
-  const [left, top] = [Math.min(...marks.map((b) => b.x)), Math.min(...marks.map((b) => b.y))];
-  const [right, bottom] = [Math.max(...marks.map((b) => b.x + b.w)), Math.max(...marks.map((b) => b.y + b.h))];
-  const by = new Map<string, readonly [number, number]>();
-  for (const b of list) {
-    if (b.fixed) continue;
-    const dx = side === 'left' ? left - b.x : side === 'right' ? right - b.x - b.w : side === 'center' ? (left + right) / 2 - b.x - b.w / 2 : 0;
-    const dy = side === 'top' ? top - b.y : side === 'bottom' ? bottom - b.y - b.h : side === 'middle' ? (top + bottom) / 2 - b.y - b.h / 2 : 0;
-    for (const id of b.moved) by.set(id, [dx, dy]);
-  }
-  if ([...by.values()].every(([dx, dy]) => Math.round(dx) === 0 && Math.round(dy) === 0)) return refuse('Ces éléments sont déjà alignés.');
+  const by = new Map<string, Shift>();
+  for (const [k, shift] of alignShifts(list, side, fixed.length > 0 ? fixed : list).entries()) if (!list[k]!.fixed) for (const id of list[k]!.moved) by.set(id, shift);
+  if (isStill(by.values())) return refuse('Ces éléments sont déjà alignés.');
   return choose(finish(shiftBy(model, by), null, `Éléments alignés : ${ALIGN_LABELS[side].toLowerCase()}.`), ids);
 }
 
 /** Même espace entre les éléments ; le premier et le dernier ne bougent pas. */
 export function distributeMany(model: WhiteboardModel, ids: readonly string[], axis: 'x' | 'y'): WhiteboardOpResult {
-  const size = axis === 'x' ? 'w' : 'h';
-  const list = blocks(model, ids).sort((a, b) => a[axis] - b[axis]);
+  const list = blocks(model, ids);
   if (list.length < 3) return refuse('Choisissez au moins trois éléments à répartir.');
   if (list.some((b) => b.fixed)) return refuse('Un des éléments est verrouillé : déverrouillez-le pour les répartir.');
-  const last = list[list.length - 1]!;
-  const gap = (last[axis] + last[size] - list[0]![axis] - list.reduce((n, b) => n + b[size], 0)) / (list.length - 1);
-  const by = new Map<string, readonly [number, number]>();
-  let at = list[0]![axis];
-  for (const b of list) {
-    const d = at - b[axis];
-    for (const id of b.moved) by.set(id, axis === 'x' ? [d, 0] : [0, d]);
-    at += b[size] + gap;
-  }
+  const by = new Map<string, Shift>();
+  for (const [k, shift] of distributeShifts(list, axis).entries()) for (const id of list[k]!.moved) by.set(id, shift);
   return choose(finish(shiftBy(model, by), null, 'Éléments répartis à distance égale.'), ids);
 }
 

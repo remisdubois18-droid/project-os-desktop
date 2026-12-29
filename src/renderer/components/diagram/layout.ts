@@ -82,13 +82,15 @@ function withinBounds(model: DiagramModel): DiagramModel {
   return { ...model, nodes: model.nodes.map((n) => ({ ...n, x: Math.trunc(n.x * ratio), y: Math.trunc(n.y * ratio) })) };
 }
 
-export const layoutDiagram = (model: DiagramModel): DiagramModel => withinBounds(arrange(model));
+/** `down` : procédure de haut en bas (D-961) ; sans effet quand elle a des couloirs, qui sont des bandes couchées. */
+export const layoutDiagram = (model: DiagramModel, down = false): DiagramModel => withinBounds(arrange(model, down));
 
-function arrange(model: DiagramModel): DiagramModel {
+function arrange(model: DiagramModel, down: boolean): DiagramModel {
   if (model.nodes.length === 0) return model;
   if (model.kind === 'orgchart') return layoutOrgChart(model);
   const g = new dagre.graphlib.Graph();
-  g.setGraph({ rankdir: 'LR', nodesep: NODE_SEP, ranksep: RANK_SEP, marginx: 0, marginy: 0 });
+  const falls = down && model.kind === 'procedure' && (model.lanes ?? []).length === 0;
+  g.setGraph({ rankdir: falls ? 'TB' : 'LR', nodesep: NODE_SEP, ranksep: falls ? LEVEL_SEP : RANK_SEP, marginx: 0, marginy: 0 });
   g.setDefaultEdgeLabel(() => ({}));
   const ids = new Set(model.nodes.map((n) => n.id));
   for (const n of model.nodes) {
