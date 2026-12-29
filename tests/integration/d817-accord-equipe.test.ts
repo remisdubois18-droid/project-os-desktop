@@ -20,3 +20,21 @@ it('montant changé chez l’un, accord redonné chez l’autre, lu pareil des d
   expect(await vu(ana)).toBeNull();
   expect(await vu(bo)).toBeNull();
 }, 90_000);
+
+it('montant changé chez l’un sans être échangé, accord donné chez l’autre sur l’ancien : signalé des deux côtés', async () => {
+  const { bo, projet } = await projetPartage('builtin.phases');
+  const vu = async (o: Ordinateur) => (await o.call('procurement.summary', { projectId: projet })).orders[0]!.agreementChange;
+  const go = async (o: Ordinateur, to: string) => o.call('items.transition', { id, rev: (await o.call('items.get', { id })).rev, to });
+  const { id } = await ana.call('items.create', { projectId: projet, typeKey: 'commande', title: 'Écrans', fields: { montant: 100 } });
+  await go(ana, 'accord_demande');
+  await tour(ana, bo);
+  await bo.call('items.update', { id, rev: (await bo.call('items.get', { id })).rev, fields: { montant: 9000 } });
+  await go(ana, 'accordee');
+  await tour(ana, bo);
+  await tour(bo, ana);
+  await tour(ana, bo);
+  for (const o of [ana, bo]) {
+    expect((await o.call('items.get', { id })).fields.montant).toBe(9000);
+    expect(await vu(o)).toMatchObject({ agreed: 100, now: 9000, changedBy: 'Bo', changers: ['Bo'] });
+  }
+}, 90_000);
