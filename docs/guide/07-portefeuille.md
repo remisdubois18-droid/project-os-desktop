@@ -124,6 +124,13 @@ valent aussi pour le Kanban, le calendrier et le planning.
 
 Pour retrouver vos colonnes et vos filtres, donnez-leur un nom dans **Affichage…**. La vue paraît au-dessus de la liste.
 
+Sous chaque colonne de nombres, **Calculer…** donne la somme, la moyenne, le plus petit ou le plus grand, au pied de la liste et pour chaque
+groupe.
+
+- Des unités différentes ne s’additionnent pas : chacune a son résultat, par exemple « 12 j · 3 h ».
+- Quand un projet gère la TVA, le total d’une colonne de montants compte en HT ou en TTC, comme son budget, et il le dit : « 1 500 € HT ».
+  Les cases gardent les montants tels qu’ils ont été écrits.
+
 ### Le Kanban de tous les projets
 
 Les cartes se rangent selon leur statut : **À faire**, **En cours**, **Bloqué**, **Terminé**. **Sans statut** paraît quand une carte n’a pas
@@ -182,6 +189,15 @@ Les filtres servent aux trois affichages.
 Le compteur dit combien de tâches restent, par exemple « 3 sur 12 tâches ». **Tout montrer** enlève les filtres. Vos filtres restent
 jusqu’à la fermeture de l’application.
 
+### Colorer les tâches
+
+**Couleurs…**, à côté des filtres, colore les tâches qui remplissent une condition, par exemple « Priorité est Haute ». Vous réglez ces
+couleurs comme dans un projet ([chapitre 4](04-projets-vues.md#colorer-selon-une-condition)).
+
+- Elles valent pour la liste, le Kanban, le calendrier et le planning de cette page. Une ligne au-dessus dit ce que chacune veut dire.
+- Elles sont à vous seul, et à part de celles de chaque projet : une tâche peut avoir une autre couleur dans le sien.
+- Dans le calendrier et le planning, un élément bloqué garde son rouge.
+
 **À savoir :**
 
 - Le Kanban montre seulement les tâches. Les risques, les exigences et les incidents gardent leur tableau dans leur projet.
@@ -192,7 +208,8 @@ jusqu’à la fermeture de l’application.
 - Un projet peut garder le statut à part des colonnes ([chapitre 19](19-kanban.md)). Changez alors le statut dans la fiche.
 - Les limites de cartes et les règles d’un tableau agissent seulement dans le Kanban du projet.
 
-**Exporter…** enregistre les tâches affichées en PDF ou en Excel, avec le nom de leur projet.
+**Exporter…** enregistre les tâches affichées en PDF ou en Excel, avec le nom de leur projet et vos couleurs. Depuis la liste, le fichier
+reprend aussi vos colonnes, leur ordre et vos totaux.
 
 ## Risques et problèmes
 
