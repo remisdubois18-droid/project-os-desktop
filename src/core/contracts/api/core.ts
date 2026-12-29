@@ -557,7 +557,7 @@ export const coreParams = {
    * `MethodVersionSummary.derivedFromKey`) ; absent, ou égal à la clé du projet = même méthode, nouvelle version. Une
    * installation plus ancienne refuse ce paramètre (schéma strict) : mettre à jour le point d'abord, puis les postes.
    */
-  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional(), resolutions: leftBehindResolutions.optional() }),
+  'projects.migrationPlan': z.strictObject({ id: idSchema, toVersion: z.string().min(1).max(32), toKey: methodTargetKey.optional(), resolutions: leftBehindResolutions.optional(), back: idSchema.optional() }),
   /** Migration acceptée explicitement ; `stateMappings[typeKey][ancienÉtat] = nouvelÉtat`. */
   'projects.migrate': z.strictObject({
     id: idSchema,
@@ -579,6 +579,8 @@ export const coreParams = {
     acceptDataLoss: z.boolean().optional(),
     /** SM-26 : décision de chaque élément nouveau resté derrière le projet (`‹sorte›:‹identifiant›` → « complete » ou « not_applicable »). */
     resolutions: leftBehindResolutions.optional(),
+    /** D-1091 : changement de version que ce passage défait ; la cible est alors la version quittée à ce moment-là, même archivée ou d'origine. */
+    back: idSchema.optional(),
   }),
   /** D-783 : espaces que le projet a déjà, et ceux qu'il peut recevoir. Lecture. */
   'projects.spaces': z.strictObject({ id: idSchema }),
