@@ -4,6 +4,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.7 — en préparation
 
+### Coupures de courant et suppression
+
+- Après une coupure de courant, vos derniers gestes ne se perdent plus.
+- Un Espace de travail resté marqué « ouvert » après une coupure se reprend depuis l’accueil, avec « Reprendre l’Espace de travail ».
+- « Supprimer définitivement » retire aussi un fichier ouvert dans un autre logiciel, à l’ouverture suivante. « Éléments supprimés » dit combien de fichiers attendent.
+- Les mots de passe gardés sur ce poste sont abîmés : l’application redemande celui de l’Espace de travail au lieu de refuser de l’ouvrir.
+
 ### Déroulés heure par heure
 
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.

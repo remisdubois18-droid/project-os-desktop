@@ -417,11 +417,12 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
   const now = input.now ?? new Date();
   // Restes d'une sauvegarde interrompue brutalement vers ce même dossier.
   cleanStaleTemps(destDir, CREATE_TEMP_PREFIX);
-  let tmp: string;
+  let tmp = '';
   try {
     tmp = mkdtempSync(join(destDir, CREATE_TEMP_PREFIX));
     writeMarker(tmp, 'sauvegarde');
   } catch (e) {
+    if (tmp !== '') finishTemp(tmp); // disque plein : le dossier est créé, sa marque non
     throw explain(e, 'Impossible d’écrire dans le dossier de destination de la sauvegarde', { destination });
   }
   const progress = (phase: string, doneBytes: number, totalBytes: number, currentEntry: string | null) =>

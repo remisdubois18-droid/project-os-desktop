@@ -17,11 +17,11 @@ import type { WorkspaceSession } from '../../workspace/session';
 import { teamOfProject } from '../../workspace/shared-projects';
 import { newId } from '../../../core/domain/ids';
 import { relationOf } from '../../util/folder-relation';
-import { removeQuietly } from '../../util/files';
 import { temporaryFor } from '../../util/temp-files';
 import { INTERNET_ZONE } from '../../util/zone-mark';
 import { pendingWritesOf, type PendingLine, type PendingWrites, type Settled } from '../../workspace/pending-writes';
 import { SET_ASIDE_DIR } from '../../workspace/orphan-files';
+import { notePendingFiles, removePendingFiles } from '../trash/pending-files';
 import { awayFromQueue, inBackground } from '../../shared/call-place';
 import { explainCopy } from '../../shared/files-io';
 import { markerCause, type Expected } from '../../shared/folder-probe';
@@ -518,19 +518,23 @@ export class FolderAccess implements ProjectFolderAccess {
     return names.some((n) => nameKey(n.name) === nameKey(file.file_name));
   }
 
-  /** Anciens fichiers mis de côté par un déplacement : ils contiennent ce qui est effacé, ils partent avec, une fois l'effacement validé. */
+  /**
+   * Anciens fichiers mis de côté par un déplacement : ils contiennent ce qui est effacé, ils partent avec, une fois l'effacement validé. Notés
+   * avec lui (D-841) : un arrêt, ou un fichier retenu, se reprend à l'ouverture suivante ; un effacement annulé n'a rien noté.
+   */
   removeAsides(paths: readonly { path: string }[]): void {
-    const { directory } = this.s.info;
+    const own = paths.filter(({ path }) => path.startsWith(`${SET_ASIDE_DIR}/`) && !path.split('/').includes('..'));
+    if (own.length === 0) return;
+    const purgeId = newId();
+    this.s.tx(() => notePendingFiles(this.s, purgeId, purgeId, own.map(({ path }) => ({ kind: 'file', path }))));
     this.afterwards(() => {
-      for (const { path } of paths) {
-        if (this.s.isClosed || this.s.lockLost) return;
-        // L'effacement a été annulé : la ligne est encore là.
-        if (this.s.db.get('SELECT 1 AS x FROM project_folder_asides WHERE path = ?', path) !== undefined) continue;
-        if (path.startsWith(`${SET_ASIDE_DIR}/`) && !path.split('/').includes('..')) removeQuietly(join(directory, ...path.split('/')));
+      try {
+        if (!this.s.lockLost) removePendingFiles(this.s, purgeId);
+      } catch {
+        /* base occupée ou disque plein : la liste reste, reprise à l'ouverture suivante */
       }
     });
   }
-
 
   backup(): Promise<FolderBackup> | null {
     return this.rows().length === 0 ? null : settledBackup(this);

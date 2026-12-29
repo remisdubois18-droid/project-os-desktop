@@ -376,7 +376,7 @@ Traductions :
 
 **[Vérifié]**
 
-- La base est en journal classique (`journal_mode = DELETE`) avec mise sur disque complète (`synchronous = FULL`) :
+- La base est en journal classique (`journal_mode = TRUNCATE` depuis D-842) avec mise sur disque complète (`synchronous = FULL`) :
   le mode déconseillé sur réseau n'est jamais employé (`src/backend/db/sqlite.ts`).
 - L'application a déjà son **second verrou** : `.project-os.lock`, un dossier publié d'un seul geste, avec un jeton
   propre à chaque ouverture ; un verrou d'un autre poste n'est repris qu'après une confirmation qui le cite ; avant

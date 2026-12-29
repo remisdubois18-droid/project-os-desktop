@@ -12,7 +12,7 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { trashMigrations } from './migrations';
 import { liftProtections, listTrash, purgeTrash, restoreFromTrash } from './purge';
-import { removePendingFiles } from './pending-files';
+import { countPendingFiles, removePendingFiles } from './pending-files';
 import { dropReceived, eraseClosedProject, eraseProjectRows, PROJECT_COPY_ASIDE_SUMMARY, PROJECT_COPY_PURGE_SUMMARY, purgeProject, RECEIVED_PROJECT_PURGE_SUMMARY } from './purge-project';
 
 function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & string> {
@@ -33,6 +33,7 @@ function createTrashHandlers(ctx: ModuleContext): Handlers<keyof TrashApi & stri
   });
   return {
     'trash.list': (p) => listTrash(ctx.requireSession(), ctx.app.modules, p.projectId),
+    'trash.filesLeft': () => ({ count: countPendingFiles(ctx.requireSession()) }),
     'trash.restore': (p) => restoreFromTrash(ctx.requireSession(), ctx.app.modules, p.kind, p.id),
     'trash.purge': (p) => purgeTrash(ctx.requireSession(), ctx.app.modules, p.projectId, p.targets),
     'trash.empty': (p) => purgeTrash(ctx.requireSession(), ctx.app.modules, p.projectId, 'all'),
@@ -51,7 +52,7 @@ export const trashModule: BackendModule = {
   id: 'trash',
   migrations: trashMigrations,
   createHandlers: createTrashHandlers,
-  /** Effacement d'un projet interrompu avant le retrait de ses fichiers : repris ici (D-469). */
+  /** Effacement d'un projet ou d'éléments interrompu avant le retrait de ses fichiers : repris ici (D-469). */
   onSessionOpen: (session) => {
     try {
       removePendingFiles(session);

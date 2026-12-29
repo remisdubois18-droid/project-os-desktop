@@ -44,6 +44,7 @@ import { findType } from '../../../core/domain/method-model';
 import { cardFileFollowers } from '../../util/card-file-removed';
 import { removeQuietly } from '../../util/files';
 import { rethrowSilence } from '../../util/temp-files';
+import { dropRefused } from '../../workspace/kept-contents';
 import { absentAttachment, isUnproven } from '../../workspace/awaited-contents';
 import { folderFileName, projectFoldersOf } from '../../workspace/project-folders';
 import { assertPathId, copyFailureReason, fileStateOf, ioCode } from '../../util/managed-file';
@@ -251,10 +252,11 @@ export class CardFileService {
       throw new PosError('NOT_FOUND', 'Fichier introuvable ou illisible.');
     }
     if (size > CARD_FILE_MAX_BYTES) throw new PosError('VALIDATION', cardFileTooBigMessage());
-    const staged = await deps.files.stage(sourcePath, { maxBytes: CARD_FILE_MAX_BYTES });
+    let added = false;
+    const staged = await deps.files.stage(sourcePath, { maxBytes: CARD_FILE_MAX_BYTES, onAdded: () => (added = true) });
     // Le nom rangé est portable : un nom que la référence refuserait (espace de bord, nom réservé, point final) est renommé.
     const ref: FileRef = { ...staged, fileName: cardFileName(staged.fileName) };
-    return await this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id }));
+    return await dropRefused(this.s.db, { sha256: ref.sha256, added }, () => this.s.outsideOperation(() => deps.call({ itemId: c.item.id, fileRef: ref, projectId: c.project.id })));
   }
 
   private async addFromRef(c: { item: Item; project: Project }, ref: FileRef, projectId: string | undefined): Promise<CardFileList> {
