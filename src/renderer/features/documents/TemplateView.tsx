@@ -238,13 +238,13 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
     );
   };
 
-  const emptyLine = (s: TemplateSlot) => {
-    const b = bindings.find((x) => x.slot === s.slot);
+  const emptyLine = (slot: string) => {
+    const b = bindings.find((x) => x.slot === slot);
     if (b?.kind !== 'scalar' || b.source === LIST_COLUMN_SOURCE || isRedactionSource(b.source)) return null;
-    const id = `documents-vide-${s.slot}`;
+    const id = `documents-vide-${slot}`;
     return (
       <FormField label="Si elle est vide, écrire" htmlFor={id}>
-        <EmptyChoiceSelect id={id} name={b.label} value={b.empty} disabled={!editable} onChange={(empty) => update(s.slot, withEmpty(b, empty))} />
+        <EmptyChoiceSelect id={id} name={b.label} value={b.empty} disabled={!editable} onChange={(empty) => update(slot, withEmpty(b, empty))} />
       </FormField>
     );
   };
@@ -303,7 +303,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
                   <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
                     {scalarSelect(s)}
                   </FormField>
-                  {emptyLine(s)}
+                  {emptyLine(s.slot)}
                   {fieldLine(s.slot)}
                 </>
               ) : (

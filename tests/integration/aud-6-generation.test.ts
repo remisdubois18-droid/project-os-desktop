@@ -44,7 +44,9 @@ describe('génération', () => {
     const g = await app.call('documents.generate', { projectId, templateId: tplId });
     const wp = g.document.workingPath!;
     writeFileSync(wp, 'pas un docx');
-    const r = await app.call('documents.syncExternal', { projectId });
+    // D-880 : refusé et dit ; gardé comme version seulement si la personne le demande.
+    await expect(app.call('documents.syncExternal', { projectId })).rejects.toMatchObject({ code: 'CONFLICT' });
+    const r = await app.call('documents.syncExternal', { documentId: g.document.item.id, keepDamaged: true });
     expect(r).toHaveLength(1);
     const d = await app.call('documents.get', { documentId: g.document.item.id });
     const div = await app.call('documents.divergences', { documentId: g.document.item.id });
