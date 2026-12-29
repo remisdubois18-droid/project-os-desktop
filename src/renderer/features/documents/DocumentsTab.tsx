@@ -247,6 +247,28 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   return (
     <div className="documents">
       <div className="documents-bar">
+        <div className="documents-bar-tools">
+          <input type="search" aria-label="Rechercher (titre, statut, texte)" placeholder="Rechercher (titre, statut, texte)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
+          {(list.data?.length ?? 0) > 1 && (
+            <FormField label="Trier par" htmlFor="documents-sort">
+              <select id="documents-sort" value={sort} onChange={(e) => setSort(e.target.value as DocumentSort)}>
+                {DOCUMENT_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </FormField>
+          )}
+          {(states.length > 1 || state || awaiting.size > 0) && (
+            <FormField label="Statut" htmlFor="documents-state">
+              <select id="documents-state" value={state} onChange={(e) => setState(e.target.value)}>
+                <option value="">Tous</option>
+                {states.map((x) => <option key={x} value={x}>{x}</option>)}
+                {(awaiting.size > 0 || state === AWAITING) && <option value={AWAITING}>Visas attendus</option>}
+              </select>
+            </FormField>
+          )}
+          <label className="checkbox small">
+            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
+          </label>
+        </div>
         <div className="documents-bar-create">
           {writable && (
             <PageActions>
@@ -272,28 +294,6 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
               ]}
             />
           )}
-        </div>
-        <div className="documents-bar-tools">
-          <input type="search" aria-label="Rechercher (titre, statut, texte)" placeholder="Rechercher (titre, statut, texte)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
-          {(list.data?.length ?? 0) > 1 && (
-            <FormField label="Trier par" htmlFor="documents-sort">
-              <select id="documents-sort" value={sort} onChange={(e) => setSort(e.target.value as DocumentSort)}>
-                {DOCUMENT_SORTS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </FormField>
-          )}
-          {(states.length > 1 || state || awaiting.size > 0) && (
-            <FormField label="Statut" htmlFor="documents-state">
-              <select id="documents-state" value={state} onChange={(e) => setState(e.target.value)}>
-                <option value="">Tous</option>
-                {states.map((x) => <option key={x} value={x}>{x}</option>)}
-                {(awaiting.size > 0 || state === AWAITING) && <option value={AWAITING}>Visas attendus</option>}
-              </select>
-            </FormField>
-          )}
-          <label className="checkbox small">
-            <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
-          </label>
         </div>
       </div>
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}
