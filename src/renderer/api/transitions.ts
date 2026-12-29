@@ -2,37 +2,29 @@
 import { TRANSITIONS_MAX, type TransitionOption } from '../../core/contracts/entities';
 import { call } from './client';
 
-type Asked = { id: string; ok: (options: TransitionOption[]) => void; no: (e: unknown) => void };
-let asked: Asked[] = [];
+interface Group {
+  ids: string[];
+  rows: Promise<ReadonlyMap<string, TransitionOption[]>>;
+}
+/** Lot qui se remplit encore ; il part dès que l'affichage en cours a fini de demander. */
+let filling: Group | null = null;
 
-const alone = ({ id, ok, no }: Asked) => void call('items.availableTransitions', { id }).then(ok, no);
-
-function send(): void {
-  const all = asked;
-  asked = [];
-  for (let i = 0; i < all.length; i += TRANSITIONS_MAX) {
-    const group = all.slice(i, i + TRANSITIONS_MAX);
-    if (group.length === 1) {
-      alone(group[0]!);
-      continue;
-    }
-    void call('items.listTransitions', { ids: group.map((a) => a.id) }).then(
-      (rows) => {
-        const found = new Map(rows.map((r) => [r.id, r.options]));
-        for (const a of group) {
-          const options = found.get(a.id);
-          if (options) a.ok(options);
-          else alone(a);
-        }
-      },
-      (e: unknown) => group.forEach((a) => a.no(e)),
-    );
-  }
+function newGroup(): Group {
+  const ids: string[] = [];
+  const group: Group = { ids, rows: Promise.resolve().then(() => read(group)) };
+  return group;
 }
 
-export function transitionsOf(id: string): Promise<TransitionOption[]> {
-  return new Promise((ok, no) => {
-    if (asked.length === 0) queueMicrotask(send);
-    asked.push({ id, ok, no });
-  });
+async function read(group: Group): Promise<ReadonlyMap<string, TransitionOption[]>> {
+  if (filling === group) filling = null;
+  if (group.ids.length === 1) return new Map();
+  return new Map((await call('items.listTransitions', { ids: group.ids })).map((r) => [r.id, r.options]));
+}
+
+/** Une ligne seule, ou absente de la réponse, se lit par la lecture simple : elle dit alors son propre refus. */
+export async function transitionsOf(id: string): Promise<TransitionOption[]> {
+  if (filling === null || filling.ids.length >= TRANSITIONS_MAX) filling = newGroup();
+  const group = filling;
+  group.ids.push(id);
+  return (await group.rows).get(id) ?? call('items.availableTransitions', { id });
 }
