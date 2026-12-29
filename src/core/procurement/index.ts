@@ -3,6 +3,7 @@ export * from './config';
 export * from './compute';
 export * from './amounts';
 export * from './agreement';
+export * from './payments';
 export * from './follow-up';
 export * from './gestures';
 export * from './offers';

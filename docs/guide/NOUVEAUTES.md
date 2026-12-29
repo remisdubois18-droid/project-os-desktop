@@ -16,6 +16,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Achats
 
 - Le montant d’une commande ou d’une facture a changé après l’accord : l’application le signale, et « Redonner l’accord… » le règle.
+- Une facture se paie en plusieurs fois : écrivez la somme payée, l’application montre ce qui reste.
 
 ## 0.10.5
 

@@ -125,6 +125,28 @@ test('une commande accordée, livrée en deux fois, son matériel remis, sa fact
   await expect(fa.getByRole('button', { name: /^Payer/ })).toHaveCount(0);
   await shot(page, 'd773-06-factures');
   await fa.getByRole('button', { name: /^Bon à payer/ }).click();
+  // D-817 : le montant change après le « bon à payer ». Rien ne se paie avant que l'accord soit redonné.
+  const [facture] = (await api<{ id: string; rev: number; title: string; fields: { montant: number } }[]>(page, 'items.list', { projectId: p.id })).filter((i) => i.title === 'Facture des écrans');
+  await api(page, 'items.update', { id: facture!.id, rev: facture!.rev, fields: { montant: facture!.fields.montant + 100 } });
+  await expect(fa).toContainText('Montant changé depuis l’accord');
+  await expect(fa.getByRole('button', { name: /^Payer/ })).toHaveCount(0);
+  await shot(page, 'd817-01-accord-a-redonner');
+  await fa.getByRole('button', { name: /^Redonner l’accord/ }).click();
+  await shot(page, 'd817-02-redonner');
+  await dialog.getByRole('button', { name: 'Donner l’accord' }).click();
+  await expect(fa).not.toContainText('Montant changé depuis l’accord');
+  // D-818 : une partie d'abord, puis tout le reste.
+  await fa.getByRole('button', { name: /^Payer/ }).click();
+  await expect(dialog.getByLabel(/^Somme payée/)).toHaveValue('1500');
+  await dialog.getByLabel(/^Somme payée/).fill('2000');
+  await expect(dialog.getByRole('button', { name: 'Écrire le paiement' })).toBeDisabled();
+  await dialog.getByLabel(/^Somme payée/).fill('500,50');
+  await shot(page, 'd818-01-payer-une-partie');
+  await dialog.getByRole('button', { name: 'Écrire le paiement' }).click();
+  await expect(fa.locator('[data-invoice="left"]')).toContainText(/999,50/);
+  await expect(fa).toHaveAttribute('data-paid', 'false');
+  await fa.locator('[data-invoice="installments"] summary').click();
+  await shot(page, 'd818-02-reste');
   await fa.getByRole('button', { name: /^Payer/ }).click();
   await dialog.getByRole('button', { name: 'Écrire le paiement' }).click();
   await expect(fa).toHaveAttribute('data-paid', 'true');

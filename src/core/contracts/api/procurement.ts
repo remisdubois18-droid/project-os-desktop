@@ -259,6 +259,12 @@ export interface ProcurementContractRow {
   explanations: ProcurementExplanation[];
 }
 
+/** Paiement partiel d'une facture (D-818). */
+export interface ProcurementInstallment {
+  date: string;
+  amount: number;
+}
+
 export interface ProcurementPieceRow {
   id: string;
   ref: string;
@@ -277,6 +283,8 @@ export interface ProcurementPieceRow {
   date: string | null;
   /** Facture : date de paiement (`paymentDateField`, AAAA-MM-JJ) ; `null` si vide, illisible, non désignée, ou pour une autre nature. */
   paidDate: string | null;
+  /** Facture : paiements partiels, du plus ancien au plus récent (D-818) ; le dernier paiement est `paidDate`. Vide pour une autre nature. */
+  installments: ProcurementInstallment[];
   /** Marché lié (retenu) ; null si aucun, supprimé ou d'un type hors du bloc. */
   contractId: string | null;
   /** Ligne budgétaire liée (retenue) ; null sinon. */
@@ -395,6 +403,9 @@ export interface ProcurementInvoiceFollowUp {
   retentionReleased: string | null;
   /** Montant à payer à l'échéance : compté − retenue de garantie ; `null` sans montant. */
   toPay: number | null;
+  /** Déjà payé en plusieurs fois (D-818), sans le dernier paiement ; reste à payer avant lui, `null` sans montant. */
+  partPaid: number;
+  left: number | null;
   /** `null` : pas de « bon à payer », ou montant inchangé depuis. */
   agreementChange: ProcurementAgreementChange | null;
 }
@@ -438,6 +449,7 @@ export type ProcurementAlertKind =
   | 'payment_soon'
   | 'paid_without_approval'
   | 'agreement_changed'
+  | 'paid_over_due'
   | 'retention_due'
   | 'delivery_late'
   | 'order_not_placed'
