@@ -35,6 +35,7 @@ import { isIsoDate } from '../../../../core/domain/dates';
 import type { SearchField } from '../../../../core/domain/search-rank';
 import { findState, findWorkflow } from '../../../../core/domain/method-model';
 import { AMOUNT_PARTS, EXTRACT_MAX, LONG_TEXT_PARTS, type DataClassKey } from '../../../../core/providers/data-classes';
+import { EXCLUDED_ALL, EXCLUDED_NOTICE } from '../../../../core/providers/project-rules';
 import { conversationConcepts, rankFound, type FoundHit } from '../../../../core/providers/question-terms';
 import { CONTEXT_MAX_CHARS, flatten, HISTORY_INSTRUCTION, historyLines, neutralize } from '../context-pack';
 import { datedMethod, DECISION_LIMIT_LABEL, itemDates, LATE_LABEL, limitOf, type DatedMethod } from './item-dates';
@@ -186,7 +187,7 @@ interface Section {
 
 export const portfolioContext: ContextBuilder = {
   assistant: 'portfolio',
-  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string }): Promise<AskContext> {
+  async build(input: AskInput, call: ContextCall, options?: { token?: string; classes?: readonly DataClassKey[]; today?: string; without?: ReadonlySet<string> }): Promise<AskContext> {
     if (input.assistant !== 'portfolio') throw new PosError('VALIDATION', 'Ce constructeur de contexte est celui de l’assistant « Tous les projets ».');
     const today = options?.today;
     if (!today || !isIsoDate(today)) throw new PosError('INTERNAL', 'Date du jour indisponible pour l’assistant « Tous les projets ».');
@@ -201,8 +202,12 @@ export const portfolioContext: ContextBuilder = {
     const reads: ContextRead[] = [];
     const overview = (await call('portfolio.overview', { today })) as PortfolioOverview;
     reads.push({ method: 'portfolio.overview', params: { today } });
-    const rows = overview.rows.filter((r) => r.status === 'active');
-    if (!rows.length) throw new PosError('VALIDATION', PORTFOLIO_NO_PROJECT);
+    const active = overview.rows.filter((r) => r.status === 'active');
+    if (!active.length) throw new PosError('VALIDATION', PORTFOLIO_NO_PROJECT);
+    // Un projet interdit aux IA en ligne ne laisse que le nombre de ces projets, dit à la personne et jamais à l'IA (D-1010).
+    const rows = active.filter((r) => !options?.without?.has(r.projectId));
+    if (!rows.length) throw new PosError('FORBIDDEN', EXCLUDED_ALL);
+    const excluded = active.length - rows.length;
     const projectName = new Map(rows.map((r) => [r.projectId, r.name]));
 
     // 1. Projets en cours.
@@ -363,7 +368,8 @@ export const portfolioContext: ContextBuilder = {
     const partial = notSent.length > 0;
     const text = render(partial);
     if (text.split(`<${delimiter}>`).length !== 2 || text.split(`</${delimiter}>`).length !== 2) throw new Error('Délimiteur du contexte non unique.');
-    const partialNotice = partial ? `Réponse fondée sur un contexte partiel : ${notSent.map((n) => `${n.label.toLowerCase()} au-delà des bornes (${n.count} non envoyés)`).join(' ; ')}.` : null;
+    const boundsNotice = partial ? `Réponse fondée sur un contexte partiel : ${notSent.map((n) => `${n.label.toLowerCase()} au-delà des bornes (${n.count} non envoyés)`).join(' ; ')}.` : null;
+    const partialNotice = [...(boundsNotice ? [boundsNotice] : []), ...(excluded ? [EXCLUDED_NOTICE(excluded)] : [])].join(' ') || null;
     const notices = [PORTFOLIO_FOUND_NOTICE, ...(extracts ? [] : [PORTFOLIO_NO_EXTRACTS]), ...(partialNotice ? [partialNotice] : [])];
     const projectIds = [...new Set(sections.flatMap((s) => s.entries.map((e) => e.projectId!)))];
     return {

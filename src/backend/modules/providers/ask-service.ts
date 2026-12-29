@@ -19,6 +19,10 @@ import { PROJECT_SYSTEM } from './contexts/project';
 import type { FailedRunBase, LedgerConnection, LedgerRequest, RunLedger } from './service-support';
 import { AnswerStore, ANSWER_NOT_KEPT } from './answers';
 import { maskIfOutside, type MaskedForSend } from './anonymize';
+import { CLAIMS_WARNING } from '../../../core/providers/check-claims';
+import { gapsOf } from './claims';
+import { assertOnlineAllowed, assertRulesUnchanged, forbiddenProjects, previewAlways, rulesInForce } from './project-rules';
+import { HISTORY_LEFT_NOTICE } from '../../../core/providers/project-rules';
 import type { SaidValue } from '../../../core/providers/anonymize-shapes';
 import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { REQUEST_STOPPED } from './http';
@@ -32,7 +36,7 @@ import { plural } from '../../../core/domain/text';
 import { toIsoDate } from '../../../core/domain/dates';
 
 export const ASK_IN_FLIGHT = 'Une demande est déjà en cours.';
-const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
+export const CHANGED_SINCE_PREVIEW = 'Les données à envoyer ou le réglage ont changé depuis l’aperçu : rien n’a été envoyé. Revoyez l’aperçu puis confirmez.';
 const CONNECTION_CHANGED = 'La connexion a été modifiée ou désactivée pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const CONSENT_LOST = 'L’accord sur les données envoyées a été retiré ou ne couvre plus cette demande pendant l’envoi : réponse reçue après l’arrêt de l’envoi, non conservée.';
 const READ_LOST = 'Une donnée de la demande n’a pas pu être relue après l’envoi (projet ou élément retiré) : réponse reçue, non conservée.';
@@ -41,6 +45,10 @@ const NOT_KEPT = 'aucune réponse gardée';
 const RUNS_MAX = 200;
 /** Valeurs masquées gardées en mémoire par portée. */
 const MASKED_KEPT_MAX = 20_000;
+/** Réponses de « Tous les projets » dont les projets sont retenus. */
+const ANSWERS_KNOWN_MAX = 1_000;
+/** Échange rappelé dont on ne sait plus de quels projets il parle : compté comme un projet interdit dès qu'il y en a un. */
+const UNKNOWN_SOURCE = '?';
 
 /** Consigne système fixe de chaque assistant. */
 const SYSTEMS: Readonly<Record<AskAssistantKind, string>> = { project: PROJECT_SYSTEM, administration: ADMIN_SYSTEM, 'meeting-summary': MEETING_SUMMARY_SYSTEM, portfolio: PORTFOLIO_SYSTEM };
@@ -125,6 +133,10 @@ interface Prepared {
   /** Masquage de cette demande (IA-ANON) : en mémoire le temps de l'appel, jamais gardé ; `null` sans masquage. */
   masked: MaskedForSend | null;
   token: string;
+  /** Projets dont des données partent. */
+  projectIds: readonly string[];
+  /** Règles de l'IA lues pour cette demande (D-1010, D-1012). */
+  rules: string;
 }
 
 export class AskService {
@@ -139,6 +151,11 @@ export class AskService {
    * suivante portent les vraies valeurs, sans les mots qui les annonçaient (D-845). Oublié à la fermeture de l'espace.
    */
   readonly #masked = new Map<string, Map<string, SaidValue>>();
+  /**
+   * Réponses de « Tous les projets » → projets dont des données étaient jointes, eux et les échanges rappelés compris (D-1010), en mémoire. Une
+   * réponse inconnue peut parler de n'importe quel projet.
+   */
+  readonly #drawnFrom = new Map<string, readonly string[]>();
   /** Jetons de délimiteur des aperçus faits, par empreinte (usage unique, D-344). */
   readonly #previews = new PreviewMemory<string>();
 
@@ -153,8 +170,18 @@ export class AskService {
     this.dataClasses = new DataClassStore(session);
   }
 
-  async #prepare(p: AskInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
-    const conn = this.ledger.connection(p.configId);
+  /** Échanges rappelés sans ceux qui peuvent parler d'un projet interdit aux IA en ligne. Un échange entier part ou reste. */
+  #withoutForbidden(p: AskInput, forbidden: ReadonlySet<string>): { input: AskInput; left: number } {
+    if (p.assistant !== 'portfolio' || !p.history?.length || forbidden.size === 0) return { input: p, left: 0 };
+    const history = p.history.filter((h) => this.#drawnFrom.get(sha256(h.answer))?.every((id) => id !== UNKNOWN_SOURCE && !forbidden.has(id)) === true);
+    return { input: { ...p, history }, left: p.history.length - history.length };
+  }
+
+  async #prepare(asked: AskInput, moment: 'preview' | 'run', token?: string): Promise<Prepared> {
+    const conn = this.ledger.connection(asked.configId);
+    const rules = rulesInForce(this.session);
+    const forbidden = conn.sendsOutside ? forbiddenProjects(this.session) : new Set<string>();
+    const { input: p, left } = this.#withoutForbidden(asked, forbidden);
     // Accord par assistant et par genre : avant toute lecture de donnée et avant la clé (T3).
     if (moment === 'run') checkConsent(conn.consent, { assistant: p.assistant, task: p.task });
     else checkPreviewConsent(conn.consent, { assistant: p.assistant, task: p.task });
@@ -162,7 +189,9 @@ export class AskService {
     // couvrir toutes, avant toute lecture de donnée ; sinon refus (jamais un envoi réduit en silence).
     const classes = classesFor(p.assistant, this.dataClasses.setting().classes);
     this.dataClasses.check(accordTarget(conn), classes);
-    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())) });
+    assertOnlineAllowed(this.session, { sendsOutside: conn.sendsOutside, projectId: projectIdOf(p) });
+    const context = await contextBuilder(p.assistant).build(p, this.call as unknown as ContextCall, { ...(token ? { token } : {}), classes, today: toIsoDate(new Date(this.session.clockNow())), without: forbidden });
+    const projectIds = context.projectIds ?? [projectIdOf(p)].filter((id): id is string => id !== null);
     // Masquage avant l'envoi (chantier IA-ANON, étape 1) : pour une connexion hors du poste, le texte entier (données et
     // question) part sous étiquettes ; les références citées et les balises restent. La table n'est jamais gardée : elle
     // est recalculée à l'envoi (étiquettes déterministes). L'Administration envoie des clés et des libellés de méthode
@@ -185,13 +214,15 @@ export class AskService {
       sent: context.sent,
       notSent: context.notSent,
       // Mentions d'IA-ANON : étiquettes posées (étape 1), puis ce que le corps porte sur la conservation (« store: false », effet non vérifié ; étape 2).
-      notices: [...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
+      notices: [...(left ? [HISTORY_LEFT_NOTICE(left)] : []), ...context.notices, ...(masked ? masked.notices : []), ...(retention ? [retention] : [])],
+      masked: masked ? masked.counts : null,
+      mustShow: conn.sendsOutside && previewAlways(this.session, projectIds),
       request: built.shown,
       size: built.shown.body.length,
       costs: conn.costs,
       fingerprint,
     };
-    return { preview, conn, built, context, masked, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
+    return { preview, conn, built, context, masked, projectIds, rules, token: context.text.match(/<donnees-([0-9A-Za-z]+)>/)?.[1] ?? '' };
   }
 
   async askPreview(p: AskInput): Promise<AskPreview> {
@@ -223,6 +254,17 @@ export class AskService {
   dispose(): void {
     for (const stop of this.#inFlight.values()) stop.abort();
     this.#masked.clear();
+    this.#drawnFrom.clear();
+  }
+
+  #drawn(answer: string, projectIds: readonly string[]): void {
+    const key = sha256(answer);
+    // Deux réponses du même texte : ce que l'une ou l'autre a lu.
+    this.#drawnFrom.set(key, [...new Set([...(this.#drawnFrom.get(key) ?? []), ...projectIds])]);
+    for (const old of this.#drawnFrom.keys()) {
+      if (this.#drawnFrom.size <= ANSWERS_KNOWN_MAX) break;
+      this.#drawnFrom.delete(old);
+    }
   }
 
   #remember(scope: string, said: readonly SaidValue[]): void {
@@ -247,7 +289,7 @@ export class AskService {
     const prepared = await this.#prepare(p, 'run', token ?? undefined);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
     if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
-    const { preview, conn, built, context, masked } = prepared;
+    const { preview, conn, built, context, masked, projectIds } = prepared;
     // Garde d'envoi propre à l'assistant (accord d'enregistrement), avant tout réseau.
     const stopBefore = context.sendGuard ? await context.sendGuard(this.call as unknown as ContextCall) : null;
     if (stopBefore) throw new PosError('CONFLICT', `${stopBefore} Rien n’a été envoyé.`);
@@ -285,13 +327,19 @@ export class AskService {
       this.dataClasses.check(accordTarget(fresh), sentClasses);
     }
 
+    // Interdiction posée ou mot ajouté pendant la préparation (D-1010, D-1012) : relus sans attente avant l'envoi.
+    if (conn.sendsOutside) {
+      assertOnlineAllowed(this.session, { sendsOutside: true, projectId: projectIds });
+      if (rulesInForce(this.session) !== prepared.rules) throw new PosError('CONFLICT', CHANGED_SINCE_PREVIEW);
+    }
+
     // Arrêt demandé pendant la préparation : rien ne part, aucune trace d'envoi.
     if (signal.aborted) throw new PosError('CANCELLED', 'Demande arrêtée : rien n’a été envoyé.');
 
     if (masked) this.#remember(maskScope(p), masked.said);
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {
-      reply = await this.ledger.send(conn, built.spec, signal);
+      reply = await this.ledger.send(conn, built.spec, signal, conn.sendsOutside ? () => assertRulesUnchanged(this.session, prepared.rules) : undefined);
     } catch (e) {
       // Une erreur que le registre ne classe pas : seul un texte fixe est gardé (jamais son message).
       return fail(e instanceof AssistantError ? e : new AssistantError('network', errorMessages(e).join(' '), null, keptFailureText(e)));
@@ -342,6 +390,12 @@ export class AskService {
     const read = readAnswer(restored, { entries: context.entries, partialNotice: context.partialNotice, assistant: p.assistant, ...(summary ? { plain: true } : {}), ...(reply.truncated ? { truncated: true } : {}) });
     if (!read.ok) return fail(read.error, usage);
     const { answer } = read;
+    // La réponse est relue contre les éléments qu'elle cite (D-1013) : lectures de ce poste, rien ne part.
+    const gaps = summary ? new Map<string, string[]>() : await gapsOf(this.session, this.call as unknown as ContextCall, answer.text, answer.sources, this.session.today());
+    const sources = answer.sources.map((s) => (gaps.has(s.ref) ? { ...s, gaps: gaps.get(s.ref)! } : s));
+    if (gaps.size) answer.warnings.push(CLAIMS_WARNING([...gaps.values()].flat().length));
+    if (signal.aborted) return fail(new AssistantError('cancelled', REQUEST_STOPPED), usage);
+    if (p.assistant === 'portfolio') this.#drawn(answer.text, [...projectIds, ...(p.history ?? []).flatMap((h) => this.#drawnFrom.get(sha256(h.answer)) ?? [UNKNOWN_SOURCE])]);
     // Changements proposés (D-324) : lus dans la même réponse retraduite, seulement quand les consignes sont parties.
     const changes = context.proposable && context.projectId
       ? readAskProposals(restored, { method: context.proposable.method, today: this.session.today(), entries: context.entries, people: context.proposable.people })
@@ -362,7 +416,7 @@ export class AskService {
           assistant: p.assistant,
           task: p.task,
           question: 'question' in p ? p.question : '',
-          answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
+          answer: { text: answer.text, sources, notices: answer.notices },
           warnings: answer.warnings,
           reads: context.reads,
           at,
@@ -427,7 +481,7 @@ export class AskService {
     }
     return {
       run: this.#runById(runId),
-      answer: { text: answer.text, sources: answer.sources, notices: answer.notices },
+      answer: { text: answer.text, sources, notices: answer.notices },
       error: null,
       warnings: callerWarnings,
       proposals,

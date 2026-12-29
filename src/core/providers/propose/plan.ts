@@ -10,7 +10,7 @@ import { isMilestoneType } from '../../domain/link-timing';
 import { findWorkflow, roleField, TRAIT_LABELS } from '../../domain/method-model';
 import { plural } from '../../domain/text';
 import { addItem, addLink, addRole, checkProjectTemplate, emptyProjectTemplate, hasDuration, PROJECT_TEMPLATE_DAY_MAX, PROJECT_TEMPLATE_ROLE_LABEL_MAX, PROJECT_TEMPLATE_ROLES_MAX, PROJECT_TEMPLATE_TITLE_MAX, setItem, setSpan, shownSpans, type ProjectTemplateContent } from '../../project-templates';
-import { listOf, oneLine, plain, PROPOSE_SYSTEM_COMMON, proposeText, replyObject, said, saidLong, sizeFor, textsOf, type Json } from './common';
+import { listOf, numberOf, oneLine, plain, PROPOSE_SYSTEM_COMMON, proposeText, replyObject, said, saidLong, sizeFor, textsOf, whole, type Json } from './common';
 
 /** Éléments lus dans une réponse, au plus. */
 export const PLAN_ITEMS_MAX = 80;
@@ -73,12 +73,6 @@ export interface ProposedPlan {
   /** Ce qui, dans la réponse, n'a pas pu être repris. */
   warnings: string[];
 }
-
-const numberOf = (v: unknown): number => (typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d{1,6}([.,]\d+)?\s*$/.test(v) ? Number(v.replace(',', '.')) : Number.NaN);
-const whole = (v: unknown, min: number, max: number): number | null => {
-  const n = numberOf(v);
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : null;
-};
 
 /** `null` : la réponse ne porte aucun élément lisible. */
 export function readPlanReply(raw: string, method: MethodDefinition): ProposedPlan | null {

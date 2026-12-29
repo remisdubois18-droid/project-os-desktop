@@ -45,6 +45,7 @@ const PROBES: Record<string, Probe> = {
   'rule.create': (k) => call(k.paul.app, 'rule.create', { projectId: P(k), viewKey: 'kanban', spec: { when: { kind: 'done' }, only: [], then: [{ kind: 'archive' }] } }),
   'flow.save': (k) => call(k.paul.app, 'flow.save', { projectId: P(k), name: 'Sonde', spec: { typeKey: 'action', when: { kind: 'created' }, only: [], then: [{ kind: 'comment', text: 'Sonde' }] } }),
   'automation.saveButton': (k) => call(k.paul.app, 'automation.saveButton', { projectId: P(k), viewKey: 'kanban', scope: 'card', title: 'Sonde', spec: { target: { kind: 'card' }, steps: [{ kind: 'done', done: true }] } }),
+  'assistantSettings.setProjectRules': (k) => call(k.paul.app, 'assistantSettings.setProjectRules', { projectId: P(k), onlineForbidden: true, alwaysPreview: false, words: ['Sonde'] }),
   'communications.create': (k) => call(k.paul.app, 'communications.create', { projectId: P(k), title: 'Sonde', subject: 'Sonde', body: 'Sonde' }),
   'meetings.addAgendaPoint': (k) => call(k.paul.app, 'meetings.addAgendaPoint', { meetingId: k.seed.items.meeting, title: 'Sonde' }),
 };

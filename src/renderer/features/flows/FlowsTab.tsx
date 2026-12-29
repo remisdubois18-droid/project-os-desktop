@@ -18,12 +18,14 @@ import { formatDateTime } from '../../components/dates';
 import { Sign } from '../../components/icons';
 import { ReadFailed } from '../../components/query-state';
 import { useToast } from '../../components/toast';
+import { PROPOSE_ENTRY, useHasAssistant } from '../../components/ai-propose/use-proposal';
 import { Button, EmptyState, Spinner } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
 import { PROJECT_PAUSE, PROJECT_RESUME } from '../projects/views/automation-messages';
 import type { ProjectContext } from '../types';
 import { changedElsewhere, newSpec, shapeOf } from './flow-draft';
 import { FlowEditor, type FlowDraft } from './FlowEditor';
+import { ProposeFlowDialog } from './ProposeFlowDialog';
 import { FlowTrialDialog } from './FlowTrial';
 import { kanbanAutomations } from './kanban-automations';
 import { KanbanAutomationsLine } from './KanbanAutomationsLine';
@@ -37,6 +39,8 @@ const RUN_WORDS: Record<FlowRun['status'], string> = { done: 'Fait', failed: 'Pa
 interface Editing {
   flow?: FlowRecord;
   start: FlowDraft;
+  /** Proposé par l'IA : ce qu'elle n'a pas repris. */
+  proposed?: readonly string[];
 }
 
 export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
@@ -52,6 +56,8 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
   const [editing, setEditing] = useState<Editing | null>(null);
   /** Essai ouvert depuis une ligne : un automatisme de la liste (`id`), ou proposé par la méthode. */
   const [trying, setTrying] = useState<{ name: string; spec: FlowSpec; id?: string } | null>(null);
+  const [describing, setDescribing] = useState(false);
+  const hasAssistant = useHasAssistant();
   const [allRuns, setAllRuns] = useState(false);
   // Jamais de bouton désactivé pendant l'attente : il perdrait le focus du clavier. Un second geste est ignoré.
   const busy = useRef(false);
@@ -84,7 +90,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
     if (refused) toast.error(refusedTitle, [refused]);
     return refused === null;
   };
-  const save = ({ flow, start }: Editing, d: FlowDraft) =>
+  const save = ({ flow, start, proposed }: Editing, d: FlowDraft) =>
     attempt(async () => {
       const send = (at?: FlowRecord) => call('flow.save', { projectId, ...(at ? { id: at.id, rev: at.rev } : {}), name: d.name, spec: d.spec, ...(d.enabled === undefined ? {} : { enabled: d.enabled }) });
       if (!flow) return send();
@@ -97,7 +103,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
         const latest = (await call('flow.list', { projectId })).flows.find((f) => f.id === flow.id);
         const said = changedElsewhere(flow, latest, def);
         if (said === null) return send(latest);
-        setEditing({ start, ...(latest ? { flow: latest } : {}) });
+        setEditing({ start, ...(proposed ? { proposed } : {}), ...(latest ? { flow: latest } : {}) });
         throw new Error(said);
       }
     });
@@ -214,7 +220,7 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           </section>
         )}
 
-        {recipes.length > 0 && (
+        {(recipes.length > 0 || (writable && hasAssistant)) && (
           <section aria-labelledby={`${id}-recipes`}>
             <h2 id={`${id}-recipes`}>Modèles prêts</h2>
             <ul className="flows-recipes">
@@ -225,6 +231,13 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
                   </button>
                 </li>
               ))}
+              {writable && hasAssistant && (
+                <li>
+                  <button type="button" className="flow-recipe" onClick={() => setDescribing(true)}>
+                    {PROPOSE_ENTRY}
+                  </button>
+                </li>
+              )}
             </ul>
           </section>
         )}
@@ -267,7 +280,18 @@ export function FlowsTab({ ctx }: { ctx: ProjectContext }) {
           </section>
         )}
       </div>
-      {editing && <FlowEditor def={def} start={editing.start} isNew={!editing.flow} onTry={(spec) => tryOut(spec, editing.flow?.id)} onSave={(d) => save(editing, d)} onClose={() => setEditing(null)} />}
+      {editing && <FlowEditor def={def} start={editing.start} isNew={!editing.flow} proposed={editing.proposed} onTry={(spec) => tryOut(spec, editing.flow?.id)} onSave={(d) => save(editing, d)} onClose={() => setEditing(null)} />}
+      {describing && (
+        <ProposeFlowDialog
+          projectId={projectId}
+          def={def}
+          onClose={() => setDescribing(false)}
+          onPick={(start, proposed) => {
+            setDescribing(false);
+            setEditing({ start, proposed });
+          }}
+        />
+      )}
       {trying && <FlowTrialDialog name={trying.name} spec={trying.spec} def={def} run={() => tryOut(trying.spec, trying.id)} onClose={() => setTrying(null)} />}
     </>
   );

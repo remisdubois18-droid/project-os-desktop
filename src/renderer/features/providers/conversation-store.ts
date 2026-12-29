@@ -273,8 +273,8 @@ export function useConversation(scope: string, connections: readonly ProviderCon
     chosen,
     turns,
     pending,
-    /** Un aperçu a déjà été accepté dans cette conversation : s'il est remontré, c'est que ce qui part a changé. */
-    approvedBefore: approved !== null,
+    /** Ce qui part n'est plus ce que l'aperçu accepté dans cette conversation disait. */
+    changedSince: approved !== null && pending !== null && approved !== previewSignature(pending.preview),
     busy,
     error,
     region,
@@ -287,7 +287,7 @@ export function useConversation(scope: string, connections: readonly ProviderCon
       void gesture(scope, configId, async (place) => {
         const input = { ...inputFor(configId, text, task), ...(turns.length ? { history: conversationHistory(turns) } : {}) };
         const preview = await call('providers.askPreview', input);
-        if (at(place)?.approved === previewSignature(preview)) await send(place, text, input, preview);
+        if (!preview.mustShow && at(place)?.approved === previewSignature(preview)) await send(place, text, input, preview);
         else update(place, { pending: { question: text, input, preview } });
       });
     },

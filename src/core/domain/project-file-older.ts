@@ -35,6 +35,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
   'forms.0001_init': { form_defs: 'table', form_receipts: 'table' },
   'flows.0003_times': { flow_times: 'table' },
   'runsheets.0001_init': { runsheets: 'table', runsheet_steps: 'table' },
+  'providers.0015_regles_ia_du_projet': { provider_project_rules: 'table' },
 };
 
 const ID = /^([a-z]+)\.(\d{4})_/;

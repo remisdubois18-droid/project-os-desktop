@@ -11,6 +11,7 @@ import { AssistantFillPanel, FieldFillMark } from './AssistantFillPanel';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const AssistantsTab = lazyScreen(() => import('./AssistantsTab'), 'AssistantsTab');
 import { FormulaByAssistant } from './FormulaByAssistant';
+import { ProjectAiRulesCard } from './ProjectAiRulesCard';
 const MeetingProposalsPanel = lazyScreen(() => import('./MeetingProposalsPanel'), 'MeetingProposalsPanel');
 const ProvidersPage = lazyScreen(() => import('./ProvidersPage'), 'ProvidersPage');
 const AssistantPage = lazyScreen(() => import('./AssistantPage'), 'AssistantPage');
@@ -18,6 +19,7 @@ const ReadingPage = lazyScreen(() => import('./ReadingPage'), 'ReadingPage');
 import './providers.css';
 import './sent-text.css';
 import './assistant.css';
+import './project-ai-rules.css';
 import { lazyScreen } from '../../components/lazy-screen';
 
 export const providersFeature: FeatureModule = {
@@ -44,5 +46,7 @@ export const providersFeature: FeatureModule = {
   studioInserts: [{ key: 'providers-formula', target: 'types', order: 30, render: (ctx) => <FormulaByAssistant {...ctx} /> }],
   // Chantier IA-ANON (étape 3) : remplir un champ avec l'assistant et annuler, dans la fiche d'un élément.
   itemFieldMarks: [{ key: 'providers-fill', order: 10, render: (ctx) => <AssistantFillPanel ctx={ctx} />, renderField: (ctx) => <FieldFillMark ctx={ctx} /> }],
+  // D-1010 à D-1012 : ce qu'une IA en ligne peut recevoir de ce projet, dans sa fiche.
+  projectSheetPanels: [{ key: 'provider-project-rules', order: 20, render: (ctx) => <ProjectAiRulesCard projectId={ctx.project.project.id} /> }],
   meetingPanels: [{ key: 'providers-proposals', order: 20, render: (ctx) => <MeetingProposalsPanel ctx={ctx} /> }],
 };

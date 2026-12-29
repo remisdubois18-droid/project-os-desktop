@@ -776,6 +776,7 @@ Les modèles prêts couvrent les besoins courants :
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
 - Une échéance fixée « dans 3 jours » qui tombe un jour non travaillé passe au jour de travail suivant.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
+- Avec un service d’IA, vous pouvez aussi décrire l’automatisme en une phrase ([chapitre 12](12-connecteurs-assistants.md#décrire-son-besoin-et-laisser-lia-proposer)).
 
 ### Essayer un automatisme avant de l’activer
 

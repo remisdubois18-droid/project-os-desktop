@@ -3,7 +3,7 @@
  * (`PortfolioConversation`) : une seule écriture (D-668). Chacun apporte ses mots, sa demande, ses questions proposées et sa façon de montrer
  * une réponse et ses sources.
  *
- * - **Aperçu une fois par conversation** (choix du propriétaire, 2026-12-14) : la première question montre l'aperçu exact de ce qui part et
+ * - **Aperçu une fois par conversation** (choix du propriétaire, 2026-12-14), ou à chaque question si le projet le demande (D-1011) : la première question montre l'aperçu exact de ce qui part et
  *   attend « Envoyer à … » ; les suivantes partent directement, chacune avec « Voir ce qui est parti », tant que la connexion et les données
  *   jointes restent les mêmes. Le serveur exige toujours l'empreinte de l'aperçu : le corps envoyé est celui de l'aperçu.
  * - **Gardée hors de l'écran** (`conversation-store.ts`) : quitter la rubrique et y revenir retrouve la conversation.
@@ -39,11 +39,13 @@ export interface ConversationCardProps {
   kept: QueryState<ProviderAnswer[]>;
   /** Réponses gardées à montrer ici, parmi celles lues. */
   answers: readonly ProviderAnswer[];
+  /** Dit sous la connexion choisie (projet interdit aux IA en ligne). */
+  note?: ReactNode;
 }
 
-export function ConversationCard({ conversation, connections, mark, title, intro, task, starters, answerView, afterAnswer, kept, answers }: ConversationCardProps) {
+export function ConversationCard({ conversation, connections, mark, title, intro, task, starters, answerView, afterAnswer, kept, answers, note }: ConversationCardProps) {
   const uid = useId();
-  const { chosen, turns, pending, approvedBefore, busy, error, region, draft, setDraft, choose, ask, confirm, cancel, restart, resume, shows } = conversation;
+  const { chosen, turns, pending, changedSince, busy, error, region, draft, setDraft, choose, ask, confirm, cancel, restart, resume, shows } = conversation;
   // Aucune notice de changement ne dit une réponse gardée : relues à la fin de toute demande.
   useAskEnded(kept.reload);
   // Données que le réglage de l'espace laisse partir en plus du minimum.
@@ -83,6 +85,7 @@ export function ConversationCard({ conversation, connections, mark, title, intro
         </p>
       )}
 
+      {note}
       {dataClasses.data && (
         <p className="small muted" data-data-classes>
           {dataClassesSummary(dataClasses.data)}
@@ -116,7 +119,7 @@ export function ConversationCard({ conversation, connections, mark, title, intro
       </div>
 
       {pending ? (
-        <PendingPreview preview={pending.preview} changed={approvedBefore} busy={busy} onSend={confirm} onCancel={cancel} />
+        <PendingPreview preview={pending.preview} changed={changedSince} busy={busy} onSend={confirm} onCancel={cancel} />
       ) : (
         <>
           {turns.length === 0 && (

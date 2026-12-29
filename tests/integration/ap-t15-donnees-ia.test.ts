@@ -298,7 +298,8 @@ describe('réglage du poste', () => {
   it('tables propres au poste, jamais dans un fichier de projet', () => {
     const providers = BACKEND_MODULES.find((m) => m.id === 'providers')!;
     expect(providers.replication?.stationTables).toEqual(expect.arrayContaining(['provider_data_settings', 'provider_data_consents']));
-    expect(providers.replication?.replicatedTables ?? []).toEqual([]);
-    expect(providers.tableScopes).toBeUndefined();
+    // Seule exception : les règles de l'IA d'un projet le suivent (D-1010), pour valoir chez chaque membre de l'équipe.
+    expect(providers.replication?.replicatedTables ?? []).toEqual(['provider_project_rules']);
+    expect(Object.keys(providers.tableScopes ?? {})).toEqual(['provider_project_rules']);
   });
 });

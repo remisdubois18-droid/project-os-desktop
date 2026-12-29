@@ -167,8 +167,9 @@ export interface RunLedger {
    * Envoi d'une requête préparée (transport borné, délai de la connexion) et lecture de la réponse du protocole. Refus
    * (`AssistantError('bad_request')`), avant tout réseau, d'une requête dont l'origine (schéma, hôte, port) n'est pas
    * celle de la connexion (T3). `signal` : arrêt demandé par la personne (D-582), erreur de nature `cancelled`.
+   * `justBefore` : contrôle appelé sans attente avant chaque départ ; une erreur arrête l'envoi.
    */
-  send(conn: LedgerConnection, spec: HttpRequestSpec, signal?: AbortSignal): Promise<{ text: string; model: string; usage: AssistantUsage; truncated?: boolean }>;
+  send(conn: LedgerConnection, spec: HttpRequestSpec, signal?: AbortSignal, justBefore?: () => void): Promise<{ text: string; model: string; usage: AssistantUsage; truncated?: boolean }>;
   /** Vrai si la connexion est encore activée, non retirée, à la même adresse et au même modèle (relecture après la réponse). */
   unchanged(conn: LedgerConnection): boolean;
   /** Texte sans la clé de la connexion ni fragment reconnaissable de clé. */
