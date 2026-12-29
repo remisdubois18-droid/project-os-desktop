@@ -180,7 +180,7 @@ describe('BAO-24 étape 2a — `finance.earnedValue` : cas chiffré de la fiche,
     for (const id of [w.alpha.id, w.t1.id, w.t2.id, w.line.id, ...w.people.values()]) expect(all).not.toContain(id);
     expect(Object.keys(s).sort()).toEqual(
       ['actualCost', 'asOf', 'budgetAtCompletion', 'calendarDays', 'costVariance', 'cpi', 'currency', 'earnedValue', 'estimateAtCompletion', 'excluded', 'explanations',
-        'linesCounted', 'message', 'peopleReason', 'periodKind', 'periods', 'plannedValue', 'scheduleVariance', 'spi', 'status'],
+        'linesCounted', 'message', 'peopleReason', 'periodKind', 'periods', 'plannedValue', 'reference', 'references', 'scheduleVariance', 'spi', 'status'],
     );
   }, 60_000);
 

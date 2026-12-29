@@ -2,6 +2,7 @@
  * Argent à recevoir (D-795, D-796) : accordé, demandé, reçu, reste à recevoir, retards et justificatifs. Calcul pur sur les éléments du projet ;
  * l'écran, l'export, l'encart et les rappels lisent tous ce résultat.
  *
+ * Un financement au premier statut d'une méthode qui en a un autre avant l'accord n'est pas encore demandé (D-867) : il est compté à part.
  * Un financement compte comme accordé quand son statut n'est plus « à faire » ; un type sans statuts compte tout de suite. Une somme à recevoir
  * est soldée par son statut terminé, ou quand ce qui est reçu atteint son montant. Une somme reçue compte toujours, quel que soit le reste.
  */
@@ -18,8 +19,8 @@ import { DEFAULT_PROOF_NOTICE_DAYS, type IncomeConfig } from './config';
 
 /** `planned` : prévue ; `asked` : demandée ou facturée ; `partial` : reçue en partie ; `dropped` : annulée, ou financement refusé. */
 export type PaymentStatus = 'planned' | 'asked' | 'partial' | 'received' | 'dropped';
-/** `wanted` : pas encore accordé ; `closed` : soldé ; `dropped` : refusé. */
-export type FundingStatus = 'wanted' | 'granted' | 'closed' | 'dropped';
+/** `toAsk` : pas encore demandé ; `wanted` : pas encore accordé ; `closed` : soldé ; `dropped` : refusé. */
+export type FundingStatus = 'toAsk' | 'wanted' | 'granted' | 'closed' | 'dropped';
 export type ProofStatus = 'none' | 'waiting' | 'soon' | 'late' | 'sent';
 
 interface Row {
@@ -77,7 +78,7 @@ export interface IncomeOverview {
   payments: PaymentRow[];
   /** Lignes sans financement lisible. */
   orphans: PaymentRow[];
-  totals: { granted: number; wanted: number; received: number; remaining: number; late: number };
+  totals: { granted: number; wanted: number; toAsk: number; received: number; remaining: number; late: number };
   counts: { late: number; proofs: number; proofsLate: number };
 }
 
@@ -100,7 +101,9 @@ function fundingStatus(def: MethodDefinition, item: Item): FundingStatus {
   const category = stateCategory(def, item.typeKey, item.state);
   if (category === 'cancelled') return 'dropped';
   if (category === 'done') return 'closed';
-  return category === 'todo' && findWorkflow(def, item.typeKey) ? 'wanted' : 'granted';
+  const workflow = findWorkflow(def, item.typeKey);
+  if (category !== 'todo' || !workflow) return 'granted';
+  return item.state === workflow.initial && workflow.states.some((s) => s.category === 'todo' && s.key !== workflow.initial) ? 'toAsk' : 'wanted';
 }
 
 export function incomeCurrency(def: MethodDefinition, config: IncomeConfig | null): string {
@@ -192,6 +195,7 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
 
   const orphans = payments.filter((p) => p.fundingId === null);
   const firm = funding.filter((f) => f.status === 'granted');
+  const waiting = (status: FundingStatus) => sumAmounts(funding.filter((f) => f.status === status).map((f) => leftOf(f.amount ?? 0, f.received)));
   const late = payments.filter((p) => p.late);
   const remaining = sumAmounts([...funding.filter((f) => f.status === 'granted' || f.status === 'closed').map((f) => f.remaining), ...orphans.filter((p) => p.firm).map((p) => p.remaining)]);
   const received = sumAmounts(payments.map((p) => p.received));
@@ -207,7 +211,8 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
         ...funding.filter((f) => f.status !== 'granted').map((f) => (f.status === 'closed' ? f.received + f.remaining : f.received)),
         ...orphans.map((p) => p.received + (p.firm ? p.remaining : 0)),
       ]),
-      wanted: sumAmounts(funding.filter((f) => f.status === 'wanted').map((f) => leftOf(f.amount ?? 0, f.received))),
+      wanted: waiting('wanted'),
+      toAsk: waiting('toAsk'),
       received,
       remaining,
       late: sumAmounts(late.map((p) => p.remaining)),
@@ -245,7 +250,7 @@ export const daysToBill = (o: IncomeOverview, spent: number): number => Math.max
 /* ------------------------------------------------------------------ Mots communs à l'écran, au fichier et à l'encart */
 
 export const PAYMENT_STATUS_LABELS: Record<PaymentStatus, string> = { planned: 'Prévue', asked: 'Demandée ou facturée', partial: 'Reçue en partie', received: 'Reçue', dropped: 'Annulée' };
-export const FUNDING_STATUS_LABELS: Record<FundingStatus, string> = { wanted: 'Pas encore accordé', granted: 'Accordé', closed: 'Soldé', dropped: 'Refusé' };
+export const FUNDING_STATUS_LABELS: Record<FundingStatus, string> = { toAsk: 'Pas encore demandé', wanted: 'Pas encore accordé', granted: 'Accordé', closed: 'Soldé', dropped: 'Refusé' };
 export const PROOF_STATUS_LABELS: Record<ProofStatus, string> = { none: '—', waiting: 'À remettre', soon: 'Bientôt à remettre', late: 'En retard', sent: 'Remis' };
 
 export interface IncomeFigure {
@@ -260,6 +265,7 @@ export function incomeFigures(o: IncomeOverview): IncomeFigure[] {
   return [
     { key: 'granted', label: 'Accordé', value: money(o.totals.granted) },
     ...(o.totals.wanted > 0 ? [{ key: 'wanted', label: 'Demandé, pas encore accordé', value: money(o.totals.wanted) }] : []),
+    ...(o.totals.toAsk > 0 ? [{ key: 'toAsk', label: 'Pas encore demandé', value: money(o.totals.toAsk) }] : []),
     { key: 'received', label: 'Reçu', value: money(o.totals.received) },
     { key: 'remaining', label: 'Reste à recevoir', value: money(o.totals.remaining) },
     { key: 'late', label: 'En retard', value: o.counts.late === 0 ? 0 : money(o.totals.late), ...(o.counts.late > 0 ? { tone: 'danger' as const } : {}) },

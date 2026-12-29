@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { PortfolioCriterion } from '../../../../core/contracts/api/portfolio';
 import { REQUEST_OUTCOME_LABELS, REQUEST_STATUS_LABELS, REQUEST_URGENCY_LABELS, type PortfolioPrograms, type PortfolioRequest, type RequestOutcome } from '../../../../core/contracts/api/portfolio-demand';
 import { formatDateFr } from '../../../../core/domain/dates';
+import { resolveFinanceConfig } from '../../../../core/finance/config';
 import { formatAmount } from '../../../../core/finance/format';
 import { answerLateDays, OPEN_TO_DECISION } from '../../../../core/portfolio/request-follow';
 import { requestProjectFields } from '../../../../core/portfolio/request-to-project';
@@ -252,7 +253,11 @@ export function RequestProjectWizard({ request: r, onClose, onCreated }: { reque
         ref: r.ref,
         name: r.title,
         description: [r.need, r.expectedResult && `Résultat attendu : ${r.expectedResult}`].filter(Boolean).join('\n\n'),
-        fields: (projectFields) => requestProjectFields(r, projectFields, { withOrigin: team.data?.kind === 'none' }),
+        fields: (def) => {
+          const budget = resolveFinanceConfig(def).config?.budget;
+          const envelope = budget?.envelopeField ? { field: budget.envelopeField, currency: budget.currency ?? '€' } : null;
+          return requestProjectFields(r, def.projectFields, { withOrigin: team.data?.kind === 'none', envelope });
+        },
         link: async (inBatch, projectId) => {
           await inBatch('portfolio.convertRequest', { id: r.id, rev: r.rev, projectId });
         },

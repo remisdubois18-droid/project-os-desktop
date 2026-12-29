@@ -387,7 +387,7 @@ export function NewProjectWizard({
          * Audit du 2026-12-16, FUN-N16 : valeurs de la fiche proposées par la demande pour les champs de la méthode choisie
          * (`requestProjectFields`) ; appliquées à chaque méthode lue, sans écraser une saisie, modifiables avant la création.
          */
-        fields?: (projectFields: readonly FieldDef[]) => Record<string, FieldValue>;
+        fields?: (def: MethodDefinition) => Record<string, FieldValue>;
       }
     | undefined;
   /**
@@ -663,7 +663,7 @@ export function NewProjectWizard({
     if (!chosen || !selectedKey || prunedFor.current === `${selectedKey}@${selectedVersion}`) return;
     prunedFor.current = `${selectedKey}@${selectedVersion}`;
     const known = new Set(chosen.definition.projectFields.map((f) => f.key));
-    const proposals = fromRequest?.fields?.(chosen.definition.projectFields) ?? {};
+    const proposals = fromRequest?.fields?.(chosen.definition) ?? {};
     const previous = suggested.current;
     suggested.current = proposals;
     // Une valeur encore égale à la proposition précédente est remplacée par celle de la nouvelle méthode ; une saisie est gardée.

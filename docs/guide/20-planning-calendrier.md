@@ -673,7 +673,7 @@ Le travail à faire est à gauche, le sprint à droite. Chaque élément porte d
 2. Cliquez **Ajouter** sur un élément, ou glissez-le dans le sprint. Pour en ranger plusieurs, cochez-les puis cliquez **Ajouter au sprint**.
 3. Cliquez les points d’un élément pour les écrire ou les corriger.
 4. Lisez le total : il est comparé à ce que vos derniers sprints ont fini. L’écran prévient quand il y en a plus que d’habitude.
-5. Cliquez **Démarrer ce sprint** quand il est prêt.
+5. Cliquez **Démarrer ce sprint** quand il est prêt. L’écran prévient si un autre sprint est en cours ou si les dates se croisent, sans l’interdire.
 
 **À savoir :**
 

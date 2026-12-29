@@ -5,7 +5,8 @@
  * choisie, s'ils existent avec un type compatible (texte pour les textes, date pour la date) : `besoin` (besoin exprimé et résultat
  * attendu), `contraintes`, `parties_prenantes` (demandeur, direction, sponsor pressenti), `contexte` (référence de la demande, urgence),
  * `moyens` (première estimation, coût et charge prévus) et `date_fin` (date souhaitée). Une méthode sans ces champs ne reçoit rien ; rien n'est inventé, tout
- * reste modifiable dans l'assistant avant la création.
+ * reste modifiable dans l'assistant avant la création. Le coût prévu va dans l'enveloppe du budget (`envelope`, D-867) si la méthode en suit une dans
+ * la même monnaie ; sinon il reste écrit dans `moyens`.
  *
  * `withOrigin: false` (D-543) : la personne est dans une équipe et le projet pourra être partagé. La fiche ne dit alors ni la référence de la
  * demande ni qu'il en est issu, et ne reprend ni l'estimation, ni le coût, ni la charge, ni l'urgence : les demandes et leurs budgets restent entre
@@ -23,8 +24,10 @@ const TEXT_TYPES: readonly FieldDef['type'][] = ['text', 'longtext'];
 const lines = (...parts: (string | false | null | undefined)[]): string => parts.filter((p): p is string => typeof p === 'string' && p.trim() !== '').join('\n');
 
 /** Valeurs proposées pour la fiche, par clé de champ ; seulement les champs présents dans `projectFields` avec un type compatible. */
-export function requestProjectFields(request: RequestPart, projectFields: readonly FieldDef[], { withOrigin = true }: { withOrigin?: boolean } = {}): Record<string, FieldValue> {
+export function requestProjectFields(request: RequestPart, projectFields: readonly FieldDef[], { withOrigin = true, envelope = null }: { withOrigin?: boolean; envelope?: { field: string; currency: string } | null } = {}): Record<string, FieldValue> {
   const t = (s: string) => s.trim();
+  const cost = withOrigin ? request.cost : null;
+  const target = cost !== null && envelope?.currency === request.currency ? projectFields.find((f) => f.key === envelope.field && f.type === 'number' && !f.formula) : undefined;
   const proposals: Record<string, { value: string; types: readonly FieldDef['type'][] }> = {
     besoin: { value: lines(t(request.need), t(request.expectedResult) && `Résultat attendu : ${t(request.expectedResult)}`), types: TEXT_TYPES },
     contraintes: { value: t(request.constraints), types: TEXT_TYPES },
@@ -40,7 +43,7 @@ export function requestProjectFields(request: RequestPart, projectFields: readon
     moyens: {
       value: lines(
         withOrigin && t(request.estimate) && `Première estimation (demande ${request.ref}) : ${t(request.estimate)}`,
-        withOrigin && request.cost !== null && `Coût prévu à la demande : ${formatMoney(request.cost)} ${request.currency}`,
+        cost !== null && !target && `Coût prévu à la demande : ${formatMoney(cost)} ${request.currency}`,
         withOrigin && request.loadDays !== null && `Charge prévue à la demande : ${formatAmount(request.loadDays)} j`,
       ),
       types: TEXT_TYPES,
@@ -53,5 +56,6 @@ export function requestProjectFields(request: RequestPart, projectFields: readon
     if (!p || !p.value || !p.types.includes(f.type) || f.formula) continue;
     out[f.key] = f.type === 'text' ? p.value.replace(/\n/g, ' ; ') : p.value;
   }
+  if (target) out[target.key] = cost!;
   return out;
 }

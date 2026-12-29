@@ -21,18 +21,24 @@
  * reste est seulement calculé, avancement au plus 90 %, et au plus prévu ÷ passé quand le passé atteint le prévu (D-274, réponses 18
  * et 19, relance 3) : `planned` et `remainingSource` passent au noyau.
  *
+ * Prévu (D-865) : aux dates d'une référence du planning (la plus récente, celle demandée, ou aucune) ; un élément absent ou sans date dans la
+ * référence compte à ses dates actuelles, et c'est dit.
+ *
  * Limites écrites : l'avancement (temps passé, reste à faire) et le coût budgété (charge, taux) sont ceux d'**aujourd'hui**, pas
  * ceux de la date d'état ; la date d'état par défaut est le jour du poste, heure locale (`session.today()`, RCD-12) ; une tâche à
  * plusieurs personnes est répartie avec les jours de la seule personne de son champ ; une ligne du budget n'a qu'une date.
  */
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
+import type { FieldValues } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { isIsoDate } from '../../../core/domain/dates';
-import { stateCategory } from '../../../core/domain/method-model';
+import { findType, stateCategory } from '../../../core/domain/method-model';
 import {
+  budgetLineDate,
   computeEarnedValue,
   distributeLoad,
   earnedValueHidden,
+  earnedValueReferenceText,
   earnedValueShown,
   earnedValueUnratedText,
   usableDate,
@@ -80,6 +86,12 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     }
     const daysOf = workloadDaysResolver(days);
 
+    /* Référence du planning (D-865) : ses dates donnent le prévu, pour qu'une tâche repoussée garde son retard. La plus récente, sinon celle demandée. */
+    const references = (await ctx.app.call('baselines.list', { projectId: p.projectId })).map(({ id, number, label, capturedAt }) => ({ id, number, label, capturedAt }));
+    const reference = p.referenceId === null ? null : (references.find((r) => r.id === p.referenceId) ?? references[0] ?? null);
+    const before = new Map(reference ? session.baselines.itemsAt(p.projectId, reference.id).map((b) => [b.id, b]) : []);
+    let apart = 0;
+
     /* Tâches : les éléments du coût budgété (BAO-5), puis les autres éléments rendus — écartés, leur réalisé valorisé daté compté. */
     const kind = workload.period;
     const dateKeys = workloadDateKeys(def, workload);
@@ -94,9 +106,15 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
       if (!it) continue; // élément supprimé entre les deux lectures
       costed.add(c.itemId);
       const keys = dateKeys.get(it.typeKey);
-      const date = (key: string | undefined) => (key && isIsoDate(it.fields[key]) ? usableDate(it.fields[key]) : null);
-      const start = date(keys?.start);
-      const end = date(keys?.end);
+      const spanOf = (fields: FieldValues) => {
+        const date = (key: string | undefined) => (key && isIsoDate(fields[key]) ? usableDate(fields[key]) : null);
+        return { start: date(keys?.start), end: date(keys?.end) };
+      };
+      const was = before.get(c.itemId);
+      const planned = was ? spanOf(was.fields) : null;
+      const dated = planned !== null && (planned.start !== null || planned.end !== null);
+      const { start, end } = dated ? planned : spanOf(it.fields);
+      if (reference && !dated && (start !== null || end !== null) && c.cost !== null && c.cost > 0) apart += 1;
       const calendar = days === null ? null : daysOf(person.get(c.itemId) ?? null).calendar;
       const q = quantities.get(c.itemId);
       tasks.push({
@@ -126,8 +144,17 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     /* Lignes du budget (coûts directs) : seulement si le prévu est suivi — sinon leur payé entrerait au coût réel sans prévu en face. */
     const linesCounted = config.budget.types.some((t) => !!t.plannedField);
     const lines: EarnedValueLineInput[] = linesCounted
-      ? budget.lines.map((l) => ({ planned: l.planned, actual: l.actual, date: l.date ?? null, done: l.category === 'done', cancelled: l.excluded || l.category === 'cancelled' }))
+      ? budget.lines.map((l) => {
+          const cancelled = l.excluded || l.category === 'cancelled';
+          const was = before.get(l.id);
+          const cfg = config.budget!.types.find((t) => t.typeKey === l.typeKey);
+          const plannedDate = was && cfg ? budgetLineDate(findType(def, l.typeKey), cfg, was.fields) : null;
+          if (reference && !cancelled && plannedDate === null && l.date && l.planned) apart += 1;
+          return { planned: l.planned, actual: l.actual, date: l.date ?? null, plannedDate, done: l.category === 'done', cancelled };
+        })
       : [];
+    const counted = new Set([...dateKeys.keys(), ...(linesCounted ? config.budget.types.map((t) => t.typeKey) : [])]);
+    const removed = [...before.values()].filter((b) => counted.has(b.typeKey) && !byId.has(b.id)).length;
 
     const result = computeEarnedValue({ asOf, periodKind: kind, calendar: days === null ? null : daysOf(null).calendar, tasks, lines });
 
@@ -136,6 +163,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
     const peopleReason = ratedLoad ? 'counted' : unratedLoad ? 'no_rate' : 'no_load';
     const unrated = earnedValueUnratedText({ unit: valued.unit, unratedQuantity: valued.unratedQuantity, otherUnitEntries: valued.otherUnitEntries, unratedLoad: cost.total.unratedLoad });
     const notes = [
+      { key: 'note.reference', text: earnedValueReferenceText({ reference, hasReferences: references.length > 0, apart, removed }) },
       {
         key: 'note.progress',
         text: 'Le temps passé, le reste à faire, la charge et les taux sont ceux d’aujourd’hui, même pour une date d’état passée : seuls le prévu par période et le coût réel suivent la date d’état.',
@@ -148,7 +176,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
     ];
-    return earnedValueShown(result, { peopleReason, linesCounted, currency: resources.currency, notes });
+    return earnedValueShown(result, { peopleReason, linesCounted, currency: resources.currency, notes, reference, references });
   } catch {
     // Ni rendue ni journalisée : le texte d'une erreur de lecture peut porter un nom ou un taux.
     return earnedValueHidden('unavailable', asOf);

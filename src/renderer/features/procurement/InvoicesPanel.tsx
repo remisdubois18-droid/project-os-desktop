@@ -8,7 +8,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { removePart } from '../../../core/procurement';
+import { payInvoice, removePart } from '../../../core/procurement';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { call, withBatch } from '../../api/client';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -124,6 +124,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                   const open = (workflow?.states ?? []).filter((x) => x.category !== 'done').map((x) => x.key);
                   // Date écrite sans le statut « Payée » : la facture garde ses gestes, la clôture attend les deux.
                   const settled = f.paid && workflow?.states.find((x) => x.key === p.state)?.category === 'done';
+                  const doneLabel = workflow?.states.find((x) => x.category === 'done')?.label;
                   const ask = (kind: 'pay' | 'retention') => (e: { currentTarget: HTMLElement }) => setAsked({ id: p.id, kind, end: rowGestureFocus(e.currentTarget) });
                   return (
                     <tr key={p.id} data-item-ref={p.ref} data-paid={f.paid} className={p.excluded ? 'finance-excluded' : undefined}>
@@ -188,7 +189,16 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                         <td>
                           {may && (
                             <div className="procurement-gestures">
-                              {cfg?.paymentDateField && !settled && f.approved !== false && !f.agreementChange && (
+                              {cfg?.paymentDateField && p.paidDate && !settled && doneLabel && f.approved !== false && !f.agreementChange && (
+                                <Button
+                                  size="sm"
+                                  disabled={runner.busy}
+                                  onClick={() => void runner.run(() => withBatch((c) => payInvoice(c, def, cfg, item!, f.left, p.paidDate!)), `${p.ref} est au statut « ${doneLabel} ».`)}
+                                >
+                                  Passer à « {doneLabel} »<span className="sr-only"> {p.ref}</span>
+                                </Button>
+                              )}
+                              {cfg?.paymentDateField && !p.paidDate && !settled && f.approved !== false && !f.agreementChange && (
                                 <Button size="sm" onClick={ask('pay')}>
                                   Payer…<span className="sr-only"> {p.ref}</span>
                                 </Button>

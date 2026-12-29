@@ -7,6 +7,7 @@ import type { FieldDef, MethodDefinition, ObjectTypeDef, TransitionDef, Workflow
 import { decidedByPeople } from '../domain/flows';
 import { findType, findWorkflow } from '../domain/method-model';
 import { move, uniqueFieldKey, uniqueKey, uniqueRefPrefix } from '../studio/editing';
+import { endAfterStart } from '../studio/example-type';
 import { setModuleBlock } from '../studio/module-blocks';
 import { equipmentTypesOf, isEquipmentField } from './equipment';
 import { ROLLOUT_MODULE_ID, resolveRolloutConfig, STEPS_MAX, validateRolloutConfig, type RolloutConfig, type RolloutGrid, type RolloutStep } from './config';
@@ -116,6 +117,7 @@ function waveType(def: MethodDefinition, key: string, workflow: string): ObjectT
       { key: 'notes', label: 'Notes', type: 'longtext' },
     ],
     roles: { start: 'debut', due: 'fin', assignee: 'responsable', description: 'notes' },
+    rules: [endAfterStart('debut', 'fin', 'La fin de la vague ne peut pas précéder son début.')],
   };
 }
 

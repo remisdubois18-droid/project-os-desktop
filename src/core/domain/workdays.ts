@@ -278,6 +278,11 @@ export function workdaysLeft(cal: WorkCalendar, today: string, due: string): num
   return countWorkdays(cal, today, due);
 }
 
+/** `from` s'il est un jour de travail, sinon le premier qui suit. Aucun jusqu'à 2999-12-31 : `RangeError`. */
+export function workdayFrom(cal: WorkCalendar, from: string): string {
+  return workdayAt(cal, toDay(from)) ? from : addWorkdays(cal, from, 1);
+}
+
 /**
  * La date du `n`-ième jour de travail après `from` (`from` exclu). `n` = 0 rend `from` tel quel. `n` négatif, non entier ou
  * infini : `RangeError`. Si la borne 2999-12-31 est atteinte avant le `n`-ième jour : `RangeError` (jamais de boucle sans fin).
