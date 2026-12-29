@@ -104,7 +104,8 @@ test('relevé de décisions et PV de mise en production : ajout à mes modèles,
   expect(releve).toContain('Relevé de décisions — Messagerie fictive');
   expect(releve).toMatch(/D-1\nLancer le projet\nAlex Exemple\n01\/10\/2026\nPrise/);
   expect(releve).toMatch(/D-2\nReporter la bascule\nDominique Exemple\n20\/11\/2026\nAbandonnée/);
-  expect(releve).toMatch(/D-3\nArbitrer la formation\n[\u200c\u200d]{24}À compléter\s: décideur/);
+  // Une case de liste sans valeur reste vide (D-882) : le décideur et la date manquants n'écrivent rien.
+  expect(releve).toMatch(/D-3\nArbitrer la formation\nÀ instruire/);
 
   // Procès-verbal de mise en production : ajout et méthode par l'écran ; correspondances et publication par l'API (comme BAO-13).
   await rubrique(page, 'Modèles de documents');
