@@ -3,33 +3,31 @@
  * La fiche s'ouvre dans son projet et se referme ici. L'affichage et les filtres restent en place tant que l'application est ouverte.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { dueMatches, type CommonView, type DueFilter } from '../../../core/domain/all-tasks';
+import type { CommonView, DueFilter } from '../../../core/domain/all-tasks';
 import { toIsoDate } from '../../../core/domain/dates';
-import { projectPrefix } from '../../../core/domain/qualified-ref';
-import { searchFold } from '../../../core/domain/search-text';
+import { taskFields } from '../../../core/domain/all-tasks-list';
+import { readyRules, ruleCount, rulesWords } from '../../../core/domain/filter-rules';
+import { ALL_TASKS_LISTS, type ListDisplay } from '../../../core/ui/layout';
 import { call } from '../../api/client';
+import { FilterRulesEditor } from '../../components/FilterRulesEditor';
+import { aliasChoice, usePeople } from '../../components/people-context';
 import { ScreenExportButton } from '../../components/print/ScreenExportDialog';
 import { plural } from '../../components/text';
-import { Button, EmptyState, ErrorBanner, Spinner } from '../../components/ui';
+import { Button, EmptyState, ErrorBanner, Modal, Spinner } from '../../components/ui';
 import { useCreateProject } from '../projects/use-create-project';
 import { sectionAnchorOf, useNavigation } from '../../shell/navigation';
 import '../projects/gantt/gantt-switch.css';
 import { StatusRepeatWatcher } from '../projects/status-repeat/StatusRepeatWatcher';
 import { AllTasksBoard } from './AllTasksBoard';
+import { AllTasksList, START_DISPLAY } from './AllTasksList';
 import { AllTasksCalendar } from './AllTasksCalendar';
 import { AllTasksTimeline } from './AllTasksTimeline';
 import { forView, useAllTasks, type ProjectTasks } from './data';
+import { NO_FILTER, NOBODY, filtered, filtersOf, storedOf, type Filters } from './filters';
+import { useListDisplay } from '../projects/tasks/use-list-display';
 
-interface Filters {
-  project: string;
-  person: string;
-  due: DueFilter;
-  text: string;
-  byProject: boolean;
-}
-const NO_FILTER: Filters = { project: '', person: '', due: 'all', text: '', byProject: false };
-const NOBODY = '\u0000';
 const VIEWS: readonly { key: CommonView; label: string; lead: string }[] = [
+  { key: 'list', label: 'Liste', lead: 'Les tâches de tous vos projets actifs, à trier et à corriger sur place.' },
   { key: 'kanban', label: 'Kanban', lead: 'Les tâches de tous vos projets actifs. Déplacer une carte change son statut dans son projet.' },
   { key: 'calendar', label: 'Calendrier', lead: 'Les dates de tous vos projets actifs. Déplacer un élément change sa date dans son projet.' },
   { key: 'timeline', label: 'Planning', lead: 'Les périodes de tous vos projets actifs, projet par projet.' },
@@ -52,21 +50,6 @@ export interface CommonViewProps {
   onOpen: (projectId: string, itemId: string, from?: string) => void;
   /** Élément dont la fiche vient de se refermer : sa tranche est dessinée d'emblée. */
   back: string | null;
-}
-
-function filtered(projects: readonly ProjectTasks[], f: Filters, today: string): ProjectTasks[] {
-  const words = searchFold(f.text).split(/\s+/).filter(Boolean);
-  return projects.flatMap((p) => {
-    if (f.project && p.project.id !== f.project) return [];
-    const tasks = p.tasks.filter((t) => {
-      if (f.person && (f.person === NOBODY ? t.person !== null : t.person !== f.person)) return false;
-      if (!dueMatches(f.due, t.due, t.late, today)) return false;
-      if (words.length === 0) return true;
-      const text = searchFold(`${projectPrefix(p.project)} ${t.item.ref} ${t.item.title}`);
-      return words.every((w) => text.includes(w));
-    });
-    return tasks.length > 0 ? [{ ...p, tasks }] : [];
-  });
 }
 
 export function AllTasksPage() {
@@ -94,15 +77,34 @@ export function AllTasksPage() {
     trigger?.scrollIntoView({ block: 'center', inline: 'nearest' });
     (trigger ?? heading.current)?.focus({ preventScroll: true });
   }, [all, back]);
-  const shown = useMemo(() => filtered(all ?? [], filters, today), [all, filters, today]);
+  const known = usePeople();
+  const currentName = useMemo(() => (name: string) => aliasChoice(name, known ?? [])?.name ?? name, [known]);
+  const fields = useMemo(() => {
+    const named = new Set([...(known ?? []).map((p) => p.name), ...(all ?? []).flatMap((p) => p.tasks.flatMap((t) => t.person ?? []))]);
+    return taskFields(all ?? [], [...named].sort((a, b) => a.localeCompare(b, 'fr')));
+  }, [all, known]);
+  const byKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const list = useListDisplay(ALL_TASKS_LISTS, 'list');
+  const display = list.current ?? START_DISPLAY;
+  const hideClosed = view === 'list' && display.hideClosed;
+  const shown = useMemo(() => {
+    const kept = filtered(all ?? [], filters, { today, fields: byKey, currentName });
+    return hideClosed ? kept.map((p) => ({ ...p, tasks: p.tasks.filter((t) => t.column !== 'done') })).filter((p) => p.tasks.length > 0) : kept;
+  }, [all, filters, today, byKey, currentName, hideClosed]);
+  const [asking, setAsking] = useState(false);
+  const ready = readyRules(filters.rules, byKey);
+  const showView = (next: ListDisplay) => {
+    list.setCurrent(next);
+    if (next.filter !== undefined) change(filtersOf(next));
+  };
   const people = useMemo(() => [...new Set((all ?? []).flatMap((p) => p.tasks.flatMap((t) => (t.person ? [t.person] : []))))].sort((a, b) => a.localeCompare(b, 'fr')), [all]);
   const total = (all ?? []).reduce((n, p) => n + p.tasks.length, 0);
   const count = shown.reduce((n, p) => n + p.tasks.length, 0);
   // Un projet clôturé depuis, ou une personne qui n'a plus de tâche : le filtre garde un choix lisible.
   const lostProject = filters.project !== '' && all !== undefined && !all.some((p) => p.project.id === filters.project);
   const lostPerson = filters.person !== '' && filters.person !== NOBODY && !people.includes(filters.person);
-  const active = filters.project !== '' || filters.person !== '' || filters.due !== 'all' || filters.text.trim() !== '';
-  const counted = (n: number) => (view === 'kanban' ? plural(n, 'tâche', 'tâches') : plural(n, 'élément', 'éléments'));
+  const active = filters.project !== '' || filters.person !== '' || filters.due !== 'all' || filters.text.trim() !== '' || ready !== null;
+  const counted = (n: number) => (view === 'kanban' || view === 'list' ? plural(n, 'tâche', 'tâches') : plural(n, 'élément', 'éléments'));
 
   // Chaque filtre dit ce qu'il filtre par son premier choix : tous tiennent sur une ligne, sans titre au-dessus.
   const tools = (own?: ReactNode) => (
@@ -133,15 +135,23 @@ export function AllTasksPage() {
         <option value="none">Sans échéance</option>
       </select>
       <input type="search" aria-label="Rechercher" placeholder="Rechercher" value={filters.text} onChange={(e) => change({ text: e.target.value })} />
+      <Button size="sm" aria-haspopup="dialog" onClick={() => setAsking(true)}>
+        {ready ? `Conditions (${ruleCount(ready)})…` : 'Conditions…'}
+      </Button>
       {active && (
         <Button variant="ghost" size="sm" onClick={() => change({ ...NO_FILTER, byProject: filters.byProject })}>
           Tout montrer
         </Button>
       )}
       <span className="muted small" role="status" data-testid="all-tasks-count">
-        {active ? `${count} sur ${counted(total)}` : counted(total)}
+        {active || hideClosed ? `${count} sur ${counted(total)}` : counted(total)}
       </span>
       {own && <div className="all-tasks-own">{own}</div>}
+      {ready && (
+        <p className="all-tasks-rules muted small" data-testid="all-tasks-rules">
+          {rulesWords(ready, byKey, currentName)}
+        </p>
+      )}
     </div>
   );
   const onOpen: CommonViewProps['onOpen'] = (projectId, itemId, from) => {
@@ -153,6 +163,20 @@ export function AllTasksPage() {
   return (
     <div className="page all-tasks">
       {create.dialog}
+      {asking && (
+        <Modal
+          title="Conditions"
+          onClose={() => setAsking(false)}
+          footer={
+            <Button variant="primary" onClick={() => setAsking(false)}>
+              Fermer
+            </Button>
+          }
+        >
+          <p className="muted">Elles s’ajoutent aux filtres de la page. Une information n’existe pas toujours dans tous les projets : elle y compte comme vide.</p>
+          <FilterRulesEditor fields={fields} value={filters.rules} currentName={currentName} legend="Garder les tâches selon leurs informations" onChange={(rules) => change({ rules })} />
+        </Modal>
+      )}
       <header className="page-header">
         <div>
           <h1 ref={heading} tabIndex={-1}>Toutes les tâches</h1>
@@ -198,6 +222,7 @@ export function AllTasksPage() {
         </p>
       )}
       {all && total === 0 && !q.error && <EmptyState title="Aucune tâche" action={all.length === 0 && q.data?.failed.length === 0 ? create.button : undefined}>{all.length === 0 ? 'Vous n’avez pas de projet actif.' : 'Vos projets actifs n’ont pas encore de tâche.'}</EmptyState>}
+      {all && total > 0 && view === 'list' && <AllTasksList {...props} fields={fields} display={display} state={list} stored={storedOf(filters)} onDisplay={showView} onReset={() => list.setCurrent(null)} />}
       {all && total > 0 && view === 'kanban' && <AllTasksBoard {...props} byProject={filters.byProject} onByProject={(byProject) => change({ byProject })} />}
       {all && total > 0 && view === 'calendar' && <AllTasksCalendar {...props} />}
       {all && total > 0 && view === 'timeline' && <AllTasksTimeline {...props} />}

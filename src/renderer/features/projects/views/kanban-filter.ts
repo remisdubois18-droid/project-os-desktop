@@ -16,7 +16,12 @@ import { foldText } from '../../../../core/domain/text';
 import { periodOf } from '../../../../core/finance/workload';
 import { dateOf, roleOf } from './common';
 import { orderColumn, rankForIndex, type Card, type DropPlan, type KeyDirection, type KeyMove } from './kanban-order';
+import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { dueOr } from '../../../../core/domain/work-due';
+import { FilterRulesSchema, type FilterRules } from '../../../../core/contracts/filter-rules';
+import { filledRules, readyRules, ruleCount, rulesHold, type RuleField } from '../../../../core/domain/filter-rules';
+import { LABEL_FIELD, itemFilterValue } from '../../../../core/domain/item-filter-fields';
+import type { ModuleColumnValues } from '../../../../core/contracts/entities';
 
 export interface FilterCard {
   id: string;
@@ -44,6 +49,8 @@ export interface KanbanFilter {
   doneOnly?: boolean;
   /** « Mes cartes » (TL3) : le responsable est la personne de l'écran. */
   mine?: boolean;
+  /** Conditions sur les autres informations (D-920) ; une condition incomplète y reste tant que la personne la remplit. */
+  rules?: FilterRules;
 }
 
 export type DueRange = 'none' | 'late' | 'today' | 'days7' | 'week' | 'month';
@@ -74,6 +81,8 @@ export interface FilterEnv {
   descriptionOf?: (card: FilterCard) => string | null;
   /** Condition de la vue réglée par la méthode (D-597) : s'ajoute au filtre, même vide ; « Effacer » ne la lève pas. Absent : aucune. */
   onlyIf?: (card: FilterCard) => boolean;
+  /** Conditions (D-920) : l'élément les remplit-il ? `env` : l'environnement en cours, que l'écran a pu changer. Absent : elles ne cachent rien. */
+  holds?: (card: FilterCard, rules: FilterRules, env: FilterEnv) => boolean;
 }
 
 /** Étiquettes posées, par carte (une carte sans pose n'a pas d'entrée). */
@@ -121,8 +130,32 @@ export function makeFilterEnv(args: { def: MethodDefinition; items: readonly Ite
  */
 export function pruneLabelIds(f: KanbanFilter, existing: readonly string[] | null): { filter: KanbanFilter; removed: string[] } {
   if (existing === null) return { filter: f, removed: [] };
-  const removed = f.labelIds.filter((id) => !existing.includes(id));
-  return removed.length === 0 ? { filter: f, removed } : { filter: { ...f, labelIds: f.labelIds.filter((id) => existing.includes(id)) }, removed };
+  const gone = (ids: readonly string[]) => ids.filter((id) => !existing.includes(id));
+  const inRules = (f.rules?.groups ?? []).flatMap((g) => g.rules.flatMap((r) => (r.field === LABEL_FIELD ? gone(r.values) : [])));
+  const removed = [...new Set([...gone(f.labelIds), ...inRules])];
+  if (removed.length === 0) return { filter: f, removed };
+  const next: KanbanFilter = { ...f, labelIds: f.labelIds.filter((id) => existing.includes(id)) };
+  if (f.rules && inRules.length > 0) next.rules = { ...f.rules, groups: f.rules.groups.map((g) => ({ ...g, rules: g.rules.map((r) => (r.field === LABEL_FIELD ? { ...r, values: r.values.filter((id) => existing.includes(id)) } : r)) })) };
+  return { filter: next, removed };
+}
+
+/**
+ * Ce que lisent les conditions (D-920) : les informations de la vue (`fields`) et leurs valeurs. Une condition sur une information que cette
+ * vue n'a pas n'y cache rien.
+ */
+export function rulesReader(args: { def: MethodDefinition; items: readonly Item[]; fields: ReadonlyMap<string, RuleField>; today: string; cells?: ModuleColumnValues | null | undefined; currentName?: ((name: string) => string) | undefined }): NonNullable<FilterEnv['holds']> {
+  const byId = new Map(args.items.map((i) => [i.id, i]));
+  const ready = new WeakMap<FilterRules, { rules: FilterRules | null }>();
+  // Colonne calculée pas encore lue : rien n'est caché d'après une valeur inconnue.
+  const known = args.cells ? args.fields : new Map([...args.fields].filter(([key]) => !isModuleColumn(key)));
+  return (card, rules, env) => {
+    let kept = ready.get(rules);
+    if (!kept) ready.set(rules, (kept = { rules: readyRules(rules, known) }));
+    const item = 'fields' in card ? (card as Item) : byId.get(card.id);
+    if (!kept.rules || !item) return true;
+    const reads = { labelIdsOf: env.labelIdsOf, cells: args.cells };
+    return rulesHold(kept.rules, args.fields, (key) => itemFilterValue(args.def, item, args.fields.get(key)!, reads), { today: args.today, currentName: args.currentName });
+  };
 }
 
 /** Personne renommée ou fusionnée pendant que le filtre est en mémoire : il porte son nom d'aujourd'hui, une fois. */
@@ -154,7 +187,8 @@ export function isFilterActive(f: KanbanFilter): boolean {
     dueRangesOf(f).length > 0 ||
     f.hideDone === true ||
     f.doneOnly === true ||
-    f.mine === true
+    f.mine === true ||
+    filledRules(f.rules) !== null
   );
 }
 
@@ -220,6 +254,7 @@ export function matchesFilter(card: FilterCard, f: KanbanFilter, env: FilterEnv)
   }
   const ranges = dueRangesOf(f);
   if (ranges.length > 0 && !ranges.some((r) => inRange(r, card, env))) return false;
+  if (f.rules && env.holds && !env.holds(card, f.rules, env)) return false;
   return true;
 }
 
@@ -295,6 +330,8 @@ export function normalizeFilter(raw: unknown): KanbanFilter {
   if (hideDone) out.hideDone = true;
   else if (get('doneOnly') === true) out.doneOnly = true;
   if (get('mine') === true) out.mine = true;
+  const rules = FilterRulesSchema.safeParse(get('rules'));
+  if (rules.success && ruleCount(rules.data) > 0) out.rules = rules.data;
   return out;
 }
 
