@@ -86,6 +86,7 @@ describe('textes reçus', () => {
     expect(html('<head><title>T</title><STYLE type="text/css">p > a{color:red}</style ></head><p>Bonjour</p><!-- a > b --><script>x("</p>")</script>à <b>tous</b>')).toBe('Bonjour à tous');
     expect(html('Bonjour<style>p{color:red}')).toBe('Bonjour');
     expect(html('Bonjour<!-- note')).toBe('Bonjour');
+    expect(html('un<!-- note --!>deux<!-->trois<!--->quatre<!--!> note -->cinq')).toBe('un deux trois quatre cinq');
     expect(html('Bonjour <a href="htt')).toBe('Bonjour');
     expect(html('<p>2 < 3')).toBe('2 < 3');
   });
