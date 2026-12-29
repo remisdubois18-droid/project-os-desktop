@@ -59,8 +59,8 @@ describe('D-379 : contrôle des fichiers conservés en arrière-plan', () => {
     expect(await app.call('backup.filesCheckProgress')).toMatchObject({ pending: 0, total: 1 });
     expect((await app.call('backup.filesCheckProgress')).generation).toBeGreaterThan(started.generation);
     expect(await app.call('backup.filesToCheck')).toEqual([expect.objectContaining({ path, problem: 'altered', title: 'Compte rendu' })]);
-    // La sauvegarde garde sa vérification complète : refusée tant que la pièce est signalée.
-    await expect(app.call('backup.create', { destination: join(env.root, 'copie.posbackup'), password: 'mot-de-passe-de-sauvegarde' })).rejects.toBeTruthy();
+    // La sauvegarde garde sa vérification complète : dite incomplète tant que la pièce est signalée (D-1032).
+    expect((await app.call('backup.create', { destination: join(env.root, 'copie.posbackup'), password: 'mot-de-passe-de-sauvegarde' })).leftOut).toEqual([expect.stringContaining('Compte rendu')]);
   });
 
   it('fichier déjà vérifié par ce poste et inchangé : pas relu à l’ouverture suivante ; un changement de taille reste vu tout de suite', async () => {

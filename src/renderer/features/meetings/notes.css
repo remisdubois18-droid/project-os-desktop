@@ -1,3 +1,4 @@
+@layer ecrans {
 /* Notes de réunion avec listes et cases (D-1071), et page à lire avant (D-1072). */
 .note-area {
   display: grid;
@@ -39,4 +40,5 @@
 /* Signe dessiné, pas écrit : le nom du bouton est dans son étiquette. */
 .note-tools [data-sign]::before {
   content: attr(data-sign);
+}
 }

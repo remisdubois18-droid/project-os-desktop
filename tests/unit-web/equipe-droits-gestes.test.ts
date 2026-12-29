@@ -38,7 +38,7 @@ const button = (html: string, name: string): string => (html.match(/<button[^>]*
 const noop = () => undefined;
 
 describe('Suivi des sprints', () => {
-  const el = (id: string, typeKey: string, state: string, data: object = {}) => ({ id, ref: id, title: id, typeKey, state, fields: data, deletedAt: null, projectId: 'p1', priority: null }) as unknown as Item;
+  const el = (id: string, typeKey: string, state: string, data: object = {}) => ({ id, ref: id, title: id, typeKey, state, fields: data, deletedAt: null, projectId: 'p1', priority: null, createdAt: '2026-12-01T08:00:00.000Z' }) as unknown as Item;
   const sprint = el('S1', 'sprint', findWorkflow(scrum, 'sprint')!.states.find((s) => s.category === 'active')!.key);
   const first = (type: string) => findWorkflow(scrum, type)!.states[0]!.key;
   const items = [sprint, el('H1', 'histoire', first('histoire'), { sprint: 'S1' }), el('B1', 'anomalie', first('anomalie'), { sprint: 'S1' })];

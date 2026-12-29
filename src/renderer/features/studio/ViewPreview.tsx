@@ -54,7 +54,7 @@ function ListPreview({ def, view, rows, today, onChange }: { def: MethodDefiniti
   return (
     <div {...sort.rootProps}>
       <div className="view-preview-scroll">
-        <table className="table view-preview-table">
+        <table className="table view-preview-table" aria-label="Aperçu de la vue">
           <thead>
             <tr data-sort-side="" {...sort.zoneProps('columns', 'column')}>
               {columns.map((key) => (

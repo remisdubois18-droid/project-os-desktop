@@ -9,7 +9,8 @@ import { RECEIVED_FILES_MAX } from '../../connectors/mail/received';
 import { idSchema, type ModuleApi } from './common';
 
 const file = {
-  fileName: z.string().min(1).max(1000),
+  /** Nom du fichier déposé, jamais un chemin. */
+  name: z.string().min(1).max(1000),
   bytes: z.instanceof(Uint8Array).refine((b) => b.byteLength <= DROPPED_FILE_MAX_BYTES, DROPPED_TOO_BIG),
 };
 

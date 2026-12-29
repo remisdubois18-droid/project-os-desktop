@@ -57,7 +57,7 @@ export async function readDrop(files: readonly { name: string; size: number; fol
       continue;
     }
     try {
-      const read = await call('drop.read', { fileName: name || 'fichier', bytes });
+      const read = await call('drop.read', { name: name || 'fichier', bytes });
       out.push({ name: read.fileName, bytes: read.refusal ? null : bytes, read, problem: read.refusal });
     } catch (e) {
       out.push({ name, bytes: null, read: null, problem: e instanceof Error ? e.message : DROP_UNREADABLE });
@@ -126,7 +126,7 @@ export async function placeParts(files: readonly Dropped[], parts: readonly Part
     const bytes = files[part.file]?.bytes;
     if (!bytes) continue;
     try {
-      const placed = await call('drop.place', { fileName: files[part.file]!.name, bytes, ...(part.piece === undefined ? {} : { piece: part.piece }), into: into(part) });
+      const placed = await call('drop.place', { name: files[part.file]!.name, bytes, ...(part.piece === undefined ? {} : { piece: part.piece }), into: into(part) });
       done.set(part.key, placed.document?.id ?? null);
     } catch (e) {
       failed.push({ part, why: why(e) });

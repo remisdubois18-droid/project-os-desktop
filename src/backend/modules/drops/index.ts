@@ -14,10 +14,10 @@ import type { BackendModule, Handlers, ModuleContext } from '../types';
 
 function createDropHandlers(ctx: ModuleContext): Handlers<keyof DropApi & string> {
   return {
-    'drop.read': ({ fileName, bytes }) => readDropped(fileName, bytes),
-    'drop.place': async ({ fileName, bytes, piece, into }) => {
+    'drop.read': ({ name, bytes }) => readDropped(name, bytes),
+    'drop.place': async ({ name, bytes, piece, into }) => {
       ctx.requireSession();
-      const file = droppedContent(fileName, bytes, piece);
+      const file = droppedContent(name, bytes, piece);
       const dir = temporaryFolder('pos-depot-');
       try {
         const sourcePath = join(dir, file.fileName);

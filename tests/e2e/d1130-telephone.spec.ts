@@ -172,10 +172,11 @@ test('noter en visite sur un téléphone, puis emporter sa journée', async () =
 
         // Notes gardées illisibles à l'ouverture : c'est dit, et rien ne les remplace. La question posée au départ est écartée : Electron y resterait bloqué.
         await tel.addInitScript("if (!sessionStorage.panne) { sessionStorage.panne = '1'; addEventListener('beforeunload', (e) => e.stopImmediatePropagation(), true); IDBObjectStore.prototype.get = function () { throw new Error('illisible'); }; }");
+        await tel.clock.install();
         await tel.reload();
         await expect(tel.locator('#volatile')).toContainText('n’ont pas pu être lues');
         await tel.getByLabel('Ce que vous avez vu, hors réserves.').fill('Autre chose');
-        await tel.waitForTimeout(500);
+        await tel.clock.runFor(500); // au-delà du délai d'enregistrement de la page
         await tel.reload();
         await expect(une.getByLabel('Ce qui ne va pas')).toHaveValue('Porte à changer');
       });

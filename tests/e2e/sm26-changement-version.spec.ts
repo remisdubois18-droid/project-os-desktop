@@ -99,7 +99,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
   await expect(dialog).toContainText('Réunion de bilan');
   await expect(dialog).toContainText('Ce qui change pour ce projet');
   await expect(dialog).toContainText('Le document « Charte du projet » devient obligatoire pour ce projet.');
-  await expect(dialog).toContainText(`L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version 1.0.0.`);
+  await expect(dialog).toContainText(`L’état d’avant est gardé : vous pourrez revenir à la version 1.0.0, même après avoir travaillé.`);
   const migrer = dialog.getByRole('button', { name: `Passer à la version ${draft.version}` });
   await expect(migrer).toBeDisabled(); // aucun élément tranché : le changement n’est pas proposé
   await sansDefilementHorizontal(page);

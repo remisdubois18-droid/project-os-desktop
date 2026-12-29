@@ -87,7 +87,7 @@ export function VariantCompareDialog({ name, changes, ends, itemOf, refusal, onA
         </p>
       )}
       {changes.length > 0 && (
-        <table className="table variant-compare" data-testid="variant-compare">
+        <table className="table variant-compare" aria-label="Changements de la variante" data-testid="variant-compare">
           <thead>
             <tr>
               <th scope="col">

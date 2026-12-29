@@ -89,7 +89,7 @@ describe('règle unique de la composition par défaut (point 2 bis)', () => {
       const block = text.split('cockpitCards:')[1];
       if (!block) continue;
       const key = /\bkey:\s*'([a-z_]+)'/.exec(block)![1]!;
-      const order = Number(/\border:\s*(\d+)/.exec(block)![1]);
+      const order = Number(/\border:\s*(\d+(?:\.\d+)?)/.exec(block)![1]);
       screen.set(key, order);
     }
     expect(screen.size).toBe(MODULE_DASHBOARD_CARDS.length);

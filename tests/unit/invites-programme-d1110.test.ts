@@ -147,7 +147,7 @@ describe('cas relevés à la relecture', () => {
     expect(names('Alix <alix@exemple.test>, Bo Lambert <bo@exemple.test>')).toEqual(two);
     expect(names('Alix <alix@exemple.test> ; Bo Lambert <bo@exemple.test>')).toEqual(two);
     expect(names('Nom\tOrganisation\tCourriel\nAlix\tAtelier\talix@exemple.test')).toEqual([two[0]]);
-    expect(readGuestLines('\tMairie\tx@exemple.test')).toEqual({ lines: [], unnamed: ['Mairie x@exemple.test'] });
+    expect(readGuestLines('\tAccueil\tx@exemple.test')).toEqual({ lines: [], unnamed: ['Accueil x@exemple.test'] });
   });
   it('deux homonymes à deux adresses sont deux invités', () => {
     const plan = planGuests(list(), readGuestLines('Jean Martin ; ; a@exemple.test\nJean Martin ; ; b@exemple.test\nJean Martin ; ; a@exemple.test').lines);

@@ -14,7 +14,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 (globalThis as unknown as { window: object }).window = { addEventListener: () => undefined, removeEventListener: () => undefined };
 
 const state: { data: unknown; error: unknown } = { data: undefined, error: null };
-vi.mock('../../src/renderer/api/hooks', () => ({ useQuery: () => ({ data: state.data, error: state.error, loading: false, reload: () => undefined }) }));
+vi.mock('../../src/renderer/api/hooks', () => ({ // La page de suivi (D-1082) a sa propre lecture : non faite ici.
+  useQuery: (read: () => unknown) => ({ data: String(read).includes('followPage') ? undefined : state.data, error: state.error, loading: false, reload: () => undefined }) }));
 
 const { ToastProvider } = await import('../../src/renderer/components/toast');
 const { ReportsCockpitCard } = await import('../../src/renderer/features/reports/ReportsCockpitCard');

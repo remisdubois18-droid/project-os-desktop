@@ -1,7 +1,7 @@
 @layer ecrans {
 /* Chance de tenir la date (D-1051). */
 .plan-chance-answer {
-  font-size: var(--size-title, 20px);
+  font-size: var(--size-title);
 }
 .plan-chance-settings {
   display: flex;

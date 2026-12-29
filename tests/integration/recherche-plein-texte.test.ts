@@ -194,7 +194,8 @@ describe('index : fraîcheur après chaque écriture', () => {
     expect((await run(app, 'déménagement')).total).toBe(1);
     expect(session.db.all('SELECT type, name, sql FROM main.sqlite_master ORDER BY name')).toEqual(before);
     expect(session.db.get<{ temp_store: number }>('PRAGMA temp_store')?.temp_store).toBe(2);
-    expect(session.db.all("SELECT name FROM main.sqlite_master WHERE name LIKE '%search%'")).toEqual([]);
+    // `search_scans` (D-1084) garde le texte des scans, long à relire ; l'index, lui, n'est pas écrit.
+    expect(session.db.all("SELECT name FROM main.sqlite_master WHERE name LIKE '%search%' AND tbl_name <> 'search_scans'")).toEqual([]);
     // L'index existe bien (base temporaire) et couvre chaque famille : l'équivalence ci-dessus ne passe pas par un repli muet.
     expect(session.db.all<{ kind: string }>('SELECT DISTINCT kind FROM temp.search_docs ORDER BY kind').map((r) => r.kind)).toEqual(['case', 'comment', 'item', 'project', 'version']);
 

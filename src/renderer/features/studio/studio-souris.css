@@ -67,11 +67,11 @@
 /* Formule écrite comme dans un tableur (D-1090). */
 .formula-text { display: grid; gap: 6px; margin-bottom: 10px; }
 .formula-text-box { position: relative; }
-.formula-text-box > textarea { width: 100%; font-family: var(--font-mono, monospace); }
-.formula-hints { position: absolute; z-index: 5; top: 100%; right: 0; left: 0; max-height: 260px; margin: 2px 0 0; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg, 0 8px 24px rgb(0 0 0 / 18%)); overflow: auto; list-style: none; }
+.formula-text-box > textarea { width: 100%; font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; }
+.formula-hints { position: absolute; z-index: 5; top: 100%; right: 0; left: 0; max-height: 260px; margin: 2px 0 0; padding: 4px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface); box-shadow: var(--shadow-lg); overflow: auto; list-style: none; }
 .formula-hints > li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
 .formula-hints > li:is(:hover, [aria-selected='true']) { background: var(--primary-soft); }
-.formula-hint-name { font-family: var(--font-mono, monospace); font-size: var(--size-small); }
+.formula-hint-name { font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace; font-size: var(--size-small); }
 .formula-error { margin: 0; color: var(--danger); }
 .formula-functions { display: grid; gap: 6px; margin: 6px 0; }
 .formula-functions dd { margin: 0; }
