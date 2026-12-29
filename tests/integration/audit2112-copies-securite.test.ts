@@ -89,7 +89,8 @@ describe('RCD-09 / FSE-11 : sauvegardes de sécurité d’avant mise à jour', (
     const events = (await again.call('history.list', { limit: 1000 })).filter((e) => e.action === 'backup.auto_pruned');
     expect(events).toHaveLength(1);
     expect(events[0]!.data).toMatchObject({ count: 1, names: [written[0]], keep: 3 });
-  });
+    // Une création, quatre mises à jour complètes et une réouverture, chaque geste attendu sur le disque (D-842) : 11 s ici, 21 s sur GitHub.
+  }, 60_000);
 
   it('copies héritées : les plus anciennes effacées, jamais une copie en lecture seule, un lien ni un autre fichier', async () => {
     const r = root();
