@@ -55,6 +55,7 @@ import {
   resultCountText,
 } from './search-messages';
 import { groupedHits, hasChoices, hasUnsavedDraft, requestOpening, searchedNames, useSearch } from './use-search';
+import { askShownMeetings } from '../../shell/menu/meeting-request';
 import type { SavedSearch } from '../../../core/domain/saved-searches';
 import type { SearchHit } from '../../../core/contracts/api/search';
 import { SEARCH_SORTS, type SearchSort } from '../../../core/domain/search-rank';
@@ -205,6 +206,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     const route = requestOpening(hit);
     onClose();
     navigate(route);
+    askShownMeetings();
   };
 
   const move = (e: KeyboardEvent): boolean => {

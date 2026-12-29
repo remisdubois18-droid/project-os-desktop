@@ -192,7 +192,7 @@ export function serveBackend(peer: RpcPeer, options: ServeOptions = {}): Backend
     for (const method of init.hostMethods)
       host[method] = async (params: unknown) => {
         const result = await peer.request('host', { method, params });
-        const facts = (PATH_CHOICE_METHODS as readonly string[]).includes(method) ? await chosen.factsOf([result, (result as { path?: unknown } | null)?.path], false) : null;
+        const facts = (PATH_CHOICE_METHODS as readonly string[]).includes(method) ? await chosen.factsOf([result, (result as { path?: unknown } | null)?.path, ...((result as { paths?: unknown[] } | null)?.paths ?? [])], false) : null;
         grants.noteChoice(method, params, result, facts ?? undefined);
         return result;
       };

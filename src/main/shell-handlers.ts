@@ -4,7 +4,7 @@ import { existsSync, statSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { ShellApi } from '../core/contracts/api';
-import type { SaveTarget } from '../core/contracts/api/shell';
+import { CHOSEN_FILES_MAX, type SaveTarget } from '../core/contracts/api/shell';
 import { DIRECTORY_PURPOSES, type DirectoryPurpose, type PathAccess } from '../core/contracts/path-access';
 import { PosError } from '../core/contracts/errors';
 import type { Handlers } from '../backend/modules/types';
@@ -296,6 +296,13 @@ export function createShellHandlers(
         const opts = { title: p?.title ?? 'Choisir un fichier', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters, properties: ['openFile'] as 'openFile'[] };
         const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
         return r.canceled ? null : (r.filePaths[0] ?? null);
+      }),
+    'shell.chooseFiles': (p) =>
+      withWindow(async (w) => {
+        const opts = { title: p?.title ?? 'Choisir des fichiers', defaultPath: localDefaultPath(p?.defaultPath), filters: p?.filters, properties: ['openFile', 'multiSelections'] as ('openFile' | 'multiSelections')[] };
+        const r = w ? await dialog.showOpenDialog(w, opts) : await dialog.showOpenDialog(opts);
+        const paths = r.canceled ? [] : r.filePaths;
+        return { paths: paths.slice(0, CHOSEN_FILES_MAX), left: Math.max(0, paths.length - CHOSEN_FILES_MAX) };
       }),
     'shell.chooseSaveFile': (p) =>
       withWindow(async (w) => {
