@@ -106,3 +106,19 @@ test('« Nouveau projet » : types de projet d’abord, bon nombre d’étapes, 
   await expect(page.locator('.space-tab[aria-current="true"]')).toHaveCount(0);
   await app.close();
 });
+
+test('registre des décisions du Portefeuille : fermer la fiche ramène à la ligne quittée', async () => {
+  const { app, page } = await launch(sandbox());
+  await creerMesProjets(page);
+  const p = await appelPont<{ id: string }>(page, 'projects.create', { name: 'Achat des écrans', methodKey: 'builtin.simple' });
+  for (const title of ['Choisir le fournisseur', 'Garder les anciens écrans']) await appelPont(page, 'items.create', { projectId: p.id, typeKey: 'decision', title });
+  await page.reload();
+  await rubrique(page, 'Registre des décisions');
+  await page.getByRole('button', { name: /Garder les anciens écrans/ }).first().click();
+  const fiche = page.getByRole('dialog');
+  await expect(fiche).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('heading', { level: 1, name: 'Registre des décisions' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Garder les anciens écrans/ }).first()).toBeFocused();
+  await app.close();
+});

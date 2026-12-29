@@ -234,15 +234,15 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   }, [sync]);
 
   // UXI-13 (D-902) : un seul bouton « Ajouter », dans l'en-tête ; la liste propose d'abord le chemin qui aboutit (NOV-01) : un livrable
-  // tant qu'aucun modèle n'est prêt, « Générer un document » ensuite.
-  const generateEntry = { key: 'generate', label: 'Générer un document', onSelect: () => setGenerating(true) };
-  const deliverableEntry = { key: 'deliverable', label: MOTS.creerLivrable, onSelect: () => setDeliverable({ step: 'choose' }) };
+  // tant qu'aucun modèle n'est prêt, « Générer un document » ensuite. Le bouton reste visible pendant l'écriture d'un document : la sortie est gardée.
+  const generateEntry = { key: 'generate', label: 'Générer un document', onSelect: () => afterLeaveGuards(() => setGenerating(true)) };
+  const deliverableEntry = { key: 'deliverable', label: MOTS.creerLivrable, onSelect: () => afterLeaveGuards(() => setDeliverable({ step: 'choose' })) };
   const addEntries = !canAdd
     ? [generateEntry]
     : [
         ...(noTemplate ? [deliverableEntry, generateEntry] : [generateEntry, deliverableEntry]),
-        { key: 'page', label: 'Écrire une page', onSelect: () => setWriting(true) },
-        { key: 'file', label: 'Ajouter un document…', onSelect: () => setAdding(true) },
+        { key: 'page', label: 'Écrire une page', onSelect: () => afterLeaveGuards(() => setWriting(true)) },
+        { key: 'file', label: 'Ajouter un document…', onSelect: () => afterLeaveGuards(() => setAdding(true)) },
       ];
   return (
     <div className="documents">
@@ -272,7 +272,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         <div className="documents-bar-create">
           {writable && (
             <PageActions>
-              <MenuButton primary={!current} floating shortcut="new" label="Ajouter" ariaLabel="Ajouter : un document, une page ou un livrable" testId="documents-add" entries={addEntries} />
+              <MenuButton primary={!current} floating shortcut="new" label="Ajouter" ariaLabel={canAdd ? 'Ajouter : un document, une page ou un livrable' : 'Ajouter : un document généré'} testId="documents-add" entries={addEntries} />
             </PageActions>
           )}
           {writable && (

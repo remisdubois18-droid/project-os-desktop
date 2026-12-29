@@ -205,7 +205,7 @@ export function CommunicationsTab({ ctx }: { ctx: ProjectContext }) {
       <section className="comm-main" aria-label="Communication">
         {chosen && <ChosenPointBanner chosen={chosen} hasCopy={reportCopy !== null} />}
         {selected ? (
-          <Editor key={selected.id} fresh={fresh === selected.id} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} chosen={chosen} />
+          <Editor key={selected.id} fresh={fresh === selected.id} onFresh={() => setFresh(null)} ctx={ctx} record={selected} kept={drafts[selected.id]} onKeep={keepDraft} onChanged={(r) => setSelectedId(r.id)} onError={setError} run={run} chosen={chosen} />
         ) : (
           <EmptyState title="Choisissez une communication">Le texte s’affiche avec les valeurs réelles du projet (retards, décisions, prochaine réunion…), prêt à copier.</EmptyState>
         )}
@@ -251,6 +251,7 @@ function ChosenPointBanner({ chosen, hasCopy }: { chosen: ChosenPointState; hasC
 function Editor({
   ctx,
   fresh,
+  onFresh,
   record,
   kept,
   onKeep,
@@ -262,6 +263,7 @@ function Editor({
   ctx: ProjectContext;
   /** Tout juste créée ici : le clavier va à son titre. */
   fresh: boolean;
+  onFresh: () => void;
   record: CommunicationRecord;
   /** Texte non enregistré gardé par la liste, s'il y en a un. */
   kept: Draft | undefined;
@@ -280,7 +282,8 @@ function Editor({
     if (!fresh) return;
     titleRef.current?.focus();
     titleRef.current?.select();
-  }, [fresh]);
+    onFresh();
+  }, [fresh]); // eslint-disable-line react-hooks/exhaustive-deps -- à la création seulement
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState<Draft>(kept ?? { title: record.title, subject: record.subject, body: record.body });
   const [format, setFormat] = useState<CommunicationFormat>('text');

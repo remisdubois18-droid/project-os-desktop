@@ -30,7 +30,7 @@ export function DecisionsPage() {
       <header className="page-header">
         <div>
           <div className="title-with-help">
-            <h1>Registre des décisions</h1>
+            <h1 tabIndex={-1}>Registre des décisions</h1>
             <WordHelp word="registre" />
           </div>
           <p className="muted">Toutes les décisions de vos projets en un seul endroit : décisions, jalons prononcés et visas de documents.</p>
