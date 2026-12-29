@@ -26,6 +26,10 @@ import { concernsDocuments } from './common';
 import { CreateDeliverableDialog } from './CreateDeliverableDialog';
 import { attachDeliverable, attachSentence, type AttachCall, type AttachResult } from './deliverable-attach';
 import { DocumentView } from './DocumentView';
+import { DropZone } from '../../components/drop/DropZone';
+import type { DropTarget } from '../../components/drop/DropDialog';
+import { taskTypes } from '../../components/drop/drop-plan';
+import { publishCardCreated } from '../projects/views/rules-events';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { PageActions } from '../../components/page-actions';
 import { DocumentsTree, FolderDialog, type FolderDialogState } from './DocumentsTree';
@@ -233,6 +237,21 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
 
+  // D-930 : fichiers et courriels déposés sur la page, rangés ici ou repris en tâche.
+  const dropTarget: DropTarget | null =
+    canAdd || (projectWritable(ctx.project) && taskTypes(ctx.method.definition, ctx.project).length > 0)
+      ? {
+          projectId: ctx.project.id,
+          def: ctx.method.definition,
+          project: ctx.project,
+          items: ctx.items,
+          cue: canAdd ? 'pour ranger dans les documents ou créer une tâche' : 'pour créer une tâche',
+          here: canAdd ? { kind: 'document', types: typesWithTrait(ctx.method.definition, 'document'), folders, onAdded: (ids) => { if (ids.length === 1) afterLeaveGuards(() => open(ids[0]!)); } } : null,
+          onOpenItem: ctx.openItem,
+          onTaskCreated: (id) => publishCardCreated(ctx.project.id, id),
+        }
+      : null;
+
   // UXI-13 (D-902) : un seul bouton « Ajouter », dans l'en-tête ; la liste propose d'abord le chemin qui aboutit (NOV-01) : un livrable
   // tant qu'aucun modèle n'est prêt, « Générer un document » ensuite. Le bouton reste visible pendant l'écriture d'un document : la sortie est gardée.
   const generateEntry = { key: 'generate', label: 'Générer un document', onSelect: () => afterLeaveGuards(() => setGenerating(true)) };
@@ -245,7 +264,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
         { key: 'file', label: 'Ajouter un document…', onSelect: () => afterLeaveGuards(() => setAdding(true)) },
       ];
   return (
-    <div className="documents">
+    <DropZone className="documents" target={dropTarget}>
       <div className="documents-bar">
         <div className="documents-bar-tools">
           <input type="search" aria-label="Rechercher (titre, statut, texte)" placeholder="Rechercher (titre, statut, texte)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
@@ -443,6 +462,6 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           }}
         />
       )}
-    </div>
+    </DropZone>
   );
 }

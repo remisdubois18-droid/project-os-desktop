@@ -104,6 +104,8 @@ Cliquez un titre pour ouvrir la fiche. Changez une information directement dans 
 - **Totaux** additionne ou compte les éléments reliés et dit lesquels, si la méthode l’a prévu.
   Sur les cartes du Kanban, le bouton **Affichage** choisit les totaux à montrer.
 - **Temps passé** paraît si la méthode suit la charge. Vous y démarrez un minuteur ou ajoutez un temps (voir le [chapitre 6](06-risques-budget.md)).
+- Un fichier ou un courriel glissé sur la fiche rejoint ses **pièces jointes**, ou devient une tâche reliée
+  (voir le [chapitre 8](08-documents-modeles.md#glisser-des-fichiers-ou-un-courriel)).
 - Le cadre **Dates imposées** est décrit au [chapitre 20](20-planning-calendrier.md) et les rappels au [chapitre 21](21-ma-journee-rappels.md).
 - **Archiver** retire l’élément du Kanban et des autres vues, mais le garde dans le projet (voir le [chapitre 19](19-kanban.md)).
 - Un champ peut citer plusieurs personnes, 50 au plus. Chacune retrouve l’action dans « Mon travail », mais une seule reste responsable.

@@ -332,6 +332,9 @@ Une pièce jointe reste avec la réunion et peut être projetée.
 
 Le fichier est copié dans l’Espace de travail et l’original ne bouge pas. **Ouvrir** l’affiche et **Retirer** l’enlève de la réunion.
 
+Vous pouvez aussi glisser des fichiers ou un courriel sur la réunion, et en faire une tâche : voir
+[Glisser des fichiers ou un courriel](08-documents-modeles.md#glisser-des-fichiers-ou-un-courriel).
+
 **À savoir :** un fichier peut peser 100 Mo au plus. Si une pièce manque, l’écran le signale et propose, quand c’est possible, **Rétablir le
 fichier**.
 

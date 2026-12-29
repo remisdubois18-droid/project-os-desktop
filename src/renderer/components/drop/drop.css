@@ -1,0 +1,28 @@
+/* Dépôt de fichiers et de courriels (D-930 à D-932). */
+@layer ecrans {
+[data-drop-zone] { position: relative; }
+/* Une page presque vide reçoit aussi le dépôt plus bas que son contenu. */
+.documents[data-drop-zone] { min-height: 70vh; }
+.drop-cue {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--primary-soft) 82%, transparent);
+  pointer-events: none;
+}
+.drop-cue p { position: sticky; top: 30vh; display: grid; gap: var(--space-1); margin: 80px var(--space-4); padding: var(--space-4) var(--space-5); border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-pop); text-align: center; }
+[data-drop-zone] > .drop-pick { margin: var(--space-4) 0 0; }
+.drop-files { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); padding: 0; list-style: none; }
+.drop-files > li { padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); }
+.drop-files .checkbox { max-width: 100%; }
+.drop-files .checkbox > span { min-width: 0; overflow-wrap: anywhere; }
+.drop-mail { margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
+.drop-pieces { display: grid; gap: var(--space-1); margin: var(--space-1) 0 0; padding: 0 0 0 var(--space-5); list-style: none; }
+.drop-refusal { display: block; color: var(--warning); }
+.drop-choice { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin-bottom: var(--space-4); }
+}
