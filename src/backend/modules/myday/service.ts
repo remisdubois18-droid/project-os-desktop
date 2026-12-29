@@ -2,14 +2,18 @@
  * Service de « Ma journée » (D-562, D-563) : plan du jour, tâches personnelles, minuteur. Propre au poste et sans Journal, comme les notes
  * privées : ce qu'une personne prévoit pour elle-même n'est l'historique d'aucun projet. Rien ici ne modifie un élément.
  */
-import type { DayEntry, DayKind, MyDay, OwnTask, PlannedItem, RunningTimer } from '../../../core/contracts/api/myday';
+import { FOLLOWS_MAX, type DayEntry, type DayKind, type FollowedItem, type MyDay, type OwnTask, type PlannedItem, type RunningTimer } from '../../../core/contracts/api/myday';
 import type { Project } from '../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { PosError } from '../../../core/contracts/errors';
+import { advanceDates, readRule, type RepeatRule } from '../../../core/domain/automation-dates';
 import { newId } from '../../../core/domain/ids';
 import { dueDate, isClosedItem, isSetAside, type BoardMarks } from '../../../core/domain/work-due';
 import { boardMarks } from '../../workspace/board-marks';
+import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
+import { idMark } from '../team/changes/register';
+import { teamHere } from '../team/rights/port';
 
 interface TaskRow {
   id: string;
@@ -17,6 +21,10 @@ interface TaskRow {
   due_on: string | null;
   high: number;
   done_at: string | null;
+  updated_at: string;
+  created_at: string;
+  repeat_rule: string | null;
+  next_id: string | null;
 }
 interface PlanRow {
   kind: DayKind;
@@ -36,6 +44,21 @@ interface Home {
 }
 const DONE_KEPT = 50;
 const GONE = 'Cette tâche n’existe plus. Rechargez la page.';
+
+function repeatable(repeat: RepeatRule | null, dueOn: string | null): RepeatRule | null {
+  if (repeat && dueOn === null) throw new PosError('VALIDATION', 'Une tâche qui se répète a besoin d’une échéance : c’est elle qui donne la suivante.');
+  return repeat;
+}
+/** Règle gardée en base ; illisible, la tâche reste une tâche ordinaire. */
+function readStored(json: string | null): RepeatRule | null {
+  if (json === null) return null;
+  try {
+    const r = JSON.parse(json) as Partial<RepeatRule>;
+    return readRule(r.unit, r.every, r.anchorDay);
+  } catch {
+    return null;
+  }
+}
 
 export class MyDayService {
   constructor(private readonly s: WorkspaceSession) {}
@@ -62,24 +85,23 @@ export class MyDayService {
       const home = item && projects.get(item.projectId);
       if (item && home && (item.closed || !isSetAside(home.def, { id: r.ref_id, typeKey: item.typeKey }, home.marks))) entries.push({ ...line, item });
     }
-    return { entries, tasks: rows.map((r) => this.task(r, minutesOf.get(r.id) ?? null)), timer: this.timer() };
+    return { entries, tasks: rows.map((r) => this.task(r, minutesOf.get(r.id) ?? null)), timer: this.timer(), follows: this.follows(projects) };
   }
 
-  addTask(p: { title: string; dueOn: string | null; high: boolean; minutes: number | null; day: string | null }): OwnTask {
+  addTask(p: { title: string; dueOn: string | null; high: boolean; minutes: number | null; day: string | null; repeat?: RepeatRule | null | undefined }): OwnTask {
     return this.s.tx(() => {
-      const id = newId();
-      const now = this.s.now();
-      this.s.db.run('INSERT INTO myday_tasks (id, title, due_on, high, done_at, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, ?)', id, p.title, p.dueOn, p.high ? 1 : 0, now, now);
+      const id = this.insert({ ...p, repeat: repeatable(p.repeat ?? null, p.dueOn) });
       if (p.day !== null || p.minutes !== null) this.put({ kind: 'own', id }, p.day, p.minutes);
       return this.ownTask(id);
     });
   }
 
-  updateTask(p: { id: string; title?: string | undefined; dueOn?: string | null | undefined; high?: boolean | undefined }): OwnTask {
+  updateTask(p: { id: string; title?: string | undefined; dueOn?: string | null | undefined; high?: boolean | undefined; repeat?: RepeatRule | null | undefined }): OwnTask {
     return this.s.tx(() => {
       const before = this.ownTask(p.id);
       const next = { title: p.title ?? before.title, dueOn: p.dueOn === undefined ? before.dueOn : p.dueOn, high: p.high ?? before.high };
-      this.s.db.run('UPDATE myday_tasks SET title = ?, due_on = ?, high = ?, updated_at = ? WHERE id = ?', next.title, next.dueOn, next.high ? 1 : 0, this.s.now(), p.id);
+      const repeat = repeatable(p.repeat === undefined ? before.repeat : p.repeat, next.dueOn);
+      this.s.db.run('UPDATE myday_tasks SET title = ?, due_on = ?, high = ?, repeat_rule = ?, updated_at = ? WHERE id = ?', next.title, next.dueOn, next.high ? 1 : 0, repeat && JSON.stringify(repeat), this.s.now(), p.id);
       return this.ownTask(p.id);
     });
   }
@@ -90,6 +112,8 @@ export class MyDayService {
       if ((before.doneAt !== null) === done) return before;
       const now = this.s.now();
       this.s.db.run('UPDATE myday_tasks SET done_at = ?, updated_at = ? WHERE id = ?', done ? now : null, now, id);
+      if (done) this.createNext(before);
+      else this.takeNextBack(id);
       return this.ownTask(id);
     });
   }
@@ -162,7 +186,81 @@ export class MyDayService {
     return this.s.tx(() => ({ cleared: this.s.db.run('DELETE FROM myday_timer WHERE item_id = ?', itemId).changes > 0 }));
   }
 
+  /** Suit ou ne suit plus une fiche. Ce qui s'y est fait jusqu'ici est connu : seule la suite compte. */
+  follow(itemId: string, on: boolean): { following: boolean } {
+    return this.s.tx(() => {
+      if (!on) this.s.db.run('DELETE FROM myday_follows WHERE item_id = ?', itemId);
+      else {
+        if (!this.plannedItem(itemId, new Map())) throw new PosError('NOT_FOUND', 'Cet élément n’est pas dans un projet actif : il ne peut pas être suivi.');
+        const n = this.s.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM myday_follows WHERE item_id <> ?', itemId)!.n;
+        if (Number(n) >= FOLLOWS_MAX) throw new PosError('VALIDATION', `Vous suivez déjà ${FOLLOWS_MAX} fiches : arrêtez d’en suivre une d’abord.`);
+        this.s.db.run('INSERT INTO myday_follows (item_id, created_at, seen_seq) VALUES (?, ?, ?) ON CONFLICT (item_id) DO NOTHING', itemId, this.s.now(), this.lastSeq());
+      }
+      return { following: on };
+    });
+  }
+
+  seen(itemId: string): { seen: boolean } {
+    return this.s.tx(() => ({ seen: this.s.db.run('UPDATE myday_follows SET seen_seq = ? WHERE item_id = ? AND seen_seq < ?', this.lastSeq(), itemId, this.lastSeq()).changes > 0 }));
+  }
+
+  /* ---------------------------------------------------------------- répétition */
+
+  private insert(t: { title: string; dueOn: string | null; high: boolean; repeat: RepeatRule | null }): string {
+    const id = newId();
+    const now = this.s.now();
+    this.s.db.run(
+      'INSERT INTO myday_tasks (id, title, due_on, high, done_at, created_at, updated_at, repeat_rule) VALUES (?, ?, ?, ?, NULL, ?, ?, ?)',
+      id, t.title, t.dueOn, t.high ? 1 : 0, now, now, t.repeat && JSON.stringify(t.repeat),
+    );
+    return id;
+  }
+
+  /** Terminer une tâche qui se répète crée la suivante, à la première date à venir ; une seule fois par tâche. */
+  private createNext(t: OwnTask): void {
+    if (!t.repeat || this.s.db.get<{ next_id: string | null }>('SELECT next_id FROM myday_tasks WHERE id = ?', t.id)?.next_id) return;
+    const next = advanceDates(t.repeat, t.dueOn, null, this.s.today());
+    if (!next) return;
+    const id = this.insert({ title: t.title, dueOn: next.due, high: t.high, repeat: t.repeat });
+    if (t.minutes !== null) this.put({ kind: 'own', id }, null, t.minutes);
+    this.s.db.run('UPDATE myday_tasks SET next_id = ? WHERE id = ?', id, t.id);
+  }
+
+  /** Revenir sur « terminé » retire la suivante, sauf si la personne y a touché : elle reste alors, sans en créer une autre. */
+  private takeNextBack(id: string): void {
+    const next = this.s.db.get<TaskRow & { day: string | null }>(
+      "SELECT n.*, p.day FROM myday_tasks t JOIN myday_tasks n ON n.id = t.next_id LEFT JOIN myday_plan p ON p.kind = 'own' AND p.ref_id = n.id WHERE t.id = ?",
+      id,
+    );
+    if (!next || next.done_at !== null || next.updated_at !== next.created_at || next.day !== null) return;
+    this.removeTask(next.id);
+    this.s.db.run('UPDATE myday_tasks SET next_id = NULL WHERE id = ?', id);
+  }
+
   /* ---------------------------------------------------------------- lectures internes */
+
+  private lastSeq(): number {
+    return Number(this.s.db.get<{ n: number | null }>('SELECT MAX(seq) AS n FROM events')?.n ?? 0);
+  }
+
+  /** Un élément mis à la corbeille ou d'un projet qui n'est plus actif ne se montre pas ; il revient avec lui. */
+  private follows(projects: Map<string, Home | null>): FollowedItem[] {
+    const rows = this.s.db.all<{ item_id: string; seen_seq: number }>('SELECT item_id, seen_seq FROM myday_follows ORDER BY created_at, item_id');
+    if (rows.length === 0) return [];
+    // Ses propres gestes ne sont jamais des nouvelles, même faits sur un autre de ses ordinateurs (D-540).
+    const team = teamHere(this.s);
+    const own = team ? team.state.listDevices().filter(({ device }) => device.memberId === team.memberId).map(({ device }) => idMark(device.id)) : [];
+    const found = rows.flatMap((r) => {
+      const item = this.plannedItem(r.item_id, projects);
+      if (!item) return [];
+      const events = this.s.db
+        .all<{ id: string; at: string; actor_id: string | null; actor_name: string | null; seq: number }>(`SELECT id, at, actor_id, actor_name, seq FROM events WHERE entity_id = ? AND seq > ? AND ${liveEvent(this.s.db, 'events')} ORDER BY seq DESC LIMIT 500`, r.item_id, r.seen_seq)
+        .filter((e) => e.actor_id !== this.s.actor.id && !own.some((mark) => e.id.endsWith(mark)));
+      const last = events[0];
+      return [{ item: { ...item, id: r.item_id, news: last ? { count: events.length, at: last.at, by: last.actor_name } : null }, seq: last ? Number(last.seq) : 0 }];
+    });
+    return found.sort((a, b) => b.seq - a.seq).map((f) => f.item);
+  }
 
   private timer(): RunningTimer | null {
     const row = this.s.db.get<{ item_id: string; started_at: string; project_id: string; ref: string; title: string; deleted_at: string | null }>(
@@ -227,6 +325,6 @@ export class MyDayService {
   }
 
   private task(r: TaskRow, minutes: number | null): OwnTask {
-    return { id: r.id, title: r.title, dueOn: r.due_on, high: Number(r.high) === 1, minutes, doneAt: r.done_at };
+    return { id: r.id, title: r.title, dueOn: r.due_on, high: Number(r.high) === 1, minutes, repeat: readStored(r.repeat_rule), doneAt: r.done_at };
   }
 }

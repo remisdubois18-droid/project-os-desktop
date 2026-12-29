@@ -68,6 +68,7 @@ import { incomeFeature } from './income';
 import { teamFeature } from './team';
 // Rappels posés par la personne (D-602).
 import { remindersFeature } from './reminders';
+import { everydayFeature } from './everyday';
 import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
@@ -134,6 +135,7 @@ export const FEATURES: FeatureModule[] = [
   incomeFeature,
   teamFeature,
   remindersFeature,
+  everydayFeature,
   runsheetsFeature,
 ];
 

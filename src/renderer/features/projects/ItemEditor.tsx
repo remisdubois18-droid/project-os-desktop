@@ -77,7 +77,9 @@ import { NavigationContext } from '../../shell/navigation';
 import { Avatar } from '../../components/Avatar';
 import { overdueIds } from '../../components/overdue';
 import { ItemBlockedBox, ItemLabels, ItemLabelsDialog, ItemStateAdvice, ItemTitleField, LateDays, useItemLabels } from './ItemSheetParts';
+import { isEmpty } from '../../../core/domain/empty';
 import { isWideField } from '../../../core/domain/fields';
+import { filledLater } from '../../../core/domain/filled-later';
 import './item-editor-lead.css';
 import './item-sheet.css';
 import { assigneeOf } from '../../../core/reminders/compute';
@@ -698,10 +700,15 @@ export function ItemEditor({
   // Frise (D-514) : une information courte est une case sous le statut ; un texte long vient après. Les sections nommées de la méthode
   // restent telles quelles.
   const isLong = isWideField;
-  const sections = formSections({ ...type, fields: shown }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
+  // D-1108 : à la création, un champ que remplira un autre geste attend sous « Plus de champs ». Un champ déjà rempli ou en erreur reste en vue.
+  const laterKeys = target.mode === 'create' ? filledLater(method.definition, type) : null;
+  const isLater = (f: FieldDef) => laterKeys !== null && laterKeys.has(f.key) && !leadSet.has(f.key) && isEmpty(initialValues[f.key]) && !issues.has(`fields.${f.key}`);
+  const later = shown.filter(isLater);
+  const sections = formSections({ ...type, fields: shown.filter((f) => !isLater(f)) }).map((section) => ({ ...section, fields: section.fields.filter((f) => !leadSet.has(f.key)) }));
   const tileFields = [...leadFields, ...sections.filter((section) => section.label === null).flatMap((section) => section.fields.filter((f) => !isLong(f)))];
   const restSections = sections
     .map((section) => (section.label === null ? { ...section, fields: section.fields.filter(isLong) } : section))
+    .concat({ key: '_plus-tard', label: 'Plus de champs', description: 'Remplis plus tard, par un autre bouton de l’application. Vous pouvez aussi les écrire maintenant.', collapsed: true, fields: later })
     .filter((section) => section.fields.length > 0);
   const late = !!item && !item.deletedAt && overdueIds(method.definition, [item]).has(item.id);
   const lateKey = (item && stepDues(method.definition, item)?.[0]?.key) ?? type.roles?.due;

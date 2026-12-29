@@ -36,4 +36,21 @@ export const mydayMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'myday.0002_repeat_follow',
+    description: 'Ma journée : tâche personnelle qui se répète, fiches suivies, propres au poste',
+    up(db) {
+      db.exec(`
+        -- Répétition (D-1107) : règle en JSON. next_id : tâche créée en terminant celle-ci, pour la reprendre si l'on revient en arrière.
+        ALTER TABLE myday_tasks ADD COLUMN repeat_rule TEXT;
+        ALTER TABLE myday_tasks ADD COLUMN next_id TEXT;
+        -- Fiches suivies (D-1105). seen_seq : dernier événement du Journal déjà vu. Aucune clé étrangère, comme myday_plan.
+        CREATE TABLE myday_follows (
+          item_id TEXT PRIMARY KEY,
+          created_at TEXT NOT NULL,
+          seen_seq INTEGER NOT NULL
+        );
+      `);
+    },
+  },
 ];

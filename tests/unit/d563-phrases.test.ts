@@ -339,12 +339,7 @@ describe('phrases laissées telles quelles', () => {
       Livrer n'importe quel lundi
       Absent sauf lundi
       Arroser les plantes le lundi
-      Arroser les plantes tous les lundis
-      Arroser les plantes chaque lundi matin
-      Arroser les plantes un lundi sur deux
-      Payer le loyer tous les 5 du mois
       Payer le loyer le premier lundi de janvier
-      Payer le loyer le 1er de chaque mois
       Appeler Paul demain, puis Marie lundi
     `);
   });

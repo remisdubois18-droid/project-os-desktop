@@ -61,6 +61,9 @@ const DECLARED_EXCEPTIONS = [
   // D-538 : dans un dossier tenu à plusieurs, chaque ordinateur n'écrit que les comptes rendus validés chez lui ; c'est la marque de leur
   // identifiant qui le dit, lue par la même fonction que l'échange.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/changes/register.ts', names: ['isMadeBy'] },
+  // D-1105 : une fiche suivie ne signale pas à la personne ses propres gestes, même faits sur un autre de ses ordinateurs.
+  { from: 'backend/modules/myday/service.ts', to: 'backend/modules/team/changes/register.ts', names: ['idMark'] },
+  { from: 'backend/modules/myday/service.ts', to: 'backend/modules/team/rights/port.ts', names: ['teamHere'] },
   // D-538 : qui ne peut pas modifier les documents d'un projet partagé ne se charge pas de sa copie ; ses droits se lisent là où l'écran les lit.
   { from: 'backend/modules/projectfolder/service.ts', to: 'backend/modules/team/rights/gate.ts', names: ['myRights'] },
   // D-485 : la copie chiffrée d'un projet est un fichier du projet (même fabrication, même lecture, même signature), et sa clé ne se pose dans

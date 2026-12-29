@@ -281,6 +281,11 @@ export const recordingsParams = {
    */
   'recordings.testMicrophone': z.strictObject({ meetingId: idSchema, action: z.enum(['start', 'stop']), testId: idSchema.optional() }),
   /**
+   * Micro ouvert pour dicter une tâche (D-1104) : même garde et mêmes refus que le test du micro, `DICTATION_MAX_MS` au plus, jamais renouvelé.
+   * Rien n'est enregistré : l'écran tient le son en mémoire et le remet à `providers.dictate`. `dictationId` rendu au départ, exigé à l'arrêt.
+   */
+  'recordings.dictation': z.discriminatedUnion('action', [z.strictObject({ action: z.literal('start') }), z.strictObject({ action: z.literal('stop'), dictationId: idSchema })]),
+  /**
    * Capture interrompue (arrêt brutal, fermeture) : `keep` publie ce qui a été synchronisé comme enregistrement partiel
    * (accord de départ toujours en vigueur), sinon le fichier partiel est supprimé.
    */
@@ -628,6 +633,7 @@ export interface RecordingsResults {
   'recordings.abortCapture': CaptureSummary;
   'recordings.captures': CaptureSummary[];
   'recordings.testMicrophone': MicrophoneTestState;
+  'recordings.dictation': { dictationId: string; until: string };
   'recordings.recoverCapture': CaptureSummary;
   'recordings.sendAllowed': { allowed: boolean; reason: string | null };
   'recordings.transcript': TranscriptDetail;

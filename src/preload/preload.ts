@@ -108,6 +108,20 @@ const quickListeners = new Set<(message: unknown) => void>();
 ipcRenderer.on(QUICK_ASK_CHANNEL, (_event, message: unknown) => {
   quickListeners.forEach((l) => l(message));
 });
+/** Demandes venues de Windows (D-1105, D-1106) : lien d'une fiche, gestes de la barre des tâches. Mêmes noms que dans `main.ts`. */
+const LAUNCH_CHANNEL = 'pos:launch-request';
+const LAUNCH_READY_CHANNEL = 'pos:launch-host-ready';
+const launchListeners = new Set<(message: unknown) => void>();
+ipcRenderer.on(LAUNCH_CHANNEL, (_event, message: unknown) => {
+  launchListeners.forEach((l) => l(message));
+});
+contextBridge.exposeInMainWorld('projectOsLaunch', {
+  onRequest(listener: (message: unknown) => void): () => void {
+    launchListeners.add(listener);
+    ipcRenderer.send(LAUNCH_READY_CHANNEL);
+    return () => void launchListeners.delete(listener);
+  },
+});
 contextBridge.exposeInMainWorld('projectOsQuickAdd', {
   onAsk(listener: (message: unknown) => void): () => void {
     quickListeners.add(listener);

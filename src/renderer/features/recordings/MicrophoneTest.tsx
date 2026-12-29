@@ -16,6 +16,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } fr
 import { MICROPHONE_TEST_MAX_MS, type MicrophoneTestState } from '../../../core/contracts/api/recordings';
 import { MIC_LEVEL_LABELS, MIC_LEVEL_SENTENCES, micLevelOf, micLevelPercent, rmsOf, type MicLevel } from '../../../core/recordings/mic-level';
 import { call, toApiError } from '../../api/client';
+import { microphoneRefusal } from '../../components/microphone-refusal';
 import { plural } from '../../components/text';
 import './microphone-test.css';
 
@@ -45,20 +46,6 @@ export const MIC_TEST_TEXTS = {
   expired: 'Test du micro terminé au bout de 30 secondes : le micro est libéré, rien n’a été enregistré.',
   trackEnded: 'Le micro s’est arrêté pendant le test (débranché ou coupé par le système) : le test est terminé.',
 } as const;
-
-/** Refus de repli, quand le système ne dit pas pourquoi. */
-export const MIC_UNAVAILABLE = 'Le micro est indisponible sur ce poste : vérifiez qu’il est branché et autorisé, puis réessayez.';
-
-/** Refus du micro par le système, dit en français (nom de l'erreur de `getUserMedia`). */
-export function microphoneRefusal(e: unknown): string {
-  const name = e && typeof e === 'object' && 'name' in e ? String((e as { name: unknown }).name) : '';
-  if (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError')
-    return 'Le micro est refusé par le système : autorisez l’accès au micro pour Project OS dans les réglages de confidentialité, puis réessayez.';
-  if (name === 'NotFoundError' || name === 'OverconstrainedError' || name === 'DevicesNotFoundError') return 'Aucun micro n’est branché ou reconnu sur ce poste.';
-  if (name === 'NotReadableError' || name === 'TrackStartError' || name === 'AbortError') return 'Le micro ne répond pas ou est déjà utilisé par une autre application.';
-  // Repli : une phrase fixe, jamais le message brut du navigateur (souvent en anglais).
-  return MIC_UNAVAILABLE;
-}
 
 /**
  * État du test du micro pour toute la fenêtre (relance 1, R1) : un test est-il en cours (départ compris), depuis

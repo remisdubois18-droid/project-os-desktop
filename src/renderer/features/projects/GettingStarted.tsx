@@ -1,0 +1,83 @@
+/**
+ * « Commencez par » (R11, prolongé par D-1108) : les premiers pas d'un projet, avec les types de sa méthode. Chaque pas fait est coché ; le cadre
+ * reste jusqu'au dernier, se ferme d'un clic, et ne se montre plus dans un projet déjà bien rempli.
+ */
+import { START_SCOPE } from '../../../core/ui/layout';
+import { projectWritable } from '../../../core/domain/project-writable';
+import { toApiError } from '../../api/client';
+import { Sign } from '../../components/icons';
+import { useToast } from '../../components/toast';
+import { usePrefs } from '../../shell/menu/usePreferences';
+import { projectTabs } from '../registry';
+import type { ProjectContext } from '../types';
+
+/** Au-delà, le projet vit : ses premiers pas n'ont plus rien à apprendre. */
+export const FIRST_STEPS_ITEMS_MAX = 15;
+
+export interface FirstStep {
+  key: 'action' | 'meeting' | 'sheet';
+  label: string;
+  done: boolean;
+  run: () => void;
+}
+
+const tabAvailable = (ctx: ProjectContext, key: string): boolean => projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
+
+export function firstSteps(ctx: ProjectContext): FirstStep[] {
+  const types = ctx.method.definition.objectTypes;
+  const action = types.find((t) => t.traits.includes('action')) ?? types.find((t) => !t.traits.includes('meeting'));
+  const meeting = types.find((t) => t.traits.includes('meeting'));
+  const has = (test: (typeKey: string) => boolean) => ctx.items.some((i) => !i.deletedAt && test(i.typeKey));
+  const isMeeting = (key: string) => types.some((t) => t.key === key && t.traits.includes('meeting'));
+  const steps: FirstStep[] = [];
+  if (action) steps.push({ key: 'action', label: `ajouter un élément « ${action.label} »`, done: has((k) => !isMeeting(k)), run: () => ctx.createItem(action.key) });
+  if (meeting) steps.push({ key: 'meeting', label: 'planifier une réunion', done: has(isMeeting), run: () => (tabAvailable(ctx, 'meetings') ? ctx.showTab('meetings') : ctx.createItem(meeting.key)) });
+  steps.push({ key: 'sheet', label: 'compléter la fiche du projet', done: ctx.project.description.trim() !== '', run: () => ctx.showTab('sheet') });
+  return steps;
+}
+
+export function GettingStarted({ ctx }: { ctx: ProjectContext }) {
+  const prefs = usePrefs();
+  const toast = useToast();
+  // Copie partielle, projet clôturé : les gestes proposés écriraient.
+  if (!projectWritable(ctx.project) || ctx.items.length > FIRST_STEPS_ITEMS_MAX) return null;
+  const { start } = prefs ?? {};
+  if (start && (start.example === ctx.project.id || start.hidden.includes(ctx.project.id))) return null;
+  const steps = firstSteps(ctx);
+  const done = steps.filter((s) => s.done).length;
+  if (done === steps.length) return null;
+  const hide = () => {
+    if (!prefs || !start) return;
+    // Les plus anciens cèdent leur place : la liste reste bornée.
+    prefs.save(START_SCOPE, { ...start, hidden: [...start.hidden, ctx.project.id].slice(-200) }).catch((e: unknown) => toast.error('Le cadre n’a pas pu être masqué', [toApiError(e).message]));
+  };
+  return (
+    <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
+      <div className="cockpit-start-head">
+        <h2 id="cockpit-start-h">Commencez par</h2>
+        {done > 0 && <span className="small muted">{`${done} sur ${steps.length}`}</span>}
+        {prefs?.canSave && (
+          <button type="button" className="link-button small" onClick={hide}>
+            Masquer
+          </button>
+        )}
+      </div>
+      <ul>
+        {steps.map((s) => (
+          <li key={s.key} className={s.done ? 'is-done' : undefined}>
+            <button type="button" className="link-button" onClick={s.run}>
+              {s.label}
+            </button>
+            {s.done && (
+              <>
+                {' '}
+                <Sign kind="yes" />
+                <span className="sr-only">fait</span>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

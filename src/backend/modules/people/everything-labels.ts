@@ -194,6 +194,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'myday_tasks',
   'myday_plan',
   'myday_timer',
+  'myday_follows',
   'project_signers',
   'team_self',
   'team_acts',
