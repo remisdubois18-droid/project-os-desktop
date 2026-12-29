@@ -141,6 +141,8 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'projects.spaces': (p) => s().projectSpaces.overview(p.id),
     'projects.spacePlan': (p) => s().projectSpaces.plan(p.id, p.spaces, p.scope),
     'projects.addSpaces': (p) => onShares(s(), () => s().projectSpaces.add(p)),
+    'projects.fieldPlan': (p) => s().projectSpaces.fieldPlan(p.id, p.field, p.scope),
+    'projects.addField': (p) => onShares(s(), () => s().projectSpaces.addField(p)),
     'projects.migrations': (p) => s().projectMigrations.list(p.id),
     'projects.resolutions': (p) => s().projectMigrations.resolutions(p.id),
     'projects.resolveLeftBehind': (p) => s().projectMigrations.resolveLeftBehind(p),
