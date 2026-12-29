@@ -78,6 +78,8 @@ describe.each(CARRIERS)('TB-3, R9 — libellé compté en signes : %s', (_name, 
     ['séparateur de ligne Unicode', 'a\u2028b'],
     ['séparateur de paragraphe Unicode', 'a\u2029b'],
   ])('contrôle et saut de ligne refusés comme avant : %s', (_case, label) => {
+    // D-1086 : une forme ou un texte du tableau blanc admet plusieurs lignes, dans un format à lui.
+    if (what === 'Élément' && label === 'a\nb') return expect(refusalOf(make(label))).toMatch(/s’écrit en version 5/);
     expect(refusalOf(make(label))).toBe(`Schéma refusé : ${what} : ${CONTROL}`);
   });
 

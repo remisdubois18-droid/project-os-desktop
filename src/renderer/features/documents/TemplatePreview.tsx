@@ -9,7 +9,8 @@ import { plural } from '../../components/text';
 import { Button, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { ViewerContentView } from '../../components/viewer/DocumentViewer';
 import { helpNeeded, LibreOfficeHelp } from '../../components/viewer/LibreOfficeHelp';
-import { isPresentationName, VIEWER_WAIT, VIEWER_WAIT_CONVERTED } from '../../components/viewer/viewer-text';
+import { ConversionWait } from '../../components/viewer/ConversionWait';
+import { isPresentationName } from '../../components/viewer/viewer-text';
 import { MOTS } from './mots-modeles';
 
 export interface MeetingsRead {
@@ -51,9 +52,8 @@ function TemplatePages({ source, bindings, onMissing }: { source: Source; bindin
   if (missing) return <ErrorBanner error={error ?? { message: unreadable! }} />;
   if (view.loading || !view.data) {
     return (
-      <div role="status" aria-live="polite" data-template-pages-loading>
-        <p>{VIEWER_WAIT}</p>
-        <p className="small muted">{VIEWER_WAIT_CONVERTED}</p>
+      <div data-template-pages-loading>
+        <ConversionWait />
       </div>
     );
   }

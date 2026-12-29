@@ -25,10 +25,14 @@ export const PDF_TEXT_MAX_MEMORY_BYTES = 768 * 1024 * 1024;
 export const PDF_TEXT_NOTES = {
   unreadable: 'Le texte de ce PDF n’a pas pu être lu : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
   password: 'Ce PDF est protégé par un mot de passe : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
-  noText: 'Ce PDF ne contient pas de texte lisible (page scannée ou image) : son contenu n’est pas trouvé par la recherche.',
+  noText: 'Ce PDF est une image (page scannée) : son texte est reconnu à part, pour la recherche seulement, sur chaque ordinateur.',
   cut: 'Ce PDF est très long : seul son début est trouvé par la recherche.',
   tooLarge: 'Ce PDF dépasse la capacité de lecture (50 Mio) : le document est gardé, mais son contenu n’est pas trouvé par la recherche.',
 } as const;
+
+/** Note écrite avant D-1084 sur la version d'un PDF scanné, qui ne change plus : montrée avec les mots d'aujourd'hui. */
+const OLD_NO_TEXT = 'Ce PDF ne contient pas de texte lisible (page scannée ou image) : son contenu n’est pas trouvé par la recherche.';
+export const shownNote = (note: string | null): string | null => (note === OLD_NO_TEXT ? PDF_TEXT_NOTES.noText : note);
 
 export interface PdfText {
   /** Texte lu, une ligne par ligne du PDF, pages séparées par une ligne vide ; `''` si rien n'est lu. */

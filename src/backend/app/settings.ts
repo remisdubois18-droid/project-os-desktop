@@ -8,6 +8,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'no
 import { writePrivateFileDurable } from '../util/files';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { followOptionsSchema } from '../../core/contracts/api/reports';
 import { NAME_HISTORY_MAX } from '../../core/domain/session-name';
 import { isUpdateVersion } from '../../core/updates/manifest';
 
@@ -126,6 +127,11 @@ const SettingsSchema = z.object({
     port: z.number().int().min(1024).max(65535),
     apps: z.partialRecord(z.enum(['claude', 'chatgpt']), z.object({ hash: z.string().regex(/^[0-9a-f]{64}$/).nullable(), at: z.string() })),
   })).catch({}),
+  /**
+   * Page de suivi d'un projet (D-1082), par Espace de travail puis projet : fichier choisi par la personne, empreinte de ce qui y a été écrit, et
+   * ses choix. Jamais dans la base : un Espace de travail reçu d'une autre personne ne fait écrire nulle part. Illisible = aucune page.
+   */
+  followPages: z.record(z.string(), z.record(z.string(), z.object({ path: z.string(), sha256: z.string(), writtenAt: z.string(), options: followOptionsSchema, shown: z.array(z.string()) }))).catch({}),
   /** Dossier marqué pour une équipe neuve, tant que sa création n'a pas abouti (D-532) : le même geste la reprend, sinon ce dossier serait celui d'une autre. */
   teamStarting: z.record(z.string(), z.object({ teamId: z.string(), folder: z.string() })).catch({}),
   /**
@@ -162,7 +168,7 @@ const SettingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof SettingsSchema>;
 
-const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
+const DEFAULTS: AppSettings = { version: 1, profile: null, recent: [], lastWorkspace: null, desktopReminders: true, reminderFrequency: 'daily', reminderHour: 9, backgroundMode: true, backgroundNoticeShown: false, lockAfterMinutes: LOCK_AFTER_DEFAULT, reminderDays: {}, boardReminderDays: {}, documentsFolders: {}, projectFolders: {}, teamPlaces: {}, teamStarting: {}, followPages: {}, assistantReading: {}, teamPresence: true, profileNameLock: null, nameHistory: [], endNoticesClosed: {}, mountPermits: {} };
 export const MAX_RECENT = 10;
 /** FSE-09 (audit du 21/12/2026) : copie de secours des réglages, réécrite après chaque enregistrement réussi. */
 export const SETTINGS_COPY_FILE = 'settings.copie.json';

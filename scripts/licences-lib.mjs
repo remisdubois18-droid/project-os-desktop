@@ -13,7 +13,7 @@ export const PERMISSIVE = new Set(['MIT', 'MIT-0', 'Apache-2.0', 'BSD-2-Clause',
 // locale (`createRequire` depuis resources/engine/node_modules) — listé ici car distribué et à inventaire de licences.
 // `better-sqlite3-multiple-ciphers` (D-315, MIT) : JavaScript regroupé, binaire N-API précompilé livré dans resources/sqlite/.
 // `koffi` (D-749, MIT) : seul son binaire N-API pour Windows est livré, dans resources/koffi/ ; son JavaScript n'est ni regroupé ni livré.
-export const SHIPPED = ['electron', 'better-sqlite3-multiple-ciphers', 'koffi', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'fflate', 'imapflow', 'sherpa-onnx-node', 'pdfjs-dist', 'echarts', '@svar-ui/react-gantt', 'lexical', '@lexical/rich-text', '@lexical/list', '@lexical/history', '@xyflow/react', '@dagrejs/dagre', '@fontsource-variable/inter'];
+export const SHIPPED = ['electron', 'better-sqlite3-multiple-ciphers', 'koffi', 'react', 'react-dom', 'scheduler', 'zod', 'lucide-react', 'node-diff3', 'fflate', 'imapflow', 'sherpa-onnx-node', 'pdfjs-dist', 'echarts', '@svar-ui/react-gantt', 'lexical', '@lexical/rich-text', '@lexical/list', '@lexical/history', '@xyflow/react', '@dagrejs/dagre', '@fontsource-variable/inter', 'tesseract-wasm', '@tesseract.js-data/fra'];
 // Police de l'interface (refonte visuelle, D-374) : Inter, sous licence SIL Open Font License 1.1. Licence propre aux
 // polices : redistribution permise avec le logiciel, texte de licence joint (fichier d'avis tiers) ; seule restriction, ne
 // pas vendre la police seule ni réutiliser son nom pour une version modifiée. Reconnue pour ce seul paquet, jamais ajoutée

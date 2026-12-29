@@ -249,6 +249,9 @@ function noteLines(text: string, maxChars: number, maxLines: number): string[] {
   return kept;
 }
 
+/** Lignes dessinées d'une forme ou d'un texte ; plusieurs lignes se coupent comme celles d'une note (D-1086). */
+const shapeLines = (text: string, maxChars: number, maxLines: number): string[] => (text.includes('\n') ? noteLines(text, maxChars, maxLines) : wrapLabel(text.trim(), maxChars, maxLines));
+
 function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
   const b = at(whiteboardNodeBox(node));
   const cx = b.x + b.w / 2;
@@ -261,7 +264,7 @@ function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
   if (node.shape === 'text') {
     // Texte libre : aucun cadre ; la couleur choisie est celle du texte.
     if (blank) return el('g', {});
-    const lines = wrapLabel(node.label.trim(), b.w / CHAR_W, fit(b.h));
+    const lines = shapeLines(node.label, b.w / CHAR_W, fit(b.h));
     return el('g', {}, textBlock(lines, b.x, cy, { 'text-anchor': 'start', ...(node.color !== undefined ? { fill: colors.stroke } : {}) }));
   }
   if (node.shape === 'note') {
@@ -283,7 +286,7 @@ function nodeSvg(node: WhiteboardNode, at: (b: Box) => Box): string {
   } else {
     outline = el('rect', { x: b.x, y: b.y, width: b.w, height: b.h, ...paint });
   }
-  const text = blank ? '' : textBlock(wrapLabel(node.label.trim(), textWidth / CHAR_W, fit(b.h - 8)), cx, cy);
+  const text = blank ? '' : textBlock(shapeLines(node.label, textWidth / CHAR_W, fit(b.h - 8)), cx, cy);
   return el('g', {}, outline + text);
 }
 

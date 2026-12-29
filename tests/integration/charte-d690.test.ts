@@ -8,6 +8,7 @@ import { CHARTER_PROJECT, CREATED_FORMATS, RUNNING_PAGE, type Charter, type Crea
 import type { DeckDesign } from '../../src/core/contracts/api/documents-template-editor';
 import { charterStylesXml, DEFAULT_CHARTER, stylesWrittenHere } from '../../src/core/documents/charter';
 import { starterContent } from '../../src/core/documents/template-starters';
+import { dressAll, publishDressed, type Caller } from '../../src/renderer/features/documents/charter/apply-to-all';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { admet, ana, equipeAssemblee, ordinateur, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 import { fakePrinter, type FakePrinter } from '../helpers/print';
@@ -121,6 +122,34 @@ describe('sur un ordinateur', () => {
     expect(kept.editable).toBe(true);
     const doc = await generated(t.id, kept.versionId, format);
     expect(doc.text).toContain('7A1F5C');
+  });
+
+  it('la charte se donne à tous les modèles d’un coup (D-1085) : publié gardé, refus dit, second passage sans effet', async () => {
+    const call = ((m: never, params: never) => app.call(m, params)) as unknown as Caller;
+    const [word, deck, sheet] = [await create('docx'), await create('pptx'), await create('xlsx')];
+    await app.call('documents.publishTemplateVersion', { versionId: word.versions[0]!.id });
+    const library = (await app.call('documents.library'))[0]!;
+    const provided = await app.call('documents.addFromLibrary', { libraryKey: library.key });
+    await app.call('documents.saveCharter', { charter: CHARTE, logo: LOGO, rev: 0 });
+    const steps: number[] = [];
+    const first = await dressAll(call, (d) => steps.push(d) > 0);
+    expect(first.dressed.map((t) => t.id).sort()).toEqual([word.id, deck.id, sheet.id].sort());
+    expect(first).toMatchObject({ already: 0, refused: [], stopped: false });
+    expect(first.foreign.map((t) => t.id)).toEqual([(provided as { id: string }).id]);
+    expect(first.toPublish.map((t) => t.id)).toEqual([word.id]);
+    expect(steps.at(-1)).toBe(4);
+    // Appliquée deux fois avant de publier : le brouillon qui attend est nommé.
+    expect(await dressAll(call, () => true)).toMatchObject({ already: 3, toPublish: [], drafts: [{ id: word.id }] });
+    // Un brouillon retouché depuis ne part pas à l'insu de la personne.
+    const [draft] = first.toPublish;
+    expect(await publishDressed(call, [{ ...draft!, sha256: '0'.repeat(64) }])).toMatchObject([{ id: word.id, why: expect.stringContaining('a changé') }]);
+    // La version publiée sert toujours ; le brouillon à la charte se publie d'un geste.
+    expect((await app.call('documents.getTemplate', { templateId: word.id })).publishedVersion).toBe(1);
+    expect(await publishDressed(call, first.toPublish)).toEqual([]);
+    expect(await app.call('documents.getTemplate', { templateId: word.id })).toMatchObject({ publishedVersion: 2, draftVersion: null });
+    const again = await dressAll(call, () => true);
+    expect(again).toMatchObject({ dressed: [], already: 3, toPublish: [], refused: [] });
+    expect(await dressAll(call, () => false)).toMatchObject({ stopped: true, already: 0 });
   });
 
   it('une présentation déjà pleine d’images refuse le logo de la charte et reste modifiable', async () => {

@@ -69,14 +69,8 @@ export function derivedPath(ref: AttachmentRef): string | null {
 export async function readAttachmentText({ directory, contents }: AttachmentSpace, ref: AttachmentRef): Promise<string | null> {
   const own = derivedPath(ref);
   if (!own) return null;
-  let bytes: Buffer | null;
-  try {
-    // Rangée dans le dossier de son projet (D-485) : son contenu d'origine est gardé par l'application, sans dépendre d'un serveur.
-    bytes = ref.inFolder ? readKept(contents, ref.sha256) : readInWorkspace(directory, own);
-  } catch {
-    return null;
-  }
-  if (bytes === null || sha256(bytes) !== ref.sha256) return null;
+  const bytes = readVerified({ directory, contents: ref.inFolder ? contents : null }, own, ref.sha256);
+  if (bytes === null) return null;
   const ext = extname(ref.fileName).toLowerCase();
   if (PLAIN.has(ext)) return cut(bytes.toString('utf8'));
   if (ext !== '.pdf' && !readerFor(ref.fileName) && !hasAdapter(ref.fileName)) return '';
@@ -99,6 +93,19 @@ export async function readAttachmentText({ directory, contents }: AttachmentSpac
     } catch {
       // copie encore tenue : le dossier temporaire du système la reprendra
     }
+  }
+}
+
+/**
+ * Octets d'un fichier de l'espace, égaux à son empreinte ; `null` s'il est absent, remplacé ou trop gros. Rangé dans le dossier de son projet
+ * (D-485), son contenu d'origine est gardé par l'application (`contents`), sans dépendre d'un serveur.
+ */
+export function readVerified({ directory, contents }: AttachmentSpace, relative: string, sha: string): Buffer | null {
+  try {
+    const bytes = readKept(contents, sha) ?? readInWorkspace(directory, relative);
+    return bytes !== null && sha256(bytes) === sha ? bytes : null;
+  } catch {
+    return null;
   }
 }
 

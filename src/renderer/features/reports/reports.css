@@ -23,4 +23,15 @@
 .report-diffuse-kinds { border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; }
 .report-diffuse-kinds legend { font-weight: var(--weight-strong); color: var(--text-2); padding: 0 4px; }
 [data-report-editions] li, [data-report-added-pieces] li { overflow-wrap: anywhere; }
+/* Page de suivi pour une personne extérieure (D-1082). */
+.follow-card { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; }
+.follow-card > div:first-child { flex: 1 1 24rem; min-width: 0; overflow-wrap: anywhere; }
+.follow-card p { margin: 2px 0 0; }
+.follow-dialog { display: grid; gap: 14px; }
+.follow-dialog fieldset { border: 1px solid var(--border); border-radius: var(--radius); padding: 8px 12px; margin: 0; min-width: 0; }
+.follow-dialog legend { font-weight: var(--weight-strong); color: var(--text-2); padding: 0 4px; }
+.follow-parts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.follow-lines { list-style: none; margin: 0; padding: 0; max-height: 15rem; overflow: auto; }
+.follow-lines label { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; }
+.follow-lines label > span:first-of-type { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 }

@@ -18,13 +18,14 @@ import {
 } from './xml';
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
 import { controlsWithMarker, isDashMarker, rereadValue, withoutSignature } from './missing-marker';
+import { pageAddress } from './citations';
 import { valueKey } from './sources';
 import { charterStyleOf } from './charter-styles';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
 import { TRANSPARENT } from './wordml-slots';
 import { parseTag } from './wordml-render';
 import { hasRevision } from './wordml-review';
-import { RICH_LINK_REFUSAL, safeRichLink } from '../domain/rich-text-links';
+import { RICH_LINK_REFUSAL } from '../domain/rich-text-links';
 import type { NativeLevel, NativeRole } from '../contracts/api/documents';
 import { NATIVE_LIMITS, type NativeAlign, type NativeTableLook } from '../contracts/api/documents-native';
 import { NativeParts } from './wordml-parts';
@@ -757,9 +758,9 @@ function notAField(runs: readonly NativeRun[]): readonly NativeRun[] {
 function safeRuns(spans: readonly NativeRun[]): NativeRun[] {
   return spans.map((s) => {
     if (s.kind !== 'link') return s;
-    const safe = safeRichLink(s.href ?? '');
-    if (!safe) throw badEdit(`Un lien n’a pas une adresse permise. ${RICH_LINK_REFUSAL}`);
-    return { ...s, href: safe.href, text: s.text.replace(/\n/g, ' ') };
+    const href = pageAddress(s.href ?? '');
+    if (!href) throw badEdit(`Un lien n’a pas une adresse permise. ${RICH_LINK_REFUSAL}`);
+    return { ...s, href, text: s.text.replace(/\n/g, ' ') };
   });
 }
 

@@ -9,6 +9,7 @@
  */
 import { typesWithTrait } from '../../../core/domain/method-model';
 import type { FeatureModule } from '../types';
+import { CitedIn } from './CitedIn';
 import { DocumentsCockpitCard } from './DocumentsCockpitCard';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const DocumentsTab = lazyScreen(() => import('./DocumentsTab'), 'DocumentsTab');
@@ -58,6 +59,8 @@ export const documentsFeature: FeatureModule = {
       render: (ctx) => <DocumentsCockpitCard ctx={ctx} />,
     },
   ],
+  // D-1081 : les pages qui citent la fiche ouverte.
+  itemFieldMarks: [{ key: 'documents-cited', order: 40, render: ({ projectId, item, sheet }) => (item.deletedAt ? null : <CitedIn key={item.id} projectId={projectId} itemId={item.id} onOpen={sheet?.openItem} />) }],
   pageTemplateEditor: (props) => <PageTemplateEditor {...props} />,
   documentGenerator: {
     render: (ctx, request, close) => (

@@ -6,12 +6,17 @@
 import type { ReportsApi } from '../../../core/contracts/api';
 import { provideReportEditions } from '../../../core/reports/edition-port';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
+import { FollowPageService } from './follow/service';
 import { reportsMigrations } from './migrations';
 import { editionDocumentIdsOf, purgeReportItemData, purgeReports, reportsInTrash, ReportService, restoreReport } from './service';
 
 function createReportHandlers(ctx: ModuleContext): Handlers<keyof ReportsApi & string> {
   const r = () => ctx.requireSession().service('reports', (s) => new ReportService(s, ctx.app, ctx.print));
+  const follow = () => ctx.requireSession().service('reports.follow', (s) => new FollowPageService(s, ctx.app));
   return {
+    'report.followPage': (p) => follow().look(p.projectId, p.options),
+    'report.followWrite': (p) => follow().write(p),
+    'report.followForget': (p) => follow().forget(p.projectId),
     'report.list': (p) => r().list(p.projectId),
     'report.get': (p) => r().get(p.id),
     'report.latest': (p) => r().latest(p.projectId, p.sections ?? []),

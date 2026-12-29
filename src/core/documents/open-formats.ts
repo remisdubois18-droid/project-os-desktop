@@ -5,6 +5,7 @@
  */
 import type { NativeAlign, NativeBlock, NativeDocument, NativeFormat, NativePictures, NativeSpan } from '../contracts/api/documents-native';
 import { alignCss, blockMark, imageText, listNumbers, paintCss, paintOf, oneLineText, spanFormats } from './native-spans';
+import { uncitedSpans } from './citations';
 import { flatLive } from './live-flat';
 import { escapeXml, xmlLineText } from './xml';
 
@@ -52,7 +53,8 @@ function split(title: string, page: readonly NativeBlock[]): { title: string; re
   const own = first?.kind === 'title' && first.text.trim() !== '';
   return { title: own ? first.text : title, rest: blocks.slice(own ? 1 : 0).filter((b): b is PlainBlock => b.kind !== 'live' && !isEmpty(b)) };
 }
-const spansOf = (b: TextBlock): readonly NativeSpan[] => (b.spans.length ? b.spans : b.text ? [{ kind: 'text', text: b.text }] : []);
+/** Une fiche citée n'a pas d'adresse hors de Project OS : elle s'écrit en texte. */
+const spansOf = (b: TextBlock): readonly NativeSpan[] => (b.spans.length ? uncitedSpans(b.spans) : b.text ? [{ kind: 'text', text: b.text }] : []);
 type ItemBlock = TextBlock & { role: 'bullet' | 'number' | 'todo' | 'done' };
 const isItem = (b: NativeBlock | undefined): b is ItemBlock => b?.kind === 'text' && (b.role === 'bullet' || b.role === 'number' || b.role === 'todo' || b.role === 'done');
 const lockedText = (b: Locked) => `[${b.reason}] ${b.preview}`.trim();

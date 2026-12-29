@@ -18,6 +18,7 @@ import { Button, ErrorBanner, FormField, Spinner } from '../../../components/ui'
 import { useRunner } from '../../../components/use-runner';
 import { AccentPicker } from '../template-editor/AccentPicker';
 import { KnownPictures, usePictureChoice } from '../template-editor/SlidePicture';
+import { ApplyToAll } from './ApplyToAll';
 import { CharterPreview } from './CharterPreview';
 import '../template-editor/template-editor.css';
 import './charter.css';
@@ -143,9 +144,9 @@ function Body({ saved, inTeam, locked }: { saved: CharterRead; inTeam: boolean; 
             </div>
           )}
           {saved.charter && saved.updatedAt && <p className="muted small">Enregistrée le {formatDateTime(saved.updatedAt)}, {saved.updatedBy}.</p>}
-          <p className="muted small">Un modèle déjà écrit garde son aspect. Pour le changer, ouvrez-le, puis cliquez « Appliquer la charte ».</p>
         </form>
         <CharterPreview charter={c} logo={shown.logo} />
+        <ApplyToAll ready={saved.charter !== null && !dirty} />
       </div>
     </div>
   );

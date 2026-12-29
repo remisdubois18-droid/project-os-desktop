@@ -52,6 +52,8 @@ const WAYS: Readonly<Record<string, PathWay>> = {
   'team.movePlace.folderPath': 'own',
   'workspace.open.documentsFolderPath': 'own',
   'workspace.openWithRecovery.documentsFolderPath': 'own',
+  // Page de suivi (D-1082) : son emplacement est gardé pour y être récrite.
+  'report.followWrite.targetPath': 'own',
   'backup.scheduleSet.destination': 'own',
   'backup.create.destination': 'own',
   'backup.inspect.path': 'own',
