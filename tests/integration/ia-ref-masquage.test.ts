@@ -227,7 +227,7 @@ describe('rien de gardé', () => {
         .all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE 'provider%'")
         .map((t) => t.name)
         .sort(),
-    ).toEqual(['provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs', 'provider_project_rules', 'provider_reading_access', 'provider_reading_log', 'provider_runs', 'provider_tests', 'provider_verifications']);
+    ).toEqual(['provider_answers', 'provider_configs', 'provider_data_consents', 'provider_data_settings', 'provider_fills', 'provider_formula_runs', 'provider_project_rules', 'provider_reading_access', 'provider_reading_log', 'provider_reading_proposals', 'provider_runs', 'provider_tests', 'provider_verifications']);
     const stored = `${wholeDatabase()}\n${wholeDisk(env.root)}`;
     // Témoin : la fouille lit bien les données.
     expect(stored).toContain('Relance de Lemaitre');

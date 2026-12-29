@@ -405,4 +405,24 @@ export const providersMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'providers.0016_propositions_d_une_application',
+    description: 'Claude et ChatGPT peuvent proposer des changements (D-1140, D-1141) : permission de chaque accès, et propositions gardées sur ce poste jusqu’à la décision',
+    up(db) {
+      // Table propre au poste. `proposal` : la proposition entière (JSON) ; elle n'entre dans le projet que si la personne l'accepte.
+      db.exec(`
+        ALTER TABLE provider_reading_access ADD COLUMN propose INTEGER NOT NULL DEFAULT 0;
+        CREATE TABLE provider_reading_proposals (
+          id TEXT PRIMARY KEY,
+          project_id TEXT NOT NULL,
+          item_id TEXT,
+          app TEXT NOT NULL CHECK (app IN ('claude', 'chatgpt')),
+          at TEXT NOT NULL,
+          status TEXT NOT NULL CHECK (status IN ('pending', 'rejected')),
+          proposal TEXT NOT NULL
+        );
+        CREATE INDEX provider_reading_proposals_project ON provider_reading_proposals (project_id, status);
+      `);
+    },
+  },
 ];

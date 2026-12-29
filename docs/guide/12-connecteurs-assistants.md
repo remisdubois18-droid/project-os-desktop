@@ -856,14 +856,15 @@ transcription en ligne, cochez « J’accepte que ces données soient envoyées 
 
 ## Lire vos projets depuis Claude ou ChatGPT
 
-Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne peut
-rien modifier. Tout est coupé au départ.
+Posez vos questions dans l’application Claude ou ChatGPT de votre ordinateur : elle lit les projets que vous avez ouverts. Elle ne
+modifie rien. Tout est coupé au départ.
 
 1. Ouvrez **Paramètres**, puis **Lecture par une IA**.
 2. Cliquez sur **Ouvrir la lecture à Claude…** ou sur **Ouvrir la lecture à ChatGPT…**.
 3. Cochez les projets. Cochez en plus les textes longs, les personnes ou les montants, si vous le voulez.
-4. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
-5. Reliez l’application, comme ci-dessous.
+4. Si vous le voulez, cochez **Laisser Claude proposer des changements** (ou ChatGPT).
+5. Cochez votre accord, puis cliquez sur **Ouvrir la lecture**.
+6. Reliez l’application, comme ci-dessous.
 
 | Application | Ce que vous faites |
 |---|---|
@@ -884,6 +885,21 @@ Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles 
 - Carte « À terminer » : cliquez de nouveau sur **Ajouter à ChatGPT**.
 - **Tout couper** arrête aussitôt les deux applications.
 - Un seul Espace de travail à la fois : en ajouter un autre remplace le premier.
+
+### Laisser Claude ou ChatGPT proposer des changements
+
+Demandez par exemple : « Dans Project OS, propose une action pour relancer le prestataire vendredi ». L’application dépose une proposition.
+Votre projet ne change pas.
+
+1. Ouvrez le projet, puis **Propositions**. **Lecture par une IA** montre aussi les projets où une proposition vous attend.
+2. Relisez : ce qui change, et pourquoi selon l’application.
+3. Acceptez, corrigez puis acceptez, ou refusez.
+
+- Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
+- Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.
+- « Personne 1 » redevient le vrai nom pour vous seul.
+- 50 propositions au plus attendent dans un projet. Au-delà, l’application doit patienter.
+- Claude lit mais dit qu’il ne peut pas proposer : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
 ## Assistant « Réunion — actions »
 

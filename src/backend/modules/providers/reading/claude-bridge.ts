@@ -1,6 +1,6 @@
 /**
  * Programme joint au fichier pour Claude (`dist/main/claude-bridge.js`, D-742). L'application Claude le lance avec son propre Node.js et lui parle par
- * l'entrée et la sortie standard, une demande par ligne. Il ne garde rien et ne connaît aucun projet : il passe chaque lecture à Project OS, sur ce
+ * l'entrée et la sortie standard, une demande par ligne. Il ne garde rien et ne connaît aucun projet : il passe chaque demande à Project OS, sur ce
  * poste, et rend sa réponse. Il n'appelle jamais une autre adresse.
  *
  * Avant de donner le code, il demande à ce qui répond la preuve qu'il le connaît déjà (`proofOf`, `door.ts`) : le code n'est jamais remis à un autre

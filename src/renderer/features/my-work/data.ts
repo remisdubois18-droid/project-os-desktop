@@ -179,8 +179,9 @@ export interface MyWork {
 
 export type MyWorkScope = 'mine' | 'all';
 
-/** Proposition d'une réunion où je suis participant. */
+/** Proposition d'une réunion où je suis participant, ou déposée par mon application Claude ou ChatGPT (D-1141). */
 function proposalIsMine(p: ProjectWork, proposal: Proposal): boolean {
+  if (proposal.onlyHere) return true;
   return proposal.sourceKind === 'meeting' && proposal.sourceId !== null && (p.mine?.meetingIds ?? []).includes(proposal.sourceId);
 }
 
