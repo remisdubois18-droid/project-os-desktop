@@ -146,6 +146,9 @@ test('lot D : notifications au-dessus du pied des fenêtres, liste sans coupure,
   for (const x of onglets) expect(x.souligne, 'onglet actif : souligné').toContain('underline');
   await page.emulateMedia({ forcedColors: 'none' });
   // Hors couleurs forcées, le cadre s'en va. La partie active, dans la barre de gauche, garde son trait (DSA-03, D-513).
+  // L'aide se marque seule (UXI-20) : revenir à une partie.
+  await partie(page, 'Paramètres');
+  await expect(page.locator('.space-tab.active')).toHaveCount(1);
   for (const x of await repere(page, '.space-tab.active')) {
     expect(x.cadre).not.toMatch(/^solid 2px/);
     expect(x.souligne).not.toContain('underline');
