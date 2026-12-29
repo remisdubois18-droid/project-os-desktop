@@ -5,7 +5,7 @@
 import { useState, type ReactNode } from 'react';
 import { formatDateFr } from '../../../../core/domain/dates';
 import { EMPTY_VARIANT, STUDY_NAME_MAX, type VariantStudy } from '../../../../core/whatif/model';
-import { LINK_KIND, planEnd, variantChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
+import { LINK_KIND, planEnd, variantChanges, withChanges, withoutChanges, type VariantChange } from '../../../../core/whatif/variant';
 import { call, toApiError, withBatch } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
 import { ConfirmDialog } from '../../../components/confirm-dialog';
@@ -15,7 +15,7 @@ import { useToast } from '../../../components/toast';
 import { Button, FormField, Modal } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
 import type { Atomic, GanttCall } from '../gantt/gantt-write';
-import type { PlanDesk } from './variant-calls';
+import { VARIANT_READONLY, type PlanDesk } from './variant-calls';
 import { useVariantDesk } from './use-variant-desk';
 import { adoptChanges, undoAdopted } from './variant-adopt';
 import { gapText, VariantCompareDialog } from './VariantCompareDialog';
@@ -122,7 +122,7 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
   const toast = useToast();
-  const { desk, content, items, replace } = useVariantDesk(study, ctx.items);
+  const { desk, content, items, edit } = useVariantDesk(study, ctx.items, def, canManage);
   const links = useQuery(() => call('links.list', { projectId, kind: LINK_KIND, includeIncoming: true }), [projectId], (n) => n.some((x) => x.projectId === projectId || x.projectId === null));
   const [tool, setTool] = useState<'compare' | 'rename' | 'remove' | null>(null);
   const changes = variantChanges(def, ctx.items, links.data ?? [], content);
@@ -131,21 +131,24 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
   const refOf = (id: string) => itemOf(id)?.ref ?? 'un élément d’un autre projet';
 
   const adopt = async (chosen: VariantChange[]): Promise<string | null> => {
-    const before = content;
     const r = await adoptChanges(realBatch, projectId, chosen, refOf);
     if (!r.ok) return r.why;
     setTool(null);
-    // Repris : la variante n'a plus à les porter. Un échec ici ne change rien au projet, et une date égale à celle du projet n'est plus un écart.
-    await replace(withoutChanges(before, chosen)).catch(() => undefined);
+    // Repris : la variante n'a plus à les porter. Un échec ici ne se voit pas : ce qui est comme dans le projet n'est plus un écart.
+    await edit((now) => withoutChanges(now, chosen)).catch(() => undefined);
     toast.success(`${plural(chosen.length, 'changement repris', 'changements repris')} dans le projet.`, {
       actions: [
         {
           label: 'Annuler',
           run: () =>
             void (async () => {
-              const why = await undoAdopted(realBatch, r.undos, refOf);
-              if (why !== null) return toast.error('La reprise n’est pas annulée.', [why]);
-              await replace(before).catch(() => undefined);
+              const undone = await undoAdopted(realBatch, r.undos, refOf);
+              if (!undone.ok) return toast.error('La reprise n’est pas annulée.', [undone.why]);
+              try {
+                await edit((now) => withChanges(now, chosen, undone.relinked));
+              } catch (e) {
+                return toast.error('Le projet est comme avant, mais la variante n’a pas retrouvé ces changements.', [messageOf(e)]);
+              }
               toast.success('Reprise annulée : le projet est comme avant.');
             })(),
         },
@@ -158,7 +161,7 @@ export function VariantPlanning({ study, ctx, canManage, refusal, onClose, child
     <>
       <div className="variant-bar" role="region" aria-label={`Variante ${study.name}`} data-testid="variant-bar">
         <p>
-          <strong>Variante « {study.name} ».</strong> Vos gestes ne changent pas le projet.{' '}
+          <strong>Variante « {study.name} ».</strong> {canManage ? 'Vos gestes ne changent pas le projet. Une fiche ouverte d’ici reste celle du projet.' : VARIANT_READONLY}{' '}
           <span data-testid="variant-summary">
             {changes.length === 0 ? 'Aucun changement pour l’instant.' : `${plural(changes.length, 'changement', 'changements')}.`}
             {ends.from && ends.to && changes.length > 0 ? ` Fin du planning : ${formatDateFr(ends.to)}, ${gapText(ends.from, ends.to)}.` : ''}

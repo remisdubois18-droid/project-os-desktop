@@ -44,7 +44,15 @@ export interface RowsInput {
 /** Lignes choisies sans celles qu'un parent choisi emmène déjà, dans l'ordre montré. */
 export function topPicked(a: RowsInput, picked: ReadonlySet<string>): string[] {
   const byId = new Map(a.items.map((i) => [i.id, i]));
-  return a.rows.filter((r) => picked.has(r.id) && !r.phase && !picked.has(byId.get(r.id)?.parentId ?? '')).map((r) => r.id);
+  const carried = (id: string): boolean => {
+    const seen = new Set([id]);
+    for (let up = byId.get(id)?.parentId; up && !seen.has(up); up = byId.get(up)?.parentId) {
+      if (picked.has(up)) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  return a.rows.filter((r) => picked.has(r.id) && !r.phase && !carried(r.id)).map((r) => r.id);
 }
 
 const context = (a: RowsInput) => {

@@ -3,7 +3,6 @@
  * vers le projet.
  */
 import type { Item, Link } from '../../../../core/contracts/entities';
-import { isIsoDate } from '../../../../core/domain/dates';
 import { effectiveTiming } from '../../../../core/domain/link-timing';
 import type { VariantContent } from '../../../../core/whatif/model';
 import { addLink, overlayLinks, removeLink, setDates, setTiming } from '../../../../core/whatif/variant';
@@ -11,18 +10,24 @@ import type { Atomic, GanttCall } from '../gantt/gantt-write';
 
 export const ONLY_DATES = 'une variante essaie des dates et des dépendances seulement ; pour le reste, revenez au planning du projet.';
 
+export const VARIANT_READONLY = 'Vous pouvez lire cette variante, pas la changer.';
+
 export interface PlanDesk {
   call: GanttCall;
   atomic: Atomic<GanttCall>;
   links: () => Promise<Link[]>;
   /** Éléments dont la variante change les dates. */
   changed: ReadonlySet<string>;
+  /** Droit de changer la variante. */
+  writable: boolean;
   /** Change quand la variante a été relue d'ailleurs. */
   epoch: number;
 }
 
 export interface VariantDeskStore {
   content: VariantContent;
+  /** Champ de date du planning ; tout autre champ est refusé, même vidé. */
+  isDate: (item: Item, key: string) => boolean;
   /** Vrai élément du projet. */
   realItem: (id: string) => Item | undefined;
   realLinks: () => Promise<Link[]>;
@@ -57,7 +62,7 @@ export function variantCalls(projectId: string, store: VariantDeskStore): Pick<P
     'items.get': async (p: { id: string }) => store.shown(item(p.id)),
     'items.update': async (p: { id: string; fields: Record<string, unknown> }) => {
       const real = item(p.id);
-      if (Object.values(p.fields).some((v) => v !== null && !isIsoDate(v as string))) refuse(ONLY_DATES);
+      if (Object.keys(p.fields).some((key) => !store.isDate(real, key))) refuse(ONLY_DATES);
       await commit(setDates(store.content, real, p.fields as Record<string, string | null>));
       store.bump(p.id);
       return store.shown(real);

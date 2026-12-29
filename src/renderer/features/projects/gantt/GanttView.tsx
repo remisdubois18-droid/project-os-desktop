@@ -95,6 +95,7 @@ import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
 import { PLAN_CHANCE_OPEN } from '../views/PlanChanceDialog';
 import { PLAN_TREND_OPEN } from '../views/PlanTrendDialog';
 import { PlanLoad } from '../views/PlanLoad';
+import { VARIANT_READONLY } from '../views/variant-calls';
 import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
 import { PlanTools, type PlanTool } from '../views/PlanTools';
 import type { PlanStep } from '../views/plan-undo-stack';
@@ -118,7 +119,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   const def = ctx.method.definition;
   const projectId = ctx.project.id;
   const copy = isCopy(ctx.project);
-  const writableProject = typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
+  const writableProject = desk?.writable !== false && typesWritable(ctx.project, ctx.method.definition, view.typeKeys);
   const viewItems = useMemo(() => ctx.items.filter((i) => view.typeKeys.includes(i.typeKey)), [ctx.items, view.typeKeys]);
   const filter = useViewFilter(ctx, view, viewItems);
 
@@ -136,7 +137,7 @@ export function GanttView({ view, ctx, drawing = 'bars', desk }: { view: ViewDef
   // Enveloppé : une fonction rendue telle quelle serait prise par React pour une fonction de mise à jour de l'état.
   const dueDays = useQuery(async () => ({ of: await loadDueDays(toIsoDate(new Date()), projectId) }), [projectId], dueDaysRefresh(projectId));
   const canEdit = !copy && writableProject;
-  const readOnlySentence = M.readOnlySentence(copy);
+  const readOnlySentence = desk?.writable === false ? VARIANT_READONLY : M.readOnlySentence(copy);
   /** Dans un projet partagé, une ligne se modifie selon le type de son élément (D-535) : une tâche, mais pas un jalon. */
   const itemById = useMemo(() => new Map<string, Item>(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const rightNote = (id: string, right: 'edit' | 'delete' = 'edit'): string | null => {

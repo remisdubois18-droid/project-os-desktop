@@ -73,12 +73,16 @@ test('plusieurs barres, annuler et rétablir, colonnes, impression, vérificatio
   await bar(d).click({ modifiers: ['Control'] });
   await expect(page.getByTestId('plan-picked')).toContainText('2 tâches choisies');
   await shot(page, 'd942-barres-choisies');
+  const left = async (id: string) => (await bar(id).boundingBox())!.x;
+  const drawn = await left(c);
   await page.getByTestId('plan-picked').getByRole('textbox').fill('5');
   await page.getByTestId('plan-picked').getByRole('textbox').press('Enter');
   await expect.poll(datesOf).toEqual([start[0], start[1], '11-10 11-21', '11-03 11-07']);
 
   // À la souris : la barre choisie que l'on ne tient pas suit l'autre pendant le geste.
-  const left = async (id: string) => (await bar(id).boundingBox())!.x;
+  // Dates enregistrées ne veut pas dire barres redessinées, ni geste fini : prise trop tôt, la barre est manquée ou le glisser refusé.
+  await expect(page.getByTestId('gantt-announce')).toContainText('2 tâches déplacées');
+  await expect.poll(async () => (await left(c)) - drawn).toBeGreaterThan(100);
   const box = (await bar(d).boundingBox())!;
   const before = await left(c);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

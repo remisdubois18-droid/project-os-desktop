@@ -222,9 +222,11 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
         ends[i] = node.end;
       } else {
         let length = duration;
+        // Commencée et déjà à sa fin : le travail qui reste part d'aujourd'hui, comme au recalcul du planning.
+        const late = task.state === 'started' && !task.milestone && node.end <= today;
         if (!task.milestone) {
           const left = duration * (task.state === 'started' ? 1 - task.progress : 1);
-          const exact = duration - left + left * triangle(random(), node.low, node.high);
+          const exact = (late ? 0 : duration - left) + left * triangle(random(), node.low, node.high);
           // Arrondi au hasard, juste en moyenne : une tâche d'un jour garde sa part d'incertitude.
           length = Math.max(1, Math.floor(exact + random()));
         }
@@ -233,7 +235,7 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
         // `span` : jours de travail entre le début et la fin ; un jalon n'en a que par ses risques.
         const span = task.milestone ? Math.max(0, Math.round(more)) : Math.max(1, Math.round(length + more)) - 1;
         extra[i] = span + (task.milestone ? 0 : 1) - duration;
-        let rank = days.from(task.state === 'started' ? node.start : Math.max(node.start, today));
+        let rank = days.from(late ? today : task.state === 'started' ? node.start : Math.max(node.start, today));
         if (task.state === 'todo') {
           for (const l of node.links) {
             const pv = l.days.shift(l.fromEnd ? ends[l.pred]! : starts[l.pred]!, l.lag);
@@ -250,6 +252,10 @@ export function chanceOfEnd(a: ChanceInput): ChanceResult | null {
         const own = task.milestone && driver[i] === -1 && node.start >= today && span === 0;
         starts[i] = own ? node.start : days.at(rank);
         ends[i] = own ? node.end : days.at(rank + span);
+        if (late) {
+          starts[i] = node.start;
+          extra[i] = days.upTo(ends[i]!) - days.upTo(node.end);
+        }
         if (ends[i]! < today) ends[i] = days.at(days.from(today));
       }
       if (final === -1 || ends[i]! > ends[final]!) final = i;

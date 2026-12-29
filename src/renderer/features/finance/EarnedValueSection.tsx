@@ -13,7 +13,7 @@
  * `formatDateFr`, phrases, explications et notes du serveur montrées telles quelles, graphique par l'enveloppe commune
  * (`Chart`, forme `line` du modèle commun de BAO-19 : courbe en S, étape 3, FINITIONS-D280 F1).
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HowComputed } from '../../components/MoreHelp';
 import './earned-value.css';
 import type { EarnedValueSummary } from '../../../core/contracts/api/finance';
@@ -125,15 +125,19 @@ const DATE_MIN = '2000-01-01';
 /** Date d'état au choix (D-1053) : un jour passé, la fin du mois dernier d'un clic, ou aujourd'hui. */
 function DateLine({ shown, date }: { shown: string; date: DateChoice }) {
   const today = toIsoDate(new Date());
+  // Le champ garde la frappe : le refaire à chaque date lui ferait perdre le clavier.
+  const [typed, setTyped] = useState(shown);
+  useEffect(() => setTyped(shown), [shown]);
   // Une date en cours de frappe (année incomplète) n'est pas demandée.
   const pick = (v: string) => {
+    setTyped(v);
     if (isIsoDate(v) && v >= DATE_MIN && v <= today) date.set(v === today ? undefined : v);
   };
   const lastMonth = addDays(`${today.slice(0, 7)}-01`, -1);
   return (
     <div className="finance-ev-asof" data-finance="valeur-acquise-choix-date">
       <label>
-        Date d’état <input key={shown} type="date" defaultValue={shown} min={DATE_MIN} max={today} onChange={(e) => pick(e.target.value)} aria-label="Date d’état" data-testid="ev-date" />
+        Date d’état <input type="date" value={typed} min={DATE_MIN} max={today} onChange={(e) => pick(e.target.value)} aria-label="Date d’état" data-testid="ev-date" />
       </label>
       <Button size="sm" aria-pressed={date.asOf === lastMonth} onClick={() => date.set(lastMonth)}>
         Fin du mois dernier

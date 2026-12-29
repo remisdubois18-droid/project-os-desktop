@@ -4,16 +4,14 @@
  */
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { formatAmount } from '../../../../core/finance/format';
-import { resolveFinanceConfig } from '../../../../core/finance/config';
-import { workloadDateKeys, workloadDaysResolver } from '../../../../core/finance/workload';
+import { isIsoDate } from '../../../../core/domain/dates';
 import { dayAfter } from '../../../../core/domain/link-timing';
 import { loadRows, type LoadCell } from '../../../../core/whatif/load';
+import { isPlanDate } from '../../../../core/whatif/variant';
 import { call } from '../../../api/client';
 import { useQuery } from '../../../api/hooks';
-import { loadCalendarsFor } from '../../../api/workcal';
 import type { ProjectContext } from '../../types';
 import type { ChartApi } from '../gantt/gantt-chart';
-import { planRefresh } from './plan-refresh';
 import './plan-load.css';
 
 /** Ce que SVAR dit de son échelle ; seul lieu qui le lit, avec un repli si une version future change ces noms. */
@@ -49,8 +47,16 @@ export function cellText(label: string, c: LoadCell, unit: string): string {
 export function PlanLoad({ ctx, api, chart, scale, chartKey, changed }: PlanLoadProps) {
   const projectId = ctx.project.id;
   const def = ctx.method.definition;
-  const workload = useQuery(() => call('finance.workload', { projectId }), [projectId], (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace'));
-  const calendars = useQuery(() => (changed ? loadCalendarsFor(projectId) : Promise.resolve(null)), [projectId, !!changed], planRefresh(projectId));
+  const tried = useMemo(() => {
+    const out: Record<string, Record<string, string | null>> = {};
+    for (const i of changed ? ctx.items : []) if (changed!.has(i.id)) out[i.id] = Object.fromEntries(Object.entries(i.fields).filter((f): f is [string, string | null] => isPlanDate(def, i, f[0]) && (f[1] === null || isIsoDate(f[1]))));
+    return out;
+  }, [ctx.items, changed, def]);
+  const workload = useQuery(
+    () => call('finance.workload', changed ? { projectId, tried } : { projectId }),
+    [projectId, JSON.stringify(tried)],
+    (n) => n.some((x) => x.projectId === projectId || x.entityKind.startsWith('workcal') || x.entityKind === 'workspace'),
+  );
   const host = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<Place | null>(null);
   const [scales, setScales] = useState<Scales | null>(null);
@@ -98,26 +104,13 @@ export function PlanLoad({ ctx, api, chart, scale, chartKey, changed }: PlanLoad
   }, [api, chart, scale, chartKey]);
 
   const w = workload.data;
-  const rows = useMemo(() => {
-    if (!w) return [];
-    const config = resolveFinanceConfig(def).config?.workload;
-    const keys = config ? workloadDateKeys(def, config) : null;
-    const iso = (v: unknown): string | null => (typeof v === 'string' ? v : null);
-    const moved = new Map(
-      ctx.items.flatMap((i) => {
-        const k = changed?.has(i.id) ? keys?.get(i.typeKey) : undefined;
-        return k ? [[i.id, { start: k.start ? iso(i.fields[k.start]) : null, end: k.end ? iso(i.fields[k.end]) : null }] as const] : [];
-      }),
-    );
-    return loadRows(w, moved, calendars.data ? workloadDaysResolver({ calendars: calendars.data }) : null);
-  }, [w, def, ctx.items, changed, calendars.data]);
+  const rows = useMemo(() => (w ? loadRows(w) : []), [w]);
 
   const x = (iso: string): number => (scales ? Math.round(scales.diff(localDay(iso), scales.start, 'hour') * scale.cellWidth) : 0);
   const over = rows.reduce((n, r) => n + r.cells.filter((c) => c.overload).length, 0);
   return (
     <div className="plan-load" ref={host} role="region" aria-label="Charge des personnes" data-testid="plan-load">
       {workload.error && <p className="muted small">La charge n’a pas pu être lue. {workload.error.message}</p>}
-      {calendars.error && <p className="muted small">Les jours de travail n’ont pas pu être lus : la charge reste celle du projet, sans les dates de la variante.</p>}
       {w && !w.configured && <p className="muted small">La méthode de ce projet ne suit pas la charge : ajoutez une charge à ses tâches dans le Studio.</p>}
       {w?.configured && rows.length === 0 && <p className="muted small">Aucune charge datée : donnez une charge et des dates aux tâches.</p>}
       {rows.length > 0 && place && scales && (

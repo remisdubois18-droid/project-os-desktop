@@ -44,6 +44,8 @@ describe('place des lignes', () => {
     expect(planRowMove(input(nested), ['i4'], 'out')).toEqual({ ok: false, why: ROW_TOP });
     expect(planRowMove(input(nested), ['i2', 'i4'], 'up')).toEqual({ ok: false, why: ROW_MIXED });
     expect(topPicked(input(nested), new Set(['i1', 'i2', 'i3', 'i4']))).toEqual(['i1', 'i4']);
+    // Le parent du milieu n'est pas choisi : la ligne suit quand même son grand-parent.
+    expect(topPicked(input(nested), new Set(['i1', 'i3', 'i4']))).toEqual(['i1', 'i4']);
     // Un parent ne va pas sous son propre sous-élément.
     expect(planRowDrop(input(nested), ['i1'], 'i3', 'inside')).toEqual({ ok: false, why: ROW_ITSELF });
   });
