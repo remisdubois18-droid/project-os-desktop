@@ -2,6 +2,7 @@
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { gapsOf } from '../../src/backend/modules/providers/claims';
 import type { ProcurementConfig } from '../../src/core/contracts/api/procurement';
 import type { FieldValues, Item } from '../../src/core/contracts/entities';
 import type { MethodDefinition } from '../../src/core/contracts/method';
@@ -99,4 +100,14 @@ it('l’accord porte sur le TTC : mettre la TVA en route ne le redemande pas, di
   now = await get(order.id);
   await app.call('procurement.confirmAmount', { itemId: now.id, rev: now.rev, amount: 1100 });
   expect((await summary()).orders[0]!.agreementChange).toBeNull();
+});
+
+it('une réponse de l’IA qui donne le même montant en TTC, ou sa TVA, n’est pas un écart ; un autre montant en est un', async () => {
+  const line = await make('ligne_budgetaire', { montant_prevu: 1000 });
+  const gaps = (text: string) => gapsOf(app.requireSession(), call as never, text, [{ ref: line.ref, verified: true, itemId: line.id }], '2026-06-01');
+  expect((await gaps(`[${line.ref}] coûte 1 200 €.`)).size).toBe(1);
+  await manage('ht', 'ht');
+  expect((await gaps(`[${line.ref}] coûte 1 200 €.`)).size).toBe(0);
+  expect((await gaps(`[${line.ref}] coûte 1 000 €.`)).size).toBe(0);
+  expect((await gaps(`[${line.ref}] coûte 1 300 €.`)).size).toBe(1);
 });

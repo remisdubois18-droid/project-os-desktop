@@ -634,3 +634,8 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1140 | Claude et ChatGPT proposent des changements, la personne accepte chacun | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1140.md) |
 | D-1141 | Une demande déposée reste sur le poste jusqu’à l’acceptation | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1141.md) |
 | D-1142 | Proposer n’apprend rien de plus à l’application que lire | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1142.md) |
+| D-1150 | La TVA se règle par projet : suivre en HT, en TTC, ou ne pas la gérer | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1150.md) |
+| D-1151 | Un montant écrit n’est jamais réécrit : il se convertit à la lecture | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1151.md) |
+| D-1152 | Une fiche peut dire autre chose que le projet | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1152.md) |
+| D-1153 | Une facture se paie et un accord se donne en TTC | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1153.md) |
+| D-1154 | L’argent à recevoir et les risques n’ont pas de TVA à eux | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1154.md) |
