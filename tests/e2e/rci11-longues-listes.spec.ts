@@ -38,7 +38,9 @@ const bloquerUneLecture = (app: ElectronApplication, methode: string) =>
     const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...a: unknown[]) => unknown> })._invokeHandlers;
     const real = handlers.get('pos:invoke')!;
     let bloquees = 0;
-    handlers.set('pos:invoke', (event, payload) => ((payload as { method: string }).method === m && bloquees++ === 0 ? new Promise(() => undefined) : real(event, payload)));
+    // Gardées en mémoire : ramassée, une demande sans réponse deviendrait une erreur au lieu d'une attente.
+    const gardees: unknown[] = ((globalThis as { __lecturesGardees?: unknown[] }).__lecturesGardees = []);
+    handlers.set('pos:invoke', (event, payload) => ((payload as { method: string }).method === m && bloquees++ === 0 ? new Promise((repondre) => gardees.push(event, repondre)) : real(event, payload)));
   }, methode);
 
 test('longue colonne et longue liste : par tranches, rien de caché ; lecture sans réponse : « Réessayer »', async () => {
