@@ -31,7 +31,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 - Réservez une salle ou du matériel chaque semaine en une seule fois. Si des dates sont prises, l’application les montre et réserve les autres.
 - Une réunion qui se répète réserve sa salle pour toute la série.
-- Vous déplacez une réunion : sa réservation suit.
+- Vous déplacez une réunion : sa réservation suit. Vous l’annulez : la salle est de nouveau libre.
 - « Rappels » vous prévient quand une de vos réservations est en conflit avec une autre.
 
 ## 0.10.5
