@@ -3,6 +3,7 @@
  * lui vient de l'autre. Deux valeurs différentes : la personne choisit. Rien n'est deviné, et ce qui ne suit pas est rendu pour être dit **avant** le
  * clic. Le statut, l'avancement et l'historique de l'élément gardé ne changent pas.
  */
+import { moneyPlans, vatMarks } from '../vat';
 import type { AssignmentPart } from '../contracts/api/resources';
 import type { CardFile } from '../contracts/api/cardfiles';
 import type { ChecklistEntry, ChecklistList } from '../contracts/api/checklists';
@@ -288,6 +289,9 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
     // L'élément gardé désignait celui qui part : il ne le désigne plus.
     else if (isLinkField(f) && linkedIds(keep.item.fields[f.key]).some((id) => pair.has(id))) fields[f.key] = a;
   }
+  // Des montants repris emportent leur TVA, si aucun montant gardé n'en change de sens (D-1152).
+  const money = [...(moneyPlans(def).get(keep.item.typeKey)?.amounts ?? []), ...(moneyPlans(def).get(keep.item.typeKey)?.prices ?? [])];
+  if (money.some((k) => k in fields) && money.every((k) => k in fields || isEmpty(keep.item.fields[k]))) Object.assign(fields, vatMarks(drop.item.fields));
   // Une liste qui dépend d'une autre : la valeur venue de l'autre élément ne va pas toujours avec celle qui reste.
   const left: string[] = [];
   const labelOf = (key: string): string => defs.find((f) => f.key === key)?.label ?? key;

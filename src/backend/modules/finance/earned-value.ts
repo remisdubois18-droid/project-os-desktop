@@ -185,7 +185,7 @@ export async function earnedValue(ctx: ModuleContext, p: ApiParams<'finance.earn
           : 'Les lignes du budget n’entrent pas dans ces chiffres : la méthode ne suit pas leur montant prévu.',
       },
     ];
-    return earnedValueShown(result, { peopleReason, linesCounted, currency: resources.currency, notes, reference, references });
+    return earnedValueShown(result, { peopleReason, linesCounted, currency: linesCounted ? budget.currency : resources.currency, notes, reference, references });
   } catch {
     // Ni rendue ni journalisée : le texte d'une erreur de lecture peut porter un nom ou un taux.
     return earnedValueHidden('unavailable', asOf);

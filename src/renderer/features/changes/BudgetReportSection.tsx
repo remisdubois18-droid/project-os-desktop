@@ -21,6 +21,7 @@
  * déjà posé (trace) : aucun bouton, la phrase le dit ; il refuse aussi le report au budget de la même demande (relecture, R-B). Seul « Confirmer l’effet »
  * écrit ; un seul « Annuler », aussitôt après le geste, comme le report. L'écran n'appelle jamais `finance.budget` (D-267).
  */
+import { trackedEnvelope, vatOf } from '../../../core/vat';
 import { MoreHelp } from '../../components/MoreHelp';
 import { useRef, useState, type ReactNode } from 'react';
 import { budgetLineParams, budgetReportAmount, budgetVariances, missingAsked, savingAmount, type BudgetDecision, type BudgetRefusal } from '../../../core/changes/report-budget';
@@ -96,7 +97,7 @@ export const VARIANCE_UNREAD = 'Les références du projet n’ont pas pu être 
 export const VARIANCE_NONE = 'Aucune référence : prenez une référence du projet pour garder ses montants initiaux.';
 export const VARIANCE_NOT_CAPTURED = 'La première référence ne capturait pas le budget : montants initiaux non connus.';
 export const VARIANCE_NO_BUDGET = 'Montants non montrés : la méthode ne configure pas de budget.';
-export const VARIANCE_CURRENCY = 'La devise du budget a changé depuis la référence : montants côte à côte, aucun écart calculé.';
+export const VARIANCE_CURRENCY = 'La devise du budget, ou son choix HT ou TTC, a changé depuis la référence : montants côte à côte, aucun écart calculé.';
 export const DECISION_SAVING = 'économie approuvée : aucun effet au budget, à constater plus tard (par défaut).';
 export const DECISION_NOT_REPORTED = 'hausse approuvée, pas encore reportée au budget.';
 export const DECISION_NO_AMOUNT = 'aucun montant à reporter.';
@@ -284,7 +285,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
   const busyRef = useRef(false);
   const bcall = call as unknown as BudgetCall;
 
-  const setup = budgetReportSetup(def);
+  const setup = budgetReportSetup(def, ctx.project.fields);
   const approved = rows.filter((r) => r.status === 'approved');
   const writable = projectWritable(ctx.project, 'budget');
   const refOf = itemRefOf(ctx.items, trashed);
@@ -299,7 +300,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
           : null;
   const loading = reported.data === undefined;
   const decisions = budgetDecisionsOf(setup, approved, ctx.items, reported.data, savingLinks.data, trashed);
-  const savingPreview = (row: ChangeRow) => savingPreviewOf(def, row, ctx.items, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev });
+  const savingPreview = (row: ChangeRow) => savingPreviewOf(def, row, ctx.items, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, fields: ctx.project.fields });
   const offerOf = (row: ChangeRow) =>
     savingOfferOf({
       setup,
@@ -313,7 +314,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
     });
 
   const open = async (row: ChangeRow) => {
-    const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev });
+    const p = budgetPreviewOf(def, row, { value: envelopeValueOf(setup, ctx.project), rev: ctx.project.rev, fields: ctx.project.fields });
     const already = p?.envelope.kind === 'raise' ? await loadEnvelopeAlready(projectId, p.envelope.field, row.id, p.amount) : 'no';
     setPreview(p && { ...p, already });
     setTypeKey(p?.types[0]?.typeKey ?? '');
@@ -535,7 +536,7 @@ export function BudgetReportSection({ ctx, rows, trashed = [] }: { ctx: ProjectC
         />
       )}
       {approved.length > 0 && reported.data && savingLinks.data && (
-        <BudgetVarianceBlock comparison={readFailed(initial) ? null : initial.data} decisions={decisions} currency={setup.currency} />
+        <BudgetVarianceBlock comparison={readFailed(initial) ? null : initial.data} decisions={decisions.map((d) => ({ ...d, amount: trackedEnvelope(vatOf(ctx.project.fields), d.amount) }))} currency={setup.currency} />
       )}
       <p role="status" aria-live="polite" data-changes="budget-message">
         {message.text}

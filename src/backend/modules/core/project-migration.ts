@@ -4,6 +4,7 @@
  * garde sa méthode tant que la migration n'est pas acceptée ; un instantané permet le retour arrière (clé, version et phase)
  * tant que rien n'a été modifié depuis. Chaque objet transformé reçoit un événement d'historique (valeurs perdues comprises).
  */
+import { projectSheetFields, vatOf } from '../../../core/vat';
 import { handedBackRefusalText } from '../../../core/domain/relay-text';
 import { PosError } from '../../../core/contracts/errors';
 import { ordersNoLongerCounted } from '../../../core/procurement/pending-impact';
@@ -234,7 +235,7 @@ export class ProjectMigrationService {
         const [a, b] = [findType(from, i.typeKey), findType(to, i.typeKey)];
         return a && b ? [moved(a.fields, b.fields, i.fields, i.title)] : [];
       }),
-      moved(from.projectFields, to.projectFields, project.fields, project.name),
+      moved(projectSheetFields(from), projectSheetFields(to), project.fields, project.name),
     ]);
     if (names.length === 0) return [];
     const shown = names.slice(0, 5).map((n) => `« ${n} »`).join(', ');
@@ -275,7 +276,7 @@ export class ProjectMigrationService {
     plan.impacts = [
       ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), model),
       ...movedRoles(from, to, items),
-      ...[ordersNoLongerCounted(from, to, items)].filter((x) => x !== null),
+      ...[ordersNoLongerCounted(from, to, items, vatOf(project.fields))].filter((x) => x !== null),
       ...this.newPeople(project, items, from, to),
     ];
     plan.stops = this.stopsOf(projectId, from, to);
@@ -388,8 +389,8 @@ export class ProjectMigrationService {
       for (const item of plan.leftBehind) {
         this.insertResolution(project, migrationId, item, item.decision!, project.methodVersion, now);
       }
-      const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
-      projectValues.values = settleMigratedPersons(this.s, from.projectFields, to.projectFields, projectValues.values);
+      const projectValues = migrateFieldValues(projectSheetFields(from), projectSheetFields(to), project.fields, project.name);
+      projectValues.values = settleMigratedPersons(this.s, projectSheetFields(from), projectSheetFields(to), projectValues.values);
       const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
@@ -684,7 +685,7 @@ export class ProjectMigrationService {
         'UPDATE projects SET method_key = ?, method_version = ?, fields = ?, current_phase = ?, updated_at = ?, updated_by = ?, rev = rev + 1 WHERE id = ?',
         backKey,
         snap.project.method_version,
-        JSON.stringify(settle(before.projectFields, snap.project.fields)),
+        JSON.stringify(settle(projectSheetFields(before), snap.project.fields)),
         snap.project.current_phase ?? null,
         now,
         who,

@@ -223,6 +223,8 @@ export interface BudgetLine {
   forecastVariance?: number | null;
   /** Montants venus d'ailleurs (paramètre `extra`, demande BAO-10-1), montrés à côté ; jamais comptés dans les totaux. */
   linked?: BudgetLinkedAmounts;
+  /** TVA (D-1151) : la ligne est écrite dans l'autre base que celle du suivi ; un montant écrit × ce nombre = le montant montré. */
+  vatRatio?: number;
   /*
    * BAO-8, sous-étape 4c (D-269, D-270) : plusieurs années, répartition prévue, réel par année ; remplis par `computeBudget`
    * à partir de la sous-étape 4c-2, absents avant. Aucun n'entre dans les totaux de la ligne ni du projet.

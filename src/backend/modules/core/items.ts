@@ -37,6 +37,7 @@ import { checkScheduling, schedulingOf, type ConstraintType, type TaskConstraint
 // Relance 2 (CH-231) : lecture tolérante (`toolReadFields`) ; (CH-233) : marque « dépassement disparu » à l'écriture.
 import { paidOverrunGoneMark } from '../../../core/finance/budget-outlook';
 import { toolFields, toolReadFields } from '../../../core/domain/tool-fields';
+import { vatToolFields } from '../../../core/vat';
 import { passageWhoOf } from './passage-who';
 import { ownPersonName, settlePersonFields } from './person-names';
 
@@ -402,7 +403,8 @@ export class ItemService {
       }
       const resolved = this.resolvePhase(def, project, requestedPhase);
       const { title, state, values: decided, issues } = decideCreation({
-        type,
+        // La TVA d'un montant peut naître avec l'élément (D-1152) : commande tirée d'un devis, copie, déplacement.
+        type: { ...type, fields: [...type.fields, ...vatToolFields(def, type.key)] },
         workflow: findWorkflow(def, type.key),
         title: params.title,
         fields: params.fields,

@@ -23,6 +23,7 @@ import { formatMoney, roundAmount } from './format';
 import { computeTransfers, exceedsPlanned, invalidTransferText, lineOverruns, negativePlannedText, plannedOf } from './budget-transfers';
 import { computeBudgetOutlook, enteredPlannedDate, lineOutlook, paidOverrunAlertKind, paidOverrunMessage } from './budget-outlook';
 import { lineYearsOutlook } from './budget-years';
+import { convert, trackedCurrency, trackedEnvelope, trackedItems, VAT_BASIS_LABELS, VAT_SLACK, vatOf, vatOfItem, type Vat } from '../vat';
 
 const FIELD_OF: Record<BudgetMeasure, keyof BudgetTypeConfig> = { planned: 'plannedField', committed: 'committedField', actual: 'actualField' };
 const MEASURE_NAME: Record<BudgetMeasure, string> = { planned: 'prévu', committed: 'commandé', actual: 'payé' };
@@ -207,14 +208,24 @@ export function alignWithPiecesFields(l: Pick<BudgetLine, 'linked' | 'excluded'>
   return out;
 }
 
+/** Ce que l'écran et l'historique savent de la saisie d'une ligne ; rien quand elle est déjà dans la base du suivi. */
+function lineVat(def: MethodDefinition, vat: Vat | null, item: Item | undefined): Pick<BudgetLine, 'vatRatio'> {
+  const x = vat && item && vatOfItem(def, vat, item);
+  return vat && x && x.entered !== vat.tracked && x.ratio !== 1 ? { vatRatio: convert(1, x.entered, vat.tracked, x.ratio) } : {};
+}
+
 /**
  * `extra` (BAO-8, demande BAO-10-1) : montants venus d'ailleurs, par identifiant de ligne ; montrés à côté de la ligne
  * (`linked`), jamais à la place d'une valeur saisie ni dans un total. Absent : résultat identique.
  */
-export function computeBudget(def: MethodDefinition, state: FinanceConfigState, items: Item[], projectFields: FieldValues = {}, extra?: BudgetExtra): BudgetSummary {
+export function computeBudget(def: MethodDefinition, state: FinanceConfigState, raw: Item[], projectFields: FieldValues = {}, extra?: BudgetExtra): BudgetSummary {
   const config = state.config?.budget;
   if (!config) return emptySummary(state, config);
-  const currency = config.currency ?? '€';
+  // D-1151 : tous les montants dans la même base, HT ou TTC ; sans réglage de la TVA, les éléments tels quels.
+  const vat = vatOf(projectFields);
+  const items = trackedItems(def, raw, vat);
+  const written = vat && new Map(raw.map((i) => [i.id, i]));
+  const currency = trackedCurrency(config.currency ?? '€', vat);
   const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const cfgs = config.types.filter((c) => findType(def, c.typeKey));
   const cfgOf = new Map(cfgs.map((c) => [c.typeKey, c]));
@@ -259,10 +270,11 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
         ...(catKey !== null && reserveKeys.has(catKey) ? { reserve: true } : {}),
         excluded: st?.category === 'cancelled',
         overruns: lineOverruns({ planned, committed, actual }),
-        ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual }),
+        ...lineOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(vat ? { slack: VAT_SLACK } : {}) }),
         // Sous-étapes 4c-2 et 4c-3 : fin, prévu par année, payé et commandé par année ; pièces datées d'`extra` (pièces d'achat liées) rangées à leurs années.
         ...lineYearsOutlook({ type, cfg, fields: i.fields, planned, committed, actual, ...(linked?.sources ? { sources: linked.sources } : {}) }),
         ...(linked ? { linked: linkedAmounts(linked, cfg, enteredCommitted, enteredActual) } : {}),
+        ...lineVat(def, vat, written?.get(i.id)),
       };
     })
     .sort((a, b) => a.ref.localeCompare(b.ref, 'fr', { numeric: true }));
@@ -315,13 +327,13 @@ export function computeBudget(def: MethodDefinition, state: FinanceConfigState, 
   let envelope: BudgetSummary['envelope'] = null;
   if (config.envelopeField) {
     const f = def.projectFields.find((x) => x.key === config.envelopeField);
-    const value = num(projectFields, config.envelopeField);
+    const value = trackedEnvelope(vat, num(projectFields, config.envelopeField));
     envelope = { label: f?.label ?? config.envelopeField, value };
     explanations.push({
       key: 'envelope',
       label: envelope.label,
       value,
-      text: value === null ? `Champ « ${envelope.label} » de la fiche projet non renseigné : pas de comparaison à l’enveloppe.` : `Valeur du champ « ${envelope.label} » de la fiche projet : ${money(value)}.`,
+      text: value === null ? `Champ « ${envelope.label} » de la fiche projet non renseigné : pas de comparaison à l’enveloppe.` : `Valeur du champ « ${envelope.label} » de la fiche projet${vat && vat.entered !== vat.tracked ? `, écrite en ${VAT_BASIS_LABELS[vat.entered]} et convertie` : ''} : ${money(value)}.`,
     });
   }
 

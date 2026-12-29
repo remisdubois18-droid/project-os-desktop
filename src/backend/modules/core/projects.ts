@@ -1,4 +1,5 @@
 /** Projets : création rattachée à une version de méthode publiée (UC-04, UC-05). */
+import { projectSheetFields } from '../../../core/vat';
 import { PosError, type Issue } from '../../../core/contracts/errors';
 import { teamRightNote, writesSomething } from '../../../core/domain/project-writable';
 import type { FieldValues, Item, Link, ModuleColumnValues, Project, ProjectBoard, ProjectDetail, ProjectStatus, ProjectSummary } from '../../../core/contracts/entities';
@@ -265,17 +266,18 @@ export class ProjectService {
       if (method.status === 'deprecated') {
         throw new PosError('VALIDATION', `La version ${method.version} de cette méthode est archivée : choisissez une version en vigueur.`);
       }
-      const initial = initialFieldValues(method.definition.projectFields, params.fields ?? {});
-      const issues = [...initial.issues, ...computedPatchIssues(method.definition.projectFields, params.fields)];
-      const formulas = applyFormulas(method.definition.projectFields, initial.values, params.name);
+      const sheet = projectSheetFields(method.definition);
+      const initial = initialFieldValues(sheet, params.fields ?? {});
+      const issues = [...initial.issues, ...computedPatchIssues(sheet, params.fields)];
+      const formulas = applyFormulas(sheet, initial.values, params.name);
       issues.push(
-        ...missingRequired(method.definition.projectFields, formulas, { title: params.name }),
-        ...dependentIssues(method.definition.projectFields, formulas, Object.keys(params.fields ?? {})),
+        ...missingRequired(sheet, formulas, { title: params.name }),
+        ...dependentIssues(sheet, formulas, Object.keys(params.fields ?? {})),
       );
       issues.push(...evaluateProjectRules(method.definition, { name: params.name, fields: formulas }).errors);
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : un champ « personne » du projet porte le nom exact d'une fiche.
-      const values = settlePersonFields(this.s, method.definition.projectFields, {}, formulas);
+      const values = settlePersonFields(this.s, sheet, {}, formulas);
       if (isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const code = params.code?.trim() || null;
       const taken = code ? this.codeTaken(code) : null;
@@ -326,12 +328,13 @@ export class ProjectService {
       this.assertWritable(current);
       if (params.name !== undefined && isBlankText(params.name)) throw new PosError('VALIDATION', 'Le nom du projet est obligatoire.');
       const def = this.methodOf(current);
-      const patched = params.fields ? applyFieldPatch(def.projectFields, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
-      const issues = [...patched.issues, ...computedPatchIssues(def.projectFields, params.fields)];
-      const formulas = applyFormulas(def.projectFields, patched.values, params.name ?? current.name);
+      const sheet = projectSheetFields(def);
+      const patched = params.fields ? applyFieldPatch(sheet, current.fields, params.fields) : { values: current.fields, issues: [] as Issue[] };
+      const issues = [...patched.issues, ...computedPatchIssues(sheet, params.fields)];
+      const formulas = applyFormulas(sheet, patched.values, params.name ?? current.name);
       issues.push(
-        ...missingRequired(def.projectFields, formulas, { title: params.name ?? current.name }),
-        ...dependentIssues(def.projectFields, formulas, Object.keys(params.fields ?? {})),
+        ...missingRequired(sheet, formulas, { title: params.name ?? current.name }),
+        ...dependentIssues(sheet, formulas, Object.keys(params.fields ?? {})),
       );
       // Contrôles de la fiche (FUN-N27) : seuls ceux que cette écriture fait échouer sont refusés. Une fiche déjà incohérente (projet
       // passé d'une ancienne version) reste modifiable pour ses autres champs (renommage, report du budget…).
@@ -339,7 +342,7 @@ export class ProjectService {
       issues.push(...evaluateProjectRules(def, { name: params.name ?? current.name, fields: formulas }).errors.filter((e) => !before.has(e.path)));
       if (issues.length) throw new PosError('VALIDATION', 'Certaines informations du projet sont invalides.', issues);
       // Fiches de personnes uniques (D-319) : valeurs changées réglées (refus d'un nom voisin, nouvelle fiche inscrite).
-      const values = settlePersonFields(this.s, def.projectFields, current.fields, formulas);
+      const values = settlePersonFields(this.s, sheet, current.fields, formulas);
       const next = {
         name: params.name?.trim() ?? current.name,
         code: params.code === undefined ? current.code : params.code?.trim() || null,

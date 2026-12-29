@@ -29,6 +29,8 @@ import { withUnit } from '../domain/spacing';
 import { agreementChange, agreementHolds, signingOf, type AgreementEvent } from './agreement';
 import { invoiceAmounts, num } from './amounts';
 import { installmentsTotal } from './payments';
+import { invoicePay } from './invoice-pay';
+import { basisCurrency, type Vat } from '../vat';
 
 export interface FollowUp {
   orders: ProcurementOrderFollowUp[];
@@ -52,7 +54,7 @@ const total = (xs: number[]): number => xs.reduce((a, b) => a + b, 0);
 
 export const quantityText = (n: number): string => String(n).replace('.', ',');
 
-export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig, live: readonly Item[], pieces: readonly ProcurementPieceRow[], today: string, currency: string, history: AgreementHistory = NO_HISTORY): FollowUp {
+export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig, live: readonly Item[], pieces: readonly ProcurementPieceRow[], today: string, currency: string, history: AgreementHistory = NO_HISTORY, tax: { vat: Vat; written: ReadonlyMap<string, Item> } | null = null): FollowUp {
   const alerts: ProcurementAlert[] = [];
   const byId = new Map(live.map((i) => [i.id, i]));
   const stateOf = (i: Item) => findState(findWorkflow(def, i.typeKey), i.state);
@@ -93,16 +95,18 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
 
   const pieceOf = new Map(pieces.map((p) => [p.id, p]));
   const pieceCfgOf = new Map((config.pieces ?? []).map((c) => [c.typeKey, c]));
-  const money = (n: number | null) => (n === null ? 'aucun montant' : withUnit(formatMoney(n), currency));
+  const money = (n: number | null, unit = currency) => (n === null ? 'aucun montant' : withUnit(formatMoney(n), unit));
+  // TVA gérée (D-1153) : un accord et un paiement portent sur ce qui sort vraiment, donc sur du TTC.
+  const payCurrency = tax ? basisCurrency(currency, 'ttc') : currency;
   /** Accord à redemander (D-817), avec son alerte. */
   const agreement = (p: ProcurementPieceRow): ProcurementAgreementChange | null => {
     const events = history.get(p.id);
     const cfg = pieceCfgOf.get(p.typeKey);
     const signing = events && cfg ? signingOf(def, cfg) : null;
-    const item = byId.get(p.id);
+    const item = tax ? tax.written.get(p.id) : byId.get(p.id);
     if (!events || !cfg || !signing || !item || !agreementHolds(def, signing, item, p.kind)) return null;
-    const change = agreementChange(cfg, signing, item, events);
-    if (change) push(p, 'warning', 'agreement_changed', `montant changé depuis l’accord (${money(change.agreed)} accordé, ${money(change.now)} maintenant) : l’accord est à redemander.`);
+    const change = agreementChange(cfg, signing, item, events, tax?.vat ?? null);
+    if (change) push(p, 'warning', 'agreement_changed', `montant changé depuis l’accord (${money(change.agreed, payCurrency)} accordé, ${money(change.now, payCurrency)} maintenant) : l’accord est à redemander.`);
     return change;
   };
   const orderCfgs = (config.pieces ?? []).filter((c) => c.kind === 'order');
@@ -225,6 +229,7 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
       const st = stateOf(item);
       const amounts = invoiceAmounts(cfg, item.fields);
       const due = date(item.fields, cfg.dueField);
+      const pay = tax && invoicePay(cfg, tax.written.get(p.id)!.fields, tax.vat);
       const partPaid = installmentsTotal(p.installments);
       const left = amounts.toPay === null ? null : roundAmount(amounts.toPay - partPaid);
       // Date de paiement désignée : elle seule dit la facture payée, comme dans le budget (« facturé » ne vaut jamais « payé »).
@@ -240,14 +245,16 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
         }
-        const given = roundAmount(partPaid + (p.lastPaid ?? 0));
-        if (given > 0 && amounts.toPay !== null && given > amounts.toPay) push(p, 'warning', 'paid_over_due', `${money(given)} déjà payés pour ${money(amounts.toPay)} à payer : à vérifier par une personne.`);
+        // TVA gérée : comparé en TTC, la seule base où les sommes payées tombent juste.
+        const [had, asked] = pay ? [pay, pay.toPay] : [{ partPaid, lastPaid: p.lastPaid }, amounts.toPay];
+        const given = roundAmount(had.partPaid + (had.lastPaid ?? 0));
+        if (given > 0 && asked !== null && given > asked) push(p, 'warning', 'paid_over_due', `${money(given, payCurrency)} déjà payés pour ${money(asked, payCurrency)} à payer : à vérifier par une personne.`);
         if (approved === false && (p.paidDate !== null || partPaid > 0)) push(p, 'warning', 'paid_without_approval', `${p.paidDate !== null ? 'date de paiement écrite' : 'paiement partiel écrit'} sans « bon à payer » : à vérifier par une personne.`);
         // La clôture attend la date et le statut (D-778) : une date écrite seule sur la fiche laissait la facture à moitié payée.
         else if (p.paidDate !== null && st && st.category !== 'done' && doneLabel && !change) push(p, 'warning', 'paid_not_closed', `date de paiement écrite, mais le statut est encore « ${st.label} ». Passez-la à « ${doneLabel} ».`);
         if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
       }
-      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: change };
+      return { id: p.id, due, lateDays, approved, paid, blocked: st?.blocked === true, deposit: amounts.deposit, penalty: amounts.penalty, retention: amounts.retention, retentionDue, retentionReleased, toPay: amounts.toPay, partPaid, left, agreementChange: change, ...(pay ? { pay } : {}) };
     });
 
   /* Matériel remis. */

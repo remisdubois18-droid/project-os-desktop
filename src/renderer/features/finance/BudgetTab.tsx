@@ -9,6 +9,8 @@
  * Étape 4d (D-271, réponse 14) : section « Dépassements » sous les alertes, repliée, historique lu à la demande (`BudgetOverrunSection.tsx`).
  * Sous-étape 4c-3 (D-274) : sous une ligne qui a des pièces d'achat liées, l'explication du module des achats et l'écart avec les montants saisis.
  */
+import { vatOf } from '../../../core/vat';
+import { VatSetting } from '../../components/vat/VatSetting';
 import { FoldAlerts } from '../../components/fold-alerts';
 import { OtherActions } from '../../components/OtherActions';
 import { HowComputed } from '../../components/MoreHelp';
@@ -136,7 +138,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
 
   const def = ctx.method.definition;
   const writable = projectWritable(ctx.project, 'budget');
-  const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [] };
+  const overrunDeps = { def, cfgs: resolveFinanceConfig(def).config?.budget?.types ?? [], vat: vatOf(ctx.project.fields) };
   // NOV-12 : où se saisit l'enveloppe — la section de la fiche projet qui porte son champ (« Fiche projet › Cadrage »).
   const envelopeField = resolveFinanceConfig(def).config?.budget?.envelopeField;
   const envelopeSection = envelopeField ? def.projectForm?.sections.find((x) => x.fields.includes(envelopeField)) : undefined;
@@ -178,6 +180,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
             ))}
           </PageActions>
         )}
+        <VatSetting project={ctx.project} def={ctx.method.definition} items={ctx.items} />
         <div data-finance="lignes">
           <EmptyState title="Aucune ligne budgétaire">Les totaux et la prévision paraissent dès la première ligne.</EmptyState>
         </div>
@@ -200,6 +203,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
       <div className="finance-toolbar">
         {writable && <BudgetTransferButton ctx={ctx} summary={s} />}
         <BudgetExportButton projectId={ctx.project.id} projectName={ctx.project.name} projectCode={ctx.project.code ?? null} />
+        <VatSetting project={ctx.project} def={ctx.method.definition} items={ctx.items} />
       </div>
       <MethodUpdateNote ctx={ctx} screen="budget" />
 
@@ -333,7 +337,7 @@ export function BudgetTab({ ctx }: { ctx: ProjectContext }) {
                             {pieces(l)!.gap}
                           </p>
                         )}
-                        <BudgetPiecesAlign line={l} cfgs={overrunDeps.cfgs} canWrite={writable} onDone={q.reload} />
+                        <BudgetPiecesAlign line={l} {...overrunDeps} canWrite={writable} onDone={q.reload} />
                       </td>
                     </tr>
                   )}

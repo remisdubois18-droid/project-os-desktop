@@ -2,6 +2,7 @@
  * `documents.exportRegister` (D-572 à D-574) : risques, décisions, changements ou livrables d'un projet, en PDF (A4 paysage) ou en
  * classeur ; les autres listes du projet : `project-lists.ts` (D-636). Le contenu est relu ici, jamais envoyé par l'écran. Lecture seule. Registre vide : refus, aucun fichier.
  */
+import { basisCurrency, vatOf } from '../../../core/vat';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import { resolveChangesConfig } from '../../../core/changes/config';
@@ -59,7 +60,9 @@ async function read(ctx: ModuleContext, p: Params): Promise<Content> {
   const project = session.projects.get(projectId);
   const def = session.methods.get(project.methodKey, project.methodVersion).definition;
   const budget = resolveFinanceConfig(def).config?.budget;
-  const currency = budget?.currency ?? '€';
+  // Risques et demandes de changement : montants écrits sans précision (D-1152, D-1154).
+  const vat = vatOf(project.fields);
+  const currency = vat ? basisCurrency(budget?.currency ?? '€', vat.entered) : (budget?.currency ?? '€');
   if (p.register === 'risks') {
     const registers = await riskRegisters(ctx, projectId);
     const kept = registers.filter((r) => r.rows.length > 0);

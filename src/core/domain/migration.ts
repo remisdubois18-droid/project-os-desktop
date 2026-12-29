@@ -2,6 +2,7 @@
  * Migration d'un projet vers une autre version de sa méthode (UC-14) : calcul d'impact et transformation
  * des valeurs, en logique pure. Rien n'est modifié sans acceptation explicite ; toute valeur perdue est listée.
  */
+import { projectSheetFields } from '../vat';
 import type { FieldValue, FieldValues, Item, LeftBehindItem, MigrationPlan } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
 import { jsonEqual } from './canonical';
@@ -244,9 +245,9 @@ export function planMethodMigration(input: {
     if (item.phase && !to.phases.some((p) => p.key === item.phase)) dataLoss.push({ itemId: item.id, ref: item.ref, field: 'phase', value: item.phase, shown: from.phases.find((p) => p.key === item.phase)?.label ?? item.phase });
   }
 
-  const fields: MigrationPlan['fields'] = fieldChanges(from.projectFields, to.projectFields, null, [{ values: input.projectFields, title: input.projectName }]);
-  const projectMigrated = migrateFieldValues(from.projectFields, to.projectFields, input.projectFields, input.projectName);
-  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value, shown: shown(from.projectFields, d.field, d.value) });
+  const fields: MigrationPlan['fields'] = fieldChanges(projectSheetFields(from), projectSheetFields(to), null, [{ values: input.projectFields, title: input.projectName }]);
+  const projectMigrated = migrateFieldValues(projectSheetFields(from), projectSheetFields(to), input.projectFields, input.projectName);
+  for (const d of projectMigrated.dropped) dataLoss.push({ itemId: null, ref: 'Projet', field: d.field, value: d.value, shown: shown(projectSheetFields(from), d.field, d.value) });
 
   const stateMappings: MigrationPlan['stateMappings'] = [];
   const ruleViolations: MigrationPlan['ruleViolations'] = [];

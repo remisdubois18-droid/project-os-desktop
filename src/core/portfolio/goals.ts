@@ -2,6 +2,7 @@
  * État d'un objectif et chiffres d'un programme (D-578), calculés à la lecture. Le logiciel compare la mesure à la cible et au temps
  * passé ; il ne juge pas un programme. Un montant inconnu, une autre devise ou un objectif sans mesure est dit, jamais compté pour zéro.
  */
+import { bareCurrency } from '../vat';
 import type { PortfolioProjectRow } from '../contracts/api/portfolio';
 import type { PortfolioProgram } from '../contracts/api/portfolio-demand';
 import type { GoalMeasure, PortfolioGoal } from '../contracts/api/portfolio-goals';
@@ -82,14 +83,17 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
   const mine = rows.filter((r) => r.program?.id === p.id);
   const totals = groupTotals(mine, 'program')[0] ?? { ...NOTHING, key: p.id, label: p.name };
   const budgets = mine.map((r) => (r.budget.applicable && r.budget.value.entered?.length ? r.budget.value : null));
-  const known = budgets.flatMap((b) => (b && b.currency === p.currency ? [b] : []));
+  // TVA (D-1154) : jamais du HT et du TTC dans la même somme. La base la plus répandue compte, les autres projets sont dits à part.
+  const near = budgets.flatMap((b) => (b && bareCurrency(b.currency) === bareCurrency(p.currency) ? [b.currency] : []));
+  const usual = near.includes(p.currency) ? p.currency : ([...new Set(near)].sort((a, b) => near.filter((x) => x === b).length - near.filter((x) => x === a).length || a.localeCompare(b, 'fr'))[0] ?? p.currency);
+  const known = budgets.flatMap((b) => (b && b.currency === usual ? [b] : []));
   const sum = (m: 'planned' | 'committed' | 'actual') => {
     const values = known.flatMap((b) => (b.entered!.includes(m) && b[m] !== null ? [b[m]] : []));
     return values.length > 0 ? sumAmounts(values) : null;
   };
   const amounts = { planned: sum('planned'), committed: sum('committed'), actual: sum('actual') };
   const most = Math.max(...Object.values(amounts).map((v) => v ?? 0));
-  const foreign = budgets.filter((b) => b && b.currency !== p.currency).length;
+  const foreign = budgets.filter((b) => b && b.currency !== usual).length;
   const without = budgets.filter((b) => b === null).length;
   const states = goals.filter((g) => g.programId === p.id && g.archivedAt === null).map((g) => goalStatus(g, today).state);
   const count = (s: GoalState) => states.filter((x) => x === s).length;
@@ -101,7 +105,8 @@ export function programFigures(p: PortfolioProgram, rows: readonly PortfolioProj
     goals: { total: states.length, reached: count('reached'), late: count('late'), behind: count('behind') },
     lateDays: p.endsOn && p.endsOn < today && open ? dayNumber(today) - dayNumber(p.endsOn) : 0,
     notes: [
-      ...(foreign ? [`${plural(foreign, 'projet', 'projets')} hors des montants : la devise n’est pas ${p.currency}.`] : []),
+      ...(usual !== p.currency ? [`Montants des projets en ${usual}.`] : []),
+      ...(foreign ? [`${plural(foreign, 'projet', 'projets')} hors des montants : la devise n’est pas ${usual}.`] : []),
       ...(without && mine.length ? [`${plural(without, 'projet', 'projets')} sans budget saisi.`] : []),
     ],
   };

@@ -7,6 +7,7 @@
  * **La matrice est une aide, jamais une décision** : l'écran le dit à côté du score ; aucune option n'est « retenue » ni mise en
  * avant ; aucun bouton « Décider » ; rien n'est écrit dans le registre des décisions. Aucun appel au noyau depuis ce contenu.
  */
+import { trackedItems, vatOf } from '../../../core/vat';
 import { useMemo, type ReactNode } from 'react';
 import { scoreDecisionMatrix, type MatrixScoreResult } from '../../../core/analyses/decision-matrix';
 import {
@@ -60,8 +61,10 @@ function PriceNotes({ ctx, data, onChange }: Pick<Props, 'ctx' | 'data' | 'onCha
   const def = ctx.method?.definition;
   const quotes = useMemo(() => new Map((def ? (resolveProcurementConfig(def).config?.pieces ?? []) : []).filter((p) => p.kind === 'quote').map((p) => [p.typeKey, p.amountField])), [def]);
   if (!def || quotes.size === 0) return null;
+  // Tous dans la même base, HT ou TTC (D-1151).
+  const items = trackedItems(def, ctx.items, vatOf(ctx.project.fields));
   const amounts = data.options.flatMap((o) => {
-    const item = ctx.items.find((i) => i.id === o.id);
+    const item = items.find((i) => i.id === o.id);
     const field = item && quotes.get(item.typeKey);
     const amount = field && stateCategory(def, item.typeKey, item.state) !== 'cancelled' ? item.fields[field] : null;
     return typeof amount === 'number' ? [{ id: o.id, amount }] : [];
