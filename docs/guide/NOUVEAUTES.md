@@ -102,8 +102,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une mise en production ou un jalon reporté emmène aussi son déroulé. Annulé ou à la corbeille, il arrête les rappels de son déroulé.
 - Dupliquer un projet ou le garder comme modèle reprend ses déroulés.
 
-## 0.10.7
-
 ### Équipe
 
 - Dans une équipe, l’annuaire des fournisseurs ne se modifie que par les personnes qui ont accès aux achats (la Modification sur le Budget d’un projet partagé). La fiche indique désormais qui l’a changée en dernier et quand.
@@ -113,6 +111,8 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quand un collègue annule une réservation de salle ou de matériel que vous aviez faite, vous en êtes prévenu dans « Rappels », avec l’objet, la plage et qui a annulé ; vous écartez l’avis une fois lu.
 - Une salle ou un matériel que vous aviez réservé est mis hors service : « Rappels » vous le signale, pour que vous sachiez que votre réservation ne tient plus.
 - Dans l’annuaire des fournisseurs, quand deux fiches finissent par porter le même nom, l’écran vous propose de les réunir, sans jamais le faire de lui-même.
+
+## 0.10.7
 
 ### Déroulés heure par heure
 
