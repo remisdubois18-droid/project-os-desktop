@@ -126,6 +126,16 @@ export class CardFileService {
     }
   }
 
+  /** Où lire la pièce pour la garder à la corbeille. Dossier de projet injoignable : le retrait est refusé, sa seule copie y est peut-être. */
+  private sourceOf(r: Row): string | null {
+    const folders = projectFoldersOf(this.s.db);
+    const place = folders?.placeOf(r.relative_path) ?? null;
+    if (place === null) return this.derived(r);
+    const refused = folders!.unreachable(place.projectId);
+    if (refused) throw refused;
+    return place.path;
+  }
+
   private toFile(r: Row): CardFile {
     const folders = projectFoldersOf(this.s.db);
     const inside = this.derived(r);
@@ -331,7 +341,7 @@ export class CardFileService {
       this.record(c, 'removed', `Pièce jointe retirée de ${c.item.ref} : ${row.file_name}`, id, row.file_name);
     });
     if (unchanged) remove(false);
-    else await removeKeeping(this.s, files, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, () => onShares(this.s, () => this.toFile(row).absolutePath), remove);
+    else await removeKeeping(this.s, files, { sha256: row.sha256, size: Number(row.size), fileName: row.file_name }, () => onShares(this.s, () => this.sourceOf(row)), remove);
     // Un fichier verrouillé par une autre application est toléré : la ligne est retirée, le fichier reste sur le disque.
     if (existsSync(path)) removeQuietly(path);
     return onShares(this.s, () => this.list_(row.item_id));

@@ -5,10 +5,12 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
+import { WorkspaceContentStore } from '../../src/backend/content-store/store';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { contentUse } from '../../src/backend/workspace/stored-contents';
+import { PosError } from '../../src/core/contracts/errors';
 import { testEnv, type TestEnv } from '../helpers/backend';
 import { fichierGarde } from '../helpers/magasin';
 
@@ -111,6 +113,17 @@ describe('pièce jointe retirée d’un élément', () => {
     expect(contentUse(db(), sha('Autre contenu !'))).toBe('free');
     await app.call('trash.restore', { kind: 'file', id: whole.id });
     expect((await app.call('cardfile.list', { itemId })).files).toMatchObject([{ fileName: 'intact.txt', state: 'available' }]);
+  });
+
+  it('contenu absent du magasin, fichier intact, copie refusée par le disque : le retrait est refusé et la pièce reste', async () => {
+    const piece = await addCard('seule.txt', 'Dernière copie');
+    rmSync(fichierGarde(app.requireSession(), sha('Dernière copie')));
+    const refused = vi.spyOn(WorkspaceContentStore.prototype, 'take').mockRejectedValueOnce(new PosError('VALIDATION', 'Dépôt refusé par le système.'));
+    await expect(app.call('cardfile.remove', { id: piece.id })).rejects.toMatchObject({ code: 'VALIDATION' });
+    refused.mockRestore();
+    expect(readFileSync(piece.absolutePath!, 'utf8')).toBe('Dernière copie');
+    await app.call('cardfile.remove', { id: piece.id });
+    expect((await trash()).map((t) => t.title)).toEqual(['seule.txt']);
   });
 
   it('contenu abîmé dans le magasin : repris du fichier intact avant qu’il parte ; un autre contenu ne reste pas sur le disque', async () => {
