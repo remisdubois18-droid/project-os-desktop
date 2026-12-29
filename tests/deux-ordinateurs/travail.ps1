@@ -18,5 +18,7 @@ $exe = Join-Path $env:LOCALAPPDATA 'Programs\Project OS\Project OS.exe'
 Dire "installateur : code $($p.ExitCode), application $((Get-Item $exe).VersionInfo.ProductVersion)"
 $env:PROJECT_OS_E2E_EXECUTABLE = $exe
 $env:ROLE = $o.role
-& .\node.exe node_modules\@playwright\test\cli.js test 2>&1 | ForEach-Object { "$_" } | ForEach-Object { $_ -replace "\x1b\[[0-9;]*[A-Za-z]", '' } | Where-Object { $_.Trim() } | ForEach-Object { Dire $_ }
-Dire "FIN $LASTEXITCODE"
+& .\node.exe node_modules\@playwright\test\cli.js test 2>&1 | ForEach-Object { "$_" } | ForEach-Object { $_ -replace "\x1b\[[0-9;]*[A-Za-z]", '' } | Where-Object { $_.Trim() } | ForEach-Object { if ($_.StartsWith('>> Fin :')) { $script:fini = $true }; Dire $_ }
+# La dernière ligne de l'essai ne s'écrit qu'une fois toutes les étapes passées : elle vaut mieux que le code rendu (voir recette.spec.ts).
+$code = if ($script:fini) { 0 } elseif ($LASTEXITCODE) { $LASTEXITCODE } else { 1 }
+Dire "FIN $code"

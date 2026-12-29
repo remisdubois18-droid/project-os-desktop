@@ -416,6 +416,8 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
       }
       await ensemble('14');
     });
+    // Lu par `travail.ps1` : après une veille, Playwright rend un code d'échec en fermant sa liaison perdue, essai réussi ou non.
+    await noter('Fin', 'toutes les étapes sont passées');
   } catch (e) {
     await noter('ÉCHEC', (e instanceof Error ? e.message : String(e)).split('\n').slice(0, 6).join(' ').replaceAll('|', '/').slice(0, 900));
     await chef(`image/${A ? 'a' : 'b'}`);
