@@ -152,11 +152,11 @@ export function readResource(p: { text: string; id: string; etag: string | null;
   const readBlock = (b: Block): AgendaEvent => {
     const body = lines.slice(b.from, b.to + 1).filter((l) => !/^DURATION/i.test(l));
     const e = parseIcs(['BEGIN:VCALENDAR', ...body, 'END:VCALENDAR'].join('\r\n')).events[0];
-    if (!e) throw new IcsUnreadable('Un événement de l’agenda est illisible (identifiant ou date de début absents).');
+    if (!e) throw new IcsUnreadable('Cet événement est illisible (identifiant ou date de début absents).');
     const zoneOf = (tz: string | null): string => {
       if (tz === null) return p.stationZone;
       const z = ianaZone(tz);
-      if (!z) throw new IcsUnreadable(`Un événement du ${e.date} utilise un fuseau horaire inconnu (« ${tz.slice(0, 60)} »).`);
+      if (!z) throw new IcsUnreadable(`Cet événement utilise un fuseau horaire inconnu (« ${tz.slice(0, 60)} »).`);
       return z;
     };
     const moment = (date: string, time: string | null, tz: string | null): AgendaMoment => {
@@ -170,7 +170,7 @@ export function readResource(p: { text: string; id: string; etag: string | null;
     if (e.endDate) end = moment(e.endDate, e.endTime ?? null, e.endTimeZone ?? null);
     else {
       const d = lasts === null ? { days: 0, minutes: 0 } : duration(lasts);
-      if (!d) throw new IcsUnreadable(`Un événement du ${e.date} a une durée illisible.`);
+      if (!d) throw new IcsUnreadable(`Cet événement a une durée illisible.`);
       if (isDay(start)) end = { date: addDays(start.date, Math.max(1, d.days)) };
       else {
         const c = civilOf(zonedInstant(addDays(start.dateTime.slice(0, 10), d.days), start.dateTime.slice(11, 16), start.timeZone) + d.minutes * 60_000, start.timeZone);
@@ -179,7 +179,7 @@ export function readResource(p: { text: string; id: string; etag: string | null;
     }
     // Forme fautive tolérée : journée entière dont la fin n'est pas après le début.
     if (isDay(start) && isDay(end) && end.date <= start.date) end = { date: addDays(start.date, 1) };
-    if (isDay(start) !== isDay(end)) throw new IcsUnreadable(`Un événement du ${e.date} mêle un jour et une heure.`);
+    if (isDay(start) !== isDay(end)) throw new IcsUnreadable(`Cet événement mêle un jour et une heure.`);
     const hidden = isHidden(b);
     // Repère d'une occurrence : la date telle que l'agenda l'écrit, dans son propre fuseau.
     const at = e.recurrenceId ?? `${icsDate(e.date)}${e.time === null || e.time === undefined ? '' : `T${e.time.slice(0, 5).replace(':', '')}00${!written && !isDay(start) && start.timeZone === 'UTC' && !describedZone(e.timeZone ?? null, zones) ? 'Z' : ''}`}`;
