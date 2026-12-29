@@ -107,6 +107,8 @@ export interface DeckComposerProps {
   placer: MutableRefObject<((text: string, fresh: boolean) => boolean) | null>;
   /** Écrit une donnée dans le dernier champ. */
   typed: (text: string) => boolean;
+  /** Change quand « Annuler » ou « Rétablir » a déplacé des blocs : aucun ne reste choisi. */
+  moved: number;
   /** Bouton de la charte. */
   charter?: ReactNode;
 }
@@ -114,16 +116,16 @@ export interface DeckComposerProps {
 /** Sur un fond de la couleur principale, une forme de cette même couleur ne se verrait plus : elle devient claire. */
 const seenOnColor = (blocks: FreeBlock[]): FreeBlock[] => blocks.map((b) => (b.kind === 'text' && b.fill === 'accent' ? { ...b, fill: 'light' } : b));
 
-export function DeckComposer({ design, onChange, current, onCurrent, data, placer, typed, charter }: DeckComposerProps) {
+export function DeckComposer({ design, onChange, current, onCurrent, data, placer, typed, moved, charter }: DeckComposerProps) {
   const at = Math.min(current, design.slides.length - 1);
   const slide = design.slides[at]!;
   const { slides } = design;
   const placed = useContext(PlacedData);
   // Une image se prépare : la composition ne change pas sous elle.
   const preparing = useContext(KnownPictures).busy;
-  const [picked, setPicked] = useState<ChosenBlock & { slide: number }>({ ...NOBODY, slide: at });
-  const chosen: ChosenBlock = picked.slide === at ? picked : NOBODY;
-  const choose = (next: ChosenBlock) => setPicked({ ...next, slide: at });
+  const [picked, setPicked] = useState<ChosenBlock & { slide: number; moved?: number }>({ ...NOBODY, slide: at });
+  const chosen: ChosenBlock = picked.slide === at && picked.moved === moved ? picked : NOBODY;
+  const choose = (next: ChosenBlock) => setPicked({ ...next, slide: at, moved });
   const [picking, setPicking] = useState<Placed | true | null>(null);
   const stage = useRef<HTMLDivElement>(null);
   const logo = usePictureChoice('Logo de la présentation', (id) => onChange({ ...design, logo: { id, alt: 'Logo' } }));

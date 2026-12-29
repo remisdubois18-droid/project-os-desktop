@@ -14,6 +14,8 @@ import { Sign } from '../../icons';
 import { MenuButton, type MenuEntry } from '../../Menu';
 import { MoreHelp } from '../../MoreHelp';
 import { plural } from '../../text';
+import { typingSource } from '../../undo/typing-source';
+import { TYPING_PAUSE_MS } from '../../undo/undo-history';
 import { $applyLink, $linkDraft, $removeLink, $selectedLink } from '../link-edit';
 import { LinkDialog, RichEditorBar, type LinkDraft } from '../RichEditorCore';
 import { $selectAtPoint, LOAD_TAG, lossNotice, registerPage } from './behaviour';
@@ -40,6 +42,8 @@ export interface PageEditorApi {
   settled(): Promise<boolean>;
   undo(): void;
   redo(): void;
+  /** Un geste vient d'être fait hors du texte : rien ne se rétablit plus, et la frappe qui suit ouvre une autre étape. */
+  newStep(): void;
   /** Ajoute un bloc de la palette après le bloc choisi. */
   addBlock(choice: string): void;
   setShape(choice: string): void;
@@ -62,12 +66,21 @@ export interface PageSelection {
   size: number | null | undefined;
 }
 
+/** Gestes de l'écran (page, en-tête) défaits à leur rang parmi ceux du texte (D-1161). */
+export interface PageSteps {
+  /** « Annuler » ou « Rétablir », d'où qu'il vienne ; vrai : le geste à défaire était à l'écran, il s'en est chargé. */
+  step(kind: 'undo' | 'redo'): boolean;
+  /** Étapes du texte à annuler et à rétablir ; `stepped` : elles viennent de bouger par « Annuler » ou « Rétablir ». */
+  onText(depth: { undo: number; redo: number }, stepped: boolean): void;
+}
+
 /** Page montrée comme une feuille : ses réglages, sa palette et ses gestes sont à l'écran qui l'emploie. */
 export interface PagePaper {
   style: CSSProperties;
   /** En-tête et pied de page. */
   above: ReactNode;
   below: ReactNode;
+  steps: PageSteps;
   onSelection(selection: PageSelection | null): void;
   /** Bloc de la palette lâché : l'écran lit ses propres glisser, l'éditeur ne lit que du texte. Seul un bloc connu se pose. */
   droppedBlock(transfer: DataTransfer): string;
@@ -248,6 +261,20 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
   const start = useRef(draft);
   const latestOnChange = useRef(onChange);
   latestOnChange.current = onChange;
+  const history = useRef(createEmptyHistoryState());
+  /** Dernière frappe dans un champ de la page, et la page qu'elle a laissée. */
+  const typed = useRef<{ field: Element; at: number; left: unknown } | null>(null);
+  /** Une frappe suivie dans la même case ne fait qu'une étape. */
+  const setTyped = (key: string, next: WidgetData): void => {
+    const field = typingSource();
+    const at = Date.now();
+    const last = typed.current;
+    const follows = !!last && last.field === field && at - last.at < TYPING_PAUSE_MS && last.left === history.current.current?.editorState;
+    editor.update(() => { const n = $getNodeByKey(key); if ($isPageWidgetNode(n)) n.setWidget(next); }, { discrete: true, ...(follows ? { tag: [HISTORY_MERGE_TAG] } : {}) });
+    typed.current = field && { field, at, left: history.current.current?.editorState };
+  };
+  const steps = useRef(paper?.steps);
+  steps.current = paper?.steps;
   const [current, setCurrent] = useState<readonly DraftBlock[]>(draft);
   const [widgets, setWidgets] = useState<Record<string, WidgetData>>({});
   const [order, setOrder] = useState('');
@@ -440,9 +467,20 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       });
     };
     let loaded = false;
+    const past = history.current;
+    let stepped = false;
+    const tellDepth = (): void => {
+      steps.current?.onText({ undo: past.undoStack.length, redo: past.redoStack.length }, stepped);
+      stepped = false;
+    };
     const stop = mergeRegister(
       registerRichText(editor),
-      registerHistory(editor, createEmptyHistoryState(), 400),
+      registerHistory(editor, past, 400, Date.now, tellDepth),
+      ...([[UNDO_COMMAND, 'undo'], [REDO_COMMAND, 'redo']] as const).map(([command, kind]) => editor.registerCommand(command, () => {
+        if (steps.current?.step(kind)) return true;
+        stepped = past[`${kind}Stack`].length > 0;
+        return false;
+      }, COMMAND_PRIORITY_CRITICAL)),
       registerPage(editor, {
         blocks,
         live: onLive && project,
@@ -513,7 +551,10 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
 
   // Sans étape à annuler : le texte du document n'a pas changé.
   useEffect(() => {
-    if (nameOf) editor.update(() => $renameSlots(nameOf), { tag: [HISTORY_MERGE_TAG] });
+    if (!nameOf) return;
+    // La donnée qui vient d'être placée attend encore : sans ce passage, elle se fondrait dans l'étape d'avant.
+    editor.update(() => undefined, { discrete: true });
+    editor.update(() => $renameSlots(nameOf), { tag: [HISTORY_MERGE_TAG] });
   }, [editor, nameOf]);
 
   useEffect(() => {
@@ -542,6 +583,13 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
       },
       undo: () => void editor.dispatchCommand(UNDO_COMMAND, undefined),
       redo: () => void editor.dispatchCommand(REDO_COMMAND, undefined),
+      newStep: () => {
+        const h = history.current;
+        typed.current = null;
+        if (h.redoStack.length === 0) return;
+        h.redoStack = [];
+        steps.current?.onText({ undo: h.undoStack.length, redo: 0 }, false);
+      },
       addBlock: (key) => live.current.addBlock(key),
       setShape: (key) => {
         const shape = BLOCK_CHOICES.find((c) => c.key === key)?.shape;
@@ -795,7 +843,7 @@ export function PageEditorCore({ renderWidget, draft, blocks, pictures, onPictur
         const host = editor.getElementByKey(key);
         if (!host || !position.has(key)) return null;
         return createPortal(
-          renderWidget({ ...data, id: `page-${key}`, index: position.get(key)!, onChange: (next) => editor.update(() => { const n = $getNodeByKey(key); if ($isPageWidgetNode(n)) n.setWidget(next); }, { discrete: true }), onBelow: () => act(() => { const n = $getNodeByKey(key); if ($isPageNode(n)) $focusBlock(n.insertAfter($newLine(n)) as PageNode); }) }),
+          renderWidget({ ...data, id: `page-${key}`, index: position.get(key)!, onChange: (next) => setTyped(key, next), onBelow: () => act(() => { const n = $getNodeByKey(key); if ($isPageNode(n)) $focusBlock(n.insertAfter($newLine(n)) as PageNode); }) }),
           host,
           key,
         );
