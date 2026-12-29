@@ -54,6 +54,8 @@ test('permettre, déposer, relire, accepter et refuser', async () => {
     await chatgpt.getByRole('button', { name: 'Ajouter à ChatGPT' }).click();
     await expect(chatgpt.getByTestId('reading-propose')).toContainText('peut proposer des changements');
 
+    // Écrit après le clic : la phrase au-dessus se lisait déjà avant.
+    await expect.poll(() => readFileSync(join(reglages, 'config.toml'), 'utf8')).toContain('url = "');
     const config = readFileSync(join(reglages, 'config.toml'), 'utf8');
     const url = /url = "([^"]+)"/.exec(config)![1]!;
     const cle = /"X-Project-OS-Cle" = "([^"]+)"/.exec(config)![1]!;

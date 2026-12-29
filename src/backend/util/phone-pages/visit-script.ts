@@ -104,6 +104,8 @@ export const VISIT_SCRIPT = String.raw`(function () {
   }
   function touched() {
     unsaved = true;
+    // Pas encore gardé : l'écran ne le dit plus.
+    state.textContent = '';
     say('');
     clearTimeout(timer);
     timer = setTimeout(keep, 250);
