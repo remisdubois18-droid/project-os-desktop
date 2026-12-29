@@ -153,8 +153,9 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   // Créer un projet avec cette méthode.
   await rubriqueAuClavier(page, 'Portefeuille', 'Projets');
   await clavier(page, page.getByRole('button', { name: 'Nouveau projet' }));
+  await clavier(page, page.getByTestId('wizard-methods').locator('> summary'));
   await expect(page.getByRole('radio', { name: /Méthode au clavier/ })).toBeVisible();
-  await choisirRadio(page, page.getByRole('radio'), page.getByRole('radio', { name: /Méthode au clavier/ }));
+  await choisirRadio(page, page.getByRole('group', { name: 'Méthode du projet' }).getByRole('radio'), page.getByRole('radio', { name: /Méthode au clavier/ }));
   await clavier(page, page.getByRole('button', { name: 'Continuer' }));
   await ecrire(page, page.getByLabel('Nom du projet'), 'Projet au clavier');
   await clavier(page, page.getByRole('button', { name: 'Créer le projet' }));

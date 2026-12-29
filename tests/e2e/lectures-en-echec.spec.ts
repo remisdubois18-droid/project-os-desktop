@@ -144,7 +144,8 @@ test('Lectures en échec : dites une fois, « Réessayer » rétablit l’écran
     // Autre méthode choisie, non lue : la précédente, encore en mémoire, ne permet pas de créer.
     await fenetre.getByRole('button', { name: 'Retour' }).click();
     await pannes(app, ['methods.get']);
-    await fenetre.locator('fieldset.method-choices').first().getByRole('radio').and(page.locator(':not(:checked)')).first().check();
+    await fenetre.getByTestId('wizard-methods').locator('> summary').click();
+    await fenetre.getByRole('group', { name: 'Méthode du projet' }).getByRole('radio').and(page.locator(':not(:checked)')).first().check();
     await fenetre.getByRole('button', { name: 'Continuer' }).click();
     await expect(fenetre.locator('[data-read-failures]')).toContainText(PHRASE);
     await expect(fenetre.getByRole('button', { name: 'Créer le projet', exact: true })).toBeDisabled();

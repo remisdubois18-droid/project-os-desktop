@@ -89,7 +89,7 @@ test('premiers pas : nom, aide, recherche, nouveau projet et réouverture', asyn
     // 4) « Nouveau projet ».
     await partie(page, 'Ma journée');
     await page.getByRole('button', { name: 'Créer mon premier projet' }).click();
-    const wizard = page.getByRole('dialog', { name: /Nouveau projet — choisir une méthode/ });
+    const wizard = page.getByRole('dialog', { name: /Nouveau projet — type de projet/ });
     await expect(wizard).toBeVisible();
     await expect(wizard).not.toContainText(/\bv\d+\.\d+\.\d+/);
     await expect(wizard.getByText('Voir le détail')).toBeVisible();

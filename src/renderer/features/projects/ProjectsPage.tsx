@@ -80,7 +80,6 @@ export function ProjectsPage() {
   // D-720 : décrire son projet et relire le plan proposé par l'IA ; sans service branché, rien ne paraît.
   const [describing, setDescribing] = useState(false);
   const hasAssistant = useHasAssistant();
-  const templates = useQuery(() => call('projecttemplate.list', {}), [], (n) => n.some((x) => x.entityKind === 'project_template'));
   const boardTrigger = useRef<HTMLElement | null>(null);
   const openNewBoard = (e: { currentTarget: HTMLElement }) => {
     boardTrigger.current = e.currentTarget;
@@ -359,14 +358,6 @@ export function ProjectsPage() {
       {creating && (
         <NewProjectWizard
           onClose={() => setCreating(false)}
-          onTemplate={
-            (templates.data ?? []).some((t) => t.items > 0)
-              ? () => {
-                  setCreating(false);
-                  setFromTemplate(true);
-                }
-              : undefined
-          }
           onCreated={(id) => {
             setCreating(false);
             navigate({ kind: 'project', projectId: id });
