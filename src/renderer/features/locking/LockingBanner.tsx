@@ -417,7 +417,7 @@ export function LockingBanner() {
         <div className="banner banner-warning" role="alert" data-lock-failed>
           <strong>L’Espace de travail ne s’est pas verrouillé.</strong>{' '}
           {notice.why === 'later'
-            ? 'Un enregistrement, une projection, une sauvegarde ou un autre travail est en cours. Attendez sa fin ou arrêtez-le, puis cliquez de nouveau sur « Verrouiller ».'
+            ? 'Un enregistrement, une projection, une sauvegarde ou un autre travail est en cours. Attendez sa fin ou arrêtez-le, puis cliquez de nouveau sur le cadenas.'
             : `Une saisie en cours (« ${notice.at} ») n’a pas pu être mise à l’abri : l’Espace de travail est resté ouvert pour ne pas la perdre. Enregistrez-la ou fermez-la ; l’Espace de travail se verrouillera la prochaine fois.`}{' '}
           <Button size="sm" variant="ghost" onClick={lockNotice.close}>
             J’ai compris

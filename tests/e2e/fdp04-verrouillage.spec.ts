@@ -145,7 +145,7 @@ test('bouton « Verrouiller » : saisie gardée, page retrouvée après le mot d
 
     // Travail en cours : l'espace reste ouvert, l'écran dit pourquoi, et rien ne se verrouille plus tard dans le dos de la personne.
     await app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows()[0]!.webContents.send('pos:workspace-lock-refused', 'later'));
-    await expect(page.locator('[data-lock-failed]')).toContainText('cliquez de nouveau sur « Verrouiller »');
+    await expect(page.locator('[data-lock-failed]')).toContainText('cliquez de nouveau sur le cadenas');
     await page.getByRole('button', { name: 'J’ai compris' }).click();
 
     // Espace quitté par la personne : l'ouverture suivante reprend l'écran habituel.
