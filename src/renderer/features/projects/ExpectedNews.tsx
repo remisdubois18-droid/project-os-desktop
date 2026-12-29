@@ -1,7 +1,11 @@
-/** Création d'office (D-767, D-768) : ce que la méthode vient de créer, ou n'a pas pu créer, est dit une fois sur l'ordinateur du geste. */
+/**
+ * Création d'office (D-767, D-768) : ce que la méthode vient de créer, ou n'a pas pu créer, est dit une fois sur l'ordinateur du geste. Les
+ * documents reçoivent ici leur fichier (D-816), après le geste : un dossier partagé qui ne répond pas ne retient jamais une décision.
+ */
 import { useEffect, useRef } from 'react';
 import type { ChangeNotice } from '../../../core/contracts/entities';
-import { call, onAppEvent } from '../../api/client';
+import { call, onAppEvent, toApiError } from '../../api/client';
+import { plural } from '../../../core/domain/text';
 import { useToast, type ToastApi } from '../../components/toast';
 import { useNavigation, type Route } from '../../shell/navigation';
 
@@ -20,7 +24,10 @@ export function expectedNews(tell: () => ToastApi, open: (route: Route) => void)
       const { name, currentPhase } = project;
       // Une méthode sans étape n'a pas de rubrique « Étapes et jalons » : la fiche du projet dit la même chose.
       const steps = { actions: [{ label: 'Ouvrir', run: () => open({ kind: 'project', projectId, tab: currentPhase === null ? 'sheet' : 'phases' }) }] };
-      if (made.size > 0) tell().info(made.size === 1 ? `La méthode a créé d’office un élément dans « ${name} ».` : `La méthode a créé d’office ${made.size} éléments dans « ${name} ».`, steps);
+      const files = made.size === 0 ? null : await call('documents.fillExpected', { projectId, elements: [...made] }).catch((e: unknown) => ({ made: [], failed: [{ title: 'Fichiers des documents', why: toApiError(e).message }] }));
+      const written = files?.made.length ? ` ${plural(files.made.length, 'document a déjà son fichier', 'documents ont déjà leur fichier')}.` : '';
+      if (made.size > 0) tell().info(`${made.size === 1 ? 'La méthode a créé d’office un élément' : `La méthode a créé d’office ${made.size} éléments`} dans « ${name} ».${written}`, steps);
+      if (files?.failed.length) tell().error(`Des documents de « ${name} » sont créés, mais sans leur fichier`, [...files.failed.map((f) => `${f.title} : ${f.why}`), 'Ouvrez le document pour créer son fichier.']);
       if (refused) tell().error(`Des éléments prévus par la méthode n’ont pas pu être créés dans « ${name} »`, [currentPhase === null ? 'La raison est dans la fiche du projet.' : 'La raison est dans « Étapes et jalons ».']);
     }
   };

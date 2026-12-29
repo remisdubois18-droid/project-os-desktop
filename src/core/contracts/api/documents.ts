@@ -782,6 +782,8 @@ export const documentsParams = {
       .refine((l) => l.reduce((n, r) => n + r.itemIds.length, 0) <= EXPORT_IDS_MAX, `Une génération restreinte porte sur ${EXPORT_IDS_MAX.toLocaleString('fr-FR')} éléments au plus.`)
       .optional(),
   }),
+  /** Donne leur fichier aux documents que la méthode vient de créer d'office (D-816) : `elements`, documents attendus de la méthode. */
+  'documents.fillExpected': z.strictObject({ projectId: idSchema, elements: z.array(z.string().min(1).max(120)).max(200) }),
   /** Importe un fichier existant comme document géré (sans modèle). */
   'documents.importFile': z.strictObject({
     projectId: idSchema,
@@ -958,6 +960,8 @@ export interface DocumentsResults extends DocumentsExportsResults, DocumentsOpen
   'documents.list': DocumentSummary[];
   'documents.get': DocumentDetail;
   'documents.generate': { document: DocumentDetail; version: DocumentVersion; report: GenerationReport };
+  /** Un document sans modèle rattaché n'est cité nulle part ; `failed` : sa fiche reste, son fichier est à créer à la main. */
+  'documents.fillExpected': { made: { documentId: string; title: string }[]; failed: { documentId: string; title: string; why: string }[] };
   'documents.importFile': DocumentDetail;
   'documents.importVersion': DocumentDetail;
   'documents.syncExternal': { documentId: string; ref: string; version: number }[];
