@@ -22,6 +22,21 @@ export function takeRequestedMeeting(projectId: string): string | null {
   return asked;
 }
 
+/** Onglet « Réunions » affiché : une demande faite sans changer d'écran (recherche générale) n'y passe pas par un nouvel affichage. */
+let shown: (() => void) | null = null;
+
+export function whileMeetingsShown(onAsked: () => void): () => void {
+  shown = onAsked;
+  return () => {
+    if (shown === onAsked) shown = null;
+  };
+}
+
+/** À appeler après la navigation : l'onglet déjà affiché prend la demande restée en attente. */
+export function askShownMeetings(): void {
+  shown?.();
+}
+
 /** Passage demandé par « Lire le passage » (onglet Propositions) ou par la recherche générale (D-1074), pris une seule fois par le texte parlé de la réunion. */
 const passageRequests = new Map<string, { recordingId: string; range: PassageRange }>();
 

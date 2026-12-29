@@ -316,6 +316,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'search.run',
   'shell.chooseDirectory',
   'shell.chooseFile',
+  'shell.chooseFiles',
   'shell.chooseSaveFile',
   'shell.chooseSaveTarget',
   'shell.getBoardReminderSettings',

@@ -3,6 +3,8 @@
  * Une réserve n'est levée que par le clic d'une personne.
  */
 import { useMemo, useState } from 'react';
+import type { FieldValues, Item } from '../../../core/contracts/entities';
+import type { MethodDefinition } from '../../../core/contracts/method';
 import { deliverableMove } from '../../../core/deliverables/follow-up';
 import { isCoverImage } from '../../../core/domain/board-look';
 import { toIsoDate } from '../../../core/domain/dates';
@@ -11,7 +13,7 @@ import { fileLinkId, fileLinkName } from '../../../core/domain/link-fields';
 import { findType, findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
-import { groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
+import { countPoints, readGrid, groupReserves, isPending, RESERVE_STATUS_WORDS, resolveVisitsConfig, visitReport, visitsFigures, visitsOverview, type ReserveGrouping, type ReserveLine, type VisitLine, type VisitsConfig, type VisitsOverview } from '../../../core/visits';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { CoverImage } from '../../components/CoverImage';
@@ -24,10 +26,14 @@ import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
-import { Badge, Button, EmptyState, FormField, Tabs } from '../../components/ui';
+import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
 import type { ProjectContext } from '../types';
+import { useRunner } from '../../components/use-runner';
+import { GridDialog } from './GridDialog';
 import { LiftDialog } from './LiftDialog';
+import { PhotosDialog } from './PhotosDialog';
 import { PlanDialog } from './PlanDialog';
+import { attachPhotos, PHOTO_FILTER } from './visit-photos';
 import { VisitReportButton } from './VisitReportButton';
 
 const RESERVE_TONES: Record<ReserveLine['status'], string> = { open: 'warning', blocked: 'danger', lifted: 'success', cancelled: 'neutral' };
@@ -47,7 +53,28 @@ function useOverview(ctx: ProjectContext) {
   return { state, today, overview };
 }
 
-type Asked = { kind: 'lift'; row: ReserveLine; rev: number; to: string; comment: boolean; end: (saved: boolean) => void } | { kind: 'plan'; row: ReserveLine; rev: number | null; end: (saved: boolean) => void };
+/** Champs d'une réserve vue à cette visite : elle-même, et son lieu s'il s'écrit de la même façon des deux côtés. */
+function seenAt(def: MethodDefinition, config: VisitsConfig, v: VisitLine): FieldValues {
+  const { reserves: r, visits } = config;
+  // Un lieu écrit en toutes lettres se reprend ; un lieu choisi dans une liste ou désigné n'a pas la même valeur dans l'autre type.
+  const one = findType(def, r.typeKey)?.fields.find((f) => f.key === r.placeField);
+  const other = findType(def, visits!.typeKey)?.fields.find((f) => f.key === visits!.placeField);
+  return { ...(r.visitField ? { [r.visitField]: v.id } : {}), ...(one?.type === 'text' && other?.type === 'text' && v.place ? { [one.key]: v.place } : {}) };
+}
+
+/** Constats où une grille peut s'écrire : un texte de plusieurs lignes. */
+const gridFieldOf = (def: MethodDefinition, config: VisitsConfig): string | null => {
+  const v = config.visits;
+  return v?.notesField && findType(def, v.typeKey)?.fields.find((f) => f.key === v.notesField)?.type === 'longtext' ? v.notesField : null;
+};
+
+type End = (saved: boolean) => void;
+type Asked =
+  | { kind: 'spots'; preset?: FieldValues; end: End }
+  | { kind: 'grid'; row: VisitLine; item: Item; end: End }
+  | { kind: 'photos'; row: VisitLine; links: string[]; failed: string[]; end: End }
+  | { kind: 'lift'; row: ReserveLine; rev: number; to: string; comment: boolean; end: End }
+  | { kind: 'plan'; row: ReserveLine; rev: number | null; end: End };
 
 function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: ProjectContext; rows: readonly ReserveLine[]; config: VisitsConfig; overview: VisitsOverview; by: ReserveGrouping; today: string; onAsk: (a: Asked) => void }) {
   const def = ctx.method.definition;
@@ -171,18 +198,35 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
   );
 }
 
-function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: VisitsConfig; overview: VisitsOverview }) {
+function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config: VisitsConfig; overview: VisitsOverview; onAsk: (a: Asked) => void }) {
   const def = ctx.method.definition;
   const r = config.reserves;
   const addable = !!r.visitField && itemWritable(ctx.project, def, r.typeKey);
-  const placeOf = (v: VisitLine) => {
-    // Un lieu écrit en toutes lettres se reprend ; un lieu choisi dans une liste ou désigné n'a pas la même valeur dans l'autre type.
-    const one = findType(def, r.typeKey)?.fields.find((f) => f.key === r.placeField);
-    const other = findType(def, config.visits!.typeKey)?.fields.find((f) => f.key === config.visits!.placeField);
-    return one?.type === 'text' && other?.type === 'text' && v.place ? { [one.key]: v.place } : {};
+  const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
+  const writable = itemWritable(ctx.project, def, config.visits!.typeKey);
+  const gridField = gridFieldOf(def, config);
+  const photosField = config.visits!.photosField;
+  const { run, error, busy } = useRunner({ once: true });
+  const [sending, setSending] = useState('');
+  const addPhotos = (v: VisitLine, button: HTMLElement) => {
+    const end = rowGestureFocus(button);
+    void run(async () => {
+      const { paths, left } = await call('shell.chooseFiles', { title: `Photos de ${v.ref}`, filters: PHOTO_FILTER });
+      if (paths.length === 0) return;
+      try {
+        const done = await attachPhotos(call, v.id, photosField!, paths, (n) => setSending(`Ajout des photos de ${v.ref} : ${n + 1} sur ${paths.length}…`));
+        onAsk({ kind: 'photos', row: v, ...done, failed: [...done.failed, ...(left > 0 ? [`${plural(left, 'photo', 'photos')} de plus : ${paths.length} au plus à la fois.`] : [])], end });
+      } finally {
+        setSending('');
+      }
+    });
   };
   return (
     <div className="table-wrap">
+      <ErrorBanner error={error} title="Les photos n’ont pas été ajoutées." />
+      <p className="small" role="status">
+        {sending}
+      </p>
       <table className="table visits-table">
         <caption className="sr-only">Visites du projet</caption>
         <thead>
@@ -198,6 +242,9 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
         <tbody>
           {overview.visits.map((v) => {
             const report = visitReport(overview, v.id)!;
+            const item = items.get(v.id);
+            const points = gridField ? readGrid(String(item?.fields[gridField] ?? '')).points : [];
+            const open = v.status !== 'dropped';
             return (
               <tr key={v.id} data-visit={v.ref} data-status={v.status}>
                 <td>
@@ -211,6 +258,12 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
                 <td>
                   {v.reserveIds.length}
                   {v.reserveIds.length > 0 && <div className="visits-note">{v.open > 0 ? `dont ${v.open} à lever` : 'toutes levées'}</div>}
+                  {points.length > 0 && (
+                    <div className="visits-note" data-points>
+                      {plural(points.length, 'point contrôlé', 'points contrôlés')}, {plural(countPoints(points, 'ko'), 'non conforme', 'non conformes', 'aucun non conforme')}
+                      {countPoints(points, 'todo') > 0 && `, ${countPoints(points, 'todo')} à contrôler`}
+                    </div>
+                  )}
                 </td>
                 <td>
                   <Badge tone={VISIT_TONES[v.status]}>{v.stateLabel ?? 'Sans statut'}</Badge>
@@ -218,8 +271,23 @@ function Visits({ ctx, config, overview }: { ctx: ProjectContext; config: Visits
                 <td>
                   <div className="visits-gestures">
                     {addable && v.status !== 'dropped' && (
-                      <Button size="sm" aria-label={`Noter une réserve vue à ${v.ref}`} onClick={() => ctx.createItem(r.typeKey, { fields: { [r.visitField!]: v.id, ...placeOf(v) } })}>
+                      <Button size="sm" aria-label={`Noter une réserve vue à ${v.ref}`} onClick={() => ctx.createItem(r.typeKey, { fields: seenAt(def, config, v) })}>
                         Noter une réserve
+                      </Button>
+                    )}
+                    {addable && open && r.planField && (
+                      <Button size="sm" variant="ghost" aria-label={`Noter sur le plan des réserves vues à ${v.ref}`} onClick={(e) => onAsk({ kind: 'spots', preset: seenAt(def, config, v), end: rowGestureFocus(e.currentTarget) })}>
+                        Noter sur le plan…
+                      </Button>
+                    )}
+                    {writable && open && item && gridField && (
+                      <Button size="sm" variant="ghost" aria-label={`Points à contrôler pour ${v.ref}`} onClick={(e) => onAsk({ kind: 'grid', row: v, item, end: rowGestureFocus(e.currentTarget) })}>
+                        Points à contrôler…
+                      </Button>
+                    )}
+                    {writable && open && photosField && (
+                      <Button size="sm" variant="ghost" disabled={busy} aria-label={`Ajouter des photos à ${v.ref}`} onClick={(e) => addPhotos(v, e.currentTarget)}>
+                        Ajouter des photos…
                       </Button>
                     )}
                     {v.status !== 'dropped' && <VisitReportButton project={ctx.project} report={report} />}
@@ -302,6 +370,9 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
             Ajouter : {word(r.typeKey)}
           </Button>
         )}
+        {newReserve && r.planField && (
+          <Button onClick={(e) => setAsked({ kind: 'spots', end: rowGestureFocus(e.currentTarget) })}>Noter sur le plan…</Button>
+        )}
         {newVisit && (
           <Button variant={newReserve ? 'secondary' : 'primary'} onClick={() => ctx.createItem(v.typeKey)}>
             Ajouter : {word(v.typeKey)}
@@ -311,7 +382,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
       </PageActions>
       <MoreHelp lead="Chaque réserve dit qui doit la lever, où elle est et pour quand.">
         <p>
-          Les photos s’ajoutent dans la fiche de la réserve, une fois créée. Une réserve sans personne ni échéance prend celles de l’action qui la lève. « Compte rendu… »
+          « Noter sur le plan… » note les réserves d’un clic, l’une après l’autre. Les photos d’une réserve s’ajoutent dans sa fiche ; celles d’une visite, en une fois. Une réserve sans personne ni échéance prend celles de l’action qui la lève. « Compte rendu… »
           écrit une visite, avec ses réserves et leurs photos.
         </p>
       </MoreHelp>
@@ -330,7 +401,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
               onChange={setTab}
               label="Réserves ou visites"
             >
-              {tab === 'reserves' ? reserves : o.visits.length === 0 ? <p className="muted">Aucune visite notée.</p> : <Visits ctx={ctx} config={config} overview={o} />}
+              {tab === 'reserves' ? reserves : o.visits.length === 0 ? <p className="muted">Aucune visite notée.</p> : <Visits ctx={ctx} config={config} overview={o} onAsk={setAsked} />}
             </Tabs>
           ) : (
             reserves
@@ -338,6 +409,29 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
         </>
       )}
       {asked?.kind === 'lift' && <LiftDialog row={asked.row} rev={asked.rev} to={asked.to} commentRequired={asked.comment} config={r} today={today} onClose={close} />}
+      {asked?.kind === 'spots' && <PlanDialog ctx={ctx} config={r} rows={o.reserves} reserve={null} rev={null} preset={asked.preset} onClose={close} />}
+      {asked?.kind === 'grid' && (
+        <GridDialog
+          visit={asked.row}
+          item={asked.item}
+          notesField={gridFieldOf(def, config)!}
+          models={o.visits.flatMap((x) => {
+            const points = x.id === asked.row.id ? [] : readGrid(String(ctx.items.find((i) => i.id === x.id)?.fields[gridFieldOf(def, config)!] ?? '')).points;
+            return points.length > 0 ? [{ label: `${x.ref} ${x.title}`, points }] : [];
+          })}
+          reserve={newReserve && r.visitField ? { typeKey: r.typeKey, fields: seenAt(def, config, asked.row), titles: o.reserves.filter((x) => x.visitId === asked.row.id).map((x) => x.title) } : null}
+          onClose={close}
+        />
+      )}
+      {asked?.kind === 'photos' && (
+        <PhotosDialog
+          visit={asked.row}
+          links={asked.links}
+          failed={asked.failed}
+          reserves={newReserve && r.visitField && r.photosField ? { projectId: ctx.project.id, visitId: asked.row.id, visitField: v!.photosField!, typeKey: r.typeKey, photosField: r.photosField, fields: seenAt(def, config, asked.row) } : null}
+          onClose={close}
+        />
+      )}
       {asked?.kind === 'plan' && <PlanDialog ctx={ctx} config={r} rows={o.reserves} reserve={asked.row} rev={asked.rev} onClose={close} />}
     </section>
   );

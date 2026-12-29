@@ -9,6 +9,7 @@ import { hasTimings, speakersOf } from '../../../core/recordings/voices';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { plural } from '../../components/text';
+import { useToast } from '../../components/toast';
 import { useLockGuard } from '../../components/leave-guard';
 import { Button } from '../../components/ui';
 import { decodeAudioToWav } from './decodeAudio';
@@ -25,6 +26,7 @@ export function sampleOf(text: string, max = 90): string {
 
 export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onChanged }: { transcript: TranscriptDetail; meetingId: string; hasSound: boolean; readOnly: boolean; onChanged: () => void }) {
   const uid = useId();
+  const toast = useToast();
   const speakers = speakersOf(t.segments);
   const state = useQuery(() => (speakers.length ? call('recordings.meeting', { meetingId }) : Promise.resolve(null)), [meetingId, speakers.length > 0]);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -41,15 +43,16 @@ export function VoicesStep({ transcript: t, meetingId, hasSound, readOnly, onCha
   if (t.deletedAt || (!speakers.length && !canSeparate)) return null;
   const busy = stage !== 'idle';
 
-  const act = async (fn: () => Promise<string | null>) => {
+  const act = async (fn: () => Promise<string>) => {
     cancelled.current = false;
     setCancelling(false);
     setFailure(null);
     setNote(null);
     try {
       const said = await fn();
-      setNote(said);
-      if (said) onChanged();
+      // En notification : la nouvelle version du texte remplace ce cadre, parfois avant même la fin du geste.
+      toast.success(said);
+      onChanged();
     } catch (e) {
       const f = failureOf(e);
       if (f.kind === 'cancelled') setNote('Reconnaissance des voix annulée : le texte n’a pas changé.');

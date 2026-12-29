@@ -35,7 +35,7 @@ import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { MeetingView } from './MeetingView';
 import { useAskedOnce } from '../../components/asked-once';
-import { peekRequestedMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
+import { peekRequestedMeeting, takeRequestedMeeting, whileMeetingsShown } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { AccessFields, accessLinkProblem, BEFORE_SESSION_TEXTS, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
@@ -693,6 +693,17 @@ function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const [preparing, setPreparing] = useState<string | null>(ctx.opening?.reportId ?? null);
   // Remonte la réunion ouverte après une préparation : son dossier de séance relit le point remis.
   const [prepared, setPrepared] = useState(0);
+  // Demandée alors que cet onglet est déjà affiché (recherche générale) : la réunion se rouvre, au passage demandé s'il y en a un.
+  useEffect(
+    () =>
+      whileMeetingsShown(() => {
+        const asked = takeRequestedMeeting(ctx.project.id);
+        if (asked === null) return;
+        setSelected(asked);
+        setPrepared((n) => n + 1);
+      }),
+    [ctx.project.id],
+  );
   const today = toIsoDate(new Date());
   const meetings = list.data ?? [];
   const upcoming = meetings.filter((m) => !m.date || m.date >= today);

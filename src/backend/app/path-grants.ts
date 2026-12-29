@@ -25,6 +25,7 @@
  */
 import { isAbsolute, posix, resolve, win32 } from 'node:path';
 import type { ApiResponse } from '../../core/contracts/api';
+import { CHOSEN_FILES_MAX } from '../../core/contracts/api/shell';
 import { DIRECTORY_PURPOSES, guardedPathParams, WORKSPACE_LOCATION_PROBE, NETWORK_GUARDED_PATH_PARAMS, PATH_GRANT_MAX_MS, PATH_GRANT_TTL_MS, PATH_NOT_CHOSEN, type PathAccess, type PathNotChosenDetails } from '../../core/contracts/path-access';
 import type { Whereabouts } from '../shared/chosen';
 import { isSymbolicLinkPath, LINK_REFUSAL } from '../util/bounded-file';
@@ -164,6 +165,12 @@ export class PathGrants {
       case 'shell.chooseFile':
         if (typeof result === 'string') this.add(result, { scope: 'file', read: true, write: false }, facts);
         return;
+      case 'shell.chooseFiles': {
+        // Chaque fichier choisi a son propre accord, en lecture seule.
+        const paths = (result as { paths?: unknown } | null)?.paths;
+        if (Array.isArray(paths)) for (const p of paths.slice(0, CHOSEN_FILES_MAX)) if (typeof p === 'string') this.add(p, { scope: 'file', read: true, write: false }, facts);
+        return;
+      }
       case 'shell.chooseSaveFile':
         if (typeof result === 'string') this.add(result, { scope: 'file', read: true, write: true }, facts);
         return;
