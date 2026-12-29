@@ -16,6 +16,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Des rubriques changent de place : « Déploiement » et « Programme » dans « Planning », « Réserves et visites » dans « Tâches »,
   « Exigences et preuves » dans « Risques et décisions », « Enseignements » dans « Fiche projet ».
 - Le registre des décisions distingue la date d’une décision prise et celle d’une décision à prendre.
+- « Projets » ne propose plus un instant « Créer mon premier projet » quand il ne vous reste que des projets clôturés ou archivés.
 
 ### Assistants IA
 
