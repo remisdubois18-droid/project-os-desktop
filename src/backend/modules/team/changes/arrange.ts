@@ -923,9 +923,9 @@ class Pass {
     return e.table.scope === 'team' && this.isCited(e.table, now);
   }
 
-  /** Un programme cité par le classement d'un projet, ou par une demande restée sur cet ordinateur. */
+  /** Un programme cité par le classement d'un projet, ou par une demande ou un objectif restés sur cet ordinateur. */
   private isCitedHere(table: ExchangedTable, now: Row): boolean {
-    if (table.name === 'portfolio_programs' && this.db.get('SELECT 1 AS x FROM portfolio_project_class WHERE program_id = ?1 UNION ALL SELECT 1 FROM portfolio_goals WHERE program_id = ?1 LIMIT 1', now.id)) return true;
+    if (table.name === 'portfolio_programs' && this.db.get('SELECT 1 AS x FROM portfolio_project_class WHERE program_id = ? LIMIT 1', now.id)) return true;
     return (this.catalog.childrenOf.get(table.name) ?? []).some(({ table: child, reference: r }) =>
       this.db.all<Row>(`SELECT * FROM ${q(child.name)} WHERE ${r.from.map((x) => `${q(x)} = ?`).join(' AND ')}`, ...r.to.map((x) => now[x])).some((c) => this.home(child, keyOf(child, c)) === null),
     );

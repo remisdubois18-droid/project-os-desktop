@@ -1,7 +1,7 @@
 /** Objectifs, les plus pressants d'abord (D-578) : la mesure, la cible, le chemin fait et l'état en mots. */
 import type { PortfolioGoal } from '../../../../core/contracts/api/portfolio-goals';
 import { formatDateFr } from '../../../../core/domain/dates';
-import { gainSentence, goalGain, goalStatus, goalValue, sortGoals, type GoalStatus } from '../../../../core/portfolio/goals';
+import { gainSentence, goalGain, goalStatus, goalValue, leftOutText, sortGoals, type GoalStatus } from '../../../../core/portfolio/goals';
 import { Avatar } from '../../../components/Avatar';
 import { Sign } from '../../../components/icons';
 import { useLateCount } from '../../../components/late-days';
@@ -35,6 +35,7 @@ export function GoalList({ goals, today, programName, onOpen }: { goals: readonl
                 {from && g.dueOn ? ' · ' : ''}
                 {g.dueOn && `Pour le ${formatDateFr(g.dueOn)}`}
               </span>
+              {g.leftOut && <span className="demand-from">{leftOutText(g.leftOut)}</span>}
               {gain && <span className="demand-from">{`Gain : ${gainSentence(gain, g.gainUnit)}`}</span>}
             </div>
             <div className="goal-path">

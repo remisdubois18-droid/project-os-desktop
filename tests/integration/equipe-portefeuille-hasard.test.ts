@@ -75,8 +75,12 @@ describe('trois administrateurs au hasard', () => {
       expect(new Set(requests.map((r) => r.ref)).size).toBe(requests.length);
       expect(await p.app.call('portfolio.arbitrations', {})).toHaveLength(tel.portfolio_arbitrations?.length ?? 0);
       await p.app.call('portfolio.selections', { today: '2026-11-09' });
+      const buts = await p.app.call('portfolio.goals', undefined);
+      expect(buts).toHaveLength(tel.portfolio_goals?.length ?? 0);
+      expect(buts.flatMap((g) => g.gains)).toHaveLength(tel.portfolio_goal_gains?.length ?? 0);
+      expect(await p.app.call('portfolio.freezes', undefined)).toHaveLength(tel.portfolio_freezes?.length ?? 0);
     }
-    for (const nom of ['demander', 'décider', 'arbitrer', 'effacer un projet à soi', 'faire un projet d’une demande']) expect(faits.get(nom) ?? 0, nom).toBeGreaterThan(0);
+    for (const nom of ['demander', 'décider', 'arbitrer', 'effacer un projet à soi', 'faire un projet d’une demande', 'poser un objectif', 'mesurer', 'noter un gain', 'interdire une période', 'compter un type']) expect(faits.get(nom) ?? 0, nom).toBeGreaterThan(0);
     if (process.env.EQUIPE_GESTES) process.stderr.write(`${JSON.stringify([...faits])}\n${JSON.stringify(Object.entries(tel).map(([t, l]) => [t, l.length]))}\n${JSON.stringify(a.s.db.all('SELECT tbl, reason, count(*) AS n FROM team_aside GROUP BY tbl, reason'))}\n`);
 
     // Une personne nommée après coup lit tout d'un seul tenant.

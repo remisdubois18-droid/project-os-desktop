@@ -15,6 +15,7 @@ import { Button, ErrorBanner, Spinner } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
 import { useNavigation } from '../../../shell/navigation';
 import { ProjectName } from '../shared';
+import { SharingNote } from '../SharingNote';
 import { FreezeDialog, type FreezeProject } from './FreezeDialog';
 import { clashText, freezeProjects, freezeWhen, moreClashesText, releaseName, releaseWhen } from './release-text';
 import '../demand.css';
@@ -145,6 +146,7 @@ export function ReleasesPanel({ today }: { today: string }) {
   return (
     <div className="portfolio-panel demand-programs">
       <ErrorBanner error={q.error ?? all.error ?? error} />
+      <SharingNote />
       <section aria-label="Mises en production à venir">
         <p className="muted" data-portfolio="mises-en-production">
           {plural(d.releases.length, 'mise en production à venir', 'mises en production à venir', 'Aucune mise en production à venir')}

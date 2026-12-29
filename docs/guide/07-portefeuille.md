@@ -529,6 +529,8 @@ Les gains s’additionnent. La fiche du programme donne le total de ses objectif
 - Un projet clôturé ou archivé compte dans l’avancement et le budget du programme. Il ne compte plus dans les alertes.
 - Un jour porte une seule mesure. La noter de nouveau la corrige, **Retirer** l’efface.
 - Un programme ou un objectif ne se supprime pas, il se met de côté. **Mis de côté**, en bas de la vue, permet de le remettre.
+- En équipe, les objectifs et leurs gains sont communs aux administrateurs, et à eux seuls. Un objectif qui suit ses projets dit combien ne sont
+  pas comptés, quand certains ne sont pas sur votre ordinateur.
 - Pour un programme : sa fiche, **Autres gestes**, puis **Mettre ce programme de côté**. Pour un objectif : sa fenêtre, puis
   **Mettre de côté**.
 
@@ -611,6 +613,7 @@ Pour noter une période où rien ne doit être mis en production :
 - Deux mises en production du même jour ne sont plus signalées si leurs déroulés heure par heure ne se croisent pas.
 - **Ce qui compte comme une mise en production**, à déplier, choisit les types d’éléments montrés ici.
 - Une mise en production sans date est comptée en haut, mais ne peut pas être comparée.
+- En équipe, les périodes et les types comptés sont communs aux administrateurs, et à eux seuls.
 
 ## Dépendances entre projets
 

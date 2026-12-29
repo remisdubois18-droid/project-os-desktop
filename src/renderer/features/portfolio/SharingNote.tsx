@@ -1,4 +1,4 @@
-/** Avec qui les demandes et les arbitrages sont partagés (D-543) : une ligne sous le titre, et rien quand il n'y a rien à dire. */
+/** Avec qui les demandes, les arbitrages (D-543), les objectifs et les périodes interdites (D-1170) sont partagés : une ligne sous le titre, et rien quand il n'y a rien à dire. */
 import type { PortfolioSharing } from '../../../core/contracts/api/portfolio-demand';
 import { call } from '../../api/client';
 import { useQuery } from '../../api/hooks';

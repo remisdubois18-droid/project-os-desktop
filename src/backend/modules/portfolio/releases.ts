@@ -7,6 +7,7 @@ import { stateCategory } from '../../../core/domain/method-model';
 import { computeReleases, releaseTypeKeys, releaseTypes, type ReleaseRunsheet } from '../../../core/portfolio/releases';
 import { localDay } from '../../../core/reminders/personal';
 import type { WorkspaceSession } from '../../workspace/session';
+import { citedNames } from './goals';
 import type { PortfolioService } from './service';
 
 interface FreezeRow {
@@ -53,7 +54,7 @@ export function saveFreeze(s: WorkspaceSession, p: ApiParams<'portfolio.saveFree
       s.db.run('INSERT INTO portfolio_freezes (id, title, reason, starts_on, ends_on, scope, created_at, created_by, updated_at, updated_by, rev) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)', id, p.title, p.reason, p.startsOn, p.endsOn, scope, at, by, at, by);
     }
     for (const projectId of p.projectIds ?? []) s.db.run('INSERT INTO portfolio_freeze_projects (freeze_id, project_id) VALUES (?, ?)', id, projectId);
-    const names = (ids: readonly string[] | null) => (ids === null ? 'Tous les projets' : ids.map((x) => s.projects.get(x).name).sort((a, b) => a.localeCompare(b, 'fr')).join(', '));
+    const names = (ids: readonly string[] | null) => (ids === null ? 'Tous les projets' : citedNames(s, ids));
     const changes = before
       ? [
           { field: 'title', before: before.title, after: p.title },
