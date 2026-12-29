@@ -8,7 +8,7 @@ import { build as viteBuild } from 'vite';
 import { copyFileSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { createBundleNet } from './bundle-net.mjs';
-import { COMPONENTS_FILE, NOTICES_FILE, componentsList, nativeNotices } from './composants-livres.mjs';
+import { COMPONENTS_FILE, NOTICES_FILE, SCAN_FILES, componentsList, nativeNotices } from './composants-livres.mjs';
 import { noticesText, shippedClosure } from './licences-lib.mjs';
 import { oneManifestPins } from './one-manifest-pins.mjs';
 import { PINS_FILE, sourcePins } from './empreintes-composants.mjs';
@@ -90,6 +90,22 @@ net.checkMetafile(
     define: { ...common.define, 'import.meta.url': '"pos-pdf-text://lecteur/reader.js"' },
   })).metafile,
 );
+// D-1084 : page qui reconnaît le texte des scans, avec le moteur Tesseract, son modèle français et les décodeurs d'images de pdf.js.
+net.checkMetafile(
+  (await build({
+    ...common,
+    platform: 'browser',
+    format: 'iife',
+    target: 'chrome140',
+    entryPoints: ['src/renderer/components/viewer/scan-text-page.ts'],
+    outfile: 'dist/scan-text/reader.js',
+    define: { ...common.define, 'import.meta.url': '"pos-scan-text://lecteur/reader.js"' },
+  })).metafile,
+);
+for (const f of SCAN_FILES) {
+  if (sha256Of(f.from) !== f.sha256) throw new Error(`${f.from} : absent ou différent de celui qui a été relu (npm ci, scripts/composants-livres.mjs).`);
+  copyFileSync(f.from, `dist/scan-text/${f.name}`);
+}
 net.checkMetafile((await build({ ...common, entryPoints: ['src/preload/preload-sealed-page.ts'], outfile: 'dist/preload/preload-sealed-page.js' })).metafile);
 // Mêmes pages pour les sections OneNote, l'export XLSB et les bases LibreOffice (`src/main/received-file-hosts.ts`). `worker.mjs` n'est pas regroupé : il
 // vient du composant SheetJS livré, contrôlé par empreinte.

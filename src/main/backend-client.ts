@@ -12,6 +12,7 @@ import type { ApiResponse } from '../core/contracts/api';
 import type { PackedResponse } from '../core/contracts/bridge-pack';
 import type { ChangeNotice, WorkspaceInfo, WorkspaceOpening } from '../core/contracts/entities';
 import { PosError, type PosErrorData } from '../core/contracts/errors';
+import type { ScanKind, ScanResult } from '../core/documents/scan-text';
 import type { OnePageInput, SealedOutcome, XlsbPageInput } from '../core/documents/sealed-readers';
 import type { OdbReadInput } from '../core/imports/odb-reader';
 import { MicrophoneGate } from '../backend/app/media-gate';
@@ -35,6 +36,8 @@ export interface BackendClientDeps {
   /** D-652 : proxy réglé dans Windows pour une origine (`proxy-finder.ts`) ; absent : liaison directe. */
   findProxy?: (origin: unknown) => Promise<string>;
   /** SAP-06 : sections OneNote et export XLSB en bac à sable (`received-file-hosts.ts`) ; absents : la lecture est refusée. */
+  /** D-1084 : texte reconnu sur une image ou un PDF scanné (`scan-text-host.ts`). */
+  readScan?: (input: { kind: ScanKind; bytes: Uint8Array }) => Promise<ScanResult>;
   readOne?: (input: OnePageInput, limits: { timeoutMs: number }) => Promise<SealedOutcome>;
   convertXlsb?: (input: XlsbPageInput) => Promise<SealedOutcome>;
   /** D-751 : bases LibreOffice, de même. */
@@ -84,11 +87,12 @@ export class BackendClient {
     // SAP-06 : sans lecteur ici, la partie locale reçoit « illisible » plutôt qu'une lecture hors bac à sable cachée.
     const pdfTextReader = deps.pdfTextReader;
     peer.handle<{ bytes: Uint8Array }>('pdf.text', ({ bytes }) => (pdfTextReader ? pdfTextReader.read(Uint8Array.from(bytes)) : { ok: false, error: 'unreadable' }));
-    const { readOne, convertXlsb, readOdb } = deps;
+    const { readOne, convertXlsb, readOdb, readScan } = deps;
     const unavailable: SealedOutcome = { ok: false, reason: 'stopped' };
     peer.handle<{ input: OnePageInput; timeoutMs: number }>('one.read', ({ input, timeoutMs }) => (readOne ? readOne({ mode: input.mode, module: Uint8Array.from(input.module), input: Uint8Array.from(input.input) }, { timeoutMs }) : unavailable));
     peer.handle<{ input: XlsbPageInput }>('xlsb.convert', ({ input }) => (convertXlsb ? convertXlsb({ engine: Uint8Array.from(input.engine), worker: Uint8Array.from(input.worker), source: Uint8Array.from(input.source) }) : unavailable));
     peer.handle<{ input: OdbReadInput }>('odb.read', ({ input }) => (readOdb ? readOdb(input) : unavailable));
+    peer.handle<{ input: { kind: ScanKind; bytes: Uint8Array } }>('scan.read', ({ input }) => (readScan ? readScan({ kind: input.kind, bytes: Uint8Array.from(input.bytes) }) : { ok: false, error: 'stopped' }));
     serveExtensionHost(peer, deps.extensionHost);
     this.stopNodeChildren = serveNodeHost(peer, deps.nodeHost);
   }

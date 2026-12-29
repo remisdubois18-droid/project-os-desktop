@@ -43,7 +43,7 @@ function missingSentences(unread: readonly string[], cut: boolean): string[] {
   const more = unread.length - UNREAD_NAMED;
   const names = `${unread.slice(0, UNREAD_NAMED).join(', ')}${more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}`;
   return [
-    ...(unread.length === 0 ? [] : [`${plural(unread.length, 'pièce jointe n’a pas pu être lue', 'pièces jointes n’ont pas pu être lues')} (fichier absent, modifié ou trop gros), à vérifier à la main : ${names}.`]),
+    ...(unread.length === 0 ? [] : [`${plural(unread.length, 'pièce jointe n’a pas pu être lue', 'pièces jointes n’ont pas pu être lues')} (fichier absent, modifié ou trop gros, scan pas encore reconnu), à vérifier à la main : ${names}.`]),
     ...(cut ? ['Trop de pièces jointes portent ces mots : leur liste est incomplète. Cherchez aussi dans « Rechercher ou demander ».'] : []),
   ];
 }
@@ -234,6 +234,8 @@ export async function gatherPerson(s: WorkspaceSession, people: readonly PersonR
     for (const rows of scanPages(s.db, t)) {
       for (const row of rows) {
         if (t.name === 'events') g.event(row);
+        // D-1084 : un texte par contenu ; il se montre à chaque version qui le porte, une pièce jointe est lue plus bas.
+        else if (t.name === 'search_scans') for (const v of s.db.all<Record<string, unknown>>("SELECT document_id AS item_id, project_id, created_at FROM document_versions WHERE sha256 = ? AND content_text = ''", row.sha256)) g.row({ ...t, text: ['text'] }, { ...v, text: row.text });
         else g.row(t, row);
       }
       await yieldTurn();

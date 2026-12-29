@@ -35,7 +35,9 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'board_done', owner: 'boards', columns: ['item_id', 'project_id'] },
   // Mandat D-288, tranche X-S (S32-a) : texte de chaque version d'un document (lu tel que le module Documents l'a gardé à
   // l'écriture), archivage du document, état des visas de la version. Lecture seule.
-  { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'content_text', 'created_at'] },
+  { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'file_name', 'relative_path', 'sha256', 'content_text', 'created_at'] },
+  // D-1084 : texte reconnu sur les scans, par empreinte ; seule table du module, écrite par `scan-texts.ts`.
+  { table: 'search_scans', owner: 'search', columns: ['sha256', 'state', 'text', 'read_at'] },
   { table: 'document_details', owner: 'documents', columns: ['document_id', 'project_id', 'archived_at'] },
   { table: 'doc_review_circuits', owner: 'docreviews', columns: ['id', 'project_id', 'document_id', 'version_id', 'state'] },
   { table: 'doc_review_reviewers', owner: 'docreviews', columns: ['circuit_id', 'project_id', 'verdict'] },
@@ -86,16 +88,17 @@ export const SQL = {
    * Versions des documents d'un projet (mandat D-288, X-S) : **toutes** les versions, pas seulement la dernière, avec leur document
    * (jointure sur le même projet : une version forgée d'un autre projet est ignorée) et l'archivage du document (détails joints sur
    * le même projet ; absents, le document n'est pas archivé ; leur présence dit « document géré » comme le module Documents). Une
-   * version sans texte n'est jamais lue. Ordre : document puis numéro de version (clé unique `document_id, version`), pour comparer
+   * version sans texte n'est jamais lue ; celle d'un scan l'est par le texte reconnu (D-1084). Ordre : document puis numéro de version (clé unique `document_id, version`), pour comparer
    * une version à la précédente du même document. Paramètres : projet, document et version après lesquels lire, taille de la page.
    */
   documentVersionsPage:
-    'SELECT v.id AS id, v.document_id AS document_id, v.version AS version, v.content_text AS content_text, v.created_at AS created_at, ' +
+    'SELECT v.id AS id, v.document_id AS document_id, v.version AS version, CASE WHEN v.content_text <> \'\' THEN v.content_text ELSE s.text END AS content_text, v.created_at AS created_at, ' +
     'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at, d.archived_at AS archived_at, ' +
     'd.document_id AS details_id ' +
     'FROM document_versions v JOIN items i ON i.id = v.document_id AND i.project_id = v.project_id ' +
     'LEFT JOIN document_details d ON d.document_id = v.document_id AND d.project_id = v.project_id ' +
-    "WHERE v.project_id = ?1 AND v.content_text <> '' AND (v.document_id > ?2 OR (v.document_id = ?2 AND v.version > ?3)) " +
+    "LEFT JOIN search_scans s ON s.sha256 = v.sha256 AND v.content_text = '' " +
+    "WHERE v.project_id = ?1 AND (v.content_text <> '' OR s.text <> '') AND (v.document_id > ?2 OR (v.document_id = ?2 AND v.version > ?3)) " +
     'ORDER BY v.document_id, v.version LIMIT ?4',
   /** Circuits de visa d'un projet (X-S), joints à leur document sur le même projet ; lus seulement si une version est trouvée. */
   reviewCircuits:

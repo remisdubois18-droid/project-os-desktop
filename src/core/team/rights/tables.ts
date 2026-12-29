@@ -368,6 +368,7 @@ export const KEPT_HERE: Readonly<Record<string, string>> = {
   stored_contents: 'contenus présents ici, tenus par des déclencheurs',
   ref_counters: 'compteurs des références, recalculés ici',
   link_ends: 'bouts de liens de l’ancien mode équipe',
+  search_scans: 'texte reconnu ici sur les scans',
   activity_seen: 'ce que la personne a déjà lu',
   board_models: 'modèles de tableau de la personne',
   document_working_copies: 'copies de travail de cet ordinateur',
