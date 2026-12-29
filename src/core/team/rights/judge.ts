@@ -409,8 +409,15 @@ class ProjectJudge {
     if (signs && !isGone(row) && typeof name !== 'string') return true;
     const takes = (value: TeamValue | undefined, names: ReadonlySet<string>) => typeof value === 'string' && !isErased(value) && names.has(memberNameKey(value));
     if (takes(name, (row.kind === 'insert' ? this.author : this.facts.namesAt(row.table, row.key)).otherNames)) return true;
-    // Toute colonne qui nomme une personne, quand elle est écrite, ne porte jamais le nom d'un autre membre (EQ-5, EQ-9).
-    if (!isGone(row)) for (const col of rule.authored ?? []) if (takes(valueOf(row, col), this.author.otherNames)) return true;
+    // Toute colonne qui nomme une personne, quand elle est écrite, ne porte jamais le nom d'un autre membre (EQ-5, EQ-9). Un lot reporte toute la ligne :
+    // une mise à jour qui laisse la colonne sur le nom déjà en place ne la pose pas (modifier l'élément d'un autre reste permis), seul un nom d'un autre
+    // réellement posé est refusé.
+    if (!isGone(row)) for (const col of rule.authored ?? []) {
+      const value = valueOf(row, col);
+      if (!takes(value, this.author.otherNames)) continue;
+      if (row.kind === 'update' && (this.shownTo(row)?.[col] ?? null) === (value ?? null)) continue;
+      return true;
+    }
     return false;
   }
 
