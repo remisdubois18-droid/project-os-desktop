@@ -44,6 +44,7 @@ import { useOpenSheet } from '../../components/open-sheets';
 import { CardComments, versionTopic } from '../projects/CardComments';
 import { Sign } from '../../components/icons';
 import { MenuButton, type MenuEntry } from '../../components/Menu';
+import { ConversionWait } from '../../components/viewer/ConversionWait';
 import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 import { projectWritable, teamRightNote } from '../../../core/domain/project-writable';
@@ -435,6 +436,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
   const openedAtFirst = useRef<boolean | null>(null);
   const runner = useRunner();
   const { run, error, busy } = runner;
+  const [converting, setConverting] = useState<string | null>(null);
 
   const d = detail.data;
   const editing = (native?.documentId === documentId || viewing?.documentId === documentId) && d?.item.id === documentId;
@@ -578,6 +580,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
           {gestures.length > 0 && <MenuButton bare floating label={<Sign kind="more" />} ariaLabel="Autres gestes du document" testId="document-menu" entries={gestures} />}
         </div>
       </header>
+      {converting && <ConversionWait what={converting} />}
       <ErrorBanner error={error} title={error ? 'L’opération n’a pas abouti' : undefined} />
       <ErrorBanner error={detail.error} />
 
@@ -815,7 +818,7 @@ export function DocumentView({ documentId, ctx, openNative, startInEdit, initial
                     )}
                     <td className="documents-version-actions">
                       <VersionGestures
-                        target={{ documentId, versionId: v.id, version: v.version, fileName: v.fileName, title: d.item.title, runner }}
+                        target={{ documentId, versionId: v.id, version: v.version, fileName: v.fileName, title: d.item.title, runner, onConverting: setConverting }}
                         v={v}
                         shown={v.id === version?.id}
                         native={NATIVE_EDITABLE.test(v.fileName)}

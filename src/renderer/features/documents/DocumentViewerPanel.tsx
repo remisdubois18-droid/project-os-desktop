@@ -11,9 +11,10 @@ import type { ApiResult } from '../../../core/contracts/api';
 import { call } from '../../api/client';
 import { Button } from '../../components/ui';
 import { ViewerContentView, ViewerFrame } from '../../components/viewer/DocumentViewer';
+import { ConversionWait } from '../../components/viewer/ConversionWait';
 import { helpNeeded, LibreOfficeHelp, type HelpNeeded } from '../../components/viewer/LibreOfficeHelp';
 import { PlacedComments, type LeaveViewer, type PlacedCommentsAsk } from './PlacedComments';
-import { isPresentationName, savedVersionNote, TEXT_PREVIEW_HINT, VIEWER_WAIT, VIEWER_WAIT_CONVERTED, viewerTitle } from '../../components/viewer/viewer-text';
+import { isPresentationName, savedVersionNote, TEXT_PREVIEW_HINT, viewerTitle } from '../../components/viewer/viewer-text';
 
 type View = ApiResult<'documents.viewVersion'>;
 
@@ -79,9 +80,8 @@ export function DocumentViewerPanel({
         </p>
       )}
       {state.kind === 'loading' && (
-        <div role="status" aria-live="polite" data-viewer-loading>
-          <p>{VIEWER_WAIT}</p>
-          {converted && <p className="small muted">{VIEWER_WAIT_CONVERTED}</p>}
+        <div data-viewer-loading>
+          <ConversionWait converted={converted} />
         </div>
       )}
       {state.kind === 'error' && state.help && <LibreOfficeHelp state={state.help.state} family={state.help.family} onFound={() => setReload((n) => n + 1)} onOpenInEditor={onOpenInEditor} />}
