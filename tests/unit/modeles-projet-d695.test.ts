@@ -162,7 +162,7 @@ describe('la méthode a changé', () => {
     later.phases = later.phases.filter((p) => p.key !== 'realisation');
     later.projectRoles = [];
     const { content: fit, lost } = fitTemplate(content, later);
-    expect(lost).toEqual({ items: ['Rapport'], values: 2, phases: 1, links: 0, roles: 1 });
+    expect(lost).toEqual({ items: ['Rapport'], values: 2, phases: 1, links: 0, meetings: [], flows: [], roles: 1 });
     expect(fit.items[1]!.phase).toBe('cadrage');
     expect(content).toEqual(before);
     expect(() => checkProjectTemplate(fit)).not.toThrow();
