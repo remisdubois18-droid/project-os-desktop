@@ -260,12 +260,15 @@ class ProjectJudge {
       if (this.right.owner) continue;
       // Partager un projet, ou y reprendre un fichier de projet, envoie des lignes écrites avant l'équipe : le responsable seul signe pour un autre.
       if (!this.signed(row)) return { code: 'notYours' };
-      if (this.takesName(row)) return { code: 'otherName' };
-      if (this.speaksForReviewer(row)) return { code: 'notReviewer' };
       const need = this.need(row);
       if ('code' in need) return need;
-      // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite.
-      if (need.some((all) => !all.some((n) => lacks(this.right, n)))) continue;
+      // Plusieurs façons d'avoir le droit : aucune ne suffit, la première est dite. Sans le droit sur la rubrique, c'est le refus dit, avant tout
+      // contrôle du nom : une personne qui ne peut pas toucher la rubrique l'apprend d'abord, le nom d'auteur ne se regarde que sur ce qu'elle pourrait écrire.
+      if (need.some((all) => !all.some((n) => lacks(this.right, n)))) {
+        if (this.takesName(row)) return { code: 'otherName' };
+        if (this.speaksForReviewer(row)) return { code: 'notReviewer' };
+        continue;
+      }
       for (const n of need[0] ?? []) if (lacks(this.right, n) && missing.get(n.rubric) !== 'delete') missing.set(n.rubric, n.right);
     }
     if (this.purging && !this.right.owner) for (const n of this.every('delete')) if (lacks(this.right, n)) missing.set(n.rubric, n.right);
