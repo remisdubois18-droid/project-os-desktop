@@ -58,6 +58,8 @@ Un repère vaut pour la version du plan où il a été posé. Si le plan change,
 3. Pour chacun, choisissez **Conforme**, **Non conforme**, **Sans objet** ou **À contrôler**.
 4. Laissez cochée la case qui note une réserve pour chaque point non conforme, puis cliquez sur **Enregistrer**.
 
+![Deux points contrôlés, dont un non conforme qui deviendra une réserve](images/d1077-grille.webp)
+
 Les points s’écrivent dans les constats de la visite. Le compte rendu les montre en tableau, les non conformes d’abord.
 
 ### Ajouter les photos d’une visite
@@ -79,6 +81,8 @@ Vous partez avec une page à remplir sur place, même sans réseau, puis vous ra
 3. Sur place, notez les réserves avec leurs photos, les points à contrôler et vos constats. À la fin, touchez **Enregistrer les notes**.
 4. Copiez le fichier obtenu sur votre ordinateur. Dans **Noter avec un téléphone…**, cliquez sur **Reprendre les notes…**.
 5. Relisez, décochez ce que vous ne voulez pas, puis cliquez sur **Ajouter au projet**.
+
+![La fenêtre qui prépare la page du téléphone, puis reprend les notes](images/d1131-preparer.webp)
 
 **À savoir :**
 

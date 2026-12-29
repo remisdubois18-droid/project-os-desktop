@@ -80,6 +80,8 @@ Pour cocher une case, cliquez dessus ou tapez Ctrl + Entrée.
 1. Dans un paragraphe ou une liste, tapez « @ », puis le début d’un titre ou une référence.
 2. Choisissez la fiche avec les flèches et Entrée.
 
+![Une page où « @ » propose une action du projet](images/d1080-01-choix.webp)
+
 À la lecture, un clic sur la citation ouvre la fiche. Pendant l’écriture, faites Ctrl + clic.
 La fiche montre à son tour, sous **Cité dans**, les pages du projet qui la citent.
 
@@ -213,6 +215,8 @@ d’un élément et sur une réunion. Le cadre « Déposez ici » montre l’end
 3. Choisissez **Ranger dans les documents** (ou **Joindre…**), ou bien **Créer une tâche**.
 4. Pour une tâche, vérifiez le **Titre**, le **Responsable**, l’**Échéance** et la **Description**, puis cliquez sur **Créer la tâche**.
    Les fichiers cochés deviennent ses pièces jointes.
+
+![Un courriel déposé : ses pièces à cocher et la tâche à créer](images/d930-02-courriel-en-tache.webp)
 
 Sans glisser : en bas de la page, cliquez sur **choisissez-le sur l’ordinateur…**. La même fenêtre s’ouvre.
 

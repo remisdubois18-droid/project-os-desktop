@@ -207,6 +207,24 @@ test('images du portefeuille : tâches, demandes, programmes, rapport, choix sel
     await ecarter();
     await photoGuide(page, 'img-programmes');
 
+    // Un objectif qui suit ses projets, son gain noté ; puis les mises en production et une période interdite.
+    const gain = await appelPont<Fiche>(page, 'portfolio.saveGoal', { programId: null, title: 'Moins de courriers à l’accueil', owner: CAMILLE, kind: 'number', source: 'projects', unit: '%', start: 0, target: 100, startsOn: jour(-60), dueOn: jour(120), projectIds: projets.slice(0, 2), gainPlanned: 40_000, gainUnit: '€' });
+    await appelPont(page, 'portfolio.recordGain', { id: gain.id, on: jour(-6), amount: 12_000, note: 'Premiers envois évités' });
+    await contenu.locator('[data-objectif="Moins de courriers à l’accueil"]').getByRole('button').first().click();
+    const objectif = page.getByRole('dialog');
+    await expect(objectif.locator('.goal-gain-now')).toContainText('obtenus sur');
+    await ecarter();
+    await photoGuide(page, 'img-gain-objectif');
+    await objectif.getByRole('button', { name: 'Fermer', exact: true }).last().click();
+    for (const [i, title, quand] of [[0, 'Ouverture du nouveau site', 41], [1, 'Ouverture du nouvel accueil', 41], [2, 'Bascule vers le nouvel outil', 68]] as const)
+      await appelPont(page, 'items.create', { projectId: projets[i], typeKey: 'mise_en_production', title, fields: { debut: jour(quand) } });
+    await appelPont(page, 'portfolio.saveFreeze', { title: 'Clôture des comptes', startsOn: jour(62), endsOn: jour(72), reason: 'Paie de fin de mois', projectIds: null });
+    await vuePortefeuille(page, 'Mises en production');
+    await expect(contenu.locator('[data-portfolio="mises-en-production"]')).toContainText('3 mises en production à venir');
+    await expect(contenu).toContainText('Pendant « Clôture des comptes »');
+    await ecarter();
+    await photoGuide(page, 'img-mises-en-production');
+
     // Les deux demandes reçues, une fois notées, entrent aussi dans le calcul.
     for (const [i, d] of demandes.entries()) {
       const [, , , , , , notes, suite] = DEMANDES[i]!;

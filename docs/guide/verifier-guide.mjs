@@ -6,8 +6,8 @@
 //   visé (MC40-S-4) ;
 // - chaque image de docs/guide/images est citée au moins une fois ;
 // - chaque capture citée existe aussi dans test-results/screens (en .png) si ce dossier est présent (captures à jour) ;
-// - le poids total des images reste sous 3 Mio, soit 3 × 1024 × 1024 octets (condition d'intégration MC10-S-3 ; unité
-//   confirmée par la coordination, MC25-S-2) ;
+// - le poids total des images reste sous 4 Mio, soit 4 × 1024 × 1024 octets (3 Mio jusqu'au 29/12/2026, relevé par D-1180 ;
+//   unité confirmée par la coordination, MC25-S-2) ;
 // - l'état de chaque UC recopié dans l'annexe technique etats.md est identique à celui de docs/STATUS.md (MC13-S-1),
 //   et etats.md cite sa date de copie de STATUS.md ;
 // - le guide utilisateur (tout ce que l'Aide montre, et README.md) ne garde aucune trace de la conception (choix du
@@ -88,7 +88,7 @@ for (const image of images) {
 }
 
 const poids = images.reduce((t, f) => t + statSync(join(guide, 'images', f)).size, 0);
-if (poids > 3 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mio, au-delà de 3 Mio`);
+if (poids > 4 * 1024 * 1024) erreurs.push(`images : ${(poids / 1024 / 1024).toFixed(2)} Mio, au-delà de 4 Mio`);
 
 // Tableau des UC : celui dont l'en-tête commence par `entete` ; colonne repérée par le titre `colonne` (MC14-S-1).
 const cellules = (ligne) => ligne.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim().replace(/\u0000/g, '|'));

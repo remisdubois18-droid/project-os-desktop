@@ -23,13 +23,13 @@ test('D-992 : composer un modèle sur son planning, puis en tirer un projet', as
   const s = sandbox();
   const { app, page } = await launch(s);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.getByLabel('Nom de l’Espace de travail').fill('Planning');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(s.workspaces, 'Planning'));
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Planning');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mes projets');
   const dialog = page.getByRole('dialog');
   await rubrique(page, 'Modèles');
   await page.locator('[data-create="project"]').click();

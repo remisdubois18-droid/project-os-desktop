@@ -32,14 +32,14 @@ type Mail = Awaited<ReturnType<typeof startSimulatedMail>>;
 
 /** Un espace, un projet suivi avec la méthode la plus récente de cette clé, et la messagerie simulée. */
 async function projet(page: Page, dossier: string, mail: Mail, key: string, name: string): Promise<string> {
-  await page.getByLabel('Nom de l’Espace de travail').fill('Essai');
+  await page.getByLabel('Nom de l’Espace de travail').fill('Mes projets');
   await page.getByLabel('Dossier de l’Espace de travail').fill(join(dossier, 'Essai'));
-  await page.getByLabel('Votre nom').fill('Camille Essai');
+  await page.getByLabel('Votre nom').fill('Camille Martin');
   await page.locator('#ws-password').fill('essai-chiffrement');
   await page.locator('#ws-password2').fill('essai-chiffrement');
   await page.locator('#ws-remember').check();
   await page.getByRole('button', { name: 'Créer l’Espace de travail' }).click();
-  await expect(page.locator('.sidebar-ws-name')).toHaveText('Essai');
+  await expect(page.locator('.sidebar-ws-name')).toHaveText('Mes projets');
   await ensureTestVault(page);
   const definition = METHOD_LIBRARY.filter((e) => e.definition.key === key).at(-1)!.definition;
   await api(page, 'methods.importDefinition', { definition });
