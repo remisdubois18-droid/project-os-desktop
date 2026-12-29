@@ -247,7 +247,7 @@ export function FlowEditor({ def, start, isNew, forMethod = false, onTry, onSave
       // Réglage changé pendant l'essai : ce résultat ne le décrit plus.
       if (latest.current === spec) setTrial(found);
     } catch (e) {
-      setError(toApiError(e).message);
+      if (latest.current === spec) setError(toApiError(e).message);
     } finally {
       setTrying(false);
     }

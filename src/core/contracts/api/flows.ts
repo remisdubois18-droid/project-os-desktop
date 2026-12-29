@@ -141,6 +141,8 @@ export interface FlowTrial {
   entries: FlowTrialEntry[];
   /** Quelques-uns des éléments laissés de côté. */
   left: { id: string; ref: string; title: string }[];
+  /** Champs que le changement de statut demandera à la personne : l'essai ne connaît pas ses réponses. */
+  asked: string[];
   /** À heure fixe : prochain moment, à l'heure du poste. */
   next: string | null;
   /** Il agirait plus de fois le même jour que la limite d'une heure : le reste attendrait. */

@@ -19,7 +19,7 @@ const q = (s: string): string => `« ${s} »`;
 function basis(spec: FlowSpec): string {
   switch (spec.when.kind) {
     case 'created':
-      return 'Il n’agira que sur les éléments créés après son activation. Voici ce qu’il ferait sur les éléments encore ouverts, comme s’ils venaient d’être créés.';
+      return 'Il n’agira que sur les éléments créés après son activation. Voici ce qu’il ferait sur les éléments encore ouverts, comme s’ils venaient d’être créés avec leur statut et leurs valeurs d’aujourd’hui.';
     case 'state':
       return 'Il agira au prochain changement de statut. Voici ce qu’il ferait sur chaque élément encore ouvert, si ce changement lui arrivait maintenant.';
     case 'field':
@@ -60,7 +60,7 @@ function changeText(c: FlowTrialChange): string {
 /** « 12 éléments sur 15 : 10 suivraient « Alors », 2 « Sinon ». 3 seraient laissés de côté. » */
 function countText(t: FlowTrial, spec: FlowSpec): string {
   const acting = t.then + t.otherwise;
-  const said = acting === 0 ? `Il n’agirait sur aucun des ${plural(t.total, 'élément examiné', 'éléments examinés')}` : `Il agirait sur ${plural(acting, 'élément', 'éléments')} sur ${t.total}`;
+  const said = acting === 0 ? t.total === 1 ? 'Il n’agirait pas sur le seul élément examiné' : `Il n’agirait sur aucun des ${t.total} éléments examinés` : `Il agirait sur ${plural(acting, 'élément', 'éléments')} sur ${t.total}`;
   return `${said}${spec.otherwise && acting > 0 ? ` : ${t.then} par « Alors », ${t.otherwise} par « Sinon »` : ''}.`;
 }
 
@@ -74,6 +74,9 @@ export function FlowTrialView({ trial: t, spec }: { trial: FlowTrial; spec: Flow
       <p><strong>Essai : rien n’a été changé.</strong> {basis(spec)}</p>
       {t.next && <p>Prochaine fois : le {formatDateFr(t.next.slice(0, 10))} à {hourText(t.next.slice(11))}.</p>}
       {!once && <p data-flow-trial-count="">{t.total === 0 ? NONE[spec.when.kind] : countText(t, spec)}</p>}
+      {t.asked.length > 0 && (
+        <p className="muted" data-flow-trial-asked="">Ce changement de statut demande {t.asked.map(q).join(', ')}. L’essai ne connaît pas la réponse : le résultat peut en dépendre.</p>
+      )}
       {t.overCap && (
         <p className="flow-trial-why">
           <Sign kind="warning" /> Un projet en exécute {FLOW_CAP} par heure au plus : le reste attendrait l’heure suivante.
