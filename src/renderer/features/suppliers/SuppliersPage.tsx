@@ -5,6 +5,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SupplierDirectory } from '../../../core/suppliers';
 import { supplierLines } from '../../../core/suppliers/markets';
+import { call } from '../../api/client';
+import { SharedHistoryButton } from '../../components/shared-history';
 import { plural } from '../../components/text';
 import { Button, ErrorBanner, Spinner, Tabs } from '../../components/ui';
 import { useAsked } from '../../components/use-asked';
@@ -73,6 +75,7 @@ export function SuppliersPage() {
         </div>
         {shown.tab === 'suppliers' && cards && (
           <div className="page-header-actions">
+            <SharedHistoryButton title="Journal des fournisseurs" read={() => call('suppliers.history', {})} inTeam={directory.data?.inTeam ?? false} />
             <Button variant="primary" onClick={() => setAdding(true)}>
               Ajouter un fournisseur…
             </Button>
