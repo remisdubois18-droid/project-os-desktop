@@ -16,7 +16,9 @@ import type { ContextEntry } from './contexts/types';
 
 export const ANSWER_MAX_CHARS = 20000;
 const SOURCES_MAX = 50;
-const REF_IN_PROSE = /\[([A-Za-z][A-Za-z0-9]*-\d+)\]/g;
+const INVENTED_SHOWN_MAX = 10;
+/** Une ou plusieurs références entre crochets (« [A-12] », « [A-12, R-3] »). */
+const REF_IN_PROSE = /\[([A-Za-z][A-Za-z0-9]{0,40}-\d+(?: ?[,;] ?[A-Za-z][A-Za-z0-9]{0,40}-\d+)*)\]/g;
 
 export const NOTICE_SOURCE_NOT_PROOF = 'Une source citée montre d’où vient l’information, pas qu’elle est exacte.';
 export const NOTICE_NO_VERIFIED_SOURCE = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucun élément du projet envoyé.';
@@ -26,6 +28,13 @@ export const NOTICE_NO_VERIFIED_SOURCE_ADMIN = 'Aucune source vérifiée : cette
 export const NOTICE_NO_VERIFIED_SOURCE_PORTFOLIO = 'Aucune source vérifiée : cette réponse ne s’appuie sur aucun projet ni élément envoyé.';
 export const WARNING_OFF_FORMAT = 'Réponse hors du format attendu.';
 const WARNING_MAYBE_CUT = 'Réponse peut-être coupée avant sa fin.';
+/** Le service a dit que la limite de longueur a arrêté la réponse (D-848). */
+export const WARNING_CUT = 'Réponse coupée, à compléter : la limite de longueur a été atteinte. Reposez la question en demandant une réponse plus courte, ou augmentez le nombre maximal de jetons de la connexion.';
+/** Réponse coupée, là où une partie ne vaut rien : aucun résultat rendu. */
+export const REPLY_CUT = 'La réponse de l’assistant a été coupée par la limite de longueur : rien n’a été proposé. Demandez quelque chose de plus court, ou augmentez le nombre maximal de jetons de la connexion.';
+/** Références écrites dans le texte et absentes de ce qui a été envoyé (D-848). */
+export const warningUnknownRefs = (refs: readonly string[]): string =>
+  refs.length > 1 ? `${refs.map((r) => `« ${r} »`).join(', ')} : ces références ne sont pas dans les éléments envoyés. Ne vous y fiez pas.` : `« ${refs[0]} » : cette référence n’est pas dans les éléments envoyés. Ne vous y fiez pas.`;
 const WARNING_TRUNCATED = 'Réponse raccourcie à 20 000 caractères.';
 export const FAILURE_EMPTY = 'La réponse de l’assistant est vide ou n’a pas le format attendu : rien n’a été gardé.';
 export const FAILURE_NOT_KEPT = 'Échec de la demande à l’assistant : détail non conservé.';
@@ -42,6 +51,8 @@ export interface ReadAnswerOptions {
   plain?: boolean;
   /** Assistant interrogé : `administration` change seulement la mention « aucune source vérifiée » ; autrement, mention du Projet. */
   assistant?: 'project' | 'administration' | 'meeting-summary' | 'portfolio';
+  /** La limite de longueur a arrêté la réponse avant sa fin. */
+  truncated?: boolean;
 }
 
 export interface ReadAnswer {
@@ -77,11 +88,15 @@ const asRef = (v: unknown): string | null => {
   return ref && ref.length <= 60 ? ref : null;
 };
 
+const refsInProse = (text: string): string[] => [...text.matchAll(REF_IN_PROSE)].flatMap((m) => m[1]!.split(/[,;]/).map((r) => r.trim()));
+
+const prefixOf = (ref: string): string => ref.slice(0, ref.lastIndexOf('-'));
+
 export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerResult {
   if (options.plain) {
     let text = plain(raw).trim();
     if (!text) return { ok: false, error: new AssistantError('invalid_response', FAILURE_EMPTY) };
-    const warnings: string[] = [];
+    const warnings: string[] = options.truncated ? [WARNING_CUT] : [];
     if (text.length > ANSWER_MAX_CHARS) {
       text = text.slice(0, ANSWER_MAX_CHARS);
       warnings.push(WARNING_TRUNCATED);
@@ -89,7 +104,7 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     return { ok: true, answer: { text, sources: [], notices: [], warnings, noVerifiedSource: false } };
   }
   const known = new Map(options.entries.map((e) => [e.ref, e]));
-  const warnings: string[] = [];
+  const warnings: string[] = options.truncated ? [WARNING_CUT] : [];
   let text: string;
   let refs: string[];
 
@@ -98,16 +113,17 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     const o = json as Record<string, unknown>;
     if (typeof o.answer !== 'string') return { ok: false, error: new AssistantError('invalid_response', FAILURE_EMPTY) };
     text = plain(o.answer).trim();
-    refs = (Array.isArray(o.sources) ? o.sources : []).map(asRef).filter((r): r is string => r !== null);
+    // Les références du texte comptent aussi : une source oubliée est vérifiée, une référence inventée est montrée comme telle (D-848).
+    refs = [...(Array.isArray(o.sources) ? o.sources : []).map(asRef).filter((r): r is string => r !== null), ...refsInProse(text)];
   } else {
     text = plain(raw).trim();
     warnings.push(WARNING_OFF_FORMAT);
     // Un JSON commencé et coupé (`maxTokens`) n'est pas une réponse sourcée : aucune source n'est relevée.
     if (/^(```|\{)/.test(text)) {
-      warnings.push(WARNING_MAYBE_CUT);
+      if (!options.truncated) warnings.push(WARNING_MAYBE_CUT);
       refs = [];
     } else {
-      refs = [...text.matchAll(REF_IN_PROSE)].map((m) => m[1]!);
+      refs = refsInProse(text);
     }
   }
   if (!text) return { ok: false, error: new AssistantError('invalid_response', FAILURE_EMPTY) };
@@ -115,6 +131,11 @@ export function readAnswer(raw: string, options: ReadAnswerOptions): ReadAnswerR
     text = text.slice(0, ANSWER_MAX_CHARS);
     warnings.push(WARNING_TRUNCATED);
   }
+  const sentRefs = new Set([...known.keys()].map((r) => r.toUpperCase()));
+  const prefixes = new Set([...sentRefs].map(prefixOf));
+  // « [ISO-27001] » n'est pas une référence : seul un préfixe envoyé, ou d'une ou deux lettres, en annonce une.
+  const invented = [...new Set(refsInProse(text))].filter((ref) => !sentRefs.has(ref.toUpperCase()) && (prefixes.has(prefixOf(ref.toUpperCase())) || prefixOf(ref).length <= 2));
+  if (invented.length > 0) warnings.push(warningUnknownRefs(invented.slice(0, INVENTED_SHOWN_MAX)));
   if (options.partialNotice) text = `${text}\n\n${options.partialNotice}`;
 
   const sources = [...new Set(refs)].slice(0, SOURCES_MAX).map((ref) => {

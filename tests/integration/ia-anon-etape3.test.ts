@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { MemorySecretStore } from '../../src/backend/app/secrets';
 import { hybride_1_0_0 } from '../../src/core/methods/library/hybride-1.0.0';
+import { FILL_CUT, FILL_CUT_REFUSED } from '../../src/backend/modules/providers/fill';
 import { startSimulatedAssistantServer, type SimulatedAssistantServer } from '../helpers/simulated/assistant-server';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -33,7 +34,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   server.requests.length = 0;
-  server.set({ mode: 'ok', delayMs: 0, reply: () => 'Personne 1 relance le prestataire et confirme la date.' });
+  server.set({ mode: 'ok', cut: false, delayMs: 0, reply: () => 'Personne 1 relance le prestataire et confirme la date.' });
   env = testEnv();
   app = env.makeApp({ secrets: new MemorySecretStore() });
   await app.call('workspace.create', { directory: join(env.workspacesDir, 'ws'), name: 'WS' });
@@ -101,6 +102,16 @@ describe('remplir un champ', () => {
     expect(marks[0]).toMatchObject({ itemId, fieldKey: 'description', fieldLabel: expect.any(String), undoneAt: null, undoable: true });
     const stored = JSON.stringify(db().all('SELECT * FROM provider_fills'));
     for (const value of [BEFORE, FILLED, PERSON, 'Personne 1', 'relance']) expect(stored, value).not.toContain(value);
+  });
+
+  it('réponse coupée : un texte est gardé et signalé, une autre valeur n’est pas écrite (D-848)', async () => {
+    const c = await connect();
+    server.set({ cut: true });
+    expect((await fillOnce(c.id)).result).toMatchObject({ error: null, warning: FILL_CUT });
+    server.set({ reply: () => '2027' });
+    const avant = (await app.call('items.get', { id: itemId })).fields.charge;
+    expect((await fillOnce(c.id, 'charge')).result).toMatchObject({ item: null, error: FILL_CUT_REFUSED });
+    expect((await app.call('items.get', { id: itemId })).fields.charge).toBe(avant);
   });
 
   it('l’IA ne garde rien : aucune réponse gardée pour ce geste', async () => {

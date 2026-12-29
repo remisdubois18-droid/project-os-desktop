@@ -213,7 +213,7 @@ function ChatGptSteps({ access, found, onDone }: { access: ReaderAccess; found: 
           </Button>
           {!found && <span className="hint"> Application ChatGPT non trouvée : installez-la et ouvrez-la une fois.</span>}
         </li>
-        <li>Fermez ChatGPT et rouvrez-le, avec Project OS déjà ouvert.</li>
+        <li>Fermez ChatGPT et rouvrez-le, avec Project OS déjà ouvert. Faites-le chaque fois que Project OS a été rouvert : le code de ChatGPT change alors.</li>
       </ol>
       <MoreHelp label="L’ajouter soi-même">
         <p>

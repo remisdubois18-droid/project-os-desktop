@@ -12,6 +12,15 @@ rappel** mesuré sur un corpus de référence, comme le demande le critère d'ac
 
 Commande : `npx vitest run tests/unit/d344-anonymisation-rappel.test.ts`
 
+## Résultat du 2026-12-29 (Linux, D-847)
+
+Même corpus, plus 15 cas (`signes`) : données écrites avec des espaces fines, des signes sans largeur ou des tirets
+d'imprimerie, carte bancaire, adresse qui donne un accès, couple d'accès, nom collé dans un nom de fichier.
+**442 apparitions sur 442 masquées (100 %)**. Textes neutres : 25, dont 2 nouveaux (adresse de site ordinaire, référence de seize
+chiffres, « lecture/écriture ») : aucune étiquette. Hors de portée : inchangé, 0 sur 7.
+
+La limite dite plus bas reste vraie : le corpus vient de la session qui a écrit le masquage.
+
 ## Résultat du 2026-12-21 (Linux, constat FDP-06 de l'audit du 21/12/2026)
 
 Deux genres de plus : **mentions de santé** (« Santé 1 » : arrêt maladie, arrêt de travail, congé de longue maladie,

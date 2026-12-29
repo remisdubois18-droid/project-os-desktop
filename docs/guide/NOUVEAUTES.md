@@ -9,6 +9,13 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
 - Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
+### Assistants IA
+
+- Dans une conversation, un nom ou un mot de passe masqué au premier échange le reste jusqu’à la fin.
+- Les contacts des fournisseurs et tous les montants, devis et marchés compris, sont masqués avant un envoi à une IA en ligne.
+- Une réponse coupée, une source inventée ou deux propositions contradictoires sont signalées.
+- Le code de ChatGPT change à chaque ouverture : ouvrez Project OS, puis ChatGPT.
+
 ## 0.10.6
 
 ### Recherche

@@ -4,8 +4,9 @@
  * message du fournisseur.
  */
 import { describe, expect, it } from 'vitest';
-import { keptFailureText, readAnswer, ANSWER_MAX_CHARS } from '../../src/backend/modules/providers/answer';
+import { keptFailureText, readAnswer, ANSWER_MAX_CHARS, WARNING_CUT, warningUnknownRefs } from '../../src/backend/modules/providers/answer';
 import { AssistantError } from '../../src/core/providers';
+import { parseChatResponse } from '../../src/core/providers/protocols';
 
 const entries = [
   { ref: 'A-12', itemId: 'item-12' },
@@ -121,7 +122,7 @@ describe('réponse hors format', () => {
   it('prose acceptée avec avertissement fixe ; références [X-n] relevées et vérifiées par égalité', () => {
     const a = okOf('Les actions [A-12] et [A-77] bloquent.');
     expect(a.text).toBe('Les actions [A-12] et [A-77] bloquent.');
-    expect(a.warnings).toEqual(['Réponse hors du format attendu.']);
+    expect(a.warnings).toEqual(['Réponse hors du format attendu.', warningUnknownRefs(['A-77'])]);
     expect(a.sources).toEqual([
       { ref: 'A-12', verified: true, itemId: 'item-12' },
       { ref: 'A-77', verified: false, itemId: null },
@@ -177,5 +178,29 @@ describe('traces sans message du fournisseur', () => {
       expect(r.error.message).not.toContain('TEMOIN');
       expect(r.error.kept).not.toContain('TEMOIN');
     }
+  });
+});
+
+describe('réponse coupée et références du texte (D-848)', () => {
+  it('une réponse arrêtée par la limite de longueur est dite, lisible ou non', () => {
+    expect(okOf(JSON.stringify({ answer: 'x [A-3]', sources: [] }), { truncated: true }).warnings).toEqual([WARNING_CUT]);
+    expect(okOf('{"answer":"Le début de la rép', { truncated: true }).warnings).toContain(WARNING_CUT);
+    expect(okOf('Du texte', { truncated: true, plain: true }).warnings).toEqual([WARNING_CUT]);
+  });
+
+  it('une référence du texte absente des éléments envoyés est dite, seule ou dans une liste', () => {
+    const a = okOf(JSON.stringify({ answer: 'Voir [A-12, A-77] et [R-9].', sources: ['A-12'] }));
+    expect(a.warnings).toEqual([warningUnknownRefs(['A-77', 'R-9'])]);
+    expect(a.sources).toContainEqual({ ref: 'A-12', verified: true, itemId: 'item-12' });
+    expect(okOf(JSON.stringify({ answer: 'Selon [ISO-27001] et [a-12].', sources: ['A-12'] })).warnings).toEqual([]);
+  });
+
+  it.each([
+    ['openai', { choices: [{ message: { content: 'x' }, finish_reason: 'length' }] }],
+    ['anthropic', { content: [{ type: 'text', text: 'x' }], stop_reason: 'max_tokens' }],
+    ['gemini', { candidates: [{ content: { parts: [{ text: 'x' }] }, finishReason: 'MAX_TOKENS' }] }],
+  ] as const)('%s dit que la réponse est coupée', (protocol, body) => {
+    expect(parseChatResponse(protocol, 200, JSON.stringify(body), 'm').truncated).toBe(true);
+    expect(parseChatResponse(protocol, 200, JSON.stringify(body).replace(/"(?:length|max_tokens|MAX_TOKENS)"/, '"stop"'), 'm').truncated).toBeUndefined();
   });
 });

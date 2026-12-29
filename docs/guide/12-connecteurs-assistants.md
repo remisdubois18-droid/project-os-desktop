@@ -852,7 +852,7 @@ rien modifier. Tout est coupé au départ.
 | Application | Ce que vous faites |
 |---|---|
 | **Claude** | **Enregistrer le fichier…**, puis glissez ce fichier dans « Settings », « Extensions ». Claude demande un code : cliquez sur **Copier le code** et collez-le |
-| **ChatGPT** | **Ajouter à ChatGPT**, puis fermez et rouvrez ChatGPT |
+| **ChatGPT** | **Ajouter à ChatGPT**, puis fermez et rouvrez ChatGPT. Ensuite, ouvrez toujours Project OS avant ChatGPT |
 
 Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles actions sont en retard ? ».
 
@@ -864,6 +864,8 @@ Posez ensuite votre question en citant Project OS : « Dans Project OS, quelles 
   peut en manquer : n’ouvrez pas un projet sensible.
 - Ce que l’application a lu part chez Anthropic ou OpenAI. Couper l’accès ne le reprend pas.
 - **Dernières lectures** dit quand, par quelle application et dans quels projets. Le contenu n’est pas gardé.
+- Le code de ChatGPT change à chaque ouverture de Project OS. ChatGPT était déjà ouvert : fermez-le, puis rouvrez-le.
+- Carte « À terminer » : cliquez de nouveau sur **Ajouter à ChatGPT**.
 - **Tout couper** arrête aussitôt les deux applications.
 - Un seul Espace de travail à la fois : en ajouter un autre remplace le premier.
 

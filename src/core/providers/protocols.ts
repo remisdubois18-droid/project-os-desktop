@@ -31,6 +31,8 @@ export interface AssistantResponse {
   /** Modèle annoncé par la réponse (sinon celui demandé). */
   model: string;
   usage: AssistantUsage;
+  /** Vrai si la limite de longueur a arrêté la réponse avant sa fin (D-848). */
+  truncated?: boolean;
 }
 
 /** Réglages d'un point d'accès (sans secret). */
@@ -363,6 +365,7 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
   if (protocol === 'claude-code') return parseClaudeCodeOutput(bodyText, requestedModel);
   const j = parseJson(bodyText);
   let text: string | null = null;
+  let truncated = false;
   let usage: AssistantUsage = { inputTokens: null, outputTokens: null };
   let model = typeof j.model === 'string' && j.model ? j.model : requestedModel;
   if (protocol === 'openai' || protocol === 'azure-openai') {
@@ -376,6 +379,7 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
       if (choice.finish_reason === 'content_filter') throw new AssistantError('invalid_response', MODEL_REFUSAL);
       if (choice.finish_reason === 'length') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
     }
+    truncated = choice.finish_reason === 'length';
     const u = obj(j.usage);
     usage = { inputTokens: num(u.prompt_tokens), outputTokens: num(u.completion_tokens) };
   } else if (protocol === 'anthropic') {
@@ -387,6 +391,7 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
     if (j.stop_reason === 'refusal') throw new AssistantError('invalid_response', ANTHROPIC_REFUSAL);
     // Limite de jetons atteinte avant tout texte (la réflexion l'a consommée) : dit comme tel.
     if (text === null && j.stop_reason === 'max_tokens') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
+    truncated = j.stop_reason === 'max_tokens';
     const u = obj(j.usage);
     usage = { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) };
   } else {
@@ -400,12 +405,13 @@ export function parseChatResponse(protocol: AssistantProtocol, status: number, b
       if (obj(j.promptFeedback).blockReason || GEMINI_REFUSALS.includes(String(candidate.finishReason))) throw new AssistantError('invalid_response', MODEL_REFUSAL);
       if (candidate.finishReason === 'MAX_TOKENS') throw new AssistantError('too_large', ANTHROPIC_MAX_TOKENS);
     }
+    truncated = candidate.finishReason === 'MAX_TOKENS';
     const u = obj(j.usageMetadata);
     usage = { inputTokens: num(u.promptTokenCount), outputTokens: num(u.candidatesTokenCount) };
     if (typeof j.modelVersion === 'string' && j.modelVersion) model = j.modelVersion;
   }
   if (text === null) throw new AssistantError('invalid_response', 'Réponse du fournisseur sans texte exploitable : rien n’a été créé.');
-  return { text, model, usage };
+  return { text, model, usage, ...(truncated ? { truncated } : {}) };
 }
 
 /** Lecture de la liste des modèles : identifiants et capacités **déclarées par le fournisseur** quand il les donne. */
@@ -489,8 +495,11 @@ export function parseResponsesStream(bodyText: string, requestedModel: string): 
   const text = responsesText(completed);
   if (text === null) throw new AssistantError('invalid_response', 'Réponse du fournisseur sans texte exploitable : rien n’a été créé.');
   const u = obj(completed.usage);
-  return { text, model: typeof completed.model === 'string' && completed.model ? completed.model : requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) } };
+  return { text, model: typeof completed.model === 'string' && completed.model ? completed.model : requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) }, ...(cutByLength(completed) ? { truncated: true } : {}) };
 }
+
+/** Réponse arrêtée par la limite de longueur (`status: "incomplete"`, motif `max_output_tokens`). */
+const cutByLength = (response: Record<string, unknown>): boolean => obj(response.incomplete_details).reason === 'max_output_tokens';
 
 /**
  * Lecture de la sortie de `claude -p --output-format json` (Claude Code du poste, D-430) : `result` est le texte,
@@ -522,5 +531,5 @@ export function parseClaudeCodeOutput(stdout: string, requestedModel: string): A
   if (result === null || !result.trim()) throw new AssistantError('invalid_response', 'Réponse de Claude Code sans texte exploitable : rien n’a été créé.');
   const u = obj(j.usage);
   const used = Object.keys(obj(j.modelUsage));
-  return { text: result, model: used[0] ?? requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) } };
+  return { text: result, model: used[0] ?? requestedModel, usage: { inputTokens: num(u.input_tokens), outputTokens: num(u.output_tokens) }, ...(j.stop_reason === 'max_tokens' ? { truncated: true } : {}) };
 }

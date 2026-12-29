@@ -45,6 +45,7 @@ import { newId } from '../../../core/domain/ids';
 import { offeredOptions } from '../../../core/domain/field-rules';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
 import { AssistantError, checkConsent, checkPreviewConsent } from '../../../core/providers';
+import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -97,6 +98,8 @@ export function receivedSource(origin: Item['origin']): string | null {
 }
 
 export const FILL_WRITTEN_NOTICE = 'Après votre confirmation, le champ est rempli tout de suite, marqué « rempli par l’assistant » ; « Annuler » rend la valeur d’avant. La réponse de l’assistant n’est gardée nulle part ailleurs que dans le champ.';
+export const FILL_CUT = 'Réponse coupée, à compléter : la limite de longueur a été atteinte. Complétez le champ, ou recommencez en demandant un texte plus court.';
+export const FILL_CUT_REFUSED = 'La réponse a été coupée par la limite de longueur : rien n’a été écrit dans le champ. Recommencez, ou augmentez le nombre maximal de jetons de la connexion.';
 const FILL_FAILED = 'L’envoi à l’assistant a échoué : rien n’a été écrit dans le champ.';
 const FILL_NOT_WRITTEN = 'La réponse a été reçue mais le champ n’a pas pu être écrit (élément modifié pendant l’envoi, ou valeur refusée par la méthode) : rien n’a été écrit.';
 /** Accord demandé : celui de l'assistant « Projet » (tâche de question), dont cette demande n'envoie qu'un sous-ensemble. */
@@ -293,8 +296,10 @@ export class FillService {
     } catch {
       return fail('bad_request', FILL_CHANGED);
     }
+    // Réponse coupée par la limite de longueur (D-848) : un texte est gardé et signalé, une autre valeur coupée serait fausse.
+    if (reply.truncated && prepared.field.type !== 'text' && prepared.field.type !== 'longtext') return fail('too_large', FILL_CUT_REFUSED);
     // Réponse retraduite sur le poste. Une étiquette que ce poste n'a pas posée n'est jamais écrite : refus, dit à l'écran.
-    const restored = masked ? masked.restoreChecked(reply.text) : checkedWithoutMask(prepared.sent, reply.text);
+    const restored = masked ? masked.restoreChecked(reply.truncated ? withoutCutLabel(reply.text) : reply.text) : checkedWithoutMask(prepared.sent, reply.text);
     if (restored.unknown.length) return fail('unknown_label', FILL_UNKNOWN_LABEL(restored.unknown));
     // Valeur convertie selon le type du champ (nombre, date, option exacte, booléen…) ; sinon rien n'est écrit.
     // Liste envoyée masquée : une ligne qui recopie une option telle qu'elle est partie désigne cette option.
@@ -330,7 +335,7 @@ export class FillService {
     }
     const event = await this.#fillEvent(item.id, preview.field.key, value);
     insert('filled', null, event?.id ?? null);
-    return { mark: this.#view(this.#row(id), updated), item: updated, error: null };
+    return { mark: this.#view(this.#row(id), updated), item: updated, error: null, ...(reply.truncated ? { warning: FILL_CUT } : {}) };
   }
 
   /** Événement d'historique de l'écriture du champ (le plus récent qui a posé cette valeur) ; `null` s'il est introuvable. */

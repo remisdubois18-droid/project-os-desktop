@@ -22,7 +22,7 @@ const entries = [
   { ref: 'D-1', itemId: 'id-d1', typeKey: 'decision' },
   { ref: 'R-1', itemId: 'id-r1', typeKey: 'reunion' },
 ];
-const read = (changements: unknown) => readAskProposals(JSON.stringify({ answer: 'ok', sources: [], changements }), { method, entries });
+const read = (changements: unknown) => readAskProposals(JSON.stringify({ answer: 'ok', sources: [], changements }), { method, today: '2026-12-29', entries });
 
 describe('consignes envoyées', () => {
   it('types créables par leur usage (action, décision, risque), états et échéances des types envoyés', () => {
@@ -38,8 +38,8 @@ describe('consignes envoyées', () => {
 
 describe('lecture de la réponse', () => {
   it('sans clé « changements » : aucun changement, aucun avertissement', () => {
-    expect(readAskProposals(JSON.stringify({ answer: 'ok', sources: [] }), { method, entries })).toEqual({ drafts: [], warnings: [], dropped: 0 });
-    expect(readAskProposals('texte libre', { method, entries }).drafts).toEqual([]);
+    expect(readAskProposals(JSON.stringify({ answer: 'ok', sources: [] }), { method, today: '2026-12-29', entries })).toEqual({ drafts: [], warnings: [], dropped: 0 });
+    expect(readAskProposals('texte libre', { method, today: '2026-12-29', entries }).drafts).toEqual([]);
   });
 
   it('création d’une action avec description et échéance, d’une décision ; type par libellé sans tenir compte des accents', () => {
@@ -115,7 +115,7 @@ describe('responsable proposé parmi les fiches de personnes (D-332)', () => {
     { name: 'Dominique Leroy', aliases: [] },
     { name: 'Dominique Léroy', aliases: [] },
   ];
-  const readWith = (changements: unknown, withPeople = people) => readAskProposals(JSON.stringify({ answer: 'ok', sources: [], changements }), { method, entries, people: withPeople });
+  const readWith = (changements: unknown, withPeople = people) => readAskProposals(JSON.stringify({ answer: 'ok', sources: [], changements }), { method, today: '2026-12-29', entries, people: withPeople });
 
   it('sans liste de personnes : aucune consigne de responsable ; avec : types concernés et noms', () => {
     expect(proposalInstructions(method, ['action']).join('\n')).not.toContain('responsable');
@@ -175,5 +175,34 @@ describe('responsable proposé parmi les fiches de personnes (D-332)', () => {
     );
     expect(r.drafts).toEqual([{ kind: 'create', typeKey: 'action', title: 'Préparer', fields: {}, reason: null }]);
     expect(r.warnings).toEqual(['« Préparer » : responsable « Camille Martin » non repris.', 'Changement n° 2 : [A-1] : aucun responsable ne peut être proposé, écarté.']);
+  });
+});
+
+describe('propositions incohérentes (D-848)', () => {
+  it('deux valeurs pour la même chose : aucune n’est retenue ; la même demande deux fois compte une fois', () => {
+    const r = read([
+      { nature: 'etat', reference: 'A-1', etat: 'Terminée' },
+      { nature: 'etat', reference: 'A-1', etat: 'Annulée' },
+      { nature: 'echeance', reference: 'A-1', echeance: '2027-02-01' },
+      { nature: 'etat', reference: 'D-1', etat: 'prise' },
+      { nature: 'etat', reference: 'D-1', etat: 'prise' },
+    ]);
+    expect(r.drafts.map((d) => [d.kind, 'ref' in d && d.ref])).toEqual([['update', 'A-1'], ['transition', 'D-1']]);
+    expect(r.warnings).toEqual(['[A-1] : deux états différents proposés, changement écarté.']);
+    const dates = read([
+      { nature: 'echeance', reference: 'A-1', echeance: '2027-02-01' },
+      { nature: 'echeance', reference: 'A-1', echeance: '2027-03-01' },
+    ]);
+    expect(dates).toMatchObject({ drafts: [], warnings: ['[A-1] : deux échéances différentes proposées, changement écarté.'], dropped: 1 });
+  });
+
+  it('deux créations du même titre restent si elles diffèrent', () => {
+    const creer = (echeance: string) => ({ nature: 'creer', type: 'Action', titre: 'Point mensuel', echeance });
+    expect(read([creer('2027-01-15'), creer('2027-02-15'), creer('2027-01-15')]).drafts).toHaveLength(2);
+  });
+
+  it('une échéance trop éloignée n’est pas reprise', () => {
+    expect(read([{ nature: 'echeance', reference: 'A-1', echeance: '0207-02-01' }])).toMatchObject({ drafts: [], warnings: [expect.stringContaining('trop éloignée')] });
+    expect(read([{ nature: 'creer', type: 'Action', titre: 'Préparer', echeance: '2270-01-15' }])).toMatchObject({ drafts: [{ fields: {} }], warnings: ['« Préparer » : échéance « 2270-01-15 » trop éloignée, non reprise.'] });
   });
 });
