@@ -21,7 +21,9 @@ import { useLateSuccessors } from './use-late-successors';
 import { TransitionAskFields, useTransitionAnswers } from '../transition-ask';
 import type { StatusUndoInfo } from '../status-repeat/status-repeat-run';
 import { undoWithGesture } from '../status-repeat/status-repeat-screen';
-import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoGesture, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
+import { changeParent, changeStatus, changeValues, deleteItems, doneTarget, setLabel, stateByLabel, undoneIds, type GestureResult, type NeedsAnswers, type Skipped, type StatusAnswers, type TaskPatch, type TaskUndo } from './task-gestures';
+import type { BlockRow } from './block-edit';
+import { changeBlock, undoGestures } from './block-run';
 import { isLinkField } from '../../../../core/domain/link-fields';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
@@ -45,6 +47,8 @@ export interface TaskGestures {
   status(items: readonly Item[], label: string, from?: string): Promise<boolean>;
   /** `what` : ce qui a changé, en quelques mots (« responsable changé »). */
   values(items: readonly Item[], patchOf: (item: Item) => TaskPatch | { why: string }, what: string): Promise<boolean>;
+  /** Plusieurs cases d'un coup (D-1001) : `cells`, leur nombre. */
+  cells(rows: readonly BlockRow[], cells: number): Promise<boolean>;
   parent(items: readonly Item[], parent: Item | null): Promise<boolean>;
   label(items: readonly Item[], label: { id: string; name: string }, attached: boolean): Promise<boolean>;
   remove(items: readonly Item[]): Promise<boolean>;
@@ -62,16 +66,16 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const [ask, setAsk] = useState<(NeedsAnswers & { error?: string; answer: ((answers: StatusAnswers | null) => void) | null }) | null>(null);
 
   /** `next` : actions suivantes que le geste a fait créer (tâches qui se répètent) ; elles partent avec lui. */
-  const undo = (u: TaskUndo, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>>) => {
+  const undo = (u: readonly TaskUndo[], next: ReadonlyMap<string, Promise<StatusUndoInfo | null>>) => {
     // À son tour, après les gestes déjà demandés.
     const turn = queue.current
       .then(async () => {
         // Avant d'ouvrir le lot : une création encore en cours attendrait sa fin.
         const made = new Map(await Promise.all([...next].map(async ([id, info]) => [id, await info] as const)));
         return withBatch(async (inBatch) => {
-          const r = await undoGesture((fn) => fn(inBatch), u);
+          const r = await undoGestures((fn) => fn(inBatch), u);
           // Seulement pour les tâches dont le statut est bien revenu : ailleurs, la suivante a encore sa raison d'être.
-          return { ...r, said: await undoWithGesture(inBatch, projectId, r.restoredIds.map((id) => made.get(id) ?? null)) };
+          return { ...r, said: await undoWithGesture(inBatch, projectId, r.statusIds.map((id) => made.get(id) ?? null)) };
         });
       })
       .then((r) => {
@@ -81,12 +85,13 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       .catch((e: unknown) => toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]));
     queue.current = turn;
   };
-  const tell = (r: GestureResult, text: string, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>> = new Map()): boolean => {
+  const tell = (r: Omit<GestureResult, 'undo'> & { undo: TaskUndo | readonly TaskUndo[] | null }, text: string, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>> = new Map()): boolean => {
     if (r.changed.length === 0) {
       toast.error('Rien n’a changé', [skippedLine(r.skipped)]);
       return false;
     }
-    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), r.undo ? { actions: [{ label: 'Annuler', run: () => undo(r.undo!, next) }], about: undoneIds(r.undo) } : undefined);
+    const undos = r.undo === null ? [] : 'kind' in r.undo ? [r.undo] : r.undo;
+    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), undos.length > 0 ? { actions: [{ label: 'Annuler', run: () => undo(undos, next) }], about: [...new Set(undos.flatMap(undoneIds))] } : undefined);
     return true;
   };
   /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */
@@ -105,6 +110,12 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       waiting.current -= 1;
       if (waiting.current === 0) setBusy(false);
     }
+  };
+  /** Annonce les statuts atteints : une tâche qui se répète avance. */
+  const reached = (items: readonly Item[]) => new Map(items.flatMap((i) => (i.state === null ? [] : [[i.id, publishUndoable({ projectId, itemId: i.id, state: i.state })] as const])));
+  const late = (changed: readonly Item[], undo: TaskUndo | null | undefined) => {
+    const moved = undo?.kind === 'values' ? undo.rows.filter((row) => touchesDates(def, changed.find((i) => i.id === row.id)!.typeKey, Object.keys(row.after.fields ?? {}))) : [];
+    sayLate(moved.map((row) => row.id));
   };
   const move = (items: readonly Item[], target: Parameters<typeof changeStatus>[3]) =>
     guarded(async () => {
@@ -132,7 +143,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
           setAsk(null);
         }
       }
-      const next = new Map(r.changed.flatMap((i) => (i.state === null ? [] : [[i.id, publishUndoable({ projectId, itemId: i.id, state: i.state })] as const])));
+      const next = reached(r.changed);
       const first = r.changed[0];
       return tell(r, first ? `${nameOf(r.changed)} : ${findState(findWorkflow(def, first.typeKey), first.state)?.label ?? first.state}.` : '', next);
     });
@@ -151,8 +162,14 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       guarded(async () => {
         const r = await changeValues(withBatch, items, patchOf, def);
         const told = tell(r, `${nameOf(r.changed)} : ${what}.`);
-        const moved = r.undo?.kind === 'values' ? r.undo.rows.filter((row) => touchesDates(def, r.changed.find((i) => i.id === row.id)!.typeKey, Object.keys(row.after.fields ?? {}))) : [];
-        sayLate(moved.map((row) => row.id));
+        late(r.changed, r.undo);
+        return told;
+      }),
+    cells: (rows, cells) =>
+      guarded(async () => {
+        const r = await changeBlock(withBatch, def, rows);
+        const told = tell(r, `${nameOf(r.changed)} : ${r.skipped.length > 0 ? 'cases changées' : plural(cells, 'case changée', 'cases changées')}.`, reached(r.moved));
+        late(r.changed, r.undo.find((u) => u.kind === 'values'));
         return told;
       }),
     parent: (items, parent) =>

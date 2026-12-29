@@ -31,12 +31,14 @@ import type { ProjectContext, ViewExportScope } from '../../types';
 import { COPY_EMPTY_DETAIL, COPY_EMPTY_TITLE, copyScopeCount, isCopy } from '../copy-text';
 import { useViewTableOptions } from '../projectNavAdapter';
 import { StateBadge } from '../StateBadge';
-import { ListDisplayDialog } from '../tasks/ListDisplayDialog';
+import { ListDisplayDialog, listChoices } from '../tasks/ListDisplayDialog';
+import { ListViewsRow } from '../tasks/ListViewsRow';
 import { useListDisplay } from '../tasks/use-list-display';
 import { ExportScopePublisher } from '../views/export-scope-publisher';
 import { ViewHidesAll } from '../views/FilterHidesAll';
 import { ArchiveMention } from '../views/KanbanArchivePanel';
 import { KanbanFilterBar } from '../views/KanbanFilterBar';
+import { screenFilter, storedFilterOf } from '../views/kanban-view-config';
 import { FILTER_EMPTY_LIST, VIEW_EMPTY_FOUND, VIEW_EMPTY_LIST } from '../views/kanban-filter-messages';
 import { ModuleCellView, useModuleColumnValues } from '../views/module-columns';
 import { useViewFilter } from '../views/use-shared-filter';
@@ -81,8 +83,10 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
   const sliceKey = `${projectId} ${view.key}`;
   const [dialog, setDialog] = useState(false);
   const display: ListDisplay = { columns: chosen ?? null, groupBy: saved.current?.groupBy ?? startGroup(def, view), sort, hideClosed };
+  const stored = { filter: storedFilterOf(filter.barProps.filter) };
   const show = (next: ListDisplay) => {
     saved.setCurrent(next);
+    if (next.filter !== undefined) filter.barProps.onChange(screenFilter(next.filter));
     if (next.hideClosed !== hideClosed || next.sort.key !== sort.key || next.sort.dir !== sort.dir) setOptions({ ...options, hideClosed: next.hideClosed, sort: next.sort });
   };
   const resetDisplay = () => {
@@ -148,10 +152,11 @@ export function GalleryView({ view, ctx }: { view: ViewDef; ctx: ProjectContext 
           </span>
         }
       />
+      {!copy && <ListViewsRow saved={saved.saved} display={display} columns={columns} stored={stored} onApply={show} />}
       <ArchiveMention count={filter.archived} withExport={true} exportRule="choice" />
       {computed.error && <ErrorBanner error={computed.error} />}
       {attached.failed && <ReadFailed what="les images jointes" error={attached.error!} onRetry={attached.reload} stale={!!attached.data} />}
-      {dialog && <ListDisplayDialog def={def} view={view} columns={columns} display={display} state={saved} withLabels={(labels.state?.labels ?? []).length > 0} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
+      {dialog && <ListDisplayDialog choices={listChoices(def, view, (labels.state?.labels ?? []).length > 0)} columns={columns} display={display} stored={stored} state={saved} onChange={show} onReset={resetDisplay} onClose={() => setDialog(false)} />}
       {rows.length === 0 ? (
         filter.viewEmpties() ? (
           <ViewHidesAll text={query.trim() || hideClosed ? VIEW_EMPTY_FOUND : VIEW_EMPTY_LIST} condition={filter.barProps.condition} />

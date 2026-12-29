@@ -4,6 +4,7 @@ import type { PeopleFichesPort } from '../../../core/people/port';
 import type { PurgedEventData } from '../../../core/trash';
 import { NO_RESOURCES_PEOPLE, RESOURCES_PEOPLE_SERVICE, type ResourcesPeoplePort } from '../../../core/resources';
 import { readDocument } from '../../../core/ui/layout';
+import { changeSavedLists } from '../../workspace/saved-lists';
 import type { WorkspaceSession } from '../../workspace/session';
 import { readPeople } from './read';
 import { cellTexts, scanPages, scanTables } from './scan';
@@ -20,7 +21,7 @@ const OWN_EVENT_KINDS: ReadonlySet<unknown> = new Set(['resource_capacity', 'res
  */
 const OWN: ReadonlySet<string> = new Set(['people', 'people_distinct', 'people_skills', 'actors', 'ui_preferences', 'people_aliases', 'resources_capacities', 'resources_rates', 'resources_known_people', ...OWN_BY_ID, ...SEALED_BY_ID]);
 
-/** Retire les recherches enregistrées qui portent un de ces noms (nom, mots, responsable) ; un document illisible reste comme il est. */
+/** Retire les recherches et les vues de liste enregistrées qui portent un de ces noms (nom, mots, responsable) ; un document illisible reste comme il est. */
 function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
   const matcher = nameMatcher([...names]);
   for (const row of s.db.all<{ account_key: string; data: string }>("SELECT account_key, data FROM ui_preferences WHERE scope = 'searches'")) {
@@ -30,6 +31,7 @@ function forgetSearches(s: WorkspaceSession, names: readonly string[]): void {
     if (searches.length === doc.searches.length) continue;
     s.db.run("UPDATE ui_preferences SET data = ?, rev = rev + 1, updated_at = ? WHERE account_key = ? AND scope = 'searches'", JSON.stringify({ ...doc, searches }), s.now(), row.account_key);
   }
+  changeSavedLists(s, (view) => (cellTexts(JSON.stringify(view)).some((t) => matcher.test(t.text)) ? null : view));
 }
 
 /** Retire une fiche, ses autres écritures et ce que l'Espace de travail gardait d'elle seule (taux, capacité). */

@@ -9,27 +9,38 @@ import { Button, FormField, Modal } from '../../../components/ui';
 import { viewNamed } from './list-views';
 import type { ListDisplayState } from './use-list-display';
 
+/** Colonnes et regroupements proposés, dans l'ordre de la fenêtre. */
+export interface ListChoices {
+  columns: readonly { key: string; label: string }[];
+  groups: readonly { key: string; label: string }[];
+}
+export const listChoices = (def: MethodDefinition, view: ViewDef, withLabels: boolean): ListChoices => ({
+  columns: availableColumns(def, view).map((key) => ({ key, label: viewColumn(def, view, key).label })),
+  groups: groupChoices(def, view, withLabels),
+});
+
 export interface ListDisplayDialogProps {
-  def: MethodDefinition;
-  view: ViewDef;
+  choices: ListChoices;
   /** Colonnes affichées en ce moment, dans l'ordre. */
   columns: readonly string[];
   display: ListDisplay;
+  /** Filtre en cours, gardé avec la vue. */
+  stored: Pick<ListDisplay, 'filter' | 'project'>;
   state: ListDisplayState;
-  withLabels: boolean;
   onChange: (display: ListDisplay) => void;
   onReset: () => void;
   onClose: () => void;
 }
 
-export function ListDisplayDialog({ def, view, columns, display, state, withLabels, onChange, onReset, onClose }: ListDisplayDialogProps) {
+export function ListDisplayDialog({ choices, columns, display, stored, state, onChange, onReset, onClose }: ListDisplayDialogProps) {
   const [name, setName] = useState('');
   const [full, setFull] = useState(false);
   const running = useRef(false);
   const nameField = useRef<HTMLInputElement>(null);
   const taken = viewNamed(state.saved, name);
   const warning = taken ? `Une vue « ${taken.name} » existe déjà : elle sera remplacée.` : '';
-  const rest = availableColumns(def, view).filter((c) => !columns.includes(c));
+  const labelOf = (key: string) => choices.columns.find((c) => c.key === key)?.label ?? key;
+  const rest = choices.columns.filter((c) => !columns.includes(c.key));
   const setColumns = (next: string[]) => onChange({ ...display, columns: next });
   const swap = (at: number, by: 1 | -1) => {
     const next = [...columns];
@@ -40,7 +51,7 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
     e.preventDefault();
     if (!name.trim() || running.current) return;
     running.current = true;
-    const done = await state.saveAs(name, { ...display, columns: [...columns] });
+    const done = await state.saveAs(name, { ...display, columns: [...columns], ...stored });
     running.current = false;
     setFull(done === 'full');
     if (done === 'saved') setName('');
@@ -65,7 +76,7 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
     >
       <FormField label="Regrouper par" htmlFor="list-group-by">
         <select id="list-group-by" value={display.groupBy} onChange={(e) => onChange({ ...display, groupBy: e.target.value })}>
-          {groupChoices(def, view, withLabels).map((g) => (
+          {choices.groups.map((g) => (
             <option key={g.key} value={g.key}>
               {g.label}
             </option>
@@ -76,7 +87,7 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
         <legend>Colonnes</legend>
         <ul>
           {columns.map((c, at) => {
-            const label = viewColumn(def, view, c).label;
+            const label = labelOf(c);
             return (
               <li key={c}>
                 <label className="checkbox">
@@ -95,17 +106,17 @@ export function ListDisplayDialog({ def, view, columns, display, state, withLabe
             );
           })}
           {rest.map((c) => (
-            <li key={c}>
+            <li key={c.key}>
               <label className="checkbox">
-                <input type="checkbox" checked={false} onChange={() => setColumns([...columns, c])} />
-                {viewColumn(def, view, c).label}
+                <input type="checkbox" checked={false} onChange={() => setColumns([...columns, c.key])} />
+                {c.label}
               </label>
             </li>
           ))}
         </ul>
       </fieldset>
       <form className="list-saved" onSubmit={(e) => void save(e)}>
-        <FormField label="Enregistrer cette vue sous le nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri et éléments masqués.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
+        <FormField label="Enregistrer cette vue sous le nom" htmlFor="list-save-name" hint={warning || 'Colonnes, regroupement, tri, éléments masqués et filtre en cours.'} error={full && !taken ? 'Vous avez déjà 20 vues pour cette liste. Supprimez-en une d’abord.' : undefined}>
           <input ref={nameField} id="list-save-name" type="text" maxLength={60} value={name} disabled={!state.keeps} onChange={(e) => setName(e.target.value)} />
         </FormField>
         <span className="sr-only" role="status">
