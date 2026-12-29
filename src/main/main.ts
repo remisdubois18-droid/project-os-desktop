@@ -20,6 +20,7 @@ import { createExtensionHost } from './extension-host';
 import { BoardDesktopReminders, readBoardSettings, writeBoardSettings } from './board-reminders';
 import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key-shortcuts';
 import { createQuickWindow } from './quick-window-host';
+import { createFormPreview, type FormPreview } from './form-preview-host';
 import { readQuickSettings, type QuickWindow } from './quick-window';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
@@ -174,6 +175,7 @@ function hideMainWindow(): void {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   // Une projection en cours ne reste pas à l'écran sans sa console (L2bis) : elle est arrêtée avec la fenêtre.
   closePublicWindow();
+  formPreview?.close();
   sendPublicState();
   mainWindow.hide();
   background?.hidden();
@@ -187,6 +189,8 @@ let quitRequested = false;
 let background: BackgroundMode | null = null;
 /** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
 let quickWindow: QuickWindow | null = null;
+/** Aperçu d’un formulaire avant l’envoi (D-971). */
+let formPreview: FormPreview | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
 const hiddenStart = startedInBackground(process.argv);
 /**
@@ -653,6 +657,7 @@ function createWindow(): void {
     closeConfirmed = false;
     mainWindow = null;
     closePublicWindow();
+    formPreview?.close();
     quickWindow?.dispose();
     // Les fenêtres cachées (exécutions isolées, lecture des fichiers reçus) ne doivent ni survivre à l'interface ni empêcher la fermeture.
     extensionHost?.dispose();
@@ -851,6 +856,13 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       },
     });
     quickWindow = quick;
+    const preview = createFormPreview({
+      mainWindow: () => mainWindow,
+      noteInput: (type) => {
+        if (ACTIVE_INPUT.has(type)) workspaceLock?.noteActivity();
+      },
+    });
+    formPreview = preview;
     const hostHandlers = {
       ...createShellHandlers(
         () => mainWindow,
@@ -865,6 +877,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
         updater,
         () => backend?.projectFolders ?? [],
         quick,
+        preview,
       ),
       // Copie des communications (COM-1a) : seule `communications.copy` est servie ici, les autres méthodes restent à la partie locale.
       ...createCommunicationsHandlers(),
@@ -1084,6 +1097,7 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       closePublicWindow();
       // La petite fenêtre d'ajout non plus ne garde rien de l'Espace de travail qui se ferme.
       quick.closed();
+      preview.close();
       sendPublicState();
       send('workspace.changed', info);
     });

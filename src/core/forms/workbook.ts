@@ -5,6 +5,7 @@
  * Colonne A, masquée : la marque du formulaire (`A1`), puis la clé de chaque ligne. Colonne B : l'intitulé. Colonne C : la réponse.
  */
 import { parseDate, parseNumber } from '../domain/values';
+import { conditionText } from '../surveys/conditions';
 import type { SurveyQuestion } from '../surveys/model';
 
 export const WORKBOOK_MARK = 'project-os/formulaire:1:';
@@ -28,6 +29,8 @@ export interface SheetRow {
   whole?: true;
   /** Choix d'une question à plusieurs réponses : écrit en retrait. */
   sub?: true;
+  /** Question posée selon une autre réponse : « si « Titre » : Oui ». Un classeur la montre toujours, l'aide dit quand la remplir. */
+  when?: string;
 }
 
 const optionRow = (question: string, option: string): string => `${question}/${option}`;
@@ -75,7 +78,10 @@ function questionRows(q: SurveyQuestion): SheetRow[] {
 
 export const sheetRows = (questions: readonly SurveyQuestion[]): SheetRow[] => [
   { id: NAME_ROW, label: 'Votre nom', required: true, help: 'Prénom et nom, pour savoir qui répond.', kind: 'text', choices: [], max: 200 },
-  ...questions.flatMap(questionRows),
+  ...questions.flatMap((q) => {
+    const when = conditionText(questions, q);
+    return questionRows(q).map((row) => (when === null || row.sub ? row : { ...row, when }));
+  }),
 ];
 
 /**
