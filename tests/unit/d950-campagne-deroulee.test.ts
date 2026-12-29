@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Item } from '../../src/core/contracts/entities';
 import { phasesMethod } from '../../src/core/methods/builtin';
-import { anomalyDraft, campaignRun, nextToRun, openAnomalies, resultFields, testDetails, testerField, verdictOptions, verdictRefusals } from '../../src/core/quality/campaign-run';
+import { findType, findWorkflow } from '../../src/core/domain/method-model';
+import { anomalyDraft, anomalyFields, campaignRun, nextToRun, openAnomalies, resultFields, testDetails, testerField, verdictOptions, verdictRefusals } from '../../src/core/quality/campaign-run';
 import { resolveQualityConfig } from '../../src/core/quality/config';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
@@ -88,5 +89,39 @@ describe('anomalie déjà remplie', () => {
   it('méthode sans anomalies : rien n’est proposé', () => {
     const { anomalies: _none, ...sans } = config;
     expect(anomalyDraft(def, sans, base()[4]!, base())).toBeNull();
+  });
+});
+
+describe('méthodes modifiées au Studio', () => {
+  const edited = (change: (d: typeof def) => void) => {
+    const d = structuredClone(def);
+    change(d);
+    return d;
+  };
+  it('un calcul est refait avec la saisie avant de juger le passage', () => {
+    const d = edited((m) => {
+      findType(m, 'execution')!.fields.push({ key: 'mesure', label: 'Mesure', type: 'number' }, { key: 'double', label: 'Double', type: 'number', formula: { op: 'mul', args: [{ field: 'mesure' }, { value: 2 }] } });
+      for (const t of findWorkflow(m, 'execution')!.transitions ?? []) if (t.to === 'reussie') t.conditions = [{ op: 'gte', field: 'double', value: 8 }];
+    });
+    const e1 = base()[4]!;
+    expect(verdictRefusals(d, e1, 'reussie', { ...e1.fields, mesure: 3 }, '', '2031-01-06')).toHaveLength(1);
+    expect(verdictRefusals(d, e1, 'reussie', { ...e1.fields, mesure: 4 }, '', '2031-01-06')).toEqual([]);
+  });
+  it('le constat reste le premier champ quand il est obligatoire sous condition', () => {
+    const d = edited((m) => {
+      const fields = findType(m, 'execution')!.fields;
+      fields.unshift({ key: 'env', label: 'Env', type: 'text' });
+      fields.find((f) => f.key === 'resultat_obtenu')!.requiredWhen = { op: 'filled', field: 'env' };
+    });
+    const e1 = base()[4]!;
+    expect(resultFields(d, resolveQualityConfig(d).config!, e1, { ...e1.fields, env: 'Essai' })[0]!.key).toBe('resultat_obtenu');
+  });
+  it('un champ de l’anomalie rendu obligatoire en cours de saisie apparaît, et reste une fois rempli', () => {
+    const d = edited((m) => void findType(m, 'anomalie')!.fields.push({ key: 'cause', label: 'Cause', type: 'text', requiredWhen: { op: 'eq', field: 'gravite', value: 'majeure' } }));
+    const draft = anomalyDraft(d, resolveQualityConfig(d).config!, base()[4]!, base())!;
+    const keys = (edits: Item['fields']) => anomalyFields(d, draft, edits).map((f) => f.key);
+    expect(keys({})).not.toContain('cause');
+    expect(keys({ gravite: 'majeure' })).toContain('cause');
+    expect(keys({ gravite: 'majeure', cause: 'Réseau' })).toContain('cause');
   });
 });

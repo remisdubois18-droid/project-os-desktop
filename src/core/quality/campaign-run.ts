@@ -7,6 +7,7 @@ import type { FieldValue, FieldValues, Item, TransitionOption } from '../contrac
 import type { Condition, FieldDef, MethodDefinition } from '../contracts/method';
 import { isRequiredNow, missingRequired, shownFields } from '../domain/field-rules';
 import { displayValue, initialFieldValues, isEmpty, LONGTEXT_MAX, TEXT_MAX } from '../domain/fields';
+import { applyFormulas } from '../domain/expressions';
 import { decideTransition } from '../domain/item-decisions';
 import { findType, findWorkflow, roleField } from '../domain/method-model';
 import { matchingTransitions, transitionOptions } from '../domain/workflow';
@@ -55,13 +56,13 @@ const hasLinked = (c: Condition): boolean => c.op === 'linked' || ((c.op === 'al
 
 /**
  * Raisons pour lesquelles ce résultat serait refusé avec ces valeurs, dites avant d'écrire. Un passage qui dépend d'éléments liés, ou réservé
- * à quelqu'un, est jugé par la partie locale seulement.
+ * à quelqu'un, est jugé par la partie locale seulement. Les calculs sont refaits avec la saisie, comme à l'écriture.
  */
 export function verdictRefusals(def: MethodDefinition, execution: Item, to: string, values: FieldValues, comment: string, today: string): string[] {
   const workflow = findWorkflow(def, execution.typeKey);
   const type = findType(def, execution.typeKey);
   if (!workflow || !type || matchingTransitions(workflow, execution.state, to, type.key).some((t) => t.conditions?.some(hasLinked))) return [];
-  const decision = decideTransition({ workflow, type, item: { ...execution, fields: values }, to, comment, today, me: '—' });
+  const decision = decideTransition({ workflow, type, item: { ...execution, fields: applyFormulas(type.fields, values, execution.title) }, to, comment, today, me: '—' });
   return decision.allowed ? [] : decision.reasons;
 }
 
@@ -72,13 +73,23 @@ export function resultFields(def: MethodDefinition, config: QualityConfig, execu
   const own = new Set([config.executions?.testField, config.executions?.campaignField]);
   return shownFields(type?.fields ?? [], values)
     .filter((f) => !f.formula && f.type !== 'file' && !own.has(f.key))
-    .sort((a, b) => Number(b === said) - Number(a === said));
+    .sort((a, b) => Number(b.key === said?.key) - Number(a.key === said?.key));
 }
 
 /** Champ « testeur » d'une exécution : son seul champ « personne » ; plusieurs, ou aucun : rien n'est proposé. */
 export function testerField(def: MethodDefinition, execution: Item): FieldDef | null {
   const people = findType(def, execution.typeKey)?.fields.filter((f) => f.type === 'person' && !f.formula) ?? [];
   return people.length === 1 ? people[0]! : null;
+}
+
+/** Champs de l'anomalie à montrer pendant la saisie : ceux du départ, ceux que la personne a changés, et ceux que ses choix rendent obligatoires. */
+export function anomalyFields(def: MethodDefinition, draft: AnomalyDraft, edits: FieldValues): FieldDef[] {
+  const all = findType(def, draft.typeKey)?.fields ?? [];
+  const values = { ...draft.fields, ...edits };
+  const missing = new Set(missingRequired(all, values).map((i) => i.path?.slice('fields.'.length)));
+  const first = new Set(draft.shown.map((f) => f.key));
+  const more = shownFields(all, values).filter((f) => !first.has(f.key) && !f.formula && f.type !== 'file' && (f.key in edits || missing.has(f.key)));
+  return [...draft.shown, ...more];
 }
 
 /** Ce que dit le cas de test (scénario, résultat attendu…), champ par champ, sans les champs vides ni les liens. */
