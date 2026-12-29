@@ -33,7 +33,7 @@ import { afterLeaveGuards } from '../../components/leave-guard';
 import { MenuButton } from '../../components/Menu';
 import { analysisRenderer, documentGenerator, projectTabs } from '../registry';
 import { type DocumentGenerator, type GenerateDocumentRequest, type ProjectContext, type TabOpening } from '../types';
-import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES } from './projectNavAdapter';
+import { entryTabOf, forgetNavTab, menuTabOf, projectNavGroups, shownTabs, rememberedNavTab, rememberNavTab, spaceOfTab, SPACE_PURPOSES, tabOfAddedSpace } from './projectNavAdapter';
 import { BaselinesTab, hasChangeType } from './BaselinesTab';
 import { CockpitView } from './CockpitView';
 import { CopyBanner, CopyItemView, CopyItemsTable, CopyProjectSheet } from './copy';
@@ -172,6 +172,8 @@ export function ProjectPage({
   const [fromTemplate, setFromTemplate] = useState(false);
   /** `null` : fenêtre fermée ; sinon, les rubriques cochées d'emblée (celle que la recherche a proposée). */
   const [addingSpace, setAddingSpace] = useState<readonly string[] | null>(null);
+  /** Rubrique ajoutée à l'instant (D-887) : ouverte dès que l'écran a relu le projet qui la porte. */
+  const [added, setAdded] = useState<{ projectId: string; space: string; rev: number } | null>(null);
   useEffect(() => setFromTemplate(false), [projectId]);
 
   // D-606 : à l'écran, les tableaux ajoutés au projet suivent ceux de sa méthode.
@@ -385,6 +387,15 @@ export function ProjectPage({
     if (absorbedBy && tab) goTab(`tab:${absorbedBy}`, { view: tab.slice('view:'.length) });
   }, [absorbedBy, tab]);
 
+  const addedTab = added ? tabs.find((t) => t.key === `tab:${tabOfAddedSpace(added.space)}`)?.key : undefined;
+  useEffect(() => {
+    if (!added) return;
+    if (added.projectId !== projectId) return setAdded(null);
+    if (!ctx || ctx.project.id !== projectId || ctx.project.rev < added.rev) return;
+    setAdded(null);
+    if (addedTab) goTab(addedTab);
+  }, [added, addedTab, ctx, projectId]);
+
   if (detail.error) return <div className="page"><ErrorBanner error={detail.error} /></div>;
   if (items.error) return <div className="page"><ErrorBanner error={items.error} /></div>;
   if (!ctx) return <div className="page"><Spinner /></div>;
@@ -565,7 +576,7 @@ export function ProjectPage({
         ))}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={addingSpace ? 'ouverte' : ''} frame={(panel) => <Modal title={ADD_SPACE_TITLE} onClose={() => setAddingSpace(null)}>{panel}</Modal>}>
-        {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} />}
+        {addingSpace && <AddSpaceDialog project={project} initial={addingSpace} onClose={() => setAddingSpace(null)} onAdded={(space, rev) => setAdded({ projectId: project.id, space, rev })} />}
       </ErrorBoundary>
       <ErrorBoundary level="dialog" resetKey={fromTemplate ? 'ouverte' : ''} frame={(panel) => <Modal title="Créer depuis un modèle" onClose={() => setFromTemplate(false)}>{panel}</Modal>}>
         {fromTemplate && (
