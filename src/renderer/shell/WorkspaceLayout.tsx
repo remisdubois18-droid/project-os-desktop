@@ -577,7 +577,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             <div className="sidebar-ws-acts">
               {canLock && (
                 <Button size="sm" variant="ghost" title="Verrouiller l’Espace de travail : votre saisie est gardée, le mot de passe sera redemandé" onClick={lockWorkspaceNow}>
-                  Verrouiller<span className="rail-word"> l’Espace de travail</span>
+                  <Sign kind="lock" /> <span className="rail-word">Verrouiller l’Espace de travail</span>
                 </Button>
               )}
               <Button size="sm" variant="ghost" title="Changer d’Espace de travail" onClick={() => void close()}>

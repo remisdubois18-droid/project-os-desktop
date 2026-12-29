@@ -12,7 +12,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { LOCAL_STT_MODEL_FILES, LOCAL_STT_VAD_FILE } from '../../src/core/providers/localStt';
-import { cheminsChoisisEnv, isoToday, launch, sandbox, shot, type Sandbox, optionsCreation } from './app';
+import { cheminsChoisisEnv, isoToday, launch, menuComplet, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { pickPerson } from './helpers/personne';
 import { ouvrirProjet, rubrique, nouveauProjet } from './helpers/espaces';
@@ -62,6 +62,7 @@ async function lancer(s: Sandbox, wav: string): Promise<{ app: ElectronApplicati
     env: { ...process.env, PROJECT_OS_USER_DATA: s.userData, PROJECT_OS_WORKSPACES_DIR: s.workspaces, ...cheminsChoisisEnv() },
   });
   const page = await app.firstWindow();
+  await menuComplet(page);
   page.on('pageerror', (e) => console.error('[erreur de l’interface]', e));
   await page.waitForLoadState('domcontentloaded');
   await page.setViewportSize({ width: 1366, height: 768 });
