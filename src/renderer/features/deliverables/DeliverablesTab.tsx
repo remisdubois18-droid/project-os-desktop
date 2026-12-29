@@ -218,7 +218,7 @@ export function DeliverablesTab({ ctx }: { ctx: ProjectContext }) {
         <>
           {!state.config && state.issues.length === 0 && (
             <p className="small muted" data-deliverables="non-regle">
-              La méthode de ce projet ne règle pas la remise des livrables. Le réglage se fait dans le Studio, ou en passant à une version plus récente de la méthode.
+              La méthode de ce projet ne règle pas la remise des livrables. Ce réglage se fait dans le Studio.
             </p>
           )}
           <KeyFigures figures={figures(rows, !!state.config)} label="Livrables en bref" testId="livrables" />

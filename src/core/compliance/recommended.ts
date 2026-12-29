@@ -89,6 +89,12 @@ export function withRecommendedCompliance(def: MethodDefinition): MethodDefiniti
       reused.fields.push({ ...structuredClone(f), key });
     }
   }
+  // Un contrôle à refaire a besoin d'une personne : l'exigence reprise reçoit un responsable si elle n'en a pas (D-870).
+  if (reused && !reused.roles?.assignee) {
+    const key = uniqueFieldKey('Responsable', reused.fields);
+    reused.fields.push({ key, label: 'Responsable', type: 'person' });
+    reused.roles = { ...reused.roles, assignee: key };
+  }
   const reqKey = reused?.key ?? addExampleType(out, requirementType(), REQUIREMENT_FLOW);
   const proofKey = addExampleType(out, proofType(reqKey), PROOF_FLOW);
   out.objectTypes.find((t) => t.key === proofKey)!.fields.find((f) => f.key === 'remplace')!.refType = proofKey;

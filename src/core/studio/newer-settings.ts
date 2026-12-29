@@ -8,16 +8,18 @@ import { resolveDeliverablesConfig } from '../deliverables/config';
 import { resolveFinanceConfig } from '../finance/config';
 import { compareSemver } from '../domain/semver';
 import { resolveProcurementConfig } from '../procurement/config';
+import { resolveQualityConfig } from '../quality/config';
 import { resolveRaidConfig } from '../raid/config';
 import { resolveRisksConfig } from '../risks/config';
 
-export type SettingScreen = 'budget' | 'raid' | 'decisions' | 'changes' | 'deliverables' | 'procurement';
+export type SettingScreen = 'budget' | 'raid' | 'decisions' | 'changes' | 'deliverables' | 'procurement' | 'quality';
 
 const budget = (d: MethodDefinition) => resolveFinanceConfig(d).config?.budget;
 const risk = (d: MethodDefinition) => resolveRisksConfig(d).config?.types ?? [];
 const decision = (d: MethodDefinition) => resolveRaidConfig(d).config?.decisions ?? [];
 const change = (d: MethodDefinition) => resolveChangesConfig(d).config?.types ?? [];
 const pieces = (d: MethodDefinition) => resolveProcurementConfig(d).config?.pieces ?? [];
+const quality = (d: MethodDefinition) => resolveQualityConfig(d).config;
 const dueDecision = (d: MethodDefinition) => d.objectTypes.some((t) => t.traits.includes('decision') && t.roles?.due) || decision(d).some((x) => x.dueField);
 
 /** Par écran : ce qu'on y gagne, dans les mots de l'écran, et la façon de savoir si une méthode le règle. */
@@ -48,6 +50,11 @@ const SETTINGS: Record<SettingScreen, readonly (readonly [string, (d: MethodDefi
     ['le « bon à payer » et l’échéance des factures', (d) => pieces(d).some((p) => p.dueField)],
     ['les réceptions', (d) => (resolveProcurementConfig(d).config?.receiptLines ?? []).length > 0],
     ['le matériel remis', (d) => (resolveProcurementConfig(d).config?.equipment ?? []).length > 0],
+  ],
+  quality: [
+    ['la matrice de traçabilité', (d) => !!quality(d)?.requirements && !!quality(d)?.tests],
+    ['les anomalies', (d) => !!quality(d)?.anomalies],
+    ['les campagnes', (d) => !!quality(d)?.campaigns],
   ],
   deliverables: [
     ['la remise et la validation', (d) => (resolveDeliverablesConfig(d).config?.types ?? []).some((t) => t.submittedState)],
