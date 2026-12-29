@@ -13,10 +13,14 @@ export function requestDocument(projectId: string, documentId: string, versionId
   pending = { projectId, documentId, versionId };
 }
 
+/** Document et version demandés pour ce projet, sans les oublier (rendu, qui peut recommencer), sinon `null`. */
+export function peekRequestedDocument(projectId: string): { documentId: string; versionId: string } | null {
+  return pending?.projectId === projectId ? { documentId: pending.documentId, versionId: pending.versionId } : null;
+}
+
 /** Rend le document et la version demandés pour ce projet (et les oublie), sinon `null`. */
 export function takeRequestedDocument(projectId: string): { documentId: string; versionId: string } | null {
-  if (!pending || pending.projectId !== projectId) return null;
-  const { documentId, versionId } = pending;
-  pending = null;
-  return { documentId, versionId };
+  const asked = peekRequestedDocument(projectId);
+  if (asked) pending = null;
+  return asked;
 }
