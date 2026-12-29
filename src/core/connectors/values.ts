@@ -127,6 +127,10 @@ export function spellings(ctx: ValueContext, target: string, value: TargetValue)
   return [value, ...each, names.map((own) => own.at(-1)!)];
 }
 
+/** Écritures d'une valeur à comparer à une base ; `raw` : titre tel qu'il est écrit, que la base d'avant D-851 garde avec ses signes invisibles. */
+export const writings = (ctx: ValueContext, target: string, value: TargetValue, raw?: string): TargetValue[] =>
+  target === 'title' && raw !== undefined ? [value, raw] : spellings(ctx, target, value);
+
 const SEPARATOR = /[;,|]/;
 
 /** Valeur écrite dans une cellule (chaîne, ou nombre laissé tel quel pour le tableur). */

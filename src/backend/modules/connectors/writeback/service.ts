@@ -18,7 +18,7 @@ import { newId } from '../../../../core/domain/ids';
 import { plural } from '../../../../core/domain/text';
 import { REKEYED_BASE } from '../../../../core/connectors';
 import { pointerGet } from '../../../../core/connectors/descriptor';
-import { itemValue, readTarget, showTarget, spellings, type TargetValue, type ValueContext } from '../../../../core/connectors/values';
+import { itemValue, readTarget, showTarget, writings, type TargetValue, type ValueContext } from '../../../../core/connectors/values';
 import { isCutCell, outgoingText, recordCells, sameOutgoing, shownCell, type ColumnChange, type StatusMap } from '../../../../core/connectors/writeback';
 import { checksumOf } from '../../../util/hash';
 import { parseJson } from '../../../util/json';
@@ -55,7 +55,7 @@ interface ReadRecord {
 type Base = Record<string, unknown>;
 
 /** Valeur changée depuis le dernier échange ; une personne renommée ou fusionnée n'est pas un changement. `title` : titre tel qu'écrit (base d'avant D-851). */
-const changedSince = (ctx: ValueContext, target: string, value: TargetValue, known: unknown, fp: Fingerprint, title: string): boolean => ![...spellings(ctx, target, value), ...(target === 'title' ? [title] : [])].some((v) => known === fp(target, v));
+const changedSince = (ctx: ValueContext, target: string, value: TargetValue, known: unknown, fp: Fingerprint, title: string): boolean => !writings(ctx, target, value, title).some((v) => known === fp(target, v));
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const NOT_SENT = 'Rien n’a été envoyé pour cette ligne.';
