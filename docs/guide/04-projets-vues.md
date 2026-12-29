@@ -690,7 +690,8 @@ Un automatisme fait à votre place un geste répété. Par exemple, il donne une
 2. Cliquez sur un des **Modèles prêts**, ou sur **Nouvel automatisme**.
 3. Réglez les parties ci-dessous.
 4. Relisez la phrase écrite en bas de la fenêtre. Au besoin, donnez un nom à l’automatisme.
-5. Cliquez sur **Enregistrer**.
+5. Cliquez sur **Essayer sans rien changer** pour voir ce qu’il ferait.
+6. Cliquez sur **Enregistrer**. Pour le garder sans qu’il agisse, décochez d’abord **Actif dès l’enregistrement**.
 
 | Partie | Vos choix |
 |---|---|
@@ -716,6 +717,18 @@ Les modèles prêts couvrent les besoins courants :
 - Un élément créé peut garder le même responsable, être rangé sous l’élément de départ et recevoir une échéance.
 - Une échéance fixée « dans 3 jours » qui tombe un jour non travaillé passe au jour de travail suivant.
 - Un modèle déjà ajouté tel quel n’est plus proposé.
+
+### Essayer un automatisme avant de l’activer
+
+**Essayer sans rien changer**, dans la fenêtre d’un automatisme, montre les éléments qu’il toucherait et ce qu’il y changerait.
+Rien n’est gardé. Le bouton **Essayer** de chaque ligne fait la même chose, même pour un automatisme arrêté.
+
+- Pour une échéance, l’essai donne le jour où l’automatisme agirait. Pour une heure fixe, il donne la prochaine fois.
+- Pour une création, un statut ou un champ, rien n’est encore arrivé : l’essai montre les éléments ouverts, comme si cela leur arrivait maintenant.
+- Une action impossible est signalée avec sa raison.
+- Les éléments laissés de côté sont comptés à part.
+- Tous les éléments sont comptés, mais seuls les 20 premiers sont essayés un par un.
+- Après un changement dans la fenêtre, relancez l’essai.
 
 ### Agir à heure fixe
 
@@ -751,6 +764,8 @@ Quand le message est prêt, un avis le dit. Cliquez sur **Ouvrir**, relisez, pui
   et traite les échéances passées pendant la pause. À heure fixe, seule la dernière fois manquée est rattrapée.
 - **Modifier** rouvre la fenêtre. Après **Supprimer**, le message propose **Annuler**.
 - **Ce qui s’est passé** montre les dernières fois où ils ont agi. Si rien n’a pu être fait, la raison est écrite.
+- Pour un automatisme qui a un « Sinon », cette liste dit quelle partie a joué.
+- « Ce qu’il fait ne lance pas… » signale deux automatismes qui semblent s’enchaîner. Le second n’agira pas à la suite du premier.
 - « N’agit plus » signale un automatisme à corriger, par exemple si la méthode n’a plus le statut choisi.
 
 ### Ce qu’un automatisme ne fait pas

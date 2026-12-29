@@ -18,6 +18,7 @@ export class RolloutService {
   constructor(private readonly s: WorkspaceSession) {}
 
   follow(item: Item, before: Item): void {
+    if (this.s.rehearsing) return; // un essai d'automatisme : la vague ne bouge pas
     const def = this.s.projects.methodOf(this.s.projects.get(item.projectId));
     if (waveTypeOf(def) !== item.typeKey) return;
     const [was, now] = [waveSpan(def, before), waveSpan(def, item)];

@@ -12,7 +12,7 @@
  * - Plafond de `FLOW_CAP` exécutions par heure et par projet ; pause du projet commune aux autres automatisations (`automation_settings`).
  */
 import type { ApiParsedParams } from '../../../core/contracts/api';
-import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrigger } from '../../../core/contracts/api/flows';
+import { FLOWS_PER_PROJECT_MAX, FlowSpecSchema, type FlowAction, type FlowDuty, type FlowRecord, type FlowRun, type FlowSpec, type FlowsState, type FlowTrial, type FlowTrigger } from '../../../core/contracts/api/flows';
 import type { FieldValues, Item, Project } from '../../../core/contracts/entities';
 import { neutralizeBraces } from '../../../core/communications';
 import { PosError } from '../../../core/contracts/errors';
@@ -37,6 +37,7 @@ import { boardMarks, isMarkedDone } from '../../workspace/board-marks';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { UndoTarget } from '../types';
 import { readCalendarOf } from '../workcal/read';
+import { tryFlow, type Heard } from './trial';
 import { changedKeys, FlowMemory, pickFields, revert, STATE_KEY, type Effect, type Fired } from './undo';
 
 interface FlowRow {
@@ -88,6 +89,9 @@ const RUNS_KEPT = 1000;
 const TITLE_MAX = 200;
 const RETRY_DAYS = 7;
 const UNKNOWN = 'Cet automatisme n’existe plus dans ce projet.';
+/** Dits dans « Ce qui s'est passé » quand l'automatisme a un « sinon ». */
+const THEN_PLAYED = 'Conditions remplies : « Alors » a joué.';
+const OTHERWISE_PLAYED = 'Conditions non remplies : « Sinon » a joué.';
 const UNEXPECTED = 'Une erreur inattendue l’a arrêté.';
 
 export class FlowService {
@@ -149,10 +153,7 @@ export class FlowService {
         );
       } else {
         const row = this.expect(project.id, id, p.rev);
-        const before = readSpec(row.spec);
-        const rearmed = JSON.stringify([before?.typeKey, before?.when]) !== JSON.stringify([p.spec.typeKey, p.spec.when]);
-        // Un « sinon » ajouté à une échéance ne vaut que pour la suite : tout ce qui attendait encore une condition serait traité d'un coup.
-        const fresh = rearmed || (settled.when.kind === 'due' && !!settled.otherwise && !before?.otherwise);
+        const { rearmed, fresh } = restarts(readSpec(row.spec), settled);
         if (rearmed) this.s.db.run('DELETE FROM flow_due WHERE flow = ?', id);
         this.s.db.run(
           'UPDATE flows SET name = ?, spec = ?, enabled = ?, since = ?, rev = rev + 1, updated_at = ?, updated_by = ?, device = ? WHERE id = ?',
@@ -216,6 +217,48 @@ export class FlowService {
       return this.list(project.id);
     });
   }
+
+  /**
+   * Essai (D-980) : ce que ferait cet automatisme, sans rien garder. Mêmes contrôles qu'à l'enregistrement et mêmes gestes qu'en vrai, tous annulés.
+   */
+  preview(p: ApiParsedParams<'flow.preview'>): FlowTrial {
+    const project = this.writable(p.projectId);
+    const def = this.s.projects.methodOf(project);
+    const spec = withNames(p.spec, (name) => settleName(this.s, name));
+    const problem = flowProblem(spec, def);
+    if (problem) throw new PosError('VALIDATION', problem, [{ path: 'spec', message: problem }]);
+    const saved = p.id === undefined ? undefined : this.s.db.get<FlowRow>('SELECT * FROM flows WHERE id = ? AND project_id = ? AND removed_at IS NULL', p.id, project.id);
+    if (p.id !== undefined && !saved) throw new PosError('NOT_FOUND', UNKNOWN);
+    const { rearmed, fresh } = saved ? restarts(readSpec(saved.spec), spec) : { rearmed: true, fresh: true };
+    // Arrêté puis relancé, il ne rattrape rien ; ce qu'il a déjà traité ne se refait pas tant que son « Quand » reste le même.
+    const since = saved?.enabled && !fresh ? saved.since : this.since(spec);
+    const row: FlowRow = saved ?? { id: newId(), project_id: project.id, name: '', spec: '', enabled: 1, since, rev: 1, updated_at: this.s.now(), removed_at: null, device: null };
+    const seen = rearmed ? [] : this.s.db.all<{ k: string }>("SELECT item || ' ' || due_on AS k FROM flow_due WHERE flow = ?", row.id).map((r) => r.k);
+    const wasRunning = this.running;
+    this.running = true;
+    try {
+      return tryFlow(this.s, project, def, spec, {
+        since,
+        seen: new Set(seen),
+        minute: this.minute(),
+        partOf: (item) => (creates(spec) && this.comesFrom(item, row.id) ? null : this.partOf(spec, item, def)),
+        act: (a, itemId, heard) => {
+          this.heard = heard;
+          try {
+            return this.gesture(a, { row, spec }, project.id, itemId, def);
+          } finally {
+            this.heard = null;
+          }
+        },
+        reasonOf,
+      });
+    } finally {
+      this.running = wasRunning;
+    }
+  }
+
+  /** Pendant un essai : reçoit le texte de chaque commentaire, rappel ou message. */
+  private heard: Heard | null = null;
 
   /* ------------------------------------------------------------------ Ce qui les réveille */
 
@@ -496,8 +539,9 @@ export class FlowService {
       return 'failed';
     }
     if (item.deletedAt || flowProblem(f.spec, def) !== null) return 'skipped';
-    const todo = f.spec.only.every((c) => conditionHolds(c, item, () => this.isLate(item, def))) ? f.spec.then : f.spec.otherwise;
-    if (!todo) return 'skipped';
+    const part = this.partOf(f.spec, item, def);
+    if (!part) return 'skipped';
+    const todo = f.spec[part]!;
     if (creates(f.spec) && this.comesFrom(item, f.row.id)) return 'skipped';
     if (this.used(item.projectId) >= FLOW_CAP) {
       // Une échéance sera traitée plus tard ; un geste ne se refait pas : l'écran le dit aussitôt.
@@ -518,13 +562,19 @@ export class FlowService {
     } finally {
       this.running = false;
     }
-    const run = this.trace(f, item, 'done', '');
+    const run = this.trace(f, item, 'done', !f.spec.otherwise ? '' : part === 'then' ? THEN_PLAYED : OTHERWISE_PLAYED);
     this.tellMessages(item.projectId, effects);
     this.cause?.fired.push({ run, flow: f.row.id, name: labelOf(f.row), item: item.id, effects });
     // Terminé sans que l'écran l'ait demandé : une tâche qui se répète doit avancer quand même (D-564). Après un changement de statut, l'écran lit le statut rendu.
     const byHand = this.cause?.item === item.id && this.cause.state;
     if (!byHand && stateCategory(def, item.typeKey, item.state) !== 'done' && this.isDone(item.id)) this.tell(item.id, 'flows.finished');
     return 'done';
+  }
+
+  /** La partie qui joue pour cet élément ; `null` : aucune, une condition n'est pas remplie et il n'y a pas de « sinon ». */
+  private partOf(spec: FlowSpec, item: Item, def: MethodDefinition): 'then' | 'otherwise' | null {
+    if (spec.only.every((c) => conditionHolds(c, item, () => this.isLate(item, def)))) return 'then';
+    return spec.otherwise ? 'otherwise' : null;
   }
 
   /** Une seule fois pour le projet, sans élément ; sa trace est la ligne du moment. */
@@ -573,7 +623,8 @@ export class FlowService {
     const today = this.s.today();
     const due = item && dueOf(findType(def, item.typeKey), item);
     const said = (text: string) => fillText(text, item, due, today);
-    const make = (kind: string, e: { text: string; title?: string; subject?: string }): Effect[] => {
+    const make = (kind: 'comment' | 'remind' | 'message', e: { text: string; title?: string; subject?: string }): Effect[] => {
+      this.heard?.(kind, e.subject ?? e.text);
       const gesture = this.s.itemHooks.gestures.get(kind);
       if (!gesture) throw new PosError('UNSUPPORTED', 'Ce geste n’est pas disponible ici.');
       return [{ kind: 'made', gesture: kind, id: gesture.run(this.s, { projectId, itemId, ...e }) }];
@@ -751,6 +802,13 @@ function reasonOf(e: unknown): string {
   if (!(e instanceof PosError)) return UNEXPECTED;
   const issues = Array.isArray(e.details) ? (e.details as { message?: unknown }[]).flatMap((i) => (typeof i?.message === 'string' ? [i.message] : [])) : [];
   return [e.message, ...issues].join(' ');
+}
+
+/** Ce qu'un nouveau réglage remet à zéro. `rearmed` : le « Quand » change. `fresh` : il ne vaut que pour la suite. */
+function restarts(before: FlowSpec | null, next: FlowSpec): { rearmed: boolean; fresh: boolean } {
+  const rearmed = JSON.stringify([before?.typeKey, before?.when]) !== JSON.stringify([next.typeKey, next.when]);
+  // Un « sinon » ajouté à une échéance ne vaut que pour la suite : tout ce qui attendait encore une condition serait traité d'un coup.
+  return { rearmed, fresh: rearmed || (next.when.kind === 'due' && !!next.otherwise && !before?.otherwise) };
 }
 
 const labelOf = (r: FlowRow): string => r.name || 'sans nom';
