@@ -1122,6 +1122,13 @@ const PORTFOLIO_ENTITIES = {
   portfolio_requests: 'portfolio_request',
   portfolio_request_scores: 'portfolio_request',
   portfolio_arbitrations: 'portfolio_arbitration',
+  portfolio_goals: 'portfolio_goal',
+  portfolio_goal_projects: 'portfolio_goal',
+  portfolio_goal_measures: 'portfolio_goal',
+  portfolio_goal_gains: 'portfolio_goal',
+  portfolio_freezes: 'portfolio_freeze',
+  portfolio_freeze_projects: 'portfolio_freeze',
+  portfolio_release_types: 'portfolio_freeze',
 } as const;
 const portfolioEntity = ([, , table, key]: Place): { entityKind: (typeof PORTFOLIO_ENTITIES)[keyof typeof PORTFOLIO_ENTITIES]; entityId: string } | null =>
   Object.hasOwn(PORTFOLIO_ENTITIES, table) ? { entityKind: PORTFOLIO_ENTITIES[table as keyof typeof PORTFOLIO_ENTITIES], entityId: String(keyValues(key)[0]) } : null;

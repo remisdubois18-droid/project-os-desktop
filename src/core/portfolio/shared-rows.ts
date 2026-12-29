@@ -91,6 +91,10 @@ export function isReadablePortfolioRow(table: string, row: PortfolioRow): boolea
 
 /* ------------------------------------------------------------------ Projet effacé pour de bon */
 
+/** Lignes « ce projet en fait partie », de clé (parent, projet) : elles partent avec le projet. */
+const PROJECT_PARTS: ReadonlySet<string> = new Set(['portfolio_arbitration_projects', 'portfolio_goal_projects', 'portfolio_freeze_projects']);
+export const isProjectPart = (table: string): boolean => PROJECT_PARTS.has(table);
+
 /** Retire, à toute profondeur, les entrées de liste (objets) dont une propriété vaut l'identifiant d'un de ces projets. */
 function withoutEntries(value: unknown, ids: ReadonlySet<string>): unknown {
   if (Array.isArray(value)) {
@@ -118,7 +122,7 @@ export function detailWithoutProjects(table: string, column: string, content: st
  */
 export function rowWithoutProjects<R extends PortfolioRow>(table: string, row: R, ids: ReadonlySet<string>): R | null {
   if (ids.size === 0) return row;
-  if (table === 'portfolio_arbitration_projects') return ids.has(String(row.project_id)) ? null : row;
+  if (isProjectPart(table)) return ids.has(String(row.project_id)) ? null : row;
   if (table === 'portfolio_requests') return ids.has(String(row.project_id)) ? { ...row, status: 'accepted', project_id: null, converted_at: null } : row;
   const column = table === 'portfolio_arbitrations' ? 'inputs' : table === 'portfolio_selections' ? 'entries' : null;
   const content = column === null ? null : row[column];

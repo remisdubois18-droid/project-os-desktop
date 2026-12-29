@@ -639,3 +639,4 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1152 | Une fiche peut dire autre chose que le projet | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1152.md) |
 | D-1153 | Une facture se paie et un accord se donne en TTC | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1153.md) |
 | D-1154 | L’argent à recevoir et les risques n’ont pas de TVA à eux | Améliorations du 29/12 lancées par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1154.md) |
+| D-1170 | Objectifs, gains, périodes interdites et types comptés : communs aux administrateurs de l’équipe | Petits restes du 29/12 lancés par le propriétaire (reste 28), forme choisie par la session, réversible, 2026-12-30. [détail](decisions/D-1170.md) |

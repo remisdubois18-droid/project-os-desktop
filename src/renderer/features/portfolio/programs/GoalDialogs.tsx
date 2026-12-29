@@ -19,6 +19,7 @@ import { useEditElsewhere } from './edit-elsewhere';
 import { useGoalGains } from './GoalGains';
 import { GoalTag } from './GoalList';
 import { optionalNumber } from '../requests/RequestForm';
+import { keptProjects, unseenProjects } from '../unseen-projects';
 import { requiredNumber, typedNumber } from './program-text';
 
 export interface ProjectChoice {
@@ -99,6 +100,8 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
   const valid = !!v.title.trim() && !order && !gainError && !noGainUnit && !noProject && (!typed || (!start.error && !target.error && !same));
   // Les projets du programme choisi d'abord ; un projet déjà cité reste visible même s'il l'a quitté.
   const near = projects.filter((p) => cited.includes(p.id) || !v.programId || p.programId === v.programId);
+  // Cités par un autre administrateur, ou dans la corbeille : gardés tels quels.
+  const unseen = cited.filter((id) => !projects.some((p) => p.id === id)).length;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!valid) return;
@@ -192,7 +195,8 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
             </select>
           </FormField>
         </div>
-        {near.length === 0 && followed && <p className="muted">Aucun projet à cocher : rattachez d’abord un projet à ce programme, ou choisissez « Aucun » comme programme.</p>}
+        {near.length === 0 && followed && unseen === 0 && <p className="muted">Aucun projet à cocher : rattachez d’abord un projet à ce programme, ou choisissez « Aucun » comme programme.</p>}
+        {unseen > 0 && <p className="muted">{keptProjects(unseen)}</p>}
         {near.length > 0 && (
           <fieldset className="demand-part" aria-describedby={noProject ? 'gl-projects-why' : undefined}>
             <legend>{followed ? 'Projets qui font avancer l’objectif' : 'Projets qui y contribuent'}</legend>
@@ -265,6 +269,8 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
     if (!fact && !value.error && on && !future) void measure(value.value);
   };
   const names = projects.filter((p) => g.projectIds.includes(p.id)).map((p) => p.name);
+  const unseen = g.projectIds.length - names.length;
+  const cites = [names.join(', '), unseen > 0 && unseenProjects(unseen)].filter(Boolean).join(', et ');
   return (
     <Modal
       title={g.title}
@@ -288,8 +294,9 @@ export function GoalDialog({ goal: g, today, projects, onEdit, onClose }: { goal
         {fact && g.dueOn && <span>{`pour le ${formatDateFr(g.dueOn)}`}</span>}
         <GoalTag status={s} />
       </p>
-      {(g.owner || names.length > 0) && <p className="muted">{[g.owner && `Suivi par ${g.owner}`, names.length > 0 && `Projets : ${names.join(', ')}`].filter(Boolean).join(' · ')}</p>}
+      {(g.owner || cites) && <p className="muted">{[g.owner && `Suivi par ${g.owner}`, cites && `Projets : ${cites}`].filter(Boolean).join(' · ')}</p>}
       {followed && <p className="muted">Se met à jour tout seul : part des éléments terminés dans ces projets, projets clôturés compris.</p>}
+      {g.leftOut && <p className="muted">{g.leftOut > 1 ? 'L’avancement ne compte pas les projets absents.' : 'L’avancement ne compte pas le projet absent.'}</p>}
       {!archived && !followed && (
         <form className="goal-measure" onSubmit={submit}>
           <FormField label="Date" htmlFor="gm-on" error={future}>

@@ -105,8 +105,8 @@ describe('mises en production et périodes', () => {
 
 it('un espace d’avant garde ses objectifs et ses mesures', async () => {
   env = testEnv();
-  const NEW = 'portfolio.0010_gains_periodes';
-  const before = env.makeApp({ modules: BACKEND_MODULES.map((m) => (m.id === 'portfolio' ? { ...m, migrations: m.migrations.filter((x) => x.id !== NEW) } : m)) });
+  const NEW = ['portfolio.0010_gains_periodes', 'portfolio.0011_objectifs_partages'];
+  const before = env.makeApp({ modules: BACKEND_MODULES.map((m) => (m.id === 'portfolio' ? { ...m, migrations: m.migrations.filter((x) => !NEW.includes(x.id)) } : m)) });
   const directory = join(env.workspacesDir, 'ancien');
   await before.call('workspace.create', { directory, name: 'Ancien' });
   const db = before.requireSession().db;
@@ -116,4 +116,31 @@ it('un espace d’avant garde ses objectifs et ses mesures', async () => {
   const app = env.makeApp();
   await app.call('workspace.open', { directory });
   expect(await app.call('portfolio.goals', undefined)).toMatchObject([{ title: 'Délai', source: 'measures', start: 30, target: 10, rev: 3, gainPlanned: null, gainUnit: '€', gains: [], measures: [{ value: 20, note: 'Relevé' }] }]);
+});
+
+it('D-1170 : projets cités gardés à la mise à jour, puis un projet absent peut l’être ; enregistrer ne le perd pas', async () => {
+  env = testEnv();
+  const NEW = 'portfolio.0011_objectifs_partages';
+  const before = env.makeApp({ modules: BACKEND_MODULES.map((m) => (m.id === 'portfolio' ? { ...m, migrations: m.migrations.filter((x) => x.id !== NEW) } : m)) });
+  const directory = join(env.workspacesDir, 'avant-equipe');
+  await before.call('workspace.create', { directory, name: 'Avant' });
+  const projectId = (await before.call('projects.create', { name: 'Portail', methodKey: 'builtin.simple' })).id;
+  const goal = { programId: null, title: 'Délai', owner: '', kind: 'number' as const, unit: 'jours', start: 30, target: 10, startsOn: null, dueOn: null, projectIds: [projectId] };
+  const freeze = { title: 'Paie', reason: '', startsOn: '2031-04-01', endsOn: '2031-04-02', projectIds: [projectId] };
+  const g = await before.call('portfolio.saveGoal', goal);
+  const f = await before.call('portfolio.saveFreeze', freeze);
+  before.dispose();
+  const app = env.makeApp();
+  await app.call('workspace.open', { directory });
+  expect([await app.call('portfolio.goals', undefined), await app.call('portfolio.freezes', undefined)]).toEqual([[g], [f]]);
+  const { db } = app.requireSession();
+  expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
+  expect(db.all("SELECT name FROM sqlite_master WHERE tbl_name IN ('portfolio_goal_projects', 'portfolio_freeze_projects') AND type = 'index' AND sql IS NOT NULL ORDER BY name").map((r) => (r as { name: string }).name)).toEqual(['portfolio_freeze_projects_project', 'portfolio_goal_projects_project']);
+  db.run("INSERT INTO portfolio_goal_projects (goal_id, project_id) VALUES (?, 'ailleurs')", g.id);
+  db.run("INSERT INTO portfolio_freeze_projects (freeze_id, project_id) VALUES (?, 'ailleurs')", f.id);
+  expect((await app.call('portfolio.saveGoal', { ...goal, id: g.id, rev: g.rev, title: 'Délai moyen', projectIds: ['ailleurs'] })).projectIds).toEqual(['ailleurs']);
+  expect((await app.call('portfolio.saveFreeze', { ...freeze, id: f.id, rev: f.rev, projectIds: ['ailleurs'] })).projectIds).toEqual(['ailleurs']);
+  const said = (await app.call('history.list', { limit: 20 })).flatMap((e) => e.changes.filter((c) => c.field === 'projects' || c.field === 'freezeProjects').map((c) => [c.before, c.after]));
+  expect(said).toEqual([['Portail, Projet absent de cet ordinateur', 'Projet absent de cet ordinateur'], ['Portail, Projet absent de cet ordinateur', 'Projet absent de cet ordinateur']]);
+  await expect(app.call('portfolio.saveGoal', { ...goal, projectIds: ['inconnu'] })).rejects.toMatchObject({ code: 'NOT_FOUND' });
 });

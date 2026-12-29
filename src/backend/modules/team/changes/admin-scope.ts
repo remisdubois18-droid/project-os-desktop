@@ -1,10 +1,10 @@
 /**
- * Demandes, programmes, essais de choix et arbitrages du portefeuille (D-543). Ils voyagent dans leur propre portée, `admins`, fermée avec une clé que
+ * Demandes, programmes, essais de choix, arbitrages (D-543), objectifs, gains et périodes interdites (D-1170) du portefeuille. Ils voyagent dans leur propre portée, `admins`, fermée avec une clé que
  * seuls les administrateurs de l'équipe reçoivent. Un projet effacé pour de bon y est dit par une ligne à part, `projects`, sans aucun contenu : un
  * administrateur qui n'a pas ce projet retire ainsi, lui aussi, ce que les arbitrages en gardaient.
  */
 import type { TeamCell, TeamRow } from '../../../../core/contracts/team';
-import { detailWithoutProjects, rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
+import { detailWithoutProjects, isProjectPart, rowWithoutProjects } from '../../../../core/portfolio/shared-rows';
 import type { TeamActOp, TeamState } from '../../../../core/team/acts';
 import { memberNameKey } from '../../../../core/team/names';
 import type { Db } from '../../../db/sqlite';
@@ -21,9 +21,19 @@ export const ADMIN_TABLES = [
   'portfolio_request_decisions',
   'portfolio_arbitrations',
   'portfolio_arbitration_projects',
+  'portfolio_goals',
+  'portfolio_goal_projects',
+  'portfolio_goal_measures',
+  'portfolio_goal_gains',
+  'portfolio_freezes',
+  'portfolio_freeze_projects',
+  'portfolio_release_types',
 ] as const;
 const NAMES: ReadonlySet<string> = new Set(ADMIN_TABLES);
 export const isAdminTable = (table: string): boolean => NAMES.has(table);
+
+/** Colonnes par lesquelles une ligne tient à une autre, et part avec elle. */
+export const PARENT_COLUMNS: ReadonlySet<string> = new Set(['request_id', 'arbitration_id', 'goal_id', 'freeze_id']);
 
 export const erasedProjectRow = (projectId: string): TeamRow => ({ table: 'projects', key: [projectId], kind: 'purge', cells: [] });
 
@@ -83,7 +93,7 @@ export const noteErasure = (db: Db, projectId: string): void =>
 
 /** Ce qu'une écriture garde d'une ligne, sans ces projets : le ménage du registre dit alors la même chose que les tables. */
 export function cellsWithoutProjects(register: Register, table: string, key: readonly (string | number)[], cells: readonly TeamCell[], ids: ReadonlySet<string>): TeamCell[] {
-  if (table === 'portfolio_arbitration_projects') return ids.has(String(key[1])) ? cells.map((c) => ({ column: c.column, value: null })) : [...cells];
+  if (isProjectPart(table)) return ids.has(String(key[1])) ? cells.map((c) => ({ column: c.column, value: null })) : [...cells];
   const small = Object.fromEntries(cells.flatMap((c) => ('value' in c ? [[c.column, c.value]] : [])));
   const clean = rowWithoutProjects(table, small, ids) ?? small;
   return cells.map((c) => {

@@ -9,6 +9,7 @@ import { canonicalJson } from '../../../../core/domain/canonical';
 import { UUID_PATTERN } from '../../../../core/domain/ids';
 import { knewOp, type OpRef } from '../../../../core/team/merge';
 import { eraseLines } from '../../../../core/team/rights/erased';
+import { ADMIN_TABLE_RULES } from '../../../../core/team/rights/tables';
 import { memberNameKey } from '../../../../core/team/names';
 import type { Db } from '../../../db/sqlite';
 import { sha256 } from '../../../util/hash';
@@ -306,7 +307,9 @@ export class Register {
    * décidé : la création venue de l'ordinateur qui a fait l'identifiant l'emporte. Un arbitrage emporte ses projets.
    */
   counted(scope: string, table: string, key: string, writes: readonly Write[]): readonly Write[] {
-    if (scope !== ADMINS || table === 'portfolio_request_scores') return writes;
+    // Une note, une mesure, un gain ou un projet cité n'est à personne : retiré par l'un, il se remet par un autre.
+    const rule = ADMIN_TABLE_RULES[table];
+    if (scope !== ADMINS || (rule?.remove && rule.key.length > 1)) return writes;
     const [id] = keyValues(key).map(String) as [string];
     const births = table === 'portfolio_arbitration_projects' ? this.writes(scope, 'portfolio_arbitrations', keyText([id])) : writes;
     const maker = births.find((w) => w.kind === 'insert' && isMadeBy(id, w.deviceId))?.deviceId;
