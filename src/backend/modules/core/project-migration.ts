@@ -16,7 +16,8 @@ import { findType } from '../../../core/domain/method-model';
 import { boardsStoppedBy } from '../../../core/domain/project-boards';
 import { twinKey } from '../../../core/domain/method-twin';
 import { absentPersons, arrivingPersons, keptPersons, settleMigratedPersons } from './person-names';
-import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
+import { migrateFieldValues, migrateState, movedRoles, planMethodMigration, withPlaceBack, type CheckedMigrationPlan, type StateMappings } from '../../../core/domain/migration';
+import { fieldsGivenBack, itemGivenBack, type GivenBack } from '../../../core/domain/migration-back';
 import { currentLeftBehind, deliverableObligations, EVIDENCE_LABELS, evidenceOf as evidenceRuleOf, leftBehindOf, meetingObligations, RESERVES_EXCLUDED_LABEL, resolveRules, type RuleDecisionLike } from '../../../core/domain/obligations';
 import { interpretMethod, type MethodModel } from '../../../core/domain/method-reader';
 import { logTech } from '../../app/tech-log';
@@ -110,6 +111,42 @@ export class ProjectMigrationService {
       );
     }
     return toKey;
+  }
+
+  /**
+   * D-1091 : version quittée par le dernier changement de version en vigueur, où le projet peut revenir après y avoir travaillé. Un
+   * changement plus ancien se défait en repassant par le suivant : chacun rend ce qu'il avait retiré.
+   */
+  private wayBack(project: Project, migrationId: string): { row: MigrationRow; key: string; version: string } {
+    const row = this.lastLive(project.id);
+    if (!row || row.id !== migrationId || row.to_version !== project.methodVersion || (row.to_key ?? project.methodKey) !== project.methodKey) {
+      throw new PosError('CONFLICT', 'Ce changement de version n’est plus le dernier du projet : rouvrez la fiche du projet pour voir où il peut revenir.');
+    }
+    if (!this.knowsVersionLeft(row)) throw new PosError('CONFLICT', METHOD_GONE);
+    const snap = this.snapshotOf(row);
+    return { row, key: this.keyBefore(snap, snap.project.method_key ?? row.from_key ?? project.methodKey), version: snap.project.method_version };
+  }
+
+  private lastLive(projectId: string): MigrationRow | undefined {
+    return this.s.db.get<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? AND reverted_at IS NULL ORDER BY at DESC, rowid DESC LIMIT 1', projectId);
+  }
+
+  /** Ce que le retour rend, par élément ; `''` : la fiche du projet. */
+  private givenBack(project: Project, row: MigrationRow, items: readonly Item[], left: MethodDefinition): Map<string, GivenBack> {
+    const snap = this.snapshotOf(row);
+    const now = this.s.projects.methodOf(project);
+    const done = this.s.db.get<{ data: string | null }>(`SELECT data FROM events WHERE correlation_id = ? AND project_id = ? AND entity_kind = 'project' AND action = 'migrated' LIMIT 1`, row.id, project.id);
+    const mappings = parseJson<{ stateMappings?: StateMappings }>(done?.data ?? null, {}).stateMappings ?? {};
+    const out = new Map<string, GivenBack>();
+    const fields = fieldsGivenBack(left.projectFields, now.projectFields, snap.project.fields, project.fields, project.name);
+    if (Object.keys(fields).length > 0) out.set('', { fields });
+    const byId = new Map(items.map((i) => [i.id, i]));
+    for (const kept of snap.items) {
+      const item = byId.get(kept.id);
+      const given = item && itemGivenBack({ left, now, item, kept, mappings });
+      if (given) out.set(kept.id, given);
+    }
+    return out;
   }
 
   /** Décisions de l'élément restés derrière le projet, de la plus ancienne à la plus récente, migrations annulées marquées. */
@@ -241,8 +278,20 @@ export class ProjectMigrationService {
     return [`${plural(names.length, 'personne entrera', 'personnes entreront')} dans la liste des personnes : ${shown}${names.length > 5 ? '…' : '.'}`];
   }
 
-  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
+  /** Personnes retirées de la liste depuis, que les valeurs rendues y remettront. */
+  private peopleGivenBack(given: ReadonlyMap<string, GivenBack>, items: readonly Item[], to: MethodDefinition): string[] {
+    const types = new Map(items.map((i) => [i.id, i.typeKey]));
+    const names = absentPersons(this.s, [...given].map(([id, g]) => ({ defs: id === '' ? to.projectFields : (findType(to, types.get(id) ?? '')?.fields ?? []), values: g.fields })));
+    return names.length === 0 ? [] : [`${plural(names.length, 'personne reviendra', 'personnes reviendront')} dans la liste des personnes : ${names.map((n) => `« ${n} »`).join(', ')}.`];
+  }
+
+  plan(projectId: string, toVersion: string, mappings: StateMappings = {}, toKey?: string, resolutions?: Record<string, LeftBehindDecision>, back?: string): CheckedMigrationPlan {
     const project = this.s.projects.get(projectId);
+    if (back !== undefined) {
+      const way = this.wayBack(project, back);
+      const left = this.s.methods.definition(way.key, way.version);
+      return this.planAgainst(project, left, mappings, resolutions, this.givenBack(project, way.row, this.allItems(project.id), left));
+    }
     const key = this.targetKey(project, toKey, toVersion);
     if (key === project.methodKey && toVersion === project.methodVersion) throw new PosError('VALIDATION', 'Le projet utilise déjà cette version de la méthode.');
     const target = this.s.methods.get(key, toVersion);
@@ -255,7 +304,7 @@ export class ProjectMigrationService {
   }
 
   /** Plan vers une définition donnée, enregistrée ou non (D-783 : l'ajout d'un espace se montre avant d'exister). Rien n'est écrit. */
-  planAgainst(project: Project, to: MethodDefinition, mappings: StateMappings = {}, resolutions?: Record<string, LeftBehindDecision>): CheckedMigrationPlan {
+  planAgainst(project: Project, to: MethodDefinition, mappings: StateMappings = {}, resolutions?: Record<string, LeftBehindDecision>, given?: ReadonlyMap<string, GivenBack>): CheckedMigrationPlan {
     const projectId = project.id;
     const model = interpretMethod(to);
     const from = this.s.projects.methodOf(project);
@@ -271,12 +320,14 @@ export class ProjectMigrationService {
       currentPhase: project.currentPhase,
       phaseStates: this.s.db.all<{ phase_key: string; status: string }>('SELECT phase_key, status FROM project_phases WHERE project_id = ? ORDER BY position', projectId).map((r) => ({ key: r.phase_key, status: r.status })),
       leftBehind: this.leftBehindItems(project, model, resolutions),
+      ...(given && { given }),
     });
     plan.impacts = [
       ...this.impactsOf(project, this.s.methods.model(project.methodKey, project.methodVersion), model),
       ...movedRoles(from, to, items),
       ...[ordersNoLongerCounted(from, to, items)].filter((x) => x !== null),
       ...this.newPeople(project, items, from, to),
+      ...(given ? this.peopleGivenBack(given, items, to) : []),
     ];
     plan.stops = this.stopsOf(projectId, from, to);
     if (isProjectTrashed(project)) plan.blocking.push('Ce projet est supprimé : restaurez-le avant de changer sa version de méthode.');
@@ -293,7 +344,7 @@ export class ProjectMigrationService {
     throw new PosError('FORBIDDEN', handedBackRefusalText({ counterpartName: name, handedBackAt: back.at }), { reason: 'handed_back_read_only', projectId, counterpartName: name, handedBackAt: back.at });
   }
 
-  migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined; resolutions?: Record<string, LeftBehindDecision> | undefined }): {
+  migrate(params: { id: string; rev: number; toVersion: string; toKey?: string | undefined; stateMappings?: StateMappings | undefined; acceptDataLoss?: boolean | undefined; resolutions?: Record<string, LeftBehindDecision> | undefined; back?: string | undefined }): {
     project: Project;
     migration: MigrationRecord;
   } {
@@ -303,8 +354,10 @@ export class ProjectMigrationService {
       if (isProjectTrashed(project)) throw new PosError('FORBIDDEN', PROJECT_TRASHED_PHRASE);
       this.refuseHandedBack(project.id);
       const mappings = params.stateMappings ?? {};
-      const toKey = this.targetKey(project, params.toKey, params.toVersion);
-      const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions);
+      const way = params.back === undefined ? null : this.wayBack(project, params.back);
+      if (way && way.version !== params.toVersion) throw new PosError('CONFLICT', `Ce retour mène à la version ${way.version} de la méthode : examinez-le de nouveau.`);
+      const toKey = way?.key ?? this.targetKey(project, params.toKey, params.toVersion);
+      const plan = this.plan(project.id, params.toVersion, mappings, toKey, params.resolutions, params.back);
       // Un élément déjà tranché ne se retranche pas ici : seule la même personne peut repasser un « non applicable » en « à compléter » (D-145).
       const decided = this.decidedKeys(project.id);
       const already = Object.keys(params.resolutions ?? {}).filter((k) => decided.has(k));
@@ -339,6 +392,9 @@ export class ProjectMigrationService {
       const from = this.s.projects.methodOf(project);
       const to = this.s.methods.definition(toKey, params.toVersion);
       const items = this.allItems(project.id);
+      const given = way ? this.givenBack(project, way.row, items, to) : new Map<string, GivenBack>();
+      const settleBack = keptPersons(this.s);
+      const givenTo = (id: string, defs: readonly FieldDef[]) => (given.has(id) ? settleBack(defs, given.get(id)!.fields) : {});
       const migrationId = this.s.newEntityId();
       const snapshot: Snapshot = {
         project: { method_key: project.methodKey, method_checksum: this.s.methods.get(project.methodKey, project.methodVersion).checksum, method_version: project.methodVersion, fields: project.fields, rev: project.rev, current_phase: project.currentPhase },
@@ -354,10 +410,11 @@ export class ProjectMigrationService {
       for (const item of items) {
         const fromType = findType(from, item.typeKey)!;
         const toType = findType(to, item.typeKey)!;
-        const { values: moved, dropped } = migrateFieldValues([...fromType.fields, ...toolFields(from, item.typeKey)], [...toType.fields, ...toolFields(to, item.typeKey)], item.fields, item.title);
+        const { values: moved, dropped } = migrateFieldValues([...fromType.fields, ...toolFields(from, item.typeKey)], [...toType.fields, ...toolFields(to, item.typeKey)], item.fields, item.title, givenTo(item.id, toType.fields));
         const values = settleMigratedPersons(this.s, fromType.fields, toType.fields, moved);
-        const { state } = migrateState(from, to, item, mappings);
-        const phase = item.phase && to.phases.some((p) => p.key === item.phase) ? item.phase : null;
+        const placed = withPlaceBack(item, given.get(item.id));
+        const { state } = migrateState(from, to, placed, mappings);
+        const phase = placed.phase && to.phases.some((p) => p.key === placed.phase) ? placed.phase : null;
         const changes = [
           ...diffRecords(item.fields, values, 'fields.'),
           ...diffRecords({ state: item.state }, { state }),
@@ -388,7 +445,7 @@ export class ProjectMigrationService {
       for (const item of plan.leftBehind) {
         this.insertResolution(project, migrationId, item, item.decision!, project.methodVersion, now);
       }
-      const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name);
+      const projectValues = migrateFieldValues(from.projectFields, to.projectFields, project.fields, project.name, givenTo('', to.projectFields));
       projectValues.values = settleMigratedPersons(this.s, from.projectFields, to.projectFields, projectValues.values);
       const currentPhase = to.phases.length === 0 ? null : project.currentPhase;
       this.s.db.run(
@@ -419,6 +476,7 @@ export class ProjectMigrationService {
         data: {
           migrationId,
           stateMappings: mappings,
+          ...(way && { back: way.row.id, givenBack: plan.givenBack?.length ?? 0 }),
           dataLoss: plan.dataLoss.length,
           ruleViolations: plan.ruleViolations.length,
           // Usages retirés alors que des éléments les utilisent (EC-22) : tracés, sans blocage.
@@ -522,8 +580,20 @@ export class ProjectMigrationService {
   }
 
   list(projectId: string): MigrationRecord[] {
-    this.s.projects.get(projectId);
-    return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => this.record(r));
+    const project = this.s.projects.get(projectId);
+    const last = this.lastLive(projectId)?.id;
+    return this.s.db.all<MigrationRow>('SELECT * FROM project_migrations WHERE project_id = ? ORDER BY at DESC, rowid DESC', projectId).map((r) => {
+      const record = this.record(r);
+      if (r.id !== last || record.revertible) return record;
+      try {
+        const { key, version } = this.wayBack(project, r.id);
+        return { ...record, back: { key, version } };
+      } catch (e) {
+        // Version quittée absente de cet ordinateur, ou projet passé ailleurs depuis : la ligne le dit sans proposer de retour.
+        if (e instanceof PosError && e.code === 'CONFLICT') return record;
+        throw e;
+      }
+    });
   }
 
   private insertResolution(project: Project, migrationId: string, item: Pick<LeftBehindItem, 'key' | 'kind' | 'label'>, decision: LeftBehindDecision, version: string, nowAt: string): void {
@@ -633,7 +703,11 @@ export class ProjectMigrationService {
     const copies = this.s.db.all<{ key: string }>('SELECT method_key AS key FROM method_versions WHERE derived_from_key = ? AND derived_from_version = version AND version = ? ORDER BY method_key', key, version);
     const readable = [key, ...copies.map((c) => c.key)].find((k) => {
       const definition = this.s.methods.definition(k, version);
-      return snap.items.every((i) => fieldIssues(definition, this.s.items.get(i.id).typeKey, i.fields)?.length === 0);
+      // D-1091 : un élément a pu être supprimé définitivement depuis ; il ne dit plus rien de la méthode.
+      return snap.items.every((i) => {
+        const typeKey = this.s.db.get<{ type_key: string }>('SELECT type_key FROM items WHERE id = ?', i.id)?.type_key;
+        return typeKey === undefined || fieldIssues(definition, typeKey, i.fields)?.length === 0;
+      });
     });
     if (readable === undefined) throw new PosError('CONFLICT', METHOD_GONE);
     return readable;
