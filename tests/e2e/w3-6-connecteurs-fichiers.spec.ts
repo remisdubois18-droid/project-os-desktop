@@ -37,7 +37,7 @@ test('W3-6 tableur CSV : correspondances, première synchronisation, conflit, UT
   // Refus clair d'un fichier UTF-16 : conseil en français.
   await stubOpenDialog(app, utf16);
   await page.getByRole('button', { name: 'Fichier existant…' }).click();
-  await expect(page.getByText(/enregistrez-le en « CSV UTF-8 »/)).toBeVisible();
+  await expect(page.getByText(/enregistrez-le en «\sCSV UTF-8\s»/)).toBeVisible();
   await aucuneEntorse(page, 'fichier UTF-16 refusé');
 
   // Bon fichier : colonnes lues, correspondances, maître par champ.
@@ -64,7 +64,7 @@ test('W3-6 tableur CSV : correspondances, première synchronisation, conflit, UT
 
   // Première synchronisation : analyse sans rien écrire, application, objets créés avec leur provenance.
   await page.getByRole('button', { name: 'Analyser la synchronisation' }).click();
-  await expect(page.getByText(/Première synchronisation avec « suivi-equipe.csv »/)).toBeVisible();
+  await expect(page.getByText(/Première synchronisation avec «\ssuivi-equipe.csv\s»/)).toBeVisible();
   await aucuneEntorse(page, 'analyse de la première synchronisation');
   await sansDefilementHorizontal(page, 'analyse de la première synchronisation');
   expect(await api<unknown[]>(page, 'items.list', { projectId: (await api<{ id: string }[]>(page, 'projects.list', {}))[0]!.id })).toEqual([]);

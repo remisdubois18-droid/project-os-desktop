@@ -50,7 +50,7 @@ test('une journée de travail, de l’ajout au temps passé', async () => {
   await expect(plan.locator('[data-part]')).toHaveCount(4);
   await shot('ajout-rapide');
   await quick.press('Enter');
-  await expect(page.getByText(/ajouté dans « Nouveau site »/)).toBeVisible();
+  await expect(page.getByText(/ajouté dans «\sNouveau site\s»/)).toBeVisible();
   const made = await appelPont<{ title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId: project.id });
   expect(made.find((i) => i.title === 'Préparer la démonstration')?.fields).toMatchObject({ responsable: ME, echeance: day(1), priorite: 'haute' });
   await expect(quick).toHaveValue('');

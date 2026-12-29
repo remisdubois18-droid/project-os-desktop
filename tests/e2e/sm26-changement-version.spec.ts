@@ -127,7 +127,7 @@ test('changer de version avec des éléments restés derrière : liste, choix un
 
   // L’obligation née du changement est datée, au prochain point ; le passé est gardé (le Cadrage reste validé).
   await ongletProjet(page, 'Étapes et jalons');
-  await expect(page.getByText(/« Charte du projet »[^.]*\(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
+  await expect(page.getByText(/«\sCharte du projet\s»[^.]*\(manquant, devenu obligatoire le \d{2}\/\d{2}\/\d{4}\)/)).toBeVisible();
   const vue = (await api(page, 'phases.overview', { projectId: a.id })) as Json;
   expect(vue.phases.find((p: Json) => p.key === 'cadrage').status).toBe('passed');
   expect(vue.current).toBe('realisation');

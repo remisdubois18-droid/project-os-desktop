@@ -55,7 +55,7 @@ test('tableau libre : la carte se retrouve dans « Ma journée », se termine de
   const quick = page.getByTestId('day-plan').getByLabel('Ajouter une tâche');
   await quick.fill('Appeler le traiteur demain #Fête');
   await quick.press('Enter');
-  await expect(page.getByText(/ajouté dans « Fête »/)).toBeVisible();
+  await expect(page.getByText(/ajouté dans «\sFête\s»/)).toBeVisible();
   const made = await appelPont<{ id: string; title: string; fields: Record<string, unknown> }[]>(page, 'items.list', { projectId });
   expect(made.find((i) => i.title === 'Appeler le traiteur')?.fields).toMatchObject({ echeance: day(1), responsable: 'Nadia Exemple' });
 

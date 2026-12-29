@@ -104,7 +104,7 @@ test('preuve exigée au jalon : visas nominatifs réglés au Studio, manque expl
   await expect(ligne).toContainText('preuve exigée : Visas nominatifs (Sponsor) sur la version courante');
   await expect(ligne.locator('[data-evidence-gaps]')).toContainText('visa de Dominique Durand (« Sponsor ») manquant sur la version 1');
   await expect(ligne.locator('[data-evidence-gaps]')).toContainText('ouvrez un circuit de visa sur cette version dans la fiche du document');
-  await expect(page.getByText(/Manquant : « PV de recette » \(visa de Dominique Durand/)).toBeVisible();
+  await expect(page.getByText(/Manquant\s: «\sPV de recette\s» \(visa de Dominique Durand/)).toBeVisible();
   await page.getByRole('button', { name: 'Décider le jalon…' }).click();
   await expect(dialog.getByRole('radio', { name: 'Validé', exact: true })).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Annuler' }).click();

@@ -161,7 +161,7 @@ test('seance-points : panne — pièce du point altérée (dite, non jointe), sa
   const { projectId, support, planning } = await preparer(page, s);
   await abimerVersion(page, planning.versions[0]!);
   const r1 = await preparerDepuisLePoint(page);
-  await expect(page.getByText(/« Planning de déploiement » non jointe : le fichier de la version 1 a été altéré ou a disparu/)).toBeVisible();
+  await expect(page.getByText(/«\sPlanning de déploiement\s» non jointe\s: le fichier de la version 1 a été altéré ou a disparu/)).toBeVisible();
   const dossier = r1.locator('[data-seance-dossier]');
   await expect(dossier.locator(`[data-seance-piece="${support.versions[0]!.fileName}"]`)).toBeVisible();
   await expect(dossier.locator('[data-seance-piece]')).toHaveCount(1);

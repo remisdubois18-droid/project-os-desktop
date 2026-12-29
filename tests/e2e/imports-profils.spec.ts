@@ -45,7 +45,7 @@ async function openWithProfile(app: ElectronApplication, page: Page, projectId: 
   await expect(page.getByRole('button', { name: 'Appliquer le profil' })).toBeDisabled();
   await page.getByLabel('Profil d’outil', { exact: true }).selectOption({ label: profile });
   await page.getByRole('button', { name: 'Appliquer le profil' }).click();
-  await expect(page.getByText(/Profil « .* » appliqué/)).toBeVisible();
+  await expect(page.getByText(/Profil «\s.*\s» appliqué/)).toBeVisible();
 }
 
 const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’aperçu' });

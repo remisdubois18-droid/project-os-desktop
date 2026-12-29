@@ -113,7 +113,7 @@ test('ajouter, glisser vers une étape puis sur une validation, au clavier aussi
   await expect(etape(page, 2).locator('.studio-frise-button')).toHaveText('2. Préparation');
   // Un document obligatoire n'est pas demandé par un point pour information : refusé en clair, rien ne bouge.
   await carte(page, 'Lettre de mission').dragTo(carte(page, 'Écarts hors tolérance traités'));
-  await expect(page.getByText(/« Lettre de mission » ne peut pas être obligatoire pour le point/)).toBeVisible();
+  await expect(page.getByText(/«\sLettre de mission\s» ne peut pas être obligatoire pour le point/)).toBeVisible();
   await expect(etape(page, 2)).toContainText('Lettre de mission');
   await carte(page, 'Lettre de mission').click();
   await panneau(page, 'Lettre de mission').getByLabel(/^Obligation du document/).selectOption({ label: 'Facultatif' });

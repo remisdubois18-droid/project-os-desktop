@@ -142,7 +142,7 @@ test('original d’un .doc gardé et exporté à l’octet ; relevé partie par 
   mkdirSync(join(s.root, 'sortie'), { recursive: true });
   await stubSaveDialog(app, exported);
   await (await menuVersion(docView, 1)).getByTestId('document-export-original').click();
-  await expect(page.getByText(/Fichier d’origine « cadrage\.doc » de la version 1 exporté à l’identique/)).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText(/Fichier d’origine «\scadrage\.doc\s» de la version 1 exporté à l’identique/)).toBeVisible({ timeout: 30_000 });
   expect(sha(exported)).toBe(sha(doc1));
   await row1.scrollIntoViewIfNeeded();
   await shot(page, 'doc-f-01-original-garde');

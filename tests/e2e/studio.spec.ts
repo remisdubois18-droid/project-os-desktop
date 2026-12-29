@@ -96,7 +96,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   // 6. Simulation : aucune alerte ; simulateur interactif fondé sur le moteur du noyau.
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Simulation' }).click();
-  await expect(page.getByText(/Aucune alerte : aucun statut inaccessible/)).toBeVisible();
+  await expect(page.getByText(/Aucune alerte\s: aucun statut inaccessible/)).toBeVisible();
   await page.getByLabel('Statut actuel de l’exemple').selectOption({ label: 'En cours' });
   const results = page.getByRole('list', { name: 'Résultat de la simulation interactive' });
   await expect(results.locator('[data-target="en_validation"]')).toContainText('bloqué');
@@ -155,7 +155,7 @@ test('parcours 2 : méthode personnalisée, de la copie à la nouvelle version',
   await page.locator('.kanban-card[data-item-ref="A-1"] .kanban-card-open').click();
   const status = dialog.locator('section[aria-label="Statut"]');
   await status.getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: En cours \(A-1\)/ })).toBeVisible();
   await expect(status.getByRole('button', { name: 'En validation', exact: true })).toBeDisabled();
   await expect(dialog.getByText('Le champ « Responsable » doit être renseigné.')).toBeVisible();
   await shot(page, 'studio-06-kanban-bloque');
