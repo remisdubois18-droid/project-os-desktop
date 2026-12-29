@@ -6,8 +6,10 @@ import type { ProjectAiRulesState } from '../../../core/contracts/api/assistantS
 import { PosError } from '../../../core/contracts/errors';
 import { listedWordIn } from '../../../core/providers/anonymize';
 import { projectWriteRefusal } from '../../../core/domain/project-trash';
-import { cleanRuleWords, maskableWords, NO_AI_RULES, ONLINE_FORBIDDEN, ruleWordsProblem, wordInStructure, type ProjectAiRules } from '../../../core/providers/project-rules';
-import { parseJson } from '../../util/json';
+import { foldText } from '../../../core/domain/text';
+import { AssistantError } from '../../../core/providers';
+import { cleanRuleWords, maskableWords, NO_AI_RULES, ONLINE_FORBIDDEN, RULE_WORD_CHARS, RULE_WORDS_MAX, ruleWordsProblem, RULES_CHANGED, wordInStructure, type ProjectAiRules } from '../../../core/providers/project-rules';
+import { readJson } from '../../util/json';
 import type { WorkspaceSession } from '../../workspace/session';
 
 interface RulesRow {
@@ -20,9 +22,10 @@ interface RulesRow {
 const COLUMNS = 'project_id, online_forbidden, always_preview, words';
 
 function rulesOf(row: RulesRow): ProjectAiRules {
-  const words = parseJson<unknown>(row.words, []);
-  // Une valeur inattendue vaut « interdit » : la lecture d'une ligne reçue ne doit jamais ouvrir ce qui était fermé.
-  return { onlineForbidden: row.online_forbidden !== 0, alwaysPreview: row.always_preview !== 0, words: Array.isArray(words) ? words.filter((w): w is string => typeof w === 'string') : [] };
+  const words = readJson(row.words);
+  // Une valeur inattendue vaut « interdit » : une ligne reçue ne doit jamais ouvrir ce qui était fermé, ni bloquer les autres projets.
+  const list = Array.isArray(words) ? words.filter((w): w is string => typeof w === 'string' && w.length <= RULE_WORD_CHARS).slice(0, RULE_WORDS_MAX) : [];
+  return { onlineForbidden: row.online_forbidden !== 0 || !Array.isArray(words), alwaysPreview: row.always_preview !== 0, words: list };
 }
 
 export function projectAiRules(s: WorkspaceSession, projectId: string): ProjectAiRules {
@@ -33,7 +36,7 @@ export function projectAiRules(s: WorkspaceSession, projectId: string): ProjectA
 export const isOnlineForbidden = (s: WorkspaceSession, projectId: string): boolean => projectAiRules(s, projectId).onlineForbidden;
 
 export function forbiddenProjects(s: WorkspaceSession): Set<string> {
-  return new Set(s.db.all<{ project_id: string }>('SELECT project_id FROM provider_project_rules WHERE online_forbidden <> 0').map((r) => r.project_id));
+  return new Set(s.db.all<RulesRow>(`SELECT ${COLUMNS} FROM provider_project_rules`).filter((r) => rulesOf(r).onlineForbidden).map((r) => r.project_id));
 }
 
 const listOf = (projectId: string | readonly string[] | null): readonly string[] => (projectId === null ? [] : typeof projectId === 'string' ? [projectId] : projectId);
@@ -45,25 +48,43 @@ export function assertOnlineAllowed(s: WorkspaceSession, target: { sendsOutside:
 
 export const previewAlways = (s: WorkspaceSession, projectId: string | readonly string[] | null): boolean => listOf(projectId).some((id) => projectAiRules(s, id).alwaysPreview);
 
-/**
- * Mots à masquer dans tout ce qui part de cet Espace de travail : les listes de tous les projets (un autre projet peut nommer celui-ci), le nom
- * et le code des projets interdits. Ceux de la corbeille comptent encore.
- */
-export function wordsToMask(s: WorkspaceSession): string[] {
-  const out: string[] = [];
-  for (const row of s.db.all<RulesRow & { name: string; code: string | null }>(`SELECT r.project_id, r.online_forbidden, r.always_preview, r.words, p.name, p.code FROM provider_project_rules r JOIN projects p ON p.id = r.project_id ORDER BY r.project_id`)) {
+/** Ce qui se masque dans tout ce qui part de cet Espace de travail, corbeille comprise. */
+export interface AlwaysMasked {
+  /** Listes de tous les projets : un autre projet peut nommer celui-ci. */
+  words: string[];
+  /** Nom et code des projets interdits. Un mot de leur méthode (« Action ») n'y est pas : il ne désigne pas le projet. */
+  hidden: { names: string[]; codes: string[] };
+}
+export function alwaysMasked(s: WorkspaceSession): AlwaysMasked {
+  const words: string[] = [];
+  const names: string[] = [];
+  const codes: string[] = [];
+  for (const row of s.db.all<RulesRow>(`SELECT ${COLUMNS} FROM provider_project_rules ORDER BY project_id`)) {
     const rules = rulesOf(row);
-    out.push(...rules.words, ...(rules.onlineForbidden ? [row.name, row.code ?? ''] : []));
+    words.push(...rules.words);
+    if (!rules.onlineForbidden) continue;
+    const project = s.projects.get(row.project_id);
+    const method = s.projects.methodOf(project);
+    const ordinary = new Set([...method.objectTypes, ...method.phases, ...method.workflows.flatMap((w) => w.states)].map((x) => foldText(x.label)));
+    const own = (value: string | null | undefined) => (value && !ordinary.has(foldText(value.trim())) ? [value] : []);
+    names.push(...own(project.name));
+    // Un code très court se cherche à la casse près : « SI » n'est pas « si ».
+    for (const code of own(project.code)) (code.length <= 3 ? codes : names).push(code);
   }
-  return maskableWords(out);
+  return { words: maskableWords(words), hidden: { names: maskableWords(names), codes: maskableWords(codes) } };
 }
 
 /** Règles en vigueur, à comparer entre la préparation d'une demande et son envoi. */
-export const rulesInForce = (s: WorkspaceSession): string => JSON.stringify([[...forbiddenProjects(s)].sort(), wordsToMask(s)]);
+export const rulesInForce = (s: WorkspaceSession): string => JSON.stringify([[...forbiddenProjects(s)].sort(), alwaysMasked(s)]);
+
+/** À appeler sans attente juste avant un envoi : règle posée ou mot ajouté depuis la préparation (D-1010, D-1012). */
+export function assertRulesUnchanged(s: WorkspaceSession, before: string): void {
+  if (rulesInForce(s) !== before) throw new AssistantError('bad_request', RULES_CHANGED);
+}
 
 /** Mots de la structure envoyés tels quels (méthode, type, champ) : un mot toujours masqué n'y est pas remplaçable, la demande est refusée. */
 export function assertNoListedWord(s: WorkspaceSession, sendsOutside: boolean, structure: readonly string[]): void {
-  const words = sendsOutside ? wordsToMask(s) : [];
+  const words = sendsOutside ? alwaysMasked(s).words : [];
   const found = words.length ? listedWordIn(structure.join('\n|\n'), words) : null;
   if (found !== null) throw new PosError('VALIDATION', wordInStructure(found));
 }

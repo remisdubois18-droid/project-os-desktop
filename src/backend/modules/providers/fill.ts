@@ -49,7 +49,7 @@ import { withoutCutLabel } from '../../../core/providers/anonymize';
 import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
-import { assertNoListedWord, assertOnlineAllowed } from './project-rules';
+import { assertNoListedWord, assertOnlineAllowed, assertRulesUnchanged, rulesInForce } from './project-rules';
 import { checkedWithoutMask, knownData, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import { buildFillContext, cutListLines, FILLABLE_TYPES, FILL_LIST_HEADING, FILL_LIST_MAX, FILL_OPTIONS_HEADING, FILL_SYSTEM, fillText, sentListLines, sentOptions } from './contexts/fill';
@@ -268,6 +268,7 @@ export class FillService {
 
   async #fill(p: FillInput & { fingerprint: string }): Promise<FillResult> {
     const token = this.#previews.peek(p.fingerprint) ?? undefined;
+    const rules = rulesInForce(this.session);
     const prepared = await this.#prepare(p, 'run', token);
     if (!token || prepared.preview.fingerprint !== p.fingerprint) throw new PosError('CONFLICT', FILL_CHANGED);
     if (this.#previews.take(p.fingerprint) !== token) throw new PosError('CONFLICT', FILL_CHANGED);
@@ -288,7 +289,7 @@ export class FillService {
 
     let reply: Awaited<ReturnType<RunLedger['send']>>;
     try {
-      reply = await this.ledger.send(conn, built.spec);
+      reply = await this.ledger.send(conn, built.spec, undefined, conn.sendsOutside ? () => assertRulesUnchanged(this.session, rules) : undefined);
     } catch (e) {
       return fail(e instanceof AssistantError ? e.kind : 'network', FILL_FAILED);
     }

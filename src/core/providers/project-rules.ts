@@ -44,6 +44,7 @@ export const maskableWords = (words: readonly string[]): string[] => cleanRuleWo
 
 export const ONLINE_FORBIDDEN = 'Ce projet est interdit aux IA en ligne : rien n’a été envoyé. Une IA installée sur ce poste reste possible. La règle se change dans la Fiche projet, « Ce que l’IA peut recevoir ».';
 export const READING_FORBIDDEN = 'Ce projet est interdit aux IA en ligne (Fiche projet, « Ce que l’IA peut recevoir »).';
+export const RULES_CHANGED = 'Une règle « Ce que l’IA peut recevoir » a changé pendant la demande : l’envoi est arrêté. Recommencez.';
 export const wordInStructure = (word: string): string =>
   `« ${word} », toujours masqué, figure dans le nom d’une méthode, d’un type ou d’un champ, qui partirait tel quel : rien n’a été envoyé. Utilisez une IA de ce poste, ou retirez ce mot de la liste dans la Fiche projet.`;
 /** Nom donné au son envoyé à une transcription en ligne : celui du fichier peut porter un nom ou un mot toujours masqué. */
