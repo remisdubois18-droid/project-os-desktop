@@ -295,8 +295,8 @@ export function Modal({
 }) {
   const titleId = useId();
   const ref = useRef<HTMLDivElement>(null);
-  // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
   const startsOnWindow = useRef(startOnWindow);
+  // Lu au moment du geste : quitter le champ a pu redessiner l'écran.
   const latest = useRef({ onClose, ownQuestion, unsaved });
   latest.current = { onClose, ownQuestion, unsaved };
   const asking = useRef(false);
