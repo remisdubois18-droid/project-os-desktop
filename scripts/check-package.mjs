@@ -31,7 +31,7 @@ const verifiedFormatFiles = new Map();
 // Installateur allégé (D-334) : le modèle Whisper n'est plus livré, il est téléchargé au premier usage ou copié depuis
 // un dossier (`src/backend/modules/providers/localModel.ts`, empreintes de `LOCAL_STT_MODEL_MANIFEST`). Un dossier
 // `models/` dans le paquet est donc refusé (contenu exclu par le filtre d'electron-builder, ≈ 358 Mio).
-const ENGINE_FILES = ['vad/silero_vad.onnx', 'stt-worker.js', 'THIRD_PARTY_NOTICES.txt'];
+const ENGINE_FILES = ['vad/silero_vad.onnx', 'voices/pyannote-segmentation-3-0.int8.onnx', 'voices/wespeaker-voxceleb-resnet34-lm.onnx', 'stt-worker.js', 'THIRD_PARTY_NOTICES.txt'];
 // Runtime sherpa-onnx embarqué par les `extraResources` propres à Windows (electron-builder.yml, clé `win:`).
 const SHERPA_ADDON = 'node_modules/sherpa-onnx-win-x64/sherpa-onnx.node';
 const SHERPA_MODULE = 'node_modules/sherpa-onnx-node';
@@ -40,8 +40,8 @@ const SHERPA_MODULES = new Set(['sherpa-onnx-node', 'sherpa-onnx-win-x64']);
 // archive brute et WAV de test livrés — ~640 Mio).
 const ARCHIVE = /\.(tar|bz2|tbz2|gz|tgz|zip|7z|rar|part)$/i;
 const MEDIA_SAMPLE = /\.(wav|mp3|ogg|flac|m4a|webm|mp4|mov)$/i;
-// Borne de taille de `resources/engine` : sans modèle (D-334), le contenu attendu vaut ≈ 25 Mio (runtime
-// sherpa-onnx-win-x64 ≈ 23 Mio, VAD 0,6 Mio, worker) ; la borne refuse un modèle ou un reliquat glissé hors `models/`.
+// Borne de taille de `resources/engine` : sans modèle (D-334), le contenu attendu vaut ≈ 52 Mio (runtime
+// sherpa-onnx-win-x64 ≈ 23 Mio, voix 27 Mio (D-1073), VAD 0,6 Mio, worker) ; la borne refuse un modèle ou un reliquat glissé hors `models/`.
 const ENGINE_MAX_BYTES = 128 * 1024 * 1024;
 // Installateur complet (D-334, choix du propriétaire du 2026-12-15 : deux installateurs) : modèle exigé, tailles et
 // empreintes de `MODEL_FILES` (scripts/fetch-local-stt.mjs, identiques à LOCAL_STT_MODEL_MANIFEST) ; borne relevée.
@@ -693,7 +693,7 @@ export function inspectExtraResources(dir, { win = false, required = false, mode
     if (ARCHIVE.test(name)) problems.push(`resources/engine/${segs.join('/')} : archive ou téléchargement brut (n'appartient pas au paquet).`);
     else if (MEDIA_SAMPLE.test(name)) problems.push(`resources/engine/${segs.join('/')} : fichier média d'essai (n'appartient pas au paquet).`);
   }
-  if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 25 Mio, sans modèle) — reliquats ou contenu superflu.`);
+  if (total > max) problems.push(`resources/engine : ${total} octets au-delà de la borne de ${max} (contenu attendu ≈ 52 Mio, sans modèle) — reliquats ou contenu superflu.`);
   return problems;
 }
 

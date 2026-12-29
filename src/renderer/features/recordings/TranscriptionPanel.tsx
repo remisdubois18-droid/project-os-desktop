@@ -102,7 +102,7 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
   };
   const importAudio = () =>
     act(async () => {
-      const path = await call('shell.chooseFile', { title: 'Choisir un fichier audio', filters: [{ name: 'Audio', extensions: EXTENSIONS.map((x) => x.slice(1)) }] });
+      const path = await call('shell.chooseFile', { title: 'Choisir un fichier audio ou une vidéo', filters: [{ name: 'Audio et vidéo', extensions: EXTENSIONS.map((x) => x.slice(1)) }] });
       if (!path) return;
       await ensureConsent();
       await call('recordings.importAudio', { meetingId, sourcePath: path });
@@ -150,10 +150,10 @@ export function TranscriptionPanel({ ctx }: { ctx: MeetingPanelContext }) {
         <CaptureGapsView captures={s.captures} />
         <div className="recordings-actions">
           <Button disabled={!canImport} onClick={importAudio}>
-            Importer un fichier audio…
+            Importer un fichier audio ou vidéo…
           </Button>
           <span className="small muted">
-            {Math.round(RECORDING_MAX_BYTES / 1024 / 1024)} Mo au plus ({EXTENSIONS.join(', ')}). Le fichier reste sur ce poste.
+            {Math.round(RECORDING_MAX_BYTES / 1024 / 1024)} Mo au plus ({EXTENSIONS.join(', ')}). Le fichier reste sur ce poste. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
           </span>
         </div>
         <p className="small muted" data-online-limit>

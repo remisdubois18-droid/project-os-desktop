@@ -7,6 +7,7 @@ import { lazyScreen } from '../../components/lazy-screen';
 import type { FeatureModule } from '../types';
 import { ItemBookings } from './ItemBookings';
 import { MeetingBookings } from './MeetingBookings';
+import { meetingRoom } from './MeetingRoom';
 import { offersBookings } from './offer';
 import { BookingsCard, ProjectBookingsTab } from './ProjectBookings';
 import { useShareEquipment } from './ShareEquipment';
@@ -31,6 +32,7 @@ export const bookingsFeature: FeatureModule = {
   cockpitCards: [{ key: 'bookings', order: 47, isAvailable: (ctx) => offersBookings(ctx.method.definition), render: (ctx) => <BookingsCard ctx={ctx} /> }],
   studioInserts: [{ key: 'bookings-block', target: 'types', order: 55, render: (ctx) => <BookingsStudioInsert {...ctx} /> }],
   equipmentGesture: useShareEquipment,
+  meetingRoom,
   meetingPreparationPanels: [{ key: 'bookings-meeting', order: 5, withPlace: true, render: (ctx) => <MeetingBookings ctx={ctx} /> }],
   itemFieldMarks: [
     {

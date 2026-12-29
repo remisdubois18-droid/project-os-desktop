@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE } from './fetch-local-stt.mjs';
+import { MODEL_FILES, SHERPA_WINDOWS, VAD_FILE, VOICE_PRINT, VOICE_TURNS } from './fetch-local-stt.mjs';
 import { ONE_MPL_EXCEPTION } from './licences-lib.mjs';
 import { JAVA_RUNTIME_VERSION } from './prepare-java.mjs';
 import { MPP_LIBRARIES } from './prepare-mpp.mjs';
@@ -138,6 +138,8 @@ export function nativeComponents({ complet = false, root = ROOT } = {}) {
     { type: 'library', name: 'ONNX Runtime', version: ONNXRUNTIME_VERSION, license: 'MIT', notice: ['onnxruntime.txt', 'onnxruntime-tiers.txt'], role: 'Calcul du modèle de transcription (onnxruntime.dll, dans sherpa-onnx).', parts: ONNXRUNTIME_PARTS },
     { type: 'library', name: 'sherpa-onnx', version: SHERPA_VERSION, license: 'Apache-2.0', notice: 'apache-2.0.txt', sha256: SHERPA_WINDOWS.library.sha256, role: 'Moteur de transcription (sherpa-onnx-c-api.dll), construction officielle sans synthèse de la parole.', parts: SHERPA_PARTS },
     { type: 'machine-learning-model', name: 'Silero VAD', version: `sha256-${VAD_FILE.sha256.slice(0, 12)}`, license: 'MIT', notice: 'silero-vad.txt', sha256: VAD_FILE.sha256, role: 'Repérage des passages parlés avant la transcription.', chemins: [`${engine}/${VAD_FILE.to}`] },
+    { type: 'machine-learning-model', name: 'pyannote segmentation 3.0 (int8)', version: `sha256-${VOICE_TURNS.file.sha256.slice(0, 12)}`, license: 'MIT', notice: 'pyannote-segmentation.txt', sha256: VOICE_TURNS.file.sha256, role: 'Repérage des tours de parole (séparation des voix).', chemins: [`${engine}/${VOICE_TURNS.file.to}`] },
+    { type: 'machine-learning-model', name: 'WeSpeaker ResNet34-LM (VoxCeleb)', version: `sha256-${VOICE_PRINT.sha256.slice(0, 12)}`, license: 'CC-BY-4.0', notice: 'wespeaker-voxceleb.txt', sha256: VOICE_PRINT.sha256, role: 'Comparaison des voix d’un même enregistrement (séparation des voix).', chemins: [`${engine}/${VOICE_PRINT.to}`] },
     ...(complet
       ? [{ type: 'machine-learning-model', name: 'Whisper « small » (int8)', version: `sha256-${MODEL_FILES[0].sha256.slice(0, 12)}`, license: 'MIT', notice: 'whisper.txt', role: 'Modèle de transcription (OpenAI, adapté par sherpa-onnx).', chemins: [`${engine}/models/whisper-small`], parts: MODEL_FILES.map((f) => ({ type: 'file', name: f.name, version: null, sha256: f.sha256 })) }]
       : []),
