@@ -12,7 +12,8 @@ export const SLICE = 200;
 export interface Slices {
   /** Nombre d'éléments affichés de cette liste. */
   limitOf(key: string): number;
-  more(key: string): void;
+  /** Tranche suivante ; `shown` : nombre déjà affiché, s'il dépasse la limite (`sliceWith`). */
+  more(key: string, shown?: number): void;
 }
 
 /** Une limite par liste (colonne du Kanban, vue Liste) ; une autre liste repart de la première tranche. */
@@ -20,7 +21,7 @@ export function useSlices(): Slices {
   const [limits, setLimits] = useState<Readonly<Record<string, number>>>({});
   return {
     limitOf: (key) => limits[key] ?? SLICE,
-    more: (key) => setLimits((now) => ({ ...now, [key]: (now[key] ?? SLICE) + SLICE })),
+    more: (key, shown = 0) => setLimits((now) => ({ ...now, [key]: Math.max(now[key] ?? SLICE, shown) + SLICE })),
   };
 }
 

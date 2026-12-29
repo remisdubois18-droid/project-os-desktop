@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ChangeNotice } from '../../core/contracts/entities';
 import { onAppEvent, toApiError, type ApiError } from './client';
 import { rememberFailedRead, useReportedFailure } from './read-failures';
+import { screenLeft } from './read-lane';
 import { ReadLoop } from './read-loop';
 
 /**
@@ -70,7 +71,13 @@ export function useQuery<T>(
   );
 
   useEffect(loop.reload, deps);
-  useEffect(() => loop.stop, [loop]);
+  useEffect(
+    () => () => {
+      loop.stop();
+      screenLeft();
+    },
+    [loop],
+  );
   useEffect(
     () =>
       onAppEvent('data.changed', (notices) => {

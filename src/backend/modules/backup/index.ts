@@ -758,8 +758,8 @@ export const backupModule: BackendModule = {
           // Enveloppe POSENC `kind: 'audit-csv'` (SEC-01) écrite au fil de l'eau : jamais de CSV en
           // clair sur disque, jamais le document entier en mémoire — un lot de lignes à la fois.
           let rows = 0;
-          const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', (emit) => {
-            rows = audit(s).streamCsv(filters, emit, ctl);
+          const written = await writePosencExport(target, 'audit-csv', p.password, 'Impossible d’écrire le fichier à l’emplacement choisi.', async (emit) => {
+            rows = await audit(s).streamCsv(filters, emit, ctl, () => s.isClosed);
           });
           return { path: written.path, rows, replaced: written.replaced, encrypted: true };
         }),
