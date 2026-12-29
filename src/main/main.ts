@@ -22,6 +22,7 @@ import { KeyShortcuts, readShortcutSettings, writeShortcutSettings } from './key
 import { createQuickWindow } from './quick-window-host';
 import { createFormPreview, type FormPreview } from './form-preview-host';
 import { readQuickSettings, type QuickWindow } from './quick-window';
+import { LaunchRequests, registerWithWindows } from './launch-requests';
 import { DesktopReminders, electronNotificationPort, recordingNotificationPort, WINDOWS_APP_ID } from './desktop-reminders';
 import { BackgroundMode, electronLoginItem, recordingLoginItem, startedInBackground, TRAY_ICON_16, TRAY_ICON_32, type LoginItemPort, type TrayFactory } from './background';
 import { ElectronHtmlPrinter } from './print-host';
@@ -190,6 +191,7 @@ let quitRequested = false;
 let background: BackgroundMode | null = null;
 /** Ajout d'une tâche depuis n'importe quel logiciel (D-747). */
 let quickWindow: QuickWindow | null = null;
+let launches: LaunchRequests | null = null;
 /** Aperçu d’un formulaire avant l’envoi (D-971). */
 let formPreview: FormPreview | null = null;
 /** Lancement à l'ouverture de la session Windows : fenêtre cachée tant que la personne ne l'ouvre pas. */
@@ -673,7 +675,8 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
 } else {
   /** Arrêt attendu d'une ouverture en cours (`will-quit`, revue NOUVEAU-C-6). */
   let shuttingDown = false;
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
+    if (mainWindow && launches?.from(argv)) return;
     if (mainWindow) {
       // Fenêtre cachée dans la zone de notification (EP-14) : relancer l'application la montre.
       showMainWindow();
@@ -857,6 +860,24 @@ if (launchRefused !== null || !app.requestSingleInstanceLock()) {
       },
     });
     quickWindow = quick;
+    const hostContents = () => (mainWindow && !mainWindow.isDestroyed() && !mainWindow.webContents.isDestroyed() && !mainWindow.webContents.isCrashed() ? mainWindow.webContents : null);
+    const launched = new LaunchRequests({
+      workspaceOpen: () => !appQuitting && !!backend?.currentInfo && !backend.isOpening,
+      showMainWindow,
+      addTask: () => quick.pressed(),
+      tellHost: (request) => {
+        const wc = hostContents();
+        if (!wc || wc.isLoading()) return false;
+        wc.send('pos:launch-request', request);
+        return true;
+      },
+    });
+    launches = launched;
+    ipcMain.on('pos:launch-host-ready', (event) => {
+      if (!!event.senderFrame && isTrustedSender(event.senderFrame.url) && isMainWindowSender(event.sender.id, hostContents()?.id ?? null)) launched.hostReady();
+    });
+    if (process.platform === 'win32' && app.isPackaged) registerWithWindows(app, process.execPath);
+    launched.from(process.argv);
     const preview = createFormPreview({
       mainWindow: () => mainWindow,
       noteInput: (type) => {

@@ -472,7 +472,8 @@ Si un de ces encarts contient une alerte, le titre le dit.
 - Un élément bloqué n’est montré qu’une fois, dans **Blocages**, même s’il est en retard.
 - Une liste montre ses premiers éléments, six en général. Le nombre total est à côté de son titre.
 - Un encart vide est souvent masqué. Il revient dès qu’il a quelque chose à montrer.
-- Dans un projet vide, **Commencez par** propose d’ajouter un élément, de planifier une réunion ou de compléter la fiche.
+- Dans un projet qui débute, **Commencez par** propose d’ajouter un élément, de planifier une réunion et de compléter la fiche.
+  Le cadre reste jusqu’au dernier geste.
 
 ### Comprendre l’avancement
 
@@ -513,6 +514,8 @@ Le bouton **…** de la barre propose deux autres gestes :
 
 - **Enregistrer pour tous mes projets de cette méthode** ;
 - **Revenir à la méthode**, qui annule vos choix.
+
+Les deux flèches courbes défont ou remettent le dernier geste. **Ctrl + Z** et **Ctrl + Y** font de même.
 
 Au clavier, les flèches déplacent l’encart depuis sa poignée, ou l’étirent depuis son coin. **Début** rend la hauteur au contenu.
 
@@ -1016,6 +1019,8 @@ Un automatisme qui nomme une personne laissée sans rôle n’est pas gardé.
 Les éléments qui suivent sont repoussés s’il le faut, jamais avancés. Cliquez sur un trait pour retirer l’enchaînement. Au clavier, les
 flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entrée** ouvre l’élément. **Tableau** montre les mêmes
 éléments en liste ; ses flèches changent leur ordre.
+
+**Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
 

@@ -1103,6 +1103,7 @@ Pour les questions :
 
 - **Ajouter une question** en crée une. Glissez-la par sa poignée pour la déplacer, ou servez-vous de **Monter** et **Descendre**.
   **Retirer** l’enlève.
+- **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 - **Sorte de réponse** propose : note sur une échelle, oui ou non, un choix, plusieurs choix, commentaire, réponse courte,
   nombre, date.
 - **Réponse obligatoire** empêche d’envoyer le questionnaire sans répondre à cette question.
@@ -1367,7 +1368,7 @@ Un formulaire fait remplir un risque, une action ou un autre élément par quelq
 
 1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
 2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit. **Voir la page** la montre
-   telle que la personne la verra.
+   telle que la personne la verra. Les deux flèches courbes, en bas, défont ou remettent le dernier geste.
 3. Cliquez sur **Enregistrer le formulaire**, puis sur **Envoyer** dans sa ligne.
 4. Enregistrez la page ou le classeur, et joignez-le à votre message.
 5. Quand la réponse revient, cliquez sur **Importer une réponse**. Relisez-la, puis créez la fiche.

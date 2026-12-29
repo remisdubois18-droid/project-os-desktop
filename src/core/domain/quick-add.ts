@@ -5,16 +5,18 @@
  */
 import { readDates } from './quick-date';
 import { readDurations } from './quick-duration';
+import { readRepeat, startRepeat } from './quick-repeat';
+import type { RepeatRule } from './automation-dates';
 import { splitWords } from './quick-words';
 import { searchFold } from './search-text';
 
-export type QuickKind = 'date' | 'project' | 'person' | 'priority' | 'minutes';
+export type QuickKind = 'date' | 'project' | 'person' | 'priority' | 'minutes' | 'repeat';
 
 interface Found {
   start: number;
   end: number;
 }
-export type QuickPart = Found & ({ kind: 'date'; date: string } | { kind: 'project'; id: string; name: string } | { kind: 'person'; name: string } | { kind: 'priority' } | { kind: 'minutes'; minutes: number });
+export type QuickPart = Found & ({ kind: 'date'; date: string } | { kind: 'project'; id: string; name: string } | { kind: 'person'; name: string } | { kind: 'priority' } | { kind: 'minutes'; minutes: number } | { kind: 'repeat'; rule: RepeatRule; /** Première date : celle de la phrase, sinon celle que la répétition donne. */ first: string });
 
 export interface QuickAdd {
   /** Le texte sans ce qui a été reconnu. */
@@ -65,12 +67,26 @@ export function parseQuickAdd(text: string, ctx: QuickContext): QuickAdd {
   }
   const words = splitWords(text);
   const dates = readDates(words, text, ctx.today);
+  const durations = readDurations(words, dates);
+  // Avant les dates : « lundi » de « un lundi sur deux » n'est pas une échéance.
+  const span = readRepeat(words, new Set([...dates, ...durations].map((d) => d.from)));
+  const repeat = span && open(placeOf(span)) ? { r: span, place: placeOf(span) } : null;
+  if (repeat) found.push({ kind: 'repeat', ...repeat.place, ...started(repeat.r, ctx.today) });
   only(dates.flatMap((d) => (d.date === null ? [] : [{ kind: 'date' as const, date: d.date, ...placeOf(d) }])), (p) => p.date);
-  only(readDurations(words, dates).flatMap((d) => (d.minutes === null ? [] : [{ kind: 'minutes' as const, minutes: d.minutes, ...placeOf(d) }])), (p) => p.minutes);
+  only(durations.flatMap((d) => (d.minutes === null ? [] : [{ kind: 'minutes' as const, minutes: d.minutes, ...placeOf(d) }])), (p) => p.minutes);
 
+  if (repeat) {
+    const date = found.find((p) => p.kind === 'date')?.date;
+    const at = found.findIndex((p) => p.kind === 'repeat');
+    if (date !== undefined) found[at] = { kind: 'repeat', ...repeat.place, ...started(repeat.r, date) };
+  }
   found.sort((a, b) => a.start - b.start);
   return { title: titleOf(text, found), parts: found, unknown };
 
+  function started(r: Parameters<typeof startRepeat>[0], from: string): { rule: RepeatRule; first: string } {
+    const { date, rule } = startRepeat(r, from);
+    return { rule, first: date };
+  }
   function placeOf(span: { from: number; to: number }): Found {
     return { start: words[span.from]!.start, end: words[span.to - 1]!.end };
   }

@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { targetOf } from '../../src/renderer/features/studio/paths';
-import { canRedo, canUndo, emptyHistory, HISTORY_LIMIT, recordChange, redoChange, TYPING_PAUSE_MS, undoChange, type History } from '../../src/renderer/features/studio/undo-history';
+import { canRedo, canUndo, emptyHistory, HISTORY_LIMIT, recordChange, redoChange, TYPING_PAUSE_MS, undoChange, type History } from '../../src/renderer/components/undo/undo-history';
 
 describe('STU-09 : pile « Annuler / Rétablir »', () => {
   it('pile vide : rien à défaire ni à refaire', () => {

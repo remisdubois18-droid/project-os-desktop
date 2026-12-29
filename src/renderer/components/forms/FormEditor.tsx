@@ -7,6 +7,9 @@ import { questionnaireIssueText, validateQuestionnaire, type SurveyQuestion } fr
 import { call, toApiError } from '../../api/client';
 import { Button, ErrorBanner, FormField, Modal } from '../ui';
 import { ProposalNotes } from '../ai-propose/ProposalNotes';
+import { typingSource } from '../undo/typing-source';
+import { tracked, trackChange, trackStep } from '../undo/undo-history';
+import { UndoButtons } from '../undo/UndoButtons';
 import { usePagePreview } from './page-preview';
 import { QuestionList } from './QuestionList';
 
@@ -31,9 +34,18 @@ export function startOf(target: FormTarget, types: readonly ObjectTypeDef[]): Fo
 export function FormEditor({ projectId, types, form, start, proposed, onSaved, onClose }: { projectId: string | null; types: readonly ObjectTypeDef[]; form: FormRecord | null; start: FormDefinition; /** Proposé par une IA (D-1015) : ce qui n'a pas été repris. Quitter sans enregistrer se confirme. */ proposed?: readonly string[] | undefined; onSaved: () => void; onClose: () => void }) {
   const id = useId();
   // La méthode a pu perdre un champ depuis : chaque question montre la place qui sera gardée.
-  const [def, setDef] = useState(() => ({ ...start, places: placesAfter(start, start.questionnaire.questions, types) }));
-  // Texte du formulaire tel qu'il a été ouvert, ou refait pour un autre type : ce qui s'en écarte est une saisie.
-  const [base, setBase] = useState(() => JSON.stringify(def));
+  // `base` : le formulaire tel qu'il a été ouvert, ou refait pour un autre type ; ce qui s'en écarte est une saisie.
+  const [trace, setTrace] = useState(() => {
+    const def = { ...start, places: placesAfter(start, start.questionnaire.questions, types) };
+    return tracked({ def, base: JSON.stringify(def) });
+  });
+  const { def, base } = trace.now;
+  const change = (next: (now: typeof trace.now) => typeof trace.now) => {
+    const source = typingSource();
+    const at = Date.now();
+    setTrace((t) => trackChange(t, next(t.now), source, at));
+  };
+  const setDef = (next: (d: FormDefinition) => FormDefinition) => change((now) => ({ ...now, def: next(now.def) }));
   const [problems, setProblems] = useState<string[]>([]);
   const [error, setError] = useState<{ message: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -48,8 +60,7 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
   const retarget = (typeKey: string) => {
     const next = startOf({ kind: 'item', typeKey }, types);
     if (!next) return;
-    setDef(next);
-    setBase(JSON.stringify(next));
+    change(() => ({ def: next, base: JSON.stringify(next) }));
     setProblems([]);
   };
 
@@ -84,6 +95,16 @@ export function FormEditor({ projectId, types, form, start, proposed, onSaved, o
       onClose={onClose}
       footer={
         <>
+          <UndoButtons
+            compact
+            className="footer-left"
+            history={trace.history}
+            disabled={busy}
+            onStep={(step) => {
+              setProblems([]);
+              setTrace((t) => trackStep(t, step));
+            }}
+          />
           <Button onClick={onClose}>Annuler</Button>
           <Button onClick={() => void preview()}>Voir la page</Button>
           <Button variant="primary" type="submit" form={`${id}-form`} disabled={busy} data-shortcut="save">

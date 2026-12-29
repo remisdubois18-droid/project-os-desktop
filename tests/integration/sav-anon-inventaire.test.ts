@@ -79,7 +79,7 @@ const TABLES_FIGEES = [
   // BAO-4, relance D-264 R-c1 (passage borné) : réglage de la validation des temps et visas, propres au poste.
   'timesheets_review_settings', 'timesheets_visas',
   // Ma journée (D-562, D-563), propre au poste.
-  'myday_plan', 'myday_tasks', 'myday_timer',
+  'myday_follows', 'myday_plan', 'myday_tasks', 'myday_timer',
   // FDP-09 (D-469) : durées de conservation et fichiers d'un effacement interrompu, propres au poste.
   'retention_announcements', 'retention_holds', 'retention_reports', 'retention_rule', 'trash_pending_files',
   // D-485 : dossier de chaque projet sur ce poste.
@@ -122,6 +122,7 @@ const HORS_EXPORT: Record<string, string> = {
   template_versions: 'versions précédentes des modèles, propres au poste (D-738) ; la sauvegarde complète les garde',
   myday_tasks: 'tâches personnelles, propres au poste (D-563) ; la sauvegarde complète les garde',
   myday_plan: 'plan du jour, propre au poste (D-563) ; la sauvegarde complète le garde',
+  myday_follows: 'fiches suivies, propres au poste (D-1105) ; la sauvegarde complète les garde',
   myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
   ui_drafts: 'brouillons de documents et de méthodes gardés pendant l’écriture, propres au poste (relecture de la version 2) ; la sauvegarde complète les garde',

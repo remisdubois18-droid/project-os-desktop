@@ -164,6 +164,11 @@ export const recordingsModule: BackendModule = {
         ctx.requireSession().service('recordings.microphoneTest', () => ({ dispose: () => endMicrophoneTest(ctx.media) }));
         return svc().testMicrophone(p);
       },
+      // Dictée d'une tâche (D-1104) : même garde que le test du micro, retirée avec l'espace.
+      'recordings.dictation': (p) => {
+        ctx.requireSession().service('recordings.microphoneTest', () => ({ dispose: () => endMicrophoneTest(ctx.media) }));
+        return svc().dictation(p);
+      },
       'recordings.recoverCapture': (p) => svc().recoverCapture(p),
       'recordings.transcript': (p) => svc().transcript(p.id),
       'recordings.correctTranscript': (p) => svc().correctTranscript(p),

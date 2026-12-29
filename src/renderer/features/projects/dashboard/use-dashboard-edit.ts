@@ -9,6 +9,8 @@ import { projectDashboardScope, uiScopeSchema, type DashboardOverlay } from '../
 import { closeForm } from '../../../components/close-form';
 import { useDirtyGuard } from '../../../components/leave-guard';
 import { useToast } from '../../../components/toast';
+import { typingSource } from '../../../components/undo/typing-source';
+import { tracked, trackChange, trackStep, type History, type Tracked, type UndoStep } from '../../../components/undo/undo-history';
 import { usePrefs } from '../../../shell/menu/usePreferences';
 import type { ProjectContext } from '../../types';
 
@@ -26,6 +28,9 @@ export interface DashboardEdit {
   busy: boolean;
   start: (methodIds: readonly string[]) => void;
   change: (patch: (draft: DashboardOverlay) => DashboardOverlay) => void;
+  /** « Annuler » et « Rétablir » pendant la composition (D-1109). */
+  history: History<unknown> | null;
+  step: (step: UndoStep) => void;
   cancel: () => void;
   save: () => Promise<boolean>;
   /** Absent si le nom interne de la méthode est trop long pour porter un choix commun. */
@@ -68,7 +73,7 @@ export const withCard = (d: DashboardOverlay, id: string): DashboardOverlay => {
 export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
   const prefs = usePrefs();
   const toast = useToast();
-  const [draft, setDraft] = useState<{ base: DashboardOverlay; now: DashboardOverlay } | null>(null);
+  const [draft, setDraft] = useState<({ base: DashboardOverlay } & Tracked<DashboardOverlay>) | null>(null);
   const [busy, setBusy] = useState(false);
   /** Ce qui vient d'être écrit, montré jusqu'à la relecture : l'ancien arrangement ne reparaît pas entre les deux. */
   const [written, setWritten] = useState<{ over: DashboardOverlay | null; now: DashboardOverlay | null } | null>(null);
@@ -114,11 +119,18 @@ export function useDashboardEdit(ctx: ProjectContext): DashboardEdit | null {
     busy,
     start: (methodIds) => {
       const base = draftOf(ctx, shown, methodIds);
-      setDraft({ base, now: base });
+      setDraft({ base, ...tracked(base) });
     },
     // Pendant l'enregistrement, rien ne bouge : un geste de plus ne serait pas écrit.
     change: (patch) => {
-      if (!busy) setDraft((d) => d && { ...d, now: patch(d.now) });
+      if (busy) return;
+      const source = typingSource();
+      const at = Date.now();
+      setDraft((d) => d && { ...d, ...trackChange(d, patch(d.now), source, at) });
+    },
+    history: draft?.history ?? null,
+    step: (step) => {
+      if (!busy) setDraft((d) => d && { ...d, ...trackStep(d, step) });
     },
     cancel: () => closeForm(dirty, () => setDraft(null)),
     save,

@@ -13,6 +13,9 @@
 .template-frame-head > .btn:first-child { flex: none; margin-inline-start: -15px; }
 .template-frame-head > div { display: grid; flex: 1 1 260px; gap: 2px; min-width: 0; }
 .template-frame-head h1 { margin: 0; font-size: var(--size-title); overflow-wrap: anywhere; }
+.template-frame-name { display: flex; align-items: flex-end; gap: 12px; }
+.template-frame-name .form-field { flex: 1; min-width: 0; margin: 0; }
+.template-frame-name .undo-pair { min-height: 36px; align-items: center; }
 /* Réglages d'un modèle de rapport, sur une ligne. */
 .template-frame-settings { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; }
 .template-frame-settings .form-field { min-width: 14rem; margin: 0; }

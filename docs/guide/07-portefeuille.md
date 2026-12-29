@@ -542,6 +542,7 @@ Pour passer d’un rapport à l’autre, cliquez son nom en haut de la page. Le 
 5. Cliquez **Ajouter**, puis **Terminer** pour revenir à la lecture.
 
 Glissez un encart pour le déplacer, tirez son coin pour l’étirer. Son menu **…** propose **Régler…** et **Retirer**. Un rapport a 20 encarts au plus. Il s’enregistre tout seul.
+**Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet.
 
 Après **Modifier**, d’autres réglages paraissent :
 

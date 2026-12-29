@@ -58,6 +58,7 @@ import {
   loadMyWork,
   mineIncomplete,
   myWorkEncarts,
+  MY_WORK_FOLLOWS,
   MY_WORK_HANDED,
   MY_WORK_MILESTONES,
   MY_WORK_PROJECTS,
@@ -89,7 +90,9 @@ import { DayPlan } from './DayPlan';
 import { keepPlace, useReturnToPlace } from './return-place';
 import { BlockedSection } from './MyWorkBlocked';
 import { HANDED_TITLE, HandedOver, useHandedOver } from './MyWorkHanded';
+import { FollowedItems, FOLLOWS_TITLE } from './FollowedItems';
 import { MyProjects } from './MyWorkProjects';
+import { OpenExampleButton } from '../projects/OpenExampleButton';
 import { useCreateProject } from '../projects/use-create-project';
 import { TodaySection } from './MyWorkToday';
 import { weekMeetings, weekOf, WeekStrip } from './MyWorkWeek';
@@ -108,6 +111,7 @@ const ENCART_LABELS: Record<string, string> = {
   [MY_WORK_WEEK]: 'À faire aujourd’hui : cette semaine',
   [MY_WORK_MILESTONES]: 'Jalons à surveiller',
   [MY_WORK_HANDED]: HANDED_TITLE,
+  [MY_WORK_FOLLOWS]: FOLLOWS_TITLE,
   [MY_WORK_PROJECTS]: 'Mes projets',
 };
 
@@ -194,14 +198,13 @@ export function todayHasContent(encarts: readonly string[], w: MyWork, loaded: M
   return (['overdue', MY_WORK_WEEK] as const).some((k) => encarts.includes(k) && encartHasContent(k, w, loaded, scope));
 }
 
-/** `handed` : quelque chose a été confié par un collègue ; hors d'une équipe, l'encart n'est pas proposé (D-540). */
-function Customizer({ home, handed, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; handed: boolean; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
+/** `handed`, `follows` : un collègue a confié quelque chose, une fiche est suivie ; sinon l'encart n'est pas proposé (D-540, D-1105). */
+function Customizer({ home, handed, follows, onSave, onReset, onClose, canSave, reason }: { home: HomeLayout; handed: boolean; follows: boolean; onSave: (h: HomeLayout) => void; onReset: () => void; onClose: () => void; canSave: boolean; reason: string | null }) {
   // Même ordre que l'écran (`orderedEncarts`), chaque encart une fois.
   const all = orderedEncarts(home).filter((e, i, every) => every.findIndex((x) => x.key === e.key) === i);
-  const [list, setList] = useState(all.filter((e) => handed || e.key !== MY_WORK_HANDED));
+  const [list, setList] = useState(all.filter((e) => (handed || e.key !== MY_WORK_HANDED) && (follows || e.key !== MY_WORK_FOLLOWS)));
   // L'encart pas proposé garde sa place et son masquage.
-  const unseen = all.findIndex((e) => !list.some((x) => x.key === e.key));
-  const saved = unseen < 0 ? list : list.toSpliced(unseen, 0, all[unseen]!);
+  const saved = all.reduce((l, e, i) => (l.some((x) => x.key === e.key) ? l : l.toSpliced(i, 0, e)), list);
   const move = (i: number, d: number) => {
     const next = [...list];
     const [x] = next.splice(i, 1);
@@ -326,7 +329,10 @@ export function MyWorkPage() {
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const planned = new Set(day.data && w ? dayView(day.data, w.today).today.flatMap((l) => (l.item ? [l.id] : [])) : []);
-  const plan = w && day.data && <DayPlan work={w} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
+  // Temps libre (D-1100) : les réunions où la personne participe, quelle que soit l'étendue affichée ; sans nom connu, toutes.
+  const attended = loaded && (loaded.me ? scopeWork(loaded, 'mine') : loaded);
+  const follows = day.data?.follows ?? [];
+  const plan = w && all && attended && day.data && <DayPlan work={w} whole={all} attended={attended} day={day.data} people={people.data?.people.map((p) => p.name) ?? []} onOpen={openItem} />;
 
   const render: Record<string, () => ReactNode> = {
     // D-454 (audit de simplicité, « Ma journée ») et ERG-15 : retards et jour même sous « À faire aujourd’hui », puis « Plus tard cette
@@ -523,8 +529,10 @@ export function MyWorkPage() {
 
   render[MY_WORK_HANDED] = () => <HandedOver rows={handed} onOpen={openItem} />;
 
+  render[MY_WORK_FOLLOWS] = () => w && <FollowedItems rows={follows} today={w.today} onOpen={openItem} />;
+
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
-  const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : k === MY_WORK_HANDED ? handed.length > 0 : encartHasContent(k, w, loaded, scope))) : [];
+  const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : k === MY_WORK_HANDED ? handed.length > 0 : k === MY_WORK_FOLLOWS ? follows.length > 0 : encartHasContent(k, w, loaded, scope))) : [];
 
   // Étapes de déroulé du jour (D-819) : une opération à la minute passe avant une liste de la journée ; « Personnaliser » les masque avec la semaine.
   const steps = encarts.includes(MY_WORK_WEEK) ? (scope === 'mine' ? runsheets.mine : runsheets.all) : [];
@@ -571,6 +579,7 @@ export function MyWorkPage() {
         <Customizer
           home={home}
           handed={handed.length > 0}
+          follows={follows.length > 0}
           canSave={prefs.canSave}
           reason={prefs.cannotSaveReason}
           onClose={() => setCustomizing(false)}
@@ -605,6 +614,7 @@ export function MyWorkPage() {
                 {otherExist ? 'Créer un projet' : 'Créer mon premier projet'}
               </Button>
               {!otherExist && <Button onClick={() => navigate({ kind: 'section', key: 'team' })}>J’ai reçu un code d’équipe…</Button>}
+              {!otherExist && <OpenExampleButton today={w.today} />}
               {otherExist && <Button onClick={() => navigate({ kind: 'projects', filter: 'all' })}>Voir mes projets clôturés ou archivés</Button>}
             </>
           }
