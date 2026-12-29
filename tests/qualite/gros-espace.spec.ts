@@ -1,14 +1,16 @@
 /**
  * Vitesse sur un gros espace (60 projets de 500 éléments et un projet de 3 000), à la demande. Une ligne `MESURE | …` par écran et par
  * geste : temps jusqu'à l'écran posé (plus d'appel, plus de changement de la page), plus long blocage de l'interface, appels les plus
- * longs. `MESURE_ESPACE` garde l'espace d'un passage à l'autre ; `MESURE_SEULEMENT` limite aux lignes dont le nom répond à cette expression.
+ * longs. Un écran deux fois au-delà de son seuil (`seuils-vitesse.ts`, D-1123) fait échouer l'essai. `MESURE_ESPACE` garde l'espace d'un
+ * passage à l'autre ; `MESURE_SEULEMENT` limite aux lignes dont le nom répond à cette expression.
  */
-import { expect, test, type ElectronApplication, type Page } from '@playwright/test';
-import { ouvrirProjet, partie, rubrique } from '../e2e/helpers/espaces';
+import { expect, test, type ElectronApplication, type Locator, type Page } from '@playwright/test';
+import { lienProjet, ouvrirProjet, partie, rubrique } from '../e2e/helpers/espaces';
 import { ongletProjet, ongletsProjet } from '../e2e/helpers/onglets-projet';
 import { VUE_PRINCIPALE, vuePortefeuille } from '../e2e/helpers/vues-portefeuille';
 import { api, launch } from './aides';
 import { GRAND_PROJET, grosEspace } from './gros-espace';
+import { depassement, type Mesure } from './seuils-vitesse';
 
 const SEULEMENT = process.env.MESURE_SEULEMENT;
 interface Appel {
@@ -71,23 +73,32 @@ test('gros espace : écrans et gestes', async () => {
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1440, 900));
   await relever(app, page);
 
-  const mesurer = async (nom: string, geste: () => Promise<unknown>, avant?: () => Promise<unknown>): Promise<void> => {
-    if (SEULEMENT && !new RegExp(SEULEMENT).test(nom)) return;
+  const depassements: string[] = [];
+  const unPassage = async (nom: string, geste: () => Promise<unknown>, avant?: () => Promise<unknown>): Promise<Mesure> => {
     await avant?.();
     await pose(app, page);
     await app.evaluate(() => void ((globalThis as unknown as { appels: unknown[] }).appels = []));
     await page.evaluate(() => void Object.assign((globalThis as unknown as { __mesure: object }).__mesure, { blocage: 0 }));
     const debut = Date.now();
-    try {
-      await geste();
-    } catch (e) {
-      process.stderr.write(`\nMESURE | ${nom} | en échec : ${String((e as Error).message).split('\n')[0]}\n`);
-      return;
-    }
+    await geste();
     const m = await pose(app, page);
     const appels = await app.evaluate(() => (globalThis as unknown as { appels: Appel[] }).appels);
     const longs = appels.filter((a) => a.ms > 100).sort((a, b) => b.ms - a.ms).slice(0, 4);
-    process.stderr.write(`\nMESURE | ${nom.padEnd(48)} | ${String(Math.round(Math.max(0, m.dernier - debut))).padStart(6)} ms | blocage ${String(Math.round(m.blocage)).padStart(5)} ms | ${String(appels.length).padStart(3)} appels | ${longs.map((a) => `${a.method} ${a.ms} ms`).join(', ')}\n`);
+    const mesure = { ms: Math.max(0, m.dernier - debut), blocage: m.blocage };
+    process.stderr.write(`\nMESURE | ${nom.padEnd(48)} | ${String(Math.round(mesure.ms)).padStart(6)} ms | blocage ${String(Math.round(m.blocage)).padStart(5)} ms | ${String(appels.length).padStart(3)} appels | ${longs.map((a) => `${a.method} ${a.ms} ms`).join(', ')}\n`);
+    return mesure;
+  };
+  /** Un dépassement se confirme par un second passage : une seule mesure haute peut venir de l'ordinateur. */
+  const mesurer = async (nom: string, geste: () => Promise<unknown>, avant?: () => Promise<unknown>): Promise<void> => {
+    if (SEULEMENT && !new RegExp(SEULEMENT).test(nom)) return;
+    try {
+      if (!depassement(nom, await unPassage(nom, geste, avant))) return;
+      const confirme = depassement(nom, await unPassage(nom, geste, avant));
+      if (confirme) depassements.push(confirme);
+    } catch (e) {
+      depassements.push(`${nom} : en échec, ${String((e as Error).message).split('\n')[0]}`);
+      process.stderr.write(`\nMESURE | ${nom} | en échec : ${String((e as Error).message).split('\n')[0]}\n`);
+    }
   };
   const neutre = () => rubrique(page, 'Apparence');
 
@@ -100,7 +111,12 @@ test('gros espace : écrans et gestes', async () => {
   for (const vue of ['Dépendances', 'Charge partagée', 'Feuille de route', 'Priorités', 'Arbitrages', VUE_PRINCIPALE]) await mesurer(`Portefeuille, ${vue}`, () => vuePortefeuille(page, vue), () => rubrique(page, 'Vue d’ensemble'));
 
   for (const projet of ['Projet 002', GRAND_PROJET]) {
-    await mesurer(`${projet} : ouverture`, () => ouvrirProjet(page, projet), neutre);
+    // Le lien est cherché avant de compter : le trouver est le travail de l'essai, pas celui de l'application.
+    let lien: Locator;
+    await mesurer(`${projet} : ouverture`, () => lien.click(), async () => {
+      await neutre();
+      lien = await lienProjet(page, projet);
+    });
     await ouvrirProjet(page, projet);
     await expect.poll(async () => (await ongletsProjet(page)).length).toBeGreaterThan(0);
     for (const { onglets } of await ongletsProjet(page)) {
@@ -118,4 +134,5 @@ test('gros espace : écrans et gestes', async () => {
     await page.getByRole('dialog').getByRole('combobox').or(page.getByRole('dialog').getByRole('searchbox')).first().fill('dossier 17');
   });
   await app.close();
+  expect(depassements, 'écrans au-delà de leur seuil (tests/qualite/seuils-vitesse.ts)').toEqual([]);
 });

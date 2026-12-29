@@ -171,13 +171,21 @@ win:
     - from: dist/composants.cdx.json
       to: composants.cdx.json
   # Icône du produit et propriétés de l'exécutable (nom, version, droits) écrites par electron-builder en JavaScript
-  # (resedit, sans Wine ni outil Windows) ; la signature reste coupée tant que la politique de distribution et le
-  # certificat ne sont pas décidés par le propriétaire (OPS-N04, SEC-N06). Essai : tests/unit/ops-n04-icone-proprietes.test.ts.
-  # Le jour où la signature est activée : electron-builder signe aussi les programmes copiés dans resources/ (java/bin/*.exe), donc
-  # APRÈS le relevé de leurs empreintes (scripts/empreintes-composants.mjs). scripts/check-package.mjs refusera alors le paquet :
-  # signer ces fichiers avant scripts/build.mjs, ou les exclure de la signature.
+  # (resedit, sans Wine ni outil Windows) ; la signature reste coupée tant que le propriétaire n'a pas acheté de certificat
+  # (OPS-N04, SEC-N06). Essai : tests/unit/ops-n04-icone-proprietes.test.ts.
+  # D-1125 : `scripts/dist-win.mjs` rétablit la signature quand PROJECT_OS_SIGN_CERT donne l'empreinte du certificat. Les programmes
+  # de Java sont alors laissés tels quels (`signExts`) : signés ici, ils le seraient APRÈS le relevé de leurs empreintes
+  # (scripts/empreintes-composants.mjs), et l'application les refuserait ; scripts/check-package.mjs arrête un oubli.
   icon: build/icon.ico
   signExecutable: false
+  signExts:
+    - '!java.exe'
+    - '!javaw.exe'
+    - '!jrunscript.exe'
+    - '!keytool.exe'
+  signtoolOptions:
+    signingHashAlgorithms: [sha256]
+    rfc3161TimeStampServer: http://timestamp.digicert.com
 nsis:
   oneClick: false
   installerIcon: build/icon.ico
