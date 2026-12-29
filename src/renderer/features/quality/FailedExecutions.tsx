@@ -5,6 +5,8 @@
  * l'exécution et, si la méthode le déclare, à sa campagne. La rendre « Bloquante » ou la lever reste un geste de la personne dans
  * la fiche (aucune transition lancée ici).
  *
+ * Anomalies ouvertes sur le test et « Créer une anomalie… » (D-951) : le même formulaire déjà rempli que pendant le déroulé.
+ *
  * Liens non lus : la phrase, sans liste ni geste. Copie partielle : seules les réserves lues sont listées, et la page le dit.
  */
 import type { Item } from '../../../core/contracts/entities';
@@ -13,9 +15,12 @@ import type { FailedExecution } from '../../../core/quality/chains';
 import { reserveDraft } from '../../../core/quality/chains';
 import type { QualityConfig } from '../../../core/quality/config';
 import { hasItemRight, itemRightNote } from '../../../core/domain/project-writable';
+import { openAnomalies } from '../../../core/quality/campaign-run';
+import { Button } from '../../components/ui';
 import { LinkedCreate, type LinkedCall } from '../../components/linked-create';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
+import type { RunRequest } from './CampaignRun';
 
 export const FAILED_TITLE = 'Exécutions en échec';
 export const FAILED_NO_LINKS = 'Les liens de ce projet n’ont pas pu être lus : les réserves reliées à chaque exécution ne sont pas affichées.';
@@ -48,11 +53,15 @@ export function FailedExecutions(p: {
   call: LinkedCall;
   /** Copie partielle : phrase de l'onglet (`PARTIAL_TEXT`), dite ici aussi ; `null` sinon. */
   partial: string | null;
+  /** Ouvre le test dans « Dérouler les tests » ; absent : non offert. */
+  onRun?: ((r: RunRequest) => void) | undefined;
 }) {
   const { ctx, def, config, failed } = p;
   if (failed.length === 0 || !config.executions) return null;
   const byId = new Map(ctx.items.map((i) => [i.id, i]));
   const offer = p.canCreate && p.linksRead === true && !!config.reserves && !!config.executions && [config.reserves.typeKey, config.executions.typeKey].every((key) => hasItemRight(ctx.project, def, key));
+  const { onRun } = p;
+  const offerAnomaly = !!onRun && !!config.anomalies && hasItemRight(ctx.project, def, config.anomalies.typeKey);
   return (
     <section className="quality-block" aria-labelledby="quality-failed-title" data-quality="echecs">
       <h2 id="quality-failed-title">{FAILED_TITLE}</h2>
@@ -74,6 +83,7 @@ export function FailedExecutions(p: {
               <th scope="col">Exécution</th>
               <th scope="col">Cas de test</th>
               <th scope="col">Campagne</th>
+              {config.anomalies && <th scope="col">Anomalies ouvertes</th>}
               {p.linksRead === true && <th scope="col">Réserves reliées</th>}
               {offer && <th scope="col">Réserve</th>}
             </tr>
@@ -92,6 +102,25 @@ export function FailedExecutions(p: {
                   <td>
                     <Named ctx={ctx} item={f.campaignId ? byId.get(f.campaignId) : undefined} id={f.campaignId} />
                   </td>
+                  {config.anomalies && (
+                    <td data-quality="anomalies-echec">
+                      <ul className="quality-refs">
+                        {(execution ? openAnomalies(def, config, ctx.items, execution) : []).map((a) => (
+                          <li key={a.id}>
+                            <Named ctx={ctx} item={a} id={a.id} />
+                          </li>
+                        ))}
+                        {offerAnomaly && f.campaignId && (
+                          <li>
+                            <Button size="sm" aria-label={`Créer une anomalie pour ${f.ref}`} onClick={() => onRun!({ campaignId: f.campaignId!, executionId: f.id, anomaly: true })}>
+                              Créer une anomalie…
+                            </Button>
+                          </li>
+                        )}
+                      </ul>
+                      {!offerAnomaly && execution && openAnomalies(def, config, ctx.items, execution).length === 0 && <span className="muted">aucune</span>}
+                    </td>
+                  )}
                   {p.linksRead === true && (
                     <td>
                       {f.reserves.length === 0 ? (

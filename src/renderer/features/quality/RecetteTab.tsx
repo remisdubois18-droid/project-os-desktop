@@ -6,7 +6,7 @@
  * Lectures : `ctx.items` (déjà lus par la page du projet, copie invitée comprise) ; `links.list` (origines « réunion » et « livrable », liens de la
  * matrice de traçabilité, étape 3) et
  * `phases.overview` (réserves texte des décisions de jalon, citées en lecture) ; écrire dépend du seul projet modifiable.
- * AUCUNE transition n'est lancée ici : une réserve se lève dans sa fiche, par
+ * Seul « Dérouler les tests » (`CampaignRun.tsx`, D-950) note un résultat, au clic de la personne. Pour le reste, aucune transition n'est lancée ici : une réserve se lève dans sa fiche, par
  * la personne, selon le workflow de la méthode ; le logiciel n'écrit ni verdict, ni levée, ni signature.
  *
  * Étape 4, relance 1 (UC-25, D-274) : bouton « Procès-verbal » par campagne, montré seulement si la page fournit
@@ -26,7 +26,7 @@ import type { Item, Link, MilestoneDecision, Project } from '../../../core/contr
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { formatDateFr } from '../../../core/domain/dates';
 import { findWorkflow, typesWithTrait } from '../../../core/domain/method-model';
-import { itemRightNote, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
+import { itemRightNote, itemWritable, readOnlyNote, typesWritable } from '../../../core/domain/project-writable';
 import { qualityOverview, type AnomalyCounts, type CampaignSummary, type QualityOverview, type ReserveRow, type ReserveStatus } from '../../../core/quality/campaigns';
 import { matrixShown } from '../../../core/quality/traceability';
 import { resolveQualityConfig, type QualityConfig } from '../../../core/quality/config';
@@ -45,6 +45,7 @@ import { isCopy } from '../projects/copy-text';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
 import type { GenerateDocumentRequest, ProjectContext } from '../types';
+import { CampaignRun, runLabel, type RunRequest } from './CampaignRun';
 import { FailedExecutions } from './FailedExecutions';
 import { TraceabilityMatrix } from './TraceabilityMatrix';
 import { ALREADY_PREPARED, preparedTestIds, prepareCampaign, undoPreparation, type PrepareResult, type QualityCall, type UndoResult } from './prepare';
@@ -222,8 +223,8 @@ function LinkedReserves({ counts }: { counts: { open: number; blocked: number } 
   );
 }
 
-function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null }) {
-  const { ctx, overview, byId, pv } = p;
+function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null; onRun?: ((r: RunRequest) => void) | undefined }) {
+  const { ctx, overview, byId, pv, onRun } = p;
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -248,6 +249,13 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
             <tr key={c.id} data-campaign={c.ref}>
               <th scope="row">
                 <ItemLink ctx={ctx} item={byId.get(c.id)} id={c.id} />
+                {onRun && c.executions.total > 0 && (
+                  <div className="quality-run">
+                    <Button size="sm" onClick={() => onRun({ campaignId: c.id })} aria-label={`${runLabel(c.executions)} de la campagne ${c.ref} — ${c.title}`} data-quality="derouler-campagne">
+                      {runLabel(c.executions)}
+                    </Button>
+                  </div>
+                )}
               </th>
               <td>{c.stateLabel ?? '—'}</td>
               <td>{c.end ? formatDateFr(c.end) : '—'}</td>
@@ -380,7 +388,7 @@ function MilestoneReserves({
 }
 
 /** Compte rendu de « Préparer » et de « Annuler ». */
-export function PrepareOutcome({ done, undone, busy, onUndo, undoNote }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void; undoNote?: string | null | undefined }) {
+export function PrepareOutcome({ done, undone, busy, onUndo, undoNote, onRun }: { done: PrepareResult | null; undone: UndoResult | null; busy: boolean; onUndo: () => void; undoNote?: string | null | undefined; onRun?: (() => void) | undefined }) {
   return (
     <div role="status" aria-live="polite">
       {done && (
@@ -389,6 +397,11 @@ export function PrepareOutcome({ done, undone, busy, onUndo, undoNote }: { done:
           {done.created.length > 0 && ` : ${done.created.map((i) => i.ref).join(', ')}`}.{' '}
           {done.skipped.length > 0 && <span data-quality="deja-prepares">{`${done.skipped.join(', ')} : ${ALREADY_PREPARED}${done.skipped.length > 1 ? 's' : ''}.`} </span>}
           {done.error && <span className="quality-error">{done.error}</span>}{' '}
+          {done.created.length > 0 && onRun && (
+            <Button disabled={busy} onClick={onRun}>
+              Dérouler les tests
+            </Button>
+          )}{' '}
           {done.created.length > 0 && (
             <Button disabled={busy || !!undoNote} title={undoNote ?? undefined} onClick={onUndo}>
               Annuler
@@ -408,7 +421,7 @@ export function PrepareOutcome({ done, undone, busy, onUndo, undoNote }: { done:
 }
 
 /** « Préparer une campagne » : une exécution par cas de test choisi ; « Annuler » met les exécutions créées à la corbeille. */
-export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined }) {
+export function PreparePanel(p: { projectId: string; config: QualityConfig; campaigns: Item[]; tests: Item[]; executions: Item[]; call: QualityCall; undoNote?: string | null | undefined; onRun?: ((r: RunRequest) => void) | undefined }) {
   const { projectId, config, campaigns, tests, executions, call } = p;
   const [campaignId, setCampaignId] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -416,6 +429,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
   const [done, setDone] = useState<PrepareResult | null>(null);
   const [undone, setUndone] = useState<UndoResult | null>(null);
   if (!config.executions) return null;
+  const prepared = done?.created[0]?.fields[config.executions.campaignField];
   const campaign = campaigns.find((c) => c.id === campaignId);
   // Cas de test qui ont déjà une exécution dans la campagne choisie : non cochables, dit à côté.
   const already = preparedTestIds(config, executions, campaignId);
@@ -487,7 +501,7 @@ export function PreparePanel(p: { projectId: string; config: QualityConfig; camp
           </Button>
         </>
       )}
-      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} undoNote={p.undoNote} />
+      <PrepareOutcome done={done} undone={undone} busy={busy} onUndo={() => void undo()} undoNote={p.undoNote} onRun={p.onRun && typeof prepared === 'string' ? () => p.onRun!({ campaignId: prepared }) : undefined} />
     </section>
   );
 }
@@ -515,6 +529,10 @@ export function RecetteView(p: {
   refusal?: ReactNode;
   /** Liens non lus (X-Q) : la phrase `PV_NO_LINKS` près du bouton « Procès-verbal ». */
   linksUnread?: boolean;
+  /** « Dérouler les tests » d'une campagne (D-950) ; absent : non offert. */
+  onRun?: ((r: RunRequest) => void) | undefined;
+  /** Fenêtre « Dérouler les tests » ouverte, ou rien. */
+  runDialog?: ReactNode;
   /** Section « Exécutions en échec » (X-Q). */
   failed?: ReactNode;
   /** Réserves suivies d'une décision de jalon et « Suivre ces réserves… » (CH-RD). */
@@ -567,7 +585,7 @@ export function RecetteView(p: {
       {config.campaigns && showCampaigns && (
         <section className="quality-block" aria-labelledby="quality-campaigns-title">
           <h2 id="quality-campaigns-title">Campagnes</h2>
-          <CampaignsTable ctx={ctx} def={def} config={config} links={p.links ?? []} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} />
+          <CampaignsTable ctx={ctx} def={def} config={config} links={p.links ?? []} overview={overview} byId={byId} pv={writable ? (p.pv ?? null) : null} onRun={p.onRun} />
           {writable && p.pv && p.linksUnread && (
             <p className="small muted" data-quality="pv-sans-liens">
               {PV_NO_LINKS}
@@ -621,6 +639,7 @@ export function RecetteView(p: {
       {showMatrix && <TraceabilityMatrix ctx={ctx} def={def} config={config} items={ctx.items} links={p.links ?? []} />}
       {writable && p.prepare}
       {p.followDialog}
+      {p.runDialog}
     </div>
   );
 }
@@ -645,14 +664,17 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
   const overview = useMemo(() => (config ? qualityOverview(def, config, ctx.items, links.data ?? []) : null), [def, config, ctx.items, links.data]);
   // Mandat D-288, X-Q : exécutions en échec visibles.
   const failed = useMemo(() => (config ? failedExecutions(def, config, ctx.items, links.data ?? null) : []), [def, config, ctx.items, links.data]);
+  const [running, setRunning] = useState<RunRequest | null>(null);
   const reserveType = config?.reserves?.typeKey ?? null;
   const [refusedId, setRefusedId] = useState<string | null>(null);
   // Mandat D-288, CH-RD : réserves des décisions de jalon suivies une à une.
   const follow = useReserveFollow({ def, project: ctx.project, items: ctx.items, openItem: ctx.openItem });
   if (!config || !overview) return <EmptyState title="Recette non configurée">La méthode du projet ne déclare pas de bloc « Recette et qualité » valide.</EmptyState>;
   const ofType = (key: string | undefined) => (key ? ctx.items.filter((i) => i.typeKey === key) : []);
+  // Noter un résultat ne demande que le droit sur les exécutions (projet partagé, D-535).
+  const onRun = config.executions && itemWritable(ctx.project, def, config.executions.typeKey) ? setRunning : undefined;
   const prepare = (
-    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} />
+    <PreparePanel projectId={projectId} config={config} campaigns={ofType(config.campaigns?.typeKey)} tests={ofType(config.tests?.typeKey)} executions={ofType(config.executions?.typeKey)} call={qualityCall} undoNote={config.executions ? itemRightNote(ctx.project, def, config.executions.typeKey, 'delete') : null} onRun={onRun} />
   );
   const generate = ctx.generateDocument;
   // FUN-N18 : modèle « Procès-verbal de recette » fourni préparé à la demande, par le geste de « Créer un livrable… » .
@@ -704,6 +726,7 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       failed={failed}
       linksRead={linksPending ? null : !linksUnread}
       canCreate={writable}
+      onRun={onRun}
       call={qualityCall as unknown as LinkedCall}
       partial={isCopy(ctx.project) ? PARTIAL_TEXT : null}
     />
@@ -736,6 +759,8 @@ export function RecetteTab({ ctx }: { ctx: ProjectContext }) {
       follow={(d) => follow.summary(d, actionsOf)}
       followReason={follow.reason}
       followDialog={follow.dialog}
+      onRun={onRun}
+      runDialog={running && onRun && <CampaignRun ctx={ctx} config={config} request={running} onClose={() => setRunning(null)} />}
       exporter={hasContent && <RegisterExportButton register="quality" project={ctx.project} />}
     />
   );
