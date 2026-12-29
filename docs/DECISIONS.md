@@ -513,3 +513,12 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-896 | Une écriture, puis l’écran affiché, passent avant les lectures qui attendent | Correction de l’audit de vitesse du 29/12 lancée par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-896.md) |
 | D-897 | La rubrique « Temps » affiche ses longues listes par tranches de 200 | Correction de l’audit de vitesse du 29/12 lancée par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-897.md) |
 | D-898 | « Déploiement » s’ouvre sur ses premières vagues ; les vagues finies et les suivantes sont repliées | Correction de l’audit de vitesse du 29/12 lancée par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-898.md) |
+| D-1070 | La salle se choisit et se réserve dès la planification d’une réunion | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1070.md) |
+| D-1071 | Les notes de réunion ont des listes et des cases, et s’enregistrent seules | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1071.md) |
+| D-1072 | Une page à lire avant la réunion, en PDF | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1072.md) |
+| D-1073 | Les voix d’un enregistrement se séparent sur l’ordinateur, la personne donne les noms | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1073.md) |
+| D-1074 | La recherche générale trouve ce qui s’est dit et ouvre le passage | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1074.md) |
+| D-1075 | Une vidéo .mp4 s’importe et se transcrit | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1075.md) |
+| D-1076 | Les réserves se notent en cliquant sur le plan | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1076.md) |
+| D-1077 | Une visite a des points conformes ou non conformes | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1077.md) |
+| D-1078 | Les photos d’une visite s’ajoutent en une fois | Choix de la session, réversible, chantier demandé par le propriétaire, 2026-12-29. [détail](decisions/D-1078.md) |
