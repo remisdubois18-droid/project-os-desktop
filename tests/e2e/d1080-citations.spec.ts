@@ -1,4 +1,5 @@
 /** D-1080, D-1081, dans l'application assemblée : « @ » cite une tâche dans une page, la page l'ouvre, et la fiche dit où elle est citée. */
+import { ajouterDocument } from './helpers/documents';
 import { expect, test, type Page } from '@playwright/test';
 import { join } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
@@ -36,7 +37,7 @@ test('citer une tâche par « @ », l’ouvrir depuis la page, et retrouver la p
   await api(page, 'items.create', { projectId, typeKey, title: 'Préparer la salle' });
 
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   const dialog = page.getByRole('dialog', { name: 'Écrire une page' });
   await dialog.getByLabel('Titre de la page').fill('Compte rendu');
   await dialog.getByRole('button', { name: 'Créer la page' }).click();

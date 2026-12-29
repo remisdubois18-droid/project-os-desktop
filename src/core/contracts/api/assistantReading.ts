@@ -1,6 +1,6 @@
 /**
- * Contrat `assistantReading.*` (D-740 à D-743 ; UC-41) : laisser l'application Claude ou ChatGPT de ce poste lire des projets choisis. Lecture seule,
- * coupé par défaut, un accès par application.
+ * Contrat `assistantReading.*` (D-740 à D-743 ; UC-41) : laisser l'application Claude ou ChatGPT de ce poste lire des projets choisis. Coupé par
+ * défaut, un accès par application. Proposer des changements se permet à part (D-1140) ; rien n'est écrit dans un projet sans la personne.
  *
  * - `state` : accès, projets et ce qui peut être ouvert. Aucun code n'y figure jamais.
  * - `open` : ouvre l'accès d'une application aux projets et aux données choisis, sur accord explicite ; `change` remplace ce choix.
@@ -21,6 +21,8 @@ const choice = {
   app,
   projectIds: z.array(idSchema).min(1).max(READING_PROJECTS_MAX),
   classes: z.array(z.enum(DATA_CLASS_KEYS)).max(DATA_CLASS_KEYS.length),
+  /** L'application peut aussi déposer des propositions ; absent : non. */
+  propose: z.boolean().optional(),
   consent: z.literal(true),
 };
 
@@ -41,6 +43,7 @@ export interface ReaderAccess {
   on: boolean;
   projectIds: string[];
   classes: DataClassKey[];
+  propose: boolean;
   at: string | null;
   by: string | null;
   /** Un code a été donné : l'application peut se présenter. */
@@ -61,6 +64,8 @@ export interface ReadingState {
   door: 'off' | 'on' | 'blocked';
   /** ChatGPT a déjà un dossier de réglages sur ce poste. */
   chatGptFound: boolean;
+  /** Propositions déposées par ces applications et pas encore jugées, par projet. */
+  waiting: { projectId: string; count: number }[];
 }
 export type ReadOutcome = 'read' | 'refused';
 export interface ReadRecord {

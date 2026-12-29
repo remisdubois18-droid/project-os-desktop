@@ -185,7 +185,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'links.update': (p) => s().links.update(p),
     'links.delete': (p) => s().links.delete(p.id),
 
-    'proposals.list': (p) => s().proposals.list(p),
+    'proposals.list': (p) => s().proposals.listAll(p),
     'proposals.create': (p) => s().proposals.create(p),
     'proposals.accept': (p) => s().proposals.accept(p),
     'proposals.reject': (p) => s().proposals.reject(p),

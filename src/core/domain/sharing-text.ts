@@ -180,6 +180,7 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   'station:recording_consents': (n) => `${plural(n, 'accord d’enregistrement ou de transcription n’est', 'accords d’enregistrement ou de transcription ne sont')} pas repris.`,
   'station:provider_answers': (n) => `${plural(n, 'réponse d’une IA n’est', 'réponses d’une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   'station:provider_fills': (n) => `${plural(n, 'trace d’un champ rempli par une IA n’est', 'traces de champs remplis par une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:provider_reading_proposals': (n) => `${plural(n, 'proposition de Claude ou de ChatGPT n’est', 'propositions de Claude ou de ChatGPT ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   'station:provider_runs': (n) => `${plural(n, 'demande faite à une IA n’est', 'demandes faites à une IA ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
   'station:retention_holds': (n) => `${plural(n, 'gel de l’effacement automatique n’est', 'gels de l’effacement automatique ne sont')} pas repris.`,
   'station:retention_announcements': (n) => `${plural(n, 'annonce d’effacement n’est', 'annonces d’effacement ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
