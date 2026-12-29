@@ -235,6 +235,21 @@ describe('MC26-COORD-P-13, PKG-1 : dist:win supprime le dossier dépaqueté et l
     }
   });
 
+  it('certificat donné (D-1125) : electron-builder signe sous Windows ; empreinte fausse ou autre système, rien n’est construit', () => {
+    const cert = 'AB'.repeat(20);
+    const win = scene(STALE_WIN);
+    const fw = fx(win, { platform: 'win32', env: { PROJECT_OS_SIGN_CERT: cert } });
+    expect(distWin(fw.args)).toBe(0);
+    expect(win.calls).toContain(`npx electron-builder --win nsis --publish never -c.win.signExecutable=true -c.win.signtoolOptions.certificateSha1=${cert} -c.forceCodeSigning=true`);
+    for (const over of [{ platform: 'win32' as const, env: { PROJECT_OS_SIGN_CERT: 'AB12' } }, { env: { PROJECT_OS_SIGN_CERT: cert } }]) {
+      const s = scene(STALE_WIN);
+      const f = fx(s, over);
+      expect(distWin(f.args)).toBe(1);
+      expect(s.calls).toEqual([]);
+      expect(f.errors).toHaveLength(1);
+    }
+  });
+
   it('Windows, ou Linux avec écran : electron-builder direct ; Wine absent : arrêt avant electron-builder', () => {
     const win = scene(STALE_WIN);
     const fw = fx(win, { platform: 'win32' });
