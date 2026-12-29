@@ -2,12 +2,7 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.7 — en préparation
-
-### Déroulés heure par heure
-
-- Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
-- Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
+## 0.10.8 — en préparation
 
 ### Assistants IA
 
@@ -15,6 +10,21 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Les contacts des fournisseurs et tous les montants, devis et marchés compris, sont masqués avant un envoi à une IA en ligne.
 - Une réponse coupée, une source inventée ou deux propositions contradictoires sont signalées.
 - Le code de ChatGPT change à chaque ouverture : ouvrez Project OS, puis ChatGPT.
+
+### Connexions et imports
+
+- Un événement d’agenda illisible ne bloque plus les autres : l’application le nomme et compare le reste.
+- L’import reconnaît le nom du titre propre à chaque type, comme « Objet du marché » ou « Personne ou groupe ».
+- L’extrait d’un courriel ne montre plus de code, et signale un texte caché.
+- Un message ne part qu’une fois au même destinataire, et une adresse impossible est refusée.
+- L’archive d’un projet dit combien de réservations de salles et de matériel elle ne reprend pas.
+
+## 0.10.7
+
+### Déroulés heure par heure
+
+- Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
+- Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
 ## 0.10.6
 
