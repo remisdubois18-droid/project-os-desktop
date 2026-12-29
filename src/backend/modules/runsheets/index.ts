@@ -6,15 +6,19 @@ import type { RunsheetsApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
 import { validateRunsheetsBlock } from '../../../core/runsheets/model';
 import { clearColumnWhere, owned } from '../../util/purge-rows';
+import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { runsheetsMigrations } from './migrations';
 import { RunsheetAssigneeNames, RunsheetsService } from './service';
 
+const serviceOf = (session: WorkspaceSession): RunsheetsService => session.service('runsheets', (s) => new RunsheetsService(s));
+
 function createRunsheetHandlers(ctx: ModuleContext): Handlers<keyof RunsheetsApi & string> {
-  const r = () => ctx.requireSession().service('runsheets', (s) => new RunsheetsService(s));
+  const r = () => serviceOf(ctx.requireSession());
   return {
     'runsheet.list': (p) => r().list(p.projectId, p.itemId),
     'runsheet.upcoming': (p) => r().upcoming(p.from, p.until),
+    'runsheet.takeMoved': () => r().takeMoved(),
     'runsheet.create': (p) => r().create(p),
     'runsheet.update': (p) => r().update(p),
     'runsheet.remove': (p) => r().remove(p.id),
@@ -47,6 +51,9 @@ export const runsheetsModule: BackendModule = {
   },
   hasProjectData: (session, projectId) => !!session.db.get('SELECT 1 FROM runsheets WHERE project_id = ? LIMIT 1', projectId),
   validateMethodBlock: (block) => validateRunsheetsBlock(block),
+  // Un changement de statut peut poser la date de la vague (D-596).
+  afterItemUpdate: (session, { item, before, undo }) => serviceOf(session).followWave(item, before, undo === true),
+  afterItemTransition: (session, { item, before, undo }) => serviceOf(session).followWave(item, before, undo === true),
   /** Suppression définitive (D-326) : le déroulé reste, il ne cite plus l'élément effacé. */
   purgeItemData: (session, { itemIds }) => {
     clearColumnWhere(session.db, 'runsheets', 'item_id', itemIds);

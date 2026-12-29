@@ -624,7 +624,11 @@ Le jour venu, il montre l’étape en cours, la suivante et l’heure de fin att
 
 La fiche d’une vague de déploiement a le même bouton. Laissez cochée **Une étape par ligne de la vague** : chaque ligne à faire devient une étape de 30 minutes, que vous ajustez.
 
+La vague change de date ? Son déroulé se décale d’autant de jours, à la même heure, et un message vous le dit.
+Un déroulé déjà lancé ne bouge pas. Une répétition prévue avant la vague non plus.
+
 Les étapes du jour sont dans **Mon travail**. Celles dont vous êtes responsable, aujourd’hui et demain, sont aussi dans **Rappels**.
+Dix minutes avant votre étape, un message et une notification vous préviennent.
 
 Le projet a maintenant une rubrique **Déroulés**, dans le volet **Planning**. **Nouveau déroulé** en crée un autre.
 Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d’office. Pour une autre, ouvrez la méthode dans le Studio. Cochez **Rubrique « Déroulés » dans les projets de cette méthode**.
@@ -650,7 +654,7 @@ Les méthodes **Déploiement sur plusieurs sites** et **Événement** l’ont d�
 - **Autres gestes**, puis **Copier le déroulé…**, prépare une répétition : les étapes sont reprises, sans les heures réelles.
 - **Exporter…** donne le déroulé en PDF ou en Excel, par exemple pour l’afficher dans la salle.
 - Un déroulé ne change jamais la mise en production elle-même. Son statut reste à votre main.
-- Les étapes ne sont pas dans le Planning ni dans **Ma journée**, et ne donnent pas de rappel.
+- Les étapes ne sont pas dans le Planning.
 - Supprimer un déroulé est définitif. Le Journal en garde la trace.
 
 ## Les sprints

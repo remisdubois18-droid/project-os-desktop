@@ -5,12 +5,17 @@
  * changé par un déroulé. Les noms des responsables ne sont pas recopiés dans le Journal, sauf au renommage d'une fiche.
  */
 import type { ApiParams } from '../../../core/contracts/api';
+import type { Item } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import { CASE_ASSIGNEE_MAX } from '../../../core/domain/checklist-cases';
+import { formatDateFr } from '../../../core/domain/dates';
+import { hasTeamRight } from '../../../core/domain/project-writable';
 import { rejectsText } from '../../../core/domain/text';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import { NO_PEOPLE_REGISTRY, PEOPLE_REGISTRY_SERVICE, settlePersonName, type PeopleRegistry, type PersonNameHolder, type ProjectFilter } from '../../../core/people/fields';
+import { movedStart, waveMove, type MovedRunsheet } from '../../../core/runsheets/follow';
 import { durationText, launchProblem, runsheetTiming } from '../../../core/runsheets/forecast';
+import { localDay } from '../../../core/reminders/personal';
 import {
   compareSteps,
   RUNSHEET_DECISION_LABELS,
@@ -263,6 +268,56 @@ export class RunsheetsService {
       for (const s of moved) this.write('runsheet_steps', s.id, { offset_min: s.offsetMin + minutes });
       this.note(r, 'shifted', `${moved.length} étape${moved.length > 1 ? 's' : ''} ${minutes > 0 ? 'reculée' : 'avancée'}${moved.length > 1 ? 's' : ''} de ${durationText(minutes)}`, { 'À partir de': from.title });
     });
+  }
+
+  /* ------------------------------------------------------------------ Suivre la vague (D-833) */
+
+  /** Déroulés déplacés ici et pas encore dits à l'écran, avec le début reçu. */
+  private moved = new Map<string, string>();
+
+  /**
+   * La vague change de date : ses déroulés pas encore lancés se décalent d'autant de jours, à la même heure. Dans la transaction de son écriture.
+   * Un droit de modifier la vague sans celui du pilotage laisse les déroulés à leur date.
+   */
+  followWave(item: Item, before: Item, undo: boolean): void {
+    const rows = this.s.db.all<Pick<SheetRow, 'id' | 'project_id' | 'title' | 'start_at'>>(
+      'SELECT id, project_id, title, start_at FROM runsheets WHERE item_id = ? AND project_id = ? AND started_at IS NULL AND ended_at IS NULL ORDER BY start_at, id',
+      item.id, item.projectId,
+    );
+    if (rows.length === 0) return;
+    const move = waveMove(this.s.projects.methodOf(this.s.projects.get(item.projectId)), before, item);
+    if (!move || !hasTeamRight({ teamRights: this.s.teamRightsOf?.(this.s, item.projectId) ?? undefined }, 'pilotage')) return;
+    for (const row of rows) {
+      const startAt = movedStart(row.start_at, move);
+      // « Annuler » ne ramène que ce que le déplacement avait emmené.
+      if (startAt === null || (undo && !this.cameFrom(row.id, move.to, move.from))) continue;
+      this.write('runsheets', row.id, { start_at: startAt });
+      this.note({ id: row.id, projectId: row.project_id, title: row.title }, 'moved', `Déroulé déplacé avec sa vague, au ${formatDateFr(localDay(new Date(startAt)))}`, move);
+      if (undo) this.moved.delete(row.id);
+      else this.moved.set(row.id, startAt);
+    }
+  }
+
+  /** Ce déroulé est-il allé de `from` à `to` avec sa vague, en une ou plusieurs fois ? Une annulation peut en défaire plusieurs d'un coup. */
+  private cameFrom(id: string, from: string, to: string): boolean {
+    const moves = this.s.db.all<{ a: string; b: string }>("SELECT json_extract(data, '$.from') AS a, json_extract(data, '$.to') AS b FROM events WHERE entity_id = ? AND action = 'runsheet.moved' ORDER BY seq DESC", id);
+    let day = to;
+    for (const { a, b } of moves) {
+      if (b !== day) continue;
+      if (a === from) return true;
+      day = a;
+    }
+    return false;
+  }
+
+  takeMoved(): MovedRunsheet[] {
+    const moved = this.moved;
+    this.moved = new Map();
+    // Un geste annulé en entier, ou un déroulé changé depuis : il n'y a plus rien à dire.
+    return [...moved]
+      .flatMap(([id, startAt]) => this.s.db.all<SheetRow>('SELECT * FROM runsheets WHERE id = ? AND start_at = ?', id, startAt))
+      .map((r) => ({ id: r.id, projectId: r.project_id, title: r.title, startAt: r.start_at }))
+      .sort((a, b) => a.startAt.localeCompare(b.startAt));
   }
 
   /* ------------------------------------------------------------------ Dérouler */
