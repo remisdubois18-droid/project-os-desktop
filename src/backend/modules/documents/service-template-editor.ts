@@ -19,6 +19,7 @@ import { noteTemplateOrigin, templateZone } from './origin-mark';
 import { charterOf, type CharterLogo, type StoredCharter } from './charter';
 import { encodeLike, entryByPartName, packageBytes, partText, type Entry } from './package';
 import { editNativeSlides, nativePresentationEntries, readNativeSlides } from './pptx';
+import { samePackage } from './same-package';
 import { blankWordEntries, DocumentNative } from './service-native';
 import { safeFileName, TEMPLATE_ENTITY, type TemplateRow, type TemplateVersionRow } from './service-support';
 import { designFile, designOf, withoutDesign } from './template-design-file';
@@ -114,13 +115,15 @@ export abstract class DocumentTemplateEditor extends DocumentNative {
       const charter = charterOf(this.s);
       if (!charter) throw new PosError('CONFLICT', `Cet Espace de travail n’a pas de charte. ${NOTHING}`);
       const ext = extname(v.file_name).toLowerCase();
+      const path = this.templateFile(v);
       const bindings = parseJson<Binding[]>(v.bindings, []);
-      const design = ext === '.docx' || !EDITED.has(ext) ? null : designOf(this.officeEntries(this.templateFile(v), ext));
-      if (!design && !(ext === '.docx' && wordTakesCharter(t, this.wordPackage(this.templateFile(v)).entries))) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : il garde son aspect. ${NOTHING}`);
-      const made = design
-        ? this.designedFile(design, charter, bindings, this.officeEntries(this.templateFile(v), ext))
-        : this.wordFile(this.wordPackage(this.templateFile(v)).entries, (body) => nativeApiBlocks(body).map(charteredBlock), charter, bindings);
+      const from = ext === '.docx' ? this.wordPackage(path).entries : EDITED.has(ext) ? this.officeEntries(path, ext) : [];
+      const design = ext === '.docx' ? null : designOf(from);
+      if (!design && !(ext === '.docx' && wordTakesCharter(t, from))) throw new PosError('UNSUPPORTED', `Ce modèle vient d’un autre logiciel, ou y a été modifié : il garde son aspect. ${NOTHING}`);
+      const made = design ? this.designedFile(design, charter, bindings, from) : this.wordFile(from, (body) => nativeApiBlocks(body).map(charteredBlock), charter, bindings);
       assertPageSize(made.content);
+      // Un modèle qui porte déjà la charte n'est pas réécrit, et sa version publiée n'ouvre pas de brouillon (D-1085).
+      if (samePackage(made.content, ext === '.docx' ? this.wordPackage(path).entries : from)) return this.readTemplateContent(v.id);
       return this.keepContent(work, t, v, made.content, made.bindings);
     });
   }

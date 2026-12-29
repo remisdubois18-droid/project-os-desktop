@@ -22,6 +22,11 @@
 .charter-zone { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .charter-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 8px; }
 
+.charter-all-templates { grid-column: 1; display: grid; gap: 10px; justify-items: start; }
+.charter-all-templates p { margin: 0; }
+.charter-step { display: grid; gap: 8px; width: 100%; justify-items: start; }
+.charter-report { display: grid; gap: 8px; }
+
 /* L'aperçu montre du papier : fond blanc et encre sombre, dans les deux thèmes. */
 .charter-preview { --charter-accent: var(--primary); --charter-second: var(--primary); --charter-ink: var(--paper); position: sticky; top: 0; display: grid; gap: 14px; color: var(--paper-text); }
 .charter-page, .charter-slide { display: flex; flex-direction: column; gap: 8px; padding: 18px 22px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--paper); font-size: var(--size-small); }
