@@ -5,6 +5,7 @@
  */
 import { z } from 'zod';
 import { blockSizeSchema } from '../contracts/block-size';
+import { StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
 import { UUID_PATTERN } from '../domain/ids';
@@ -25,8 +26,10 @@ export const DASHBOARD_SCOPE_PATTERN = new RegExp(`^dashboard:(${METHOD_KEY_SOUR
 /** Tableau de bord propre à un projet (D-698) : `project-dashboard:<identifiant du projet>` ; il l'emporte sur `dashboard:<méthode>`. */
 export const PROJECT_DASHBOARD_SCOPE_PATTERN = new RegExp(`^project-dashboard:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
 export const projectDashboardScope = (projectId: string): string => `project-dashboard:${projectId}`;
-/** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`. */
-export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
+/** « Toutes les tâches » (D-923) : à la place d'un identifiant de projet, dans la portée et dans le document de ses vues de liste. */
+export const ALL_TASKS_LISTS = 'all-tasks';
+/** Affichage des listes d'un projet (D-561) : `lists:<identifiant du projet>`, ou de tous (`lists:all-tasks`). */
+export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${ALL_TASKS_LISTS}|${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
 /** Comment compter un retard (D-620). */
 export const LATE_SCOPE = 'late';
 export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
@@ -132,6 +135,10 @@ export const ListDisplaySchema = z.strictObject({
   groupBy: key,
   sort: z.strictObject({ key, dir: z.union([z.literal(1), z.literal(-1)]) }),
   hideClosed: z.boolean(),
+  /** Filtre d'une vue enregistrée (D-921) : `null` = aucun ; absent (vues d'avant) = le filtre en cours reste. Jamais dans l'affichage en cours. */
+  filter: StoredFilterSchema.nullable().optional(),
+  /** « Toutes les tâches » : le projet choisi avec cette vue. */
+  project: z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.').optional(),
 });
 export type ListDisplay = z.infer<typeof ListDisplaySchema>;
 /**
@@ -141,7 +148,7 @@ export type ListDisplay = z.infer<typeof ListDisplaySchema>;
 export const ListsLayoutSchema = z.strictObject({
   format: z.literal('project-os/ui-lists'),
   version: z.literal(1),
-  projectId: z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.'),
+  projectId: z.union([z.literal(ALL_TASKS_LISTS), z.string().regex(UUID_PATTERN, 'Identifiant de projet invalide.')]),
   lists: z.record(
     key,
     z.strictObject({

@@ -1085,7 +1085,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
       doc_review_reviewers: { given_as: ['delegations[].holder'] },
       flows: { spec: ['only[].name', 'then[].name', 'otherwise[].name'] },
       automation_buttons: { steps: ['steps[].name'] },
-      board_views: { config: ['filter.people[]'] },
+      board_views: { config: ['filter.people[]', 'filter.rules.groups[].rules[].people[]'] },
       portfolio_arbitrations: {
         inputs: [
           'workload.result.resource',
@@ -1098,7 +1098,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
           'workload.result.options[].writes[].parts.after[].resource',
         ],
       },
-      ui_preferences: { data: ['searches[].person.name'] },
+      ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);

@@ -294,7 +294,8 @@ Le bouton **Affichage…** adapte la liste à votre façon de lire. Il ne change
 2. Cochez les colonnes à montrer. Les flèches changent leur ordre.
 3. Pour retrouver cet affichage plus tard, donnez-lui un nom, puis cliquez **Enregistrer la vue**.
 
-Son nom paraît dans la même fenêtre : cliquez-le pour l’appliquer, ou **Supprimer** pour l’enlever.
+La vue garde les colonnes, le regroupement, le tri, les éléments masqués et le filtre en cours. Son nom paraît au-dessus de la liste :
+cliquez-le pour la retrouver. **Supprimer**, dans la fenêtre **Affichage…**, l’enlève.
 **Revenir à l’affichage de départ** efface vos choix.
 
 **À savoir :**

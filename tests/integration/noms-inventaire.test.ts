@@ -33,6 +33,7 @@ const PORTEES: Record<string, string[]> = {
   portfolio_program: ['portfolio_programs.owner', 'portfolio_programs.sponsor'],
   portfolio_goal: ['portfolio_goals.owner'],
   'ui.searches': ['ui_preferences.data'],
+  'ui.lists': ['ui_preferences.data'],
 };
 
 const FIGE = 'texte figé au jour où il a été écrit : il ne se réécrit pas';
@@ -266,7 +267,7 @@ beforeAll(async () => {
 });
 afterAll(() => env.cleanup());
 
-const carried = Object.values(PORTEES).flat();
+const carried = [...new Set(Object.values(PORTEES).flat())];
 
 describe('inventaire fermé des noms de personnes', () => {
   it('chaque colonne de texte est portée, écartée avec une raison, ou dite sans nom', () => {
@@ -308,7 +309,7 @@ describe('inventaire fermé des noms de personnes', () => {
   it('renommage limité aux projets que la personne peut modifier : aucun porteur ne réécrit ailleurs', () => {
     const s = app.requireSession();
     const written = s.tx(() => s.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).all().filter((h) => h.replace('Noa Persan', 'Zoé Lambda', 'essai', () => false) > 0).map((h) => h.what[0]));
-    // Hors de tout projet : le portefeuille et les recherches enregistrées de cet ordinateur.
-    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée']);
+    // Hors de tout projet : le portefeuille, les recherches et les vues de liste enregistrées de cet ordinateur.
+    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée', 'vue de liste enregistrée']);
   });
 });
