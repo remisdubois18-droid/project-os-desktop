@@ -214,7 +214,7 @@ Le tableau ne montre qu’une marque par ligne, la plus grave.
 - **Aujourd’hui**, au-dessus du diagramme, ramène à la date du jour.
 - **Filtrer** agit aussi sur le Gantt.
 - **Comment lire le planning ?**, sous le diagramme, rappelle ces règles à l’écran.
-- **Exporter…** enregistre un tableau. Pour un dessin à imprimer, passez en **Frise** : elle s’exporte en PDF (voir le [chapitre 4](04-projets-vues.md)).
+- **Exporter…** enregistre un tableau. Pour un dessin à imprimer, voyez « Imprimer le Gantt », plus bas.
 - **Non planifiés**, sous la liste, réunit les éléments sans date. **Planifier** place un élément à partir d’aujourd’hui.
 
 ### Choisir l’échelle
@@ -248,6 +248,10 @@ Au clavier, placez-vous sur ce trait, puis utilisez **←** et **→**.
 
 Cliquez le titre d’une ligne pour ouvrir la fiche.
 
+**Choisir ses colonnes** : cliquez **Colonnes…**, au-dessus du tableau, puis cochez ce que vous voulez voir : marges, tâches attendues,
+date limite, dates de la référence, ou un champ de votre méthode. Votre choix est gardé pour ce projet, pour vous seulement.
+**Revenir aux colonnes de départ** l’efface. Les colonnes ajoutées se lisent ; leur valeur se change dans la fiche.
+
 **Ajouter une tâche** : sous le tableau, écrivez un titre sur la ligne qui commence par « + », puis appuyez sur **Entrée**.
 La tâche est placée aujourd’hui, ou au jour de travail suivant.
 
@@ -258,14 +262,23 @@ La tâche est placée aujourd’hui, ou au jour de travail suivant.
   **Alt + Maj + →** ou **Alt + Maj + ←** l’allonge ou le raccourcit d’un jour.
 
 La barre se pose toujours sur un jour de travail de la personne en charge, sinon de l’équipe.
-Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes.
+Une phrase confirme les nouvelles dates. **Annuler**, en bas du diagramme, remet les anciennes. **Rétablir** refait ce que vous venez d’annuler.
+Au clavier : **Ctrl + Z** et **Ctrl + Y**.
 
 **À savoir :**
 
 - Un élément qui n’a pas de date de début ne s’allonge pas. L’écran le dit.
-- Un seul **Annuler** remet tout ce que le geste a changé.
+- Un seul **Annuler** remet tout ce que le geste a changé. Vous pouvez revenir sur vingt gestes, tant que le planning reste ouvert.
 - **Annuler** ne touche pas à un élément changé entre-temps. Une phrase le dit.
 - Dans un projet clôturé, ou sans le droit de modifier, le Gantt se lit sans rien changer.
+
+### Déplacer plusieurs barres
+
+1. Choisissez les tâches : cochez la case devant leur nom, ou faites **Ctrl** + clic sur leurs barres. **Maj** + clic en prend toute une suite.
+2. Glissez l’une d’elles : les autres suivent. Vous pouvez aussi écrire un nombre de jours, puis cliquer **Décaler**. « -3 » avance de trois jours.
+3. **Tout décocher** termine.
+
+Chaque tâche garde sa durée. Une tâche commencée, terminée ou annulée ne bouge pas, et une phrase la nomme.
 
 ### Relier deux tâches
 
@@ -496,6 +509,25 @@ Une barre grise paraît sous chaque barre, aux dates de la référence. Pour un 
 - « ajouté depuis » marque un élément créé après la référence.
 - Une référence enregistrée ne change plus. Les autres usages sont au [chapitre 5](05-phases-jalons.md).
 - Dans un projet partagé, il faut le droit de modifier **Projet et étapes** pour en enregistrer une.
+
+## Vérifier le planning
+
+Dans le Gantt ou le réseau, ouvrez **…**, puis cliquez **Vérifier le planning…**. La fenêtre range ce qui fragilise le planning :
+
+- **à corriger** : dépendances en boucle ou non tenues, dates limites et contraintes dépassées, marges négatives, avancement qui n’est pas à jour ;
+- **à regarder** : tâches sans date, reliées à rien, que rien n’attend, dates imposées, durées ou marges de plus de 44 jours de travail.
+
+Chaque point s’explique. Cliquez une tâche pour ouvrir sa fiche. La vérification ne change rien.
+Elle porte sur tout le planning, même ce que le filtre cache, mais pas sur les tâches terminées ou annulées.
+
+## Imprimer le Gantt
+
+1. Filtrez le planning et repliez ce que vous ne voulez pas montrer : le PDF reprend les lignes de l’écran.
+2. Ouvrez **…**, puis cliquez **Imprimer le Gantt…**.
+3. Choisissez la mise en page : toute la période sur la largeur d’une page, ou l’échelle de l’écran sur plusieurs pages.
+4. Gardez ou retirez les dépendances, le chemin critique et la référence, puis choisissez où enregistrer le PDF.
+
+Le chemin critique est rouge et hachuré : il se lit aussi en noir et blanc. Les éléments sans date ne sont pas dessinés.
 
 ## Échanger avec Microsoft Project
 

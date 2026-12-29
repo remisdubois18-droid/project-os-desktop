@@ -88,6 +88,9 @@ import { chosenPlanColumns, columnsFor, EDIT_COLUMNS, fieldColumns, READ_COLUMNS
 import { planTexts } from '../views/plan-texts';
 import { usePlanColumns } from '../views/use-plan-columns';
 import { PlanPicked } from '../views/PlanPicked';
+import { GANTT_PRINT_OPEN } from '../views/GanttPrintDialog';
+import { PLAN_CHECK_OPEN } from '../views/PlanCheckDialog';
+import { PlanTools, type PlanTool } from '../views/PlanTools';
 import type { PlanStep } from '../views/plan-undo-stack';
 import { usePlanUndo, useUndoKeys, type UndoWay } from '../views/use-plan-undo';
 import { firstDates, planDuration, planEndAt, planStartAt } from '../views/plan-table-edit';
@@ -726,6 +729,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
   // Colonnes au choix (D-941) : le texte de celles qui se lisent n'est écrit que si elles sont montrées.
   const [columns, setColumns] = usePlanColumns(projectId, view.key, say);
   const [columnsOpen, setColumnsOpen] = useState(false);
+  const [tool, setTool] = useState<PlanTool | null>(null);
   const ownFields = useMemo(() => fieldColumns(def, view), [def, view]);
   const allColumns = [...EDIT_COLUMNS, ...READ_COLUMNS, ...ownFields];
   const names = useMemo(() => itemNames(ctx.items), [ctx.items]);
@@ -1022,6 +1026,8 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
                   ? [{ key: 'reference', label: M.REF_CAPTURE, testId: 'gantt-ref-capture', onSelect: whenFree(() => setCapture(M.refDefaultName(toIsoDate(new Date())))) }]
                   : []),
                 ...(isNetwork && links.data && canKeepNetwork(ctx) ? [{ key: 'keep', label: <span title={N.KEEP_HINT}>{N.KEEP}</span>, testId: 'network-keep', onSelect: whenFree(() => void keepAsDiagram()) }] : []),
+                { key: 'check', label: PLAN_CHECK_OPEN, testId: 'gantt-check', onSelect: () => setTool('check') },
+                ...(!isNetwork && !copy && shownRows.length > 0 ? [{ key: 'print', label: GANTT_PRINT_OPEN, testId: 'gantt-print', onSelect: () => setTool('print') }] : []),
                 { key: 'msp', label: <span title={M.EXPORT_MSP_HINT}>{M.EXPORT_MSP}</span>, testId: 'gantt-export-msp', onSelect: whenFree(() => void exportMsp()) },
                 ...(!copy && everyTypeWritable(ctx.project) ? [{ key: 'msp-import', label: M.IMPORT_MSP, onSelect: whenFree(() => ctx.showTab('imports')) }] : []),
               ]}
@@ -1162,6 +1168,17 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
           onChange={chooseColumns}
           onReset={() => chooseColumns(null)}
           onClose={() => setColumnsOpen(false)}
+        />
+      )}
+      {tool && (
+        <PlanTools
+          {...{ tool, ctx, view, model, cpm, refOf, today }}
+          items={viewItems}
+          rows={shownRows}
+          level={scalePlan.level}
+          reference={refShown && refMap ? { id: refShown.id, name: M.refOption(refShown.number, refShown.label, refShown.capturedAt) } : null}
+          calendarOf={calOf}
+          onClose={() => setTool(null)}
         />
       )}
       {canEdit && addType && <PlanQuickAdd typeLabel={`Nouvelle ligne (${addType.label.toLowerCase()})`} onAdd={addItem} />}
@@ -1450,11 +1467,11 @@ function onceMeasured(api: IApi, go: () => void, tries = 600): void {
   else if (tries > 0) requestAnimationFrame(() => onceMeasured(api, go, tries - 1));
 }
 
-/** Barres qui suivent celle que la souris tire (D-942) : décalées de `dx` points ; les autres reviennent à leur place. */
+/** Barres qui suivent celle que la souris tire (D-942) : décalées de `dx` points ; les autres reviennent à leur place. SVAR écrit `:<id>`. */
 function followDrag(chart: HTMLElement, ids: readonly string[], dx: number): void {
   const wanted = new Set(dx === 0 ? [] : ids);
-  for (const bar of chart.querySelectorAll<HTMLElement>('.wx-bar[data-id]')) {
-    const to = wanted.has(bar.dataset.id ?? '') ? `${dx}px 0` : '';
+  for (const bar of chart.querySelectorAll<HTMLElement>('.wx-bar[data-task-id]')) {
+    const to = wanted.has((bar.dataset.taskId ?? '').replace(/^:/, '')) ? `${dx}px 0` : '';
     if (bar.style.translate !== to) bar.style.translate = to;
   }
 }

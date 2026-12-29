@@ -85,6 +85,12 @@ const METHODS: Method[] = [
     pdf: true,
     run: (targetPath) => app.call('documents.exportTimelinePdf', { projectId: noteProject, viewKey: 'planning', scale: 'day', groupBy: 'none', groups: [{ label: null, itemIds: [actionId] }], unplannedIds: [], targetPath }),
   },
+  {
+    name: 'Gantt (documents.exportGanttPdf)',
+    ext: '.pdf',
+    pdf: true,
+    run: (targetPath) => app.call('documents.exportGanttPdf', { projectId: noteProject, viewKey: 'planning', scale: 'day', fit: 'page', rowIds: [actionId], links: true, targetPath }),
+  },
   { name: 'schéma SVG (documents.exportDiagram)', ext: '.svg', pdf: false, run: (targetPath) => app.call('documents.exportDiagram', { documentId: diagramId, format: 'svg', targetPath }) },
   { name: 'schéma PNG (documents.exportDiagramPng)', ext: '.png', pdf: false, run: (targetPath) => app.call('documents.exportDiagramPng', { documentId: diagramId, png: pngBase64(), targetPath }) },
   {

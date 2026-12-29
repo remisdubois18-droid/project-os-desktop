@@ -1,0 +1,81 @@
+/** D-944 : « Vérifier le planning », règle pure, sur le calcul réel du chemin critique. */
+import { describe, expect, it } from 'vitest';
+import type { Item } from '../../src/core/contracts/entities';
+import type { MethodDefinition } from '../../src/core/contracts/method';
+import { criticalPath, type CriticalPathLink } from '../../src/core/domain/critical-path';
+import { checkPlan, type PlanCheckInput } from '../../src/core/domain/plan-check';
+import { createWorkCalendar } from '../../src/core/domain/workdays';
+
+const def = {
+  objectTypes: [{ key: 'carte', label: 'Carte', traits: [], roles: { start: 'debut', due: 'fin' }, workflow: 'wf', fields: [] }],
+  workflows: [{ key: 'wf', states: [{ key: 'todo', label: 'À faire', category: 'todo' }, { key: 'encours', label: 'En cours', category: 'active' }, { key: 'done', label: 'Fait', category: 'done' }, { key: 'non', label: 'Annulé', category: 'cancelled' }] }],
+} as unknown as MethodDefinition;
+const calendar = createWorkCalendar({ weekdays: [1, 2, 3, 4, 5] });
+
+type T = Partial<Item> & { id: string; span?: [string, string] | null };
+function check(tasks: T[], links: CriticalPathLink[] = [], more: Partial<PlanCheckInput> = {}) {
+  const items = tasks.map(({ span: _span, ...t }) => ({ typeKey: 'carte', state: 'todo', fields: {}, ...t }) as unknown as Item);
+  const rows = tasks.map((t) => ({ id: t.id, start: t.span?.[0] ?? null, end: t.span?.[1] ?? null, deadline: t.deadline ?? null }));
+  const cpm = criticalPath({ tasks: rows.filter((r) => tasks.find((t) => t.id === r.id)?.state !== 'non'), links, calendar });
+  const found = checkPlan({ def, items, tasks: rows, parentIds: new Set(), links, treeLinks: links, cpm, calendarOf: () => calendar, refOf: (id) => id.toUpperCase(), today: '2027-01-01', ...more });
+  return Object.fromEntries(found.map((f) => [f.key, f.lines.map((l) => (l.detail ? `${l.id} : ${l.detail}` : l.id))]));
+}
+const link = (pred: string, succ: string, lag = 0): CriticalPathLink => ({ pred, succ, lag });
+
+describe('vérifier le planning', () => {
+  it('un planning qui se tient : rien', () => {
+    expect(check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-08', '2027-02-12'] }], [link('a', 'b')])).toEqual({});
+  });
+  it('sans date, reliées à rien, qui n’attendent rien, que rien n’attend', () => {
+    const r = check(
+      [
+        { id: 'a', span: ['2027-02-01', '2027-02-05'] },
+        { id: 'b', span: ['2027-02-08', '2027-02-12'] },
+        { id: 'seule', span: ['2027-02-08', '2027-02-09'] },
+        { id: 'tard', span: ['2027-02-02', '2027-02-05'] },
+        { id: 'bout', span: ['2027-02-08', '2027-02-09'] },
+        { id: 'vide', span: null },
+      ],
+      [link('a', 'b'), link('tard', 'b'), link('a', 'bout')],
+    );
+    expect(r).toEqual({ no_dates: ['vide'], unlinked: ['seule'], no_pred: ['tard'], no_succ: ['bout'] });
+  });
+  it('dépendance non tenue, marge négative, décalage négatif', () => {
+    const r = check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-04', '2027-02-12'] }], [link('a', 'b')]);
+    expect(r).toEqual({ broken_link: ['b : 2 jours de travail trop tôt après A'], negative_float: ['a : -2 jours de travail'] });
+    expect(check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-04', '2027-02-12'] }], [link('a', 'b', -2)])).toEqual({ negative_lag: ['b : -2 jours de travail après A'] });
+  });
+  it('date limite dépassée, date imposée tenue ou non', () => {
+    const r = check(
+      [
+        { id: 'a', span: ['2027-02-01', '2027-02-05'], deadline: '2027-02-03' },
+        { id: 'b', span: ['2027-02-08', '2027-02-12'], constraintType: 'snlt', constraintDate: '2027-02-05' },
+        { id: 'c', span: ['2027-02-08', '2027-02-12'], constraintType: 'mso', constraintDate: '2027-02-08' },
+      ],
+      [link('a', 'b'), link('a', 'c')],
+    );
+    expect(r.deadline).toEqual(['a : fin prévue le 05/02/2027, limite le 03/02/2027']);
+    expect(r.constraint).toEqual(['b : Commencer au plus tard le 05/02/2027']);
+    expect(r.imposed).toEqual(['c : Commencer exactement le 08/02/2027']);
+  });
+  it('durée très longue, marge très grande', () => {
+    const r = check([{ id: 'a', span: ['2027-02-01', '2027-06-30'] }, { id: 'b', span: ['2027-02-01', '2027-02-02'] }], [link('b', 'c')]);
+    expect(r.long).toEqual(['a : 108 jours de travail']);
+    expect(r.big_float).toEqual(['b : 106 jours de travail']);
+  });
+  it('avancement non à jour ; en cours, terminé et annulé écartés', () => {
+    const tasks: T[] = [
+      { id: 'finie', span: ['2027-02-01', '2027-02-05'], state: 'done' },
+      { id: 'non', span: ['2027-02-01', '2027-02-05'], state: 'non' },
+      { id: 'retard', span: ['2027-02-01', '2027-02-05'], state: 'encours' },
+      { id: 'pas', span: ['2027-02-08', '2027-02-26'] },
+      { id: 'encours', span: ['2027-02-08', '2027-02-26'], state: 'encours' },
+    ];
+    const r = check(tasks, [link('finie', 'retard'), link('retard', 'pas'), link('retard', 'encours')], { today: '2027-02-10' });
+    expect(r.not_updated).toEqual(['retard : devait finir le 05/02/2027', 'pas : devait commencer le 08/02/2027']);
+    expect(JSON.stringify(r)).not.toMatch(/finie|"non/);
+  });
+  it('boucle : dite, sans autre reproche', () => {
+    expect(check([{ id: 'a', span: ['2027-02-01', '2027-02-05'] }, { id: 'b', span: ['2027-02-08', '2027-02-12'] }], [link('a', 'b'), link('b', 'a')])).toEqual({ cycle: ['a', 'b'] });
+  });
+});

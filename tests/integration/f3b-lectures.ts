@@ -121,6 +121,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.exportSheet',
   'documents.exportTemplateFile',
   'documents.exportTimelinePdf',
+  'documents.exportGanttPdf',
   'documents.exportView',
   'documents.get',
   'documents.getFolder',

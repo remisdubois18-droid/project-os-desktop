@@ -207,7 +207,7 @@ describe('D-942 : plusieurs barres d’un coup', () => {
   it('au clavier : la case devant le nom, puis Alt + flèche ; « Tout décocher » rend les gestes seuls', async () => {
     for (const n of [3, 4]) {
       const box = doc.body.querySelector(`input[aria-label="Choisir A-${n} pour déplacer plusieurs tâches"]`)!;
-      box.checked = true;
+      (box as unknown as { checked: boolean }).checked = true;
       await person.click(box);
       await screen.calm();
     }
@@ -243,5 +243,18 @@ describe('D-942 : plusieurs barres d’un coup', () => {
     await screen.submit(part('plan-picked')!);
     expect([screen.said(), screen.written.length]).toEqual(['Aucune des tâches choisies ne peut être déplacée. 1 élément non déplacé : A-5 est déjà commencé.', 0]);
     expect(['3', '-2', '−4', '+1', '0', '1,5', '', '400', 'deux'].map(parseShift)).toEqual([3, -2, -4, 1, null, null, null, null, null]);
+  });
+});
+
+describe('« Vérifier le planning » et « Imprimer le Gantt… » (D-943, D-944)', () => {
+  it('sont dans le menu « … » ; la vérification nomme les tâches', async () => {
+    await screen.open([ganttItem(1, 'Poncer', '2027-02-01', '2027-02-02'), ganttItem(2, 'Peindre', '2027-02-03', '2027-02-04')]);
+    await person.click(part('gantt-more')!);
+    await screen.calm();
+    expect(part('gantt-print')).not.toBeNull();
+    await person.click(part('gantt-check')!);
+    await screen.calm();
+    expect(part('plan-check-headline')!.textContent).toMatch(/à regarder/);
+    expect(doc.body.querySelector('[data-check="unlinked"]')!.textContent).toContain('A-1');
   });
 });
