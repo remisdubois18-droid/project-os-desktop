@@ -3,10 +3,11 @@
  * Camille, qui crée l'équipe ; B est Nadia, qui y entre. Ils ne se parlent que par le dossier partagé ; `chef.mjs` leur sert seulement de rendez-vous.
  * Sauf mention contraire, personne ne clique « Échanger maintenant » : le temps mesuré est celui qu'une personne attendrait.
  */
-import { _electron, expect, test, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron, chromium, expect, test, type ElectronApplication, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { DocumentDetail, DocumentSummary } from '../../src/core/contracts/api/documents';
@@ -53,12 +54,16 @@ const noter = async (etape: string, constate: string) => {
 
 let app: ElectronApplication;
 let page: Page;
+let processus = 0;
+// Port de pilotage fixé (paquet de recette seulement) : la veille coupe la liaison de Playwright, qui se renoue alors par lui.
+const PORT = Number(process.env.EQUIPE_PORT ?? 9333);
 const menu = () => page.getByRole('navigation', { name: 'Navigation de l’Espace de travail' });
 const fenetre = (titre: string | RegExp) => page.getByRole('dialog', { name: titre });
 
 async function lancer(): Promise<void> {
   // Le vrai profil de la personne : ni dossier temporaire ni variable d'essai.
-  app = await _electron.launch({ executablePath: process.env.PROJECT_OS_E2E_EXECUTABLE!, args: A_BLANC ? ['--no-sandbox', process.env.EQUIPE_PRINCIPAL!] : [], timeout: 2 * MINUTE });
+  app = await _electron.launch({ executablePath: process.env.PROJECT_OS_E2E_EXECUTABLE!, args: A_BLANC ? ['--no-sandbox', `--remote-debugging-port=${PORT}`, process.env.EQUIPE_PRINCIPAL!] : [`--remote-debugging-port=${PORT}`], timeout: 2 * MINUTE });
+  processus = app.process().pid!;
   page = await app.firstWindow({ timeout: MINUTE });
   page.setDefaultTimeout(30_000);
   page.on('pageerror', (e) => console.error('[erreur de l’écran]', e.message));
@@ -349,13 +354,24 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
     await test.step('15 : les deux ordinateurs en veille prolongée dix minutes', async () => {
       await ensemble('avant veille');
       await chef('veille', 'POST', { p: A ? 'a' : 'b', secondes: 600 });
+      if (A_BLANC) await page.screenshot({ path: join(tmpdir(), 'avant-veille.png') });
       const dejaVerrouille = await page.locator('input[type="password"]').first().isVisible();
       const avant = Date.now();
       if (!A_BLANC) execFileSync('shutdown', ['/h']);
+      // À blanc : la veille est réduite à ce qu'elle fait à Playwright, ses liaisons locales coupées.
+      else for (const h of (process as unknown as { _getActiveHandles(): Partial<Socket>[] })._getActiveHandles()) if (h.remoteAddress === '127.0.0.1' && h.remotePort !== Number(new URL(CHEF).port)) h.destroy?.();
       // L'ordinateur s'éteint ici, session ouverte. Au réveil, son horloge a avancé d'un coup.
       while (Date.now() - avant < (A_BLANC ? 5_000 : 8 * MINUTE)) await dodo(1_000);
       const reveil = Date.now();
       await dodo(5_000);
+      // Même application, même fenêtre : seul le fil de l'essai est renoué. Une application fermée par la veille ferait échouer ici.
+      process.kill(processus, 0);
+      await expect(async () => {
+        const fenetres = (await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`, { timeout: 15_000 })).contexts().flatMap((c) => c.pages());
+        page = fenetres.find((p) => /^(app|file|pos)/.test(p.url()))!;
+        expect(page, fenetres.map((p) => p.url()).join()).toBeTruthy();
+      }).toPass({ timeout: MINUTE });
+      page.setDefaultTimeout(30_000);
       const motDePasse = page.locator('input[type="password"]').first();
       const verrouille = await motDePasse.isVisible();
       if (verrouille) {
@@ -405,6 +421,8 @@ test('recette de l’équipe sur deux Windows séparés', async () => {
     await chef(`image/${A ? 'a' : 'b'}`);
     throw e;
   } finally {
-    await app?.close().catch(() => undefined);
+    // Après la veille, `app.close()` attendrait une liaison perdue.
+    try { process.kill(processus); } catch { /* déjà fermée */ }
+    await Promise.race([app?.close().catch(() => undefined), dodo(10_000)]);
   }
 });
