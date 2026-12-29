@@ -197,6 +197,60 @@ describe('l’application n’apprend rien (D-1142)', () => {
     expect(connu.isError).toBe(true);
   });
 
+  it('deviner juste ou faux répond pareil dans un projet clôturé, et une demande sans effet compte dans la limite du jour', async () => {
+    await ouvrir();
+    const essai = (titre: string) => proposer([{ nature: 'modifier', reference: 'A-1', titre }]);
+    for (let i = 0; i < 5; i += 1) await proposer(Array.from({ length: 10 }, () => ({ nature: 'modifier', reference: 'A-1', titre: 'Appeler Mia Durand' })));
+    expect(await enAttente()).toEqual([]);
+    expect(await essai('Appeler Mia Durand')).toMatchObject({ isError: true, text: expect.stringContaining('50 au plus par jour') });
+    const { rev } = (await app.call('projects.get', { id: paie })).project;
+    await app.call('projects.close', { id: paie, rev, kind: 'derogation', comment: 'Fin' });
+    expect(await essai('Appeler Mia Durand')).toEqual(await essai('Appeler Paul Vidal'));
+  });
+
+  it('une étiquette ne dit pas qui est dans un champ fermé : seule celle lue dans ce projet revient', async () => {
+    // Paul Vidal est responsable dans « Nouvelle paie », ce que la lecture ne montre pas.
+    await app.call('items.create', { projectId: site, typeKey: 'action', title: 'Prévenir Paul Vidal', fields: {} });
+    await ouvrir([], true, [paie, site]);
+    const lu = (await lire('elements', { projet: site })).text;
+    await lire('elements', { projet: paie });
+    const [paul, zoe] = [/Prévenir (Personne \d+)/, /Voir (Personne \d+)/].map((r) => r.exec(lu)![1]!);
+    const essai = async (qui: string) => (await proposer([{ nature: 'creer', type: 'Action', titre: `Voir ${qui}` }])).text.replace(qui, 'X');
+    expect(await essai(paul!)).toBe(await essai(zoe!));
+    expect(await enAttente()).toEqual([]);
+  });
+
+  it('un responsable caché par un mot toujours masqué répond comme un inconnu ; son étiquette, elle, le désigne', async () => {
+    await app.call('items.create', { projectId: paie, typeKey: 'action', title: 'Trier', fields: { responsable: 'Zoé Kerouac' } });
+    await app.call('assistantSettings.setProjectRules', { projectId: paie, onlineForbidden: false, alwaysPreview: false, words: ['Kerouac'] });
+    await ouvrir(TOUT);
+    const etiquette = /Responsable : (\S+ \d+)/.exec((await lire('element', { projet: paie, reference: 'A-3' })).text)![1]!;
+    const essai = (responsable: string) => proposer([{ nature: 'modifier', reference: 'A-2', responsable }]);
+    const inconnu = await essai('Personne Inconnue');
+    expect(await essai('Zoé Kerouac')).toEqual(inconnu);
+    expect(inconnu.isError).toBe(true);
+    expect((await essai(etiquette)).isError).toBe(false);
+    expect((await enAttente())[0]!.payload.fields).toEqual({ responsable: 'Zoé Kerouac' });
+  });
+
+  it('un titre trop long est refusé, jamais coupé ; la longueur d’une donnée cachée ne se mesure pas', async () => {
+    await ouvrir();
+    const lu = (await lire('element', { projet: paie, reference: 'A-1' })).text;
+    const etiquette = /Appeler (Personne \d+)/.exec(lu)![1]!;
+    expect((await proposer([{ nature: 'creer', type: 'Action', titre: `${'x'.repeat(200 - etiquette.length)} ${etiquette}` }])).text).toContain('dépasse 200 signes');
+    // Au-delà de ce qu'un titre peut contenir une fois le nom remis : reçu, étiquettes gardées.
+    const long = Array.from({ length: 18 }, () => etiquette).join(' ');
+    expect((await proposer([{ nature: 'creer', type: 'Action', titre: long.slice(0, 200) }])).isError).toBe(false);
+    expect(await enAttente()).toHaveLength(1);
+  });
+
+  it('les mots « Personne 1 » écrits dans un projet ne deviennent pas un nom', async () => {
+    await app.call('items.create', { projectId: paie, typeKey: 'action', title: 'Rôle Personne 1', fields: {} });
+    await ouvrir();
+    await lire('elements', { projet: paie });
+    expect((await proposer([{ nature: 'modifier', reference: 'A-3', titre: 'Rôles Personne 1' }])).isError).toBe(true);
+  });
+
   it('sans la lecture des textes longs, la description ne se remplace pas ; avec elle, oui', async () => {
     await ouvrir();
     expect((await proposer([{ nature: 'modifier', reference: 'A-1', description: 'Nouveau texte' }])).isError).toBe(true);
@@ -237,14 +291,16 @@ describe('bornes', () => {
     expect(await enAttente()).toHaveLength(1);
   });
 
-  it('la même demande n’est gardée qu’une fois, et l’attente est bornée', async () => {
+  it('la même demande n’est gardée qu’une fois, et le nombre par jour est borné, doublons compris', async () => {
     await ouvrir();
     for (let i = 0; i < 2; i += 1) await proposer([{ nature: 'creer', type: 'Action', titre: 'Bon', pourquoi: `Raison ${i}` }]);
     expect(await enAttente()).toHaveLength(1);
     const r = await repere();
-    for (let lot = 0; lot < 5; lot += 1) await lire('proposer', { projet: paie, repere: r, changements: Array.from({ length: 10 }, (_, i) => ({ nature: 'creer', type: 'Action', titre: `N ${lot}-${i}` })) });
-    expect(await enAttente()).toHaveLength(50);
-    expect((await proposer([{ nature: 'creer', type: 'Action', titre: 'De trop' }])).text).toContain('attendent déjà');
+    for (let lot = 0; lot < 4; lot += 1) await lire('proposer', { projet: paie, repere: r, changements: Array.from({ length: 10 }, (_, i) => ({ nature: 'creer', type: 'Action', titre: `N ${lot}-${i}` })) });
+    expect((await proposer(Array.from({ length: 9 }, () => ({ nature: 'creer', type: 'Action', titre: 'De trop' })))).text).toContain('50 au plus par jour');
+    await proposer(Array.from({ length: 8 }, () => ({ nature: 'creer', type: 'Action', titre: 'N 0-0' })));
+    expect(await enAttente()).toHaveLength(41);
+    expect((await proposer([{ nature: 'creer', type: 'Action', titre: 'De trop' }])).text).toContain('50 au plus par jour');
   });
 
   it('une demande mal formée est refusée sans rien citer ; onze changements aussi', async () => {
@@ -253,11 +309,15 @@ describe('bornes', () => {
     expect((await proposer(Array.from({ length: 11 }, () => ({ nature: 'creer', type: 'Action', titre: 'x' })))).isError).toBe(true);
   });
 
-  it('un projet clôturé ne reçoit rien', async () => {
+  it('un projet clôturé ne reçoit rien ; ce qui attendait se refuse encore', async () => {
     await ouvrir();
+    await proposer([{ nature: 'creer', type: 'Action', titre: 'Avant' }]);
     const { rev } = (await app.call('projects.get', { id: paie })).project;
     await app.call('projects.close', { id: paie, rev, kind: 'derogation', comment: 'Fin' });
     expect((await proposer([{ nature: 'creer', type: 'Action', titre: 'x' }])).isError).toBe(true);
+    const [p] = await enAttente();
+    await expect(app.call('proposals.accept', { id: p!.id })).rejects.toThrow();
+    await app.call('proposals.reject', { id: p!.id });
     expect(await enAttente()).toEqual([]);
   });
 

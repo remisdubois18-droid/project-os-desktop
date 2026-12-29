@@ -20,7 +20,7 @@ import { cutText, normalizeLabel } from '../../../../core/domain/text';
 import { isClosedItem } from '../../../../core/domain/work-due';
 import type { KnownData } from '../../../../core/providers/anonymize';
 import { classNouns, DATA_CLASS_KEYS, type DataClassKey } from '../../../../core/providers/data-classes';
-import { plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
+import { labelsIn, plainText, type StableMask } from '../../../../core/providers/reading/stable-mask';
 import { READING_FORBIDDEN } from '../../../../core/providers/project-rules';
 import { FOUND_MAX, PAGE_MAX, PAGE_SIZE, QUERY_MAX, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import { boardMarks } from '../../../workspace/board-marks';
@@ -76,6 +76,8 @@ export interface ReadResult {
   text: string;
   projectIds: string[];
   items: number;
+  /** Étiquettes montrées par cette réponse. */
+  labels: string[];
 }
 
 /** Pourquoi un projet ne peut pas être ouvert à une application ; `null` : il peut l'être. */
@@ -125,9 +127,12 @@ interface Facts {
   dates: { role: string; value: string }[];
 }
 
+type Read = Omit<ReadResult, 'labels'>;
+
 export class ProjectReading {
   readonly #mask: (values: readonly string[]) => string[];
   readonly #today: string;
+  readonly #posed = new Set<string>();
 
   constructor(
     private readonly s: WorkspaceSession,
@@ -137,11 +142,15 @@ export class ProjectReading {
     mask: StableMask,
   ) {
     const shown = { people: scope.classes.includes('project.people'), amounts: scope.classes.includes('project.amounts') };
-    this.#mask = (values) => mask.apply(values, known, shown);
+    this.#mask = (values) => mask.apply(values, known, shown, this.#posed);
     this.#today = s.today();
   }
 
   async run(name: Exclude<ReadToolName, 'proposer'>, raw: unknown): Promise<ReadResult> {
+    const r = await this.#run(name, raw);
+    return { ...r, labels: labelsIn(r.text).filter((l) => this.#posed.has(l)) };
+  }
+  async #run(name: Exclude<ReadToolName, 'proposer'>, raw: unknown): Promise<Read> {
     const parsed = ARGS[name].safeParse(raw ?? {});
     if (!parsed.success) throw new ReadRefusal(`Demande refusée : vérifiez ${parsed.error.issues.map((i) => (i.path.length ? `« ${String(i.path[0])} »` : 'les paramètres')).slice(0, 3).join(', ')}.`);
     switch (name) {
@@ -192,7 +201,7 @@ export class ProjectReading {
     d.say(` | identifiant : ${project.id}`);
   }
 
-  async #projects(): Promise<ReadResult> {
+  async #projects(): Promise<Read> {
     const open = await this.#all();
     if (open.length === 0) return { text: NO_OPEN_PROJECT, projectIds: [], items: 0 };
     const d = new Draft().say(`Projets ouverts à ${READER_LABELS[this.scope.app]} : ${open.length}. Date du jour : ${this.#today}.\n${this.#classesLine()}`);
@@ -206,7 +215,7 @@ export class ProjectReading {
     return closed.length === 0 ? 'Textes longs, personnes et montants sont ouverts.' : `Non ouvert par la personne : ${classNouns(closed)}.`;
   }
 
-  async #project(projectId: string): Promise<ReadResult> {
+  async #project(projectId: string): Promise<Read> {
     const p = await this.#required(projectId);
     const overview = (await this.call('portfolio.overview', { today: this.#today })) as PortfolioOverview;
     const row = overview.rows.find((r) => r.projectId === projectId);
@@ -268,7 +277,7 @@ export class ProjectReading {
     for (const { role, value } of facts.dates) d.say(` | ${role} : ${value}`);
     if (facts.late) d.say(` | ${LATE_LABEL}`);
   }
-  async #items(a: z.infer<typeof ARGS.elements>): Promise<ReadResult> {
+  async #items(a: z.infer<typeof ARGS.elements>): Promise<Read> {
     const p = await this.#required(a.projet);
     let types: ReadonlySet<string> | null = null;
     if (a.type) {
@@ -303,7 +312,7 @@ export class ProjectReading {
     }
   }
 
-  async #item(a: z.infer<typeof ARGS.element>): Promise<ReadResult> {
+  async #item(a: z.infer<typeof ARGS.element>): Promise<Read> {
     const p = await this.#required(a.projet);
     const wanted = a.reference.toUpperCase();
     const item = this.#itemsOf(p).find((i) => i.ref.toUpperCase() === wanted);
@@ -324,7 +333,7 @@ export class ProjectReading {
    * Un élément n'est rendu que si les mots cherchés sont encore dans ce qui en est montré, une fois masqué : la recherche ne peut donc pas servir à
    * deviner un nom ou un numéro caché.
    */
-  async #search(a: z.infer<typeof ARGS.chercher>): Promise<ReadResult> {
+  async #search(a: z.infer<typeof ARGS.chercher>): Promise<Read> {
     const words = [...new Set(normalizeLabel(a.texte).split(' '))].filter(Boolean).slice(0, SEARCH_WORDS_MAX);
     if (words.length === 0) throw new ReadRefusal('Demande refusée : vérifiez « texte ».');
     const open = a.projet === undefined ? await this.#all() : [await this.#required(a.projet)];

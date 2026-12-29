@@ -16,6 +16,7 @@ import { newId } from '../../../../core/domain/ids';
 import { classNouns, readClasses, type DataClassKey } from '../../../../core/providers/data-classes';
 import { codexBlock } from '../../../../core/providers/reading/codex-config';
 import type { ReadAnswer } from '../../../../core/providers/reading/protocol';
+import { listedWordIn } from '../../../../core/providers/anonymize';
 import { plainText, StableMask } from '../../../../core/providers/reading/stable-mask';
 import { READER_APPS, READER_LABELS, type ReaderApp, type ReadToolName } from '../../../../core/providers/reading/tools';
 import type { BackendApp } from '../../../app/backend-app';
@@ -29,7 +30,7 @@ import { classValuesOf } from '../contexts/classes';
 import { addToChatGpt, chatGptFound, removeFromChatGpt, renewInChatGpt } from './chatgpt-file';
 import { claudeFile } from './claude-file';
 import { hashOfCode, ReadingDoor } from './door';
-import type { AppProposals } from './app-proposals';
+import { WAITING_MAX, type AppProposals } from './app-proposals';
 import { depositChanges, proposeArgs, type ProposeArgs } from './propose';
 import { openingRefusal, ProjectReading, readableItems, ReadRefusal, UNKNOWN_PROJECT, type ReadCall } from './read';
 
@@ -52,6 +53,10 @@ const CUT = 'L’accès a été coupé ou modifié dans Project OS pendant la le
 const BUSY = 'Project OS enregistre des changements. Recommencez dans un instant.';
 const TOO_MANY = 'Trop de lectures en une minute. Attendez un instant, puis demandez moins de choses à la fois.';
 const NOT_ALLOWED = 'La personne n’a pas permis à cette application de proposer des changements. Elle peut le faire dans Project OS, partie « Paramètres », rubrique « Lecture par une IA ».';
+const NOT_ACTIVE = 'Ce projet n’est plus en cours : il ne reçoit pas de changement.';
+/** Changements reçus par projet en 24 heures. */
+const PER_DAY = 50;
+const DAY_FULL = `Trop de changements pour ce projet : ${PER_DAY} au plus par jour. Réessayez demain, ou avec moins de changements.`;
 const READ_AGAIN = 'Ce repère n’est plus bon : Project OS a été rouvert depuis votre lecture. Relisez l’élément ou le projet, puis recommencez avec le nouveau repère.';
 const FAILED = 'Project OS n’a pas pu faire cette lecture. Recommencez, puis regardez Project OS si cela continue.';
 
@@ -83,6 +88,8 @@ const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 export class ReadingService {
   readonly #door: ReadingDoor;
   #mask = new StableMask();
+  /** Étiquettes montrées à une application en lisant un projet : elles seules peuvent revenir dans une proposition pour ce projet (D-1142). */
+  readonly #seen = new Map<string, Set<string>>();
   /** Dit quelles étiquettes l'application a sous les yeux : elles repartent de 1 à chaque ouverture (D-1142). */
   readonly #mark = randomBytes(4).toString('hex');
   #known: { stamp: string; key: string; data: KnownForSend } | null = null;
@@ -117,6 +124,7 @@ export class ReadingService {
     this.#door.close();
     this.#known = null;
     this.#mask = new StableMask();
+    this.#seen.clear();
   }
 
   /* ------------------------------------------------------------ Réglage */
@@ -396,11 +404,14 @@ export class ReadingService {
       const scope = { app, projectIds: idsIn(row.projects), classes: readClasses(row.classes), propose: row.propose !== 0 };
       let answer: ReadAnswer;
       let trace: { projectIds: string[]; items: number };
+      let labels: string[] = [];
       try {
         const known = await this.#knownFor(scope.projectIds, stamp);
         const r = await new ProjectReading(this.s, this.call, scope, known, this.#mask).run(tool, args);
         answer = { text: scope.propose ? `${r.text}\nRepère pour « proposer » : ${this.#mark}` : r.text, isError: false };
         trace = { projectIds: r.projectIds, items: r.items };
+        // Une réponse sur plusieurs projets ne dit pas de quel projet vient une étiquette.
+        if (r.projectIds.length === 1) labels = r.labels;
       } catch (e) {
         if (!(e instanceof ReadRefusal)) throw e;
         answer = { text: e.message, isError: true };
@@ -410,6 +421,10 @@ export class ReadingService {
       if (this.s.inBatch || stamp !== this.#stamp()) continue;
       // La trace d'abord : sans elle, rien n'est rendu.
       this.#log(app, tool, trace, answer);
+      if (labels.length) {
+        const key = `${app}|${trace.projectIds[0]}`;
+        this.#seen.set(key, new Set([...(this.#seen.get(key) ?? []), ...labels]));
+      }
       // Sa propre trace ne change aucune donnée lue.
       if (this.#known?.stamp === stamp) this.#known.stamp = this.#stamp();
       return answer;
@@ -440,6 +455,7 @@ export class ReadingService {
       if (!idsIn(row.projects).includes(args.projet)) return refused(UNKNOWN_PROJECT);
       if (args.repere !== this.#mark) return refused(READ_AGAIN);
       const classes = readClasses(row.classes);
+      const known = await this.#knownFor(idsIn(row.projects), this.#stamp());
       let detail: ProjectDetail;
       try {
         detail = (await this.call('projects.get', { id: args.projet })) as ProjectDetail;
@@ -455,16 +471,28 @@ export class ReadingService {
       if (openingRefusal(this.s, project) !== null) return refused(UNKNOWN_PROJECT);
       const method = this.s.projects.methodOf(project);
       if (project.methodVersion !== detail.project.methodVersion || project.methodKey !== detail.project.methodKey) continue;
+      if (project.status !== 'active') return refused(NOT_ACTIVE);
+      // Jugé avant de regarder les changements, et sur ce que l'application a elle-même envoyé : le refus ne dit rien d'un essai précédent.
+      if (this.#receivedToday(project.id) + args.changements.length > PER_DAY || this.proposals.waiting(project.id) + args.changements.length > WAITING_MAX) return refused(DAY_FULL);
+      // Les noms tels qu'ils sont écrits et lus dans ce projet : un autre nom de la même personne n'est pas confirmé.
+      const listedNames = new Set(listed.flatMap((p) => [p.name, ...p.aliases.map((x) => x.name)].map((n) => n.trim())));
       const named = new Set(readableItems(this.s, method, project.id).flatMap((x) => classValuesOf(method, x.typeKey, x.fields).filter((v) => v.key === 'project.people').map((v) => v.value.trim())));
-      const people = listed.filter((p) => [p.name, ...p.aliases.map((a) => a.name)].some((n) => named.has(n.trim()))).map((p) => ({ name: p.name, aliases: p.aliases.map((a) => a.name) }));
+      const people = [...named].filter((n) => listedNames.has(n)).map((name) => ({ name, hidden: listedWordIn(plainText(name), known.words ?? []) !== null }));
+      const seen = this.#seen.get(`${app}|${project.id}`);
       return this.s.tx(() => {
-        const r = depositChanges({ s: this.s, store: this.proposals, app, project, method, classes, people, mask: this.#mask }, args.changements);
+        const r = depositChanges({ s: this.s, store: this.proposals, app, project, method, classes, people, mask: this.#mask, seen: (label) => seen?.has(label) === true }, args.changements);
         const answer = { text: r.text, isError: r.received === 0 };
         this.#log(app, 'proposer', { projectIds: [project.id], items: r.received }, answer);
         return answer;
       });
     }
     return { text: BUSY, isError: true };
+  }
+
+  /** Changements reçus pour ce projet depuis 24 heures, d'après la trace. */
+  #receivedToday(projectId: string): number {
+    const since = new Date(Date.parse(this.s.now()) - 86_400_000).toISOString();
+    return Number(this.s.db.get<{ n: number | null }>("SELECT SUM(items) AS n FROM provider_reading_log WHERE tool = 'proposer' AND projects = ? AND at > ?", JSON.stringify([projectId]), since)!.n ?? 0);
   }
 
   /** Attend la fin d'un lot de l'écran : ses écritures peuvent encore être annulées. */

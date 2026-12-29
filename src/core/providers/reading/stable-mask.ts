@@ -43,6 +43,8 @@ function cleaned(v: string, invisible: RegExp): string {
     .trim();
 }
 const LABEL = new RegExp(`(?<![\\p{L}\\p{N}])(?:${Object.keys(WORDS).join('|')}) \\d+(?![\\p{L}\\p{N}])`, 'gu');
+/** Étiquettes écrites dans un texte. */
+export const labelsIn = (text: string): string[] => [...text.matchAll(LABEL)].map((m) => m[0]);
 /** Entre deux valeurs : aucune donnée reconnue ne peut l'enjamber. */
 const BREAK = '\n|\n';
 
@@ -51,10 +53,13 @@ export class StableMask {
   readonly #counts = new Map<string, number>();
   /** Étiquette posée et donnée qu'elle remplace. */
   readonly #originals = new Map<string, string>();
+  /** Mots d'un projet écrits comme une étiquette (« Personne 1 ») : on ne sait plus lequel des deux l'application recopie. */
+  readonly #ambiguous = new Set<string>();
 
-  /** Les mêmes valeurs, masquées, dans le même ordre. Un saut de ligne dans une valeur devient une espace. */
-  apply(values: readonly string[], known: KnownData, shown: Shown): string[] {
+  /** Les mêmes valeurs, masquées, dans le même ordre. Un saut de ligne dans une valeur devient une espace. `posed` reçoit les étiquettes posées. */
+  apply(values: readonly string[], known: KnownData, shown: Shown, posed?: Set<string>): string[] {
     const clean = values.map(toMask);
+    for (const v of clean) for (const label of labelsIn(withoutGaps(v))) this.#ambiguous.add(label);
     const text = clean.join(BREAK);
     // `maskText` compte ses positions dans la forme composée : ailleurs, elles tomberaient à côté.
     if (text !== text.normalize('NFC')) throw new Error('Texte non composé.');
@@ -74,7 +79,9 @@ export class StableMask {
         const to = Math.min(span.end, end);
         // Un mot toujours masqué le reste à l'intérieur d'un nom que la personne laisse lire (D-1012).
         const clear = ((kind === 'person' && shown.people) || (kind === 'amount' && shown.amounts)) && (!known.words?.length || listedWordIn(text.slice(from, to), known.words) === null);
-        done += text.slice(at, from) + (clear ? text.slice(from, to) : this.#label(span.label.split(' ')[0]!, mask.table.get(span.label) ?? span.original));
+        const label = clear ? null : this.#label(span.label.split(' ')[0]!, mask.table.get(span.label) ?? span.original);
+        if (label !== null) posed?.add(label);
+        done += text.slice(at, from) + (label ?? text.slice(from, to));
         at = to;
         // Une donnée à cheval sur deux valeurs est masquée dans les deux.
         if (span.end > end) break;
@@ -100,14 +107,14 @@ export class StableMask {
   }
 
   /**
-   * Remet les données à la place des étiquettes d'un texte écrit par l'application, pour la personne seule (D-1142). `allowed` juge chaque donnée ;
+   * Remet les données à la place des étiquettes d'un texte écrit par l'application, pour la personne seule (D-1142). `allowed` juge chaque étiquette ;
    * une étiquette inconnue ou refusée arrête tout et est rendue dans `refused`.
    */
-  restore(text: string, allowed: (original: string) => boolean): { text: string } | { refused: string } {
+  restore(text: string, allowed: (label: string) => boolean): { text: string } | { refused: string } {
     let refused: string | null = null;
     const out = text.replace(LABEL, (label) => {
       const original = this.#originals.get(label);
-      if (original !== undefined && allowed(original)) return original;
+      if (original !== undefined && allowed(label) && !this.#ambiguous.has(label)) return original;
       refused ??= label;
       return label;
     });

@@ -898,7 +898,7 @@ Votre projet ne change pas.
 - Ce qui peut être proposé : un nouvel élément, un titre, une description, une échéance, un responsable ou un état. Pas de suppression.
 - Une proposition reste sur votre ordinateur jusqu’à votre accord. L’équipe et le dossier du projet ne la reçoivent pas avant.
 - « Personne 1 » redevient le vrai nom pour vous seul.
-- 50 propositions au plus attendent dans un projet. Au-delà, l’application doit patienter.
+- 50 changements au plus par jour et par projet.
 - Claude lit mais dit qu’il ne peut pas proposer : enregistrez de nouveau le fichier pour Claude et réinstallez-le.
 
 ## Assistant « Réunion — actions »

@@ -211,7 +211,8 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
   // Réunion à la corbeille : plus d'écran où valider ; seul le rejet reste possible, avec le droit et le motif demandés dans la réunion.
   const orphan = own !== undefined && !!meeting?.deletedAt;
   const editable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
-  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && editable;
+  // Déposée sur ce poste (D-1141) : la refuser n'écrit rien dans le projet, même clôturé.
+  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && (editable || p.onlyHere === true);
   const answers = useRequiredAnswers(p, ctx.method.definition);
   const alerts =
     p.kind === 'create' && p.status === 'pending' && fromConversation
@@ -297,7 +298,7 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          {!p.stale && !orphan && (
+          {!p.stale && !orphan && editable && (
             <Button
               size="sm"
               variant="primary"
