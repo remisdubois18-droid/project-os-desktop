@@ -154,6 +154,8 @@ export interface CalendarGridProps {
   fixed?: { why: (item: Item) => string | null; say: (why: string) => void };
   /** Couleur du trait à gauche d'un élément ; absente : la couleur principale. */
   colorOf?: (item: Item) => string;
+  /** Couleur donnée par une condition (D-1092) ; la légende de la vue dit laquelle. */
+  tintOf?: (itemId: string) => string | undefined;
   /** Marque devant le titre, à la place de la référence, qui reste lue (le projet, quand la grille en mélange plusieurs). */
   markBefore?: (item: Item) => ReactNode;
   /** Heures des réunions, écrites devant leur titre. */
@@ -164,7 +166,7 @@ export interface CalendarGridProps {
   onMore: (iso: string) => void;
 }
 
-export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, markBefore, hours, add, onOpen, onMore }: CalendarGridProps) {
+export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocked, markOf, move, fixed, colorOf, tintOf, markBefore, hours, add, onOpen, onMore }: CalendarGridProps) {
   const month = monthOf(anchor);
   const week = weekOf(anchor);
   const byDate = useMemo(() => {
@@ -213,12 +215,12 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
             const def = defOf(i);
             const spans = entry.start < entry.end;
             const before = markBefore?.(i);
-            if (entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} before={before} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => onOpen(i)} />;
+            if (entry.end !== iso) return <SpanTail key={i.id} entry={entry} def={def} color={colorOf?.(i)} tint={blocked.has(i.id) ? undefined : tintOf?.(i.id)} before={before} first={entry.start === iso} titled={entry.start === iso || iso === monday ? tailDays(iso, monday, entry.end) : 0} onOpen={() => onOpen(i)} />;
             const cat = stateCategory(def, i.typeKey, i.state);
             const why = fixed?.why(i) ?? null;
             // Bout d'une barre : le titre est déjà écrit au début. Sans ligne libre, il n'y a pas de barre et la pastille dit tout.
             return (
-              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
+              <li key={i.id} data-item-ref={i.ref} data-item-id={i.id} data-item-color={blocked.has(i.id) ? undefined : tintOf?.(i.id)} className={lanes.laneOf.has(i.id) ? `is-lane${iso === monday ? '' : ' is-lane-end'}` : undefined}>
                 <button
                   type="button"
                   className={`calendar-chip ${cat === 'done' || cat === 'cancelled' ? `closed is-${cat}` : ''}${late.has(i.id) ? ' is-overdue' : ''}${blocked.has(i.id) ? ' is-blocked' : ''}`}

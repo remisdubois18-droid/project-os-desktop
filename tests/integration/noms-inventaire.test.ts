@@ -310,6 +310,6 @@ describe('inventaire fermé des noms de personnes', () => {
     const s = app.requireSession();
     const written = s.tx(() => s.service(PERSON_NAME_HOLDERS_SERVICE, () => new PersonNameHolders()).all().filter((h) => h.replace('Noa Persan', 'Zoé Lambda', 'essai', () => false) > 0).map((h) => h.what[0]));
     // Hors de tout projet : le portefeuille, les recherches et les vues de liste enregistrées de cet ordinateur.
-    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée', 'vue de liste enregistrée']);
+    expect(written.sort()).toEqual(['demande du portefeuille', 'objectif', 'programme', 'recherche enregistrée', 'vue de liste ou couleur enregistrée']);
   });
 });

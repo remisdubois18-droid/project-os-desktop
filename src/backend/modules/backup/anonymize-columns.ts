@@ -130,7 +130,7 @@ export const PERSON_NAME_JSON_COLUMNS: Readonly<Record<string, Readonly<Record<s
     ],
   },
   // D-600 : responsable d'une recherche enregistrée.
-  ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]'] },
+  ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
 };
 
 /** Valeurs d'un JSON au chemin donné (forme de `PERSON_NAME_JSON_COLUMNS`) ; une forme inattendue ne rend rien. */

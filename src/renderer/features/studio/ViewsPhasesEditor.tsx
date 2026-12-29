@@ -4,7 +4,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { VIEW_KINDS, type FieldDef, type MethodDefinition, type ObjectTypeDef, type PhaseDef, type ProjectRoleDef, type ViewDef, type ViewKind } from '../../../core/contracts/method';
-import { addStep, removeStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
+import { addStep, duplicateView, removeStep, renameStep, duplicateStepLabelMessage, duplicateStepLabels, move, uniqueKey, withoutUnavailableCards } from '../../../core/studio/editing';
 import type { DurationUnit } from '../../../core/contracts/method-v2';
 import { moduleColumnsFor } from '../../../core/domain/view-columns';
 import { isRollupColumn } from '../../../core/domain/rollups';
@@ -17,6 +17,9 @@ import { StepAbout, unitOf } from './StepFields';
 import { BUILTIN_COLUMNS, VIEW_KIND_LABELS } from './labels';
 import { DeliverableTypesEditor } from './MilestoneEditor';
 import { Fold } from './Fold';
+import { SideList } from './SideList';
+import { ViewPreview } from './ViewPreview';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { ViewStartEditor } from './ViewStartEditor';
 import { fid, type SettingsPlace } from './paths';
 import { boardMode } from '../../../core/domain/board';
@@ -25,7 +28,7 @@ import { FREE_BOARD_MESSAGE } from '../../../core/studio/simulation';
 /** Au-delà, une vue montre d'abord les types qu'elle affiche. */
 const TYPES_IN_SIGHT = 24;
 
-function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void }) {
+function ViewCard({ def, vi, onChange, onDuplicate }: { def: MethodDefinition; vi: number; onChange: (def: MethodDefinition) => void; onDuplicate: () => void }) {
   const view = def.views[vi]!;
   const base = ['views', vi] as const;
   const [column, setColumn] = useState('');
@@ -40,6 +43,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
   const columns = view.columns;
   /** Champs « Fichier ou image » des types montrés (D-734). */
   const images = [...new Map(def.objectTypes.filter((t) => view.typeKeys.includes(t.key)).flatMap((t) => t.fields.filter((f) => f.type === 'file').map((f): [string, FieldDef] => [f.key, f]))).values()];
+  const columnSort = useRowSort({ items: columns ?? [], keyOf: (c) => c, labelOf: (c) => available[c] ?? c, onOrder: (next) => setView({ ...view, columns: next }) });
   const addable = Object.keys(available).filter((k) => !(columns ?? []).includes(k));
   // Beaucoup de types : ceux de la vue d'abord, les autres repliés. Une case cochée reste à sa place tant que la fiche est ouverte.
   const [atOpening] = useState(view.typeKeys);
@@ -69,6 +73,9 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
         <Button size="sm" variant="ghost" aria-label={`Descendre la vue ${view.label}`} atEdge={vi === def.views.length - 1} onClick={() => onChange({ ...def, views: move(def.views, vi, 1) })}>
           ↓
         </Button>
+        <Button size="sm" variant="ghost" aria-label={`Dupliquer la vue ${view.label}`} onClick={onDuplicate}>
+          Dupliquer
+        </Button>
         <Button
           size="sm"
           variant="danger"
@@ -79,6 +86,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
           Retirer
         </Button>
       </div>
+      <ViewPreview def={def} view={view} onChange={setView} />
       <div className="studio-grid">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'label')}>
@@ -146,9 +154,10 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
         <div className="studio-label" id={fid(...base, 'columns')} role="group" aria-label={`Colonnes de la vue ${view.label}`}>
           <span>Colonnes {columns ? '' : '(par défaut : référence, titre, statut et champs principaux)'}</span>
           {columns && (
-            <ol className="studio-list">
+            <ol className="studio-list" {...columnSort.listProps}>
               {columns.map((c, i) => (
-                <li key={c} className="studio-row">
+                <li key={c} className="studio-row" {...columnSort.rowProps(i)}>
+                  {columnSort.grip(i, `Ranger la colonne « ${available[c] ?? c} »`)}
                   <span className="studio-grow">{available[c] ?? `${c} (inconnue)`}</span>
                   <Button size="sm" variant="ghost" aria-label={`Monter la colonne ${available[c] ?? c}`} atEdge={i === 0} onClick={() => setView({ ...view, columns: move(columns, i, -1) })}>
                     ↑
@@ -169,6 +178,7 @@ function ViewCard({ def, vi, onChange }: { def: MethodDefinition; vi: number; on
               ))}
             </ol>
           )}
+          {columns && columnSort.layer}
           <div className="studio-row">
             <select aria-label={`Colonne à ajouter à la vue ${view.label}`} value={column} onChange={(e) => setColumn(e.target.value)}>
               <option value="">— colonne —</option>
@@ -217,15 +227,18 @@ export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: Me
       <p className="muted">Les vues apparaissent comme onglets des projets, dans cet ordre.</p>
       <div className="studio-split">
         <nav className="studio-side" aria-label="Vues de la méthode">
-          <ol className="studio-side-list">
-            {def.views.map((v, i) => (
-              <li key={`${v.key}-${i}`}>
-                <button type="button" className={i === index ? 'studio-side-item active' : 'studio-side-item'} aria-current={i === index ? 'true' : undefined} onClick={() => select(i)}>
-                  {v.label || '(sans libellé)'} <span className="muted small">{VIEW_KIND_LABELS[v.kind]}</span>
-                </button>
-              </li>
-            ))}
-          </ol>
+          <SideList
+            items={def.views}
+            selected={index}
+            onSelect={select}
+            onOrder={(views) => {
+              select(views.indexOf(def.views[index]!));
+              onChange({ ...def, views });
+            }}
+            onRename={(i, name) => onChange({ ...def, views: def.views.map((v, j) => (j === i ? { ...v, label: name } : v)) })}
+            what="de la vue"
+            after={(v) => <span className="muted small"> {VIEW_KIND_LABELS[v.kind]}</span>}
+          />
           <form className="studio-side-add" onSubmit={add} aria-label="Ajouter une vue">
             <div className="studio-label">
               <label htmlFor="studio-new-view-label">Libellé de la nouvelle vue</label>
@@ -251,6 +264,10 @@ export function ViewsEditor({ def, onChange, selected = 0, onSelect }: { def: Me
             key={`${def.views[index]!.key}-${index}`}
             def={def}
             vi={index}
+            onDuplicate={() => {
+              onChange(duplicateView(def, index));
+              select(index + 1);
+            }}
             onChange={(next) => {
               // La vue affichée suit la vue déplacée ; après un retrait, la voisine prend sa place.
               const key = def.views[index]!.key;
@@ -405,15 +422,20 @@ export function PhasesEditor({
       <div className="studio-split">
         <nav className="studio-side" aria-label="Étapes et réglages communs">
           {def.phases.length === 0 && <p className="muted">Aucune étape : la méthode n’impose pas de déroulement.</p>}
-          <ol className="studio-side-list studio-phases">
-            {def.phases.map((x, j) => (
-              <li key={x.key}>
-                <button type="button" className={j === i ? 'studio-side-item active' : 'studio-side-item'} aria-current={j === i ? 'true' : undefined} onClick={() => select({ step: x.key })}>
-                  <span className="muted small">{j + 1}.</span> {x.label || '(sans nom)'}
-                </button>
-              </li>
-            ))}
-          </ol>
+          <SideList
+            className="studio-phases"
+            items={def.phases}
+            selected={common ? -1 : i}
+            onSelect={(j) => select({ step: def.phases[j]!.key })}
+            onOrder={(phases) => {
+              if (p && !common) select({ step: p.key });
+              setPhases(phases);
+            }}
+            onRename={(j, name) => onChange(renameStep(def, def.phases[j]!.key, name))}
+            what="de l’étape"
+            empty="(sans nom)"
+            before={(_x, j) => <span className="muted small">{j + 1}. </span>}
+          />
           <form className="studio-side-add" onSubmit={add} aria-label="Ajouter une étape">
             <div className="studio-label">
               <label htmlFor="studio-new-phase">Libellé de la nouvelle étape</label>

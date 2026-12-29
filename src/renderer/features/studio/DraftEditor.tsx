@@ -24,7 +24,8 @@ import { Badge, Button, ErrorBanner, Modal, Spinner, TabGroups, Tabs } from '../
 import { useToast } from '../../components/toast';
 import { useGroupedState } from '../../components/use-grouped-state';
 import { reconcileCriticality, setCriticality } from '../../../core/studio/criticality';
-import { projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
+import { renameElement } from '../../../core/studio/duplicate';
+import { duplicateField, projectLayoutType, withProjectFields, withProjectForm } from '../../../core/studio/form-layout';
 import { FieldsEditor } from './FieldsEditor';
 import { addStep, citedStepKeys, collectOtherStepKeys, duplicateStep, moveStep, moveStepTo, removeStep, renameStep, restoreStepKeyed, stepCitations, stepHeir, type RemovedStep } from '../../../core/studio/editing';
 import { ABANDON_LABEL, FRISE, needsTrialReminder, TRY_LABEL, triedMark } from './mots-methodes';
@@ -649,6 +650,7 @@ export function DraftEditor({
     selected: item,
     hasProblem: (one) => itemsWithProblem.has(itemKey(one)),
     onPick: pickItem,
+    onRename: (one, label) => setDef(renameElement(def, one, label)),
     onAdd: addToColumn,
     onMove: (element, step) => mapGesture(moveElement(def, element, step), () => element),
     onAsk: (element, target) => mapGesture(askElementFor(def, element, target), () => element),
@@ -850,6 +852,7 @@ export function DraftEditor({
                 onMoveTo={onMoveStepTo}
                 onDuplicate={onDuplicateStep}
                 onRemove={(key) => setWindows({ removing: key })}
+                onRename={(key, label) => setDef(renameStep(def, key, label))}
                 focusKey={timelineFocus}
                 onFocused={() => setView({ timelineFocus: null })}
                 below={(i) => <ColumnCards column={columns[i]!} name={def.phases[i]!.label} edit={mapEdit} />}
@@ -919,6 +922,11 @@ export function DraftEditor({
                         criticality={{ fieldKey: def.projectCriticality?.field ?? null, onChange: (fieldKey) => setDef(setCriticality(def, fieldKey)) }}
                         onChange={(projectFields) => setDef(reconcileCriticality(withProjectFields(def, projectFields)))}
                         onRemove={onRemoveField}
+                        onDuplicate={(key) => {
+                          const copy = duplicateField(projectLayoutType(def), key);
+                          if (copy) setDef(withProjectForm({ ...def, projectFields: copy.type.fields }, copy.type));
+                          return copy?.fieldKey;
+                        }}
                         refusal={refusal}
                         reveal={fieldReveal}
                       />
@@ -928,7 +936,21 @@ export function DraftEditor({
                 {place.projectSection === 'layout' && (
                   <section aria-label="Mise en page de la fiche projet">
                     <h3>Mise en page de la fiche projet</h3>
-                    <FormLayoutEditor type={projectLayoutType(def)} ti={-1} idBase={['projectForm']} issues={issues} onChange={(edited) => setDef(withProjectForm(def, edited))} />
+                    <ProjectFieldsRules def={def} onChange={setDef} onGoToRule={navigate}>
+                      {(onRemoveField, refusal) => (
+                        <FormLayoutEditor
+                          type={projectLayoutType(def)}
+                          ti={-1}
+                          idBase={['projectForm']}
+                          issues={issues}
+                          onChange={(edited) => setDef(reconcileCriticality(withProjectForm({ ...def, projectFields: edited.fields }, edited)))}
+                          onRemoveField={onRemoveField}
+                          refusal={refusal?.text}
+                          noFile
+                          onOpenField={(key) => navigate(`projectFields[${def.projectFields.findIndex((f) => f.key === key)}].label`)}
+                        />
+                      )}
+                    </ProjectFieldsRules>
                   </section>
                 )}
               </div>
@@ -943,6 +965,7 @@ export function DraftEditor({
                 section={place.typeSection}
                 onSection={(typeSection) => setView({ place: { ...place, typeSection } })}
                 reveal={fieldReveal}
+                onNavigate={navigate}
               />
             )}
             {tab === 'types' && <StudioInserts target="types" def={def} setDef={setDef} alerts={insertIssues} />}

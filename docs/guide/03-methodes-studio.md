@@ -274,7 +274,9 @@ fiche.
 
 **À savoir :**
 
-- **Modifier** ouvre un champ, **Replier** le referme. Les flèches changent son ordre.
+- **Modifier** ouvre un champ, **Replier** le referme. Glissez sa poignée pour le ranger, ou utilisez les flèches.
+- Un double-clic sur un nom le change sur place. Au clavier, c’est **F2**.
+- **Dupliquer** copie un champ avec ses réglages. **Dupliquer ce type** copie un type, ses champs et ses statuts, mais pas ses usages.
 - **Retirer** enlève un champ. **Retirer ce type** enlève un type entier, après une confirmation.
 - **Ne plus proposer** retire une option des nouvelles saisies. Les éléments qui la portent la gardent.
 - L’onglet **Champs du projet** règle de la même façon la fiche du projet.
@@ -309,10 +311,18 @@ virgule. Une ligne « Exemple » montre le résultat.
 Un champ calculé se remplit seul, à partir des autres.
 
 1. Cochez **Champ calculé (formule)**.
-2. Choisissez l’opération et les champs à utiliser.
+2. Écrivez la formule comme dans un tableur, par exemple `=ARRONDI([Charge] * [Prix d’une journée]; 2)`.
+   Un clic sur le nom d’un champ l’écrit à votre place.
 3. Vérifiez le résultat sous **Aperçu sur des valeurs d’exemple**.
 
-L’éditeur signale les erreurs, par exemple un texte dans une multiplication.
+L’éditeur propose les champs et les fonctions pendant que vous tapez. Il signale les erreurs, par exemple un texte dans une multiplication.
+
+**À savoir :**
+
+- **Fonctions** montre celles qui existent, avec un exemple. Les noms français et anglais sont compris : `SI` ou `IF`, `SOMME` ou `SUM`.
+- Les valeurs se séparent par un point-virgule. Les décimales s’écrivent avec une virgule ou un point.
+- `VIDE` ne met rien, par exemple `=SI([Charge]>0; [Prix]; VIDE)`.
+- **Construire avec des listes** compose la même formule sans rien écrire.
 
 ![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
 
@@ -403,9 +413,19 @@ Un total compte ou additionne les éléments reliés à chaque fiche. Exemple : 
 
 ### Formulaires en sections
 
-Une longue fiche se lit mieux en sections.
+Ouvrez l’onglet **Formulaire** du type : vous voyez la fiche, et vous la composez à la souris.
 
-1. Ouvrez l’onglet **Formulaire** du type, puis cliquez sur **Organiser en sections**. Une première section reçoit tous les champs.
+| Pour… | Faites… |
+|---|---|
+| Ajouter un champ | Glissez un genre de champ sur la fiche, puis tapez son nom |
+| Déplacer un champ ou une section | Glissez sa poignée |
+| Ouvrir une section | Glissez un champ sur « Glissez un champ ici pour ouvrir une nouvelle section » |
+| Régler un champ | Cliquez dessus : ses réglages s’affichent à droite |
+
+Vous pouvez aussi le faire sans glisser :
+
+1. Cliquez sur **Organiser en sections**. Une première section reçoit tous les champs. Si la fiche a déjà des sections, dépliez
+   **Régler les sections sans glisser**.
 2. Écrivez l’**Intitulé de la nouvelle section**, choisissez son premier champ, puis cliquez sur **Ajouter la section**.
 3. Cliquez sur la ligne d’une section pour l’ouvrir.
 4. À côté de chaque champ, choisissez la section où il doit aller. L’aperçu montre la fiche.
@@ -453,6 +473,7 @@ Une case en tirets est facultative ou libre.
 **À savoir :**
 
 - Un document ou une réunion qui change d’étape n’est plus demandé par son ancienne validation. Un message le dit.
+- Un double-clic sur une case change son nom. **Dupliquer**, dans ses réglages, copie un document, une réunion ou une validation.
 - Une case marquée d’un signe d’alerte a un réglage à corriger. Un problème de la liste vous mène à sa case.
 - Au clavier, **Entrée** ouvre les réglages d’une case et **Échap** y ramène.
 - La page d’une méthode montre le même schéma, à lire seulement.
@@ -823,9 +844,13 @@ Dans **Réglages avancés**, ouvrez l’onglet **Vues** :
 3. Pour une liste ou une galerie, choisissez les informations avec **Ajouter la colonne**. Un total ou un champ calculé peut servir aussi.
 4. Pour une galerie, **Image de chaque fiche** dit quel champ **Fichier ou image** montrer.
 
+Un aperçu avec des exemples montre la vue pendant que vous la réglez. Dans une liste, glissez un en-tête pour ranger les colonnes, et cliquez
+dessus pour trier.
+
 **À savoir :**
 
-- L’ordre des vues est celui des onglets du projet.
+- L’ordre des vues est celui des onglets du projet. Glissez une vue dans la liste de gauche pour la changer de place.
+- **Dupliquer** copie une vue et ses réglages.
 - Dans un Kanban, glisser une carte dans la colonne d’un autre statut change son statut. Chaque projet peut choisir autrement.
 - Les types d’un même Kanban ont les mêmes statuts, ou aucun. Sans statut, c’est un **tableau libre** : chaque projet crée ses colonnes.
 - Retirer une vue retire aussi ses encarts du tableau de bord.
@@ -1197,7 +1222,7 @@ Pour une méthode prête à l’emploi, ajoutez d’abord la version la plus ré
 La même personne peut ensuite cliquer sur **Repasser en « À compléter »**, dans la **Fiche projet**.
 
 Pour revenir en arrière, cliquez sur **Annuler le changement de version**, dans la liste **Changements de version**.
-Ce bouton disparaît dès que le projet a changé depuis.
+Si le projet a changé depuis, **Revenir à la version … en gardant le travail…** prend sa place.
 
 **À savoir :**
 
@@ -1232,7 +1257,7 @@ Les éléments, leurs valeurs et leur historique sont gardés.
 
 - Les modèles de documents de l’ancienne méthode ne servent plus au projet.
 - La disposition de votre tableau de bord est reprise si aucun projet n’utilise encore la copie. **Revenir à la méthode** la retire.
-- Seul **Annuler le changement de version** rend la méthode de départ.
+- La liste **Changements de version** permet de revenir à la méthode de départ, même après avoir travaillé.
 - Une méthode sans lien avec celle du projet n’est pas proposée. Une copie importée d’un autre Espace de travail non plus.
 
 ### Comparer avec un autre projet

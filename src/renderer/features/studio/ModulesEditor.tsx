@@ -35,6 +35,7 @@ import {
   withOptional,
   type EditableModule,
 } from '../../../core/studio/module-blocks';
+import { useRowSort } from '../../components/sort/use-sort-drag';
 import { plural } from '../../components/text';
 import { Badge, Button } from '../../components/ui';
 import { Fold } from './Fold';
@@ -271,6 +272,7 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
   const base = ['modules', 'risks'] as const;
   const setType = (i: number, cfg: RiskTypeConfig) => onBlock({ ...block, types: block.types.map((t, j) => (j === i ? cfg : t)) });
   const setLevel = (i: number, l: RiskLevelConfig) => onBlock({ ...block, levels: block.levels.map((x, j) => (j === i ? l : x)) });
+  const levelSort = useRowSort({ items: block.levels, keyOf: (_l, i) => String(i), labelOf: (l) => l.label, onOrder: (levels) => onBlock({ ...block, levels }) });
   const candidates = def.objectTypes.filter((t) => t.traits.includes('risk') && !block.types.some((c) => c.typeKey === t.key));
   const addLevel = (e: FormEvent) => {
     e.preventDefault();
@@ -357,12 +359,13 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
             <th scope="col">Ordre</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody {...levelSort.listProps}>
           {block.levels.map((l, i) => {
             const lb = [...base, 'levels', i] as const;
             return (
-              <tr key={i} id={fid(...lb)}>
-                <td>
+              <tr key={i} id={fid(...lb)} {...levelSort.rowProps(i)}>
+                <td className="studio-table-grip">
+                  {levelSort.grip(i, `Ranger le niveau « ${l.label} »`)}
                   <input id={fid(...lb, 'label')} aria-label={`Libellé du niveau ${i + 1}`} value={l.label} maxLength={120} onChange={(e) => setLevel(i, { ...l, label: e.target.value })} />
                 </td>
                 <td>
@@ -394,6 +397,7 @@ function RisksEditor({ def, block, onBlock }: { def: MethodDefinition; block: Ri
           })}
         </tbody>
       </table>
+      {levelSort.layer}
       <form className="studio-add" onSubmit={addLevel} aria-label="Ajouter un niveau de criticité">
         <div className="studio-label">
           <label htmlFor={fid(...base, 'new-level')}>Libellé du nouveau niveau</label>
@@ -716,6 +720,7 @@ function MeetingTypeCard({ def, type, index, count, onChange, onRemove }: { def:
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<MinutesSectionKind>('free');
   const tb = ['modules', 'meetings', 'meetingTypes', index] as const;
+  const sort = useRowSort({ items: type.sections, keyOf: (s) => s.key, labelOf: (s) => s.title, onOrder: (sections) => onChange({ ...type, sections }) });
   const add = (e: FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
@@ -746,9 +751,10 @@ function MeetingTypeCard({ def, type, index, count, onChange, onRemove }: { def:
       <div className="studio-subtitle" id={fid(...tb, 'sections')}>
         Sections du compte rendu
       </div>
-      <ol className="studio-list">
+      <ol className="studio-list" {...sort.listProps}>
         {type.sections.map((s, j) => (
-          <li key={s.key} className="studio-row" id={fid(...tb, 'sections', j)}>
+          <li key={s.key} className="studio-row" id={fid(...tb, 'sections', j)} {...sort.rowProps(j)}>
+            {sort.grip(j, `Ranger la section « ${s.title} »`)}
             <input aria-label={`Titre de la section ${j + 1} (${type.label})`} value={s.title} maxLength={120} onChange={(e) => onChange({ ...type, sections: type.sections.map((x, k) => (k === j ? { ...x, title: e.target.value } : x)) })} />
             <select
               aria-label={`Nature de la section ${j + 1} (${type.label})`}
@@ -776,6 +782,7 @@ function MeetingTypeCard({ def, type, index, count, onChange, onRemove }: { def:
           </li>
         ))}
       </ol>
+      {sort.layer}
       <form className="studio-add" onSubmit={add} aria-label={`Ajouter une section de compte rendu — ${type.label}`}>
         <div className="studio-label">
           <label htmlFor={fid(...tb, 'new-title')}>Titre de la nouvelle section</label>

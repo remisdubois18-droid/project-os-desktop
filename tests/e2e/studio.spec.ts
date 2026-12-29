@@ -273,6 +273,8 @@ test('formules (UC-11) : concevoir, contrôler, prévisualiser, publier, utilise
     await page.getByLabel('Libellé du nouveau champ').fill(label);
     await page.getByLabel('Type du nouveau champ').selectOption({ label: 'Nombre' });
     await page.getByRole('button', { name: 'Ajouter le champ' }).click();
+    // Le champ neuf s'ouvre et prend le curseur un instant après : écrire avant enverrait le texte au mauvais endroit.
+    await expect(page.getByRole('group', { name: `Champ ${label}` }).getByLabel('Libellé', { exact: true })).toBeFocused();
   }
   const cout = page.getByRole('group', { name: 'Champ Coût (€)' });
   await cout.getByLabel('Champ calculé (formule)').check();
