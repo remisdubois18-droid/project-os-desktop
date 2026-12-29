@@ -89,6 +89,12 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Formations : convoquez les personnes inscrites par courriel, chacune avec son propre message.
 - Exigences : demandez plusieurs preuves pour une même exigence.
 
+### Budget et achats
+
+- La TVA se gère dans le budget et les achats : choisissez pour chaque projet un suivi en HT ou en TTC, et un taux habituel. Les montants déjà écrits ne sont pas modifiés.
+- Une fiche peut avoir son propre taux, ou le montant exact de TVA de la pièce. Elle montre le HT, la TVA et le TTC.
+- Quand la TVA est gérée, une facture se paie en TTC.
+
 ### Portefeuille et sprints
 
 - Un objectif du portefeuille peut avancer tout seul avec ses projets, et dire le gain prévu et le gain obtenu.

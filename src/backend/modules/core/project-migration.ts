@@ -157,7 +157,7 @@ export class ProjectMigrationService {
       );
     const mappings = parseJson<{ stateMappings?: StateMappings }>(done?.data ?? null, {}).stateMappings ?? {};
     const out = new Map<string, GivenBack>();
-    const fields = settle(left.projectFields, fieldsGivenBack(left.projectFields, now.projectFields, snap.project.fields, project.fields, project.name, touched.get(project.id)));
+    const fields = settle(projectSheetFields(left), fieldsGivenBack(projectSheetFields(left), projectSheetFields(now), snap.project.fields, project.fields, project.name, touched.get(project.id)));
     if (Object.keys(fields).length > 0) out.set('', { fields });
     for (const kept of snap.items) {
       const item = byId.get(kept.id);

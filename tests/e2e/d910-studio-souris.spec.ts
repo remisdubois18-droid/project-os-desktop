@@ -37,7 +37,7 @@ async function glisser(page: Page, from: Locator, to: Locator, at = { x: 0.5, y:
   const b = (await to.boundingBox())!;
   await page.mouse.move(b.x + b.width * at.x, b.y + b.height * at.y, { steps: 6 });
   // La place visée se calcule à l'image suivante.
-  await page.evaluate(() => new Promise<void>((done) => window.requestAnimationFrame(() => window.requestAnimationFrame(() => done()))));
+  await page.evaluate('new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())))');
   await expect(page.locator('.sort-ghost')).toBeVisible();
   await page.mouse.up();
   await expect(page.locator('.sort-ghost')).toHaveCount(0);
