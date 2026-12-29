@@ -12,7 +12,7 @@
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { applyNodeChanges, Background, BaseEdge, Controls, Handle, Position, ReactFlow, SelectionMode, useInternalNode, type AriaLabelConfig, type ColorMode, type EdgeProps, type InternalNode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { DIAGRAM_SHAPES, linkPath, linkPoints, nodeBox, routeLabel, shapeDrawing, type Box, type Detour, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
+import { DIAGRAM_SHAPES, linkPath, linkPoints, nodeBox, routeLabel, shapeDrawing, type Box, type Detour, type DiagramModel, type DiagramShape, type LabelSide } from '../../../core/diagrams';
 import { DIAGRAM_SHAPE_TYPE } from './shape-type';
 import { linkId, toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
 import type { TaskFact } from './task-fact';
@@ -128,12 +128,12 @@ const boxOf = (n: InternalNode): Box => ({ ...n.internals.positionAbsolute, w: n
 const LinkEdgeView = memo(function LinkEdgeView({ source, target, label, markerEnd, data }: EdgeProps) {
   const [a, b] = [useInternalNode(source), useInternalNode(target)];
   if (!a || !b) return null;
-  const { fromDiamond = false, toDiamond = false, elbow, detour } = (data ?? {}) as { fromDiamond?: boolean; toDiamond?: boolean; elbow?: boolean; detour?: Detour };
+  const { fromDiamond = false, toDiamond = false, elbow, detour, side } = (data ?? {}) as { fromDiamond?: boolean; toDiamond?: boolean; elbow?: boolean; detour?: Detour; side?: LabelSide };
   const [start, end] = [boxOf(a), boxOf(b)];
   const points = linkPoints(start, end, { aDiamond: fromDiamond, bDiamond: toDiamond, elbow, detour });
   const path = linkPath(points);
   if (typeof label !== 'string') return <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} />;
-  const { box } = routeLabel(label, points, start, end);
+  const { box } = routeLabel(label, points, start, end, side);
   return <BaseEdge path={path} label={label} labelX={box.x + box.w / 2} labelY={box.y + box.h / 2} {...(markerEnd ? { markerEnd } : {})} />;
 });
 

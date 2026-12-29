@@ -7,7 +7,7 @@ import { escapeXml } from '../documents/xml';
 import { VSDX_PX_PER_INCH, vsdxCell as cell, vsdxPackage, type VsdxPart } from '../formats/vsdx-writer';
 import { laneBands, LANE_HEADER, nodeBox, shapeOf, type Box } from './geometry';
 import type { DiagramModel, DiagramShape } from './model';
-import { linkDetours, linkPoints } from './routes';
+import { labelSides, linkDetours, linkPoints } from './routes';
 import { shapeDrawing, shapeOutline } from './shapes';
 import { drawingBounds, routeLabel } from './svg-writer';
 import { displayLabel, INK, LINE, MARGIN, PALETTE } from './svg-parts';
@@ -133,10 +133,10 @@ export function diagramVsdxParts(model: DiagramModel, title: string): VsdxPart[]
 
   // Les formes d'abord numérotées : un trait s'accroche à leur numéro, et se dessine dessous.
   const boxes = new Map(model.nodes.map((n) => [n.id, { box: at(nodeBox(model, n)), diamond: shapeOf(model, n) === 'decision' }]));
-  const detours = linkDetours(model);
+  const [detours, sides] = [linkDetours(model), labelSides(model)];
   const links = [
-    ...model.nodes.flatMap((n) => (n.parent !== undefined && boxes.has(n.parent) ? [{ from: n.parent, to: n.id, label: '', arrow: false, elbow: false, detour: undefined }] : [])),
-    ...model.edges.map((e, k) => ({ from: e.from, to: e.to, label: e.label?.trim() ?? '', arrow: true, elbow: e.route === 'elbow', detour: detours[k] })).filter((e) => boxes.has(e.from) && boxes.has(e.to)),
+    ...model.nodes.flatMap((n) => (n.parent !== undefined && boxes.has(n.parent) ? [{ from: n.parent, to: n.id, label: '', arrow: false, elbow: false, detour: undefined, side: undefined }] : [])),
+    ...model.edges.map((e, k) => ({ from: e.from, to: e.to, label: e.label?.trim() ?? '', arrow: true, elbow: e.route === 'elbow', detour: detours[k], side: sides[k] })).filter((e) => boxes.has(e.from) && boxes.has(e.to)),
   ];
   const sheets = new Map(model.nodes.map((n, k) => [n.id, bands.length + links.length + k + 1]));
   for (const l of links) {
@@ -150,7 +150,7 @@ export function diagramVsdxParts(model: DiagramModel, title: string): VsdxPart[]
     const left = Math.min(...points.map((p) => p.x));
     const bottom = Math.max(...points.map((p) => p.y));
     const [w, h] = [Math.max(...points.map((p) => p.x)) - left, bottom - Math.min(...points.map((p) => p.y))];
-    const label = l.label ? routeLabel(l.label, points, a.box, b.box) : null;
+    const label = l.label ? routeLabel(l.label, points, a.box, b.box, l.side) : null;
     const rows = points.map((p, i) => row(i === 0 ? 'MoveTo' : 'LineTo', i + 1, { X: inches(p.x - left), Y: inches(bottom - p.y) })).join('');
     shapes.push(
       open('Dynamic connector') + cell('PinX', inches(left)) + cell('PinY', inches(height - bottom)) + cell('Width', inches(w)) + cell('Height', inches(h)) + cell('LocPinX', 0) + cell('LocPinY', 0) +
