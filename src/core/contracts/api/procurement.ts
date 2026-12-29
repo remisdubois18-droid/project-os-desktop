@@ -285,6 +285,8 @@ export interface ProcurementPieceRow {
   paidDate: string | null;
   /** Facture : paiements partiels, du plus ancien au plus récent (D-818) ; le dernier paiement est `paidDate`. Vide pour une autre nature. */
   installments: ProcurementInstallment[];
+  /** Facture payée : somme du dernier paiement, si elle a été écrite (D-818). */
+  lastPaid: number | null;
   /** Marché lié (retenu) ; null si aucun, supprimé ou d'un type hors du bloc. */
   contractId: string | null;
   /** Ligne budgétaire liée (retenue) ; null sinon. */
@@ -356,7 +358,6 @@ export interface ProcurementReceiptRow {
   lines: { id: string; orderLineId: string | null; delivered: number; refused: number; reason: string | null }[];
 }
 
-/** Suivi d'une commande (D-773, D-776) ; `id` est celui de la pièce. */
 /** Montant changé depuis l'accord (D-817). */
 export interface ProcurementAgreementChange {
   /** Montant accordé ; `null` : l'accord a été donné sans montant. */
@@ -367,8 +368,11 @@ export interface ProcurementAgreementChange {
   by: string;
   /** Dernière personne qui a changé le montant depuis. */
   changedBy: string | null;
+  /** Toutes celles qui l'ont changé, la dernière en premier. */
+  changers: string[];
 }
 
+/** Suivi d'une commande (D-773, D-776) ; `id` est celui de la pièce. */
 export interface ProcurementOrderFollowUp {
   id: string;
   /** Aucune ligne : `null`, la livraison n'est pas suivie. */

@@ -34,34 +34,40 @@ const feed = async () => procurementBudgetFeed(def, resolveProcurementConfig(def
 
 it('deux paiements partiels, puis le reste : la facture n’est payée qu’au dernier', async () => {
   const f = await approved({ montant: 1000, retenue_garantie: 100 });
-  await payPart(call, f, 900, { date: '2026-02-01', amount: 300 });
-  await payPart(call, await get(f.id), 600, { date: '2026-01-15', amount: 100.5 });
+  await payPart(call, cfg(), f, 900, { date: '2026-02-01', amount: 300 });
+  await payPart(call, cfg(), await get(f.id), 600, { date: '2026-01-15', amount: 100.5 });
   let s = await summary();
   expect(s.invoices[0]).toMatchObject({ toPay: 900, partPaid: 400.5, left: 499.5, paid: false });
   expect(s.pieces[0]!.installments).toEqual([{ date: '2026-01-15', amount: 100.5 }, { date: '2026-02-01', amount: 300 }]);
   expect((await get(f.id)).state).toBe('bon_a_payer');
   expect(await feed()).toEqual([[100.5, '2026-01-15'], [300, '2026-02-01'], [499.5, null], [100, null]]);
   // Le reste, ou plus, n'est pas une partie : c'est « Payer » qui clôt la facture.
-  await expect(payPart(call, await get(f.id), 499.5, { date: '2026-03-01', amount: 499.5 })).rejects.toThrow(/partie/);
-  await expect(payPart(call, await get(f.id), 499.5, { date: '2026-03-01', amount: 0 })).rejects.toThrow(/somme/);
-  await payInvoice(call, def, cfg(), await get(f.id), '2026-03-01');
+  await expect(payPart(call, cfg(), await get(f.id), 499.5, { date: '2026-03-01', amount: 499.5 })).rejects.toThrow(/partie/);
+  await expect(payPart(call, cfg(), await get(f.id), 499.5, { date: '2026-03-01', amount: 0 })).rejects.toThrow(/somme/);
+  // Ce que la personne a lu n'est plus ce qui reste.
+  await expect(payInvoice(call, def, cfg(), await get(f.id), 900, '2026-03-01')).rejects.toMatchObject({ code: 'CONFLICT' });
+  await payInvoice(call, def, cfg(), await get(f.id), 499.5, '2026-03-01');
   s = await summary();
   expect(s.invoices[0]).toMatchObject({ paid: true });
   expect((await feed())[2]).toEqual([499.5, '2026-03-01']);
+  expect(s.pieces[0]!.lastPaid).toBe(499.5);
+  expect(s.alerts.filter((a) => a.kind === 'paid_over_due')).toEqual([]);
 });
 
 it('un paiement écrit par erreur se retire ; un montant baissé sous le déjà payé est signalé', async () => {
   const f = await approved({ montant: 1000 });
-  await payPart(call, f, 1000, { date: '2026-02-01', amount: 300 });
-  await payPart(call, await get(f.id), 700, { date: '2026-02-02', amount: 200 });
-  await removePart(call, await get(f.id), 0);
+  await payPart(call, cfg(), f, 1000, { date: '2026-02-01', amount: 300 });
+  await payPart(call, cfg(), await get(f.id), 700, { date: '2026-02-02', amount: 200 });
+  await removePart(call, await get(f.id), { date: '2026-02-01', amount: 300 });
+  // Déjà retiré : le geste refait n'en retire pas un autre.
+  await expect(removePart(call, await get(f.id), { date: '2026-02-01', amount: 300 })).rejects.toMatchObject({ code: 'CONFLICT' });
   expect(installmentsOf((await get(f.id)).fields)).toEqual([{ date: '2026-02-02', amount: 200 }]);
   const now = await get(f.id);
   await app.call('items.update', { id: now.id, rev: now.rev, fields: { montant: 150 } });
   expect((await summary()).alerts.map((a) => a.kind)).toEqual(expect.arrayContaining(['paid_over_due', 'agreement_changed']));
   // Le facturé et le payé restent ceux des sommes écrites.
   expect((await feed()).reduce((n, [a]) => n + (a as number), 0)).toBe(150);
-  await removePart(call, await get(f.id), 0);
+  await removePart(call, await get(f.id), { date: '2026-02-02', amount: 200 });
   expect((await get(f.id)).fields[PAYMENTS_FIELD] ?? null).toBeNull();
 });
 

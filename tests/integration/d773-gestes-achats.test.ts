@@ -86,12 +86,13 @@ describe('achats de bout en bout', () => {
     const fa = await m.create('facture', 'Facture des écrans', { commande: bc.id, montant: 1500, date_echeance: '2026-02-15', retenue_garantie: 100 });
     expect(fa.fields.net_a_payer).toBe(1400);
     expect((await m.summary()).alerts.map((a) => a.kind)).toContain('payment_late');
+    const factures = m.config.pieces!.find((c) => c.typeKey === 'facture')!;
     // Payer avant « bon à payer » est refusé.
-    await expect(payInvoice(m.call, m.def, { paymentDateField: 'date_paiement' }, fa, '2026-02-10')).rejects.toThrow(/Ouvrez la fiche/);
+    await expect(payInvoice(m.call, m.def, factures, fa, 1400, '2026-02-10')).rejects.toThrow(/Ouvrez la fiche/);
     const now = await m.get(fa.id);
     const ok = (await m.any('items.transition', { id: fa.id, rev: now.rev, to: 'bon_a_payer' })) as Item;
     expect(ok.fields.bon_a_payer_le).toBeTruthy();
-    expect((await payInvoice(m.call, m.def, { paymentDateField: 'date_paiement' }, ok, '2026-02-10')).state).toBe('close');
+    expect((await payInvoice(m.call, m.def, factures, ok, 1400, '2026-02-10')).state).toBe('close');
     expect((await m.summary()).alerts.map((a) => a.kind)).not.toContain('payment_late');
   }, 60_000);
 

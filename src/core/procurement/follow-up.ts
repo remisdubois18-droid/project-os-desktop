@@ -238,7 +238,8 @@ export function computeFollowUp(def: MethodDefinition, config: ProcurementConfig
         else if (!paid && due !== null && config.paymentHorizonDays !== undefined && isIsoDate(today) && dayNumber(due) - dayNumber(today) <= config.paymentHorizonDays) {
           push(p, 'warning', 'payment_soon', `à payer avant le ${formatDateFr(due)}${approved === false ? ', pas encore « bon à payer »' : ''}.`);
         }
-        if (partPaid > 0 && left !== null && left < 0) push(p, 'warning', 'paid_over_due', `${money(partPaid)} déjà payés pour ${money(amounts.toPay)} à payer : à vérifier par une personne.`);
+        const given = roundAmount(partPaid + (p.lastPaid ?? 0));
+        if (given > 0 && amounts.toPay !== null && given > amounts.toPay) push(p, 'warning', 'paid_over_due', `${money(given)} déjà payés pour ${money(amounts.toPay)} à payer : à vérifier par une personne.`);
         if (approved === false && (p.paidDate !== null || partPaid > 0)) push(p, 'warning', 'paid_without_approval', `${p.paidDate !== null ? 'date de paiement écrite' : 'paiement partiel écrit'} sans « bon à payer » : à vérifier par une personne.`);
         if (amounts.retention > 0 && retentionReleased === null && late(retentionDue) > 0) push(p, 'warning', 'retention_due', `retenue de garantie à rendre depuis le ${formatDateFr(retentionDue!)}.`);
       }

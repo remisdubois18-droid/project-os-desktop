@@ -11,6 +11,7 @@ import type { ProcurementAgreementChange, ProcurementPieceTypeConfig } from '../
 import type { Change, FieldValues, Item } from '../contracts/entities';
 import type { MethodDefinition, TransitionDef } from '../contracts/method';
 import { findState, findWorkflow } from '../domain/method-model';
+import { withoutUndoneMoves } from '../domain/undone-moves';
 import { invoiceAmounts, num } from './amounts';
 
 /** Événement de l'historique : l'accord redonné pour un nouveau montant. */
@@ -21,6 +22,7 @@ export interface AgreementEvent {
   action: string;
   actor: string;
   changes: readonly Change[];
+  data?: unknown;
 }
 
 export interface Signing {
@@ -58,23 +60,47 @@ export function agreementHolds(def: MethodDefinition, signing: Signing, item: Pi
 
 const FIELD = 'fields.';
 
-/** `events` : du plus ancien au plus récent. Rend ce qui a changé depuis l'accord, `null` si le montant est celui de l'accord. */
-export function agreementChange(cfg: ProcurementPieceTypeConfig, signing: Signing, item: Pick<Item, 'fields'>, events: readonly AgreementEvent[]): ProcurementAgreementChange | null {
+/** Ce que l'événement garde des champs du montant, tels que la personne qui signe les voit (`data` d'un passage ou de l'accord redonné). */
+export const AGREED_SEEN = 'agreedSeen';
+export const amountsSeen = (cfg: ProcurementPieceTypeConfig, fields: FieldValues): FieldValues => Object.fromEntries(agreedFields(cfg).map((k) => [k, fields[k] ?? null]));
+
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/**
+ * `events` : du plus ancien au plus récent. Rend ce qui a changé depuis l'accord, `null` si le montant est celui de l'accord.
+ *
+ * Le montant accordé est celui que la personne voyait : dans une équipe, un montant changé ailleurs un peu avant, mais pas encore reçu, n'est
+ * pas accordé. Un accord plus ancien que cette trace se relit en remontant les changements écrits après lui.
+ */
+export function agreementChange(cfg: ProcurementPieceTypeConfig, signing: Signing, item: Pick<Item, 'fields'>, all: readonly AgreementEvent[]): ProcurementAgreementChange | null {
+  // Un passage annulé n'a pas eu lieu : défaire une contestation ne redonne pas un accord.
+  const events = withoutUndoneMoves(all.map((e, seq) => ({ ...e, seq, entityId: '' })));
   const signs = (e: AgreementEvent) =>
     e.action === AMOUNT_AGREED || (e.action === 'transitioned' && e.changes.some((c) => c.field === 'state' && c.after === signing.transition.to && (signing.transition.from === '*' || signing.transition.from.includes(String(c.before)))));
   const last = events.findLastIndex(signs);
   if (last < 0) return null;
-  // Du plus récent au plus ancien : chaque changement rend la valeur d'avant lui.
+  const signed = events[last]!;
+  const keys = agreedFields(cfg);
+  const changesOf = (e: AgreementEvent) => e.changes.filter((c) => keys.some((k) => c.field === FIELD + k));
   const then: FieldValues = { ...item.fields };
-  const keys = new Set(agreedFields(cfg));
-  let changedBy: string | null = null;
-  for (const e of events.slice(last + 1).reverse()) {
-    for (const c of e.changes) {
-      if (!c.field.startsWith(FIELD) || !keys.has(c.field.slice(FIELD.length))) continue;
-      then[c.field.slice(FIELD.length)] = (c.before ?? null) as FieldValues[string];
-      changedBy ??= e.actor;
-    }
+  // Du plus récent au plus ancien : chaque changement rend la valeur d'avant lui.
+  for (const e of events.slice(last + 1).reverse()) for (const c of changesOf(e)) then[c.field.slice(FIELD.length)] = (c.before ?? null) as FieldValues[string];
+  const seen = isRecord(signed.data) ? signed.data[AGREED_SEEN] : undefined;
+  if (isRecord(seen) && keys.every((k) => k in seen)) {
+    // La trace est prise avant le passage : ce qu'il écrit lui-même compte aussi.
+    Object.assign(then, Object.fromEntries(keys.map((k) => [k, seen[k]])), Object.fromEntries(changesOf(signed).map((c) => [c.field.slice(FIELD.length), c.after ?? null])));
   }
   const [before, now] = [agreedOn(cfg, then), agreedOn(cfg, item.fields)];
-  return before === now ? null : { agreed: before, now, at: events[last]!.at, by: events[last]!.actor, changedBy };
+  if (before === now) return null;
+  // Qui a changé chaque champ : ceux d'après l'accord ; à défaut, le dernier à l'avoir écrit, dont le changement n'était pas encore arrivé.
+  const authors = keys
+    .filter((k) => (then[k] ?? null) !== (item.fields[k] ?? null))
+    .flatMap((k) => {
+      const wrote = events.map((e, at) => ({ e, at })).filter(({ e, at }) => at !== last && e.changes.some((c) => c.field === FIELD + k));
+      const after = wrote.filter(({ at }) => at > last);
+      return after.length > 0 ? after : wrote.slice(-1);
+    })
+    .sort((a, b) => b.at - a.at)
+    .map(({ e }) => e.actor);
+  return { agreed: before, now, at: signed.at, by: signed.actor, changedBy: authors[0] ?? null, changers: [...new Set(authors)] };
 }
