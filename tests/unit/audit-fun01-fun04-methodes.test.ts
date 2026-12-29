@@ -75,12 +75,12 @@ describe('Audit US-026 (D-352) — parties prenantes, marchés et recette dans l
     }
   });
 
-  it('Méthode par phases : marchés et recette complète (cinq rôles)', () => {
+  it('Méthode par phases : marchés et recette complète (six rôles, avec les exigences depuis D-870)', () => {
     const def = phasesMethod as MethodDefinition;
     const pr = def.modules?.procurement as { contracts: { typeKey: string }[]; pieces: { typeKey: string }[] };
     expect(pr.contracts.map((c) => c.typeKey)).toEqual(['marche']);
     expect(pr.pieces.map((c) => c.typeKey)).toEqual(['devis', 'commande', 'facture']);
-    expect(Object.keys(def.modules?.quality as object).sort()).toEqual(['anomalies', 'campaigns', 'executions', 'reserves', 'tests']);
+    expect(Object.keys(def.modules?.quality as object).sort()).toEqual(['anomalies', 'campaigns', 'executions', 'requirements', 'reserves', 'tests']);
   });
 
   it('aucun champ de personne « responsable » hors des actions et des livrables (clé que « Pour vous » reconnaît)', () => {

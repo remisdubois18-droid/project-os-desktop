@@ -234,7 +234,7 @@ export function qualityList(def: MethodDefinition, config: QualityConfig, items:
           heading: 'Exigences et cas de test',
           columns: ['Réf.', 'Exigence', 'Cas de test', 'Dernier résultat', 'Anomalies ouvertes'],
           rows: [
-            ...trace.rows.flatMap((r) => (r.tests.length === 0 ? [[r.ref, r.title, 'Aucun cas de test', NO_VALUE, NO_VALUE]] : r.tests.map((t) => test(t, [r.ref, r.title])))),
+            ...trace.rows.flatMap((r) => (r.untested ? [[r.ref, r.title, 'Aucun cas de test', NO_VALUE, NO_VALUE]] : r.tests.map((t) => test(t, [r.ref, r.title])))),
             ...trace.orphanTests.map((t) => test(t, [NO_VALUE, 'Sans exigence'])),
             ...trace.hiddenRequirementTests.map((t) => test(t, [NO_VALUE, 'Exigence introuvable'])),
           ],

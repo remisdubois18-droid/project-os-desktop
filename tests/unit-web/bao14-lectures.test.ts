@@ -10,7 +10,7 @@ import { item } from '../fixtures/bao14/items';
 import { methodeRecette } from '../fixtures/bao14/methode';
 
 const spies = vi.hoisted(() => ({
-  call: vi.fn(async () => null),
+  call: vi.fn(async (method: string) => (method === 'methods.list' ? [] : null)),
 }));
 
 vi.mock('../../src/renderer/api/hooks', async (orig) => ({
@@ -28,7 +28,7 @@ const def = methodeRecette();
 const render = (project: Partial<Project> = {}) =>
   renderToStaticMarkup(
     createElement(RecetteTab, {
-      ctx: { method: { definition: def }, project: { id: 'p1', status: 'active', ...project } as Project, items: [item('t1', 'cas_test', 'a_executer')], openItem: () => undefined } as never,
+      ctx: { method: { definition: def }, project: { id: 'p1', status: 'active', methodKey: 'test.recette', methodVersion: '1.0.0', ...project } as Project, items: [item('t1', 'cas_test', 'a_executer')], openItem: () => undefined } as never,
     }),
   );
 

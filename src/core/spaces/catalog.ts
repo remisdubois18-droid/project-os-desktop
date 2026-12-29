@@ -97,6 +97,8 @@ function withPhasesField(type: ObjectTypeDef, role: keyof typeof QUALITY_TYPES, 
 function withQuality(def: MethodDefinition): MethodDefinition {
   const missing = Object.entries(QUALITY_TYPES).filter(([role]) => partOf(def, QUALITY_MODULE_ID, role) === undefined);
   const parts = Object.fromEntries(missing.map(([role]) => [role, phasesBlock(QUALITY_MODULE_ID)[role]]));
+  // La recette ajoutée ne suit pas d'exigences : sans leur type désigné, le lien d'un cas de test vers la sienne n'est pas repris (D-870).
+  if (parts.tests) parts.tests = Object.fromEntries(Object.entries(parts.tests as object).filter(([key]) => key !== 'requirementField'));
   const reserves = visitedReserves(def);
   const out = graftTypes(def, phasesMethod, missing.filter(([role]) => !(reserves && role === 'reserves')).map(([, type]) => type));
   const typeIn = (key: string) => out.objectTypes.find((t) => t.key === key)!;
@@ -107,6 +109,8 @@ function withQuality(def: MethodDefinition): MethodDefinition {
   // Sans document, une réserve n'a pas de plan : l'endroit sur le plan ne se remplirait jamais.
   const added = def.objectTypes.some((t) => t.key === QUALITY_TYPES.reserves) ? undefined : out.objectTypes.find((t) => t.key === QUALITY_TYPES.reserves);
   if (added && !added.fields.some((f) => f.key === 'plan')) added.fields = added.fields.filter((f) => f.key !== 'endroit_plan');
+  const tests = def.objectTypes.some((t) => t.key === QUALITY_TYPES.tests) ? undefined : out.objectTypes.find((t) => t.key === QUALITY_TYPES.tests);
+  if (tests) tests.fields = tests.fields.filter((f) => f.key !== 'exigence');
   if (ownAnomalies(def)) withPhasesField(typeIn(QUALITY_TYPES.anomalies), 'anomalies', 'execution');
   return graftBlock(out, QUALITY_MODULE_ID, parts);
 }
