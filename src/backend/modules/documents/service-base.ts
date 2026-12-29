@@ -35,7 +35,8 @@ import { freshTemporary } from '../../util/temp-files';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import type { MeetingDetail } from '../../../core/contracts/api/meetings';
 import { templateZone } from './origin-mark';
-import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest } from './service-support';
+import { type DetailsRow, type MountRefusal, type PlaceRefusal, type TemplateRow, type TemplateVersionRow, type VersionRow, fileSize, identityOf, isAbsent, readDigest, reusableStamp } from './service-support';
+import { type FileState, fileState } from './damaged-copy';
 import { type CopyOutcome, type FileCheck, type StagedFile, type TemplateGesture, atItsPlace, chosenSourceLink, copyCheckedTo, copyFdToNewFile, copyWriteFailure, folderLinkRefusal, hasOtherName, linkTookPlace, removeQuietly, removeTemp, templateLinkRefusal } from './copy-io';
 import { temporaryFolder } from '../../util/private-dir';
 
@@ -76,6 +77,8 @@ export abstract class DocumentServiceBase {
    * environ 1,7 s, calcul non mesuré), et une vérification demandée lit ainsi toutes les copies de travail du projet.
    */
   protected readonly digests = new Map<string, { stamp: string; sha: string }>();
+  /** État déjà lu d'un fichier (`fileState`), resservi à l'affichage tant que son identité n'a pas bougé. */
+  private readonly states = new Map<string, { stamp: string; state: FileState }>();
   /** Documents dont le relevé d'un projet vient de relire la copie modifiée (voir `vouchForRelease`). */
   protected readonly vouched = new Set<string>();
 
@@ -231,6 +234,34 @@ export abstract class DocumentServiceBase {
     const check = this.checkFile(path, this.copyReference(details.document_id, latest), reuse);
     if (check !== 'different' || this.versionInCommonFolder(details, reuse) === null) return check;
     return 'same';
+  }
+
+  /**
+   * D-880 : ce fichier est abîmé, alors que la version dont il part se lisait. `path` : la copie de travail, ou les octets qu'un relevé vient
+   * d'en copier. Une version déjà abîmée ne fait refuser aucune suite.
+   */
+  protected isDamagedCopy(details: DetailsRow, latest: VersionRow, path = this.abs(details.working_path)): boolean {
+    if (this.stateOf(path, details.working_path) !== 'damaged') return false;
+    const base = this.baseOf(details.document_id)?.versionId;
+    const from = this.versionRows(details.document_id).find((r) => r.id === base) ?? latest;
+    return this.stateOf(this.contentPath(from, 'document_versions'), from.file_name) !== 'damaged';
+  }
+
+  private stateOf(path: string, name: string): FileState {
+    const known = this.states.get(path);
+    const startedAt = Date.now();
+    let st: BigIntStats;
+    try {
+      st = statSync(path, { bigint: true });
+    } catch {
+      return 'unknown';
+    }
+    if (known?.stamp === identityOf(st)) return known.state;
+    const state = fileState(path, name);
+    const stamp = reusableStamp(st, startedAt);
+    if (stamp !== null && state !== 'unknown') this.states.set(path, { stamp, state });
+    else this.states.delete(path);
+    return state;
   }
 
   /**

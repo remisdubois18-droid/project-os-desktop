@@ -20,7 +20,7 @@ import {
   elementTextSize,
   emptyListTag,
   EMPTY_LIST_TEXT,
-  missingMarker,
+  emptyText,
   parsePlaceholder,
   parseTag,
   planRender,
@@ -575,6 +575,9 @@ export class OdfRenderer {
     return [el('text:bookmark-start', { 'text:name': name }), ...nodes, el('text:bookmark-end', { 'text:name': name })];
   }
 
+  /** Dans un en-tête ou un pied de page, répété sur chaque page. */
+  private running = false;
+
   private bookmarkName(tag: string): string {
     let name = tag;
     for (let n = 2; this.names.has(name); n++) name = `${tag}~${n}`;
@@ -584,13 +587,14 @@ export class OdfRenderer {
 
   private value(tag: string, cell: RenderCell, where: { slot: string; rowKey: string | null; column: string | null }): XmlNode[] {
     const absent = cell.text === null;
+    const how = cell.empty ?? 'mark';
     if (absent) {
       this.report.missing.push({ ...where, label: cell.label });
-      this.missingInPart = true;
+      if (how === 'mark') this.missingInPart = true;
     } else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
-    const value = absent ? missingMarker(cell.label) : cell.text!;
+    const value = absent ? emptyText(cell.label, how) : cell.text!;
     const text = odfTextNodes(value);
-    const out = this.marked(tag, absent ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text);
+    const out = this.marked(tag, absent && how === 'mark' ? [el('text:span', { 'text:style-name': MISSING_STYLE }, text)] : text);
     this.budget.spend(value.length, out.reduce((n, x) => n + (x.type === 'element' ? elementNodeCount(x) : 1), 0));
     return out;
   }
@@ -607,7 +611,7 @@ export class OdfRenderer {
       if (!this.report.unbound.includes(m.name.slot)) this.report.unbound.push(m.name.slot);
       return this.value(scalarTag(m.name.slot), { text: null, label: m.name.slot }, { slot: m.name.slot, rowKey: null, column: null });
     }
-    return this.value(scalarTag(m.name.slot), cell, { slot: m.name.slot, rowKey: null, column: null });
+    return this.value(scalarTag(m.name.slot), this.running ? { empty: 'blank', ...cell } : cell, { slot: m.name.slot, rowKey: null, column: null });
   }
 
   private renderRow(tr: XmlElement, slot: string): XmlElement[] {
@@ -639,6 +643,8 @@ export class OdfRenderer {
   }
 
   private renderContainer(container: XmlElement): void {
+    const around = this.running;
+    this.running ||= /^style:(?:header|footer)/.test(container.name);
     const out: XmlNode[] = [];
     for (const c of container.children) {
       if (c.type === 'element' && SKIPPED.has(c.name)) {
@@ -661,6 +667,7 @@ export class OdfRenderer {
       out.push(c);
     }
     container.children = out;
+    this.running = around;
   }
 
   /** Remplit une partie de texte ODF (modifiée en place). */
@@ -745,6 +752,11 @@ export function readOdfControls(doc: XmlDocument): ReadControl[] {
         const tag = tagOfBookmark(name);
         if (tag) open.set(name, { tag, text: '', index: starts++ });
       } else if (c.name === 'text:bookmark-end') close(attr(c, 'text:name') ?? '');
+      else if (c.name === 'text:bookmark') {
+        // Une valeur vide : LibreOffice réunit ses deux signets en un seul.
+        const parsed = parseTag(tagOfBookmark(attr(c, 'text:name') ?? '') ?? '');
+        if (parsed) out.push({ index: starts++, control: { tag: tagOfBookmark(attr(c, 'text:name') ?? '')!, parsed, raw: '', text: readValue('') } });
+      }
       else if (c.name === 'text:s') append(spacesOf(c));
       else if (c.name === 'text:tab') append('\t');
       else if (c.name === 'text:line-break') append('\n');

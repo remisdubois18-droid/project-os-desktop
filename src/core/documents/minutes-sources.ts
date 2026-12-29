@@ -31,6 +31,7 @@ import { KEY_PATTERN, type FieldDef } from '../contracts/method';
 import { formatDateFr, toIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { writtenNumber } from '../domain/number-format';
+import { LIST_EMPTY } from './missing-marker';
 import type { RenderCell, RenderModel } from './wordml';
 
 /* ------------------------------------------------------------------ Service interne de rendu (point 7 du contrat) */
@@ -343,7 +344,7 @@ export function buildMinutesRenderModel(bindings: readonly Binding[], data: Minu
     const label = b.label || b.slot;
     if (b.kind === 'scalar') {
       const r = resolveMinutesScalar(b.source, data);
-      model.scalars[b.slot] = { text: r.text, label, ...(r.bare !== undefined ? { bare: r.bare } : {}) };
+      model.scalars[b.slot] = { text: r.text, label, ...(r.bare !== undefined ? { bare: r.bare } : {}), ...(r.text === null && b.empty ? { empty: b.empty } : {}) };
       if (r.text === null) missing.push({ slot: b.slot, rowKey: null, column: null, label, reason: r.reason ?? 'Valeur absente' });
       continue;
     }
@@ -358,7 +359,7 @@ export function buildMinutesRenderModel(bindings: readonly Binding[], data: Minu
       for (const c of b.columns) {
         const r = resolveSectionColumn(c.source, s);
         const cellLabel = `${s.title} — ${c.label}`;
-        cells[c.column] = { text: r.text, label: cellLabel };
+        cells[c.column] = { text: r.text, label: cellLabel, ...(r.text === null ? { empty: c.empty ?? LIST_EMPTY } : {}) };
         if (r.text === null) missing.push({ slot: b.slot, rowKey: s.key, column: c.column, label: cellLabel, reason: r.reason ?? 'Valeur absente' });
       }
       model.lists[b.slot]!.rows.push({ key: s.key, cells });

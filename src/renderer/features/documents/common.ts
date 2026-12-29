@@ -34,8 +34,9 @@ export const SOURCE_LABELS: Record<VersionSource, string> = {
 const WRITTEN_HERE = ['Page créée dans Project OS', 'Modifiée dans Project OS'];
 
 /** Origine montrée d'une version : une saisie dans Project OS ou une fusion n'est pas un fichier ajouté (G-documents-10). */
-export function versionOrigin(v: Pick<DocumentVersion, 'source' | 'note' | 'merged' | 'fileName'>): string {
+export function versionOrigin(v: Pick<DocumentVersion, 'source' | 'note' | 'merged' | 'resumedFrom' | 'fileName'>): string {
   if (v.source !== 'imported') return SOURCE_LABELS[v.source];
+  if (v.resumedFrom) return 'Reprise';
   if (v.merged) return 'Fusionnée';
   if (isDiagramFileName(v.fileName) || WRITTEN_HERE.some((start) => v.note?.startsWith(start))) return 'Écrite dans Project OS';
   return SOURCE_LABELS.imported;

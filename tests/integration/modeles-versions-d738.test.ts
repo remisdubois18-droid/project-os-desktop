@@ -130,6 +130,8 @@ describe('sur un ordinateur', () => {
       writeFileSync(filePath, typeof value === 'string' ? value : JSON.stringify(value));
       await expect(app.call('template.readFile', { filePath })).rejects.toMatchObject({ code });
     };
+    // C-01 : un fichier absent, ou un dossier du chemin qui n'en est pas un, est dit introuvable.
+    for (const absent of [join(out, 'absent.posmodele'), join(out, 'absent', 'x.posmodele')]) await expect(app.call('template.readFile', { filePath: absent })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     const good = { format: 'project-os/modele', formatVersion: 1, sorte: 'work', nom: 'Note', texte: [], contenu: page('a') };
     await refused('bonjour');
     await refused({ ...good, format: 'autre' });

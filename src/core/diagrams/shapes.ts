@@ -29,6 +29,8 @@ export interface ShapeDrawing {
   lines?: string;
   /** Part de la largeur laissée au texte. */
   textWidth: number;
+  /** Hauteur prise en haut par le dessin : le texte se centre dessous. */
+  textTop?: number;
 }
 
 const n = (v: number) => String(Math.round(v * 100) / 100);
@@ -49,7 +51,7 @@ export function shapeDrawing(shape: DiagramShape, w: number, h: number): ShapeDr
       const ry = Math.min(h * 0.15, 12);
       const rx = n(w / 2);
       const top = `${rx},${n(ry)} 0 0 `;
-      return { outline: `M0,${n(ry)}A${top}1 ${n(w)},${n(ry)}V${n(h - ry)}A${top}1 0,${n(h - ry)}Z`, lines: `M0,${n(ry)}A${top}0 ${n(w)},${n(ry)}`, textWidth: 0.86 };
+      return { outline: `M0,${n(ry)}A${top}1 ${n(w)},${n(ry)}V${n(h - ry)}A${top}1 0,${n(h - ry)}Z`, lines: `M0,${n(ry)}A${top}0 ${n(w)},${n(ry)}`, textWidth: 0.86, textTop: 2 * ry };
     }
     case 'subprocess': {
       const bar = Math.min(w * 0.07, 12);

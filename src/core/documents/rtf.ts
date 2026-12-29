@@ -18,7 +18,7 @@
  * pour chaque élément. Le reste de la source est repris à l'identique.
  */
 import { PosError } from '../contracts/errors';
-import { cellTag, emptyListTag, EMPTY_LIST_TEXT, missingMarker, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderModel, type RenderReport } from './wordml';
+import { cellTag, emptyListTag, EMPTY_LIST_TEXT, emptyText, parsePlaceholder, parseTag, PLACEHOLDER_RE, RenderBudget, scalarTag, type PartInspection, type ReadControl, type RenderCell, type RenderModel, type RenderReport } from './wordml';
 import { readValue } from './missing-marker';
 import { xmlLineText } from './xml';
 
@@ -644,9 +644,9 @@ export function renderRtf(p: RtfParse, model: RenderModel, budget = new RenderBu
   }
   for (const m of usable) if (![...listRows.keys()].some((r) => m.charStart >= r.charStart && m.charStart < r.charEnd)) plan.spend(valueSize(m, null));
 
-  const value = (tag: string, cell: { text: string | null; label: string }, where: { slot: string; rowKey: string | null; column: string | null }): string => {
+  const value = (tag: string, cell: RenderCell, where: { slot: string; rowKey: string | null; column: string | null }): string => {
     const absent = cell.text === null;
-    const text = absent ? missingMarker(cell.label) : cell.text!;
+    const text = absent ? emptyText(cell.label, cell.empty ?? 'mark') : cell.text!;
     budget.spend(text.length);
     if (absent) report.missing.push({ ...where, label: cell.label });
     else if (!report.filled.includes(where.slot)) report.filled.push(where.slot);

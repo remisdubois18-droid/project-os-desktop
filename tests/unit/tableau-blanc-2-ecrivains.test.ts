@@ -265,9 +265,10 @@ describe('TB-2 — écrivain SVG du tableau blanc', () => {
     expect(el('rect', { x: 1 })).toBe('<rect x="1"/>');
     expect(Object.keys(PALETTE)).toEqual(['neutral', 'blue', 'green', 'yellow', 'orange', 'red', 'purple']);
     // Empreinte relevée sur `svg-writer.ts` **avant** le passage (tête `bac809427`) : trois dessins, à l'octet.
+    // Refaite pour SD-15 : seule l'étiquette du lien trop court de la carte hostile a changé de place.
     const all = [diagramSvg(sampleMindmap(), { title: 'Carte du projet' }), diagramSvg(sampleProcedure()), diagramSvg(hostileMindmap())].map((d) => d.svg).join('\n');
-    expect(all).toHaveLength(9686);
-    expect(createHash('sha256').update(all).digest('hex')).toBe('c7e2f05fd762391526bded88725166263720e72d98c2dd0a28e52987101b74b8');
+    expect(all).toHaveLength(9685);
+    expect(createHash('sha256').update(all).digest('hex')).toBe('72668c2b93a0826d4406a4bbb9fd3f0ad02330ab41b23c46f98ae2cba96b6028');
   });
 
   it('branché par l’index (TB-3) : l’écrivain et le plan du tableau blanc y sont ; les pièces internes de l’écrivain n’y sont pas', () => {

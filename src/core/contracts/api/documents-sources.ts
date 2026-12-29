@@ -111,18 +111,26 @@ export const LIST_FILTERS = ['all', 'open', 'closed'] as const;
 /** Objets listés : tous, ouverts (catégories à faire / en cours ou sans workflow), terminés ou annulés. */
 export type ListFilter = (typeof LIST_FILTERS)[number];
 
+/** D-882 : ce qui s'écrit quand la donnée est vide : « À compléter : … » surligné, rien, ou un tiret. */
+export const EMPTY_CHOICES = ['mark', 'blank', 'dash'] as const;
+export type EmptyChoice = (typeof EMPTY_CHOICES)[number];
+
 export interface ScalarBinding {
   slot: string;
   kind: 'scalar';
   source: SourcePath;
   /** Libellé de la source au moment de la correspondance (détection d'un champ renommé). */
   label: string;
+  /** Absent : « À compléter », ou rien dans l'en-tête et le pied de page. */
+  empty?: EmptyChoice | undefined;
 }
 
 export interface ListColumnBinding {
   column: string;
   source: SourcePath;
   label: string;
+  /** Absent : la case reste vide. */
+  empty?: EmptyChoice | undefined;
 }
 
 export interface ListBinding {

@@ -196,7 +196,7 @@ describe('TB-3 — exports d’un tableau blanc par le service, depuis la versio
     expect(html).toContain(`content="${PRINT_CSP.replace(/"/g, '&quot;')}"`);
     expect(html).toContain('<h1>Tableau de l’atelier</h1>');
     expect(html).toMatch(/· Tableau blanc · version 1</);
-    expect(html).toContain(diagramSvg(sampleWhiteboard()).svg.replace('<svg ', '<svg style="max-width: 100%; height: auto;" '));
+    expect(html).toContain(diagramSvg(sampleWhiteboard()).svg.replace('<svg ', '<svg style="max-width: 100%; max-height: 130mm; height: auto;" '));
     expect(html.indexOf('Note : À faire lundi')).toBeGreaterThan(html.indexOf('</svg>'));
     expect(html).toContain('« Instruction » → « Complet ? » (ensuite)');
     expect(html).not.toContain('tache-secrete-0001');
