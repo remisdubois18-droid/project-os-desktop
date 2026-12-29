@@ -2,7 +2,7 @@
 import { memo, type ReactNode } from 'react';
 import type { Item, ModuleCell } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
-import type { LabelRecord } from '../../../../core/domain/labels';
+import type { LabelColorKey, LabelRecord } from '../../../../core/domain/labels';
 import { findType, findWorkflow } from '../../../../core/domain/method-model';
 import { isModuleColumn } from '../../../../core/domain/view-columns';
 import { dueDate } from '../../../../core/domain/work-due';
@@ -36,6 +36,8 @@ export interface ListRowProps {
   labels: readonly LabelRecord[] | null;
   /** Projet modifiable : cases et modification sur place. */
   writable: boolean;
+  /** Couleur donnée par une condition (D-1092) ; la légende de la vue dit laquelle. */
+  color?: LabelColorKey | undefined;
   selected: boolean;
   /** Case pour choisir la ligne ; `false` : la liste n'a pas de geste sur plusieurs lignes. */
   choosable?: boolean;
@@ -91,7 +93,7 @@ export const ListRow = memo(function ListRow(p: ListRowProps) {
     );
   };
   return (
-    <tr data-item-id={i.id} data-item-ref={i.ref} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
+    <tr data-item-id={i.id} data-item-ref={i.ref} data-item-color={p.color} className={[lateColumn ? 'is-overdue' : '', p.selected ? 'is-chosen' : ''].filter(Boolean).join(' ') || undefined}>
       {columns.map((c, at) => (
         <td key={c}>
           {at === 0 && writable && p.choosable !== false && (

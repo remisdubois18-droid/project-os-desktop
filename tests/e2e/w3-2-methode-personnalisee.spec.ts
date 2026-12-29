@@ -537,8 +537,8 @@ test('W3-2 — de « Créer une méthode » au projet migré, par l’écran seu
     await tranches.getByRole('button', { name: 'Repasser en « À compléter »' }).click();
     await expect(tranches).toContainText('À compléter — décidé par');
     await expect(page.getByRole('button', { name: 'Annuler le changement de version' })).toHaveCount(0);
-    // Sans le bouton, l’écran doit dire pourquoi (guide 08 : « possible tant que le projet n’a pas été modifié »).
-    await expect(page.locator('ul.migration-history').filter({ hasText: /→/ })).toContainText('retour impossible : le projet a changé depuis');
+    // D-1091 : le projet a changé, le retour se fait en gardant le travail.
+    await expect(page.getByRole('button', { name: /^Revenir à la version 1\.0\.0 en gardant le travail/ })).toBeVisible();
     await ecran(page, 'migration sans retour possible');
   });
 

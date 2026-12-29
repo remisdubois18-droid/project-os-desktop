@@ -1,0 +1,45 @@
+@layer ecrans {
+/* Couleurs selon une condition (D-1092) : un fond clair et un trait franc ; la légende, au-dessus de la vue, dit ce que chaque couleur veut dire. */
+[data-item-color] { --tint: var(--label-gris-border); --tint-bg: var(--label-gris-bg); }
+[data-item-color='bleu'] { --tint: var(--label-bleu-border); --tint-bg: var(--label-bleu-bg); }
+[data-item-color='vert'] { --tint: var(--label-vert-border); --tint-bg: var(--label-vert-bg); }
+[data-item-color='jaune'] { --tint: var(--label-jaune-border); --tint-bg: var(--label-jaune-bg); }
+[data-item-color='orange'] { --tint: var(--label-orange-border); --tint-bg: var(--label-orange-bg); }
+[data-item-color='rouge'] { --tint: var(--label-rouge-border); --tint-bg: var(--label-rouge-bg); }
+[data-item-color='violet'] { --tint: var(--label-violet-border); --tint-bg: var(--label-violet-bg); }
+[data-item-color='rose'] { --tint: var(--label-rose-border); --tint-bg: var(--label-rose-bg); }
+
+}
+/* Après l'apparence commune des cartes et des barres. */
+@layer apparence {
+.view-list .table tbody tr[data-item-color] > td { background: color-mix(in srgb, var(--tint-bg) 55%, var(--surface)); }
+.view-list .table tbody tr[data-item-color] > td:first-child { box-shadow: inset 4px 0 0 var(--tint); }
+.view-list .table tbody tr[data-item-color].is-chosen > td { background: var(--tint-bg); }
+.kanban-card[data-item-color] { background: color-mix(in srgb, var(--tint-bg) 55%, var(--surface)); box-shadow: inset 4px 0 0 var(--tint), var(--card-shadow); }
+.calendar-items > li[data-item-color] > .calendar-chip.calendar-chip:not(.closed), .calendar-items > li[data-item-color].is-lane-end > .calendar-chip:not(.closed), .calendar-items > li[data-item-color] > .calendar-tail:not(.is-closed, .is-cancelled) { border-left-color: var(--tint) !important; background: var(--tint-bg); }
+/* Frise : le même fond et le même trait que dans le Gantt, devant le bleu de départ et le vert d'une tâche finie. */
+.timeline-track .timeline-bar[data-item-color]:not(.is-milestone) { background: var(--tint-bg); box-shadow: inset 4px 0 0 var(--tint), inset 0 0 0 1px var(--tint); color: var(--text); }
+/* Gantt : la couleur passe devant le bleu de départ et le vert d'une tâche finie ; le rouge d'une tâche bloquée reste devant elle. */
+.pos-gantt .wx-bar:has(.pos-gantt-tint) { isolation: isolate; }
+.pos-gantt-tint { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: var(--tint-bg); box-shadow: inset 4px 0 0 var(--tint), inset 0 0 0 1px var(--tint); pointer-events: none; }
+.pos-gantt .wx-bar:has(.pos-gantt-tint) .pos-gantt-bar:not(.is-narrow) { color: var(--text); }
+
+}
+@layer ecrans {
+.item-colors-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 6px 0 0; padding: 0; color: var(--text-2); font-size: var(--size-small); list-style: none; }
+.item-colors-legend > li { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.item-colors-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--tint); border-radius: 4px; background: var(--tint-bg); box-shadow: inset 4px 0 0 var(--tint); }
+
+.color-rules { display: grid; gap: 10px; margin: 0 0 12px; padding: 0; list-style: none; }
+.color-rule { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.color-rule-head { display: flex; align-items: center; gap: 8px; }
+.color-rule-head > strong { flex: 1 1 auto; }
+.color-rule .filter-rules { margin: 0; }
+
+.list-totals > td { border-top: 2px solid var(--border-strong); background: var(--surface); vertical-align: top; }
+.list-total { display: grid; justify-items: start; gap: 2px; }
+.list-total > select { width: auto; max-width: 100%; min-height: 28px; padding: 2px 22px 2px 6px; border-color: transparent; background-color: transparent; color: var(--muted); font-size: var(--size-small); }
+.list-total > select:is(:hover, :focus-visible) { border-color: var(--border-strong); background-color: var(--surface-2); }
+.list-total > strong { padding-inline: 6px; font-variant-numeric: tabular-nums; }
+.list-group-total { margin-inline-start: 14px; color: var(--text-2); font-size: var(--size-small); font-weight: var(--weight-normal); }
+}

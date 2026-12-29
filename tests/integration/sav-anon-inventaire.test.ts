@@ -1098,7 +1098,7 @@ describe('inventaire fermé de l’export anonymisé (R5)', () => {
           'workload.result.options[].writes[].parts.after[].resource',
         ],
       },
-      ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]'] },
+      ui_preferences: { data: ['searches[].person.name', 'lists.*.saved[].display.filter.people[]', 'lists.*.saved[].display.filter.rules.groups[].rules[].people[]', 'colors[].rules.groups[].rules[].people[]'] },
     });
     expect(treated('doc_review_reviewers', 'reviewer_account_id')).toEqual(['identifiant de compte']);
     expect(treated('doc_review_circuits', 'created_by_actor_id')).toEqual(['identifiant de compte']);

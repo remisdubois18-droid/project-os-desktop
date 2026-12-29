@@ -7,7 +7,7 @@
  */
 import { useId, useState, type DragEvent, type KeyboardEvent, type MouseEvent } from 'react';
 import type { Item, ModuleCell } from '../../../../core/contracts/entities';
-import type { LabelRecord } from '../../../../core/domain/labels';
+import type { LabelColorKey, LabelRecord } from '../../../../core/domain/labels';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { HIDDEN_BY_DEFAULT, type CardDetail } from '../../../../core/domain/board-display';
 import { isRollupColumn, rollupColumn } from '../../../../core/domain/rollups';
@@ -86,13 +86,15 @@ export interface KanbanCardProps {
   compact?: boolean;
   cover?: CardCover | undefined;
   since?: number | undefined;
+  /** Couleur donnée par une condition (D-1092) ; la légende du tableau dit laquelle. */
+  color?: LabelColorKey | undefined;
   /** Durée conseillée, quand la carte l'a dépassée (D-632). */
   advised?: number | undefined;
   /** Tableau qui réunit plusieurs projets (D-614) : code du projet, et son nom entier. */
   project?: { code: string; name: string } | undefined;
 }
 
-export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, advised, project }: KanbanCardProps) {
+export function KanbanCard({ color, item: i, def, stateLabels, dragging, overdue, blocked, today, datePassed, dropSpot, readOnly, computedKeys, computed, onOpen, onPick, onDragStart, onDragEnd, onKeyDown, labels = [], onLabels, onAssign, counts, done, archive, choice, menu, hidden = HIDDEN_BY_DEFAULT, extraFields = [], compact = false, cover, since, advised, project }: KanbanCardProps) {
   const type = findType(def, i.typeKey);
   const assignee = roleOf(def, i, 'assignee');
   const due = dueOr(def, i, dateOf(def, i, 'due', 'date'));
@@ -130,6 +132,7 @@ export function KanbanCard({ item: i, def, stateLabels, dragging, overdue, block
       draggable={!readOnly && !choice}
       data-item-ref={i.ref}
       data-item-id={i.id}
+      data-item-color={color}
       {...(done?.isDone ? { 'data-done': 'true' } : {})}
       onDragStart={onDragStart}
       onDragEnd={onDragEnd}

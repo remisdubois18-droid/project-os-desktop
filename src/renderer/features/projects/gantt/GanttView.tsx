@@ -613,8 +613,8 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     return () => cancelAnimationFrame(frame);
   }, [scalePlan.level]);
   const tasks = useMemo<ITask[]>(
-    () => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, { dayPx: scalePlan.dayWidth, today, blocked, late, limits }),
-    [shownRows, model.cancelled, scheduled, refMap, progress, scalePlan.dayWidth, today, blocked, late, limits],
+    () => ganttTasks({ rows: shownRows, cancelled: model.cancelled }, scheduled, refMap, progress, { dayPx: scalePlan.dayWidth, today, blocked, late, limits, colors: filter.colors.byId }),
+    [shownRows, model.cancelled, scheduled, refMap, progress, scalePlan.dayWidth, today, blocked, late, limits, filter.colors.byId],
   );
   const tableRows: PlanTableRow[] = shownRows.map((r) => {
     const item = itemById.get(r.id);
@@ -856,7 +856,7 @@ export function GanttView({ view, ctx, drawing = 'bars' }: { view: ViewDef; ctx:
     <div className="view gantt" data-view={view.key} data-testid="gantt-view" data-filter-frame="" {...filter.frameProps}>
       {/* F1 (UI-R01) : fin du planning, chemin critique, échanges et recalcul sur la ligne du bouton « Filtrer ». */}
       <KanbanFilterBar
-        {...filter.barProps}
+        {...{ ...filter.barProps, colors: filter.colors }}
         inline={
           <div className="gantt-plan-bar" data-testid="gantt-plan-bar">
             {calendar !== null && planFinish && (
@@ -1451,6 +1451,7 @@ function GanttBarText({ data }: { data: ITask }) {
   const limitMark = limit && <span className={`pos-gantt-limit${limit.missed ? ' is-missed' : ''}`} style={{ left: `${limit.left}px` }} aria-hidden="true" title={M.limitTitle(limit.day, limit.missed)} data-testid="gantt-limit" />;
   return (
     <>
+      {data.posColor && <span className="pos-gantt-tint" data-item-color={String(data.posColor)} aria-hidden="true" />}
       <span className={cls} data-pos-critical={data.posCritical ? 'true' : 'false'} {...(data.posParent ? { 'data-pos-parent': 'true' } : {})} title={String(data.text ?? '')}>
         {data.type === 'milestone' ? '' : String(data.text ?? '')}
       </span>

@@ -311,10 +311,17 @@ virgule. Une ligne « Exemple » montre le résultat.
 Un champ calculé se remplit seul, à partir des autres.
 
 1. Cochez **Champ calculé (formule)**.
-2. Choisissez l’opération et les champs à utiliser.
+2. Écrivez la formule comme dans un tableur, par exemple `=ARRONDI([Charge] * [Prix d’une journée]; 2)`.
+   Un clic sur le nom d’un champ l’écrit à votre place.
 3. Vérifiez le résultat sous **Aperçu sur des valeurs d’exemple**.
 
-L’éditeur signale les erreurs, par exemple un texte dans une multiplication.
+L’éditeur propose les champs et les fonctions pendant que vous tapez. Il signale les erreurs, par exemple un texte dans une multiplication.
+
+**À savoir :**
+
+- **Fonctions** montre celles qui existent, avec un exemple. Les noms français et anglais sont compris : `SI` ou `IF`, `SOMME` ou `SUM`.
+- Les valeurs se séparent par un point-virgule. Les décimales s’écrivent avec une virgule ou un point.
+- **Construire avec des listes** compose la même formule sans rien écrire.
 
 ![Charge multipliée par le prix d’une journée, et l’aperçu du résultat](images/img-studio-calcul.webp)
 
@@ -1214,7 +1221,7 @@ Pour une méthode prête à l’emploi, ajoutez d’abord la version la plus ré
 La même personne peut ensuite cliquer sur **Repasser en « À compléter »**, dans la **Fiche projet**.
 
 Pour revenir en arrière, cliquez sur **Annuler le changement de version**, dans la liste **Changements de version**.
-Ce bouton disparaît dès que le projet a changé depuis.
+Si le projet a changé depuis, **Revenir à la version … en gardant le travail…** prend sa place.
 
 **À savoir :**
 
@@ -1249,7 +1256,7 @@ Les éléments, leurs valeurs et leur historique sont gardés.
 
 - Les modèles de documents de l’ancienne méthode ne servent plus au projet.
 - La disposition de votre tableau de bord est reprise si aucun projet n’utilise encore la copie. **Revenir à la méthode** la retire.
-- Seul **Annuler le changement de version** rend la méthode de départ.
+- La liste **Changements de version** permet de revenir à la méthode de départ, même après avoir travaillé.
 - Une méthode sans lien avec celle du projet n’est pas proposée. Une copie importée d’un autre Espace de travail non plus.
 
 ### Comparer avec un autre projet

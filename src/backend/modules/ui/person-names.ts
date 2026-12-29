@@ -2,11 +2,11 @@
  * Personne d'une recherche enregistrée (D-600) : elle suit le renommage et la fusion. C'est un raccourci, pas une citation : elle n'empêche pas le
  * retrait. Le titre donné à la recherche et ses mots restent tels que la personne les a écrits.
  */
-import { filterCites, mapFilterPeople } from '../../../core/domain/filter-rules';
+import { filterCites, mapFilterPeople, mapRulesPeople } from '../../../core/domain/filter-rules';
 import { sameName } from '../../../core/domain/workcal-resolve';
 import type { PersonNameHolder } from '../../../core/people/fields';
 import { readDocument } from '../../../core/ui/layout';
-import { changeSavedLists } from '../../workspace/saved-lists';
+import { changeListColors, changeSavedLists } from '../../workspace/saved-lists';
 import type { WorkspaceSession } from '../../workspace/session';
 
 export class SavedSearchNames implements PersonNameHolder {
@@ -37,7 +37,7 @@ export class SavedSearchNames implements PersonNameHolder {
 /** Personnes du filtre d'une vue de liste enregistrée (D-921) : mêmes règles qu'une recherche. */
 export class SavedListNames implements PersonNameHolder {
   readonly ofWorkspace = true;
-  readonly what = ['vue de liste enregistrée', 'vues de liste enregistrées'] as const;
+  readonly what = ['vue de liste ou couleur enregistrée', 'vues de liste ou couleurs enregistrées'] as const;
   constructor(private readonly s: WorkspaceSession) {}
 
   usage(): number {
@@ -45,7 +45,11 @@ export class SavedListNames implements PersonNameHolder {
   }
 
   replace(from: string, to: string): number {
-    return changeSavedLists(this.s, (view) => {
+    const colors = changeListColors(this.s, (c) => {
+      const rules = mapRulesPeople(c.rules, (p) => (sameName(p, from) ? to : p));
+      return rules === c.rules ? c : { ...c, rules };
+    });
+    return colors + changeSavedLists(this.s, (view) => {
       const filter = view.display.filter;
       if (!filter || !filterCites(filter, (p) => sameName(p, from))) return view;
       const next = mapFilterPeople(filter, (p) => (sameName(p, from) ? to : p));

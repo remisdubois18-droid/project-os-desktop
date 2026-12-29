@@ -60,6 +60,8 @@ import type { FilterKeys } from './use-shared-filter';
 import { FilterRulesEditor } from '../../../components/FilterRulesEditor';
 import { SmallWindowGroup } from '../../../components/SmallWindowGroup';
 import type { ViewConditionInfo } from './use-view-condition';
+import { ItemColorsButton, ItemColorsLegend } from '../colors/ItemColorsBar';
+import type { ItemColors } from '../colors/use-item-colors';
 import type { RulesInfo } from './use-filter-fields';
 import { useViewToolbarExtra } from './view-toolbar-extra';
 import { DUE_RANGES, EMPTY_FILTER, FILTER_MAX_TEXT, dueRangesOf, isFilterActive, type DueRange, type KanbanFilter } from './kanban-filter';
@@ -100,13 +102,15 @@ export interface KanbanFilterBarProps {
   inline?: ReactNode;
   /** Condition de la vue réglée par la méthode (D-597) : dite sous la barre, levée ou remise d'un clic. */
   condition?: ViewConditionInfo | null;
+  /** Couleurs selon une condition (D-1092) : seulement dans une vue qui les montre. */
+  colors?: ItemColors;
   /** Conditions sur les autres informations (D-920). Absent : la fenêtre n'en propose pas. */
   rules?: RulesInfo;
 }
 
 const toggle = <T,>(list: readonly T[], value: T, on: boolean): T[] => (on ? [...list.filter((v) => v !== value), value] : list.filter((v) => v !== value));
 
-export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null, rules }: KanbanFilterBarProps) {
+export function KanbanFilterBar({ filter, onChange, labels, people, hidden, doneInfo = null, defaultOpen = false, shared = false, what = 'cartes', me = null, otherView = false, keys, inline, condition = null, rules, colors }: KanbanFilterBarProps) {
   const [open, setOpen] = useState(defaultOpen);
   const extra = useViewToolbarExtra();
   const active = isFilterActive(filter);
@@ -133,6 +137,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
         <Button size="sm" className="kanban-filter-open" data-testid="kanban-filter-open" aria-haspopup="dialog" onClick={() => setOpen(true)}>
           {FILTER_BUTTON}
         </Button>
+        {colors && <ItemColorsButton colors={colors} />}
         {!otherView && doneInfo && doneInfo.done > 0 && (
           <span className="kanban-done-count small muted" data-testid="kanban-done-count">
             {boardDoneSentence(doneInfo.done, doneInfo.total)}
@@ -177,6 +182,7 @@ export function KanbanFilterBar({ filter, onChange, labels, people, hidden, done
           </SmallWindowGroup>
         )}
       </div>
+      {colors && <ItemColorsLegend colors={colors} />}
       {condition && (condition.hidden > 0 || !condition.on) && (
         <p className="kanban-filter-condition small muted" data-testid="view-condition" data-hidden-count={condition.on ? condition.hidden : 0}>
           {condition.on ? viewConditionOn(condition.text, condition.hidden, what) : viewConditionOff(what)}{' '}
