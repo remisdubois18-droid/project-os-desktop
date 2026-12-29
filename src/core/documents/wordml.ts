@@ -27,7 +27,7 @@ export {
   checkParagraphChars,
   elementTextSize,
 } from './wordml-slots';
-export { missingMarker } from './missing-marker';
+export { emptyText, missingMarker } from './missing-marker';
 export {
   type SlotUsage,
   type TemplateProblem,

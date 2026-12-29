@@ -58,13 +58,20 @@ describe('SCHEMAS T4 — export PDF', () => {
     expect(html).toContain('<h1>Instruction d’une demande</h1>');
     // La figure est exactement le dessin du noyau pour la version rangée.
     const drawn = diagramSvg(sampleProcedure()).svg;
-    expect(html).toContain(drawn.replace('<svg ', '<svg style="max-width: 100%; height: auto;" '));
+    expect(html).toContain(drawn.replace('<svg ', '<svg style="max-width: 100%; max-height: 130mm; height: auto;" '));
     // Le plan suit la figure.
     expect(html.indexOf('1. Début : Réception de la demande')).toBeGreaterThan(html.indexOf('</svg>'));
     expect(html).toContain('si « Oui » alors étape 4 ; si « Non » alors étape 2');
     expect(html).toMatch(/Produit par Project OS le \d+ \S+ \d{4} à \d\d:\d\d/);
     expect(html).not.toMatch(/<script|<img|<link|<iframe|href=|url\(/i);
     expect(events()).toBe(before);
+  });
+
+  it('dessin seul : sans le plan écrit (SD-16)', async () => {
+    const id = await create(sampleProcedure(), 'Instruction');
+    await app.call('documents.exportDiagram', { documentId: id, format: 'pdf', plan: false, targetPath: join(env.root, 'dessin.pdf') });
+    expect(printer.calls[0]!.html).toContain('</svg>');
+    expect(printer.calls[0]!.html).not.toContain('1. Début : Réception de la demande');
   });
 
   it('une version ancienne s’imprime par son identifiant ; la version dit laquelle', async () => {

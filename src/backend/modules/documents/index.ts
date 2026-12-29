@@ -535,6 +535,7 @@ function createDocumentsHandlers(ctx: ModuleContext): Handlers<(keyof DocumentsA
     'documents.search': (p) => d().search(p.projectId, p.query, p.includeArchived),
     'documents.setArchived': (p) => d().setArchived(p.documentId, p.archived),
     'documents.keepCurrentVersion': (p) => d().keepCurrentVersion(p),
+    'documents.resumeVersion': (p) => d().resumeVersion(p),
     'documents.divergences': (p) => d().divergences(p.documentId, p.versionId),
     'documents.reusePlan': (p) => d().reusePlan(p),
     'documents.reuseSources': (p) => d().reuseSources(p),

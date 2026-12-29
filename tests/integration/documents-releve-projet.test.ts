@@ -32,7 +32,7 @@ import { DIGEST_REUSE } from '../../src/backend/modules/documents/service-suppor
 import { DocumentService } from '../../src/backend/modules/documents/service';
 import { sha256 } from '../../src/backend/util/hash';
 import type { WorkspaceSession } from '../../src/backend/workspace/session';
-import { writeDocx } from '../fixtures/documents/docx-builder';
+import { bigDocx, writeDocx } from '../fixtures/documents/docx-builder';
 import { NOTE_BINDINGS, NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
@@ -291,7 +291,7 @@ describe('constat 4 inversé par D-SD-5 (T2b) : copie de travail au-delà de l�
 
   it('60 Mo : « Relire » l’enregistre comme version ; « Vérifier les fichiers modifiés » et le retour n’ont plus rien à relever', async () => {
     const d = await importDocx('Compte rendu');
-    const big = Buffer.alloc(60 * MIO, 1);
+    const big = bigDocx(60 * MIO, 1);
     writeFileSync(d.workingPath!, big);
     expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     expect(await app.call('documents.syncExternal', { projectId })).toEqual([]);
@@ -302,7 +302,7 @@ describe('constat 4 inversé par D-SD-5 (T2b) : copie de travail au-delà de l�
 
   it('60 Mo, retour dans l’application : relevée comme version par le relevé automatique', async () => {
     const d = await importDocx('Compte rendu');
-    const big = Buffer.alloc(60 * MIO, 4);
+    const big = bigDocx(60 * MIO, 4);
     writeFileSync(d.workingPath!, big);
     expect(await app.call('documents.syncExternal', { projectId, automatic: true })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     expect((await versionsDetail(d.item.id))[1]).toEqual([2, 'external', big.length, sha256(big)]);
@@ -311,18 +311,18 @@ describe('constat 4 inversé par D-SD-5 (T2b) : copie de travail au-delà de l�
   it('60 Mo : génération, import d’une version et archivage conservent d’abord la modification comme version', async () => {
     const t = await publishedTemplate();
     const d = await importDocx('Compte rendu');
-    const big = Buffer.alloc(60 * MIO, 2);
+    const big = bigDocx(60 * MIO, 2);
     writeFileSync(d.workingPath!, big);
     await app.call('documents.generate', { projectId, templateId: t.id, documentId: d.item.id });
     expect((await versionsDetail(d.item.id)).map(([v, source]) => [v, source])).toEqual([[1, 'imported'], [2, 'external'], [3, 'generated']]);
     expect((await versionsDetail(d.item.id))[1]).toEqual([2, 'external', big.length, sha256(big)]);
 
-    const again = Buffer.alloc(60 * MIO, 5);
+    const again = bigDocx(60 * MIO, 5);
     writeFileSync(d.workingPath!, again);
     await app.call('documents.importVersion', { documentId: d.item.id, sourcePath: writeDocx(join(env.root, 'v5.docx')) });
     expect((await versionsDetail(d.item.id)).slice(3).map(([v, source, size]) => [v, source, size])).toEqual([[4, 'external', again.length], [5, 'imported', expect.any(Number)]]);
 
-    const last = Buffer.alloc(60 * MIO, 6);
+    const last = bigDocx(60 * MIO, 6);
     writeFileSync(d.workingPath!, last);
     await app.call('documents.setArchived', { documentId: d.item.id, archived: true });
     const after = await app.call('documents.get', { documentId: d.item.id });
@@ -332,7 +332,7 @@ describe('constat 4 inversé par D-SD-5 (T2b) : copie de travail au-delà de l�
 
   it('50 Mo tout juste : enregistrée comme version, comme à l’import', async () => {
     const d = await importDocx('Compte rendu');
-    const limit = Buffer.alloc(50 * MIO, 3);
+    const limit = bigDocx(50 * MIO, 3);
     writeFileSync(d.workingPath!, limit);
     expect(await app.call('documents.syncExternal', { documentId: d.item.id })).toEqual([{ documentId: d.item.id, ref: d.item.ref, version: 2 }]);
     const v2 = (await app.call('documents.get', { documentId: d.item.id })).versions[1]!;

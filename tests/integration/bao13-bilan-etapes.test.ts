@@ -127,9 +127,9 @@ describe('BAO-13 étape 2 — bilan v2 généré par le propriétaire (mode indi
     expect(exited.slice(0, 10)).toBe(today);
     const row = (key: string) => ['etape', 'statut', 'jalon', 'fin_prevue', 'validee_le'].map((c) => slotTextOrNull(xml, `etapes[${key}].${c}`));
     expect(row('cadrage')).toEqual(['Cadrage', 'Passée', 'Lancement décidé', '01/10/2026', fr(today)]);
-    expect(row('conception')).toEqual(['Conception générale', 'En cours', 'Conception validée', '15/12/2026', null]);
-    expect(row('realisation')).toEqual(['Réalisation itérative', 'À venir', 'Réalisation terminée', null, null]);
-    expect(row('cloture')).toEqual(['Clôture', 'À venir', 'Projet clos', null, null]);
+    expect(row('conception')).toEqual(['Conception générale', 'En cours', 'Conception validée', '15/12/2026', '']);
+    expect(row('realisation')).toEqual(['Réalisation itérative', 'À venir', 'Réalisation terminée', '', '']);
+    expect(row('cloture')).toEqual(['Clôture', 'À venir', 'Projet clos', '', '']);
     expect(slotText(xml, 'etape_actuelle')).toBe('Conception générale');
     expect(slotText(xml, 'jalon_a_franchir')).toBe('Conception validée');
     // Nombres : ceux de computeCockpit à la date de génération (aucun second calcul).

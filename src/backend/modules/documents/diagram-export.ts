@@ -7,9 +7,7 @@
  * (`prepareExportTarget`, `writeExportFile`) ; le nom est contrôlé d'abord (ni « : », ni nom réservé de Windows, ni nom de
  * programme), rien n'est lu ni écrit si la destination est refusée.
  *
- * `.vsdx` : conversion du modèle vers le graphe de l'écrivain existant (`diagramToVsdxGraph`), puis `vsdxParts` **inchangé** ;
- * l'archive est composée en mémoire (`packageBytes`, comme `documents/vsdx.ts`) et écrite par l'aide R-41. L'écrivain recalcule la
- * disposition et ne dessine que des rectangles : positions, losanges, couleurs et couloirs dessinés sont perdus (dit à l'écran et au guide).
+ * `.vsdx` : `diagramVsdxParts` dessine la page comme l'écran (D-884) ; l'archive est composée en mémoire (`packageBytes`) et écrite par l'aide R-41.
  *
  * PDF : même chaîne que `timeline-pdf.ts` — `printHtml`, port d'impression `ctx.print.htmlToPdf` (A4 paysage), contrôle `%PDF-` avant
  * écriture. La figure est donnée à `printHtml` sous forme de **modèle** (celui relu ici), jamais de SVG : `printHtml` le revalide et le
@@ -21,9 +19,8 @@
 import { basename, extname } from 'node:path';
 import type { ApiParams, ApiResult } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
-import { checkPngBytes, diagramSvg, diagramToVsdxGraph, pngMatchesDrawing, type DiagramExportFormat } from '../../../core/diagrams';
+import { checkPngBytes, diagramSvg, diagramVsdxParts, pngMatchesDrawing, type DiagramExportFormat } from '../../../core/diagrams';
 import { printedBy, printHtml } from '../../../core/documents/print-html';
-import { vsdxParts } from '../../../core/formats/vsdx-writer';
 import { isWindowsReservedName } from '../../../core/domain/archive-paths';
 import { isProgramFile } from '../../../core/documents/program-files';
 import { prepareExportTarget, writeExportFile, type ExportTarget, type ExportWritten } from '../../util/export-target';
@@ -82,14 +79,14 @@ export async function exportDiagram(ctx: ModuleContext, p: ApiParams<'documents.
   else if (p.format === 'vsdx') {
     // TABLEAU-BLANC (TB-3) : jamais de `.vsdx` pour un tableau blanc (tracés et notes sans équivalent) ; refus avant toute écriture.
     if (stored.model.kind === 'whiteboard') throw new PosError('VALIDATION', 'Un tableau blanc ne s’exporte pas en .vsdx : exportez-le en SVG, en PNG ou en PDF. Rien n’a été écrit.');
-    const parts = vsdxParts(diagramToVsdxGraph(stored.model, stored.title));
+    const parts = diagramVsdxParts(stored.model, stored.title);
     content = packageBytes(parts.map((part) => ({ name: part.name, data: Buffer.from(part.data, 'utf8') })), [FIRST_PART]);
   } else {
     const html = printHtml({
       title: stored.title,
       subtitle: `${stored.ref} · ${KIND_LABEL[stored.model.kind]} · version ${stored.version}`,
       tables: [],
-      figures: [{ model: stored.model }],
+      figures: [{ model: stored.model, ...(p.plan === false ? { plan: false } : {}) }],
       footer: printedBy(new Date()),
       orientation: 'landscape',
     });

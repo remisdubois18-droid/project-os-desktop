@@ -1,7 +1,7 @@
 /** Modèle sélectionné : versions, emplacements, correspondances explicites, validation, aperçu, publication. */
 import { WordHelp } from '../../components/word-help';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import type { Binding, BindingIssue, ListFilter, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
+import type { Binding, BindingIssue, EmptyChoice, ListColumnBinding, ListFilter, ScalarBinding, SourceCatalog, TemplateDetail, TemplateSlot, TemplateVersion } from '../../../core/contracts/api/documents';
 import { LIST_FILTERS } from '../../../core/contracts/api/documents';
 import { CREATED_HERE } from '../../../core/contracts/api/documents-template-editor';
 import { call } from '../../api/client';
@@ -12,9 +12,10 @@ import { AssociationFields, type Association } from './AssociationFields';
 import { ContentReviewDetails } from '../projects/content-review';
 import { concernsDocuments, CONTENT_REVIEW_WARNING, TEMPLATE_FILTERS, FILTER_LABELS } from './common';
 import { autoBind, type AutoBindResult } from '../../../core/documents/auto-bindings';
-import { LIST_COLUMN_LABEL, LIST_COLUMN_SOURCE } from '../../../core/documents/sources';
+import { isRedactionSource, LIST_COLUMN_LABEL, LIST_COLUMN_SOURCE } from '../../../core/documents/sources';
 import { isMinutesTemplate } from '../../../core/documents/minutes-sources';
 import { controlSummary, describeField } from '../../../core/documents/field-controls';
+import { EmptyChoiceSelect } from './EmptyChoiceSelect';
 import { AutoBindSummary, FieldControlsPanel, useDocFields } from './FieldControlsPanel';
 import { liveIssues } from './live-issues';
 import { MOTS } from './mots-modeles';
@@ -26,6 +27,14 @@ import { useRunner } from '../../components/use-runner';
 import { formatSize } from '../../../core/domain/text';
 
 const NONE = '';
+
+/** Lien avec ce qui s'écrit quand sa donnée est vide ; `undefined` : le choix d'office, qui ne s'enregistre pas. */
+function withEmpty<T extends ScalarBinding | ListColumnBinding>(link: T, empty: EmptyChoice | undefined): T {
+  const next = { ...link };
+  delete next.empty;
+  if (empty) next.empty = empty;
+  return next;
+}
 
 function groupBy<T>(list: T[], key: (t: T) => string): [string, T[]][] {
   const out = new Map<string, T[]>();
@@ -121,7 +130,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
         disabled={!editable}
         onChange={(e) => {
           const opt = catalog.scalars.find((x) => x.source === e.target.value);
-          update(s.slot, opt ? { slot: s.slot, kind: 'scalar', source: opt.source, label: opt.label } : null);
+          update(s.slot, opt ? withEmpty<ScalarBinding>({ slot: s.slot, kind: 'scalar', source: opt.source, label: opt.label }, b?.kind === 'scalar' ? b.empty : undefined) : null);
         }}
       >
         <option value={NONE}>— Non relié —</option>
@@ -182,6 +191,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
               <tr>
                 <th scope="col">Colonne du modèle</th>
                 <th scope="col">Donnée</th>
+                <th scope="col">Si elle est vide</th>
               </tr>
             </thead>
             <tbody>
@@ -203,7 +213,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
                         onChange={(e) => {
                           const opt = listOpt?.columns.find((x) => x.source === e.target.value);
                           const others = lb.columns.filter((x) => x.column !== col);
-                          update(s.slot, { ...lb, columns: opt ? [...others, { column: col, source: opt.source, label: opt.label }] : others });
+                          update(s.slot, { ...lb, columns: opt ? [...others, withEmpty<ListColumnBinding>({ column: col, source: opt.source, label: opt.label }, c?.empty)] : others });
                         }}
                       >
                         <option value={NONE}>— Non reliée —</option>
@@ -215,6 +225,9 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
                         ))}
                       </select>
                     </td>
+                    <td>
+                      {c && <EmptyChoiceSelect id={`${id}-vide`} name={c.label} column value={c.empty} disabled={!editable} onChange={(empty) => update(s.slot, { ...lb, columns: lb.columns.map((x) => (x.column === col ? withEmpty(x, empty) : x)) })} />}
+                    </td>
                   </tr>
                 );
               })}
@@ -222,6 +235,17 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
           </table>
         )}
       </div>
+    );
+  };
+
+  const emptyLine = (s: TemplateSlot) => {
+    const b = bindings.find((x) => x.slot === s.slot);
+    if (b?.kind !== 'scalar' || b.source === LIST_COLUMN_SOURCE || isRedactionSource(b.source)) return null;
+    const id = `documents-vide-${s.slot}`;
+    return (
+      <FormField label="Si elle est vide, écrire" htmlFor={id}>
+        <EmptyChoiceSelect id={id} name={b.label} value={b.empty} disabled={!editable} onChange={(empty) => update(s.slot, withEmpty(b, empty))} />
+      </FormField>
     );
   };
 
@@ -279,6 +303,7 @@ function BindingsEditor({ t, version, catalog, issues: savedIssues, minutes, unk
                   <FormField label={`Donnée pour « ${s.slot} »`} htmlFor={`documents-bind-${s.slot}`}>
                     {scalarSelect(s)}
                   </FormField>
+                  {emptyLine(s)}
                   {fieldLine(s.slot)}
                 </>
               ) : (

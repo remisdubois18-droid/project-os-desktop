@@ -12,9 +12,9 @@
  */
 import { chartSources, fillCharts } from './deck-chart';
 import type { GrownRows } from './table-pages';
-import { isTimelineItem, layTimeline, moreItem, timelineDate, timelineRows } from './timeline';
-import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, missingMarker, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
-import { cloneNode, el, elements, firstElement, innerText, rootElement, textNode, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
+import { isTimelineItem, layTimeline, moreItem, timelineDate, timelineRoom, timelineRows, type TimelineWord } from './timeline';
+import { checkParagraphChars, elementNodeCount, elementTextSize, EMPTY_LIST_TEXT, emptyText, RenderBudget, parsePlaceholder, planRender, PLACEHOLDER_RE, type PartInspection, type RenderPlanEngine, type PlaceholderName, type RenderCell, type RenderModel, type RenderReport } from '../documents/wordml';
+import { attr, cloneNode, el, elements, firstElement, innerText, rootElement, textNode, walk, xmlLineText, type XmlDocument, type XmlElement, type XmlNode } from '../documents/xml';
 // FMT-PPTX (UC-28) : pose des repères de relecture autour des valeurs insérées (`core/documents/pptx-divergence.ts`).
 import { MARKER_PLAN_NODES, markerTagOf, markValueRuns, valueMarkers } from '../documents/pptx-divergence';
 
@@ -192,6 +192,15 @@ export function inspectDrawingPart(doc: XmlDocument, acc: PartInspection): void 
   }
 }
 
+/** Corps du texte d'un paragraphe, en points (18 : celui de PowerPoint quand rien ne le dit). */
+const sizeOf = (p: XmlElement): number => {
+  let size = 0;
+  walk(p, (e) => {
+    if (e.name === 'a:rPr') size = Math.max(size, Number(attr(e, 'sz') ?? 0) / 100 || 0);
+  });
+  return size || 18;
+};
+
 /** Plan du rendu DrawingML : une valeur insérée compte au moins 3 nœuds (`a:r`, `a:t`, texte). */
 const DRAWING_PLAN: RenderPlanEngine = {
   rowListSlots: (e) => (e.name === 'a:tr' || isTimelineItem(e) ? rowListSlots(e) : null),
@@ -229,7 +238,7 @@ export class DrawingRenderer {
     if (cell.text === null) this.report.missing.push({ ...where, label: cell.label });
     else if (!this.report.filled.includes(where.slot)) this.report.filled.push(where.slot);
     if (this.markers !== null) this.written.add(where.column ? `${where.slot}.${where.column}` : where.slot);
-    const text = cell.text === null ? missingMarker(cell.label) : cell.text;
+    const text = cell.text === null ? emptyText(cell.label, cell.empty ?? 'mark') : cell.text;
     const out = textRuns(text, rPr);
     // FMT-PPTX, relance 1 (m1) : les caractères des repères comptent dans le budget du rendu.
     if (this.markers !== null) this.budget.spend(markValueRuns(out, where, this.markers));
@@ -280,13 +289,23 @@ export class DrawingRenderer {
   private renderTimeline(item: XmlElement, slot: string): XmlElement[] {
     const zone = timelineDate(item);
     const columns = (e: XmlElement) => paragraphsOf(e).flatMap((p) => matchesOf(atomsOf(p)).flatMap((m) => (m.name?.slot === slot && m.name.column ? [m.name.column] : [])));
-    const { shown, more } = timelineRows(this.model.lists[slot]?.rows ?? [], (zone && columns(zone)[0]) ?? null);
+    const rows = this.model.lists[slot]?.rows ?? [];
+    const dateColumn = (zone && columns(zone)[0]) ?? null;
+    const words = paragraphsOf(item).flatMap((p) =>
+      matchesOf(atomsOf(p)).flatMap((m): TimelineWord[] => {
+        const column = m.name?.slot === slot ? m.name.column : undefined;
+        const texts = column ? timelineRows(rows, dateColumn).shown.flatMap((r) => (r.cells[column]?.text ?? '').split(/\s+/)) : [];
+        return [{ signs: Math.max(0, ...texts.map((t) => [...t].length)), size: sizeOf(p) }];
+      }),
+    );
+    const room = timelineRoom(item, rows.length, words);
+    const { shown, more } = timelineRows(rows, dateColumn, room.max);
     const made = this.renderRow(item, slot, shown);
     if (more > 0) {
       made.push(moreItem(made.at(-1)!, more));
       for (const c of columns(item)) this.cut.add(`${slot}.${c}`);
     }
-    layTimeline(made, () => ++this.lastId);
+    layTimeline(made, room.scale, () => ++this.lastId);
     return made;
   }
   /** Identifiants des formes ajoutées : loin de ceux d'un modèle, uniques dans le fichier. */

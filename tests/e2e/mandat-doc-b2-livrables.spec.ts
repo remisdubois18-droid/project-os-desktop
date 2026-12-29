@@ -107,7 +107,7 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   const editor = page.getByTestId('native-editor');
   await expect(editor).toHaveAttribute('data-native-version', '1');
   await expect(editor.getByTestId('native-read')).toContainText('Relevé de décisions — Messagerie fictive');
-  await expect(editor.getByTestId('native-read')).toContainText('À compléter : décideur');
+  await expect(editor.getByTestId('native-read')).not.toContainText('À compléter : décideur');
   await editor.getByTestId('native-start').click();
   await expect(editor).toHaveAttribute('data-native-mode', 'edit');
   const table = editor.locator('[data-native-table]').first();
@@ -123,7 +123,6 @@ test('« Créer ce livrable » : arrêt nommé de la note de cadrage, relevé et
   expect(docs.map((d) => d.currentVersion)).toEqual([2]);
   const texte = (await api<{ paragraphs: string[] }>(page, 'documents.previewFile', { documentId: docs[0]!.item.id })).paragraphs.join('\n');
   expect(texte).toContain('Dominique Exemple');
-  expect(texte).toContain('À compléter : date de décision');
 
   // 3. PV de mise en production, méthode adaptée dans Studio (copie d'essai).
   await api(page, 'methods.importDefinition', { definition: methodeLivrables });

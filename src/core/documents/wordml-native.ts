@@ -17,7 +17,7 @@ import {
   type XmlNode,
 } from './xml';
 import type { NativeBlock, NativeEditBlock, NativeLink } from '../contracts/api/documents';
-import { controlsWithMarker, rereadValue, withoutSignature } from './missing-marker';
+import { controlsWithMarker, isDashMarker, rereadValue, withoutSignature } from './missing-marker';
 import { valueKey } from './sources';
 import { charterStyleOf } from './charter-styles';
 import { nativeBlocksFromMarks, nativeBlockXml, nativeCellParagraphXml, NATIVE_SPACING, type NativeLang, type NativeRun, type NativeSegment } from './wordml-build';
@@ -586,7 +586,7 @@ function linksOf(segments: readonly NativeSegment[]): NativeLink[] {
   for (const s of segments) {
     if (s.tag !== null) {
       // Le même texte, écrit à la main, peut précéder la valeur : sa place est alors dite.
-      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker, ...(whole.indexOf(s.text, after) === start ? {} : { at: start }) });
+      out.push({ key: nativeLinkKey(s.tag), text: s.text, missing: s.marker && !isDashMarker(s.text), ...(whole.indexOf(s.text, after) === start ? {} : { at: start }) });
       after = start + s.text.length;
     }
     start += s.text.length;
@@ -698,6 +698,8 @@ function rewriteNativeTable(t: Extract<NativeParsed, { kind: 'table' }>, columns
   const fill = (tr: XmlElement, cells: NativeSegment[][], isHeader: boolean, copied = false): XmlElement => {
     const row = cloneNode(tr);
     const at = trs.indexOf(tr);
+    // Une ligne ajoutée sous un tableau réduit à son en-tête ne revient pas en haut de chaque page.
+    if (!isHeader && at === 0) for (const p of elements(row, 'w:trPr')) p.children = p.children.filter((c) => !(c.type === 'element' && c.name === 'w:tblHeader'));
     const tcs = elements(row, 'w:tc');
     const written = columns.map((_, i): XmlElement => {
       const source = shapeColumn(i);

@@ -16,6 +16,7 @@
  *
  * L'ancien repère « [Valeur absente : Projet — Contexte] », sans signature, reste reconnu : des documents déjà produits le portent.
  */
+import type { EmptyChoice } from '../contracts/api/documents-sources';
 import { xmlLineText } from './xml';
 
 const ZERO = '\u200c';
@@ -35,7 +36,8 @@ const TO_FILL = 'À compléter : ';
 const LEGACY_RE = /^\[Valeur absente : .*\]$/s;
 /** Espaces de tout genre : un éditeur peut mettre une espace insécable devant les deux-points. */
 const anySpace = (t: string): string => t.replace(/ /g, '\\s');
-const SIGNED_RE = new RegExp(`^(${SIGNS}{${SIGNATURE_BITS}})((?:${anySpace(TO_FILL)}|${anySpace(TO_WRITE)}).*)$`, 's');
+const DASH = '—';
+const SIGNED_RE = new RegExp(`^(${SIGNS}{${SIGNATURE_BITS}})((?:${anySpace(TO_FILL)}|${anySpace(TO_WRITE)}).*|${DASH})$`, 's');
 
 const TO_WRITE_RE = new RegExp(`^${anySpace(TO_WRITE)}`);
 
@@ -85,9 +87,21 @@ export function missingMarker(label: string): string {
   return signatureOf(visible) + visible;
 }
 
+const forSheet = (marker: string): string => marker.replaceAll(ZERO, SHEET_ZERO).replaceAll(ONE, SHEET_ONE);
 /** Même repère, avec les signes qu'Excel supporte. */
-export function sheetMissingMarker(label: string): string {
-  return missingMarker(label).replaceAll(ZERO, SHEET_ZERO).replaceAll(ONE, SHEET_ONE);
+export const sheetMissingMarker = (label: string): string => forSheet(missingMarker(label));
+
+/** Sans choix, une case de liste reste vide : une mention par case noierait le tableau. */
+export const LIST_EMPTY: EmptyChoice = 'blank';
+
+/**
+ * Ce qui s'écrit à la place d'une donnée vide (D-882). `mark` : « À compléter : … », surligné ; `blank` : rien ; `dash` : un tiret, signé comme
+ * le repère, pour que la relecture ne le prenne pas pour une saisie.
+ */
+export function emptyText(label: string, how: EmptyChoice, sheet = false): string {
+  if (how === 'blank') return '';
+  const marker = how === 'dash' ? signatureOf(DASH) + DASH : missingMarker(label);
+  return sheet ? forSheet(marker) : marker;
 }
 
 /** Vrai si le texte relu est encore le repère écrit par Project OS, ancien ou nouveau ; les espaces autour ne comptent pas. */
@@ -97,6 +111,9 @@ export function isMissingMarker(text: string): boolean {
   const m = SIGNED_RE.exec(t);
   return m !== null && signatureOf(m[2]!) === m[1]!.replaceAll(SHEET_ZERO, ZERO).replaceAll(SHEET_ONE, ONE);
 }
+
+/** Tiret écrit pour une donnée vide : repère à la relecture, mais rien n'est à compléter. */
+export const isDashMarker = (text: string): boolean => isMissingMarker(text) && withoutSignature(text.trim()) === DASH;
 
 /** Saisie d'une personne, sans les signes d'une signature restés devant ou autour quand elle a remplacé le texte visible. */
 export function withoutSignature(text: string): string {

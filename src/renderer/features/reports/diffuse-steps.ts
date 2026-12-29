@@ -250,6 +250,7 @@ export async function checkCarrier(call: Caller, def: MethodDefinition, document
   if (documentExtension(detail) !== EXPORT_KINDS[kind].extension) throw refuse(`il n’a pas de fichier au format ${EXPORT_KINDS[kind].label}.`);
   // Relance 1 : copie de travail modifiée hors de l'application (ouverte dans Word, par exemple) — l'import la relèverait d'abord comme
   // une version de plus, ou la refuserait si elle est illisible ; refus avant l'export, la personne enregistre ou ferme d'abord.
+  if (detail.workingCopy === 'damaged') throw refuse('son fichier est abîmé ; ouvrez le document pour le rétablir.');
   if (detail.workingCopy === 'modified') throw refuse('sa copie de travail a été modifiée hors de l’application (peut-être ouverte dans Word) ; enregistrez-la comme version ou fermez-la d’abord.');
 }
 
