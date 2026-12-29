@@ -123,3 +123,5 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-28 | pret.safe@1.5.0.json | sha256:64e449f0333b | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
 | 2026-12-28 | pret.services@2.5.0.json | sha256:002cb92501b3 | D-811 | Nouvelle version fournie, registre des enseignements : fichier ajouté, aucun existant modifié. |
 | 2026-12-28 | pret.travaux@1.0.0.json | sha256:c76df32b04eb | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | builtin.phases@1.16.0.json | sha256:8e60025a7f93 | Remise 0.10.5 | Version livrée avec la 0.10.5 (revue par type de projet) : fichier ajouté, aucun existant modifié. |
+| 2026-12-28 | builtin.simple@1.18.0.json | sha256:fc55e35101fb | Remise 0.10.5 | Version livrée avec la 0.10.5 (revue par type de projet) : fichier ajouté, aucun existant modifié. |
