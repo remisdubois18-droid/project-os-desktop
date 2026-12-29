@@ -13,17 +13,21 @@ const project = (id: string, name: string, status: string) => ({
 const PROJECTS = [project('p1', 'Nouveau site', 'active'), project('p2', 'Ancien site', 'archived')];
 const row = (projectId: string, status: string) => ({ projectId, status, blocked: { applicable: true, value: [{}] }, overdue: { applicable: true, value: [{}, {}, {}] }, lastActivity: { at: '2026-12-20T14:30:00.000Z' } });
 let overview: unknown;
+let filter = 'all';
+/** Liste sous le filtre, puis liste complète (`undefined` : pas encore lue). */
+let listed: unknown[] = PROJECTS;
+let everyone: unknown[] | undefined = PROJECTS;
 vi.mock('../../src/renderer/api/hooks', () => ({
   useQuery: (fn: () => unknown) => {
     const src = String(fn);
-    return { data: src.includes('portfolio.overview') ? overview : src.includes("deleted: 'only'") || src.includes('deleted: "only"') ? [] : src.includes('projects.list') ? PROJECTS : undefined, loading: false, error: null, failed: false, reload: () => undefined };
+    return { data: src.includes('portfolio.overview') ? overview : src.includes("deleted: 'only'") || src.includes('deleted: "only"') ? [] : src.includes('projects.list') ? (src.includes('status') ? listed : everyone) : undefined, loading: false, error: null, failed: false, reload: () => undefined };
   },
 }));
 vi.mock('../../src/renderer/features/projects/use-project-marks', () => ({
   useProjectMarks: () => ({ loading: false, canSave: true, cannotSaveReason: null, favorites: ['p2'], recent: [], isFavorite: (id: string) => id === 'p2', toggleFavorite: async () => 'added', clearRecent: async () => undefined }),
 }));
 vi.mock('../../src/renderer/features/projects/module-panels', () => ({ ModulePanels: () => null }));
-vi.mock('../../src/renderer/shell/navigation', async (orig) => ({ ...(await orig<object>()), useNavigation: () => ({ navigate: () => undefined, route: { kind: 'projects', filter: 'all' } }) }));
+vi.mock('../../src/renderer/shell/navigation', async (orig) => ({ ...(await orig<object>()), useNavigation: () => ({ navigate: () => undefined, route: { kind: 'projects', filter } }) }));
 
 const { ProjectsPage } = await import('../../src/renderer/features/projects/ProjectsPage');
 const { neutralDateTime } = await import('../../src/renderer/features/projects/copy-text');
@@ -32,6 +36,8 @@ const cards = (name: string) =>
   [...renderToStaticMarkup(createElement(ProjectsPage)).matchAll(/<button type="button" class="(?:project|mark)-card">([\s\S]*?)<\/button>/g)].map((m) => m[1]!.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')).filter((t) => t.includes(name));
 
 beforeEach(() => {
+  filter = 'all';
+  listed = everyone = PROJECTS;
   overview = { rows: [row('p1', 'active'), row('p2', 'archived')] };
 });
 
@@ -48,5 +54,20 @@ describe('carte d’un projet', () => {
     // Journal pas encore lu : aucune date plutôt qu'une date qui changerait sous les yeux.
     overview = undefined;
     expect(cards('Nouveau site')[0]).not.toContain('Modifié le');
+  });
+});
+
+describe('aucun projet actif', () => {
+  const page = () => renderToStaticMarkup(createElement(ProjectsPage));
+  it('« premier projet » n’est dit qu’une fois la liste complète lue ; des projets archivés se retrouvent', () => {
+    filter = 'active';
+    listed = [];
+    everyone = undefined;
+    expect(page()).not.toMatch(/Créer mon premier projet|Aucun projet/);
+    everyone = [PROJECTS[1]];
+    expect(page()).toContain('Aucun projet actif pour l’instant');
+    expect(page()).toContain('Filtrer les projets');
+    everyone = [];
+    expect(page()).toContain('Créer mon premier projet');
   });
 });
