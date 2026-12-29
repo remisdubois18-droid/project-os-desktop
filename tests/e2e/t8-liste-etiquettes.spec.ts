@@ -83,10 +83,10 @@ test('Liste : la colonne « Étiquettes » suit le tableau, ne change ni la rech
   const eventsAfterWrites = (await api<unknown[]>(page, 'history.list', { projectId, limit: 500 })).length;
 
   // La recherche, le tri par un autre en-tête, le masquage des terminés et le filtre commun gardent leur effet.
-  await page.getByPlaceholder('Rechercher par titre ou référence').fill('rapport');
+  await page.getByPlaceholder('Titre ou référence').fill('rapport');
   await expect(page.locator('table.table tbody tr[data-item-ref]')).toHaveCount(2);
   await expect(rowOf('C-1').locator('.kanban-label')).toHaveCount(2);
-  await page.getByPlaceholder('Rechercher par titre ou référence').fill('');
+  await page.getByPlaceholder('Titre ou référence').fill('');
   await page.locator('table.table thead').getByRole('button', { name: /Titre/ }).click();
   await expect(page.locator('table.table thead th[aria-sort="ascending"]')).toHaveCount(1);
   expect(await page.locator('table.table tbody tr[data-item-ref] .link-button').allTextContents()).toEqual(['Budget', 'Rapport annuel', 'Rapport mensuel', 'Réunion']);
