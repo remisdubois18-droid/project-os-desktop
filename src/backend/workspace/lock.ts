@@ -7,7 +7,7 @@
  * renommage remplace un fichier : refus explicite et réserve dans `refuseFileReplacement`.
  */
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { hostname, uptime } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { PosError } from '../../core/contracts/errors';
@@ -184,6 +184,19 @@ export function stationIdIn(settingsDir: string, computer: string = hostname()):
 }
 const incomplete = () => new PosError('WORKSPACE_LOCKED', 'Le verrou de cet Espace de travail est incomplet ou illisible. Il peut être en cours de publication : aucune reprise automatique n’a été faite. Fermez les autres instances avant de faire examiner ce verrou.');
 
+/** Lit un fichier ordinaire, jamais à travers un lien : le fichier contrôlé est celui qui est ouvert, puis celui qui porte encore ce nom. */
+function readPlainFile(file: string): Buffer {
+  const fd = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
+  try {
+    const opened = fstatSync(fd, { bigint: true });
+    const named = lstatSync(file, { bigint: true });
+    if (!opened.isFile() || !named.isFile() || opened.ino !== named.ino) throw incomplete();
+    return readFileSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function readOwner(path: string): { info: LockInfo; token: string | null } | null {
   try {
     const st = lstatSync(path);
@@ -194,8 +207,7 @@ function readOwner(path: string): { info: LockInfo; token: string | null } | nul
     if (names?.length === 0) return null;
     if (names && (names.length !== 1 || !/^[a-f0-9-]{36}\.json$/.test(names[0]!))) throw incomplete();
     const token = names?.[0] ?? null;
-    if (token && !lstatSync(join(path, token)).isFile()) throw incomplete();
-    const content = readFileSync(token ? join(path, token) : path);
+    const content = readPlainFile(token ? join(path, token) : path);
     let info: LockInfo;
     try {
       info = JSON.parse(content.toString('utf8')) as LockInfo;

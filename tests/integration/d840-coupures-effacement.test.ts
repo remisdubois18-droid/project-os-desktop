@@ -4,7 +4,7 @@
  * - D-842, D-843 : journal vidé à chaque geste, retiré à la fermeture ; règles inconnues de la base retirées à l'ouverture ;
  * - D-841 : un fichier effacé que le système retient est noté, dit, puis retiré à l'ouverture suivante.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
@@ -77,6 +77,16 @@ describe('marque « ouvert » illisible (D-840)', () => {
     writeFileSync(join(dir, 'workspace.sqlite'), Buffer.alloc(8192, 7));
     expect((await refusal({ takeOverLock: { host: shown.host, since: shown.since } })).code).toBe('WORKSPACE_INVALID');
     expect(readFileSync(join(lock(), `${nonce}.json`), 'utf8')).toBe('{"pid":12,"ho');
+  });
+
+  it.skipIf(process.platform === 'win32')('un lien à la place de la marque : jamais suivi, refusé sans reprise proposée', async () => {
+    await app.call('workspace.close');
+    const elsewhere = join(env.root, 'ailleurs.txt');
+    writeFileSync(elsewhere, '');
+    mkdirSync(lock());
+    symlinkSync(elsewhere, join(lock(), `${nonce}.json`));
+    expect(offered(await refusal())).toBeNull();
+    expect(readdirSync(lock())).toEqual([`${nonce}.json`]);
   });
 
   it('un contenu lisible mais inconnu, ou deux marques, restent refusés sans reprise proposée', async () => {
