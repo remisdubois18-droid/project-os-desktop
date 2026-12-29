@@ -32,7 +32,8 @@ import { PeopleInput } from '../../components/PeopleInput';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
 import { MeetingView } from './MeetingView';
-import { takeRequestedMeeting } from '../../shell/menu/meeting-request';
+import { useAskedOnce } from '../../components/asked-once';
+import { peekRequestedMeeting, takeRequestedMeeting } from '../../shell/menu/meeting-request';
 import { plural } from '../../components/text';
 import { projectWritable } from '../../../core/domain/project-writable';
 import { AccessFields, accessLinkProblem, BEFORE_SESSION_TEXTS, HoursFields, hoursProblem, hoursText, hoursToSend, PlatformLine } from './BeforeSession';
@@ -665,7 +666,8 @@ export function showBelow(list: Pick<HTMLElement, 'getBoundingClientRect'> | nul
 function MeetingsScreen({ ctx }: { ctx: ProjectContext }) {
   const list = useQuery(() => call('meetings.list', { projectId: ctx.project.id }), [ctx.project.id], concernsProject(ctx.project.id));
   // Réunion demandée par la rubrique « Réunions » (lot U5), une seule fois.
-  const [selected, setSelected] = useState<string | null>(() => takeRequestedMeeting(ctx.project.id));
+  const requested = useAskedOnce(() => peekRequestedMeeting(ctx.project.id), () => takeRequestedMeeting(ctx.project.id));
+  const [selected, setSelected] = useState<string | null>(requested);
   const [scheduling, setScheduling] = useState(false);
   /** Zone de droite tant qu'aucune réunion n'est ouverte : les suites de toutes les réunions (D-566), sur demande. */
   const [followUps, setFollowUps] = useState(false);
