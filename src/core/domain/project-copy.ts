@@ -144,6 +144,8 @@ export interface SourceItem {
   parentId?: string | undefined;
   /** Contrainte de date et date limite (D-555) ; absent : aucune. */
   scheduling?: TaskScheduling | undefined;
+  /** Place parmi les lignes du planning (D-945) ; absent : celle de sa référence. */
+  planRank?: string | undefined;
   /** Couverture d'une couleur (D-552) ; absent : aucune, ou une image (pièce jointe, non copiée). */
   coverColor?: string | undefined;
 }
@@ -206,6 +208,8 @@ export interface PlanItem {
   methodElement?: string | undefined;
   /** Contrainte de date et date limite (D-555), selon le choix des dates ; absent : rien à écrire. */
   scheduling?: TaskScheduling | undefined;
+  /** Place parmi les lignes du planning (D-945). */
+  planRank?: string | undefined;
   /** Parent source (déjà créé plus haut dans le plan), ou `null` : à la racine. */
   parentSourceId: string | null;
   labelNames: string[];
@@ -424,6 +428,7 @@ export function planProjectCopy(source: ProjectCopyInput): ProjectPlanResult {
       phase: item.phase,
       ...(item.methodElement !== undefined ? { methodElement: item.methodElement } : {}),
       ...(scheduling ? { scheduling } : {}),
+      ...(item.planRank !== undefined ? { planRank: item.planRank } : {}),
       parentSourceId,
       labelNames: recipe.labelNames,
       lists,

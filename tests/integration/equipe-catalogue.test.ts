@@ -23,7 +23,7 @@ const ECHANGEES = [
   'import_batches', 'import_mappings', 'import_rows', 'items', 'label_assignments', 'labels', 'links', 'mailsend_phrases', 'meeting_agenda',
   'meeting_attachments', 'meeting_details', 'meeting_minutes', 'meeting_minutes_drafts', 'meeting_participants', 'meeting_proposals', 'message_templates', 'method_versions',
   'migration_resolutions', 'milestone_decisions', 'people', 'people_cited',
-  'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_criteria', 'portfolio_programs', 'portfolio_request_decisions',
+  'plan_studies', 'portfolio_arbitration_projects', 'portfolio_arbitrations', 'portfolio_criteria', 'portfolio_programs', 'portfolio_request_decisions',
   'portfolio_request_scores', 'portfolio_requests', 'portfolio_selections', 'progress_reports', 'project_baselines', 'project_migrations', 'project_phases', 'project_templates',
   'projects', 'proposals', 'provider_project_rules', 'resources_assignments', 'resources_capacities', 'rule_fired', 'rule_runs', 'rule_settings', 'runsheet_steps', 'runsheets', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'suppliers_cards', 'survey_defs', 'survey_responses', 'timesheets_entries',
   'timesheets_remaining', 'timesheets_review_settings', 'timesheets_visas', 'trash_purges', 'work_templates', 'workcal_people',

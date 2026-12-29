@@ -4,7 +4,7 @@
  */
 import type { UiApi } from '../../../core/contracts/api';
 import { PERSON_NAME_HOLDERS_SERVICE, PersonNameHolders } from '../../../core/people/fields';
-import { projectDashboardScope } from '../../../core/ui/layout';
+import { planScope, projectDashboardScope } from '../../../core/ui/layout';
 import type { Migration } from '../../db/migrations';
 import { stationIdIn } from '../../workspace/lock';
 import { deleteRowsWhere, owned } from '../../util/purge-rows';
@@ -141,12 +141,12 @@ export const uiModule: BackendModule = {
   replication: { stationTables: ['ui_unsaved_copies', 'ui_drafts'] },
   // CORR-UI-PORTEE (D-114) : les préférences n'appartiennent à aucun projet et n'entrent dans aucun fichier de projet.
   tableScopes: { ui_preferences: { kind: 'account', column: 'account_key' } },
-  /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri, l'affichage de ses listes (D-561) et son tableau de bord (D-698) partent avec lui. */
+  /** Effacement définitif d'un projet (D-379) : ses saisies mises à l'abri, l'affichage de ses listes (D-561), de son planning (D-941) et son tableau de bord (D-698) partent avec lui. */
   purgeProjectData: (session, projectId) =>
     forgetProjectInLists(session, projectId) +
     session.db.run('DELETE FROM ui_unsaved_copies WHERE project_id = ?', projectId).changes +
     session.db.run('DELETE FROM ui_drafts WHERE project_id = ?', projectId).changes +
-    session.db.run('DELETE FROM ui_preferences WHERE scope IN (?, ?)', `lists:${projectId}`, projectDashboardScope(projectId)).changes,
+    session.db.run('DELETE FROM ui_preferences WHERE scope IN (?, ?, ?)', `lists:${projectId}`, planScope(projectId), projectDashboardScope(projectId)).changes,
   /** Effacement définitif d'un élément, d'une réunion ou d'un document : ses brouillons et ses saisies mises à l'abri partent avec lui. */
   purgeItemData: (session, { itemIds }) => {
     deleteRowsWhere(session.db, 'ui_unsaved_copies', 'about_id', itemIds);

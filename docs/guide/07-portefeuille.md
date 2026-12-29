@@ -571,6 +571,13 @@ Cette vue place tous vos projets sur une même échelle de temps. Elle se lit se
 
 Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue **Dépendances**. Un projet sans date affiche « Aucune date ».
 
+### Essayer un déplacement
+
+Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez **Essayer un déplacement** et choisissez le projet et les semaines.
+L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
+
+Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
+
 ## Dépendances entre projets
 
 Une dépendance dit qu’un élément en attend un autre, dans le même projet ou ailleurs. L’écran nomme toujours
@@ -662,6 +669,8 @@ Essayez une solution avant de l’appliquer.
 4. Cliquez **Ajouter au scénario**. Ajoutez d’autres changements si besoin.
 5. Comparez l’état actuel et les scénarios : capacité, charge, retards, jalons et fin de chaque projet.
 
+- **Proposer un lissage** cherche les reports à votre place, dans tous les projets de la personne. Le scénario A garde la fin de chaque projet. Le
+  scénario B, s’il y en a un, lisse davantage mais repousse au moins une fin.
 - **Reporter** repousse aussi les tâches qui suivent dans le même projet.
 - **Réaffecter (ou renforcer)** demande une **Part (%)**. Sous 100, l’autre personne vient en renfort.
 - **Simuler la reprise cette semaine**, à côté d’un retard, prépare la reprise de tout ce retard. En vue **Mois**, c’est « ce mois-ci ».

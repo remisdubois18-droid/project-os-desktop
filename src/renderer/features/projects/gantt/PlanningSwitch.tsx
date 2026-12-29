@@ -7,8 +7,12 @@ import { lazy, Suspense, useState } from 'react';
 import type { ViewDef } from '../../../../core/contracts/method';
 import { Spinner } from '../../../components/ui';
 import type { ProjectContext } from '../../types';
+import { projectWritable, typesWritable } from '../../../../core/domain/project-writable';
+import { isCopy } from '../copy-text';
+import type { PlanDesk } from '../views/variant-calls';
+import { createVariant, useVariants, VariantNameDialog, VariantPlanning, VariantsMenu } from '../views/PlanVariants';
 import { TimelineView } from '../views/TimelineView';
-import { SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
+import { readOnlySentence, SWITCH_GANTT, SWITCH_LABEL, SWITCH_NETWORK, SWITCH_TEAM, SWITCH_TIMELINE } from './gantt-messages';
 import { planningMode, rememberPlanningMode, type PlanningMode } from './planning-mode';
 import './gantt-switch.css';
 import './gantt-switch-col.css';
@@ -27,6 +31,18 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
     rememberPlanningMode(ctx.project.id, view.key, next);
     setMode(next);
   };
+  // Variantes (D-1050) : essayées dans le Gantt et le Réseau, sans toucher au projet.
+  const drawn = mode === 'gantt' || mode === 'network';
+  const copy = isCopy(ctx.project);
+  const variants = useVariants(ctx.project.id, drawn && !copy);
+  const [variantId, setVariantId] = useState<string | null>(null);
+  const [naming, setNaming] = useState(false);
+  const variant = drawn ? (variants.data?.find((v) => v.id === variantId) ?? null) : null;
+  const canManage = !copy && projectWritable(ctx.project, 'pilotage');
+  const refusal = typesWritable(ctx.project, ctx.method.definition, view.typeKeys) ? null : readOnlySentence(copy);
+  const drawing = (of: ProjectContext, desk?: PlanDesk) => (
+    <GanttView key={`${mode} ${variant?.id ?? ''}`} view={view} ctx={of} desk={desk} {...(mode === 'network' ? { drawing: 'network' as const } : {})} />
+  );
   return (
     <>
       <div className="gantt-switch-col">
@@ -38,14 +54,30 @@ function PlanningSwitchFor({ view, ctx }: { view: ViewDef; ctx: ProjectContext }
             </label>
           ))}
         </div>
+        {drawn && variants.data && <VariantsMenu variants={variants.data} current={variant?.id ?? null} canCreate={canManage} onOpen={setVariantId} onNew={() => setNaming(true)} />}
       </div>
+      {naming && (
+        <VariantNameDialog
+          title="Nouvelle variante du planning"
+          initial=""
+          action="Créer la variante"
+          onSave={async (name) => setVariantId(await createVariant(ctx.project.id, name))}
+          onClose={() => setNaming(false)}
+        />
+      )}
       {mode === 'timeline' ? (
         <TimelineView view={view} ctx={ctx} />
       ) : (
         <Suspense fallback={<Spinner />}>
-          {mode === 'gantt' && <GanttView view={view} ctx={ctx} />}
           {/* D-744 : le réseau prend la place des barres ; tout le reste du Gantt sert tel quel. */}
-          {mode === 'network' && <GanttView key="network" view={view} ctx={ctx} drawing="network" />}
+          {drawn &&
+            (variant ? (
+              <VariantPlanning key={variant.id} study={variant} ctx={ctx} canManage={canManage} refusal={refusal} onClose={() => setVariantId(null)}>
+                {drawing}
+              </VariantPlanning>
+            ) : (
+              drawing(ctx)
+            ))}
           {mode === 'team' && <TeamView view={view} ctx={ctx} />}
         </Suspense>
       )}

@@ -138,6 +138,18 @@ test('budget : section « Valeur acquise » (4 j sur 4, plafond à 5 j, compte s
   expect(curves.filter((p) => p.dash).length).toBeGreaterThanOrEqual(1);
   await expect(section.locator('[data-finance="valeur-acquise-periodes"]')).toBeVisible();
   await expect(chart.locator('[data-chart-description]')).toContainText('Valeur acquise : courbe en S des cumuls par période');
+  // D-1053 : la fin du mois dernier d'un clic, une date au clavier, puis aujourd'hui.
+  const stateDate = page.locator('[data-finance="valeur-acquise-date"]');
+  const now = await stateDate.innerText();
+  await page.getByRole('button', { name: 'Fin du mois dernier' }).click();
+  await expect(stateDate).not.toHaveText(now);
+  await expect(page.locator('[data-finance="valeur-acquise-notes"]')).toContainText('relus dans le Journal');
+  await stateDate.scrollIntoViewIfNeeded();
+  await shot(page, 'd1053-valeur-acquise');
+  await page.getByTestId('ev-date').fill(week[2]!);
+  await expect(stateDate).toContainText(week[2]!.split('-').reverse().join('/'));
+  await page.locator('[data-finance="valeur-acquise-choix-date"]').getByRole('button', { name: 'Aujourd’hui' }).click();
+  await expect(stateDate).toHaveText(now);
   await chart.scrollIntoViewIfNeeded();
   await shot(page, 'bao24-04-courbe-en-s', { hideNotifications: true });
 

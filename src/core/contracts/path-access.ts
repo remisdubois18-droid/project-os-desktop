@@ -103,6 +103,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'documents.exportDashboard': { targetPath: W },
   'documents.exportDiagram': { targetPath: W },
   'documents.exportDiagramPng': { targetPath: W },
+  'documents.exportGanttPdf': { targetPath: W },
   'documents.exportMethod': { targetPath: W },
   'documents.exportNative': { targetPath: W },
   'documents.exportOfficeFile': { targetPath: W },

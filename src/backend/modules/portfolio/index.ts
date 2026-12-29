@@ -42,9 +42,10 @@ function createPortfolioHandlers(ctx: ModuleContext): Handlers<(keyof PortfolioA
     'portfolio.dependencies': (p) => svc().dependencies(p.today, p.projectId, p.includeClosed ?? false),
     'portfolio.exportDependenciesVsdx': (p) => exportDependenciesVsdx(ctx, p),
     'portfolio.targets': (p) => svc().targets(p.projectId, p.fromId, p.query, p.limit),
-    'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false, p.scenario),
+    'portfolio.workload': (p) => svc().workload(p.period, p.includeClosed ?? false, p.scenario, p.level),
     // Chantier BAO-17 (D-259) : feuille de route (lecture seule).
     'portfolio.roadmap': (p) => portfolioRoadmap(svc(), p.today, p.includeClosed ?? false),
+    'portfolio.tryShift': (p) => svc().tryShift(p.today, p.projectId, p.days, p.includeClosed ?? false),
     // Chantier BAO-17 (D-259) : priorités (critères de l'espace, notes par projet ; le score est recalculé, jamais stocké).
     'portfolio.priorities': (p) => portfolioPriorities(ctx.requireSession(), svc(), p.includeClosed ?? false),
     'portfolio.saveCriterion': (p) => saveCriterion(ctx.requireSession(), p),

@@ -23,6 +23,7 @@ import { stateCategory } from '../domain/method-model';
 import type { ReferenceSpan } from '../domain/reference-spans';
 import { schedulingOf } from '../domain/task-constraint';
 import { computeWbsRollups } from '../domain/wbs-rollup';
+import { comparePlanOrder } from '../domain/rank';
 import { buildWbsTree, type WbsNode } from '../domain/wbs-tree';
 import { countWorkdays, type WorkCalendar } from '../domain/workdays';
 import { DEPENDENCY_KIND } from '../portfolio/dependencies';
@@ -60,11 +61,6 @@ export interface PlanningExport {
   withReference: number;
 }
 
-const refNumber = (ref: string): number => {
-  const m = /(\d+)\s*$/.exec(ref);
-  return m ? Number(m[1]) : Number.MAX_SAFE_INTEGER;
-};
-const byRef = (x: Item, y: Item) => refNumber(x.ref) - refNumber(y.ref) || (x.ref < y.ref ? -1 : x.ref > y.ref ? 1 : 0);
 
 export function planningToMspdi(a: PlanningExportInput): PlanningExport {
   const viewIds = new Set(a.viewItems.map((i) => i.id));
@@ -75,7 +71,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
   let unplanned = 0;
   const walk = (nodes: readonly WbsNode<Item>[], level: number, prefix: string) => {
     let k = 0;
-    for (const n of [...nodes].sort((x, y) => byRef(x.item, y.item))) {
+    for (const n of [...nodes].sort((x, y) => comparePlanOrder(x.item, y.item))) {
       const hasKids = n.children.length > 0;
       const computed = hasKids ? roll.byId.get(n.item.id)?.dates : undefined;
       const span = computed ? { start: computed.start, end: computed.end } : exportedPeriod(a.def, n.item, hasKids);

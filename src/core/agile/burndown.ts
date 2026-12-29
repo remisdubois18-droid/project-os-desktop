@@ -76,14 +76,14 @@ const MAX_DAYS = 3700;
 
 const roundPoints = (n: number): number => Math.round(n * 100) / 100;
 
-interface Timeline {
+export interface Timeline {
   /** Changements d'état (jour local, état après), par jour puis seq croissants. */
   states: { day: string; before: unknown; after: unknown }[];
   /** Suppressions et restaurations (jour local, supprimé après), par jour puis seq croissants. */
   presence: { day: string; deleted: boolean }[];
 }
 
-function timelines(events: readonly BurndownEvent[], ids: ReadonlySet<string>): Map<string, Timeline> {
+export function timelines(events: readonly BurndownEvent[], ids: ReadonlySet<string>): Map<string, Timeline> {
   const out = new Map<string, Timeline>();
   // Tri par JOUR local, puis par seq : une opération reçue tard d'un autre poste garde son heure d'origine sous un seq local plus
   // grand ; le seq seul ne donne pas l'ordre des dates (relance 1). Le seq départage les changements d'un même jour.
@@ -104,7 +104,7 @@ function timelines(events: readonly BurndownEvent[], ids: ReadonlySet<string>): 
 }
 
 /** État à la fin du jour `day` : dernier changement ce jour-là ou avant ; sinon l'état d'avant le premier changement ; sinon l'état actuel. */
-function stateAt(t: Timeline | undefined, day: string, current: string | null): unknown {
+export function stateAt(t: Timeline | undefined, day: string, current: string | null): unknown {
   if (!t || t.states.length === 0) return current;
   let last: unknown = undefined;
   let found = false;

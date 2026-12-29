@@ -531,6 +531,8 @@ export interface Item {
    * (élément créé avant `core.0019`, ou sans parent). Cycle et profondeur (`WBS_MAX_DEPTH`) : `src/core/domain/wbs-tree.ts`.
    */
   parentId?: Id;
+  /** Place parmi les lignes sœurs du planning (D-945, `planKey` de `rank.ts`) ; absent : celle de la référence. Écrite par `items.setPlanPlace`. */
+  planRank?: string;
   /**
    * Avancement réel de l'élément (D-333, comme Microsoft Project) : pourcentage achevé (entier de 0 à 100), début réel et fin réelle (AAAA-MM-JJ).
    * Absents : rien de saisi (0 %, ni commencé ni fini au réel). Règles (`src/core/domain/actual-progress.ts`) : une fin réelle exige un début réel

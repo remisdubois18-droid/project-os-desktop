@@ -28,6 +28,8 @@ export interface GanttDisplay {
   scale: TimelineScale;
   /** Largeur du tableau à gauche des barres (D-555) ; absente : celle de départ. */
   table?: number;
+  /** Charge des personnes montrée sous les barres (D-1052). */
+  load?: boolean;
 }
 
 export const CALENDAR_DEFAULT: CalendarDisplay = { mode: 'month', anchor: null };

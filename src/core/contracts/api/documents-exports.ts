@@ -51,6 +51,9 @@ export const VISIT_PHOTO_MAX_CHARS = 1_400_000;
 /** Toutes ensemble : un document imprimé ne dépasse pas 20 Mio. */
 export const VISIT_PHOTOS_MAX_CHARS = 14 * 1024 * 1024;
 
+/** Lignes au plus d'un Gantt imprimé (D-943). */
+export const GANTT_PRINT_MAX_ROWS = 2000;
+
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ.');
 const exportTarget = { targetPath: z.string().min(1).max(4096), overwrite: z.boolean().optional() };
 
@@ -142,6 +145,28 @@ export const documentsExportsParams = {
    * par le noyau, un identifiant inconnu est ignoré.
    */
   'documents.exportSheet': z.strictObject({ sheet: exportSheet, today: isoDate, format: z.enum(SCREEN_EXPORT_FORMATS), ...exportTarget }),
+  /**
+   * Le Gantt d'un planning en PDF (D-943), A4 paysage : tableau, barres, flèches, chemin critique, référence. L'écran envoie ses lignes, dans
+   * l'ordre (un élément, ou `phase:<clé>` pour un jalon d'étape), et lesquelles sont critiques selon son calcul ; titres, dates, dépendances et
+   * référence sont relus sous les droits du compte, un identifiant inconnu est ignoré.
+   */
+  'documents.exportGanttPdf': z.strictObject({
+    projectId: idSchema,
+    viewKey: z.string().min(1).max(120),
+    scale: z.enum(['day', 'week', 'month']),
+    /** `page` : toute la période sur la largeur d'une page ; `pages` : à cette échelle, sur autant de pages qu'il faut. */
+    fit: z.enum(['page', 'pages']),
+    rowIds: z
+      .array(z.union([idSchema, z.templateLiteral(['phase:', z.string().min(1).max(120)])]))
+      .min(1, 'Aucun élément daté à imprimer.')
+      .max(GANTT_PRINT_MAX_ROWS, `On n’imprime pas plus de ${GANTT_PRINT_MAX_ROWS.toLocaleString('fr-FR')} lignes à la fois : filtrez le planning.`),
+    links: z.boolean(),
+    /** Absent : le chemin critique n'est pas montré. */
+    criticalIds: z.array(idSchema).max(GANTT_PRINT_MAX_ROWS).optional(),
+    /** Référence à montrer sous les barres. */
+    baselineId: idSchema.optional(),
+    ...exportTarget,
+  }),
 } as const;
 
 /** Résultat d'un export d'écran : fichier écrit, nombre de tableaux, cellules raccourcies (classeur), empreinte. */
@@ -167,4 +192,5 @@ export interface DocumentsExportsResults {
   'documents.exportMethod': ScreenExportResult;
   'documents.exportRegister': ScreenExportResult & { rows: number };
   'documents.exportSheet': ScreenExportResult & { count: number };
+  'documents.exportGanttPdf': { path: string; rows: number; pages: number; sha256: string; replaced: boolean };
 }

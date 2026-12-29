@@ -93,6 +93,8 @@ interface ItemRow {
   constraint_type?: string | null;
   constraint_date?: string | null;
   deadline?: string | null;
+  /** Place parmi les lignes du planning (D-945) ; nul : celle de la référence. */
+  plan_rank?: string | null;
 }
 
 export const isFieldValue = (value: unknown): boolean =>
@@ -140,6 +142,7 @@ export function toItem(r: ItemRow): Item {
     ...(r.constraint_type ? { constraintType: r.constraint_type as ConstraintType } : {}),
     ...(r.constraint_type && r.constraint_date ? { constraintDate: r.constraint_date } : {}),
     ...(r.deadline ? { deadline: r.deadline } : {}),
+    ...(r.plan_rank ? { planRank: r.plan_rank } : {}),
   };
 }
 
@@ -845,6 +848,23 @@ export class ItemService {
         data: { ref: current.ref, parentRefs: { before: beforeRef, after: afterRef } },
         correlationId: params.correlationId ?? null,
       });
+      return this.get(current.id);
+    });
+  }
+
+  /**
+   * Place d'un élément parmi les lignes du planning (D-945) : son parent (par `setParent`, mêmes refus) et son rang, ensemble ou pas du tout. Un
+   * rangement, comme `reorder` : ni `rev`, ni dates, ni auteur de la fiche. `planRank: null` : la place que lui donne sa référence.
+   */
+  setPlanPlace(params: { id: string; parentId?: string | null | undefined; planRank: string | null; correlationId?: string | undefined }): Item {
+    return this.s.tx(() => {
+      const current = params.parentId === undefined ? this.get(params.id) : this.setParent({ id: params.id, parentId: params.parentId, correlationId: params.correlationId });
+      if (current.deletedAt) throw new PosError('IMMUTABLE', 'Cet élément est supprimé.');
+      if (params.planRank !== null) this.assertRank(params.planRank);
+      this.s.projects.assertWritable(this.s.projects.get(current.projectId));
+      if ((current.planRank ?? null) === params.planRank) return current;
+      this.s.db.run('UPDATE items SET plan_rank = ? WHERE id = ?', params.planRank, current.id);
+      this.s.record({ projectId: current.projectId, entityKind: 'item', entityId: current.id, action: 'reordered', data: { ref: current.ref, place: 'planning' }, correlationId: params.correlationId ?? null });
       return this.get(current.id);
     });
   }

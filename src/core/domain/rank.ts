@@ -133,3 +133,21 @@ export function compareItemsByRank(a: RankedItem, b: RankedItem): number {
   if ((ra === '') !== (rb === '')) return ra === '' ? 1 : -1;
   return compareRank(ra, rb) || refNumber(a.ref) - refNumber(b.ref) || compareRank(a.typeKey, b.typeKey) || compareRank(a.id, b.id);
 }
+
+/** Élément rangé dans le planning (D-945) : sa place choisie, sinon celle de sa référence. */
+export interface PlanRankedItem {
+  id: string;
+  ref: string;
+  planRank?: string | undefined;
+}
+
+/**
+ * Clé d'une ligne du planning : le rang choisi ; sinon une clé tirée de la référence (son numéro sur 8 signes, puis ses lettres), qui donne l'ordre des
+ * références. Ranger une ligne n'écrit donc qu'elle, et un élément créé ensuite se met à sa place, en bas.
+ */
+export function planKey(i: PlanRankedItem): string {
+  return i.planRank ?? encode(Math.min(refNumber(i.ref), START_CAPACITY - 1), 8) + i.ref.replace(/-?\d+$/, '').replace(/[^0-9A-Za-z]/g, '').slice(0, 12);
+}
+
+/** Ordre des lignes sœurs du planning, total et identique partout. */
+export const comparePlanOrder = (a: PlanRankedItem, b: PlanRankedItem): number => compareRank(planKey(a), planKey(b)) || compareRank(a.ref, b.ref) || compareRank(a.id, b.id);
