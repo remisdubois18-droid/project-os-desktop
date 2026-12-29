@@ -91,7 +91,7 @@ it('une ancienne version reçue par tous quitte le serveur, et y revient pour qu
   const id = await document(ana, projet, 'plan.bin', v1);
   await ana.call('documents.importVersion', { documentId: id, sourcePath: fichier('plan2.bin', v2) });
   await tour(ana, bo);
-  const pleins = () => ana.s.db.all('SELECT DISTINCT content FROM team_files_sent').length;
+  const pleins = () => ana.s.db.all("SELECT DISTINCT content FROM team_files_sent WHERE owners <> '[]'").length;
   expect(pleins()).toBe(2);
   Object.assign(FILE_TIMES, { againMs: -1, uncitedMs: 0 });
   Object.assign(RECEIPT_TIMES, { againMs: -1, turnMs: 0 });
@@ -106,4 +106,22 @@ it('une ancienne version reçue par tous quitte le serveur, et y revient pour qu
   expect(a(bo, v1)).toBe(false);
   await tour(bo, ana, bo);
   for (const v of [v1, v2]) expect(a(bo, v)).toBe(true);
+}, 60_000);
+
+it('du dossier au serveur : ce qui a suivi part aussi, et les listes d’avant ne comptent plus (D-1043)', async () => {
+  const { bo, projet } = await projetPartage();
+  const versions = [octets(300_000, 5), octets(300_000, 6), octets(300_000, 7)];
+  const id = await document(ana, projet, 'plan.bin', versions[0]!);
+  for (const [i, v] of versions.slice(1).entries()) await ana.call('documents.importVersion', { documentId: id, sourcePath: fichier(`plan${i}.bin`, v) });
+  // Vues par Bo avant que toutes ne soient là : sa liste au dossier est en retard.
+  Object.assign(FILE_TIMES, { againMs: -1 });
+  Object.assign(RECEIPT_TIMES, { againMs: -1, turnMs: 0 });
+  await tour(ana, bo, ana);
+  expect((await ana.call('team.movePlace', { serverAddress: await serveur.adresseNeuve() })).problem).toBeNull();
+  expect((await bo.call('team.movePlace', { serverAddress: serveur.adresse() })).problem).toBeNull();
+  await tour(ana, bo);
+  expect(serveur.ecrits().length).toBeGreaterThan(900_000);
+  FILE_TIMES.uncitedMs = 0;
+  await tour(bo, ana, bo, ana);
+  expect(serveur.ecrits().length).toBeLessThan(450_000);
 }, 60_000);

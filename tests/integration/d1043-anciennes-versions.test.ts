@@ -2,9 +2,11 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FILE_TIMES, PART_BYTES } from '../../src/backend/modules/team/files/files';
 import { RECEIPT_TIMES } from '../../src/backend/modules/team/files/receipts';
+import { TeamFolderAway } from '../../src/backend/modules/team/transport/folder/causes';
+import { FolderTransport } from '../../src/backend/modules/team/transport/folder/transport';
 import { keptContentsOf } from '../../src/backend/workspace/kept-contents';
 import { admet, ana, dossier, env, equipeAssemblee, membre, ordinateur, profil, projetPartage, tour, type Ordinateur } from '../helpers/equipe-assemblee';
 
@@ -134,7 +136,7 @@ describe('anciennes versions', () => {
     try {
       await tour(bo, ana, bo);
       expect(a(bo, V[0])).toBe(false);
-      FILE_TIMES.unreadableMs = 0;
+      RECEIPT_TIMES.askMs = 0;
       await tour(bo, bo, ana, bo);
       expect(lu(bo, V[0])).toEqual(V[0]);
     } finally {
@@ -191,5 +193,80 @@ describe('anciennes versions', () => {
     await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(cy)).id, access: { kind: 'profile', profileId: (await profil('Lecture')).id } });
     await tour(ana, bo, cy, ana, bo, cy);
     expect(empreinte(lu(cy, lourd))).toBe(empreinte(lourd));
+  });
+
+  it('une liste illisible un instant ne décide rien : ni dépôt refait, ni délai repris', async () => {
+    const { bo, projet } = await projetPartage();
+    await troisVersions(projet, V);
+    sansAttendre(TEMPS.uncitedMs);
+    RECEIPT_TIMES.turnMs = RECUS.turnMs;
+    await tour(ana, bo, ana, bo, ana);
+    const dates = () => ana.s.db.all<{ at: string | null }>("SELECT uncited_at AS at FROM team_files_sent WHERE uncited_at IS NOT NULL ORDER BY name");
+    const avant = dates();
+    expect(avant).toHaveLength(2);
+    const vraie = FolderTransport.prototype.getBlob;
+    const tenue = vi.spyOn(FolderTransport.prototype, 'getBlob').mockImplementation(function (this: FolderTransport, ref, ...reste) {
+      return ref.kind === 'file' && ref.scope !== 'team' ? Promise.reject(new TeamFolderAway('busy')) : vraie.call(this, ref, ...reste);
+    });
+    await tour(ana);
+    // Rouvert, il ne connaît plus aucune liste.
+    await ana.call('workspace.close');
+    await ana.demarre(false);
+    await tour(ana);
+    expect(dates()).toEqual(avant);
+    tenue.mockRestore();
+    FILE_TIMES.uncitedMs = 0;
+    await tour(ana);
+    expect(gros()).toHaveLength(1);
+    const encore = vi.spyOn(FolderTransport.prototype, 'getBlob').mockImplementation(function (this: FolderTransport, ref, ...reste) {
+      return ref.kind === 'file' && ref.scope !== 'team' ? Promise.reject(new TeamFolderAway('busy')) : vraie.call(this, ref, ...reste);
+    });
+    await ana.call('workspace.close');
+    await ana.demarre(false);
+    await tour(ana);
+    expect(gros()).toHaveLength(1);
+    expect((await ana.call('team.exchange')).files).toBeUndefined();
+    encore.mockRestore();
+  });
+
+  it('à l’arrivée d’une personne, un seul redépose, même longtemps après le départ des versions', async () => {
+    const { bo, projet } = await projetPartage();
+    const cy = await ordinateur('Cy');
+    await admet(ana, cy);
+    const lecture = { kind: 'profile' as const, profileId: (await profil('Lecture')).id };
+    await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(cy)).id, access: lecture });
+    await troisVersions(projet, V);
+    sansAttendre();
+    await tour(ana, bo, cy, ana, bo, cy, ana, bo, cy);
+    expect(gros()).toHaveLength(1);
+    RECEIPT_TIMES.turnMs = RECUS.turnMs;
+    const plusTard = vi.spyOn(Date, 'now').mockImplementation(() => new Date().getTime() + 3 * 3600_000);
+    try {
+      const di = await ordinateur('Di');
+      await admet(ana, di);
+      await ana.call('team.setAccess', { projectId: projet, memberId: (await membre(di)).id, access: lecture });
+      await tour(ana, bo, cy);
+      await tour(ana, bo, cy);
+      // Une fois chacune, plus la version en cours.
+      expect(gros()).toHaveLength(3);
+      await tour(di);
+      for (const v of V) expect(lu(di, v)).toEqual(v);
+    } finally {
+      plusTard.mockRestore();
+    }
+  }, 60_000);
+
+  it('accès retiré puis rendu à quelqu’un qui n’a plus rien : tout lui revient, sans demande', async () => {
+    const { bo, projet } = await projetPartage();
+    await troisVersions(projet, V);
+    sansAttendre();
+    await tour(ana, bo, ana, bo, ana);
+    const qui = (await membre(bo)).id;
+    await ana.call('team.setAccess', { projectId: projet, memberId: qui, access: { kind: 'none' } });
+    await tour(ana, bo);
+    await perd(bo);
+    await ana.call('team.setAccess', { projectId: projet, memberId: qui, access: { kind: 'profile', profileId: (await profil('Lecture')).id } });
+    await tour(ana, bo, ana, bo, ana, bo);
+    for (const v of V) expect(a(bo, v)).toBe(true);
   });
 });

@@ -1398,7 +1398,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   localNames(): ReadonlySet<string> {
     const [identity, state] = [this.identity(), this.membership.state()];
     if (!identity || !state) return new Set();
-    return new Set(this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => state.listDevices().map(({ device }) => contentName(notePlace(identity.teamId, ELSEWHERE, device.id), key))));
+    const devices = state.listDevices().map(({ device }) => device.id);
+    return new Set([...this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => devices.map((id) => contentName(notePlace(identity.teamId, ELSEWHERE, id), key))), ...this.files.receiptNames(devices)]);
   }
   lookAgain = (): void => void (this.versionsAt = -Infinity);
   gone(): string | null {

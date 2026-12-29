@@ -18,7 +18,7 @@ import { dueOfOccurrence, planOpening, planWorkdayOpening, readRepeat, templateA
 import { serializeEffects, type EffectCard } from '../../../../core/domain/automation-steps';
 import { findType } from '../../../../core/domain/method-model';
 import { isWorkday } from '../../../../core/domain/workdays';
-import { LENT_REASON, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
+import { LENT_REASON, TEAM_RIGHT, assigneeOf, boardLabelIn, type ButtonContext } from './automation-run';
 import { refusalOf, runTemplateCard, type CopyCall } from './card-copy-run';
 import { leftFieldNames } from './kanban-template-messages';
 import { BLOCK_LENT, BLOCK_PAUSED, BLOCK_READ_ONLY, cardNotMade, REPEAT_NA_CHANGED, REPEAT_NA_COLUMN, REPEAT_NA_MODEL, unreadDaysCard } from './automation-repeat-messages';
@@ -156,9 +156,6 @@ export function planOpenings(ctx: ButtonContext, repeats: readonly CardRepeatRec
   }
   return out.sort((a, b) => (a.repeat.id < b.repeat.id ? -1 : a.repeat.id > b.repeat.id ? 1 : 0));
 }
-
-/** Refus d'un droit de l'équipe (`team/changes/engine.ts`). */
-const TEAM_RIGHT = 'team_right';
 
 /** Crée la carte d'UNE date d'une répétition. Rend `null` si rien n'est créé (clé déjà prise, refus : l'appelant lit `fail`). */
 async function createOccurrence(

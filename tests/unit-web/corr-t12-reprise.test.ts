@@ -12,6 +12,8 @@ const S = vi.hoisted(() => ({
   paused: false,
   lent: false,
   used: 0,
+  /** Refus de la partie locale au moment de prendre l'échéance. */
+  refus: null as { code: string; details?: { reason: string } } | null,
   /** Tableau auquel la règle appartient. */
   board: 'kanban',
   fired: [] as { ruleId: string; itemId: string; fireKey: string }[],
@@ -37,7 +39,11 @@ vi.mock('../../src/renderer/api/client', () => {
     }
   };
   return {
-    call: async (m: string, p: Record<string, unknown> = {}) => (S.calls.push({ m, p }), answer(m, p)),
+    call: async (m: string, p: Record<string, unknown> = {}) => {
+      S.calls.push({ m, p });
+      if (m === 'rule.claimFired' && S.refus) throw S.refus;
+      return answer(m, p);
+    },
     toApiError: (e: unknown) => e,
   };
 });
@@ -61,6 +67,7 @@ beforeEach(() => {
   S.paused = false;
   S.lent = false;
   S.used = 0;
+  S.refus = null;
   S.board = 'kanban';
   S.fired.length = 0;
   resetDueToursForTests();
@@ -151,6 +158,20 @@ describe('CORR-T12-REPRISE', () => {
     await settle();
     expect(S.calls).toEqual([]);
     stop();
+  });
+
+  it('(h) droit d’équipe manquant (D-1040) : laissée à un collègue, sans un mot ; un autre refus se dit', async () => {
+    const said: string[] = [];
+    S.refus = { code: 'FORBIDDEN', details: { reason: 'team_right' } };
+    open(said)();
+    await settle();
+    expect(count('rule.claimFired')).toBe(1);
+    expect(count('rule.begin')).toBe(0);
+    expect(said).toEqual([]);
+    S.refus = { code: 'FORBIDDEN' };
+    open(said, '2026-03-12')();
+    await settle();
+    expect(said).toHaveLength(1);
   });
 
   it('(g) plusieurs tableaux (D-606) : la règle d’un tableau ajouté fait son tour, même après celui du premier tableau ouvert', async () => {
