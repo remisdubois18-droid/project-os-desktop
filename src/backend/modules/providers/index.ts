@@ -13,6 +13,7 @@
 import type { AssistantFillApi, AssistantProposeApi, AssistantReadingApi, AssistantSettingsApi, ProvidersApi } from '../../../core/contracts/api';
 import { PosError } from '../../../core/contracts/errors';
 import type { SecretStore } from '../../app/secrets';
+import { keptContentsOf } from '../../workspace/kept-contents';
 import type { WorkspaceSession } from '../../workspace/session';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { AskService } from './ask-service';
@@ -20,6 +21,7 @@ import { providersMigrations } from './migrations';
 import { hasAssistantData } from './service-support';
 import { ProviderService } from './service';
 import { configureStationModels, localTranscriptionBusy } from './localEngine';
+import { dictate } from './dictate';
 import { cancelModelInstall, downloadModel, importModel, LocalModelError, modelInstallProgress } from './localModel';
 import { providerUsage } from './usage';
 import { AnswerStore } from './answers';
@@ -181,6 +183,7 @@ export const providersModule: BackendModule = {
       'providers.run': (p) => svc().run(p),
       'providers.runs': (p) => svc().runs(p ?? {}),
       'providers.transcribe': (p) => svc().transcribe(p),
+      'providers.dictate': (p) => dictate(p.wav, keptContentsOf(ctx.requireSession().db)!.privateDir()),
       'providers.askPreview': (p) => ask().askPreview(p),
       'providers.ask': (p) => ask().ask(p),
       'providers.cancelAsk': (p) => ask().cancelAsk(p),

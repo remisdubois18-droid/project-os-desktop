@@ -141,3 +141,7 @@ export function localWavSeconds(wav: Uint8Array): number | null {
   const b32 = (at: number) => (wav[at]! | (wav[at + 1]! << 8) | (wav[at + 2]! << 16) | (wav[at + 3]! << 24)) >>> 0;
   return b32(12 + 8 + b32(16) + 4) / 2 / LOCAL_STT_SAMPLE_RATE;
 }
+
+/** Dictée courte (D-1104) : durée la plus longue, et taille du son préparé qui lui correspond (une seconde de marge). */
+export const DICTATION_MAX_MS = 60_000;
+export const DICTATION_MAX_WAV_BYTES = 44 + LOCAL_STT_SAMPLE_RATE * 2 * (DICTATION_MAX_MS / 1000 + 1);

@@ -109,7 +109,8 @@ export const CAPTURE_ARM_MS = 60_000;
  */
 export interface MicrophoneTestRun {
   id: string;
-  meetingId: string;
+  /** `null` : dictée d'une tâche (D-1104), hors de toute réunion. */
+  meetingId: string | null;
   /** Échéance, en millisecondes (même horloge que la garde du micro : celle du système). */
   until: number;
 }

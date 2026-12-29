@@ -24,6 +24,7 @@ import { ErrorBoundary } from '../../components/error-boundary';
 import { PageActionsSlot } from '../../components/page-actions';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { ADD_FIELD_TITLE, AddFieldDialog } from './AddFieldDialog';
+import { ExampleBanner } from './ExampleBanner';
 import { ADD_SPACE_TITLE, AddSpaceDialog } from './AddSpaceDialog';
 import { ProjectMenu } from './project-menu/ProjectMenu';
 import { useLook } from '../../shell/looks';
@@ -498,6 +499,7 @@ export function ProjectPage({
         {announcement}
       </p>
       {copy && <CopyBanner projectName={project.name} />}
+      <ExampleBanner project={project} />
       {teamNote && (
         <p className="banner banner-info" role="note" data-testid="team-right-note">
           <strong>Consultation seule.</strong> {teamNote} {closed?.removable && <DropCopyButton project={project} runner={dropping} onDone={() => navigate({ kind: 'projects' })} />}

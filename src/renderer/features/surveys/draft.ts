@@ -4,12 +4,16 @@
  * version qui arrive prend sa place si rien n'est tapé ; sinon la saisie reste, et la personne choisit.
  */
 import { useRef, useState } from 'react';
+import { typingSource } from '../../components/undo/typing-source';
+import { emptyHistory, trackChange, trackStep, type History, type UndoStep } from '../../components/undo/undo-history';
 import { surveyDefinition, type Survey, type SurveyDefinition } from '../../../core/contracts/api/surveys';
 
 export interface SurveyDraft {
   /** Version enregistrée d'où part la saisie. */
   base: Survey;
   values: SurveyDefinition;
+  /** Ce que « Annuler » et « Rétablir » rendent (D-1109). */
+  history: History<SurveyDefinition>;
   /** Dernière lecture déjà prise en compte ; `null` : la prochaine compte. */
   seen: Survey | null;
   /** Enregistrement en route : la version qui arrive est sans doute la nôtre, rien n'est demandé avant sa réponse. */
@@ -18,18 +22,22 @@ export interface SurveyDraft {
 
 const same = (a: SurveyDefinition, b: SurveyDefinition): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-export const startDraft = (survey: Survey): SurveyDraft => ({ base: survey, values: surveyDefinition(survey), seen: survey, saving: false });
+export const startDraft = (survey: Survey): SurveyDraft => ({ base: survey, values: surveyDefinition(survey), history: emptyHistory(), seen: survey, saving: false });
 
 export const draftDirty = (d: SurveyDraft): boolean => !same(d.values, surveyDefinition(d.base));
 
 /** Saisie après une nouvelle lecture du sondage. Rendue telle quelle si une autre version attend le choix de la personne. */
 export function followSurvey(d: SurveyDraft, survey: Survey): SurveyDraft {
   if (survey === d.seen || d.saving) return d;
-  if (!draftDirty(d)) return startDraft(survey);
-  // La révision est un compteur, pas une version : le contenu seul dit s'il y a un choix à faire.
   const arrived = surveyDefinition(survey);
+  // Une version venue d'ailleurs vide la pile : « Annuler » effacerait le travail d'une autre personne.
+  if (!draftDirty(d)) return same(arrived, d.values) ? { ...d, base: survey, seen: survey } : startDraft(survey);
+  // La révision est un compteur, pas une version : le contenu seul dit s'il y a un choix à faire.
   return same(arrived, surveyDefinition(d.base)) || same(arrived, d.values) ? { ...d, base: survey, seen: survey } : d;
 }
+
+/** La saisie gardée remplacera `other`. Les états d'avant partent : « Annuler » remettrait une version que personne n'a choisi de garder. */
+export const keptOver = (d: SurveyDraft, other: Survey): SurveyDraft => ({ ...d, base: other, seen: other, history: emptyHistory() });
 
 /** Ce que l'autre version change, en mots (« titre, questions »). */
 export function changedParts(base: Survey, other: Survey): string[] {
@@ -57,9 +65,22 @@ export function useSurveyDraft(survey: Survey) {
     dirty: draftDirty(draft),
     /** Autre version enregistrée pendant la saisie, tant que la personne n'a pas choisi. */
     other: draft.saving || draft.seen === survey ? null : survey,
-    change: (next: (v: SurveyDefinition) => SurveyDefinition) => update((d) => ({ ...d, values: next(d.values) })),
+    change: (next: (v: SurveyDefinition) => SurveyDefinition) => {
+      const source = typingSource();
+      const at = Date.now();
+      update((d) => {
+        const { now, history } = trackChange({ now: d.values, history: d.history }, next(d.values), source, at);
+        return { ...d, values: now, history };
+      });
+    },
+    history: draft.history,
+    step: (step: UndoStep) =>
+      update((d) => {
+        const { now, history } = trackStep({ now: d.values, history: d.history }, step);
+        return { ...d, values: now, history };
+      }),
     /** Garder la saisie : elle remplacera l'autre version au prochain enregistrement. */
-    keepMine: () => setStored((d) => ({ ...d, base: latest.current, seen: latest.current })),
+    keepMine: () => setStored((d) => keptOver(d, latest.current)),
     /** Prendre la version enregistrée : la saisie est abandonnée. */
     takeSaved: () => setStored(startDraft(latest.current)),
     /** Enregistre par `send` ; ce qui est tapé pendant l'envoi reste à enregistrer. */
@@ -68,7 +89,7 @@ export function useSurveyDraft(survey: Survey) {
       update((d) => ({ ...d, saving: true }));
       const saved = await send();
       setStored((d) =>
-        saved ? { base: saved, values: same(d.values, sent) ? surveyDefinition(saved) : d.values, seen: latest.current.rev > saved.rev ? null : latest.current, saving: false } : { ...d, saving: false },
+        saved ? { ...d, base: saved, values: same(d.values, sent) ? surveyDefinition(saved) : d.values, seen: latest.current.rev > saved.rev ? null : latest.current, saving: false } : { ...d, saving: false },
       );
       return saved;
     },

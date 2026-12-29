@@ -1,0 +1,5 @@
+@layer apparence {
+/* Suivre une fiche et copier son lien (D-1105). */
+.item-everyday { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.item-everyday .btn[aria-pressed='true'] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+}

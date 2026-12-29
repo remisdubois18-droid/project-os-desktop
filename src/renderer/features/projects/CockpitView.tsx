@@ -50,11 +50,13 @@ import { READ_LOADING, ReadFailed } from '../../components/query-state';
 import { DashboardComposer } from './dashboard/DashboardComposer';
 import { useProjectCharts } from './dashboard/project-charts';
 import { useDashboardEdit, withOrder, withoutCard, withSize } from './dashboard/use-dashboard-edit';
+import { GettingStarted } from './GettingStarted';
 import './cockpit-detail.css';
+import './first-steps.css';
 import './dashboard/dashboard.css';
 import { FRISE_ROWS, FriseAxis, FriseList, friseRows, useFriseWindow } from './DashboardFrise';
 import { Button, DashboardCard, formatDateTime } from '../../components/ui';
-import { cockpitCards, projectTabs } from '../registry';
+import { cockpitCards } from '../registry';
 import { widgetTitle } from '../../../core/portfolio/reporting';
 import { applyOverlay, composedCardIds, ownChartId } from '../../../core/ui/dashboard';
 import { BlockGrid } from '../../components/blocks/BlockGrid';
@@ -72,7 +74,6 @@ import { BoardSpreadSection } from './BoardSpreadSection';
 import { DashboardExportButton } from '../../components/print/DashboardExportButton';
 import { SmallWindowGroup } from '../../components/SmallWindowGroup';
 import { PrintButton, PrintHeading } from '../../components/print/PrintButton';
-import { projectWritable } from '../../../core/domain/project-writable';
 import { isPortfolioEvent } from '../../../core/journal/station-events';
 
 /** Identifiant de l'encart « Avancement » (composition et surcouche personnelle). */
@@ -238,50 +239,6 @@ function ProgressMeasuresList({ m, timesLoading, indicators }: { m: ProgressMeas
     </div>
   );
 }
-
-/**
- * R11 (chantier U, constat 18 de l'audit) : projet actif sans aucun élément. Dit par quoi commencer, avec les types de
- * la méthode du projet (aucun libellé inventé) ; disparaît dès le premier élément.
- */
-function GettingStarted({ ctx }: { ctx: ProjectContext }) {
-  const def = ctx.method.definition;
-  const action = def.objectTypes.find((t) => t.traits.includes('action')) ?? def.objectTypes.find((t) => !t.traits.includes('meeting'));
-  const meeting = def.objectTypes.find((t) => t.traits.includes('meeting'));
-  const meetingsTab = cockpitTabAvailable(ctx, 'meetings');
-  // Copie partielle : aucune action proposée — les gestes affichés écriraient (lecture seule ; bandeau copie déjà visible).
-  if (ctx.items.length > 0 || !projectWritable(ctx.project)) return null;
-  return (
-    <section className="cockpit-start" aria-labelledby="cockpit-start-h" data-testid="cockpit-start">
-      <h2 id="cockpit-start-h">Commencez par</h2>
-      <ul>
-        {action && (
-          <li>
-            <button type="button" className="link-button" onClick={() => ctx.createItem(action.key)}>
-              ajouter un élément « {action.label} »
-            </button>
-          </li>
-        )}
-        {meeting && (
-          <li>
-            <button type="button" className="link-button" onClick={() => (meetingsTab ? ctx.showTab('meetings') : ctx.createItem(meeting.key))}>
-              planifier une réunion
-            </button>
-          </li>
-        )}
-        <li>
-          <button type="button" className="link-button" onClick={() => ctx.showTab('sheet')}>
-            compléter la fiche du projet
-          </button>
-        </li>
-      </ul>
-    </section>
-  );
-}
-
-function cockpitTabAvailable(ctx: ProjectContext, key: string): boolean {
-  return projectTabs().some((t) => t.key === key && t.isAvailable(ctx));
-}
-
 
 /** Libellé neutre d'un encart de module sans libellé connu : jamais sa clé technique (MC73-UB-8). */
 export const moduleCardLabel = (key: string): string => MODULE_DASHBOARD_CARDS.find((c) => c.key === key)?.label ?? 'Encart d’un module';

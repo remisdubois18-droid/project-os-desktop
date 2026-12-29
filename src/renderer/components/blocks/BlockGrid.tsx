@@ -119,6 +119,8 @@ export function BlockGrid({ blocks, label, editing = false, onOrder, onSize }: B
     const next = added.length === 1 ? added[0]! : gone >= 0 ? now[Math.min(gone, now.length - 1)] : undefined;
     if (next === undefined) return;
     const frame = requestAnimationFrame(() => {
+      // Revenu par « Annuler » : le curseur reste sur le bouton, pour annuler encore.
+      if (document.activeElement?.closest('.undo-pair')) return;
       if (added.length === 1 || document.activeElement === null || document.activeElement === document.body) to(gripOf(next));
     });
     return () => cancelAnimationFrame(frame);

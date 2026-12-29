@@ -9,6 +9,7 @@ import { LABEL_COLORS } from '../domain/labels';
 import { FilterRulesSchema, StoredFilterSchema } from '../contracts/filter-rules';
 import { METHOD_KEY_PATTERN } from '../contracts/method';
 import { projectChartSchema } from '../contracts/report-widget';
+import { DAY_MINUTES } from '../domain/day-load';
 import { UUID_PATTERN } from '../domain/ids';
 import { SEARCH_DUES, SEARCH_PERSON_MAX, SEARCH_STATUSES, SEARCH_TYPE_MAX } from '../domain/search-filters';
 import { SEARCH_SORTS } from '../domain/search-rank';
@@ -33,7 +34,13 @@ export const ALL_TASKS_LISTS = 'all-tasks';
 export const LISTS_SCOPE_PATTERN = new RegExp(`^lists:(${ALL_TASKS_LISTS}|${UUID_PATTERN.source.replace(/^\^/, '').replace(/\$$/, '')})$`, UUID_PATTERN.flags);
 /** Comment compter un retard (D-620). */
 export const LATE_SCOPE = 'late';
-export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
+/** Durée d'une journée, pour le temps libre (D-1100). */
+export const DAY_SCOPE = 'day';
+/** Rubriques favorites du menu (D-1103). */
+export const FAVORITES_SCOPE = 'favorites';
+/** Projet d'exemple et premiers pas (D-1102, D-1108). */
+export const START_SCOPE = 'start';
+export const uiScopeSchema = z.union([z.literal('menu'), z.literal('home'), z.literal('projects'), z.literal('analyses'), z.literal('searches'), z.literal(LATE_SCOPE), z.literal(DAY_SCOPE), z.literal(FAVORITES_SCOPE), z.literal(START_SCOPE), z.string().max(90).regex(DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(LISTS_SCOPE_PATTERN, 'Portée de préférence invalide.'), z.string().max(60).regex(PROJECT_DASHBOARD_SCOPE_PATTERN, 'Portée de préférence invalide.')]);
 export type UiScope = z.infer<typeof uiScopeSchema>;
 
 /** Modèles fournis (dans le code) ; un modèle d'équipe s'écrit `team:<id>`. */
@@ -206,7 +213,27 @@ export type SavedSearches = z.infer<typeof SavedSearchesSchema>;
 export const LateCountSchema = z.strictObject({ format: z.literal('project-os/ui-late'), version: z.literal(1), unit: z.enum(LATE_UNITS) });
 export type LateCount = z.infer<typeof LateCountSchema>;
 
-export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema, LateCountSchema]);
+/** Durée d'une journée choisie par la personne (portée `day`, D-1100). */
+export const DayLengthSchema = z.strictObject({ format: z.literal('project-os/ui-day'), version: z.literal(1), minutes: z.number().int().min(30).max(24 * 60) });
+export const dayMinutesOf = (doc: UiDocument | undefined): number => (doc?.format === 'project-os/ui-day' ? doc.minutes : DAY_MINUTES);
+
+export const FAVORITE_ENTRIES_MAX = 12;
+/** Rubriques favorites (portée `favorites`, D-1103) : clés du menu, dans l'ordre voulu ; une clé inconnue est gardée et ne se montre pas. */
+export const MenuFavoritesSchema = z.strictObject({
+  format: z.literal('project-os/ui-favorites'),
+  version: z.literal(1),
+  entries: z
+    .array(key)
+    .max(FAVORITE_ENTRIES_MAX, `Vous pouvez choisir ${FAVORITE_ENTRIES_MAX} favoris au plus.`)
+    .refine((l) => new Set(l).size === l.length, 'Une rubrique ne figure qu’une fois.'),
+});
+
+/** Portée `start` : projet d'exemple posé ici (D-1102) et projets dont les premiers pas ont été masqués (D-1108). */
+export const StartSchema = z.strictObject({ format: z.literal('project-os/ui-start'), version: z.literal(1), example: z.string().regex(UUID_PATTERN).nullable(), hidden: z.array(z.string().regex(UUID_PATTERN)).max(200) });
+export type StartDocument = z.infer<typeof StartSchema>;
+export const NO_START: StartDocument = { format: 'project-os/ui-start', version: 1, example: null, hidden: [] };
+
+export const UiDocumentSchema = z.discriminatedUnion('format', [ListsLayoutSchema, MenuLayoutSchema, HomeLayoutSchema, DashboardOverlaySchema, ProjectsMarksSchema, AnalysesViewSchema, SavedSearchesSchema, LateCountSchema, DayLengthSchema, MenuFavoritesSchema, StartSchema]);
 export type UiDocument = z.infer<typeof UiDocumentSchema>;
 
 /** Taille maximale d'un document enregistré (64 Kio). */
@@ -220,6 +247,9 @@ export function documentFitsScope(scope: string, doc: UiDocument): boolean {
   if (scope === 'analyses') return doc.format === 'project-os/ui-analyses';
   if (scope === 'searches') return doc.format === 'project-os/ui-searches';
   if (scope === LATE_SCOPE) return doc.format === 'project-os/ui-late';
+  if (scope === DAY_SCOPE) return doc.format === 'project-os/ui-day';
+  if (scope === FAVORITES_SCOPE) return doc.format === 'project-os/ui-favorites';
+  if (scope === START_SCOPE) return doc.format === 'project-os/ui-start';
   const list = LISTS_SCOPE_PATTERN.exec(scope);
   if (list) return doc.format === 'project-os/ui-lists' && doc.projectId === list[1];
   if (PROJECT_DASHBOARD_SCOPE_PATTERN.test(scope)) return doc.format === 'project-os/ui-dashboard';

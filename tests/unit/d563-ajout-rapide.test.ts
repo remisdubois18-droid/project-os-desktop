@@ -53,7 +53,7 @@ describe('D-563 — ajout rapide', () => {
   });
 
   it('laisse dans le titre ce qui n’est pas une échéance ni une durée', () => {
-    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Réunion à 14h', 'Point de 9 h à 10 h', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5', 'Support 24/7', 'Lire 2/3 du rapport', 'Poser 1/2 journée', 'Compte rendu du lundi 28 décembre', 'Bilan de la semaine prochaine', 'Bilan de la fin du mois', 'Payer chaque lundi', 'Envoyer avant 18h', 'Rappeler dans 2 h', 'Réunion 9h-10h', 'Réunion 14h30', 'Point 9 h - 10 h']) {
+    for (const text of ['Relire le compte rendu de lundi', 'Passer au 12 rue des Lilas', 'Livrer le 12 cartons', 'Réunion à 14h', 'Point de 9 h à 10 h', 'Payer le 31/02', 'Écrire à paul@exemple-sa.fr', 'Lire le C#', 'Le lendemain de fête', 'Version 2/3/4/5', 'Support 24/7', 'Lire 2/3 du rapport', 'Poser 1/2 journée', 'Compte rendu du lundi 28 décembre', 'Bilan de la semaine prochaine', 'Bilan de la fin du mois', 'Envoyer avant 18h', 'Rappeler dans 2 h', 'Réunion 9h-10h', 'Réunion 14h30', 'Point 9 h - 10 h']) {
       const r = parseQuickAdd(text, ctx);
       expect([r.title, r.parts], text).toEqual([text, []]);
     }

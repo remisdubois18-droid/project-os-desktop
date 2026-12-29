@@ -22,6 +22,8 @@ import { useQuery } from '../../api/hooks';
 import type { ChangeNotice } from '../../../core/contracts/entities';
 import { SaveSearch, SearchShelf, type SearchToRun } from './SavedSearches';
 import { SearchCriteriaBar } from './SearchCriteria';
+import { readItemLink } from '../../../core/ui/launch-request';
+import { routeOfLink } from '../../shell/open-link';
 import { useSavedSearches } from './saved-searches';
 import { findGestures, type Gesture } from './gestures';
 import { readRecentNavs } from './recent-projects';
@@ -105,7 +107,12 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
   const shownProject = useSyncExternalStore(subscribeProjectNav, currentProjectNav);
   // UX-01 (D-640) : hors d'un projet, les gestes d'un projet sont proposés dans les derniers projets ouverts.
   const recents = useQuery(() => (shownProject ? Promise.resolve([]) : readRecentNavs()), [shownProject === null], projectsChanged).data;
-  const found = useMemo(() => findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf }), [state.query, entries, shownProject, recents]);
+  // D-1105 : un lien de fiche collé ici s'ouvre, comme d'un clic dans un message.
+  const link = useMemo(() => readItemLink(state.query), [state.query]);
+  const found = useMemo<readonly Gesture[]>(
+    () => (link ? [{ id: 'lien', label: 'Ouvrir la fiche de ce lien', where: 'Lien copié depuis une fiche', route: { kind: 'project', projectId: link.projectId, itemId: link.itemId } }] : findGestures(state.query, { entries, project: shownProject, recents: recents ?? [], routeOf })),
+    [link, state.query, entries, shownProject, recents],
+  );
   // D-812 : les gestes « au plus proche » n'arrivent que si rien d'autre ne répond, jamais devant un élément trouvé.
   const close = found.some((g) => g.close);
   const nothingElse = state.status === 'ready' && state.answered.trim() === state.query.trim() && state.total === 0;
@@ -139,6 +146,7 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     navigate(route);
   };
   const openGesture = (g: Gesture) => {
+    if (link) return void routeOfLink(link).then((r) => ('why' in r ? setRefusal(r.why) : go(r.route)));
     // Résultat « Aide : … » (NOV-02) : la fiche est demandée à l'Aide, qui l'ouvre.
     if (g.helpTopic) {
       if (hasUnsavedDraft()) {
@@ -220,7 +228,8 @@ export function SearchDialog({ onClose, entries = [] }: { onClose(): void; /** R
     }
     if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
+      if (link) openGesture(found[0]!);
+      else if (activeIndex >= 0 && activeIndex < total) openAt(activeIndex);
       else controller.submit();
       return true;
     }

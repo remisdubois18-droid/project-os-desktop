@@ -26,16 +26,15 @@ export function SurveyTemplateEditor({ template, content, onClose, onCopied, onR
   });
   const q = draft.content;
   const [shown, setShown] = useState<Questionnaire | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  // Le message ne vaut que pour le questionnaire contrôlé : un changement, ou « Annuler », l'efface.
+  const [checked, setChecked] = useState<{ of: Questionnaire; problem: string } | null>(null);
+  const problem = checked?.of === q ? checked.problem : null;
   const preview = () => {
     const r = validateQuestionnaire(q);
-    setProblem(r.ok ? null : invalid(r.issues));
+    setChecked(r.ok ? null : { of: q, problem: invalid(r.issues) });
     setShown(r.ok ? r.questionnaire : null);
   };
-  const set = (patch: Partial<Questionnaire>) => {
-    setProblem(null);
-    draft.setContent((now) => ({ ...now, ...patch }));
-  };
+  const set = (patch: Partial<Questionnaire>) => draft.setContent((now) => ({ ...now, ...patch }));
   return (
     <TemplateFrame family="work" draft={draft} kind="Modèle de sondage" testId="survey-template-editor" onRestored={onRestored}>
       <div className="survey-editor">

@@ -56,6 +56,12 @@ export function templateGaps(content: ProjectTemplateContent, def: MethodDefinit
 /** Le jour tapé, posé dès qu'il se lit ; vide : aucune fin prévue. */
 function PhaseEnd({ id, label, day, onChange }: { id: string; label: string; day: number | null; onChange: (day: number | null) => void }) {
   const [text, setText] = useState(day === null ? '' : shownDay(day));
+  // « Annuler » change le jour sans passer par la case.
+  const [shown, setShown] = useState(day);
+  if (shown !== day) {
+    setShown(day);
+    if (readDay(text) !== day) setText(day === null ? '' : shownDay(day));
+  }
   const isWrong = text.trim() !== '' && readDay(text) === null;
   return (
     <FormField label={label} htmlFor={id} error={isWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>

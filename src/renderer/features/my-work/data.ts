@@ -73,10 +73,12 @@ export const MY_WORK_PROJECTS = 'my-projects';
 
 /** Encart « Confié par vos collègues » (D-540) : même règle ; il ne paraît que dans une équipe, avec au moins un élément confié. */
 export const MY_WORK_HANDED = 'handed-over';
+/** Fiches suivies (D-1105). */
+export const MY_WORK_FOLLOWS = 'followed';
 
 /** Tous les encarts connus de l'écran : ceux du modèle, puis « À faire cette semaine », « Jalons à surveiller », « Confié par vos collègues » et « Mes projets ». */
 export function myWorkEncarts(): readonly string[] {
-  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_PROJECTS];
+  return [...MY_WORK_ENCARTS, MY_WORK_WEEK, MY_WORK_MILESTONES, MY_WORK_HANDED, MY_WORK_FOLLOWS, MY_WORK_PROJECTS];
 }
 
 /** Fenêtre de l'encart replié « À venir » (UX-N11, D-422) : aujourd'hui + 30 jours. */

@@ -63,19 +63,13 @@ import { fid, pathSegments, stepIndexOf, targetOf, type EditorTab, type ProjectS
 import { RevealContext } from './reveal-context';
 import { AdaptList } from './AdaptList';
 import { MODE_LABELS, SETTINGS_GROUPS } from './settings-groups';
-import { canRedo, canUndo, emptyHistory, recordChange, redoChange, undoChange, type History } from './undo-history';
+import { typingSource } from '../../components/undo/typing-source';
+import { canRedo, canUndo, emptyHistory, recordChange, redoChange, undoChange, type History } from '../../components/undo/undo-history';
 
 const PROJECT_SECTIONS: { key: ProjectSection; label: string }[] = [
   { key: 'fields', label: 'Champs' },
   { key: 'layout', label: 'Mise en page de la fiche' },
 ];
-
-/** Champ de saisie qui a le focus (texte, nombre, date, zone de texte), ou `null` : sert à regrouper une frappe en une seule entrée de « Annuler ». */
-function typingSource(): Element | null {
-  if (typeof document === 'undefined') return null;
-  const el = document.activeElement;
-  return el && el.matches('input:not([type="checkbox"]):not([type="radio"]), textarea') ? el : null;
-}
 
 /** Erreur d'API dont les problèmes détaillés sont traduits : un enregistrement refusé ne montre jamais de message zod en anglais. */
 const inFrench = (e: ApiError): ApiError => new ApiError(e.code, e.message, translateDetails(e.details));
