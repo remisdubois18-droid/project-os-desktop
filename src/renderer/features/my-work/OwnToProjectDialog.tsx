@@ -24,6 +24,8 @@ export function OwnToProjectDialog({ line, task, work, onOpen, onClose }: { line
     if (!home?.def || busy) return;
     const type = quickType(home.def)!;
     const { fields, missed } = quickFields(home.def, type, { date: task.dueOn, person: null, high: task.high }, work.me?.name);
+    // La répétition d'un élément se règle dans sa fiche, avec les automatismes du projet.
+    if (task.repeat) missed.push('la répétition');
     setBusy(true);
     try {
       const { item, seq } = await withBatch(async (call) => {
@@ -39,7 +41,7 @@ export function OwnToProjectDialog({ line, task, work, onOpen, onClose }: { line
         const [last] = await call('history.list', { entityId: item.id, limit: 1 });
         if (now.rev !== item.rev || last?.seq !== seq) throw new Error(`${item.ref} a changé depuis dans le projet : ce geste ne s’annule plus.`);
         await call('items.delete', { id: item.id, rev: now.rev });
-        await call('myday.addTask', { title: task.title, dueOn: task.dueOn, high: task.high, minutes: task.minutes, day: line.day });
+        await call('myday.addTask', { title: task.title, dueOn: task.dueOn, high: task.high, minutes: task.minutes, day: line.day, repeat: task.repeat });
       }).then(
         () => {
           tellMyDay();

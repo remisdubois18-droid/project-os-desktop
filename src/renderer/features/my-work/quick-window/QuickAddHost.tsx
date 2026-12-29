@@ -14,7 +14,7 @@ import { useLockGuard } from '../../../components/leave-guard';
 import { useToast } from '../../../components/toast';
 import { NavigationContext } from '../../../shell/navigation';
 import { getTextSize } from '../../../shell/text-size';
-import { addPhrase, partOf } from '../add-phrase';
+import { addPhrase, dateOf } from '../add-phrase';
 
 export const QUICK_ADD_SECTION_KEY = 'quick-add';
 
@@ -49,7 +49,7 @@ export async function addFromWindow({ id, text, refused }: Extract<ToQuickHost, 
       create: (p) => callQuietly('items.create', p),
     });
     if (!done.ok) return { id, ok: false, why: done.why };
-    const date = partOf(read, 'date')?.date;
+    const date = dateOf(read);
     const where = done.item ? `${done.item.ref} ajouté dans « ${done.item.projectName} ».` : date && date > today ? `Ajouté à « Ma journée », pour ${dayInWords(date)}.` : 'Ajouté à votre plan du jour.';
     return { id, ok: true, text: where, missed: done.missed };
   } catch (e) {

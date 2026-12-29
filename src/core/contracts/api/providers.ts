@@ -280,6 +280,11 @@ export const providersParams = {
     localWavPath: z.string().min(1).max(600).optional(),
   }),
   /**
+   * Dictée courte (D-1104) : le son préparé par l'écran (WAV 16 kHz mono) est lu par le moteur de ce poste, et par lui seul. Le fichier de travail
+   * est effacé aussitôt ; ni son, ni texte, ni trace ne sont gardés. Rend le texte, à relire par la personne.
+   */
+  'providers.dictate': z.strictObject({ wav: z.instanceof(Uint8Array) }),
+  /**
    * Envois d'assistants (réussis et échoués), du plus récent au plus ancien. Seulement les envois de `providers.run`
    * (« Réunion — actions ») : les demandes de `providers.ask` sont listées par `providers.askRuns`.
    */
@@ -661,6 +666,7 @@ export interface TranscribeResult {
 
 export interface ProvidersResults {
   'providers.transcribe': TranscribeResult;
+  'providers.dictate': { text: string };
   'providers.catalog': ProvidersCatalog;
   'providers.list': ProviderConfig[];
   'providers.get': ProviderConfig;

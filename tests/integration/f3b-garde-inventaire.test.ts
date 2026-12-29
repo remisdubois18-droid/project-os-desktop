@@ -337,6 +337,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'providers.enable',
   'providers.disable',
   'providers.transcribe',
+  'providers.dictate',
   'providers.ask',
   'providers.deleteAnswer',
   'recordings.setNotice',
@@ -359,6 +360,7 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'recordings.stopCapture',
   'recordings.abortCapture',
   'recordings.testMicrophone',
+  'recordings.dictation',
   'recordings.recoverCapture',
   'projectfile.build',
   'projectfile.inspect',
@@ -520,6 +522,8 @@ const NO_PROJECT_EFFECT: ReadonlySet<string> = new Set([
   'myday.setMinutes',
   'myday.startTimer',
   'myday.clearTimer',
+  'myday.follow',
+  'myday.seen',
   // D-603 : automatismes d'échéance ; un projet prêté non confirmé est laissé tel quel (`canWrite`).
   'flow.runDue',
   // Rappels posés par la personne (D-602) : personnels, rien n'est écrit dans le projet.

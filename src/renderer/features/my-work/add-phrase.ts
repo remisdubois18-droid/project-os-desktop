@@ -2,10 +2,11 @@
 import type { ApiParams } from '../../../core/contracts/api';
 import type { FieldValue, Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef } from '../../../core/contracts/method';
+import type { RepeatRule } from '../../../core/domain/automation-dates';
 import { highPriority, quickType } from '../../../core/domain/day-plan';
 import type { QuickAdd } from '../../../core/domain/quick-add';
 import { dueKey } from '../../../core/domain/work-due';
-import { toApiError } from '../../api/client';
+import { callQuietly, toApiError } from '../../api/client';
 import { writeMyDay } from '../projects/time/my-day-store';
 import { publishCardCreated } from '../projects/views/rules-events';
 import { NEEDS_PROJECT, needsProject, partOf } from './phrase';
@@ -27,6 +28,20 @@ export function quickFields(def: MethodDefinition, type: ObjectTypeDef, read: { 
   return { fields, missed };
 }
 
+/** Jour de la tâche : la première date de la répétition, sinon l'échéance écrite. */
+export const dateOf = (read: QuickAdd): string | null => partOf(read, 'repeat')?.first ?? partOf(read, 'date')?.date ?? null;
+
+/** Répétition d'un élément de projet (D-1107), par les automatismes de son tableau ; faux si son type ou les droits ne le permettent pas. */
+async function setRepeat(def: MethodDefinition, item: Item, rule: RepeatRule): Promise<boolean> {
+  if (!item.fields[dueKey(def, item.typeKey) ?? '']) return false;
+  try {
+    await callQuietly('automation.setDueRepeat', { projectId: item.projectId, itemId: item.id, rule });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface AddPhraseContext {
   today: string;
   me: string | undefined;
@@ -42,7 +57,8 @@ export type AddedPhrase =
 export async function addPhrase(read: QuickAdd, ctx: AddPhraseContext): Promise<AddedPhrase> {
   if (needsProject(read)) return { ok: false, why: NEEDS_PROJECT };
   const { today, me } = ctx;
-  const date = partOf(read, 'date')?.date ?? null;
+  const repeat = partOf(read, 'repeat') ?? null;
+  const date = dateOf(read);
   const minutes = partOf(read, 'minutes')?.minutes ?? null;
   const person = partOf(read, 'person')?.name ?? null;
   const high = !!partOf(read, 'priority');
@@ -50,7 +66,7 @@ export async function addPhrase(read: QuickAdd, ctx: AddPhraseContext): Promise<
   // Pour aujourd'hui, ou sans date : la tâche entre dans le plan du jour. Pour plus tard, elle attend son jour.
   const day = date === null || date <= today ? today : null;
   if (!target) {
-    await writeMyDay('myday.addTask', { title: read.title, dueOn: date, high, minutes, day });
+    await writeMyDay('myday.addTask', { title: read.title, dueOn: date, high, minutes, day, repeat: repeat?.rule ?? null });
     return { ok: true, item: null, missed: [] };
   }
   const def = await ctx.methodOf(target.id);
@@ -59,6 +75,7 @@ export async function addPhrase(read: QuickAdd, ctx: AddPhraseContext): Promise<
   const { fields, missed } = quickFields(def, type, { date, person, high }, me);
   const item = await ctx.create({ projectId: target.id, typeKey: type.key, title: read.title, fields });
   publishCardCreated(target.id, item.id);
+  if (repeat && !(await setRepeat(def, item, repeat.rule))) missed.push('la répétition');
   const mine = person === null || person === me;
   // La tâche existe : un refus du plan ne doit pas la faire créer deux fois.
   try {

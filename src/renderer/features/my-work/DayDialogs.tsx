@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { OwnTask } from '../../../core/contracts/api/myday';
 import { addDays, isIsoDate } from '../../../core/domain/dates';
+import { repeatChoices, repeatText } from '../../../core/domain/quick-repeat';
 import { toApiError } from '../../api/client';
 import { dayInWords } from '../../components/dates';
 import { Button, ErrorBanner, FormField, Modal } from '../../components/ui';
@@ -62,13 +63,17 @@ export function OwnTaskDialog({ task, onClose }: { task: OwnTask; onClose: () =>
   const [title, setTitle] = useState(task.title);
   const [dueOn, setDueOn] = useState(task.dueOn ?? '');
   const [high, setHigh] = useState(task.high);
+  const [repeat, setRepeat] = useState(task.repeat ? repeatText(task.repeat) : '');
+  // Sans échéance, rien ne se répète.
+  const dated = isIsoDate(dueOn);
+  const choices = dated ? repeatChoices(dueOn, task.repeat) : [];
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ReturnType<typeof toApiError> | null>(null);
   const save = async () => {
     if (!title.trim() || busy) return;
     setBusy(true);
     try {
-      await writeMyDay('myday.updateTask', { id: task.id, title: title.trim(), dueOn: dueOn || null, high });
+      await writeMyDay('myday.updateTask', { id: task.id, title: title.trim(), dueOn: dueOn || null, high, repeat: choices.find((c) => c.key === repeat)?.rule ?? null });
       onClose();
     } catch (e) {
       setError(toApiError(e));
@@ -100,6 +105,16 @@ export function OwnTaskDialog({ task, onClose }: { task: OwnTask; onClose: () =>
         </FormField>
         <FormField label="Échéance" htmlFor="own-task-due">
           <input id="own-task-due" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+        </FormField>
+        <FormField label="Répétition" htmlFor="own-task-repeat" hint={dated ? 'Une fois terminée, la tâche revient à la date suivante.' : 'Choisissez d’abord une échéance.'}>
+          <select id="own-task-repeat" disabled={!dated} value={choices.some((c) => c.key === repeat) ? repeat : ''} onChange={(e) => setRepeat(e.target.value)}>
+            <option value="">Ne se répète pas</option>
+            {choices.map((c) => (
+              <option key={c.key} value={c.key}>
+                {c.key.charAt(0).toUpperCase() + c.key.slice(1)}
+              </option>
+            ))}
+          </select>
         </FormField>
         <label className="checkbox">
           <input type="checkbox" checked={high} onChange={(e) => setHigh(e.target.checked)} /> Priorité haute

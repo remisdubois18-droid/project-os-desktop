@@ -46,6 +46,7 @@ import { SHELL_KEYS } from '../../core/ui/templates';
 import { DEFAULT_SPACE, menuEntryOf, SPACES, spaceMenu, TWIN_ENTRIES, type SpaceKey } from '../../core/ui/spaces';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceOfRoute, spaceRoute, type GuardedNavigator } from './menu/model';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
+import { favoriteEntries, FavoritesDialog } from './menu/FavoritesDialog';
 import { SpaceMenu, type MenuEntry } from './menu/SpaceMenu';
 import { useLook } from './looks';
 import { ViewChoice } from '../components/view-choice';
@@ -61,6 +62,7 @@ import { ExpectedNews } from '../features/projects/ExpectedNews';
 import { ReminderCenter } from '../features/reminders/ReminderCenter';
 import { startBoardCardsReminder } from './board-reminder';
 import { LentConfirmGate } from '../features/sharing/LentConfirmGate';
+import { LaunchHost } from './LaunchHost';
 import { RelayEndNotices } from '../features/sharing/RelayEndNotices';
 import { SearchButton } from '../features/search/SearchDialog';
 import { ShortcutsWindow } from '../features/help/shortcuts-help';
@@ -188,6 +190,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
   const menuStyle = useLook('menu');
+  const favorites = useMemo(() => favoriteEntries(prefs.favorites, available), [prefs.favorites, available]);
+  const [choosingFavorites, setChoosingFavorites] = useState(false);
   const menuGroups = spaceMenu(space, available, menuStyle);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
   const openSpace = (target: SpaceKey) => {
@@ -373,8 +377,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   // Entrée d'où l'on ouvre l'Aide : une rubrique qui correspond à une fonction principale ouvre l'onglet qui l'explique.
   const lastEntryBeforeHelp = useRef<string | null>(null);
   if (activeKey !== SHELL_KEYS.help) lastEntryBeforeHelp.current = activeKey;
-  const entryButton = (key: string, label: string) => (
-    <button type="button" className={markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
+  // Un favori n'est jamais marqué « page affichée » : sa place habituelle, dans les groupes, l'est déjà.
+  const entryButton = (key: string, label: string, favorite = false) => (
+    <button type="button" className={!favorite && markedKey === key ? 'nav-item active' : 'nav-item'} aria-current={!favorite && markedKey === key ? 'page' : undefined} onClick={() => openEntry(key)}>
       <MenuIcon entryKey={key} />
       <span className="nav-label">{label}</span>
     </button>
@@ -537,13 +542,14 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
             <SpaceMenu
               key={menuStyle}
               space={space}
+              favorites={favorites}
               groups={menuGroups}
               marked={markedKey}
               folding={menuStyle === 'groups'}
-              entry={(e: MenuEntry) => (
+              entry={(e: MenuEntry, favorite) => (
                 <>
-                  {entryButton(e.key, e.label)}
-                  {e.key === SHELL_KEYS.projects && menuStyle !== 'short' && projectList(menuStyle !== 'full' && !allProjects ? 3 : 12)}
+                  {entryButton(e.key, e.label, favorite)}
+                  {!favorite && e.key === SHELL_KEYS.projects && menuStyle !== 'short' && projectList(menuStyle !== 'full' && !allProjects ? 3 : 12)}
                 </>
               )}
             >
@@ -556,6 +562,11 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                   {projectLinks}
                 </li>
               )}
+              <li className="sidebar-group">
+                <button type="button" className="sidebar-link small" title="Choisir mes favoris" onClick={() => setChoosingFavorites(true)}>
+                  <span className="rail-word">Choisir mes </span>favoris
+                </button>
+              </li>
             </SpaceMenu>
           )}
           {help && (
@@ -577,6 +588,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
         </nav>
         {/* Voile du menu replié (petite fenêtre) : un clic replie ; hors de la tabulation, Échap et « Menu » suffisent. */}
         <button type="button" className="nav-scrim" tabIndex={-1} aria-label="Fermer le menu" onClick={() => setNavOpen(false)} />
+        {choosingFavorites && <FavoritesDialog entries={available.filter((e) => e.key !== SHELL_KEYS.help)} prefs={prefs} onClose={() => setChoosingFavorites(false)} />}
         {editingName !== null && (
           <Modal
             title="Votre nom"
@@ -615,6 +627,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
           <RecoveryGate workspaceId={workspace.id} offerHere={route.kind === 'my-work' && projects.data?.length === 0} />
           <OpenFolderGate onOpenProject={(projectId) => go({ kind: 'project', projectId })} />
           <RelayEndNotices />
+          <LaunchHost onSearch={() => setSearchOpen(true)} />
           {searchOpen && (
             <SearchWindow people={people} entries={available} onClose={() => setSearchOpen(false)} />
           )}

@@ -4,8 +4,8 @@ import type { MyDay, OwnTask } from '../../src/core/contracts/api/myday';
 import { dayView, placesBack } from '../../src/core/domain/day-plan';
 
 const TODAY = '2026-12-24';
-const task = (id: string, over: Partial<OwnTask> = {}): OwnTask => ({ id, title: id, dueOn: null, high: false, minutes: null, doneAt: null, ...over });
-const day = (tasks: OwnTask[], planned: [string, string][] = []): MyDay => ({ tasks, entries: planned.map(([id, d]) => ({ kind: 'own', id, day: d, minutes: null })), timer: null });
+const task = (id: string, over: Partial<OwnTask> = {}): OwnTask => ({ id, title: id, dueOn: null, high: false, minutes: null, repeat: null, doneAt: null, ...over });
+const day = (tasks: OwnTask[], planned: [string, string][] = []): MyDay => ({ tasks, entries: planned.map(([id, d]) => ({ kind: 'own', id, day: d, minutes: null })), timer: null, follows: [] });
 const ids = (list: readonly { id: string }[]) => list.map((l) => l.id);
 
 describe('tâches rangées dans le jour', () => {

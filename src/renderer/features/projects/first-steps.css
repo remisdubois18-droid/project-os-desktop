@@ -1,0 +1,8 @@
+@layer apparence {
+/* Premiers pas (D-1108) et projet d'exemple (D-1102). */
+.cockpit-start-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 6px; }
+.cockpit-start-head h2 { margin: 0; }
+.cockpit-start-head .link-button { margin-left: auto; }
+.cockpit-start li.is-done .link-button { color: var(--text-2); text-decoration: none; }
+.example-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+}
