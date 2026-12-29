@@ -34,6 +34,7 @@
     "dist:linux": "node scripts/dist-linux.mjs",
     "dist:serveur": "node scripts/build-team-server.mjs --windows",
     "remise:github": "node scripts/version-remise.mjs verifier && node scripts/version-remise.mjs etiqueter",
+    "signer": "node scripts/signature-windows.mjs",
     "update:keygen": "node scripts/update/keygen.mjs",
     "update:sign": "node scripts/update/sign-release.mjs",
     "prepare:access": "node scripts/prepare-access.mjs",

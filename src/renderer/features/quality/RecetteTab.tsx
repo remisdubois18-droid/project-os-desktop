@@ -41,6 +41,7 @@ import { useReserveFollow } from '../../components/reserve-follow';
 import { plural } from '../../components/text';
 import { Button, EmptyState } from '../../components/ui';
 import { PageActions } from '../../components/page-actions';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { isCopy } from '../projects/copy-text';
 import { MethodUpdateNote } from '../projects/MethodUpdateNote';
 import { StateBadge } from '../projects/StateBadge';
@@ -225,6 +226,7 @@ function LinkedReserves({ counts }: { counts: { open: number; blocked: number } 
 
 function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; def: MethodDefinition; config: QualityConfig; links: readonly Link[]; overview: QualityOverview; byId: Map<string, Item>; pv: PvAction | null; onRun?: ((r: RunRequest) => void) | undefined }) {
   const { ctx, overview, byId, pv, onRun } = p;
+  const rows = useSliced()(overview.campaigns);
   if (overview.campaigns.length === 0) return <p className="muted">Aucune campagne visible.</p>;
   return (
     <div className="table-wrap">
@@ -245,7 +247,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
           </tr>
         </thead>
         <tbody>
-          {overview.campaigns.map((c: CampaignSummary) => (
+          {rows.shown.map((c: CampaignSummary) => (
             <tr key={c.id} data-campaign={c.ref}>
               <th scope="row">
                 <ItemLink ctx={ctx} item={byId.get(c.id)} id={c.id} />
@@ -281,6 +283,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
               )}
             </tr>
           ))}
+          <MoreRow slice={rows} what="campagnes" span={pv ? 10 : 9} />
         </tbody>
       </table>
       {overview.anomalyScope === 'tests' && (
@@ -293,6 +296,7 @@ function CampaignsTable(p: { ctx: Pick<ProjectContext, 'openItem' | 'items'>; de
 }
 
 function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'openItem'>; rows: ReserveRow[]; byId: Map<string, Item>; def: MethodDefinition }) {
+  const cut = useSliced()(rows);
   if (rows.length === 0) return <p className="muted">Aucune réserve visible.</p>;
   return (
     <div className="table-wrap">
@@ -307,7 +311,7 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
           </tr>
         </thead>
         <tbody>
-          {rows.map((r) => {
+          {cut.shown.map((r) => {
             const item = byId.get(r.id);
             return (
               <tr key={r.id} data-reserve={r.ref} data-status={r.status}>
@@ -337,6 +341,7 @@ function ReservesTable({ ctx, rows, byId, def }: { ctx: Pick<ProjectContext, 'op
               </tr>
             );
           })}
+          <MoreRow slice={cut} what="réserves" span={4} />
         </tbody>
       </table>
     </div>

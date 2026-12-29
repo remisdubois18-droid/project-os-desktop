@@ -60,7 +60,7 @@ async function collectBackup(access: FolderAccess, control: FolderBackupControl 
       /* copie abandonnée, encore tenue par le programme des dossiers partagés : part avec le dossier de travail de la sauvegarde */
     }
   };
-  const out: FolderBackup = { files: [], projects: [], dispose };
+  const out: FolderBackup = { files: [], projects: [], current: () => true, dispose };
   try {
     let n = 0;
     for (const row of access.rows()) {
@@ -153,8 +153,9 @@ export async function settledBackup(access: FolderAccess): Promise<FolderBackup>
       const now = access.backupMarks();
       const changed = [...now].filter(([id, mark]) => before.get(id) !== mark).map(([id]) => id);
       const left = [...before.keys()].filter((id) => !now.has(id));
-      if (changed.length + left.length === 0) return out;
-      if (attempt >= ATTEMPTS) return without(access, out, new Set([...changed, ...left]), now);
+      const current = () => sameMarks(access.backupMarks(), now);
+      if (changed.length + left.length === 0) return { ...out, current };
+      if (attempt >= ATTEMPTS) return { ...without(access, out, new Set([...changed, ...left]), now), current };
     } catch (e) {
       out.dispose();
       throw e;
@@ -162,6 +163,8 @@ export async function settledBackup(access: FolderAccess): Promise<FolderBackup>
     out.dispose();
   }
 }
+
+const sameMarks = (a: ReadonlyMap<string, string>, b: ReadonlyMap<string, string>): boolean => a.size === b.size && [...a].every(([id, mark]) => b.get(id) === mark);
 
 /** Des documents changent sans cesse : la sauvegarde se fait sans les fichiers de ces projets, qui sont nommés. */
 function without(access: FolderAccess, out: FolderBackup, projects: ReadonlySet<string>, now: ReadonlyMap<string, string>): FolderBackup {
@@ -173,6 +176,7 @@ function without(access: FolderAccess, out: FolderBackup, projects: ReadonlySet<
       ...out.projects.filter((p) => !projects.has(p.projectId)),
       ...[...projects].filter((id) => now.has(id)).map((id) => ({ projectId: id, name: access.s.projects.get(id).name, taken: false, message, missing: [] })),
     ],
+    current: out.current,
     dispose: out.dispose,
   };
 }

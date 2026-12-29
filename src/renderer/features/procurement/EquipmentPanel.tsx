@@ -11,6 +11,7 @@ import { rowGestureFocus } from '../../components/gesture-focus';
 import { KeyFigures } from '../../components/KeyFigures';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
 import { PageActions } from '../../components/page-actions';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { Button, EmptyState, ErrorBanner, FormField } from '../../components/ui';
 import { useRunner } from '../../components/use-runner';
 import { StateBadge } from '../projects/StateBadge';
@@ -34,6 +35,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
   const oldOpen = (e: (typeof s.equipment)[number]) => e.status !== 'retired' && e.old !== null && e.oldReturned === null && !!cfgOf(e.typeKey).oldReturnedField;
   const wanted = searchFold(find);
   const shown = s.equipment.filter((e) => (show === '' || (show === 'old' ? oldOpen(e) : e.status === show)) && words.get(e.id)!.includes(wanted));
+  const cut = useSliced()(shown, `${show} ${wanted}`);
   const count = (st: EquipmentStatus) => quantityText(s.equipment.filter((e) => e.status === st).reduce((n, e) => n + e.quantity, 0));
   const addable = config.equipment!.find((c) => itemWritable(ctx.project, def, c.typeKey));
   const writable = s.equipment.some((e) => itemWritable(ctx.project, def, e.typeKey));
@@ -93,7 +95,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
                 </tr>
               </thead>
               <tbody>
-                {shown.map((e) => {
+                {cut.shown.map((e) => {
                   const own = items.get(e.id);
                   const cfg = cfgOf(e.typeKey);
                   return (
@@ -146,6 +148,7 @@ export function EquipmentPanel({ ctx, s, config }: { ctx: ProjectContext; s: Pro
                     </tr>
                   );
                 })}
+                <MoreRow slice={cut} what="matériels" span={writable ? 7 : 6} />
               </tbody>
             </table>
           </div>

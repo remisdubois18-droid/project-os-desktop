@@ -24,6 +24,7 @@ import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
+import { MoreCards, MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Tabs } from '../../components/ui';
@@ -86,6 +87,14 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
   const lifted = findWorkflow(def, r.typeKey)?.states.find((s) => s.category === 'done');
   const reserved = findWorkflow(def, r.typeKey)?.transitions?.some((t) => t.roles?.length || t.otherPerson);
   const groups = groupReserves(rows, by, overview.visits);
+  // Une seule limite pour tout le tableau : une limite par groupe laisserait passer des centaines de petits groupes.
+  const cut = useSliced()(groups.flatMap((g) => g.rows), by);
+  let room = cut.shown.length;
+  const drawn = groups.flatMap((g) => {
+    const lines = g.rows.slice(0, room);
+    room -= lines.length;
+    return lines.length > 0 ? [{ ...g, lines }] : [];
+  });
   // Un seul paquet sans nom n'apprend rien : la liste se montre alors sans titre.
   const titled = by !== 'none' && groups.some((g) => g.name);
   const nameless = by === 'company' ? 'Sans entreprise' : by === 'place' ? 'Sans lieu' : 'Hors visite';
@@ -111,7 +120,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
             {(writable || r.planField) && <th scope="col">Gestes</th>}
           </tr>
         </thead>
-        {groups.map((g) => (
+        {drawn.map((g) => (
           <tbody key={g.name ?? ''}>
             {titled && (
               <tr className="visits-group">
@@ -120,7 +129,7 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
                 </th>
               </tr>
             )}
-            {g.rows.map((x) => {
+            {g.lines.map((x) => {
               const visit = visits.get(x.visitId ?? '');
               const images = x.photos.filter((p) => isCoverImage(fileLinkName(p)));
               return (
@@ -193,6 +202,15 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
             })}
           </tbody>
         ))}
+        {cut.rest > 0 && (
+          <tbody>
+            <tr>
+                  <td colSpan={6}>
+                    <MoreCards slice={cut} what="réserves" rows="tr[data-reserve]" />
+                  </td>
+                </tr>
+          </tbody>
+        )}
       </table>
     </div>
   );
@@ -202,6 +220,7 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
   const def = ctx.method.definition;
   const r = config.reserves;
   const addable = !!r.visitField && itemWritable(ctx.project, def, r.typeKey);
+  const rows = useSliced()(overview.visits);
   const items = useMemo(() => new Map(ctx.items.map((i) => [i.id, i])), [ctx.items]);
   const writable = itemWritable(ctx.project, def, config.visits!.typeKey);
   const gridField = gridFieldOf(def, config);
@@ -240,7 +259,7 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
           </tr>
         </thead>
         <tbody>
-          {overview.visits.map((v) => {
+          {rows.shown.map((v) => {
             const report = visitReport(overview, v.id)!;
             const item = items.get(v.id);
             const points = gridField ? readGrid(String(item?.fields[gridField] ?? '')).points : [];
@@ -296,6 +315,7 @@ function Visits({ ctx, config, overview, onAsk }: { ctx: ProjectContext; config:
               </tr>
             );
           })}
+          <MoreRow slice={rows} what="visites" span={6} />
         </tbody>
       </table>
     </div>

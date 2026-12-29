@@ -25,6 +25,7 @@ import { AgreementNote } from './AgreementNote';
 import { PayDialog } from './PayDialog';
 import { DateDialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
+import { MoreRow, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import { useRunner } from '../../components/use-runner';
 
@@ -59,6 +60,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
   const amount = (list: Row[], of: (r: Row) => number | null) => `${formatMoney(roundAmount(list.reduce((n, r) => n + (of(r) ?? 0), 0)))} ${s.currency}`;
   const [check, pay, late, retained] = [live.filter(is.check), live.filter(is.pay), live.filter(is.late), live.filter(is.retention)];
   const shown = rows.filter(is[show]);
+  const cut = useSliced()(shown, show);
   const type = s.types.pieces.find((t) => t.kind === 'invoice' && itemWritable(ctx.project, def, t.typeKey));
   const writable = rows.some(({ p }) => itemWritable(ctx.project, def, p.typeKey));
   const orderRef = (id: string | null) => s.pieces.find((p) => p.id === id);
@@ -116,7 +118,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                 </tr>
               </thead>
               <tbody>
-                {shown.map(({ p, f }) => {
+                {cut.shown.map(({ p, f }) => {
                   const item = ctx.items.find((i) => i.id === p.id);
                   const cfg = cfgOf(p.typeKey);
                   const order = orderRef(p.previousId);
@@ -217,6 +219,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                     </tr>
                   );
                 })}
+                <MoreRow slice={cut} what="factures" span={writable ? 6 : 5} />
               </tbody>
             </table>
           </div>

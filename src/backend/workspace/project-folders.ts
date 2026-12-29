@@ -29,6 +29,8 @@ export interface FolderBackup {
   /** `kept` : empreinte d'un contenu gardé par l'application, égal au fichier du dossier ; sinon `abs`, un fichier du poste. */
   files: ({ rel: string; size: number; mtime: Date } & ({ abs: string; kept?: undefined } | { kept: string }))[];
   projects: FolderBackupReport[];
+  /** Faux dès que la base ne décrit plus ces fichiers : une version enregistrée depuis demande un nouveau relevé. */
+  current(): boolean;
   /** Retire les copies de travail de la sauvegarde. */
   dispose(): void;
 }

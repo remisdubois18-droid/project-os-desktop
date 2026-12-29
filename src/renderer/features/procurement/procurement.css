@@ -21,4 +21,8 @@
 .procurement-reason { max-width: 24rem; white-space: pre-line; }
 /* « Choisir dans l'annuaire… » (D-788). */
 .procurement-pick { display: grid; gap: var(--space-1); max-height: 16rem; margin: var(--space-2) 0 0; padding: 0; overflow: auto; list-style: none; }
+/* Alertes rangées par sujet au-delà de vingt (VIT-06). */
+.procurement-alert-groups { display: grid; gap: 6px; }
+.procurement-alert-group > summary { cursor: pointer; }
+.procurement-alert-group > .finance-alerts { margin: 6px 0 4px 18px; }
 }
