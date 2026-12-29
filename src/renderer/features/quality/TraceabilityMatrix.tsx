@@ -10,7 +10,7 @@ import type { MethodDefinition } from '../../../core/contracts/method';
 import { OUTCOME_LABELS, type Outcome } from '../../../core/quality/campaigns';
 import type { QualityConfig } from '../../../core/quality/config';
 import { traceabilityMatrix, type TraceMatrix, type TraceTest } from '../../../core/quality/traceability';
-import { MoreItem, MoreRow, useSliced } from '../../components/slice-row';
+import { MoreItem, MoreCards, useSliced } from '../../components/slice-row';
 import { plural } from '../../components/text';
 import type { ProjectContext } from '../types';
 
@@ -140,7 +140,11 @@ export function TraceabilityMatrix({ ctx, def, config, items, links }: { ctx: Pi
             })}
             {rows.rest > 0 && (
               <tbody>
-                <MoreRow slice={rows} what="exigences" span={6} />
+                <tr>
+                  <td colSpan={6}>
+                    <MoreCards slice={rows} what="exigences" rows="tr[data-requirement]" />
+                  </td>
+                </tr>
               </tbody>
             )}
           </table>

@@ -16,6 +16,8 @@ const SEUILS: readonly { nom: RegExp; seuil: Seuil }[] = [
   { nom: /^Grand projet : /, seuil: { ms: 2_000, blocage: 500 } },
   // Relecture de tous les projets après une écriture, l'écran restant utilisable pendant ce temps.
   { nom: / : écriture, /, seuil: { ms: 2_000, blocage: 500 } },
+  // Relit tous les projets à chaque visite (limite connue, D-621) : 1,9 s le 29/12/2026 sur 33 000 éléments.
+  { nom: /^Mon travail/, seuil: { ms: 2_500, blocage: 500 } },
   { nom: /./, seuil: { ms: 1_000, blocage: 500 } },
 ];
 

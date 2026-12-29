@@ -34,12 +34,21 @@ interface ParentPort {
   postMessage(message: unknown): void;
 }
 
+/** Un travail, puis la fin : arrêté par l'appelant d'ordinaire ; seul s'il a disparu, pour ne pas garder la clé. */
+const IDLE_MS = 60_000;
+const LEAVE_MS = 10_000;
+const leave = (ms: number): NodeJS.Timeout => setTimeout(() => process.exit(0), ms);
+const idle = leave(IDLE_MS);
+function serve(job: ApartRequest, reply: (a: ApartAnswer) => void): void {
+  clearTimeout(idle);
+  reply(answer(job));
+  leave(LEAVE_MS);
+}
+
 const { parentPort } = process as NodeJS.Process & { parentPort?: ParentPort };
 if (parentPort) {
-  parentPort.on('message', (e) => parentPort.postMessage(answer(e.data as ApartRequest)));
+  parentPort.on('message', (e) => serve(e.data as ApartRequest, (a) => parentPort.postMessage(a)));
 } else {
-  process.on('message', (m) => void process.send?.(answer(m as ApartRequest)));
+  process.on('message', (m) => serve(m as ApartRequest, (a) => void process.send?.(a)));
   process.on('disconnect', () => process.exit(0));
 }
-// L'amorce arrête un programme qui n'a plus rien en cours : celui-ci attend son travail, puis d'être arrêté.
-setInterval(() => undefined, 60_000);

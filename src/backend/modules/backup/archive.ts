@@ -420,20 +420,48 @@ function* apart(start: () => ApartRun, input: Pick<CreateArchiveInput, 'isClosed
   }
 }
 
+/** Relevé des dossiers de projet de la sauvegarde en cours ; `retake` : le même, refait. */
+interface TakenFolders {
+  now: FolderBackup | null;
+  retake: () => Promise<FolderBackup | null>;
+}
+
+/** Attente entre deux regards sur une opération en plusieurs étapes, qui tient la base. */
+const BATCH_WAIT_MS = 100;
+
+/**
+ * Après une attente : l'instantané redevient possible, hors de toute opération en plusieurs étapes, et le relevé des dossiers de projet est
+ * refait si la base ne le décrit plus. Sans cela, une version enregistrée pendant la copie partirait avec une copie de travail plus ancienne.
+ */
+function* settled(input: CreateArchiveInput, folders: TakenFolders, ctl?: RunControl): Generator<unknown, void> {
+  for (;;) {
+    if (input.isClosed?.() || ctl?.signal?.aborted) throw cancelledError();
+    if (input.db.inTransaction) yield new Promise((done) => setTimeout(done, BATCH_WAIT_MS));
+    else if (folders.now === null || folders.now.current()) return;
+    else {
+      folders.now.dispose();
+      yield unlessAborted(folders.retake(), ctl?.signal, input.isClosed ?? (() => false));
+    }
+  }
+}
+
 /**
  * Copie du fichier de la base faite par le programme à part, si rien n'a été écrit pendant ce temps ; `null` : à prendre sur place. Hors
  * transaction, en journal classique, ce fichier est complet à lui seul. Le code qui suit s'exécute dans le même pas que le dernier contrôle.
  */
-function* copiedApart(input: CreateArchiveInput, tmp: string, ctl?: RunControl): Generator<unknown, string | null> {
+function* copiedApart(input: CreateArchiveInput, tmp: string, folders: TakenFolders, ctl?: RunControl): Generator<unknown, string | null> {
   const source = workspacePaths(input.directory).db;
   const raw = join(tmp, RAW_DB_NAME);
   const state = () => (input.db.inTransaction ? null : `${dbStamp(input.db)}:${input.db.get<{ schema_version: number }>('PRAGMA schema_version')?.schema_version}`);
+  let waited = false;
   for (let attempt = 0; attempt < COPY_TRIES && worthApart(source); attempt++) {
+    if (waited) yield* settled(input, folders, ctl);
     // La copie, la base compactée et l'archive tiennent ensemble dans ce dossier un moment : sans cette place, comme avant.
     const free = freeSpace(tmp);
     if (free === null || free < 3 * statSync(source).size + FREE_SPACE_MARGIN_BYTES) return null;
     const before = state();
     if (before === null) return null;
+    waited = true;
     try {
       if (!(yield* apart(() => runApart({ kind: 'copy', source, target: raw }), input, ctl))) break;
     } catch (e) {
@@ -445,6 +473,7 @@ function* copiedApart(input: CreateArchiveInput, tmp: string, ctl?: RunControl):
     dropCopy(raw);
   }
   dropCopy(raw);
+  if (waited) yield* settled(input, folders, ctl);
   return null;
 }
 
@@ -469,7 +498,7 @@ const ARCHIVE_TEMP_NAME = 'archive.zip';
  * Création d'une archive, en pas élémentaires (un par bloc de 256 Kio). Le premier pas — instantané de la base — est exécuté dès le
  * premier `next()`, avant toute reprise de la boucle d'événements, sauf pour une grosse base, copiée à part (`copiedApart`).
  */
-function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, ctl?: RunControl): Generator<unknown, BackupInfo> {
+function* createSteps(input: CreateArchiveInput, taken: TakenFolders, ctl?: RunControl): Generator<unknown, BackupInfo> {
   const destination = resolve(input.destination);
   const destDir = dirname(destination);
   if (!existsSync(destDir) || !statSync(destDir).isDirectory()) {
@@ -497,7 +526,8 @@ function* createSteps(input: CreateArchiveInput, folders: FolderBackup | null, c
     const snapshot = join(tmp, DB_ENTRY);
     input.requireRoom?.(statSync(workspacePaths(input.directory).db).size);
     // Grosse base : copiée à part, puis compactée et contrôlée à part (D-1120). Ce qui suit se lit au même instant que la copie.
-    const copied = yield* copiedApart(input, tmp, ctl);
+    const copied = yield* copiedApart(input, tmp, taken, ctl);
+    const folders = taken.now; // celui de cet instantané
     if (copied === null) input.db.run('VACUUM INTO ?', snapshot);
     const held = input.db.holdKey();
     input.onSnapshot?.();
@@ -724,15 +754,24 @@ export async function createArchive(input: CreateArchiveInput, ctl?: RunControl)
     // `null` : aucun projet n'a son dossier, l'instantané se fait sans attendre, comme toujours.
     collecting = access?.backup() ?? null;
     if (access === null || collecting === null) {
-      const info = await delivered(await runAsync(createSteps(input, null, ctl), ctl));
+      const info = await delivered(await runAsync(createSteps(input, { now: null, retake: () => Promise.resolve(null) }, ctl), ctl));
       await input.settled?.();
       return info;
     }
     // Un dossier muet retient son appel : une annulation, ou la fermeture, n'attend pas qu'il revienne.
-    const folders = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
-    const info = await delivered({ ...(await runAsync(createSteps(input, folders, ctl), ctl)), projectFolders: folders.projects });
+    const first = await unlessAborted(collecting, ctl?.signal, input.isClosed ?? (() => false));
+    const folders: TakenFolders = {
+      now: first,
+      retake: async () => {
+        collecting = access.backup() ?? Promise.resolve({ files: [], projects: [], current: () => true, dispose: () => undefined });
+        return (folders.now = await collecting);
+      },
+    };
+    const written = await runAsync(createSteps(input, folders, ctl), ctl);
+    const projects = folders.now?.projects ?? [];
+    const info = await delivered({ ...written, projectFolders: projects });
     await input.settled?.();
-    access.backupDone(folders.projects);
+    access.backupDone(projects);
     return info;
   } finally {
     if (collecting === null) discard();

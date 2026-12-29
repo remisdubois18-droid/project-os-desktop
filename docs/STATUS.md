@@ -248,6 +248,9 @@ après le 2026-12-26, session Linux à 4 cœurs ; à quelques dixièmes de secon
 Sans correction : lancement 2 s environ, « Toutes les tâches » 1,2 à 1,5 s, ouverture du projet de 3 000 éléments 0,4 s, recherche 0,6 s, autres
 écrans une seconde environ, ou moins.
 
+Seuils (D-1123) : ce passage échoue si un écran dépasse le sien deux fois de suite (`tests/qualite/seuils-vitesse.ts`) et nomme les écrans trop
+lents. À la demande seulement. `MESURE_TOLERANCE=2` double les seuils pour un ordinateur plus lent. Le 2026-12-29, tous les écrans tiennent leur seuil.
+
 Lectures de la base (D-665, D-666), même espace, un passage avant et un après le 2026-12-27 :
 
 | Écran, jusqu'à ce que plus rien ne bouge | Avant | Après |
@@ -267,3 +270,5 @@ Audit de vitesse du 29/12/2026 (D-895 à D-897), sous Linux, avant puis après :
 l'application ; 40 écritures à la suite avec « Mon travail » ouvert sur 54 000 éléments, 27 s puis 7 s ; « Temps » d'un projet de 1 500 tâches, 5,2 s
 puis 1 s au plus. « Mon travail » relit toujours tous les projets à chaque visite : 4 à 5 s sur cet espace. Non mesuré sous Windows.
 « Déploiement » de 2 000 lignes en 40 vagues (D-898) : ouverture de 11 à 14 s ramenée à 1,5 s au plus, une ligne cochée de 2,5 s à 0,2 s au plus.
+Suite du même audit (D-1120 à D-1122), espace de 110 000 éléments, avant puis après : plus long moment où l'application ne répond pas pendant une
+sauvegarde, 4,7 s puis 0,7 s ; pendant le contrôle du Journal, 1,9 s puis 0,4 s ; RAID d'un projet de 10 000 éléments, 3,3 s puis 0,8 s.

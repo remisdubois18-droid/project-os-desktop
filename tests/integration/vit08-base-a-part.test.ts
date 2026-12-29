@@ -2,7 +2,7 @@
  * VIT-08 (D-1120, D-1121) : sauvegarder et vérifier une grosse base passe par le vrai programme à part (`dist/main/db-program.js`), le
  * reste de l'application continuant pendant ce temps. Même contenu, mêmes refus qu'en une traite.
  */
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { build } from 'esbuild';
@@ -13,6 +13,7 @@ import { SqliteDb } from '../../src/backend/db/sqlite';
 import { withProtectionsLifted } from '../../src/backend/modules/trash/purge';
 import { childProcessHost, registerNodeProcessHost, type NodeChild } from '../../src/backend/util/node-process';
 import { extendEventChain, forgetChainCheck, verifyEventChain, verifyEventChainApart } from '../../src/backend/workspace/event-chain';
+import { NOTE_METHOD_KEY, noteMethod } from '../fixtures/documents/method';
 import { testEnv, type TestEnv } from '../helpers/backend';
 
 const PW = 'mot-de-passe-de-test';
@@ -100,6 +101,58 @@ describe('sauvegarde d’une grosse base par le programme à part', () => {
     await ecrit;
     expect(travaux.filter((t) => t === 'copy')).toHaveLength(2);
     expect(await titres(app, zip(), projectId)).toContain('Pendant la copie');
+  });
+
+  it('un document d’un dossier de projet change pendant la copie : la sauvegarde garde son dernier texte, et un nouveau document n’est pas dit perdu', async () => {
+    const { app, dir } = await espace();
+    await app.call('methods.importDefinition', { definition: noteMethod() });
+    const projectId = (await app.call('projects.create', { name: 'École', methodKey: NOTE_METHOD_KEY })).id;
+    const source = (nom: string, texte: string) => {
+      const chemin = join(env!.root, nom);
+      writeFileSync(chemin, texte);
+      return chemin;
+    };
+    const importer = (title: string, texte: string) => app.call('documents.importFile', { projectId, typeKey: 'note', title, sourcePath: source(`${title}.txt`, texte) });
+    const note = (await importer('Note', 'ancien')).item.id;
+    const folderPath = join(env!.root, 'entreprise');
+    mkdirSync(folderPath);
+    await app.call('projectfolder.move', { projectId, folderPath });
+    for (const programmePresent of [true, false]) {
+      const texte = programmePresent ? 'nouveau' : 'plus nouveau';
+      let ecrit: Promise<unknown> | null = null;
+      avant = (kind, child) => {
+        if (kind !== 'copy') return;
+        // Seconde fois, le programme tombe : l'instantané pris sur place doit être aussi juste.
+        if (!programmePresent) setTimeout(() => child.kill(), 300);
+        ecrit ??= app.call('documents.importVersion', { documentId: note, sourcePath: source('v.txt', texte) }).then(() => importer(`Autre ${texte}`, texte));
+      };
+      const file = zip(`dossier-${programmePresent}.poszip`);
+      const info = await app.call('backup.create', { destination: file, password: PW });
+      await ecrit;
+      expect(info.projectFolders).toEqual([{ projectId, name: 'École', taken: true, message: null, missing: [] }]);
+      const to = join(env!.root, `rendu-${programmePresent}`);
+      await app.call('backup.restore', { path: file, password: PW, directory: to, copy: {} });
+      await app.call('workspace.open', { directory: to });
+      expect(readFileSync((await app.call('documents.pathToOpen', { documentId: note })).path, 'utf8')).toBe(texte);
+      await app.call('workspace.open', { directory: dir });
+    }
+  });
+
+  it('une opération en plusieurs étapes commencée pendant la copie est attendue', async () => {
+    const { app, projectId } = await espace();
+    let fini = false;
+    avant = (kind) => {
+      if (kind !== 'copy' || fini) return;
+      const session = app.requireSession();
+      session.beginBatch();
+      void app.call('items.create', { projectId, typeKey: 'action', title: 'Fin du lot' }).then(() => setTimeout(() => {
+        fini = true;
+        session.commitBatch();
+      }, 1_500));
+    };
+    await app.call('backup.create', { destination: zip(), password: PW });
+    expect(fini).toBe(true);
+    expect(await titres(app, zip(), projectId)).toContain('Fin du lot');
   });
 
   it('une base modifiée sans cesse est prise sur place après trois copies', async () => {

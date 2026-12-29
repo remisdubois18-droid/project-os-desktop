@@ -65,6 +65,10 @@ describe('signer un installateur', () => {
   it('déjà signé par ce certificat : rien à faire', () => {
     expect(signInstaller(path, CERT, { sign: () => { throw new Error('jamais'); }, signature: () => valid })).toBe('already');
     untouched();
+    // Arrêté juste après avoir remplacé l'installateur : relancer refait seulement le .sha256.
+    writeFileSync(`${path}.sha256`, `${sum('avant')}  ${NAME}\n`);
+    expect(signInstaller(path, CERT, { sign: () => { throw new Error('jamais'); }, signature: () => valid })).toBe('already');
+    untouched();
   });
 
   it('signature refusée, d’un autre certificat, non reconnue ou sans date : l’original reste', () => {

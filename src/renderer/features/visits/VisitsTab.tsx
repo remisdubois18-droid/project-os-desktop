@@ -22,7 +22,7 @@ import { useLateCount } from '../../components/late-days';
 import { MoreHelp } from '../../components/MoreHelp';
 import { PageActions } from '../../components/page-actions';
 import { RegisterExportButton } from '../../components/print/RegisterExportButton';
-import { MoreRow, useSliced } from '../../components/slice-row';
+import { MoreCards, MoreRow, useSliced } from '../../components/slice-row';
 import { SpaceCard } from '../../components/SpaceCard';
 import { plural } from '../../components/text';
 import { Badge, Button, EmptyState, FormField, Tabs } from '../../components/ui';
@@ -177,7 +177,11 @@ function Reserves({ ctx, rows, config, overview, by, today, onAsk }: { ctx: Proj
         ))}
         {cut.rest > 0 && (
           <tbody>
-            <MoreRow slice={cut} what="réserves" span={6} />
+            <tr>
+                  <td colSpan={6}>
+                    <MoreCards slice={cut} what="réserves" rows="tr[data-reserve]" />
+                  </td>
+                </tr>
           </tbody>
         )}
       </table>
