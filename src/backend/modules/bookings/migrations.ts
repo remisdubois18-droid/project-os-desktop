@@ -47,4 +47,15 @@ export const bookingsMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'bookings.0002_reservations_qui_se_repetent',
+    description: 'Réservations faites en une fois, chaque semaine ou pour une série de réunions (D-820)',
+    up(db) {
+      db.exec(`
+        -- series_id : lien entre les réservations faites en une fois ; sans REFERENCES, la première peut être annulée.
+        ALTER TABLE bookings_slots ADD COLUMN series_id TEXT;
+        CREATE INDEX bookings_slots_series ON bookings_slots (series_id) WHERE series_id IS NOT NULL;
+      `);
+    },
+  },
 ];

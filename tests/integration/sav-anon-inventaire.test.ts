@@ -651,7 +651,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   },
   // D-806, D-807 : les textes libres suivent la règle des titres (un nom connu de l'espace y est remplacé).
   bookings_things: { id: ID, name: libre('nom de la salle ou du matériel, saisi'), kind: ETAT, place: libre('lieu, saisi'), count: NOMBRE, notes: libre('remarques, saisies'), material_id: ID, retired_at: DATE, created_at: DATE, updated_at: DATE, rev: REV },
-  bookings_slots: { id: ID, thing_id: ID, project_id: ID, item_id: ID, start_at: DATE, end_at: DATE, quantity: NOMBRE, label: libre('motif de la réservation, saisi'), created_at: DATE, updated_at: DATE, rev: REV },
+  bookings_slots: { id: ID, thing_id: ID, project_id: ID, item_id: ID, start_at: DATE, end_at: DATE, quantity: NOMBRE, label: libre('motif de la réservation, saisi'), series_id: ID, created_at: DATE, updated_at: DATE, rev: REV },
   portfolio_request_scores: { request_id: ID, criterion_id: ID, score: NOMBRE, updated_at: DATE },
   portfolio_request_decisions: { id: ID, request_id: ID, outcome: ETAT, note: libre('justification de la décision, saisie'), decided_at: DATE },
   portfolio_programs: { id: ID, name: libre('nom du programme, saisi'), description: libre('but du programme, saisi'), starts_on: DATE, ends_on: DATE, envelope: NOMBRE, currency: technique('devise de l’enveloppe'), rev: REV, archived_at: DATE, created_at: DATE, updated_at: DATE },

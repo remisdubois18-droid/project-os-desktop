@@ -1,0 +1,75 @@
+/**
+ * Réservations de salles et de matériel dans « Rappels » : celles de la personne qui sont en conflit (D-822), et le message quand une réunion déplacée
+ * emmène les siennes (D-821), d'où que la réunion ait été déplacée.
+ */
+import { useEffect, useRef } from 'react';
+import { bookingLine, datesText, spanText, thingText } from '../../../core/bookings/words';
+import type { BookingClash } from '../../../core/contracts/api/bookings';
+import { plural } from '../../../core/domain/text';
+import { call, onAppEvent } from '../../api/client';
+import { useQuery, type QueryState } from '../../api/hooks';
+import { ReadFailed } from '../../components/query-state';
+import { useToast } from '../../components/toast';
+import type { Route } from '../../shell/navigation';
+
+export const CLASHES_TITLE = 'Réservations en conflit';
+const TO_BOOKINGS: Route = { kind: 'section', key: 'bookings' };
+const HOUR_MS = 3_600_000;
+
+/** Monté une fois, avec le bouton « Rappels ». */
+export function useBookingClashes(onOpen: (route: Route) => void): QueryState<BookingClash[]> {
+  const q = useQuery(() => call('bookings.conflicts', {}), []);
+  const { reload } = q;
+  // Une réservation passée n'est plus un conflit, même si personne n'écrit rien.
+  useEffect(() => {
+    const timer = setInterval(reload, HOUR_MS);
+    return () => clearInterval(timer);
+  }, [reload]);
+  const toast = useToast();
+  const now = useRef({ toast, onOpen });
+  now.current = { toast, onOpen };
+  useEffect(
+    () =>
+      onAppEvent('data.changed', (notices) => {
+        // Déplacée par un collègue, la réservation donne le même événement : seules celles d'ici sont rendues.
+        if (!notices.some((n) => n.action === 'booking.moved')) return;
+        call('bookings.takeMoved', {}).then(
+          (moved) => {
+            if (moved.length === 0) return;
+            const one = moved[0]!;
+            const clashes = moved.filter((b) => b.clash).length;
+            const said = moved.length === 1 ? `Réservation déplacée avec la réunion : ${thingText(one.thingName, one.quantity)}, ${spanText(one)}.` : `Réservations déplacées avec leurs réunions : ${datesText(moved)}.`;
+            const warned = clashes === 0 ? '' : moved.length === 1 ? ' Déjà pris à ce moment : la réservation est en conflit.' : ` ${plural(clashes, 'est en conflit', 'sont en conflit')} avec une autre réservation.`;
+            now.current.toast.info(said + warned, { actions: [{ label: 'Voir', run: () => now.current.onOpen(TO_BOOKINGS) }] });
+          },
+          () => undefined,
+        );
+      }),
+    [],
+  );
+  return q;
+}
+
+export function BookingClashes({ read, onOpen }: { read: QueryState<BookingClash[]>; onOpen(route: Route): void }) {
+  const list = read.data ?? [];
+  if (list.length === 0 && !read.failed) return null;
+  return (
+    <section className="reminders-group" aria-label={CLASHES_TITLE} data-testid="reminders-bookings">
+      <h3>
+        {CLASHES_TITLE}
+        {read.data ? ` (${list.length})` : ''}
+      </h3>
+      {read.failed && <ReadFailed what="les réservations en conflit" error={read.error!} onRetry={read.reload} stale={read.data !== undefined} />}
+      <ul className="reminders-list">
+        {list.map(({ booking: b, others }) => (
+          <li key={b.id}>
+            <button type="button" className="reminders-line" onClick={() => onOpen(TO_BOOKINGS)}>
+              {thingText(b.thingName, b.quantity)}, {spanText(b)}
+              <span className="reminders-meta">{others.length > 0 ? `Aussi réservé : ${others.map(bookingLine).join(' ; ')}` : 'Il n’y a plus assez d’exemplaires.'}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

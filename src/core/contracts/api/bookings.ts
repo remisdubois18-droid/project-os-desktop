@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_MAX, THING_NOTES_MAX, THING_PLACE_MAX, type ThingKind } from '../../bookings';
+import { BOOKING_SERIES_MAX } from '../../bookings/series';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
 export interface SharedThing {
@@ -37,11 +38,27 @@ export interface Booking {
   /** Lien tel qu'il est gardé, même si l'élément est à la corbeille : à renvoyer tel quel. */
   itemId: string | null;
   createdBy: string;
+  /** Commun aux réservations faites en une fois (D-820) ; `null` : faite seule. */
+  seriesId: string | null;
   /** `cancel` : son projet est absent, supprimé ou clôturé, elle s'annule seulement. `null` : elle se lit. */
   may: 'change' | 'cancel' | null;
   /** Il en faudrait plus que ce qui existe pendant une partie de cette réservation. */
   clash: boolean;
   rev: number;
+}
+
+/** Une date déjà prise parmi celles que l'on réserve en une fois. */
+export interface TakenSlot {
+  startAt: string;
+  endAt: string;
+  free: number;
+  clashes: Booking[];
+}
+
+/** Une réservation à venir en conflit, avec celles qui la gênent (D-822). */
+export interface BookingClash {
+  booking: Booking;
+  others: Booking[];
 }
 
 export interface ThingFree {
@@ -66,9 +83,12 @@ export const bookingsParams = {
   /** Retire de la liste, ou remet : rien n'est effacé. */
   'bookings.retireThing': z.strictObject({ id: idSchema, retired: z.boolean() }),
   /** Réservations qui touchent la période  ; sans `from` ou sans `to`, sans limite de ce côté. */
-  'bookings.list': z.strictObject({ from: moment.optional(), to: moment.optional(), projectId: idSchema.optional(), itemId: idSchema.optional() }),
-  /** Exemplaires libres pendant toute la période, pour chaque chose réservable ; `except` : la réservation que l'on modifie. */
-  'bookings.free': z.strictObject({ startAt: moment, endAt: moment, except: idSchema.optional() }),
+  'bookings.list': z.strictObject({ from: moment.optional(), to: moment.optional(), projectId: idSchema.optional(), itemId: idSchema.optional(), seriesId: idSchema.optional() }),
+  /**
+   * Exemplaires libres pendant toute la période, pour chaque chose réservable ; `except` : la réservation que l'on modifie ; `also` : les autres dates
+   * réservées en une fois, le nombre rendu étant alors le plus petit.
+   */
+  'bookings.free': z.strictObject({ startAt: moment, endAt: moment, except: idSchema.optional(), also: z.array(z.strictObject({ startAt: moment, endAt: moment })).max(BOOKING_SERIES_MAX).optional() }),
   /** Crée (sans `id`) ou change une réservation. Prise ailleurs au même moment, rien n'est écrit et `clashes` dit par qui, sauf si `anyway`. */
   'bookings.save': z.strictObject({
     id: idSchema.optional(),
@@ -83,8 +103,33 @@ export const bookingsParams = {
     anyway: z.boolean().optional(),
     /** Remet une réservation telle qu'elle était, après « Annuler ». */
     restoring: z.boolean().optional(),
+    /** Avec `restoring` seulement : la série où elle était. */
+    seriesId: idSchema.nullable().optional(),
+    /** Avec `restoring` seulement : la réservation annulée que l'on remet, qui reste à la personne qui l'avait faite. */
+    cancelledId: idSchema.optional(),
+  }),
+  /**
+   * Réserve plusieurs dates en une fois (D-820) : toutes, ou aucune. Si des dates sont prises, `ask` n'écrit rien et les rend, `skip` réserve les autres,
+   * `anyway` réserve tout.
+   */
+  'bookings.saveSeries': z.strictObject({
+    thingId: idSchema,
+    quantity: count,
+    label: z.string().trim().max(BOOKING_LABEL_MAX, `${BOOKING_LABEL_MAX} signes au plus.`),
+    projectId: idSchema.nullable(),
+    slots: z
+      .array(z.strictObject({ startAt: moment, endAt: moment, itemId: idSchema.nullable() }))
+      .min(2, 'Choisissez au moins deux dates.')
+      .max(BOOKING_SERIES_MAX, `${BOOKING_SERIES_MAX} réservations au plus en une fois.`),
+    ifTaken: z.enum(['ask', 'skip', 'anyway']),
   }),
   'bookings.cancel': z.strictObject({ id: idSchema }),
+  /** Annule cette réservation et les suivantes de sa série. */
+  'bookings.cancelSeries': z.strictObject({ id: idSchema }),
+  /** Réservations à venir de la personne qui sont en conflit (D-822) ; hors d'une équipe, toutes sont les siennes. */
+  'bookings.conflicts': z.strictObject({}),
+  /** Réservations que cet ordinateur vient de déplacer avec leur réunion (D-821) ; chacune n'est rendue qu'une fois. */
+  'bookings.takeMoved': z.strictObject({}),
 };
 
 export interface BookingsResults {
@@ -95,7 +140,11 @@ export interface BookingsResults {
   'bookings.list': Booking[];
   'bookings.free': ThingFree[];
   'bookings.save': { saved: Booking; clashes: [] } | { saved: null; clashes: Booking[]; free: number };
+  'bookings.saveSeries': { saved: Booking[]; taken: TakenSlot[] } | { saved: null; taken: TakenSlot[] };
   'bookings.cancel': Booking;
+  'bookings.cancelSeries': Booking[];
+  'bookings.conflicts': BookingClash[];
+  'bookings.takeMoved': Booking[];
 }
 
 export type BookingsApi = ModuleApi<typeof bookingsParams, BookingsResults>;
