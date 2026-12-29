@@ -5,6 +5,8 @@
  * Hors du fichier d'un projet : une fiche n'est pas à lui. Dans une équipe, elle s'échange avec tous ses membres (`TEAM_TABLES`).
  */
 import type { SuppliersApi } from '../../../core/contracts/api';
+import { supplierTeller } from '../../../core/suppliers/history';
+import { readSharedHistory } from '../../util/shared-history';
 import type { BackendModule, Handlers, ModuleContext } from '../types';
 import { suppliersMigrations } from './migrations';
 import { SuppliersService } from './service';
@@ -12,6 +14,7 @@ import { SuppliersService } from './service';
 function createSuppliersHandlers(ctx: ModuleContext): Handlers<keyof SuppliersApi & string> {
   const svc = () => ctx.requireSession().service('suppliers', (s) => new SuppliersService(s));
   return {
+    'suppliers.history': () => readSharedHistory(ctx.requireSession(), ['suppliers_cards'], ['supplier'], supplierTeller),
     'suppliers.list': () => svc().list(),
     'suppliers.add': (p) => svc().add(p),
     'suppliers.update': (p) => svc().update(p),

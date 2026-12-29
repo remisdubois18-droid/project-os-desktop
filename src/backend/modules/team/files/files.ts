@@ -30,6 +30,7 @@ import { closeContent, contentName, openContent, type ContentPlace } from '../ke
 import type { ScopeKey } from '../keys/scope-keys';
 import { isOneDevice } from '../transport/folder/causes';
 import type { InBase } from '../transport/ledger';
+import { FileReceipts, RECEIPT_TIMES, receiptMark, receiptNames, type HeldByOthers } from './receipts';
 import { forgetUncited, isKnown, noteKnown, noteOurs } from './provenance';
 import { blocksOf, digestOf, isOnDisk, removeIfSame, removePrivate, sizeOnDisk, writePart } from './own-disk';
 
@@ -61,6 +62,9 @@ export interface FileScope {
   current: ScopeKey | null;
   /** Toutes celles que cet ordinateur tient. */
   keys: readonly ScopeKey[];
+  /** Cet ordinateur, et les autres qui lisent cette portée. */
+  self: string;
+  others: readonly string[];
 }
 
 interface Attachment {
@@ -75,6 +79,8 @@ interface Wanted {
   /** Où un poste range ce fichier en clair, quand il n'est pas dans le magasin. */
   clear: { rel: string; versionId?: string }[];
   attachments: Attachment[];
+  /** Seulement d'anciennes versions de documents : une plus récente les a remplacées. */
+  isOld: boolean;
 }
 interface Followed extends FileScope {
   files: Wanted[];
@@ -105,6 +111,13 @@ export class TeamFiles {
   private readonly badLists = new Map<string, Set<string>>();
   /** Dépôts refaits à la demande depuis l'ouverture : combien de morceaux, puis la liste, l'ont été. */
   private readonly redone = new Map<string, number>();
+  private readonly receipts = new FileReceipts();
+  /** Anciennes versions que chacun a, à ce passage : elles n'ont plus à rester à l'endroit des échanges. */
+  private readonly idle = new Set<string>();
+  /** Anciennes versions sur lesquelles rien ne se fait à ce passage : une liste ne se lit pas, ou c'est le tour d'un autre. */
+  private readonly calm = new Set<string>();
+  /** Anciennes versions absentes de l'endroit des échanges : depuis quand cet ordinateur le voit. */
+  private readonly absentSince = new Map<string, number>();
   private left: TeamFilesLeft = { toSend: 0, toReceive: 0, expected: 0 };
 
   constructor(
@@ -118,6 +131,11 @@ export class TeamFiles {
     this.settled = this.sent = '';
   }
 
+  /** Noms des listes de ces ordinateurs (`receipts.ts`). */
+  receiptNames(devices: readonly string[]): string[] {
+    return this.scopes().flatMap((scope) => receiptNames(scope, devices));
+  }
+
   /** Ce qui restait à la fin du dernier passage ; `null` : rien. */
   remaining(): TeamFilesLeft | null {
     const { toSend, toReceive, expected } = this.left;
@@ -129,7 +147,7 @@ export class TeamFiles {
   private look(): { scopes: Followed[]; token: string } {
     const scopes = this.scopes().map((scope): Followed => ({ ...scope, files: this.citedIn(scope) }));
     const print = createHash('sha256');
-    for (const { key, current, keys, files } of scopes) print.update(JSON.stringify([key, current?.keyId, keys.length, files.map((f) => [f.sha256, f.size, f.owners, f.attachments.map((a) => a.rel)])]));
+    for (const { key, current, keys, others, files } of scopes) print.update(JSON.stringify([key, current?.keyId, keys.length, others, files.map((f) => [f.isOld, f.sha256, f.size, f.owners, f.attachments.map((a) => a.rel)])]));
     print.update(JSON.stringify(this.leftBehind(scopes)));
     return { scopes, token: print.digest('hex') };
   }
@@ -137,23 +155,26 @@ export class TeamFiles {
   private citedIn({ key, project }: FileScope): Wanted[] {
     const { db } = this.s;
     const out = new Map<string, Wanted>();
-    const add = (sha256: unknown, size: unknown, owner: string): Wanted | null => {
+    const add = (sha256: unknown, size: unknown, owner: string, isOld = false): Wanted | null => {
       if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256) || !Number.isSafeInteger(size) || (size as number) < 0 || partsOf(size as number) > PARTS_MAX) return null;
       // Une ligne à la taille fausse ne cache pas le vrai fichier.
       const at = sizedKey({ sha256, size: size as number });
       let found = out.get(at);
-      if (!found) out.set(at, (found = { sha256, size: size as number, owners: [], clear: [], attachments: [] }));
+      if (!found) out.set(at, (found = { sha256, size: size as number, owners: [], clear: [], attachments: [], isOld: true }));
       found.owners.push(owner);
+      // Un même contenu sert parfois aussi ailleurs.
+      found.isOld &&= isOld;
       return found;
     };
-    type Version = { id: string; sha256: string; size: number; rel: string };
+    type Version = { id: string; sha256: string; size: number; rel: string; old?: number };
+    const OLD = 'EXISTS (SELECT 1 FROM document_versions n WHERE n.document_id = v.document_id AND n.version > v.version) AS old';
     if (project === null) {
       if (key !== 'team') return [];
       for (const v of db.all<Version>("SELECT id, sha256, size, relative_path AS rel FROM document_template_versions WHERE status = 'published' ORDER BY id")) add(v.sha256, v.size, v.id)?.clear.push({ rel: v.rel });
       return [...out.values()];
     }
-    for (const v of db.all<Version>('SELECT id, sha256, size, relative_path AS rel FROM document_versions WHERE project_id = ? ORDER BY id', project)) add(v.sha256, v.size, v.id)?.clear.push({ rel: v.rel });
-    for (const o of db.all<Version>('SELECT v.id, c.sha256, c.size FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id WHERE c.use = ? AND v.project_id = ? ORDER BY v.id', DOCUMENT_USES.original, project)) add(o.sha256, o.size, o.id)?.clear.push({ rel: '', versionId: o.id });
+    for (const v of db.all<Version>(`SELECT v.id, v.sha256, v.size, v.relative_path AS rel, ${OLD} FROM document_versions v WHERE v.project_id = ? ORDER BY v.id`, project)) add(v.sha256, v.size, v.id, v.old === 1)?.clear.push({ rel: v.rel });
+    for (const o of db.all<Version>(`SELECT v.id, c.sha256, c.size, ${OLD} FROM stored_contents c JOIN document_versions v ON v.id = c.owner_id WHERE c.use = ? AND v.project_id = ? ORDER BY v.id`, DOCUMENT_USES.original, project)) add(o.sha256, o.size, o.id, o.old === 1)?.clear.push({ rel: '', versionId: o.id });
     for (const [table, owner, kind] of [['card_files', 'item_id', 'cards'], ['meeting_attachments', 'meeting_id', 'meetings']] as const) {
       for (const a of db.all<Version & { item: string; name: string }>(`SELECT id, sha256, size, relative_path AS rel, ${owner} AS item, file_name AS name FROM ${table} WHERE project_id = ? ORDER BY id`, project)) {
         const found = add(a.sha256, a.size, a.id);
@@ -214,6 +235,8 @@ export class TeamFiles {
     let seen = await local(() => this.look());
     if (seen.token === (how.small ? this.sent : '') || (seen.token === this.settled && Date.now() - this.settledAt < FILE_TIMES.againMs)) return DONE;
     this.here.clear();
+    this.idle.clear();
+    this.calm.clear();
     this.moved = 0;
     await this.findClear(seen.scopes, signal);
     seen = await local(() => {
@@ -226,7 +249,9 @@ export class TeamFiles {
     const left: TeamFilesLeft = { toSend: 0, toReceive: 0, expected: 0 };
     for (const scope of seen.scopes) {
       if (scope.files.length === 0) continue;
-      const there = new Set((await transport.listBlobs(scope.key, 'file', signal)).map((b) => b.name));
+      const sizes = new Map((await transport.listBlobs(scope.key, 'file', signal)).map((b) => [b.name, b.size]));
+      const there = new Set(sizes.keys());
+      const others = scope.files.some((f) => f.isOld) ? await this.receipts.others(transport, signal, scope, sizes) : null;
       for (const file of [...scope.files].sort((a, b) => a.size - b.size)) {
         if (how.small && file.size > FILE_TIMES.smallBytes) break;
         // Un fichier au moins par passage, même sur un réseau très lent.
@@ -234,7 +259,7 @@ export class TeamFiles {
         let isLost = false;
         if (!isOver) {
           try {
-            const isSettled = await this.settle(transport, signal, local, scope, file, there, how);
+            const isSettled = await this.settle(transport, signal, local, scope, file, there, how, others);
             if (!how.small && !(await this.poseAttachments(scope, file, signal, local))) later = true;
             if (isSettled) continue;
             later = true;
@@ -257,6 +282,7 @@ export class TeamFiles {
         const rest = isLost ? 'expected' : await local(() => this.restOf(scope, file, there));
         if (rest !== null) left[rest] += 1;
       }
+      if (!how.small) await this.tellHeld(transport, signal, local, scope, sizes);
     }
     if (how.small) {
       this.sent = seen.token;
@@ -274,21 +300,46 @@ export class TeamFiles {
   /** Pour l'écran : ce qu'il reste à faire de ce fichier. `null` : rien, ou une ligne qui n'en désigne aucun. */
   private restOf(scope: Followed, file: Wanted, there: ReadonlySet<string>): keyof TeamFilesLeft | null {
     const isDeposited = whereIs(scope, file, there).length > 0;
+    if (this.idle.has(`${scope.key} ${file.sha256}`) || this.calm.has(`${scope.key} ${file.sha256}`)) return null;
     const isOurs = isKnown(this.s.db, scope.project, file.sha256) && (this.isHere(file) || this.away.has(file.sha256));
     if (isOurs) return isDeposited || (this.here.get(file.sha256) ?? file.size) !== file.size ? null : 'toSend';
     return isDeposited && Date.now() >= (this.unreadable.get(inScope(scope, file)) ?? 0) ? 'toReceive' : 'expected';
   }
 
   /** Un fichier : le déposer, le prendre, ou rien. Faux : il manque quelque part, ou il n'est pas encore à cette place. */
-  private async settle(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, there: Set<string>, how: { small: boolean; until: number }): Promise<boolean> {
+  private async settle(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, file: Wanted, there: Set<string>, how: { small: boolean; until: number }, others: HeldByOthers | null): Promise<boolean> {
     if (this.away.has(file.sha256)) return false;
     const places = whereIs(scope, file, there);
+    const isAsked = scope.keys.some((k) => there.has(unreadableName(scope, file, k.key)));
     if (this.isHere(file) && (await local(() => isKnown(this.s.db, scope.project, file.sha256)))) {
       // La taille annoncée n'est pas la sienne : cette ligne ne désigne aucun fichier.
       if ((this.here.get(file.sha256) ?? file.size) !== file.size) return true;
+      if (file.isOld && others !== null) {
+        const at = `${scope.key} ${file.sha256}`;
+        // Sans copie sûre ici, ou demandée par quelqu'un, elle reste ou revient.
+        const state = isAsked || !this.contents().holds(file.sha256) ? 'missing' : others.state(file.sha256);
+        if (state === 'all') {
+          // Rien à déposer, et ce qui l'est pourra partir (`clean`).
+          this.idle.add(at);
+          this.absentSince.delete(inScope(scope, file));
+          await local(() => this.noteIdle(scope, file, places));
+          return true;
+        }
+        if (state === 'unsure') {
+          this.calm.add(at);
+          return false;
+        }
+        // Retirée, puis attendue par quelqu'un : un seul la redépose, les autres s'il ne le fait pas.
+        if (this.absentFor(scope, file, places.length === 0) < (places.length === 0 ? others.rank(file.sha256) * RECEIPT_TIMES.turnMs : 0)) {
+          this.calm.add(at);
+          return false;
+        }
+      }
       await this.share(signal, local, scope, file);
       return this.deposit(transport, signal, local, scope, file, there, places[0] ?? null, how.until);
     }
+    // Personne ne sait peut-être qu'il manque ici : les listes de ce que chacun a peuvent être fausses ou en retard.
+    if (!how.small && this.absentFor(scope, file, places.length === 0) >= RECEIPT_TIMES.askMs && file.isOld && places.length === 0 && !isAsked && scope.current !== null) await this.ask(transport, signal, local, scope, file, scope.current.key);
     // Un fichier d'ici, mis dans ce projet par quelqu'un d'autre, se traite comme un fichier absent : le prendre prouve qu'il l'a.
     if (how.small || places.length === 0 || Date.now() < (this.unreadable.get(inScope(scope, file)) ?? 0)) return false;
     // Un faux déposé sous une clé, ou un dépôt qui ne répond pas, ne cache pas le vrai, resté sous une autre.
@@ -320,6 +371,44 @@ export class TeamFiles {
       throw refused;
     }
     return this.sayUnreadable(transport, signal, local, scope, file, (scope.current ?? places[0]!).key);
+  }
+
+  /** Depuis combien de temps cette ancienne version n'est plus déposée nulle part, vu d'ici. */
+  private absentFor(scope: Followed, file: Wanted, isAbsent: boolean): number {
+    const at = inScope(scope, file);
+    if (!file.isOld || !isAbsent) {
+      this.absentSince.delete(at);
+      return 0;
+    }
+    const since = this.absentSince.get(at) ?? Date.now();
+    this.absentSince.set(at, since);
+    return Date.now() - since;
+  }
+  /**
+   * Chacun l'a : le départ de son dépôt se compte à partir de là. Un dépôt d'ici que la base ne connaît pas, porté d'une autre place ou fait avant une
+   * sauvegarde remise, se note aussi : seul celui d'ici partira.
+   */
+  private noteIdle(scope: Followed, file: Wanted, places: readonly ScopeKey[]): void {
+    if (places.length > 0 && this.s.db.get('SELECT 1 AS x FROM team_files_sent WHERE scope = ? AND content = ? LIMIT 1', scope.key, file.sha256) === undefined) {
+      const of = partsOf(file.size);
+      const names = places.flatMap(({ key }) => [...range(of).map((n) => contentName(placeOf(scope, file, n), key)), ...(of > 1 ? [contentName(listPlace(scope, file), key)] : [])]);
+      this.s.tx(() => {
+        for (const name of names) this.noteSent(scope.key, name, file);
+      });
+      return;
+    }
+    this.noteOwners(scope.key, file, true);
+  }
+  /** Dit aux autres quelles anciennes versions sont gardées ici. Ce mot n'arrête jamais les fichiers. */
+  private async tellHeld(transport: TeamTransport, signal: AbortSignal, local: InBase, scope: Followed, there: ReadonlyMap<string, number>): Promise<void> {
+    if (scope.project === null) return;
+    const held = await local(() => scope.files.filter((f) => f.isOld && this.contents().find(f.sha256)?.size === f.size && isKnown(this.s.db, scope.project, f.sha256)).map((f) => f.sha256));
+    try {
+      await this.receipts.tell(transport, signal, scope, there, held, (name) =>
+        local(() => this.s.tx(() => this.noteSent(scope.key, name, { sha256: receiptMark(scope), owners: [] }))));
+    } catch (e) {
+      if (!isOneDevice(e)) throw e;
+    }
   }
 
   /**
@@ -388,15 +477,17 @@ export class TeamFiles {
     return true;
   }
 
-  private noteSent(scope: string, name: string, { sha256, owners }: Wanted): void {
+  private noteSent(scope: string, name: string, { sha256, owners }: Pick<Wanted, 'sha256' | 'owners'>): void {
     this.s.db.run('INSERT INTO team_files_sent (scope, name, content, owners) VALUES (?, ?, ?, ?) ON CONFLICT (scope, name) DO UPDATE SET owners = excluded.owners, uncited_at = NULL', scope, name, sha256, JSON.stringify(owners));
   }
-  private noteOwners(scope: string, file: Wanted): void {
+  /** `isIdle` : sa date de départ court toujours. */
+  private noteOwners(scope: string, file: Wanted, isIdle = false): void {
     const { db } = this.s;
     const known = db.get<{ owners: string; uncited_at: string | null }>('SELECT owners, uncited_at FROM team_files_sent WHERE scope = ? AND content = ? LIMIT 1', scope, file.sha256);
     if (!known) return;
     const owners = JSON.stringify([...new Set([...(JSON.parse(known.owners) as string[]), ...file.owners])]);
-    if (owners !== known.owners || known.uncited_at !== null) this.s.tx(() => db.run('UPDATE team_files_sent SET owners = ?, uncited_at = NULL WHERE scope = ? AND content = ?', owners, scope, file.sha256));
+    if (owners === known.owners && (isIdle || known.uncited_at === null)) return;
+    this.s.tx(() => db.run(`UPDATE team_files_sent SET owners = ?${isIdle ? '' : ', uncited_at = NULL'} WHERE scope = ? AND content = ?`, owners, scope, file.sha256));
   }
 
   /** Les morceaux demandés, lus dans l'ordre ; `prints` reçoit l'empreinte de tous. Le contenu entier est contrôlé avant que le dernier ne soit rendu. */
@@ -693,18 +784,23 @@ export class TeamFiles {
 
   /* ---------------------------------------------------------------- Ménage */
 
-  /** Retire du transport ce que cet ordinateur y a mis et que plus rien ne cite : tout de suite après un effacement définitif, sinon plus tard. */
+  /**
+   * Retire du transport ce que cet ordinateur y a mis et que plus rien ne cite : tout de suite après un effacement définitif, sinon plus tard. De même,
+   * plus tard, une ancienne version que chacun a reçue (D-1043) : elle reste citée, et revient dès que quelqu'un ne l'a plus.
+   */
   private async clean(transport: TeamTransport, signal: AbortSignal, local: InBase, scopes: readonly Followed[]): Promise<void> {
     const { db } = this.s;
-    const cited = new Map(scopes.map((x) => [x.key, { project: x.project, files: new Set(x.files.map((f) => f.sha256)) }]));
+    // La liste de ce qui est gardé ici sert tant que le projet a des fichiers.
+    const cited = new Map(scopes.map((x) => [x.key, { project: x.project, files: new Set([...x.files.map((f) => f.sha256), ...(x.files.length > 0 ? [receiptMark(x)] : [])]) }]));
     const now = this.s.now();
     const left = new Map((await local(() => this.leftBehind(scopes))).map((f) => [`${f.scope} ${f.content}`, f.erased]));
     const sent = await local(() => db.all<{ scope: string; name: string; sha256: string; owners: string; uncited_at: string | null }>('SELECT scope, name, content AS sha256, owners, uncited_at FROM team_files_sent'));
     for (const { scope, name, sha256, owners, uncited_at } of sent) {
       const at = cited.get(scope);
-      if (at?.files.has(sha256)) continue;
+      const isIdle = this.idle.has(`${scope} ${sha256}`);
+      if (at?.files.has(sha256) && !isIdle) continue;
       const stopped = left.get(`${scope} ${sha256}`);
-      const erased = stopped ?? (await local(() => {
+      const erased = isIdle ? false : stopped ?? (await local(() => {
         const project = db.get<{ id: string | null }>('SELECT of_project AS id FROM team_scopes WHERE scope = ?', scope)?.id ?? '';
         return db.get(`SELECT 1 AS x FROM team_purged WHERE scope = ? AND (id = ? OR id IN (SELECT value FROM json_each(?))) LIMIT 1`, scope, project, owners) !== undefined;
       }));

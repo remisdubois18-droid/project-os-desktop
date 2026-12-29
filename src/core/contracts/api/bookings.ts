@@ -5,6 +5,7 @@
 import { z } from 'zod';
 import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_MAX, THING_NOTES_MAX, THING_PLACE_MAX, type ThingKind } from '../../bookings';
 import { BOOKING_SERIES_MAX } from '../../bookings/series';
+import type { SharedHistory } from '../../team/history';
 import { idSchema, revSchema, type ModuleApi } from './common';
 
 export interface SharedThing {
@@ -80,6 +81,8 @@ const thing = {
 
 export const bookingsParams = {
   'bookings.things': z.strictObject({ includeRetired: z.boolean().optional() }),
+  /** Qui a ajouté, réservé, déplacé ou annulé quoi, et quand ; dans une équipe, les gestes de tous ses membres (D-1041). */
+  'bookings.history': z.strictObject({}),
   'bookings.addThing': z.strictObject({ ...thing, materialId: idSchema.nullable().optional() }),
   'bookings.updateThing': z.strictObject({ id: idSchema, ...thing, rev: revSchema }),
   /** Retire de la liste, ou remet : rien n'est effacé. */
@@ -143,6 +146,7 @@ export const bookingsParams = {
 };
 
 export interface BookingsResults {
+  'bookings.history': SharedHistory;
   'bookings.things': { things: SharedThing[]; inTeam: boolean };
   'bookings.addThing': SharedThing;
   'bookings.updateThing': SharedThing;

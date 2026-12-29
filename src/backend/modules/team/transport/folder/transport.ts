@@ -213,16 +213,23 @@ export class FolderTransport implements TeamTransport {
 
   /** Taille du dossier de l'équipe à la dernière mesure, en octets ; `null` : pas encore mesurée. */
   weight(): number | null {
-    return this.weight_;
+    return this.weights_ && [...this.weights_.of.values()].reduce((sum, w) => sum + w.total, 0);
   }
-  private weight_: number | null = null;
+  /** Le détail de cette mesure, par ordinateur, retirés compris : tout, et ce qu'y prennent les fichiers des projets. */
+  weights(): { at: string; of: ReadonlyMap<string, { total: number; files: number }> } | null {
+    return this.weights_;
+  }
+  private weights_: { at: string; of: Map<string, { total: number; files: number }> } | null = null;
 
   /** Un ordinateur à la fois : un envoi n'attend jamais la mesure entière. */
   async weigh(signal: AbortSignal): Promise<void> {
     await this.call(signal, async () => {
-      let total = 0;
-      for (const deviceId of [...this.heads_.keys()]) total += await this.ask('weighTeamDevice', { ...this.place, deviceId, sub: [] }, signal);
-      this.weight_ = total;
+      const of = new Map<string, { total: number; files: number }>();
+      for (const deviceId of [...this.heads_.keys()]) {
+        const { total, within } = await this.ask('weighTeamDevice', { ...this.place, deviceId, sub: [], within: BLOB_DIRS.file }, signal);
+        of.set(deviceId, { total, files: within });
+      }
+      this.weights_ = { at: new Date().toISOString(), of };
     });
   }
 

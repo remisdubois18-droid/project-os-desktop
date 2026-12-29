@@ -1229,8 +1229,8 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (!state || !ring || teamId === undefined) return [];
     // Les temps d'un projet ont leur propre portée, sans aucun fichier : ceux du projet n'y partent pas.
     return this.changes.register.scopes().filter((x) => x.scope.kind !== 'time' && this.roleIn(state, x.key) === 'read').map((x) => ({
-      ...x,
-      teamId,
+      ...x, teamId, self: this.deviceId(),
+      others: state.readersOf(x.scope).flatMap(({ id }) => (id === this.deviceId() ? [] : [id])).sort(),
       current: ring.current(state, x.scope),
       keys: state.keyIdsOf(x.scope).flatMap((keyId) => {
         const key = ring.get(x.scope, keyId);
@@ -1398,7 +1398,8 @@ export class TeamBook implements TeamLedger, TeamLog {
   localNames(): ReadonlySet<string> {
     const [identity, state] = [this.identity(), this.membership.state()];
     if (!identity || !state) return new Set();
-    return new Set(this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => state.listDevices().map(({ device }) => contentName(notePlace(identity.teamId, ELSEWHERE, device.id), key))));
+    const devices = state.listDevices().map(({ device }) => device.id);
+    return new Set([...this.ring()!.keysOf(TEAM_SCOPE).flatMap((key) => devices.map((id) => contentName(notePlace(identity.teamId, ELSEWHERE, id), key))), ...this.files.receiptNames(devices)]);
   }
   lookAgain = (): void => void (this.versionsAt = -Infinity);
   gone(): string | null {
