@@ -5,6 +5,8 @@
 import { z } from 'zod';
 import { noParams, type ModuleApi } from './common';
 import { DIRECTORY_PURPOSE_NAMES } from '../path-access';
+import { QuestionnaireSchema } from '../../surveys/model';
+import { FORM_PAGE_LOOKS } from './forms';
 
 /**
  * Filtres d'un dialogue (SEC-D-7) : une poignée de familles de types au plus ; nom et extensions courts, comme
@@ -204,6 +206,8 @@ export const shellParams = {
   'shell.setQuickAddShortcut': z.strictObject({ enabled: z.boolean().optional(), keys: z.string().max(40).optional() }),
   /** Le temps de choisir d'autres touches, le raccourci en place ne se déclenche pas. */
   'shell.holdQuickAddShortcut': z.strictObject({ held: z.boolean() }),
+  /** Aperçu de la page d'un formulaire dans une fenêtre à part (D-971). Rien n'est écrit ; le questionnaire peut ne pas être enregistré. */
+  'shell.previewForm': z.strictObject({ questionnaire: QuestionnaireSchema, look: z.enum(FORM_PAGE_LOOKS).optional() }),
   /**
    * Notification de bureau des cartes du tableau (TL1B, D-69) : deux entiers bornés (cartes en retard, cartes à échéance proche),
    * aucun texte, aucun titre de carte. Le processus principal compose la phrase et émet la notification, une fois par jour et par
@@ -291,6 +295,7 @@ export interface ShellResults {
   'shell.getQuickAddShortcut': QuickAddShortcut;
   'shell.setQuickAddShortcut': QuickAddShortcut;
   'shell.holdQuickAddShortcut': null;
+  'shell.previewForm': null;
   /** Comme `shell.notifyDesktop` : `shown` faux, `reason` dit pourquoi. */
   'shell.notifyBoardCards': { shown: boolean; reason?: DesktopReminderSkip };
   'shell.notifyPersonal': { shown: boolean; reason?: DesktopReminderSkip };

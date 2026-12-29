@@ -3,12 +3,14 @@ import { useId, useState } from 'react';
 import { FORM_FILE_EXTENSIONS, type FormFileKind, type FormPageLook } from '../../../core/contracts/api/forms';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { sendingMessage } from '../../../core/forms';
+import type { Questionnaire } from '../../../core/surveys';
 import { call, toApiError } from '../../api/client';
 import { useLook } from '../../shell/looks';
 import { lookName } from '../../shell/looks-panel';
 import { CopyButton } from '../CopyButton';
 import { useToast } from '../toast';
 import { Button, ErrorBanner } from '../ui';
+import { usePagePreview } from './page-preview';
 import './forms.css';
 
 const KINDS: readonly { key: FormFileKind; label: string; about: string }[] = [
@@ -24,14 +26,20 @@ export interface FormTargetFile {
   look?: FormPageLook;
 }
 
-export function SendForm({ title, write, onWritten }: { title: string; write: (kind: FormFileKind, target: FormTargetFile) => Promise<{ path: string }>; onWritten?: () => void }) {
+export function SendForm({ questionnaire, write, onWritten }: { questionnaire: Questionnaire; write: (kind: FormFileKind, target: FormTargetFile) => Promise<{ path: string }>; onWritten?: () => void }) {
   const id = useId();
   const toast = useToast();
   const [kind, setKind] = useState<FormFileKind>('page');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ message: string } | null>(null);
   const look = useLook('form');
+  const { title } = questionnaire;
   const message = sendingMessage(title, kind);
+  const showPage = usePagePreview();
+  const preview = () => {
+    setError(null);
+    void showPage(questionnaire).catch((e: unknown) => setError(toApiError(e)));
+  };
 
   const save = async () => {
     if (busy) return;
@@ -65,9 +73,12 @@ export function SendForm({ title, write, onWritten }: { title: string; write: (k
           </label>
         ))}
         {kind === 'page' && <p className="small muted">Présentation de la page : {lookName('form', look)}. Elle se change dans Paramètres, rubrique « Apparence ».</p>}
-        <Button disabled={busy} onClick={() => void save()}>
-          Enregistrer le fichier
-        </Button>
+        <span className="forms-buttons">
+          <Button disabled={busy} onClick={() => void save()}>
+            Enregistrer le fichier
+          </Button>
+          {kind === 'page' && <Button onClick={preview}>Voir la page</Button>}
+        </span>
         <ErrorBanner error={error} />
       </fieldset>
       <div className="form-field">

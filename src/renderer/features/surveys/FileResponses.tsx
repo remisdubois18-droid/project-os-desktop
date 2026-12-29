@@ -10,7 +10,7 @@
  */
 import { useId, useState } from 'react';
 import { COMMUNICATION_FORMATS, COMMUNICATION_FORMAT_LABELS, type CommunicationFormat } from '../../../core/communications';
-import type { Survey } from '../../../core/contracts/api/surveys';
+import { surveyDefinition, type Survey } from '../../../core/contracts/api/surveys';
 import { portableFileName } from '../../../core/domain/archive-paths';
 import { displayText } from '../../../core/domain/project-file';
 import { SURVEY_FORM_EXTENSION, SURVEY_RESPONSE_EXTENSION, checkAnswers, invitationText, type SurveyFormFile } from '../../../core/surveys';
@@ -19,7 +19,7 @@ import { SendForm } from '../../components/forms/SendForm';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { useToast } from '../../components/toast';
 import { Button, ErrorBanner, Modal } from '../../components/ui';
-import { AnswerForm, hasAnswers, issuesByPath, type Answers } from './AnswerForm';
+import { AnswerForm, hasAnswers, issuesByPath, type Answers } from '../../components/forms/AnswerForm';
 import { askDuplicateChoice, sendWithDuplicateChoice } from './duplicate';
 import { FILE_NOTE, SEND_CANCELLED, SHARED_FILE_NOTE } from './messages';
 
@@ -70,6 +70,7 @@ export function FilePanel({ survey, shared = false, replaceNote }: { survey: Sur
         return;
       }
       toast.success(`Réponse de « ${imported.respondentName} » importée`);
+      if (imported.notAsked.length > 0) toast.info(`Pas gardé, car ce n’était pas à remplir d’après ses autres réponses : ${imported.notAsked.map((l) => `« ${l} »`).join(', ')}`);
     });
 
   return (
@@ -108,7 +109,7 @@ export function FilePanel({ survey, shared = false, replaceNote }: { survey: Sur
       <ErrorBanner error={error} />
       <details className="survey-outside" data-survey="sans-application">
         <summary>La personne n’a pas Project OS</summary>
-        <SendForm title={survey.title} write={(kind, target) => call('survey.exportForm', { id: survey.id, kind, ...target })} />
+        <SendForm questionnaire={surveyDefinition(survey).questionnaire} write={(kind, target) => call('survey.exportForm', { id: survey.id, kind, ...target })} />
         <p className="small muted">Sa réponse s’importe ci-dessus, comme les autres. Elle porte son nom.</p>
       </details>
     </details>
