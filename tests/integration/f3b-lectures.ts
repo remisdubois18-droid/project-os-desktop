@@ -159,6 +159,7 @@ export const READ_METHODS: ReadonlySet<string> = new Set([
   'documents.readMergeList',
   'documents.reuseSources',
   'documents.reviewTemplate',
+  'documents.citing',
   'documents.search',
   'documents.shelves',
   'documents.sources',

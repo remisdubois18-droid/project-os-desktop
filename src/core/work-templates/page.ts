@@ -4,6 +4,7 @@
  */
 import type { NativeBlock, NativeLink, NativePictureInput, NativePictures, NativeSpan } from '../contracts/api/documents-native';
 import { inspectWhiteboardImage, whiteboardImageBytes } from '../diagrams/whiteboard-image';
+import { uncited } from '../documents/citations';
 import { draftEdit, type DraftBlock } from '../documents/native-draft';
 import { addedBoardId } from '../domain/project-boards';
 import type { PageTemplateBlock, WorkTemplateOf } from './model';
@@ -99,7 +100,7 @@ export function pageTemplateFrom(blocks: readonly NativeBlock[], pictures: Reado
     return withoutValues(text, links);
   };
   let titled = false;
-  const kept = blocks.flatMap((b): PageTemplateBlock[] => {
+  const kept = uncited(blocks).flatMap((b): PageTemplateBlock[] => {
     if (b.kind !== 'image' && 'styled' in b && b.styled) lost.styled += 1;
     switch (b.kind) {
       case 'title':
@@ -194,7 +195,7 @@ export function pagePicturesOf(content: WorkTemplateOf<'page'>): NativePictures 
 
 /** Modèle tiré de ce qui est écrit dans l'éditeur ; `null` : la page est vide. Un titre de document, collé d'ailleurs, devient un titre. */
 export function pageTemplateFromDraft(draft: readonly DraftBlock[], pictures: NativePictures): WorkTemplateOf<'page'> | null {
-  const blocks = draft.flatMap((d): PageTemplateBlock[] => {
+  const blocks = draft.map((d) => ({ ...d, block: uncited([d.block])[0]! })).flatMap((d): PageTemplateBlock[] => {
     if (d.block.kind === 'locked') return [];
     const edit = draftEdit({ ...d, dirty: true }, null);
     if (edit.kind === 'keep') return [];

@@ -5,8 +5,8 @@
 import { $createLineBreakNode, $createTextNode, $getRoot, $isElementNode, $isLineBreakNode, $isTextNode, type ElementNode, type LexicalNode, type TextFormatType, type TextNode } from 'lexical';
 import { NATIVE_TEXT_SIZE, type NativeBlock, type NativeFormat, type NativeSpan } from '../../../../core/contracts/api/documents';
 import { paintOf, spanFormats, spanOf, type Paint } from '../../../../core/documents/native-spans';
-import { safeRichLink } from '../../../../core/domain/rich-text-links';
-import { $createRichLinkNode, $isRichLinkNode } from '../RichLinkNode';
+import { pageAddress } from '../../../../core/documents/citations';
+import { $createPageLinkNode, $isRichLinkNode } from '../RichLinkNode';
 import { $createSlotNode, $isSlotNode } from '../SlotNode';
 import { PLACEHOLDER_RE } from '../../../../core/documents/wordml-slots';
 import { differs, flowSpans, type DraftBlock } from '../../../../core/documents/native-draft';
@@ -43,7 +43,7 @@ export function $textNodes(text: string, formats: readonly NativeFormat[] = [], 
 export function $spanNodes(spans: readonly NativeSpan[]): LexicalNode[] {
   return spans.flatMap((s) => {
     const nodes = $textNodes(s.text, spanFormats(s), s);
-    const link = s.href === undefined ? null : $createRichLinkNode(s.href);
+    const link = s.href === undefined ? null : $createPageLinkNode(s.href);
     return link && nodes.length ? [link.append(...nodes)] : nodes;
   });
 }
@@ -109,7 +109,7 @@ export function $spansOf(element: ElementNode, pick: Pick = WHOLE, href?: string
     if ($isSlotNode(child)) return [spanOf(pick(child, child.getTextContent()) ? child.getRaw() : '', formatsOf(child), href, paintOfStyle(child.getStyle()))];
     if ($isTextNode(child)) return [spanOf(pick(child, child.getTextContent()) ?? '', formatsOf(child), href, paintOfStyle(child.getStyle()))];
     // L'adresse est rejugée à l'écriture : jamais une adresse non sûre n'est écrite comme un lien.
-    if ($isRichLinkNode(child)) return $spansOf(child, pick, safeRichLink(child.getAddress())?.href);
+    if ($isRichLinkNode(child)) return $spansOf(child, pick, pageAddress(child.getAddress()) ?? undefined);
     return $isElementNode(child) ? $spansOf(child, pick, href) : [];
   });
   return flowSpans(out);

@@ -9,7 +9,7 @@ import { $loadPage, $readPage } from '../../src/renderer/components/rich-editor/
 import { $pasteText, LOAD_TAG, registerPage, type PageImages } from '../../src/renderer/components/rich-editor/page/behaviour';
 import { draftChanged, draftForMerge, initialDraft, inOrder, mergeDraft, nativeEdits, type DraftBlock } from '../../src/core/documents/native-draft';
 import { PAGE_NODES, type PageTextNode } from '../../src/renderer/components/rich-editor/page/nodes';
-import { $addChoice, $applyStart, $duplicate, $enter, $moveBlocks, $pageNodes, $placeBefore, $removeBlock, $setShape, $shiftDepth, $stopAtWidget, $toggleDone, BLOCK_CHOICES, blocksOfText, findChoices } from '../../src/renderer/components/rich-editor/page/ops';
+import { $addChoice, $applyStart, $duplicate, $enter, $insertCite, $moveBlocks, $pageNodes, $placeBefore, $removeBlock, $setShape, $shiftDepth, $stopAtWidget, $toggleDone, BLOCK_CHOICES, blocksOfText, findChoices } from '../../src/renderer/components/rich-editor/page/ops';
 
 const p = (text: string, extra: Partial<Extract<NativeBlock, { kind: 'text' }>> = {}): NativeBlock => ({ kind: 'text', text, links: [], spans: text ? [{ kind: 'text', text }] : [], ...extra });
 const table: NativeBlock = { kind: 'table', columns: ['Solution', 'Coût'], rows: [{ cells: ['A', '10'], links: [[], [{ key: 'cout', text: '10', missing: false }]] }, { cells: ['B', '20'], links: [[], []] }] };
@@ -49,6 +49,20 @@ function page(blocks: NativeBlock[] = DOC) {
   };
   return { editor, act, read, caret, kept: () => kept, texts: () => read().map((d) => ('text' in d.block ? d.block.text : d.block.kind)) };
 }
+
+describe('D-1080 — citer une fiche', () => {
+  it('se pose au curseur avec un blanc, se relit, se copie, et une adresse inconnue n’est jamais posée', () => {
+    const id = '01a2c2fa-2f9b-72ed-8619-90645bfe2dca';
+    const e = page([p('Voir ')]);
+    e.act(() => { e.caret(0); $insertCite({ id, ref: 'T-1', title: 'Préparer', type: 'Tâche' }); });
+    const spans = [{ kind: 'text', text: 'Voir ' }, { kind: 'link', text: 'T-1 Préparer', href: `fiche:${id}` }, { kind: 'text', text: ' ' }];
+    expect(e.read()[0]!.block).toMatchObject({ text: 'Voir T-1 Préparer ', spans });
+    e.act(() => void $duplicate($pageNodes()[0]!));
+    expect(e.read()[1]!.block).toMatchObject({ spans });
+    e.act(() => $insertCite({ id: '../x', ref: 'T-2', title: 'Non', type: 'Tâche' }));
+    expect(e.texts().join()).not.toContain('T-2');
+  });
+});
 
 describe('D-590 — lire et relire une page', () => {
   it('une page ouverte puis relue ne demande aucun changement : chaque bloc est gardé à l’octet', () => {
