@@ -189,7 +189,7 @@ method_draft_archive name description method_uid applies_to reason
 method_versions name description deprecation_reason release_note applies_to method_uid
 migration_resolutions element_label decision
 milestone_decisions comment reserves checks
-myday_tasks title
+myday_tasks title repeat_rule
 packs_versions name description author software content source
 people_cited capacities
 people_skills skill
