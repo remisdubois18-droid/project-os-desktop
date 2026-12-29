@@ -5,6 +5,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ## 0.10.10 — en préparation
 
 - « Annuler » et « Rétablir » valent aussi dans les modèles Word, Excel, PowerPoint et de message, avec Ctrl + Z et Ctrl + Y, même après un enregistrement.
+- En équipe, les administrateurs partagent les objectifs du portefeuille, leurs gains et les périodes sans mise en production.
 - Les images du guide montrent les écrans d’aujourd’hui, et 26 fonctions nouvelles ont la leur.
 
 ## 0.10.9
