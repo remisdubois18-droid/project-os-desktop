@@ -4,6 +4,19 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.8 — en préparation
 
+### Écrans et rubriques
+
+- Le menu de gauche range les rubriques par groupes à ouvrir. Un menu que vous aviez choisi ne change pas. Pour en changer : Paramètres, « Apparence ».
+- Une fiche s’ouvre sans curseur dans son titre : une touche tapée par erreur ne le change plus.
+- Une rubrique ajoutée à un projet s’ouvre tout de suite.
+- Après un verrouillage, vous retrouvez la page où vous étiez. Un cadenas, en bas du menu de gauche, verrouille l’Espace de travail.
+- Dans un projet, le bouton principal reste en haut à droite, sur la ligne du titre. Il dit ce qu’il crée : « + Risque », « + Facture ».
+- Dans « Documents », un seul bouton, « Ajouter », propose de générer, d’écrire, de créer un livrable ou de ranger un fichier.
+- « Nouveau projet » montre d’abord les méthodes par type de projet. Les copies faites pour un seul projet sont rangées à part.
+- Des rubriques changent de place : « Déploiement » et « Programme » dans « Planning », « Réserves et visites » dans « Tâches »,
+  « Exigences et preuves » dans « Risques et décisions », « Enseignements » dans « Fiche projet ».
+- Le registre des décisions distingue la date d’une décision prise et celle d’une décision à prendre.
+
 ### Assistants IA
 
 - Dans une conversation, un nom ou un mot de passe masqué au premier échange le reste jusqu’à la fin.
