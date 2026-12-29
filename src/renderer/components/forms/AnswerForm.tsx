@@ -2,7 +2,8 @@
  * Formulaire de réponse d'un questionnaire (chantier SONDAGES, D-258) : employé par l'urne, la recopie d'un bulletin et la saisie
  * nominative. Les champs sont ceux de `FieldInput` (réutilisé sans modification) ; deux saisies propres au sondage sont à côté :
  * l'échelle de note (boutons) et le « oui ou non » à trois états (une case à cocher ne sait pas dire « pas de réponse »).
- * Les parties viennent de `layoutSections` (rien n'est masqué). Aucune suggestion ni saisie automatique : `autocomplete="off"`
+ * Les parties viennent de `layoutSections`. Une question qui dépend d'une autre réponse n'apparaît que quand elle est posée (D-970) ; ce qui y
+ * était écrit revient avec elle, et `checkAnswers` ne le garde pas tant qu'elle ne l'est pas. Aucune suggestion ni saisie automatique : `autocomplete="off"`
  * est posé sur le formulaire et sur chaque champ après le rendu ; aucune liste de valeurs déjà saisies n'existe.
  */
 import { useEffect, useRef } from 'react';
@@ -10,8 +11,8 @@ import type { FieldValue } from '../../../core/contracts/entities';
 import type { FormLayoutDef } from '../../../core/contracts/method';
 import { isEmpty } from '../../../core/domain/fields';
 import { layoutSections } from '../../../core/domain/method-model';
-import { questionFields, type SurveyQuestion } from '../../../core/surveys';
-import { FieldInput } from '../../components/FieldInput';
+import { askedQuestions, questionFields, type SurveyQuestion } from '../../../core/surveys';
+import { FieldInput } from '../FieldInput';
 
 export type Answers = Record<string, FieldValue>;
 
@@ -78,7 +79,10 @@ export function AnswerForm({
     root.current?.querySelectorAll('input, textarea, select').forEach((el) => el.setAttribute('autocomplete', 'off'));
   });
   const byKey = new Map(questions.map((q) => [q.field.key, q]));
-  const sections = layoutSections(questionFields(questions), layout ?? undefined);
+  const asked = new Set(askedQuestions(questions, values).map((q) => q.field.key));
+  const sections = layoutSections(questionFields(questions), layout ?? undefined)
+    .map((s) => ({ ...s, fields: s.fields.filter((f) => asked.has(f.key)) }))
+    .filter((s) => s.fields.length > 0);
   const set = (key: string, v: FieldValue) => {
     const next = { ...values };
     if (v === null || v === '' || (Array.isArray(v) && v.length === 0)) delete next[key];

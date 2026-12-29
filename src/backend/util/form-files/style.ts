@@ -35,6 +35,8 @@ textarea{display:block;resize:vertical}
 .scale span{display:grid;place-content:center;width:100%;padding:.45rem .5rem;border:1px solid var(--strong);border-radius:8px}
 .scale input:checked+span{background:var(--primary);border-color:var(--primary);color:var(--on-primary);font-weight:650}
 .scale input:focus-visible+span,input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+.preview{position:sticky;top:0;z-index:1;margin:0;padding:.6rem 1rem;border-bottom:1px solid var(--border);background:var(--primary-soft);text-align:center;font-weight:600}
+.kept{display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:center;justify-content:space-between;margin-bottom:1rem;padding:.5rem 1rem;border-radius:8px;background:var(--primary-soft)}
 .error,.summary{color:var(--danger);font-weight:600}
 .error{margin-top:.375rem;font-size:.9rem}
 .wrong input,.wrong textarea,.wrong select{border-color:var(--danger)}

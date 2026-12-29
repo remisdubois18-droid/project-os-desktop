@@ -1,31 +1,40 @@
-/** Réglage d'une question : intitulé, sorte de réponse, aide, bornes et choix. Commun aux sondages (D-258) et aux formulaires (D-702). */
+/** Réglage d'une question : intitulé, sorte de réponse, quand la poser, aide, bornes et choix. Commun aux sondages (D-258) et aux formulaires (D-702). */
 import { useId, useState, type ReactNode } from 'react';
-import { QUESTION_KINDS, QUESTION_KIND_LABELS, SURVEY_MAX_OPTIONS, changeQuestionKind, generatedOptions, kindOf, type QuestionKind, type SurveyQuestion } from '../../../core/surveys';
+import { QUESTION_KINDS, QUESTION_KIND_LABELS, SURVEY_MAX_OPTIONS, changeQuestionKind, conditionProblem, generatedOptions, kindOf, type QuestionKind, type SurveyQuestion } from '../../../core/surveys';
 import { Sign } from '../icons';
 import { Button } from '../ui';
+import { ConditionField } from './ConditionField';
 
 export function QuestionRow({
-  q,
+  questions,
   index,
-  count,
   onChange,
   onMove,
   onRemove,
+  onGrab,
+  onLetGo,
   fold = false,
+  always = false,
   children,
 }: {
-  q: SurveyQuestion;
+  questions: readonly SurveyQuestion[];
   index: number;
-  count: number;
   onChange: (q: SurveyQuestion) => void;
   onMove: (delta: number) => void;
   onRemove: () => void;
+  /** La question est prise à la souris, puis lâchée. */
+  onGrab: () => void;
+  onLetGo: () => void;
   /** Question repliée sur son intitulé tant qu'on ne l'ouvre pas : un formulaire de départ en a une dizaine. */
   fold?: boolean;
+  /** Aucune question ne peut dépendre d'une autre (sondage anonyme). */
+  always?: boolean;
   /** Réglages en plus, sous ceux de la question. */
   children?: ReactNode;
 }) {
   const id = useId();
+  const q = questions[index]!;
+  const count = questions.length;
   const [open, setOpen] = useState(!fold);
   const f = q.field;
   const kind = kindOf(q);
@@ -39,14 +48,34 @@ export function QuestionRow({
     onChange({ ...q, field: next });
   };
   return (
-    <li className="survey-edit-question" data-survey-edit={f.key}>
+    <>
       <div className="survey-edit-head">
+        {count > 1 && (
+          // La poignée seule se prend : le texte d'une case reste sélectionnable. Au clavier, « Monter » et « Descendre » font le même geste.
+          <span
+            className="survey-edit-grip"
+            draggable
+            aria-hidden="true"
+            title="Glisser pour déplacer la question"
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', f.label);
+              const card = e.currentTarget.closest('li');
+              if (card) e.dataTransfer.setDragImage(card, 12, 12);
+              onGrab();
+            }}
+            onDragEnd={onLetGo}
+          >
+            <Sign kind="grip" />
+          </span>
+        )}
         {fold ? (
           <button type="button" className="disclosure survey-edit-fold" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen((v) => !v)}>
             <Sign kind={open ? 'open' : 'closed'} /> {index + 1}. {f.label || 'Sans intitulé'}
             <span className="small muted">
               {QUESTION_KIND_LABELS[kind]}
               {f.required && ', obligatoire'}
+              {q.askIf && (always || conditionProblem(questions, index) ? ', condition à revoir' : ', posée selon une autre réponse')}
             </span>
           </button>
         ) : (
@@ -107,8 +136,9 @@ export function QuestionRow({
               onChange({ ...q, field: next });
             }}
           />
-          Réponse obligatoire
+          {q.askIf ? 'Réponse obligatoire quand la question est posée' : 'Réponse obligatoire'}
         </label>
+        <ConditionField questions={questions} index={index} always={always} onChange={onChange} />
         {(kind === 'scale' || kind === 'number') && (
           <div className="survey-edit-grid">
             <div className="form-field">
@@ -150,6 +180,6 @@ export function QuestionRow({
         )}
         {children}
       </div>
-    </li>
+    </>
   );
 }

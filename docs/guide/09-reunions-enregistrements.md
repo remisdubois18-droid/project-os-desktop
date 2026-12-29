@@ -1101,13 +1101,19 @@ Vous choisissez le mode en créant le sondage. Il peut encore changer dans le br
 
 Pour les questions :
 
-- **Ajouter une question** en crée une ; **Monter**, **Descendre** et **Retirer** les organisent.
+- **Ajouter une question** en crée une. Glissez-la par sa poignée pour la déplacer, ou servez-vous de **Monter** et **Descendre**.
+  **Retirer** l’enlève.
 - **Sorte de réponse** propose : note sur une échelle, oui ou non, un choix, plusieurs choix, commentaire, réponse courte,
   nombre, date.
 - **Réponse obligatoire** empêche d’envoyer le questionnaire sans répondre à cette question.
+- **Poser cette question** la montre toujours, ou selon la réponse à une question placée avant. Choisissez cette question, puis
+  cochez les réponses attendues. Le réglage apparaît dès qu’une question à choix, « oui ou non » ou à note la précède.
+  Un sondage anonyme n’a pas ce réglage : il pose les mêmes questions à tout le monde, pour ne pas relier deux réponses.
 - **Première note** et **Dernière note** règlent une échelle. Elle va de 1 à 5 au départ, et compte 11 notes au plus.
 - **Ajouter une option** complète une question à choix. Pour choisir une date, écrivez chaque créneau en clair, par exemple
   lundi 4 mai, 9 h.
+
+**Voir le sondage** montre les questions comme les verra la personne qui répond. Essayez-les : rien n’est enregistré.
 
 **Information sur l’usage des réponses** est un texte montré en tête de la page de réponse. Dites-y à quoi servent les
 réponses, qui les lit et combien de temps vous les gardez.
@@ -1360,7 +1366,8 @@ Un formulaire fait remplir un risque, une action ou un autre élément par quelq
 **Réunions et communication**, rubrique **Formulaires**.
 
 1. Cliquez sur **Nouveau formulaire**, puis choisissez ce que **La réponse crée**.
-2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit.
+2. Réglez le titre et les questions. **Où va la réponse** dit quel champ de la fiche elle remplit. **Voir la page** la montre
+   telle que la personne la verra.
 3. Cliquez sur **Enregistrer le formulaire**, puis sur **Envoyer** dans sa ligne.
 4. Enregistrez la page ou le classeur, et joignez-le à votre message.
 5. Quand la réponse revient, cliquez sur **Importer une réponse**. Relisez-la, puis créez la fiche.
@@ -1370,5 +1377,6 @@ Le nom de la personne s’ajoute au texte de la fiche.
 **À savoir :**
 
 - Les champs qui choisissent une personne ou une autre fiche ne se demandent pas. Remplissez-les en relisant la réponse, ou ensuite.
+- Une question peut dépendre d’une autre, comme dans [un sondage](#créer-un-sondage) : réglez **Poser cette question**.
 - Dupliquer un projet ne copie pas ses formulaires.
 - Le reste marche comme pour les demandes ([chapitre 7](07-portefeuille.md)).
