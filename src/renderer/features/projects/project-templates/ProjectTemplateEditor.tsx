@@ -108,6 +108,7 @@ function Editor({ template, def, content: first, lost, onClose, onCopied, onRest
   return (
     <TemplateFrame family="project" draft={draft} kind="Modèle de projet" className="project-template-editor" testId="project-template-editor" onRestored={onRestored}>
       {losses.length > 0 && <p className="rule rule-warning" role="status">La méthode a changé depuis ce modèle. Si vous enregistrez, ceci sera retiré : {losses.join(' ')}</p>}
+      {content.items.length === 0 && (content.meetings || content.flows) && <p className="rule rule-warning" role="status">Ajoutez au moins un élément : un modèle qui n’en a pas ne se propose pas à la création d’un projet.</p>}
       {gaps.length > 0 && (
         <p className="rule rule-warning" role="status" data-testid="project-template-gaps">
           <strong>À compléter pour créer un projet :</strong> {gaps.slice(0, 3).map((g) => `« ${g.title} » : ${g.message}`).join(' ')}{gaps.length > 3 && ` Et ${gaps.length - 3} de plus.`}

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import { CHECKLIST_TEXT_MAX } from '../contracts/api/checklists';
 import { fieldValuesSchema } from '../contracts/api/common';
 import { FLOW_NAME_MAX, FlowSpecSchema, FLOWS_PER_PROJECT_MAX } from '../contracts/api/flows';
+import { AGENDA_PURPOSE_LABELS } from '../meetings/agenda-plan';
 import { AGENDA_DURATION_MAX, AGENDA_PURPOSES, MEETING_MODALITIES, REPEAT_UNITS } from '../contracts/api/meetings';
 import { DEPENDENCY_TYPES } from '../contracts/entities';
 import type { FlowSpec } from '../contracts/api/flows';
@@ -251,13 +252,15 @@ export function projectTemplateOutline(t: ProjectTemplateContent): string {
   });
   // Le reste, pour que deux versions qui ne diffèrent que là ne paraissent pas identiques.
   const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : typeof v === 'number' ? [String(v)] : Array.isArray(v) ? v.flatMap(texts) : v !== null && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
+  // Un automatisme se distingue aussi par ses « oui » et ses « non » : « est » ou « n'est pas ».
+  const told = (v: unknown): string[] => (Array.isArray(v) ? v.flatMap(told) : v !== null && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (typeof x === 'boolean' ? [`${k} ${x ? 'oui' : 'non'}`] : told(x))) : texts(v));
   const more = t.items.flatMap((i) => {
     const said = [...texts(i.fields), ...i.lists.flatMap((l) => l.entries.map((e) => e.text))].filter(Boolean);
     return said.length > 0 ? [`${i.title} : ${said.join(' ; ')}`] : [];
   });
   more.push(...(t.runsheets ?? []).map((r) => `Déroulé ${r.title} : ${[`${dayLabel(r.day)} à ${r.time}`, r.item !== undefined && `pour ${title.get(r.item)}`, r.notes, ...r.steps.map((s) => [`${s.offsetMin} min`, s.title, `${s.durationMin} min`, s.track === 'back' && RUNSHEET_TRACK_LABELS.back, s.kind === 'gate' && RUNSHEET_KIND_LABELS.gate, s.role && role.get(s.role), s.details].filter(Boolean).join(', '))].filter(Boolean).join(' ; ')}`));
-  more.push(...(t.meetings ?? []).map((m) => `Réunion ${m.title} : ${[m.day === undefined ? 'à planifier' : dayLabel(m.day), m.hours && `${m.hours.start} à ${m.hours.end}`, m.repeat && `${m.repeat.count} fois (${m.repeat.interval} ${m.repeat.unit})`, m.meetingType, m.modality, ...m.participants.map((p) => [role.get(p.role), p.function].filter(Boolean).join(' : ')), ...m.agenda.map((p) => [p.title, p.durationMin && `${p.durationMin} min`, p.role && role.get(p.role)].filter(Boolean).join(', ')), ...texts(m.fields), ...Object.values(m.people).flat().map((r) => role.get(r))].filter(Boolean).join(' ; ')}`));
-  more.push(...(t.flows ?? []).map((f) => `Automatisme ${f.name || 'sans nom'}${f.off ? ' (arrêté)' : ''} : ${texts(mapFlowNames(f.spec, (r) => role.get(r) ?? r)).join(', ')}`));
+  more.push(...(t.meetings ?? []).map((m) => `Réunion ${m.title} : ${[m.day === undefined ? 'à planifier' : dayLabel(m.day), m.hours && `${m.hours.start} à ${m.hours.end}`, m.repeat && `${m.repeat.count} fois (${m.repeat.interval} ${m.repeat.unit})`, m.phase, m.meetingType, m.modality, ...m.participants.map((p) => [role.get(p.role), p.function].filter(Boolean).join(' : ')), ...m.agenda.map((p) => [p.title, p.durationMin && `${p.durationMin} min`, p.purpose && AGENDA_PURPOSE_LABELS[p.purpose], p.role && role.get(p.role)].filter(Boolean).join(', ')), ...texts(m.fields), ...Object.values(m.people).flat().map((r) => role.get(r))].filter(Boolean).join(' ; ')}`));
+  more.push(...(t.flows ?? []).map((f) => `Automatisme ${f.name || 'sans nom'}${f.off ? ' (arrêté)' : ''} : ${told(mapFlowNames(f.spec, (r) => role.get(r) ?? r)).join(', ')}`));
   const ends = t.phases.map((p) => `${p.phaseKey} ${dayLabel(p.day)}`);
   const sheet = [t.description, ...texts(t.projectFields)].filter(Boolean);
   lines.push(...(ends.length > 0 ? [`Fins d’étape : ${ends.join(', ')}`] : []), ...more, ...(sheet.length > 0 ? [`Fiche du projet : ${sheet.join(' ; ')}`] : []));

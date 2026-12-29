@@ -488,8 +488,9 @@ export function NewProjectWizard({
             methods: choices.filter((m) => !copyKeys.has(m.key)),
             library,
             defaultKey: recommended?.key ?? null,
-            templates: (templates.data ?? []).filter((t) => t.items > 0),
-            derivedFrom: new Map(allMethods.data.map((m) => [m.key, m.derivedFromKey])),
+            // Sans version publiée de sa méthode, un modèle ne mène à aucun projet (`readTemplateMethod`).
+            templates: (templates.data ?? []).filter((t) => t.items > 0 && choices.some((m) => m.key === t.methodKey)),
+            derivedFrom: new Map([...allMethods.data, ...choices].map((m) => [m.key, m.derivedFromKey])),
           })
         : null,
     [methods.data, allMethods.data, choices, copyKeys, library, recommended, templates.data],

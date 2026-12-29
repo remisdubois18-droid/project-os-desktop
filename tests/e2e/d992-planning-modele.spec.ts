@@ -105,7 +105,7 @@ test('D-992 : composer un modèle sur son planning, puis en tirer un projet', as
   // Une réunion qui se répète, posée sur le planning puis glissée .
   await editeur.getByRole('button', { name: 'Ajouter une réunion' }).click();
   await dialog.getByLabel('Titre').fill('Point d’avancement');
-  await dialog.getByLabel('Jour', { exact: true }).fill('2');
+  await dialog.locator('#ptm-day').fill('2');
   await dialog.getByLabel('Début').fill('09:00');
   await dialog.getByLabel('Fin', { exact: true }).fill('09:30');
   await dialog.getByLabel('Répétition').selectOption({ label: 'Chaque semaine' });

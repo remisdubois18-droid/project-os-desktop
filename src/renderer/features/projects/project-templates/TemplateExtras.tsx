@@ -3,10 +3,11 @@
  * méthode, et se règle ensuite dans le projet.
  */
 import { useMemo, useState, type FormEvent } from 'react';
+import { FLOWS_PER_PROJECT_MAX } from '../../../../core/contracts/api/flows';
 import { MEETING_MODALITY_LABELS, MEETING_MODALITY_UNSET, type MeetingModality, type RepeatUnit } from '../../../../core/contracts/api/meetings';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { flowText, offeredFlows } from '../../../../core/domain/method-flows';
-import { typesWithTrait } from '../../../../core/domain/method-model';
+import { findType, typesWithTrait } from '../../../../core/domain/method-model';
 import { plural } from '../../../../core/domain/text';
 import { meetingTypeOf, resolveMeetingsConfig } from '../../../../core/meetings/config';
 import { SERIES_MAX } from '../../../../core/meetings/recurrence';
@@ -47,6 +48,7 @@ export function TemplateExtras({ content, def, editing, setEditing, onChange }: 
   const canMeet = typesWithTrait(def, 'meeting').length > 0;
   const offered = useMemo(() => offeredFlows(def).filter((f) => !(content.flows ?? []).some((x) => x.name === f.name)), [def, content.flows]);
   const roleLabel = new Map(content.roles.map((r) => [r.key, r.label || 'Rôle sans nom']));
+  const tooMany = flows.length + offered.length > FLOWS_PER_PROJECT_MAX;
   const isFull = meetings.length >= PROJECT_TEMPLATE_MEETINGS_MAX;
   return (
     <>
@@ -74,7 +76,7 @@ export function TemplateExtras({ content, def, editing, setEditing, onChange }: 
           <div className="project-template-head">
             <h2 id="pte-flows">Automatismes</h2>
             {offered.length > 0 && (
-              <Button size="sm" onClick={() => onChange(withExtras(content, { flows: [...flows, ...offered.map(({ name, spec }) => ({ name, spec }))] }))}>
+              <Button size="sm" disabled={tooMany} title={tooMany ? `Un modèle a ${FLOWS_PER_PROJECT_MAX} automatismes au plus.` : undefined} onClick={() => onChange(withExtras(content, { flows: [...flows, ...offered.map(({ name, spec }) => ({ name, spec }))] }))}>
                 {offered.length > 1 ? `Ajouter les ${offered.length} de la méthode` : 'Ajouter celui de la méthode'}
               </Button>
             )}
@@ -131,8 +133,11 @@ function MeetingDialog({ content, def, meeting, onApply, onClose }: { content: P
   const rhythms = meeting?.repeat && !RHYTHMS.some((r) => rhythmKey(r) === rhythmKey(meeting.repeat!)) ? [...RHYTHMS, { ...meeting.repeat, words: rhythmWords(meeting.repeat) }] : RHYTHMS;
 
   const on = readDay(day);
+  // La plupart des méthodes exigent la date d'une réunion : sans jour, le projet ne pourrait pas être créé.
+  const type = findType(def, meeting?.typeKey ?? typesWithTrait(def, 'meeting')[0]!.key);
+  const needsDay = type?.fields.find((f) => f.key === type.roles?.date)?.required === true;
   const times = Number(count);
-  const dayWrong = day.trim() !== '' && on === null;
+  const dayWrong = day.trim() === '' ? needsDay : on === null;
   const hoursWrong = (start !== '' || end !== '') && !(start !== '' && end > start);
   const repeats = rhythms.find((r) => rhythmKey(r) === rhythm && on !== null);
   const countWrong = repeats !== undefined && !(Number.isInteger(times) && times >= 2 && times <= SERIES_MAX);
@@ -194,7 +199,7 @@ function MeetingDialog({ content, def, meeting, onApply, onClose }: { content: P
             </select>
           </FormField>
         )}
-        <FormField label="Jour" htmlFor="ptm-day" hint="1 est le début du projet. Vide : la date se choisira dans le projet." error={dayWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>
+        <FormField label="Jour" htmlFor="ptm-day" required={needsDay} hint={`1 est le début du projet.${needsDay ? '' : ' Vide : la date se choisira dans le projet.'}`} error={dayWrong ? 'Écrivez un nombre entier, sauf 0.' : undefined}>
           <input id="ptm-day" type="number" step={1} value={day} onChange={(e) => setDay(e.target.value)} />
         </FormField>
         <FormField label="Modalité" htmlFor="ptm-modality">
