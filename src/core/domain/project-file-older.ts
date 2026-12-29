@@ -25,6 +25,7 @@ export const ADDED_SINCE: Readonly<Record<string, Readonly<Record<string, readon
     meeting_agenda: ['duration_min', 'presenter', 'purpose', 'outcome', 'carried_from'],
     meeting_details: ['series_id', 'series_unit', 'series_interval', 'series_origin'],
   },
+  'meetings.0015_briefing': { meeting_details: ['briefing'] },
   'documents.0009_dossiers': { document_folders: 'table', document_shelves: 'table' },
   'documents.0010_depart': { document_versions: ['made_from'] },
   'boards.0010_look': { board_card_covers: 'table', board_column_looks: 'table', board_views: 'table' },

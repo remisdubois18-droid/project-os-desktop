@@ -82,7 +82,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByLabel('Réunion', { exact: true }).selectOption({ index: 1 });
     await expect(page.getByRole('heading', { name: 'Réunion « Comité de pilotage »' })).toBeVisible();
     await expect(page.getByText('Aucune notice : renseignez-la')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' })).toBeDisabled();
     await expect(page.getByText('Participants : Alice (Cheffe de projet).')).toBeVisible();
 
     // 4. Notice rédigée par l'utilisateur (aucun texte fourni par Project OS).
@@ -107,7 +107,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     // MC83-M-3 : la case est décochée après l'accord ; un retrait ou un refus demande un nouveau geste.
     await expect(page.getByLabel('Les participants sont informés de ce retrait ou de ce refus')).not.toBeChecked();
     await stubOpenDialog(app, audio);
-    await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    await page.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
     const card = page.locator('[data-recording="comite.wav"]');
     await expect(card).toContainText('par Camille Test');
     // Application installée : le moteur local est livré dans le paquet (fichiers épinglés par empreinte) ; la carte propose la
@@ -130,7 +130,7 @@ test('enregistrements : pas de durée par défaut, notice, accord, import audio,
     await page.getByLabel('Les participants sont informés de ce retrait ou de ce refus').check();
     await page.getByRole('button', { name: 'Retirer l’accord' }).click();
     await expect(page.getByText('Aucun accord d’enregistrement en vigueur')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Importer un fichier audio…' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' })).toBeDisabled();
     await page.getByText(/Historique des accords \(2\)/).click();
     await expect(page.getByText('enregistrement : retiré')).toBeVisible();
 

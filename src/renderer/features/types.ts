@@ -3,15 +3,32 @@
  * Un module apporte des sections d'espace (menu latéral) et des onglets de projet.
  * Chaque module ne modifie que son dossier `features/<module>/` ; l'agrégation est dans registry.ts.
  */
-import type { ReactNode } from 'react';
+import type { FunctionComponent, ReactNode } from 'react';
 import type { AnalysisRecord } from '../../core/contracts/api/analyses';
 import type { ProcurementEquipmentRow } from '../../core/contracts/api/procurement';
+import type { MeetingHours } from '../../core/contracts/api/meetings';
 import type { Item, MethodVersionRecord, Project, ProjectBoard } from '../../core/contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, StateCategory, ViewDef } from '../../core/contracts/method';
 import type { ViewTableOptions } from '../../core/domain/view-table';
 import type { WorkTemplateContent, WorkTemplateOf } from '../../core/work-templates/model';
 import type { TemplateHead } from '../components/templates/template-gestures';
 import type { ProposalNature } from '../../core/meetings/proposable';
+
+/** Salle choisie pour une réunion qui n'existe pas encore (D-1070). */
+export interface PickedRoom {
+  id: string;
+  name: string;
+  place: string;
+}
+
+export interface MeetingRoomGesture {
+  /** La méthode du projet montre-t-elle les salles ? */
+  offered(def: MethodDefinition): boolean;
+  /** Liste des salles, avec ce qui est libre à toutes ces dates ; `hours` nul : journée entière. */
+  Choice: FunctionComponent<{ id: string; dates: readonly string[]; hours: Pick<MeetingHours, 'start' | 'end'> | null; value: PickedRoom | null; onChange: (room: PickedRoom | null) => void; disabled?: boolean }>;
+  /** Réserve pour ces réunions, toutes datées. Rend celles qui ont la salle, et ce qui n'a pas pu l'être, dit en clair. Ne lève pas. */
+  book(p: { projectId: string; room: PickedRoom; meetings: readonly { id: string; date: string }[]; hours: Pick<MeetingHours, 'start' | 'end'> | null }): Promise<{ booked: string[]; problem: string | null }>;
+}
 
 export interface WorkspaceSection {
   key: string;
@@ -332,6 +349,8 @@ export interface FeatureModule {
   renderAnalysis?: AnalysisRenderer;
   /** D-782 : geste offert sur chaque matériel des achats (« Mettre en réservation »). Un seul fournisseur ; c'est un hook, appelé une fois par écran. */
   equipmentGesture?: () => (row: ProcurementEquipmentRow) => ReactNode;
+  /** D-1070 : salle choisie dans « Planifier une réunion », réservée une fois la réunion créée. Un seul fournisseur. */
+  meetingRoom?: MeetingRoomGesture;
   /** D-736 : éditeur d'un modèle de page, fourni par le module des documents à la page des modèles (un seul module le fournit). */
   pageTemplateEditor?: (props: WorkTemplateEditorProps<WorkTemplateOf<'page'>>) => ReactNode;
   /**

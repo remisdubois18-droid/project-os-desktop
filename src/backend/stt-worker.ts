@@ -8,6 +8,9 @@
  * maxSeconds, threads }` ; `modelDir` (D-334) : dossier du modèle Whisper, par défaut `engineDir/models/whisper-small`. Le module `sherpa-onnx-node` est résolu depuis `engineDir/node_modules` (installateur) puis les
  * `node_modules` parents (développement).
  *
+ * Mode `voices` (D-1073) : `wavPath` et `voices` (nombre de personnes, facultatif) ; rend `{ turns: [{startMs,endMs,voice}] }`,
+ * qui a parlé quand, sans nom ni empreinte de voix ; les deux modèles sont dans `engineDir/voices/`.
+ *
  * Sortie : lignes JSON sur la sortie standard — `{progress:{phase?,done,of}}` (phases `loading` puis `vad` avant la première
  * ligne d'avancement, puis `transcribing` : `done` sur `of` échantillons de parole traités ; `of` vaut 0 quand il est inconnu),
  * `{passage:{startMs,endMs,text}}` après chaque passage reconnu non vide (mandat D-288, rd-4g : passages gardés si la
@@ -17,19 +20,22 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE } from '../core/providers/localStt';
+import { LOCAL_STT_MODEL_FILES, LOCAL_STT_SAMPLE_RATE, LOCAL_STT_VAD_FILE, LOCAL_VOICE_FILES } from '../core/providers/localStt';
 
 interface SttJob {
-  mode: 'selftest' | 'transcribe';
+  mode: 'selftest' | 'transcribe' | 'voices';
   engineDir: string;
   modelDir?: string | null;
   wavPath?: string;
   language?: string | null;
   maxSeconds: number;
   threads: number;
+  /** Séparation des voix : nombre de personnes indiqué, sinon trouvé par le moteur. */
+  voices?: number | null;
 }
 
 interface SherpaModule {
+  OfflineSpeakerDiarization: new (config: unknown) => { process(samples: Float32Array): { start: number; end: number; speaker: number }[] };
   OfflineRecognizer: new (config: unknown) => {
     createStream(): { acceptWaveform(w: { samples: Float32Array; sampleRate: number }): void };
     decode(stream: unknown): void;
@@ -50,7 +56,7 @@ interface SherpaModule {
 }
 
 const out = (x: unknown) => process.stdout.write(`${JSON.stringify(x)}\n`);
-const progress = (done: number, of: number, phase?: 'loading' | 'vad' | 'transcribing') => out({ progress: { ...(phase ? { phase } : {}), done, of } });
+const progress = (done: number, of: number, phase?: 'loading' | 'vad' | 'transcribing' | 'voices') => out({ progress: { ...(phase ? { phase } : {}), done, of } });
 const fail = (kind: string, message: string): never => {
   out({ ok: false, error: { kind, message } });
   process.exit(1);
@@ -175,11 +181,41 @@ function readWavPcm16(path: string): { samples: Float32Array; sampleRate: number
   return { samples, sampleRate: rate };
 }
 
-function transcribe(sherpa: SherpaModule, job: SttJob, paths: ReturnType<typeof modelPaths>) {
+/** Son préparé du travail : fréquence et durée contrôlées. */
+function jobWave(job: SttJob) {
   const wave = readWavPcm16(job.wavPath!);
   if (wave.sampleRate !== LOCAL_STT_SAMPLE_RATE) return fail('bad_wave', `Fréquence ${wave.sampleRate} Hz : le moteur attend ${LOCAL_STT_SAMPLE_RATE} Hz (son préparé par l’écran).`);
   const seconds = wave.samples.length / wave.sampleRate;
-  if (seconds > job.maxSeconds) return fail('too_long', `Durée ${Math.ceil(seconds)} s au-delà de la borne locale (${job.maxSeconds} s) : rien n’a été transcrit.`);
+  if (seconds > job.maxSeconds) return fail('too_long', `Durée ${Math.ceil(seconds)} s au-delà de la borne locale (${job.maxSeconds} s) : rien n’a été fait.`);
+  return { wave, seconds };
+}
+
+/** Réunion longue (secondes) : fenêtres deux fois plus espacées, pour borner la mémoire du regroupement des voix. */
+const LONG_SOUND_SECONDS = 90 * 60;
+
+function separateVoices(sherpa: SherpaModule, job: SttJob) {
+  const model = (name: string) => {
+    const p = join(job.engineDir, 'voices', name);
+    return existsSync(p) && statSync(p).size > 0 ? p : fail('voices_missing', `Fichier de la séparation des voix absent : ${name}`);
+  };
+  const files = { turns: model(LOCAL_VOICE_FILES.turns), voiceprint: model(LOCAL_VOICE_FILES.voiceprint) };
+  const { wave, seconds } = jobWave(job);
+  progress(0, 0, 'loading');
+  // Seuil 0,9 et pas de fenêtre : mesurés le 29/12/2026 sur les sons d'essai de sherpa-onnx (D-1073).
+  const engine = new sherpa.OfflineSpeakerDiarization({
+    segmentation: { pyannote: { model: files.turns, windowShiftRatio: seconds > LONG_SOUND_SECONDS ? 0.5 : 0.25 }, numThreads: job.threads, provider: 'cpu', debug: 0 },
+    embedding: { model: files.voiceprint, numThreads: job.threads, provider: 'cpu', debug: 0 },
+    clustering: { numClusters: job.voices ?? -1, threshold: 0.9 },
+    minDurationOn: 0.3,
+    minDurationOff: 0.5,
+  });
+  progress(0, 0, 'voices');
+  const turns = engine.process(wave.samples).map((t) => ({ startMs: Math.round(t.start * 1000), endMs: Math.round(t.end * 1000), voice: t.speaker }));
+  return { turns, seconds };
+}
+
+function transcribe(sherpa: SherpaModule, job: SttJob, paths: ReturnType<typeof modelPaths>) {
+  const { wave, seconds } = jobWave(job);
   progress(0, 0, 'loading');
   const rec = new sherpa.OfflineRecognizer(recognizerConfig(paths, job.language, job.threads));
   progress(0, 0, 'vad');
@@ -219,6 +255,14 @@ function main() {
     return fail('bad_job', 'POS_STT_JOB illisible (JSON attendu).');
   }
   const sherpa = loadSherpa(job.engineDir);
+  if (job.mode === 'voices') {
+    if (!job.wavPath || !existsSync(job.wavPath)) return fail('bad_job', 'Fichier de travail absent.');
+    try {
+      return out({ ok: true, result: separateVoices(sherpa, job) });
+    } catch (e) {
+      return fail('inference_failed', e instanceof Error ? e.message : String(e));
+    }
+  }
   const { paths, problems } = checkModelFiles(job.engineDir, job.modelDir);
   if (job.mode === 'selftest') {
     if (problems.length) return fail('model_missing', `Fichiers du modèle de transcription : ${problems.join(' ; ')}`);

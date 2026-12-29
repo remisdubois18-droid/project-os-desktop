@@ -5,6 +5,7 @@
 //
 // Contenu :
 //   - build/engine/vad/silero_vad.onnx (0,6 Mio) — livré dans l'installateur ;
+//   - build/engine/voices/ (27 Mio) — livré dans l'installateur : séparation des voix (D-1073) ;
 //   - build/engine/models/whisper-small/ (≈ 358 Mio) — pour le développement et l'essai du vrai moteur seulement :
 //     l'installateur ne le contient plus (D-334, filtre « !models/** » d'electron-builder.yml), le poste le télécharge au
 //     premier usage (src/backend/modules/providers/localModel.ts) ;
@@ -18,7 +19,7 @@
 //     (≈ 610 Mio, gardée dans build/engine/dl/, jamais livrée), dont on extrait les trois fichiers int8 avec `tar` du
 //     système (GNU tar sous Linux, bsdtar fourni avec Windows 10 et suivants) ;
 //   --source=hf : les trois fichiers seuls depuis le dépôt Hugging Face de l'auteur (≈ 358 Mio, mêmes empreintes) ;
-//   --sans-modele : VAD, bibliothèque Windows et avis seulement (construction de l'installateur allégé sans télécharger le modèle).
+//   --sans-modele : VAD, voix, bibliothèque Windows et avis seulement (construction de l'installateur allégé sans télécharger le modèle).
 //
 // Les empreintes du modèle doivent rester celles de LOCAL_STT_MODEL_MANIFEST (src/core/providers/localStt.ts) : un essai
 // (tests/unit/fetch-local-stt.test.ts) le vérifie.
@@ -78,6 +79,23 @@ export const VAD_FILE = {
   label: 'Silero VAD (licence MIT, snakers4)',
 };
 
+/** Séparation des voix (D-1073) : tours de parole, extraits de l'archive officielle, et comparaison des voix. */
+export const VOICE_TURNS = {
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-segmentation-models/sherpa-onnx-pyannote-segmentation-3-0.tar.bz2',
+  sha256: '24615ee884c897d9d2ba09bb4d30da6bb1b15e685065962db5b02e76e4996488',
+  bytes: 6958444,
+  member: 'sherpa-onnx-pyannote-segmentation-3-0/model.int8.onnx',
+  file: { to: 'voices/pyannote-segmentation-3-0.int8.onnx', sha256: 'd582f4b4c6b48205de7e0643c57df0df5615a3c176189be3fc461e9d18827b5d', bytes: 1540506 },
+  label: 'pyannote segmentation 3.0 (licence MIT, CNRS)',
+};
+export const VOICE_PRINT = {
+  url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx',
+  to: 'voices/wespeaker-voxceleb-resnet34-lm.onnx',
+  sha256: 'ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b',
+  bytes: 26530589,
+  label: 'WeSpeaker ResNet34-LM, VoxCeleb (licence CC BY 4.0)',
+};
+
 /**
  * Construction officielle de sherpa-onnx pour Windows sans synthèse de la parole (`-DSHERPA_ONNX_ENABLE_TTS=OFF`), à la
  * version de `sherpa-onnx-win-x64` (package-lock.json). Même édition (MT, partagée) que le paquet npm : ses deux bibliothèques
@@ -104,6 +122,8 @@ par un processus de travail).
   liées : voir la liste des composants livrés. Sous Windows, construction officielle sans synthèse de la parole (sans
   eSpeak NG)
 - Silero VAD (snakers4) — MIT
+- pyannote segmentation 3.0 (CNRS) — MIT : tours de parole
+- WeSpeaker ResNet34-LM, entraîné sur VoxCeleb — CC BY 4.0 : comparaison des voix, sans aucune empreinte gardée
 - Modèle Whisper « small » int8 (OpenAI, adaptation ONNX sherpa-onnx) — MIT : non livré dans l'installateur (D-334),
   téléchargé au premier usage ou copié depuis un dossier, dans le dossier des réglages du poste.
 Textes complets des licences : resources\\THIRD_PARTY_NOTICES.txt ; liste des composants : resources\\composants.cdx.json.
@@ -153,6 +173,24 @@ async function fetchVad() {
   if (await conforming(dest, VAD_FILE)) return console.log(`  présent et conforme : ${VAD_FILE.to}`);
   await download(VAD_FILE.url, dest, VAD_FILE);
   console.log(`  téléchargé et vérifié : ${VAD_FILE.to} — ${VAD_FILE.label}`);
+}
+
+async function fetchVoices() {
+  const print = join(ENGINE, VOICE_PRINT.to);
+  if (await conforming(print, VOICE_PRINT)) console.log(`  présent et conforme : ${VOICE_PRINT.to}`);
+  else {
+    await download(VOICE_PRINT.url, print, VOICE_PRINT);
+    console.log(`  téléchargé et vérifié : ${VOICE_PRINT.to} — ${VOICE_PRINT.label}`);
+  }
+  const { file, member } = VOICE_TURNS;
+  const turns = join(ENGINE, file.to);
+  if (await conforming(turns, file)) return console.log(`  présent et conforme : ${file.to}`);
+  const content = tarMember(bunzip2(readFileSync(await officialArchive(VOICE_TURNS))), member);
+  const h = content && createHash('sha256').update(content).digest('hex');
+  if (h !== file.sha256) throw new Error(`REFUSÉ ${member} de l'archive : sha256 ${h ?? 'absente'} (attendu ${file.sha256})`);
+  mkdirSync(dirname(turns), { recursive: true });
+  writeFileSync(turns, content);
+  console.log(`  extrait et vérifié : ${file.to} — ${VOICE_TURNS.label}`);
 }
 
 async function modelPresent(dir) {
@@ -228,6 +266,7 @@ export async function main(argv = process.argv.slice(2)) {
   }
   try {
     await fetchVad();
+    await fetchVoices();
     await fetchSherpaWindows();
     if (withModel) {
       const dir = join(ENGINE, 'models', 'whisper-small');

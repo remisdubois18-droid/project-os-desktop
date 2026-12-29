@@ -797,6 +797,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
     project_id: ID,
     meeting_type: technique('type de la réunion, clé de la méthode'),
     general_notes: libre('notes générales de la réunion, saisies'),
+    briefing: libre('texte de la page à lire avant la réunion, saisi (D-1072)'),
     updated_at: DATE,
     modality: technique('modalité de la réunion : en salle, à distance ou hybride'),
     series_id: ID,

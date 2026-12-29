@@ -41,6 +41,7 @@ const GENERIC_FIELDS: Record<string, string> = {
   methodKey: 'Méthode',
   methodVersion: 'Version de la méthode',
   generalNotes: 'Notes générales',
+  briefing: 'À lire avant',
 };
 
 const AGENDA_FIELDS: Record<string, string> = {

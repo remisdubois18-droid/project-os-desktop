@@ -43,6 +43,8 @@ export interface DetailsRow {
   series_interval?: number | null;
   /** Première date de la série : porte la règle d'un rythme mensuel (le 31, le dernier vendredi). */
   series_origin?: string | null;
+  /** D-1072 (`meetings.0015`) : texte de la page à lire avant ; NULL : aucun. */
+  briefing?: string | null;
 }
 export interface AgendaRow {
   id: string;

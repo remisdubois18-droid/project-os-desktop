@@ -476,6 +476,8 @@ const INTEGRATED: Record<string, string> = {
   'meetings.0013_contents': 'efb50cdb15f95e3179fd043ff419628d7f563ee5fb3555b8d4637d92649abc80',
   // D-565 et D-566 : plan des points de l'ordre du jour et séries ; colonnes facultatives ajoutées, aucune lecture.
   'meetings.0014_agenda_plan': '3387c345396e4d1310d9e09b535aa37786f18f93afcdc54a2a2838b5840f4eb0',
+  // D-1072 : texte de la page à lire avant la réunion.
+  'meetings.0015_briefing': 'ee5f7b487e7adf39847fe9fe045f768ad145412b1c9b4dfeea993283e1976c48',
   // D-500 : déclencheurs des versions, des modèles et des fichiers d'origine des documents.
   'documents.0008_contents': '42546dd7a64336c0c7f32cf8568d59d298eba44d6b99222c7423d13fedcbbd3f',
   // D-591 : dossiers de documents et place de chaque document, tables neuves.

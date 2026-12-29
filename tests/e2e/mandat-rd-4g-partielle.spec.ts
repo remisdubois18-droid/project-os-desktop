@@ -79,7 +79,7 @@ test('transcription annulée puis coupée : partielles signalées, relance compl
     await expect(panel.getByRole('heading', { name: 'Transcription', exact: true })).toBeVisible();
     await stubOpenDialog(app, audio);
     await panel.getByLabel('Les participants ont reçu l’information ci-dessus').check();
-    await panel.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+    await panel.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
     const card = panel.locator('[data-recording="comite-long.wav"]');
     await expect(card).toBeVisible();
 

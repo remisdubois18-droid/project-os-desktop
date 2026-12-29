@@ -19,8 +19,8 @@ Electron et Chromium : licences et avis dans LICENSES.chromium.html et LICENSE.e
 l'application. Code source : https://github.com/electron/electron (version 44.13.3) et https://chromium.googlesource.com
 (Chromium 152.0.7977.169).
 Bibliothèques de l'interface et de l'application (React, pdf.js, Lexical, Apache ECharts, SVAR Gantt, React Flow, Zod et
-les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD) et base de données (SQLite3 Multiple
-Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
+les autres), moteur de transcription (sherpa-onnx, ONNX Runtime, Silero VAD, modèles de séparation des voix) et base de
+données (SQLite3 Multiple Ciphers) : textes complets des licences dans resources\THIRD_PARTY_NOTICES.txt.
 Lecteurs de fichiers (Access, .mpp, .xlsb) : textes dans resources\access, resources\mpp et resources\sheetjs.
 Liste de tous les composants livrés, avec leur version et leur licence : resources\composants.cdx.json (format
 CycloneDX), publiée aussi à côté de l'installateur. Le tout se lit dans l'application : Aide, « Logiciels libres ».

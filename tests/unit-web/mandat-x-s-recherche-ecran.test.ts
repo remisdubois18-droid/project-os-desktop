@@ -43,8 +43,8 @@ describe('X-S — groupe « Documents »', () => {
   it('libellé « Documents », famille rangée après les cases (puis les pièces jointes, D-322)', () => {
     expect(KIND_LABEL.document).toBe('Documents');
     expect(KIND_ORDER.slice(-2)).toEqual(['document', 'file']);
-    // D-830 : fournisseurs, salles et déroulés après les réunions.
-    expect(KIND_ORDER.slice(0, 8)).toEqual(['project', 'card', 'meeting', 'supplier', 'thing', 'runsheet', 'comment', 'case']);
+    // D-830 : fournisseurs, salles et déroulés après les réunions ; D-1074 : ce qui s’est dit suit les réunions.
+    expect(KIND_ORDER.slice(0, 9)).toEqual(['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'runsheet', 'comment', 'case']);
     expect(groupedHits([pv, hit('card', 'k1'), hit('case', 'c1')]).map((h) => h.kind)).toEqual(['card', 'case', 'document']);
   });
 
