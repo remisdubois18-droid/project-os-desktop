@@ -16,6 +16,7 @@
  * Un nom de personne trop proche d'une personne de la liste (projet repris d'un fichier) est laissé vide et compté (`project-copy-people.ts`).
  * Ne lève jamais : tout est dans le résultat.
  */
+import { projectSheetFields, typesWithVat } from '../../../../core/vat';
 import type { Atomic } from '../../../api/atomic';
 import type { BoardArchiveState, BoardLookState } from '../../../../core/contracts/api/boards';
 import type { Checklist, ChecklistCounts } from '../../../../core/contracts/api/checklists';
@@ -360,9 +361,9 @@ export async function readProjectSource(call: CopyCall, sourceId: string): Promi
     items,
     input: {
       description: detail.project.description,
-      projectFields: def.projectFields as FieldDef[],
+      projectFields: projectSheetFields(def),
       projectValues: detail.project.fields,
-      types: def.objectTypes as ObjectTypeDef[],
+      types: typesWithVat(def),
       initialOf: (t) => findWorkflow(def, t.key)?.initial ?? null,
       factsOf: (typeKey) => happenedFields(def, typeKey),
       factTypes: happenedTypes(def),
@@ -464,7 +465,7 @@ export async function performProjectCopy(call: CopyCall, args: PerformArgs, atom
     if (!planned.ok) return { refusal: planned.message, result: null };
     const copy = (c: CopyCall) => withExpected(c, method.definition, runProjectCopy(
       c,
-      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: method.definition.objectTypes, projectFields: method.definition.projectFields },
+      { name: args.name, methodKey: project.methodKey, methodVersion: project.methodVersion, types: typesWithVat(method.definition), projectFields: projectSheetFields(method.definition) },
       planned.plan,
       {
         ...(args.shouldStop ? { shouldStop: args.shouldStop } : {}),

@@ -47,7 +47,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
     follow.invoicedShare !== null ? `facturé ${percent(follow.invoicedShare)}` : null,
     follow.nextExpected && !order.pending ? `livraison attendue le ${formatDateFr(follow.nextExpected)}` : null,
   ].filter(Boolean);
-  const gap = follow.linesTotal !== null && order.amount !== null && follow.linesTotal !== order.amount;
+  const gap = follow.linesTotal !== null && order.amount !== null && Math.abs(follow.linesTotal - order.amount) > (s.payCurrency ? 0.01 * lines.length + 0.001 : 0);
   return (
     <section className="finance-block procurement-order" data-order={order.ref} aria-labelledby={`order-${order.id}`}>
       <h2 id={`order-${order.id}`}>
@@ -69,7 +69,7 @@ function OrderCard({ ctx, s, config, order, follow, open }: { ctx: ProjectContex
           Le total des articles est de <Money value={follow.linesTotal} currency={s.currency} />.
         </p>
       )}
-      {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.currency} piece={order} item={item} may={may(order.typeKey)} />}
+      {follow.agreementChange && <AgreementNote change={follow.agreementChange} currency={s.payCurrency ?? s.currency} piece={order} item={item} may={may(order.typeKey)} />}
       {!order.excluded && (
         <div className="finance-toolbar">
           {item && may(order.typeKey) && <TransitionButtons item={item} openItem={ctx.openItem} workflow={findWorkflow(def, order.typeKey)} />}

@@ -3,6 +3,8 @@
  * « Reprendre le montant des pièces » : la saisie est alignée sur les pièces (relue pour son `rev`), et l'alerte d'écart disparaît.
  * Pour corriger autrement, la personne modifie la ligne elle-même.
  */
+import type { MethodDefinition } from '../../../core/contracts/method';
+import { writtenAmount, type Vat } from '../../../core/vat';
 import { useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
 import type { Item } from '../../../core/contracts/entities';
@@ -12,7 +14,7 @@ import { Button, ErrorBanner } from '../../components/ui';
 
 export const ALIGN_CONFLICT = 'Cette ligne a été modifiée entre-temps : le budget a été relu, vérifiez puis recommencez.';
 
-export function BudgetPiecesAlign({ line, cfgs, canWrite, onDone }: { line: BudgetLine; cfgs: readonly BudgetTypeConfig[]; canWrite: boolean; onDone: () => void }) {
+export function BudgetPiecesAlign({ line, def, vat, cfgs, canWrite, onDone }: { line: BudgetLine; def: MethodDefinition; vat: Vat | null; cfgs: readonly BudgetTypeConfig[]; canWrite: boolean; onDone: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const cfg = cfgs.find((c) => c.typeKey === line.typeKey);
@@ -23,7 +25,9 @@ export function BudgetPiecesAlign({ line, cfgs, canWrite, onDone }: { line: Budg
     setError(null);
     try {
       const item = (await call('items.get', { id: line.id })) as Item;
-      await call('items.update', { id: item.id, rev: item.rev, fields: alignWithPiecesFields(line, cfg) });
+      // Le montant des pièces est dans la base du suivi ; la ligne le garde dans la sienne (D-1151).
+      const fields = Object.fromEntries(Object.entries(alignWithPiecesFields(line, cfg)).map(([k, v]) => [k, typeof v === 'number' ? writtenAmount(def, vat, item, v) : v]));
+      await call('items.update', { id: item.id, rev: item.rev, fields });
       onDone();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'CONFLICT') {

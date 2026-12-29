@@ -4,6 +4,8 @@
  * éléments annoncent comme secret ; `maskForSend` applique le masquage pur du cœur.
  * La table de correspondance ne vit que le temps de la demande : elle n'est gardée ni tracée nulle part.
  */
+import { vatOf } from '../../../core/vat';
+import { shownAmounts } from '../../../core/vat/shown';
 import type { Item, ProjectDetail, ProjectSummary } from '../../../core/contracts/entities';
 import { PosError } from '../../../core/contracts/errors';
 import type { PeopleState } from '../../../core/contracts/api/people';
@@ -104,6 +106,12 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
         else if (isPeopleText(f)) addWritten(own[f.key]);
       }
       if (sending.has(pid)) for (const n of moneyValues(method, null, method.projectFields, own)) amounts.add(n);
+      // TVA gérée (D-1151) : le budget et les achats montrent des montants convertis ; ils se masquent comme ceux qui sont écrits.
+      const vat = sending.has(pid) ? vatOf(own) : null;
+      const written = vat ? session.items.list({ projectId: pid }) : [];
+      const shown = vat ? shownAmounts(method, vat, written, own) : null;
+      for (const n of shown?.amounts ?? []) amounts.add(n);
+      const views = (it: Item) => [it.fields, ...(shown?.fields.get(it.id) ?? [])];
       for (const type of method.objectTypes) {
         // Tous les éléments du projet, pas seulement ceux qui partent : un nom écrit ailleurs doit aussi être reconnu.
         const items: Item[] = session.items.list({ projectId: pid, typeKeys: [type.key] });
@@ -117,7 +125,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
           // Désigné comme un nom par la méthode : masqué même en un seul mot, ou s'il ressemble à une organisation.
           if (typeof guest === 'string' && guest.trim()) add(guest);
           if (sending.has(pid)) {
-            for (const n of moneyValues(method, type.key, type.fields, it.fields)) amounts.add(n);
+            for (const n of views(it).flatMap((v) => moneyValues(method, type.key, type.fields, v))) amounts.add(n);
             // Annoncé dans un élément (« mot de passe : », « né le », « Mme »), masqué dans tout ce qui part (D-845).
             for (const v of [it.title, ...Object.values(it.fields)]) {
               if (typeof v !== 'string') continue;
@@ -125,7 +133,7 @@ export async function knownData(session: WorkspaceSession, call: AnonymizeCall, 
               for (const n of civilityNames(readSigns(v.normalize('NFC')).text)) met.add(n);
             }
           }
-          for (const v of classValuesOf(method, type.key, it.fields)) {
+          for (const v of views(it).flatMap((f) => classValuesOf(method, type.key, f))) {
             if (v.key === 'project.people') add(v.value);
             else if (v.key === 'project.amounts' && sending.has(pid)) {
               // Un zéro ne dit rien d'un montant, et masquerait tous les zéros du texte ; « 0 € » reste masqué par sa devise.

@@ -6,6 +6,7 @@
  * Un financement compte comme accordé quand son statut n'est plus « à faire » ; un type sans statuts compte tout de suite. Une somme à recevoir
  * est soldée par son statut terminé, ou quand ce qui est reçu atteint son montant. Une somme reçue compte toujours, quel que soit le reste.
  */
+import { bareCurrency } from '../vat';
 import type { BudgetSummary } from '../contracts/api/finance';
 import type { Item } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -223,6 +224,8 @@ export function incomeOverview(def: MethodDefinition, config: IncomeConfig, item
 
 /** Face au budget (D-796) : ce qui reste à financer, et l'avance ou le retard de l'argent reçu sur l'argent dépensé. */
 export interface IncomeBalance {
+  /** Devise du budget : elle dit HT ou TTC quand la TVA y est gérée (D-1154). */
+  currency: string;
   spending: number;
   granted: number;
   /** Dépenses prévues − accordé ; négatif : l'accordé dépasse les dépenses. */
@@ -235,11 +238,11 @@ export interface IncomeBalance {
 
 /** `null` : pas de budget, une autre monnaie, ou aucune dépense prévue : rien à comparer. */
 export function incomeBalance(o: IncomeOverview, budget: Pick<BudgetSummary, 'configured' | 'currency' | 'measures' | 'totals'> | null): IncomeBalance | null {
-  if (!budget?.configured || budget.currency !== o.currency) return null;
+  if (!budget?.configured || bareCurrency(budget.currency) !== bareCurrency(o.currency)) return null;
   const has = (key: 'planned' | 'actual') => budget.measures.some((m) => m.key === key && m.available);
   if (!has('planned') || (budget.totals.planned === 0 && budget.totals.actual === 0)) return null;
   const paid = has('actual') ? budget.totals.actual : null;
-  return { spending: budget.totals.planned, granted: o.totals.granted, toFund: roundAmount(budget.totals.planned - o.totals.granted), paid, cash: paid === null ? null : roundAmount(o.totals.received - paid) };
+  return { currency: budget.currency, spending: budget.totals.planned, granted: o.totals.granted, toFund: roundAmount(budget.totals.planned - o.totals.granted), paid, cash: paid === null ? null : roundAmount(o.totals.received - paid) };
 }
 
 /** Jours déjà facturés ; tous les financements au temps passé partagent les mêmes jours. */

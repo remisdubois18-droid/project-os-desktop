@@ -71,5 +71,5 @@ justificatif à remettre dans les 30 jours. S’il y a les deux, le rappel dit l
 **À savoir :**
 
 - Le logiciel n’encaisse rien et n’envoie aucune facture. Il ne remplace pas une comptabilité.
-- Il ne calcule aucune taxe. Écrivez tous vos montants avec taxes, ou tous sans taxes.
+- Il ne convertit pas les sommes à recevoir. Écrivez-les toutes avec taxes, ou toutes sans taxes, comme le budget du projet.
 - Seul le total reçu est gardé dans la fiche. Le détail de chaque arrivée se lit dans l’historique.

@@ -109,7 +109,7 @@ describe('relance 1 — boîte de dialogue « Écrire la cause… »', () => {
     const d = method({ overrunCauseField: 'cause_dep' });
     const s = computeBudget(d, resolveFinanceConfig(d), [item('B-1', { ...F, cause_dep: 'Écrite pour 500,00 €' })], {});
     const html = renderToStaticMarkup(
-      createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types }, onClose: () => undefined, onSaved: () => undefined }),
+      createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types, vat: null }, onClose: () => undefined, onSaved: () => undefined }),
     );
     const text = plain(html);
     expect(text).toContain('Payé : 6 500,00 €');
@@ -213,7 +213,7 @@ describe('relance 2 — dépassement nouveau après la marque « dépassement di
     const d = method();
     const s = computeBudget(d, resolveFinanceConfig(d), [item('B-1', LAPSED)], {});
     const html = renderToStaticMarkup(
-      createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types }, onClose: () => undefined, onSaved: () => undefined }),
+      createElement(BudgetOverrunDialog, { line: s.lines[0]!, currency: '€', deps: { def: d, cfgs: resolveFinanceConfig(d).config!.budget!.types, vat: null }, onClose: () => undefined, onSaved: () => undefined }),
     );
     expect(html).toContain('></textarea>');
     expect(html).not.toContain('Ancienne cause');

@@ -12,6 +12,7 @@
  * Relance 2 (D-271, réponses 13 et 15) : pour un dépassement nouveau (marque « dépassement disparu »), la boîte s'ouvre vide
  * (la cause d'avant reste dans l'historique) ; le geste remet la marque à vide (aide du noyau `paidOverrunGesture`).
  */
+import { convertedItem, VAT_SLACK, writtenAmount, type Vat } from '../../../core/vat';
 import { useEffect, useState } from 'react';
 import type { BudgetLine, BudgetTypeConfig } from '../../../core/contracts/api/finance';
 import type { Item } from '../../../core/contracts/entities';
@@ -30,18 +31,22 @@ export const OVERRUN_GONE = 'Cette ligne n’a plus de dépassement du payé au-
 interface Deps {
   def: MethodDefinition;
   cfgs: readonly BudgetTypeConfig[];
+  /** TVA gérée : la fiche garde sa saisie, l'écran compte dans la base du suivi (D-1151). */
+  vat: Vat | null;
 }
 
 /** Relit la ligne et son dépassement (même aide que le budget ; montants comptés d'après les pièces liées de la ligne, D-335). */
 async function reread(line: Pick<BudgetLine, 'id' | 'linked'>, deps: Deps): Promise<{ item: Item; paid: BudgetPaidOverrun | null }> {
   const item = (await call('items.get', { id: line.id })) as Item;
-  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, item, countedFromLine(line)) };
+  const read = deps.vat ? convertedItem(deps.def, deps.vat, item, deps.vat.tracked) : item;
+  return { item, paid: itemPaidOverrun(deps.def, deps.cfgs, read, countedFromLine(line), deps.vat ? VAT_SLACK : 0) };
 }
 
 /** Écrit un geste sur une ligne relue ; rend le message d'erreur à dire, ou `null` si c'est fait. */
-async function writeGesture(item: Item, paid: BudgetPaidOverrun, gesture: PaidOverrunGesture): Promise<string | null> {
+async function writeGesture(item: Item, paid: BudgetPaidOverrun, gesture: PaidOverrunGesture, deps: Deps): Promise<string | null> {
   try {
-    await call('items.update', { id: item.id, rev: item.rev, fields: paidOverrunGesture(paid, gesture) });
+    const fields = Object.fromEntries(Object.entries(paidOverrunGesture(paid, gesture)).map(([k, v]) => [k, typeof v === 'number' ? writtenAmount(deps.def, deps.vat, item, v) : v]));
+    await call('items.update', { id: item.id, rev: item.rev, fields });
     return null;
   } catch (e) {
     if (e instanceof ApiError && e.code === 'CONFLICT') return OVERRUN_CONFLICT;
@@ -88,7 +93,7 @@ export function BudgetOverrunActions({ line, currency, canWrite, deps, onDone }:
     try {
       const { item, paid } = await reread(line, deps);
       if (!paid) return setError(OVERRUN_GONE);
-      const err = await writeGesture(item, paid, { kind: 'seen' });
+      const err = await writeGesture(item, paid, { kind: 'seen' }, deps);
       if (err) setError(err);
       else onDone();
     } catch (e) {
@@ -163,7 +168,7 @@ export function BudgetOverrunDialog({ line, currency, deps, onClose, onSaved }: 
     if (!fresh.paid) return setError(OVERRUN_GONE);
     setBusy(true);
     setError(null);
-    const err = await writeGesture(fresh.item, fresh.paid, { kind: 'cause', cause, cost: costValue });
+    const err = await writeGesture(fresh.item, fresh.paid, { kind: 'cause', cause, cost: costValue }, deps);
     setBusy(false);
     if (err === OVERRUN_CONFLICT) {
       setError(err);

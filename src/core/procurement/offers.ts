@@ -11,6 +11,7 @@ import { PosError } from '../contracts/errors';
 import type { FieldDef, MethodDefinition, StateCategory } from '../contracts/method';
 import { findState, findType, findWorkflow } from '../domain/method-model';
 import { uniqueFieldKey } from '../studio/editing';
+import { ITEM_VAT } from '../vat';
 import { asksMore, values, type GestureCall } from './gestures';
 
 /** Critère « Prix » posé à la création : ses notes peuvent se tirer des montants. Son nom peut changer, pas cet identifiant. */
@@ -78,7 +79,10 @@ export function orderFromQuote(def: MethodDefinition, config: ProcurementConfig,
     const [x, y] = [field(quote.typeKey, a), field(to.typeKey, b)];
     return x && y && !y.formula && x.type === y.type && x.refType === y.refType ? [y.key, quote.fields[x.key]] : [undefined, undefined];
   };
-  return { typeKey: to.typeKey, title: quote.title, fields: values([[to.quoteField, quote.id], same(from.supplierField, to.supplierField), same(from.contractField, to.contractField), same(from.amountField, to.amountField)]) };
+  // Le montant repris garde sa saisie HT ou TTC et sa TVA (D-1152).
+  const amount = same(from.amountField, to.amountField);
+  const tax = amount[0] === undefined ? [] : Object.values(ITEM_VAT).map((k): [string, FieldValues[string] | undefined] => [k, quote.fields[k]]);
+  return { typeKey: to.typeKey, title: quote.title, fields: values([[to.quoteField, quote.id], same(from.supplierField, to.supplierField), same(from.contractField, to.contractField), amount, ...tax]) };
 }
 
 export interface RetainInput {

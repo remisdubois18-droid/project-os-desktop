@@ -4,6 +4,7 @@
  * `displayValue`). Jamais une clé technique à l'écran ; sans méthode connue, des libellés génériques en français.
  * Le bloc « Données de l'événement » (JSON brut, audit technique) n'en dépend pas.
  */
+import { projectSheetFields } from '../../../core/vat';
 import type { AgendaOutcome, AgendaPurpose } from '../../../core/contracts/api/meetings';
 import { AGENDA_OUTCOME_LABELS, AGENDA_PURPOSE_LABELS } from '../../../core/meetings/agenda-plan';
 import type { AuditEvent } from '../../../core/contracts/api/backup';
@@ -109,7 +110,7 @@ export const shownChanges = (ev: Pick<AuditEvent, 'changes'>): AuditEvent['chang
 /** Champ personnalisé de l'objet (ou du projet) de l'événement, par la définition de sa méthode. */
 function fieldDef(ev: AuditEvent, key: string, method: JournalMethod | null): FieldDef | undefined {
   if (!method) return undefined;
-  if (ev.entityKind === 'project') return method.definition.projectFields.find((f) => f.key === key);
+  if (ev.entityKind === 'project') return projectSheetFields(method.definition).find((f) => f.key === key);
   const type = ev.itemTypeKey ? findType(method.definition, ev.itemTypeKey) : undefined;
   // BAO-8, relance 2 de 4a (CH-232) : repli sur la liste unique des clés de l'outil, même hors type budgétaire.
   return type?.fields.find((f) => f.key === key) ?? (type ? toolFields(method.definition, type.key).find((f) => f.key === key) : undefined) ?? (ev.entityKind === 'item' ? toolFieldDef(key) : undefined);

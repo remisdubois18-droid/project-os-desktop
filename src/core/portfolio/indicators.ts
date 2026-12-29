@@ -11,6 +11,7 @@
  * est identique à la composition computeCockpit + computeRiskRegister + computeBudget (l'équivalence est épinglée
  * par le banc `portfolio-bench.test.ts` : la composition directe reste la référence).
  */
+import { trackedCurrency, trackedEnvelope, trackedItems, VAT_SLACK, vatOf } from '../vat';
 import type { FieldValues, HistoryEvent, Item, Project } from '../contracts/entities';
 import type { MethodDefinition, ObjectTypeDef, RoleKey, WorkflowStateDef } from '../contracts/method';
 import type {
@@ -345,7 +346,8 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
     return na(state.issues.length ? 'La configuration du budget ou de la charge de la méthode est invalide.' : 'La méthode du projet ne configure pas de budget.');
   }
   const config = state.config.budget;
-  const currency = config.currency ?? '€';
+  const vat = vatOf(project.fields);
+  const currency = trackedCurrency(config.currency ?? '€', vat);
   const money = (n: number) => `${formatMoney(n)} ${currency}`;
   const has = prepared.budgetHas;
   // Lignes comptées triées par référence : l'ordre des sommes et des alertes de `computeBudget`.
@@ -367,7 +369,7 @@ function budgetIndicator(prepared: Prepared, lines: BudgetLineLite[], transfers:
       }
     }
   }
-  const envelopeValue = config.envelopeField ? numOf(project.fields, config.envelopeField) : null;
+  const envelopeValue = config.envelopeField ? trackedEnvelope(vat, numOf(project.fields, config.envelopeField)) : null;
   if (config.envelopeField && envelopeValue !== null) {
     for (const m of ['planned', 'committed', 'actual'] as const) {
       if (has[m] && totals[m] > envelopeValue) {
@@ -407,11 +409,14 @@ function activity(ev: HistoryEvent | null, summary: string | undefined): Portfol
 
 /** Indicateurs d'un projet : une seule passe sur les objets vivants (EC-19, mêmes règles que les modules). */
 export function computeProjectRow(input: ProjectInput, today: string): PortfolioProjectRow {
-  const { project, def, items } = input;
-  const live = items.filter((i) => !i.deletedAt);
+  const { project, def } = input;
   const prep = prepare(def);
+  // D-1151 : mêmes montants, dans la même base HT ou TTC, que le budget du projet.
+  const vat = prep.budgetCfgByType.size ? vatOf(project.fields) : null;
+  const items = trackedItems(def, input.items, vat);
+  const live = items.filter((i) => !i.deletedAt);
   // Audit US-036 (D-335) : mêmes montants comptés que le budget du projet (pièces d'achat liées à la place de la saisie).
-  const pieces = prep.budgetCfgByType.size ? toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), items)).lines : undefined;
+  const pieces = prep.budgetCfgByType.size ? toBudgetExtra(procurementBudgetFeed(def, resolveProcurementConfig(def), input.items, vat)).lines : undefined;
 
   const progressBuckets = new Map<string, { total: number; done: number; cancelled: number }>();
   const overdue: PortfolioItemRef[] = [];
@@ -476,7 +481,7 @@ export function computeProjectRow(input: ProjectInput, today: string): Portfolio
     if (bc && category !== 'cancelled') {
       const { planned, initial } = plannedOf(bc, i.fields, moves.net.get(i.id));
       const { committed, actual } = countedAmounts(pieces?.[i.id], bc, { committed: numOf(i.fields, bc.committedField), actual: numOf(i.fields, bc.actualField) });
-      const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type);
+      const paid = linePaidOverrun(bc, i.fields, committed, actual, slot?.type, vat ? VAT_SLACK : 0);
       const kind = paidOverrunAlertKind(paid);
       budgetLines.push({ ref: i.ref, title: i.title, typeKey: i.typeKey, planned, initial, committed, actual, overruns: lineOverruns({ planned, committed, actual }), paidOverrun: paid && kind ? { kind, computed: paid.computed, required: paid.required } : null });
     }

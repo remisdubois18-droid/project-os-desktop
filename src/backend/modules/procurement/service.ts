@@ -8,6 +8,7 @@ import { PosError } from '../../../core/contracts/errors';
 import type { MethodDefinition } from '../../../core/contracts/method';
 import { toIsoDate } from '../../../core/domain/dates';
 import { agreedOn, AGREED_SEEN, agreementChange, agreementHolds, AMOUNT_AGREED, amountsSeen, computeProcurement, resolveProcurementConfig, signingOf, type AgreementEvent } from '../../../core/procurement';
+import { vatOf } from '../../../core/vat';
 import { parseJson } from '../../util/json';
 import { liveEvent } from '../../workspace/aside-events';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -27,11 +28,11 @@ export class ProcurementService {
   }
 
   summary(projectId: string): ProcurementSummary {
-    const { def } = this.methodOf(projectId);
+    const { project, def } = this.methodOf(projectId);
     const state = resolveProcurementConfig(def);
     // Sans suivi des achats, aucun élément n'est lu : la page de tous les marchés (D-787) passe sur chaque projet.
     const items = state.config ? this.s.items.listReadable({ projectId }) : [];
-    return computeProcurement(def, state, items, toIsoDate(new Date(this.s.now())), this.history(def, state, items));
+    return computeProcurement(def, state, items, toIsoDate(new Date(this.s.now())), this.history(def, state, items), vatOf(project.fields));
   }
 
   /** L'historique n'est lu que pour les commandes et les factures dont l'accord vaut encore. */
@@ -57,9 +58,9 @@ export class ProcurementService {
 
   /** Montants sous les yeux de la personne qui change le statut d'une commande ou d'une facture : l'accord vaut pour eux, et eux seuls. */
   transitionFacts(item: Item): Record<string, unknown> | null {
-    const { def } = this.methodOf(item.projectId);
+    const { project, def } = this.methodOf(item.projectId);
     const cfg = resolveProcurementConfig(def).config?.pieces?.find((c) => c.typeKey === item.typeKey);
-    return cfg && signingOf(def, cfg) ? { [AGREED_SEEN]: amountsSeen(cfg, item.fields) } : null;
+    return cfg && signingOf(def, cfg) ? { [AGREED_SEEN]: amountsSeen(cfg, item.fields, vatOf(project.fields)) } : null;
   }
 
   /** L'accord redonné, au nom de la personne d'ici, avec les mêmes droits que le passage qui l'a donné la première fois. */
@@ -70,9 +71,10 @@ export class ProcurementService {
       this.s.projects.assertWritable(project, item.typeKey);
       const cfg = resolveProcurementConfig(def).config?.pieces?.find((c) => c.typeKey === item.typeKey);
       const signing = cfg && signingOf(def, cfg);
-      const change = signing && !item.deletedAt && agreementHolds(def, signing, item, cfg.kind) ? agreementChange(cfg, signing, item, this.eventsOf(item.id)) : null;
+      const vat = vatOf(project.fields);
+      const change = signing && !item.deletedAt && agreementHolds(def, signing, item, cfg.kind) ? agreementChange(cfg, signing, item, this.eventsOf(item.id), vat) : null;
       if (!cfg || !signing || !change) throw new PosError('VALIDATION', 'Cet accord n’est pas à redonner : le montant n’a pas changé depuis.');
-      if (item.rev !== rev || agreedOn(cfg, item.fields) !== amount) throw new PosError('CONFLICT', 'Cet élément vient de changer. Relisez son montant avant de donner l’accord.');
+      if (item.rev !== rev || agreedOn(cfg, item.fields, vat) !== amount) throw new PosError('CONFLICT', 'Cet élément vient de changer. Relisez son montant avant de donner l’accord.');
       if (amount === null) throw new PosError('VALIDATION', 'Écrivez d’abord le montant : un accord porte sur une somme.');
       const { otherPerson, ...reservedTo } = signing.transition;
       const reserves = [passageWhoOf(this.s, def, project.id, () => ({ name: change.changedBy ?? item.createdBy, created: false }))(reservedTo)];
@@ -80,7 +82,7 @@ export class ProcurementService {
       const held = reserves.filter((r) => r !== null);
       const reserve = held.length > 0 ? held.map((r) => r.text).join(' ') : null;
       if (held.some((r) => r.blocks)) throw new PosError('FORBIDDEN', reserve!);
-      this.s.record({ projectId: project.id, entityKind: 'item', entityId: item.id, action: AMOUNT_AGREED, data: { agreed: change.agreed, amount, [AGREED_SEEN]: amountsSeen(cfg, item.fields), ...(reserve ? { reserve } : {}) } });
+      this.s.record({ projectId: project.id, entityKind: 'item', entityId: item.id, action: AMOUNT_AGREED, data: { agreed: change.agreed, amount, [AGREED_SEEN]: amountsSeen(cfg, item.fields, vat), ...(reserve ? { reserve } : {}) } });
       // La fiche porte le nom et la date du dernier accord ; inchangés, ils n'écrivent rien.
       return { item: this.s.items.update({ id: item.id, rev, fields: { [signing.person]: ownPersonName(this.s), ...(signing.date ? { [signing.date]: toIsoDate(new Date(this.s.now())) } : {}) } }), reserve };
     });

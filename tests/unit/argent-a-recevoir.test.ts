@@ -62,7 +62,7 @@ it('budget en face : reste à financer et avance ; autre monnaie ou pas de budge
   const a = fi('accorde', { montant: 1000 });
   const o = read([a, sr(a, 'recue', { montant: 200, deja_recu: 200 })]);
   const budget = { configured: true, currency: o.currency, measures: [{ key: 'planned', available: true }, { key: 'actual', available: true }], totals: { planned: 1500, actual: 300 } } as never;
-  expect(incomeBalance(o, budget)).toEqual({ spending: 1500, granted: 1000, toFund: 500, paid: 300, cash: -100 });
+  expect(incomeBalance(o, budget)).toEqual({ currency: o.currency, spending: 1500, granted: 1000, toFund: 500, paid: 300, cash: -100 });
   expect(incomeBalance(o, { ...(budget as object), currency: 'CHF' } as never)).toBeNull();
   expect(incomeBalance(o, null)).toBeNull();
 });

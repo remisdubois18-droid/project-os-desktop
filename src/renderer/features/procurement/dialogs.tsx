@@ -2,6 +2,7 @@
  * Fenêtres du suivi des achats (D-774, D-776, D-777) : lignes d'une commande, livraison reçue, matériel inscrit, remis, facture payée. Les
  * gestes sont ceux de `core/procurement/gestures.ts`, chacun dans un seul lot.
  */
+import { VAT_BASIS_LABELS, vatOf, vatOfItem } from '../../../core/vat';
 import { useId, useState } from 'react';
 import type { ProcurementConfig, ProcurementEquipmentRow, ProcurementEquipmentTypeConfig, ProcurementOrderLineRow, ProcurementPieceRow } from '../../../core/contracts/api/procurement';
 import type { FieldDef } from '../../../core/contracts/method';
@@ -50,6 +51,10 @@ export function OrderLinesDialog({ ctx, config, order, onClose }: { ctx: Project
   const [rows, setRows] = useState<LineRow[]>([{ ...EMPTY }]);
   const runner = useRunner({ once: true });
   const cfg = deliveryTypes(ctx.method.definition, config, order.typeKey).line!;
+  // TVA gérée : un article reprend la saisie de sa commande, HT ou TTC (D-1152).
+  const vat = vatOf(ctx.project.fields);
+  const own = ctx.items.find((i) => i.id === order.id);
+  const basis = vat && own ? ` ${VAT_BASIS_LABELS[vatOfItem(ctx.method.definition, vat, own)?.entered ?? vat.entered]}` : '';
   const set = (i: number, patch: Partial<LineRow>) => setRows((all) => all.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const filled = rows.filter((r) => r.article.trim() !== '');
   const drafts: OrderLineDraft[] = filled.map((r) => ({ article: r.article.trim(), quantity: number(r.quantity) ?? 0, unitPrice: number(r.price), expected: r.expected || null }));
@@ -69,7 +74,7 @@ export function OrderLinesDialog({ ctx, config, order, onClose }: { ctx: Project
             <tr>
               <th scope="col">Article</th>
               <th scope="col">Quantité</th>
-              {cfg.unitPriceField && <th scope="col">Prix unitaire</th>}
+              {cfg.unitPriceField && <th scope="col">Prix unitaire{basis}</th>}
               {cfg.expectedField && <th scope="col">Livraison attendue</th>}
             </tr>
           </thead>
