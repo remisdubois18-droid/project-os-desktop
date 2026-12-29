@@ -155,6 +155,7 @@ export const GUARDED_PATH_PARAMS: Readonly<Record<string, Readonly<Record<string
   'cardfile.add': { sourcePath: R },
   'meetings.addAttachment': { sourcePath: R },
   'meetings.exportMinutes': { targetPath: W },
+  'meetings.exportBriefing': { targetPath: W },
   'recordings.importAudio': { sourcePath: R },
   'recordings.importTranscript': { sourcePath: R },
   'providers.transcribe': { localWavPath: R },

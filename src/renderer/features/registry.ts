@@ -71,7 +71,7 @@ import { remindersFeature } from './reminders';
 import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -187,6 +187,11 @@ export function documentGenerator(): DocumentGenerator | null {
 export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equipmentGesture']>> {
   const hook = FEATURES.find((f) => f.equipmentGesture)?.equipmentGesture;
   return hook ? hook() : () => null;
+}
+
+/** Salle réservée dès la planification d'une réunion (D-1070). */
+export function meetingRoomGesture(): MeetingRoomGesture | null {
+  return FEATURES.find((f) => f.meetingRoom)?.meetingRoom ?? null;
 }
 
 /** Éditeur de modèle de page du module des documents (D-736). */

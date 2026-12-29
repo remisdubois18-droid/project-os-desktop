@@ -26,8 +26,10 @@ import { exceptProjectContent } from '../../api/refresh';
 import { afterLeaveGuards } from '../../components/leave-guard';
 import { Button, EmptyState, ErrorBanner, FormField, Modal, Spinner } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
-import type { ProjectContext } from '../types';
-import { concernsProject, inviteToNew } from './common';
+import { meetingRoomGesture } from '../registry';
+import type { PickedRoom, ProjectContext } from '../types';
+import { seriesDates } from '../../../core/meetings/recurrence';
+import { concernsProject, inviteToNew, setMeetingPlaces } from './common';
 import { PeopleInput } from '../../components/PeopleInput';
 import { usePeople } from '../../components/people-context';
 import { useToast } from '../../components/toast';
@@ -380,6 +382,10 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const [repetition, setRepetition] = useState<RepeatChoice>(NO_REPEAT);
   const workdays = useWorkdays(ctx.project.id);
   const repeat = repeatToSend(repetition, date, null, workdays.calendar);
+  /** D-1070 : salle réservée avec la réunion, à toutes les dates de la série. */
+  const roomGesture = meetingRoomGesture();
+  const offersRoom = roomGesture !== null && roomGesture.offered(def);
+  const [room, setRoom] = useState<PickedRoom | null>(null);
   /** Mandat D-288, ti-invitation (TI-0) : invitation lue (titre, date, heure, lien, plateforme), ou refus dit. */
   const [invitation, setInvitation] = useState<MeetingInvitation | null>(null);
   const [invitationRefusal, setInvitationRefusal] = useState<string | null>(null);
@@ -447,6 +453,14 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
   const timeSentence = invitation && !hours ? invitationTimeSentence(invitation) : null;
   const invitationFields = !starter && descriptionKey && timeSentence ? { fields: { [descriptionKey]: timeSentence } } : {};
 
+  // La réunion existe déjà : une salle manquée se dit, et se reprend dans la réunion.
+  const bookRoom = async (created: readonly { id: string; date: string | null }[], picked: PickedRoom) => {
+    const { booked, problem } = await roomGesture!.book({ projectId: ctx.project.id, room: picked, meetings: created.flatMap((m) => (m.date ? [{ id: m.id, date: m.date }] : [])), hours: hours ?? null });
+    if (problem) toast.error(`${created.length === 1 ? 'Réunion planifiée, sans sa salle' : booked.length ? 'Réunions planifiées, certaines sans salle' : 'Réunions planifiées, sans salle'} : ${problem} Réservez une salle dans la réunion, sous « ${BEFORE_SESSION_TEXTS.title} ».`);
+    const placed = await setMeetingPlaces(objectType, booked, picked).catch(() => false);
+    if (!placed) toast.error('La salle est réservée, mais le champ « Lieu » n’a pas pu être rempli : complétez-le dans la réunion.');
+  };
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (sending.current || linkProblem || hoursRefusal || (!starter && repeat === undefined)) return;
@@ -468,6 +482,7 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
         (d) => (d.series ? `${plural(d.series.meetings.length, 'réunion planifiée', 'réunions planifiées')}, à partir de ${d.meeting.ref}` : `Réunion planifiée : ${d.meeting.ref}`),
       );
       if (r) await invite(r.series ? r.series.meetings.map((m) => m.id) : [r.meeting.id]);
+      if (r && room && offersRoom && date) await bookRoom(r.series ? r.series.meetings : [{ id: r.meeting.id, date }], room);
       sending.current = false;
       if (r) onScheduled(r.meeting.id);
       return;
@@ -550,6 +565,9 @@ function ScheduleDialog({ ctx, meetings, onClose, onScheduled }: { ctx: ProjectC
           </FormField>
         )}
         {!starter && objectType?.roles?.date && <HoursFields idPrefix="meetings-schedule" start={startTime} end={endTime} onStart={setStartTime} onEnd={setEndTime} problem={hoursRefusal} />}
+        {!starter && offersRoom && objectType?.roles?.date && (
+          <roomGesture.Choice id="meetings-schedule-room" dates={repeat ? seriesDates(date, repeat, null, workdays.calendar) : [date]} hours={hours ?? null} value={room} onChange={setRoom} disabled={busy} />
+        )}
         <FormField label="Participants" htmlFor="meetings-schedule-people" hint="Facultatif. Un invité extérieur s’ajoute ensuite, dans la réunion.">
           <PeopleInput id="meetings-schedule-people" label="Participants" labelledBy={undefined} describedBy={undefined} invalid={undefined} disabled={busy} required={false} value={invited} onChange={setInvited} choices={people} />
         </FormField>

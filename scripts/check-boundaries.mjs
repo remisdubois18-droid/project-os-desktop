@@ -44,6 +44,7 @@ const DECLARED_EXCEPTIONS = [
   // et les diaporamas de l'application, sans la recopier.
   { from: 'backend/modules/analyses/export-pdf.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/finance/budget-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
+  { from: 'backend/modules/meetings/briefing-export.ts', to: 'backend/modules/documents/charter.ts', names: ['charterPrint'] },
   { from: 'backend/modules/reports/service.ts', to: 'backend/modules/documents/charter.ts', names: ['charterDeck', 'charterPrint'] },
   // D-690 : à l'arrivée dans une équipe, la charte réglée ici laisse la place à celle de l'équipe ; seul le module des documents retire la sienne.
   { from: 'backend/modules/team/changes/arrival.ts', to: 'backend/modules/documents/charter.ts', names: ['dropCharter'] },
