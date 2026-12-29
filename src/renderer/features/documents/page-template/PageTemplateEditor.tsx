@@ -24,6 +24,7 @@ export function PageTemplateEditor({ template, content, onClose, onCopied, onRes
   const draft = useTemplateDraft<Page>({
     template,
     content: first,
+    ownUndo: true,
     ready: (page) => {
       if (isPreparing.current) return { problem: PREPARING };
       const made = pageTemplateFromDraft(page.draft, page.pictures);

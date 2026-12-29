@@ -24,12 +24,14 @@ import { askConfirm } from '../../components/confirm-dialog';
 import { useDirtyGuard } from '../../components/leave-guard';
 import { QuestionList } from '../../components/forms/QuestionList';
 import { SurveyPreview } from '../../components/forms/SurveyPreview';
+import type { UndoStep } from '../../components/undo/undo-history';
+import { UndoButtons } from '../../components/undo/UndoButtons';
 import { useToast } from '../../components/toast';
 import { AnonymityNotice } from './AnonymityNotice';
 import { changedParts, useSurveyDraft } from './draft';
 import { DRAFT_CHOICE_HINT, DRAFT_KEEP_AS_NEW, DRAFT_KEEP_MINE, DRAFT_OPENED_NOTE, DRAFT_TAKE_SAVED, SHARED_NAMED_NOTE, THRESHOLD_HINT, openSurveyMessage } from './messages';
 
-function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSave }: { values: SurveyDefinition; shared: boolean; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; onSave: () => void }) {
+function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, undo, onSave }: { values: SurveyDefinition; shared: boolean; onChange: (next: (v: SurveyDefinition) => SurveyDefinition) => void; problems: readonly string[]; dirty: boolean; busy: boolean; undo: ReactNode; onSave: () => void }) {
   const id = useId();
   const q = values.questionnaire;
   const setQ = (patch: Partial<Questionnaire>) => onChange((d) => ({ ...d, questionnaire: { ...d.questionnaire, ...patch } }));
@@ -111,6 +113,7 @@ function QuestionsEditor({ values, shared, onChange, problems, dirty, busy, onSa
         <Button data-shortcut="save" variant="primary" type="submit" disabled={busy || !dirty}>
           Enregistrer le brouillon
         </Button>
+        {undo}
         {dirty && <span className="small muted">Modifications non enregistrées.</span>}
       </p>
     </form>
@@ -151,6 +154,10 @@ export function DraftPanel({
   const passed = survey.state !== 'draft';
   const waiting = dirty && (passed || other !== null);
 
+  const step = (kind: UndoStep) => {
+    setProblems([]);
+    draft.step(kind);
+  };
   /** Saisie contrôlée ; `null` : à corriger, l'éditeur dit quoi. */
   const checked = (): SurveyDefinition | null => {
     const r = validateQuestionnaire(values.questionnaire);
@@ -208,7 +215,7 @@ export function DraftPanel({
         </div>
       )}
       <fieldset className="survey-draft" disabled={!writable || opening} aria-label="Questionnaire">
-        <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} onSave={() => void save()} />
+        <QuestionsEditor values={values} shared={shared} onChange={draft.change} problems={problems} dirty={dirty} busy={busy || waiting} undo={<UndoButtons history={draft.history} onStep={step} disabled={busy || waiting} />} onSave={() => void save()} />
       </fieldset>
       <p className="survey-actions">
         <Button variant="primary" disabled={busy || opening || waiting || !writable} onClick={() => void open()}>
