@@ -41,14 +41,29 @@ export async function buildTeamServer(out) {
   return out;
 }
 
+/** Télécharge un fichier. Le site d'origine peut être indisponible un instant (HTTP 5xx, coupure) : trois tentatives, pas davantage. */
+async function downloaded(name, url) {
+  for (let attempt = 1; ; attempt++) {
+    let refusal;
+    try {
+      const response = await fetch(url);
+      if (response.ok) return Buffer.from(await response.arrayBuffer());
+      refusal = new Error(`Téléchargement de ${name} refusé : HTTP ${response.status}`);
+      if (response.status < 500) attempt = 3;
+    } catch (cause) {
+      refusal = new Error(`Téléchargement de ${name} interrompu`, { cause });
+    }
+    if (attempt >= 3) throw refusal;
+    await new Promise((resolve) => setTimeout(resolve, attempt * 5_000));
+  }
+}
+
 async function fetched({ name, url, sha256: expected }) {
   const cache = join(root, 'build', 'serveur-equipe-dl', SERVER_NODE.version);
   const path = join(cache, name);
   if (existsSync(path) && sha256(readFileSync(path)) === expected) return path;
   mkdirSync(cache, { recursive: true });
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Téléchargement de ${name} refusé : HTTP ${response.status}`);
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await downloaded(name, url);
   if (sha256(bytes) !== expected) throw new Error(`Empreinte de ${name} incorrecte : fichier refusé.`);
   writeFileSync(`${path}.partiel`, bytes);
   renameSync(`${path}.partiel`, path);

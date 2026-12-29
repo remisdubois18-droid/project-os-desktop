@@ -23,7 +23,8 @@ import { HowToHelp, howToFor } from './how-to-help';
 import { GuideHelp, GuideStart } from './guide-help';
 import { FreeSoftwareHelp } from './free-software-help';
 import { ShortcutsHelp } from './shortcuts-help';
-import { onHelpRequest, takeHelpRequest } from '../../shell/menu/help-request';
+import { useAskedOnce } from '../../components/asked-once';
+import { onHelpRequest, peekHelpRequest, takeHelpRequest } from '../../shell/menu/help-request';
 
 type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'raccourcis' | 'guide' | 'nouveautes' | 'logiciels';
 
@@ -34,7 +35,7 @@ type Panel = 'start' | 'comment' | 'fonctions' | 'champs' | 'raccourcis' | 'guid
 export function HelpPage({ initialPanel, from }: { initialPanel?: Panel; from?: string | null }) {
   // Fiche demandée par la recherche (lue une fois, au premier rendu) : ouverte et sous le curseur. Fiche liée à la rubrique d'où
   // l'on vient : seulement ouverte, le curseur reste où il est. `request` compte les demandes : la même fiche redemandée se rouvre.
-  const [request] = useState(() => takeHelpRequest());
+  const request = useAskedOnce(peekHelpRequest, takeHelpRequest);
   const asked = request && 'topic' in request ? request.topic : null;
   const [shown, setShown] = useState<{ topic: string | null; request: number }>({ topic: asked ?? howToFor(from)?.id ?? null, request: asked ? 1 : 0 });
   /** Recherche dans le guide demandée par « Rechercher ou demander » (D-813). */
