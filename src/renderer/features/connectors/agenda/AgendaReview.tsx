@@ -293,7 +293,7 @@ export function AgendaReview({ connection, round, onClose, onApplied }: { connec
       {analysis && !watching && (
         <>
           <p role="status" data-agenda-summary>
-            <strong>{rows.length ? summaryLine(totals, fresh.filter((r) => decisionOf(r, choices) === 'skip').length) : 'Tout est à jour.'}</strong>
+            <strong>{rows.length ? summaryLine(totals, fresh.filter((r) => decisionOf(r, choices) === 'skip').length) : analysis.unread.length ? 'Rien à mettre à jour parmi les événements lus.' : 'Tout est à jour.'}</strong>
           </p>
           <p className="muted small">
             Du {formatDateFr(analysis.from)} au {formatDateFr(addDays(analysis.to, -1))}. {plural(analysis.unchanged, 'élément déjà à jour', 'éléments déjà à jour')}.

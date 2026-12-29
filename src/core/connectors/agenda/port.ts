@@ -13,6 +13,7 @@
  * - aucun message d'erreur ne porte un jeton, un mot de passe ni le corps d'une réponse.
  */
 import { PosError } from '../../contracts/errors';
+import { formatDateFr } from '../../domain/dates';
 
 export const AGENDA_PROVIDERS = ['caldav', 'microsoft', 'google'] as const;
 export type AgendaProvider = (typeof AGENDA_PROVIDERS)[number];
@@ -93,7 +94,7 @@ export interface AgendaPort {
 /** L'événement existe, mais ne se lit pas : ni supprimé, ni modifié. */
 export class AgendaUnreadError extends PosError {
   constructor(readonly event: AgendaUnread) {
-    super('CONFLICT', `${event.reason} Rien n’a été modifié.`);
+    super('CONFLICT', `Un événement de l’agenda${event.date ? `, le ${formatDateFr(event.date)},` : ''} ne se lit pas. ${event.reason} Rien n’a été modifié.`);
     this.name = 'AgendaUnreadError';
   }
 }
