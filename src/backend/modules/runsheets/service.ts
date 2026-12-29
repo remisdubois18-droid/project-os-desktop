@@ -298,8 +298,16 @@ export class RunsheetsService {
     }
   }
 
+  /** Ce déroulé est-il allé de `from` à `to` avec sa vague, en une ou plusieurs fois ? Une annulation peut en défaire plusieurs d'un coup. */
   private cameFrom(id: string, from: string, to: string): boolean {
-    return !!this.s.db.get("SELECT 1 AS x FROM events WHERE entity_id = ? AND action = 'runsheet.moved' AND json_extract(data, '$.from') = ? AND json_extract(data, '$.to') = ? LIMIT 1", id, from, to);
+    const moves = this.s.db.all<{ a: string; b: string }>("SELECT json_extract(data, '$.from') AS a, json_extract(data, '$.to') AS b FROM events WHERE entity_id = ? AND action = 'runsheet.moved' ORDER BY seq DESC", id);
+    let day = to;
+    for (const { a, b } of moves) {
+      if (b !== day) continue;
+      if (a === from) return true;
+      day = a;
+    }
+    return false;
   }
 
   takeMoved(): MovedRunsheet[] {

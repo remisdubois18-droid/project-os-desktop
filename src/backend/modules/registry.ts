@@ -149,8 +149,9 @@ export const BACKEND_MODULES: BackendModule[] = [
   projectcopyModule,
   networkModule,
   remindersModule,
-  flowsModule,
+  // Avant les automatismes, comme les réservations : l'un d'eux peut changer encore la date que le déroulé suit (D-833).
   runsheetsModule,
+  flowsModule,
   formsModule,
   teamModule,
 ];
