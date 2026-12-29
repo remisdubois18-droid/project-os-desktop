@@ -3,22 +3,50 @@
  * anomalies comprises. Un clic ouvre la fiche. Rien ne s'affiche quand la méthode ne désigne pas de type de version.
  */
 import { useMemo } from 'react';
+import type { BurndownEvent } from '../../../core/agile/burndown';
 import type { AgileConfig } from '../../../core/agile/config';
 import { carrierOf, priorityLabel } from '../../../core/agile/plan';
-import { pointsOf } from '../../../core/agile/sprints';
+import { scopeChanges } from '../../../core/agile/scope-changes';
+import { pointsOf, type AgileSummary } from '../../../core/agile/sprints';
 import { computeVersions, type VersionTotals } from '../../../core/agile/versions';
+import { countedSprints, type VersionForecast } from '../../../core/agile/forecast';
 import type { MethodDefinition } from '../../../core/contracts/method';
-import { formatDateFr } from '../../../core/domain/dates';
+import type { LateCounter } from '../../../core/domain/late-days';
+import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
 import { findState, findType, findWorkflow } from '../../../core/domain/method-model';
+import { useLateCount } from '../../components/late-days';
+import { Sign } from '../../components/icons';
+import { MoreHelp } from '../../components/MoreHelp';
 import { plural } from '../../components/text';
+import { isCopy } from '../projects/copy-text';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
-import { openText, pointsText, sprintName } from './agile-texts';
+import { forecastTexts, NO_SPEED, openText, pointsText, scopeText, SPEED_UNREAD, speedSentence, sprintName } from './agile-texts';
+import { useForecast } from './use-forecast';
 
-export function VersionsSection({ ctx, config }: { ctx: ProjectContext; config: AgileConfig }) {
+/** Depuis quand on compte les ajouts : le début du plus ancien sprint de la moyenne, sinon du sprint en cours. */
+export function scopeStart(summary: AgileSummary, today: string): string | null {
+  const counted = countedSprints(summary, today);
+  const starts = counted.length > 0 ? counted.map((s) => s.start) : summary.sprints.filter((s) => s.category === 'active').flatMap((s) => s.start ?? []);
+  return starts.length > 0 ? starts.reduce((a, b) => (a < b ? a : b)) : null;
+}
+
+export function VersionsSection({ ctx, config, sprints, events }: { ctx: ProjectContext; config: AgileConfig; sprints: AgileSummary; events: readonly BurndownEvent[] | null }) {
   const def = ctx.method.definition;
   const summary = useMemo(() => computeVersions(def, config, ctx.items), [def, config, ctx.items]);
+  const copy = isCopy(ctx.project);
+  const { view, error } = useForecast(ctx.project.id, copy, def, config, ctx.items, sprints, summary, events);
+  const countLate = useLateCount();
+  const today = toIsoDate(new Date());
+  const since = scopeStart(sprints, today);
+  const scope = useMemo(() => {
+    if (!summary || !events || since === null || since > today) return null;
+    const born = new Map(ctx.items.map((i) => [i.id, toIsoDate(new Date(i.createdAt))]));
+    // Une version créée depuis se remplit d'abord : ses ajouts comptent à partir du lendemain de sa création.
+    return scopeChanges(def, config, ctx.items, events, (c) => c.versionField, new Map(summary.versions.map((v) => [v.id, [born.get(v.id) ?? since, since].sort()[1]!])));
+  }, [def, config, ctx.items, events, summary, since, today]);
   if (!summary) return null;
+  const moved = summary.versions.some((v) => scopeText(scope?.get(v.id), config.unit) !== '');
   const type = findType(def, config.versionType!);
   const { unit } = config;
   const labelled = (v: VersionTotals) => v.open.map((o) => ({ label: findType(def, o.typeKey)?.label ?? o.typeKey, count: o.count }));
@@ -36,11 +64,13 @@ export function VersionsSection({ ctx, config }: { ctx: ProjectContext; config: 
                 <tr>
                   <th scope="col">Version</th>
                   <th scope="col">Date visée</th>
+                  {view && <th scope="col">Fin prévue</th>}
                   <th scope="col">Statut</th>
                   <th scope="col" className="agile-num">Prévu</th>
                   <th scope="col" className="agile-num">Fait</th>
                   <th scope="col" className="agile-num">Restant</th>
                   <th scope="col">Encore à finir</th>
+                  {moved && <th scope="col">Ajouts en cours de route</th>}
                 </tr>
               </thead>
               <tbody>
@@ -52,6 +82,7 @@ export function VersionsSection({ ctx, config }: { ctx: ProjectContext; config: 
                       </button>
                     </th>
                     <td>{formatDateFr(v.date) || '—'}</td>
+                    {view && <ForecastCell version={v} forecast={view.byVersion.get(v.id)} countLate={countLate} />}
                     <td>
                       <StateBadge workflow={findWorkflow(def, config.versionType!)} state={v.state} />
                     </td>
@@ -59,11 +90,33 @@ export function VersionsSection({ ctx, config }: { ctx: ProjectContext; config: 
                     <td className="agile-num" data-total="fait">{pointsText(v.completed, unit)}</td>
                     <td className="agile-num" data-total="restant">{pointsText(v.remaining, unit)}</td>
                     <td data-total="a-finir">{v.items.length === 0 ? 'Aucun élément rangé' : openText(labelled(v))}</td>
+                    {moved && <td data-total="ajouts">{scopeText(scope?.get(v.id), unit) || '—'}</td>}
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
+          {error && <p className="muted small">{SPEED_UNREAD}</p>}
+          {view && <p data-agile="vitesse">{view.speed ? speedSentence(view.speed.average, view.speed.sprints, unit) : NO_SPEED}</p>}
+          {(view?.speed || moved) && (
+            <MoreHelp label="Comment c’est calculé" testId="versions-calcul">
+              <ul>
+                {view?.speed && (
+                  <>
+                    <li>Les versions se font l’une après l’autre, par date visée. L’équipe ne donne pas toute sa vitesse à chacune en même temps.</li>
+                    <li>
+                      {view.team.length > 0
+                        ? `Les absences et les jours de travail comptent pour ${view.team.length > 6 ? plural(view.team.length, 'personne', 'personnes') : view.team.join(', ')}.`
+                        : 'Aucun élément n’a de responsable : l’équipe compte pour une personne, avec ses jours de travail.'}
+                    </li>
+                    <li>« Entre le… et le… » : à la vitesse du meilleur, puis du moins bon des sprints comptés.</li>
+                    <li>La date suppose que l’équipe travaille d’abord aux versions. Une anomalie ou une demande en plus la repousse.</li>
+                  </>
+                )}
+                {moved && <li>Ajouts en cours de route : depuis la fin du {formatDateFr(since)}, ou du jour où la version a été créée si elle est plus récente. Les points sont ceux d’aujourd’hui.</li>}
+              </ul>
+            </MoreHelp>
+          )}
           {summary.versions.map((v) => (
             <details key={v.id} className="agile-sprint-items">
               <summary>
@@ -81,6 +134,26 @@ export function VersionsSection({ ctx, config }: { ctx: ProjectContext; config: 
         <p className="muted small" data-agile="sans-version">{plural(summary.unplanned, 'élément à finir n’a', 'éléments à finir n’ont')} pas de version prévue.</p>
       )}
     </section>
+  );
+}
+
+function ForecastCell({ version: v, forecast: f, countLate }: { version: VersionTotals; forecast: VersionForecast | undefined; countLate: LateCounter }) {
+  if (!f || v.items.length === 0) return <td data-total="fin-prevue">—</td>;
+  const t = forecastTexts(f, f.lateDays > 0 ? countLate(v.date!, f.date!) : null);
+  return (
+    <td data-total="fin-prevue">
+      {t.main}
+      {t.late && (
+        <small className="agile-forecast-late">
+          <Sign kind="late" /> {t.late}
+        </small>
+      )}
+      {t.notes.map((n) => (
+        <small key={n} className="muted">
+          {n}
+        </small>
+      ))}
+    </td>
   );
 }
 

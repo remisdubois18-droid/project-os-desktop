@@ -15,9 +15,11 @@ import { useQuery } from '../../../api/hooks';
 import { plural } from '../../../components/text';
 import { ErrorBanner, Spinner } from '../../../components/ui';
 import { ProjectName, Rules, useOpenProject } from '../shared';
-import { markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
+import { bandOf, markOf, monthsOf, rowSentence, scaleOf, type RoadmapScale } from './layout';
 import { TryBar, TryPanel, tryRange, useRoadmapTry, type RoadmapTry } from './RoadmapTry';
 import { Sign } from '../../../components/icons';
+import { freezeCovers } from '../../../../core/portfolio/releases';
+import { freezeWhen } from '../releases/release-text';
 import './roadmap.css';
 import './roadmap-mois.css';
 
@@ -27,7 +29,9 @@ export type RoadmapState = { kind: 'loading' } | { kind: 'error'; error: ApiErro
 const spanText = (span: { start: string; end: string }) => (span.start === span.end ? formatDateFr(span.start) : `${formatDateFr(span.start)} → ${formatDateFr(span.end)}`);
 const STATUS_WORD: Record<string, string> = { closed: 'clôturé', archived: 'archivé' };
 
-function Row({ row, scale, today, trial, onOpen, onConflicts }: { trial?: RoadmapTry | undefined; row: PortfolioRoadmapRow; scale: RoadmapScale; today: string; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: (() => void) | undefined }) {
+type RoadmapFreeze = NonNullable<PortfolioRoadmap['freezes']>[number];
+
+function Row({ row, scale, today, freezes, trial, onOpen, onConflicts }: { trial?: RoadmapTry | undefined; row: PortfolioRoadmapRow; scale: RoadmapScale; today: string; freezes: readonly RoadmapFreeze[]; onOpen: (row: PortfolioRoadmapRow) => void; onConflicts?: (() => void) | undefined }) {
   const id = useId();
   const status = STATUS_WORD[row.status];
   return (
@@ -50,11 +54,14 @@ function Row({ row, scale, today, trial, onOpen, onConflicts }: { trial?: Roadma
             <span className="roadmap-conflicts"><Sign kind="warning" /> {plural(row.dependencyConflicts, 'dépendance en conflit', 'dépendances en conflit')}</span>
           ))}
         <p id={`${id}-texte`} className="sr-only">
-          {rowSentence(row)}
+          {rowSentence(row, freezes)}
         </p>
       </div>
       {/* Dessin seulement : la phrase ci-dessus dit la même chose au lecteur d'écran. Clic : ouvre le projet. */}
       <div className="roadmap-track" aria-hidden="true" onClick={() => onOpen(row)}>
+        {freezes.map((f) => (
+          <span key={f.id} className="roadmap-freeze" data-roadmap-freeze={f.title} style={{ left: `${bandOf(scale, f).left}%`, width: `${bandOf(scale, f).width}%` }} title={`Période interdite : ${f.title}, ${freezeWhen(f)}`} />
+        ))}
         <span className="roadmap-today" style={{ left: `${markOf(scale, today)}%` }} />
         {row.span ? (
           <TryBar row={{ projectId: row.projectId, span: row.span }} scale={scale} title={spanText(row.span)} trial={row.status === 'active' ? trial : undefined} />
@@ -91,6 +98,7 @@ export function RoadmapBody({ state, trial, onOpen, onConflicts }: { state: Road
   if (state.kind === 'error') return <ErrorBanner error={state.error} />;
   const d = state.data;
   const scale = scaleOf(tryRange(d, trial));
+  const freezes = d.freezes ?? [];
   return (
     <div className="portfolio-panel roadmap" data-roadmap="feuille">
       <p className="portfolio-summary muted">
@@ -107,6 +115,12 @@ export function RoadmapBody({ state, trial, onOpen, onConflicts }: { state: Road
           <p className="roadmap-legend muted small" aria-hidden="true">
             <span className="roadmap-legend-bar" /> période des éléments datés · <span className="roadmap-step">▲</span> fin prévue d’une étape (▲! dépassée) ·{' '}
             <span className="roadmap-milestone">◆</span> jalon
+            {freezes.length > 0 && (
+              <>
+                {' '}
+                · <span className="roadmap-legend-freeze" /> période sans mise en production
+              </>
+            )}
           </p>
           <div className="roadmap-scale" aria-hidden="true">
             <div className="roadmap-head" />
@@ -125,7 +139,7 @@ export function RoadmapBody({ state, trial, onOpen, onConflicts }: { state: Road
           </div>
           <ol className="cockpit-list roadmap-rows" aria-label={`Feuille de route, du ${formatDateFr(d.range.start)} au ${formatDateFr(d.range.end)} ; aujourd’hui : ${formatDateFr(d.today)}`}>
             {d.rows.map((r) => (
-              <Row key={r.projectId} row={r} scale={scale} today={d.today} trial={trial} onOpen={onOpen} onConflicts={onConflicts} />
+              <Row key={r.projectId} row={r} scale={scale} today={d.today} freezes={r.status === 'active' ? freezes.filter((f) => freezeCovers(f, r.projectId)) : []} trial={trial} onOpen={onOpen} onConflicts={onConflicts} />
             ))}
           </ol>
         </>

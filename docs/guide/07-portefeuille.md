@@ -18,13 +18,14 @@ Le portefeuille réunit tous vos projets. Il montre ce qui bloque, ce qui attend
 | Composer une page de chiffres | **Rapports** |
 | Comparer, choisir, répartir le travail | **Vue d’ensemble**, puis **Autres vues** |
 
-**Autres vues**, à droite de la **Vue d’ensemble**, ouvre sept écrans. **← Projets à surveiller** vous ramène au premier.
+**Autres vues**, à droite de la **Vue d’ensemble**, ouvre huit écrans. **← Projets à surveiller** vous ramène au premier.
 
 | Vue | La question à laquelle elle répond |
 |---|---|
 | **Dépendances** | Quel projet en attend un autre ? |
 | **Charge partagée** | Qui a trop de travail ? |
 | **Feuille de route** | Quand chaque projet commence-t-il et finit-il ? |
+| **Mises en production** | Qu’est-ce qui part bientôt, et qu’est-ce qui se gêne ? |
 | **Priorités** | Quel projet passe en premier ? |
 | **Programmes et objectifs** | Où en sont nos buts communs ? |
 | **Choix selon le budget** | Quels projets tiennent dans le budget ? |
@@ -489,10 +490,13 @@ même échelle ; le trait marque aujourd’hui. **Exporter…** donne la fiche e
 ### Suivre un objectif
 
 1. Cliquez **Nouvel objectif** et écrivez le résultat à atteindre.
-2. Choisissez **Par un nombre** ou **Par oui ou non**. Pour un nombre, donnez la valeur de départ et la valeur à atteindre.
+2. Choisissez **Par un nombre**, **Par oui ou non** ou **Par l’avancement de ses projets**. Pour un nombre, donnez la valeur de départ et
+   la valeur à atteindre.
 3. Ajoutez une échéance, un responsable et les projets qui y contribuent. Le programme est facultatif.
 4. Cliquez **Créer l’objectif**.
 5. Plus tard, cliquez sur l’objectif, donnez la date et la mesure, puis **Noter la mesure**.
+
+Un objectif suivi **par l’avancement de ses projets** se met à jour tout seul. Il montre la part des éléments terminés dans les projets cochés.
 
 Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe paraît dès la deuxième mesure.
 
@@ -504,6 +508,14 @@ Pour un oui ou non, cliquez **C’est fait** ou **Pas encore**. Une courbe para�
 | « Dans les temps » | Les mesures suivent le temps écoulé |
 | « En cours » | Il manque une date pour comparer, ou l’objectif est un oui ou non |
 | « Atteint » | Le but est atteint |
+
+### Noter le gain d’un objectif
+
+1. Dans les réglages de l’objectif, écrivez le **Gain prévu** et son unité : « € », « heures par mois »…
+2. Quand un gain est constaté, ouvrez l’objectif et cliquez **Noter un gain**.
+3. Donnez la date et le montant qui s’ajoute, puis **Enregistrer le gain**.
+
+Les gains s’additionnent. La fiche du programme donne le total de ses objectifs, dans la devise du programme.
 
 ### Classer les projets
 
@@ -568,6 +580,7 @@ Cette vue place tous vos projets sur une même échelle de temps. Elle se lit se
 | **▲!** | L’étape en cours a dépassé sa fin prévue |
 | **◆** | Un jalon daté |
 | Trait pointillé | Aujourd’hui |
+| Hachures | Une période sans mise en production |
 
 Un clic sur un projet l’ouvre. « 2 dépendances en conflit » mène à la vue **Dépendances**. Un projet sans date affiche « Aucune date ».
 
@@ -577,6 +590,25 @@ Que se passe-t-il si ce projet commence plus tard ? Glissez sa barre, ou cliquez
 L’application dit sa nouvelle fin, les dépendances qui ne tiendraient plus et les personnes qui passeraient en surcharge.
 
 Rien n’est écrit. Une tâche commencée ou terminée garde ses dates. Pour déplacer vraiment le projet, ouvrez son planning.
+
+## Mises en production
+
+Cette vue réunit les mises en production à venir de tous vos projets actifs, de la plus proche à la plus lointaine.
+
+La colonne **À regarder** signale deux gênes : une autre mise en production au même moment dans un autre projet, ou une période interdite.
+La fiche de l’élément le dit aussi. Rien n’est bloqué : vous gardez la date ou vous la changez.
+
+Pour noter une période où rien ne doit être mis en production :
+
+1. Cliquez **Nouvelle période** et donnez son nom, par exemple « Clôture des comptes ».
+2. Choisissez le premier et le dernier jour. La raison est facultative.
+3. Gardez **Tous les projets**, ou cochez **Certains projets**, puis **Créer la période**.
+
+**À savoir :**
+
+- Deux mises en production du même jour ne sont plus signalées si leurs déroulés heure par heure ne se croisent pas.
+- **Ce qui compte comme une mise en production**, à déplier, choisit les types d’éléments montrés ici.
+- Une mise en production sans date est comptée en haut, mais ne peut pas être comparée.
 
 ## Dépendances entre projets
 

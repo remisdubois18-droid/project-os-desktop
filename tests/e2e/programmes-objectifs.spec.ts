@@ -53,7 +53,7 @@ test('programme, projet rattaché, objectif mesuré, enveloppe ; relance', async
   const form = page.getByRole('dialog', { name: 'Nouvel objectif' });
   await form.getByLabel('Objectif', { exact: false }).first().fill('Dossiers en ligne');
   await form.getByLabel('Valeur à atteindre').fill('80');
-  await form.getByLabel('Unité').fill('%');
+  await form.getByLabel('Unité', { exact: true }).fill('%');
   await form.getByLabel('Portail').check();
   await form.getByRole('button', { name: 'Créer l’objectif' }).click();
   await expect(form).toBeHidden();

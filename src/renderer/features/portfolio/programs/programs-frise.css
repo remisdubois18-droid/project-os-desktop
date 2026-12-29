@@ -43,6 +43,8 @@
 .goal-measure .form-field { margin: 0; }
 .goal-measure > p { grid-column: 1 / -1; margin: 0; }
 .goal-kind > p { margin: 4px 0 0; }
+.goal-gains { margin-top: var(--space-5); padding-top: var(--space-4); border-top: 1px solid var(--border); }
+.goal-gain-now { margin: 0 0 var(--space-3); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
 .goal-fact { display: inline-flex; gap: var(--space-2); }
 .goal-kind label, .goal-projects label { display: inline-flex; align-items: center; gap: 6px; margin: 2px 16px 2px 0; }
 .goal-projects { max-height: 9rem; overflow: auto; }
