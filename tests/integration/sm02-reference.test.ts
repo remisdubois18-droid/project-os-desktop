@@ -61,7 +61,8 @@ describe('SM-02 — référence des 58 méthodes fournies', () => {
     expect([...vues].sort()).toEqual([...ATTENDUES].sort());
   });
 
-  it('la référence calculée est identique à celle du dépôt, et identique deux fois de suite', async () => {
+  // Deux calculs de toutes les méthodes : 8 à 16 s sur GitHub, et un peu plus à chaque méthode ajoutée ; la limite commune (20 s) ne suffit plus.
+  it('la référence calculée est identique à celle du dépôt, et identique deux fois de suite', { timeout: 60_000 }, async () => {
     const premiere = await calculerReference();
     const seconde = await calculerReference();
     const noms = Object.keys(premiere).sort();
