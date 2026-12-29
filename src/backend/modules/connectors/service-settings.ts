@@ -28,7 +28,7 @@ import { ofTrashedProject } from './trashed';
 import { remoteProbe, remoteProblems } from './remote';
 import { DEFAULT_SHEET_NAME, EXCHANGE_FORMAT_MESSAGE, exchangeFormat, readExchange } from './files';
 import { plural } from '../../../core/domain/text';
-import { CONNECTOR_ENTITY, type Config, HASHED_PREFIX, INCOMING_MANUAL, type LinkRow, SOURCE_MANUAL, type StoredPolicy, accountOf, calendarSheet, fileNameOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName, pathPart, readIncomingCalendar } from './service-support';
+import { brokenConfigText, storedConfig, CONNECTOR_ENTITY, type Config, HASHED_PREFIX, INCOMING_MANUAL, type LinkRow, SOURCE_MANUAL, type StoredPolicy, accountOf, calendarSheet, fileNameOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName, pathPart, readIncomingCalendar } from './service-support';
 import { ConnectorServiceBase } from './service-base';
 
 /** Couche des réglages du service des connecteurs (voir `service.ts`). */
@@ -393,10 +393,13 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       const project = this.s.projects.get(r.project_id);
       this.s.projects.assertWritable(project);
       const before = this.config(r);
+      // Réglages abîmés (D-854) : à fournir de nouveau, jamais remplacés d'office ; un type devenu illisible n'est pas un type changé.
+      const broken = !storedConfig(r);
+      if (broken && !p.spreadsheet && !p.calendar) throw new PosError('VALIDATION', brokenConfigText(r.label));
       let cfg = p.spreadsheet || p.calendar ? this.configOf(r.kind, p) : before;
       if ('calendar' in cfg && 'calendar' in before) {
         const oldIncoming = incomingCalendar(before), nextIncoming = incomingCalendar(cfg);
-        if ((!!oldIncoming !== !!nextIncoming || oldIncoming?.typeKey !== nextIncoming?.typeKey) &&
+        if ((!!oldIncoming !== !!nextIncoming || (oldIncoming?.typeKey !== nextIncoming?.typeKey && !(broken && oldIncoming?.typeKey === ''))) &&
           (this.lastSync(r.id, 'applied') || this.s.db.get('SELECT 1 FROM connector_links WHERE connection_id = ? LIMIT 1', r.id))) {
           throw new PosError('VALIDATION', 'Le sens et le type d’un agenda déjà synchronisé ne changent pas : créez une nouvelle connexion.');
         }
@@ -409,7 +412,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
       if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.valueMappings === undefined && before.spreadsheet.valueMappings && cfg.spreadsheet.typeKey === before.spreadsheet.typeKey) {
         cfg = { spreadsheet: { ...cfg.spreadsheet, valueMappings: before.spreadsheet.valueMappings } };
       }
-      if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.typeKey !== before.spreadsheet.typeKey && this.lastSync(r.id, 'applied')) {
+      if ('spreadsheet' in cfg && 'spreadsheet' in before && cfg.spreadsheet.typeKey !== before.spreadsheet.typeKey && !(broken && before.spreadsheet.typeKey === '') && this.lastSync(r.id, 'applied')) {
         throw new PosError('VALIDATION', 'Le type d’objet d’une connexion déjà synchronisée ne change pas : créez une nouvelle connexion.');
       }
       const remote = p.remote ? { ...p.remote, url: p.remote.url.trim() } : this.remoteOf(r);
@@ -529,7 +532,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
           file = { path: p.filePath, exists: true, format: 'ics', headers, dataRows: read.table.rows.length, sheets: [], sheet: null };
         } catch (e) { problems.push(...errorMessages(e)); }
       }
-      const suggested = suggestMapping(headers, importTargets(def, type));
+      const suggested = suggestMapping(headers, importTargets(def, type), type.titleLabel);
       const fields = headers.map((column, i) => ({ column, target: suggested[i]!, master: 'file' as const }))
         .filter((f) => f.column !== 'UID' && f.target !== '' && f.target !== 'ref' && (f.target !== 'state' || hasStatus));
       return { type: { key: type.key, label: type.label }, targets, file,
@@ -543,7 +546,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
     if (p.filePath) {
       try {
         // En-tête reconnu sous une éventuelle ligne de titre : libellés des champs et colonne des références proposée.
-        const read = readExchange(p.filePath, false, p.sheet, ['Référence', ...importTargets(def, type).map((t) => t.label)]);
+        const read = readExchange(p.filePath, false, p.sheet, ['Référence', ...importTargets(def, type).map((t) => t.label), ...(type.titleLabel ? [type.titleLabel] : [])]);
         file = {
           path: p.filePath,
           exists: !!read,
@@ -554,7 +557,7 @@ export abstract class ConnectorSettings extends ConnectorServiceBase {
           sheet: read?.workbook?.sheet ?? null,
         };
         if (read && read.table.headers.length) {
-          const suggested = suggestMapping(read.table.headers, importTargets(def, type));
+          const suggested = suggestMapping(read.table.headers, importTargets(def, type), type.titleLabel);
           const idColumn = read.table.headers[suggested.indexOf('ref')] ?? 'Référence';
           const fields = read.table.headers
             .map((h, i) => ({ target: suggested[i]!, column: h, master: 'project' as const }))

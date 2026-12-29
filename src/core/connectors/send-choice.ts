@@ -300,9 +300,11 @@ function decodeBase64Utf8(b64: string): string | null {
  */
 export function readableMessage(message: string): { subject: string | null; body: string | null } {
   const head = message.slice(0, Math.max(0, message.indexOf('\r\n\r\n')));
-  const raw = /^Subject: (.*)$/m.exec(head)?.[1]?.replace(/\r$/, '') ?? null;
-  const encoded = raw === null ? null : /^=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=$/i.exec(raw);
-  const subject = raw === null ? null : encoded ? decodeBase64Utf8(encoded[1]!) : raw;
+  // Objet replié (D-852) : lignes de suite réunies, puis mots encodés décodés un à un, chacun portant des caractères entiers.
+  const raw = /^Subject: (.*)$/m.exec(head.replace(/\r\n(?=[ \t])/g, ''))?.[1]?.replace(/\r$/, '') ?? null;
+  const words = raw?.split(' ').map((w) => /^=\?UTF-8\?B\?([A-Za-z0-9+/=]*)\?=$/i.exec(w)?.[1]);
+  const decoded = words?.map((w) => (w === undefined ? undefined : decodeBase64Utf8(w)));
+  const subject = decoded?.every((w) => w !== undefined) ? (decoded.includes(null) ? null : decoded.join('')) : raw;
   const part = /(?:^|\r\n)Content-Type: text\/plain; charset=utf-8\r\nContent-Transfer-Encoding: base64\r\n(?:X-Mailer: [^\r\n]*\r\n)?\r\n([A-Za-z0-9+/=\r\n]*?)(?:\r\n)?(?:--|$)/.exec(message);
   const text = part ? decodeBase64Utf8(part[1]!) : null;
   return { subject, body: text === null ? null : text.replace(/\r\n/g, '\n') };

@@ -1067,7 +1067,9 @@ function compareRow(
     const baseV = link && Object.prototype.hasOwnProperty.call(link.base, f.target) ? link.base[f.target] : undefined;
     const fp = input.fingerprint;
     // Avec des empreintes, la base n'est jamais montrée et chaque côté se compare par l'empreinte de sa valeur.
-    const changedSince = (v: TargetValue, b: TargetValue | undefined) => !spellings(ctx, f.target, v).some((x) => (fp ? fp(f.target, x) === b : sameValue(x, b)));
+    // Titre : la base d'avant D-851 le garde avec ses signes invisibles, tel qu'il est encore écrit de chaque côté.
+    const written = (raw: string | undefined): TargetValue[] => (f.target === 'title' && raw !== undefined ? [raw] : []);
+    const changedSince = (v: TargetValue, b: TargetValue | undefined, raw?: string) => ![...spellings(ctx, f.target, v), ...written(raw)].some((x) => (fp ? fp(f.target, x) === b : sameValue(x, b)));
     const shown = { base: baseV === undefined || fp ? null : showTarget(ctx, f.target, baseV), project: showTarget(ctx, f.target, posV), file: idx < 0 ? '' : showTarget(ctx, f.target, fileV) };
     let final: TargetValue | undefined;
     let direction: ConnectorFieldChange['direction'] = 'none';
@@ -1092,8 +1094,8 @@ function compareRow(
       direction = f.master === 'project' ? 'to_file' : 'to_project';
       noteText = firstExchangeNote(f.master, input.mode, link ? 'field' : input.first ? 'connection' : 'line');
     } else {
-      const posChanged = changedSince(posV, baseV);
-      const fileChanged = changedSince(fileV, baseV);
+      const posChanged = changedSince(posV, baseV, item.title);
+      const fileChanged = changedSince(fileV, baseV, cells[idx]?.trim());
       if (posChanged && fileChanged) {
         direction = 'conflict';
         conflictId = `${id}|${f.target}`;

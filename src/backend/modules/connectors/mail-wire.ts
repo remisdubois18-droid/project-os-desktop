@@ -20,6 +20,8 @@ import { ImapFlow } from 'imapflow';
 import { isIP, connect as netConnect, type Socket } from 'node:net';
 import { connect as tlsConnect, type TLSSocket } from 'node:tls';
 import { PosError } from '../../../core/contracts/errors';
+import { impossibleAddress } from '../../../core/domain/mail-address';
+import { receivedTitle, stripInvisibleChars } from '../../../core/domain/text';
 import { scrubSecrets } from '../../../core/providers/transport';
 import { OUTCOME_UNKNOWN } from '../../../core/connectors/send-choice';
 import { isCertificateRefusal } from '../../util/certificate';
@@ -430,9 +432,42 @@ export function snippetOf(headers: Map<string, string>, body: Buffer, max = 600)
     }
   } else if (/^text\//i.test(ctype)) {
     text = decodeTransfer(body, headers.get('content-transfer-encoding'), param(ctype, 'charset'));
-    if (/^text\/html/i.test(ctype)) text = text.replace(/<[^>]*>?/g, (t) => (t.endsWith('>') ? ' ' : t));
+    if (/^text\/html/i.test(ctype)) text = htmlText(text);
   }
-  return text.replace(/\s+/g, ' ').trim().slice(0, max);
+  return stripInvisibleChars(text.replace(/\s+/g, ' ')).trim().slice(0, max);
+}
+
+const HIDDEN_TEXT_NOTE = '[Ce message contient du texte caché, montré ici.]';
+/** Balise dont le contenu ne s'affiche pas dans le message de l'expéditeur, mais se lit ici. */
+const HIDING_TAG = /display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?![.\d]|\s*\.)/i;
+
+/**
+ * Texte d'un message en HTML (D-851) : balises, commentaires, styles et scripts retirés, jusqu'au bout du texte lu quand l'un d'eux
+ * n'y est pas fermé. Un texte caché à la lecture reste, annoncé en tête. Une seule traversée : coût linéaire (D-650).
+ */
+function htmlText(html: string): string {
+  const token = /<!--|<(style|script|title)(?=[\s/>])|<[^>]*(?:>|$)/gi;
+  const out: string[] = [];
+  let at = 0;
+  let hidden = false;
+  for (let m = token.exec(html); m; m = token.exec(html)) {
+    const tag = m[0];
+    out.push(html.slice(at, m.index), ' ');
+    at = token.lastIndex;
+    if (tag === '<!--' || m[1]) {
+      const close = tag === '<!--' ? /-->/g : new RegExp(`</${m[1]}(?=[\\s/>])`, 'gi');
+      close.lastIndex = at;
+      const end = close.exec(html) ? html.indexOf('>', close.lastIndex - 1) : -1;
+      at = end < 0 ? html.length : end + 1;
+    } else if (!tag.endsWith('>')) {
+      // Rien ne ferme ce signe : balise coupée par la fin de la lecture, ou « plus petit que » écrit dans le texte.
+      if (!/^<[/!a-z]/i.test(tag)) out.push(tag);
+    } else hidden ||= HIDING_TAG.test(tag) || /\shidden[\s/>=]/i.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'));
+    if (at >= html.length) break;
+    token.lastIndex = at;
+  }
+  out.push(html.slice(at));
+  return `${hidden ? `${HIDDEN_TEXT_NOTE} ` : ''}${out.join('')}`;
 }
 
 /**
@@ -467,8 +502,8 @@ export async function imapList(s: MailServer, password: MailAuth, mailbox: strin
         messages.push({
           uid: m.uid,
           size: m.size ?? 0,
-          from: decodeWords(h.get('from') ?? ''),
-          subject: decodeWords(h.get('subject') ?? ''),
+          from: receivedTitle(decodeWords(h.get('from') ?? '')),
+          subject: receivedTitle(decodeWords(h.get('subject') ?? '')),
           date: (() => {
             const d = h.get('date');
             const t = d ? Date.parse(d) : NaN;
@@ -697,12 +732,54 @@ async function smtpExpect(w: Wire, cmd: string | null, ok: number[], what: strin
 
 /** Adresse électronique simple (`nom@domaine`), sans retour à la ligne ni chevron. */
 export function validAddress(a: string): boolean {
-  return /^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/.test(a.trim());
+  return !impossibleAddress(a.trim()) && /^[^\s<>@"(),;:\\]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$|^[^\s<>@"(),;:\\]+@(localhost|127\.0\.0\.1)$/.test(a.trim());
 }
 
-/** En-tête encodé si nécessaire (RFC 2047, UTF-8, base64). */
-function encodeHeader(v: string): string {
-  return /^[\x20-\x7e]*$/.test(v) ? v : `=?UTF-8?B?${Buffer.from(v, 'utf8').toString('base64')}?=`;
+/** Longueur conseillée d'une ligne d'en-tête (RFC 5322 : 78 signes ; RFC 2047 : 76 avec un mot encodé). */
+const HEADER_LINE = 76;
+/** Longueur jamais dépassée, sous la limite de 998 signes de RFC 5322. */
+const HEADER_LINE_MAX = 900;
+
+/**
+ * En-tête « Objet » (D-852) : en clair et replié aux espaces, ou en mots encodés (RFC 2047, UTF-8, base64) de 75 signes au plus,
+ * un par ligne, qui ne coupent jamais un caractère. Un objet court garde la même forme qu'avant.
+ */
+function subjectHeader(subject: string): string {
+  const name = 'Subject: ';
+  if (/^[\x20-\x7e]*$/.test(subject)) {
+    const lines = [name];
+    // Coupure devant l'espace qui précède un mot : la ligne repliée se relit à l'identique.
+    for (const piece of subject.split(/(?= [^ ])/)) {
+      if (lines.at(-1)! !== name && lines.at(-1)!.length + piece.length > HEADER_LINE) lines.push(piece);
+      else lines[lines.length - 1] += piece;
+    }
+    if (lines.every((l) => l.length <= HEADER_LINE_MAX)) return lines.join('\r\n');
+  }
+  const words = [''];
+  for (const c of subject) {
+    // 39 octets sur la première ligne, après « Subject: » ; 45 ensuite (60 signes en base64, 72 avec l'enveloppe).
+    if (Buffer.byteLength(words.at(-1)! + c, 'utf8') > (words.length === 1 ? 39 : 45)) words.push('');
+    words[words.length - 1] += c;
+  }
+  return name + words.map((w) => `=?UTF-8?B?${Buffer.from(w, 'utf8').toString('base64')}?=`).join('\r\n ');
+}
+
+/** En-tête « À », replié entre deux adresses. */
+function recipientsHeader(to: readonly string[]): string {
+  const lines = ['To:'];
+  to.forEach((address, i) => {
+    const piece = ` ${address}${i < to.length - 1 ? ',' : ''}`;
+    if (i > 0 && lines.at(-1)!.length + piece.length > HEADER_LINE) lines.push(piece);
+    else lines[lines.length - 1] += piece;
+  });
+  return lines.join('\r\n');
+}
+
+/** Nom de fichier hors ASCII (RFC 2231) ; en plusieurs morceaux quand une seule ligne serait trop longue. */
+function encodedFileName(fileName: string): string {
+  const encoded = encodeURIComponent(fileName);
+  if (encoded.length <= HEADER_LINE_MAX) return ` filename*=UTF-8''${encoded}`;
+  return (encoded.match(/(?:%[0-9A-F]{2}|[^%]){1,200}/g) ?? []).map((part, i) => ` filename*${i}*=${i === 0 ? "UTF-8''" : ''}${part}`).join(';\r\n');
 }
 
 export interface OutgoingMail {
@@ -727,8 +804,8 @@ export function buildMessage(m: OutgoingMail): string {
   const b64 = Buffer.from(m.body.replace(/\r?\n/g, '\r\n'), 'utf8').toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
   return [
     `From: ${m.from}`,
-    `To: ${m.to.join(', ')}`,
-    `Subject: ${encodeHeader(m.subject)}`,
+    recipientsHeader(m.to),
+    subjectHeader(m.subject),
     `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: ${m.messageId}`,
     'MIME-Version: 1.0',
@@ -749,7 +826,7 @@ export interface OutgoingAttachment {
 
 /**
  * Message complet avec **une** pièce jointe (CONN-M365-2 ; RFC 2046, `multipart/mixed` : le texte, puis la pièce), à côté
- * de `buildMessage` dont il reprend les règles : en-têtes encodés par `encodeHeader`, texte UTF-8 et pièce en base64,
+ * de `buildMessage` dont il reprend les règles : en-têtes encodés et repliés, texte UTF-8 et pièce en base64,
  * lignes de 76 caractères. `boundary` est fourni par l'appelant (stable pour un même contenu, afin que l'aperçu et
  * l'envoi donnent le même message) ; un nom de fichier hors ASCII est donné sous les deux formes (repli ASCII et
  * RFC 2231). Lève si la frontière, le nom ou le type porteraient un retour à la ligne ou un guillemet.
@@ -763,11 +840,11 @@ export function buildMessageWithAttachment(m: OutgoingMail, a: OutgoingAttachmen
   const ascii = /^[\x20-\x7e]*$/.test(a.fileName);
   const disposition = ascii
     ? `Content-Disposition: attachment; filename="${a.fileName}"`
-    : `Content-Disposition: attachment; filename="${a.fileName.replace(/[^\x20-\x7e]/g, '_')}";\r\n filename*=UTF-8''${encodeURIComponent(a.fileName)}`;
+    : `Content-Disposition: attachment; filename="${a.fileName.replace(/[^\x20-\x7e]/g, '_')}";\r\n${encodedFileName(a.fileName)}`;
   return [
     `From: ${m.from}`,
-    `To: ${m.to.join(', ')}`,
-    `Subject: ${encodeHeader(m.subject)}`,
+    recipientsHeader(m.to),
+    subjectHeader(m.subject),
     `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: ${m.messageId}`,
     'MIME-Version: 1.0',
@@ -802,8 +879,8 @@ export function buildMessageWithCalendar(m: OutgoingMail, calendar: string, boun
   const lines = (b: Buffer) => b.toString('base64').replace(/.{1,76}/g, (x) => `${x}\r\n`);
   return [
     `From: ${m.from}`,
-    `To: ${m.to.join(', ')}`,
-    `Subject: ${encodeHeader(m.subject)}`,
+    recipientsHeader(m.to),
+    subjectHeader(m.subject),
     `Date: ${new Date(m.date).toUTCString().replace('GMT', '+0000')}`,
     `Message-ID: ${m.messageId}`,
     'MIME-Version: 1.0',

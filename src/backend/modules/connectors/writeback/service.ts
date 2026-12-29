@@ -54,8 +54,8 @@ interface ReadRecord {
 }
 type Base = Record<string, unknown>;
 
-/** Valeur changée depuis le dernier échange ; une personne renommée ou fusionnée n'est pas un changement. */
-const changedSince = (ctx: ValueContext, target: string, value: TargetValue, known: unknown, fp: Fingerprint): boolean => !spellings(ctx, target, value).some((v) => known === fp(target, v));
+/** Valeur changée depuis le dernier échange ; une personne renommée ou fusionnée n'est pas un changement. `title` : titre tel qu'écrit (base d'avant D-851). */
+const changedSince = (ctx: ValueContext, target: string, value: TargetValue, known: unknown, fp: Fingerprint, title: string): boolean => ![...spellings(ctx, target, value), ...(target === 'title' ? [title] : [])].some((v) => known === fp(target, v));
 
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const NOT_SENT = 'Rien n’a été envoyé pour cette ligne.';
@@ -101,8 +101,8 @@ export class WritebackService extends WritebackSettingsService {
     if (theirs.ok && sameOutgoing(field.kind, mine, theirs.value)) return null;
     const known = base?.[field.target];
     const lost = base !== null && (known === undefined || known === REKEYED_BASE);
-    const mineChanged = base === null || lost || changedSince(ctx, field.target, mine, known, fp);
-    const theirsChanged = base !== null && (lost || !theirs.ok || changedSince(ctx, field.target, theirs.value, known, fp));
+    const mineChanged = base === null || lost || changedSince(ctx, field.target, mine, known, fp, item.title);
+    const theirsChanged = base !== null && (lost || !theirs.ok || changedSince(ctx, field.target, theirs.value, known, fp, cell.trim()));
     const change: WritebackChange = { target: field.target, label: field.label, before: shownCell(ctx, field, cell, theirs, statuses), after: showTarget(ctx, field.target, mine), state: 'send', choice: null, note: null };
     if (!mineChanged) return { change: { ...change, state: 'tool', note: 'Changé dans l’outil seulement : la prochaine lecture le reprendra.' }, out: null };
     if (isCutCell(cell)) return { change: { ...change, before: `${cell.slice(0, 200)}…`, state: 'blocked', note: 'Texte de l’outil trop long pour être lu en entier : il n’est jamais réécrit.' }, out: null };
@@ -134,7 +134,7 @@ export class WritebackService extends WritebackSettingsService {
       if (!item || item.deletedAt || !link.row_key) return [];
       const base = parseJson<Base>(link.base, {});
       const pending = unknown.filter((u) => u.kind === 'update' && u.item_id === item.id);
-      return pending.length || fields.some((f) => changedSince(ctx, f.target, itemValue(item, f.target), base[f.target], fp)) ? [{ item, base, toolId: link.row_key, pending }] : [];
+      return pending.length || fields.some((f) => changedSince(ctx, f.target, itemValue(item, f.target), base[f.target], fp, item.title)) ? [{ item, base, toolId: link.row_key, pending }] : [];
     });
     // Un envoi d'issue inconnue est relu en premier : il ne doit pas attendre derrière une longue liste.
     candidates.sort((a, b) => Number(b.pending.length > 0) - Number(a.pending.length > 0));

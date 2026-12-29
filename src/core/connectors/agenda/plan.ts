@@ -11,7 +11,8 @@
  * - le titre d'un jalon vient de la méthode : seule sa date se change depuis l'agenda.
  */
 import { formatDateFr } from '../../domain/dates';
-import type { AgendaDraft, AgendaEvent } from './port';
+import { receivedTitle } from '../../domain/text';
+import type { AgendaDraft, AgendaEvent, AgendaUnread } from './port';
 import { dayWhen, daysBetween, firstDay, hasHours, isDay, lastDay, meetingWhen, momentsOf, shiftMoment, whenKey, whenLabel, type AgendaWhen } from './moments';
 
 export const AGENDA_OBJECT_KINDS = ['action', 'meeting', 'milestone'] as const;
@@ -83,6 +84,8 @@ export interface AgendaPlanInput {
   events: readonly AgendaEvent[];
   /** Événements reliés absents de la période, relus un par un (`linksToCheck`) ; `null` : supprimé de l'agenda. */
   fetched: ReadonlyMap<string, AgendaEvent | null>;
+  /** Événements présents mais illisibles (D-850) : leur objet n'est ni dit supprimé de l'agenda, ni envoyé de nouveau. */
+  unread?: readonly AgendaUnread[];
   /** Événements déjà connus d'un objet par une invitation envoyée depuis Project OS : identifiant ou UID → clé de l'objet. */
   known?: ReadonlyMap<string, string>;
   include: AgendaInclude;
@@ -149,7 +152,7 @@ export interface AgendaPlan {
   otherProjects: number;
 }
 
-const clean = (t: string): string => t.replace(/\s+/gu, ' ').trim();
+const clean = (t: string): string => receivedTitle(t).replace(/\s+/gu, ' ');
 const inWindow = (date: string, p: Pick<AgendaPlanInput, 'from' | 'to'>) => date >= p.from && date < p.to;
 const includeOf = (i: AgendaInclude, kind: AgendaObjectKind) => (kind === 'action' ? i.actions : kind === 'meeting' ? i.meetings : i.milestones);
 
@@ -170,15 +173,23 @@ export const createdWhen = (e: AgendaEvent, stationZone: string): AgendaWhen => 
 export const createdTitle = (e: AgendaEvent): string => (e.private ? PRIVATE_TITLE : eventTitle(e, null) || UNTITLED);
 export const baseOf = (o: Pick<AgendaObject, 'title' | 'when' | 'place'>): AgendaBase => ({ title: o.title, when: o.when, place: o.place });
 
+/** Dit si l'événement d'un objet est de ceux que l'agenda porte sans qu'on sache le lire. */
+function isUnread(unread: readonly AgendaUnread[] = []): (key: string, eventId: string | null | undefined) => boolean {
+  const keys = new Set(unread.map((u) => u.ownKey));
+  const ids = new Set(unread.map((u) => u.id));
+  return (key, eventId) => keys.has(key) || (!!eventId && (ids.has(eventId) || ids.has(eventId.split('#')[0]!)));
+}
+
 /** Liens dont l'événement est absent de la période lue : à relire un par un, sans quoi un événement déplacé serait dit supprimé. */
-export function linksToCheck(p: Pick<AgendaPlanInput, 'links' | 'events' | 'objects' | 'gone' | 'from' | 'to' | 'include'>): string[] {
+export function linksToCheck(p: Pick<AgendaPlanInput, 'links' | 'events' | 'objects' | 'gone' | 'from' | 'to' | 'include' | 'unread'>): string[] {
   const read = new Set(p.events.map((e) => e.id));
   const own = new Set(p.events.map((e) => e.ownKey).filter(Boolean));
+  const unread = isUnread(p.unread);
   const objects = new Map(p.objects.map((o) => [o.key, o]));
   const gone = new Map(p.gone.map((g) => [g.key, g]));
   return p.links
     .filter((l) => {
-      if (l.state !== 'followed' || !l.eventId || read.has(l.eventId) || own.has(l.key)) return false;
+      if (l.state !== 'followed' || !l.eventId || read.has(l.eventId) || own.has(l.key) || unread(l.key, l.eventId)) return false;
       const o = objects.get(l.key);
       // Élément effacé : aucune date gardée. Son événement est signalé quand la période le montre, sans relecture une à une.
       if (!l.base && gone.get(l.key)?.erased) return false;
@@ -260,6 +271,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
   const gone = new Map(p.gone.map((g) => [g.key, g]));
   const links = new Map(p.links.map((l) => [l.key, l]));
   const taken = new Set<string>();
+  const unread = isUnread(p.unread);
 
   const push = (row: Partial<AgendaRow> & Pick<AgendaRow, 'id' | 'kind' | 'objectKind' | 'title' | 'decision' | 'allowed'>, source: AgendaRowSource) => {
     const e = source.event;
@@ -301,6 +313,7 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
     }
     const event = (link?.eventId ? (byId.get(link.eventId) ?? p.fetched.get(link.eventId)) : undefined) ?? byOwn.get(o.key);
     if (event) taken.add(event.id);
+    if (!event && unread(o.key, link?.eventId)) continue;
     if (event && !event.cancelled) compared(o, event, link);
     else if (event || (link?.eventId && p.fetched.has(link.eventId))) {
       push(
@@ -376,7 +389,9 @@ export function planAgenda(p: AgendaPlanInput): AgendaPlan {
   for (const o of free) {
     if (linkable.has(o.key) || o.done || !inWindow(o.when.date, p)) continue;
     if (!p.writable) continue;
-    push({ ...shown(o), kind: 'new_in_project', decision: 'send', allowed: ['send', 'skip', 'unfollow'] }, { object: o, event: null, link: null });
+    // Un événement illisible au même titre et au même jour est sans doute le sien : l'envoi reste possible, jamais d'office.
+    const alike = p.unread?.some((u) => u.date === o.when.date && clean(u.title).toLocaleLowerCase('fr') === clean(o.title).toLocaleLowerCase('fr'));
+    push({ ...shown(o), kind: 'new_in_project', ...(alike ? { notes: ['L’agenda porte déjà un événement au même titre et à la même date, qui n’a pas pu être lu : l’envoyer ferait un doublon.'] } : {}), decision: alike ? 'skip' : 'send', allowed: ['send', 'skip', 'unfollow'] }, { object: o, event: null, link: null });
   }
 
   // 5. Événements à proposer comme réunions : jamais retenus d'office.

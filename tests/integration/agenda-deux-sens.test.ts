@@ -86,6 +86,30 @@ describe('CalDAV', () => {
     expect(await analyse(c)).toMatchObject({ rows: [], unchanged: 2 });
   });
 
+  it('événement au fuseau inconnu : nommé et laissé, les autres sont comparés ; jamais pris pour une suppression', async () => {
+    const m = await meeting();
+    const x = await action('Relire', '2026-11-12');
+    const c = await connect();
+    await apply(await analyse(c));
+    dav.put(nameOf(m.id), dav.eventOf(nameOf(m.id)).replace(/BEGIN:VTIMEZONE[\s\S]*END:VTIMEZONE\r\n/, '').replaceAll('TZID=Europe/Paris', 'TZID=Inconnu/Ailleurs'));
+    dav.put(nameOf(x.id), dav.eventOf(nameOf(x.id)).replace('Relire', 'Relire vite'));
+    dav.put('autre.ics', vevent({ uid: 'autre', summary: 'Comité\u202e', start: ';TZID=Inconnu/Ailleurs:20261113T090000' }));
+    const a = await analyse(c);
+    expect(a.unread).toMatchObject([{ title: 'Point projet', date: '2026-11-10', reason: expect.stringContaining('Inconnu/Ailleurs') }, { title: 'Comité', date: '2026-11-13' }]);
+    expect(a.rows.map((r) => [r.kind, r.title])).toEqual([['linked', 'Relire']]);
+    expect((await apply(a)).counts).toMatchObject({ done: 1, failed: 0 });
+    expect((await app.call('items.get', { id: x.id })).title).toBe('Relire vite');
+    // Hors de la période, l'événement est relu seul : même règle.
+    dav.put(nameOf(m.id), dav.eventOf(nameOf(m.id)).replaceAll('20261110', '20270610'));
+    expect(await analyse(c)).toMatchObject({ rows: [], unread: [{ title: 'Comité' }, { title: 'Point projet', date: '2027-06-10' }] });
+  });
+
+  it('événement étranger illisible, même titre et même jour : l’envoi n’est pas retenu d’office', async () => {
+    await meeting('Comité');
+    dav.put('autre.ics', vevent({ uid: 'autre', summary: 'Comité', start: ';TZID=Inconnu/Ailleurs:20261110T090000' }));
+    expect((await analyse(await connect())).rows).toMatchObject([{ kind: 'new_in_project', decision: 'skip', allowed: ['send', 'skip', 'unfollow'], notes: [expect.stringContaining('doublon')] }]);
+  });
+
   it('conflit : rien sans choix ; « garder Project OS » écrit l’agenda, « prendre l’agenda » écrit le projet', async () => {
     const x = await action('Relire', '2026-11-12');
     const c = await connect();

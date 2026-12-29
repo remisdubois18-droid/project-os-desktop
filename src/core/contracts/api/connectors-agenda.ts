@@ -101,6 +101,8 @@ export interface AgendaAnalysis {
   rows: AgendaRow[];
   unchanged: number;
   otherProjects: number;
+  /** Événements présents dans l'agenda, laissés de côté parce qu'illisibles (D-850). */
+  unread: { title: string; date: string | null; reason: string }[];
   /** Le projet ne peut pas être modifié (clôturé, archivé…). */
   problem: string | null;
   fingerprint: string;
