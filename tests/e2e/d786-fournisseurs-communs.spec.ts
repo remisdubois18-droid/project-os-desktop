@@ -95,8 +95,9 @@ test('un fournisseur de deux projets, sa fiche commune, ses marchés et ses aler
   await page.keyboard.press('Escape');
   await expect(marches.getByRole('button', { name: /Marché Refaire le réseau/ })).toBeFocused();
   await page.getByRole('button', { name: 'Tout montrer' }).click();
-  await page.getByRole('tab', { name: 'Alertes (3)' }).click();
-  await expect(page.getByRole('table', { name: 'Alertes des achats de tous les projets' }).getByRole('row')).toHaveCount(4);
+  // Trois factures reçues sur des marchés pas encore signés (D-866) s'ajoutent aux trois premières alertes.
+  await page.getByRole('tab', { name: 'Alertes (6)' }).click();
+  await expect(page.getByRole('table', { name: 'Alertes des achats de tous les projets' }).getByRole('row')).toHaveCount(7);
   await shot(page, 'd786-04-alertes');
 
   // Dans un projet : les coordonnées communes, et un fournisseur pris dans l'annuaire.
