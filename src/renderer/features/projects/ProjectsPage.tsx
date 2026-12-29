@@ -130,6 +130,9 @@ export function ProjectsPage() {
   const shown = searching ? listed.filter((p) => matchesProjectSearch(searchText, p)) : listed;
   // Liste complète non lue : la personne ne doit pas croire que l'espace n'a aucun projet.
   const onlyClosedExist = (everyone.failed && !everyone.data) || (everyone.data ?? []).some((p) => p.status !== 'active' && p.handedBack === undefined);
+  // Aucun projet actif : tant que la liste complète n'est pas lue, « mon premier projet » pourrait être faux.
+  const emptyActive = filter === 'active' && projects.data?.length === 0;
+  const everyoneRead = !!everyone.data || everyone.failed;
   const byId = useMemo(() => new Map((everyone.data ?? []).map((p) => [p.id, p] as const)), [everyone.data]);
   // Liste non lue : tous les favoris sont dits connus, sinon le 31e effacerait les 30 autres (`addFavorite`).
   const knownIds = useMemo(() => new Set(everyone.data ? byId.keys() : marks.favorites), [everyone.data, byId, marks.favorites]);
@@ -277,9 +280,9 @@ export function ProjectsPage() {
         </>
       )}
       {erasedAt && <ErasedCopiesNotice key={erasedAt} at={erasedAt} onClose={() => setErasedAt(null)} />}
-      {filter !== 'trashed' && projects.loading && !projects.data && <Spinner />}
+      {((filter !== 'trashed' && projects.loading && !projects.data) || (emptyActive && !everyoneRead)) && <Spinner />}
       {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter !== 'active' && <p className="muted">Aucun projet dans cette catégorie.</p>}
-      {filter !== 'trashed' && projects.data && projects.data.length === 0 && filter === 'active' && (
+      {emptyActive && everyoneRead && (
         // Des projets clôturés ou archivés existent : la personne ne doit pas croire avoir perdu son projet (W4-6, D-222).
         <EmptyState
           title={onlyClosedExist ? 'Aucun projet actif pour l’instant' : 'Aucun projet pour l’instant'}

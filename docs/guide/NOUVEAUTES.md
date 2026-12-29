@@ -16,6 +16,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Des rubriques changent de place : « Déploiement » et « Programme » dans « Planning », « Réserves et visites » dans « Tâches »,
   « Exigences et preuves » dans « Risques et décisions », « Enseignements » dans « Fiche projet ».
 - Le registre des décisions distingue la date d’une décision prise et celle d’une décision à prendre.
+- « Projets » ne propose plus un instant « Créer mon premier projet » quand il ne vous reste que des projets clôturés ou archivés.
 
 ### Assistants IA
 
@@ -124,6 +125,7 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Quand un collègue annule une réservation de salle ou de matériel que vous aviez faite, vous en êtes prévenu dans « Rappels », avec l’objet, la plage et qui a annulé ; vous écartez l’avis une fois lu.
 - Une salle ou un matériel que vous aviez réservé est mis hors service : « Rappels » vous le signale, pour que vous sachiez que votre réservation ne tient plus.
 - Dans l’annuaire des fournisseurs, quand deux fiches finissent par porter le même nom, l’écran vous propose de les réunir, sans jamais le faire de lui-même.
+- Dans une équipe, l’échéance d’un automatisme n’est notée « traitée » que par une personne qui a le droit de le déclencher.
 
 ## 0.10.7
 

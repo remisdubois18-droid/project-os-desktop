@@ -84,6 +84,11 @@ const VOULUES: Difference[] = [
     est: ({ ou, avant, apres }) => ou.startsWith('journal[+') && avant === undefined && (apres as HistoryEvent).entityKind === 'method' && (apres as HistoryEvent).action === 'installed' && (apres as { data?: { origin?: string } }).data?.origin === 'builtin',
   },
   { raison: 'Phrases d’aide de l’écran des demandes, écrites par le logiciel : la version 2 en ajoute une, sur les réponses en retard.', est: ({ ou }) => ou.startsWith('demandes / rules[') },
+  {
+    raison: 'Les champs calculés sont recomptés une fois, au centime (D-876) : la base note la règle appliquée. Une valeur changée resterait un écart.',
+    fois: 1,
+    est: ({ ou, avant, apres }) => ou === 'export / tables / workspace_meta[+computed_fields_rule]' && avant === undefined && (apres as { key?: string }).key === 'computed_fields_rule',
+  },
   { raison: 'La base inscrit chaque évolution de sa structure ; celles d’avant doivent rester inscrites à l’identique.', est: ({ ou, avant }) => ou.startsWith('export / tables / _migrations[+') && avant === undefined },
 ];
 /** Une restauration refait l'emplacement de chaque fichier, dans le dossier de l'Espace restauré et sous le même nom ; le contenu est comparé par son empreinte. */
