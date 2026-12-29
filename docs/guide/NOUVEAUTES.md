@@ -80,15 +80,6 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - « Supprimer définitivement » retire aussi un fichier ouvert dans un autre logiciel, à l’ouverture suivante. « Éléments supprimés » dit combien de fichiers attendent.
 - Les mots de passe gardés sur ce poste sont abîmés : l’application redemande celui de l’Espace de travail au lieu de refuser de l’ouvrir.
 
-## 0.10.7
-
-### Déroulés heure par heure
-
-- Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
-- Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
-- Une mise en production ou un jalon reporté emmène aussi son déroulé. Annulé ou à la corbeille, il arrête les rappels de son déroulé.
-- Dupliquer un projet ou le garder comme modèle reprend ses déroulés.
-
 ### Copies, fusions et déplacements
 
 - Un projet dupliqué ou gardé comme modèle repart sans les accords, les paiements ni les étapes déjà faites de l’ancien.
@@ -104,6 +95,18 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 ### Rappels
 
 - « Dans 2 jours de travail » compte les jours après aujourd’hui, comme les retards.
+
+### Déroulés heure par heure
+
+- Une mise en production ou un jalon reporté emmène aussi son déroulé. Annulé ou à la corbeille, il arrête les rappels de son déroulé.
+- Dupliquer un projet ou le garder comme modèle reprend ses déroulés.
+
+## 0.10.7
+
+### Déroulés heure par heure
+
+- Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
+- Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
 ## 0.10.6
 
