@@ -1,4 +1,4 @@
-/** Fenêtres ouvertes depuis « … » dans le Gantt : imprimer (D-943) et vérifier le planning (D-944), sur les données que la vue a déjà lues. */
+/** Fenêtres ouvertes depuis « … » dans le Gantt : imprimer (D-943), vérifier le planning (D-944), chance de tenir la date (D-1051), sur les données que la vue a déjà lues. */
 import type { Item } from '../../../../core/contracts/entities';
 import type { ViewDef } from '../../../../core/contracts/method';
 import type { CriticalPathResult } from '../../../../core/domain/critical-path';
@@ -8,9 +8,10 @@ import type { WorkCalendar } from '../../../../core/domain/workdays';
 import type { ProjectContext } from '../../types';
 import type { GanttModel, GanttRow } from '../gantt/gantt-model';
 import { GanttPrintDialog } from './GanttPrintDialog';
+import { PlanChanceDialog } from './PlanChanceDialog';
 import { PlanCheckDialog } from './PlanCheckDialog';
 
-export type PlanTool = 'print' | 'check';
+export type PlanTool = 'print' | 'check' | 'chance';
 
 export interface PlanToolsProps {
   tool: PlanTool;
@@ -22,13 +23,15 @@ export interface PlanToolsProps {
   cpm: CriticalPathResult;
   level: TimelinePrintLevel;
   reference: { id: string; name: string } | null;
+  /** Jours de l'équipe ; `null` : non lus. */
+  calendar: WorkCalendar | null;
   calendarOf: (id: string) => WorkCalendar | null;
   refOf: (id: string) => string;
   today: string;
   onClose: () => void;
 }
 
-export function PlanTools({ tool, ctx, view, items, rows, model, cpm, level, reference, calendarOf, refOf, today, onClose }: PlanToolsProps) {
+export function PlanTools({ tool, ctx, view, items, rows, model, cpm, level, reference, calendar, calendarOf, refOf, today, onClose }: PlanToolsProps) {
   const unread = cpm.status === 'no_calendar';
   if (tool === 'print') {
     const critical = new Set(cpm.tasks.flatMap((t) => (t.critical ? [t.id] : [])));
@@ -39,15 +42,18 @@ export function PlanTools({ tool, ctx, view, items, rows, model, cpm, level, ref
       />
     );
   }
+  const open = (id: string) => {
+    onClose();
+    ctx.openItem(id);
+  };
+  const itemOf = (id: string) => ctx.items.find((i) => i.id === id);
+  if (tool === 'chance') return <PlanChanceDialog {...{ ctx, model, calendar, calendarOf, today, itemOf, onClose }} def={ctx.method.definition} items={ctx.items} finish={cpm.finish} onOpen={open} />;
   return (
     <PlanCheckDialog
       findings={checkPlan({ def: ctx.method.definition, items, tasks: model.cpmTasks, parentIds: model.parentIds, links: model.cpmLinks, cpm, calendarOf, refOf, today })}
       unread={unread}
-      itemOf={(id) => items.find((i) => i.id === id)}
-      onOpen={(id) => {
-        onClose();
-        ctx.openItem(id);
-      }}
+      itemOf={itemOf}
+      onOpen={open}
       onClose={onClose}
     />
   );

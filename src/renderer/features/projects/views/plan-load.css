@@ -1,0 +1,53 @@
+@layer ecrans {
+/* Charge sous le Gantt (D-1052) : les périodes suivent l'échelle et le défilement du diagramme. */
+.plan-load {
+  margin-top: var(--space-1);
+  max-height: 240px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.plan-load > p {
+  margin: 0;
+  padding: var(--space-1) var(--space-3);
+}
+.plan-load-row {
+  position: relative;
+  height: 28px;
+  border-top: 1px solid var(--border);
+}
+.plan-load-name {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 0 var(--space-3);
+  line-height: 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--size-small);
+}
+.plan-load-track {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.plan-load-cell {
+  position: absolute;
+  top: 3px;
+  height: 22px;
+  line-height: 22px;
+  text-align: center;
+  font-size: var(--size-small);
+  border-radius: 3px;
+  background: var(--primary-soft);
+  color: var(--text);
+  overflow: hidden;
+}
+.plan-load-cell.is-over {
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-weight: var(--weight-strong);
+}
+}
