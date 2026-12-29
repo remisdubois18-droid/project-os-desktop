@@ -224,7 +224,9 @@ export async function peupler(page: Page, fichiers: string): Promise<Reperes> {
   await api('workcal.setTeam', { rhythm: null, closed: [{ from: '2026-12-28', to: '2026-12-31', part: 'day' }], worked: [], alsaceMoselle: false, holidaysOff: [] });
 
   const methodes = await api<{ key: string; version: string; name: string }[]>('methods.list', {});
-  await completer(api, fichiers, { portail, suivi, tache: hebergeur.id, former: former.id, colonne: relire, reunion: meeting.id, document: item.id, demande: demande.id, programme: programme.id, lea, methodes });
+  // La 0.9.1 n'a pas encore ces rubriques. Une version qui les a et resterait vide fait échouer l'essai (`COMPLETEES`).
+  const connues = await api('flow.list', { projectId: portail }).then(() => true, () => false);
+  if (connues) await completer(api, fichiers, { portail, suivi, tache: hebergeur.id, former: former.id, colonne: relire, reunion: meeting.id, document: item.id, demande: demande.id, programme: programme.id, lea, methodes });
 
   // Réglages de la personne : favori, rappel du matin, thème.
   await api('ui.setPreferences', { scope: 'projects', data: { format: 'project-os/ui-projects', version: 1, favorites: [demenagement], recent: [] } });
