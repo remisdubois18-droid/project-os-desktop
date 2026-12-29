@@ -5,12 +5,13 @@ import type { Handlers, ModuleContext } from '../../types';
 import { presenceOf } from '../life/presence';
 import { teamPort } from '../members/ports';
 import { teamExchangeOf } from './exchange';
+import { readTeamHealth } from './health';
 import { lookAtTeamPlace } from './place';
 import { addressOf, isServerPlace, lookAtServer, placeText } from './places';
 import { teamServerRefusal } from './server/causes';
 
 const CHECK_MS = 30_000;
-type TransportMethod = 'team.checkPlace' | 'team.exchange' | 'team.exchangeNow' | 'team.movePlace';
+type TransportMethod = 'team.checkPlace' | 'team.exchange' | 'team.exchangeNow' | 'team.movePlace' | 'team.health';
 
 export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<TransportMethod & keyof TeamApi>> {
   const exchange = () => teamExchangeOf(ctx.requireSession(), ctx.app.settings);
@@ -35,6 +36,7 @@ export function createTransportHandlers(ctx: ModuleContext): Partial<Handlers<Tr
     },
     'team.exchange': () => exchange().view(),
     'team.exchangeNow': () => exchange().now(),
+    'team.health': ({ measure }) => readTeamHealth(ctx, () => exchange().state(measure)),
     'team.movePlace': (p) => presenceOf(ctx.requireSession(), ctx).still(() => exchange().move(placeText(p), p.restart)),
   };
 }
