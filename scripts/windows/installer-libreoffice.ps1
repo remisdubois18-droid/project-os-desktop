@@ -146,10 +146,11 @@ if (Test-Path -LiteralPath $dossier) { Remove-Item -LiteralPath $dossier -Recurs
 New-Item -ItemType Directory -Path $dossier | Out-Null
 
 # Téléchargement : trois essais en cas d'incident réseau ; chaque essai repart d'un fichier vide.
+# L'archive limite parfois chaque liaison à 200 ko/s (29 décembre 2026) : 30 minutes au lieu de 30 secondes, d'où 40 minutes admises.
 for ($essai = 1; $essai -le 3; $essai++) {
   try {
     $debut = Get-Date
-    Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing -TimeoutSec 900
+    Invoke-WebRequest -Uri $url -OutFile $msi -UseBasicParsing -TimeoutSec 2400
     Write-Recette ("téléchargé en {0:N0} s : {1}" -f ((Get-Date) - $debut).TotalSeconds, $url)
     break
   } catch {
