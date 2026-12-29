@@ -128,11 +128,16 @@ it('D-1170 : projets cités gardés à la mise à jour, puis un projet absent pe
   const goal = { programId: null, title: 'Délai', owner: '', kind: 'number' as const, unit: 'jours', start: 30, target: 10, startsOn: null, dueOn: null, projectIds: [projectId] };
   const freeze = { title: 'Paie', reason: '', startsOn: '2031-04-01', endsOn: '2031-04-02', projectIds: [projectId] };
   const g = await before.call('portfolio.saveGoal', goal);
-  const f = await before.call('portfolio.saveFreeze', freeze);
+  // L'application d'aujourd'hui écrit une colonne que cet espace n'a pas encore.
+  const old = before.requireSession().db;
+  old.run("INSERT INTO portfolio_freezes (id, title, reason, starts_on, ends_on, scope, created_at, created_by, updated_at, updated_by) VALUES ('fz', 'Paie', '', '2031-04-01', '2031-04-02', 'some', '2026-01-01T00:00:00.000Z', 'Ana', '2026-01-01T00:00:00.000Z', 'Ana')");
+  old.run("INSERT INTO portfolio_freeze_projects (freeze_id, project_id) VALUES ('fz', ?)", projectId);
   before.dispose();
   const app = env.makeApp();
   await app.call('workspace.open', { directory });
-  expect([await app.call('portfolio.goals', undefined), await app.call('portfolio.freezes', undefined)]).toEqual([[g], [f]]);
+  expect(await app.call('portfolio.goals', undefined)).toEqual([g]);
+  const f = (await app.call('portfolio.freezes', undefined))[0]!;
+  expect(f).toMatchObject({ id: 'fz', ...freeze });
   const { db } = app.requireSession();
   expect(db.all('PRAGMA foreign_key_check')).toEqual([]);
   expect(db.all("SELECT name FROM sqlite_master WHERE tbl_name IN ('portfolio_goal_projects', 'portfolio_freeze_projects') AND type = 'index' AND sql IS NOT NULL ORDER BY name").map((r) => (r as { name: string }).name)).toEqual(['portfolio_freeze_projects_project', 'portfolio_goal_projects_project']);

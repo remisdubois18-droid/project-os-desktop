@@ -6,7 +6,7 @@ import { closeForm } from '../../../components/close-form';
 import { useFormDraft } from '../../../components/leave-guard';
 import { Button, ErrorBanner, FormField, Modal } from '../../../components/ui';
 import { useRunner } from '../../../components/use-runner';
-import { keptProjects } from '../unseen-projects';
+import { KeptProjects } from '../KeptProjects';
 
 export interface FreezeProject {
   id: string;
@@ -89,7 +89,7 @@ export function FreezeDialog({ freeze, projects, onClose }: { freeze?: Portfolio
               ))}
             </div>
           )}
-          {!v.all && unseen > 0 && <p className="muted">{keptProjects(unseen)}</p>}
+          {!v.all && <KeptProjects count={unseen} onRemove={() => change({ projectIds: v.projectIds.filter((id) => projects.some((p) => p.id === id)) })} />}
           {nobody && <p className="muted">Cochez au moins un projet.</p>}
         </fieldset>
       </form>

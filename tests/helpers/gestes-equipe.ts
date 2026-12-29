@@ -99,12 +99,12 @@ export const GESTES_DU_PORTEFEUILLE: Gestes = [
   [6, 'noter un gain', (p, h) => appel(p, 'portfolio.recordGain', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_goals WHERE archived_at IS NULL ORDER BY id').id, on: `2026-11-0${1 + h.nombre(4)}`, amount: h.parmi([null, 100, -20])! })],
   [2, 'ranger un objectif', (p, h) => appel(p, 'portfolio.archiveGoal', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_goals ORDER BY id').id, archived: h.nombre(2) === 0 })],
   [5, 'interdire une période', (p, h) => {
-    const x = h.nombre(2) === 0 ? undefined : h.parmi(p.s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM portfolio_freezes ORDER BY id'));
+    const x = h.nombre(2) === 0 ? undefined : h.parmi(p.s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY id'));
     const jour = 1 + h.nombre(20);
     const deux = (n: number): string => String(n).padStart(2, '0');
     return appel(p, 'portfolio.saveFreeze', { ...(x ? { id: x.id, rev: x.rev } : {}), title: `Période ${h.nombre(50)}`, reason: '', startsOn: `2026-12-${deux(jour)}`, endsOn: `2026-12-${deux(jour + h.nombre(8))}`, projectIds: h.nombre(3) === 0 ? null : [pris(h.parmi(projets(p))).id] });
   }],
-  [2, 'supprimer une période', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_freezes ORDER BY id'); return appel(p, 'portfolio.removeFreeze', { id: x.id, rev: x.rev }); }],
+  [2, 'supprimer une période', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY id'); return appel(p, 'portfolio.removeFreeze', { id: x.id, rev: x.rev }); }],
   [2, 'compter un type', (p, h) => appel(p, 'portfolio.setReleaseTypes', { types: [{ key: h.parmi(['action', 'jalon', 'mise_en_production'])!, counted: h.nombre(2) === 0 }] })],
   [3, 'programme', (p, h) => appel(p, 'portfolio.saveProgram', { name: `Programme ${h.nombre(8)}`, envelope: h.parmi(MONTANTS)! })],
   [3, 'changer un programme', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id'); return appel(p, 'portfolio.saveProgram', { id: x.id, rev: x.rev, name: `Programme ${h.nombre(8)}`, sponsor: `Personne ${h.nombre(9)}` }); }],

@@ -401,7 +401,7 @@ export const portfolioMigrations: Migration[] = [
   },
   {
     id: 'portfolio.0011_objectifs_partages',
-    description: 'D-1170 : un objectif ou une période peut citer un projet absent de cet ordinateur',
+    description: 'D-1170 : un objectif ou une période peut citer un projet absent de cet ordinateur ; une période supprimée garde sa ligne',
     up(db) {
       db.exec(`
         CREATE TABLE portfolio_goal_projects_new (
@@ -423,6 +423,7 @@ export const portfolioMigrations: Migration[] = [
         ALTER TABLE portfolio_freeze_projects_new RENAME TO portfolio_freeze_projects;
         CREATE INDEX portfolio_goal_projects_project ON portfolio_goal_projects (project_id);
         CREATE INDEX portfolio_freeze_projects_project ON portfolio_freeze_projects (project_id);
+        ALTER TABLE portfolio_freezes ADD COLUMN archived_at TEXT;
       `);
     },
   },

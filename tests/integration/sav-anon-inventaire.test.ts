@@ -700,7 +700,7 @@ const INVENTAIRE: Record<string, Record<string, Manual>> = {
   portfolio_goal_projects: { goal_id: ID, project_id: ID },
   portfolio_goal_measures: { goal_id: ID, measured_on: DATE, value: NOMBRE, note: libre('remarque sur la mesure, saisie') },
   portfolio_goal_gains: { goal_id: ID, gained_on: DATE, amount: NOMBRE, note: libre('remarque sur le gain, saisie') },
-  portfolio_freezes: { id: ID, title: libre('nom de la période, saisi'), reason: libre('raison de la période, saisie'), starts_on: DATE, ends_on: DATE, scope: ETAT, created_at: DATE, updated_at: DATE, rev: REV },
+  portfolio_freezes: { id: ID, title: libre('nom de la période, saisi'), reason: libre('raison de la période, saisie'), starts_on: DATE, ends_on: DATE, scope: ETAT, archived_at: DATE, created_at: DATE, updated_at: DATE, rev: REV },
   portfolio_freeze_projects: { freeze_id: ID, project_id: ID },
   portfolio_release_types: { type_key: technique('clé d’un type de la méthode'), counted: ETAT },
   portfolio_selections: {

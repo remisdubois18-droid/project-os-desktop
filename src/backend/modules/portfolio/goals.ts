@@ -110,7 +110,9 @@ export function saveGoal(s: WorkspaceSession, p: GoalFields & { id?: string | un
     const gainUnit = p.gainUnit ?? before?.gainUnit ?? '€';
     const gainPlanned = p.gainPlanned === undefined ? (before?.gainPlanned ?? null) : p.gainPlanned;
     if (before && before.gains.length > 0 && gainUnit !== before.gainUnit) throw new PosError('VALIDATION', 'Des gains sont déjà notés dans cette unité : retirez-les avant de la changer.');
-    if (before && (before.kind !== p.kind || before.source !== source) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
+    // Un collègue a pu mesurer pendant qu'un autre passait l'objectif au suivi de ses projets : revenir à un nombre retrouve ses mesures (D-1170).
+    const back = before?.source === 'projects' && source === 'measures';
+    if (before && (before.kind !== p.kind || (before.source !== source && !back)) && before.measures.length > 0) throw new PosError('VALIDATION', 'Cet objectif a déjà des mesures : retirez-les avant de changer la façon de le mesurer.');
     const at = s.now();
     const by = s.actor.name;
     const values = [p.programId, p.title, p.owner, p.kind, source, unit, start, target, p.startsOn, p.dueOn, gainPlanned, gainUnit];

@@ -321,7 +321,7 @@ Un modèle de projet, de tâche, de page, de schéma, de rapport ou de sondage s
 - les objectifs, avec leurs mesures et leurs gains ;
 - les périodes sans mise en production, et les types comptés comme une mise en production.
 
-Un projet cité que vous n’avez pas s’affiche « Projet absent de cet ordinateur ».
+Quand une de ces lignes cite un projet que vous n’avez pas, l’écran dit qu’il est absent de cet ordinateur.
 
 **Reste sur chaque ordinateur :**
 

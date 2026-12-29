@@ -19,7 +19,7 @@ import { useEditElsewhere } from './edit-elsewhere';
 import { useGoalGains } from './GoalGains';
 import { GoalTag } from './GoalList';
 import { optionalNumber } from '../requests/RequestForm';
-import { keptProjects, unseenProjects } from '../unseen-projects';
+import { KeptProjects, unseenProjects } from '../KeptProjects';
 import { requiredNumber, typedNumber } from './program-text';
 
 export interface ProjectChoice {
@@ -88,6 +88,8 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
   const typed = !followed && !fact;
   const close = () => closeForm(dirty, onClose);
   const measured = !!goal?.measures.length;
+  // Mesuré par un collègue pendant qu'un autre le passait au suivi de ses projets : revenir à un nombre retrouve ces mesures.
+  const both = measured && goal?.source === 'projects';
   const start = requiredNumber(v.start);
   const target = requiredNumber(v.target);
   const same = typed && !start.error && !target.error && start.value === target.value ? 'Elle doit différer de la valeur de départ.' : undefined;
@@ -138,18 +140,18 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
         <fieldset className="demand-part goal-kind" aria-describedby={measured ? 'gl-kind-why' : undefined}>
           <legend>Comment le mesurer ?</legend>
           <label>
-            <input type="radio" name="gl-kind" checked={typed} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'measures' }))} /> Par un nombre
+            <input type="radio" name="gl-kind" checked={typed} disabled={measured && !both} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'measures' }))} /> Par un nombre
           </label>
           <label>
             <input type="radio" name="gl-kind" checked={fact} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'fact', source: 'measures' }))} /> Par oui ou non
           </label>
           <label>
-            <input type="radio" name="gl-kind" checked={followed} disabled={measured} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'projects' }))} /> Par l’avancement de ses projets
+            <input type="radio" name="gl-kind" checked={followed} disabled={measured && !both} onChange={() => setV((x) => ({ ...x, kind: 'number', source: 'projects' }))} /> Par l’avancement de ses projets
           </label>
           {followed && <p className="muted">Rien à saisir : l’objectif suit la part des éléments terminés dans les projets cochés plus bas.</p>}
           {measured && (
             <p id="gl-kind-why" className="muted">
-              Des mesures sont déjà notées : retirez-les d’abord pour changer ce choix.
+              {both ? 'Des mesures ont aussi été saisies : choisissez « Par un nombre » pour les retrouver.' : 'Des mesures sont déjà notées : retirez-les d’abord pour changer ce choix.'}
             </p>
           )}
         </fieldset>
@@ -196,7 +198,7 @@ export function GoalFormDialog({ goal, programId, programs, projects, today, onC
           </FormField>
         </div>
         {near.length === 0 && followed && unseen === 0 && <p className="muted">Aucun projet à cocher : rattachez d’abord un projet à ce programme, ou choisissez « Aucun » comme programme.</p>}
-        {unseen > 0 && <p className="muted">{keptProjects(unseen)}</p>}
+        <KeptProjects count={unseen} onRemove={() => set('cited', cited.filter((id) => projects.some((p) => p.id === id)))} />
         {near.length > 0 && (
           <fieldset className="demand-part" aria-describedby={noProject ? 'gl-projects-why' : undefined}>
             <legend>{followed ? 'Projets qui font avancer l’objectif' : 'Projets qui y contribuent'}</legend>

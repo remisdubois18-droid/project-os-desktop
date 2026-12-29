@@ -301,12 +301,12 @@ export const ADMIN_TABLE_RULES: Readonly<Record<string, AdminTableRule>> = {
   portfolio_request_decisions: { key: byId, frozen: true, signer: 'decided_by' },
   portfolio_arbitrations: { key: byId, frozen: true, signer: 'created_by' },
   portfolio_arbitration_projects: { key: ['arbitration_id', 'project_id'], frozen: true, within: { table: 'portfolio_arbitrations', column: 'arbitration_id' } },
-  // D-1170 : objectifs et périodes. Une mesure, un gain ou un projet cité se corrige et se retire ; un objectif se met de côté, une période se supprime.
+  // D-1170 : objectifs et périodes. Une mesure, un gain ou un projet cité se corrige et se retire ; un objectif se met de côté ; une période supprimée garde sa ligne.
   portfolio_goals: { key: byId, signer: 'created_by', settled: ['created_at'] },
   portfolio_goal_projects: { key: ['goal_id', 'project_id'], remove: true },
   portfolio_goal_measures: { key: ['goal_id', 'measured_on'], remove: true },
   portfolio_goal_gains: { key: ['goal_id', 'gained_on'], remove: true },
-  portfolio_freezes: { key: byId, signer: 'created_by', settled: ['created_at'], remove: true },
+  portfolio_freezes: { key: byId, signer: 'created_by', settled: ['created_at'] },
   portfolio_freeze_projects: { key: ['freeze_id', 'project_id'], remove: true },
   portfolio_release_types: { key: ['type_key'] },
 };
