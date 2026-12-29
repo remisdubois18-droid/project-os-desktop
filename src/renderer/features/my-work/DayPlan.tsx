@@ -24,6 +24,7 @@ import { tickable, type MyWork } from './data';
 import { usePrefs } from '../../shell/menu/usePreferences';
 import { DayLoadLine } from './DayLoad';
 import { weekMeetings } from './MyWorkWeek';
+import { CarryDayDialog } from './CarryDayDialog';
 import { WeekReview } from './WeekReview';
 import { DayDialog, OwnTaskDialog } from './DayDialogs';
 import { OwnToProjectDialog } from './OwnToProjectDialog';
@@ -55,6 +56,7 @@ export function DayPlan({ work, whole, attended, day: data, people, onOpen }: { 
   const [editing, setEditing] = useState<DayLine | null>(null);
   const [sending, setSending] = useState<DayLine | null>(null);
   const [reviewing, setReviewing] = useState(false);
+  const [carrying, setCarrying] = useState(false);
   const view = dayView(data, today);
   const length = usePrefs()?.dayMinutes ?? DAY_MINUTES;
   const load = dayLoad(view.today, weekMeetings(attended).filter(({ m }) => m.date === today).map(({ m }) => ({ id: m.item.id, hours: m.hours })), length);
@@ -204,6 +206,10 @@ export function DayPlan({ work, whole, attended, day: data, people, onOpen }: { 
       <button type="button" className="link-button small day-plan-review" onClick={() => setReviewing(true)}>
         Faire le point sur la semaine
       </button>
+      <button type="button" className="link-button small day-plan-review" onClick={() => setCarrying(true)}>
+        Emporter ma journée
+      </button>
+      {carrying && <CarryDayDialog work={whole} meetings={attended} day={data} onClose={() => setCarrying(false)} />}
       {reviewing && (
         <WeekReview
           work={whole}

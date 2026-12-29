@@ -25,5 +25,9 @@
 .visits-grid-add { margin-bottom: var(--space-3); }
 .visits-lot { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--space-3); padding: 0; list-style: none; }
 .visits-lot .kanban-cover-image { height: 150px; border-radius: var(--radius); }
+.visits-phone { margin-bottom: var(--space-4); }
+.visits-phone > label { display: block; margin-bottom: var(--space-3); }
+.visits-phone h3 { margin-bottom: var(--space-1); }
+.visits-phone-notes { white-space: pre-wrap; overflow-wrap: anywhere; }
 .visits-late { color: var(--warning); }
 }

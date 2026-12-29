@@ -16,3 +16,16 @@
 .week-review-day > strong { display: inline-block; margin-right: 8px; }
 .week-review-day > strong::first-letter { text-transform: uppercase; }
 }
+
+/* « Emporter ma journée » (D-1130). */
+.carry-day {
+  display: grid;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0;
+  padding: 0;
+  border: 0;
+}
+.carry-day legend {
+  margin-bottom: var(--sp-2);
+  font-weight: 600;
+}

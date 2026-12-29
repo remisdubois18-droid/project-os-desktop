@@ -22,7 +22,8 @@ export interface FormSheet {
 
 /** Au-delà, une liste à dérouler tient mieux que des boutons. */
 const RADIO_MAX = 7;
-const hashOf = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
+/** Empreinte d'un style ou d'un script, pour la règle de sécurité de la page. */
+export const hashOf = (text: string): string => `'sha256-${createHash('sha256').update(text, 'utf8').digest('base64')}'`;
 const paragraphs = (text: string, className: string): string => (text.trim() === '' ? '' : `<p class="${className}">${esc(text.trim())}</p>`);
 
 const choice = (kind: 'radio' | 'checkbox', name: string, value: string, label: string, required: boolean): string =>

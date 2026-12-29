@@ -32,6 +32,7 @@ import type { ProjectContext } from '../types';
 import { useRunner } from '../../components/use-runner';
 import { GridDialog } from './GridDialog';
 import { LiftDialog } from './LiftDialog';
+import { PhoneDialog } from './PhoneDialog';
 import { PhotosDialog } from './PhotosDialog';
 import { PlanDialog } from './PlanDialog';
 import { attachPhotos, PHOTO_FILTER } from './visit-photos';
@@ -71,6 +72,7 @@ const gridFieldOf = (def: MethodDefinition, config: VisitsConfig): string | null
 
 type End = (saved: boolean) => void;
 type Asked =
+  | { kind: 'phone'; end: End }
   | { kind: 'spots'; preset?: FieldValues; end: End }
   | { kind: 'grid'; row: VisitLine; item: Item; end: End }
   | { kind: 'photos'; row: VisitLine; links: string[]; failed: string[]; unshown: string | null; end: End }
@@ -398,6 +400,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
             + {name(v.typeKey)}
           </Button>
         )}
+        {newReserve && newVisit && r.visitField && <Button onClick={(e) => setAsked({ kind: 'phone', end: rowGestureFocus(e.currentTarget) })}>Noter avec un téléphone…</Button>}
         {total > 0 && <RegisterExportButton register="visits" project={ctx.project} />}
       </PageActions>
       <MoreHelp lead="Chaque réserve dit qui doit la lever, où elle est et pour quand.">
@@ -429,6 +432,7 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
         </>
       )}
       {asked?.kind === 'lift' && <LiftDialog row={asked.row} rev={asked.rev} to={asked.to} commentRequired={asked.comment} config={r} today={today} onClose={close} />}
+      {asked?.kind === 'phone' && <PhoneDialog projectId={ctx.project.id} projectName={ctx.project.name} visits={o.visits.filter((x) => x.status !== 'dropped')} pending={o.reserves.filter(isPending).length} onClose={() => close(true)} />}
       {asked?.kind === 'spots' && <PlanDialog ctx={ctx} config={r} rows={o.reserves} reserve={null} rev={null} preset={asked.preset} onClose={close} />}
       {asked?.kind === 'grid' && (
         <GridDialog

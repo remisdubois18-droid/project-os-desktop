@@ -113,6 +113,9 @@ BY_SERVICE.connectors!.push('connectors.writebackSet', 'connectors.writebackPrep
 // Formulaires à remplir sans Project OS (D-702) : toute écriture passe par `writable`, donc par `assertWritable`, dès qu'il y a un projet.
 MODULE_DIR.form = 'src/backend/modules/forms';
 BY_SERVICE.form = ['form.save', 'form.remove', 'form.restore', 'form.exportFile', 'form.acceptResponse'];
+// D-1131 (ajout seul) : import des notes d'une visite — `visits/service.ts` passe par `assertWritable` avant toute écriture.
+MODULE_DIR.visits = 'src/backend/modules/visits';
+BY_SERVICE.visits = ['visits.importNotes'];
 // SONDAGES (ajout seul) : sondages d'un projet — chaque écriture du service (`surveys/service.ts`) passe par `assertWritable`
 // (`writableProject`), bulletin anonyme compris (classé « propre au poste », donc sauté ici ; essai propre du projet prêté).
 MODULE_DIR.survey = 'src/backend/modules/surveys';

@@ -24,6 +24,7 @@ function createMyDayHandlers(ctx: ModuleContext): Handlers<keyof MyDayApi & stri
     'myday.clearTimer': async (p) => svc().clearTimer(p.itemId),
     'myday.follow': async (p) => svc().follow(p.itemId, p.on),
     'myday.seen': async (p) => svc().seen(p.itemId),
+    'myday.exportPage': async (p) => svc().exportPage(p),
   };
 }
 
