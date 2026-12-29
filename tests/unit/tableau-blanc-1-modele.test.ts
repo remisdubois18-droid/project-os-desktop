@@ -229,16 +229,16 @@ describe('TB-1 — refus de structure', () => {
 });
 
 describe('TB-1 — format plus récent', () => {
-  it('version 5 (3 : image, TB-7 ; 4 : sections, groupes, verrous, votes, D-592) : refus qui le dit et le marque (`newerFormat`), avant la forme stricte', () => {
+  it('version 6 (3 : image, TB-7 ; 4 : sections, D-592 ; 5 : plusieurs lignes, D-1086) : refus qui le dit et le marque (`newerFormat`), avant la forme stricte', () => {
     try {
-      checkWhiteboard({ schemaVersion: 5, kind: 'whiteboard', champFutur: true });
+      checkWhiteboard({ schemaVersion: 6, kind: 'whiteboard', champFutur: true });
       expect.unreachable();
     } catch (error) {
       expect(error).toBeInstanceOf(PosError);
       expect((error as PosError).code).toBe('VALIDATION');
-      expect((error as PosError).message).toMatch(/écrit par une version plus récente de l’application \(format 5 ; ce poste lit le format 4\)/);
-      expect((error as PosError).details).toEqual({ newerFormat: 5 });
-      expect(newerDiagramFormat((error as PosError).details)).toBe(5);
+      expect((error as PosError).message).toMatch(/écrit par une version plus récente de l’application \(format 6 ; ce poste lit le format 5\)/);
+      expect((error as PosError).details).toEqual({ newerFormat: 6 });
+      expect(newerDiagramFormat((error as PosError).details)).toBe(6);
     }
   });
 

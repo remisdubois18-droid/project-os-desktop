@@ -17,10 +17,9 @@ import { whiteboardSectionHolds } from './whiteboard-zones';
 
 const SHAPE_LABEL: Readonly<Record<WhiteboardShape, string>> = { rect: 'Rectangle', ellipse: 'Ellipse', diamond: 'Losange', note: 'Note', text: 'Texte' };
 
-/** Lignes lisibles d'un élément : celles d'une note qui portent un signe visible ; le libellé d'une forme ou d'un texte. */
+/** Lignes lisibles d'un élément : celles qui portent un signe visible. */
 function readableLines(node: WhiteboardNode): string[] {
-  const lines = node.shape === 'note' ? node.label.split('\n') : [node.label];
-  return lines.map((line) => line.trim()).filter((line) => line !== '');
+  return node.label.split('\n').map((line) => line.trim()).filter((line) => line !== '');
 }
 
 /** Élément cité dans une flèche : sa première ligne, « … » s'il en a d'autres. */

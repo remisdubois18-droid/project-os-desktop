@@ -252,7 +252,7 @@ Avec **Sélection**, une flèche se tire aussi du point de droite d’un éléme
 
 ### Écrire dans une note
 
-Dans une note, **Entrée** va à la ligne et **Ctrl + Entrée** valide. **Échap** abandonne ce que vous venez d’écrire.
+Dans une note, une forme ou un texte, **Entrée** va à la ligne et **Ctrl + Entrée** valide. **Échap** abandonne ce que vous venez d’écrire.
 
 Une note est jaune tant que vous ne changez pas sa **Couleur**.
 
@@ -350,7 +350,7 @@ Allez dans le plan avec la touche Tab, puis :
 | Choisir | Flèches haut et bas | Flèches haut et bas |
 | Aller au premier ou au dernier | Début, Fin | Début, Fin |
 | Ajouter | Alt + N, écrire, Entrée | Alt + N, flèches gauche et droite, Entrée |
-| Changer le texte | F2, écrire, Entrée | F2, écrire, Entrée (note : Ctrl + Entrée) |
+| Changer le texte | F2, écrire, Entrée | F2, écrire, Ctrl + Entrée |
 | Abandonner la saisie | Échap | Échap |
 | Relier | Alt + L, choisir, puis « Relier » | Alt + L, choisir, puis « Relier » |
 | Déplacer | Alt + flèches | Alt + flèches |

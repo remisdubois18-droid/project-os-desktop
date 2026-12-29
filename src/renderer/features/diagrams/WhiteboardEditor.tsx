@@ -8,7 +8,7 @@
  *   par le noyau. Annulation : 50 états, tracés partagés entre états (`pushUndo`).
  * - **Clavier** : le plan du tableau blanc (liste) porte la sélection ; Alt + N puis le choix (note, texte, rectangle, ellipse,
  *   losange, section) puis Entrée ajoute tout de suite (à la souris, le même bouton prend l'outil), F2 met le texte en saisie, Alt + L relie, Alt + flèches déplacent, Suppr supprime, Ctrl + Z annule,
- *   Ctrl + S enregistre. Dans une note, **Entrée fait un retour à la ligne** ; Ctrl + Entrée valide, Échap abandonne. Le
+ *   Ctrl + S enregistre. Dans un texte, **Entrée fait un retour à la ligne** ; Ctrl + Entrée valide, Échap abandonne. Le
  *   **crayon n'a pas d'équivalent au clavier**, et l'écran le dit. Chaque changement est annoncé (zone `aria-live`, tenue par
  *   l'éditeur des schémas : sa phrase de refus d'un collage y paraît aussi).
  * - Le plan est toujours présent : textes des éléments dans l'ordre de lecture, flèches, nombre de tracés (noyau).
@@ -25,7 +25,7 @@
  */
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import type { ApiResult } from '../../../core/contracts/api';
-import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, whiteboardWithGroups, type DiagramColor, type WhiteboardModel, type WhiteboardNode, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
+import { DIAGRAM_COLORS, DIAGRAM_LIMITS, displayLabel, WHITEBOARD_LIMITS, WHITEBOARD_STROKE_WIDTHS, whiteboardNodeBox, whiteboardOutlineEntries, whiteboardWithGroups, type DiagramColor, type WhiteboardModel, type WhiteboardShape, type WhiteboardStrokeWidth } from '../../../core/diagrams';
 import { toApiError, type ApiError } from '../../api/client';
 import { askConfirm } from '../../components/confirm-dialog';
 import type { WhiteboardView } from '../../components/diagram/whiteboard-canvas';
@@ -44,7 +44,7 @@ import { KeepAsTemplate } from './KeepAsTemplate';
 import { olderOpenSentence, RESTART_LABEL } from './open-latest-valid';
 import { linkableTasks, TASK_UNAVAILABLE, taskLabeler } from './task-labels';
 import { IMAGE_ADDRESS, IMAGE_READ_ONLY, imageRefusal, isAddressTransfer, isWhiteboardImageTransfer, prepareWhiteboardImageFile, transferFile, type WhiteboardImageEngine, type WhiteboardTransfer } from './whiteboard-image-input';
-import { addElement, addImage, addStroke, cleanNoteText, defaultColorLabel, describeImage, eraseStroke, linkElements, moveElement, moveImage, newWhiteboardId, placeElement, placeImage, pushUndo, removeElement, removeImage, renameElement, resizeElement, resizeImage, setArrowLabel, setElementColor, setNoteItem, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
+import { addElement, addImage, addStroke, defaultColorLabel, describeImage, eraseStroke, linkElements, moveElement, moveImage, newWhiteboardId, placeElement, placeImage, pushUndo, removeElement, removeImage, renameElement, resizeElement, resizeImage, setArrowLabel, setElementColor, setNoteItem, textFor, unlinkElements, type WhiteboardOpResult } from './whiteboard-ops';
 import { addNotes, addSection, clearVotes, duplicateMany, editSection, moveMany, removeMany, resizeSection, voteNote } from './whiteboard-arrange-ops';
 import { ArrangeActions, NotesDialog, TasksFromNotes, Timer, VotesPanel } from './WhiteboardExtras';
 import './whiteboard.css';
@@ -107,9 +107,6 @@ interface OlderOpen {
   newerFormat: number | null;
   restarted: boolean;
 }
-
-/** Texte tel que l'écran le range : note sur plusieurs lignes (lignes vides des deux bouts retirées), sinon une ligne. */
-const cleanFor = (node: Pick<WhiteboardNode, 'shape'>, text: string) => (node.shape === 'note' ? cleanNoteText(text) : cleanLabel(text));
 
 /** Place d'un élément ajouté au clavier : sous tous les éléments, au bord gauche du dessin ; dans les bornes du modèle. */
 function freeSpot(model: WhiteboardModel): { x: number; y: number } {
@@ -219,7 +216,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     if (selected && !readOnly && textDraft?.id === selected.id) {
       const text = textDraft.text;
       setTextDraft(null);
-      if (cleanFor(selected, text) !== selected.label) {
+      if (textFor(selected.shape, text) !== selected.label) {
         const op = renameElement(current, selected.id, text);
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
@@ -285,7 +282,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
 
   const draftPending =
     !readOnly &&
-    ((selected !== null && textDraft?.id === selected.id && cleanFor(selected, textDraft.text) !== selected.label) ||
+    ((selected !== null && textDraft?.id === selected.id && textFor(selected.shape, textDraft.text) !== selected.label) ||
       (selectedImage !== null && textDraft?.id === selectedImage.id && cleanLabel(textDraft.text) !== (selectedImage.label ?? '')) ||
       (selectedSection !== null && textDraft?.id === selectedSection.id && cleanLabel(textDraft.text) !== selectedSection.label) ||
       arrowDraft !== null);
@@ -624,13 +621,13 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     />
   );
   const textField =
-    selected === null ? null : selected.shape === 'note' ? (
+    selected === null ? null : (
       <textarea
         id="whiteboard-element-text"
         ref={(el) => void (textInput.current = el)}
         value={draft}
-        rows={Math.min(WHITEBOARD_LIMITS.noteLines, Math.max(3, draft.split('\n').length + 1))}
-        maxLength={2 * WHITEBOARD_LIMITS.noteChars}
+        rows={Math.min(WHITEBOARD_LIMITS.noteLines, Math.max(selected.shape === 'note' ? 3 : 2, draft.split('\n').length + 1))}
+        maxLength={2 * (selected.shape === 'note' ? WHITEBOARD_LIMITS.noteChars : DIAGRAM_LIMITS.labelChars)}
         readOnly={readOnly}
         aria-keyshortcuts="Control+Enter Escape"
         onChange={(e) => setTextDraft({ id: selected.id, text: e.target.value })}
@@ -639,27 +636,6 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
-            e.preventDefault();
-            commitText(true);
-          } else if (e.key === 'Escape') {
-            e.stopPropagation();
-            abandonText();
-          }
-        }}
-      />
-    ) : (
-      <input
-        id="whiteboard-element-text"
-        ref={(el) => void (textInput.current = el)}
-        value={draft}
-        maxLength={DIAGRAM_LIMITS.labelChars}
-        readOnly={readOnly}
-        onChange={(e) => setTextDraft({ id: selected.id, text: e.target.value })}
-        onBlur={() => {
-          if (!abandoned.current) commitText(false);
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') {
             e.preventDefault();
             commitText(true);
           } else if (e.key === 'Escape') {
@@ -854,7 +830,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
                 <ul className="diagrams-shortcuts small">
                   <li>Flèches haut et bas, dans le plan : choisir un élément</li>
                   <li>Alt + N : ajouter (puis flèches gauche et droite, Entrée)</li>
-                  <li>F2 : modifier le texte ; Entrée valide (dans une note : Ctrl + Entrée ; Entrée fait un retour à la ligne)</li>
+                  <li>F2 : modifier le texte ; Entrée fait un retour à la ligne, Ctrl + Entrée valide</li>
                   <li>Alt + L : relier à un autre élément</li>
                   <li>Alt + flèches : déplacer (avec Maj : grand pas)</li>
                   <li>Suppr : supprimer ; Ctrl + D : dupliquer</li>
@@ -993,7 +969,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
           {selected && (
             <section className="diagrams-panel" aria-labelledby="whiteboard-element-title" data-testid="whiteboard-element-panel">
               <h3 id="whiteboard-element-title">Élément choisi : {SHAPE_LABELS[selected.shape].toLowerCase()}</h3>
-              <FormField label="Texte" htmlFor="whiteboard-element-text" hint={selected.shape === 'note' ? 'Entrée fait un retour à la ligne ; Ctrl + Entrée valide ; Échap abandonne.' : undefined}>
+              <FormField label="Texte" htmlFor="whiteboard-element-text" hint="Entrée fait un retour à la ligne ; Ctrl + Entrée valide ; Échap abandonne.">
                 {textField}
               </FormField>
               <FormField label="Couleur" htmlFor="whiteboard-element-color">

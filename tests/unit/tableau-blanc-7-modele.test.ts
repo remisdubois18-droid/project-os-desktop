@@ -68,11 +68,11 @@ describe('TB-7 — version du format', () => {
     expect(newerDiagramFormat(refusalOf({ ...sampleWhiteboard(), schemaVersion: 3 }).details)).toBeNull();
   });
 
-  it('`schemaVersion: 5` : « écrit par une version plus récente », marqué, avant la forme stricte', () => {
-    const refusal = refusalOf({ schemaVersion: 5, kind: 'whiteboard', champFutur: true });
-    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 5 ; ce poste lit le format 4). Mettez l’application à jour pour le modifier.');
-    expect(refusal.details).toEqual({ newerFormat: 5 });
-    expect(newerDiagramFormat(refusal.details)).toBe(5);
+  it('`schemaVersion: 6` : « écrit par une version plus récente », marqué, avant la forme stricte', () => {
+    const refusal = refusalOf({ schemaVersion: 6, kind: 'whiteboard', champFutur: true });
+    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 6 ; ce poste lit le format 5). Mettez l’application à jour pour le modifier.');
+    expect(refusal.details).toEqual({ newerFormat: 6 });
+    expect(newerDiagramFormat(refusal.details)).toBe(6);
   });
 });
 

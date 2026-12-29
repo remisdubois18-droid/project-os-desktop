@@ -31,6 +31,9 @@
  * ou image), `votes` (note). Un tableau blanc qui en porte au moins un s'écrit `schemaVersion: 4`, avec ou sans image ; sans eux
  * il garde sa version 2 ou 3, octet pour octet. `whiteboardVersionOf` dit la version due ; toute autre est refusée.
  *
+ * **Retour à la ligne (D-1086).** Une forme ou un texte admet plusieurs lignes, comme une note. Un tableau blanc dont une forme ou un texte
+ * en porte s'écrit `schemaVersion: 5` ; un poste plus ancien le lit alors comme « écrit par une version plus récente ».
+ *
  * Fonctions pures : aucune entrée-sortie, aucun accès au poste.
  */
 import { z } from 'zod';
@@ -42,8 +45,10 @@ import { WHITEBOARD_IMAGE_LIMITS, WHITEBOARD_IMAGE_MIMES, whiteboardImageBase64B
 export const WHITEBOARD_SCHEMA_VERSION = 2;
 /** Version du format d'un tableau blanc **qui porte au moins une image** (TB-7), sans rien de D-592. */
 export const WHITEBOARD_IMAGE_SCHEMA_VERSION = 3;
-/** Version du format d'un tableau blanc qui porte une section, un groupe, un verrou ou un vote (D-592) ; la plus récente que ce poste lit. */
+/** Version du format d'un tableau blanc qui porte une section, un groupe, un verrou ou un vote (D-592). */
 export const WHITEBOARD_SECTIONS_SCHEMA_VERSION = 4;
+/** Version du format d'un tableau blanc dont une forme ou un texte a plusieurs lignes (D-1086) ; la plus récente que ce poste lit. */
+export const WHITEBOARD_LINES_SCHEMA_VERSION = 5;
 export const WHITEBOARD_KIND = 'whiteboard';
 
 /** Formes propres au tableau blanc (`DIAGRAM_SHAPES` ne change pas) : rectangle, ellipse, losange, note, texte. */
@@ -88,18 +93,23 @@ const NOTE_CONTROL = /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/;
  * séparateurs Unicode, tabulation et tout autre caractère de contrôle refusés ; 30 lignes et 2 000 signes au plus ; aucune
  * ligne vide en tête ni en fin (l'écran les retire avant d'enregistrer ; le noyau ne retire rien). Une note vide est admise.
  */
-export function noteTextProblem(text: string): string | null {
-  const tooLong = `Note : texte de plus de ${WHITEBOARD_LIMITS.noteChars} signes.`;
+export const noteTextProblem = (text: string): string | null => linesProblem('Note', text, WHITEBOARD_LIMITS.noteChars);
+
+/** Texte d'une forme ou d'un texte libre : une ligne (`labelProblem`), ou plusieurs sous les règles d'une note (D-1086). */
+const shapeTextProblem = (text: string): string | null => (text.includes('\n') ? linesProblem('Élément', text, DIAGRAM_LIMITS.labelChars) : labelProblem('Élément', text));
+
+function linesProblem(what: string, text: string, max: number): string | null {
+  const tooLong = `${what} : texte de plus de ${max} signes.`;
   // Un texte géant est refusé à sa longueur (deux unités au plus par signe), sans être parcouru.
-  if (text.length > 2 * WHITEBOARD_LIMITS.noteChars) return tooLong;
-  if (text.includes('\r')) return 'Note : retour chariot refusé (seul le saut de ligne simple sépare les lignes).';
-  if (/[\u2028\u2029]/.test(text)) return 'Note : séparateur de ligne Unicode refusé (seul le saut de ligne simple sépare les lignes).';
-  if (text.includes('\t')) return 'Note : tabulation refusée.';
-  if (NOTE_CONTROL.test(text)) return 'Note : caractère de contrôle refusé.';
-  if (Array.from(text).length > WHITEBOARD_LIMITS.noteChars) return tooLong;
+  if (text.length > 2 * max) return tooLong;
+  if (text.includes('\r')) return `${what} : retour chariot refusé (seul le saut de ligne simple sépare les lignes).`;
+  if (/[\u2028\u2029]/.test(text)) return `${what} : séparateur de ligne Unicode refusé (seul le saut de ligne simple sépare les lignes).`;
+  if (text.includes('\t')) return `${what} : tabulation refusée.`;
+  if (NOTE_CONTROL.test(text)) return `${what} : caractère de contrôle refusé.`;
+  if (Array.from(text).length > max) return tooLong;
   const lines = text.split('\n');
-  if (lines.length > WHITEBOARD_LIMITS.noteLines) return `Note : plus de ${WHITEBOARD_LIMITS.noteLines} lignes.`;
-  if (lines.length > 1 && (lines[0] === '' || lines[lines.length - 1] === '')) return 'Note : ligne vide en tête ou en fin.';
+  if (lines.length > WHITEBOARD_LIMITS.noteLines) return `${what} : plus de ${WHITEBOARD_LIMITS.noteLines} lignes.`;
+  if (lines.length > 1 && (lines[0] === '' || lines[lines.length - 1] === '')) return `${what} : ligne vide en tête ou en fin.`;
   return null;
 }
 
@@ -107,7 +117,7 @@ const nodeSchema = z
   .strictObject(
     {
       id: id('Élément'),
-      /** Forme, texte : une ligne (règle commune `labelProblem`, comptée en signes). Note : plusieurs lignes (`noteTextProblem`). */
+      /** Note : `noteTextProblem`. Forme, texte : `shapeTextProblem`. Les deux admettent plusieurs lignes. */
       label: z.string({ error: 'Élément : texte attendu.' }),
       shape: z.enum(WHITEBOARD_SHAPES, { error: 'Élément : forme inconnue (rectangle, ellipse, losange, note ou texte attendu).' }),
       color: z.enum(DIAGRAM_COLORS, { error: 'Élément : couleur inconnue (liste fermée).' }).optional(),
@@ -127,7 +137,7 @@ const nodeSchema = z
     strict('Élément'),
   )
   .superRefine((node, ctx) => {
-    const problem = node.shape === 'note' ? noteTextProblem(node.label) : labelProblem('Élément', node.label);
+    const problem = node.shape === 'note' ? noteTextProblem(node.label) : shapeTextProblem(node.label);
     if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['label'] });
   });
 
@@ -256,7 +266,7 @@ const sectionSchema = z.strictObject(
 
 const shapeSchema = z.strictObject(
   {
-    schemaVersion: z.union([z.literal(WHITEBOARD_SCHEMA_VERSION), z.literal(WHITEBOARD_IMAGE_SCHEMA_VERSION), z.literal(WHITEBOARD_SECTIONS_SCHEMA_VERSION)], { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
+    schemaVersion: z.union([z.literal(WHITEBOARD_SCHEMA_VERSION), z.literal(WHITEBOARD_IMAGE_SCHEMA_VERSION), z.literal(WHITEBOARD_SECTIONS_SCHEMA_VERSION), z.literal(WHITEBOARD_LINES_SCHEMA_VERSION)], { error: `Version de format inconnue : un tableau blanc s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.` }),
     kind: z.literal(WHITEBOARD_KIND, { error: 'Sorte de schéma inconnue (tableau blanc attendu).' }),
     nodes: z.array(nodeSchema, { error: 'Tableau blanc : liste d’éléments attendue.' }).max(DIAGRAM_LIMITS.nodes, `Tableau blanc : plus de ${DIAGRAM_LIMITS.nodes} éléments.`),
     edges: z.array(edgeSchema, { error: 'Tableau blanc : liste de flèches attendue.' }).max(DIAGRAM_LIMITS.edges, `Tableau blanc : plus de ${DIAGRAM_LIMITS.edges} flèches.`),
@@ -271,8 +281,9 @@ const shapeSchema = z.strictObject(
 
 type Shape = z.infer<typeof shapeSchema>;
 
-/** Version du format due par le contenu : 4 dès une section, un groupe, un verrou ou un vote ; sinon 3 avec une image ; sinon 2. */
+/** Version du format due par le contenu : 5 dès une forme ou un texte de plusieurs lignes ; sinon 4 dès une section, un groupe, un verrou ou un vote ; sinon 3 avec une image ; sinon 2. */
 export function whiteboardVersionOf(m: Pick<Shape, 'nodes' | 'images' | 'sections'>): Shape['schemaVersion'] {
+  if (m.nodes.some((n) => n.shape !== 'note' && n.label.includes('\n'))) return WHITEBOARD_LINES_SCHEMA_VERSION;
   const held = (x: { group?: string | undefined; locked?: true | undefined }) => x.group !== undefined || x.locked !== undefined;
   if ((m.sections?.length ?? 0) > 0 || m.nodes.some((n) => held(n) || n.votes !== undefined) || (m.images ?? []).some(held)) return WHITEBOARD_SECTIONS_SCHEMA_VERSION;
   return (m.images?.length ?? 0) > 0 ? WHITEBOARD_IMAGE_SCHEMA_VERSION : WHITEBOARD_SCHEMA_VERSION;
@@ -334,7 +345,7 @@ function imagesProblem(v: Record<string, unknown>): string | null {
   if (version === WHITEBOARD_IMAGE_SCHEMA_VERSION && (images === undefined || (Array.isArray(images) && !some))) return `Version de format : un tableau blanc sans image s’écrit en version ${WHITEBOARD_SCHEMA_VERSION}.`;
   if (images === undefined || !Array.isArray(images)) return null;
   if (!some) return 'Tableau blanc : liste d’images vide (un tableau blanc sans image ne porte pas le champ « images »).';
-  if (version !== WHITEBOARD_IMAGE_SCHEMA_VERSION && version !== WHITEBOARD_SECTIONS_SCHEMA_VERSION) return `Version de format : un tableau blanc qui porte des images s’écrit en version ${WHITEBOARD_IMAGE_SCHEMA_VERSION}.`;
+  if (version !== WHITEBOARD_IMAGE_SCHEMA_VERSION && version !== WHITEBOARD_SECTIONS_SCHEMA_VERSION && version !== WHITEBOARD_LINES_SCHEMA_VERSION) return `Version de format : un tableau blanc qui porte des images s’écrit en version ${WHITEBOARD_IMAGE_SCHEMA_VERSION}.`;
   if (images.length > WHITEBOARD_IMAGE_LIMITS.images) return `Tableau blanc : plus de ${WHITEBOARD_IMAGE_LIMITS.images} images.`;
   let bytes = 0;
   for (const image of images as unknown[]) {
@@ -415,10 +426,10 @@ export type WhiteboardImage = NonNullable<WhiteboardModel['images']>[number];
 /** Valide une valeur quelconque ; rend le modèle (copie neuve, clés connues seulement) ou lève un refus en français. */
 export function checkWhiteboard(value: unknown): WhiteboardModel {
   // Format plus récent que celui de ce poste : même règle que les schémas, jugée ici au-delà de la version la plus récente
-  // du tableau blanc (4 depuis D-592 : sections, groupes, verrous, votes).
-  const newer = newerFormatIn(value, WHITEBOARD_SECTIONS_SCHEMA_VERSION);
+  // du tableau blanc (5 depuis D-1086 : formes et textes de plusieurs lignes).
+  const newer = newerFormatIn(value, WHITEBOARD_LINES_SCHEMA_VERSION);
   if (newer !== null) {
-    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_SECTIONS_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
+    throw new PosError('VALIDATION', `Schéma refusé : écrit par une version plus récente de l’application (format ${newer} ; ce poste lit le format ${WHITEBOARD_LINES_SCHEMA_VERSION}). Mettez l’application à jour pour le modifier.`, { newerFormat: newer });
   }
   const parsed = whiteboardModelSchema.safeParse(value);
   if (parsed.success) return parsed.data;

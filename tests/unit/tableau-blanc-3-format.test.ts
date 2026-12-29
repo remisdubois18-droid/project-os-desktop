@@ -141,13 +141,13 @@ describe('TB-3, TB-D4 — « plus récent » se juge par sorte', () => {
     expect(refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: '2' })).message).toMatch(/un tableau blanc s’écrit en version 2/);
   });
 
-  it('tableau blanc en version 5 : refusé « plus récent », avec `newerFormat: 5` et le format lu (4 depuis D-592)', () => {
-    const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 5, champFutur: true }));
+  it('tableau blanc en version 6 : refusé « plus récent », avec `newerFormat: 6` et le format lu (5 depuis D-1086)', () => {
+    const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 6, champFutur: true }));
     expect(refusal.code).toBe('VALIDATION');
-    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 5 ; ce poste lit le format 4). Mettez l’application à jour pour le modifier.');
-    expect(refusal.details).toEqual({ newerFormat: 5 });
-    expect(newerDiagramFormat(refusal.details)).toBe(5);
-    expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 5 })))).details)).toBe(5);
+    expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 6 ; ce poste lit le format 5). Mettez l’application à jour pour le modifier.');
+    expect(refusal.details).toEqual({ newerFormat: 6 });
+    expect(newerDiagramFormat(refusal.details)).toBe(6);
+    expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 6 })))).details)).toBe(6);
   });
 
   it('carte ou procédure en version 3 : « plus récente », avec `newerFormat: 3`', () => {
@@ -236,7 +236,7 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
     ['point non fini', { ...board, strokes: [{ id: 't1', color: 'red', width: 'thin', points: [0, 0, Number.POSITIVE_INFINITY, 0] }] }],
     ['flèche vers un élément absent', { ...board, edges: [{ from: 'e1', to: 'absent' }] }],
     ['tâche désignée par une forme', { ...board, nodes: [{ id: 'a', label: 'A', shape: 'rect', x: 0, y: 0, itemId: 'tache-1' }], edges: [] }],
-    ['plusieurs défauts à la fois', { ...board, extra: 1, nodes: [{ id: 'a b', label: 'A\n', shape: 'rect', x: 1e9, y: 0 }], edges: 'non' }],
+    ['plusieurs défauts à la fois', { ...board, extra: 1, nodes: [{ id: 'a b', label: 'A\u0007', shape: 'rect', x: 1e9, y: 0 }], edges: 'non' }],
   ];
 
   it.each(WIDE)('tableau blanc, %s : mêmes messages, mêmes chemins, mêmes codes que le schéma du tableau blanc', (_name, value) => {
@@ -248,7 +248,7 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
   it('dans un objet du contrat, le chemin d’un défaut est préfixé par le champ qui porte le schéma', async () => {
     const { z } = await import('zod');
     const params = z.strictObject({ content: diagramModelSchema });
-    const parsed = params.safeParse({ content: { ...board, nodes: [{ id: 'a', label: 'A\n', shape: 'rect', x: 0, y: 0 }], edges: [] } });
+    const parsed = params.safeParse({ content: { ...board, nodes: [{ id: 'a', label: 'A\u0007', shape: 'rect', x: 0, y: 0 }], edges: [] } });
     expect(parsed.success).toBe(false);
     expect(parsed.error!.issues.map((i) => [i.path.join('.'), i.message])).toEqual([['content.nodes.0.label', 'Élément : le libellé ne peut contenir ni saut de ligne ni caractère de contrôle.']]);
     const narrow = params.safeParse({ content: { ...mind, nodes: [{ id: 'n1', label: 'A', x: 0, y: 0, href: 'x' }], edges: [] } });
