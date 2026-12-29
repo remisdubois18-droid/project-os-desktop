@@ -123,6 +123,26 @@ test('plusieurs barres, annuler et rétablir, colonnes, impression, vérificatio
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.plan-table').getByRole('columnheader', { name: /Prédécesseurs|Dépend de/ })).toBeVisible();
 
+  // Ranger les lignes (D-945) : à la souris entre deux lignes, puis sur une ligne ; par la barre ; « Annuler ».
+  const lines = async () => (await page.locator('.plan-table tbody tr[data-plan-row]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-plan-row')!))).filter((id) => [a, b, c, d].includes(id));
+  const name = (id: string) => page.locator(`.plan-table tr[data-plan-row="${id}"] .plan-table-title`);
+  const rowOf = (id: string) => page.locator(`.plan-table tr[data-plan-row="${id}"]`);
+  await expect.poll(lines).toEqual([a, b, c, d]);
+  await name(d).dragTo(rowOf(b), { targetPosition: { x: 60, y: 4 } });
+  await expect.poll(lines).toEqual([a, d, b, c]);
+  await name(c).dragTo(rowOf(b), { targetPosition: { x: 60, y: 18 } });
+  await expect.poll(async () => (await api<{ id: string; parentId?: string }[]>(page, 'items.list', { projectId })).find((i) => i.id === c)!.parentId).toBe(b);
+  await expect(page.getByTestId('gantt-announce')).toContainText('mise sous');
+  await shot(page, 'd945-ranger');
+  await page.getByTestId('gantt-undo').click();
+  await expect.poll(async () => (await api<{ id: string; parentId?: string }[]>(page, 'items.list', { projectId })).find((i) => i.id === c)!.parentId ?? null).toBe(null);
+  await rowOf(d).hover();
+  await rowOf(d).getByRole('checkbox').check();
+  await page.getByTestId('plan-row-down').click();
+  await expect.poll(lines).toEqual([a, b, d, c]);
+  await shot(page, 'd945-boutons');
+  await page.getByTestId('plan-picked-clear').click();
+
   // Imprimer : un vrai PDF, relu.
   const target = join(s.root, 'gantt.pdf');
   await app.evaluate(({ dialog: d2 }, p) => {

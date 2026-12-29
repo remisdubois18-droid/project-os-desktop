@@ -165,6 +165,8 @@ BY_SERVICE.core!.push('items.undoTransition');
 BY_SERVICE.core!.push('items.setProgress');
 // D-555 (ajout seul) : `items.setScheduling` passe par `assertWritable` dans le service (`ItemService.setScheduling`).
 BY_SERVICE.core!.push('items.setScheduling');
+// D-945 (ajout seul) : `items.setPlanPlace` passe par `assertWritable` dans le service.
+BY_SERVICE.core!.push('items.setPlanPlace');
 
 // D-537 (ajout seul) : choisir entre deux saisies et refaire une saisie refusée (`team/review/service.ts`) passent par `assertWritable` ; « C'est vu »
 // n'écrit au Journal du projet qu'après le même contrôle.

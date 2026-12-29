@@ -18,6 +18,7 @@ import { isEmptyProgress, progressOf, type ActualProgress } from '../../../../co
 import { hasScheduling, schedulingOf } from '../../../../core/domain/task-constraint';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
+import type { RowPlace, RowStep } from '../views/plan-rows';
 import type { Atomic } from '../../../api/atomic';
 import { refusalText } from '../../../api/refusal';
 import { CHANGED_BY_HAND, CHANGED_SINCE, LINK_CHANGED_SINCE, LINK_EXISTS, LINK_GONE, LINK_REPLACED_UNDONE, LINK_SAME } from './gantt-messages';
@@ -35,6 +36,7 @@ export type GanttCall = {
   (method: 'links.delete', params: { id: string }): Promise<null>;
   (method: 'links.update', params: { id: string; dependencyType?: DependencyType; lagDays?: number }): Promise<Link>;
   (method: 'links.list', params: { projectId: string; kind: string }): Promise<Link[]>;
+  (method: 'items.setPlanPlace', params: { id: string; parentId?: string | null; planRank: string | null }): Promise<Item>;
   (method: 'items.setProgress', params: { id: string; percentComplete: number; actualStart: string | null; actualEnd: string | null }): Promise<Item>;
 };
 
@@ -114,7 +116,12 @@ export interface RemovedUndo {
   itemId: string;
   rev: number;
 }
-export type GanttUndo = CreatedUndo | RemovedUndo | DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
+/** D-945 : lignes rangées ; chacune ne revient à sa place que si elle est encore là où ce geste l'a mise. */
+export interface PlacedUndo {
+  kind: 'placed';
+  steps: RowStep[];
+}
+export type GanttUndo = PlacedUndo | CreatedUndo | RemovedUndo | DatesUndo | LinkCreatedUndo | LinkDeletedUndo | LinkUpdatedUndo | ShiftUndo | ProgressUndo;
 
 /** Compte rendu d'une annulation composée : éléments remis, éléments gardés (changés depuis) et pourquoi. */
 export interface UndoReport {
@@ -243,6 +250,10 @@ export type Reverted =
 
 export interface RevertOptions {
   onSaved?: ((saved: Item) => void) | undefined;
+  /** Place d'une ligne remise (D-945) : elle ne change pas la révision, la vue la garde à part. */
+  onPlaced?: ((saved: Item) => void) | undefined;
+  /** Lot de l'écran : les lignes rangées reviennent toutes, ou aucune. */
+  atomic?: Atomic<GanttCall> | undefined;
   /** « Rétablir » refait le geste : le service le reçoit comme un geste, pas comme une annulation (les automatismes repartent). */
   redo?: boolean | undefined;
 }
@@ -362,11 +373,46 @@ async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): 
   return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(again ? { again } : {}), ...(rest ? { rest } : {}) };
 }
 
+const isAt = (item: Item, place: RowPlace): boolean => (item.planRank ?? null) === place.planRank && (place.parentId === undefined || (item.parentId ?? null) === place.parentId);
+
+/** `onSaved` reçoit chaque élément une fois le lot validé. */
+async function placeAll(steps: readonly RowStep[], atomic: Atomic<GanttCall>, onSaved?: (saved: Item) => void): Promise<PlacedUndo> {
+  const saved = await atomic(async (inBatch) => {
+    const out: Item[] = [];
+    for (const s of steps) out.push(await inBatch('items.setPlanPlace', { id: s.itemId, ...s.after }));
+    return out;
+  });
+  if (onSaved) for (const s of saved) if (s) onSaved(s);
+  return { kind: 'placed', steps: [...steps] };
+}
+
+/** Écrit la place de chaque ligne, toutes ou aucune (D-945). */
+export async function writePlaces(...a: Parameters<typeof placeAll>): Promise<Outcome<PlacedUndo>> {
+  try {
+    return { ok: true, value: await placeAll(...a) };
+  } catch (e) {
+    return { ok: false, why: why(e) };
+  }
+}
+
+/** Remet chaque ligne à sa place d'avant, à rebours ; aucune si l'une d'elles a été rangée ailleurs depuis. */
+async function revertPlaces(call: GanttCall, undo: PlacedUndo, o: RevertOptions): Promise<Reverted> {
+  const back = [...undo.steps].reverse();
+  for (const s of back) {
+    const now = await call('items.get', { id: s.itemId });
+    if (now.deletedAt) return no('l’élément est supprimé');
+    if (!isAt(now, s.after)) return no(CHANGED_SINCE);
+  }
+  const steps = back.map((s) => ({ itemId: s.itemId, before: s.after, after: s.before }));
+  return { ok: true, report: null, inverse: await placeAll(steps, o.atomic ?? ((work) => work(call)), o.onPlaced) };
+}
+
 /** Annule un geste et rend son inverse (D-940) ; `ok: false` avec la raison si rien n'a pu être remis. Ne lève jamais. */
 export async function revertGesture(call: GanttCall, undo: GanttUndo, o: RevertOptions = {}): Promise<Reverted> {
   try {
     if (undo.kind === 'shift') return await revertShift(call, undo, o);
     if (undo.kind === 'dates') return await revertDates(call, undo, o);
+    if (undo.kind === 'placed') return await revertPlaces(call, undo, o);
     if (undo.kind === 'link-created') return await revertLinkCreated(call, undo);
     if (undo.kind === 'link-updated') return await revertLinkUpdate(call, undo);
     if (undo.kind === 'link-deleted') return await revertLinkDeleted(call, undo);

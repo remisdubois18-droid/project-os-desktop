@@ -20,7 +20,7 @@ export const ganttLink = (succ: number, pred: number, more: Partial<Link> = {}):
   ({ id: `l${succ}-${pred}`, projectId: 'p', fromId: `i${succ}`, toId: `i${pred}`, kind: 'depends_on', createdAt: '', createdBy: '', ...more }) as unknown as Link;
 
 type Params = Record<string, unknown>;
-const WRITES = new Set(['items.create', 'items.delete', 'items.restore', 'items.update', 'items.setProgress', 'links.create', 'links.update', 'links.delete']);
+const WRITES = new Set(['items.create', 'items.delete', 'items.restore', 'items.update', 'items.setProgress', 'items.setPlanPlace', 'links.create', 'links.update', 'links.delete']);
 
 export async function ganttScreen() {
   const doc = installPetitDocument();
@@ -47,6 +47,11 @@ export async function ganttScreen() {
     if (method === 'items.update' || method === 'items.setProgress') {
       const change = (i: Item) => (method === 'items.update' ? { fields: { ...i.fields, ...(params.fields as object) } } : params);
       screen.items = screen.items.map((i) => (i.id === id ? ({ ...i, ...change(i), rev: i.rev + 1 } as Item) : i));
+      return screen.items.find((i) => i.id === id);
+    }
+    if (method === 'items.setPlanPlace') {
+      const { parentId, planRank } = params as { parentId?: string | null; planRank: string | null };
+      screen.items = screen.items.map((i) => (i.id === id ? ({ ...i, planRank: planRank ?? undefined, ...(parentId === undefined ? {} : { parentId: parentId ?? undefined }) } as Item) : i));
       return screen.items.find((i) => i.id === id);
     }
     if (method === 'items.delete' || method === 'items.restore') {

@@ -1,5 +1,7 @@
 /** Barre des tâches choisies dans le planning (D-942) : leur nombre, « Décaler de n jours », « Tout décocher ». Aucune écriture ici. */
 import { useState } from 'react';
+import { Sign } from '../../../components/icons';
+import type { RowMove } from './plan-rows';
 import * as M from '../gantt/gantt-messages';
 import './plan-picked.css';
 
@@ -8,6 +10,8 @@ export interface PlanPickedProps {
   busy: boolean;
   /** `null` : le nombre saisi n'en est pas un. */
   onShift: (days: number | null) => void;
+  /** Ranger les lignes choisies (D-945). */
+  onRow: (how: RowMove) => void;
   onClear: () => void;
 }
 
@@ -18,7 +22,7 @@ export function parseShift(text: string): number | null {
   return /^[+-]?\d+$/.test(t) && n !== 0 && Math.abs(n) <= 365 ? n : null;
 }
 
-export function PlanPicked({ count, busy, onShift, onClear }: PlanPickedProps) {
+export function PlanPicked({ count, busy, onShift, onRow, onClear }: PlanPickedProps) {
   const [text, setText] = useState('1');
   return (
     <form
@@ -43,6 +47,13 @@ export function PlanPicked({ count, busy, onShift, onClear }: PlanPickedProps) {
       <button type="submit" className="btn btn-secondary btn-sm" aria-disabled={busy || undefined} data-testid="plan-picked-shift">
         {M.GROUP_SHIFT}
       </button>
+      <span className="plan-picked-rows" role="group" aria-label={M.ROWS_REGION}>
+        {M.ROW_BUTTONS.map(([how, sign, label]) => (
+          <button key={how} type="button" className="btn btn-secondary btn-sm" aria-label={label} title={label} aria-disabled={busy || undefined} onClick={() => onRow(how)} data-testid={`plan-row-${how}`}>
+            <Sign kind={sign} />
+          </button>
+        ))}
+      </span>
       <button type="button" className="btn btn-link btn-sm" onClick={onClear} data-testid="plan-picked-clear">
         {M.GROUP_CLEAR}
       </button>

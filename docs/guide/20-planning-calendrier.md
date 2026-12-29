@@ -280,6 +280,16 @@ Au clavier : **Ctrl + Z** et **Ctrl + Y**.
 
 Chaque tâche garde sa durée. Une tâche commencée, terminée ou annulée ne bouge pas, et une phrase la nomme.
 
+### Ranger les lignes
+
+Les lignes du tableau se rangent comme vous voulez. L’ordre est le même pour tout le projet, et il ne dépend pas du Kanban.
+
+1. Tirez le nom d’une tâche avec la souris.
+2. Déposez-le entre deux lignes, là où un trait apparaît. Déposé sur une ligne, il en devient un sous-élément.
+
+Sans la souris, cochez la case devant le nom : quatre boutons montent la ligne, la descendent, la mettent sous celle du dessus ou la remontent d’un
+niveau. Un parent emmène ses sous-éléments. **Annuler** remet tout en place.
+
 ### Relier deux tâches
 
 Un lien dit qu’une tâche en attend une autre.

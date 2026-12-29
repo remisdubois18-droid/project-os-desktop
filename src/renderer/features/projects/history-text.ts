@@ -229,7 +229,7 @@ export function describeItemEvent(ev: HistoryEvent, type: ObjectTypeDef | undefi
     case 'restored':
       return 'Restauration';
     case 'reordered':
-      return 'Carte déplacée dans sa colonne';
+      return (ev.data as { place?: string } | null)?.place === 'planning' ? 'Ligne rangée dans le planning' : 'Carte déplacée dans sa colonne';
     case 'migrated':
     case 'migration_reverted': {
       const d = ev.data as { fromVersion?: string; toVersion?: string } | null;

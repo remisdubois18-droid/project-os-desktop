@@ -174,6 +174,7 @@ export function createCoreHandlers(ctx: ModuleContext): Handlers<keyof CoreApi &
     'items.setParent': (p) => s().items.setParent(p),
     'items.setProgress': (p) => s().items.setProgress(p),
     'items.setScheduling': (p) => s().items.setScheduling(p),
+    'items.setPlanPlace': (p) => s().items.setPlanPlace(p),
     'items.delete': (p) => s().items.delete(p),
     'items.restore': (p) => s().items.restore(p),
 
