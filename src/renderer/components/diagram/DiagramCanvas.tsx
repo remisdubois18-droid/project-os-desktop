@@ -11,8 +11,8 @@
  * à la brique sont coupés (`disableKeyboardA11y`) pour qu'une touche n'ait jamais deux effets.
  */
 import { createContext, memo, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { applyNodeChanges, Background, BaseEdge, Controls, getStraightPath, Handle, Position, ReactFlow, SelectionMode, useInternalNode, type AriaLabelConfig, type ColorMode, type EdgeProps, type InternalNode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
-import { DIAGRAM_SHAPES, linkEnds, nodeBox, placeLabel, shapeDrawing, type Box, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
+import { applyNodeChanges, Background, BaseEdge, Controls, Handle, Position, ReactFlow, SelectionMode, useInternalNode, type AriaLabelConfig, type ColorMode, type EdgeProps, type InternalNode, type NodeChange, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
+import { DIAGRAM_SHAPES, linkPath, linkPoints, nodeBox, routeLabel, shapeDrawing, type Box, type Detour, type DiagramModel, type DiagramShape } from '../../../core/diagrams';
 import { DIAGRAM_SHAPE_TYPE } from './shape-type';
 import { linkId, toFlowEdges, toFlowNodes, type DiagramFlowNode, type DiagramNodeData, type LaneNodeData } from './flow';
 import type { TaskFact } from './task-fact';
@@ -124,16 +124,16 @@ const LaneNodeView = memo(function LaneNodeView({ data }: NodeProps & { data: La
 
 const boxOf = (n: InternalNode): Box => ({ ...n.internals.positionAbsolute, w: n.width ?? n.measured.width ?? 0, h: n.height ?? n.measured.height ?? 0 });
 
-/** Lien libre : il va d'un bord à l'autre par le plus court, son étiquette laisse voir le trait et sa pointe ; même tracé que l'export. */
+/** Lien libre : droit, d'un bord à l'autre par le plus court, ou à angle droit (D-1175) ; son étiquette laisse voir le trait et sa pointe ; même tracé que l'export. */
 const LinkEdgeView = memo(function LinkEdgeView({ source, target, label, markerEnd, data }: EdgeProps) {
   const [a, b] = [useInternalNode(source), useInternalNode(target)];
   if (!a || !b) return null;
-  const { fromDiamond = false, toDiamond = false } = (data ?? {}) as { fromDiamond?: boolean; toDiamond?: boolean };
+  const { fromDiamond = false, toDiamond = false, elbow, detour } = (data ?? {}) as { fromDiamond?: boolean; toDiamond?: boolean; elbow?: boolean; detour?: Detour };
   const [start, end] = [boxOf(a), boxOf(b)];
-  const { from, to } = linkEnds(start, end, fromDiamond, toDiamond);
-  const [path] = getStraightPath({ sourceX: from.x, sourceY: from.y, targetX: to.x, targetY: to.y });
+  const points = linkPoints(start, end, { aDiamond: fromDiamond, bDiamond: toDiamond, elbow, detour });
+  const path = linkPath(points);
   if (typeof label !== 'string') return <BaseEdge path={path} {...(markerEnd ? { markerEnd } : {})} />;
-  const { box } = placeLabel(label, from, to, Math.min(start.y, end.y));
+  const { box } = routeLabel(label, points, start, end);
   return <BaseEdge path={path} label={label} labelX={box.x + box.w / 2} labelY={box.y + box.h / 2} {...(markerEnd ? { markerEnd } : {})} />;
 });
 
@@ -199,7 +199,15 @@ export default function DiagramCanvas({ model, selection, selectedLink, issues, 
 
   /** Cadre de choix en cours (Maj + glisser) : la brique tient le choix jusqu'à son relâchement. */
   const framing = useRef(false);
-  const linkOf = (id: string) => model.edges.find((e) => linkId(e.from, e.to) === id);
+  /** Flèche visée : celle dont le texte est sous le pointeur, même si une autre passe dessus (D-1175) ; sinon celle qui a reçu le clic. */
+  const linkOf = (at: { clientX: number; clientY: number }, id: string) => {
+    const written = globalThis.document
+      .elementsFromPoint(at.clientX, at.clientY)
+      .find((el) => el.closest('.react-flow__edge-textwrapper'))
+      ?.closest('.react-flow__edge')
+      ?.getAttribute('data-id');
+    return model.edges.find((e) => linkId(e.from, e.to) === (written ?? id));
+  };
 
   // Un nœud ou un couloir ajouté ou retiré, un schéma disposé : le dessin est recadré pour que tout reste visible (après la mesure des nœuds).
   const flow = useRef<ReactFlowInstance<DiagramFlowNode> | null>(null);
@@ -283,12 +291,12 @@ export default function DiagramCanvas({ model, selection, selectedLink, issues, 
           onNodeDoubleClick={(_event, node) => {
             if (!readOnly && node.type === 'diagram') onRename?.(node.id);
           }}
-          onEdgeClick={(_event, edge) => {
-            const link = linkOf(edge.id);
+          onEdgeClick={(event, edge) => {
+            const link = linkOf(event, edge.id);
             if (link) onSelectLink(link.from, link.to, false);
           }}
-          onEdgeDoubleClick={(_event, edge) => {
-            const link = linkOf(edge.id);
+          onEdgeDoubleClick={(event, edge) => {
+            const link = linkOf(event, edge.id);
             if (link && !readOnly) onSelectLink(link.from, link.to, true);
           }}
           onPaneClick={() => onSelect(null)}

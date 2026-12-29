@@ -162,6 +162,10 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 - tirez une flèche jusqu’à un endroit vide : l’étape suivante s’y pose ;
 - double-cliquez sur une flèche pour écrire dessus. Un simple clic la choisit, et Suppr la retire.
 
+**Des flèches à angle droit :** au-dessus du dessin, cliquez sur **Flèches à angle droit**. Toutes les flèches changent, et les suivantes
+feront de même. Un second clic les remet droites. Pour une seule flèche, cliquez dessus, puis choisissez son **Tracé** à droite.
+Les exports gardent ce choix.
+
 Une décision se dessine en losange, une étape en rectangle. Le début et la fin sont arrondis, et la fin a un trait épais.
 
 **Ajouter une étape libre** pose une étape sans lien, que vous reliez plus tard.

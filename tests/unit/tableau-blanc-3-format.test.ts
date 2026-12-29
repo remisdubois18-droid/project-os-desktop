@@ -119,10 +119,10 @@ describe('TB-3 — tableau blanc par les portes communes', () => {
 
   it('l’aiguillage ne tient qu’à la valeur exacte `whiteboard` : toute autre sorte suit la règle des schémas', () => {
     for (const kind of ['Whiteboard', 'whiteboard ', ['whiteboard'], { toString: () => 'whiteboard' }, 'bpmn', undefined, null, 2]) {
-      const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 3, kind }));
-      // Une sorte inconnue se juge comme un schéma : « plus récent » au-delà de 2 (D-722).
-      expect(refusal.message).toMatch(/écrit par une version plus récente de l’application \(format 3 ; ce poste lit le format 2\)/);
-      expect(refusal.details).toEqual({ newerFormat: 3 });
+      const refusal = refusalOf(() => checkDiagram({ ...sampleWhiteboard(), schemaVersion: 4, kind }));
+      // Une sorte inconnue se juge comme un schéma : « plus récent » au-delà de 3 (D-1175).
+      expect(refusal.message).toMatch(/écrit par une version plus récente de l’application \(format 4 ; ce poste lit le format 3\)/);
+      expect(refusal.details).toEqual({ newerFormat: 4 });
     }
     const unknown = refusalOf(() => checkDiagram({ ...sampleMindmap(), kind: 'bpmn' }));
     expect(unknown.message).toBe('Schéma refusé : Sorte de schéma inconnue (carte d’idées, procédure, organigramme ou tableau blanc attendu).');
@@ -150,11 +150,11 @@ describe('TB-3, TB-D4 — « plus récent » se juge par sorte', () => {
     expect(newerDiagramFormat(refusalOf(() => parseDiagramBytes(new TextEncoder().encode(JSON.stringify({ ...sampleWhiteboard(), schemaVersion: 6 })))).details)).toBe(6);
   });
 
-  it('carte ou procédure en version 3 : « plus récente », avec `newerFormat: 3`', () => {
+  it('carte ou procédure en version 4 : « plus récente », avec `newerFormat: 4`', () => {
     for (const model of [sampleMindmap(), sampleProcedure()]) {
-      const refusal = refusalOf(() => checkDiagram({ ...model, schemaVersion: 3 }));
-      expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 3 ; ce poste lit le format 2). Mettez l’application à jour pour le modifier.');
-      expect(refusal.details).toEqual({ newerFormat: 3 });
+      const refusal = refusalOf(() => checkDiagram({ ...model, schemaVersion: 4 }));
+      expect(refusal.message).toBe('Schéma refusé : écrit par une version plus récente de l’application (format 4 ; ce poste lit le format 3). Mettez l’application à jour pour le modifier.');
+      expect(refusal.details).toEqual({ newerFormat: 4 });
     }
   });
 
@@ -205,7 +205,7 @@ describe('TB-3 — messages du contrat : ceux de la sorte, par l’aiguillage', 
   });
 
   it('version 0, et version 2 sans rien de ce qu’elle apporte (D-722) : refus nommés', () => {
-    expect(issuesOf(diagramModelSchema, { ...mind, schemaVersion: 0 })).toEqual([{ path: 'schemaVersion', message: 'Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version 1 ou 2 attendue).', code: 'invalid_value' }]);
+    expect(issuesOf(diagramModelSchema, { ...mind, schemaVersion: 0 })).toEqual([{ path: 'schemaVersion', message: 'Version de format inconnue : ce schéma a été écrit par une autre version de l’application (version 1 à 3 attendue).', code: 'invalid_value' }]);
     expect(issuesOf(diagramModelSchema, { ...mind, schemaVersion: 2 })).toEqual([{ path: '', message: 'Version de format inattendue : ce schéma s’écrit en version 1.', code: 'custom' }]);
   });
 
