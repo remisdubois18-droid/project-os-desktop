@@ -15,5 +15,16 @@
 .form-send-kind { display: flex; gap: var(--space-2); align-items: baseline; cursor: pointer; }
 .form-send-kind > span { display: grid; gap: var(--space-1); }
 .form-editor h3 { margin: var(--space-4) 0 var(--space-1); font-size: var(--size-body); font-weight: var(--weight-strong); }
+.survey-edit-grip { flex: none; display: inline-flex; padding: var(--space-1); color: var(--muted); cursor: grab; }
+.survey-edit-grip:active { cursor: grabbing; }
+.survey-edit-head > .survey-edit-grip + * { flex: 1 1 auto; }
+.survey-edit-question.is-dragged { opacity: 0.5; }
+.survey-edit-question.is-target-before { box-shadow: 0 -3px 0 var(--primary); }
+.survey-edit-question.is-target-after { box-shadow: 0 3px 0 var(--primary); }
+.survey-edit-when { margin-top: var(--space-3); }
+.survey-edit-when fieldset { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-5); margin: 0 0 var(--space-3); }
+.survey-edit-list + button + .banner { margin-top: var(--space-3); }
+[data-survey='apercu'] > [role='status'] { margin-top: var(--space-3); }
+.survey-edit-problem { margin: 0 0 var(--space-3); color: var(--warning-text); }
 .survey-edit-fold { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; text-align: left; overflow-wrap: anywhere; }
 }

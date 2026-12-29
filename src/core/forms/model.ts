@@ -12,7 +12,8 @@ import { REQUEST_URGENCY_LABELS, type RequestUrgency } from '../contracts/api/po
 import { keySchema, type FieldDef, type ObjectTypeDef } from '../contracts/method';
 import { displayValue } from '../domain/fields';
 import { numberBounds } from '../domain/number-format';
-import { SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_QUESTION_TYPES, SURVEY_SCALE_MAX_SPAN, QuestionnaireSchema, validateQuestionnaire, type SurveyQuestion, type SurveyQuestionType } from '../surveys/model';
+import { SURVEY_MAX_OPTIONS, SURVEY_MAX_QUESTIONS, SURVEY_QUESTION_TYPES, QuestionnaireSchema, validateQuestionnaire, type SurveyQuestion, type SurveyQuestionType } from '../surveys/model';
+import { SURVEY_SCALE_MAX_SPAN } from '../surveys/conditions';
 
 export const FORM_TITLE_PLACE = 'title';
 /** À la suite du texte principal, avec l'intitulé de la question. */
@@ -177,6 +178,7 @@ export function validateForm(raw: unknown, slots: FormSlots): FormCheck {
     if (taken.has(place)) say(`une autre question remplit déjà « ${placeLabel(place, slots)} ».`);
     taken.add(place);
     if (place === FORM_TITLE_PLACE && !q.field.required) say('la question de l’intitulé est obligatoire.');
+    if (place === FORM_TITLE_PLACE && q.askIf) say('la question de l’intitulé est toujours posée.');
   });
   if (!taken.has(FORM_TITLE_PLACE)) issues.push({ path: 'places', message: 'Une question courte et obligatoire doit donner l’intitulé.' });
   if (issues.length) return { ok: false, issues };
