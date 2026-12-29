@@ -42,6 +42,7 @@ function Seats({ s }: { s: SessionRow }) {
 }
 
 function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext; course: CourseRow; may: { session: string | null; register: boolean }; onEnroll: (session: string) => void; onAttend: (s: SessionRow) => void }) {
+  const sessionName = (may.session && findType(ctx.method.definition, may.session)?.label) ?? 'Session';
   const trained = course.people.filter((p) => p.cell.status === 'trained').length;
   const waiting = course.people.filter((p) => p.cell.status === 'to_place' || p.cell.status === 'absent');
   const undated = course.people.filter((p) => p.cell.status === 'undated');
@@ -63,8 +64,8 @@ function Course({ ctx, course, may, onEnroll, onAttend }: { ctx: ProjectContext;
               </Button>
             )}
             {may.session && (
-              <Button size="sm" variant="ghost" aria-label={`+ Session de ${course.title}`} onClick={() => ctx.createItem(may.session!, sessionPreset(ctx, course))}>
-                + Session
+              <Button size="sm" variant="ghost" aria-label={`+ ${sessionName} de ${course.title}`} onClick={() => ctx.createItem(may.session!, sessionPreset(ctx, course))}>
+                + {sessionName}
               </Button>
             )}
           </div>

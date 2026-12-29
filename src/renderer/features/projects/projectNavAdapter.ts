@@ -87,8 +87,8 @@ const GO_LIVE_TYPE = 'mise_en_production';
 
 /**
  * Espace d'une vue de la méthode, d'après les traits de **tous** ses types déclarés et sa forme : réunions → Réunions ; documents →
- * Documents ; décisions, risques ou changements → Risques et décisions ; lignes de coût ou marchés → Budget ; frise et jalons (programme) →
- * Planning ; mises en production → Documents, avec la recette ; enseignements → Fiche projet, près de l'historique ; tout le reste (actions, livrables, kanban,
+ * Documents ; décisions, risques ou changements → Risques et décisions ; lignes de coût ou marchés → Budget ; frise, et jalons (programme) quand la
+ * méthode a une frise → Planning ; mises en production → Documents, avec la recette ; enseignements → Fiche projet, près de l'historique ; tout le reste (actions, livrables, kanban,
  * calendrier) → Tâches (D-900).
  */
 export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
@@ -103,7 +103,7 @@ export function viewSpace(def: MethodDefinition, view: ViewDef): ProjectSpace {
   if (all('document')) return 'documents';
   if (all('decision') || all('risk') || all('change')) return 'risques';
   if (all('cost') || registerHolderOf(def, view) === 'procurement') return 'budget';
-  if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return types.every((t) => t.key === GO_LIVE_TYPE) ? 'documents' : 'planning';
+  if (all('milestone') && !types.some((t) => t.traits.includes('action') || t.traits.includes('deliverable'))) return types.every((t) => t.key === GO_LIVE_TYPE) || !def.views.some((v) => v.kind === 'timeline') ? 'documents' : 'planning';
   if (types.length > 0 && types.every((t) => t.key === LESSON_TYPE)) return 'fiche';
   return 'taches';
 }

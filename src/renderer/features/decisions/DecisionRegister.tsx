@@ -96,13 +96,16 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
   // Affichage par tranches ; le compte, le tri et les filtres portent sur toute la liste.
   const slices = useSlices();
   const backAt = back === null ? -1 : shown.findIndex((e) => e.target?.kind === 'item' && e.target.itemId === back);
-  const rows = shown.slice(0, Math.max(slices.limitOf('decisions'), backAt + 1));
+  // La ligne reprise reste dessinée après le retour : elle porte le focus.
+  const [reached] = useState(backAt + 1);
+  const rows = shown.slice(0, Math.max(slices.limitOf('decisions'), reached));
   const table = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (back === null) return;
     const line = backAt < 0 ? null : table.current?.querySelector<HTMLElement>(`[data-decision="${CSS.escape(shown[backAt]!.key)}"] .link-button[data-open]`);
-    line?.focus();
     line?.scrollIntoView({ block: 'center' });
+    // Un élément cité par une décision n'a pas de ligne à lui : le titre de la page prend le focus.
+    (line ?? table.current?.closest('.page')?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
     onBack?.();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps -- au retour seulement
   const filtered = shown.length !== register.entries.length;
