@@ -296,8 +296,8 @@ describe('qui peut entrer', () => {
     expect(init.json.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'project-os' }, capabilities: { tools: {} } });
     expect((await poster({ jsonrpc: '2.0', method: 'notifications/initialized' }, { headers: h })).status).toBe(202);
     const tools = (await poster({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, { headers: { ...h, 'MCP-Protocol-Version': '2025-06-18' } })).json.result.tools;
-    expect(tools.map((t: { name: string }) => t.name)).toEqual(['projets', 'projet', 'elements', 'element', 'chercher']);
-    expect(tools.every((t: { annotations: { readOnlyHint: boolean } }) => t.annotations.readOnlyHint)).toBe(true);
+    expect(tools.map((t: { name: string }) => t.name)).toEqual(['projets', 'projet', 'elements', 'element', 'chercher', 'proposer']);
+    expect(tools.filter((t: { annotations: { readOnlyHint: boolean } }) => !t.annotations.readOnlyHint).map((t: { name: string }) => t.name)).toEqual(['proposer']);
     const V = '2026-07-28';
     const moderne = (method: string, extra: object = {}, version = V) => ({ jsonrpc: '2.0', id: 3, method, params: { ...extra, _meta: { 'io.modelcontextprotocol/protocolVersion': version } } });
     const entetes = (method: string, version = V) => ({ ...h, 'MCP-Protocol-Version': version, 'Mcp-Method': method });
@@ -434,7 +434,7 @@ describe('fichier pour Claude', () => {
     await app.call('workspace.close');
     expect((await p.dire(demande('projets'))).result).toMatchObject({ isError: true, content: [{ text: expect.stringContaining('Ouvrez Project OS') }] });
     // Les lectures offertes se montrent même Project OS fermé.
-    expect((await p.dire({ jsonrpc: '2.0', id: 9, method: 'tools/list' })).result.tools).toHaveLength(5);
+    expect((await p.dire({ jsonrpc: '2.0', id: 9, method: 'tools/list' })).result.tools).toHaveLength(6);
   });
 
   it('ne donne pas le code à un autre programme qui tient l’adresse', async () => {

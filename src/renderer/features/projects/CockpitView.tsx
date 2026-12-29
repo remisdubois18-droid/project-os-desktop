@@ -557,7 +557,7 @@ function CockpitBody({ ctx, onComposing }: { ctx: ProjectContext; onComposing: (
                   {p.payload.title}
                 </span>
                 <span className="small muted">
-                  {PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind} · proposé par {p.createdBy} le {formatDateTime(p.createdAt)}
+                  {PROPOSAL_SOURCE_LABELS[p.sourceKind] ?? p.sourceKind} · proposé par {p.onlyHere ? (p.sourceLabel ?? 'une application') : p.createdBy} le {formatDateTime(p.createdAt)}
                 </span>
               </li>
             ))}

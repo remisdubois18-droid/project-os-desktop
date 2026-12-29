@@ -131,6 +131,7 @@ export const TABLE_WORDS: Readonly<Record<string, readonly [PersonTraceGroup, st
   connector_mail_proposals: ['echanges', 'Proposition tirée d’un message'],
   provider_answers: ['echanges', 'Réponse de l’assistant'],
   provider_runs: ['echanges', 'Demande à l’assistant'],
+  provider_reading_proposals: ['echanges', 'Changement proposé par Claude ou ChatGPT (sur ce poste)'],
   provider_fills: ['echanges', 'Champ rempli par l’assistant'],
   project_relays: ['echanges', 'Prêt ou don de projet'],
   project_signers: ['echanges', 'Personne reconnue (sur ce poste)'],
@@ -214,6 +215,7 @@ export const PRIVATE_TABLES: ReadonlySet<string> = new Set([
   'trash_files',
   'connector_secrets_to_forget',
   'connector_checks', // D-1020 : état des connexions de ce poste.
+  'provider_reading_proposals',
   'retention_rule',
   'retention_announcements',
   'retention_holds',

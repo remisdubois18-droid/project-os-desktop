@@ -1044,6 +1044,8 @@ export interface Proposal {
    * par le code d'une extension ni par l'appelant de l'API (P36-11) ; `null` hors opération de service.
    */
   sourceLabel: string | null;
+  /** Gardée sur cet ordinateur, hors du projet, tant que la personne ne l'a pas acceptée (D-1141). */
+  onlyHere?: true;
 }
 
 export const PROPOSAL_DECISION_MODES = ['human', 'policy'] as const;

@@ -27,7 +27,8 @@ import { proposalAlerts } from '../../../core/meetings/similarity';
 import { itemReadOnlyReason, itemWritable, projectWritable } from '../../../core/domain/project-writable';
 import { joinReasons, plural } from '../../../core/domain/text';
 import { CONFIRM_REASON_LABELS, readAssistantHeader } from '../../../core/providers/assistants';
-import { askProposalReason, isAskProposal } from '../../../core/providers/ask-proposals';
+import { askProposalReason, isAskProposal, proposingApp } from '../../../core/providers/ask-proposals';
+import { READER_LABELS } from '../../../core/providers/reading/tools';
 import { citedPassage } from '../../../core/providers/proposal-excerpt';
 import { AlertList } from './AlertList';
 import { AssistantExcerpt, RequiredFields, useRequiredAnswers } from './proposal-parts';
@@ -200,6 +201,7 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
   const heading = p.kind === 'create' ? p.payload.title : itemLabel(target, p.payload.title);
   // Une proposition née d'une conversation avec l'assistant IA se valide ici comme ailleurs (D-324).
   const fromConversation = isAskProposal(p);
+  const app = proposingApp(p);
   const own = p.kind === 'create' && !fromConversation ? OWN_SCREEN[p.sourceKind] : undefined;
   // Mandat D-288, r4-propositions : une proposition d'assistant « à confirmer » ne s'accepte qu'après un second geste.
   const header = readAssistantHeader(p);
@@ -209,7 +211,8 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
   // Réunion à la corbeille : plus d'écran où valider ; seul le rejet reste possible, avec le droit et le motif demandés dans la réunion.
   const orphan = own !== undefined && !!meeting?.deletedAt;
   const editable = itemWritable(ctx.project, ctx.method.definition, p.targetTypeKey);
-  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && editable;
+  // Déposée sur ce poste (D-1141) : la refuser n'écrit rien dans le projet, même clôturé.
+  const mayAnswer = orphan ? projectWritable(ctx.project, 'reunions') : !own && (editable || p.onlyHere === true);
   const answers = useRequiredAnswers(p, ctx.method.definition);
   const alerts =
     p.kind === 'create' && p.status === 'pending' && fromConversation
@@ -233,7 +236,7 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
         </p>
       )}
       <Details p={p} ctx={ctx} target={target} />
-      {p.sourceLabel && <p className="small">Source : {p.sourceLabel}</p>}
+      {p.sourceLabel && !app && <p className="small">Source : {p.sourceLabel}</p>}
       {meeting && (
         <p className="small" data-testid="proposal-meeting">
           Réunion : {meeting.ref} « {meeting.title} »{meetingDay && `, ${formatDate(meetingDay)}`}
@@ -249,11 +252,11 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
         <>
           {askProposalReason(p) && (
             <p className="small muted" data-testid="proposal-reason">
-              Pourquoi, selon l’assistant : {askProposalReason(p)}
+              Pourquoi, selon {app ? READER_LABELS[app] : 'l’assistant'} : {askProposalReason(p)}
             </p>
           )}
           <p className="small muted" role="note">
-            Proposé par l’assistant IA dans une conversation. Vérifiez avant de valider : rien n’est appliqué sans vous.
+            {app ? `Proposé depuis l’application ${READER_LABELS[app]}.` : 'Proposé par l’assistant IA dans une conversation.'} Vérifiez avant de valider : rien n’est appliqué sans vous.
           </p>
         </>
       ) : (
@@ -268,7 +271,7 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
         </>
       )}
       <p className="small muted">
-        Proposée par {p.createdBy} le {formatDateTime(p.createdAt)}
+        {p.onlyHere && app ? `Déposée par ${READER_LABELS[app]}` : `Proposée par ${p.createdBy}`} le {formatDateTime(p.createdAt)}
       </p>
       {p.status === 'pending' && !orphan && !editable && <p className="small muted" data-testid="proposal-read-only">{itemReadOnlyReason(ctx.project, ctx.method.definition, p.targetTypeKey)}</p>}
       {p.status === 'pending' && own && (orphan || editable) && (
@@ -295,7 +298,7 @@ export function ProposalRow({ p, ctx, onDone, onOpenMeeting, pending = [] }: { p
             value={note}
             onChange={(e) => setNote(e.target.value)}
           />
-          {!p.stale && !orphan && (
+          {!p.stale && !orphan && editable && (
             <Button
               size="sm"
               variant="primary"

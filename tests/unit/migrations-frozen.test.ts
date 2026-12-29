@@ -597,6 +597,7 @@ const INTEGRATED: Record<string, string> = {
   'trash.0003_files': '40f41731b1853529e3e6bd4d462ac5645a8aa82646a9fbb3af5ec9735bc146ea',
   // D-1010 à D-1012 : ce que l'IA peut recevoir d'un projet ; table neuve, aucune lecture.
   'providers.0015_regles_ia_du_projet': 'f54aaf23b77ba066d00678e120b866b778b0810a027fab1d9446d89862f7ccc0',
+  'providers.0016_propositions_d_une_application': '5d95243c77a63e120df5df59ceb31eebe7e0eaa308e1809f68295e83d8a2c481',
 };
 
 /**

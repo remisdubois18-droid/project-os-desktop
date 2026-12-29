@@ -629,3 +629,6 @@ copier-coller au lieu de diffuser ; accès à ses projets depuis n'importe quel 
 | D-1123 | Chaque écran a un seuil de vitesse, contrôlé à la demande sur un gros espace | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1123.md) |
 | D-1124 | Un projet de 5 000 éléments ou plus conseille de le clôturer, puis de l’archiver | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1124.md) |
 | D-1125 | La signature Windows se fait sur le poste du propriétaire, sur l’installateur fabriqué par GitHub | Chantier 22 lancé par la coordination, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1125.md) |
+| D-1140 | Claude et ChatGPT proposent des changements, la personne accepte chacun | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1140.md) |
+| D-1141 | Une demande déposée reste sur le poste jusqu’à l’acceptation | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1141.md) |
+| D-1142 | Proposer n’apprend rien de plus à l’application que lire | Chantier demandé par le propriétaire, forme choisie par la session, réversible, 2026-12-29. [détail](decisions/D-1142.md) |

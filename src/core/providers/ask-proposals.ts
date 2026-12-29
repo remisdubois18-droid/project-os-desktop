@@ -23,14 +23,15 @@ import { findType, findWorkflow, roleField } from '../domain/method-model';
 import { dueField as dueFieldOf } from '../domain/work-due';
 import { foldText } from '../domain/text';
 import { extractJsonObject } from './assistants';
+import { READER_APPS, READER_LABELS, type ReaderApp } from './reading/tools';
 
 /** Nombre maximal de changements lus dans une réponse (les suivants sont écartés, avec un avertissement). */
 export const ASK_PROPOSALS_MAX = 5;
 /** Usages des types que l'assistant peut proposer de créer. */
 export const PROPOSABLE_TRAITS: readonly Trait[] = ['action', 'decision', 'risk'];
-const TITLE_MAX = 200;
+export const TITLE_MAX = 200;
 const DESCRIPTION_MAX = 2000;
-const REASON_MAX = 500;
+export const REASON_MAX = 500;
 /** Nombre maximal de personnes nommées dans les consignes (D-332) ; au-delà, la liste est coupée et c'est dit au modèle. */
 export const ASK_PEOPLE_MAX = 100;
 /** Longueur maximale de la ligne qui nomme les personnes (sous la borne d'une ligne de consigne du paquet, 4 000 signes). */
@@ -93,15 +94,32 @@ export function askProposalExcerpt(reason: string | null): string {
   return r ? `${ASK_PROPOSAL_EXCERPT_PREFIX} : ${r}` : ASK_PROPOSAL_EXCERPT_PREFIX;
 }
 
-/** Vrai pour une proposition née d'une conversation avec l'assistant IA (validable partout, y compris dans « Propositions »). */
+/** Même début fixe, pour une proposition déposée par l'application Claude ou ChatGPT de ce poste (D-1140). */
+const appPrefix = (app: ReaderApp): string => `Proposé depuis l’application ${READER_LABELS[app]}`;
+export function appProposalExcerpt(app: ReaderApp, reason: string | null): string {
+  const r = reason ? reason.replace(/\s+/g, ' ').trim() : '';
+  return r ? `${appPrefix(app)} : ${r}` : appPrefix(app);
+}
+/** Application qui a déposé la proposition ; `null` : elle vient d'ailleurs. */
+export function proposingApp(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): ReaderApp | null {
+  return p.sourceKind === 'ai' && p.sourceExcerpt ? (READER_APPS.find((app) => p.sourceExcerpt!.startsWith(appPrefix(app))) ?? null) : null;
+}
+
+/** Début fixe d'une proposition validable partout, y compris dans « Propositions » : née d'une conversation, ou déposée par une application. */
+function fixedStart(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): string | null {
+  const app = proposingApp(p);
+  if (app) return appPrefix(app);
+  return p.sourceKind === 'ai' && p.sourceExcerpt?.startsWith(ASK_PROPOSAL_EXCERPT_PREFIX) ? ASK_PROPOSAL_EXCERPT_PREFIX : null;
+}
 export function isAskProposal(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): boolean {
-  return p.sourceKind === 'ai' && !!p.sourceExcerpt && p.sourceExcerpt.startsWith(ASK_PROPOSAL_EXCERPT_PREFIX);
+  return fixedStart(p) !== null;
 }
 
 /** Raison donnée par l'assistant pour une proposition née d'une conversation ; `null` sans raison ou pour une autre source. */
 export function askProposalReason(p: Pick<Proposal, 'sourceKind' | 'sourceExcerpt'>): string | null {
-  if (!isAskProposal(p)) return null;
-  const rest = p.sourceExcerpt!.slice(ASK_PROPOSAL_EXCERPT_PREFIX.length);
+  const start = fixedStart(p);
+  if (start === null) return null;
+  const rest = p.sourceExcerpt!.slice(start.length);
   return rest.startsWith(' : ') && rest.length > 3 ? rest.slice(3) : null;
 }
 
@@ -180,7 +198,7 @@ export interface ReadAskProposals {
 
 /** Échéances reprises : de cinq ans avant à dix ans après le jour du poste. */
 const DUE_YEARS = { before: 5, after: 10 };
-const likelyDue = (due: string, today: string): boolean => due >= addDays(today, -366 * DUE_YEARS.before) && due <= addDays(today, 366 * DUE_YEARS.after);
+export const likelyDue = (due: string, today: string): boolean => due >= addDays(today, -366 * DUE_YEARS.before) && due <= addDays(today, 366 * DUE_YEARS.after);
 
 /** Ce qu'un changement règle, et la valeur qu'il lui donne : deux valeurs pour la même chose se contredisent. */
 function aimOf(d: AskProposalDraft): { what: string; value: string; about: string } {
@@ -208,16 +226,16 @@ function withoutContradictions(all: readonly AskProposalDraft[], drop: (why: str
   });
 }
 
-const text = (v: unknown, max: number): string | null => {
+export const text = (v: unknown, max: number): string | null => {
   if (typeof v !== 'string') return null;
   const s = v.replace(/[\u0000-\u0008\u000B-\u001F\u007F‪-‮⁦-⁩]/g, '').trim();
   return s ? s.slice(0, max) : null;
 };
-const oneLine = (v: unknown, max: number): string | null => {
+export const oneLine = (v: unknown, max: number): string | null => {
   const s = text(v, max);
   return s ? s.replace(/\s+/g, ' ') : null;
 };
-const bareRef = (v: unknown): string | null => {
+export const bareRef = (v: unknown): string | null => {
   const s = oneLine(v, 80);
   if (!s) return null;
   const m = /^\[(.*)\]$/.exec(s);
