@@ -61,7 +61,7 @@ export const SPACES: readonly SpaceDef[] = [
 ];
 
 /**
- * Présentations du menu (D-815), au choix de la personne : « complet » (celui de départ, `SPACES`), « liste courte » (sans les noms des
+ * Présentations du menu (D-815), au choix de la personne : « complet » (`SPACES`), « liste courte » (sans les noms des
  * projets), « groupes à ouvrir » et « deux colonnes ». Les trois dernières réunissent les rubriques qui se ressemblent (`TWIN_ENTRIES`).
  */
 export type MenuStyle = 'full' | 'short' | 'groups' | 'columns';

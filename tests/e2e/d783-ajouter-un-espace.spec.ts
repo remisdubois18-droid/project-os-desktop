@@ -32,6 +32,9 @@ test('ajouter une rubrique, revenir en arrière, et lire ce qui manque à l’av
   await shot(page, 'd783-01-ce-qui-change');
   await dialog.getByRole('button', { name: 'Ajouter ces 2 rubriques' }).click();
   await expect(dialog).toBeHidden();
+  // D-887 : la première rubrique ajoutée s'ouvre d'elle-même.
+  await expect(page.getByTestId('project-tab-title')).toHaveText('Marchés et achats');
+  await expect(rubriqueProjet(page, 'Marchés et achats')).toHaveAttribute('aria-current', 'page');
   await ongletProjet(page, 'Recette');
   await ongletProjet(page, 'Marchés et achats');
   await shot(page, 'd783-02-achats');
@@ -45,7 +48,7 @@ test('ajouter une rubrique, revenir en arrière, et lire ce qui manque à l’av
   await dialog.getByRole('checkbox', { name: /Suivi des changements/ }).check();
   await dialog.getByRole('button', { name: 'Ajouter cette rubrique' }).click();
   await expect(dialog).toBeHidden();
-  await ongletProjet(page, 'Suivi des changements');
+  await expect(page.getByTestId('project-tab-title')).toHaveText('Suivi des changements');
   await ongletProjet(page, 'Fiche projet');
   await page.getByRole('button', { name: 'Annuler le changement de version' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Annuler le changement de version' }).click();

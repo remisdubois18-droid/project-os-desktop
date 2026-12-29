@@ -45,7 +45,7 @@ Un projet commencé simplement peut avoir besoin, plus tard, de suivre ses achat
 1. Cliquez sur **Ajouter une rubrique…**, sous le menu du projet.
 2. Cochez ce que vous voulez suivre en plus.
 3. Lisez **Ce qui change** : ce que vous pourrez créer, et la méthode que suivra le projet.
-4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu. Les risques, les problèmes et les hypothèses sont sous **RAID**.
+4. Cliquez sur **Ajouter cette rubrique**. La rubrique paraît dans le menu et s’ouvre. Si vous en ajoutez plusieurs, la première s’ouvre. Les risques, les problèmes et les hypothèses sont sous **RAID**.
 
 **À savoir :**
 
@@ -846,7 +846,7 @@ Le [chapitre 14](14-historique.md) explique chaque ligne en détail. Il décrit 
 Tous vos projets sont dans la partie **Portefeuille**, rubrique **Projets**. Cliquez sur un projet pour l’ouvrir. Sa carte donne sa méthode, le
 travail à faire ou terminé et le nombre d’éléments en retard. Le projet modifié en dernier est en tête.
 
-Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**.
+Le menu de gauche montre aussi vos projets actifs, 12 au plus, dans **Portefeuille** et dans **Ma journée**. S’il n’en montre que trois, cliquez sur **Voir les autres**.
 
 Trois raccourcis vous évitent de parcourir la liste :
 

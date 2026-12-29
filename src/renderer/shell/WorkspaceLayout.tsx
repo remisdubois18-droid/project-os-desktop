@@ -14,6 +14,7 @@ import { exceptProjectContent } from '../api/refresh';
 import { ReadFailures } from '../components/read-failures';
 import { Button, ConfirmClose, FormField, Modal } from '../components/ui';
 import { answerClose, dirtyGuards, registerGeneralClosePresenter } from '../components/leave-guard';
+import { lockWorkspaceNow } from '../components/typing-shelter';
 import { leaveField, windowTyping } from '../components/window-typing';
 import { MenuIcon, Sign } from '../components/icons';
 import { NetworkShareNotice } from './NetworkShareNotice';
@@ -45,6 +46,7 @@ preloadScreen(ProjectPage);
 import { SHELL_KEYS } from '../../core/ui/templates';
 import { DEFAULT_SPACE, menuEntryOf, SPACES, spaceMenu, TWIN_ENTRIES, type SpaceKey } from '../../core/ui/spaces';
 import { closeWorkspaceGuarded, guardedNavigator, keyOfRoute, routeOf, SHELL_ENTRIES, routeToRemember, spaceOfRoute, spaceRoute, type GuardedNavigator } from './menu/model';
+import { keepPlace, placeToReopen } from './menu/last-place';
 import { PreferencesContext, usePreferences } from './menu/usePreferences';
 import { SpaceMenu, type MenuEntry } from './menu/SpaceMenu';
 import { useLook } from './looks';
@@ -78,8 +80,8 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   useEffect(() => registerGeneralClosePresenter(() => setCloseAsk(true)), []);
   // Premier écran monté : les morceaux des autres écrans sont lus en tâche de fond (US-018), la navigation reste immédiate.
   useEffect(() => preloadLazyScreens(), []);
-  // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348).
-  const [route, setRoute] = useState<Route>({ kind: 'my-work' });
+  // Écran d'arrivée : « Mon travail », dans « Ma journée » (R-50 Q2 ; D-348) ; après un verrouillage, la page où l'on était (D-888).
+  const [route, setRoute] = useState<Route>(() => placeToReopen(workspace) ?? { kind: 'my-work' });
   const routeRef = useRef(route);
   routeRef.current = route;
   // R12 : un clic sur la rubrique déjà ouverte est seulement signalé (`reselected`) ; la rubrique décide, sans perte.
@@ -187,6 +189,7 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
   const lastRouteOf = useRef(new Map<SpaceKey, Route>());
   const routeSpace = spaceOfRoute(route);
   if (routeSpace) lastRouteOf.current.set(routeSpace, routeToRemember(route));
+  useEffect(() => keepPlace(workspace, routeToRemember(route)), [workspace, route]);
   const menuStyle = useLook('menu');
   const menuGroups = spaceMenu(space, available, menuStyle);
   const help = available.find((e) => e.key === SHELL_KEYS.help);
@@ -210,6 +213,9 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
     [projectSlot],
   );
   const profile = useQuery(() => call('profile.get'), [], exceptProjectContent);
+  // « Verrouiller » (D-888) n'a de sens que si la réouverture demande le mot de passe sur ce poste.
+  const protection = useQuery(() => call('workspace.keyStatus').catch(() => null), [], exceptProjectContent).data;
+  const canLock = !!protection?.passwordSet && !protection.remembered;
   // Projets actifs, relus à chaque changement de projet ou d'espace.
   const projects = useQuery(
     () => call('projects.list', { status: ['active'] }),
@@ -570,9 +576,16 @@ export function WorkspaceLayout({ workspace }: { workspace: WorkspaceInfo }) {
                 Modifier<span className="rail-word"> mon nom</span>
               </button>
             </div>
-            <Button size="sm" variant="ghost" title="Changer d’Espace de travail" onClick={() => void close()}>
-              Changer<span className="rail-word"> d’Espace de travail</span>
-            </Button>
+            <div className="sidebar-ws-acts">
+              {canLock && (
+                <Button size="sm" variant="ghost" title="Verrouiller l’Espace de travail : votre saisie est gardée, le mot de passe sera redemandé" onClick={lockWorkspaceNow}>
+                  <Sign kind="lock" /> <span className="rail-word">Verrouiller l’Espace de travail</span>
+                </Button>
+              )}
+              <Button size="sm" variant="ghost" title="Changer d’Espace de travail" onClick={() => void close()}>
+                Changer<span className="rail-word"> d’Espace de travail</span>
+              </Button>
+            </div>
           </div>
         </nav>
         {/* Voile du menu replié (petite fenêtre) : un clic replie ; hors de la tabulation, Échap et « Menu » suffisent. */}
