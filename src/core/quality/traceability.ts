@@ -4,13 +4,15 @@
  * Fonction pure, sans base, sans horloge, sans exception : mêmes entrées, même résultat, quel que soit l'ordre reçu.
  *
  * « Dernier résultat » d'un cas de test : son exécution dans la campagne la plus récente (date de fin de la campagne, sinon sa
- * date de début, puis référence ; une exécution abandonnée est passée), sinon l'état du cas de test lui-même. Liens lus par les champs `reference`
+ * date de début, puis référence ; une exécution abandonnée est passée). Sans exécution : l'état du cas de test lui-même, sauf
+ * si la méthode ne note ses résultats que dans des exécutions (aucun statut « en échec » pour le cas) : « à exécuter » (D-870). Une exigence abandonnée n'a pas de ligne ; un cas de test abandonné ne
+ * couvre rien. Liens lus par les champs `reference`
  * déclarés dans `modules.quality` et par les liens `relates` / `produced_by` (dans un sens ou dans l'autre). Aucun nom de type ni
  * clé d'état n'est écrit ici ; une action est un élément d'un type de trait « action » (usage déclaré par la méthode).
  */
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
-import { findType, roleDate } from '../domain/method-model';
+import { findType, roleDate, stateCategory } from '../domain/method-model';
 import { byRef, compareCampaigns, isOpen, outcomeOf, refField as refOf, type Outcome } from './campaigns';
 import type { QualityConfig } from './config';
 
@@ -40,7 +42,7 @@ export interface TraceRow {
   actionIds: string[];
   /** Réserves reliées à l'exigence, à l'un de ses cas de test ou à l'une de leurs exécutions. */
   reserveIds: string[];
-  /** Vrai si l'exigence n'a aucun cas de test (signalé). */
+  /** Vrai si l'exigence n'a aucun cas de test, ou seulement des cas abandonnés (signalé). */
   untested: boolean;
 }
 
@@ -87,6 +89,10 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
     return [...out].map((id) => byId.get(id)).filter((x): x is Item => x !== undefined).sort(byRef);
   };
 
+  const abandoned = (i: Item): boolean => stateCategory(def, i.typeKey, i.state) === 'cancelled';
+  /** Cas de test sans exécution. Si ses statuts n'ont pas d'échec, ils ne notent pas de résultat : « Validé » dit que le cas est au point. */
+  const notRun = (t: Item): Outcome => (exec && tests.failedStates.length === 0 && !abandoned(t) ? 'todo' : outcomeOf(def, tests, t));
+
   const traceTest = (t: Item): TraceTest => {
     const own = exec ? executions.filter((e) => refOf(e, exec.testField) === t.id) : [];
     const ranked = own
@@ -96,7 +102,7 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
     const top = ranked[0];
     const last: LastResult = top
       ? { outcome: top.outcome, source: 'execution', executionId: top.e.id, campaignId: top.campaignId }
-      : { outcome: outcomeOf(def, tests, t), source: 'test', executionId: null, campaignId: null };
+      : { outcome: notRun(t), source: 'test', executionId: null, campaignId: null };
     const targets = new Set([t.id, ...own.map((e) => e.id)]);
     const openAnomalyIds = anomalies.filter((a) => targets.has(refOf(a, config.anomalies?.linkField) ?? '')).map((a) => a.id);
     return { id: t.id, ref: t.ref, title: t.title, last, openAnomalyIds };
@@ -105,7 +111,7 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
   const allTests = ofType(tests.typeKey);
   const requirements = ofType(config.requirements?.typeKey);
   const reqIds = new Set(requirements.map((r) => r.id));
-  const rows: TraceRow[] = requirements.map((r) => {
+  const rows: TraceRow[] = requirements.filter((r) => !abandoned(r)).map((r) => {
     const mine = allTests.filter((t) => refOf(t, tests.requirementField) === r.id);
     // Mandat D-288, X-Q : une réserve ou une action reliée à une exécution de ses cas de test compte aussi, comme les anomalies.
     const mineIds = new Set(mine.map((t) => t.id));
@@ -118,11 +124,22 @@ export function traceabilityMatrix(def: MethodDefinition, config: QualityConfig,
       tests: mine.map(traceTest),
       actionIds: related.filter((x) => actionTypes.has(x.typeKey)).map((x) => x.id),
       reserveIds: reserveType ? related.filter((x) => x.typeKey === reserveType).map((x) => x.id) : [],
-      untested: mine.length === 0,
+      untested: mine.every(abandoned),
     };
   });
   const unlinked = allTests.filter((t) => !reqIds.has(refOf(t, tests.requirementField) ?? ''));
   const orphanTests = unlinked.filter((t) => refOf(t, tests.requirementField) === null).map(traceTest);
   const hiddenRequirementTests = unlinked.filter((t) => refOf(t, tests.requirementField) !== null).map(traceTest);
   return { rows, orphanTests, hiddenRequirementTests };
+}
+
+/**
+ * Matrice de traçabilité montrée, à l'écran et dans l'export, dès la première exigence. Sans exigence, les cas de test n'y paraissent que si la méthode n'a pas de
+ * campagnes : ailleurs, « Préparer une campagne » les montre déjà, et les dire tous « sans exigence » n'aiderait pas (D-870).
+ */
+export function matrixShown(config: QualityConfig, items: readonly Item[]): boolean {
+  const { requirements, tests, campaigns } = config;
+  if (!requirements || !tests) return false;
+  const live = items.filter((i) => !i.deletedAt);
+  return live.some((i) => i.typeKey === requirements.typeKey || (i.typeKey === tests.typeKey && (!campaigns || !!refOf(i, tests.requirementField))));
 }

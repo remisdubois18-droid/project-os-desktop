@@ -9,6 +9,7 @@ import { validateComplianceBlock } from '../../src/core/compliance/config';
 import type { MethodDefinition } from '../../src/core/contracts/method';
 import { canonicalJson } from '../../src/core/domain/canonical';
 import { validateMethodDefinition } from '../../src/core/domain/method-validation';
+import { validateDeliverablesBlock } from '../../src/core/deliverables/config';
 import { validateFinanceBlock } from '../../src/core/finance/config';
 import { validateFollowupsBlock } from '../../src/core/followups/config';
 import { validateIncomeBlock } from '../../src/core/income/config';
@@ -37,12 +38,14 @@ const RUBRIQUES: Record<string, string[]> = {
   'pret.evenement': ['procurement', 'income', 'runsheets', 'bookings', 'stakeholders'],
   'pret.accompagnement': ['rollout', 'training', 'stakeholders'],
 };
-const METIERS = Object.keys(RUBRIQUES).map((key) => find(key, '1.0.0'));
+/** Toutes leurs versions : la 1.0.0 et, depuis l'audit du 2026-12-29 (D-873), la 1.1.0. */
+const METIERS = METHOD_LIBRARY.map((e) => e.definition).filter((d) => d.key in RUBRIQUES);
 
 const CHECKS: Record<string, (block: unknown, def: MethodDefinition) => unknown[]> = {
   risks: validateRisksBlock,
   raid: validateRaidBlock,
   finance: validateFinanceBlock,
+  deliverables: validateDeliverablesBlock,
   quality: validateQualityBlock,
   changes: validateChangesBlock,
   stakeholders: (b, d) => validateStakeholdersConfig(b, d).issues,
@@ -63,7 +66,7 @@ const CHECKS: Record<string, (block: unknown, def: MethodDefinition) => unknown[
 const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
 
 describe('D-809 — méthodes par type de projet', () => {
-  it.each(METIERS.map((d) => [d.name, d] as const))('%s : définition, réglages de chaque rubrique et éléments de départ valables, aucune alerte à l’essai', (_n, d) => {
+  it.each(METIERS.map((d) => [`${d.name} ${d.version}`, d] as const))('%s : définition, réglages de chaque rubrique et éléments de départ valables, aucune alerte à l’essai', (_n, d) => {
     expect(validateMethodDefinition(d).issues).toEqual([]);
     for (const [key, block] of Object.entries(d.modules ?? {})) {
       expect(CHECKS[key], `réglage « ${key} » sans contrôle dans cet essai`).toBeDefined();
@@ -72,7 +75,7 @@ describe('D-809 — méthodes par type de projet', () => {
     expect(simulateMethod(d).warnings).toBe(0);
   });
 
-  it.each(METIERS.map((d) => [d.name, d] as const))('%s : porte ses rubriques, les suites du projet et les enseignements', (_n, d) => {
+  it.each(METIERS.map((d) => [`${d.name} ${d.version}`, d] as const))('%s : porte ses rubriques, les suites du projet et les enseignements', (_n, d) => {
     expect(Object.keys(d.modules ?? {})).toEqual(expect.arrayContaining(['risks', 'finance', 'meetings', 'quality', 'followups', ...RUBRIQUES[d.key]!]));
     expect(d.phases.at(-1)!.deliverableTypes).toContain('enseignement');
   });

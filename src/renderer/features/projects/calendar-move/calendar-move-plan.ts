@@ -9,16 +9,18 @@
  * - si l'élément a aussi un début (rôle `start`) et que la date montrée est sa fin (`dueKeyOf`), sa durée en jours de travail est gardée : le début est
  *   recompté à rebours depuis la fin (`spanUntil`), sur les jours de la personne responsable, sinon
  *   de l'équipe ; jours de l'équipe non lus : jours du calendrier (la vue le dit) ;
+ * - une session de formation de plusieurs jours garde sa durée : son dernier jour suit sa date (D-873) ;
  * - aucune autre date ne bouge ici (successeurs : seulement par le bouton « Repousser les suivantes », question 2).
  */
 import type { Item } from '../../../../core/contracts/entities';
 import type { MethodDefinition } from '../../../../core/contracts/method';
 import { dueKeyOf, startKeyOf } from '../../../../core/domain/automation-dates';
 import { dayNumber, isIsoDate } from '../../../../core/domain/dates';
-import { spanUntil } from '../../../../core/domain/link-timing';
+import { spanFrom, spanUntil } from '../../../../core/domain/link-timing';
 import { findType } from '../../../../core/domain/method-model';
 import { planningSpan } from '../../../../core/domain/workday-spans';
 import { countWorkdays, isWorkday, MAX_DATE, MIN_DATE, type WorkCalendar } from '../../../../core/domain/workdays';
+import { resolveTrainingConfig } from '../../../../core/training/config';
 import { shiftDays } from '../gantt/gantt-dates';
 import { planSpan } from '../gantt/gantt-model';
 import type { SuccessorWrites } from '../gantt/gantt-shift';
@@ -29,6 +31,14 @@ export function shownDateKey(def: MethodDefinition, item: Item): string | null {
   const roles = findType(def, item.typeKey)?.roles;
   for (const key of [roles?.date, roles?.due]) if (key && isIsoDate(item.fields[key])) return key;
   return null;
+}
+
+/** Dernier jour d'une session dont la date montrée est le premier (réglage « Formations »), ou `null`. */
+function sessionLastDay(def: MethodDefinition, item: Item, key: string): { key: string; end: string } | null {
+  const sessions = resolveTrainingConfig(def).config?.sessions;
+  if (sessions?.typeKey !== item.typeKey || sessions.dateField !== key || !sessions.endField) return null;
+  const end = item.fields[sessions.endField];
+  return isIsoDate(end) && end >= (item.fields[key] as string) ? { key: sessions.endField, end } : null;
 }
 
 const inRange = (iso: string): boolean => isIsoDate(iso) && iso >= MIN_DATE && iso <= MAX_DATE;
@@ -72,6 +82,14 @@ export function planCalendarMove(def: MethodDefinition, item: Item, target: stri
   const type = findType(def, item.typeKey);
   const offDay = cal ? !isWorkday(cal, target) : false;
   const counted = cal ? 'workdays' : 'calendar';
+  // Session de formation sur plusieurs jours : son dernier jour suit, sinon il précéderait la date et le geste serait refusé (D-873).
+  const last = sessionLastDay(def, item, key);
+  if (last) {
+    const end = cal === null ? shiftDays(last.end, dayNumber(target) - dayNumber(shown)) : (spanFrom(cal, target, countWorkdays(cal, shown, last.end), false)?.end ?? null);
+    if (end === null || !inRange(end)) return { ok: false, why: OUT_OF_RANGE };
+    const kept = end < target ? target : end;
+    return { ok: true, fields: { [key]: target, [last.key]: kept }, before: { [key]: shown, [last.key]: last.end }, start: target, end: kept, startMoved: false, offDay, counted };
+  }
   // Date montrée qui n'est pas la fin de la période (un type à rôles `date` et `due`, date renseignée) : elle seule change.
   if (key !== dueKeyOf(type)) return { ok: true, fields: { [key]: target }, before: { [key]: shown }, start: target, end: target, startMoved: false, offDay, counted };
   const span = planningSpan(def, item)!;

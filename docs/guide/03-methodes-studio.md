@@ -1173,6 +1173,7 @@ L’écran décrit ce qui sera ajouté avant que vous confirmiez.
 ## Passer un projet à une nouvelle version
 
 Un projet garde sa version de méthode tant que vous ne la changez pas.
+Pour une méthode prête à l’emploi, ajoutez d’abord la version la plus récente : dans le Studio, **Méthodes prêtes à l’emploi…**.
 
 1. Dans le projet, ouvrez la rubrique **Fiche projet**, section **Version de la méthode**.
 2. Cliquez sur **Examiner le passage à la version 1.1.0**. Rien ne change encore.

@@ -38,9 +38,9 @@ const refusal = async (p: Promise<unknown>): Promise<string> => {
 };
 
 describe('D-386 — versions courantes', () => {
-  it('simple 1.18.0 et par phases 1.16.0 (mots-finaux) sont proposées aux projets neufs', async () => {
+  it('simple 1.18.0 et par phases 1.17.0 (D-870) sont proposées aux projets neufs', async () => {
     expect((await app.call('projects.create', { name: 'S', methodKey: 'builtin.simple' })).methodVersion).toBe('1.18.0');
-    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.16.0');
+    expect((await app.call('projects.create', { name: 'P', methodKey: 'builtin.phases' })).methodVersion).toBe('1.17.0');
   });
 });
 

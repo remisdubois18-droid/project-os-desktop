@@ -125,3 +125,14 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-28 | pret.travaux@1.0.0.json | sha256:c76df32b04eb | D-809 | Méthode fournie neuve, par type de projet : fichier ajouté, aucun existant modifié. |
 | 2026-12-28 | builtin.phases@1.16.0.json | sha256:8e60025a7f93 | Remise 0.10.5 | Version livrée avec la 0.10.5 (revue par type de projet) : fichier ajouté, aucun existant modifié. |
 | 2026-12-28 | builtin.simple@1.18.0.json | sha256:fc55e35101fb | Remise 0.10.5 | Version livrée avec la 0.10.5 (revue par type de projet) : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | builtin.phases@1.17.0.json | sha256:00c847359fde | D-870 | Nouvelle version, exigences et matrice de traçabilité dans la recette : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.accompagnement@1.1.0.json | sha256:d314ad16f864 | D-873 | Nouvelle version, la fin d’une session ne précède pas son début : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.agile@1.7.0.json | sha256:56c5c3426976 | D-871 | Nouvelle version, encart « En retard » au tableau de bord : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.agilepm@1.6.0.json | sha256:30e4b2021d92 | D-871 | Nouvelle version, encart « En retard » au tableau de bord : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.cycle_v@2.6.0.json | sha256:176c2a7044d4 | D-870 | Nouvelle version, essais et anomalies déclarés à la recette : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.iterations_courtes@2.7.0.json | sha256:ec0c5bc7c68c | D-871 | Nouvelle version, encart « En retard » au tableau de bord : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.safe@1.6.0.json | sha256:541e0c552805 | D-871, D-872 | Nouvelle version, encart « En retard » et rubrique « Dépendances entre équipes » : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.services@2.6.0.json | sha256:91ed00bd0ec2 | D-871 | Nouvelle version, encart « En retard » au tableau de bord : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.achat_materiel@1.1.0.json | sha256:7c9b43eafc2c | D-873 | Nouvelle version, la remise d’un livrable est suivie : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.deploiement@1.1.0.json | sha256:932102a05b92 | D-873 | Nouvelle version, la fin d’une vague ne précède pas son début : fichier ajouté, aucun existant modifié. |
+| 2026-12-29 | pret.travaux@1.1.0.json | sha256:3802210b0707 | D-873 | Nouvelle version, la réception d’un lot est suivie : fichier ajouté, aucun existant modifié. |
