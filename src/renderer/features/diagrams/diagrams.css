@@ -76,6 +76,47 @@
   margin-left: -4px;
   border-left: 0;
 }
+/* Formes d'une procédure (D-961) : à glisser sur le dessin. */
+.diagrams-palette {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 8px 0;
+}
+.diagrams-palette__shape {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 2px;
+  flex: 0 1 78px;
+  min-width: 76px;
+  box-sizing: border-box;
+  padding: 6px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--size-small);
+  line-height: 1.2;
+  text-align: center;
+  cursor: grab;
+}
+.diagrams-palette__shape:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+  color: var(--text);
+}
+.diagrams-palette__shape path {
+  fill: var(--surface);
+  stroke: currentColor;
+}
+.diagrams-palette__shape path + path {
+  fill: none;
+}
+.diagrams-plan li[data-plan-at='true'] {
+  outline: 2px dashed var(--focus);
+  outline-offset: -2px;
+}
 .diagrams-editor {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 320px;

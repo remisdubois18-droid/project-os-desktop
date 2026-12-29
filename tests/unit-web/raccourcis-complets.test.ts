@@ -51,7 +51,7 @@ describe('automatismes-11 — la liste des raccourcis est complète', () => {
     ['planning', [GANTT_HINT], ['Planning (Gantt), dans la liste sous le diagramme']],
     ['équipe', [TEAM_HINT], ['Planning, affichage « Équipe »']],
     ['calendrier', [CALENDAR_HINT], ['Calendrier']],
-    ['schéma', [helpOf('features/diagrams/DiagramEditor.tsx')], ['Partout', 'Tableau blanc et schémas']],
+    ['schéma', [helpOf('features/diagrams/DiagramEditor.tsx')], ['Partout', 'Tableau blanc et schémas', 'Schémas (carte d’idées, procédure, organigramme)']],
     ['tableau blanc', [helpOf('features/diagrams/WhiteboardEditor.tsx')], ['Partout', 'Tableau blanc et schémas', 'Tableau blanc']],
   ] as const)('%s : chaque touche de ses phrases d’aide y est', (_, hints, titles) => {
     const said = new Set(hints.flatMap((h) => [...keysIn(h, h === CARD_KEYS_HINT || h === FILTER_HELP)]));

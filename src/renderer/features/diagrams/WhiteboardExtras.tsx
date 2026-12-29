@@ -9,7 +9,8 @@ import { Button, FormField, Modal } from '../../components/ui';
 import type { ProjectContext } from '../types';
 import { branchTaskTypes, type BranchCall } from './task-from-branch-run';
 import { freeNotes, runTasksFromNotes, type TasksFromNotesResult } from './tasks-from-notes';
-import { ALIGN_LABELS, alignMany, distributeMany, duplicateMany, groupMany, lockMany, NOTES_AT_ONCE, ungroupMany, voteRanking, type AlignSide } from './whiteboard-arrange-ops';
+import { ALIGN_LABELS, type AlignSide } from './arrange';
+import { alignMany, distributeMany, duplicateMany, groupMany, lockMany, NOTES_AT_ONCE, ungroupMany, voteRanking } from './whiteboard-arrange-ops';
 import type { WhiteboardOpResult } from './whiteboard-ops';
 
 type Apply = (op: WhiteboardOpResult) => void;

@@ -3,10 +3,8 @@
  * des fonctions sont rangés, comme dans tout document : aucun identifiant de fiche, aucune donnée de la liste des personnes. Fonctions pures.
  */
 import { foldText } from '../domain/text';
-import { PosError } from '../contracts/errors';
-import { detectDelimiter, isBlankRecord, parseCsv } from '../imports/csv';
 import { checkDiagram, DIAGRAM_RICH_SCHEMA_VERSION, type DiagramModel, type DiagramNode } from './model';
-import { CONTROL, DIAGRAM_LIMITS } from './model-rules';
+import { cleanCell as clean, columnOf, tableRows } from './pasted-table';
 
 export interface OrgPerson {
   name: string;
@@ -16,11 +14,6 @@ export interface OrgPerson {
   manager: string;
 }
 
-const clean = (text: string) =>
-  Array.from(text.slice(0, 2_000).replace(new RegExp(CONTROL.source, 'g'), ' ').replace(/ {2,}/g, ' ').trim())
-    .slice(0, DIAGRAM_LIMITS.labelChars)
-    .join('')
-    .trim();
 export const samePerson = (a: string, b: string): boolean => foldText(a.trim()) === foldText(b.trim());
 
 /** Modèle sans disposition : l'écran le range ensuite. Un responsable absent de la liste laisse la personne en haut. Refuse une boucle. */
@@ -57,13 +50,8 @@ export interface PeopleTable {
 
 /** Tableau collé depuis un tableur : nom, fonction, responsable. Un tableau trop long ou mal formé est refusé, jamais coupé. Une première ligne de titres dit l'ordre des colonnes ; sans elle, c'est celui-là. */
 export function peopleFromTable(text: string): PeopleTable {
-  const parsed = parseCsv(text.trim(), text.includes('\t') ? '\t' : detectDelimiter(text).delimiter, { maxRecords: DIAGRAM_LIMITS.nodes + 1 });
-  if (parsed.truncated && !parsed.blankTail) throw new PosError('VALIDATION', `Ce tableau a plus de ${DIAGRAM_LIMITS.nodes.toLocaleString('fr-FR')} lignes. Collez-en une partie.`);
-  const issue = parsed.issues[0];
-  if (issue) throw new PosError('VALIDATION', `À la ligne ${issue.line}, un guillemet est ouvert et jamais refermé. Retirez-le, puis recommencez.`);
-  const rows = parsed.records.filter((r) => !isBlankRecord(r)).map((r) => r.cells);
-  const heads = (rows[0] ?? []).map((c) => foldText(c).trim());
-  const column = (words: readonly string[]) => heads.findIndex((h) => words.includes(h));
+  const rows = tableRows(text);
+  const column = (words: readonly string[]) => columnOf(rows[0], words);
   const titled = column(NAME_WORDS) >= 0;
   const [name, job, manager] = titled ? [column(NAME_WORDS), column(JOB_WORDS), column(MANAGER_WORDS)] : [0, 1, 2];
   // « Prénom » et « Nom » séparés : deux personnes d'une même famille restent deux personnes.

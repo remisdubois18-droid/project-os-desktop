@@ -24,6 +24,24 @@ Un schéma est un document du projet. **Chaque enregistrement fait une nouvelle 
 
 La rubrique **Schémas** apparaît dès que la méthode du projet prévoit des documents.
 
+### Partir d’un tableau d’étapes
+
+Votre procédure est déjà écrite dans Excel ? Le dessin se fait tout seul.
+
+1. Dans Excel, copiez vos lignes, une par étape. Quatre colonnes servent : **N°**, **Étape**, **Acteur** et **Suite**. Seule **Étape** est obligatoire.
+2. Dans **Nouveau schéma**, choisissez **Procédure** et ouvrez **Partir d’un tableau d’étapes**.
+3. Collez, puis cliquez sur **Reprendre ce tableau**. Une phrase dit ce qui est repris et ce qui reste à relier.
+4. Cliquez sur **Créer le schéma**.
+
+| Dans la colonne **Suite** | Ce qui est dessiné |
+|---|---|
+| Rien | Une flèche vers la ligne d’en dessous. |
+| 5 | Une flèche vers l’étape 5. |
+| Oui : 5 ; Non : 3 | Une décision, avec ses deux réponses. |
+| Fin | Aucune flèche. |
+
+Chaque acteur devient un couloir. Une colonne **Forme** peut aussi dire « Document », « Attente », et ainsi de suite.
+
 ### Partir d’un fichier Visio
 
 1. Dans la fenêtre **Nouveau schéma**, cliquez sur **Partir d’un fichier Visio…** et choisissez un fichier .vsdx.
@@ -99,6 +117,12 @@ Dans une fenêtre étroite, le plan passe sous le dessin.
 
 **Supprimer le nœud** ou **Supprimer l’élément**, à droite, retire ce que vous avez choisi. La touche Suppr fait de même.
 
+**Agir sur plusieurs formes** d’une carte, d’une procédure ou d’un organigramme : tenez **Maj** et tirez un cadre, ou tenez **Ctrl** et cliquez sur
+chaque forme. À droite, vous pouvez les **Aligner**, les répartir, les **Dupliquer**, changer leur couleur ou les supprimer.
+
+**Copier et coller :** Ctrl + C puis Ctrl + V, dans le même schéma ou dans un autre de la même sorte. La copie garde les flèches entre
+les formes copiées, mais pas les tâches reliées.
+
 **Annuler** revient en arrière, geste après geste. Sur un tableau blanc, **Rétablir** refait ce que vous venez d’annuler.
 Une courte phrase, au-dessus du dessin, dit ce qui vient de changer.
 
@@ -113,6 +137,7 @@ La carte s’ouvre avec une seule idée : son titre.
 
 Vous pouvez aussi :
 
+- cliquer sur le **+** à côté d’une idée : à droite, une sous-branche ; en dessous, une idée voisine ;
 - déplacer une idée à la souris ;
 - poser une idée sans attache, avec **Ajouter une idée libre** ;
 - relier deux idées : tirez un trait du point de droite de l’une au point de gauche de l’autre ;
@@ -128,7 +153,14 @@ La procédure s’ouvre avec une étape « Début ». Elle se lit dans le sens d
 2. À droite, dans **Forme**, choisissez ce que fait l’étape : **Début**, **Étape**, **Décision**, **Fin**, ou une autre forme.
 3. Pour une décision, choisissez chaque suite dans **Relier à**, puis cliquez sur **Relier**.
 4. Écrivez un mot sur chaque lien : « Oui », « Non ». Un lien peut revenir à une étape précédente.
-5. Cliquez sur **Disposer automatiquement**.
+5. Cliquez sur **Disposer automatiquement**. Sans couloir, **Disposer de haut en bas** convient mieux à une longue procédure.
+
+**Plus vite à la souris :**
+
+- glissez une forme de la palette, au-dessus du dessin, là où vous la voulez. Un clic l’ajoute après la forme choisie ;
+- cliquez sur le **+** à droite ou en dessous d’une forme : la suivante est créée, déjà reliée ;
+- tirez une flèche jusqu’à un endroit vide : l’étape suivante s’y pose ;
+- double-cliquez sur une flèche pour écrire dessus. Un simple clic la choisit, et Suppr la retire.
 
 Une décision se dessine en losange, une étape en rectangle. Le début et la fin sont arrondis, et la fin a un trait épais.
 
@@ -157,6 +189,17 @@ Une étape ajoutée prend le couloir de l’étape choisie. Pour renommer un cou
 Retirer un couloir garde ses étapes.
 
 ![Procédure en trois couloirs, avec une décision « Oui » ou « Non »](images/img-schema.webp)
+
+### Trouver les étapes oubliées
+
+À droite, sous **Contrôle de la procédure**, cliquez sur **Chercher les étapes oubliées**. La liste montre par exemple :
+
+- une étape isolée, ou sans suite ;
+- une étape où rien ne mène ;
+- une décision avec une seule suite, ou une réponse qui manque sur une flèche.
+
+Chaque étape à revoir porte un « ! » sur le dessin. Cliquez sur son nom pour y aller. La liste se met à jour pendant que vous corrigez.
+Ce sont des conseils : le schéma s’enregistre quand même.
 
 ### Lire la procédure en texte
 
@@ -358,10 +401,11 @@ Allez dans le plan avec la touche Tab, puis :
 | Supprimer | Suppr | Suppr |
 | Annuler | Ctrl + Z | Ctrl + Z |
 | Rétablir | — | Ctrl + Y |
-| Choisir des éléments qui se suivent | — | Maj + flèches haut et bas |
-| Choisir des éléments séparés | — | Ctrl + flèches, puis Ctrl + barre d’espacement |
-| Tout choisir | — | Ctrl + A |
-| Dupliquer | — | Ctrl + D |
+| Choisir des éléments qui se suivent | Maj + flèches haut et bas | Maj + flèches haut et bas |
+| Choisir des éléments séparés | Ctrl + flèches, puis Ctrl + barre d’espacement | Ctrl + flèches, puis Ctrl + barre d’espacement |
+| Tout choisir | Ctrl + A | Ctrl + A |
+| Dupliquer | Ctrl + D | Ctrl + D |
+| Copier, couper, coller | Ctrl + C, Ctrl + X, Ctrl + V | — |
 | Enregistrer | Ctrl + S | Ctrl + S |
 
 **Raccourcis clavier**, sous le plan, rappelle ces gestes.
