@@ -696,7 +696,7 @@ export class SearchService {
 
   /**
    * Lit toutes les pièces jointes, puis met l'index à jour (demande d'accès, FDP-08) ; rend les noms de celles dont le fichier est absent,
-   * remplacé, trop gros ou illisible. Un scan pas encore lu en fait partie (D-1084), un format sans
+   * remplacé, trop gros ou illisible. Un scan pas encore reconnu, manqué ou reconnu en partie en fait partie (D-1084), un format sans
    * texte (son, vidéo) non.
    */
   async readAllFiles(): Promise<string[]> {
@@ -708,7 +708,7 @@ export class SearchService {
     await this.files.settled();
     await this.warm();
     await this.files.settled();
-    return [...rows.filter((r) => this.files.text(r.sha256) === null || (this.files.text(r.sha256) === '' && this.scans.waiting(r))), ...this.s.db.all<{ fileName: string; sha256: string }>("SELECT file_name AS fileName, sha256 FROM document_versions WHERE content_text = ''").filter((v) => this.scans.waiting(v))].map((r) => r.fileName);
+    return [...rows.filter((r) => this.files.text(r.sha256) === null || (this.files.text(r.sha256) === '' && this.scans.incomplete(r))), ...this.s.db.all<{ fileName: string; sha256: string }>("SELECT file_name AS fileName, sha256 FROM document_versions WHERE content_text = ''").filter((v) => this.scans.incomplete(v))].map((r) => r.fileName);
   }
 
   /** Fin des lectures de pièces jointes en cours (essais). */

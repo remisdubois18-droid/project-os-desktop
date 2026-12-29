@@ -43,7 +43,7 @@ function missingSentences(unread: readonly string[], cut: boolean): string[] {
   const more = unread.length - UNREAD_NAMED;
   const names = `${unread.slice(0, UNREAD_NAMED).join(', ')}${more > 0 ? ` et ${plural(more, 'autre', 'autres')}` : ''}`;
   return [
-    ...(unread.length === 0 ? [] : [`${plural(unread.length, 'pièce jointe n’a pas pu être lue', 'pièces jointes n’ont pas pu être lues')} (fichier absent, modifié ou trop gros, scan pas encore reconnu), à vérifier à la main : ${names}.`]),
+    ...(unread.length === 0 ? [] : [`${plural(unread.length, 'pièce jointe n’a pas pu être lue', 'pièces jointes n’ont pas pu être lues')} (fichier absent, modifié ou trop gros, scan pas reconnu en entier), à vérifier à la main : ${names}.`]),
     ...(cut ? ['Trop de pièces jointes portent ces mots : leur liste est incomplète. Cherchez aussi dans « Rechercher ou demander ».'] : []),
   ];
 }

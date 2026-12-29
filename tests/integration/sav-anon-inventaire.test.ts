@@ -101,6 +101,8 @@ const TABLES_FIGEES = [
   'team_review_kept', 'team_review_read', 'team_review_redone',
   // D-618 : avis de l'équipe.
   'team_notices_seen',
+  // D-1084 : texte reconnu sur les scans.
+  'search_scans',
   // D-544 : taux d'un projet partagé, notes et taux fermés pour leurs lecteurs.
   'resources_project_rates', 'sealed_keys', 'sealed_notes', 'sealed_rates', 'team_shown_notes', 'team_drawn_keys',
 ];
@@ -125,6 +127,7 @@ const HORS_EXPORT: Record<string, string> = {
   myday_timer: 'minuteur en cours, propre au poste (D-562) ; la sauvegarde complète le garde',
   ui_unsaved_copies: 'saisies mises à l’abri avant le verrouillage de l’espace, propres au poste (FDP-04, audit du 21/12/2026) ; la sauvegarde complète les garde',
   ui_drafts: 'brouillons de documents et de méthodes gardés pendant l’écriture, propres au poste (relecture de la version 2) ; la sauvegarde complète les garde',
+  search_scans: 'texte reconnu sur les scans, propre au poste (D-1084) : relu dans les fichiers ; la sauvegarde complète le garde',
   stored_contents: 'empreintes des contenus gardés par l’application (D-500) : refaites par les lignes qui les citent',
   event_chain: 'empreintes chaînées du Journal propres au poste (D-397) : recalculées sur le poste qui reçoit',
   document_origin_marks: 'marque « venu d’Internet » relevée à l’import sur ce poste (SEC-N17, D-377) : un autre poste juge lui-même un document reçu',

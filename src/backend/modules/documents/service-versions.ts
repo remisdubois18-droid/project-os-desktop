@@ -1186,15 +1186,15 @@ export abstract class DocumentVersions extends DocumentRendering {
   private readonly citedBy = new Map<string, ReadonlySet<string>>();
 
   /**
-   * `documents.citing` (D-1081) : la référence de la fiche, écrite avec la citation, désigne les documents à ouvrir ; le renvoi du
-   * fichier fait foi. Aucun fichier n'est ouvert pour les autres documents.
+   * `documents.citing` (D-1081) : une référence de cette famille (« ACT- »), écrite avec la citation, désigne les documents à ouvrir ; le
+   * renvoi du fichier fait foi. Le numéro n'est pas regardé : une équipe peut l'avoir changé depuis.
    */
   citing(projectId: string, itemId: string): ApiResult<'documents.citing'> {
     const item = this.s.items.get(itemId);
     if (item.projectId !== projectId) throw new PosError('NOT_FOUND', 'Cette fiche n’est pas dans ce projet.');
     const found: ApiResult<'documents.citing'> = { documents: [], unread: 0 };
     for (const { item: doc } of this.list(projectId)) {
-      const v = this.s.db.get<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND instr(content_text, ?) > 0 AND version = (SELECT MAX(version) FROM document_versions WHERE document_id = ?)', doc.id, item.ref, doc.id);
+      const v = this.s.db.get<VersionRow>('SELECT * FROM document_versions WHERE document_id = ? AND instr(content_text, ?) > 0 AND version = (SELECT MAX(version) FROM document_versions WHERE document_id = ?)', doc.id, item.ref.replace(/\d+$/, ''), doc.id);
       if (!v || extname(v.file_name).toLowerCase() !== '.docx') continue;
       const cited = this.citedIn(v);
       if (!cited) found.unread++;

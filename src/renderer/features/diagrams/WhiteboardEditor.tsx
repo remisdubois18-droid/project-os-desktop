@@ -215,12 +215,13 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
     let current = model;
     if (selected && !readOnly && textDraft?.id === selected.id) {
       const text = textDraft.text;
-      setTextDraft(null);
+      // Un texte refusé (trop de lignes) reste dans le champ.
       if (textFor(selected.shape, text) !== selected.label) {
         const op = renameElement(current, selected.id, text);
         if (!apply(op, current) || !op.ok) return null;
         current = op.model;
       }
+      setTextDraft(null);
     }
     if (selectedImage && !readOnly && textDraft?.id === selectedImage.id) {
       const text = textDraft.text;
@@ -627,7 +628,7 @@ export default function WhiteboardEditor({ ctx, documentId, opened, onClose, mes
         ref={(el) => void (textInput.current = el)}
         value={draft}
         rows={Math.min(WHITEBOARD_LIMITS.noteLines, Math.max(selected.shape === 'note' ? 3 : 2, draft.split('\n').length + 1))}
-        maxLength={2 * (selected.shape === 'note' ? WHITEBOARD_LIMITS.noteChars : DIAGRAM_LIMITS.labelChars)}
+        maxLength={selected.shape === 'note' ? 2 * WHITEBOARD_LIMITS.noteChars : DIAGRAM_LIMITS.labelChars}
         readOnly={readOnly}
         aria-keyshortcuts="Control+Enter Escape"
         onChange={(e) => setTextDraft({ id: selected.id, text: e.target.value })}

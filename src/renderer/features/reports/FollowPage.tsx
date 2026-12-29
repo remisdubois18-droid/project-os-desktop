@@ -18,15 +18,15 @@ import { Badge, Button, ErrorBanner, Modal, Spinner } from '../../components/ui'
 const concerns = (projectId: string) => (n: { projectId?: string | null | undefined }[]) => n.some((x) => x.projectId === projectId);
 
 /** Écrit la page ; `place` : emplacement neuf, demandé à la personne. Rend `false` si elle renonce. */
-async function writePage(projectId: string, projectName: string, options: FollowOptions, place: 'same' | 'new'): Promise<string | null> {
-  if (place === 'same') return (await call('report.followWrite', { projectId, options })).path;
+async function writePage(projectId: string, projectName: string, options: FollowOptions, seen: string, place: 'same' | 'new'): Promise<string | null> {
+  if (place === 'same') return (await call('report.followWrite', { projectId, options, seen })).path;
   const target = await call('shell.chooseSaveTarget', {
     title: 'Où enregistrer la page de suivi ?',
     defaultPath: `${portableFileName(`Suivi ${projectName}`, 'Suivi', 120)}.html`,
     filters: [{ name: 'Page à ouvrir dans un navigateur', extensions: ['html'] }],
   });
   if (!target) return null;
-  return (await call('report.followWrite', { projectId, options, targetPath: target.path, overwrite: target.replaceConfirmed })).path;
+  return (await call('report.followWrite', { projectId, options, seen, targetPath: target.path, overwrite: target.replaceConfirmed })).path;
 }
 
 export function FollowPageCard({ projectId, projectName }: { projectId: string; projectName: string }) {
@@ -37,19 +37,21 @@ export function FollowPageCard({ projectId, projectName }: { projectId: string; 
   const [error, setError] = useState<ApiError | null>(null);
   const place = page.data?.place ?? null;
   const added = page.data?.added.length ?? 0;
+  const toReview = added > 0 || (page.data?.noteChanged ?? false);
 
   const refresh = async () => {
     if (busy || !page.data) return;
-    // Une ligne arrivée depuis la dernière page ne part pas sans avoir été vue.
-    if (added > 0) return setOpen(true);
+    // Un texte arrivé ou changé depuis la dernière page ne part pas sans avoir été vu.
+    if (toReview) return setOpen(true);
     setBusy(true);
     setError(null);
     try {
-      await writePage(projectId, projectName, page.data.options, 'same');
+      await writePage(projectId, projectName, page.data.options, page.data.seen, 'same');
       toast.success('Page de suivi mise à jour');
       page.reload();
     } catch (e) {
       setError(toApiError(e));
+      page.reload();
     } finally {
       setBusy(false);
     }
@@ -64,7 +66,8 @@ export function FollowPageCard({ projectId, projectName }: { projectId: string; 
             <p className="small muted">
               Écrite le {formatDateTime(place.writtenAt)} : {place.path}
             </p>
-            {added > 0 && <p className="small">{plural(added, 'ligne nouvelle', 'lignes nouvelles')} à relire avant la mise à jour.</p>}
+            {added > 0 && <p className="small">{plural(added, 'ligne nouvelle ou changée', 'lignes nouvelles ou changées')} à relire avant la mise à jour.</p>}
+            {page.data?.noteChanged && <p className="small">Commentaire de la météo à relire avant la mise à jour.</p>}
           </>
         ) : (
           <p className="small muted">Pour une personne qui n’a pas Project OS : une page à ouvrir dans un navigateur, à récrire au même endroit quand le projet avance.</p>
@@ -73,8 +76,8 @@ export function FollowPageCard({ projectId, projectName }: { projectId: string; 
       </div>
       <div className="reports-actions">
         {place && (
-          <Button size="sm" disabled={busy} onClick={() => void refresh()}>
-            {added > 0 ? 'Relire et mettre à jour…' : busy ? 'Écriture…' : 'Mettre la page à jour'}
+          <Button size="sm" disabled={busy || !page.data || page.loading || !!page.error} onClick={() => void refresh()}>
+            {toReview ? 'Relire et mettre à jour…' : busy ? 'Écriture…' : 'Mettre la page à jour'}
           </Button>
         )}
         <Button size="sm" variant={place ? 'ghost' : 'secondary'} disabled={!page.data} onClick={() => setOpen(true)}>
@@ -110,21 +113,24 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
   const look = useQuery(() => call('report.followPage', { projectId, options: { message: '', parts: options.parts, hidden: [] } }), [projectId, partsKey], concerns(projectId));
   const hidden = new Set(options.hidden);
   const content = look.data?.content;
+  // Rien ne part de ce qui n'est plus à l'écran, ou pas encore.
+  const ready = !!content && !look.loading && !look.error;
 
   const toggle = (part: FollowPart) => setOptions((o) => ({ ...o, parts: FOLLOW_PARTS.filter((p) => (p === part ? !o.parts.includes(p) : o.parts.includes(p))) }));
   const toggleLine = (line: string) => setOptions((o) => ({ ...o, hidden: o.hidden.includes(line) ? o.hidden.filter((x) => x !== line) : [...o.hidden, line] }));
 
   const write = async (place: 'same' | 'new') => {
-    if (busy) return;
+    if (busy || !ready) return;
     setBusy(true);
     setError(null);
     try {
-      const path = await writePage(projectId, projectName, options, place);
+      const path = await writePage(projectId, projectName, options, look.data!.seen, place);
       if (path === null) return;
       toast.success(`Page de suivi enregistrée : ${path}`);
       onDone();
     } catch (e) {
       setError(toApiError(e));
+      look.reload();
     } finally {
       setBusy(false);
     }
@@ -150,11 +156,11 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
         <>
           <Button onClick={onClose}>Annuler</Button>
           {start.place && (
-            <Button disabled={busy || !content} onClick={() => void write('new')}>
+            <Button disabled={busy || !ready} onClick={() => void write('new')}>
               Changer d’emplacement…
             </Button>
           )}
-          <Button variant="primary" disabled={busy || !content} onClick={() => void write(start.place ? 'same' : 'new')}>
+          <Button variant="primary" disabled={busy || !ready} onClick={() => void write(start.place ? 'same' : 'new')}>
             {busy ? 'Écriture…' : start.place ? 'Mettre la page à jour' : 'Enregistrer la page…'}
           </Button>
         </>
@@ -195,7 +201,7 @@ function FollowDialog({ projectId, projectName, start, onClose, onDone }: { proj
                     <label>
                       <input type="checkbox" checked={!hidden.has(l.id)} onChange={() => toggleLine(l.id)} />
                       <span>
-                        {l.title} {fresh.has(l.id) && <Badge>Nouveau</Badge>}
+                        {l.title} {fresh.has(l.id) && <Badge>À relire</Badge>}
                       </span>
                       <span className="small muted">
                         {l.date ? formatDateFr(l.date) : 'Sans date'} · {l.state}

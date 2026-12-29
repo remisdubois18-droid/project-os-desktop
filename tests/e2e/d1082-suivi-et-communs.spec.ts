@@ -67,7 +67,7 @@ test('page de suivi récrite au même endroit, et page commune ouverte depuis un
   // Une ligne nouvelle est relue avant de partir.
   await api(page, 'items.create', { projectId, typeKey: typeOf('milestone'), title: 'Bilan à trois mois' });
   await card.getByRole('button', { name: 'Relire et mettre à jour…' }).click();
-  await expect(dialog.getByText('Nouveau', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('À relire', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: 'Mettre la page à jour' }).click();
   await expect(dialog).toHaveCount(0);
   expect(readFileSync(file, 'utf8')).toContain('Bilan à trois mois');

@@ -18,14 +18,13 @@ describe('t10 — aucune écriture, aucune table, aucune méthode rejouée', () 
     expect(Object.keys(API_MODULE_PARAMS.search!)).toEqual(['search.run']);
     expect(READ_METHODS.has('search.run')).toBe(true);
   });
-  it('migrations : la recherche n’en ajoute aucune', () => {
+  it('migrations : la recherche n’ajoute que le texte des scans, propre au poste (D-1084)', () => {
     const ids = BACKEND_MODULES.flatMap((m) => m.migrations.map((x) => x.id));
-    expect(ids.some((id) => id.startsWith('search.'))).toBe(false);
+    expect(ids.filter((id) => id.startsWith('search.'))).toEqual(['search.0001_texte_des_scans']);
   });
-  it('le module `search` : aucune migration, aucune réplication, aucune table propre, un seul gestionnaire', () => {
+  it('le module `search` : rien ne part aux autres postes, aucune table propre à un espace partagé, un seul gestionnaire', () => {
     const mod = BACKEND_MODULES.find((m) => m.id === 'search')!;
-    expect(mod.migrations).toEqual([]);
-    expect(mod.replication).toBeUndefined();
+    expect(mod.replication).toEqual({ stationTables: ['search_scans'] });
     expect(mod.tableScopes).toBeUndefined();
     expect(Object.keys(API_MODULE_PARAMS.search!)).toEqual(['search.run']);
   });
