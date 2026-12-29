@@ -28,7 +28,7 @@ import { scrubSecrets } from '../../../core/providers/transport';
 import { remoteGet, remoteProblems } from './remote';
 import { plural } from '../../../core/domain/text';
 import { LIVE_PROJECT } from './trashed';
-import { type Analysis, CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName } from './service-support';
+import { type Analysis, CONNECTOR_ENTITY, CONNECTOR_SYNC_ENTITY, type Config, type ConnectionRow, EMPTY_COUNTS, type Fingerprint, HASHED_PREFIX, type LinkRow, POLICY_WITHOUT_ACCOUNT, SOURCE_READ_BUDGET_MS, type Snapshot, type StoredPolicy, type SyncRow, type WriteAccount, accountOf, blankConfig, brokenConfigText, causeOf, fileNameOf, fileOutcomeOf, incomingCalendar, isSourceKind, linkKeyId, linkKeyName, storedConfig } from './service-support';
 
 /** Un seul verrou par connexion et par espace ouvert : la lecture et le renvoi vers l'outil ne se croisent jamais. */
 const IN_FLIGHT = new WeakMap<WorkspaceSession, Set<string>>();
@@ -215,6 +215,7 @@ export abstract class ConnectorServiceBase {
     const remote = r.transport === 'webdav' ? (parseJson<unknown>(r.remote ?? 'null', null) ?? {}) : null;
     const problem = usageProblem(r.kind, remote, parseJson<unknown>(r.config, null), this.usage);
     if (problem) throw new PosError('VALIDATION', problem);
+    if (!storedConfig(r)) throw new PosError('VALIDATION', brokenConfigText(r.label));
   }
 
   /* ------------------------------------------------------------------------ Catalogue, réseau, politique */
@@ -358,8 +359,9 @@ export abstract class ConnectorServiceBase {
     return r;
   }
 
+  /** Réglages rangés ; illisibles (D-854) : ceux d'une connexion vide, que `assertUsable` refuse d'employer. */
   protected config(r: ConnectionRow): Config {
-    return parseJson<Config>(r.config, r.kind === 'spreadsheet' ? ({ spreadsheet: { typeKey: '', idColumn: 'Référence', fields: [] } } as Config) : ({ calendar: { calendarName: r.label, include: { actions: true, milestones: true, meetings: true } } } as Config));
+    return storedConfig(r) ?? blankConfig(r);
   }
 
   protected lastSync(connectionId: string, outcome?: 'applied'): SyncRow | undefined {

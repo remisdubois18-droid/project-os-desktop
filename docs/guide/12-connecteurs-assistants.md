@@ -1268,6 +1268,7 @@ l’échange, sans rien supprimer des deux côtés.
 **À savoir :**
 
 - **Événement privé.** Il apparaît comme « Occupé ». Project OS ne garde ni son titre ni son lieu, et ne le modifie jamais.
+- **Événement illisible.** Par exemple, son fuseau horaire est inconnu. L’écran le nomme et le laisse tel quel. Les autres sont comparés.
 - **Série.** Elle est lue, jamais modifiée. Vous pouvez créer une réunion pour une seule de ses dates.
 - **Ne plus suivre.** L’élément passe dans le groupe **Non suivis**. **Suivre à nouveau** le remet dans l’échange.
 - **Invités.** Votre agenda peut les prévenir d’un changement. Un événement créé hors de Project OS n’est donc modifié que si vous le

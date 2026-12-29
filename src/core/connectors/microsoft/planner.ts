@@ -4,6 +4,8 @@
  * rien n'est écrit dans Planner.
  */
 
+import { receivedTitle } from '../../domain/text';
+
 /** Origine d'un élément repris de Planner (`Provenance.externalSource`) : sert à ne jamais reproposer une tâche déjà reprise. */
 export const PLANNER_SOURCE = 'microsoft-planner';
 export const PLANNER_TOOL = 'Microsoft Planner';
@@ -33,7 +35,7 @@ export function readPlan(raw: unknown): PlannerPlan | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   const id = text(o.id, 200);
-  const title = text(o.title, 500)?.trim() ?? null;
+  const title = receivedTitle(text(o.title, 500) ?? '');
   return id && title ? { id, title } : null;
 }
 
@@ -57,7 +59,7 @@ export function readTask(raw: unknown, timeZone: string): PlannerTask | null {
   if (!raw || typeof raw !== 'object') return null;
   const o = raw as Record<string, unknown>;
   const id = text(o.id, 200);
-  const title = text(o.title, 500)?.trim().replace(/[\r\n\t]+/g, ' ') ?? null;
+  const title = receivedTitle(text(o.title, 500) ?? '');
   if (!id || !title) return null;
   const pc = typeof o.percentComplete === 'number' && Number.isFinite(o.percentComplete) ? Math.min(100, Math.max(0, Math.round(o.percentComplete))) : 0;
   return { id, title, bucketId: text(o.bucketId, 200), percentComplete: pc, due: plannerDay(o.dueDateTime, timeZone), start: plannerDay(o.startDateTime, timeZone) };

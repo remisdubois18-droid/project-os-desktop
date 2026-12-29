@@ -9,6 +9,7 @@ import { davEntries } from '../../src/backend/modules/connectors/agenda/caldav-p
 import { parseMultistatus } from '../../src/backend/modules/connectors/caldav';
 import { parseChallenges } from '../../src/backend/util/proxy-challenge';
 import { snippetOf } from '../../src/backend/modules/connectors/mail-wire';
+import { fileZones } from '../../src/core/connectors/agenda/file-zones';
 import { receivedFileName } from '../../src/core/connectors/mail/received';
 import { depositFileName } from '../../src/core/connectors/microsoft/files';
 import { readListing } from '../../src/core/connectors/storage/webdav';
@@ -61,6 +62,8 @@ const LECTURES: Record<string, (s: string) => unknown> = {
   },
   'réglages de ChatGPT': (s) => [withCodexBlock(s, 23_456, 'c'.repeat(43)), withCodexBlock(`\n${s}=`, 23_456, 'c'.repeat(43))],
   'relations d’un modèle': (s) => withoutDesignRelation(s),
+  'extrait d’un message HTML, bloc ouvert': (s) => ['<style>', '<!--', '</style'].map((o) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(`${o}${s}`))),
+  'fuseaux d’un agenda': (s) => [fileZones(`BEGIN:VTIMEZONE\nTZID:a\n${s}`), fileZones(`BEGIN:VTIMEZONE\nTZID:a\nBEGIN:STANDARD\n${'RDATE:20200101T000000\n'.repeat(s.length / 20)}END:STANDARD\nEND:VTIMEZONE`)],
   'extrait d’un message HTML': (s) => snippetOf(new Map([['content-type', 'text/html']]), Buffer.from(s)),
   'expéditeur d’un message': (s) => [namedAddress(`a${s}b`), namedAddress(`${s}>`), addressShaped(`${s} b`)],
   'expéditeurs dans un texte': (s) => [`${s}`, `"Al" <${s}`].map((t) => [...t.matchAll(NAME_BEFORE_ADDRESS)].length),

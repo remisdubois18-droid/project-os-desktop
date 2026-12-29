@@ -181,7 +181,7 @@ export function buildPlan(input: PlanInput): Plan {
   const { table, def, type, settings } = input;
   const targets = importTargets(def, type, { externalKey: true });
   const targetByKey = new Map(targets.map((t) => [t.key, t]));
-  const suggested = suggestMapping(table.headers, targets);
+  const suggested = suggestMapping(table.headers, targets, type.titleLabel);
   const problems: string[] = [];
 
   let mapping = suggested;

@@ -19,6 +19,8 @@ import { isKnownTimeZone } from '../../../../core/connectors/ics';
 import { OWN_SUFFIX } from '../../../../core/connectors/agenda/ics-resource';
 import { hasHours, whenKey } from '../../../../core/connectors/agenda/moments';
 import {
+  PRIVATE_TITLE,
+  UNTITLED,
   choicesProblem,
   createdTitle,
   createdWhen,
@@ -43,12 +45,13 @@ import {
   type AgendaRow,
   type AgendaRowSource,
 } from '../../../../core/connectors/agenda/plan';
-import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider } from '../../../../core/connectors/agenda/port';
+import { AgendaConflictError, AgendaExistsError, AgendaUnknownOutcomeError, AgendaUnreadError, type AgendaCalendar, type AgendaEvent, type AgendaPort, type AgendaProvider, type AgendaUnread } from '../../../../core/connectors/agenda/port';
 import { meetingPlaceField } from '../../../../core/meetings/place';
 import { addDays, toIsoDate } from '../../../../core/domain/dates';
 import { newId } from '../../../../core/domain/ids';
 import { findState, findType, findWorkflow, roleDate, typesWithTrait } from '../../../../core/domain/method-model';
-import { plural } from '../../../../core/domain/text';
+import { oneLine } from '../../../../core/connectors/channels/text';
+import { plural, receivedTitle } from '../../../../core/domain/text';
 import { originOf } from '../../../../core/providers/endpoint';
 import { SECRET_OTHER_ADDRESS, bindSecret, rawSecret, readBoundSecret } from '../../../../core/providers/secret-binding';
 import { scrubSecrets } from '../../../../core/providers/transport';
@@ -486,7 +489,8 @@ export class AgendaService {
       const [from, to] = [addDays(today, -Number(row.back_days)), addDays(today, Number(row.ahead_days) + 1)];
       const calendar = (await port.calendars()).find((c) => c.id === row.calendar_id);
       if (!calendar) throw new PosError('NOT_FOUND', `L’agenda « ${row.calendar_label} » n’existe plus, ou ne vous est plus ouvert. Rien n’a été modifié.`);
-      const events = await port.list({ calendarId: row.calendar_id, from, to });
+      const unread: AgendaUnread[] = [];
+      const events = await port.list({ calendarId: row.calendar_id, from, to, unread: (e) => unread.push(e) });
       const read = () => {
         if (this.s.isClosed) throw new PosError('WORKSPACE_NOT_OPEN', CLOSED);
         const project = this.s.projects.get(row.project_id);
@@ -498,7 +502,14 @@ export class AgendaService {
         return { project, def, links, ...dated, gone: [...dated.gone, ...orphans(project, links, dated)] };
       };
       const fetched = new Map<string, AgendaEvent | null>();
-      for (const eventId of linksToCheck({ ...read(), events, from, to, include })) fetched.set(eventId, await port.get({ calendarId: row.calendar_id, id: eventId }));
+      for (const eventId of linksToCheck({ ...read(), events, from, to, include, unread })) {
+        try {
+          fetched.set(eventId, await port.get({ calendarId: row.calendar_id, id: eventId }));
+        } catch (e) {
+          if (!(e instanceof AgendaUnreadError)) throw e;
+          unread.push(e.event);
+        }
+      }
       // Le projet est relu après le dernier échange : ce qui est montré est son état du moment.
       const now = read();
       const plan = planAgenda({
@@ -508,6 +519,7 @@ export class AgendaService {
         links: now.links,
         events,
         fetched,
+        unread,
         known: this.invited(row),
         include,
         proposeNew: Number(row.propose_new) === 1,
@@ -534,6 +546,7 @@ export class AgendaService {
         rows: plan.rows,
         unchanged: plan.unchanged,
         otherProjects: plan.otherProjects,
+        unread: unread.map((u) => ({ title: u.private ? PRIVATE_TITLE : oneLine(receivedTitle(u.title)) || UNTITLED, date: u.date, reason: u.reason })),
         problem,
         fingerprint: checksumOf({ id: row.id, rev: Number(row.rev), from, to, zone, writable: calendar.writable, rows: plan.rows }),
       };
