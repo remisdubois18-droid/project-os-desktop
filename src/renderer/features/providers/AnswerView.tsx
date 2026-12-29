@@ -6,6 +6,8 @@
  * affichée comme telle. La réponse n'est pas officielle : aucune écriture n'en découle.
  */
 import type { AskSourceRef } from '../../../core/contracts/api/providers';
+import { CLAIMS_WARNING } from '../../../core/providers/check-claims';
+import { plural } from '../../components/text';
 import { Badge } from '../../components/ui';
 import { CopyButton } from '../../components/CopyButton';
 
@@ -40,10 +42,27 @@ export const UNSOURCED_REFUSAL = 'Je ne trouve aucun élément de ce projet qui 
 /** Source tenue pour vérifiée à l'écran : vérifiée par le serveur et, si elle porte un objet, un objet du projet affiché. */
 const effectivelyVerified = (s: AskSourceRef, known: ReadonlySet<string>) => s.verified && (s.itemId === null || known.has(s.itemId));
 
+/** Une source dont la réponse dit autre chose n'est pas dite « vérifiée » (D-1013). */
+const sourceWord = (s: AskSourceRef, verified: boolean) => (!verified ? 'non vérifiée' : s.gaps?.length ? 'existe, mais la réponse ne la suit pas' : 'vérifiée');
+
+function Gaps({ gaps }: { gaps: readonly string[] | undefined }) {
+  if (!gaps?.length) return null;
+  return (
+    <ul className="providers-gaps" data-gaps>
+      {gaps.map((g) => (
+        <li key={g}>{g}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function AnswerView({ text, sources, notices, warnings, knownItemIds, onOpenItem, titleOf, refuseUnsourced, onOpenSource, refusalText }: AnswerViewProps) {
   const known = new Set(knownItemIds);
   const isVerified = (s: AskSourceRef) => (onOpenSource ? s.verified : effectivelyVerified(s, known));
   const noVerified = !sources.some(isVerified);
+  const gaps = sources.flatMap((s) => (isVerified(s) ? (s.gaps ?? []) : []));
+  // Le nombre d'écarts est déjà en tête de la réponse.
+  const shownWarnings = gaps.length > 0 ? warnings.filter((w) => w !== CLAIMS_WARNING(gaps.length)) : warnings;
   const body = (
     <p className="providers-answer-text" data-answer-text style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
       {text}
@@ -54,6 +73,11 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
       {noVerified && (
         <p>
           <Badge tone="warning">Aucune source vérifiée</Badge>
+        </p>
+      )}
+      {gaps.length > 0 && (
+        <p data-answer-gaps={gaps.length}>
+          <Badge tone="danger">{plural(gaps.length, 'écart', 'écarts')}</Badge> La réponse ne dit pas la même chose que vos éléments : voyez les sources citées.
         </p>
       )}
       {noVerified && refuseUnsourced ? (
@@ -82,7 +106,7 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
                 return (
                   <li key={s.ref} data-source={s.ref}>
                     {s.ref}
-                    {verified && s.label ? ` · ${s.label}` : ''} — {verified ? 'vérifiée' : 'non vérifiée'}
+                    {verified && s.label ? ` · ${s.label}` : ''} — {sourceWord(s, verified)}
                     {verified && (s.projectId ?? s.itemId) && (
                       <>
                         {' '}
@@ -91,13 +115,14 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
                         </button>
                       </>
                     )}
+                    {verified && <Gaps gaps={s.gaps} />}
                   </li>
                 );
               }
               return (
                 <li key={s.ref} data-source={s.ref}>
                   {s.ref}
-                  {verified && s.itemId !== null && titleOf?.(s.itemId) ? ` · ${titleOf(s.itemId)}` : ''} — {verified ? 'vérifiée' : 'non vérifiée'}
+                  {verified && s.itemId !== null && titleOf?.(s.itemId) ? ` · ${titleOf(s.itemId)}` : ''} — {sourceWord(s, verified)}
                   {verified && s.itemId !== null && (
                     <>
                       {' '}
@@ -106,6 +131,7 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
                       </button>
                     </>
                   )}
+                  {verified && <Gaps gaps={s.gaps} />}
                 </li>
               );
             })}
@@ -119,9 +145,9 @@ export function AnswerView({ text, sources, notices, warnings, knownItemIds, onO
           ))}
         </ul>
       )}
-      {warnings.length > 0 && (
+      {shownWarnings.length > 0 && (
         <ul className="small providers-warnings">
-          {warnings.map((w) => (
+          {shownWarnings.map((w) => (
             <li key={w}>{w}</li>
           ))}
         </ul>

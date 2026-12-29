@@ -14,6 +14,19 @@ import { PreviewView } from './ProjectAssistantPanel';
 
 const count = (n: number) => n.toLocaleString('fr-FR');
 
+/** Combien de valeurs ont été remplacées avant l'envoi, par genre (D-1011) ; rien pour une IA de ce poste, qui reçoit tout en clair. */
+export function maskedLine(masked: AskPreview['masked']): string | null {
+  if (masked === null) return null;
+  const total = masked.reduce((sum, m) => sum + m.count, 0);
+  if (total === 0) return 'Aucune valeur masquée : ce poste n’en a reconnu aucune dans ce texte.';
+  return `${plural(total, 'valeur masquée', 'valeurs masquées')} : ${masked.map((m) => `${count(m.count)} ${m.label}`).join(', ')}.`;
+}
+
+function MaskedLine({ masked }: { masked: AskPreview['masked'] }) {
+  const line = maskedLine(masked);
+  return line && <p className="small" data-masked-count>{line}</p>;
+}
+
 /** Aperçu exact de ce qui part, avant « Envoyer à … » : à la première question, puis quand ce qui part a changé. */
 export function PendingPreview({ preview, changed, busy, onSend, onCancel }: { preview: AskPreview; changed: boolean; busy: boolean; onSend: () => void; onCancel: () => void }) {
   return (
@@ -23,13 +36,18 @@ export function PendingPreview({ preview, changed, busy, onSend, onCancel }: { p
           <>
             <strong>Ce qui part a changé</strong> depuis l’aperçu que vous avez accepté. Voici exactement ce qui part maintenant.
           </>
+        ) : preview.mustShow ? (
+          <>
+            <strong>Avant chaque question</strong>, voici exactement ce qui part.
+          </>
         ) : (
           <>
             <strong>Avant la première question de cette conversation</strong>, voici exactement ce qui part.
           </>
         )}{' '}
-        Les questions suivantes de la même conversation partiront directement.
+        {preview.mustShow ? 'La règle d’un projet demande cet aperçu à chaque question.' : 'Les questions suivantes de la même conversation partiront directement.'}
       </p>
+      <MaskedLine masked={preview.masked} />
       <PreviewView preview={preview} />
       <div className="providers-actions">
         <Button variant="primary" disabled={busy} onClick={onSend}>
@@ -105,10 +123,13 @@ export function StopButton({ configId }: { configId: string }) {
 export function SentDetails({ preview }: { preview: AskPreview | null }) {
   if (!preview) return <p className="small muted">Réponse gardée, reprise dans cette conversation.</p>;
   return (
-    <details className="providers-details" data-turn-sent>
-      <summary>Voir ce qui est parti</summary>
-      <PreviewView preview={preview} />
-    </details>
+    <>
+      <MaskedLine masked={preview.masked} />
+      <details className="providers-details" data-turn-sent>
+        <summary>Voir ce qui est parti</summary>
+        <PreviewView preview={preview} />
+      </details>
+    </>
   );
 }
 

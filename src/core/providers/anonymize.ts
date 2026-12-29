@@ -45,12 +45,12 @@
  *   (« personne 1 », « Personne n°1 », « Montant a ») aussi : jamais retraduite, toujours rendue comme inconnue. Du français
  *   ordinaire n'en est pas une (relance 3) : pluriel, liste numérotée après un point, nombre décimal, « Montant : 1 200 ».
  */
-import { normalizeLabel } from '../domain/text';
+import { foldText, normalizeLabel } from '../domain/text';
 import { looksSecret, saidHits, shapeHits, type SaidValue } from './anonymize-shapes';
 import { GAP, readSigns } from './anonymize-signs';
 import { extractJsonObject } from './assistants';
 
-export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban', 'identifier', 'health', 'secret'] as const;
+export const MASK_KINDS = ['person', 'email', 'phone', 'amount', 'address', 'iban', 'identifier', 'health', 'secret', 'word'] as const;
 export type MaskKind = (typeof MASK_KINDS)[number];
 
 /** Ce que le poste sait et doit masquer : écritures groupées par personne, montants du projet. */
@@ -66,6 +66,8 @@ export interface KnownData {
   wholeNames?: readonly string[];
   /** Valeurs déjà reconnues (secret, date de naissance, contact…) : masquées aussi là où plus rien ne les annonce (D-845). */
   said?: readonly SaidValue[];
+  /** Mots que la personne a demandé de toujours masquer (D-1012), tels qu'elle les a écrits. */
+  words?: readonly string[];
 }
 
 export const NO_KNOWN_DATA: KnownData = { people: [], amounts: [] };
@@ -107,8 +109,8 @@ export interface TextMask {
   counts: Record<MaskKind, number>;
 }
 
-const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN', identifier: 'Identifiant', health: 'Santé', secret: 'Secret' };
-const zeroCounts = (): Record<MaskKind, number> => ({ person: 0, email: 0, phone: 0, amount: 0, address: 0, iban: 0, identifier: 0, health: 0, secret: 0 });
+const PREFIX: Readonly<Record<MaskKind, string>> = { person: 'Personne', email: 'Courriel', phone: 'Téléphone', amount: 'Montant', address: 'Adresse', iban: 'IBAN', identifier: 'Identifiant', health: 'Santé', secret: 'Secret', word: 'Masqué' };
+const zeroCounts = (): Record<MaskKind, number> => ({ person: 0, email: 0, phone: 0, amount: 0, address: 0, iban: 0, identifier: 0, health: 0, secret: 0, word: 0 });
 const NAME_MIN_CHARS = 3;
 /** Réponse du propriétaire (2026-11-19) : un nom de famille seul est masqué à partir de quatre lettres (« Martin » oui, « Roy » non). */
 export const SURNAME_MIN_LETTERS = 4;
@@ -424,7 +426,7 @@ const lettersIndex = (s: string): number => [...s].reduce((n, c) => n * 26 + (c.
  */
 const AMOUNT_WORDS = ['HT', 'TTC', 'TVA', 'DE', 'DU', 'DES', 'EN', 'ET', 'EST', 'AU', 'AUX', 'LE', 'LA', 'LES', 'PAR', 'NET', 'SUR', 'UN', 'UNE', 'QUI', 'QUE', 'OU', 'SI', 'NE', 'SE', 'CE', 'IL', 'ON', 'NON', 'OUI', 'DUS', 'MAX', 'MIN', 'EUR', 'USD', 'CHF', 'GBP'] as const;
 /** Étiquette numérotée : rang sans zéro initial (« Téléphone 06 » n'en est pas une). */
-const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN|Identifiant|Santé|Secret)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
+const LABEL_NUMBERED = /(Personne|Courriel|Téléphone|Adresse|IBAN|Identifiant|Santé|Secret|Masqué)[  ]([1-9]\d{0,8})(?![\p{L}\p{N}])/gu;
 const LABEL_LETTERED = new RegExp(String.raw`Montant[  ](?!(?:${AMOUNT_WORDS.join('|')})(?![\p{L}\p{N}]))([A-Z]{1,3})(?![\p{L}\p{N}])`, 'gu');
 const kindOfPrefix = (prefix: string): MaskKind => MASK_KINDS.find((k) => PREFIX[k] === prefix)!;
 /** Genre d'une étiquette posée (« Secret 2 » → `secret`). */
@@ -938,6 +940,50 @@ function patternHits(text: string, known: KnownData): Hit[] {
   return hits;
 }
 
+/** Un mot sans casse ni accents ; une lettre d'un autre alphabet est gardée, à la différence de `normalizeLabel`. */
+const wordFold = (word: string): string => foldText(word).replace(/œ/g, 'oe').replace(/æ/g, 'ae');
+/** Un mot de la liste est aussi reconnu collé à un autre ou suivi d'un chiffre à partir de quatre signes. */
+const WORD_GLUED_MIN = 4;
+/** Entre deux mots d'une même expression de la liste : trois signes au plus, ni lettre ni chiffre. */
+const LISTED_GAP = /^[^\p{L}\p{N}]{1,3}$/u;
+
+/**
+ * Mots toujours masqués (D-1012), sans égard à la casse, aux accents ni à la ponctuation, en mots entiers. À partir de quatre signes, aussi
+ * collés (« PlanAlpha.docx », « projetalpha ») et suivis d'un nombre (« Alpha2 »). Durée proportionnelle à la taille du texte.
+ */
+function wordHits(text: string, words: readonly string[]): Hit[] {
+  /** Premier mot plié → expressions qui commencent par lui, la plus longue d'abord. */
+  const byFirst = new Map<string, string[][]>();
+  const glued = new Map<string, Omit<Hit, 'start' | 'end'>>();
+  for (const word of words) {
+    const parts = [...word.matchAll(WORD)].map((m) => wordFold(m[0]));
+    if (parts.length === 0) continue;
+    byFirst.set(parts[0]!, [...(byFirst.get(parts[0]!) ?? []), parts].sort((a, b) => b.length - a.length));
+    const joined = parts.join('');
+    if (joined.length >= WORD_GLUED_MIN) glued.set(joined, { kind: 'word', key: joined });
+  }
+  if (byFirst.size === 0) return [];
+  const tokens = [...text.matchAll(WORD)].map((m) => ({ start: m.index, end: m.index + m[0].length, folded: wordFold(m[0]) }));
+  const hits = gluedNames(text, tokens, glued);
+  tokens.forEach((token, i) => {
+    const found = byFirst.get(token.folded)?.find((parts) =>
+      parts.every((part, k) => tokens[i + k]?.folded === part && (k === 0 || LISTED_GAP.test(text.slice(tokens[i + k - 1]!.end, tokens[i + k]!.start)))));
+    if (found) hits.push({ start: token.start, end: tokens[i + found.length - 1]!.end, kind: 'word', key: found.join('') });
+    else {
+      const alone = token.folded.replace(/(?<=\D)\d+$/, '');
+      if (glued.has(alone)) hits.push({ start: token.start, end: token.end, kind: 'word', key: token.folded });
+    }
+  });
+  return hits;
+}
+
+/** Premier mot de la liste encore écrit dans ce texte, tel que la personne l'a écrit ; `null` : aucun. */
+export function listedWordIn(text: string, words: readonly string[]): string | null {
+  const composed = text.normalize('NFC');
+  const readings = [readSigns(composed).text, ...(GAP.test(composed) ? [readSigns(composed, true).text] : [])];
+  return words.find((w) => readings.some((t) => wordHits(t, [w]).length > 0)) ?? null;
+}
+
 /** Les écritures d'une valeur dans un texte envoyé : telle quelle, et une fois ses signes réservés remplacés (`neutralize`). */
 function writtenAs(text: string): string[] {
   const sent = text.replace(/</g, '‹').replace(/>/g, '›').replace(/[[\]]/g, '').replace(/\|/g, '/').replace(/\s+/g, ' ').trim();
@@ -954,7 +1000,7 @@ export function announcedValues(raw: string): SaidValue[] {
 }
 
 /** Une réponse coupée peut finir au milieu d'une étiquette (« Personne 1 » pour « Personne 12 ») : elle désignerait une autre donnée. */
-const LAST_LABEL = /(?:Personne|Courriel|Téléphone|Adresse|IBAN|Montant|Identifiant|Santé|Secret) (?:\d{1,9}|[A-Z]{1,3})$/u;
+const LAST_LABEL = /(?:Personne|Courriel|Téléphone|Adresse|IBAN|Montant|Identifiant|Santé|Secret|Masqué) (?:\d{1,9}|[A-Z]{1,3})$/u;
 export const withoutCutLabel = (reply: string): string => reply.replace(LAST_LABEL, '');
 
 export function maskText(raw: string, known: KnownData, options: MaskOptions = {}): TextMask {
@@ -998,8 +1044,11 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
   const people = [...known.people, ...new Set([...civilityNames(text), ...(apart ? civilityNames(apart.text) : [])])].map((p) => (typeof p === 'string' ? [p] : p));
   const named = personHits(text, people, known.people.length, known.wholeNames);
   if (apart) named.push(...personHits(apart.text, people, known.people.length, known.wholeNames).map(here));
-  const hits = [...patterns, ...named, ...said]
-    .filter((h) => h.start >= from && h.start < h.end)
+  const listed = wordHits(text, known.words ?? []);
+  if (apart && known.words?.length) listed.push(...wordHits(apart.text, known.words).map(here));
+  // Un mot de la liste l'emporte à égalité, et vaut aussi dans la structure envoyée telle quelle (avant `from`).
+  const hits = [...listed, ...patterns, ...named, ...said]
+    .filter((h) => (h.start >= from || h.kind === 'word') && h.start < h.end)
     .flatMap((h) => outsideGuards(text, h, guarded, guardEnds))
     .sort((a, b) => a.start - b.start || b.end - a.end);
 
@@ -1052,7 +1101,7 @@ export function maskText(raw: string, known: KnownData, options: MaskOptions = {
  * inconnue, à l'appelant de refuser.
  */
 const NEAR_LABEL = new RegExp(
-  String.raw`(?<![\p{L}\p{N}])(personne|courriel|t[ée]l[ée]phone|adresse|iban|montant)((?:[${SP}:#-]|n[°º])*(?:(?:no|num[ée]ro)[${SP}]*(?=\d))?)(?:([1-9]\d{0,8})(?![.,]\d)|([A-Za-z]{1,3}))(?![\p{L}\p{N}])`,
+  String.raw`(?<![\p{L}\p{N}])(personne|courriel|t[ée]l[ée]phone|adresse|iban|montant|masquée?)((?:[${SP}:#-]|n[°º])*(?:(?:no|num[ée]ro)[${SP}]*(?=\d))?)(?:([1-9]\d{0,8})(?![.,]\d)|([A-Za-z]{1,3}))(?![\p{L}\p{N}])`,
   'giu',
 );
 const EXACT_NUMBERED = new RegExp(`^(?:${LABEL_NUMBERED.source})$`, 'u');
@@ -1182,6 +1231,19 @@ export function amountReadings(written: string): number[] | null {
   return null;
 }
 
+/** Montants écrits avec leur devise : place, valeurs possibles et marge de l'arrondi (« 45 k€ » vaut 45 000 à 500 près). */
+export function amountsIn(text: string): { start: number; end: number; written: string; values: number[]; margin: number }[] {
+  return [...text.matchAll(AMOUNT_AFTER)].flatMap((m) => {
+    const written = m[0].replace(/ (?:HT|TTC)$/i, '');
+    const values = amountReadings(written);
+    if (!values || isWordChar(text[m.index - 1])) return [];
+    const number = new RegExp(NUMBER).exec(written)![0];
+    const { factor } = amountUnit(written, number);
+    const decimals = /[.,](\d{1,2})$/.exec(number)?.[1]!.length ?? 0;
+    return [{ start: m.index, end: m.index + m[0].length, written, values, margin: factor === 1 ? (decimals ? 0.005 : 0.5) : (factor / 10 ** decimals) / 2 }];
+  });
+}
+
 /** Ce qu'il faut d'un masquage pour retraduire : la table, les étiquettes et les formes voisines déjà écrites dans le texte envoyé. */
 export type MaskBack = Pick<TextMask, 'table' | 'literals'> & { nearLiterals?: ReadonlySet<string> };
 
@@ -1288,7 +1350,12 @@ const NOUNS: Readonly<Record<MaskKind, [string, string]>> = {
   identifier: ['identifiant (date de naissance, numéro de sécurité sociale, plaque, poste)', 'identifiants (dates de naissance, numéros de sécurité sociale, plaques, postes)'],
   health: ['mention de santé', 'mentions de santé'],
   secret: ['mot de passe ou clé', 'mots de passe ou clés'],
+  word: ['mot de votre liste', 'mots de votre liste'],
 };
+
+/** Ce qui a été remplacé, par genre : le mot du genre accordé et le nombre, jamais une valeur. */
+export const maskCounts = (mask: Pick<TextMask, 'counts'>): { label: string; count: number }[] =>
+  MASK_KINDS.filter((k) => mask.counts[k] > 0).map((k) => ({ label: NOUNS[k][mask.counts[k] > 1 ? 1 : 0].replace(/ \(.*\)$/, ''), count: mask.counts[k] }));
 
 export const MASK_NOTICE_KEPT_HERE = 'La correspondance entre les étiquettes et les vraies valeurs reste dans la mémoire de ce poste le temps de la demande : elle n’est ni envoyée ni enregistrée. La réponse est retraduite sur ce poste.';
 export const MASK_NOTICE_LIMIT =
@@ -1298,6 +1365,7 @@ export const MASK_NOTICE_LIMIT =
   'Sont aussi reconnus : adresses de courriel, téléphones, montants, IBAN et adresses postales de forme courante. ' +
   'S’y ajoutent les numéros de sécurité sociale, les plaques d’immatriculation, les numéros de poste et les dates de naissance annoncées (« né le … »). ' +
   'Les mentions de santé courantes (« arrêt maladie », « handicap »…) et les mots de passe ou clés annoncés (« mot de passe : … ») sont remplacés aussi. ' +
+  'Les mots que vous avez demandé de toujours masquer, dans la fiche d’un projet, le sont dans toutes les demandes. ' +
   'Un nom inconnu sans civilité, ou mal orthographié, part tel quel : relisez le texte exact ci-dessous avant de confirmer.';
 
 /** Mentions de l'aperçu : ce qui a été remplacé (nombres seulement, jamais une valeur). */

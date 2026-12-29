@@ -17,6 +17,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { REPLY_CUT } from './answer';
+import { assertNoListedWord } from './project-rules';
 import { checkedWithoutMask, maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -88,6 +89,7 @@ export class ProposeService {
     const projectId = p.kind === 'diagram' ? (p.projectId ?? null) : null;
     // Seule la description est masquée : une clé de la méthode ne doit jamais être altérée.
     const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId }, p.need);
+    if (method) assertNoListedWord(this.session, conn.sendsOutside, [method.name, ...[...planTypes(method), ...method.phases].flatMap((x) => [x.key, x.label])]);
     const common = { need: masked ? masked.text : p.need, token, maxTokens: conn.maxTokens };
     const { system, text } = p.kind === 'plan' ? buildPlanRequest({ ...common, method: method! }) : p.kind === 'diagram' ? buildDiagramRequest({ ...common, kind: p.diagram }) : buildMethodRequest(common);
     const built = this.ledger.chatRequest(conn, { system, messages: [{ role: 'user', content: text }], maxTokens: conn.maxTokens });

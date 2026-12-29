@@ -548,6 +548,10 @@ export interface AskPreview {
   notSent: { label: string; reason: 'limit'; count: number }[];
   /** Mentions fixes montrées avec l'aperçu. */
   notices: string[];
+  /** Valeurs remplacées par des étiquettes, par genre (D-1011) ; `null` : la demande reste sur ce poste, rien n'est masqué. */
+  masked: { label: string; count: number }[] | null;
+  /** Un projet de la demande veut son aperçu à chaque question (D-1011) ; toujours faux pour une IA de ce poste. */
+  mustShow: boolean;
   /** Adresse appelée, en-têtes (secrets masqués) et corps exact envoyé. */
   request: { method: string; url: string; headers: Record<string, string>; body: string };
   /** Nombre total de caractères envoyés. */
@@ -599,6 +603,8 @@ export interface AskSourceRef {
    */
   projectId?: string;
   label?: string;
+  /** Ce que la réponse dit de contraire à l'élément (D-1013), en phrases ; absent : rien de contraire n'a été relevé. */
+  gaps?: string[];
 }
 
 /** Réponse de l'assistant : texte simple, non officiel, rendu au seul compte qui a posé la question. */

@@ -26,6 +26,8 @@ import { isVaultLockedError, type SecretStore } from '../../app/secrets';
 import { checksumOf, sha256 } from '../../util/hash';
 import { parseJson } from '../../util/json';
 import { retentionNotice } from '../../../core/providers/retention';
+import { ONLINE_FORBIDDEN, READING_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
+import { isOnlineForbidden } from './project-rules';
 import { PreviewMemory } from './preview-memory';
 import { citedOnOriginal, maskIfOutside, withoutUnknownLabels, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import type { WorkspaceSession } from '../../workspace/session';
@@ -983,6 +985,11 @@ export class ProviderService {
     // Texte d'une transcription : l'accord d'enregistrement est relu avant chaque partie et avant de conserver quoi que
     // ce soit (M2R1-M-1, M2R1-M-2) ; le module `recordings` en décide (dispatcher).
     const guard = async (): Promise<string | null> => {
+      const stop = await recorded();
+      // Dernier contrôle avant chaque partie : la règle du projet a pu changer (D-1010).
+      return stop ?? (preview.config.sendsOutside && isOnlineForbidden(this.s, p.projectId) ? READING_FORBIDDEN : null);
+    };
+    const recorded = async (): Promise<string | null> => {
       if (!p.recordingGuard) return null;
       const g = await this.call('recordings.sendAllowed', { transcriptId: p.recordingGuard.transcriptId, consentId: p.recordingGuard.consentId });
       return g.allowed ? null : (g.reason ?? 'Envoi non permis.');
@@ -1222,7 +1229,9 @@ export class ProviderService {
     const bytes = new Uint8Array(readFileSync(path));
     if (sha256(bytes) !== audio.sha256) throw new PosError('CONFLICT', 'L’audio a changé depuis son import : rien n’a été envoyé.');
     try {
-      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, audio);
+      const spec = buildTranscriptionRequest({ baseUrl: endpoint.url!, model: r.model }, secret, bytes, endpoint.loopback ? audio : { ...audio, fileName: sentSoundName(audio.fileName) });
+      // Relu sans attente juste avant l'envoi (D-1010).
+      if (!endpoint.loopback && audio.projectId && isOnlineForbidden(this.s, audio.projectId)) throw new AssistantError('bad_request', ONLINE_FORBIDDEN);
       const res = await sendHttp(spec, (o.timeoutSeconds ?? defaultLimits(d).timeoutSeconds) * 1000);
       const result = parseTranscriptionResponse(res.status, res.text, r.model);
       return { result, configLabel: r.label, providerLabel: d.label, model: result.model, destination: destinationLabel(endpoint) };

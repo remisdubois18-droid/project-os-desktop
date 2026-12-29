@@ -21,6 +21,7 @@ import { RECORDING_MAX_BYTES, type ExtractionPreview, type RecordingAudioData, t
 import { PosError, errorMessages } from '../../../core/contracts/errors';
 import { plural } from '../../../core/domain/text';
 import { newId } from '../../../core/domain/ids';
+import { ONLINE_FORBIDDEN, sentSoundName } from '../../../core/providers/project-rules';
 import { TRANSCRIPTION_MAX_UPLOAD_BYTES } from '../../../core/providers/transcription';
 import { LOCAL_STT_MAX_WAV_BYTES, localWavProblem } from '../../../core/providers/localStt';
 import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from '../../util/fs';
@@ -67,13 +68,14 @@ export class RecordingService extends RecordingCapture {
     const config = await this.call('providers.get', { id: p.configId });
     if (config.capability !== 'transcription') throw new PosError('VALIDATION', `« ${config.label} » n’est pas un moteur de transcription.`);
     if (!config.enabled) throw new PosError('VALIDATION', `La connexion « ${config.label} » n’est pas activée : activez-la dans « Services d’IA » avant tout envoi.`);
+    if (config.sendsOutside && r.project_id && (await this.call('assistantSettings.projectRules', { projectId: r.project_id })).onlineForbidden) throw new PosError('FORBIDDEN', ONLINE_FORBIDDEN);
     // Limite d'envoi : le moteur du poste n'envoie rien, seule la durée du son le borne (`LOCAL_STT_MAX_SECONDS`, G-reunions-5).
     if (!config.embedded && Number(r.size) > TRANSCRIPTION_MAX_UPLOAD_BYTES) {
       throw new PosError('VALIDATION', `Cet enregistrement est trop gros pour un service en ligne (${TRANSCRIPTION_MAX_UPLOAD_BYTES / 1024 / 1024} Mo au plus) : rien n’est envoyé. Transcrivez-le sur ce poste, ou découpez-le.`);
     }
     const dataSent = config.embedded
       ? [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko), préparé et transcrit sur ce poste`, `la langue demandée${p.language ? ` (${p.language})` : ' si elle est choisie'}`, 'aucune donnée ne quitte le poste : le moteur de transcription est inclus dans l’application']
-      : [`le fichier audio « ${r.file_name} » (${Math.ceil(Number(r.size) / 1024)} Ko)`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
+      : [`le fichier audio (${Math.ceil(Number(r.size) / 1024)} Ko), sous le nom « ${config.sendsOutside ? sentSoundName(r.file_name) : r.file_name} »`, `son type (${r.mime_type})${p.language ? ` et la langue demandée (${p.language})` : ''}`];
     const preview: SendPreview = {
       recording: { id: r.id, fileName: r.file_name, mimeType: r.mime_type, size: Number(r.size) },
       recordingConsent,
@@ -461,7 +463,7 @@ export class RecordingService extends RecordingCapture {
     // Consommation atomique : un seul appel remet l'audio pour un jeton.
     const used = this.s.tx(() => this.s.db.run('UPDATE recording_consents SET used_at = ? WHERE id = ? AND used_at IS NULL', this.s.now(), again.c.id).changes);
     if (used !== 1) throw refused();
-    return { recordingId: r.id, audioPath, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, language: again.c.language };
+    return { recordingId: r.id, audioPath, fileName: r.file_name, mimeType: r.mime_type, sizeBytes: Number(r.size), sha256: r.sha256, projectId: r.project_id, language: again.c.language };
   }
 
   transcript(id: string): TranscriptDetail {

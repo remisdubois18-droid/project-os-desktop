@@ -23,6 +23,7 @@ import { retentionNotice } from '../../../core/providers/retention';
 import { checksumOf, sha256 } from '../../util/hash';
 import type { WorkspaceSession } from '../../workspace/session';
 import { REPLY_CUT } from './answer';
+import { assertNoListedWord } from './project-rules';
 import { maskIfOutside, type AnonymizeCall, type MaskedForSend } from './anonymize';
 import { PreviewMemory } from './preview-memory';
 import type { LedgerConnection, LedgerRequest, RunLedger } from './service-support';
@@ -72,6 +73,7 @@ export class FormulaService {
     if (!p.fields.some((f) => f.key === p.targetKey)) throw new PosError('VALIDATION', 'Le champ à calculer ne fait pas partie des champs du type.');
     // Seule la consigne de la personne est masquée : une clé ou un libellé de la structure ne doit jamais être altéré.
     const masked = await maskIfOutside(this.session, this.call, { sendsOutside: conn.sendsOutside, projectId: null }, p.instruction);
+    assertNoListedWord(this.session, conn.sendsOutside, [p.typeLabel, ...p.fields.flatMap((f) => [f.key, f.label])]);
     const { text } = buildFormulaRequest({ ...p, instruction: masked ? masked.text : p.instruction, token });
     const built = this.ledger.chatRequest(conn, { system: FORMULA_SYSTEM, messages: [{ role: 'user', content: text }], maxTokens: conn.maxTokens });
     const retention = retentionNotice(built.shown.body, conn.sendsOutside);
