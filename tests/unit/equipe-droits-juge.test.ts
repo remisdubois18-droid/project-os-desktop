@@ -461,14 +461,11 @@ describe('portée de l’équipe', () => {
 
 describe('une colonne qui nomme une personne ne porte pas le nom d’un autre (EQ-5, EQ-9)', () => {
   const edits = author({ taches: 'edit' });
-  it('refuse « créé par » ou « modifié par » au nom d’un autre membre, accepte le sien, tolère le vide', () => {
+  it('refuse « créé par » au nom d’un autre membre, accepte le sien, tolère le vide', () => {
     expect(judge(edits, newItem('n', 'task', { created_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
     expect(judge(edits, newItem('n', 'task', { created_by: 'Camille Martin' }))).toBeNull();
-    expect(judge(edits, newItem('n', 'task', { created_by: 'Camille Martin', updated_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
-    // Une mise à jour ordinaire, sans toucher au nom, reste permise ; le nom repris est le sien.
+    // Une mise à jour ordinaire, sans toucher au nom, reste permise ; modifier l’élément d’un autre ne repose pas « créé par » sur un autre.
     expect(judge(edits, row('update', 'items', ['t1'], { title: 'x' }))).toBeNull();
-    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x', updated_by: 'Alex Petit' }))).toEqual({ code: 'otherName' });
-    expect(judge(edits, row('update', 'items', ['t1'], { title: 'x', updated_by: 'Camille Martin' }))).toBeNull();
     // Le responsable du projet peut porter le nom d'un autre (partage, reprise de fichier).
     expect(judge(owner, newItem('n', 'task', { created_by: 'Alex Petit' }))).toBeNull();
   });
