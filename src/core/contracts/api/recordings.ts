@@ -29,7 +29,7 @@ import { isIsoDate } from '../../domain/dates';
 /** Taille maximale d'un fichier audio importé (octets), affichée avant l'import. */
 export const RECORDING_MAX_BYTES = 500 * 1024 * 1024;
 
-/** Extensions audio acceptées à l'import, et type annoncé à un moteur. */
+/** Extensions acceptées à l'import, et type annoncé à un moteur. Une vidéo (D-1075) est gardée entière ; seul son son est transcrit ici. */
 export const RECORDING_AUDIO_TYPES: Record<string, string> = {
   '.wav': 'audio/wav',
   '.mp3': 'audio/mpeg',
@@ -40,6 +40,7 @@ export const RECORDING_AUDIO_TYPES: Record<string, string> = {
   '.opus': 'audio/ogg',
   '.webm': 'audio/webm',
   '.flac': 'audio/flac',
+  '.mp4': 'video/mp4',
 };
 
 /**

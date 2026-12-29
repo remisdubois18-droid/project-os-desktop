@@ -79,7 +79,7 @@ async function prepare(s: ReturnType<typeof sandbox>) {
   await app.evaluate(({ dialog: d }, p) => {
     (d as unknown as Record<string, unknown>).showOpenDialog = async () => ({ canceled: false, filePaths: [p] });
   }, audio);
-  await page.getByRole('button', { name: 'Importer un fichier audio…' }).click();
+  await page.getByRole('button', { name: 'Importer un fichier audio ou vidéo…' }).click();
   const card = page.locator('[data-recording="comite.wav"]');
   // Depuis C2 : un seul geste pour le moteur du poste (ni aperçu ni case), texte rattaché à la réunion.
   await card.getByRole('button', { name: 'Transcrire', exact: true }).click();

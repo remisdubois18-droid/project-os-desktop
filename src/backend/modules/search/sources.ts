@@ -47,6 +47,8 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   { table: 'bookings_things', owner: 'bookings', columns: ['id', 'name', 'kind', 'place', 'count', 'notes', 'retired_at', 'updated_at'] },
   { table: 'runsheets', owner: 'runsheets', columns: ['id', 'project_id', 'item_id', 'title', 'notes', 'start_at', 'started_at', 'back_at', 'ended_at', 'updated_at'] },
   { table: 'runsheet_steps', owner: 'runsheets', columns: ['id', 'runsheet_id', 'project_id', 'title', 'details', 'assignee', 'note', 'ended_at', 'decision'] },
+  // D-1074 : ce qui s'est dit en réunion (texte de chaque enregistrement, dernière version gardée).
+  { table: 'recording_transcripts', owner: 'recordings', columns: ['id', 'recording_id', 'meeting_id', 'project_id', 'version', 'text', 'segments', 'created_at', 'deleted_at'] },
 ];
 
 /** Lignes lues par page : la lecture cède la main entre deux pages. */
@@ -121,6 +123,14 @@ export const SQL = {
   /** Déroulés d'un projet (D-830), et leurs étapes (jointes sur le même projet : une étape d'un autre projet est ignorée). */
   runsheets: 'SELECT * FROM runsheets WHERE project_id = ? ORDER BY id',
   runsheetSteps: 'SELECT s.* FROM runsheet_steps s JOIN runsheets r ON r.id = s.runsheet_id AND r.project_id = s.project_id WHERE s.runsheet_id = ? ORDER BY s.track, s.offset_min, s.id',
+  /** Ce qui s'est dit (D-1074) : par enregistrement, la version la plus récente non supprimée, avec sa réunion (même projet). */
+  spokenPage:
+    'SELECT t.id AS id, t.recording_id AS recording_id, t.meeting_id AS meeting_id, t.text AS text, t.segments AS segments, t.created_at AS created_at, ' +
+    'i.type_key AS type_key, i.ref AS ref, i.title AS title, i.deleted_at AS item_deleted_at ' +
+    'FROM recording_transcripts t JOIN items i ON i.id = t.meeting_id AND i.project_id = t.project_id ' +
+    'WHERE t.project_id = ? AND t.deleted_at IS NULL AND NOT EXISTS ' +
+    '(SELECT 1 FROM recording_transcripts n WHERE n.recording_id = t.recording_id AND n.deleted_at IS NULL AND n.version > t.version) ' +
+    'AND t.id > ? ORDER BY t.id LIMIT ?',
 } as const;
 
 /**
@@ -134,6 +144,7 @@ export const SQL_CANDIDATES = {
   cardFilesPage: SQL.cardFilesPage.replace('AND f.id > ? ORDER BY', 'AND f.id > ? AND f.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   meetingFilesPage: SQL.meetingFilesPage.replace('AND a.id > ? ORDER BY', 'AND a.id > ? AND a.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   documentVersionsPage: SQL.documentVersionsPage.replace('ORDER BY v.document_id', 'AND v.id IN (SELECT value FROM json_each(?5)) ORDER BY v.document_id'),
+  spokenPage: SQL.spokenPage.replace('AND t.id > ? ORDER BY', 'AND t.id > ? AND t.id IN (SELECT value FROM json_each(?)) ORDER BY'),
   suppliers: SQL.suppliers.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   things: SQL.things.replace('ORDER BY', 'WHERE id IN (SELECT value FROM json_each(?)) ORDER BY'),
   runsheets: SQL.runsheets.replace('ORDER BY', 'AND id IN (SELECT value FROM json_each(?)) ORDER BY'),

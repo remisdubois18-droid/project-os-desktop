@@ -73,9 +73,9 @@ export const PROJECT_STATE_LABEL: Record<SearchProjectState, string> = { closed:
  * « Fournisseurs », « Salles et matériel », « Déroulés » (D-830) : après les réunions, avant ce qui se trouve dans un texte.
  */
 /** D-422 (UX-N14) : la famille « card » s'appelle « Éléments » (actions, marchés, décisions… et cartes du tableau). */
-export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés' };
+export const KIND_LABEL: Record<SearchKind, string> = { project: 'Projets', card: 'Éléments', meeting: 'Réunions', comment: 'Commentaires', case: 'Cases à cocher', document: 'Documents', file: 'Pièces jointes', supplier: 'Fournisseurs', thing: 'Salles et matériel', runsheet: 'Déroulés', spoken: 'Dit en réunion' };
 /** Ordre des familles à l'écran. */
-export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'supplier', 'thing', 'runsheet', 'comment', 'case', 'document', 'file'];
+export const KIND_ORDER: readonly SearchKind[] = ['project', 'card', 'meeting', 'spoken', 'supplier', 'thing', 'runsheet', 'comment', 'case', 'document', 'file'];
 
 export const SORT_LABEL: Record<SearchSort, string> = {
   relevance: 'Les plus utiles d’abord',

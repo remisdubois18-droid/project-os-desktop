@@ -621,21 +621,21 @@ function MeetingPanel({ meetingId }: { meetingId: string }) {
       <fieldset className="recordings-box">
         <legend>Audio</legend>
         <p className="small muted">
-          Importez un fichier audio existant{settings.data && ` (${settings.data.limits.extensions.join(', ')}), ${Math.round(settings.data.limits.maxBytes / 1024 / 1024)} Mo au plus`} ; la
+          Importez un fichier audio ou une vidéo .mp4 qui existe déjà{settings.data && ` (${settings.data.limits.extensions.join(', ')}), ${Math.round(settings.data.limits.maxBytes / 1024 / 1024)} Mo au plus`} ; la
           capture du micro se fait depuis la réunion (panneau « Transcription »).
         </p>
         <Button
           disabled={busy || !s.recordingConsent}
           onClick={() =>
             run(async () => {
-              const path = await call('shell.chooseFile', { title: 'Choisir un fichier audio', filters: [{ name: 'Audio', extensions: (settings.data?.limits.extensions ?? []).map((x) => x.slice(1)) }] });
+              const path = await call('shell.chooseFile', { title: 'Choisir un fichier audio ou une vidéo', filters: [{ name: 'Audio et vidéo', extensions: (settings.data?.limits.extensions ?? []).map((x) => x.slice(1)) }] });
               if (!path) return;
               await call('recordings.importAudio', { meetingId, sourcePath: path });
               state.reload();
             })
           }
         >
-          Importer un fichier audio…
+          Importer un fichier audio ou vidéo…
         </Button>
         {s.recordings.length === 0 ? (
           <p className="small muted">Aucun enregistrement.</p>

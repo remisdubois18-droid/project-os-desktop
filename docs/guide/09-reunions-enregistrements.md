@@ -842,17 +842,17 @@ celle des autres.
 - Si le son du poste est refusé ou absent, rien n’est enregistré et le panneau le dit. Choisissez **Micro seul** pour continuer.
 - S’il s’arrête en route, le micro continue seul et le panneau vous prévient.
 
-### Importer un fichier audio
+### Importer un fichier audio ou une vidéo
 
 Vous avez déjà le son de la réunion ? Ajoutez-le.
 
 1. Dans **Prévenir les participants**, cochez **Les participants ont reçu l’information ci-dessus** si l’accord n’est pas
    encore donné.
-2. Dans **Source du son**, cliquez sur **Importer un fichier audio…** et choisissez le fichier.
+2. Dans **Source du son**, cliquez sur **Importer un fichier audio ou vidéo…** et choisissez le fichier.
 
 **À savoir :**
 
-- Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm et .flac, 500 Mo au plus.
+- Formats acceptés : .wav, .mp3, .m4a, .aac, .ogg, .oga, .opus, .webm, .flac et .mp4, 500 Mo au plus. Une vidéo est gardée entière, image comprise ; seul son son est transcrit.
 - Un fichier de plus de 100 Mo se garde, mais ne peut pas être transcrit.
 - Les vidéos .mp4 de Teams ou de Zoom ne sont pas acceptées. Convertissez-les d’abord en .mp3 avec un autre logiciel.
 
