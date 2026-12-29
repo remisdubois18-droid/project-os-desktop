@@ -293,7 +293,7 @@ export function SheetComposer({ design, onChange, current, onCurrent, value, typ
       <SheetVisuals first={visual} sheet={sheet} at={at} onChange={set} onSpot={setSpot} />
       <Settings title="Feuille" testId="template-sheet-settings">
         <FormField label="Nom de la feuille" htmlFor="template-sheet-name">
-          <input id="template-sheet-name" data-no-insert value={sheet.name} maxLength={31} onChange={(e) => set({ ...sheet, name: e.target.value }, `name${at}`)} onBlur={() => { const clean = sheetName(sheet.name, design.sheets.filter((_, i) => i !== at).map((s) => s.name), name); if (clean !== sheet.name) set({ ...sheet, name: clean }); }} />
+          <input id="template-sheet-name" data-no-insert value={sheet.name} maxLength={31} onChange={(e) => set({ ...sheet, name: e.target.value }, `name${at}`)} onBlur={() => { const clean = sheetName(sheet.name, design.sheets.filter((_, i) => i !== at).map((s) => s.name), name); if (clean !== sheet.name) set({ ...sheet, name: clean }, `name${at}`); }} />
         </FormField>
         <Segments label="Impression" value={sheet.portrait ? 'up' : 'across'} options={[['up', 'Portrait'], ['across', 'Paysage']]} onChange={(v) => { const { portrait: _was, ...rest } = sheet; set(v === 'up' ? { ...rest, portrait: true } : rest); }} />
         {shownLogo && (

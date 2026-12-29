@@ -83,9 +83,9 @@ test('D-693, D-694 : poser, déplacer, relier et produire une diapositive libre'
   expect(apres).not.toBe(avant);
   await glisser(page, page.getByTestId('free-corner'), -80, -30);
   expect(await style(2)).not.toBe(apres);
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
   expect(await style(2)).toBe(apres);
-  await page.getByRole('button', { name: 'Annuler', exact: true }).click();
+  await page.getByRole('button', { name: 'Annuler la dernière modification' }).click();
   expect(await style(2)).toBe(avant);
 
   // Au clavier : déplacer, puis retirer.
