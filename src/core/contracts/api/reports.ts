@@ -539,15 +539,19 @@ export interface FollowPage {
   place: { path: string; writtenAt: Timestamp } | null;
   options: FollowOptions;
   content: FollowContent;
-  /** Lignes de cette page absentes de la dernière page écrite ; vide sans page. */
+  /** Lignes de cette page que la dernière ne portait pas, ou pas sous ce titre ; vide sans page. */
   added: string[];
+  /** Le commentaire de la météo n'est pas celui de la dernière page. */
+  noteChanged: boolean;
+  /** Empreinte des titres et du commentaire montrés, lignes écartées comprises : à rendre à `report.followWrite`. */
+  seen: string;
 }
 
 export const reportParams = {
   /** Page de suivi du projet : ce qu'elle montrerait avec ces choix (absents : les derniers enregistrés). Rien n'est écrit. */
   'report.followPage': z.strictObject({ projectId: idSchema, options: followOptionsSchema.optional() }),
-  /** Écrit la page. `targetPath` : nouvel emplacement choisi ; absent : même fichier que la dernière fois. */
-  'report.followWrite': z.strictObject({ projectId: idSchema, options: followOptionsSchema, targetPath: z.string().min(1).max(4096).optional(), overwrite: z.boolean().optional() }),
+  /** Écrit la page. `seen` : ce que la personne a vu, refusé si le projet a changé depuis ; `targetPath` : nouvel emplacement choisi ; absent : même fichier que la dernière fois. */
+  'report.followWrite': z.strictObject({ projectId: idSchema, options: followOptionsSchema, seen: z.string().max(64), targetPath: z.string().min(1).max(4096).optional(), overwrite: z.boolean().optional() }),
   /** Cet ordinateur oublie la page ; le fichier reste où il est. */
   'report.followForget': z.strictObject({ projectId: idSchema }),
   /** Points du projet, du plus récent au plus ancien (jour, puis création). */

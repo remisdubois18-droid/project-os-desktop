@@ -678,6 +678,25 @@ Le fichier est aussi rangé dans les documents du projet :
 - Si le fichier est rangé mais pas encore lié au point, cliquez sur **Réessayer le rattachement**.
 - Il faut une méthode qui a des documents. « Tableau libre » n’en a pas : exportez alors le fichier sans le diffuser.
 
+### Tenir une page de suivi pour une personne extérieure
+
+La page de suivi montre où en est le projet à une personne qui n’a pas Project OS. C’est un fichier à ouvrir dans un navigateur.
+
+1. Dans **Points d’avancement**, sous **Page de suivi**, cliquez sur **Préparer la page…**.
+2. Écrivez votre texte si vous le souhaitez, puis cochez ce que la page montre.
+3. Relisez les lignes et décochez celles qui ne doivent pas sortir.
+4. Cliquez sur **Enregistrer la page…** et choisissez un dossier que l’autre personne ouvre déjà.
+
+Plus tard, **Mettre la page à jour** récrit le même fichier. Si un titre ou le commentaire de la météo a changé, le bouton devient **Relire et
+mettre à jour…** : rien de nouveau ne part sans que vous l’ayez vu.
+
+**À savoir :**
+
+- Project OS n’envoie rien et ne met pas la page à jour tout seul.
+- Toute personne qui a le fichier peut le lire, sans mot de passe.
+- Le commentaire de la météo et les actions sont décochés au départ, car vous les écrivez pour votre équipe.
+- Si quelqu’un a changé le fichier, Project OS refuse de l’écraser.
+
 ## Automatismes d’un projet
 
 Un automatisme fait à votre place un geste répété. Par exemple, il donne une échéance de sept jours à chaque action créée sans date.

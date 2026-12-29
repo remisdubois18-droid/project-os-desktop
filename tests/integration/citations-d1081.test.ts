@@ -38,6 +38,10 @@ it('la fiche nomme les pages qui la citent, dans leur dernière version', async 
   await page('Autre page', [{ kind: 'text', text: `Parler de ${task.ref}` }]);
   expect(await citing(task.id)).toEqual({ documents: [{ id: a.item.id, ref: expect.any(String), title: 'Compte rendu', version: 1 }], unread: 0 });
   expect(await citing(other.id)).toEqual({ documents: [], unread: 0 });
+  // Numéro changé depuis par l'échange de l'équipe : la citation tient à la fiche, pas à son numéro.
+  app.requireSession().db.run("UPDATE items SET ref = replace(ref, '1', '9') WHERE id = ?", task.id);
+  expect((await app.call('items.get', { id: task.id })).ref).not.toBe(task.ref);
+  expect((await citing(task.id)).documents).toHaveLength(1);
 
   const read = await app.call('documents.readNative', { documentId: a.item.id });
   await app.call('documents.saveNativeVersion', { documentId: a.item.id, baseVersion: 1, baseVersionId: read.versionId, blocks: read.blocks.map((b, from) => (b.kind === 'text' && b.spans.some((s) => s.href) ? cite(other) : { kind: 'keep', from })) } as never);

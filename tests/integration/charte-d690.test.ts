@@ -138,6 +138,11 @@ describe('sur un ordinateur', () => {
     expect(first.foreign.map((t) => t.id)).toEqual([(provided as { id: string }).id]);
     expect(first.toPublish.map((t) => t.id)).toEqual([word.id]);
     expect(steps.at(-1)).toBe(4);
+    // Appliquée deux fois avant de publier : le brouillon qui attend est nommé.
+    expect(await dressAll(call, () => true)).toMatchObject({ already: 3, toPublish: [], drafts: [{ id: word.id }] });
+    // Un brouillon retouché depuis ne part pas à l'insu de la personne.
+    const [draft] = first.toPublish;
+    expect(await publishDressed(call, [{ ...draft!, sha256: '0'.repeat(64) }])).toMatchObject([{ id: word.id, why: expect.stringContaining('a changé') }]);
     // La version publiée sert toujours ; le brouillon à la charte se publie d'un geste.
     expect((await app.call('documents.getTemplate', { templateId: word.id })).publishedVersion).toBe(1);
     expect(await publishDressed(call, first.toPublish)).toEqual([]);

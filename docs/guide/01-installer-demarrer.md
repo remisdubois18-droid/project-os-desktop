@@ -333,7 +333,8 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
 - Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
 - Un clic sur une salle ou un matériel montre ses réservations de la semaine.
-- Un PDF fait d’images scannées n’a pas de texte à chercher.
+- Le texte d’un PDF scanné ou d’une photo de document se cherche aussi. Project OS le reconnaît sur votre ordinateur, peu à peu, pendant que
+  vous travaillez : comptez une seconde par page. Il lit le français imprimé, 30 pages au plus par fichier, et peut se tromper sur un mot.
 - Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
 - Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
 

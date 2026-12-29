@@ -37,7 +37,7 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   // l'écriture), archivage du document, état des visas de la version. Lecture seule.
   { table: 'document_versions', owner: 'documents', columns: ['id', 'document_id', 'project_id', 'version', 'file_name', 'relative_path', 'sha256', 'content_text', 'created_at'] },
   // D-1084 : texte reconnu sur les scans, par empreinte ; seule table du module, écrite par `scan-texts.ts`.
-  { table: 'search_scans', owner: 'search', columns: ['sha256', 'state', 'text', 'read_at'] },
+  { table: 'search_scans', owner: 'search', columns: ['sha256', 'state', 'text', 'tries', 'read_at'] },
   { table: 'document_details', owner: 'documents', columns: ['document_id', 'project_id', 'archived_at'] },
   { table: 'doc_review_circuits', owner: 'docreviews', columns: ['id', 'project_id', 'document_id', 'version_id', 'state'] },
   { table: 'doc_review_reviewers', owner: 'docreviews', columns: ['circuit_id', 'project_id', 'verdict'] },

@@ -72,6 +72,7 @@ export function ApplyToAll({ ready }: { /** La charte affichée est enregistrée
               <Button size="sm" disabled={busy} onClick={() => void publish(report)} data-testid="charter-publish-all">Publier avec la charte</Button>
             </p>
           )}
+          <Names title={`${plural(report.drafts.length, 'modèle a un brouillon', 'modèles ont un brouillon')} à relire et à publier`} list={report.drafts} />
           <Names title={plural(report.dressed.length, 'modèle changé', 'modèles changés')} list={report.dressed} />
           <Names title={`${plural(report.foreign.length, 'modèle', 'modèles')} d’un autre logiciel, sans changement`} list={report.foreign} />
           <Names title={plural(report.refused.length, 'modèle à revoir', 'modèles à revoir')} list={report.refused} />

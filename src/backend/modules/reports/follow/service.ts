@@ -3,10 +3,10 @@
  * geste. L'emplacement et les choix restent sur cet ordinateur. Rien n'est envoyé : la personne partage le fichier comme elle l'entend.
  */
 import { extname } from 'node:path';
-import type { FollowContent, FollowOptions, FollowPage } from '../../../../core/contracts/api/reports';
+import type { FollowContent, FollowLine, FollowOptions, FollowPage } from '../../../../core/contracts/api/reports';
 import { PosError } from '../../../../core/contracts/errors';
 import { progressTotal, typeProgress } from '../../../../core/domain/cockpit';
-import { buildReportSnapshot, followContent, FOLLOW_DEFAULTS, followShown } from '../../../../core/reports';
+import { buildReportSnapshot, followContent, FOLLOW_DEFAULTS } from '../../../../core/reports';
 import { editionsOutOfProgress } from '../../../../core/reports/edition-progress';
 import type { BackendApp } from '../../../app/backend-app';
 import type { AppSettings, AppSettingsStore } from '../../../app/settings';
@@ -23,6 +23,15 @@ const moment = (iso: string): string => {
   const at = new Date(iso);
   return `${at.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })} à ${at.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
 };
+
+const mark = (text: string): string => sha256(Buffer.from(text)).slice(0, 16);
+const lineMark = (l: FollowLine): string => `${l.id} ${mark(l.title)}`;
+const noteMark = (c: FollowContent): string => `note ${mark(c.weather?.note ?? '')}`;
+const linesOf = (c: FollowContent): FollowLine[] => c.lists.flatMap((l) => l.lines);
+/** Ce que la page dit en toutes lettres, par marques : aucun titre n'est gardé dans les réglages. */
+const shownMarks = (c: FollowContent): string[] => [noteMark(c), ...linesOf(c).filter((l) => !l.hidden).map(lineMark)];
+/** Une date ou un état qui avance est ce que la page est faite pour montrer : seuls les textes demandent à être revus. */
+const seenOf = (c: FollowContent): string => sha256(Buffer.from([c.title, noteMark(c), ...linesOf(c).map(lineMark)].join('\n')));
 
 const storedOf = (settings: AppSettingsStore, workspaceId: string, projectId: string): Stored | null => settings.get().followPages[workspaceId]?.[projectId] ?? null;
 
@@ -54,11 +63,13 @@ export class FollowPageService {
       place: stored && { path: stored.path, writtenAt: stored.writtenAt },
       options,
       content,
-      added: stored ? followShown(content).filter((id) => !known.has(id)) : [],
+      added: stored ? linesOf(content).filter((l) => !l.hidden && !known.has(lineMark(l))).map((l) => l.id) : [],
+      noteChanged: stored !== null && !!content.weather?.note && !known.has(noteMark(content)),
+      seen: seenOf(content),
     };
   }
 
-  async write(p: { projectId: string; options: FollowOptions; targetPath?: string | undefined; overwrite?: boolean | undefined }): Promise<{ path: string; writtenAt: string; replaced: boolean }> {
+  async write(p: { projectId: string; options: FollowOptions; seen: string; targetPath?: string | undefined; overwrite?: boolean | undefined }): Promise<{ path: string; writtenAt: string; replaced: boolean }> {
     const stored = storedOf(this.app.settings, this.s.info.id, p.projectId);
     let path: string;
     let replacing: Replacing;
@@ -74,11 +85,12 @@ export class FollowPageService {
       replacing = { kind: 'ours', sha256: stored.sha256 };
     }
     const content = await this.content(p.projectId, p.options);
+    if (seenOf(content) !== p.seen) throw new PosError('CONFLICT', 'Le projet a changé pendant ce temps : relisez la page, puis recommencez.', { reason: 'followSeen' });
     const writtenAt = this.s.now();
     const html = followHtml(content, moment(writtenAt));
     const replaced = await placeFollowPage(path, html, this.s.info.directory, replacing);
     // La page est posée, même si l'Espace de travail a changé pendant l'attente : son empreinte est gardée, sinon la prochaine serait refusée.
-    store(this.app.settings, this.s.info.id, p.projectId, { path, sha256: sha256(Buffer.from(html)), writtenAt, options: p.options, shown: followShown(content) });
+    store(this.app.settings, this.s.info.id, p.projectId, { path, sha256: sha256(Buffer.from(html)), writtenAt, options: p.options, shown: shownMarks(content) });
     return { path, writtenAt, replaced };
   }
 

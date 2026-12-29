@@ -14,6 +14,8 @@ export const searchMigrations: Migration[] = [
           sha256 TEXT PRIMARY KEY,
           state TEXT NOT NULL CHECK (state IN ('read', 'cut', 'failed')),
           text TEXT NOT NULL,
+          -- Lectures manquées de suite : le moteur peut avoir failli, pas le fichier ; on recommence quelques fois.
+          tries INTEGER NOT NULL DEFAULT 0,
           read_at TEXT NOT NULL
         );
       `);

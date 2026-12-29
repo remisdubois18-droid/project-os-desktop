@@ -47,7 +47,8 @@ export function followHtml(content: FollowContent, written: string): string {
     sections.push(`<section><h2>Où en est le projet</h2><p class="state"><span aria-hidden="true">${symbol}</span> ${esc(label)}</p><p class="when">Point du ${esc(formatDateFr(content.weather.date))}</p>${content.weather.note === '' ? '' : `<p class="note">${esc(content.weather.note)}</p>`}</section>`);
   }
   if (content.progress !== null) {
-    const pct = Math.round(content.progress * 100);
+    // « 100 % » seulement quand tout est fini.
+    const pct = content.progress < 1 ? Math.min(99, Math.round(content.progress * 100)) : 100;
     sections.push(`<section><h2>Avancement</h2><p class="state">${pct} % terminé</p><svg class="bar" width="100%" aria-hidden="true"><rect width="${pct}%" height="100%"/></svg></section>`);
   }
   for (const { label, lines, more } of content.lists) {
