@@ -11,9 +11,9 @@ const always = () => true;
 export function CommonDocuments({ projectId, query }: { projectId: string; query: string }) {
   const nav = useContext(NavigationContext);
   // Tout changement compte : titre, projet renommé ou supprimé, document archivé.
-  const { data } = useQuery(() => call('documents.commons', {}), [], always);
+  const commons = useQuery(() => call('documents.commons', {}), [], always);
   const wanted = foldText(query.trim());
-  const shown = (data ?? []).filter((d) => d.projectId !== projectId && foldText(`${d.ref} ${d.title}`).includes(wanted));
+  const shown = (commons.data ?? []).filter((d) => d.projectId !== projectId && foldText(`${d.ref} ${d.title}`).includes(wanted));
   if (shown.length === 0 || !nav) return null;
   return (
     <section className="documents-common" aria-labelledby="documents-common-title" data-testid="documents-common">

@@ -148,6 +148,6 @@ describe('demande réelle : chaque nombre joint est nommé par le texte de la cl
     const id = await connect(['project.amounts']);
     const preview = await app.call('providers.askPreview', { configId: id, assistant: 'portfolio', task: 'portfolio.question', question: 'Où en sont les serveurs ?' } as AskInput);
     expect(preview.request.body).toContain('prévu 910001 €, commandé 810002 €, payé 710003 €');
-    expect([...new Set(preview.request.body.match(/[789]100\d\d|810002/g))].sort()).toEqual(['710003', '810002', '910001']);
+    expect([...new Set(preview.request.body.match(/\b(?:[789]100\d\d|810002)\b/g))].sort()).toEqual(['710003', '810002', '910001']);
   });
 });

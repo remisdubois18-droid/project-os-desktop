@@ -5,7 +5,8 @@ import { plural } from '../../components/text';
 import { concernsDocuments } from './common';
 
 export function CitedIn({ projectId, itemId, onOpen }: { projectId: string; itemId: string; onOpen: ((id: string) => void) | undefined }) {
-  const { data } = useQuery(() => call('documents.citing', { projectId, itemId }), [projectId, itemId], concernsDocuments(projectId));
+  const cited = useQuery(() => call('documents.citing', { projectId, itemId }), [projectId, itemId], concernsDocuments(projectId));
+  const data = cited.data;
   if (!data || (data.documents.length === 0 && data.unread === 0)) return null;
   return (
     <section className="documents-block" aria-labelledby="item-cited-title" data-testid="item-cited">

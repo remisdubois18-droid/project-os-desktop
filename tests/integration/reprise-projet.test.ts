@@ -861,7 +861,8 @@ describe('ce que l’autre suite n’a pas', () => {
     expect(existsSync(at)).toBe(true);
     expect(hasHeldFiles(a.app.requireSession().db)).toBe(false);
     expect(await mineAgain()).toMatchObject({ versionsLeft: 0 });
-    expect(await refusal(backUp(a, 'abimee'))).not.toBeNull();
+    // Faite à la main, la sauvegarde se dit incomplète au lieu d'être refusée (D-1032).
+    expect((await backUp(a, 'abimee')).leftOut).toEqual([expect.stringContaining('version 2')]);
   });
 
   const BASELINE = '5a1d3b0e-1c52-4f3e-8a77-0d1f6b8a9c21';

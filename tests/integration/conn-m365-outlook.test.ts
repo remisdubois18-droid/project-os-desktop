@@ -292,7 +292,8 @@ describe('Microsoft 365 : jetons renouvelés', () => {
   it('reconnexion devenue nécessaire : l’écran en est averti, sans ligne au Journal ; un renouvellement réussi ne dit rien', async () => {
     const a = await connected();
     const notices: ChangeNotice[] = [];
-    app.onChange((n) => notices.push(...n));
+    // L'état des connexions (D-1020) a son propre avis.
+    app.onChange((n) => notices.push(...n.filter((x) => x.entityKind !== 'connector_check')));
     sim.validAccess.clear();
     expect((await app.call('connectors.m365Test', { id: a.id })).ok).toBe(true);
     expect(notices).toEqual([]);

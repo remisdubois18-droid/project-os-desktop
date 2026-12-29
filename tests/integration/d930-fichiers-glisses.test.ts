@@ -92,7 +92,7 @@ describe('lecture d’un courriel glissé', () => {
 describe('entrée d’un fichier glissé', () => {
   it('pièces d’un courriel jointes à une tâche, octet pour octet ; aucun fichier provisoire ne reste', async () => {
     const { app, task } = await setup();
-    const mail = { fileName: 'Devis.eml', bytes: bytes(courrielGlisse()) };
+    const mail = { name: 'Devis.eml', bytes: bytes(courrielGlisse()) };
     await screen(app, 'drop.place', { ...mail, piece: 1, into: { kind: 'item', itemId: task.id } });
     await screen(app, 'drop.place', { ...mail, piece: 2, into: { kind: 'item', itemId: task.id } });
     expect(await screen(app, 'drop.place', { ...mail, into: { kind: 'item', itemId: task.id } })).toEqual({ fileName: 'Devis.eml', document: null });
@@ -107,31 +107,31 @@ describe('entrée d’un fichier glissé', () => {
 
   it('nouveau document, et pièce d’une réunion', async () => {
     const { app, project, meetingId, docType } = await setup();
-    const placed = await screen(app, 'drop.place', { fileName: 'note.txt', bytes: bytes('Contenu'), into: { kind: 'document', projectId: project.id, typeKey: docType, title: 'Note reçue' } });
+    const placed = await screen(app, 'drop.place', { name: 'note.txt', bytes: bytes('Contenu'), into: { kind: 'document', projectId: project.id, typeKey: docType, title: 'Note reçue' } });
     const doc = await app.call('documents.get', { documentId: placed.document!.id });
     expect(doc.item.title).toBe('Note reçue');
-    await screen(app, 'drop.place', { fileName: 'plan.txt', bytes: bytes('Plan'), into: { kind: 'meeting', meetingId } });
+    await screen(app, 'drop.place', { name: 'plan.txt', bytes: bytes('Plan'), into: { kind: 'meeting', meetingId } });
     const detail = await app.call('meetings.get', { meetingId });
     expect(detail.attachments.map((a) => a.fileName)).toEqual(['plan.txt']);
   });
 
   it('programme refusé partout, pièce refusée ou absente, projet clôturé : rien n’entre', async () => {
     const { app, project, task, meetingId, docType } = await setup();
-    const exe = { fileName: 'outil.exe', bytes: bytes('MZ') };
+    const exe = { name: 'outil.exe', bytes: bytes('MZ') };
     for (const into of [{ kind: 'item', itemId: task.id }, { kind: 'meeting', meetingId }, { kind: 'document', projectId: project.id, typeKey: docType, title: 'Outil' }] as const) {
       await expect(screen(app, 'drop.place', { ...exe, into })).rejects.toThrow(PROGRAM_IMPORT_REFUSAL);
     }
-    const mail = { fileName: 'Devis.eml', bytes: bytes(courrielGlisse()), into: { kind: 'item', itemId: task.id } as const };
+    const mail = { name: 'Devis.eml', bytes: bytes(courrielGlisse()), into: { kind: 'item', itemId: task.id } as const };
     await expect(screen(app, 'drop.place', { ...mail, piece: 3 })).rejects.toThrow(PROGRAM_IMPORT_REFUSAL);
     await expect(screen(app, 'drop.place', { ...mail, piece: 9 })).rejects.toMatchObject({ code: 'NOT_FOUND' });
     // Type refusé sur une fiche (ATQ-03) : la règle de la fiche vaut pour un fichier glissé.
-    await expect(screen(app, 'drop.place', { fileName: 'disque.iso', bytes: bytes('x'), into: mail.into })).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(screen(app, 'drop.place', { name: 'disque.iso', bytes: bytes('x'), into: mail.into })).rejects.toMatchObject({ code: 'VALIDATION' });
     // Le chemin d'un fichier du poste ne se donne pas ici.
     await expect(screen(app, 'drop.place', { ...mail, sourcePath: '/etc/hosts' } as never)).rejects.toMatchObject({ code: 'VALIDATION' });
     const { project: now } = await app.call('projects.get', { id: project.id });
     await app.call('projects.close', { id: project.id, rev: now.rev, kind: 'approved', comment: 'Fin' });
     for (const into of [mail.into, { kind: 'meeting', meetingId }, { kind: 'document', projectId: project.id, typeKey: docType, title: 'Note' }] as const) {
-      await expect(screen(app, 'drop.place', { fileName: 'note.txt', bytes: bytes('x'), into })).rejects.toThrow();
+      await expect(screen(app, 'drop.place', { name: 'note.txt', bytes: bytes('x'), into })).rejects.toThrow();
     }
     expect((await app.call('cardfile.list', { itemId: task.id })).files).toEqual([]);
     expect(leftovers()).toEqual([]);

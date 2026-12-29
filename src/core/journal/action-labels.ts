@@ -42,6 +42,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'team.renumbered': 'Référence changée',
   // D-548 : un geste d'équipe accepté, puis refusé après coup ; propre au poste.
   act_void: 'Geste resté sans effet',
+  // D-1020 : avis interne, l'état d'une connexion a changé.
+  'connector_check.changed': 'État d’une connexion',
   'imports.reverted': 'Annulation d’import',
   'imports.mapping_saved': 'Correspondance d’import enregistrée',
   'imports.mapping_updated': 'Correspondance d’import remplacée',

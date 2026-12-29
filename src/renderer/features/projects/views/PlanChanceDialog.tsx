@@ -174,7 +174,7 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
           {listed.length === 0 ? (
             <p className="muted">Aucune tâche ne fait glisser la fin avec ces réglages.</p>
           ) : (
-            <table className="table" data-testid="chance-weights">
+            <table className="table" aria-label="Tâches qui pèsent le plus sur la date de fin" data-testid="chance-weights">
               <thead>
                 <tr>
                   <th scope="col">Tâche</th>

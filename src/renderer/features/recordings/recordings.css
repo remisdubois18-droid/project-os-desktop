@@ -22,6 +22,7 @@
 .recordings-live-paused { border-color: var(--border); }
 }
 
+@layer ecrans {
 /* Qui a parlé (D-1073) : une voix par ligne, son nom à remplir, un extrait pour la reconnaître. */
 .recordings-voices {
   list-style: none;
@@ -40,4 +41,5 @@
   .recordings-voices li {
     grid-template-columns: 1fr;
   }
+}
 }

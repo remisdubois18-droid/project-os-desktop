@@ -11,6 +11,7 @@ import type { GestureArgs, GestureName, GestureResult } from '../../../shared/ge
 import { locationOf } from '../../../shared/location';
 import { SHARED_FOLDER_RULES } from '../../../shared/rules';
 import { LINK_REFUSAL } from '../../../util/bounded-file';
+import { EXPORT_DIRECTORY_REFUSAL } from '../../../util/export-target';
 import { relationOf } from '../../../util/folder-relation';
 import { sha256 } from '../../../util/hash';
 import { realPathOf } from '../../../util/paths';
@@ -38,7 +39,7 @@ export function placeFollowPage(path: string, html: string, workspaceDir: string
       const before = seen.occupants.find((o) => o.name === basename(path));
       present = before !== undefined;
       if (before?.kind === 'link') throw new PosError('VALIDATION', LINK_REFUSAL(path), { path, link: true });
-      if (before?.kind === 'dir') throw new PosError('VALIDATION', 'Le chemin indiqué est un dossier : ajoutez un nom de fichier.', { path });
+      if (before?.kind === 'dir') throw new PosError('VALIDATION', EXPORT_DIRECTORY_REFUSAL, { path });
       if (before && replacing.kind === 'never') throw new PosError('CONFLICT', `Le fichier « ${basename(path)} » existe déjà : rien n’a été remplacé. Choisissez un autre nom.`, { path });
       if (before && replacing.kind === 'ours') {
         const content = await ask(path, 'readSmallFile', { path, max: PAGE_MAX_BYTES });
@@ -53,7 +54,7 @@ export function placeFollowPage(path: string, html: string, workspaceDir: string
       if (done === 'notAFolder') throw new PosError('NOT_FOUND', `Le dossier de la page est introuvable : ${dirname(path)}.`, { path });
       return present;
     } catch (e) {
-      throw writeRefusal(e, path, 'La page n’a pas pu être écrite à cet emplacement. Vérifiez vos droits sur ce dossier et la place libre, puis réessayez.', present);
+      throw writeRefusal(e, path, 'La page n’a pas pu être écrite à cet emplacement. Vérifiez que ce dossier accepte des fichiers et qu’il reste de la place, puis réessayez.', present);
     } finally {
       rmSync(own, { recursive: true, force: true });
     }

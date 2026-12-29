@@ -585,7 +585,7 @@ test.describe('SM-30 — recette principale du Studio : les 20 étapes du §39 s
     const dialog = page.getByRole('dialog');
     await expect(dialog).toContainText('Le document « Fiche de risques » devient obligatoire pour ce projet.');
     await expect(dialog).toContainText('La réunion « Réunion de bilan » n’est plus demandée pour ce projet.');
-    await expect(dialog).toContainText('L’état d’avant est gardé : tant que rien d’autre n’est fait dans le projet, vous pourrez revenir à la version 1.0.0.');
+    await expect(dialog).toContainText('L’état d’avant est gardé : vous pourrez revenir à la version 1.0.0, même après avoir travaillé.');
     await expect(dialog).toContainText('Aucun changement de type ni de champ.');
     // 1.1.0 n'ajoute aucune étape, et rien n'est nouveau dans une étape déjà passée : aucun élément « resté derrière » à trancher (le cas où il y en
     // a est prouvé par l'essai d'intégration de la chaîne, et par sm26-changement-version.spec.ts).

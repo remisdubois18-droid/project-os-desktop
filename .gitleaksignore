@@ -25,3 +25,5 @@ d6f1d96b1f58a8dd8583543ad2d045e4c6eba1cc:tests/integration/assistant-accord-mont
 021e02cf821500111e44528ad173656463a77330:tests/fixtures/espaces-livres/0.9.1-complet-projet.posprojet:generic-api-key:2
 # Demande 377 (D-719) : clé inventée du serveur simulé, jamais envoyée à un vrai service.
 ef1d2da2f9f383fcd214d1574c4b3261687ee1ab:tests/integration/propositions-ia-d719.test.ts:generic-api-key:11
+# D-1053 : clé courte d'une méthode d'essai, prise pour une clé d'accès.
+d755c68389e261a9d99c0a4cadc5f861708934d5:tests/integration/d1053-jalons-valeur.test.ts:generic-api-key:28

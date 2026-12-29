@@ -166,6 +166,7 @@ const NOT_CARRIED: Record<string, (n: number) => string> = {
   'station:timesheets_visas': (n) => `${plural(n, 'visa de temps n’est', 'visas de temps ne sont')} pas repris.`,
   'station:timesheets_review_settings': (n) => `${plural(n, 'réglage du visa des temps n’est', 'réglages du visa des temps ne sont')} pas repris.`,
   'station:connector_connections': (n) => `${plural(n, 'connexion à un autre outil n’est', 'connexions à d’autres outils ne sont')} pas reprise${n > 1 ? 's' : ''}.`,
+  'station:connector_checks': (n) => `${plural(n, 'relevé de l’état d’une connexion n’est', 'relevés de l’état des connexions ne sont')} pas repris.`,
   'station:connector_syncs': (n) => `${plural(n, 'échange fait avec un autre outil n’est', 'échanges faits avec un autre outil ne sont')} pas repris.`,
   'station:connector_writeback': (n) => `${plural(n, 'réglage d’envoi vers un autre outil n’est', 'réglages d’envoi vers un autre outil ne sont')} pas repris.`,
   'station:connector_writeback_sends': (n) => `${plural(n, 'envoi fait vers un autre outil n’est', 'envois faits vers un autre outil ne sont')} pas repris.`,

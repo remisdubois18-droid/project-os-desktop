@@ -171,6 +171,7 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   progress_reports: { budget: 'Budget', annex: 'Annexe', deck: 'Présentation' },
   project_phases: { status: 'État de l’étape', planned_end: 'Date prévue' },
   proposals: { status: 'Réponse à la proposition', decision_note: 'Note de décision' },
+  provider_project_rules: { online_forbidden: 'IA en ligne interdite', always_preview: 'Aperçu avant chaque envoi', words: 'Mots toujours masqués' },
   plan_studies: { content: 'Dates et dépendances essayées', kind: 'Sorte d’étude' },
   runsheets: { title: 'Nom', item_id: 'Élément lié', start_at: 'Début prévu', started_at: 'Lancé à', back_at: 'Retour en arrière décidé à', ended_at: 'Terminé à' },
   runsheet_steps: { title: 'Nom', details: 'Consignes', track: 'Partie du déroulé', offset_min: 'Heure prévue (minutes après le début)', started_at: 'Commencée à', ended_at: 'Finie à', skipped: 'Étape passée', decision: 'Décision' },
