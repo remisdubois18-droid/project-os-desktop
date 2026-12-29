@@ -16,7 +16,8 @@ import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
 import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
-import { takeRequestedDocument } from '../../shell/menu/document-request';
+import { useAskedOnce } from '../../components/asked-once';
+import { peekRequestedDocument, takeRequestedDocument } from '../../shell/menu/document-request';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
 import { AddDocumentDialog } from './AddDocumentDialog';
@@ -143,7 +144,7 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
   );
   // Mandat D-288, X-S (passage PI-3 de la coordination) : un résultat « Documents » de la recherche globale ouvre ce document sur la
   // version trouvée ; la demande est prise une seule fois au montage de l'onglet du même projet.
-  const [requested] = useState(() => takeRequestedDocument(ctx.project.id));
+  const requested = useAskedOnce(() => peekRequestedDocument(ctx.project.id), () => takeRequestedDocument(ctx.project.id));
   const [selected, setSelected] = useState<string | null>(() => requested?.documentId ?? null);
   const [generating, setGenerating] = useState(false);
   /** D-345 (US-052) : « Générer depuis une liste » ouvert. */
