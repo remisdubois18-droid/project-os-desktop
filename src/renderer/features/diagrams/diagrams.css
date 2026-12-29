@@ -237,3 +237,10 @@
 .diagrams-people-list :is(th, td) { padding: 4px 8px 4px 0; text-align: left; vertical-align: middle; }
 .diagrams-people-list :is(td > input, td > select) { width: 100%; }
 }
+
+/* Réglage tenu enfoncé dans la ligne d'outils : « Flèches à angle droit » (D-1175). */
+.diagrams-tools .btn[aria-pressed='true'] {
+  background: var(--topbar-active);
+  color: var(--topbar-active-text);
+  border-color: var(--info-border);
+}

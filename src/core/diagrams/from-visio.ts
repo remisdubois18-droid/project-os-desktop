@@ -208,6 +208,8 @@ interface Connector {
   begin: { x: number; y: number };
   end: { x: number; y: number };
   reversed: boolean;
+  /** Trait à angle droit, selon Visio. */
+  elbow: boolean;
 }
 
 const plural = (count: number, one: string, many: string) => `${count.toLocaleString('fr-FR')} ${count > 1 ? many : one}`;
@@ -277,7 +279,7 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
     if (bx !== undefined && ex !== undefined) {
       const starts = Number(cells.text('BeginArrow') ?? 0) > 0;
       const ends = Number(cells.text('EndArrow') ?? 0) > 0;
-      connectors.push({ visioId, label: lines.join(' '), begin: { x: ox + bx, y: oy + (by ?? 0) }, end: { x: ox + ex, y: oy + (ey ?? 0) }, reversed: starts && !ends });
+      connectors.push({ visioId, label: lines.join(' '), begin: { x: ox + bx, y: oy + (by ?? 0) }, end: { x: ox + ex, y: oy + (ey ?? 0) }, reversed: starts && !ends, elbow: cells.text('ShapeRouteStyle') === '1' });
       continue;
     }
     if (FRAME_WORDS.some((f) => name.startsWith(f))) {
@@ -321,13 +323,13 @@ export function diagramFromVisio(page: VisioPageSource): VisioDiagram {
   };
   if (connectors.length > DIAGRAM_LIMITS.edges)
     throw new PosError('VALIDATION', `Cette page Visio contient plus de ${DIAGRAM_LIMITS.edges.toLocaleString('fr-FR')} liens. Partagez-la en plusieurs pages, puis recommencez.`);
-  const links: { from: string; to: string; label: string }[] = [];
+  const links: { from: string; to: string; label: string; elbow: boolean }[] = [];
   for (const c of connectors) {
     const at = glued.get(c.visioId);
     const begin = (at?.begin !== undefined ? holder.get(at.begin) : undefined) ?? near(c.begin);
     const end = (at?.end !== undefined ? holder.get(at.end) : undefined) ?? near(c.end);
     if (begin === undefined || end === undefined || begin === end) lost.loose += 1;
-    else links.push(c.reversed ? { from: end, to: begin, label: c.label } : { from: begin, to: end, label: c.label });
+    else links.push(c.reversed ? { from: end, to: begin, label: c.label, elbow: c.elbow } : { from: begin, to: end, label: c.label, elbow: c.elbow });
   }
 
   const linked = new Set([...links.flatMap((l) => [l.from, l.to]), ...[...targets].map((t) => holder.get(t) ?? '')]);
@@ -368,7 +370,7 @@ function writtenShape(label: string): { shape: DiagramShape; label: string } | n
 function toModel(
   kept: readonly Found[],
   lanes: readonly Found[],
-  links: readonly { from: string; to: string; label: string }[],
+  links: readonly { from: string; to: string; label: string; elbow: boolean }[],
   sheet: XmlElement | undefined,
   lost: { doubled: number; cut: number; loose: number; lanes: number },
 ): DiagramModel {
@@ -440,7 +442,8 @@ function toModel(
       continue;
     }
     seen.add(`${from} ${to}`);
-    edges.push(l.label ? { from, to, label: label(l.label) } : { from, to });
+    // Un schéma exporté par Project OS retrouve ses flèches à angle droit ; un autre dessin garde des traits droits.
+    edges.push({ from, to, ...(l.label ? { label: label(l.label) } : {}), ...(own && l.elbow ? { route: 'elbow' as const } : {}) });
   }
   const model = { kind: 'procedure' as const, nodes, edges, ...(bands.length > 0 ? { lanes: bands.map(({ id, label: name }) => ({ id, label: name })) } : {}) };
   return checkDiagram({ schemaVersion: diagramVersionOf(model), ...model }) as DiagramModel;

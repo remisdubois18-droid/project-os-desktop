@@ -1,0 +1,193 @@
+/**
+ * Tracé d'une flèche (D-1175) : droit, ou à angle droit. Une seule règle pour l'écran, l'écrivain SVG (donc PNG et PDF) et l'export Visio.
+ *
+ * À angle droit, la flèche part du milieu d'un côté et arrive au milieu d'un côté : tout droit entre deux formes alignées, sinon en trois
+ * traits. Elle passe à côté (`detour`) quand une forme alignée est sur son chemin ou quand la flèche du retour y est déjà.
+ *
+ * Fichier sans autre valeur importée du dossier que `geometry.ts` et `svg-parts.ts`. Fonctions pures.
+ */
+import { nodeBox, type Box } from './geometry';
+import type { DiagramModel } from './model';
+import { borderPoint } from './svg-parts';
+
+export interface RoutePoint {
+  x: number;
+  y: number;
+}
+/** Détour : son côté (`after`, en dessous ou à droite ; `before`, au-dessus ou à gauche) et sa distance à la plus avancée des deux formes. */
+export interface Detour {
+  side: 'after' | 'before';
+  by: number;
+}
+
+export interface LinkShape {
+  aDiamond: boolean;
+  bDiamond: boolean;
+  elbow?: boolean | undefined;
+  detour?: Detour | undefined;
+}
+
+/** Bouts d'un trait droit, au bord des deux formes. */
+export const linkEnds = (a: Box, b: Box, aDiamond: boolean, bDiamond: boolean) => ({ from: borderPoint(a, b.x + b.w / 2, b.y + b.h / 2, aDiamond), to: borderPoint(b, a.x + a.w / 2, a.y + a.h / 2, bDiamond) });
+
+/** Écart entre deux formes en dessous duquel un coude ne se lirait plus : le trait reste droit. */
+const MIN_GAP = 16;
+/** Distances essayées d'abord entre un détour et la plus avancée des deux formes ; au-delà, il passe derrière la forme qui gêne. */
+const DETOURS = [24, 12] as const;
+const STEP = 12;
+/** Air gardé entre un détour et une forme, ou un autre détour. */
+const AIR = 4;
+/** Formes contournées l'une après l'autre, au plus : un dessin très serré ne ralentit pas l'écran. */
+const MAX_STEPS = 40;
+/** Au-delà, les détours ne s'écartent plus les uns des autres. */
+const MAX_SPACED = 1_000;
+
+const gaps = (a: Box, b: Box) => ({ x: Math.max(b.x - a.x - a.w, a.x - b.x - b.w), y: Math.max(b.y - a.y - a.h, a.y - b.y - b.h) });
+const middle = (b: Box): RoutePoint => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 });
+/** Même tracé, les deux axes échangés : le calcul n'est écrit qu'une fois, de gauche à droite. */
+const turnBox = (b: Box): Box => ({ x: b.y, y: b.x, w: b.h, h: b.w });
+
+/** Tracé couché : `a` et `b` séparés en largeur. */
+function lying(a: Box, b: Box): RoutePoint[] {
+  const [ca, cb] = [middle(a), middle(b)];
+  const right = cb.x > ca.x;
+  const from = { x: right ? a.x + a.w : a.x, y: ca.y };
+  const to = { x: right ? b.x : b.x + b.w, y: cb.y };
+  // Moins d'un point d'écart : un seul trait, sans marche.
+  if (Math.abs(from.y - to.y) < 1) return [from, { x: to.x, y: from.y }];
+  const x = (from.x + to.x) / 2;
+  return [from, { x, y: from.y }, { x, y: to.y }, to];
+}
+
+/** Tracé qui contourne, en dessous ou au-dessus des deux formes. */
+function around(a: Box, b: Box, detour: Detour): RoutePoint[] {
+  const under = detour.side === 'after';
+  const y = under ? Math.max(a.y + a.h, b.y + b.h) + detour.by : Math.min(a.y, b.y) - detour.by;
+  const [ax, bx] = [middle(a).x, middle(b).x];
+  return [{ x: ax, y: under ? a.y + a.h : a.y }, { x: ax, y }, { x: bx, y }, { x: bx, y: under ? b.y + b.h : b.y }];
+}
+
+/** Points de la flèche de `a` vers `b` : deux pour un trait droit, quatre pour un trait coudé. */
+export function linkPoints(a: Box, b: Box, shape: LinkShape): RoutePoint[] {
+  const gap = gaps(a, b);
+  if (!shape.elbow || Math.max(gap.x, gap.y) < MIN_GAP) {
+    const { from, to } = linkEnds(a, b, shape.aDiamond, shape.bDiamond);
+    return [from, to];
+  }
+  let lies = gap.x >= gap.y;
+  let detour = shape.detour;
+  // Deux formes en biais : le second tracé prend l'autre coin, sans contourner.
+  if (detour && Math.min(gap.x, gap.y) >= MIN_GAP) {
+    lies = !lies;
+    detour = undefined;
+  }
+  const [s, t] = lies ? [a, b] : [turnBox(a), turnBox(b)];
+  const points = detour ? around(s, t, detour) : lying(s, t);
+  return lies ? points : points.map((p) => ({ x: p.y, y: p.x }));
+}
+
+const pair = (from: string, to: string) => `${from}\u0000${to}`;
+
+export type LabelSide = 'up' | 'down';
+/**
+ * Côté du texte d'un petit coude : à l'opposé des autres flèches à angle droit qui partent de la même forme, pour ne pas être barré par
+ * elles (« Oui » et « Non » d'une décision). `undefined` : aucune préférence.
+ */
+export function labelSides(model: DiagramModel): (LabelSide | undefined)[] {
+  const height = new Map(model.nodes.map((n) => [n.id, middle(nodeBox(model, n)).y]));
+  const range = new Map<string, { top: number; bottom: number }>();
+  for (const e of model.edges) {
+    const y = height.get(e.to);
+    if (e.route !== 'elbow' || y === undefined) continue;
+    const seen = range.get(e.from);
+    range.set(e.from, seen ? { top: Math.min(seen.top, y), bottom: Math.max(seen.bottom, y) } : { top: y, bottom: y });
+  }
+  return model.edges.map((e) => {
+    const [y, all] = [height.get(e.to), range.get(e.from)];
+    if (e.route !== 'elbow' || y === undefined || !all) return undefined;
+    const [above, below] = [all.top < y, all.bottom > y];
+    return above === below ? undefined : above ? 'down' : 'up';
+  });
+}
+
+/** Ce qu'un détour évite : une forme, ou le long trait d'un autre détour (`run`). `top` est toujours du côté des formes reliées. */
+interface Obstacle {
+  lo: number;
+  hi: number;
+  top: number;
+  bottom: number;
+  run: boolean;
+}
+type Side = Detour['side'];
+const obstacle = (b: Box, side: Side): Obstacle => ({ lo: b.x, hi: b.x + b.w, run: false, ...(side === 'after' ? { top: b.y, bottom: b.y + b.h } : { top: -b.y - b.h, bottom: -b.y }) });
+
+/** Détour d'un côté : sa distance, et les formes que ses deux bouts traversent encore. */
+function detourOn(s: Box, t: Box, side: Side, all: readonly Obstacle[]): { by: number; crossed: number } {
+  const [sx, tx] = [middle(s).x, middle(t).x];
+  const [lo, hi] = [Math.min(sx, tx), Math.max(sx, tx)];
+  const near = all.filter((o) => o.lo < hi && o.hi > lo);
+  const [se, te] = [obstacle(s, side).bottom, obstacle(t, side).bottom];
+  const edge = Math.max(se, te);
+  const hit = (level: number): number | undefined => {
+    let far: number | undefined;
+    for (const o of near) if (o.top - AIR < level && level < o.bottom + AIR) far = Math.max(far ?? o.bottom, o.bottom);
+    return far;
+  };
+  let by = DETOURS.find((d) => hit(edge + d) === undefined);
+  if (by === undefined) {
+    let level = edge + DETOURS[0];
+    for (let k = 0, far = hit(level); far !== undefined && k < MAX_STEPS; k++, far = hit(level)) level = Math.max(far, level) + STEP;
+    by = level - edge;
+  }
+  let crossed = 0;
+  for (const o of near) {
+    if (o.run || o.top >= edge + by) continue;
+    if ((o.lo < sx && sx < o.hi && o.bottom > se) || (o.lo < tx && tx < o.hi && o.bottom > te)) crossed += 1;
+  }
+  return { by, crossed };
+}
+
+/** Détour de chaque flèche à angle droit qui en a besoin, dans l'ordre des flèches du schéma ; `undefined` : aucun. */
+export function linkDetours(model: DiagramModel): (Detour | undefined)[] {
+  const out: (Detour | undefined)[] = model.edges.map(() => undefined);
+  if (!model.edges.some((e) => e.route === 'elbow')) return out;
+  const boxes = model.nodes.map((n) => ({ id: n.id, box: nodeBox(model, n) }));
+  const byId = new Map(boxes.map((n) => [n.id, n.box]));
+  const rank = new Map(model.edges.map((e, k) => [pair(e.from, e.to), k]));
+  const kept = (turned: boolean, side: Side) => boxes.map(({ box }) => obstacle(turned ? turnBox(box) : box, side));
+  const obstacles = { lying: { after: kept(false, 'after'), before: kept(false, 'before') }, standing: { after: kept(true, 'after'), before: kept(true, 'before') } };
+  const spaced = model.edges.length <= MAX_SPACED;
+  for (const [k, e] of model.edges.entries()) {
+    const [a, b] = [byId.get(e.from), byId.get(e.to)];
+    if (e.route !== 'elbow' || !a || !b) continue;
+    // Un aller et un retour : le second des deux s'écarte ; une flèche droite, elle, ne s'écarte jamais.
+    const back = rank.get(pair(e.to, e.from));
+    const twin = back !== undefined && (model.edges[back]!.route !== 'elbow' || back < k);
+    const gap = gaps(a, b);
+    if (Math.max(gap.x, gap.y) < MIN_GAP) continue;
+    if (Math.min(gap.x, gap.y) >= MIN_GAP) {
+      // En biais : `linkPoints` prend l'autre coin, sans contourner.
+      if (twin) out[k] = { side: 'after', by: DETOURS[0] };
+      continue;
+    }
+    const lies = gap.x >= gap.y;
+    const [s, t] = lies ? [a, b] : [turnBox(a), turnBox(b)];
+    const [left, right] = s.x < t.x ? [s.x + s.w, t.x] : [t.x + t.w, s.x];
+    const [cs, ct] = [middle(s).y, middle(t).y];
+    const [top, bottom] = [Math.min(cs, ct), Math.max(cs, ct)];
+    const seen = obstacles[lies ? 'lying' : 'standing'];
+    const blocked = seen.after.some((o) => !o.run && o.lo < right && o.hi > left && o.top < bottom + 1 && o.bottom > top - 1);
+    if (!twin && !blocked) continue;
+    const [after, before] = [detourOn(s, t, 'after', seen.after), detourOn(s, t, 'before', seen.before)];
+    // Le retour d'un aller qui contourne passe de l'autre côté ; sinon, le côté qui traverse le moins de formes, puis le plus court.
+    const other = back !== undefined && back < k ? out[back]?.side : undefined;
+    const side: Side = other ? (other === 'after' ? 'before' : 'after') : before.crossed < after.crossed || (before.crossed === after.crossed && before.by < after.by) ? 'before' : 'after';
+    const by = (side === 'after' ? after : before).by;
+    out[k] = { side, by };
+    if (!spaced) continue;
+    const level = side === 'after' ? Math.max(s.y + s.h, t.y + t.h) + by : -Math.min(s.y, t.y) + by;
+    const [lo, hi] = [Math.min(middle(s).x, middle(t).x), Math.max(middle(s).x, middle(t).x)];
+    seen[side].push({ lo, hi, top: level, bottom: level, run: true });
+  }
+  return out;
+}

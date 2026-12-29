@@ -9,7 +9,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { PosError } from '../../src/core/contracts/errors';
-import { checkDiagram, checkPngBytes, DIAGRAM_PNG_LIMITS, DIAGRAM_RICH_SCHEMA_VERSION, newerDiagramFormat, parseDiagramBytes, pngMatchesDrawing } from '../../src/core/diagrams';
+import { checkDiagram, checkPngBytes, DIAGRAM_PNG_LIMITS, DIAGRAM_ROUTED_SCHEMA_VERSION, newerDiagramFormat, parseDiagramBytes, pngMatchesDrawing } from '../../src/core/diagrams';
 import { makePng } from '../fixtures/visionneuse/image-builder';
 import { sampleMindmap } from '../fixtures/schemas/models';
 
@@ -24,11 +24,11 @@ const refusalOf = (f: () => unknown): PosError => {
 
 describe('SCHEMAS relance 2 — format plus récent', () => {
   it('version au-delà de celle que ce poste lit : refus qui dit « écrit par une version plus récente de l’application », marqué pour l’écran', () => {
-    const e = refusalOf(() => checkDiagram({ ...sampleMindmap(), schemaVersion: DIAGRAM_RICH_SCHEMA_VERSION + 1 }));
+    const e = refusalOf(() => checkDiagram({ ...sampleMindmap(), schemaVersion: DIAGRAM_ROUTED_SCHEMA_VERSION + 1 }));
     expect(e).toBeInstanceOf(PosError);
     expect(e.code).toBe('VALIDATION');
     expect(e.message).toContain('écrit par une version plus récente de l’application');
-    expect(newerDiagramFormat(e.details)).toBe(DIAGRAM_RICH_SCHEMA_VERSION + 1);
+    expect(newerDiagramFormat(e.details)).toBe(DIAGRAM_ROUTED_SCHEMA_VERSION + 1);
   });
 
   it('format futur avec des champs inconnus : toujours « plus récent », jamais « champ inconnu »', () => {
