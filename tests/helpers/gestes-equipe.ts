@@ -88,6 +88,24 @@ export const GESTES_DU_PORTEFEUILLE: Gestes = [
   [8, 'décider', (p, h) => { const d = dem(p, h, "status IN ('new', 'qualifying', 'postponed')"); return appel(p, 'portfolio.decideRequest', { id: d.id, rev: d.rev, outcome: h.parmi(['accepted', 'accepted', 'rejected', 'postponed', 'simple'])!, note: `Raison ${h.nombre(100)}` }); }],
   [3, 'revenir sur une décision', (p, h) => { const d = dem(p, h, "status IN ('accepted', 'rejected', 'postponed', 'simple')"); return appel(p, 'portfolio.reopenRequest', { id: d.id, rev: d.rev }); }],
   [4, 'faire un projet d’une demande', (p, h) => { const d = dem(p, h, "status = 'accepted'"); return appel(p, 'portfolio.convertRequest', { id: d.id, rev: d.rev, projectId: pris(h.parmi(projets(p))).id }); }],
+  // D-1170 : objectifs, mesures, gains, périodes interdites et types comptés.
+  [6, 'poser un objectif', (p, h) => {
+    const x = h.nombre(2) === 0 ? undefined : h.parmi(p.s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM portfolio_goals WHERE archived_at IS NULL ORDER BY id'));
+    const kind = h.parmi(['number', 'number', 'fact'])!;
+    const programId = h.parmi([null, ...p.s.db.all<{ id: string }>('SELECT id FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id').map((y) => y.id)])!;
+    return appel(p, 'portfolio.saveGoal', { ...(x ? { id: x.id, rev: x.rev } : {}), programId, title: `Objectif ${h.nombre(100)} de ${p.nom}`, owner: '', kind, unit: '%', start: 0, target: 1 + h.nombre(90), startsOn: null, dueOn: h.parmi([null, '2027-06-30'])!, gainPlanned: h.parmi(MONTANTS)!, projectIds: h.melanger(projets(p)).slice(0, 2).map((y) => y.id), ...(kind === 'number' && h.nombre(4) === 0 ? { source: 'projects' } : {}) });
+  }],
+  [8, 'mesurer', (p, h) => appel(p, 'portfolio.measureGoal', { id: un<{ id: string }>(p, h, "SELECT id FROM portfolio_goals WHERE archived_at IS NULL AND source = 'measures' ORDER BY id").id, on: `2026-11-0${1 + h.nombre(4)}`, value: h.parmi([null, 0, 1])!, note: `Relevé ${h.nombre(20)}` })],
+  [6, 'noter un gain', (p, h) => appel(p, 'portfolio.recordGain', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_goals WHERE archived_at IS NULL ORDER BY id').id, on: `2026-11-0${1 + h.nombre(4)}`, amount: h.parmi([null, 100, -20])! })],
+  [2, 'ranger un objectif', (p, h) => appel(p, 'portfolio.archiveGoal', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_goals ORDER BY id').id, archived: h.nombre(2) === 0 })],
+  [5, 'interdire une période', (p, h) => {
+    const x = h.nombre(2) === 0 ? undefined : h.parmi(p.s.db.all<{ id: string; rev: number }>('SELECT id, rev FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY id'));
+    const jour = 1 + h.nombre(20);
+    const deux = (n: number): string => String(n).padStart(2, '0');
+    return appel(p, 'portfolio.saveFreeze', { ...(x ? { id: x.id, rev: x.rev } : {}), title: `Période ${h.nombre(50)}`, reason: '', startsOn: `2026-12-${deux(jour)}`, endsOn: `2026-12-${deux(jour + h.nombre(8))}`, projectIds: h.nombre(3) === 0 ? null : [pris(h.parmi(projets(p))).id] });
+  }],
+  [2, 'supprimer une période', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_freezes WHERE archived_at IS NULL ORDER BY id'); return appel(p, 'portfolio.removeFreeze', { id: x.id, rev: x.rev }); }],
+  [2, 'compter un type', (p, h) => appel(p, 'portfolio.setReleaseTypes', { types: [{ key: h.parmi(['action', 'jalon', 'mise_en_production'])!, counted: h.nombre(2) === 0 }] })],
   [3, 'programme', (p, h) => appel(p, 'portfolio.saveProgram', { name: `Programme ${h.nombre(8)}`, envelope: h.parmi(MONTANTS)! })],
   [3, 'changer un programme', (p, h) => { const x = un<{ id: string; rev: number }>(p, h, 'SELECT id, rev FROM portfolio_programs WHERE archived_at IS NULL ORDER BY id'); return appel(p, 'portfolio.saveProgram', { id: x.id, rev: x.rev, name: `Programme ${h.nombre(8)}`, sponsor: `Personne ${h.nombre(9)}` }); }],
   [2, 'ranger un programme', (p, h) => appel(p, 'portfolio.archiveProgram', { id: un<{ id: string }>(p, h, 'SELECT id FROM portfolio_programs ORDER BY id').id, archived: h.nombre(3) > 0 })],

@@ -399,4 +399,32 @@ export const portfolioMigrations: Migration[] = [
       `);
     },
   },
+  {
+    id: 'portfolio.0011_objectifs_partages',
+    description: 'D-1170 : un objectif ou une période peut citer un projet absent de cet ordinateur ; une période supprimée garde sa ligne',
+    up(db) {
+      db.exec(`
+        CREATE TABLE portfolio_goal_projects_new (
+          goal_id TEXT NOT NULL REFERENCES portfolio_goals (id),
+          project_id TEXT NOT NULL,
+          PRIMARY KEY (goal_id, project_id)
+        );
+        INSERT INTO portfolio_goal_projects_new SELECT goal_id, project_id FROM portfolio_goal_projects ORDER BY rowid;
+        CREATE TABLE portfolio_freeze_projects_new (
+          freeze_id TEXT NOT NULL REFERENCES portfolio_freezes (id),
+          project_id TEXT NOT NULL,
+          PRIMARY KEY (freeze_id, project_id)
+        );
+        INSERT INTO portfolio_freeze_projects_new SELECT freeze_id, project_id FROM portfolio_freeze_projects ORDER BY rowid;
+
+        DROP TABLE portfolio_goal_projects;
+        DROP TABLE portfolio_freeze_projects;
+        ALTER TABLE portfolio_goal_projects_new RENAME TO portfolio_goal_projects;
+        ALTER TABLE portfolio_freeze_projects_new RENAME TO portfolio_freeze_projects;
+        CREATE INDEX portfolio_goal_projects_project ON portfolio_goal_projects (project_id);
+        CREATE INDEX portfolio_freeze_projects_project ON portfolio_freeze_projects (project_id);
+        ALTER TABLE portfolio_freezes ADD COLUMN archived_at TEXT;
+      `);
+    },
+  },
 ];

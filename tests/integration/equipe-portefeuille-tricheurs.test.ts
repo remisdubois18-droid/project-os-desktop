@@ -343,3 +343,82 @@ it.each(['le vrai lot d’abord', 'le faux lot d’abord', 'le faux lot, l’app
   e.c.recevoir(e.a.envoyer());
   expect(etat(e.c, ADMINS)).toEqual(etat(e.a, ADMINS));
 }, 90_000);
+
+describe('objectifs, gains, périodes interdites et types comptés (D-1170)', () => {
+  /** Un objectif mesuré, un gain noté et une période d'Ana, chez les trois administrateurs. */
+  async function avecObjectif() {
+    const x = await administrateurs();
+    const objectif = await x.a.app.call('portfolio.saveGoal', { programId: null, title: 'Délai', owner: '', kind: 'number', unit: 'jours', start: 30, target: 10, startsOn: null, dueOn: null, projectIds: [x.projet], gainPlanned: 100, gainUnit: '€' });
+    await x.a.app.call('portfolio.measureGoal', { id: objectif.id, on: JOUR, value: 20, note: '' });
+    await x.a.app.call('portfolio.recordGain', { id: objectif.id, on: JOUR, amount: 40, note: '' });
+    const periode = await x.a.app.call('portfolio.saveFreeze', { title: 'Paie', reason: '', startsOn: JOUR, endsOn: JOUR, projectIds: [x.projet] });
+    echanger(x.liste);
+    return { ...x, objectif: objectif.id, periode: periode.id };
+  }
+  type Avec = Awaited<ReturnType<typeof avecObjectif>>;
+  const objectifNeuf = (id: string, plus: Record<string, V> = {}): TeamRow =>
+    ligne('insert', 'portfolio_goals', [id], {
+      id, program_id: null, title: 'Glissé', owner: '', kind: 'number', unit: 'jours', start_value: 0, target_value: 10, starts_on: null, due_on: null, archived_at: null, created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao',
+      source: 'measures', gain_planned: null, gain_unit: '€', ...plus,
+    });
+  const periodeNeuve = (id: string, plus: Record<string, V> = {}): TeamRow =>
+    ligne('insert', 'portfolio_freezes', [id], { id, title: 'Glissée', reason: '', starts_on: JOUR, ends_on: JOUR, scope: 'all', created_at: QUAND, created_by: 'Bao', updated_at: QUAND, updated_by: 'Bao', archived_at: null, ...plus });
+  const ecrans = async (a: Poste, c: Poste): Promise<void> => {
+    for (const p of [a, c]) {
+      await p.app.call('portfolio.goals', undefined);
+      await p.app.call('portfolio.freezes', undefined);
+      await p.app.call('portfolio.releases', { today: JOUR });
+    }
+    await toujoursLa(a, c);
+  };
+
+  it.each<[string, (x: Avec) => TeamRow[]]>([
+    ['recrée l’objectif d’Ana sous le même identifiant', (x) => [objectifNeuf(x.objectif)]],
+    ['efface un objectif', (x) => [ligne('delete', 'portfolio_goals', [x.objectif])]],
+    ['efface une période pour de bon', (x) => [ligne('delete', 'portfolio_freezes', [x.periode])]],
+    ['change qui a écrit un objectif', (x) => [ligne('update', 'portfolio_goals', [x.objectif], { created_by: 'Cleo' })]],
+    ['signe un objectif du nom de Cleo', (x) => [objectifNeuf(idDe(x.b), { created_by: 'Cleo' })]],
+    ['recrée la période d’Ana sous le même identifiant', (x) => [periodeNeuve(x.periode)]],
+    ['donne une façon de mesurer inventée', (x) => [objectifNeuf(idDe(x.b), { source: 'inventé' })]],
+    ['donne une mesure qui n’est pas un nombre', (x) => [ligne('insert', 'portfolio_goal_measures', [x.objectif, '2026-11-03'], { goal_id: x.objectif, measured_on: '2026-11-03', value: 'beaucoup', note: '' })]],
+    ['donne un gain un jour qui n’existe pas', (x) => [ligne('insert', 'portfolio_goal_gains', [x.objectif, '2026-02-31'], { goal_id: x.objectif, gained_on: '2026-02-31', amount: 1, note: '' })]],
+    ['compte un type par autre chose que oui ou non', () => [ligne('insert', 'portfolio_release_types', ['livrable'], { type_key: 'livrable', counted: 2 })]],
+  ])('%s : refusé partout, et la suite se lit', async (_, faux) => {
+    const x = await avecObjectif();
+    const avant = etat(x.a, ADMINS);
+    const lot = await fabriquer(x.b, faux(x));
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    for (const p of [x.a, x.c]) {
+      expect(refus(p), p.nom).toHaveLength(1);
+      expect(etat(p, ADMINS), p.nom).toEqual(avant);
+    }
+    await ecrans(x.a, x.c);
+  }, 90_000);
+
+  it.each<[string, (x: Avec) => TeamRow[]]>([
+    ['une mesure sur un objectif inconnu', () => [ligne('insert', 'portfolio_goal_measures', ['inconnu', JOUR], { goal_id: 'inconnu', measured_on: JOUR, value: 3, note: '' })]],
+    ['un projet cité par une période inconnue', () => [ligne('insert', 'portfolio_freeze_projects', ['inconnue', 'inconnu'], { freeze_id: 'inconnue', project_id: 'inconnu' })]],
+    ['un objectif à la cible égale au départ', (x) => [objectifNeuf(idDe(x.b), { target_value: 0 })]],
+    ['une période neuve qui finit avant de commencer', (x) => [periodeNeuve(idDe(x.b), { ends_on: '2026-11-01' })]],
+    ['un objectif dans un programme inconnu', (x) => [objectifNeuf(idDe(x.b), { program_id: 'inconnu' })]],
+    ['un type que personne ne connaît', () => [ligne('insert', 'portfolio_release_types', ['inconnu'], { type_key: 'inconnu', counted: 1 })]],
+    ['l’objectif seulement, vers une cible égale au départ déjà partagé', (x) => [ligne('update', 'portfolio_goals', [x.objectif], { target_value: 30 })]],
+    ['la fin d’une période seulement, avant son premier jour', (x) => [ligne('update', 'portfolio_freezes', [x.periode], { ends_on: '2026-01-01' })]],
+  ])('%s : aucun écran ne s’arrête, et tous montrent la même chose', async (_, faux) => {
+    const x = await avecObjectif();
+    const lot = await fabriquer(x.b, faux(x));
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    await ecrans(x.a, x.c);
+  }, 90_000);
+
+  it('un simple membre qui en écrit quand même est refusé partout', async () => {
+    const x = await avecObjectif();
+    nommer(x.a, x.b, false);
+    echanger(x.liste);
+    const lot = await fabriquer(x.b, [ligne('insert', 'portfolio_goal_measures', [x.objectif, '2026-11-03'], { goal_id: x.objectif, measured_on: '2026-11-03', value: 1, note: '' })]);
+    const avant = etat(x.a, ADMINS);
+    for (const p of [x.a, x.c]) p.recevoir([lot]);
+    for (const p of [x.a, x.c]) expect(etat(p, ADMINS), p.nom).toEqual(avant);
+    await ecrans(x.a, x.c);
+  }, 90_000);
+});

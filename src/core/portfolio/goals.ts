@@ -51,9 +51,10 @@ export function goalStatus(g: Pick<PortfolioGoal, 'kind' | 'start' | 'target' | 
 
 /**
  * D-1060 : un objectif qui suit ses projets reçoit pour mesure du jour leur part faite, par la même règle que le programme (éléments terminés
- * sur éléments comptés, projets clôturés compris). Rien à compter : aucune mesure, jamais zéro. `rows` : tous les projets de la synthèse.
+ * sur éléments comptés, projets clôturés compris). Rien à compter : aucune mesure, jamais zéro. Un projet cité absent d'ici se dit (`leftOut`, D-1170). `rows` : tous les projets de la synthèse.
  */
 export function withProjectProgress<T extends PortfolioGoal>(goals: readonly T[], rows: readonly PortfolioProjectRow[], today: string): T[] {
+  const here = new Set(rows.map((r) => r.projectId));
   return goals.map((g) => {
     if (g.source !== 'projects') return g;
     let [done, counted] = [0, 0];
@@ -64,9 +65,13 @@ export function withProjectProgress<T extends PortfolioGoal>(goals: readonly T[]
     }
     // « 100 % » veut dire fini : un reste, même petit, se lit encore.
     const value = done === counted ? 100 : Math.min(99, Math.round((done / counted) * 100));
-    return { ...g, measures: counted === 0 ? [] : [{ on: today, value, note: '' }] };
+    const leftOut = g.projectIds.filter((id) => !here.has(id)).length;
+    return { ...g, ...(leftOut > 0 ? { leftOut } : {}), measures: counted === 0 ? [] : [{ on: today, value, note: '' }] };
   });
 }
+
+/** « 2 projets non comptés : absents de cet ordinateur, ou dans la corbeille » ; vide : tous sont comptés. */
+export const leftOutText = (n: number | undefined): string => (n ? `${plural(n, 'projet non compté : absent de cet ordinateur, ou dans la corbeille', 'projets non comptés : absents de cet ordinateur, ou dans la corbeille')}` : '');
 
 /** « 12 000 € », « 35 heures par mois ». */
 export const gainText = (amount: number, unit: string): string => `${formatAmount(amount)} ${unit}`;

@@ -88,9 +88,16 @@ export const ROW_WORDS: Readonly<Record<string, string>> = {
   portfolio_arbitration_projects: 'Projet d’un arbitrage',
   portfolio_arbitrations: 'Arbitrage',
   portfolio_criteria: 'Critère du portefeuille',
+  portfolio_freeze_projects: 'Projet d’une période interdite',
+  portfolio_freezes: 'Période interdite',
+  portfolio_goal_gains: 'Gain d’un objectif',
+  portfolio_goal_measures: 'Mesure d’un objectif',
+  portfolio_goal_projects: 'Projet d’un objectif',
+  portfolio_goals: 'Objectif',
   portfolio_programs: 'Programme',
   portfolio_request_decisions: 'Décision sur une demande',
   portfolio_request_scores: 'Note d’une demande',
+  portfolio_release_types: 'Type compté comme mise en production',
   portfolio_requests: 'Demande',
   portfolio_selections: 'Essai de choix',
   progress_reports: 'Point d’avancement',
@@ -159,6 +166,14 @@ const TABLE_COLUMN_WORDS: Readonly<Record<string, Readonly<Record<string, string
   portfolio_arbitrations: { title: 'Intitulé', decided_on: 'Décidé le', decision: 'Décision', rationale: 'Motifs', inputs: 'Données d’entrée' },
   portfolio_arbitration_projects: { note: 'Effet sur le projet' },
   portfolio_criteria: { weight: 'Poids', direction: 'Sens' },
+  portfolio_freezes: { title: 'Nom', reason: 'Raison', starts_on: 'Premier jour', ends_on: 'Dernier jour', scope: 'Projets concernés' },
+  portfolio_goal_gains: { amount: 'Gain obtenu', note: 'Remarque' },
+  portfolio_goal_measures: { value: 'Mesure', note: 'Remarque' },
+  portfolio_goals: {
+    title: 'Objectif', kind: 'Comment le mesurer', source: 'Suivi', unit: 'Unité', start_value: 'Valeur de départ', target_value: 'Valeur à atteindre', starts_on: 'Début', due_on: 'Échéance',
+    gain_planned: 'Gain prévu', gain_unit: 'Unité du gain',
+  },
+  portfolio_release_types: { counted: 'Compté comme mise en production' },
   portfolio_programs: { description: 'But', sponsor: 'Commanditaire', starts_on: 'Début', ends_on: 'Fin prévue', envelope: 'Enveloppe' },
   portfolio_request_decisions: { outcome: 'Suite donnée', note: 'Justification' },
   portfolio_request_scores: { score: 'Note (1 à 5)' },
@@ -297,6 +312,9 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'doc_review_reviewers.verdict': { favorable: 'Favorable', favorable_with_reserves: 'Favorable avec réserves', unfavorable: 'Défavorable' },
   'progress_reports.weather': Object.fromEntries(Object.entries(WEATHER_DISPLAY).map(([k, w]) => [k, w.label])),
   'portfolio_criteria.direction': MATRIX_DIRECTION_LABELS,
+  'portfolio_freezes.scope': { all: 'Tous les projets', some: 'Certains projets' },
+  'portfolio_goals.kind': { number: 'Par un nombre', fact: 'Par oui ou non' },
+  'portfolio_goals.source': { measures: 'Mesures saisies', projects: 'Avancement des projets' },
   'portfolio_request_decisions.outcome': REQUEST_STATUS_LABELS,
   'portfolio_requests.status': REQUEST_STATUS_LABELS,
   'portfolio_requests.urgency': REQUEST_URGENCY_LABELS,
@@ -315,5 +333,5 @@ const CODE_WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   'timesheets_visas.state': { approved: 'Visé', refused: 'Refusé' },
 };
 /** Colonnes de 0 et de 1. */
-const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn', 'skipped']);
+const YES_NO = new Set(['hidden', 'is_default', 'follows_status', 'enabled', 'paused', 'done', 'uncertain', 'alsace_moselle', 'inscribed', 'in_turn', 'skipped', 'counted']);
 export const codeWord = (table: string, column: string, value: string | number): string | null => (YES_NO.has(column) ? (Number(value) === 1 ? 'Oui' : 'Non') : (CODE_WORDS[`${table}.${column}`]?.[String(value)] ?? null));

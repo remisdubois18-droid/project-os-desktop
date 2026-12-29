@@ -37,6 +37,8 @@ export interface PortfolioGoal {
   startsOn: string | null;
   dueOn: string | null;
   projectIds: Id[];
+  /** Projets cités que cet ordinateur ne montre pas, donc non comptés dans l'avancement (`withProjectProgress`) ; jamais enregistré. */
+  leftOut?: number;
   /** De la plus ancienne à la plus récente ; une seule par jour. */
   measures: GoalMeasure[];
   /** D-1061 : gain attendu, dans `gainUnit` ; `null` : aucun gain chiffré. */
