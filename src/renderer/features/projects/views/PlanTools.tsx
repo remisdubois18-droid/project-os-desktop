@@ -41,7 +41,7 @@ export function PlanTools({ tool, ctx, view, items, rows, model, cpm, level, ref
   }
   return (
     <PlanCheckDialog
-      findings={checkPlan({ def: ctx.method.definition, items, tasks: model.cpmTasks, parentIds: model.parentIds, links: model.cpmLinks, treeLinks: model.cpmTreeLinks, cpm, calendarOf, refOf, today })}
+      findings={checkPlan({ def: ctx.method.definition, items, tasks: model.cpmTasks, parentIds: model.parentIds, links: model.cpmLinks, cpm, calendarOf, refOf, today })}
       unread={unread}
       itemOf={(id) => items.find((i) => i.id === id)}
       onOpen={(id) => {

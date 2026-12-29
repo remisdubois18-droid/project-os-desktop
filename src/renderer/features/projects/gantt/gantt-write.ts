@@ -14,7 +14,8 @@
  * le recréant (le serveur refuse toujours un cycle).
  */
 import type { FieldValue, Item, Link } from '../../../../core/contracts/entities';
-import { progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { isEmptyProgress, progressOf, type ActualProgress } from '../../../../core/domain/actual-progress';
+import { hasScheduling, schedulingOf } from '../../../../core/domain/task-constraint';
 import { effectiveTiming, type DependencyType } from '../../../../core/domain/link-timing';
 import { DEPENDENCY_KIND } from '../../../../core/portfolio/dependencies';
 import type { Atomic } from '../../../api/atomic';
@@ -236,7 +237,7 @@ export async function writeShift(
  * son nouvel identifiant, à reporter sur les gestes plus anciens de la suite.
  */
 export type Reverted =
-  | { ok: true; report: UndoReport | null; inverse: GanttUndo | null; relinked?: { from: string; to: string }; again?: boolean }
+  | { ok: true; report: UndoReport | null; inverse: GanttUndo | null; relinked?: { from: string; to: string }; again?: boolean; /** Part du geste qu'un refus passager a empêché de remettre. */ rest?: ShiftUndo }
   /** `again` : rien n'a été remis et le refus peut être passager, le geste reste dans la suite. */
   | { ok: false; why: string; again: boolean };
 
@@ -247,8 +248,15 @@ export interface RevertOptions {
 }
 
 const no = (text: string): Reverted => ({ ok: false, why: text, again: false });
-const FINAL: readonly unknown[] = ['FORBIDDEN', 'CONFLICT', 'NOT_FOUND'];
-const refusedBy = (e: unknown, text = why(e)): Reverted => ({ ok: false, why: text, again: !FINAL.includes((e as { code?: unknown } | null | undefined)?.code) });
+/**
+ * Refus définitifs : recommencer donnerait la même réponse, le geste quitte la suite pour laisser passer les plus anciens. Le reste (disque, espace
+ * fermé, coffre à ouvrir, panne) peut réussir plus tard.
+ */
+const FINAL: readonly unknown[] = ['FORBIDDEN', 'CONFLICT', 'NOT_FOUND', 'VALIDATION', 'IMMUTABLE', 'UNSUPPORTED'];
+const refusedBy = (e: unknown, text = why(e)): Reverted => {
+  const { code, details } = (e ?? {}) as { code?: unknown; details?: { vaultLocked?: unknown } };
+  return { ok: false, why: text, again: !FINAL.includes(code) || details?.vaultLocked === true };
+};
 
 /** Remet les dates d'un élément si elles portent encore ce qui a été écrit ; sinon rien et la raison. */
 async function revertDates(call: GanttCall, undo: DatesUndo, o: RevertOptions): Promise<Reverted> {
@@ -323,6 +331,7 @@ async function revertLinkDeleted(call: GanttCall, undo: LinkDeletedUndo): Promis
 async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): Promise<Reverted> {
   const report: UndoReport = { restored: 0, kept: [] };
   const steps: DatesUndo[] = [];
+  const waiting: DatesUndo[] = [];
   let again = undo.steps.length > 0 || undo.link !== undefined;
   for (const step of [...undo.steps].reverse()) {
     const r = await revertDates(call, step, o).catch((e: unknown) => refusedBy(e));
@@ -330,10 +339,12 @@ async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): 
       report.restored += 1;
       steps.push(r.inverse as DatesUndo);
     } else report.kept.push({ itemId: step.itemId, why: r.why === CHANGED_SINCE ? CHANGED_BY_HAND : r.why });
+    if (!r.ok && r.again) waiting.unshift(step);
     again &&= !r.ok && r.again;
   }
   let link: ShiftUndo['link'];
   let relinked: { from: string; to: string } | undefined;
+  let linkWaits = false;
   if (undo.link) {
     // Le lien qui ne revient pas ne fait pas perdre le compte des dates remises et gardées (relance 1) : la raison s'ajoute au compte rendu.
     const r = await revertGesture(call, undo.link, o);
@@ -343,10 +354,12 @@ async function revertShift(call: GanttCall, undo: ShiftUndo, o: RevertOptions): 
       relinked = r.relinked;
       if (r.report?.linkNote) report.linkNote = r.report.linkNote;
     }
-    again &&= !r.ok && r.again;
+    linkWaits = !r.ok && r.again;
+    again &&= linkWaits;
   }
+  const rest: ShiftUndo | null = !again && (waiting.length > 0 || linkWaits) ? { kind: 'shift', steps: waiting, ...(linkWaits ? { link: undo.link! } : {}) } : null;
   const inverse: ShiftUndo | null = steps.length > 0 || link ? { kind: 'shift', steps, ...(link ? { link } : {}) } : null;
-  return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(again ? { again } : {}) };
+  return { ok: true, report, inverse, ...(relinked ? { relinked } : {}), ...(again ? { again } : {}), ...(rest ? { rest } : {}) };
 }
 
 /** Annule un geste et rend son inverse (D-940) ; `ok: false` avec la raison si rien n'a pu être remis. Ne lève jamais. */
@@ -359,7 +372,9 @@ export async function revertGesture(call: GanttCall, undo: GanttUndo, o: RevertO
     if (undo.kind === 'link-deleted') return await revertLinkDeleted(call, undo);
     if (undo.kind === 'created') {
       const now = await call('items.get', { id: undo.itemId });
-      if (now.rev !== undo.rev) return no(CHANGED_BY_HAND);
+      // L'avancement et les contraintes de date ne changent pas la révision : les nôtres sont déjà annulés à ce point de la suite, ceux qui restent
+      // viennent d'ailleurs.
+      if (now.rev !== undo.rev || !isEmptyProgress(progressOf(now)) || hasScheduling(schedulingOf(now))) return no(CHANGED_BY_HAND);
       const gone = (await call('items.delete', { id: undo.itemId, rev: undo.rev })) as Item | null;
       return { ok: true, report: null, inverse: gone ? { kind: 'removed', itemId: undo.itemId, rev: gone.rev } : null };
     }

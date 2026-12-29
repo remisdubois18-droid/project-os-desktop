@@ -35,7 +35,9 @@ export function afterRevert(h: PlanHistory, way: 'undo' | 'redo', r: Reverted): 
   if (!step || r.again === true) return h;
   const moved = r.ok && r.inverse ? [...other, { undo: r.inverse, text: step.text }] : other;
   const link = r.ok ? r.relinked : undefined;
-  const sides = [from.slice(0, -1), moved].map((side) => (link ? side.map((s) => ({ ...s, undo: relink(s.undo, link.from, link.to) })) : side));
+  // Ce qu'un refus passager a laissé en place garde sa chance : le reste du geste demeure dans sa suite.
+  const kept = r.ok && r.rest ? [{ undo: r.rest, text: step.text }] : [];
+  const sides = [[...from.slice(0, -1), ...kept], moved].map((side) => (link ? side.map((s) => ({ ...s, undo: relink(s.undo, link.from, link.to) })) : side));
   return way === 'undo' ? { past: sides[0]!, future: sides[1]! } : { past: sides[1]!, future: sides[0]! };
 }
 

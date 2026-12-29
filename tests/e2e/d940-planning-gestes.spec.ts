@@ -117,7 +117,9 @@ test('plusieurs barres, annuler et rétablir, colonnes, impression, vérificatio
   const table = page.locator('.plan-table');
   await expect(table.getByRole('columnheader', { name: /Prédécesseurs|Dépend de/ })).toBeVisible();
   await shot(page, 'd941-colonnes');
-  await ongletProjet(page, 'Tableau', { exact: true }).catch(() => undefined);
+  // La liste des tâches, une autre rubrique : l'écran du Gantt est démonté.
+  await ongletProjet(page, 'Tableau de bord', { exact: true });
+  await expect(page.locator('.plan-table')).toHaveCount(0);
   await ongletProjet(page, 'Planning', { exact: true });
   await expect(page.locator('.plan-table').getByRole('columnheader', { name: /Prédécesseurs|Dépend de/ })).toBeVisible();
 

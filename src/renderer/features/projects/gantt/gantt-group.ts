@@ -70,6 +70,8 @@ export function planGroup(ctx: ShiftContext & { parentIds: ReadonlySet<string> }
   const spans: { id: string; start: string; end: string }[] = [];
   const left: { ref: string; why: M.KeptWhy | { text: string } }[] = [];
   const warnings: string[] = [];
+  /** Choisies mais retenues : elles ne sont pas non plus repoussées par les autres. */
+  const stay = new Set<string>();
   for (const id of ids) {
     const item = ctx.currentItem(id);
     const task = tasks.get(id);
@@ -78,12 +80,14 @@ export function planGroup(ctx: ShiftContext & { parentIds: ReadonlySet<string> }
     const held: M.KeptWhy | null = task.category === 'done' || task.category === 'cancelled' ? task.category : task.category === 'active' || item.actualStart ? 'started' : task.end === null ? 'no_dates' : null;
     const denied = refused(id);
     if (held !== null || denied !== null) {
+      stay.add(id);
       left.push({ ref: item.ref, why: held ?? { text: denied! } });
       continue;
     }
     const cal = ctx.rowDays.get(id)?.calendar ?? ctx.team;
     const plan = shiftPlan(ctx.def, item, cal, n);
     if (!plan.ok) {
+      stay.add(id);
       left.push({ ref: item.ref, why: { text: plan.why } });
       continue;
     }
@@ -93,6 +97,10 @@ export function planGroup(ctx: ShiftContext & { parentIds: ReadonlySet<string> }
   }
   if (writes.length > SHIFT_MAX) return { ok: false, why: M.groupTooMany(SHIFT_MAX) };
   if (writes.length === 0) return { ok: false, why: [M.GROUP_NOTHING, M.keptSentence(left)].filter(Boolean).join(' ') };
-  const after = successorWrites(ctx, spans);
-  return after.ok ? { ok: true, writes, moved: writes.length, after, left, warnings } : after;
+  const planTasks = ctx.model.planTasks.map((t) => (stay.has(t.id) && t.category !== 'done' && t.category !== 'cancelled' ? { ...t, category: 'active' as const } : t));
+  const after = successorWrites({ ...ctx, model: { ...ctx.model, planTasks } }, spans);
+  if (!after.ok) return after;
+  // Chacune est nommée une fois, avec sa vraie raison.
+  const named = new Set(left.map((l) => l.ref));
+  return { ok: true, writes, moved: writes.length, after: { ...after, kept: after.kept.filter((k) => !named.has(k.ref)) }, left, warnings };
 }
