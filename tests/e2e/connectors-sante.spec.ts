@@ -65,7 +65,8 @@ test('voir l’état des connexions, s’envoyer un courriel de test, être pré
     await page.getByRole('button', { name: 'Ouvrir l’Espace de travail' }).click();
     await rubrique(page, 'Connecteurs');
     const again = page.getByTestId('connections-health');
-    await expect(again.locator('[data-health="Boîte du projet"]')).toHaveAttribute('data-health-state', 'locked');
+    // Le coffre de Windows s'ouvre avec la session ; ailleurs, son mot de passe est redemandé.
+    await expect(again.locator('[data-health="Boîte du projet"]')).toHaveAttribute('data-health-state', process.platform === 'win32' ? 'ok' : 'locked');
     const line = again.locator('[data-health="Suivi partagé"]');
     await expect(line).toContainText('Le contenu a changé.', { timeout: 45_000 });
     await page.getByTestId('reminders-button').click();
