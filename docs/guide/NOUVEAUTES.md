@@ -4,6 +4,10 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 
 ## 0.10.6 — en préparation
 
+### Recherche
+
+- « Rechercher ou demander » trouve aussi les fournisseurs, les salles, le matériel et les déroulés. Le téléphone d’un fournisseur se lit tout de suite, et un clic ouvre la fiche, les réservations ou le déroulé.
+
 ### Menu au choix
 
 - Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.

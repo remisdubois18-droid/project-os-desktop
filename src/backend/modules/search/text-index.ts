@@ -8,7 +8,7 @@
  * mémoire). Il est reconstruit à la première recherche de chaque ouverture, par lots qui cèdent la main.
  *
  * Forme : base `temp` de la connexion.
- * - `search_docs` : une ligne par source cherchée (`project`, `item`, `comment`, `case`, `version`) ;
+ * - `search_docs` : une ligne par source cherchée (`IndexKind`) ;
  * - `search_fts` : FTS5 sans contenu, découpe en **trigrammes**, sur le texte **déjà plié** par `searchFold` (sans accents ni
  *   casse, « œ → oe », apostrophes droites) : un mot plié de trois signes ou plus est trouvé partout où `matchText` le trouverait
  *   (morceau de mot compris, « union » trouve « réunion ») ;
@@ -36,9 +36,15 @@ import type { Db } from '../../db/sqlite';
 import type { AttachmentRef, AttachmentTexts } from './attachment-text';
 import { projectFoldersOf } from '../../workspace/project-folders';
 import { fieldTexts, itemSkip, parseFields } from './field-text';
+import type { SheetRow, StepRow } from '../../../core/runsheets/rows';
+import { sheetTexts, supplierTexts, thingTexts, type FieldText, type SupplierRow, type ThingRow } from './shared-rows';
+import { SQL } from './sources';
 
 /** Familles de sources de l'index (une version de document est une source à part entière). */
-export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile';
+export type IndexKind = 'project' | 'item' | 'comment' | 'case' | 'version' | 'cardfile' | 'meetingfile' | 'supplier' | 'thing' | 'runsheet';
+
+/** « Projet » des sources de l'Espace de travail (fournisseurs, salles et matériel). */
+export const NO_PROJECT_ID = '';
 
 /** Candidats d'une requête : par projet, identifiants des sources par famille. */
 export type Candidates = Map<string, Map<IndexKind, string[]>>;
@@ -79,6 +85,10 @@ const TRIGGERS: readonly TriggerSpec[] = [
   { table: 'document_versions', marks: [mark('version', 'R.id')] },
   { table: 'card_files', marks: [mark('cardfile', 'R.id')] },
   { table: 'meeting_attachments', marks: [mark('meetingfile', 'R.id')] },
+  { table: 'suppliers_cards', marks: [mark('supplier', 'R.id')] },
+  { table: 'bookings_things', marks: [mark('thing', 'R.id')] },
+  { table: 'runsheets', marks: [mark('runsheet', 'R.id')] },
+  { table: 'runsheet_steps', marks: [mark('runsheet', 'R.runsheet_id')] },
   // Méthode installée ou changée après ses projets (reçue d'un poste plus récent) : rôles et libellés lus d'après elle.
   // D-386 : le texte d'un projet (valeurs de sa fiche) dépend aussi de la méthode.
   {
@@ -99,6 +109,9 @@ const FULL: readonly { kind: IndexKind; sql: string; table: string }[] = [
   { kind: 'version', table: 'document_versions', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'version', id FROM main.document_versions" },
   { kind: 'cardfile', table: 'card_files', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'cardfile', id FROM main.card_files" },
   { kind: 'meetingfile', table: 'meeting_attachments', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'meetingfile', id FROM main.meeting_attachments" },
+  { kind: 'supplier', table: 'suppliers_cards', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'supplier', id FROM main.suppliers_cards" },
+  { kind: 'thing', table: 'bookings_things', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'thing', id FROM main.bookings_things" },
+  { kind: 'runsheet', table: 'runsheets', sql: "INSERT OR IGNORE INTO search_dirty (kind, source_id) SELECT 'runsheet', id FROM main.runsheets" },
 ];
 
 /** Texte d'un champ de rôle : une chaîne, ou une liste de chaînes jointes (même lecture que le service). */
@@ -107,6 +120,8 @@ function textOf(value: unknown): string {
   if (Array.isArray(value)) return value.filter((v): v is string => typeof v === 'string').join(' ');
   return '';
 }
+
+const bodyOf = (texts: readonly FieldText[]): string => texts.map(([, text]) => text).join('\n');
 
 /** Phrase FTS5 d'un mot plié : entre guillemets, guillemets doublés (aucun signe de la requête n'est un opérateur). */
 const phrase = (word: string): string => `"${word.replace(/"/g, '""')}"`;
@@ -364,6 +379,18 @@ export class SearchTextIndex {
         // Pas encore lue : trouvée par son nom, lecture demandée ; l'index la relira une fois le texte lu.
         if (text === null) this.files.request(f.ref);
         return { projectId: f.projectId, text: [f.ref.fileName, text ?? ''].join('\n') };
+      }
+      case 'supplier': {
+        const r = this.db.get<SupplierRow>('SELECT * FROM main.suppliers_cards WHERE id = ?', id);
+        return r ? { projectId: NO_PROJECT_ID, text: bodyOf(supplierTexts(r)) } : null;
+      }
+      case 'thing': {
+        const r = this.db.get<ThingRow>('SELECT * FROM main.bookings_things WHERE id = ?', id);
+        return r ? { projectId: NO_PROJECT_ID, text: bodyOf(thingTexts(r)) } : null;
+      }
+      case 'runsheet': {
+        const r = this.db.get<SheetRow>('SELECT * FROM main.runsheets WHERE id = ?', id);
+        return r ? { projectId: r.project_id, text: bodyOf(sheetTexts(r, this.db.all<StepRow>(SQL.runsheetSteps, id))) } : null;
       }
       case 'version': {
         const v = this.db.get<{ project_id: string; content_text: string; title: string | null }>(

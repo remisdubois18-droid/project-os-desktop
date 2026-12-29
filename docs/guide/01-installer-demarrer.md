@@ -314,6 +314,9 @@ Ce guide décrit le menu **Complet**.
 | **Projets** | Le nom, le code, la description et les textes de la fiche |
 | **Éléments** | Le titre, la référence, la description, le responsable et les autres champs de texte |
 | **Réunions** | Le titre, la référence, le type, les participants, l’ordre du jour et les notes générales |
+| **Fournisseurs** | Le nom et ses autres écritures, la personne à joindre, le téléphone, le courriel, l’adresse et les notes |
+| **Salles et matériel** | Le nom, le lieu et les notes |
+| **Déroulés** | Le nom, les notes, les étapes, leurs consignes et leur responsable |
 | **Commentaires** | Le texte du commentaire |
 | **Cases à cocher** | Le texte de chaque case, cochée ou non |
 | **Documents** | Le texte de chaque version, pas seulement de la dernière |
@@ -326,6 +329,8 @@ Un élément est tout ce qui a une fiche : une action, une décision, un risque,
 - Tous les mots tapés doivent se trouver. Les accents et les majuscules ne comptent pas, et un morceau de mot suffit.
 - Un document trouvé montre sa version et ses visas, par exemple « Version 1 · 1 visa sur 1 ».
 - Un clic sur un commentaire, une case ou une pièce jointe ouvre l’élément ou la réunion où il se trouve.
+- Le téléphone et le courriel d’un fournisseur se lisent sur sa ligne. Un clic ouvre sa fiche.
+- Un clic sur une salle ou un matériel montre ses réservations de la semaine.
 - Un PDF fait d’images scannées n’a pas de texte à chercher.
 - Les enregistrements, leurs transcriptions et les étiquettes ne sont pas cherchés.
 - Les demandes reçues se cherchent dans **Portefeuille**, rubrique **Demandes**.
@@ -340,7 +345,7 @@ fonctionnent même sans taper un mot.
 - **Plus de critères**, après les résultats, ajoute **Projet** et **Sans les mots**.
 - **Ordre des résultats**, au même endroit, range par utilité, date, projet, titre ou échéance.
 - Au même endroit, cochez **Chercher aussi dans les éléments archivés et les projets clôturés** ou **Chercher aussi dans la corbeille**.
-  Ouvrir un tel résultat ne le restaure pas.
+  Ouvrir un tel résultat ne le restaure pas. Une salle ou un matériel retiré de la liste se cherche avec les éléments archivés.
 - **Tout effacer** retire tous les critères. **Voir la suite**, en bas, montre les résultats suivants.
 
 **À savoir :** dès qu’une des quatre listes est réglée, ou qu’un mot est écarté, seuls des éléments et des réunions sont montrés.
