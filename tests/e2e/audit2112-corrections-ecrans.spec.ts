@@ -112,7 +112,7 @@ test('compte rendu et changement de version : rien ne manque, rien n’est chois
     await ongletProjet(page, 'Fiche projet', { exact: true });
     await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
     const d = page.getByRole('dialog');
-    const choix = d.getByLabel(/« Suspendue » \(1\s+élément\) devient/);
+    const choix = d.getByLabel(/«\sSuspendue\s» \(1\s+élément\) devient/);
     await expect(choix).toHaveValue('');
     const passer = d.getByRole('button', { name: 'Passer à la version 1.1.0' });
     await expect(d.locator('[data-migration="statuts-a-choisir"]')).toBeVisible();

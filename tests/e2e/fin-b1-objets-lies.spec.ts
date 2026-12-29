@@ -28,7 +28,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
 
   // Studio : condition « éléments liés » sur « Tout statut → Terminée ».
   await rubrique(nav, 'Méthodes');
-  await page.getByRole('button', { name: /^Copier « Méthode simple » v/ }).last().click();
+  await page.getByRole('button', { name: /^Copier «\sMéthode simple\s» v/ }).last().click();
   await dialog.getByRole('button', { name: 'Créer le brouillon' }).click();
   await ouvrirReglagesDetailles(page);
   await page.getByRole('tab', { name: 'Statuts' }).click();
@@ -75,7 +75,7 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await expect(statut.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
   await expect(dialog.getByText('1 décision(s) liée(s) restent à instruire.')).toBeVisible();
   await statut.getByRole('button', { name: 'En cours', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : En cours \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: En cours \(A-1\)/ })).toBeVisible();
   await expect(statut.getByRole('button', { name: 'Terminée', exact: true })).toBeDisabled();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
@@ -102,11 +102,11 @@ test('objets liés : transition refusée et expliquée tant qu’une décision l
   await expect(dialog2).toBeHidden();
   await page.locator('tr[data-item-ref="D-1"]').getByRole('button', { name: 'Choisir la solution' }).click();
   await dialog2.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Enregistrer la décision' }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : Prise \(D-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: Prise \(D-1\)/ })).toBeVisible();
   await page.keyboard.press('Escape');
   await ongletProjet(page, 'Actions');
   await page.locator('tr[data-item-ref="A-1"]').getByRole('button', { name: 'Déployer' }).click();
   await dialog2.locator('section[aria-label="Statut"]').getByRole('button', { name: 'Terminée', exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /» : Terminée \(A-1\)/ })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: /»\s: Terminée \(A-1\)/ })).toBeVisible();
   await app.close();
 });

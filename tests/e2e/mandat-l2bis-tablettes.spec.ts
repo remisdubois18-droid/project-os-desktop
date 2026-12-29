@@ -52,6 +52,7 @@ import { deplier, deplierOutilsReunion } from './helpers/blocs-replies';
 import { fermerFiche } from './helpers/fiche';
 import { ouvrirEcranPublic } from './helpers/ecran-public';
 import { versionLue } from './helpers/magasin';
+import { ajouterDocument as gesteAjouter } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -147,7 +148,7 @@ async function stubSave(app: ElectronApplication, target: string) {
 
 /** « Ajouter un document… » de l'onglet Documents (geste à l'écran). */
 async function ajouterDocument(page: Page, projectId: string, path: string, title: string): Promise<DocumentDetail> {
-  await page.getByRole('button', { name: 'Ajouter un document…' }).click();
+  await gesteAjouter(page, 'Ajouter un document…');
   const dialog = page.getByRole('dialog', { name: 'Ajouter un document' });
   await dialog.getByLabel('Fichier').fill(path);
   await dialog.getByLabel('Titre du document').fill(title);

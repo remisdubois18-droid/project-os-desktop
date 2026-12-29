@@ -42,7 +42,7 @@ async function openWithGlpi(app: ElectronApplication, page: Page, projectId: str
   await expect(page.getByLabel('Profil d’outil', { exact: true })).toHaveValue('');
   await page.getByLabel('Profil d’outil', { exact: true }).selectOption({ label: GLPI });
   await page.getByRole('button', { name: 'Appliquer le profil' }).click();
-  await expect(page.getByText(/Profil « .* » appliqué/)).toBeVisible();
+  await expect(page.getByText(/Profil «\s.*\s» appliqué/)).toBeVisible();
 }
 
 const counts = (page: Page) => page.getByRole('list', { name: 'Synthèse de l’aperçu' });

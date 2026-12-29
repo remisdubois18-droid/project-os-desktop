@@ -141,7 +141,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
 
   // Publier depuis l'essai.
   await clavier(page, essai.getByRole('button', { name: 'Publier…' }));
-  const publication = page.getByRole('dialog', { name: /^Publier « Méthode au clavier » version 1\.0\.0/ });
+  const publication = page.getByRole('dialog', { name: /^Publier «\sMéthode au clavier\s» version 1\.0\.0/ });
   await expect(publication).toBeVisible();
   const reconnaitre = publication.getByRole('checkbox');
   if ((await reconnaitre.count()) > 0) await clavier(page, reconnaitre.first(), 'Space');
@@ -163,7 +163,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   // Faire évoluer la méthode : nouvelle version, une étape de plus, enregistrer, publier.
   await rubriqueAuClavier(page, 'Studio', 'Méthodes');
   await expect(page.getByRole('heading', { name: 'Méthodes', exact: true })).toBeVisible();
-  await clavier(page, page.getByRole('button', { name: /^Nouvelle version de « Méthode au clavier » v1\.0\.0/ }).first());
+  await clavier(page, page.getByRole('button', { name: /^Nouvelle version de «\sMéthode au clavier\s» v1\.0\.0/ }).first());
   await clavier(page, page.getByRole('button', { name: 'Créer le brouillon' }));
   await expect(page.getByRole('heading', { name: /Méthode au clavier v1\.1\.0/ })).toBeVisible();
   await clavier(page, page.getByRole('button', { name: 'Ajouter une étape' }));
@@ -171,7 +171,7 @@ test('§60 au clavier seul : méthode créée, essayée, publiée, projet, nouve
   await clavier(page, page.getByRole('button', { name: 'Enregistrer le brouillon' }));
   await expect(page.getByText('Toutes les modifications sont enregistrées')).toBeVisible();
   await clavier(page, page.getByRole('button', { name: 'Publier…' }));
-  const publication2 = page.getByRole('dialog', { name: /^Publier « Méthode au clavier » version 1\.1\.0/ });
+  const publication2 = page.getByRole('dialog', { name: /^Publier «\sMéthode au clavier\s» version 1\.1\.0/ });
   await expect(publication2).toBeVisible();
   const reconnaitre2 = publication2.getByRole('checkbox');
   if ((await reconnaitre2.count()) > 0) await clavier(page, reconnaitre2.first(), 'Space');
@@ -251,7 +251,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   await verifier('galerie des méthodes');
 
   await ouvrirToutesLesVersions(page);
-  await page.getByRole('button', { name: /^Modifier « Méthode Atelier » v1\.1\.0/ }).first().click();
+  await page.getByRole('button', { name: /^Modifier «\sMéthode Atelier\s» v1\.1\.0/ }).first().click();
   await expect(page.getByRole('heading', { name: /Méthode Atelier v1\.1\.0/ })).toBeVisible();
   await verifier('éditeur, frise des étapes');
   await ouvrirReglagesDetailles(page);
@@ -271,7 +271,7 @@ test('focus visible, contraste, états en mots, erreurs claires : écrans du Stu
   await expect(essai).toBeVisible();
   await verifier('« Essayer ma méthode »', true);
   await essai.getByRole('button', { name: 'Publier…' }).click();
-  await expect(page.getByRole('dialog', { name: /^Publier « Méthode Atelier »/ })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: /^Publier «\sMéthode Atelier\s»/ })).toBeVisible();
   await verifier('publication', true);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

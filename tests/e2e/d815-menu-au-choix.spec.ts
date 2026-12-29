@@ -14,17 +14,23 @@ import { choisirPresentation } from './helpers/presentation';
 const menu = (page: Page) => page.locator('[data-space-menu="portefeuille"]');
 const entree = (page: Page, nom: string) => menu(page).getByRole('button', { name: nom, exact: true });
 
-test('menu : complet au départ, puis liste courte, groupes à ouvrir et deux colonnes', async () => {
+test('menu : groupes à ouvrir au départ (D-885), puis complet, liste courte, groupes à ouvrir et deux colonnes', async () => {
   test.setTimeout(240_000);
   const s = sandbox();
-  let { app, page } = await launch(s);
+  let { app, page } = await launch(s, { menuDeDepart: true });
   try {
     await page.locator('#ws-remember').check();
     await creerMesProjets(page);
     for (const name of ['Paie', 'Archives', 'Déménagement', 'Support', 'Nouveau site']) await appelPont(page, 'projects.create', { name, methodKey: 'builtin.phases', fields: {} });
     await page.reload();
 
-    // Complet : rien ne change sans un choix.
+    // Sans choix : les groupes, un seul ouvert.
+    await partie(page, 'Portefeuille');
+    await expect(page.locator('.layout')).toHaveAttribute('data-menu-style', 'groups');
+    await expect(menu(page).locator('.sidebar-group-toggle[aria-expanded="true"]')).toHaveCount(1);
+    await shot(page, 'd885-01-menu-de-depart');
+
+    await choisirPresentation(page, 'Menu de gauche', 'Complet');
     await partie(page, 'Portefeuille');
     await expect(entree(page, 'Enregistrements')).toBeVisible();
     await ouvrirProjet(page, 'Paie', { exact: true });
@@ -93,7 +99,7 @@ test('menu : complet au départ, puis liste courte, groupes à ouvrir et deux co
     await expect(page.locator('.sidebar-group-toggle').filter({ hasText: 'Application' })).toHaveAttribute('aria-expanded', 'true');
     await choisirPresentation(page, 'Menu de gauche', 'Deux colonnes');
     await app.close();
-    ({ app, page } = await launch(s));
+    ({ app, page } = await launch(s, { menuDeDepart: true }));
     await partie(page, 'Portefeuille');
     await expect(page.locator('.layout')).toHaveAttribute('data-menu-style', 'columns');
     const bande = (await page.locator('.space-tab[data-space="portefeuille"]').boundingBox())!;

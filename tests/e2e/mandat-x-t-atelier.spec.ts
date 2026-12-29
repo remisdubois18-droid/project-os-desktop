@@ -65,7 +65,7 @@ test('atelier : sondage créé et répondu depuis la réunion, action proposée 
     // 2. Action proposée depuis la synthèse, avec l'extrait, sans nom.
     await card.getByRole('button', { name: 'Proposer une action depuis la synthèse' }).click();
     await page.getByRole('dialog').getByRole('button', { name: `Proposer une action depuis « ${IDEE} »` }).click();
-    const propose = page.getByRole('dialog', { name: /^Proposer depuis « Sondage : / });
+    const propose = page.getByRole('dialog', { name: /^Proposer depuis «\sSondage\s: / });
     const question = fromTemplate('satisfaction').questions.find((q) => q.field.key === 'commentaire')!.field.label;
     await expect(propose.getByLabel('Extrait source (synthèse du sondage)')).toHaveValue(`Sondage « Satisfaction après la réunion », question « ${question} » : « ${IDEE} »`);
     await propose.getByLabel('Intitulé').fill(IDEE);

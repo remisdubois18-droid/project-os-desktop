@@ -98,6 +98,86 @@ describe('verrouillage de l’espace : quand et dans quel ordre', () => {
   });
 });
 
+describe('bouton « Verrouiller » (D-888)', () => {
+  const manual = (over: Partial<WorkspaceLockDeps> = {}) => {
+    const h = harness({ pause: async (ms) => void (h.state.now += ms), ...over });
+    return h;
+  };
+
+  it('saisie à l’abri, puis fermeture', async () => {
+    const { state, lock } = manual();
+    await lock.lockNow();
+    expect(state.steps).toEqual(['abri', 'ferme:manual']);
+  });
+
+  it('appel qui finit tout juste : un essai de plus suffit', async () => {
+    let left = 2;
+    const { state, lock } = manual({ readiness: async () => (left-- > 0 ? 'busy' : 'ready') });
+    await lock.lockNow();
+    expect(state.steps).toEqual(['abri', 'ferme:manual']);
+  });
+
+  it.each([['enregistrement ou sauvegarde', { readiness: 'busy' }], ['projection', { projecting: true }]] as const)('%s : dit tout de suite, jamais refait plus tard', async (_, over) => {
+    const { state, lock } = manual();
+    Object.assign(state, over);
+    await lock.lockNow();
+    expect(state.steps).toEqual(['reste:later']);
+    Object.assign(state, { readiness: 'ready', projecting: false });
+    await lock.tick();
+    expect(state.steps).toEqual(['reste:later']);
+  });
+
+  it('saisie impossible à garder : un seul message ; aucun mot de passe demandé ici : rien', async () => {
+    const a = manual();
+    a.state.shelter = 'failed';
+    await a.lock.lockNow();
+    expect(a.state.steps).toEqual(['abri', 'reste:failed']);
+    const b = manual();
+    b.state.readiness = 'none';
+    await b.lock.lockNow();
+    expect(b.state.steps).toEqual([]);
+  });
+
+  it('surveillance qui prend la main pendant l’attente et ferme lentement : jamais dit « impossible », la saisie gardée ne se perd pas', async () => {
+    let tick: Promise<void> | null = null;
+    const h = manual({
+      readiness: async () => (tick ? 'ready' : 'busy'),
+      pause: async () => {
+        tick ??= h.lock.tick();
+        h.state.now += 10_000;
+      },
+      lock: async (reason) => {
+        for (let i = 0; i < 20; i++) await Promise.resolve();
+        h.state.steps.push(`ferme:${reason}`);
+        h.state.open = false;
+        return 'locked';
+      },
+    });
+    await h.lock.lockNow();
+    await tick;
+    expect(h.state.steps).toEqual(['abri', 'ferme:manual']);
+  });
+
+  it('espace quitté pendant l’attente : le suivant ne se verrouille pas', async () => {
+    const h = manual({ pause: async () => void (h.state.open = false) });
+    h.state.readiness = 'busy';
+    await h.lock.lockNow();
+    Object.assign(h.state, { open: true, readiness: 'ready' });
+    await h.lock.tick();
+    expect(h.state.steps).toEqual([]);
+  });
+
+  it('Windows se verrouille pendant l’attente : sa demande l’emporte et reste à faire', async () => {
+    const h = manual({ pause: async () => void (await h.lock.sessionLocked()) });
+    h.state.readiness = 'busy';
+    await h.lock.lockNow();
+    expect(h.state.steps).toEqual([]);
+    h.state.readiness = 'ready';
+    await h.lock.tick();
+    expect(h.state.steps).toEqual(['abri', 'ferme:session']);
+  });
+});
+
 describe('verrouillage de l’espace : ce qui l’empêche', () => {
   it('saisie impossible à garder : l’espace reste ouvert, dit une seule fois ; nouvel essai après une activité', async () => {
     const { state, lock, idle } = harness();

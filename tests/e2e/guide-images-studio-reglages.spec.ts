@@ -215,7 +215,7 @@ test('images du guide : les réglages du Studio', async () => {
     const apercu = page.getByRole('region', { name: 'Aperçu de la formule de Coût' });
     await apercu.getByLabel('Charge (exemple)').fill('4');
     await apercu.getByLabel('Prix d’une journée (exemple)').fill('450');
-    await expect(apercu.getByRole('status')).toContainText(/Résultat : 1.?800/);
+    await expect(apercu.getByRole('status')).toContainText(/Résultat\s: 1.?800/);
     await caler(apercu, 4, 'end');
     await photo('img-studio-calcul');
 
@@ -268,7 +268,7 @@ test('images du guide : les réglages du Studio', async () => {
     await ouvrirProjet(page, 'Refonte du site');
     await ongletProjet(page, 'Fiche projet');
     await page.getByRole('button', { name: 'Examiner le passage à la version 1.1.0' }).click();
-    await dialog.getByLabel(/« À revoir » \(2 éléments\) devient/).selectOption({ label: 'En relecture' });
+    await dialog.getByLabel(/«\sÀ revoir\s» \(2 éléments\) devient/).selectOption({ label: 'En relecture' });
     const passer = dialog.getByRole('button', { name: 'Passer à la version 1.1.0' });
     await expect(passer).toBeEnabled();
     await photo('img-changer-version');

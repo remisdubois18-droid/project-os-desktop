@@ -8,6 +8,7 @@ import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { launch, sandbox, shot } from './app';
 import { nouveauProjet } from './helpers/espaces';
 import { ongletProjet } from './helpers/onglets-projet';
+import { ajouterDocument } from './helpers/documents';
 
 async function api<T>(page: Page, method: string, params?: unknown): Promise<T> {
   return page.evaluate(
@@ -40,7 +41,7 @@ test('écrire une page, la mettre en forme, l’enregistrer et la relire', async
   await expect(page.getByRole('heading', { name: /Portail/ })).toBeVisible();
   await ongletProjet(page, 'Documents', { exact: true, cle: 'tab:documents' });
 
-  await page.getByRole('button', { name: 'Écrire une page' }).click();
+  await ajouterDocument(page, 'Écrire une page');
   const dialog = page.getByRole('dialog', { name: 'Écrire une page' });
   await dialog.getByLabel('Titre de la page').fill('Choix du portail');
   await shot(page, 'd590-nouvelle-page');

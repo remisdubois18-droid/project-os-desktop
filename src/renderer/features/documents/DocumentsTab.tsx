@@ -14,7 +14,7 @@ import { call, withBatch, type Atomic } from '../../api/client';
 import { useQuery } from '../../api/hooks';
 import { Sign } from '../../components/icons';
 import { MenuButton } from '../../components/Menu';
-import { Badge, Button, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
+import { Badge, EmptyState, ErrorBanner, FormField, Spinner } from '../../components/ui';
 import { useToast } from '../../components/toast';
 import { useAskedOnce } from '../../components/asked-once';
 import { peekRequestedDocument, takeRequestedDocument } from '../../shell/menu/document-request';
@@ -233,59 +233,20 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
     return () => window.removeEventListener('focus', onFocus);
   }, [sync]);
 
-  // Un seul geste principal, dans l'en-tête : sans modèle, « Générer un document » reste dans la page.
-  const generateButton = (
-    <Button variant={noTemplate || current ? 'secondary' : 'primary'} data-shortcut={noTemplate ? undefined : 'new'} onClick={() => setGenerating(true)}>
-      Générer un document
-    </Button>
-  );
+  // UXI-13 (D-902) : un seul bouton « Ajouter », dans l'en-tête ; la liste propose d'abord le chemin qui aboutit (NOV-01) : un livrable
+  // tant qu'aucun modèle n'est prêt, « Générer un document » ensuite. Le bouton reste visible pendant l'écriture d'un document : la sortie est gardée.
+  const generateEntry = { key: 'generate', label: 'Générer un document', onSelect: () => afterLeaveGuards(() => setGenerating(true)) };
+  const deliverableEntry = { key: 'deliverable', label: MOTS.creerLivrable, onSelect: () => afterLeaveGuards(() => setDeliverable({ step: 'choose' })) };
+  const addEntries = !canAdd
+    ? [generateEntry]
+    : [
+        ...(noTemplate ? [deliverableEntry, generateEntry] : [generateEntry, deliverableEntry]),
+        { key: 'page', label: 'Écrire une page', onSelect: () => afterLeaveGuards(() => setWriting(true)) },
+        { key: 'file', label: 'Ajouter un document…', onSelect: () => afterLeaveGuards(() => setAdding(true)) },
+      ];
   return (
     <div className="documents">
       <div className="documents-bar">
-        <div className="documents-bar-create">
-          {noTemplate && (
-            <PageActions>
-              <Button variant={current ? 'secondary' : 'primary'} data-shortcut="new" aria-keyshortcuts="Control+N" onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-                {MOTS.creerLivrable}
-              </Button>
-            </PageActions>
-          )}
-          {writable && (noTemplate ? generateButton : <PageActions>{generateButton}</PageActions>)}
-          {canAdd && (
-            <Button onClick={() => setWriting(true)} data-documents-page>
-              Écrire une page
-            </Button>
-          )}
-          {canAdd && !noTemplate && (
-            <Button onClick={() => setDeliverable({ step: 'choose' })} data-documents-deliverable>
-              {MOTS.creerLivrable}
-            </Button>
-          )}
-          {canAdd && (
-            <Button onClick={() => setAdding(true)}>
-              Ajouter un document…
-            </Button>
-          )}
-          {writable && (
-            <MenuButton
-              bare
-              floating
-              label={<Sign kind="more" />}
-              ariaLabel="Autres gestes sur les documents"
-              testId="documents-menu"
-              entries={[
-                { key: 'folder', label: 'Nouveau dossier…', onSelect: () => setFolderDialog({ kind: 'create', parentId: null }) },
-                { key: 'merge', label: 'Générer depuis une liste…', onSelect: () => setMerging(true) },
-                {
-                  key: 'sync',
-                  label: <span title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">Vérifier les fichiers modifiés</span>,
-                  separatorBefore: true,
-                  onSelect: () => void sync('demande'),
-                },
-              ]}
-            />
-          )}
-        </div>
         <div className="documents-bar-tools">
           <input type="search" aria-label="Rechercher (titre, statut, texte)" placeholder="Rechercher (titre, statut, texte)" value={query} onChange={(e) => setQuery(e.target.value)} maxLength={200} />
           {(list.data?.length ?? 0) > 1 && (
@@ -307,6 +268,32 @@ export function DocumentsTab({ ctx }: { ctx: ProjectContext }) {
           <label className="checkbox small">
             <input type="checkbox" checked={archived} onChange={(e) => setArchived(e.target.checked)} /> Afficher les documents archivés
           </label>
+        </div>
+        <div className="documents-bar-create">
+          {writable && (
+            <PageActions>
+              <MenuButton primary={!current} floating shortcut="new" label="Ajouter" ariaLabel={canAdd ? 'Ajouter : un document, une page ou un livrable' : 'Ajouter : un document généré'} testId="documents-add" entries={addEntries} />
+            </PageActions>
+          )}
+          {writable && (
+            <MenuButton
+              bare
+              floating
+              label={<Sign kind="more" />}
+              ariaLabel="Autres gestes sur les documents"
+              testId="documents-menu"
+              entries={[
+                { key: 'folder', label: 'Nouveau dossier…', onSelect: () => setFolderDialog({ kind: 'create', parentId: null }) },
+                { key: 'merge', label: 'Générer depuis une liste…', onSelect: () => setMerging(true) },
+                {
+                  key: 'sync',
+                  label: <span title="Relit chaque fichier et enregistre comme nouvelles versions ceux modifiés dans l’éditeur du poste">Vérifier les fichiers modifiés</span>,
+                  separatorBefore: true,
+                  onSelect: () => void sync('demande'),
+                },
+              ]}
+            />
+          )}
         </div>
       </div>
       {/* D-517 : tant qu'aucun document n'est ouvert, la liste prend toute la largeur. */}

@@ -103,7 +103,7 @@ const Line = memo(function Line({ row: r, picked, writable, flow, equipment = NO
     <tr data-item-ref={r.item.ref} className={r.cancelled ? 'rollout-cancelled' : undefined}>
       <th scope="row">
         <span className="rollout-name">
-          {writable && <input type="checkbox" aria-label={`Choisir ${r.item.title}`} checked={picked} onChange={(e) => gestures.toggle([r.item.id], e.target.checked)} />}
+          {writable && <label className="rollout-pick"><input type="checkbox" aria-label={`Choisir ${r.item.title}`} checked={picked} onChange={(e) => gestures.toggle([r.item.id], e.target.checked)} /></label>}
           <span>
             <button type="button" className="link-button" onClick={() => gestures.openItem(r.item.id)}>
               {r.item.title}
@@ -375,15 +375,17 @@ function GridScreen({ ctx, config, grid, onGrid }: { ctx: ProjectContext; config
                     <th scope="col">
                       <span className="rollout-name">
                         {writable && shown.length > 0 && (
-                          <input
-                            type="checkbox"
-                            aria-label="Choisir toutes les lignes montrées"
-                            checked={selection.length === shown.length}
-                            ref={(el) => {
-                              if (el) el.indeterminate = selection.length > 0 && selection.length < shown.length;
-                            }}
-                            onChange={(e) => toggle(shown.map((r) => r.item.id), e.target.checked)}
-                          />
+                          <label className="rollout-pick">
+                            <input
+                              type="checkbox"
+                              aria-label="Choisir toutes les lignes montrées"
+                              checked={selection.length === shown.length}
+                              ref={(el) => {
+                                if (el) el.indeterminate = selection.length > 0 && selection.length < shown.length;
+                              }}
+                              onChange={(e) => toggle(shown.map((r) => r.item.id), e.target.checked)}
+                            />
+                          </label>
                         )}
                         {type.titleLabel ?? 'Nom'}
                       </span>
@@ -458,15 +460,17 @@ function GroupHead({ group, shown, outside, found, status, title, columns, open,
       <th scope="rowgroup" colSpan={columns}>
         <span className="rollout-group-line">
           {onPick && ids.length > 0 && (
-            <input
-              type="checkbox"
-              aria-label={`Choisir les lignes de « ${title} »`}
-              checked={some === ids.length}
-              ref={(el) => {
-                if (el) el.indeterminate = some > 0 && some < ids.length;
-              }}
-              onChange={(e) => onPick(ids, e.target.checked)}
-            />
+            <label className="rollout-pick">
+              <input
+                type="checkbox"
+                aria-label={`Choisir les lignes de « ${title} »`}
+                checked={some === ids.length}
+                ref={(el) => {
+                  if (el) el.indeterminate = some > 0 && some < ids.length;
+                }}
+                onChange={(e) => onPick(ids, e.target.checked)}
+              />
+            </label>
           )}
           <button type="button" className="rollout-fold" aria-expanded={open} aria-label={`Lignes de « ${title} »`} onClick={onToggle}>
             <Sign kind={open ? 'open' : 'closed'} />

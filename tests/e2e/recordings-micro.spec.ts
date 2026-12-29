@@ -15,7 +15,7 @@ import { writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import type { ProjectOsBridge } from '../../src/core/contracts/bridge';
 import { startSimulatedAssistantServer } from '../helpers/simulated/assistant-server';
-import { cheminsChoisisEnv, choisirRacinesEssaiEmpaquete, moteurLocalAbsentEnv, sandbox, shot, type Sandbox, optionsCreation } from './app';
+import { cheminsChoisisEnv, choisirRacinesEssaiEmpaquete, menuComplet, moteurLocalAbsentEnv, sandbox, shot, type Sandbox, optionsCreation } from './app';
 import { ongletProjet } from './helpers/onglets-projet';
 import { ouvrirProjet, rubrique } from './helpers/espaces';
 import { deplierOutilsReunion } from './helpers/blocs-replies';
@@ -90,6 +90,7 @@ async function launchWithFakeMic(s: Sandbox, wav: string): Promise<{ app: Electr
     },
   });
   const page = await app.firstWindow();
+  await menuComplet(page);
   page.on('pageerror', (e) => console.error('[renderer error]', e));
   await page.waitForLoadState('domcontentloaded');
   if (executablePath) await choisirRacinesEssaiEmpaquete(app);

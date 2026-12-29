@@ -128,7 +128,7 @@ test('prérequis de jalon écrits au Studio, simulés, publiés puis appliqués 
   await app.close();
   ({ app, page } = await launch(s));
   await rubrique(page, 'Méthodes');
-  await page.getByRole('button', { name: /^Consulter « Méthode à jalons » v/ }).click();
+  await page.getByRole('button', { name: /^Consulter «\sMéthode à jalons\s» v/ }).click();
   await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('« Au moins une action du cadrage est terminée. »');
   await expect(page.locator('section[aria-labelledby="sv-phases"]')).toContainText('Jalon de clôture : 1 prérequis contrôlé avant la décision');
   await app.close();

@@ -63,7 +63,7 @@ test('vue et planning exportés en PDF par l’impression intégrée de l’appl
   await dialog.getByLabel('Format').selectOption('pdf');
   await dialog.getByRole('button', { name: 'Choisir l’emplacement et exporter' }).click();
   await expect(dialog).toBeHidden();
-  await expect(page.getByText(/Vue exportée : 2 ligne/)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Vue exportée\s: 2 ligne/)).toBeVisible({ timeout: 60_000 });
   expect(isPdf(viewPdf)).toBe(true);
 
   // 2. Planning importé comme pièce : « Exporter le planning en PDF… » de la version.

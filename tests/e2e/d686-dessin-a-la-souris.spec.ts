@@ -36,7 +36,7 @@ test('D-686 : le parcours des statuts se dessine à la souris', async () => {
   await expect(page.locator('.sidebar-ws-name')).toHaveText('Dessin');
   await rubrique(page, 'Méthodes');
   await page
-    .getByRole('button', { name: /^Copier « Méthode simple » v/ })
+    .getByRole('button', { name: /^Copier «\sMéthode simple\s» v/ })
     .first()
     .click();
   const dialog = page.getByRole('dialog');

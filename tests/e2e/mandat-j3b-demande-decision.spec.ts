@@ -137,7 +137,7 @@ test('demande de décision du Go MEP : message prêt à copier, presse-papiers r
   expect((await api<unknown[]>(page, 'history.list', { projectId: projet.id })).length).toBe(avantProjet);
 
   // Sortie d'étape : même bouton, sous le jalon.
-  await expect(page.getByRole('button', { name: /^Préparer la demande de décision du jalon « / })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Préparer la demande de décision du jalon «\s/ })).toBeVisible();
 
   // Clôture (relance 1, B1) : les étapes n'ont pas passé leur jalon ; le message le dit, avec la phrase de l'écran.
   await ongletProjet(page, 'Fiche projet', { exact: true });

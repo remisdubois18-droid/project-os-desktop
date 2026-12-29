@@ -165,7 +165,7 @@ test('incidents d’espace : verrou, version plus récente, lecture seule, dossi
   await donneesRetrouvees(page);
   await nav(page, 'Dossier des documents');
   await expect(page.getByText('dossier injoignable')).toBeVisible();
-  const alerte = page.getByText(/est injoignable : il est introuvable/);
+  const alerte = page.getByText(/est injoignable\s: il est introuvable/);
   await expect(alerte).toBeVisible();
   await expect(alerte).toContainText('Rien n’est écrit ailleurs à la place');
   await controlerEcran(page, 'dossier des documents absent');

@@ -99,7 +99,7 @@ test('atelier : sections, plusieurs notes, choix, votes, tâches', async () => {
   await page.locator('#whiteboard-element-text').fill('Accès facile');
   const z = (await section('Idées').boundingBox())!;
   await drag({ x: z.x + 4, y: z.y + z.height - 4 }, { x: z.x + z.width - 4, y: z.y + 30 }, 'Shift');
-  await expect(plan.getByRole('option', { selected: true })).toHaveText([/Note : Accès facile/, /Note : Recherche rapide/]);
+  await expect(plan.getByRole('option', { selected: true })).toHaveText([/Note\s: Accès facile/, /Note\s: Recherche rapide/]);
   await page.getByTestId('diagram-undo').click();
   await expect(plan).toContainText('Note : Accès simple');
   await node('Recherche rapide').click();

@@ -2,7 +2,7 @@
  * Registre unique des décisions (audit du 2026-12-11, FUN-07, D-317) : table filtrable commune à l'onglet du projet et à la rubrique
  * de l'espace. Lignes lues par `decisions.register` (lecture seule) ; filtres calculés par `filterDecisions` (`src/core/decisions`).
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { qualifiedRef } from '../../../core/domain/qualified-ref';
 import { DECISION_OUTCOMES, DECISION_OUTCOME_LABELS, decisionCounts, decisionSources, filterDecisions, type DecisionCounts, type DecisionEntry, type DecisionOutcome, type DecisionRegister } from '../../../core/decisions';
 import { formatDateFr, toIsoDate } from '../../../core/domain/dates';
@@ -36,6 +36,16 @@ export interface DecisionRegisterProps {
   /** D-572 : ouvre la fiche d'une décision ou d'une action citée ; `project` : projet modifiable, pour les gestes. */
   onOpenItem(id: string, entry: DecisionEntry): void;
   project?: DecisionProject | null;
+  /** Élément dont la fiche vient d'être fermée : sa ligne reprend le clavier, puis `onBack`. */
+  back?: string | null;
+  onBack?(): void;
+}
+
+/** Décision pas encore prise : sa date est une attente, jamais une date de décision. L'échéance, qui fait le retard, passe d'abord. */
+export function undecidedDate(e: Pick<DecisionEntry, 'date' | 'outcome' | 'followUp'>): string {
+  if (e.outcome !== 'pending') return 'Non datée';
+  if (e.followUp?.due) return `À décider avant le ${formatDateFr(e.followUp.due)}`;
+  return e.date ? `Attendue le ${formatDateFr(e.date)}` : 'Non datée';
 }
 
 /** Chiffres de tête : seulement ce qui demande un geste. */
@@ -47,7 +57,7 @@ function decisionFigures(c: DecisionCounts): KeyFigure[] {
   ];
 }
 
-export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, onOpenItem, project = null }: DecisionRegisterProps) {
+export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProject, actions, onOpenItem, project = null, back = null, onBack }: DecisionRegisterProps) {
   const today = toIsoDate(new Date());
   const counts = useMemo(() => decisionCounts(register.entries, today), [register.entries, today]);
   const [alert, setAlert] = useState<'' | 'late' | 'review'>('');
@@ -85,7 +95,19 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
   );
   // Affichage par tranches ; le compte, le tri et les filtres portent sur toute la liste.
   const slices = useSlices();
-  const rows = shown.slice(0, slices.limitOf('decisions'));
+  const backAt = back === null ? -1 : shown.findIndex((e) => e.target?.kind === 'item' && e.target.itemId === back);
+  // La ligne reprise reste dessinée après le retour : elle porte le focus.
+  const [reached] = useState(backAt + 1);
+  const rows = shown.slice(0, Math.max(slices.limitOf('decisions'), reached));
+  const table = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (back === null) return;
+    const line = backAt < 0 ? null : table.current?.querySelector<HTMLElement>(`[data-decision="${CSS.escape(shown[backAt]!.key)}"] .link-button[data-open]`);
+    line?.scrollIntoView({ block: 'center' });
+    // Un élément cité par une décision n'a pas de ligne à lui : le titre de la page prend le focus.
+    (line ?? table.current?.closest('.page')?.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
+    onBack?.();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps -- au retour seulement
   const filtered = shown.length !== register.entries.length;
   const reset = () => {
     setText('');
@@ -99,7 +121,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
   };
 
   return (
-    <div className="decision-register">
+    <div className="decision-register" ref={table}>
       <KeyFigures figures={decisionFigures(counts)} label="Décisions en bref" testId="decisions" />
       {/* Audit de simplicité (S4, D-450) : sans décision, ni recherche ni filtres ; ensuite, la recherche seule, les filtres repliés sous « Filtrer ». */}
       {register.entries.length === 0 ? (
@@ -214,7 +236,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
             <tbody>
               {rows.map((e) => (
                 <tr key={e.key} data-decision={e.key} data-decision-source={e.source} data-item-ref={e.ref ?? undefined}>
-                  <td>{e.date ? formatDateFr(e.date) : <span className="muted">{e.outcome === 'pending' && e.followUp?.due ? `À décider avant le ${formatDateFr(e.followUp.due)}` : 'Non datée'}</span>}</td>
+                  <td>{e.date && e.outcome !== 'pending' ? formatDateFr(e.date) : <span className="muted">{undecidedDate(e)}</span>}</td>
                   {workspace && (
                     <td>
                       {e.projectIds.length === 0 ? (
@@ -239,7 +261,7 @@ export function DecisionRegisterTable({ register, workspace, onOpen, onOpenProje
                   <td>{e.sourceLabel}</td>
                   <td>
                     {e.target ? (
-                      <button type="button" className="link-button" aria-label={`${e.ref ? `${refIn(e, e.ref)} ` : ''}${e.title} — ouvrir`} onClick={() => onOpen(e)}>
+                      <button type="button" className="link-button" data-open aria-label={`${e.ref ? `${refIn(e, e.ref)} ` : ''}${e.title} — ouvrir`} onClick={() => onOpen(e)}>
                         {e.ref && <span className="ref">{refIn(e, e.ref)} </span>}
                         {e.title}
                       </button>

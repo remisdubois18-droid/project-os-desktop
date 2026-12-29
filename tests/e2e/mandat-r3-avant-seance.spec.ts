@@ -123,7 +123,7 @@ test('avant la séance, à distance, notes privées : planifier avec un lien, Ou
     // Copier le lien : par le processus principal (relance 1, R2) ; la phrase dit que le presse-papiers sera vidé.
     await app.evaluate(({ clipboard }) => clipboard.writeText('rien'));
     await before.getByRole('button', { name: 'Copier le lien' }).click();
-    await expect(before.locator('[data-access-copied]')).toContainText(/Lien copié\. Le presse-papiers sera vidé dans \d+ secondes? : le lien peut porter le code de la réunion\./);
+    await expect(before.locator('[data-access-copied]')).toContainText(/Lien copié\. Le presse-papiers sera vidé dans \d+ secondes?\s: le lien peut porter le code de la réunion\./);
     expect(await app.evaluate(({ clipboard }) => clipboard.readText())).toBe(LINK);
 
     // Tester le micro dans le bloc : le panneau Transcription dit que « Démarrer l'enregistrement » attend la fin du test.
