@@ -31,6 +31,8 @@ import { useQuery } from '../../api/hooks';
 import { useToast } from '../../components/toast';
 import { RetentionLine } from '../../components/RetentionReminder';
 import { dayInWords } from '../../components/dates';
+import { stepRoute, useRunsheetSteps } from '../../components/runsheet-steps';
+import { TodaySteps } from './MyWorkSteps';
 import { MeetingTime } from '../../components/MeetingTime';
 import { usePeopleChanged } from '../../components/people-context';
 import { Sign } from '../../components/icons';
@@ -320,6 +322,7 @@ export function MyWorkPage() {
   };
   // Confié par un collègue (D-540) : toujours pour la personne de l'écran, quelle que soit l'étendue choisie.
   const handed = useHandedOver(loaded);
+  const runsheets = useRunsheetSteps(1);
   const mineTail = scope === 'mine' ? ' qui vous concerne' : '';
 
   const planned = new Set(day.data && w ? dayView(day.data, w.today).today.flatMap((l) => (l.item ? [l.id] : [])) : []);
@@ -523,9 +526,12 @@ export function MyWorkPage() {
   // S1 (D-431, règle C5 « rien de vide affiché ») : un encart sans élément ni note ne s'affiche pas ; tous vides, une phrase les remplace.
   const shown = w ? todayLayout(encarts).filter((k) => k !== MY_WORK_PROJECTS && (k === TODAY ? todayHasContent(encarts, w, loaded, scope) : k === MY_WORK_HANDED ? handed.length > 0 : encartHasContent(k, w, loaded, scope))) : [];
 
+  // Étapes de déroulé du jour (D-819) : une opération à la minute passe avant une liste de la journée ; « Personnaliser » les masque avec la semaine.
+  const steps = encarts.includes(MY_WORK_WEEK) ? (scope === 'mine' ? runsheets.mine : runsheets.all) : [];
+
   const active = !!w && w.activeCount > 0;
   const side = active ? todayLayout(encarts).filter((k) => k === MY_WORK_PROJECTS || (k !== TODAY && shown.includes(k))) : [];
-  const calm = shown.length === 0 && blocked.length === 0;
+  const calm = shown.length === 0 && blocked.length === 0 && steps.length === 0;
   const lateCount = encarts.includes('overdue') ? workRows(w, 'overdue').length : 0;
   const todayCount = encarts.includes(MY_WORK_WEEK) ? workRows(w, 'week').filter(({ e }) => e.date === w?.today).length : 0;
   const firstName = firstNameOf(loaded?.me?.name);
@@ -651,6 +657,12 @@ export function MyWorkPage() {
         <WeekStrip days={weekOf(all ?? w, { due: encarts.includes(MY_WORK_WEEK), meetings: encarts.includes('meetings-week') })} onOpen={openItem} onMeeting={openMeeting} />
       )}
       {active && <BlockedSection rows={blocked} today={w.today} onOpen={openItem} onFull={() => setFullList('blocked')} />}
+      {active && <TodaySteps steps={steps} today={runsheets.today} everyone={scope === 'all'} onOpen={(s) => navigate(stepRoute(s))} />}
+      {active && runsheets.failed && (
+        <p className="muted small" role="status">
+          Les étapes de déroulé n’ont pas pu être lues.
+        </p>
+      )}
       {/* D-563 : la répétition d'un élément terminé ici crée le suivant, comme depuis sa fiche. */}
       <StatusRepeatWatcher defOf={(projectId) => loaded?.projects.find((p) => p.project.id === projectId)?.def ?? null} />
       {!active && otherExist && plan}

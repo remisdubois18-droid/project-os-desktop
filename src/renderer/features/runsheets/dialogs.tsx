@@ -1,7 +1,9 @@
 /** Fenêtres d'un déroulé (D-790) : le déroulé, une étape, un décalage, une étape passée, une correction d'heure. */
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import type { Item } from '../../../core/contracts/entities';
-import { nextOffset, RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, type Runsheet, type RunsheetStep, type RunsheetStepKind, type RunsheetTrack } from '../../../core/runsheets/model';
+import { plural } from '../../../core/domain/text';
+import { nextOffset, RUNSHEET_DURATION_MAX, RUNSHEET_KIND_LABELS, RUNSHEET_OFFSET_MAX, RUNSHEET_STEP_KINDS, type PreparedStep, type Runsheet, type RunsheetStep, type RunsheetStepKind, type RunsheetTrack } from '../../../core/runsheets/model';
+import { WAVE_STEP_MIN } from '../../../core/rollout/runsheet';
 import { call } from '../../api/client';
 import { PersonInput } from '../../components/PersonInput';
 import { usePeople } from '../../components/people-context';
@@ -68,8 +70,8 @@ export interface SheetStart {
   notes: string;
 }
 
-/** Créer, modifier ou copier un déroulé. `items` : éléments proposés ; absent, le lien ne se choisit pas ici. */
-export function SheetDialog({ projectId, mode, from: given, start: givenStart, items, onClose, onDone }: { projectId: string; mode: 'create' | 'edit' | 'copy'; from?: Runsheet; start: SheetStart; items?: readonly Pick<Item, 'id' | 'ref' | 'title'>[]; onClose(): void; onDone(r: Runsheet): void }) {
+/** Créer, modifier ou copier un déroulé. `items` : éléments proposés ; absent, le lien ne se choisit pas ici. `prepare` : étapes tirées de l'élément choisi (D-819). */
+export function SheetDialog({ projectId, mode, from: given, start: givenStart, items, prepare, onClose, onDone }: { projectId: string; mode: 'create' | 'edit' | 'copy'; from?: Runsheet; start: SheetStart; items?: readonly Pick<Item, 'id' | 'ref' | 'title'>[]; prepare?: (itemId: string) => { steps: PreparedStep[]; total: number }; onClose(): void; onDone(r: Runsheet): void }) {
   const id = useId();
   const runner = useRunner({ once: true });
   // Ce qui était affiché à l'ouverture : un changement reçu entre-temps se signale à l'enregistrement, il ne s'écrase pas.
@@ -80,6 +82,8 @@ export function SheetDialog({ projectId, mode, from: given, start: givenStart, i
   const [itemId, setItemId] = useState(start.itemId ?? '');
   const [notes, setNotes] = useState(start.notes);
   const [bad, setBad] = useState('');
+  const [filled, setFilled] = useState(true);
+  const ready = useMemo(() => (mode === 'create' && itemId && prepare ? prepare(itemId) : null), [mode, itemId, prepare]);
   const launched = mode === 'edit' && from!.startedAt !== null;
   const save = async () => {
     // Une heure laissée telle quelle garde son instant : au passage à l'heure d'hiver, 02:30 existe deux fois.
@@ -89,7 +93,7 @@ export function SheetDialog({ projectId, mode, from: given, start: givenStart, i
     const r = await runner.run(
       () =>
         mode === 'create'
-          ? call('runsheet.create', { projectId, title, startAt, itemId: itemId || null, notes })
+          ? call('runsheet.create', { projectId, title, startAt, itemId: itemId || null, notes, ...(filled && ready && ready.total > 0 ? { steps: ready.steps } : {}) })
           : mode === 'copy'
             ? call('runsheet.duplicate', { id: from!.id, title, startAt })
             : call('runsheet.update', { id: from!.id, rev: from!.rev, title, startAt: launched ? from!.startAt : startAt, itemId: itemId || null, notes }),
@@ -118,6 +122,17 @@ export function SheetDialog({ projectId, mode, from: given, start: givenStart, i
                 ))}
               </select>
             </FormField>
+          )}
+          {ready && ready.total > 0 && (
+            <div>
+              <label className="runsheet-check">
+                <input type="checkbox" checked={filled} onChange={(e) => setFilled(e.target.checked)} />
+                Une étape par ligne de la vague
+              </label>
+              <p className="small muted">
+                {ready.total > ready.steps.length ? `Les ${ready.steps.length} premières lignes à faire, sur ${ready.total}` : plural(ready.total, 'ligne à faire', 'lignes à faire')}, {WAVE_STEP_MIN} minutes chacune, l’une après l’autre. Vous ajustez ensuite.
+              </p>
+            </div>
           )}
           <FormField label="Notes" htmlFor={`${id}-notes`} hint="Numéros à appeler, conditions pour commencer…">
             <textarea id={`${id}-notes`} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />

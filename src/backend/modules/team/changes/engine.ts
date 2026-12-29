@@ -9,7 +9,7 @@ import type { MethodDefinition } from '../../../../core/contracts/method';
 import { applyFormulas } from '../../../../core/domain/expressions';
 import { applyFieldPatch } from '../../../../core/domain/fields';
 import { findType } from '../../../../core/domain/method-model';
-import { budgetToolFields } from '../../../../core/finance/budget-outlook';
+import { toolFields } from '../../../../core/domain/tool-fields';
 import { newId, setIdMaker } from '../../../../core/domain/ids';
 import { hasTeamRight } from '../../../../core/domain/project-writable';
 import { foldText } from '../../../../core/domain/text';
@@ -1441,7 +1441,7 @@ const readerOf = (definition: MethodDefinition): FieldReader => ({
   unknown: (typeKey, values) => fieldIssues(definition, typeKey, values)?.map((i) => (i.path ?? '').slice('fields.'.length)) ?? null,
   computed: (typeKey, values, title) => {
     const type = typeKey === null ? undefined : findType(definition, typeKey);
-    const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...budgetToolFields(definition, typeKey)];
+    const defs = typeKey === null ? definition.projectFields : [...(type?.fields ?? []), ...toolFields(definition, typeKey)];
     const names = defs.flatMap((d) => (d.formula ? [d.key] : []));
     const now = applyFormulas(defs, values as FieldValues, title);
     // Deux dates justes chacune de son côté peuvent donner une durée hors de ses bornes : vide, elle laisse la fiche se lire et se corriger.

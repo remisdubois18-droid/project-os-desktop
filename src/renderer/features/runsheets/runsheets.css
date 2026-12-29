@@ -33,6 +33,7 @@
 .runsheet-menu { width: 1%; text-align: right; }
 .runsheet-form { display: grid; gap: var(--space-4); }
 .runsheet-form :is(p, .form-field) { margin: 0; }
+.runsheet-check { display: flex; align-items: center; gap: var(--space-2); }
 .runsheet-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
 .runsheet-kinds { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; border: 0; }
 .runsheet-kinds > p { flex: 1 1 100%; }

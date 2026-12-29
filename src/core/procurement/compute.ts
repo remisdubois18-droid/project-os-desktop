@@ -30,7 +30,8 @@ import { plural } from '../domain/text';
 import { formatMoney, roundAmount } from '../finance/format';
 import { withUnit } from '../domain/spacing';
 import { invoiceAmounts, num, orderPending } from './amounts';
-import { computeFollowUp, EMPTY_FOLLOW_UP } from './follow-up';
+import { installmentsOf } from './payments';
+import { computeFollowUp, EMPTY_FOLLOW_UP, type AgreementHistory } from './follow-up';
 
 function fieldIn(type: ObjectTypeDef | undefined, key: string | undefined): FieldDef | undefined {
   return key ? type?.fields.find((f) => f.key === key) : undefined;
@@ -114,7 +115,7 @@ function emptySummary(def: MethodDefinition, state: ProcurementConfigState, toda
 /** Somme arrondie au centième. */
 const sum = (xs: number[]) => xs.reduce((a, b) => roundAmount(a + b), 0);
 
-export function computeProcurement(def: MethodDefinition, state: ProcurementConfigState, items: Item[], today: string): ProcurementSummary {
+export function computeProcurement(def: MethodDefinition, state: ProcurementConfigState, items: Item[], today: string, history?: AgreementHistory): ProcurementSummary {
   const config = state.config;
   if (!config) return emptySummary(def, state, today);
   const currency = procurementCurrency(def, config);
@@ -211,6 +212,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         pending: st.category !== 'cancelled' && orderPending(cfg, i.state),
         date: isIsoDate(d) ? d : null,
         paidDate: isIsoDate(paid) ? paid : null,
+        installments: cfg.kind === 'invoice' ? installmentsOf(i.fields) : [],
         contractId: contract.id,
         budgetLineId: line.id,
         supplier: supplierOf(ctx, type, cfg.supplierField, i.fields, supplierTypes),
@@ -413,7 +415,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     if (p.withoutOrder && !p.excluded) alerts.push({ level: 'warning', kind: 'without_order', itemId: p.id, message: `${p.ref} « ${p.title} » : facture sans commande liée (comptée dans le facturé).` });
   }
 
-  const followUp = computeFollowUp(def, config, live, pieces, today);
+  const followUp = computeFollowUp(def, config, live, pieces, today, currency, history);
   alerts.push(...followUp.alerts);
 
   /* Explications globales. */

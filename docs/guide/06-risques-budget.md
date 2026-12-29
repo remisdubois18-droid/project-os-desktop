@@ -1392,6 +1392,10 @@ Chaque offre est un devis du projet. Il en faut au moins deux.
 2. Comparez-la à la commande et à ce qui est reçu, puis cliquez sur **Bon à payer**. Sinon, cliquez sur **Contester**.
 3. Quand elle est payée, cliquez sur **Payer…** et donnez la date. L’application note le paiement, elle ne le fait pas.
 
+Vous payez en plusieurs fois ? Écrivez la somme payée ce jour-là. La facture reste à payer pour le reste, et chaque paiement compte dans le budget à sa date.
+
+Si un montant change après l’accord, l’application le signale. Cliquez sur **Redonner l’accord…** si le nouveau montant vous convient.
+
 | Champ | Ce qu’il fait |
 |---|---|
 | **Acompte à déduire** | Retire une somme déjà demandée par une facture d’acompte |

@@ -105,10 +105,10 @@ export async function remise(de: Ordinateur, nom: string): Promise<Ordinateur> {
 export const membre = async (o: Ordinateur) => (await o.equipe()).members.find((m) => m.me)!;
 
 /** Ana ouvre l'équipe et partage un projet avec Bo. */
-export async function projetPartage(): Promise<{ bo: Ordinateur; projet: string; fiche: string }> {
+export async function projetPartage(methodKey = 'builtin.simple'): Promise<{ bo: Ordinateur; projet: string; fiche: string }> {
   const bo = await ordinateur('Bo');
   await admet(ana, bo);
-  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey: 'builtin.simple' })).id;
+  const projet = (await ana.call('projects.create', { name: 'Site public', code: 'SITE', methodKey })).id;
   const fiche = (await ana.call('items.create', { projectId: projet, typeKey: 'action', title: 'Écrire le cahier des charges' })).id;
   const modification = (await ana.equipe()).profiles.find((p) => p.name === 'Modification')!.id;
   await ana.call('team.shareProject', { projectId: projet, access: [{ memberId: (await membre(bo)).id, access: { kind: 'profile', profileId: modification } }] });

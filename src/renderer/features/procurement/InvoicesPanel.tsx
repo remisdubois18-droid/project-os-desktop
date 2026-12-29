@@ -1,6 +1,6 @@
 /**
  * Onglet « Factures » (D-774, D-775) : échéance, bon à payer, montant à payer, retenue de garantie. Payer écrit la date de paiement et passe
- * la facture au statut terminé, en un seul lot ; rien n'est payé par l'application.
+ * la facture au statut terminé, en un seul lot ; une partie s'ajoute aux paiements partiels (D-818) ; rien n'est payé par l'application.
  */
 import { useState } from 'react';
 import type { ProcurementConfig, ProcurementInvoiceFollowUp, ProcurementPieceRow, ProcurementSummary } from '../../../core/contracts/api/procurement';
@@ -8,7 +8,7 @@ import { formatDateFr } from '../../../core/domain/dates';
 import { lateText } from '../../../core/domain/late-days';
 import { findWorkflow } from '../../../core/domain/method-model';
 import { itemWritable } from '../../../core/domain/project-writable';
-import { payInvoice } from '../../../core/procurement';
+import { removePart } from '../../../core/procurement';
 import { formatMoney, roundAmount } from '../../../core/finance/format';
 import { call, withBatch } from '../../api/client';
 import { rowGestureFocus } from '../../components/gesture-focus';
@@ -20,8 +20,12 @@ import { TransitionButtons } from '../../components/TransitionButtons';
 import { Button, EmptyState, FormField } from '../../components/ui';
 import { StateBadge } from '../projects/StateBadge';
 import type { ProjectContext } from '../types';
+import { AgreementNote } from './AgreementNote';
+import { PayDialog } from './PayDialog';
 import { DateDialog } from '../../components/gesture-dialog';
 import { Money } from '../../components/money';
+import { plural } from '../../components/text';
+import { useRunner } from '../../components/use-runner';
 
 type Row = { p: ProcurementPieceRow; f: ProcurementInvoiceFollowUp };
 type Show = '' | 'check' | 'pay' | 'late' | 'retention';
@@ -29,6 +33,7 @@ type Show = '' | 'check' | 'pay' | 'late' | 'retention';
 export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: ProcurementSummary; config: ProcurementConfig }) {
   const def = ctx.method.definition;
   const countLate = useLateCount();
+  const runner = useRunner();
   const [show, setShow] = useState<Show>('');
   const [asked, setAsked] = useState<{ id: string; kind: 'pay' | 'retention'; end: (saved: boolean) => void } | null>(null);
   const follow = new Map(s.invoices.map((f) => [f.id, f]));
@@ -81,7 +86,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
             label="Factures en bref"
             figures={[
               ...(approvals ? [{ key: 'check', label: 'À vérifier', value: check.length }] : []),
-              { key: 'pay', label: 'À payer', value: amount(pay, (r) => r.f.toPay), note: `${pay.length} sur ${live.length}` },
+              { key: 'pay', label: 'À payer', value: amount(pay, (r) => r.f.left), note: `${pay.length} sur ${live.length}` },
               ...(late.length > 0 ? [{ key: 'late', label: 'Échéance passée', value: late.length, tone: 'danger' as const }] : []),
               ...(retained.length > 0 ? [{ key: 'retention', label: 'Retenues à rendre', value: amount(retained, (r) => r.f.retention) }] : []),
             ]}
@@ -142,6 +147,11 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       </td>
                       <td className="finance-num">
                         <Money value={f.toPay} currency={s.currency} />
+                        {p.installments.length > 0 && !f.paid && (
+                          <div className="small muted" data-invoice="left">
+                            reste : <Money value={f.left} currency={s.currency} />
+                          </div>
+                        )}
                         {f.deposit > 0 && <div className="small muted">acompte déduit : {formatMoney(f.deposit)}</div>}
                         {f.penalty > 0 && <div className="small muted">pénalités : {formatMoney(f.penalty)}</div>}
                         {f.retention > 0 && (
@@ -154,12 +164,30 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
                       <td>
                         <StateBadge workflow={workflow} state={p.state} />
                         {p.paidDate && <div className="small muted">payée le {formatDateFr(p.paidDate)}</div>}
+                        {p.installments.length > 0 && (
+                          <details className="small" data-invoice="installments">
+                            <summary>{plural(p.installments.length, 'paiement partiel', 'paiements partiels')}</summary>
+                            <ul>
+                              {p.installments.map((x, k) => (
+                                <li key={k}>
+                                  {formatDateFr(x.date)} : <Money value={x.amount} currency={s.currency} />{' '}
+                                  {may && !settled && (
+                                    <Button size="sm" variant="ghost" disabled={runner.busy} onClick={() => void runner.run(() => withBatch((c) => removePart(c, item, k)), `Paiement du ${formatDateFr(x.date)} retiré.`)}>
+                                      Retirer<span className="sr-only"> le paiement du {formatDateFr(x.date)}</span>
+                                    </Button>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                        {f.agreementChange && <AgreementNote change={f.agreementChange} currency={s.currency} piece={p} item={item} may={may} />}
                       </td>
                       {writable && (
                         <td>
                           {may && (
                             <div className="procurement-gestures">
-                              {cfg?.paymentDateField && !settled && f.approved !== false && (
+                              {cfg?.paymentDateField && !settled && f.approved !== false && !f.agreementChange && (
                                 <Button size="sm" onClick={ask('pay')}>
                                   Payer…<span className="sr-only"> {p.ref}</span>
                                 </Button>
@@ -183,20 +211,7 @@ export function InvoicesPanel({ ctx, s, config }: { ctx: ProjectContext; s: Proc
         </>
       )}
       {asked && target && targetItem && asked.kind === 'pay' && (
-        <DateDialog
-          title={`Payer ${target.p.ref}`}
-          label="Payée le"
-          submit="Écrire le paiement"
-          initial={target.p.paidDate}
-          success={`${target.p.ref} est payée.`}
-          text={
-            <p>
-              <strong>{target.p.title}</strong> : <Money value={target.f.toPay} currency={s.currency} />. L’application note le paiement, elle ne le fait pas.
-            </p>
-          }
-          save={(date) => withBatch((c) => payInvoice(c, def, cfgOf(target.p.typeKey)!, targetItem, date))}
-          onClose={close}
-        />
+        <PayDialog ctx={ctx} cfg={cfgOf(target.p.typeKey)!} piece={target.p} follow={target.f} item={targetItem} currency={s.currency} onClose={close} />
       )}
       {asked && target && targetItem && asked.kind === 'retention' && (
         <DateDialog
