@@ -135,6 +135,29 @@ describe('2b — section « Valeur acquise » : chiffres du serveur, tels quels'
     expect(rows[3]![0]).toMatch(/période de la date d’état/);
   });
 
+  it('référence du planning (D-865) : au choix à côté de la date d’état, sa phrase dessous et pas dans les notes ; sans référence, la phrase seule', () => {
+    const note = { key: 'note.reference', text: 'Le prévu suit les dates de la référence n° 2 « Plan accepté ».' };
+    const ref = { id: 'b2', number: 2, label: 'Plan accepté', capturedAt: '2026-01-05T09:00:00.000Z' };
+    const s = (options: object) => earnedValueShown(result(), { peopleReason: 'counted', linesCounted: true, currency: '€', notes: [note, { key: 'note.progress', text: NOTE }], ...options });
+    const html = view(load(s({ reference: ref, references: [ref] })));
+    const block = html.match(/data-finance="valeur-acquise-reference".*?<\/div>/)![0];
+    expect(plain(block)).toContain('Prévu calculé sur Référence n° 2 « Plan accepté » Dates actuelles du planning');
+    expect(block).toMatch(/<option value="b2" selected=""/);
+    expect(plain(html).split(note.text)).toHaveLength(2);
+    expect(view(load(s({ reference: null, references: [ref] })))).toMatch(/<option value="" selected=""/);
+    const none = view(load(s({})));
+    expect(none).not.toContain('<select');
+    expect(plain(none)).toContain(note.text);
+  });
+
+  it('référence choisie : elle seule s’ajoute à la demande ; `null`, les dates actuelles', async () => {
+    const calls: unknown[] = [];
+    const deps = { read: (async (_m: string, p: unknown) => (calls.push(p), shown())) as never };
+    await loadEarnedValue('p', deps, 'b2');
+    await loadEarnedValue('p', deps, null);
+    expect(calls).toEqual([{ projectId: 'p', referenceId: 'b2' }, { projectId: 'p', referenceId: null }]);
+  });
+
   it('graphique : courbe en S des cumuls par période (BAO-24 étape 3 ; tons `planned`, `progress`, `actual`), valeurs du serveur, aucune barre', () => {
     const s = shown();
     const m = earnedValueChartModel(s);
@@ -262,7 +285,7 @@ describe('2b — aucun chiffre gardé (C4 : `useQuery` garde les données préc�
     expect(plain(render())).toMatch(/Valeur planifiée 5 000,00 €/);
     expect(queryArgs).toHaveLength(1);
     expect(queryArgs[0]).toHaveLength(2);
-    expect(queryArgs[0]![1]).toEqual(['p']);
+    expect(queryArgs[0]![1]).toEqual(['p', undefined]);
     query = { data: load(null), error: null };
     expect(render()).toBe('');
     query = { data: load(shown()), error: { code: 'INTERNAL', message: 'x' } };

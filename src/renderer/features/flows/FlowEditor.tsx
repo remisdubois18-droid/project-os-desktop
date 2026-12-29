@@ -24,6 +24,7 @@ const MARKS = (type: ObjectTypeDef | null, of: string) => (type ? `${hasDue(type
 const STARTS = [{ key: 'item', label: 'un élément' }, { key: 'schedule', label: 'une heure fixe arrive' }];
 
 const asOptions = <K extends string>(choices: readonly Choice<K>[]) => choices.map((c) => ({ key: c.kind, label: c.label }));
+const WORKDAY_HINT = <span className="small muted">Un jour non travaillé passe au jour de travail suivant.</span>;
 const YES_NO = [{ key: 'yes', label: 'est' }, { key: 'no', label: 'n’est pas' }];
 const LATE = [{ key: 'yes', label: 'en retard' }, { key: 'no', label: 'pas en retard' }];
 const FILLED = [{ key: 'yes', label: 'est rempli' }, { key: 'no', label: 'est vide' }];
@@ -130,7 +131,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
         {made && dueField(def, made.key) && (
           <span className="flow-inline">
             <label className="checkbox"><input type="checkbox" checked={a.days !== null} onChange={(e) => onChange({ ...a, days: e.target.checked ? 7 : null })} />Lui donner une échéance</label>
-            {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>}
+            {a.days !== null && <><span>dans</span><Days label="Échéance dans, en jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span>{a.days > 0 && WORKDAY_HINT}</>}
           </span>
         )}
         {type && <span className="small muted">Cet automatisme n’agira pas sur les éléments qu’il a créés.</span>}
@@ -146,7 +147,7 @@ function ActionFields({ a, def, type, onChange }: { a: FlowAction; def: MethodDe
     case 'person':
       return <><Pick label="Champ à remplir" value={a.field} options={personFields(type)} onChange={(field) => onChange({ ...a, field })} /><PersonName value={a.name} onChange={(name) => onChange({ ...a, name })} /></>;
     case 'date':
-      return <><Pick label="Date à fixer" value={a.field} options={dateFields(type)} onChange={(field) => onChange({ ...a, field })} /><span>dans</span><Days label="Nombre de jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span></>;
+      return <><Pick label="Date à fixer" value={a.field} options={dateFields(type)} onChange={(field) => onChange({ ...a, field })} /><span>dans</span><Days label="Nombre de jours" value={a.days} min={0} onChange={(days) => onChange({ ...a, days })} /><span>jours</span>{a.days > 0 && a.field === dueField(def, type.key)?.key && WORKDAY_HINT}</>;
   }
 }
 

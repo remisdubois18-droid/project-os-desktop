@@ -6,6 +6,8 @@
  * - les objets supprimés (corbeille) sont absents ; un champ `reference` vers un objet supprimé, absent ou d'un type hors
  *   du bloc est traité comme vide, et l'explication le dit ;
  * - un objet annulé (catégorie d'état `cancelled`) est exclu des sommes et des alertes ;
+ * - un avenant ou un marché au statut « à faire » (`todo`) n'est pas encore signé (D-866) : l'avenant est montré à part, le marché commandé ou facturé
+ *   est signalé ;
  * - explications : nombres et libellés de champs ou de types seulement, jamais un titre ni une référence d'objet ;
  * - un message d'alerte ne nomme que l'objet de son `itemId` ;
  * - aucun seuil ni ratio par défaut : sans réglage de la méthode, aucune alerte de seuil (R-06).
@@ -168,6 +170,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         state: i.state,
         stateLabel: st.label,
         excluded: st.category === 'cancelled',
+        pending: st.category === 'todo',
         amount: num(i.fields, cfg.amountField),
         date: isIsoDate(d) ? d : null,
         contractId: link.id,
@@ -254,7 +257,9 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const procKey = procField ? text(i.fields[procField.key]) : null;
 
       const ams = amendments.filter((a) => a.contractId === i.id);
-      const amsCounted = ams.filter((a) => !a.excluded);
+      const amsCounted = ams.filter((a) => !a.excluded && !a.pending);
+      const amsPending = ams.filter((a) => a.pending);
+      const amendmentsPending = sum(amsPending.map((a) => a.amount ?? 0));
       const amsEmpty = amsCounted.filter((a) => a.amount === null).length;
       const amendmentsTotal = sum(amsCounted.map((a) => a.amount ?? 0));
       const initial = num(i.fields, cfg.initialAmountField);
@@ -291,13 +296,15 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
       const amLabels = [...new Set(amsCounted.map((a) => fieldIn(findType(def, a.typeKey), amendmentCfgOf.get(a.typeKey)!.amountField)?.label ?? 'Montant'))];
       const amParts = [`Total « ${amLabels.join(' / ') || 'Montant'} » sur ${plural(amsCounted.length, 'avenant', 'avenants')}`];
       if (amsEmpty) amParts.push(`${plural(amsEmpty, 'avenant sans montant, compté', 'avenants sans montant, comptés')} pour 0`);
-      if (ams.length > amsCounted.length) amParts.push(plural(ams.length - amsCounted.length, 'avenant annulé, non compté', 'avenants annulés, non comptés'));
+      if (amsPending.length) amParts.push(`${plural(amsPending.length, 'avenant pas encore signé, non compté', 'avenants pas encore signés, non comptés')} (${money(amendmentsPending)})`);
+      const amsCancelled = ams.filter((a) => a.excluded).length;
+      if (amsCancelled) amParts.push(plural(amsCancelled, 'avenant annulé, non compté', 'avenants annulés, non comptés'));
       ex.push({ key: 'amendments', label: 'Avenants', value: amendmentsTotal, text: `${amParts.join(' ; ')} = ${money(amendmentsTotal)}.` });
       ex.push({
         key: 'current',
         label: 'Montant actuel',
         value: current,
-        text: current === null ? 'Ni montant initial ni avenant : pas de montant actuel.' : `Montant initial + avenants = ${money(initial ?? 0)} + ${money(amendmentsTotal)} = ${money(current)}.`,
+        text: current === null ? 'Ni montant initial ni avenant signé : pas de montant actuel.' : `Montant initial + avenants = ${money(initial ?? 0)} + ${money(amendmentsTotal)} = ${money(current)}.`,
       });
       if (amendmentShare !== null) {
         ex.push({ key: 'amendment_share', label: 'Part des avenants', value: amendmentShare, text: `Avenants ÷ montant initial = ${money(amendmentsTotal)} ÷ ${money(initial!)} = ${String(amendmentShare).replace('.', ',')} %.` });
@@ -362,6 +369,8 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         initial,
         amendmentsTotal,
         amendmentsCount: amsCounted.length,
+        amendmentsPending,
+        amendmentsPendingCount: amsPending.length,
         current,
         amendmentShare,
         ceiling,
@@ -383,6 +392,10 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
         const who = `${i.ref} « ${i.title} »`;
         const push = (level: ProcurementAlert['level'], kind: ProcurementAlert['kind'], message: string) => alerts.push({ level, kind, itemId: i.id, message: `${who} : ${message}` });
         if (current !== null && current < 0) push('danger', 'negative', `montant actuel négatif (${money(current)}) : avenants en moins-value supérieurs au montant initial.`);
+        if (st.category === 'todo' && orders.length + invoices.length > 0) {
+          const done = [orders.length > 0 ? plural(orders.length, 'commande passée', 'commandes passées') : '', invoices.length > 0 ? plural(invoices.length, 'facture reçue', 'factures reçues') : ''].filter(Boolean).join(' et ');
+          push('warning', 'contract_not_signed', `${done} alors que le marché n’est pas encore signé (statut « ${st.label} »).`);
+        }
         if (cap !== null && cap > 0) {
           const capName = capSource === 'ceiling' ? 'plafond' : 'montant actuel';
           if (consumed > cap) push('danger', 'ceiling', `consommé ${money(consumed)} supérieur au ${capName} (${money(cap)}) de ${money(roundAmount(consumed - cap))}.`);
@@ -429,7 +442,7 @@ export function computeProcurement(def: MethodDefinition, state: ProcurementConf
     key: 'rules',
     label: 'Règles du calcul',
     value: null,
-    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
+    text: 'Les pièces annulées ne comptent ni dans les sommes ni dans les alertes. Un avenant compte une fois signé, quand la méthode ne range plus son statut dans « À faire ». Les montants sont additionnés tels que saisis, sans conversion HT ou TTC. Les seuils et les ratios viennent de la méthode seulement.',
   });
 
   const suppliers = live

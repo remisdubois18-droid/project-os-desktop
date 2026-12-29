@@ -1,5 +1,5 @@
 /** Références de projet (UC-19) : instantané et comparaison, en logique pure. */
-import type { BaselineComparison, BaselineItem, BaselineMilestone, Item, PhaseState } from '../contracts/entities';
+import type { BaselineComparison, BaselineItem, BaselineMilestone, FieldValues, Item, PhaseState } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
 import { transferTypeKey } from '../finance/budget-transfers';
 import { jsonEqual } from './canonical';
@@ -21,6 +21,22 @@ export function snapshotItems(def: MethodDefinition, items: Item[]): BaselineIte
       due: roleDate(findType(def, i.typeKey), i.fields, 'due', 'date'),
       fields: i.fields,
     }));
+}
+
+/**
+ * Champs d'un élément aux dates de sa référence (D-865). Une référence importée (D-337) porte ses dates dans `start` et `due`, et garde dans `fields`
+ * celles du jour de l'import : les premières l'emportent.
+ */
+export function baselineFields(def: MethodDefinition, b: BaselineItem): FieldValues {
+  const type = findType(def, b.typeKey);
+  const { start, due, date } = type?.roles ?? {};
+  const out: FieldValues = { ...b.fields };
+  if (b.start !== roleDate(type, b.fields, 'start', 'date') && start) out[start] = b.start;
+  if (b.due !== roleDate(type, b.fields, 'due', 'date')) {
+    const key = due ?? date;
+    if (key) out[key] = b.due;
+  }
+  return out;
 }
 
 /** Écarts entre une référence et l'état actuel (dates en jours, périmètre, titre, statut, champs). */

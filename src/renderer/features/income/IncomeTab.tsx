@@ -42,7 +42,7 @@ import { DateDialog } from '../../components/gesture-dialog';
 import { AskDialog, InvoiceDaysDialog, ReceiveDialog } from './dialogs';
 
 const PAYMENT_TONES: Record<PaymentStatus, string> = { planned: 'neutral', asked: 'info', partial: 'warning', received: 'success', dropped: 'neutral' };
-const FUNDING_TONES: Record<FundingStatus, string> = { wanted: 'warning', granted: 'success', closed: 'neutral', dropped: 'neutral' };
+const FUNDING_TONES: Record<FundingStatus, string> = { toAsk: 'neutral', wanted: 'warning', granted: 'success', closed: 'neutral', dropped: 'neutral' };
 
 /** Geste demandé, avec la ligne et l'élément lus au clic : la fenêtre n'en change pas si la liste se relit. */
 type Asked = { end: (saved: boolean) => void; item: Item } & ({ kind: 'receive' | 'ask' | 'proof'; row: PaymentRow } | { kind: 'days'; row: FundingRow });
@@ -137,7 +137,7 @@ function FundingTable({ ctx, o, config, rows, items, onAsk }: { ctx: ProjectCont
                           Facturer des jours…
                         </Button>
                       )}
-                      {mayGrant && f.status === 'wanted' && items.has(f.id) && granted.length > 0 && <TransitionButtons item={items.get(f.id)!} openItem={ctx.openItem} targets={granted} workflow={workflow} />}
+                      {mayGrant && (f.status === 'wanted' || f.status === 'toAsk') && items.has(f.id) && granted.length > 0 && <TransitionButtons item={items.get(f.id)!} openItem={ctx.openItem} targets={granted} workflow={workflow} />}
                     </div>
                   )}
                 </td>

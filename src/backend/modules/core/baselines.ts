@@ -168,6 +168,13 @@ export class BaselineService {
     });
   }
 
+  /** Champs des éléments au moment de la référence (D-865 : dates du prévu de la valeur acquise). */
+  itemsAt(projectId: string, baselineId: string): BaselineItem[] {
+    const row = this.s.db.get<BaselineRow>('SELECT * FROM project_baselines WHERE id = ? AND project_id = ?', baselineId, projectId);
+    if (!row) throw notFound('Référence', baselineId);
+    return parseJson<{ items: BaselineItem[] }>(row.snapshot, { items: [] }).items;
+  }
+
   private currentBudget(project: Project, def: MethodDefinition, items: Item[]) {
     // Audit US-036 (D-335) : la recette unique du budget (pièces d'achat liées comptées), comme le module Finance.
     return snapshotBudget(projectBudget(def, items, project.fields));

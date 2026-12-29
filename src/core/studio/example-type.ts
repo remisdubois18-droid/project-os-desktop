@@ -1,6 +1,12 @@
 /** Types d'exemple des espaces facultatifs (D-799, D-801). */
-import type { FieldDef, MethodDefinition, ObjectTypeDef, WorkflowDef } from '../contracts/method';
+import type { FieldDef, MethodDefinition, ObjectTypeDef, RuleDef, WorkflowDef } from '../contracts/method';
 import { uniqueFieldKey, uniqueRefPrefix } from './editing';
+
+/** Contrôle d'un type : la fin ne précède pas le début (D-868). Une des deux dates vide : rien à dire. */
+export function endAfterStart(start: string, end: string, message: string): RuleDef {
+  const empty = (field: string): RuleDef['condition'] => ({ op: 'not', condition: { op: 'filled', field } });
+  return { key: 'fin_apres_debut', severity: 'error', message, condition: { op: 'any', conditions: [empty(start), empty(end), { op: 'gte', field: end, otherField: start }] } };
+}
 
 /** Ajoute un type d'exemple s'il manque : clé libre, préfixe libre, statuts sans écraser ceux d'une autre clé. */
 export function addExampleType(def: MethodDefinition, type: ObjectTypeDef, workflow?: WorkflowDef): string {

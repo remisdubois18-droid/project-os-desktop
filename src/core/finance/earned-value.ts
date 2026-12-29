@@ -29,6 +29,9 @@
  * `distributeLoad` (`workload.ts`) : aucune seconde répartition ici. Les bornes facultatives `start` / `end` de la tâche limitent le
  * prorata de la période en cours aux jours que la tâche y couvre (une tâche finie le 10 n'est pas comptée au prorata du mois le 16).
  *
+ * Référence du planning (D-865) : l'appelant fournit `shares`, `start` et `end` aux dates de la référence choisie ; `plannedDate` fait de même pour le
+ * prévu d'une ligne. Le calcul ne change pas : seules les dates du prévu changent.
+ *
  * Éléments écartés (annulés, sans coût, sans date, sans avancement) : hors de la VP, de la VA et du budget à l'achèvement ; leur
  * réalisé **daté jusqu'à la date d'état incluse** entre dans le CR (D-264, relance de la fiche) — le CPI baisse de l'argent dépensé
  * sans valeur acquise en face. Un réalisé sans date (de tout élément) ou daté après la date d'état reste hors du CR (D-265, question 6 :
@@ -36,7 +39,7 @@
  * après la date d'état d'une tâche comptée n'est pas dit. Leur nombre et leurs deux montants (compté, non compté) sont rendus avec la
  * raison. La sortie n'est faite que d'agrégats : aucun identifiant, titre ni nom. Les indices sont des constats, jamais une décision.
  */
-import type { EarnedValueSummary, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
+import type { EarnedValueReference, EarnedValueSummary, WorkloadPeriod, WorkloadPeriodKind } from '../contracts/api/finance';
 import { dayNumber, formatDateFr, fromDayNumber, isIsoDate } from '../domain/dates';
 import { MAX_DATE, MIN_DATE, workWeightBetween, type WorkCalendar } from '../domain/workdays';
 import { formatAmount, formatMoney, roundAmount } from './format';
@@ -87,6 +90,8 @@ export interface EarnedValueLineInput {
   planned: number | null;
   actual: number | null;
   date: string | null;
+  /** Date de la ligne dans la référence du planning (D-865) : celle de son prévu ; absente : `date`. Son payé garde `date`. */
+  plannedDate?: string | null;
   /** Ligne de catégorie « terminé » : son prévu est acquis. */
   done: boolean;
   cancelled?: boolean;
@@ -274,6 +279,8 @@ interface CountedLine {
   planned: number;
   actual: number;
   day: number;
+  /** Jour du prévu : celui de la référence du planning s'il y en a une (D-865). */
+  plannedDay: number;
   done: boolean;
 }
 
@@ -366,7 +373,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     if (l.cancelled) exclude('line', 'cancelled', own);
     else if (planned === 0 && actual === 0) exclude('line', 'noCost', own);
     else if (!l.date || !isIsoDate(l.date)) exclude('line', 'undated', own);
-    else lines.push({ planned, actual, day: dayNumber(l.date), done: l.done });
+    else lines.push({ planned, actual, day: dayNumber(l.date), plannedDay: dayNumber(l.plannedDate && isIsoDate(l.plannedDate) ? l.plannedDate : l.date), done: l.done });
   }
 
   /* Chiffres à la date d'état (montants bruts, arrondis ensuite). */
@@ -386,10 +393,8 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
   for (const l of lines) {
     bac += l.planned;
     if (l.done) ev += l.planned;
-    if (l.day <= asOf) {
-      pv += l.planned;
-      ac += l.actual;
-    }
+    if (l.plannedDay <= asOf) pv += l.planned;
+    if (l.day <= asOf) ac += l.actual;
   }
   let excludedSpent = 0;
   for (const a of excludedActuals) excludedSpent += a.amount; // déjà bornés à la date d'état
@@ -410,7 +415,7 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
     for (const s of t.shares) days.push(dayNumber(s.period.start), dayNumber(s.period.end));
     for (const a of t.actuals) if (a.day <= asOf) days.push(a.day);
   }
-  for (const l of lines) days.push(l.day);
+  for (const l of lines) days.push(l.day, l.plannedDay);
   for (const a of excludedActuals) days.push(a.day);
   let periods: WorkloadPeriod[] = [];
   if (days.length > 0) {
@@ -438,10 +443,8 @@ export function computeEarnedValue(input: EarnedValueInput): EarnedValueResult {
       for (const a of t.actuals) if (a.day >= ps && a.day <= pe && a.day <= asOf) actual += a.amount;
     }
     for (const l of lines) {
-      if (l.day >= ps && l.day <= pe) {
-        planned += l.planned;
-        if (l.day <= asOf) actual += l.actual;
-      }
+      if (l.plannedDay >= ps && l.plannedDay <= pe) planned += l.planned;
+      if (l.day >= ps && l.day <= pe && l.day <= asOf) actual += l.actual;
     }
     for (const a of excludedActuals) if (a.day >= ps && a.day <= pe) actual += a.amount;
     plannedRun += planned;
@@ -595,6 +598,8 @@ export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): 
     excluded: [],
     explanations: [],
     message: { not_configured: EARNED_VALUE_TEXT.notConfigured, unavailable: EARNED_VALUE_TEXT.unavailable, restricted: EARNED_VALUE_TEXT.restricted }[state],
+    reference: null,
+    references: [],
   };
 }
 
@@ -604,7 +609,7 @@ export function earnedValueHidden(state: EarnedValueHiddenState, asOf: string): 
  */
 export function earnedValueShown(
   result: EarnedValueResult,
-  options: { peopleReason: 'counted' | 'no_rate' | 'no_load'; linesCounted: boolean; currency: string; notes: readonly { key: string; text: string }[] },
+  options: { peopleReason: 'counted' | 'no_rate' | 'no_load'; linesCounted: boolean; currency: string; notes: readonly { key: string; text: string }[]; reference?: EarnedValueReference | null; references?: readonly EarnedValueReference[] },
 ): EarnedValueSummary {
   return {
     status: 'shown',
@@ -627,6 +632,8 @@ export function earnedValueShown(
     excluded: result.excluded.map((e) => ({ ...e })),
     explanations: [...result.explanations.map((e) => ({ key: e.key as string, text: e.text })), ...options.notes.map((n) => ({ ...n }))],
     message: options.peopleReason === 'no_rate' ? EARNED_VALUE_TEXT.noRate : options.peopleReason === 'no_load' ? EARNED_VALUE_TEXT.noLoad : null,
+    reference: options.reference ?? null,
+    references: [...(options.references ?? [])],
   };
 }
 
@@ -641,4 +648,26 @@ export function earnedValueUnratedText(o: { unit: string; unratedQuantity: numbe
     o.unratedLoad > 0 ? `Charge sans taux appliqué : ${formatAmount(roundAmount(o.unratedLoad))} ${o.unit}, hors du coût budgété.` : null,
   ].filter((x): x is string => x !== null);
   return parts.length > 0 ? parts.join(' ') : null;
+}
+
+/**
+ * D'où vient le prévu (D-865, constat MA-01) : dates d'une référence du planning, ou dates actuelles. Avec les dates actuelles, une tâche repoussée
+ * n'a plus de retard : c'est dit. `apart` : tâches et lignes comptées à leurs dates actuelles faute de dates dans la référence.
+ */
+export function earnedValueReferenceText(o: { reference: EarnedValueReference | null; hasReferences: boolean; apart: number; removed: number }): string {
+  if (!o.reference) {
+    return o.hasReferences
+      ? 'Le prévu suit les dates actuelles, à votre choix : une tâche repoussée n’y montre plus son retard.'
+      : 'Aucune référence du planning n’est enregistrée : le prévu suit les dates actuelles, et une tâche repoussée n’y montre plus son retard. Enregistrez une référence dans la rubrique « Références du planning ».';
+  }
+  const parts = [
+    `Le prévu suit les dates de la référence n° ${o.reference.number} « ${o.reference.label} » : une tâche ou une ligne du budget repoussée depuis garde son retard. Les montants prévus restent ceux d’aujourd’hui.`,
+    o.apart > 0
+      ? o.apart > 1
+        ? `${o.apart} éléments ajoutés depuis, ou sans date dans cette référence, comptent à leurs dates actuelles.`
+        : '1 élément ajouté depuis, ou sans date dans cette référence, compte à ses dates actuelles.'
+      : null,
+    o.removed > 0 ? (o.removed > 1 ? `${o.removed} éléments supprimés depuis ne sont plus comptés.` : '1 élément supprimé depuis n’est plus compté.') : null,
+  ];
+  return parts.filter((x): x is string => x !== null).join(' ');
 }

@@ -47,7 +47,11 @@ describe('procurement : module en lecture (mode individuel)', () => {
       fields: { numero: 'M-1', titulaire: fo.id, montant_initial: 1000, plafond: 1000, date_fin: '2030-12-31', preavis_jours: 60 },
     });
     expect(mc.fields.date_limite_preavis).toBe('2030-11-01');
-    await app.call('items.create', { projectId: p.id, typeKey: 'avenant', title: 'Avenant 1', fields: { marche: mc.id, montant: 200 } });
+    const av = await app.call('items.create', { projectId: p.id, typeKey: 'avenant', title: 'Avenant 1', fields: { marche: mc.id, montant: 200 } });
+    // D-866 : pas encore signé, il ne compte pas ; signé, il compte. Le marché est signé avant qu'on y commande.
+    expect((await app.call('procurement.summary', { projectId: p.id })).contracts[0]).toMatchObject({ amendmentsTotal: 0, amendmentsPending: 200, current: 1000 });
+    await app.call('items.transition', { id: av.id, rev: av.rev, to: 'en_cours' });
+    await app.call('items.transition', { id: mc.id, rev: mc.rev, to: 'notifie' });
     const ligne = await app.call('items.create', { projectId: p.id, typeKey: 'ligne_budgetaire', title: 'Ligne 1', fields: { montant_prevu: 5000 } });
     const bc = await app.call('items.create', { projectId: p.id, typeKey: 'commande', title: 'Commande 1', fields: { marche: mc.id, montant: 850, ligne_budgetaire: ligne.id } });
     await passerCommande((m, q) => app.call(m as never, q as never), bc.id);

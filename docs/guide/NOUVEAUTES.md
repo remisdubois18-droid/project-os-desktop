@@ -26,6 +26,22 @@ Ce qui change pour vous d’une version à l’autre de Project OS, la plus réc
 - Une de vos étapes de déroulé approche : une notification vous prévient dix minutes avant, même si vous êtes dans une autre application.
 - Vous changez la date d’une vague de déploiement : son déroulé se décale d’autant de jours, à la même heure, tant qu’il n’est pas lancé.
 
+### Budget, achats et argent à recevoir
+
+- « Valeur acquise » garde le retard d’une tâche repoussée : le prévu suit une référence du planning, écrite à côté et au choix.
+- Un avenant pas encore signé ne change plus le montant du marché. Il est montré à part.
+- L’application signale une commande ou une facture sur un marché pas encore signé.
+- Vous avez écrit la date de paiement sur la fiche d’une facture ? Un bouton la passe à « Payée ».
+- Un financement « À demander » n’est plus compté comme demandé.
+- Une demande acceptée devient un projet : son coût prévu remplit l’enveloppe du budget.
+
+### Dates, sprints et réunions
+
+- Le suivi des sprints prévient quand deux sprints sont en cours ou que leurs dates se croisent.
+- Une échéance posée par un automatisme évite les jours non travaillés.
+- Une vague, une session de formation ou une preuve ajoutée depuis le Studio ne peut plus finir avant d’avoir commencé.
+- Le compte rendu donne le statut d’une décision que le registre ne dit pas encore prise.
+
 ## 0.10.6
 
 ### Recherche

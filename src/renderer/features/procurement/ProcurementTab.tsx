@@ -120,6 +120,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
       <dl className="procurement-figures">
         <Figure label="Montant initial" value={c.initial} currency={s.currency} how={how('initial')} testId="initial" />
         <Figure label={`Avenants (${c.amendmentsCount})`} value={c.amendmentsTotal} currency={s.currency} how={how('amendments')} testId="avenants" />
+        {c.amendmentsPendingCount > 0 && <Figure label={`Avenants pas encore signés (${c.amendmentsPendingCount})`} value={c.amendmentsPending} currency={s.currency} how={undefined} testId="avenants-en-attente" />}
         <Figure label="Montant actuel" value={c.current} currency={s.currency} how={how('current')} testId="actuel" />
         <Figure label="Part des avenants" value={c.amendmentShare} currency={null} how={how('amendment_share')} testId="part-avenants" />
         <Figure label="Commandé" value={c.ordered} currency={s.currency} how={how('ordered')} testId="commande" />
@@ -175,7 +176,7 @@ export function ContractCard({ c, s, ctx, writable, notice }: { c: ProcurementCo
               </tr>
             </thead>
             <tbody>
-              {[...amendments.map((a) => ({ ...a, nature: 'Avenant', note: '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))].map((r) => (
+              {[...amendments.map((a) => ({ ...a, nature: 'Avenant', note: a.pending ? 'Pas encore signé' : '' })), ...pieces.map((p) => ({ ...p, nature: KIND_LABELS[p.kind], note: pieceNote(p) }))].map((r) => (
                 <tr key={r.id} data-item-ref={r.ref} className={r.excluded ? 'finance-excluded' : undefined}>
                   <td className="ref">{r.ref}</td>
                   <td>{r.nature}</td>
