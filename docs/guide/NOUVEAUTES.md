@@ -2,7 +2,14 @@
 
 Ce qui change pour vous d’une version à l’autre de Project OS, la plus récente en premier. Votre version est rappelée en haut de cet onglet.
 
-## 0.10.5 — en préparation
+## 0.10.6 — en préparation
+
+### Menu au choix
+
+- Choisissez votre menu de gauche dans Paramètres, « Apparence » : complet, liste courte, groupes à ouvrir ou deux colonnes. Sans choix de votre part, rien ne change.
+- Dans les trois derniers, « Enregistrements » s’ouvre depuis « Réunions ». Dans un projet, « Changements » et « Suivi des changements » n’en font plus qu’une, avec deux affichages. « Livrables » aussi.
+
+## 0.10.5
 
 ### Trouver plus vite
 

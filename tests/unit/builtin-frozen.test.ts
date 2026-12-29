@@ -66,6 +66,9 @@ const FROZEN: Record<string, string> = {
 
 /** Versions courantes (empreinte mise à jour uniquement en même temps que le numéro de version). */
 const CURRENT: Record<string, string> = {
+  // Remise de la 0.10.5 (revue par type de projet, 28/12).
+  'builtin.simple@1.18.0': '2e977623d5aa1c630b8db951334917de4f119674fc8244112af9e5e31e02bae6',
+  'builtin.phases@1.16.0': '52dd5efa41547a63ba5b62ef8437c6cd234eda70eec4c4bfe733f19b8462e2ff',
   // Suite de STU-08 (2026-12-23) : mêmes champs pour la méthode vierge.
   'builtin.blank@1.2.0': '0b21fce9735d307803e976c02761a7e0f20677e5b3b2176f97c39220761526cf',
   // TL1 (2026-10-30) : « Tableau libre » 1.2.0 = 1.0.0 + responsable, début, échéance (1.1.0 jamais diffusée).

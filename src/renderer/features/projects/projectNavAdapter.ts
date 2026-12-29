@@ -20,7 +20,7 @@
  */
 import { useState } from 'react';
 import { isDecisionListView } from '../../../core/decisions';
-import { registerHolderOf } from '../../../core/ui/register-views';
+import { registerHolderOf, TWIN_SCREENS, twinViewOf } from '../../../core/ui/register-views';
 import type { Item } from '../../../core/contracts/entities';
 import type { MethodDefinition, ViewDef } from '../../../core/contracts/method';
 import { findType } from '../../../core/domain/method-model';
@@ -61,7 +61,17 @@ export const SPACE_PURPOSES: Record<ProjectSpace, string> = {
 export interface NavTab {
   key: string;
   label: string;
+  /** Rubriques réunies en une (D-815) : leurs affichages, le premier portant la clé de la rubrique. */
+  views?: NavTab[];
+  /** Rubrique réunie : son autre nom, dans le menu complet, pour la recherche. */
+  aliases?: string;
 }
+
+/** Rubriques que l'écran sait afficher : une rubrique réunie compte pour chacun de ses affichages, sous son nom à elle. */
+export const shownTabs = (groups: readonly NavGroup[]): NavTab[] => groups.flatMap((g) => g.tabs.flatMap((t) => (t.views ? t.views.map((v) => ({ key: v.key, label: t.label })) : [t])));
+/** Rubrique du menu qui porte une clé affichée. */
+export const menuTabOf = (groups: readonly NavGroup[], key: string | null): NavTab | undefined => groups.flatMap((g) => g.tabs).find((t) => holdsTab(t, key));
+const holdsTab = (tab: NavTab, key: string | null): boolean => tab.key === key || !!tab.views?.some((v) => v.key === key);
 
 /** Un espace du menu du projet et ses rubriques, dans l'ordre. */
 export interface NavGroup {
@@ -161,6 +171,8 @@ export interface ProjectNavInput {
   proposals: boolean;
   /** Réception partielle (`project.copy`) : seules les vues honnêtes, la fiche et l'historique. */
   copy: boolean;
+  /** Hors du menu complet (D-815) : les rubriques qui montrent les mêmes éléments n'en font qu'une. */
+  merged?: boolean;
 }
 
 /**
@@ -188,12 +200,20 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
     return holder !== null && moduleKeys.has(holder);
   };
   const views = (copy ? def.views.filter((v) => v.kind !== 'kanban') : def.views).filter((v) => !(register && isDecisionListView(def, v)) && !absorbed(v));
+  // D-815 : la rubrique réunie prend la place de la liste ; sans liste jumelle, le module garde la sienne et son nom.
+  const twins = (input.merged ? TWIN_SCREENS : []).flatMap((twin) => {
+    const list = twinViewOf(def, twin);
+    const module = modules.find((t) => t.key === twin.module);
+    if (!module || !list || !views.includes(list)) return [];
+    const key = `tab:${twin.module}`;
+    return [{ module: module.key, list, tab: { key, label: twin.label, aliases: module.label, views: [{ key, label: twin.first }, { key: `view:${list.key}`, label: 'Liste complète' }] } }];
+  });
   const pushViews = (space: ProjectSpace) => {
-    for (const v of views) if (viewSpace(def, v) === space) push(space, { key: `view:${v.key}`, label: v.label });
+    for (const v of views) if (viewSpace(def, v) === space) push(space, twins.find((t) => t.list === v)?.tab ?? { key: `view:${v.key}`, label: v.label });
   };
   const pushModules = (space: ProjectSpace) => {
     for (const [k, s] of MODULE_SPACES) {
-      if (s !== space) continue;
+      if (s !== space || twins.some((x) => x.module === k)) continue;
       const t = modules.find((m) => m.key === k);
       if (t) push(space, { key: `tab:${t.key}`, label: t.label });
     }
@@ -234,7 +254,7 @@ export function projectNavGroups(input: ProjectNavInput): NavGroup[] {
 
 /** Espace qui contient une rubrique, pour l'écran, les essais et la mémoire de session ; `undefined` si absente. */
 export function spaceOfTab(groups: readonly NavGroup[], tabKey: string): ProjectSpace | undefined {
-  return groups.find((g) => g.tabs.some((t) => t.key === tabKey))?.key;
+  return groups.find((g) => g.tabs.some((t) => holdsTab(t, tabKey)))?.key;
 }
 
 /* ------------------------------------------------------- UI-10 : mémoire de navigation de session */
@@ -298,7 +318,7 @@ export function forgetNavTab(projectId: string, tab: string): void {
  */
 export function entryTabOf(projectId: string, group: NavGroup): string | undefined {
   const remembered = sessionFor(projectId).spaceTabs.get(group.key);
-  return remembered && group.tabs.some((t) => t.key === remembered) ? remembered : group.tabs[0]?.key;
+  return remembered && group.tabs.some((t) => holdsTab(t, remembered)) ? remembered : group.tabs[0]?.key;
 }
 
 /**
