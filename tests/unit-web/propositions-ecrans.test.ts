@@ -57,7 +57,7 @@ const { AssistantPage } = await import('../../src/renderer/features/providers/As
 const { AssistantCard } = await import('../../src/renderer/features/meetings/ReviewPanel');
 const { MeetingProposalsPanel } = await import('../../src/renderer/features/providers/MeetingProposalsPanel');
 const { subscribeStatusReached } = await import('../../src/renderer/features/projects/status-repeat/status-events');
-const { ASK_PROPOSAL_EXCERPT_PREFIX } = await import('../../src/core/providers/ask-proposals');
+const { appProposalExcerpt, ASK_PROPOSAL_EXCERPT_PREFIX } = await import('../../src/core/providers/ask-proposals');
 
 const definition = {
   objectTypes: [
@@ -245,6 +245,15 @@ describe('phrases d’une proposition (assistant-17, assistant-24, assistant-25,
     const [before, after] = html.split('<summary>Détails</summary>');
     expect(before).not.toContain('SHA-256');
     expect(after).toContain('SHA-256');
+  });
+
+  it('déposée par l’application Claude (D-1141) : qui propose, pourquoi, et rien sans vous', () => {
+    const p = proposal({ payload: { title: 'Réserver la salle', fields: {} }, onlyHere: true, sourceLabel: 'Application Claude', sourceExcerpt: appProposalExcerpt('claude', 'La réunion approche.') });
+    const html = renderToStaticMarkup(createElement(ProposalRow, { p, ctx: ctx(), onDone: noop }));
+    expect(html).toContain('Pourquoi, selon Claude : La réunion approche.');
+    expect(html).toContain('Proposé depuis l’application Claude. Vérifiez avant de valider : rien n’est appliqué sans vous.');
+    expect(html).toContain('Déposée par Claude le');
+    expect(html).not.toContain('Proposée par Camille');
   });
 
   it('les mêmes mots pour décider : « Accepter » et « Rejeter », avec l’endroit exact du rejet', async () => {

@@ -76,7 +76,7 @@ export type ProposalCreateParams =
 /** Genre du lien posé de l'élément créé vers la source de la proposition (réunion, document…). */
 export const PRODUCED_BY_LINK_KIND = 'produced_by';
 
-const STALE_MESSAGE = 'Proposition périmée : ce qu’elle change a été modifié depuis, ou l’élément a été supprimé. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
+export const STALE_MESSAGE = 'Proposition périmée : ce qu’elle change a été modifié depuis, ou l’élément a été supprimé. Rien n’a été modifié ; rejetez-la ou demandez une nouvelle proposition.';
 
 /** Ce que la péremption lit de l'objet visé. */
 interface TargetRow {
@@ -133,8 +133,34 @@ const toProposal = (r: ProposalRow): Proposal => ({
   sourceLabel: r.source_label ?? null,
 });
 
+/**
+ * Propositions gardées sur ce poste, hors du projet, jusqu'à la décision de la personne (D-1141). Tenues par un autre module ; elles se lisent et se
+ * jugent comme les autres.
+ */
+export interface WaitingProposals {
+  list(params: { projectId: string; status?: ProposalStatus[] | undefined; sourceKind?: string | undefined; sourceId?: string | undefined }): Proposal[];
+  /** Fait entrer la proposition dans le projet et rend son identifiant ; `null` : elle n'est pas d'ici. Dans la transaction de l'acceptation. */
+  enter(id: string): string | null;
+  /** `null` : elle n'est pas d'ici. */
+  reject(id: string, note: string | null): Proposal | null;
+}
+
 export class ProposalService {
+  waiting: WaitingProposals | null = null;
+
   constructor(private readonly s: WorkspaceSession) {}
+
+  /** Tout ce que la personne peut juger : propositions du projet, et celles gardées sur ce poste. */
+  listAll(params: Parameters<ProposalService['list']>[0]): Proposal[] {
+    const here = this.waiting?.list(params) ?? [];
+    const own = this.list(params);
+    return here.length ? [...own, ...here].sort((a, b) => (a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0)) : own;
+  }
+  /** Vrai si ce que la proposition remplace a changé (`isStale`). */
+  staleNow(p: Proposal): boolean {
+    if (p.kind === 'create') return false;
+    return isStale(p, this.s.db.get<TargetRow>('SELECT title, state, fields, deleted_at FROM items WHERE id = ?', p.targetItemId));
+  }
 
   get(id: string): Proposal {
     const row = this.s.db.get<ProposalRow>('SELECT * FROM proposals WHERE id = ?', id);
@@ -280,7 +306,7 @@ export class ProposalService {
   accept(params: { id: string; overrides?: { title?: string | undefined; fields?: FieldValues | undefined } | undefined; note?: string | undefined }): { proposal: Proposal; item: Item } {
     this.assertHumanDecision();
     return this.s.tx(() => {
-      const p = this.get(params.id);
+      const p = this.get(this.waiting?.enter(params.id) ?? params.id);
       return this.decide(p, { mode: 'human', decidedBy: this.s.actor.name, note: params.note?.trim() || null, overrides: params.overrides });
     });
   }
@@ -435,6 +461,8 @@ export class ProposalService {
   reject(params: { id: string; note?: string | undefined }): Proposal {
     this.assertHumanDecision();
     return this.s.tx(() => {
+      const here = this.waiting?.reject(params.id, params.note?.trim() || null);
+      if (here) return here;
       const p = this.get(params.id);
       if (p.status !== 'pending') throw new PosError('CONFLICT', 'Cette proposition a déjà été traitée.');
       this.s.projects.assertWritable(this.s.projects.get(p.projectId));

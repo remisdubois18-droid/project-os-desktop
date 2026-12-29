@@ -54,6 +54,14 @@ const ARGS = {
   chercher: z.strictObject({ texte: z.string().trim().min(2).max(QUERY_MAX), projet: id.optional() }),
 } as const;
 
+/** Types qui se lisent : une réunion est un élément comme un autre pour la méthode, mais n'est jamais lue ici. */
+export const readableTypes = (method: MethodDefinition): ObjectTypeDef[] => method.objectTypes.filter((t) => !t.traits.includes('meeting'));
+/** Éléments qui se lisent, hors corbeille. Un élément d'un type que la méthode ne connaît plus n'en est pas. */
+export function readableItems(s: WorkspaceSession, method: MethodDefinition, projectId: string): Item[] {
+  const types = new Set(readableTypes(method).map((t) => t.key));
+  return s.items.list({ projectId }).filter((i) => i.deletedAt === null && types.has(i.typeKey));
+}
+
 /** Refus dit à l'application ; ne nomme jamais ce qui n'est pas ouvert. */
 export class ReadRefusal extends Error {}
 
@@ -61,6 +69,8 @@ export interface ReadScope {
   app: ReaderApp;
   projectIds: readonly string[];
   classes: readonly DataClassKey[];
+  /** L'application peut proposer des changements (D-1140). */
+  propose: boolean;
 }
 export interface ReadResult {
   text: string;
@@ -131,7 +141,7 @@ export class ProjectReading {
     this.#today = s.today();
   }
 
-  async run(name: ReadToolName, raw: unknown): Promise<ReadResult> {
+  async run(name: Exclude<ReadToolName, 'proposer'>, raw: unknown): Promise<ReadResult> {
     const parsed = ARGS[name].safeParse(raw ?? {});
     if (!parsed.success) throw new ReadRefusal(`Demande refusée : vérifiez ${parsed.error.issues.map((i) => (i.path.length ? `« ${String(i.path[0])} »` : 'les paramètres')).slice(0, 3).join(', ')}.`);
     switch (name) {
@@ -234,14 +244,11 @@ export class ProjectReading {
     return { text: d.render(this.#mask), projectIds: [projectId], items: 0 };
   }
 
-  /** Types qui se lisent : une réunion est un élément comme un autre pour la méthode, mais n'est jamais lue ici. */
   #typesOf(p: OpenProject): ObjectTypeDef[] {
-    return p.method.objectTypes.filter((t) => !t.traits.includes('meeting'));
+    return readableTypes(p.method);
   }
-  /** Éléments qui se lisent, hors corbeille. Un élément d'un type que la méthode ne connaît plus n'en est pas. */
   #itemsOf(p: OpenProject): Item[] {
-    const types = new Set(this.#typesOf(p).map((t) => t.key));
-    return this.s.items.list({ projectId: p.project.id }).filter((i) => i.deletedAt === null && types.has(i.typeKey));
+    return readableItems(this.s, p.method, p.project.id);
   }
 
   #facts(p: OpenProject): (item: Item) => Facts {
@@ -305,6 +312,10 @@ export class ProjectReading {
     this.#heading(d, p);
     this.#line(d.say('\n'), p, item, this.#facts(p)(item));
     this.#values(d, p, item, DATA_CLASS_KEYS, '\n');
+    if (this.scope.propose) {
+      const next = this.s.items.availableTransitions(item.id).map((t) => findState(findWorkflow(p.method, item.typeKey), t.to)?.label ?? t.to);
+      for (const [i, label] of [...new Set(next)].entries()) d.say(i === 0 ? '\nÉtats possibles ensuite : ' : ', ').value(label);
+    }
     d.say(`\n${this.#classesLine()}`);
     return { text: d.render(this.#mask), projectIds: [p.project.id], items: 1 };
   }
