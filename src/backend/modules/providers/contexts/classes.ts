@@ -85,6 +85,12 @@ function amountFields(method: MethodDefinition, typeKey: string): { fields: Amou
   return { fields: read(AMOUNT_PARTS.risk, risks === undefined ? undefined : validateRisksConfig(risks).config?.types.find((t) => t.typeKey === typeKey)), currency, cfg: null };
 }
 
+/** Champs de montant d'un type (D-1356) : ceux de la classe « montants », et tout nombre présenté comme un montant. */
+export function amountKeysOf(method: MethodDefinition, typeKey: string): Set<string> {
+  const shown = (findType(method, typeKey)?.fields ?? []).filter((f) => f.format === 'amount').map((f) => f.key);
+  return new Set([...amountFields(method, typeKey).fields.map((f) => f.key), ...shown]);
+}
+
 export function declaredValuesOf(method: MethodDefinition, typeKey: string, fields: FieldValues): DeclaredValue[] {
   const type = findType(method, typeKey);
   if (!type) return [];

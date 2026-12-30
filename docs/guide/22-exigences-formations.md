@@ -128,6 +128,8 @@ Ouvrez le volet **Réunions et communication** du projet, puis **Invités et pro
 **À savoir :**
 
 - Deux moments qui se croisent dans une même salle, ou pour la même personne qui anime, sont signalés au-dessus de la grille et dans leur case.
+- Un moment peut passer minuit, par exemple « 22 h à 1 h ». Il est comparé à ceux du lendemain.
+- **Accueil** trouve aussi une personne qui n’avait pas répondu ou avait dit non. Sa ligne le précise, et vous pouvez cocher son arrivée.
 - Le logiciel ne lit pas les réponses reçues par courriel : vous les notez.
 - Une personne peut être invitée à tout l’événement ou à certains moments seulement.
 - Le nom d’un invité n’entre pas dans la liste des personnes. N’écrivez que ce qui sert à l’accueillir.

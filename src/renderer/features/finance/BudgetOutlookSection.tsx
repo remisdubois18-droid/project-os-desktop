@@ -11,6 +11,7 @@ import type {
 } from '../../../core/contracts/api/finance';
 import { BUDGET_NOT_TRACKED, outlookColumns } from '../../../core/finance/budget-export';
 import { formatMoney } from '../../../core/finance/format';
+import { remainder, slackBetween } from '../../../core/vat';
 import { Chart } from '../../components/chart/Chart';
 import type { ChartModel } from '../../components/chart/model';
 
@@ -61,7 +62,7 @@ export function budgetYearChartModel(summary: BudgetSummary): ChartModel {
 /**
  * Audit du 21/12/2026 (NOV-12) : phrase de tête du budget, en mots — enveloppe, montants suivis (commandé, payé…) et reste
  * disponible. Pure (essais). Le reste disponible est l'enveloppe moins, pour chaque ligne comptée, le plus grand de son commandé
- * et de son payé (un paiement sans commande compte aussi) : une soustraction d'affichage, les montants venant du serveur. Sans
+ * (moins les avoirs, D-1215) et de son payé (un paiement sans commande compte aussi) : une soustraction d'affichage, les montants venant du serveur. Sans
  * commandé ni payé suivis par la méthode, pas de « Reste disponible » (rien d'engagé ne se lit). Sans enveloppe déclarée par la
  * méthode : les montants seuls ; enveloppe déclarée mais vide : `envelopeMissing` (l'écran propose de la saisir).
  */
@@ -76,8 +77,9 @@ export function budgetHeadline(summary: BudgetSummary): BudgetHeadline {
   const env = summary.envelope;
   if (!env || env.value === null) return { parts: amounts, envelopeLabel: env?.label ?? null, envelopeMissing: !!env };
   const spentKeys = tracked.map((m) => m.key).filter((k): k is 'committed' | 'actual' => k === 'committed' || k === 'actual');
-  const engaged = summary.lines.filter((l) => !l.excluded).reduce((n, l) => n + Math.max(0, ...spentKeys.map((k) => l[k] ?? 0)), 0);
-  const remaining = spentKeys.length > 0 ? [{ key: 'remaining', label: 'Reste disponible', value: Math.round((env.value - engaged) * 100) / 100 }] : [];
+  const engaged = summary.lines.filter((l) => !l.excluded).reduce((n, l) => n + Math.max(0, ...spentKeys.map((k) => (l[k] ?? 0) - (k === 'committed' ? (l.credited ?? 0) : 0))), 0);
+  const slack = Math.max(0, ...spentKeys.map((k) => slackBetween(summary.converted, k, 'envelope')));
+  const remaining = spentKeys.length > 0 ? [{ key: 'remaining', label: 'Reste disponible', value: remainder(Math.round((env.value - engaged) * 100) / 100, slack) }] : [];
   return { parts: [{ key: 'envelope', label: env.label, value: env.value }, ...amounts, ...remaining], envelopeLabel: env.label, envelopeMissing: false };
 }
 

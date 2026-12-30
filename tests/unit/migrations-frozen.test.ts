@@ -498,6 +498,8 @@ const INTEGRATED: Record<string, string> = {
   'projecttemplates.0001_modeles_de_projet': 'bfae98eb0f4a2b9dfedf76249ab63629c3bd7d2bfbc4e1c72c19f2b575f2d515',
   // D-714 (2026-12-27) : modèles de page, de rapport, de sondage et de tâche, table neuve (DDL seul).
   'worktemplates.0001_autres_modeles': '0b72d23215169cb2164597c8e0bb71ac5cad85c32aefe46c7e8f36482ccc75b0',
+  // D-1345 (2026-12-30) : une sorte de plus, table refaite ligne à ligne, déclencheurs des autres modules remis.
+  'worktemplates.0002_abaques': '282a37a59dd96dabb887cf82b5c64a7ce9feb0126784b894177f88decb74138d',
   // D-738 (2026-12-27) : versions précédentes des modèles, table neuve et ses quatre déclencheurs.
   'bookings.0001_materiel_et_salles': '4ea3fc6413833da9865dd83fae4995036bc195c826146d40921e201f6a9f63d8',
   // D-820 (2026-12-29) : lien entre les réservations faites en une fois, une colonne et son index (DDL seul).
@@ -545,6 +547,8 @@ const INTEGRATED: Record<string, string> = {
   'connectors.0020_secrets_a_oublier': '98c65c67f95cf98efb880b1c2279997381a8d0650d02db9b31df399d87bd72d7',
   // D-1020 : état et surveillance des connexions ; table créée vide, aucune lecture.
   'connectors.0021_sante_connexions': 'd1bcd0f8242e9fc2baec27fc290f03a19fb27dac03b066425d461e7db1c1ba2d',
+  // D-1350, D-1351 : avis automatiques et outil « webhook » ; tables des canaux reconstruites à l'identique, deux tables créées vides.
+  'connectors.0022_avis_automatiques': 'f7eba61ea4fbcdafabd798064f484006221241ade11b326c19c58e8dfd94d172',
   // Équipe : registre des changements échangés (D-532).
   'team.0201_changes': 'c02d69bd52cf31c7a0bba0ed77fd9d199105c4a6f18cf45f1380478f473bd30e',
   // Automatismes d'un projet (D-603) : trois tables nouvelles, aucune lecture.
@@ -595,11 +599,15 @@ const INTEGRATED: Record<string, string> = {
   'providers.0014_lecture_par_une_application': 'eef2b81ea01dbb51077d64b5afed7855a376b6bd966ea3f35624a34a7ab4279c',
   // D-1105 et D-1107 : tâche personnelle qui se répète, fiches suivies ; propre au poste.
   'myday.0002_repeat_follow': '642f7037e5e5383aadeab781513032b46932deb321ac595658b88662412ff45e',
+  // D-1335 : changements datés d'un taux ; colonne remplie par sa valeur de départ, propre au poste, aucune lecture.
+  'resources.0004_dated_rates': '0daf6cdaf4fcef3474a39b00b581ebe2e0bc3b248cbf5eb9ebf80e9f5ab47a11',
   // D-1031 : pièces jointes retirées, gardées dans la corbeille ; propre au poste.
   'trash.0003_files': '40f41731b1853529e3e6bd4d462ac5645a8aa82646a9fbb3af5ec9735bc146ea',
   // D-1010 à D-1012 : ce que l'IA peut recevoir d'un projet ; table neuve, aucune lecture.
   'providers.0015_regles_ia_du_projet': 'f54aaf23b77ba066d00678e120b866b778b0810a027fab1d9446d89862f7ccc0',
   'providers.0016_propositions_d_une_application': '5d95243c77a63e120df5df59ceb31eebe7e0eaa308e1809f68295e83d8a2c481',
+  // D-1246 : son supprimé à la main.
+  'recordings.0016_removed_by_hand': '5f3f29d9755de13193225549e706ae8897b1e154f726caf1040e71ae64adb09c',
 };
 
 /**

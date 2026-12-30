@@ -74,6 +74,14 @@ export function MenuButton({ label, ariaLabel, entries, testId, size, shortcut, 
     l.style.top = '0px';
     l.style.maxHeight = `${Math.max(120, window.innerHeight - 2 * MARGIN)}px`;
     l.style.overflowY = 'auto';
+    // Sous un titre de colonne qui suit la page (D-1295), « position: fixed » partirait de ce titre et serait coupée par le tableau :
+    // la liste passe alors devant tout, où ses mesures repartent du coin de la fenêtre.
+    const origin = l.getBoundingClientRect();
+    if ((origin.left !== 0 || origin.top !== 0) && !l.popover) {
+      Object.assign(l.style, { bottom: 'auto', color: getComputedStyle(l).color });
+      l.popover = 'manual';
+      l.showPopover();
+    }
     const w = l.offsetWidth;
     const h = l.offsetHeight;
     // Un bouton trop près de la barre de gauche ouvre sa liste vers la droite, au lieu de recouvrir la barre.

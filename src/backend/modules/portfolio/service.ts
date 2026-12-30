@@ -40,7 +40,7 @@ import { editionsOutOfProgress } from '../../../core/reports/edition-progress';
 import { NO_PEOPLE_SOURCE, PEOPLE_DIRECTORY_SERVICE, type PeopleDirectorySource } from '../../../core/people';
 import { NO_ASSIGNMENTS_SOURCE, RESOURCE_ASSIGNMENTS_SERVICE, type ResourceAssignmentsSource } from '../../../core/resources';
 import { NO_REMAINING_SOURCE, TIMESHEETS_REMAINING_SERVICE, type WorkloadRemainingSource } from '../../../core/timesheets';
-import { brokenEdges, loadChange, shiftProjectItems } from '../../../core/portfolio/project-shift';
+import { brokenEdges, limitChange, loadChange, shiftProjectItems } from '../../../core/portfolio/project-shift';
 import { computeRoadmapRow } from '../../../core/portfolio/roadmap';
 import { levelShared } from '../../../core/portfolio/shared-leveling';
 import { simulateWorkloadScenario, type WorkloadScenarioBase } from '../../../core/portfolio/workload-scenario';
@@ -973,7 +973,8 @@ export class PortfolioService {
     const input = base.projects.find((p) => p.project.id === projectId);
     if (!input) throw new PosError('NOT_FOUND', 'Ce projet n’est pas dans la feuille de route.');
     const ctx = this.edgeContext(cache, today);
-    const shifted = shiftProjectItems(input.def, input.items, days, today, (item) => ctx.calendarOf!({ item, def: input.def, project: input.project }));
+    const calendarOf = (item: Item) => ctx.calendarOf!({ item, def: input.def, project: input.project });
+    const shifted = shiftProjectItems(input.def, input.items, days, today, calendarOf);
     const moved = new Map(shifted.items.map((i) => [i.id, i]));
     const links = this.ownedLinks(this.selected(cache, includeClosed).map((p) => p.id));
     cache.ensureItems(links.flatMap((l) => [l.fromId, l.toId]));
@@ -997,6 +998,7 @@ export class PortfolioService {
       past: shifted.past,
       unread: shifted.unread,
       ...brokenEdges(buildEdges(links, ctx, today), buildEdges(links, tried, today)),
+      ...limitChange(input.def, input.items, shifted.items, calendarOf),
       ...loadChange(load(base.projects), load(base.projects.map((p) => (p === input ? { ...p, items: shifted.items } : p)))),
     };
   }

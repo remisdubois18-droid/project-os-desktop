@@ -15,7 +15,7 @@ describe('liste des chapitres', () => {
     expect(GUIDE_CHAPTERS[0]!.title).toBe('Départ rapide');
     expect(GUIDE_GROUPS.map((g) => g.label)).toEqual(['Pour commencer', 'Au quotidien', 'Piloter', 'À plusieurs', 'Régler et relier', 'Le Studio pas à pas', 'Pour le service informatique', 'Les mots']);
     expect(GUIDE_GROUPS.find((g) => g.label === 'À plusieurs')!.chapters.map((c) => c.file)).toEqual(['17-equipe', '16-partage-de-projet']);
-    expect(GUIDE_GROUPS.find((g) => g.label === 'Pour le service informatique')!.chapters[0]!.file).toBe('SERVEUR-EQUIPE');
+    expect(GUIDE_GROUPS.find((g) => g.label === 'Pour le service informatique')!.chapters.map((c) => c.file)).toEqual(['SERVEUR-EQUIPE', 'MODELES-RGPD', 'exploitation/microsoft-365-dsi', 'exploitation/google-administrateur']);
     expect(new Set(GUIDE_CHAPTERS.map((c) => c.title)).size).toBe(GUIDE_CHAPTERS.length);
     for (const c of GUIDE_CHAPTERS) expect(c.title, c.file).not.toBe('Chapitre');
   });

@@ -21,7 +21,8 @@ describe('mise à jour, droits perdus hors ligne, fiches réunies', () => {
       for (const g of bo.s.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?", t)) bo.s.db.run(`DROP TRIGGER "${g.name}"`);
       bo.s.db.run(`DROP TABLE ${t}`);
     }
-    bo.s.db.run("DELETE FROM _migrations WHERE id IN ('team.0901_sealed','resources.0003_project_rates')");
+    bo.s.db.run('ALTER TABLE resources_rates DROP COLUMN later');
+    bo.s.db.run("DELETE FROM _migrations WHERE id IN ('team.0901_sealed','resources.0003_project_rates','resources.0004_dated_rates')");
     await bo.app.call('workspace.close');
     // Ana, déjà à jour, note ces heures aujourd'hui.
     await saisir(ana, projet, lui, item, LUN, 2, 'Récente');

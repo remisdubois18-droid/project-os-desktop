@@ -30,6 +30,7 @@ import { progressText } from '../../../core/imports/progress';
 import { schedulingText } from '../../../core/imports/scheduling';
 import { ImportHierarchyField } from '../projects/wbs/ImportHierarchyField';
 import { ImportProgressField, referenceRowsText } from '../projects/wbs/ImportProgressField';
+import { ImportMilestoneField } from '../projects/wbs/ImportMilestoneField';
 import { ImportLinksField, ImportLinksSummaryView, linksOnlyConfirm } from '../projects/wbs/ImportLinksField';
 import { SavedMappingBar, ToolProfileBar } from './SavedMappingBar';
 
@@ -376,6 +377,7 @@ export function SourceSummary({ preview, settings, onChange }: { preview: Import
             <ImportHierarchyField preview={preview} settings={settings} onChange={onChange} />
             <ImportProgressField preview={preview} settings={settings} onChange={onChange} />
             <ImportLinksField preview={preview} settings={settings} onChange={onChange} />
+            <ImportMilestoneField preview={preview} settings={settings} onChange={onChange} />
             <FormField label="Encodage" htmlFor="imports-encoding" hint={!unread && s.encodingDetected && s.encoding ? `Détecté : ${ENCODING_LABELS[s.encoding]}${s.bom ? ' (avec BOM)' : ''}` : undefined}>
               <select
                 id="imports-encoding"
@@ -709,6 +711,7 @@ function PreviewStep({
                 <td>
                   <Badge tone={STATUS_TONES[r.status]}>{STATUS_LABELS[r.status]}</Badge>
                   {r.duplicateOf !== null && <div className="small">Doublon de la ligne {r.duplicateOf}</div>}
+                  {r.typeLabel && <div className="small" data-imports="type-du-jalon">type : {r.typeLabel}</div>}
                   {r.parentLine !== undefined && <div className="small" data-imports="sous-la-ligne">sous la ligne {r.parentLine}</div>}
                   {r.status === 'create' && r.progress && (
                     <div className="small" data-imports="avancement">

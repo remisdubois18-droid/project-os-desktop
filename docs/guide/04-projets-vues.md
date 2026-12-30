@@ -176,6 +176,8 @@ Si l’action est terminée ailleurs, par exemple par un import, cliquez **Crée
 
 **À savoir :**
 
+- L’action suivante garde le partage du travail entre les personnes. Si vous suiviez l’action terminée, vous suivez la suivante.
+  Vos rappels ne sont pas repris : posez-les sur la nouvelle action.
 - Pour changer le rythme ensuite, réglez-le, puis cliquez **Enregistrer**.
 - **Mettre cette répétition en pause** l’arrête, **Reprendre cette répétition** la relance.
 - Ce cadre paraît si la méthode montre ces actions dans un Kanban. Le détail est au [chapitre 19](19-kanban.md).
@@ -277,7 +279,8 @@ La liste se remplit et se corrige sans ouvrir de fiche.
   Si la valeur a changé ailleurs pendant ce temps, la case le dit : **Entrée** la remplace, **Échap** la garde.
 - **Ajouter** : cliquez **Ajouter une ligne** sous la liste, tapez un titre, puis **Entrée**.
   Collez plusieurs lignes pour créer plusieurs éléments, 200 au plus. **Annuler** les retire.
-- **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre.
+- **Revenir en arrière** : **Ctrl + Z** annule le dernier geste, puis les précédents, dix au plus. Ils sont oubliés quand vous quittez la liste.
+- **Trier** : cliquez un en-tête de colonne. Un second clic inverse l’ordre. Les titres restent en haut quand vous descendez.
 - **Chercher** : tapez un titre ou une référence. La case **Masquer les éléments terminés ou annulés** allège la liste.
 - **Filtrer** : le bouton **Filtrer** est le même dans toutes les vues (voir le [chapitre 19](19-kanban.md)).
 
@@ -998,11 +1001,15 @@ Une tâche notée au mauvais endroit, ou qui change de projet, se déplace avec 
 
 - **Ce qui suit** : le titre, les informations que l’autre projet connaît aussi, les dates, les étiquettes, les listes à cocher et les
   dépendances entre les éléments choisis. Un déplacement garde aussi le statut et les cases cochées.
+- **Une facture déplacée** garde ses paiements et sa TVA. Une facture copiée repart à payer.
 - **Ses déroulés** partent aussi, remis en préparation. Lors d’un déplacement, celui qui est déjà lancé ne part pas,
   et l’original des autres reste ici, avec l’élément mis à la corbeille.
+- **Le partage du travail** entre plusieurs personnes suit, si l’autre projet compte la charge de ce type d’élément.
 - **Ses réservations** de salles et de matériel suivent un déplacement, à la même heure. Une copie n’en prend pas.
-- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé et l’historique. Après un déplacement, ils sont dans la corbeille du
-  projet d’origine, avec l’élément.
+- **Ce que vous y avez posé pour vous** suit un déplacement : **Suivre**, sa place dans votre journée et vos rappels.
+  Ce que vos collègues ont posé pour eux-mêmes reste avec l’élément d’origine.
+- **Ce qui reste** : les commentaires, les pièces jointes, le temps passé, l’historique et ses dates dans les variantes du planning.
+  Après un déplacement, ils sont dans la corbeille du projet d’origine, avec l’élément.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé dans l’autre projet.
 - Une réunion reste dans son projet.
 
@@ -1018,8 +1025,9 @@ La même tâche a été notée deux fois ? Gardez-en une, sans perdre ce que l�
 
 - **Ce qui suit** : les informations qui manquaient, les étiquettes, les cases à cocher, les commentaires avec leur auteur et leur date,
   les pièces jointes, les personnes affectées, les liens, les déroulés, les réservations et les sous-éléments.
-- **Ce qui reste** : l’historique, l’avancement, le reste à faire, les rappels, la couverture et les points de réunion de l’élément retiré.
-  Ils partent avec lui à la corbeille.
+  Aussi ce que vous y avez posé pour vous : **Suivre**, vos rappels et sa place dans votre journée.
+- **Ce qui reste** : l’historique, l’avancement, le reste à faire, la couverture, les points de réunion de l’élément retiré, ses dates
+  dans les variantes du planning et les rappels de vos collègues. Ils partent avec lui à la corbeille.
 - L’élément gardé conserve son statut.
 - Le temps passé ne change pas d’élément. L’application vous fait donc garder celui qui en a. Si les deux en ont, elle refuse et le dit.
 - **Annuler**, dans le message, défait tout, tant que rien n’a changé depuis. Chaque commentaire recopié laisse alors une ligne « supprimé ».
@@ -1062,6 +1070,8 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
 **Annuler** (Ctrl + Z) défait le dernier geste, **Rétablir** (Ctrl + Y) le remet, même après un enregistrement.
 
 **Jour 1** est le début du projet. Les jours sont des jours de travail. Un nombre négatif place l’élément avant le début.
+Dans un modèle tiré d’un projet, **Jour 1** est la première date du projet : celle d’une tâche, d’une décision à prendre, d’une réunion ou
+d’une fin d’étape. L’ordre des lignes du planning est gardé.
 
 **Réunions et automatismes d’un modèle**
 
@@ -1074,7 +1084,7 @@ flèches déplacent la barre, **Maj** et les flèches changent sa durée, **Entr
    **Partir d’un modèle de projet…**.
 2. Donnez le nom du projet et sa **Date de début**.
 3. Choisissez qui tient chaque rôle. **À pourvoir plus tard** inscrit un profil à pourvoir, à confier ensuite ([chapitre 6](06-risques-budget.md)).
-4. Vérifiez la date de fin, en bas de la fenêtre, puis cliquez sur **Créer le projet**.
+4. Vérifiez les dates, en bas de la fenêtre : elle prévient si le modèle prévoit quelque chose avant le début. Puis cliquez sur **Créer le projet**.
 
 Pas de modèle ? L’IA peut proposer un plan à partir de votre description : voir le [chapitre 12](12-connecteurs-assistants.md).
 
@@ -1095,7 +1105,7 @@ Un projet terminé peut servir de modèle au suivant. La duplication crée un pr
 2. Cliquez sur **Dupliquer un projet…**.
 3. Choisissez le **Projet à dupliquer**. Un projet clôturé ou archivé convient aussi.
 4. Changez au besoin le **Nom du projet neuf**.
-5. Sous **Éléments à dupliquer**, décochez les types inutiles. Tous sont cochés au départ.
+5. Sous **Éléments à dupliquer**, décochez les types inutiles. Tous sont cochés au départ, sauf les factures : dupliquées, elles seraient à payer une seconde fois.
 6. Sous **Dates**, choisissez **Garder les dates**, **Faire commencer le projet le**, **Décaler les dates de** ou **Vider les dates**.
    Avec une date de début, la première date du planning tombe ce jour-là. Les autres suivent, et un jour de travail reste un jour de travail.
 7. Cliquez sur **Dupliquer**, puis sur **Ouvrir le projet**.
@@ -1116,9 +1126,11 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 ### Ce qui n’est pas repris
 
-- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références de planning, points d’avancement, sondages et automatismes.
+- **Du projet** : code, historique, personnes des rôles, décisions de jalon, références et variantes de planning, points d’avancement, sondages,
+  formulaires et automatismes.
 - **Des éléments** : les commentaires, les pièces jointes, les temps passés, les affectations de personnes et les répétitions.
-- **De ce qui est arrivé** : les accords donnés, les paiements, les étapes faites, les réserves levées et les formations suivies.
+- **De ce qui est arrivé** : les accords donnés, les motifs des décisions, les résultats de tests, les bilans, les constats, les paiements,
+  les étapes faites, les réserves levées et les formations suivies.
 - **Les réservations** de salles et de matériel : le projet neuf fait les siennes.
 - **Des documents** : le fichier et ses versions. Seule leur fiche est reprise.
 - **Du tableau** : les colonnes que vous avez créées, les tableaux ajoutés et les cartes archivées du tableau.
@@ -1129,7 +1141,7 @@ Chaque élément repart au **statut de départ** de la méthode, même s’il é
 
 - **Les responsables.** Chaque élément garde la personne inscrite dans le projet d’origine.
   Un nom presque pareil à celui d’une personne de votre liste, à un accent ou une majuscule près, reste vide. Le bilan dit où le choisir.
-- **Les montants.** Les lignes budgétaires, les commandes et les factures sont des types comme les autres. Pour partir d’un budget vide, décochez-les.
+- **Les montants.** Les lignes budgétaires et les commandes sont reprises. Pour partir d’un budget vide, décochez-les.
 - **Les informations de la fiche projet.** Dates et montants restent ceux du projet d’origine. Votre choix sous **Dates** ne vaut que pour les
   éléments et les étapes.
 - **Les dates obligatoires.** Elles ne sont jamais vidées.

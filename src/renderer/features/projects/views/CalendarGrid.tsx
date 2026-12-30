@@ -10,6 +10,7 @@ import { calendarPlace, dayLanes, weekLanes, type WeekLanes } from '../../../../
 import { dayLongName, monthOf, shiftMonths, shiftWeeks, weekOf, weekTitle } from '../../../../core/domain/calendar-weeks';
 import { formatDateFr, toIsoDate } from '../../../../core/domain/dates';
 import type { DayMark } from '../../../../core/domain/day-marks';
+import { lastDay } from '../../../../core/domain/last-day';
 import { stateCategory } from '../../../../core/domain/method-model';
 import type { ShownSpans } from '../../../../core/domain/wbs-rollup';
 import { planningSpan } from '../../../../core/domain/workday-spans';
@@ -52,6 +53,8 @@ export function placeEntry(def: MethodDefinition, item: Item, spans?: ShownSpans
     const place = calendarPlace(def, item, spans);
     return place && { id: item.id, item, start: place.start, end: place.day, person: assigneeOf(def, item) };
   }
+  const last = lastDay(def, item);
+  if (last) return { id: item.id, item, start: last.start, end: last.end, person: assigneeOf(def, item) };
   const end = dateOf(def, item, 'date', 'due');
   if (!end) return null;
   const span = planningSpan(def, item);
@@ -240,7 +243,7 @@ export function CalendarGrid({ mode, anchor, today, entries, defOf, late, blocke
                   )}
                   <MilestoneWord def={def} typeKey={i.typeKey} />
                   {before}
-                  <MeetingTime hours={hours?.get(i.id)} />
+                  <MeetingTime hours={hours?.get(i.id)} date={entry.end} />
                   <span className={before ? 'sr-only' : 'ref'}>{i.ref}</span> <span className="calendar-chip-title">{i.title}</span>
                   {spans && <span className="sr-only"> depuis le {formatDateFr(entry.start)}</span>}
                 </button>

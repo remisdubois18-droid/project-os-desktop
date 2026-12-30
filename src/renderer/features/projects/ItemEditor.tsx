@@ -12,6 +12,7 @@ import { ItemTransitionForm } from './ItemTransitionForm';
 import { SheetJumps, statusButtonLabel } from './SheetJumps';
 import type { FieldValue, FieldValues, HistoryEvent, Item, Link, MethodVersionRecord, MilestoneDecision, ProjectTeamRights, TransitionOption } from '../../../core/contracts/entities';
 import type { FieldDef, MethodDefinition } from '../../../core/contracts/method';
+import { typeForItem } from '../../../core/procurement/credit-notes';
 import { resolveQualityConfig } from '../../../core/quality/config';
 import { decisionPlace, FOLLOWED_KIND, followedFrom, RESERVES_DECISION_LABEL } from '../../../core/quality/reserve-follow';
 import { CHAIN_LINK_KIND } from '../../../core/raid/treatments';
@@ -44,6 +45,9 @@ import { describeItemEvent, PROPOSAL_SOURCE_LABELS } from './history-text';
 import { CopyItemView } from './copy';
 import './item-read-only.css';
 import { FormSections } from './FormSections';
+import { EstimateDialog } from './estimate/EstimateDialog';
+import { EstimateLoad, loadUnitOf } from './estimate/EstimateLoad';
+import type { WorkTemplate } from '../../../core/contracts/api/worktemplates';
 import { StateBadge } from './StateBadge';
 import { ATTENDANCE_LABELS } from '../../components/attendance';
 import { FIELDS_HELP_TITLE, FieldsHelpModal, fieldsHelpApplies } from './fields-help';
@@ -328,7 +332,10 @@ export function ItemEditor({
   );
   const item = auto.item;
   const typeKey = target.mode === 'create' ? target.typeKey : item?.typeKey;
-  const type = typeKey ? findType(method.definition, typeKey) : undefined;
+  const type = useMemo(() => {
+    const own = typeKey ? findType(method.definition, typeKey) : undefined;
+    return own && item ? typeForItem(method.definition, own, item.fields) : own;
+  }, [method.definition, typeKey, item]);
   /** Une réunion et un document portent leurs fichiers ailleurs. */
   const hasFiles = !!type && !type.traits.includes('meeting') && !type.traits.includes('document');
   const workflow = typeKey ? findWorkflow(method.definition, typeKey) : undefined;
@@ -338,6 +345,22 @@ export function ItemEditor({
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
   const [pendingTransition, setPendingTransition] = useState<{ option: TransitionOption; derogation: boolean } | null>(null);
+
+  /** Champ de charge qu'une estimation va remplir (D-1346). */
+  const [estimating, setEstimating] = useState<{ field: FieldDef; unit: string; abaci: readonly WorkTemplate[] } | null>(null);
+  /** Détail d'une estimation faite à la création (D-1347) : écrit en commentaire une fois l'élément créé, si la charge est restée la même. */
+  const estimated = useRef<{ field: string; load: number; detail: string } | null>(null);
+  /** Charge estimée d'une fiche existante : son détail n'est écrit que si elle est vraiment enregistrée (borne, règle ou conflit la retiennent). */
+  const putLoad = async (key: ItemKey, load: number, detail: string | null) => {
+    if (!item || !engine) return;
+    setError(null);
+    const saved = await engine.put(key, load);
+    if (!detail) return;
+    if (saved) await keepDetail(item.id, detail);
+    else toast.info('La charge estimée n’est pas encore enregistrée : son détail n’a pas été gardé en commentaire.');
+  };
+  const keepDetail = (itemId: string, detail: string) =>
+    call('comment.add', { itemId, text: detail }).catch((e: unknown) => toast.error('La charge est reprise, mais son détail n’a pas été gardé en commentaire', [toApiError(e).message]));
 
   const initialValues = useMemo<Record<string, FieldValue>>(() => {
     if (item) return item.fields;
@@ -535,6 +558,8 @@ export function ItemEditor({
       const complete = nav ? () => nav.navigate({ kind: 'project', projectId, itemId: saved.id }) : onOpenItem ? () => onOpenItem(saved.id) : null;
       toast.success(`« ${saved.title} » créé${missing ? ` ${missing}` : ''} (${saved.ref})`, missing && complete ? { actions: [{ label: 'Compléter', run: complete }] } : undefined);
       revealCreated(saved.ref);
+      const e = estimated.current;
+      if (e && saved.fields[e.field] === e.load) await keepDetail(saved.id, e.detail);
       setDraft(new Map());
       onSaved?.(saved);
       return saved;
@@ -721,6 +746,7 @@ export function ItemEditor({
   const lateKey = (item && stepDues(method.definition, item)?.[0]?.key) ?? type.roles?.due;
   const renderField = (f: FieldDef, _at?: number, all?: readonly FieldDef[]) => {
     const tile = all === tileFields;
+    const loadUnit = !readOnly && !item?.deletedAt ? loadUnitOf(method.definition, type.key, f) : null;
     const person = tile && f.type === 'person' && f.key === type.roles?.assignee && typeof currentValues[f.key] === 'string' ? String(currentValues[f.key]) : '';
     return (
     <div key={f.key} className={tile ? `item-tile${person ? ' has-avatar' : ''}` : isLong(f) ? 'span-2' : ''} {...frame(`fields.${f.key}`)}>
@@ -746,10 +772,11 @@ export function ItemEditor({
           />
         )}
       </FormField>
+      {loadUnit !== null && <EstimateLoad onOpen={(abaci) => setEstimating({ field: f, unit: loadUnit, abaci })} />}
       {person && <Avatar name={person} />}
       {late && f.key === lateKey && (tile || lateKey !== type.roles?.due) && typeof item.fields[f.key] === 'string' && <LateDays due={String(item.fields[f.key])} who={assigneeOf(method.definition, item)} />}
       {/* Chantier IA-ANON (relance 1) : marque d'un module à côté du champ (« rempli par l'assistant »). */}
-      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, dirty, fieldKey: f.key })}</div>)}
+      {item && itemFieldMarks().map((m) => m.renderField && <div key={m.key}>{m.renderField({ projectId, item, type, def: method.definition, dirty, fieldKey: f.key })}</div>)}
     </div>
     );
   };
@@ -759,7 +786,7 @@ export function ItemEditor({
     item &&
     itemFieldMarks()
       .filter((m) => m.placement === placement)
-      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
+      .map((m) => <div key={m.key}>{m.render({ projectId, item, type, def: method.definition, dirty, ...(onOpenItem ? { sheet: { method, items, writable: !readOnly, teamRights, openItem: onOpenItem } } : {}) })}</div>);
 
   // D-930 : fichiers et courriels déposés sur la fiche, joints ici ou repris en tâche reliée.
   const dropTarget: DropTarget | null =
@@ -1129,6 +1156,21 @@ export function ItemEditor({
       </DropZone>
     </Modal>
     {item && writable && <ItemLabelsDialog item={item} projectId={projectId} teamRights={teamRights} labels={itemLabels} />}
+    {estimating && writable && (
+      <EstimateDialog
+        abaci={estimating.abaci}
+        unit={estimating.unit}
+        value={typeof currentValues[estimating.field.key] === 'number' ? (currentValues[estimating.field.key] as number) : null}
+        onClose={() => setEstimating(null)}
+        onDone={({ load, detail }) => {
+          const { field } = estimating;
+          setEstimating(null);
+          if (item) return void putLoad(`fields.${field.key}`, load, detail);
+          change(`fields.${field.key}`, load, field);
+          estimated.current = detail ? { field: field.key, load, detail } : null;
+        }}
+      />
+    )}
     {fieldsHelpOpen && <FieldsHelpModal type={type} method={method.definition} onClose={() => setFieldsHelpOpen(false)} />}
     {removing !== null && item && (
       <ConfirmDialog request={{ title: 'Supprimer cet élément ?', message: removing, confirmLabel: 'Supprimer l’élément', cancelLabel: 'Garder l’élément' }} onConfirm={() => void remove()} onCancel={() => setRemoving(null)}>

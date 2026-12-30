@@ -46,7 +46,7 @@ export const NEW_CONNECTION_GENRES = [
   { mode: 'new-m365', label: 'Un compte Microsoft 365', hint: 'Outlook, Teams, OneDrive, Planner' },
   { mode: 'new-google', label: 'Un compte Google', hint: 'Agenda, Drive' },
   { mode: 'new-storage', label: 'Un dossier Nextcloud ou WebDAV', hint: 'déposer ou reprendre un document' },
-  { mode: 'new-channel', label: 'Un canal de discussion', hint: 'Teams, Slack…' },
+  { mode: 'new-channel', label: 'Un canal de discussion', hint: 'Teams, Slack, autre outil…' },
 ] as const;
 type NewConnectionMode = (typeof NEW_CONNECTION_GENRES)[number]['mode'];
 const isNewMode = (kind: Mode['kind']): kind is NewConnectionMode => NEW_CONNECTION_GENRES.some((g) => g.mode === kind);

@@ -65,6 +65,8 @@ export interface RecordingRow {
   audio_deleted_at: string | null;
   audio_deleted_by: string | null;
   retention_run_id?: string | null;
+  /** `REMOVED_BY_HAND` : son supprimé par une personne (D-1246). */
+  audio_deleted_cause?: string | null;
   /** NULL : un son ; 'transcript' : transcription importée, sans son (migration `recordings.0011_sources`). */
   source_kind?: string | null;
   source_platform?: string | null;
@@ -94,6 +96,7 @@ export interface TranscriptRow {
   created_at: string;
   created_by: string;
   deleted_at: string | null;
+  retention_run_id?: string | null;
   corrected_from?: number | null;
   /** Mandat D-288, rd-4g : fin du dernier passage reçu d'une transcription partielle ; NULL : complète. */
   partial_until_ms?: number | null;
@@ -186,11 +189,24 @@ export const SEND_CAUSES = new Set([
   'fichier audio modifié',
   'source sans son',
   'audio supprimé après la transcription',
+  'audio supprimé à la main',
+  'transcription supprimée à la main',
 ]);
 
-/** Cause vraie d'un son supprimé : règle de conservation (ligne de conservation) ou choix de la personne (RD-4d). */
-export const goneBy = (r: { retention_run_id?: string | null }) =>
-  r.retention_run_id ? { cause: 'audio supprimé (conservation)', words: '(conservation)' } : { cause: 'audio supprimé après la transcription', words: 'après la transcription, au choix de la personne' };
+/** Valeur de `recordings.audio_deleted_cause` d'un son supprimé par une personne (D-1246). */
+export const REMOVED_BY_HAND = 'by_hand';
+
+/** Cause vraie d'un son supprimé : règle de conservation (ligne de conservation), geste d'une personne (D-1246) ou choix fait à la transcription (RD-4d). */
+export const goneBy = (r: { retention_run_id?: string | null; audio_deleted_cause?: string | null }) =>
+  r.retention_run_id
+    ? { cause: 'audio supprimé (conservation)', words: '(conservation)' }
+    : r.audio_deleted_cause === REMOVED_BY_HAND
+      ? { cause: 'audio supprimé à la main', words: 'à la main' }
+      : { cause: 'audio supprimé après la transcription', words: 'après la transcription, au choix de la personne' };
+
+/** Cause vraie d'une transcription supprimée : règle de conservation, sinon geste d'une personne (D-1246). */
+export const textGoneBy = (t: { retention_run_id?: string | null }) =>
+  t.retention_run_id ? { cause: 'transcription supprimée (conservation)', words: '(conservation)' } : { cause: 'transcription supprimée à la main', words: 'à la main' };
 /** Mandat D-288, rd-4g : borne du nombre de passages repris d'un relevé (comme la lecture du texte parlé au compte rendu). */
 export const PARTIAL_MAX_PASSAGES = 20_000;
 

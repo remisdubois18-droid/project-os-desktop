@@ -5,7 +5,7 @@ import { basename, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BackendApp } from '../../src/backend/app/backend-app';
 import { docxAdapter } from '../../src/backend/modules/documents/docx';
-import { olderMinutesFile } from '../../src/backend/modules/meetings/minutes-export';
+import { minutesFile, olderMinutesFiles } from '../../src/backend/modules/meetings/minutes-export';
 import { COPY_HOOKS } from '../../src/backend/shared/files-io';
 import { PROBE_HOOKS } from '../../src/backend/shared/folder-probe';
 import { SHARED_FOLDER_RULES } from '../../src/backend/shared/rules';
@@ -494,7 +494,7 @@ describe('comptes rendus validés', () => {
   it('écrit par une version précédente (tête sans projet ni jour) : reconnu, pas écrit deux fois, retiré au retour', async () => {
     await publish('un');
     const session = app.currentSession!;
-    const older = olderMinutesFile(session, (await app.call('meetings.get', { meetingId: meeting })).minutesVersions[0]!);
+    const older = olderMinutesFiles(session, (await app.call('meetings.get', { meetingId: meeting })).minutesVersions[0]!).at(-1)!;
     mkdirSync(join(folder, 'Comptes rendus'));
     const name = `${meetingRef} Revue 1 - Compte rendu v1.docx`;
     writeFileSync(join(folder, 'Comptes rendus', name), older);
@@ -504,6 +504,24 @@ describe('comptes rendus validés', () => {
     expect(readFileSync(join(folder, 'Comptes rendus', name))).toEqual(older);
     await back();
     expect(minutes()).toEqual([]);
+  });
+
+  it('résumé d’une IA (D-1249) : écrit avec sa marque ; le même fichier d’avant la marque est reconnu, pas écrit deux fois', async () => {
+    await app.call('meetings.setMinutesMode', { meetingId: meeting, mode: 'ia' });
+    const draft = await app.call('meetings.generateMinutes', { meetingId: meeting });
+    await app.call('meetings.saveMinutesDraft', { meetingId: meeting, rev: draft.rev, sections: [{ key: '_resume_ia', body: 'Le comité retient deux livraisons, la seconde après la recette.' }] });
+    await app.call('meetings.publishMinutes', { meetingId: meeting });
+    const version = (await app.call('meetings.get', { meetingId: meeting })).minutesVersions[0]!;
+    const [plain, marked] = olderMinutesFiles(app.currentSession!, version);
+    expect(minutesFile(app.currentSession!, version)).toEqual(marked);
+    expect(plain).not.toEqual(marked);
+    mkdirSync(join(folder, 'Comptes rendus'));
+    const name = `${meetingRef} Revue 1 - Compte rendu v1.docx`;
+    writeFileSync(join(folder, 'Comptes rendus', name), plain!);
+    await move();
+    await vi.waitFor(async () => expect((await state()).minutesWaiting).toBe(0));
+    expect(minutes()).toEqual([name]);
+    expect(readFileSync(join(folder, 'Comptes rendus', name))).toEqual(plain);
   });
 
   it('effacé par la personne : jamais récrit ; un fichier du même nom n’est pas remplacé', async () => {

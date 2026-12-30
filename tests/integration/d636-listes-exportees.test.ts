@@ -146,7 +146,7 @@ it('recette avec des exigences : chacune, ses cas de test, et ce qui n’a pas d
     orphanTests: [test('CT-2')],
     hiddenRequirementTests: [test('CT-3')],
   };
-  const { tables } = qualityList(simpleMethod as MethodDefinition, {} as QualityConfig, [], { campaigns: [], anomalyScope: null, anomalies: { open: 0, bySeverity: [] }, reserves: [], reserveCounts: none }, trace);
+  const { tables } = qualityList(simpleMethod as MethodDefinition, {} as QualityConfig, [], { campaigns: [], anomalyScope: null, anomalies: { open: 0, bySeverity: [] }, openAnomalies: [], reserves: [], reserveCounts: none }, trace);
   expect(tables.map((t) => t.rows.map((r) => r.slice(0, 4)))).toEqual([
     [['E-1', 'Se connecter', 'CT-1 Cas CT-1', 'En échec'], ['E-2', 'Imprimer', 'Aucun cas de test', '—'], ['—', 'Sans exigence', 'CT-2 Cas CT-2', 'En échec'], ['—', 'Exigence introuvable', 'CT-3 Cas CT-3', 'En échec']],
   ]);

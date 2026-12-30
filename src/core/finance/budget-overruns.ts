@@ -24,7 +24,7 @@
  * - lecture **ligne par ligne, sans `projectId`** (`readOverrunHistory`) ; une erreur remonte.
  * Les champs du commandé et du payé sont ceux de la version actuelle de la méthode (limite dite sur la section).
  */
-import { VAT_SLACK } from '../vat';
+import { slackBetween } from '../vat';
 import { roundAmount } from './format';
 import { BUDGET_LINE_TOOL_FIELDS, type BudgetLine, type BudgetSummary, type BudgetTypeConfig } from '../contracts/api/finance';
 import type { FieldValues, HistoryEvent } from '../contracts/entities';
@@ -174,7 +174,7 @@ export function budgetOverrunReplay(def: MethodDefinition, cfgs: readonly Budget
   }
 
   const cancelled = () => findState(workflow, state)?.category === 'cancelled';
-  const paidNow = (): BudgetPaidOverrun | null => (deleted || cancelled() ? null : linePaidOverrun(cfg, fields as FieldValues, num(fields, committedField), num(fields, actualField), type, line.vatRatio === undefined ? 0 : VAT_SLACK));
+  const paidNow = (): BudgetPaidOverrun | null => (deleted || cancelled() ? null : linePaidOverrun(cfg, fields as FieldValues, num(fields, committedField), num(fields, actualField), type, slackBetween(line.converted, 'committed', 'actual')));
 
   let order = 0;
   const rank = new Map<BudgetOverrunEpisode, number>();

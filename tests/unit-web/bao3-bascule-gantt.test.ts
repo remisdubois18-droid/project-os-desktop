@@ -21,7 +21,7 @@ describe('bascule Frise | Gantt', () => {
   });
 
   it('la page projet rend la bascule pour un Planning ; la bascule rend TimelineView telle quelle', () => {
-    expect(pageSource).toContain("case 'timeline':\n      return <PlanningSwitch view={view} ctx={ctx} />;");
+    expect(pageSource).toContain("case 'timeline':\n      return <PlanningSwitch key={`${ctx.project.id}\\u0000${view.key}`} view={view} ctx={ctx} />;");
     expect(pageSource).toContain("import { PlanningSwitch } from './gantt/PlanningSwitch';");
     expect(pageSource).not.toContain('TimelineView');
     expect(switchSource).toContain('<TimelineView view={view} ctx={ctx} />');

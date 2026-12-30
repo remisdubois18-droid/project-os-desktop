@@ -3,9 +3,10 @@
  * jours travaillés exceptionnels, demi-journées, aucun motif), par le crochet unique `api/workcal.ts`.
  */
 import { MoreHelp } from '../../components/MoreHelp';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toApiError, type ApiError } from '../../api/client';
 import { savePersonDays, useWorkcal, type WorkcalView } from '../../api/workcal';
+import { useLostDays } from './LostDays';
 import { afterLeaveGuards, useDirtyGuard } from '../../components/leave-guard';
 import { Button, ErrorBanner, Spinner } from '../../components/ui';
 import { PersonDaysEditor } from './PersonDaysEditor';
@@ -49,6 +50,8 @@ export interface MyWorkDaysViewProps {
   onOtherName(name: string): void;
   onDraft(next: PersonDraft): void;
   onSave(): void;
+  /** Sous le bouton : ce que l'enregistrement change aux tâches (D-1240). */
+  afterSave?: ReactNode;
   onRestore(w: { kind: string; from: string; to: string; part: 'day' | 'am' | 'pm' }): void;
 }
 
@@ -113,6 +116,7 @@ export function MyWorkDaysView(p: MyWorkDaysViewProps) {
           </span>
         )}
       </div>
+      {p.afterSave}
       {/* Rien de vide affiché (S4, D-450) : la liste des jours retirés n'apparaît que s'il y en a. */}
       {withdrawn.length > 0 && (
         <section className="workdays-block" aria-labelledby="workdays-withdrawn-h" data-testid="workdays-withdrawn">
@@ -150,6 +154,7 @@ export function MyWorkDaysPage() {
   const [error, setError] = useState<ApiError | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const lost = useLostDays();
   const loadedFor = useRef<string | null>(null);
   const view = q.data;
 
@@ -208,6 +213,7 @@ export function MyWorkDaysPage() {
         setOtherName('');
       }
       q.reload();
+      void lost.check(view.state, after);
     } catch (e) {
       setError(toApiError(e));
     } finally {
@@ -244,6 +250,7 @@ export function MyWorkDaysPage() {
         setSaved(false);
       }}
       onSave={() => void save()}
+      afterSave={lost.node}
       onRestore={(w) => {
         const span = { from: w.from, to: w.to, part: w.part };
         setDraft((d) => (w.kind === 'off' ? { ...d, off: [...d.off, span] } : { ...d, worked: [...d.worked, span] }));

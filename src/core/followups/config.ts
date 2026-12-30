@@ -44,7 +44,7 @@ export interface FollowupsConfigState {
 const PREFIX = `modules.${FOLLOWUPS_MODULE_ID}`;
 
 /** Réglages qui donnent à un type un usage métier : ses éléments ne doivent plus bouger après la clôture. */
-const OWNERS = ['agile', 'changes', 'compliance', 'deliverables', 'finance', 'guests', 'income', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'stakeholders', 'training', 'visits'];
+const OWNERS = ['agile', 'changes', 'compliance', 'deliverables', 'finance', 'guests', 'income', 'procurement', 'quality', 'raid', 'risks', 'rollout', 'sitelog', 'stakeholders', 'training', 'visits'];
 
 /** Noms sous lesquels ces réglages désignent un type. */
 const TYPE_KEYS = ['typeKey', 'sprintType', 'versionType', 'waveType'];
@@ -54,12 +54,15 @@ function cites(block: unknown, typeKey: string): boolean {
   return Object.entries(block).some(([key, value]) => (TYPE_KEYS.includes(key) ? value === typeKey : cites(value, typeKey)));
 }
 
+/** Un autre réglage de la méthode désigne déjà ce type ; `mine` : celui qui pose la question. */
+export const usedElsewhere = (def: MethodDefinition, typeKey: string, mine: string): boolean => [...OWNERS, FOLLOWUPS_MODULE_ID].some((id) => id !== mine && cites(def.modules?.[id], typeKey));
+
 function crossCheck(config: FollowupsConfig, def: MethodDefinition): Issue[] {
   const c = new BlockCheck(PREFIX, def);
   const type = c.type('typeKey', config.typeKey);
   if (type) {
     // Ces éléments restent modifiables après la clôture : jamais un document, une réunion ou une décision.
-    if (type.traits.length > 0 || OWNERS.some((id) => cites(def.modules?.[id], type.key))) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : les suites demandent un type à part.`);
+    if (type.traits.length > 0 || usedElsewhere(def, type.key, FOLLOWUPS_MODULE_ID)) c.add('typeKey', `Le type « ${type.label} » a déjà un usage dans la méthode : les suites demandent un type à part.`);
     if (!type.roles?.due) c.add('typeKey', `Le type « ${type.label} » n’a pas d’échéance : une suite est rappelée à sa date.`);
     if (!findWorkflow(def, type.key)?.states.some((s) => s.category === 'done')) c.add('typeKey', `Le type « ${type.label} » n’a pas de statut terminé : une suite doit pouvoir se terminer.`);
     // La fenêtre de clôture ne remplit que ses propres champs : un autre champ exigé ferait refuser la clôture.

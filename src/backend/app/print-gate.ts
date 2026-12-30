@@ -59,7 +59,8 @@ export function checkPrintRequest(html: unknown, options: unknown): { html: stri
   return { html, options: { orientation, pageSize: 'A4' } };
 }
 
-export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string): PrintPort {
+/** `finish` : dernier geste sur le PDF rendu, d'après la page imprimée (marque du texte écrit par une IA, D-1249). */
+export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string, finish: (html: string, pdf: Buffer) => Uint8Array = (_, pdf) => pdf): PrintPort {
   if (!PRINT_MODULES.has(moduleId)) {
     return {
       htmlToPdf: () => Promise.reject(new PosError('FORBIDDEN', 'Seuls les modules des documents, du budget, des analyses, des points d’avancement et des réunions peuvent imprimer en PDF.')),
@@ -74,7 +75,7 @@ export function scopedPrintPort(printer: HtmlPrinter | null, moduleId: string): 
       if (pdf.byteLength > PRINT_MAX_OUTPUT_BYTES) {
         throw new PosError('VALIDATION', `PDF rendu trop volumineux (${pdf.byteLength} octets ; ${PRINT_MAX_OUTPUT_BYTES} octets au plus).`);
       }
-      return new Uint8Array(pdf);
+      return new Uint8Array(finish(req.html, Buffer.from(pdf)));
     },
   };
 }

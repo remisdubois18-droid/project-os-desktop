@@ -1,0 +1,46 @@
+/*
+ * Titres de colonnes et dates toujours en vue (D-1295). Ces cadres défilent de côté, et c'est la page qui descend : `position: sticky`
+ * se colle au cadre, jamais à la page. Les titres suivent donc le défilement de la page au pixel près, dès que le haut du cadre passe
+ * celui de la page. Vaut aussi dans une fenêtre, dont le corps défile.
+ * Propriétés écrites une à une : réunies dans « animation », la feuille réduite à la construction serait refusée par le moteur.
+ */
+@layer ecrans {
+/* Un tableau dans un tableau (« Détail » du Journal) garde ses titres avec lui : `:not(table table > thead)`, plus bas. */
+/* Une ligne atteinte au clavier ne s'arrête pas sous les titres. `:where` : une page qui règle sa propre marge la garde. */
+.content:where(:has(.table-wrap, .timeline-scroll, .team-plan, .kanban, .calendar-wrap)) {
+  scroll-padding-top: calc(var(--recording-banner, 0px) + var(--barre-choix, 0px) + 56px);
+}
+/* `--barre-choix` : hauteur de la barre des lignes choisies (`bar-height.ts`). Une fenêtre n'a ni cette barre, ni le bandeau. */
+.modal { --barre-choix: 0px; --recording-banner: 0px; }
+}
+
+@layer apparence {
+@media screen {
+  .table-wrap, .timeline-scroll, .team-plan, .kanban, .calendar-wrap {
+    view-timeline-name: --cadre;
+    view-timeline-axis: block;
+    view-timeline-inset: calc(var(--recording-banner, 0px) + var(--barre-choix, 0px)) 0px;
+    /* Le bas du cadre va sortir de la page : les titres le dépassent, sans lui donner de barre de défilement. */
+    animation-name: bas-du-cadre;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+    animation-timeline: view(block);
+    animation-range: exit-crossing calc(100% - 220px) exit-crossing 100%;
+  }
+  .table-wrap thead:not(table table > thead), .timeline-scroll > .timeline-grid > .timeline-header, .team-plan > .team-head, .kanban > .kanban-col > .kanban-col-header, .calendar-wrap thead {
+    animation-name: suivre-la-page;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+    animation-timeline: --cadre;
+    animation-range: exit-crossing 0% exit-crossing calc(0% + 1000000px);
+  }
+  .table-wrap thead:not(table table > thead), .calendar-wrap thead, .kanban > .kanban-col > .kanban-col-header { position: relative; z-index: 3; }
+  .team-plan > .team-head { position: relative; z-index: 4; background: var(--surface); box-shadow: 0 1px 0 var(--line); }
+  /* Colonne du Kanban : le fond de la colonne couvre les cartes qui passent sous son titre ; son menu passe devant les titres voisins. */
+  .kanban > .kanban-col > .kanban-col-header::before { content: ''; position: absolute; z-index: -1; inset: -10px -10px -8px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: inherit; }
+  .kanban > .kanban-col > .kanban-col-header { background: inherit; }
+  .kanban > .kanban-col > .kanban-col-header:has([aria-expanded='true']) { z-index: 4; }
+}
+@keyframes suivre-la-page { to { transform: translateY(1000000px); } }
+@keyframes bas-du-cadre { from, to { overflow-y: hidden; } }
+}

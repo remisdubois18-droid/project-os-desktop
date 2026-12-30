@@ -48,7 +48,7 @@ async function putBack(t: OwnTask, l: DayLine, before: readonly DayLine[], today
 }
 const refOf = (l: Pick<DayLine, 'kind' | 'id'>) => ({ kind: l.kind, id: l.id });
 
-export function DayPlan({ work, whole, attended, day: data, people, onOpen }: { work: MyWork; /** Même travail, blocages compris : pour le point de la semaine. */ whole: MyWork; /** Travail dont les réunions comptent dans la journée. */ attended: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
+export function DayPlan({ work, whole, everything, attended, day: data, people, onOpen }: { work: MyWork; /** Même travail, blocages compris : pour le point de la semaine. */ whole: MyWork; /** L'écran montre « Tous mes projets ». */ everything: boolean; /** Travail dont les réunions comptent dans la journée. */ attended: MyWork; day: MyDay; people: readonly string[]; onOpen: (projectId: string, itemId: string) => void }) {
   const { today } = work;
   const toast = useToast();
   const [dragged, setDragged] = useState<string | null>(null);
@@ -209,7 +209,7 @@ export function DayPlan({ work, whole, attended, day: data, people, onOpen }: { 
       <button type="button" className="link-button small day-plan-review" onClick={() => setCarrying(true)}>
         Emporter ma journée
       </button>
-      {carrying && <CarryDayDialog work={whole} meetings={attended} day={data} onClose={() => setCarrying(false)} />}
+      {carrying && <CarryDayDialog work={whole} everything={everything} day={data} onClose={() => setCarrying(false)} />}
       {reviewing && (
         <WeekReview
           work={whole}

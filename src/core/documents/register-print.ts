@@ -37,6 +37,7 @@ export const REGISTER_TITLES: Record<RegisterKey, string> = {
   guests: 'Invités et programme',
   income: 'Argent à recevoir',
   visits: 'Réserves et visites',
+  sitelog: 'Journal de chantier',
   followups: 'Suites du projet',
 };
 

@@ -809,7 +809,7 @@ Vous pouvez modifier ou supprimer vos propres commentaires, pas ceux des autres.
 - Si l’application s’arrête pendant que vous écrivez, un bandeau vous le dit au retour. Ouvrez la fiche, puis **Reprendre ce commentaire**. Rien n’est
   publié sans vous.
 - Un commentaire supprimé laisse une ligne « Commentaire supprimé par… ». Son texte reste dans le Journal et dans les sauvegardes déjà faites.
-- Si vous fermez la fiche avant de publier, l’application vous demande quoi faire de votre texte.
+- Si vous fermez la fiche avant de publier, l’application vous demande **Continuer la saisie** ou **Quitter sans enregistrer**. Votre texte n’est perdu que dans le second cas.
 - Si vous travaillez seul et réinstallez l’application, vos anciens commentaires se lisent mais ne se modifient plus.
 
 ### Citer une personne

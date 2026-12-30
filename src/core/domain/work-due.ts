@@ -6,7 +6,8 @@
  * case « Terminé » du tableau, et une carte archivée n'attend plus rien. La date d'une réunion, d'une décision ou d'un jalon n'est pas une échéance.
  *
  * Une ligne suivie par étapes (« Déploiement », D-779) est due à la plus proche date prévue de ses étapes qui restent (D-863) : partout, y compris dans les
- * nombres du projet. C'est la seule règle que le tableau de bord, les rappels et le portefeuille lisent ici.
+ * nombres du projet. C'est la seule règle que le tableau de bord, les rappels et le portefeuille lisent ici. Une lecture directe du rôle « échéance »
+ * se justifie dans `tests/unit-web/d1229-echeance-par-etapes.test.ts` (D-1229).
  *
  * Les autres nombres du projet (avancement, retards du tableau de bord, rappels du projet, portefeuille, liste des projets, agenda exporté) ne lisent
  * rien d'ici : le tableau y reste un outil à part (D-66, D-69).
@@ -15,7 +16,7 @@ import type { Item } from '../contracts/entities';
 import type { FieldDef, MethodDefinition, ObjectTypeDef } from '../contracts/method';
 import { cardHasDoneBox } from './board-done';
 import { isIsoDate } from './dates';
-import { findType, stateCategory } from './method-model';
+import { findType, roleDate, stateCategory } from './method-model';
 import { rolloutConfigOf } from '../rollout/config';
 
 /** Carte d'un tableau sans statuts dont le projet ne suit pas l'échéance lui-même : ni statut, ni rôle « échéance », ni jalon, réunion ou décision. */
@@ -63,6 +64,9 @@ export function dueOr(def: MethodDefinition, item: Pick<Item, 'typeKey' | 'field
   const steps = stepDues(def, item);
   return steps ? (steps[0]?.date ?? null) : date;
 }
+
+/** Date montrée comme échéance d'un élément : celle de ses étapes, sinon son échéance, sinon sa date (carte libre, jalon, réunion). */
+export const dueShown = (def: MethodDefinition, item: Pick<Item, 'typeKey' | 'fields'>): string | null => dueOr(def, item, roleDate(findType(def, item.typeKey), item.fields, 'due', 'date'));
 
 /** Champs à écrire pour reporter l'élément à `day` : la date due, et les étapes restantes prévues avant ce jour. `null` : rien à reporter. */
 export function postponed(def: MethodDefinition, item: Pick<Item, 'typeKey' | 'fields'>, day: string): Record<string, string> | null {

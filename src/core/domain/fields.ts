@@ -8,6 +8,7 @@ import type { FieldDef } from '../contracts/method';
 import { isIsoDate } from './dates';
 import { clearDependents } from './field-rules';
 import { formatNumber, formatPlainNumber, isFormattedNumber, numberBounds, textFormatIssue, withoutUnit } from './number-format';
+import { amountToReview, definitionsFor } from './signed-amount';
 import { parseNumber } from './values';
 import { fileLinkId, fileLinkName, fileLinks, FILES_IN_FIELD_MAX, isFileLink, linkedIds, REFERENCES_MAX } from './link-fields';
 
@@ -134,10 +135,11 @@ export function normalizeFieldValue(def: FieldDef, raw: unknown): { value: Field
  * Clé absente = inchangée ; `null` = effacée ; clé inconnue = erreur.
  */
 export function applyFieldPatch(defs: FieldDef[], current: FieldValues, patch: Record<string, unknown>): NormalizeResult {
-  const byKey = new Map(defs.map((d) => [d.key, d]));
+  const byKey = new Map(definitionsFor(defs, { ...current, ...patch }).map((d) => [d.key, d]));
   const values: FieldValues = { ...current };
   const issues: Issue[] = [];
-  for (const [key, raw] of Object.entries(patch)) {
+  const review = amountToReview(defs, current, patch);
+  for (const [key, raw] of Object.entries(review === null ? patch : { ...patch, [review]: current[review] })) {
     const def = byKey.get(key);
     if (!def) {
       issues.push({ path: `fields.${key}`, message: `Champ inconnu : ${key}.` });

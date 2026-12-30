@@ -34,13 +34,14 @@ export const SHARED_SECRET_KEYS: Readonly<Record<string, readonly string[]>> = {
 import { createVaultHandlers, type VaultManager } from './vault';
 import { MicrophoneGate, scopedMediaGate } from './media-gate';
 import { LOCK_CALM_WAIT_MS, lockedError, type LockOutcome, type LockReadiness, type LockReason } from './workspace-lock';
+import { markAiPrint } from '../workspace/ai-mark';
 import { scopedPrintPort, type HtmlPrinter } from './print-gate';
 import { stationProjectFolders, storeStationFolder } from '../workspace/station-folder';
 import { openKeyFile, readKeyFile, rewrapKeyFile, StationKeyStore, writeKeyFile, type KeyCipher, type WorkspaceKeyFile } from '../workspace/keys';
 import { recoveryReference, requireSameRecovery, sealRecoveryFor, storeRecoveryReference } from '../workspace/recovery-file';
 import { readRecoveryKey, type RecoverySecret } from '../workspace/recovery-key';
 import { WorkspaceRecovery } from './recovery';
-import { readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
+import { passwordKeptError, readRenewKeyFile, renewWorkspaceKey } from '../workspace/key-renewal';
 import { projectKeysOf } from '../workspace/project-keys';
 import { attemptsDelayedMessage, attemptsKey, PasswordAttempts } from '../workspace/password-attempts';
 import { readManifest } from '../workspace/layout';
@@ -123,6 +124,10 @@ export function sanitizeFileName(name: string): string {
 /** V-02 : espace repris ailleurs entre la bascule du renouvellement de la clé et son inscription au Journal. */
 const RENEWED_THEN_LOST_MESSAGE =
   'Le mot de passe de l’Espace de travail a bien été changé : seul le nouveau l’ouvre désormais. Mais un autre poste, ou une autre fenêtre du logiciel, vient de le reprendre. Plus rien n’est enregistré ici, et ce changement n’est pas inscrit au Journal. Choisissez « Changer d’Espace de travail », et donnez le nouveau mot de passe à la personne qui l’a repris.';
+
+/** D-1283 : mot de passe changé pour de bon, sans que la base ait pu l'inscrire (disque plein) : dire l'inverse enfermerait la personne dehors. */
+const PASSWORD_CHANGED_UNRECORDED =
+  'Le mot de passe de l’Espace de travail a bien été changé : seul le nouveau l’ouvre désormais. Mais ce changement n’a pas pu être inscrit au Journal. Vérifiez la place libre sur le disque avant de continuer.';
 
 export class BackendApp {
   readonly settings: AppSettingsStore;
@@ -221,7 +226,7 @@ export class BackendApp {
           secrets: scopedSecrets(store, m.id, SHARED_SECRET_KEYS[m.id] ?? []),
           media: scopedMediaGate(this.microphone, m.id),
           files: this.filesPort,
-          print: scopedPrintPort(printer ?? null, m.id),
+          print: scopedPrintPort(printer ?? null, m.id, (html, pdf) => (this.session ? markAiPrint(this.session, html, pdf) : pdf)),
         },
       ]),
     ));
@@ -700,7 +705,7 @@ export class BackendApp {
       const sheet = recoveryReference(session.db);
       try {
         // Clé neuve écrite sur ce poste seulement s'il sait la protéger (D-396, SEC-N10), même si l'ancienne y était gardée.
-        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), sealRecovery: sheet && ((key, keyId) => sealRecoveryFor(sheet, key, keyId, session.info.id)), requireOwned: () => session.requireLockOwned() });
+        renewed = renewWorkspaceKey({ db: session.db, directory, oldFile: file, oldKey: kept.key, remembered: kept.remembered && this.stationProtection().canRemember, password: next, keys: this.keys, now: new Date().toISOString(), sealRecovery: sheet && ((key, keyId) => sealRecoveryFor(sheet, key, keyId, session.info.id)), requireOwned: () => session.requireLockOwned(), passwordKnown: file.password !== null && !bySheet });
       } catch (e) {
         // Échec après la bascule (fichier de clé non réécrit, base non rouverte) : l'espace est fermé, pour qu'aucune
         // sauvegarde ne joigne l'ancien fichier de clé à la base rechiffrée ; la prochaine ouverture termine le renouvellement.
@@ -741,9 +746,9 @@ export class BackendApp {
     if (renewKey) {
       try {
         session.tx(record);
-      } catch (e) {
+      } catch {
         // Repris ailleurs juste après la bascule : le changement a eu lieu, le refus ordinaire (« n'a pas été enregistré ») serait faux.
-        if (!session.lockLost) throw e;
+        if (!session.lockLost) throw new PosError('STORAGE', PASSWORD_CHANGED_UNRECORDED, { passwordChanged: true });
         throw new PosError('WORKSPACE_LOCKED', RENEWED_THEN_LOST_MESSAGE, { lockLost: true });
       }
     } else {
@@ -758,8 +763,17 @@ export class BackendApp {
         });
       } catch (e) {
         // Journal non validé après l'écriture : l'ancien fichier de clé est remis, le changement n'a pas eu lieu.
-        if (written && !session.lockLost) writeKeyFile(directory, file);
-        throw e;
+        if (written && !session.lockLost) {
+          try {
+            writeKeyFile(directory, file);
+          } catch {
+            // L'ancien fichier n'a pas pu être remis : c'est le nouveau mot de passe qui ouvre désormais, et cela seul compte pour la personne.
+            throw new PosError('STORAGE', PASSWORD_CHANGED_UNRECORDED, { passwordChanged: true });
+          }
+        }
+        // Verrou perdu après l'écriture : le nouveau fichier de clé est resté, « rien n'a changé » serait faux.
+        if (written && session.lockLost) throw e;
+        throw passwordKeptError(e, file.password !== null && !bySheet) ?? e;
       }
     }
     return { passwordSet: true, remembered, protection: this.keys.protection() };
@@ -791,7 +805,7 @@ export class BackendApp {
    * ferme pas l'espace courant et ne compte pas comme un essai. L'espace s'ouvre pour choisir un nouveau mot de passe
    * (`setPasswordAfterRecovery`) ; refermé sans cela, il garde l'ancien.
    */
-  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean; updateWithoutFiles?: string } = {}): Promise<WorkspaceInfo> {
+  async openWorkspaceWithRecovery(directory: string, words: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; rebuildManifest?: boolean } = {}): Promise<WorkspaceInfo> {
     const recovery = readRecoveryKey(words);
     if (this.session && resolve(this.session.info.directory) === resolve(requireFullPath(directory))) {
       throw new PosError('CONFLICT', 'Cet Espace de travail est déjà ouvert : la clé de secours ne sert qu’à le rouvrir.');
@@ -832,7 +846,7 @@ export class BackendApp {
    * Ouvre un espace (UC-02). Asynchrone (EC-25) : une ouverture qui met l'espace à jour annonce sa progression
    * (`onWorkspaceOpening`, `app.startup`) et s'annule pendant la sauvegarde de sécurité (`cancelOpening`).
    */
-  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
+  async openWorkspace(directory: string, opts: { takeOverLock?: LockTakeOver; documentsFolderPath?: string; password?: string; rememberOnStation?: boolean; withoutMissingDocuments?: boolean; updateWithoutFiles?: string; rebuildManifest?: boolean; protectWithPassword?: string; recovery?: RecoverySecret } = {}): Promise<WorkspaceInfo> {
     // Refus avant tout : l'espace courant n'est pas fermé pour un dossier sans chemin complet.
     const target = resolve(requireFullPath(directory));
     if (this.session && resolve(this.session.info.directory) === target) return this.currentInfo()!;
@@ -871,6 +885,7 @@ export class BackendApp {
         ...(opts.rememberOnStation ? { rememberOnStation: true } : {}),
         ...(opts.withoutMissingDocuments ? { withoutMissingDocuments: true } : {}),
         ...(opts.updateWithoutFiles ? { updateWithoutFiles: opts.updateWithoutFiles } : {}),
+        ...(opts.rebuildManifest ? { rebuildManifest: true } : {}),
         ...(opts.protectWithPassword !== undefined ? { protectWithPassword: opts.protectWithPassword } : {}),
         ...(opts.recovery ? { recovery: opts.recovery } : {}),
         signal: opening.controller.signal,

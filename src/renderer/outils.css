@@ -157,8 +157,6 @@
 
 /* Historique et Journal : la page défile seule, pas le tableau dans la page (D-647). */
 :is(.project-history, .history-audit) .table-wrap { max-height: none; }
-/* Fenêtre large : rien ne défile dans le cadre, la ligne de titres reste donc en haut de la page. */
-@media (min-width: 1100px) { :is(.project-history, .history-audit) .table-wrap { overflow: clip; } }
 
 /* ---------- Pages de réglage d'un projet (Étapes et jalons, Dépendances, Fiche projet) : des parties séparées par un trait, plus de cadres empilés ---------- */
 :is(.phases-tab, .sheet-layout) > :is(.card, .sheet), .portfolio-tab > .portfolio-block { margin: 0; padding: 24px 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: transparent; box-shadow: none; }

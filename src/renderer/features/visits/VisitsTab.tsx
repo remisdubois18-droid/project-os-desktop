@@ -431,8 +431,8 @@ export function VisitsTab({ ctx }: { ctx: ProjectContext }) {
           )}
         </>
       )}
-      {asked?.kind === 'lift' && <LiftDialog row={asked.row} rev={asked.rev} to={asked.to} commentRequired={asked.comment} config={r} today={today} onClose={close} />}
-      {asked?.kind === 'phone' && <PhoneDialog projectId={ctx.project.id} projectName={ctx.project.name} visits={o.visits.filter((x) => x.status !== 'dropped')} pending={o.reserves.filter(isPending).length} onClose={() => close(true)} />}
+      {asked?.kind === 'lift' && <LiftDialog row={asked.row} rev={asked.rev} to={asked.to} commentRequired={asked.comment} config={r} today={today} seenOn={o.visits.find((x) => x.id === asked.row.visitId)?.date ?? null} onClose={close} />}
+      {asked?.kind === 'phone' && <PhoneDialog projectId={ctx.project.id} projectName={ctx.project.name} definition={def} openItem={ctx.openItem} visits={o.visits.filter((x) => x.status !== 'dropped')} pending={o.reserves.filter(isPending).length} onClose={() => close(true)} />}
       {asked?.kind === 'spots' && <PlanDialog ctx={ctx} config={r} rows={o.reserves} reserve={null} rev={null} preset={asked.preset} onClose={close} />}
       {asked?.kind === 'grid' && (
         <GridDialog

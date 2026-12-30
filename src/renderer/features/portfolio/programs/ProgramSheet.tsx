@@ -88,11 +88,11 @@ export function ProgramSheet({ program: p, rows, goals, today, onBack, onGoal, o
         </div>
         <div data-alerte={f.over ? 'blocked' : undefined} className="is-wide">
           <dt>Budget</dt>
-          <dd>{p.envelope === null ? money(main, p.currency) : `${money(main, p.currency)} sur ${money(p.envelope, p.currency)}`}</dd>
+          <dd>{p.envelope === null ? money(main, f.currency) : `${money(main, f.currency)} sur ${money(p.envelope, p.currency)}`}</dd>
           {p.envelope !== null && <ProgressBar done={main ?? 0} counted={p.envelope} />}
           <small>
-            {f.over ? `Enveloppe dépassée de ${money(f.over, p.currency)}. ` : ''}
-            {`Prévu ${money(f.planned, p.currency)}, commandé ${money(f.committed, p.currency)}, payé ${money(f.actual, p.currency)}.`}
+            {f.over ? `Enveloppe dépassée de ${money(f.over, f.overCurrency)}. ` : ''}
+            {`Prévu ${money(f.planned, f.currency)}, commandé ${money(f.committed, f.currency)}, payé ${money(f.actual, f.currency)}.`}
           </small>
           {f.notes.map((n) => (
             <small key={n}>{n}</small>

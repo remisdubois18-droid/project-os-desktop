@@ -47,7 +47,7 @@ export async function exportGantt(ctx: ModuleContext, p: ApiParams<'documents.ex
 
   const baseline = p.baselineId === undefined ? undefined : (await ctx.app.call('baselines.list', { projectId: p.projectId })).find((b) => b.id === p.baselineId);
   if (p.baselineId !== undefined && !baseline) throw new PosError('NOT_FOUND', 'Cette référence n’existe plus. Choisissez-en une autre dans le planning.');
-  const reference = baseline ? referenceSpans(def, await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: baseline.id }), listed) : null;
+  const reference = baseline ? referenceSpans(await ctx.app.call('baselines.compare', { projectId: p.projectId, baselineId: baseline.id, typeKeys: view.typeKeys }), listed) : null;
 
   const critical = new Set(p.criticalIds ?? []);
   const wanted = new Set(ids);

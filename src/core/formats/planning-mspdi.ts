@@ -14,7 +14,8 @@
  * - tâche annulée : écrite inactive (`Active` 0) ; un parent n'a ni pourcentage ni réel propres (Microsoft Project les calcule) ;
  * - référence et identifiant de l'élément : champs texte personnalisés, pour le retrouver au retour (D-559, `imports/planning-return.ts`) ;
  * - ressource : la personne en charge (rôle « responsable ») ; le numéro hiérarchique est recalculé dans l'ordre du Gantt.
- * Non écrit : calendriers des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
+ * - calendrier de l'équipe : ses jours fériés et ses fermetures, pour que Microsoft Project compte les mêmes jours (D-1239) ; sans calendrier lu, aucun.
+ * Non écrit : absences des personnes, charge, coûts, liens vers un autre projet (comptés), notes.
  */
 import type { Item, Link } from '../contracts/entities';
 import type { MethodDefinition } from '../contracts/method';
@@ -30,6 +31,7 @@ import { DEPENDENCY_KIND } from '../portfolio/dependencies';
 import { assigneeOf } from '../reminders/work';
 import type { MspdiResource } from '../imports/mspdi';
 import { exportedPeriod, exportedProgress } from '../imports/planning-return';
+import { mspdiCalendar, type MspdiCalendar } from './mspdi-calendar';
 import type { MspdiWriteTask } from './mspdi-writer';
 
 export interface PlanningExportInput {
@@ -52,6 +54,8 @@ export interface PlanningExport {
   resources: MspdiResource[];
   /** Début du projet : la date la plus tôt du planning ; `null` sans tâche datée. */
   startDate: string | null;
+  /** Jours de l'équipe sur la période du planning ; `null` : non lus, ou rien de daté. */
+  calendar: MspdiCalendar | null;
   /** Éléments de la vue sans date (non écrits). */
   unplanned: number;
   /** Dépendances écrites, et ignorées (vers un autre projet ou un élément non écrit). */
@@ -167,5 +171,7 @@ export function planningToMspdi(a: PlanningExportInput): PlanningExport {
     };
   });
   const startDate = rows.reduce<string | null>((m, r) => (m === null || r.start < m ? r.start : m), null);
-  return { tasks, resources, startDate, unplanned, links, ignoredLinks, withReference };
+  const lastDate = rows.reduce<string | null>((m, r) => (m === null || r.end > m ? r.end : m), null);
+  const calendar = a.calendar && startDate && lastDate ? mspdiCalendar(a.calendar, startDate, lastDate) : null;
+  return { tasks, resources, startDate, calendar, unplanned, links, ignoredLinks, withReference };
 }

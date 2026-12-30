@@ -14,6 +14,7 @@ import { useQuery } from '../../../api/hooks';
 import { QueryView } from '../../../components/query-state';
 import { plural } from '../../../components/text';
 import { useToast } from '../../../components/toast';
+import { afterRefusal, useUndoOwner, type UndoOutcome } from '../../../components/undo/last-gestures';
 import { Button, FormField, Modal } from '../../../components/ui';
 import { publishUndoable } from '../status-repeat/status-events';
 import { touchesDates } from './late-successors';
@@ -27,6 +28,12 @@ import { changeBlock, undoGestures } from './block-run';
 import { isLinkField } from '../../../../core/domain/link-fields';
 
 const nameOf = (items: readonly Item[]) => (items.length === 1 ? `« ${items[0]!.title} » (${items[0]!.ref})` : plural(items.length, 'élément', 'éléments'));
+
+/** « « Devis » (A-3) : Terminée. » devient « « Devis » (A-3), Terminée. », à dire après « C’est annulé : ». */
+const undoneText = (items: readonly Item[], text: string) => {
+  const name = nameOf(items);
+  return text.startsWith(`${name} : `) ? `${name}, ${text.slice(name.length + 3)}` : text;
+};
 
 /** « 2 éléments laissés de côté : A-3 (raison), A-7 (raison). » Trois exemples au plus. */
 export function skippedLine(skipped: readonly Skipped[]): string {
@@ -60,13 +67,15 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
   const toast = useToast();
   const sayLate = useLateSuccessors(projectId, def);
   const [busy, setBusy] = useState(false);
+  /** Ctrl + Z défait encore ces gestes après leur annonce, tant que l'écran est ouvert (D-1296). */
+  const owner = useUndoOwner();
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const waiting = useRef(0);
   const asked = useRef(new Set<string>());
   const [ask, setAsk] = useState<(NeedsAnswers & { error?: string; answer: ((answers: StatusAnswers | null) => void) | null }) | null>(null);
 
-  /** `next` : actions suivantes que le geste a fait créer (tâches qui se répètent) ; elles partent avec lui. */
-  const undo = (u: readonly TaskUndo[], next: ReadonlyMap<string, Promise<StatusUndoInfo | null>>) => {
+  /** `next` : actions suivantes que le geste a fait créer (tâches qui se répètent) ; elles partent avec lui. `what` : le geste, à redire quand son annonce est partie. */
+  const undo = (u: readonly TaskUndo[], next: ReadonlyMap<string, Promise<StatusUndoInfo | null>>, what?: string): Promise<UndoOutcome> => {
     // À son tour, après les gestes déjà demandés.
     const turn = queue.current
       .then(async () => {
@@ -79,11 +88,16 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
         });
       })
       .then((r) => {
-        if (r.restored > 0) toast.success(['C’est annulé.', ...r.said, skippedLine(r.skipped)].filter(Boolean).join(' '));
+        if (r.restored > 0) toast.success([what ? `C’est annulé : ${what}` : 'C’est annulé.', ...r.said, skippedLine(r.skipped)].filter(Boolean).join(' '));
         else toast.error('Rien n’a été annulé', [skippedLine(r.skipped)]);
       })
-      .catch((e: unknown) => toast.error('Rien n’a été annulé', [undoNotSavedSentence(toApiError(e).message)]));
+      .catch((e: unknown): UndoOutcome => {
+        const err = toApiError(e);
+        toast.error('Rien n’a été annulé', [undoNotSavedSentence(err.message)]);
+        return afterRefusal(err);
+      });
     queue.current = turn;
+    return turn;
   };
   const tell = (r: Omit<GestureResult, 'undo'> & { undo: TaskUndo | readonly TaskUndo[] | null }, text: string, next: ReadonlyMap<string, Promise<StatusUndoInfo | null>> = new Map()): boolean => {
     if (r.changed.length === 0) {
@@ -91,7 +105,7 @@ export function useTaskGestures(projectId: string, def: MethodDefinition): TaskG
       return false;
     }
     const undos = r.undo === null ? [] : 'kind' in r.undo ? [r.undo] : r.undo;
-    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), undos.length > 0 ? { actions: [{ label: 'Annuler', run: () => undo(undos, next) }], about: [...new Set(undos.flatMap(undoneIds))] } : undefined);
+    toast.success([text, skippedLine(r.skipped)].filter(Boolean).join(' '), undos.length > 0 ? { actions: [{ label: 'Annuler', run: (byKey) => undo(undos, next, byKey && undoneText(r.changed, text)) }], about: [...new Set(undos.flatMap(undoneIds))], owner } : undefined);
     return true;
   };
   /** Les gestes s'écrivent l'un après l'autre, dans l'ordre où la personne les fait : aucun n'est oublié. */

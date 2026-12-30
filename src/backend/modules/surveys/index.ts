@@ -37,7 +37,7 @@ function createSurveyHandlers(ctx: ModuleContext): Handlers<keyof SurveysApi & s
     'survey.castBallot': (p) => svc().castBallot(p),
     'survey.exportResults': (p) => exportResults(ctx.requireSession(), svc(), p),
     'survey.exportResponses': (p) => exportResponses(ctx.requireSession(), svc(), p),
-    'survey.exportForm': (p) => writeFormFile(ctx.requireSession().info.directory, svc().formFile(p.id), p),
+    'survey.exportForm': (p) => writeFormFile(ctx.requireSession(), svc().formFile(p.id), p),
     'survey.readForm': (p) => readForm(p),
     'survey.writeResponseFile': (p) => writeResponseFile(ctx.app.currentSession?.info.directory ?? null, p),
     'survey.importResponse': (p) => svc().importResponse(p, readReceivedResponse(p.filePath)),

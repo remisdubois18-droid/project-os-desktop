@@ -2,15 +2,12 @@
  * Suite des gestes du tableau que l'on peut défaire (D-605, UC-16), sans React : une carte déplacée, plusieurs cartes, un tri. Le dernier
  * geste se défait d'abord ; un refus que la personne peut lever (carte archivée…) laisse le geste en place, pour un nouvel essai.
  */
-import type { ErrorCode } from '../../../../core/contracts/errors';
 import { toApiError } from '../../../api/client';
 import { refusal, refusalText } from '../../../api/refusal';
+import { afterRefusal } from '../../../components/undo/last-gestures';
 import { UNDO_GONE, UNDO_LOCKED } from './kanban-undo-messages';
 
 const KEPT = 10;
-
-/** Refus que rien ne lèvera (délai passé, autre personne, élément disparu) : le geste est oublié, pour laisser le tour aux précédents. */
-const FINAL: readonly ErrorCode[] = ['FORBIDDEN', 'CONFLICT', 'NOT_FOUND'];
 
 /** Ce qu'il faut dire d'une annulation ; `done` faux : tout a changé depuis, rien n'est écrit. */
 export interface UndoResult {
@@ -69,8 +66,7 @@ export function undoStack(voice: () => UndoVoice): UndoStack {
       if (done && itemId) voice().onBack(itemId);
     } catch (e) {
       const err = toApiError(e);
-      // Lot interrompu (`batch`) : rien n'est écrit et le geste peut se refaire, ce n'est pas la carte qui a changé.
-      if (FINAL.includes(err.code) && !(err.details as { batch?: string } | undefined)?.batch) forget(step);
+      if (afterRefusal(err) !== 'again') forget(step);
       const { title, lines } = refusal(err);
       voice().error(title, lines);
       voice().say(refusalText(err));

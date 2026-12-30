@@ -98,9 +98,9 @@ function renderView(view: ViewDef, ctx: ProjectContext) {
     case 'kanban':
       return <KanbanView view={view} ctx={ctx} />;
     case 'timeline':
-      return <PlanningSwitch view={view} ctx={ctx} />;
+      return <PlanningSwitch key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
     case 'calendar':
-      return <CalendarView view={view} ctx={ctx} />;
+      return <CalendarView key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
     case 'gallery':
       return <GalleryView key={`${ctx.project.id}\u0000${view.key}`} view={view} ctx={ctx} />;
   }

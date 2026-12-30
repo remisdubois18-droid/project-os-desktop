@@ -29,6 +29,8 @@ export interface ReviewLine {
   projectId: string | null;
   projectName: string | null;
   dueOn: string | null;
+  /** Nom de cette date quand elle n'est pas une échéance (D-1225). */
+  dateLabel?: string | undefined;
   /** Jour du plan. */
   day: string | null;
 }
@@ -60,7 +62,7 @@ export function weekReview(w: MyWork, meetings: MyWork, d: MyDay): WeekReviewDat
   );
   const open = own.filter((l) => !doneAt.has(l.id));
   const rows = (kind: 'overdue' | 'blocked' | 'week') =>
-    workRows(w, kind).map(({ p, e }): ReviewLine => ({ kind: 'item', id: e.id, title: e.title, ref: qualifiedRef(p.project, e.ref), projectId: p.project.id, projectName: p.project.name, dueOn: e.date, day: dayOf.get(e.id) ?? null }));
+    workRows(w, kind).map(({ p, e }): ReviewLine => ({ kind: 'item', id: e.id, title: e.title, ref: qualifiedRef(p.project, e.ref), projectId: p.project.id, projectName: p.project.name, dueOn: e.date, dateLabel: e.dateLabel, day: dayOf.get(e.id) ?? null }));
   const once = (lines: ReviewLine[]) => [...new Map(lines.map((l) => [l.id, l])).values()];
   const minutesOf = new Map([...d.entries.map((e) => [e.id, e.minutes] as const), ...d.tasks.map((t) => [t.id, t.minutes] as const)]);
   const due = [...rows('week'), ...open];
@@ -85,7 +87,7 @@ export function WeekReview({ work, meetings, day, length, onOpen, onClose }: { w
   const act = (fn: () => Promise<unknown>) => void fn().catch((e: unknown) => toast.error('Rien n’a changé', [toApiError(e).message]));
   const row = (l: ReviewLine, done = false): ReactNode => {
     const home = work.projects.find((p) => p.project.id === l.projectId);
-    const notes = [l.projectName, l.dueOn && !done ? `échéance ${nearDay(l.dueOn, today)}` : null, l.day !== null && l.day >= today && !done ? `prévu ${l.day === today ? 'aujourd’hui' : `${weekdayOf(l.day)} ${shortDay(l.day)}`}` : null].filter(Boolean);
+    const notes = [l.projectName, l.dueOn && !done ? `${l.dateLabel ? `${l.dateLabel} :` : 'échéance'} ${nearDay(l.dueOn, today)}` : null, l.day !== null && l.day >= today && !done ? `prévu ${l.day === today ? 'aujourd’hui' : `${weekdayOf(l.day)} ${shortDay(l.day)}`}` : null].filter(Boolean);
     return (
       <li key={l.id} className="week-review-line">
         {done ? (

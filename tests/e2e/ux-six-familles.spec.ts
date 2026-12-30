@@ -1,7 +1,7 @@
 /**
  * CH-70 tranche B.1 puis D-348, application assemblée — menu du projet en trois familles (Piloter, Gouverner, Produire)
  * et UI-10 « Repères de session ». Vérifié : les trois familles autour des mêmes rubriques (clés conservées,
- * `tab:meetings`, registre au second niveau), l'assistant « Nouveau projet » annonçant « Étape 1 sur 2 » / « Étape 2 sur 2 »
+ * `tab:meetings`, registre au second niveau), l'assistant « Nouveau projet » annonçant « Étape 1 » / « Étape 2 sur 2 »
  * avec les champs réellement obligatoires de la méthode, le retour sans perte, et le parcours « liste filtrée → fiche →
  * fermeture → filtre conservé », repris à la réouverture du projet dans la session.
  */
@@ -66,7 +66,8 @@ test('D-348/UI-10 — trois familles du menu du projet, liens directs conservés
   // Assistant (UI-07) : étapes annoncées, retour à l'étape 1 sans perdre la saisie.
   await nouveauProjet(page);
   const wizard = page.getByRole('dialog', { name: /Nouveau projet/ });
-  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 1 sur 2');
+  // MC-10 : le nombre d'étapes dépend du type ; il n'est dit qu'une fois le type choisi.
+  await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 1');
   await wizard.getByRole('button', { name: 'Continuer' }).click();
   await expect(wizard.getByTestId('wizard-step')).toHaveText('Étape 2 sur 2');
   await expect(wizard.getByText('Seul le nom du projet est obligatoire.')).toBeVisible(); // méthode simple : vrai

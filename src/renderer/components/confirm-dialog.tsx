@@ -4,9 +4,9 @@
  * geste (« Annuler la migration » / « Garder »). Échap, la croix et le fond refusent ; le focus est sur le bouton sûr et
  * revient au déclencheur à la fermeture (`Modal`). Le bouton du geste a le style « danger » quand le geste détruit quelque chose.
  */
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Button, Modal } from './ui';
+import { Button, ConfirmClose, Modal } from './ui';
 import { LEAVE_TITLE, leaveAnswered } from './window-typing';
 
 export interface ConfirmRequest {
@@ -20,6 +20,8 @@ export interface ConfirmRequest {
   cancelLabel: string;
   /** Style « danger » pour le bouton du geste ; vrai par défaut. */
   danger?: boolean;
+  /** Pour quitter une saisie : troisième bouton, qui enregistre puis fait le geste. Un enregistrement refusé répond « non », et l'écran dit pourquoi. */
+  save?: { label: string; run: () => Promise<boolean> } | undefined;
 }
 
 /** Fenêtre de confirmation (présentation seule) : `onCancel` pour Échap, la croix, le fond et le bouton sûr. `children` : après la phrase. */
@@ -45,6 +47,16 @@ export function ConfirmDialog({ request, onConfirm, onCancel, children }: { requ
   );
 }
 
+/** « Quitter sans enregistrer ? » avec « Enregistrer et quitter » (D-1298) : la fenêtre reste, occupée, le temps d'enregistrer. */
+function LeaveOrSave({ request, save, onConfirm, onCancel }: { request: ConfirmRequest; save: NonNullable<ConfirmRequest['save']>; onConfirm: () => void; onCancel: () => void }) {
+  const [saving, setSaving] = useState(false);
+  const run = () => {
+    setSaving(true);
+    void save.run().then((ok) => (ok ? onConfirm() : onCancel()), onCancel);
+  };
+  return <ConfirmClose message={request.message} saveLabel={save.label} discardLabel={request.confirmLabel} busy={saving} onContinue={onCancel} onDiscard={onConfirm} onSave={run} />;
+}
+
 const openQuestions = new Set<() => void>();
 /** Fenêtre montée à part, hors de l'écran de l'espace : `refuse` la ferme sans rien faire ; rend le retrait. */
 export function openQuestion(refuse: () => void): () => void {
@@ -68,13 +80,18 @@ export function askConfirm(request: ConfirmRequest): Promise<boolean> {
     host.setAttribute('data-confirm-host', '');
     document.body.appendChild(host);
     const root = createRoot(host);
+    let answered = false;
     const done = (answer: boolean) => {
+      // Espace verrouillé pendant un enregistrement : la réponse est déjà donnée.
+      if (answered) return;
+      answered = true;
       release();
       root.unmount();
       host.remove();
       resolve(answer);
     };
     const release = openQuestion(() => done(false));
-    root.render(<ConfirmDialog request={request} onConfirm={() => done(true)} onCancel={() => done(false)} />);
+    const answers = { request, onConfirm: () => done(true), onCancel: () => done(false) };
+    root.render(request.save ? <LeaveOrSave {...answers} save={request.save} /> : <ConfirmDialog {...answers} />);
   });
 }

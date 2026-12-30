@@ -12,6 +12,7 @@
  */
 import { documentXmlOf, type LibraryBlock } from './wordml-build';
 import { depthError, sizeError } from './active-content';
+import { isAiMark } from './ai-mark';
 import { attr, depthExceeds, elements, rawElementsExceed, parseXml, rootElement, serializeXml, walk, type XmlElement } from './xml';
 import { inspectPart, Renderer, paragraphTexts, summarizeInspection, type PartInspection } from './wordml';
 import { sampleRenderModel } from './sources';
@@ -186,10 +187,10 @@ export function findIdentifyingMetadata(part: string, xml: string): MetadataFind
   const visit = (e: XmlElement) => {
     const label = IDENTIFYING_ELEMENTS[e.name];
     if (label && textOf(e).trim()) out.push({ part, label, value: textOf(e).trim() });
-    if (part === 'docProps/custom.xml' && e.name === 'property' && elements(e).some((v) => textOf(v).trim())) {
+    if (part === 'docProps/custom.xml' && e.name === 'property' && !isAiMark(attr(e, 'name'), elements(e).map(textOf).join('')) && elements(e).some((v) => textOf(v).trim())) {
       out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'name') ?? '' });
     }
-    if (e.name === ODF_USER_DEFINED && textOf(e).trim()) out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'meta:name') ?? '' });
+    if (e.name === ODF_USER_DEFINED && textOf(e).trim() && !isAiMark(attr(e, 'meta:name'), textOf(e).trim())) out.push({ part, label: 'Propriété personnalisée', value: attr(e, 'meta:name') ?? '' });
     if (e.name === ODF_TEMPLATE) {
       const v = (attr(e, 'xlink:title') || attr(e, 'xlink:href') || '').trim();
       if (v) out.push({ part, label: 'Modèle d’origine', value: v });
@@ -229,10 +230,10 @@ export function anonymizePart(part: string, xml: string): string | null {
   const rules = ATTR_RULES.filter((r) => r.root.test(localOf(rootElement(doc).name)));
   const clean = (e: XmlElement) => {
     if (IDENTIFYING_ELEMENTS[e.name]) e.children = [];
-    if (part === 'docProps/custom.xml' && e.name === 'property') {
+    if (part === 'docProps/custom.xml' && e.name === 'property' && !isAiMark(attr(e, 'name'), elements(e).map(textOf).join(''))) {
       for (const v of elements(e)) v.children = [];
     }
-    if (e.name === ODF_USER_DEFINED) e.children = [];
+    if (e.name === ODF_USER_DEFINED && !isAiMark(attr(e, 'meta:name'), textOf(e).trim())) e.children = [];
     // Modèle d'origine ODF : l'élément entier est retiré (un lien vide ne serait pas valide).
     e.children = e.children.filter((c) => !(c.type === 'element' && c.name === ODF_TEMPLATE));
     for (const a of e.attrs) {

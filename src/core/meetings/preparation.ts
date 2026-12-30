@@ -10,6 +10,7 @@ import { addDays, formatDateFr, isIsoDate } from '../domain/dates';
 import { displayValue } from '../domain/fields';
 import { DECIDED_IN } from '../raid/decisions';
 import { findState, findType, findWorkflow, roleDate, roleField, roleValue, stateCategory } from '../domain/method-model';
+import { dueOr } from '../domain/work-due';
 import { compareMeetingStart } from './order';
 
 /** Horizon « proche de l'échéance », en jours après la date de référence. */
@@ -93,7 +94,7 @@ export function buildPreparation(input: PreparationInput): Preparation {
   });
   const due = (i: Item): string | null => {
     const v = roleValue(findType(method, i.typeKey), 'due', i.fields);
-    return isIsoDate(v) ? v : null;
+    return dueOr(method, i, isIsoDate(v) ? v : null);
   };
   const byDue = (a: Item, b: Item) => (due(a) ?? '9999').localeCompare(due(b) ?? '9999') || a.ref.localeCompare(b.ref, 'fr', { numeric: true });
 

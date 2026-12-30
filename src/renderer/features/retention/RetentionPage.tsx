@@ -16,6 +16,7 @@ import { useRetentionState } from '../../components/RetentionReminder';
 import { plural } from '../../components/text';
 import { useToast } from '../../components/toast';
 import { Badge, Button, EmptyState, ErrorBanner, formatDateTime, Modal, Spinner } from '../../components/ui';
+import { requestGuideChapter } from '../../shell/menu/help-request';
 import { NavigationContext } from '../../shell/navigation';
 import { PROJECT_ARCHIVE_ANCHOR } from '../../components/anchor-focus';
 import './retention.css';
@@ -357,6 +358,20 @@ export function RetentionPage() {
             Enregistrements
           </Button>
         </div>
+      </section>
+
+      <section className="card" aria-labelledby="retention-models-title">
+        <h2 id="retention-models-title">Modèles à compléter</h2>
+        <p>Fiche du registre, analyse d’impact, information des participants à une réunion : trois textes à relire avec votre délégué à la protection des données.</p>
+        <Button
+          size="sm"
+          onClick={() => {
+            requestGuideChapter('MODELES-RGPD');
+            nav?.navigate({ kind: 'help' });
+          }}
+        >
+          Ouvrir les modèles RGPD
+        </Button>
       </section>
 
       {dialog?.kind === 'rule' && <RuleDialog state={data} mode={dialog.mode} onClose={() => setDialog(null)} onDone={done} />}

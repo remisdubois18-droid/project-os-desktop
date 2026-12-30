@@ -29,6 +29,7 @@ const WORDS: Record<RegisterKey, { title: string; intro: string; stem: string; n
   compliance: { title: 'Exporter les exigences et les preuves', intro: 'Chaque exigence avec sa preuve et son contrôle, puis toutes les preuves avec leur validité.', stem: 'exigences-et-preuves', numbers: true },
   income: { title: 'Exporter l’argent à recevoir', intro: 'Les financements, puis chaque somme à recevoir avec ses dates, ce qui est reçu et ce qui reste.', stem: 'argent-a-recevoir', numbers: true },
   visits: { title: 'Exporter les réserves et les visites', intro: 'Toutes les réserves, avec qui les lève, où et pour quand, puis les visites.', stem: 'reserves-et-visites', notes: ['Les photos sont dans le compte rendu de chaque visite.'], numbers: true },
+  sitelog: { title: 'Exporter le journal de chantier', intro: 'Chaque journée, puis les effectifs, les livraisons et les incidents, un par ligne.', stem: 'journal-de-chantier', notes: ['Les photos restent dans la fiche de chaque journée.'], numbers: true },
   followups: { title: 'Exporter les suites du projet', intro: 'Ce qui reste à suivre après la clôture, puis ce qui est terminé.', stem: 'suites', numbers: true },
   guests: {
     title: 'Exporter le programme et les invités',
@@ -46,27 +47,28 @@ const SHEET = { title: 'Feuille de présence à signer', intro: 'Une ligne par p
 /** Liste d'accueil des personnes attendues, à cocher à la porte (D-1112). */
 const ARRIVALS = { title: 'Liste d’accueil', intro: 'Une ligne par personne attendue, avec une case à cocher à son arrivée. Les adresses n’y figurent pas.', stem: 'liste-d-accueil' };
 
-export function RegisterExportButton({ register, project, session, runsheetId, arrivals }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string }; /** Un seul déroulé. */ runsheetId?: string; /** Invités : la liste d'accueil. */ arrivals?: true }) {
+export function RegisterExportButton({ register, project, session, runsheetId, arrivals, month: opening }: { register: RegisterKey; project: Pick<Project, 'id' | 'code' | 'name'>; /** Formations : la feuille de cette seule session. */ session?: { id: string; ref: string }; /** Un seul déroulé. */ runsheetId?: string; /** Invités : la liste d'accueil. */ arrivals?: true; /** Journal de chantier : le mois affiché ; `''` : toutes les journées. */ month?: string }) {
   const w: (typeof WORDS)[RegisterKey] = session ? SHEET : arrivals ? ARRIVALS : WORDS[register];
-  // Temps : le détail d'un mois, en plus du cumul du projet.
-  const [month, setMonth] = useState(() => toIsoDate(new Date()).slice(0, 7));
+  // Temps : le détail d'un mois, en plus du cumul du projet. Journal de chantier : ce mois seulement.
+  const [month, setMonth] = useState(() => opening ?? toIsoDate(new Date()).slice(0, 7));
+  const monthly = register === 'times' || register === 'sitelog';
   return (
     <ScreenExportButton
       testId={session ? `sheet-${session.ref}` : arrivals ? 'arrivals' : `register-${register}`}
       {...(session ? { label: 'Feuille à signer…', ariaLabel: `Feuille à signer : ${session.ref}` } : arrivals ? { label: 'Liste d’accueil…', ariaLabel: 'Liste d’accueil à imprimer' } : {})}
       title={w.title}
       intro={w.intro}
-      notes={[...(session || register === 'runsheets' ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
+      notes={[...(session || register === 'runsheets' || register === 'sitelog' ? [] : ['Les filtres de l’écran ne changent pas le fichier.']), ...(w.notes ?? [])]}
       formatDetails={w.numbers && { xlsx: NUMBERS }}
       options={
-        register === 'times' && (
-          <FormField label="Ajouter le détail d’un mois" htmlFor="export-times-month" hint="Jour par jour, pour chaque personne. Videz ce champ pour garder le cumul seul.">
+        monthly && (
+          <FormField label={register === 'times' ? 'Ajouter le détail d’un mois' : 'Un seul mois'} htmlFor="export-times-month" hint={register === 'times' ? 'Jour par jour, pour chaque personne. Videz ce champ pour garder le cumul seul.' : 'Laissez ce champ vide pour exporter toutes les journées.'}>
             <input id="export-times-month" type="month" min="2000-01" max="2999-12" value={month} onChange={(e) => setMonth(e.target.value)} />
           </FormField>
         )
       }
       fileStem={`${project.code ?? project.name}-${w.stem}${session ? `-${session.ref}` : ''}`}
-      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(register === 'times' && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), ...(arrivals ? { arrivals } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
+      onExport={(format, target) => call('documents.exportRegister', { projectId: project.id, register, ...(monthly && /^\d{4}-\d{2}$/.test(month) ? { month } : {}), ...(session ? { sessionId: session.id } : {}), ...(runsheetId ? { runsheetId } : {}), ...(arrivals ? { arrivals } : {}), today: toIsoDate(new Date()), format, targetPath: target.path, overwrite: target.replaceConfirmed })}
     />
   );
 }

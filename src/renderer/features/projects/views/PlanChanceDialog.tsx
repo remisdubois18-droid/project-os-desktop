@@ -25,7 +25,7 @@ export const PLAN_CHANCE_OPEN = 'Chance de tenir la date…';
 const SPREAD_LABELS: Record<Spread, string> = { sure: 'Sûre (durée tenue)', low: 'Faible (− 5 % à + 15 %)', normal: 'Moyenne (− 10 % à + 40 %)', high: 'Forte (− 20 % à + 100 %)' };
 const HOW =
   'Le planning est rejoué jusqu’à 2 000 fois. À chaque fois, chaque tâche dure un peu moins ou un peu plus que prévu selon son incertitude, chaque risque ouvert arrive ou non selon sa probabilité, et les dépendances repoussent la suite. ' +
-  'Un risque retarde les tâches auxquelles il est lié, sinon la fin du projet ; son délai compte en jours de travail. Une tâche terminée ne bouge plus, et une tâche en retard repart d’aujourd’hui. ' +
+  'Un risque retarde les tâches auxquelles il est lié, sinon la fin du projet ; son délai compte en jours de travail. Une opportunité fait l’inverse : elle raccourcit ses tâches, sinon avance la fin, jamais avant aujourd’hui. Une tâche terminée ne bouge plus, et une tâche en retard repart d’aujourd’hui. ' +
   'Les tâches sont supposées indépendantes, et les dépendances vers un autre projet ne comptent pas : la réponse est un ordre de grandeur, pas une promesse.';
 const SHOWN = 10;
 
@@ -157,7 +157,7 @@ function Loaded({ ctx, source, study, canSave, finish, itemOf, onOpen, onClose }
             </label>
             {risks.length > 0 && (
               <label className="plan-chance-risks">
-                <input type="checkbox" checked={settings.risks} onChange={(e) => change({ ...settings, risks: e.target.checked })} data-testid="chance-risks" /> Compter {plural(risks.length, 'risque ouvert', 'risques ouverts')} avec un délai
+                <input type="checkbox" checked={settings.risks} onChange={(e) => change({ ...settings, risks: e.target.checked })} data-testid="chance-risks" /> Compter {risks.some((r) => r.days < 0) ? `${plural(risks.length, 'risque ou opportunité', 'risques et opportunités')} avec un délai` : `${plural(risks.length, 'risque ouvert', 'risques ouverts')} avec un délai`}
               </label>
             )}
           </div>

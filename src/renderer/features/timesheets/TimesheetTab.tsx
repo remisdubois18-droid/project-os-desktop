@@ -110,7 +110,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const held = useMemo(() => heldCells(week, draft, notes), [week, draft, notes]);
   // RCI-05 (audit du 21/12/2026) : heures ou notes tapées et non enregistrées : quitter la rubrique, changer de semaine ou de
   // personne demande confirmation (la grille est remontée à chaque semaine, la saisie serait perdue).
-  useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0);
+  const blocked = held.some((c) => c.why === 'changed') || changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
+  useDirtyGuard(changes.entries.length + changes.invalid.length + changes.invalidNotes.length + changes.noteWithoutTime.length > 0, blocked ? undefined : () => save());
   // R-c : jours couverts par un visa posé (cases désactivées, phrase rattachée) ; périodes refusées de la personne, avec le motif.
   const locks = useMemo(() => lockedDays(week.review), [week.review]);
   const lockId = `timesheets-lock-${useId()}`;
@@ -129,7 +130,6 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
   const activeKey = active ? cellKey(active.itemId, active.day) : null;
   const noteError = activeKey === null ? null : changes.noteWithoutTime.includes(activeKey) ? NOTE_NEEDS_TIME : changes.invalidNotes.includes(activeKey) ? NOTE_ONE_LINE : null;
   const savedNotes = ordered.flatMap((row) => row.cells.flatMap((c) => (c.note ? [{ row, day: c.day, note: c.note }] : [])));
-  const blocked = held.some((c) => c.why === 'changed') || changes.invalid.length > 0 || changes.invalidNotes.length > 0 || changes.noteWithoutTime.length > 0;
   /**
    * Flèches haut et bas : la même colonne, à la case active la plus proche (une case désactivée est sautée, elle ne prend pas le
    * curseur) ; Tab et Maj+Tab parcourent les cases dans l'ordre de lecture.
@@ -144,9 +144,8 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     target.focus();
     target.select();
   };
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (blocked || changes.entries.length === 0) return;
+  const save = async (): Promise<boolean> => {
+    if (busy || blocked || changes.entries.length === 0) return false;
     setBusy(true);
     setError(null);
     try {
@@ -156,11 +155,13 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
       setNotes(new Map());
       toast.success(`Temps de la semaine enregistrés (${r.written + r.removed} case${r.written + r.removed > 1 ? 's' : ''} modifiée${r.written + r.removed > 1 ? 's' : ''})`);
       onSaved();
+      return true;
     } catch (err) {
       const refused = toApiError(err);
       setError(refused);
       // Un temps a changé entre la lecture et l'envoi : la feuille relue montre lequel, et le choix.
       if (refused.code === 'CONFLICT') onSaved();
+      return false;
     } finally {
       setBusy(false);
     }
@@ -225,7 +226,13 @@ function Grid({ data, ctx, onSaved }: { data: Loaded; ctx: ProjectContext; onSav
     return <p className="muted small" data-timesheets="aucun-element">Aucun élément qui porte une charge dans ce projet.</p>;
   }
   return (
-    <form onSubmit={save} noValidate>
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save();
+      }}
+      noValidate
+    >
       <ErrorBanner error={error} title="Temps non enregistrés." />
       <div className="table-wrap">
         <table className="table timesheets-grid" ref={table} data-timesheets="grille">

@@ -474,9 +474,11 @@ export const MEETING_ACCESS_LINK_REFUSAL = 'Ce lien d’accès ne peut pas être
  * Lien d'accès d'une réunion (lien Teams, Zoom ou Meet collé), jugé par la **règle unique** des liens (`safeRichLink`, D-258) :
  * adresses web seulement (un courriel n'est pas un lien de réunion). Forme gardée : la forme normalisée (`href`). `null` : refusé.
  * Le lien peut porter un code de réunion : jamais au compte rendu, à l'écran public, au Journal, ni dans l'export anonymisé.
+ * Une adresse copiée sans son début (« teams.microsoft.com/… ») se lit en `https://` (D-1261) ; la règle unique la juge ensuite, comme les autres.
  */
+const BARE_WEB = /^(?:[\p{L}\d-]+\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/u;
 export function meetingAccessLink(raw: string): SafeRichLink | null {
-  const link = safeRichLink(raw);
+  const link = safeRichLink(BARE_WEB.test(raw) ? `https://${raw}` : raw);
   return link && link.kind === 'web' ? link : null;
 }
 

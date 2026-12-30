@@ -18,7 +18,7 @@ import { calendarFor, type WorkcalCalendars } from '../../../core/domain/workcal
 import type { WorkCalendar } from '../../../core/domain/workdays';
 import { resolveFinanceConfig } from '../../../core/finance/config';
 import { workloadDaysResolver } from '../../../core/finance/workload';
-import { levelTasksOf, proposeLeveling, type LevelingResult } from '../../../core/leveling/leveling';
+import { levelingUnheld, levelTasksOf, proposeLeveling, type LevelingInput, type LevelingResult } from '../../../core/leveling/leveling';
 import { LEVEL_NO_CALENDAR, LEVEL_NO_OVERLOAD, LEVEL_NOT_CONFIGURED, LEVEL_RULES } from '../../../core/leveling/messages';
 import { assigneeOf } from '../../../core/reminders/work';
 import { call, withBatch } from '../../api/client';
@@ -63,6 +63,8 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const can = readOnly === null;
 
   const [result, setResult] = useState<LevelingResult | null>(null);
+  /** Ce que la proposition a lu : le choix des cases se vérifie dessus. */
+  const [basis, setBasis] = useState<Pick<LevelingInput, 'tasks' | 'links' | 'calendar'> | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   // Message et « Annuler » gardés par projet : ils survivent à un passage par l'onglet « Charge ».
   const [message, setMessageState] = useState<Message>(() => readLevelingMessage(projectId));
@@ -108,9 +110,12 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
     const tasks = levelTasksOf(def, items, resolveFinanceConfig(def).config?.workload, (k) => isMilestoneType(def, k), calendarOf);
     const r = proposeLeveling({ workload: w, tasks, links: model.cpmLinks, calendar: days.data.team, days: resolver, today });
     setResult(r);
-    setChecked(new Set(r.status === 'ok' ? r.proposals.filter((p) => p.margin !== 'end').map((p) => p.id) : []));
+    setBasis({ tasks, links: model.cpmLinks, calendar: days.data.team });
+    setChecked(new Set(r.status === 'ok' ? r.initial : []));
     setMessage((m) => ({ text: '', undo: m.undo }));
   };
+
+  const unheld = useMemo(() => (basis && result?.status === 'ok' ? levelingUnheld(basis, result.proposals, checked) : []), [basis, result, checked]);
 
   const run = async (work: () => Promise<Message | string>) => {
     if (busyRef.current) return setMessage((m) => ({ ...m, text: G.BUSY }));
@@ -129,6 +134,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
   const apply = () => {
     if (!result || result.status !== 'ok' || !can) return;
     if (checked.size === 0) return setMessage((m) => ({ ...m, text: M.NOTHING_CHECKED }));
+    if (unheld.length > 0) return setMessage((m) => ({ ...m, text: M.UNHELD_REFUSED }));
     const team = days.data?.team ?? null;
     if (!team) return setMessage((m) => ({ ...m, text: LEVEL_NO_CALENDAR }));
     const w = levelingWrites(def, result.proposals, checked, currentItem, (item) => calendarOf(item) ?? team);
@@ -208,7 +214,7 @@ export function LevelingTab({ ctx }: { ctx: ProjectContext }) {
         <section className="finance-block" aria-labelledby="leveling-proposals-title" data-leveling="propositions">
           <h2 id="leveling-proposals-title">Propositions</h2>
           {statusText && <p data-leveling="statut">{statusText}</p>}
-          {result.status === 'ok' && <LevelingProposals can={can} result={result} checked={checked} toggle={toggle} busy={busy} onApply={apply} />}
+          {result.status === 'ok' && <LevelingProposals can={can} result={result} checked={checked} toggle={toggle} unheld={unheld} refOf={refOf} onAdd={(ids) => setChecked((prev) => new Set([...prev, ...ids]))} busy={busy} onApply={apply} />}
         </section>
       )}
       <div className="complements-leveling-bar">

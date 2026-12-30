@@ -9,7 +9,8 @@ travail en équipe sont facultatifs.
 
 1. Double-cliquez sur le fichier qu’on vous a remis : `Project-OS-Setup-<version>.exe`.
 2. Si Windows affiche « Windows a protégé votre ordinateur », cliquez **Informations complémentaires**, puis **Exécuter quand même**.
-3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur.
+3. Suivez l’assistant. Gardez l’installation pour votre compte : elle ne demande pas de droits d’administrateur. Gardez aussi le dossier
+   proposé : c’est celui du programme, pas celui de vos projets.
 4. Lancez « Project OS » depuis le Bureau ou le menu Démarrer.
 
 **Pourquoi cette alerte ?** Windows avertit pour tout programme qui n’est pas signé par un éditeur reconnu, comme celui-ci.
@@ -29,6 +30,8 @@ Installez seulement un fichier remis par une personne de confiance.
 
 - La version installée est affichée dans **Paramètres**, rubrique **Mises à jour**.
 - Un Espace de travail mis à jour ne s’ouvre plus avec une version plus ancienne de Project OS.
+- **Project OS est installé dans vos Documents ?** Ne désinstallez pas une version 0.10.10 ou plus ancienne : elle effacerait aussi vos
+  Espaces de travail rangés au même endroit. Installez d’abord la nouvelle version par-dessus.
 - La désinstallation propose une case, décochée, pour effacer aussi les réglages et les clés gardées sur ce poste.
   Vos Espaces de travail et vos sauvegardes ne sont jamais touchés.
 
@@ -226,6 +229,31 @@ L’application vous répond par de petits messages, en bas à droite.
 - Une réussite disparaît seule. Si elle porte un bouton **Annuler**, elle reste au moins dix secondes.
 - Dès deux messages, **Tout fermer** les ferme ensemble.
 - Au clavier, **F8** mène au dernier message, par exemple pour choisir **Annuler**.
+- **Ctrl + Z** fait la même chose que **Annuler**. Un nouvel appui défait le geste d’avant, tant que son message est affiché.
+
+Dans une liste, un calendrier ou **Toutes les tâches**, vous remontez de dix gestes au plus, même une fois les messages disparus.
+Ils sont oubliés quand vous quittez l’écran.
+
+Dans le Kanban d’un projet, **Ctrl + Z** ne vaut que pour les cartes déplacées et triées. Dans le Gantt, il ne vaut que pour les gestes du planning.
+Pour le reste, cliquez sur **Annuler** dans le message.
+
+### Corriger un mot, copier et coller
+
+Faites un clic droit dans un champ ou un texte. Au clavier : **Maj + F10**.
+
+- **Couper**, **Copier**, **Coller** et **Tout sélectionner** sont proposés.
+- Sur un mot souligné en rouge, cinq corrections au plus viennent d’abord. Cliquez sur la bonne : elle remplace le mot.
+- Sur un texte qui ne se modifie pas, sélectionnez-le d’abord pour voir **Copier**.
+
+### Quitter un écran sans perdre sa saisie
+
+Si vous changez d’écran avec une saisie non enregistrée, l’application vous demande quoi faire :
+
+- **Continuer la saisie** vous garde sur l’écran.
+- **Quitter sans enregistrer** abandonne la saisie.
+- **Enregistrer et quitter** l’enregistre, puis vous emmène. Si quelque chose empêche d’enregistrer, vous restez sur l’écran, qui dit pourquoi.
+
+Le troisième bouton n’est là que si l’écran sait enregistrer d’un coup, comme la **Fiche projet** ou la rubrique **Temps**.
 
 ### Thème et taille du texte
 
@@ -287,6 +315,8 @@ Les images de ce guide montrent le menu **Complet**. Avec **Groupes à ouvrir**,
 | Ctrl + 1 à 5 | Ouvrir **Ma journée**, **Portefeuille**, **Projet**, **Studio** ou **Paramètres** |
 | Ctrl + Maj + 1 à 8 | Dans un projet, ouvrir un des huit volets, dans l’ordre du menu |
 | Ctrl + / | Voir et chercher tous les raccourcis, sans quitter l’écran |
+| Ctrl + Z | Annuler le dernier geste |
+| Maj + F10 | Dans un texte : couper, copier, coller, ou corriger un mot |
 | F8 | Aller au dernier message affiché |
 | Échap | Fermer la fenêtre ou le menu ouvert |
 

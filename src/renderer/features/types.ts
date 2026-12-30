@@ -253,6 +253,7 @@ export interface ItemFieldMarksContext {
   projectId: string;
   item: Item;
   type: ObjectTypeDef;
+  def: MethodDefinition;
   /** Chantier IA-ANON (relance 1) : vrai si la fiche a des modifications non enregistrées (le module peut alors bloquer une écriture). */
   dirty?: boolean;
   /** ERG-12 (audit du 21/12/2026) : ce que la fiche sait déjà du projet ; absent quand la fiche ne peut pas ouvrir une autre fiche. */
@@ -275,6 +276,8 @@ export interface MeetingPanel {
   order: number;
   /** À côté de l'horaire et du lieu, toujours visible ; sinon, dans le bloc replié de l'enregistrement. */
   withPlace?: true;
+  /** En tête de la réunion, au-dessus des onglets : ce qui attend une décision (D-1258). */
+  top?: true;
   render(ctx: MeetingPanelContext): ReactNode;
 }
 

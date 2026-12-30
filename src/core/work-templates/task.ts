@@ -72,5 +72,5 @@ export function fitTask(t: ProjectTemplateContent, def: MethodDefinition): Fitte
 export function planTask(a: Omit<FromTemplateInput, 'sheet'>): FromTemplateResult {
   const planned = planFromTemplate(a);
   if (!planned.ok) return planned;
-  return { ...planned, missing: [], plan: { ...planned.plan, description: '', projectFields: {}, items: planned.plan.items.map((i) => ({ ...i, phase: undefined })) } };
+  return { ...planned, missing: [], plan: { ...planned.plan, description: '', projectFields: {}, items: planned.plan.items.map((i) => ({ ...i, phase: undefined, planRank: undefined })) } };
 }

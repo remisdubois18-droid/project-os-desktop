@@ -193,7 +193,10 @@ export function MeetingContent({
   const meetingId = m.id;
   const assistant = useAssistantProposals(meetingId, ctx.project.id);
   const pending = pendingCount(d.proposals.map((p) => p.proposal)) + pendingCount(assistant);
-  const panels = meetingPanels();
+  const allPanels = meetingPanels();
+  const panels = allPanels.filter((p) => !p.top);
+  const shown = (list: typeof panels) =>
+    list.map((p) => <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>);
   // Geste « Proposer » offert aux panneaux (synthèse d'un sondage) : rien sur une réunion non modifiable ou sans type proposable.
   const [proposing, setProposing] = useState<MeetingProposalSource | null>(null);
   const propose = meetingProposeOffered({ editable: d.editable.content, def: ctx.method.definition }) ? setProposing : undefined;
@@ -279,6 +282,7 @@ export function MeetingContent({
           onClose={() => setProposing(null)}
         />
       )}
+      {shown(allPanels.filter((p) => p.top))}
       {suggestHeld && step !== 'minutes' && <MarkHeldSuggestion meeting={m} ctx={ctx} />}
       {d.category === 'done' && (
         <div className="banner meetings-banner-info meetings-state" role="status" data-meeting-state="held">
@@ -332,9 +336,7 @@ export function MeetingContent({
           services, Outlook et messagerie, sondages) viennent après les trois temps de la réunion, dans un bloc repliable dont
           l'état est gardé sur le poste ; la liste des envois de la réunion (L2bis-E7) les suit. */}
       <MeetingTools empty={panels.length === 0} inSession={step === 'session'}>
-        {panels.map((p) => (
-          <Fragment key={p.key}>{p.render({ project: ctx, meetingId, category: d.category, editable: d.editable.content, ...(propose ? { propose } : {}) })}</Fragment>
-        ))}
+        {shown(panels)}
       </MeetingTools>
       <MeetingSends projectId={ctx.project.id} meetingId={meetingId} />
     </article>

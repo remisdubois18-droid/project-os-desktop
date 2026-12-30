@@ -4,9 +4,10 @@
  * fin), source dossier et adresse https, signature Windows exigée quand un éditeur est posé, outils de publication
  * (`update:keygen`, `update:sign`), réglage du poste dans `settings.json` et méthodes `shell.*`.
  */
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, createPrivateKey, generateKeyPairSync, randomBytes, sign, type KeyObject } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { EventEmitter } from 'node:events';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ import { createShellHandlers } from '../../src/main/shell-handlers';
 import type { TrustedUpdateKey } from '../../src/main/updates/trusted-keys';
 import { TRUSTED_UPDATE_KEYS, TRUSTED_WINDOWS_CERT_THUMBPRINTS } from '../../src/main/updates/trusted-keys';
 import { cannotInstallReason, NSIS_UPDATE_ARGS } from '../../src/main/updates/electron-ports';
+import { bodyOf, writeChunks } from '../../src/main/updates/download';
 import { AppUpdater, sha256OfFileSync, storedUpdateSettingsOf, type StoredUpdateSettings, type UpdaterDeps } from '../../src/main/updates/updater';
 import { keyExpired, updateKeyIdOf, verifyUpdateManifest } from '../../src/main/updates/verify';
 
@@ -85,7 +87,9 @@ function harness(over: Partial<UpdaterDeps> & { stored?: StoredUpdateSettings } 
     launchInstaller: (p) => void launched.push(p),
     ...over,
   };
-  return { u: new AppUpdater(deps), stored: () => stored, launched, confirms, sources, quits: () => quits, downloads };
+  /** L'application rouverte sur le même poste, dans cette version. */
+  const reopened = (currentVersion: string) => new AppUpdater({ ...deps, currentVersion });
+  return { u: new AppUpdater(deps), reopened, stored: () => stored, launched, confirms, sources, quits: () => quits, downloads };
 }
 
 describe('règles pures', () => {
@@ -427,6 +431,138 @@ describe('installer', () => {
     const h = folderHarness();
     await h.u.install('0.10.0');
     expect(await h.u.install('0.10.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/déjà en cours/) });
+  });
+});
+
+describe('téléchargement figé, annulé, disque plein, mise à jour qui n’aboutit pas (D-1306)', () => {
+  const { privateKey, trusted } = keyPair();
+  const bytes = Buffer.from('z'.repeat(40_000));
+  /** Source https ; `body` donne les morceaux de l'installateur. */
+  const urlHarness = (body: (signal: AbortSignal) => AsyncIterable<Uint8Array>, over: Partial<UpdaterDeps> = {}) =>
+    harness({
+      keys: [trusted],
+      stored: { source: { kind: 'url', url: 'https://exemple.fr/v' }, autoCheck: true, lastCheckDay: null },
+      fetchText: async () => manifestFor(privateKey, trusted.id, bytes, '1.0.0'),
+      openUrl: (_url, signal) => body(signal),
+      ...over,
+    });
+  const whole = async function* () {
+    yield bytes;
+  };
+  const partial = () => {
+    const seen: { signal?: AbortSignal } = {};
+    const body = async function* (signal: AbortSignal) {
+      seen.signal = signal;
+      yield bytes.subarray(0, 10_000);
+      await new Promise(() => {}); // Plus rien, sans fin ni erreur.
+    };
+    return { seen, body };
+  };
+  const leftovers = (h: { downloads: string }) => readdirSync(join(h.downloads, '1.0.0'));
+
+  it('source figée en cours de route : arrêt après le silence permis, rien ne reste, un nouvel essai est possible', async () => {
+    const { seen, body } = partial();
+    let frozen = true;
+    const h = urlHarness((signal) => (frozen ? body(signal) : whole()), { silenceMs: 80 });
+    expect(await h.u.install('1.0.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/ne répond plus/) });
+    expect(seen.signal?.aborted).toBe(true);
+    expect(leftovers(h)).toEqual([]);
+    expect(h.u.state().download).toBeNull();
+    frozen = false;
+    expect(await h.u.install('1.0.0')).toEqual({ outcome: 'restarting' });
+  });
+
+  it('avancement visible, puis « Annuler » : rien n’est installé et la connexion est fermée', async () => {
+    const { seen, body } = partial();
+    const h = urlHarness(body);
+    const done = h.u.install('1.0.0');
+    await expect.poll(() => h.u.state().download).toEqual({ received: 10_000, total: 40_000 });
+    h.u.cancelDownload();
+    expect(await done).toEqual({ outcome: 'cancelled' });
+    expect(seen.signal?.aborted).toBe(true);
+    expect(leftovers(h)).toEqual([]);
+    expect(h.quits()).toBe(0);
+    h.u.cancelDownload(); // Plus rien en cours : sans effet.
+  });
+
+  it('place insuffisante : dite avant de télécharger ; place inconnue : le téléchargement est tenté', async () => {
+    const h = urlHarness(() => {
+      throw new Error('rien ne devait être téléchargé');
+    }, { freeBytes: async () => 3 * 1024 * 1024 });
+    expect(await h.u.install('1.0.0')).toMatchObject({ outcome: 'failed', message: expect.stringMatching(/faut 51 Mo libres, il en reste 3/) });
+    expect(await urlHarness(whole, { freeBytes: async () => null }).u.install('1.0.0')).toEqual({ outcome: 'restarting' });
+  });
+
+  it.skipIf(!existsSync('/dev/full'))('disque plein pendant l’écriture : l’erreur revient à l’appelant', async () => {
+    await expect(writeChunks(whole(), '/dev/full')).rejects.toMatchObject({ code: 'ENOSPC' });
+  });
+
+  it('réponse https : morceaux dans l’ordre, erreur dite, arrêt demandé qui ferme la connexion', async () => {
+    const read = async (play: (e: EventEmitter, stop: AbortController) => void) => {
+      const e = new EventEmitter();
+      const stop = new AbortController();
+      let cuts = 0;
+      const got: string[] = [];
+      setTimeout(() => play(e, stop), 5);
+      let error: string | null = null;
+      try {
+        for await (const c of bodyOf(e, stop.signal, () => void cuts++)) got.push(Buffer.from(c).toString());
+      } catch (x) {
+        error = (x as Error).message;
+      }
+      return { got, error, cut: cuts > 0 };
+    };
+    expect(await read((e) => (e.emit('data', Buffer.from('a')), e.emit('data', Buffer.from('b')), e.emit('end')))).toEqual({ got: ['a', 'b'], error: null, cut: false });
+    expect(await read((e) => e.emit('aborted'))).toEqual({ got: [], error: 'téléchargement interrompu', cut: true });
+    expect(await read((_e, stop) => stop.abort(new Error('délai dépassé')))).toEqual({ got: [], error: 'délai dépassé', cut: true });
+  });
+
+  it('version attendue absente au lancement suivant : dite une fois en bandeau, gardée dans l’écran, oubliée une fois installée', async () => {
+    const h = urlHarness(whole);
+    await h.u.install('1.0.0');
+    expect(h.u.launchPendingAtQuit()).toBe(true);
+    expect(h.u.state().installProblem).toBeNull();
+    const first = h.reopened('0.9.0').state();
+    expect(first.installProblem).toMatch(/vers la version 1\.0\.0 n’a pas abouti : la version 0\.9\.0 est toujours là/);
+    expect(first.installProblemIsNew).toBe(true);
+    expect(h.reopened('0.9.0').state()).toMatchObject({ installProblem: first.installProblem, installProblemIsNew: false });
+    expect(h.reopened('1.0.0').state()).toMatchObject({ installProblem: null, installProblemIsNew: false });
+    expect(h.reopened('0.9.0').state().installProblem).toBeNull();
+  });
+
+  it('première donnée lente (proxy qui lit le fichier entier) : attendue trois fois plus longtemps que les suivantes', async () => {
+    const slow = async function* () {
+      await new Promise((r) => setTimeout(r, 250));
+      yield bytes;
+    };
+    expect(await urlHarness(slow, { silenceMs: 150 }).u.install('1.0.0')).toEqual({ outcome: 'restarting' });
+  });
+
+  it('application fermée pendant un téléchargement : le fichier entamé est retiré au lancement suivant, pas l’installateur gardé', async () => {
+    const h = urlHarness(whole);
+    await h.u.install('1.0.0');
+    writeFileSync(join(h.downloads, '1.0.0', 'Project-OS-Setup-1.0.0.exe.part'), 'entamé');
+    h.reopened('0.9.0');
+    expect(leftovers(h)).toEqual(['Project-OS-Setup-1.0.0.exe']);
+  });
+
+  it('application rouverte pendant que l’installateur travaille : rien n’est encore jugé, le lancement suivant le fera', async () => {
+    const h = urlHarness(whole);
+    await h.u.install('1.0.0');
+    h.u.launchPendingAtQuit();
+    const running = join(h.downloads, '1.0.0', 'Project-OS-Setup-1.0.0.exe');
+    rmSync(running);
+    copyFileSync(process.execPath, running);
+    const child = spawn(running, ['-e', 'process.stdout.write("pret"); setInterval(Date.now, 1000)'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      await new Promise((r) => child.stdout.once('data', r));
+      expect(h.reopened('0.9.0').state()).toMatchObject({ installProblem: null, installProblemIsNew: false });
+    } finally {
+      const ended = new Promise((r) => child.once('exit', r));
+      child.kill();
+      await ended;
+    }
+    expect(h.reopened('0.9.0').state().installProblemIsNew).toBe(true);
   });
 });
 

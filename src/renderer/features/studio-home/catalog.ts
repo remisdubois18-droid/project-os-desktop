@@ -22,6 +22,7 @@ export const TEMPLATE_KINDS = {
   diagram: 'Schéma',
   report: 'Rapport',
   survey: 'Sondage',
+  abacus: 'Abaque',
 } as const;
 export type TemplateKind = keyof typeof TEMPLATE_KINDS;
 

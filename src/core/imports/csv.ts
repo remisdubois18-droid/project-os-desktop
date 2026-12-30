@@ -5,6 +5,7 @@
  */
 import type { TaskScheduling } from '../domain/task-constraint';
 import type { PlanningTaskLinks } from './planning-links';
+import type { PlanningMark } from './planning-marks';
 import type { PlanningItemOrigin } from './planning-return';
 import { plural } from '../domain/text';
 import type { ImportDelimiter } from '../contracts/api/imports';
@@ -317,6 +318,8 @@ export interface CsvTable {
   planningScheduling?: (TaskScheduling | null)[];
   /** D-559 : élément de Project OS d'où vient chaque ligne, dans l'ordre de `rows` (planning exporté par Project OS seulement). */
   planningOrigins?: (PlanningItemOrigin | null)[];
+  /** D-1236 : jalon, tâche désactivée ou demi-journées de chaque ligne, dans l'ordre de `rows` (planning seulement) ; absent : rien à dire. */
+  planningMarks?: (PlanningMark | null)[];
   /** D-424 (relecture) : phrase dite dans le bilan des liens quand la table n'en porte aucun (MPX sans colonne de prédécesseurs). */
   planningLinksNote?: string;
   /** Fichier CSV : un nombre y est un texte, dont le séparateur peut être un décimal ou un séparateur de milliers (D-656). */

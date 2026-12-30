@@ -10,7 +10,7 @@ import './undo.css';
 
 const TYPING = 'input:not([type="checkbox"]):not([type="radio"]), textarea, [contenteditable="true"]';
 
-export function UndoButtons({ history, onStep, disabled = false, compact = false, fields, className }: {
+export function UndoButtons({ history, onStep, disabled = false, compact = false, fields, within, className }: {
   history: Depths;
   onStep: (step: UndoStep) => void;
   disabled?: boolean;
@@ -18,6 +18,8 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
   compact?: boolean;
   /** Champs (sélecteur) dont la frappe est dans cette pile : le raccourci y vaut pour tout l'éditeur. */
   fields?: string;
+  /** Bloc (sélecteur) autour des boutons, hors duquel le raccourci ne vaut pas : plusieurs champs d'un même écran ont chacun leur pile (D-1261). */
+  within?: string;
   className?: string;
 }) {
   const group = useRef<HTMLSpanElement>(null);
@@ -28,9 +30,9 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
     onStep(kind);
     setSaid((s) => ({ text: kind === 'undo' ? 'Dernière modification annulée.' : 'Modification rétablie.', turn: s.turn + 1 }));
   };
-  const latest = useRef({ step, fields });
+  const latest = useRef({ step, fields, within });
   useEffect(() => {
-    latest.current = { step, fields };
+    latest.current = { step, fields, within };
   });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -40,6 +42,8 @@ export function UndoButtons({ history, onStep, disabled = false, compact = false
       if (key !== 'z' && !isRedo) return;
       const here = group.current;
       if (!here || !here.checkVisibility() || here.closest('fieldset:disabled')) return;
+      const block = latest.current.within;
+      if (block && !(e.target instanceof Node && here.closest(block)?.contains(e.target))) return;
       const field = e.target instanceof Element ? e.target.closest(TYPING) : null;
       if (field && !(latest.current.fields && field.matches(latest.current.fields))) return;
       const top = topModal() ?? [...document.querySelectorAll('[role="dialog"]')].at(-1);

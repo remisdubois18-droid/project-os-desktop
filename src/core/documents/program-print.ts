@@ -13,7 +13,7 @@ import type { PrintDocument } from './print-html';
 
 export function programPrintDocument({ program: p, rows, roadmap, goals, today, count = calendarLate, footer }: { program: PortfolioProgram; rows: readonly PortfolioProjectRow[]; roadmap: PortfolioRoadmap; goals: readonly PortfolioGoal[]; today: string; count?: LateCounter; footer: string }): PrintDocument {
   const f = programFigures(p, rows, goals, today);
-  const money = (v: number | null) => (v === null ? NO_VALUE : `${formatMoney(v)} ${p.currency}`);
+  const money = (v: number | null, currency = f.currency) => (v === null ? NO_VALUE : `${formatMoney(v)} ${currency}`);
   const percent = (v: number | null) => (v === null ? NO_VALUE : `${Math.round(v * 100)} %`);
   const own = sortGoals(goals.filter((g) => g.programId === p.id && g.archivedAt === null), today);
   const mine = rows.filter((r) => r.program?.id === p.id).sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }));
@@ -27,7 +27,7 @@ export function programPrintDocument({ program: p, rows, roadmap, goals, today, 
     ['Avancement', percent(f.totals.ratio)],
     ['Éléments bloqués', String(f.totals.blocked)],
     ['Éléments en retard', String(f.totals.overdue)],
-    ['Enveloppe', `${money(p.envelope)}${f.over ? `, dépassée de ${money(f.over)}` : ''}`],
+    ['Enveloppe', `${money(p.envelope, p.currency)}${f.over ? `, dépassée de ${money(f.over, f.overCurrency)}` : ''}`],
     ['Budget des projets', `Prévu ${money(f.planned)}, commandé ${money(f.committed)}, payé ${money(f.actual)}. ${f.notes.join(' ')}`.trim()],
     ...(f.gain ? [['Gains des objectifs', gainSentence(f.gain, p.currency)] as [string, string]] : []),
   ];
