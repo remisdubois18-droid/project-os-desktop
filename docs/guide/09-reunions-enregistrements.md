@@ -309,7 +309,9 @@ les notes** les enregistre tout de suite. Après un arrêt brutal, **Reprendre l
 **Listes et cases.** Trois boutons au-dessus du champ font une liste, une liste numérotée ou des cases à cocher. **Entrée** continue la
 liste, et une seconde fois **Entrée** la termine. Les cases se cochent sous le texte ; le compte rendu les reprend.
 
-**Si une autre personne change les mêmes notes**, les deux textes sont réunis et l’écran vous demande de les relire.
+**À plusieurs.** En équipe, chacun peut écrire dans les mêmes notes. Les lignes de chacun sont gardées et l’écran vous demande de relire. Si
+deux personnes corrigent la même ligne en même temps, les deux lignes restent : gardez la bonne. En haut de la réunion, une phrase dit qui
+d’autre y écrit.
 
 **Notes privées.** Sous chaque point et sous les notes générales, une zone à part reçoit vos **Notes privées**. Elles restent sur ce
 poste et n’entrent jamais dans le compte rendu. Elles n’entrent pas non plus dans un export, dans la recherche ni dans une demande

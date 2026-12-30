@@ -434,8 +434,9 @@ l’Espace de travail** ne retire rien du dossier commun.
 
 ## Quand deux personnes changent la même chose
 
-Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Le reste attend dans l’onglet
-**À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne s’y règle sans vous.
+Deux personnes changent deux champs différents ? Les deux changements sont gardés, vous n’avez rien à faire. Les notes d’une réunion se
+réunissent aussi seules, ligne par ligne. Le reste attend dans l’onglet **À vérifier** de la page **Équipe**. Rien n’y est perdu et rien ne
+s’y règle sans vous.
 
 Le nombre de l’onglet compte ce que vous pouvez régler ou ranger. **Pour information** réunit ce qui est seulement à lire. Les choix qui attendent
 une autre personne sont à part.
@@ -479,7 +480,7 @@ Si le projet n’est pas ouvert à la personne que vous mentionnez, l’écran v
 
 - L’onglet **Membres** dit qui est « Là maintenant » et dans quel projet, ou depuis quand la personne n’a pas été vue.
 - La carte **Partage avec l’équipe** d’un projet dit aussi qui est là.
-- En haut d’une fiche, une ligne dit si un collègue l’a ouverte ou la modifie en ce moment. Vous pouvez quand même écrire.
+- En haut d’une fiche ou d’une réunion, une ligne dit si un collègue l’a ouverte ou y écrit en ce moment. Vous pouvez quand même écrire.
 
 Pour ne pas être vu, décochez **Montrer à l’équipe quand je suis là et la fiche que j’ai ouverte**, sous la liste des membres. Vous ne voyez
 alors plus les autres non plus. Ce choix vaut pour cet ordinateur.
