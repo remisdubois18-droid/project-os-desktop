@@ -54,7 +54,6 @@ export const NSIS_RESOURCES_VERSION = '3.4.1';
 const NSIS_MODULES = [
   { file: 'System.dll', sha256: '3eb38ae99653a7dbc724132ee240f6e5c4af4bfe7c01d31d23faf373f9f2eaca' },
   { file: 'nsDialogs.dll', sha256: '1e40211af65923c2f4fd02ce021458a7745d28e2f383835e3015e96575632172' },
-  { file: 'nsExec.dll', sha256: '5d9ceb1ce5f35aea5f9e5a0c0edeeec04dfefe0c77890c80c70e98209b58b962' },
 ];
 const ADDED_NSIS_MODULES = [
   { file: 'StdUtils.dll', name: 'StdUtils (module NSIS)', version: '1.14', license: 'LGPL-2.1-or-later', notice: ['stdutils.txt', 'lgpl-2.1.txt'], sha256: 'b72e9013a6204e9f01076dc38dabbf30870d44dfc66962adbf73619d4331601e', source: github('lordmulder/stdutils', 'refs/tags/1.14.tar.gz', '4fb469e7e962ddf9cc83bc22fcca71d34009ae5ff6efdaef37591b771ef8f0ca'), role: 'Lecture des options de lancement, dans l’installateur et le désinstallateur.' },

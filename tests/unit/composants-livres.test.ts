@@ -77,7 +77,7 @@ describe('liste CycloneDX des composants livrés', () => {
       expect(module(n)?.externalReferences?.[0], n).toMatchObject({ type: 'source-distribution', url: expect.stringMatching(/^https:\/\//) as string });
       expect(INSTALLER_PROGRAMS.map((p) => p.sha256), n).toContain(module(n)?.hashes?.[0]?.content);
     }
-    expect(module('NSIS')?.components?.map((c) => c.name)).toEqual(['System.dll', 'nsDialogs.dll', 'nsExec.dll']);
+    expect(module('NSIS')?.components?.map((c) => c.name)).toEqual(['System.dll', 'nsDialogs.dll']);
   });
 
   it('ni LibreOffice ni eSpeak NG (choix du propriétaire du 2026-12-22) : aucun composant sous GPL sans exception', () => {

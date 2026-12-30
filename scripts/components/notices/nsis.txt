@@ -1,5 +1,5 @@
 NSIS (Nullsoft Scriptable Install System) : programme d'installation et de désinstallation de Project OS.
-Avis du fichier COPYING de NSIS, pour les parties présentes ici (programme, modules System, nsDialogs et nsExec,
+Avis du fichier COPYING de NSIS, pour les parties présentes ici (programme, modules System et nsDialogs,
 compression zlib ; ni bzip2 ni LZMA) :
 
 Copyright (C) 1999-2018 Contributors
