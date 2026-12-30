@@ -222,6 +222,7 @@ export const HISTORY_KINDS = [
   'timesheet_remaining',
   'ui_template',
   'workcal_person',
+  'workcal_project',
   'workcal_team',
   'workspace',
 ] as const;

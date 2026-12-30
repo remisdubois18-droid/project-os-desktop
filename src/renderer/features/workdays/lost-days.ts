@@ -61,7 +61,7 @@ export interface LostDays {
 
 type DaysOf = (assignee: string | null) => RowDays;
 
-/** Jours de chaque personne dans un projet, lus dans l'état donné ; un projet reçu en prêt garde les jours portés par le prêt. */
+/** Jours de chaque personne dans un projet, lus dans l'état donné ; un projet reçu en prêt garde les jours portés par le prêt, un projet qui a les siens les garde. */
 function daysIn(state: WorkcalState, projectId: string, today: string): DaysOf & { team: WorkCalendar } {
   const calendars = calendarsForProject(state, projectId);
   const team = calendarFor(null, calendars);
@@ -112,11 +112,12 @@ async function readProject(call: CallFn, project: Project, was: ReturnType<typeo
   };
 }
 
-/** Tâches des projets en cours qui perdent des jours de travail entre `before` et `after`. */
-export async function tasksLosingDays(call: CallFn, before: WorkcalState, after: WorkcalState, today: string): Promise<LostDays> {
+/** Tâches des projets en cours qui perdent des jours de travail entre `before` et `after` ; `only` : dans ce seul projet, dont les jours ont changé. */
+export async function tasksLosingDays(call: CallFn, before: WorkcalState, after: WorkcalState, today: string, only?: string): Promise<LostDays> {
   const projects: LostProject[] = [];
   let unread = 0;
   for (const project of await call('projects.list', { status: ['active'] })) {
+    if (only !== undefined && project.id !== only) continue;
     try {
       const found = await readProject(call, project, daysIn(before, project.id, today), daysIn(after, project.id, today), today);
       if (found) projects.push(found);

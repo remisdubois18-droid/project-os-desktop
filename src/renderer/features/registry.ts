@@ -75,7 +75,8 @@ import { everydayFeature } from './everyday';
 import { runsheetsFeature } from './runsheets';
 // Ajouter une tâche depuis n'importe quel logiciel (D-747).
 import { quickAddFeature } from './my-work/quick-window';
-import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
+import type { ReactNode } from 'react';
+import type { AnalysisRenderer, CockpitCard, DocumentGenerator, FeatureModule, ItemFieldMarks, MeetingPanel, MeetingRoomGesture, MeetingTranscriber, ModulePanel, ModulePanelPlacement, ProjectDaysProps, ProjectSheetPanel, ProjectTab, StudioInsert, StudioInsertTarget, ViewAction, WelcomeAction, WorkspaceSection } from './types';
 
 export const FEATURES: FeatureModule[] = [
   studioHomeFeature,
@@ -200,6 +201,11 @@ export function useEquipmentGesture(): ReturnType<NonNullable<FeatureModule['equ
 /** Salle réservée dès la planification d'une réunion (D-1070). */
 export function meetingRoomGesture(): MeetingRoomGesture | null {
   return FEATURES.find((f) => f.meetingRoom)?.meetingRoom ?? null;
+}
+
+/** Fenêtre des jours de travail propres à un projet (D-1367). */
+export function projectDaysWindow(props: ProjectDaysProps): ReactNode {
+  return FEATURES.find((f) => f.projectDays)?.projectDays?.(props) ?? null;
 }
 
 /** Éditeur de modèle de page du module des documents (D-736). */

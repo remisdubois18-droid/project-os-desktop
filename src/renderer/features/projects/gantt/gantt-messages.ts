@@ -341,6 +341,9 @@ export const LATE_MOVE = 'travail en retard reporté';
 export const CONSTRAINED_MOVE = 'placé par sa contrainte de date';
 /** D-814 : mène à la rubrique « Imports » du projet, où le fichier se choisit. */
 export const IMPORT_MSP = 'Importer depuis MS Project…';
+/** Jours de travail propres au projet (D-1367) : l'entrée du menu, puis le rappel quand il en a. */
+export const PROJECT_DAYS_OPEN = 'Jours de travail du projet…';
+export const PROJECT_DAYS = 'Jours propres au projet';
 export const EXPORT_MSP = 'Exporter vers MS Project…';
 export const EXPORT_MSP_TITLE = 'Exporter le planning en XML de projet (Microsoft Project)';
 export const EXPORT_MSP_HINT =

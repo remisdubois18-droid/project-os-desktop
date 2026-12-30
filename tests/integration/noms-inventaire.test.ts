@@ -248,6 +248,7 @@ workcal_people rhythm account
 workcal_person_days person part
 workcal_person_rhythms person rhythm
 workcal_project_copies data
+workcal_project_days rhythm closed worked
 workcal_team rhythm
 workcal_team_days part
 workcal_team_rhythms rhythm

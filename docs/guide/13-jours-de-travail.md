@@ -104,6 +104,34 @@ Les jours fériés de métropole sont déjà comptés comme non travaillés.
 - **Alsace-Moselle** : cochez la case, qui ajoute le Vendredi saint et le 26 décembre.
 - **Outre-mer, ou jour propre à votre structure** : notez-le comme une fermeture, chaque année.
 
+## Donner ses propres jours à un projet
+
+Un projet suit les jours de l’équipe. S’il est différent, par exemple un chantier qui travaille le samedi ou pendant la fermeture d’août, réglez ses
+propres jours :
+
+1. Ouvrez la rubrique **Planning** du projet et choisissez **Gantt**.
+2. Ouvrez **…**, puis cliquez **Jours de travail du projet…**.
+3. Réglez seulement ce qui change :
+   - **Travaille pendant les fermetures de l’équipe** ;
+   - **Travaille les jours fériés** ;
+   - **A sa propre semaine**, pour cocher ses jours, matin et après-midi ;
+   - **Fermetures du projet**, en plus de celles de l’équipe ;
+   - **Jours travaillés quand même**, pour un jour isolé.
+4. Cliquez **Enregistrer**.
+
+Tout ce que vous ne réglez pas reste comme pour l’équipe. Un bouton **Jours propres au projet** apparaît alors au-dessus du planning. Pour revenir en
+arrière, ouvrez-le et cliquez **Suivre de nouveau l’équipe**.
+
+Une personne garde son propre rythme et ses absences dans ce projet. Pour que la semaine du projet vaille aussi pour elle, cochez **Vaut aussi pour les
+personnes qui ont leur propre rythme** : seules ses absences comptent encore.
+
+**À savoir :**
+
+- Ces jours comptent dans ce projet seulement : dates, liens, retards, charge et rappels. La capacité d’une personne, elle, suit les jours communs, car
+  elle travaille aussi ailleurs.
+- La semaine du projet vaut pour tout le projet, passé compris.
+- Ces jours suivent le projet quand vous le dupliquez, le prêtez ou le partagez avec une équipe.
+
 ## Garder la durée des tâches déjà prévues
 
 Une fermeture ou un congé ajouté après coup ne déplace aucune date. Une tâche qui passe par ces jours a donc moins de temps pour le même travail.
@@ -157,6 +185,8 @@ Certains nombres prennent toujours les jours de l’**équipe** :
 - la courbe d’un sprint ;
 - l’échéance d’un projet prêté.
 
+Un projet qui a ses propres jours compte avec les siens à la place de ceux de l’équipe.
+
 Un projet que l’on vous prête garde les jours de la personne qui prête ([chapitre 16](16-partage-de-projet.md)).
 
 **À savoir :**
@@ -175,5 +205,6 @@ membre les reçoit, dates comprises.
 | Geste | Qui peut le faire |
 |---|---|
 | Changer les jours de l’équipe | Un administrateur |
+| Changer les jours d’un projet | Une personne qui peut modifier son planning |
 | Noter ses propres jours | Chacun, sous son nom dans l’équipe |
 | Noter les jours d’une autre personne | Un administrateur ou un responsable de projet partagé |

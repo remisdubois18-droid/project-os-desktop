@@ -6,6 +6,7 @@ import type { FeatureModule } from '../types';
 // Écran chargé à la demande (US-018, D-327) : déclaré à la place de son import, pour garder l'ordre des feuilles de style.
 const MyWorkDaysPage = lazyScreen(() => import('./MyWorkDaysPage'), 'MyWorkDaysPage');
 const WorkDaysPage = lazyScreen(() => import('./WorkDaysPage'), 'WorkDaysPage');
+const ProjectDays = lazyScreen(() => import('./ProjectDays'), 'ProjectDays');
 const LateDaysChoice = lazyScreen(() => import('./LateDaysChoice'), 'LateDaysChoice');
 import { MY_DAYS_SECTION, MY_DAYS_TITLE } from './people-workdays-messages';
 import './workdays.css';
@@ -13,6 +14,7 @@ import { lazyScreen } from '../../components/lazy-screen';
 
 export const workdaysFeature: FeatureModule = {
   id: 'workdays',
+  projectDays: (props) => <ProjectDays {...props} />,
   sections: [
     {
       key: MY_DAYS_SECTION,
