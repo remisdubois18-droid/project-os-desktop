@@ -19,7 +19,11 @@ export const QUERY_MAX = 200;
 /** Changements déposés en une fois ; taille d'une description proposée. */
 export const CHANGES_MAX = 10;
 export const PROPOSED_TEXT_MAX = 4_000;
-export const CHANGE_KINDS = ['creer', 'modifier', 'etat'] as const;
+export const CHANGE_KINDS = ['creer', 'modifier', 'etat', 'relier'] as const;
+/** Champs remplis par un même changement (D-1356). */
+export const FILLED_FIELDS_MAX = 20;
+/** Liens possibles, avec les mots de la fiche (D-1355). */
+export const LINK_RELATIONS = ['attend', 'bloque', 'reliee'] as const;
 
 export interface ReadTool {
   name: ReadToolName;
@@ -79,14 +83,31 @@ export const READ_TOOLS: readonly ReadTool[] = [
           additionalProperties: false,
           required: ['nature'],
           properties: {
-            nature: { type: 'string', enum: [...CHANGE_KINDS], description: '« creer » : un nouvel élément (type et titre). « modifier » : titre, description, échéance ou responsable d’un élément. « etat » : son état.' },
+            nature: { type: 'string', enum: [...CHANGE_KINDS], description: '« creer » : un nouvel élément (type et titre). « modifier » : titre, description, échéance, responsable ou autres champs d’un élément. « etat » : son état. « relier » : un lien entre deux éléments du projet.' },
             type: { type: 'string', maxLength: 120, description: 'Pour « creer » : type voulu, tel que « projet » le nomme.' },
-            reference: { type: 'string', maxLength: 60, description: 'Pour « modifier » et « etat » : référence de l’élément, par exemple « A-12 ».' },
+            reference: { type: 'string', maxLength: 60, description: 'Pour « modifier », « etat » et « relier » : référence de l’élément, par exemple « A-12 ».' },
             titre: { type: 'string', maxLength: 200 },
             description: { type: 'string', maxLength: PROPOSED_TEXT_MAX, description: 'Remplace toute la description.' },
             echeance: { type: 'string', description: 'AAAA-MM-JJ.' },
             responsable: { type: 'string', maxLength: 200, description: 'Nom d’une personne déjà lue dans ce projet.' },
             etat: { type: 'string', maxLength: 120, description: 'Pour « etat » : l’un des états possibles donnés par « element ».' },
+            champs: {
+              type: 'array',
+              minItems: 1,
+              maxItems: FILLED_FIELDS_MAX,
+              description: 'Pour « creer » et « modifier » : autres champs à remplir. « element » donne leurs noms et leurs choix ; pour « creer », lis d’abord un élément du même type.',
+              items: {
+                type: 'object',
+                additionalProperties: false,
+                required: ['nom', 'valeur'],
+                properties: {
+                  nom: { type: 'string', maxLength: 200, description: 'Nom du champ, tel que « element » l’écrit.' },
+                  valeur: { type: 'string', maxLength: PROPOSED_TEXT_MAX, description: 'Texte, nombre, date AAAA-MM-JJ, « oui » ou « non », ou l’un des choix. Plusieurs choix ou plusieurs personnes : séparés par « ; ».' },
+                },
+              },
+            },
+            avec: { type: 'string', maxLength: 60, description: 'Pour « relier » : référence de l’autre élément.' },
+            relation: { type: 'string', enum: [...LINK_RELATIONS], description: 'Pour « relier ». « attend » : « reference » attend que « avec » soit fini. « bloque » : « avec » attend que « reference » soit fini. « reliee » : simple lien, sans ordre.' },
             pourquoi: { type: 'string', maxLength: 500, description: 'Raison, montrée à la personne.' },
           },
         },

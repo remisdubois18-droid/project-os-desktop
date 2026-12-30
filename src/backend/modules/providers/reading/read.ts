@@ -27,6 +27,7 @@ import { boardMarks } from '../../../workspace/board-marks';
 import type { WorkspaceSession } from '../../../workspace/session';
 import { isOnlineForbidden } from '../project-rules';
 import { classValuesOf } from '../contexts/classes';
+import { FIELD_KINDS, openFields } from './open-fields';
 import { datedMethod, itemDates, LATE_LABEL, limitOf } from '../contexts/item-dates';
 
 export type ReadCall = (method: string, params: unknown) => Promise<unknown>;
@@ -36,6 +37,8 @@ const LONG_MAX = 6_000;
 const SHORT_MAX = 400;
 export const ANSWER_MAX = 60_000;
 const SEARCH_WORDS_MAX = 10;
+/** Choix cités par champ à remplir. */
+const CHOICES_MAX = 60;
 /** Éléments masqués d'un coup pendant une recherche ; la main est rendue à l'application entre deux. */
 const SEARCH_BATCH = 40;
 const breathe = () => new Promise<void>((resolve) => setImmediate(resolve));
@@ -71,6 +74,8 @@ export interface ReadScope {
   classes: readonly DataClassKey[];
   /** L'application peut proposer des changements (D-1140). */
   propose: boolean;
+  /** Son accord couvre aussi les noms et les choix des autres champs (D-1356). */
+  fields: boolean;
 }
 export interface ReadResult {
   text: string;
@@ -324,6 +329,12 @@ export class ProjectReading {
     if (this.scope.propose) {
       const next = this.s.items.availableTransitions(item.id).map((t) => findState(findWorkflow(p.method, item.typeKey), t.to)?.label ?? t.to);
       for (const [i, label] of [...new Set(next)].entries()) d.say(i === 0 ? '\nÉtats possibles ensuite : ' : ', ').value(label);
+      // Noms et choix seulement (D-1356) : la valeur d'un champ qui ne se lit pas n'est pas dite.
+      for (const [i, f] of (this.scope.fields ? openFields(p.method, item.typeKey, this.scope.classes) : []).entries()) {
+        d.say(i === 0 ? '\nAutres champs que « proposer » peut remplir (valeur actuelle non dite) :\n- ' : '\n- ').value(f.def.label).say(` (${FIELD_KINDS[f.def.type]}`);
+        for (const [n, o] of f.options.slice(0, CHOICES_MAX).entries()) d.say(n === 0 ? ' : ' : ' ; ').value(o.label);
+        d.say(f.options.length > CHOICES_MAX ? ' ; …)' : ')');
+      }
     }
     d.say(`\n${this.#classesLine()}`);
     return { text: d.render(this.#mask), projectIds: [p.project.id], items: 1 };
