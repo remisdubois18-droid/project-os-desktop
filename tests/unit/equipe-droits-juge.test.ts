@@ -24,6 +24,7 @@ const ITEMS: Record<string, [string, string]> = { t1: ['task', P], t2: ['task', 
 const ROWS: Record<string, Record<string, TeamValue>> = {
   'card_comments/mine': { project_id: P, item_id: 't1', author_id: ME },
   'card_comments/theirs': { project_id: P, item_id: 't1', author_id: 'membre-2' },
+  'card_comment_threads/theirs': { project_id: P, item_id: 't1' },
   'labels/l1': { project_id: P },
   'label_assignments/r1,l1': { project_id: P },
   'automation_due_occurrences/o1': { project_id: P, card: 't1', next_card: 't2' },
@@ -201,6 +202,19 @@ describe('rubrique et droit d’une ligne', () => {
     it('garde le commentaire d’un autre, et la suppression définitive', () => {
       expect(judge(lit, change('theirs', { text: 'Refait' }), trace())).toEqual({ code: 'notYours' });
       expect(judge(lit, row('delete', 'card_comments', ['mine']), trace())).toMatchObject({ code: 'right' });
+    });
+    it('laisse répondre, et régler ou rouvrir le fil d’un autre, sous son nom (D-1390)', () => {
+      const regle = (cells: Record<string, TeamValue>) => row('insert', 'card_comment_threads', ['theirs2'], { comment_id: 'theirs2', project_id: P, item_id: 't1', settled_at: 'd', updated_at: 'd', updated_by: 'Camille Martin', ...cells });
+      const reponse = (parent: string) => row('insert', 'card_comments', ['n'], { id: 'n', project_id: P, item_id: 't1', author_id: ME, created_by: 'Camille Martin', text: 'Vu', parent_id: parent });
+      expect(judge(lit, reponse('theirs'), trace())).toBeNull();
+      expect(judge(lit, row('update', 'card_comments', ['mine'], { parent_id: 'theirs' }), trace())).toEqual({ code: 'unexpected', table: 'card_comments' });
+      const change = (cells: Record<string, TeamValue>) => row('update', 'card_comment_threads', ['theirs'], cells);
+      expect(judge(lit, change({ settled_at: 'd', updated_at: 'd', updated_by: 'Camille Martin' }), trace())).toBeNull();
+      expect(judge(lit, change({ settled_at: null, updated_at: 'd', updated_by: 'Camille Martin' }), trace())).toBeNull();
+      expect(judge(lit, change({ settled_at: 'd', updated_at: 'd', updated_by: 'Alex Petit' }), trace())).toEqual({ code: 'otherName' });
+      expect(judge(lit, change({ settled_at: 'd', updated_at: 'd' }), trace())).toEqual({ code: 'otherName' });
+      expect(judge(lit, regle({ item_id: 'away' }), trace('away'))).not.toBeNull();
+      expect(judge(lit, row('delete', 'card_comment_threads', ['theirs']), trace())).toMatchObject({ code: 'right' });
     });
     it('ne laisse rien passer d’autre avec lui', () => {
       expect(judge(lit, ecrit(), trace(), row('update', 'items', ['t1'], { title: 'x' }))).toMatchObject({ code: 'right' });

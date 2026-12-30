@@ -192,6 +192,31 @@ describe('« Pour vous » : commentaires sur un élément qui me désigne', () =
     expect(kinds(computeForYou([project(e)], lucie, PEOPLE).lines)).toEqual(['mention:i1']);
   });
 
+  describe('réponse à mon commentaire (D-1390)', () => {
+    const reponse = (id: string, to: string, text = 'D’accord', author = LUCIE, by: 'paul' | 'lucie' = 'paul') => {
+      const e = comment('added', 'i1', id, text, by);
+      return { ...e, data: { ...(e.data as object), replyTo: to, replyToAuthor: author } };
+    };
+    it('une ligne « réponse », même si mon commentaire est plus vieux que ce qui est lu', () => {
+      expect(kinds(computeForYou([project([comment('added', 'i1', 'c1', 'Quand ?', 'lucie'), reponse('c2', 'c1')])], lucie, PEOPLE).lines)).toEqual(['reply:i1']);
+      expect(computeForYou([project([reponse('c2', 'c1')])], lucie, PEOPLE).lines.map((l) => l.key)).toEqual(['reply:c2']);
+    });
+    it('écrite sur un de mes autres ordinateurs : mon commentaire est reconnu', () => {
+      expect(kinds(computeForYou([project([reponse('c2', 'c1-marque', 'Vu', 'ancien-profil')])], { ...lucie, ownMarks: ['-marque'] }, PEOPLE).lines)).toEqual(['reply:i1']);
+    });
+    it('une seule ligne si la réponse me mentionne ; rien pour ma propre réponse, celle faite à un autre, ou une réponse supprimée', () => {
+      expect(kinds(computeForYou([project([reponse('c2', 'c1', '@Lucie oui')])], lucie, PEOPLE).lines)).toEqual(['mention:i1']);
+      expect(computeForYou([project([reponse('c2', 'c1', 'Fait', LUCIE, 'lucie')])], lucie, PEOPLE).lines).toEqual([]);
+      expect(computeForYou([project([reponse('c2', 'c1', 'Fait', PAUL)])], lucie, PEOPLE).lines).toEqual([]);
+      expect(computeForYou([project([reponse('c2', 'c1'), comment('removed', 'i1', 'c2', null)])], lucie, PEOPLE).lines).toEqual([]);
+    });
+    it('un fil réglé ou rouvert par un autre ne fait pas de ligne et ne change pas l’auteur du commentaire', () => {
+      const regle = (action: string, by: 'paul' | 'lucie') => ev({ entityKind: 'comment', entityId: 'i1', action, data: { ref: 'A-i1', title: 'Titre i1', summary: 's', commentId: 'c1' } }, by);
+      expect(computeForYou([project([regle('comment.settled', 'paul'), regle('comment.reopened', 'paul')])], lucie, PEOPLE).lines).toEqual([]);
+      expect(computeForYou([project([regle('comment.settled', 'lucie'), comment('edited', 'i1', 'c1', '@Lucie relis', 'paul', 'x')])], lucie, PEOPLE).lines.map((l) => l.kind)).toEqual(['mention']);
+    });
+  });
+
   it('commentaire supprimé ensuite : plus de ligne', () => {
     const e = [created('i1', { responsable: 'Lucie' }, 'lucie'), comment('added', 'i1', 'c1', 'x'), comment('removed', 'i1', 'c1', null, 'paul', 'x')];
     expect(computeForYou([project(e)], lucie, PEOPLE).lines).toEqual([]);

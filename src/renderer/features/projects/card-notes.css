@@ -1,7 +1,7 @@
 @layer ecrans {
 /*
  * Commentaires d'une carte (D2B) et compteurs de la carte du tableau. Couleurs par les jetons de `jetons.css` ; cibles d'au
- * moins 24 × 24 px ; le texte d'un commentaire est du texte, jamais du HTML : retours à la ligne gardés, rien de cliquable.
+ * moins 24 × 24 px ; le texte d'un commentaire est du texte, jamais du HTML : retours à la ligne gardés ; seules ses adresses se cliquent.
  */
 .card-comments h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .card-comments-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
@@ -9,9 +9,24 @@
 .card-comment[data-deleted='true'] { background: var(--surface-2); }
 .card-comment-head { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .card-comment-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.card-comment-replies { list-style: none; margin: 4px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--border); display: grid; gap: 10px; }
+.card-comment-reply { display: grid; gap: 4px; }
+.card-comments-list, .card-comment, .card-comment-replies, .card-comment-reply { grid-template-columns: minmax(0, 1fr); }
+/* Un fil réglé tient sur une ligne : le début du commentaire et ses réponses ; par qui et quand, dans l'infobulle et une fois déplié. */
+.card-comment[data-settled] { background: var(--surface-2); }
+.card-comment-fold { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 24px; padding: 0 0 0 18px; border: 0; background: var(--chevron-right) no-repeat left 2px center; font: inherit; font-size: var(--size-small); text-align: left; cursor: pointer; white-space: nowrap; }
+.card-comment-fold[aria-expanded='true'] { background-image: var(--chevron-down); white-space: normal; }
+.card-comment-fold:hover { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.card-comment-fold:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 2px; }
+.card-comment-fold-text { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Une adresse longue tient sur une ligne ; en entier dans son infobulle et dans la question posée avant d'ouvrir. */
+.card-comment-text .rich-link { display: inline-block; max-width: calc(100% - 1.5ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .card-comment-place { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; color: var(--muted); }
 .card-comment-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .card-comment-actions .btn-sm { min-height: 24px; min-width: 24px; }
+/* Répondre, Réglé, Modifier et Supprimer tiennent sur une ligne dans la colonne de la fiche, au ras du texte. */
+.card-comment-actions .btn-ghost { padding-inline: 4px; }
+.card-comment-actions:has(> .btn-ghost:first-child) { gap: 4px; margin-left: -4px; }
 .card-comment-confirm { margin-top: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); display: grid; gap: 8px; }
 .card-comment-confirm p { margin: 0; }
 .card-comment-form, .card-comment-edit { display: grid; gap: 6px; }

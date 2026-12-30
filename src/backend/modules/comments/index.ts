@@ -16,9 +16,10 @@ function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & 
   const c = () => commentsOf(ctx.requireSession());
   return {
     'comment.list': (p) => c().list(p.itemId),
-    'comment.add': (p) => c().add(p.itemId, p.text, p.place),
+    'comment.add': (p) => c().add(p.itemId, p.text, p.place, p.replyTo),
     'comment.edit': (p) => c().edit(p.id, p.text),
     'comment.remove': (p) => c().remove(p.id),
+    'comment.settle': (p) => c().settle(p.id, p.settled),
     'comment.counts': (p) => c().counts(p.projectId),
   };
 }
@@ -26,7 +27,7 @@ function createCommentHandlers(ctx: ModuleContext): Handlers<keyof CommentApi & 
 export const commentsModule: BackendModule = {
   id: 'comments',
   /** Suppression définitive (D-326) : commentaires d'un élément effacé. */
-  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
+  purgeItemData: (session, { itemIds }) => owned(deleteRowsWhere(session.db, 'card_comment_threads', 'item_id', itemIds), deleteRowsWhere(session.db, 'card_comments', 'item_id', itemIds)),
   /** Geste « commenter » des automatismes (D-603). */
   itemGestures: {
     comment: {
@@ -43,8 +44,9 @@ export const commentsModule: BackendModule = {
    * Réplication : `card_comments` est répliquée, de portée projet (colonne `project_id` de la ligne, comme `checklist_items`).
    * Les écritures sont captées et rejouées ; l'identifiant d'un commentaire est créé par `session.newEntityId()` (imposé au
    * rejeu) ; le texte est posé en valeur absolue ; la suppression vide le texte et date la ligne, elle n'efface jamais la
-   * ligne (la modification qui la suit reste déterministe). Aucun fichier géré, aucune méthode non captée.
+   * ligne (la modification qui la suit reste déterministe). Aucun fichier géré, aucune méthode non captée. `card_comment_threads` (D-1390) suit la
+   * même portée ; deux personnes qui règlent le même fil écrivent la même ligne, la dernière l'emporte.
    */
-  replication: { replicatedTables: ['card_comments'] },
-  tableScopes: { card_comments: { kind: 'project', project: { column: 'project_id' } } },
+  replication: { replicatedTables: ['card_comments', 'card_comment_threads'] },
+  tableScopes: { card_comments: { kind: 'project', project: { column: 'project_id' } }, card_comment_threads: { kind: 'project', project: { column: 'project_id' } } },
 };

@@ -61,7 +61,8 @@ async function richProject() {
   const p = await app.call('projects.create', { name: 'Projet Zorglub', code: 'ZRG', methodKey: 'exemple.simple_pilotage' });
   const A = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Action Zorglub', fields: { responsable: 'Personne Témoin' } });
   const B = await app.call('items.create', { projectId: p.id, typeKey: 'action', title: 'Voisine Zorglub' });
-  await app.call('comment.add', { itemId: A.id, text: 'Commentaire Zorglub' });
+  const [premier] = (await app.call('comment.add', { itemId: A.id, text: 'Commentaire Zorglub' })).comments;
+  await app.call('comment.settle', { id: premier!.id, settled: true });
   await app.call('checklist.add', { itemId: A.id, text: 'Case Zorglub' });
   const labels = await app.call('label.create', { projectId: p.id, name: 'Étiquette Zorglub', color: 'bleu' });
   await app.call('label.attach', { itemId: A.id, labelId: labels.labels[0]!.id });
@@ -113,7 +114,7 @@ describe('D-379 : effacer définitivement un projet supprimé', () => {
     for (const f of files) expect(existsSync(join(dir, ...f.split('/'))), f).toBe(true);
     // Avant : le projet est cité par de nombreuses tables (sinon l'essai ne prouve rien).
     const before = new Set(residue([...ids, 'Zorglub']).map((r) => r.split('.')[0]));
-    for (const t of ['projects', 'items', 'card_comments', 'checklist_items', 'labels', 'card_files', 'links', 'timesheets_entries', 'project_baselines', 'meeting_details', 'meeting_attachments', 'progress_reports']) {
+    for (const t of ['projects', 'items', 'card_comments', 'card_comment_threads', 'checklist_items', 'labels', 'card_files', 'links', 'timesheets_entries', 'project_baselines', 'meeting_details', 'meeting_attachments', 'progress_reports']) {
       expect(before, t).toContain(t);
     }
     const seqBefore = db().all<{ seq: number }>('SELECT seq FROM events ORDER BY seq').map((e) => e.seq);

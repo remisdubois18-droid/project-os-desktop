@@ -16,6 +16,8 @@ export interface Pin extends Spot {
   number: number;
   /** Nom lu : le numéro et le début du commentaire. */
   label: string;
+  /** Commentaire réglé (D-1390) : son repère s'efface sans partir. */
+  settled?: boolean;
 }
 
 const bounded = (n: number): number => Math.min(COMMENT_PLACE_SCALE, Math.max(0, Math.round(n)));
@@ -122,7 +124,7 @@ export function PlaceLayer({
         </button>
       )}
       {pins.map((p) => (
-        <button key={p.id} type="button" className="place-pin" style={at(p)} data-place={p.id} aria-pressed={p.id === active} aria-label={p.label} title={p.label} tabIndex={placing ? -1 : 0} onClick={() => onSelect(p.id)}>
+        <button key={p.id} type="button" className="place-pin" style={at(p)} data-place={p.id} data-settled={p.settled || undefined} aria-pressed={p.id === active} aria-label={p.label} title={p.label} tabIndex={placing ? -1 : 0} onClick={() => onSelect(p.id)}>
           {p.number}
         </button>
       ))}

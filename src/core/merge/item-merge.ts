@@ -11,7 +11,7 @@ import type { CommentRecord } from '../contracts/api/comments';
 import type { FieldValue, FieldValues, Item, Link } from '../contracts/entities';
 import type { FieldDef, MethodDefinition } from '../contracts/method';
 import { cardHasDoneBox } from '../domain/board-done';
-import { characterCount, COMMENT_TEXT_MAX } from '../domain/card-notes';
+import { characterCount, COMMENT_TEXT_MAX, commentGroups } from '../domain/card-notes';
 import { formatDateFr } from '../domain/dates';
 import { isEmpty } from '../domain/empty';
 import { clearDependents, dependentIssues } from '../domain/field-rules';
@@ -151,7 +151,7 @@ export interface MergePlan {
   scheduling: TaskScheduling | null;
   labelIds: string[];
   lists: MergeList[];
-  comments: string[];
+  comments: CopiedThread[];
   files: { id: string; name: string }[];
   parts: Share[];
   /** Repères personnels que l'élément gardé reçoit. */
@@ -209,6 +209,17 @@ export function copiedComment(c: Pick<CommentRecord, 'authorName' | 'createdAt' 
   const out: string[] = [];
   for (let i = 0; i < chars.length; i += room) out.push(head + chars.slice(i, i + room).join('').trim());
   return out;
+}
+
+/** Un fil recopié : le premier texte commence le fil, les autres s'y rangent en réponses ; réglé, il le reste (D-1390). */
+export interface CopiedThread {
+  texts: string[];
+  settled: boolean;
+}
+export function copiedThreads(comments: readonly CommentRecord[], ref: string, dayOf: (at: string) => string): CopiedThread[] {
+  return commentGroups(comments)
+    .map(({ root, replies }) => ({ texts: [root, ...replies].filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, ref, dayOf)), settled: root.settled !== undefined }))
+    .filter((t) => t.texts.length > 0);
 }
 
 /** Liens de `drop` refaits sur `keep` : ni vers lui-même, ni en double, ni en boucle. Le lien d'un autre projet lui appartient : il ne suit pas. */
@@ -341,7 +352,7 @@ export function planMerge(input: MergeInput): { ok: true; plan: MergePlan } | { 
       scheduling: scheduling.constraint !== mine.constraint || scheduling.deadline !== mine.deadline ? scheduling : null,
       labelIds: drop.labelIds.filter((id) => !keep.labelIds.includes(id)),
       lists,
-      comments: drop.comments.filter((c) => !c.deletedAt).flatMap((c) => copiedComment(c, drop.item.ref, input.dayOf)),
+      comments: copiedThreads(drop.comments, drop.item.ref, input.dayOf),
       files: usable.map((f) => ({ id: f.id, name: f.fileName })),
       parts,
       marks: marksToGive(keep.marks ?? NO_MARKS, drop.marks ?? NO_MARKS),

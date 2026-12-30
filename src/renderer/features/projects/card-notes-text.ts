@@ -33,6 +33,31 @@ export const commentAuthorLine = (author: string, date: string): string => `${au
 export const editedOn = (date: string): string => `modifié le ${date}`;
 export const deletedLine = (name: string, date: string): string => `Commentaire supprimé par ${name} le ${date}.`;
 
+/* Répondre, régler (D-1390) */
+export const COMMENT_REPLY = 'Répondre';
+export const COMMENT_REPLY_FIELD = 'Votre réponse';
+export const COMMENT_REPLY_PUBLISH = 'Publier la réponse';
+export const COMMENT_SETTLE = 'Réglé';
+/** Ce que fait le bouton « Réglé », en entier. */
+export const COMMENT_SETTLE_NAME = 'Marquer comme réglé';
+export const COMMENT_REOPEN = 'Rouvrir';
+export const replyButtonName = (author: string): string => `${COMMENT_REPLY} au commentaire écrit par ${author}`;
+export const repliesCount = (n: number): string => plural(n, 'réponse', 'réponses');
+export const settledLine = (name: string, date: string): string => `Réglé par ${name} le ${date}`;
+export const THREAD_FOLDED = 'Réglé';
+/** Annonces, avec « Annuler ». */
+export const THREAD_SETTLED = 'Commentaire marqué comme réglé.';
+export const THREAD_REOPENED = 'Commentaire rouvert.';
+export const THREAD_UNDO_FAILED = 'Ce geste n’a pas pu être annulé';
+export const COMMENT_OPEN_ITEM = 'Ouvrir la fiche';
+
+const EXCERPT = 80;
+/** Début d'un commentaire, sur une ligne. */
+export const commentExcerpt = (text: string): string => {
+  const signs = [...text.replace(/\s+/g, ' ')];
+  return signs.length > EXCERPT ? `${signs.slice(0, EXCERPT).join('')}…` : signs.join('');
+};
+
 export const commentDeleteAsk = (about: CommentsAbout): string =>
   `Supprimer ce commentaire ? Il disparaîtra ${about === 'document' ? 'de ce document' : 'de l’élément'}, mais son texte reste lisible dans le Journal, dans les sauvegardes déjà faites et dans l’historique d’échange entre les postes.`;
 export const COMMENT_DELETE_CONFIRM = 'Supprimer le commentaire';
@@ -52,6 +77,7 @@ export const COMMENTS_PROJECT_CLOSED = 'Ce projet n’est plus actif : ses comme
 
 /** Annonces de la zone d'état de la fiche. */
 export const COMMENT_PUBLISHED = 'Commentaire publié.';
+export const REPLY_PUBLISHED = 'Réponse publiée.';
 export const COMMENT_EDITED = 'Commentaire modifié.';
 export const COMMENT_DELETED = 'Commentaire supprimé.';
 

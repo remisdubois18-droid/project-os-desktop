@@ -258,6 +258,8 @@ export const ACTION_LABELS: Record<string, string> = {
   'comment.added': 'Commentaire ajouté',
   'comment.edited': 'Commentaire modifié',
   'comment.removed': 'Commentaire supprimé',
+  'comment.settled': 'Commentaire réglé',
+  'comment.reopened': 'Commentaire rouvert',
   // Circuit de visa d'un document (BAO-21, étape 3) : le visa, le motif et la cause d'un changement sont dans le détail de l'événement.
   'docReview.opened': 'Circuit de visa ouvert',
   'docReview.visaGiven': 'Visa posé',

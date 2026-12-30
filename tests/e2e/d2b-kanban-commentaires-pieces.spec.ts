@@ -85,7 +85,7 @@ test('commentaires : publier, compteur sans recharger, modifier, supprimer sur p
   await page.keyboard.press('Control+Enter');
   await expect(block.getByTestId('comments-counter')).toHaveText('2 commentaires');
   await expect(counter(page, 'A-1')).toContainText('2 commentaires');
-  // Texte brut : retour à la ligne gardé, adresse non cliquable.
+  // Texte brut : retour à la ligne gardé, une adresse est un bouton, jamais un lien du navigateur (D-1390).
   await expect(block.locator('.card-comment-text').first()).toContainText('sur deux lignes https://exemple.fr');
   await expect(block.locator('a')).toHaveCount(0);
   await shot(page, 'd2b-01-fiche-fil');

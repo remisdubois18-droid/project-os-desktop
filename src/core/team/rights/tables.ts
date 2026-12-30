@@ -118,7 +118,9 @@ export const PROJECT_TABLE_RULES: Readonly<Record<string, ProjectTableRule>> = {
   items: { key: byId, place: { at: 'type', column: 'type_key' }, remove: 'delete', hides: ['deleted_at'], authored: ['created_by'] },
   links: { key: byId, place: { at: 'item', columns: ['from_id', 'to_id'] }, remove: 'edit' },
   proposals: { key: byId, place: { at: 'type', column: 'target_type_key' }, remove: 'delete' },
-  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
+  card_comments: { key: byId, place: at.item, remove: 'delete', readers: true, own: true, once: true, parents: { ...ofItem, version_id: 'document_versions', parent_id: 'card_comments' }, settled: ['place_page', 'place_x', 'place_y'], signer: 'created_by' },
+  // Fil réglé ou rouvert (D-1390) : par toute personne qui commente, sous son nom.
+  card_comment_threads: { key: ['comment_id'], place: at.item, remove: 'edit', readers: true, parents: { ...ofItem, comment_id: 'card_comments' }, signs: 'updated_by' },
   card_files: { key: byId, place: at.item, remove: 'delete', parents: ofItem, authored: ['added_by'] },
   checklist_lists: { key: byId, derived: { from: ['item_id'], id: defaultListId }, place: at.item, remove: 'edit', parents: ofItem },
   checklist_items: { key: byId, place: at.item, remove: 'edit', parents: ofItem, authored: ['done_by'] },
