@@ -15,6 +15,7 @@ import { resolveRaidConfig } from '../raid/config';
 import { resolveRolloutConfig } from '../rollout/config';
 import { resolveGuestsConfig } from '../guests/config';
 import { resolveTrainingConfig } from '../training/config';
+import { resolveSitelogConfig } from '../sitelog/config';
 import { resolveVisitsConfig } from '../visits/config';
 import { isRequiredNow } from './field-rules';
 import { findWorkflow } from './method-model';
@@ -69,7 +70,8 @@ function read(def: MethodDefinition) {
   for (const r of resolveRaidConfig(def).config?.riskReviews ?? []) add(r.typeKey, r.lastReviewField);
 
   const invoices = new Set((procurement?.pieces ?? []).filter((p) => p.kind === 'invoice').map((p) => p.typeKey));
-  const out = { fields, invoices, events: new Set([...(procurement?.receipts ?? []), ...(procurement?.receiptLines ?? [])].map((r) => r.typeKey)) };
+  const journal = resolveSitelogConfig(def).config;
+  const out = { fields, invoices, events: new Set([...(procurement?.receipts ?? []), ...(procurement?.receiptLines ?? []), ...(journal ? [journal] : [])].map((r) => r.typeKey)) };
   known.set(def, out);
   return out;
 }
@@ -83,7 +85,7 @@ export const happenedFields = (def: MethodDefinition, typeKey: string): Readonly
  */
 export const leftByDefault = (def: MethodDefinition): ReadonlySet<string> => read(def).invoices;
 
-/** Types dont chaque élément est lui-même un fait (une livraison reçue et ses lignes) : une copie n'en a pas. */
+/** Types dont chaque élément est lui-même un fait (une livraison reçue et ses lignes, une journée de chantier) : une copie n'en a pas. */
 export const happenedTypes = (def: MethodDefinition): ReadonlySet<string> => read(def).events;
 
 /**

@@ -140,3 +140,4 @@ Format d'une ligne : `| AAAA-MM-JJ | fichier.json | sha256:<12 caractères> | lo
 | 2026-12-29 | pret.deploiement@1.2.0.json | sha256:95bdfa673c36 | D-1114 | Nouvelle version, adresse et convocation des personnes inscrites : fichier ajouté, aucun existant modifié. |
 | 2026-12-29 | pret.evenement@1.1.0.json | sha256:6cc670b01d28 | D-1110 à D-1112 | Nouvelle version, invités et programme par salle : fichier ajouté, aucun existant modifié. |
 | 2026-12-29 | pret.travaux@1.2.0.json | sha256:62694b01cbdd | D-1116 | Nouvelle version, plusieurs preuves pour une exigence : fichier ajouté, aucun existant modifié. |
+| 2026-12-30 | pret.travaux@1.3.0.json | sha256:7bdc3fba6e21 | D-1343 | Nouvelle version, journal de chantier : fichier ajouté, aucun existant modifié. |

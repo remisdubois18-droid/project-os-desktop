@@ -133,13 +133,14 @@ const norme = (t) => t.replace(/[’']/g, "'").replace(/\*\*/g, '').replace(/\s+
 
 // Guide utilisateur sans trace de la conception (NOV-15, choix du propriétaire du 21/12/2026). Un libellé d'écran qui contient
 // « vérifié » (« Sauvegarde créée et vérifiée ») reste permis : seules les mentions d'état de vérification sont refusées.
+// « Journal de chantier » est le nom d'une rubrique (D-1340), seul emploi permis du mot.
 const TRACES = [
   [/\bD-\d+/, 'numéro de décision'],
   [/\bUC-\d+/, 'numéro de cas d’usage'],
   [/\be2e\b|\.spec\.ts\b|essais? unitaires?|parcours automatiques?/i, 'nom ou mention d’essai'],
   [/STATUS\.md|copie du \d{4}-\d{2}-\d{2}/, 'renvoi à STATUS.md'],
   [/vérifiée? sous (Linux|Windows)|(Windows|Linux) non vérifié|non vérifiée? de bout en bout|simulé seulement|Intégré, non vérifié/i, 'état de vérification'],
-  [/Paragraphe du (chantier|mandat)|\bchantiers?\b|\bmandats?\b|\btranches? [A-Za-z0-9]|\bORCH\b/, 'note de conception'],
+  [/Paragraphe du (chantier|mandat)|(?<![Jj]ournal de )\bchantiers?\b|\bmandats?\b|\btranches? [A-Za-z0-9]|\bORCH\b/, 'note de conception'],
   [/\(ancien écran|image à refaire|capture à refaire/i, 'note sur une capture'],
 ];
 const pagesGuide = [

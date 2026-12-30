@@ -92,6 +92,7 @@ import { deploiement_1_1_0 } from './deploiement-1.1.0';
 import { deploiement_1_2_0 } from './deploiement-1.2.0';
 import { travaux_1_1_0 } from './travaux-1.1.0';
 import { travaux_1_2_0 } from './travaux-1.2.0';
+import { travaux_1_3_0 } from './travaux-1.3.0';
 import { accompagnement_1_1_0 } from './accompagnement-1.1.0';
 import { accompagnement_1_2_0 } from './accompagnement-1.2.0';
 
@@ -208,6 +209,8 @@ export const METHOD_LIBRARY: readonly MethodLibraryEntry[] = [
   { definition: travaux_1_2_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
   { definition: evenement_1_1_0, projectType: true, idea: 'Une date qui ne bouge pas : temps forts, salles et matériel réservés, budget et recettes, déroulé du jour heure par heure.' },
   { definition: accompagnement_1_2_0, projectType: true, idea: 'Un nouvel outil ou une nouvelle organisation : groupes accompagnés étape par étape, communication, formations, résultats mesurés.' },
+  // Journal de chantier (D-1343) ; idée reprise de la source.
+  { definition: travaux_1_3_0, projectType: true, idea: 'Lots confiés à des entreprises, visites de chantier et réserves, assurances et autorisations suivies, réception des travaux.' },
 ];
 
 export {

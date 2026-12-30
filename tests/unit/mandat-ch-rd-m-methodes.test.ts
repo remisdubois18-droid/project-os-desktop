@@ -170,7 +170,7 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
 
   it('les dix de la bibliothèque se suivent, dans l’ordre, juste avant les dix de la suite de STU-08, avec l’idée de leur source ; jamais installées d’office (Q-STU-6)', () => {
     const dix = ONZE.filter(([k]) => k.startsWith('pret.'));
-    expect(METHOD_LIBRARY.slice(-50, -40).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
+    expect(METHOD_LIBRARY.slice(-51, -41).map((e) => id(e.definition))).toEqual(dix.map(([k, , , , v]) => `${k}@${v}`));
     for (const [k, , , vSrc, vNouv] of dix) {
       const s = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vSrc}`)!;
       const n = METHOD_LIBRARY.find((e) => id(e.definition) === `${k}@${vNouv}`)!;
@@ -195,8 +195,8 @@ describe('CH-RD-M : onze versions neuves, type « Réserve » (D-294)', () => {
   });
 
   it('aucune version plus ancienne n’est éligible : le motif est l’absence de type réserve', () => {
-    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.15.0, 1.16.0 et 1.17.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08, mots-finaux, D-870) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot. De même les quarante dernières de la bibliothèque (suite de STU-08, D-709, D-803, D-809, D-811, D-870 à D-873 et D-1110 à D-1116), neuves ou recopiées de versions qui l’ont déjà.
-    const suivantes = new Set(METHOD_LIBRARY.slice(-40).map((e) => id(e.definition)));
+    // builtin.phases 1.5.0, 1.6.0, 1.7.0, 1.8.0, 1.9.0, 1.10.0, 1.11.0, 1.12.0, 1.13.0, 1.14.0, 1.15.0, 1.16.0 et 1.17.0 (audit du 2026-12-11, D-362, D-386, D-393, D-443, STU-08, mots-finaux, D-870) reprennent le type « Réserve » de la 1.4.0 : ni anciennes, ni de ce lot. De même les quarante et une dernières de la bibliothèque (suite de STU-08, D-709, D-803, D-809, D-811, D-870 à D-873 D-1110 à D-1116 et D-1343), neuves ou recopiées de versions qui l’ont déjà.
+    const suivantes = new Set(METHOD_LIBRARY.slice(-41).map((e) => id(e.definition)));
     const anciennes = [...METHOD_LIBRARY.map((e) => e.definition), ...BUILTIN_METHODS].filter((d) => !NOUVEAUX.has(id(d)) && !suivantes.has(id(d)) && id(d) !== 'builtin.phases@1.5.0' && id(d) !== 'builtin.phases@1.6.0' && id(d) !== 'builtin.phases@1.7.0' && id(d) !== 'builtin.phases@1.8.0' && id(d) !== 'builtin.phases@1.9.0' && id(d) !== 'builtin.phases@1.10.0' && id(d) !== 'builtin.phases@1.11.0' && id(d) !== 'builtin.phases@1.12.0' && id(d) !== 'builtin.phases@1.13.0' && id(d) !== 'builtin.phases@1.14.0' && id(d) !== 'builtin.phases@1.15.0' && id(d) !== 'builtin.phases@1.16.0' && id(d) !== 'builtin.phases@1.17.0');
     expect(anciennes.length).toBeGreaterThan(40);
     for (const d of anciennes) {

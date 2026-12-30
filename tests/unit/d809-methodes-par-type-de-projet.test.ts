@@ -22,6 +22,7 @@ import { validateRaidBlock } from '../../src/core/raid/config';
 import { validateRisksBlock } from '../../src/core/risks/config';
 import { validateRolloutBlock } from '../../src/core/rollout/config';
 import { validateRunsheetsBlock } from '../../src/core/runsheets/model';
+import { validateSitelogBlock } from '../../src/core/sitelog/config';
 import { validateStakeholdersConfig } from '../../src/core/stakeholders/config';
 import { libraryChoices } from '../../src/core/studio/library';
 import { simulateMethod } from '../../src/core/studio/simulation';
@@ -57,6 +58,7 @@ const CHECKS: Record<string, (block: unknown, def: MethodDefinition) => unknown[
   guests: (b, d) => validateGuestsConfig(b, d).issues,
   compliance: validateComplianceBlock,
   visits: validateVisitsBlock,
+  sitelog: validateSitelogBlock,
   income: validateIncomeBlock,
   followups: validateFollowupsBlock,
   runsheets: validateRunsheetsBlock,
@@ -79,6 +81,8 @@ describe('D-809 — méthodes par type de projet', () => {
 
   it.each(METIERS.map((d) => [`${d.name} ${d.version}`, d] as const))('%s : porte ses rubriques, les suites du projet et les enseignements', (_n, d) => {
     expect(Object.keys(d.modules ?? {})).toEqual(expect.arrayContaining(['risks', 'finance', 'meetings', 'quality', 'followups', ...RUBRIQUES[d.key]!]));
+    // D-1343 : le journal de chantier est entré avec la 1.3.0.
+    if (d.key === 'pret.travaux') expect(d.modules?.sitelog !== undefined).toBe(d.version >= '1.3.0');
     expect(d.phases.at(-1)!.deliverableTypes).toContain('enseignement');
   });
 
