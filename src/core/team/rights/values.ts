@@ -8,7 +8,7 @@ import { BOOKING_LABEL_MAX, isMoment, THING_COUNT_MAX, THING_KINDS, THING_NAME_M
 import { isIsoDate } from '../../domain/dates';
 import { roundAmount } from '../../finance/format';
 import { normalizeName } from '../../domain/workcal-resolve';
-import { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX } from '../../runsheets/model';
+import { RUNSHEET_DURATION_MAX, RUNSHEET_OFFSET_MAX } from '../../runsheets/bounds';
 import { PERSON_NAME_MAX } from '../../people';
 import { arbitrationRef, requestRef } from '../../portfolio/shared-rows';
 import { isSealed, isWrap } from '../sealed';

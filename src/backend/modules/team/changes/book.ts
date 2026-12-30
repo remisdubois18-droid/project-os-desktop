@@ -535,7 +535,7 @@ export class TeamBook implements TeamLedger, TeamLog {
     if (this.halted || this.isRenewing() || !this.isIn()) return [];
     const [deviceId, signKey] = [this.deviceId(), this.identity()?.signing.publicKey];
     const own = signKey === undefined ? [] : this.changes.register.scopes().map(({ key: scope }) => ({ scope, deviceId, signKey, to: this.sent(scope), isGone: false, isOwn: true }));
-    return [...own.filter((m) => m.to > 0), ...this.lostFrom([]).flatMap(({ from: _, ...m }) => (m.isGone ? [{ ...m, to: this.chain.heads(m.scope)[m.deviceId]!.seq, isOwn: false }] : []))];
+    return [...own.filter((m) => m.to > 0), ...this.lostFrom([]).flatMap(({ scope, deviceId: gone, signKey: key, isGone }) => (isGone ? [{ scope, deviceId: gone, signKey: key, to: this.chain.heads(scope)[gone]!.seq, isGone, isOwn: false }] : []))];
   }
   missing(heads: readonly TeamHead[]): MissingLots[] {
     const missing = this.lostFrom(heads);
