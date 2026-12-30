@@ -137,7 +137,7 @@ test('un geste de trop se défait dans les modèles Office et de message', async
     await page.getByTestId('template-palette').getByRole('button', { name: 'Tableau' }).click();
     const cases = page.locator('.paper-table textarea');
     await cases.first().fill('');
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(1600); // attente voulue : au-delà de ce délai, la frappe suivante forme une étape à part
     await cases.first().pressSequentially('Critère');
     const liste = page.getByTestId('template-data').locator('details[data-list]').first();
     await liste.locator('summary').click();
