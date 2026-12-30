@@ -605,7 +605,8 @@ Vous pouvez envoyer le planning à une personne qui utilise Microsoft Project, p
 2. Ouvrez **…**, cliquez **Exporter vers MS Project…**, puis choisissez où enregistrer le fichier.
 3. Dans Microsoft Project, ouvrez-le par « Fichier > Ouvrir », avec le type « Format XML ».
 
-**Pour reprendre un fichier**, suivez le [chapitre 10](10-import.md).
+**Pour reprendre un fichier**, ouvrez **…**, puis cliquez **Importer depuis MS Project…**. La page **Imports** s’ouvre : suivez le
+[chapitre 10](10-import.md).
 
 | Sont dans le fichier | N’y sont pas |
 |---|---|

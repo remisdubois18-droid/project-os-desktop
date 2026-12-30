@@ -12,7 +12,7 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 | Noter la météo, les effectifs et les livraisons du jour | « Journal de chantier » |
 | Être prévenu d’une fin de garantie après la clôture | « Garder des suites à la clôture » |
 
-**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Pour les ajouter à une autre méthode :
+**Avant de commencer.** La **Méthode par phases** a ces deux rubriques. **Travaux et aménagement** les a aussi, avec le **Journal de chantier**. La **Méthode simple** et les autres méthodes par type de projet ont **Suites du projet**. Dans un projet déjà commencé, cliquez sur **Ajouter une rubrique…**, sous son menu. Pour les ajouter à une autre méthode :
 
 1. Dans le Studio, ouvrez votre méthode, puis **Réglages avancés** et l’onglet **Types d’éléments**.
 2. Dépliez **Ajouts prêts à l’emploi et réglages des modules**, puis **Réserves et visites**, **Journal de chantier** ou **Suites du projet**.
@@ -24,9 +24,15 @@ Ce chapitre vous aide à faire lever chaque réserve, à écrire un compte rendu
 Une **réserve** est un défaut ou un manque qui reste à corriger. Une **visite** est un passage sur place où l’on en note. Ouvrez le volet
 **Tâches** du projet, puis **Réserves et visites**.
 
+### Créer une visite
+
+1. Cliquez sur **+ Visite**, à côté de **+ Réserve**.
+2. Donnez son titre et sa date, puis cliquez sur **Créer**.
+3. Ouvrez l’onglet **Visites** : la visite y a sa ligne. Les gestes décrits plus bas partent de là.
+
 ### Noter une réserve
 
-1. Cliquez sur **+ Réserve**. Pour une réserve vue sur place, ouvrez plutôt **Visites** et cliquez sur **Noter une réserve**.
+1. Cliquez sur **+ Réserve**. Pour une réserve vue sur place, ouvrez plutôt l’onglet **Visites** et cliquez sur **Noter une réserve**, sur la ligne de la visite.
 2. Remplissez l’entreprise, le lieu, la personne qui suit et **À lever avant le**, puis cliquez sur **Créer**.
 3. Ouvrez la fiche de la réserve pour y joindre ses photos.
 

@@ -18,6 +18,7 @@ const SOURCES = import.meta.glob(
     '../../src/backend/modules/providers/service*.ts',
     '../../src/core/surveys/*.ts',
     '../../src/core/team/profiles.ts',
+    '../../src/core/ui/spaces.ts',
   ],
   { query: '?raw', import: 'default', eager: true },
 ) as Record<string, string>;
