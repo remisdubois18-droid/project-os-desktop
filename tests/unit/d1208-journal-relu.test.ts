@@ -44,6 +44,8 @@ const SANS_EFFET: Readonly<Record<string, number>> = {
   'modules/portfolio/service.ts': 2, 'util/shared-history.ts': 1, 'workspace/event-chain.ts': 9, 'workspace/integrity.ts': 1,
   // Nouvelles d'un élément suivi, « quelqu'un s'en est servi depuis » : un commentaire, permis en Lecture, y compte déjà.
   'modules/flows/undo.ts': 1, 'modules/myday/service.ts': 2,
+  // Ordre de la page « Projets », d'après la même ligne que « Dernière activité » du portefeuille (D-1317) : un commentaire y compte déjà aussi.
+  'modules/core/projects.ts': 1,
   // La création d'un élément par un automatisme se lit avec l'élément ; la suivre plus loin ne fait qu'éviter une répétition.
   'modules/flows/service.ts': 2,
   // Annuler un déplacement remet une date déjà écrite sur la ligne ; une réservation annulée avec sa réunion se propose, elle ne revient pas seule.
